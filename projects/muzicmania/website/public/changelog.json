@@ -1,0 +1,56 @@
+{
+  "items": [
+    {
+      "id": "launcher-v2.5.2-beta",
+      "version": "LAUNCHER V2.5.2 BETA",
+      "code": "L-252-BETA",
+      "title": "Changelog Real, Configuración y Editor",
+      "description": "Changelog conectado a la web, configuración con pestañas y sliders, nombres locales, controles personalizados y editor con flechas y varios niveles.",
+      "date": "2026-11-28",
+      "types": ["add", "ui", "ux", "fix"],
+      "likes": 0,
+      "details": [
+        { "text": "El hub carga los últimos cambios reales desde la web y mantiene un fallback local.", "type": "add" },
+        { "text": "Configuración con General, Audio, Controles, Visuales, Offset, Accesibilidad y Debug.", "type": "ui" },
+        { "text": "Nombres de J1/J2 editables y guardados solo en el equipo.", "type": "add" },
+        { "text": "Controles personalizados y editor con pestañas Crear/Editar/Información.", "type": "add" },
+        { "text": "Editor con flechas por carril, holds, minas, nuevos niveles y carga automática en Modo solo.", "type": "fix" }
+      ],
+      "href": "/changelog/launcher-v2.5.2-beta"
+    },
+    {
+      "id": "launcher-v2.5.1-beta",
+      "version": "LAUNCHER V2.5.1 BETA",
+      "code": "L-251-BETA",
+      "title": "Splash Animado, Hub Centrado y Paridad Offline",
+      "description": "Splash con isotipo y logotipo animados, hub centrado, changelog real y modo offline alineado con /play.",
+      "date": "2026-11-27",
+      "types": ["ui", "add", "ux", "fix"],
+      "likes": 0,
+      "details": [
+        { "text": "Splash con isotipo, logotipo, parpadeo de carga y aviso de soporte por tardanza.", "type": "ui" },
+        { "text": "Hub centrado, acciones apiladas, marco de avatar y fondo animado.", "type": "ux" },
+        { "text": "Shell offline con tipografías oficiales, sidebar/preview de /play y quickdocks.", "type": "ui" },
+        { "text": "Motor local con charts, holds, minas, vida, KPS y pausa con cuenta atrás.", "type": "fix" }
+      ],
+      "href": "/changelog/launcher-v2.5.1-beta"
+    },
+    {
+      "id": "launcher-v2.5.0-beta",
+      "version": "LAUNCHER V2.5.0 BETA",
+      "code": "L-250-BETA",
+      "title": "Cuenta, Tema Claro y Notificaciones",
+      "description": "Invitados persistentes, menú de cuenta, tema claro por defecto y bandeja de notificaciones con logs.",
+      "date": "2026-11-27",
+      "types": ["add", "ui", "sec", "ux"],
+      "likes": 0,
+      "details": [
+        { "text": "Invitado GuestXXXXXX persistente compartido entre launcher, web y shell offline.", "type": "add" },
+        { "text": "Menú de cuenta con configuración, conexión, cuenta y logout.", "type": "ux" },
+        { "text": "Tema claro por defecto y selector claro/oscuro.", "type": "ui" },
+        { "text": "Notificaciones con búsqueda, filtros, orden, leídas, borrado y logs.", "type": "add" }
+      ],
+      "href": "/changelog/launcher-v2.5.0-beta"
+    }
+  ]
+}

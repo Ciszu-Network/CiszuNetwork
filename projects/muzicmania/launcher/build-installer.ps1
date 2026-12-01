@@ -7,7 +7,7 @@ $ProjectRoot = Split-Path -Parent $LauncherRoot
 $RepoRoot = Split-Path -Parent (Split-Path -Parent $ProjectRoot)
 $SignScript = Join-Path $RepoRoot "shared\scripts\sign-windows.ps1"
 $WebsiteRoot = Join-Path $ProjectRoot "website"
-$TauriCli = Join-Path $WebsiteRoot "node_modules\.bin\tauri.cmd"
+$TauriCli = Join-Path $WebsiteRoot "node_modules\@tauri-apps\cli\tauri.js"
 $PatchScript = Join-Path $WebsiteRoot "scripts\patch-nsis-lang.ps1"
 $TargetRoot = Join-Path $LauncherRoot "src-tauri\target\x86_64-pc-windows-msvc\release"
 $Installer = Join-Path $TargetRoot "nsis\x64\nsis-output.exe"
@@ -119,7 +119,7 @@ if (-not $SkipBuild) {
 
     Push-Location $LauncherRoot
     try {
-        & $TauriCli build --target x86_64-pc-windows-msvc --bundles nsis --ci --no-sign
+        & node $TauriCli build --target x86_64-pc-windows-msvc --bundles nsis --ci --no-sign
         if ($LASTEXITCODE -ne 0) { throw "Tauri build fallo con codigo $LASTEXITCODE" }
     } finally {
         Pop-Location

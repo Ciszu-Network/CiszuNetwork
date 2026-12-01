@@ -22,6 +22,7 @@ import { ArrowSkinId, ChartNote, LevelConfig, LevelDifficulty, LevelEvent } from
 import MainLayout from '@/components/templates/MainLayout';
 import AuthWarningModal from '@/components/shared/AuthWarningModal';
 import MultiplayerLobby from '@/components/play/MultiplayerLobby';
+import MultiplayerModeSelect from '@/components/play/MultiplayerModeSelect';
 import LevelStudio, { type CustomLevelDetail } from '@/components/play/LevelStudio';
 import StorePanel from '@/components/shop/StorePanel';
 import { extractAccentColor } from '@/lib/colorUtils';
@@ -168,6 +169,7 @@ function PlayPageContent() {
   const [hubHoveredMode, setHubHoveredMode] = useState<string | null>(null);
   const [hubError, setHubError] = useState<{title:string,desc:string} | null>(null);
   const [hubSidebarView, setHubSidebarView] = useState<'main' | 'lang'>('main');
+  const [multiplayerView, setMultiplayerView] = useState<'select' | 'lobby'>('select');
   const [showRightPanel, setShowRightPanel] = useState(false);
   const [hubSelectedOption, setHubSelectedOption] = useState<string | null>(null);
   const [phase, setPhase] = useState<PlayPhase>('welcome');
@@ -2291,6 +2293,7 @@ function PlayPageContent() {
                             if (mode.lockReason === 'account') { setHubError({title:'CUENTA REQUERIDA',desc:'Necesitas iniciar sesión para acceder a esta funcionalidad'}); return; }
                             setHubError({title:'EN DESARROLLO',desc:'Esta funcionalidad aún está en desarrollo y estará disponible próximamente'}); return;
                           }
+                          if (mode.id === 'multijugador') setMultiplayerView('select');
                           setPhase(mode.id as PlayPhase);
                         }}
                         className={`group flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-left ${
@@ -2685,7 +2688,15 @@ function PlayPageContent() {
           {/* --- MULTIJUGADOR PHASE --- */}
           {phase === 'multijugador' && (
             <motion.div key="multijugador" initial="hidden" animate="visible" exit="exit" variants={sectionVariants} className="w-full h-full flex flex-col items-center justify-center relative overflow-y-auto px-4 py-5">
-              <MultiplayerLobby userId={user?.id ?? null} onPlay={handleMultiplayerPlay} onBack={() => setPhase('hub')} />
+              {multiplayerView === 'select' ? (
+                <MultiplayerModeSelect onOnline={() => setMultiplayerView('lobby')} onBack={() => setPhase('hub')} />
+              ) : (
+                <MultiplayerLobby
+                  userId={user?.id ?? null}
+                  onPlay={handleMultiplayerPlay}
+                  onBack={() => setMultiplayerView('select')}
+                />
+              )}
             </motion.div>
           )}
 

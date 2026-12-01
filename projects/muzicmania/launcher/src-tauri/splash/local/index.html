@@ -26,6 +26,9 @@
   <symbol id="i-forum" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
   <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></symbol>
   <symbol id="i-user" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><polygon points="6 21 8 15 2 15 2 9 8 9 6 3 18 12 6 21"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+  <symbol id="i-delete" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></symbol>
@@ -49,23 +52,31 @@
   <div class="brand"><img src="../isotipo.svg" alt=""> <span>MuzicMania</span> <em>OFFLINE</em></div>
   <div class="top-actions">
     <span class="badge" id="net-badge">Sin red</span>
-    <button class="top-btn" id="back-launcher" type="button">Salir al launcher</button>
+    <button class="top-btn" id="back-launcher" type="button"><svg class="icon"><use href="#i-globe"></use></svg> Intentar reconectar</button>
     <button class="close" id="close-app" type="button" title="Cerrar">×</button>
   </div>
 </header>
 
 <main id="local-main">
-  <section id="view-welcome" class="view active">
-    <div class="welcome">
-      <img class="welcome-logo" src="../logo.svg" alt="MuzicMania">
-      <div class="kicker">SESIÓN LOCAL · SIN INTERNET</div>
-      <h1>Modo offline.</h1>
-      <p class="sub">Esta versión funciona sin conexión. Tus niveles, canciones, récords y ajustes quedan guardados únicamente en este equipo. Si borras los datos, se pierden.</p>
-      <div class="guest-chip welcome-guest"><span class="guest-avatar" id="welcome-guest-avatar">G</span><strong id="welcome-guest-name">Invitado</strong><small>Sesión local permanente en este equipo</small></div>
-      <div class="welcome-actions">
-        <button class="primary" id="welcome-enter" type="button">Entrar al modo local</button>
-        <button class="secondary" id="welcome-exit" type="button">Volver al launcher</button>
+  <section id="view-welcome" class="view active welcome-stage">
+    <div class="welcome-stage-bg" aria-hidden="true">
+      <span class="welcome-orb orb-1"></span><span class="welcome-orb orb-2"></span><span class="welcome-orb orb-3"></span>
+      <span class="welcome-grid"></span>
+      <span class="welcome-note wn1">♪</span><span class="welcome-note wn2">♫</span><span class="welcome-note wn3">◆</span><span class="welcome-note wn4">✦</span>
+    </div>
+    <div class="welcome-panel">
+      <div class="welcome-lockup">
+        <img class="welcome-isotipo" src="../isotipo.svg" alt="MuzicMania">
+        <img class="welcome-logotype" src="../logo.svg" alt="MuzicMania">
       </div>
+      <p class="welcome-kicker">SESIÓN LOCAL · MODO OFFLINE</p>
+      <h1>Juega sin conexión.<br><span>Todo queda en tu equipo.</span></h1>
+      <p class="welcome-sub">Pistas oficiales, tus niveles, editor y 1 vs 1 local. Sin cuenta, sin tienda y sin enviar datos a ningún servidor.</p>
+      <div class="welcome-actions">
+        <button class="primary welcome-start" id="welcome-enter" type="button"><svg class="icon"><use href="#i-play"></use></svg> Empezar</button>
+      </div>
+      <div class="guest-chip welcome-guest"><span class="guest-avatar" id="welcome-guest-avatar">G</span><strong id="welcome-guest-name">Invitado</strong><small>Sesión local permanente en este equipo</small></div>
+      <p class="welcome-copyright">© 2026 CISZU NETWORK · MUZICMANIA · HECHO POR CISZUKO ANTONY</p>
     </div>
   </section>
 
@@ -81,6 +92,11 @@
           <h2>Jugador local</h2>
           <p class="sub">No hay cuenta ni inicio de sesión. En este modo eres un invitado y todos los datos quedan en este equipo.</p>
           <div class="guest-chip"><span class="guest-avatar" id="setup-guest-avatar">G</span><strong id="setup-guest-name">Invitado</strong></div>
+          <div class="setup-names">
+            <label>Jugador 1<input id="setup-player1" maxlength="24" placeholder="Invitado" autocomplete="off"></label>
+            <label>Jugador 2 · 1v1<input id="setup-player2" maxlength="24" placeholder="Invitado J2" autocomplete="off"></label>
+          </div>
+          <p class="hint">Estos nombres se guardan solo en este equipo y se usan en el hub y en el 1 vs 1 local.</p>
         </div>
         <div class="setup-card">
           <div class="kicker">TECLADO</div>
@@ -90,6 +106,13 @@
             <button class="input-choice" data-input="arrows" type="button">← ↓ ↑ →</button>
             <button class="input-choice" data-input="wasd" type="button">A S W D</button>
             <button class="input-choice active" data-input="dfjk" type="button">D F J K</button>
+            <button class="input-choice" data-input="custom" type="button">Personalizado</button>
+          </div>
+          <div class="custom-keys hidden" id="setup-custom-keys">
+            <label>Carril 1<input id="custom-key-0" maxlength="1" value="d" autocomplete="off"></label>
+            <label>Carril 2<input id="custom-key-1" maxlength="1" value="f" autocomplete="off"></label>
+            <label>Carril 3<input id="custom-key-2" maxlength="1" value="j" autocomplete="off"></label>
+            <label>Carril 4<input id="custom-key-3" maxlength="1" value="k" autocomplete="off"></label>
           </div>
           <p class="hint" id="setup-input-label">DFJK · configuración clásica</p>
         </div>
@@ -99,7 +122,6 @@
       </div>
       <div class="welcome-actions">
         <button class="primary" id="setup-continue" type="button">Entrar al hub local</button>
-        <button class="secondary" id="setup-exit" type="button">Volver al launcher</button>
       </div>
     </div>
   </section>
@@ -110,7 +132,6 @@
         <div class="hub-mode-list">
           <button class="hub-mode locked" data-hub-mode="historia" type="button"><span class="hub-mode-icon gray"><svg class="icon"><use href="#i-book"></use></svg></span><span><strong>HISTORIA</strong><small>Próximamente</small></span><i>PRONTO</i></button>
           <button class="hub-mode active" data-hub-mode="solo" type="button"><span class="hub-mode-icon cyan"><svg class="icon"><use href="#i-music"></use></svg></span><span><strong>MODO SOLO</strong><small>Partidas individuales</small></span><i>›</i></button>
-          <button class="hub-mode" data-hub-mode="local" type="button"><span class="hub-mode-icon cyan"><svg class="icon"><use href="#i-monitor"></use></svg></span><span><strong>MODO LOCAL</strong><small>Tus niveles guardados</small></span><i>›</i></button>
           <button class="hub-mode" data-hub-mode="multijugador" type="button"><span class="hub-mode-icon pink"><svg class="icon"><use href="#i-radio"></use></svg></span><span><strong>MULTIJUGADOR</strong><small>1 vs 1 local</small></span><i>LOCAL</i></button>
           <button class="hub-mode" data-hub-mode="crear" type="button"><span class="hub-mode-icon green"><svg class="icon"><use href="#i-customize"></use></svg></span><span><strong>CREAR</strong><small>Editor de niveles</small></span><i>›</i></button>
           <button class="hub-mode locked" data-hub-mode="eventos" type="button"><span class="hub-mode-icon orange"><svg class="icon"><use href="#i-trophy"></use></svg></span><span><strong>EVENTOS</strong><small>Próximamente</small></span><i>PRONTO</i></button>
@@ -127,7 +148,6 @@
           <button class="hub-option green" data-hub-panel="redes" type="button"><svg class="icon"><use href="#i-discord"></use></svg><span>REDES</span></button>
           <button class="hub-option orange" data-hub-panel="cambios" type="button"><svg class="icon"><use href="#i-clock"></use></svg><span>CAMBIOS</span></button>
           <button class="hub-option violet" id="hub-settings" type="button"><svg class="icon"><use href="#i-settings"></use></svg><span>CONFIG</span></button>
-          <button class="hub-option purple" data-hub-panel="otros" type="button"><svg class="icon"><use href="#i-sliders"></use></svg><span>OTROS</span></button>
         </div>
       </div>
     </aside>
@@ -183,7 +203,7 @@
         <p class="hub-copy">© 2026 <strong>CISZU NETWORK</strong> Y MUZICMANIA · HECHO POR <strong>CISZUKO ANTONY</strong></p>
         <div class="hub-quickdocks">
           <button id="hub-theme-bottom" type="button"><svg class="icon"><use href="#i-moon"></use></svg><span>AUTO</span></button>
-          <button id="hub-lang-bottom" type="button"><svg class="icon"><use href="#i-globe"></use></svg><span>ES</span></button>
+          <button id="hub-lang-bottom" type="button"><img id="hub-lang-flag" class="hub-lang-flag" src="../flags/es.svg" alt=""><span id="hub-lang-label">ES</span></button>
         </div>
       </div>
     </div>
@@ -194,12 +214,12 @@
       <div class="solo-head">
         <button class="secondary" id="solo-back" type="button">← Hub</button>
         <div>
-          <div class="kicker">MODO LOCAL · 1 JUGADOR</div>
+          <div class="kicker">MODO SOLO · 1 JUGADOR</div>
           <h1>Elige una pista</h1>
         </div>
       </div>
       <div id="menu">
-        <p class="sub">Pistas oficiales de MuzicMania o niveles locales cargados desde un archivo JSON. Los récords son locales y no se envían a ningún servidor.</p>
+        <p class="sub">Pistas oficiales de MuzicMania y tus niveles creados, importados o cargados con internet. Los récords son locales y no se envían a ningún servidor.</p>
         <div class="difficulty" id="difficulty">
           <button class="diff" data-diff="Easy" type="button">Easy</button>
           <button class="diff active" data-diff="Normal" type="button">Normal</button>
@@ -210,9 +230,8 @@
         <div class="start-row">
           <span class="hint" id="control-hint">Controles: D F J K o ← ↓ ↑ → · Esc pausa</span>
           <div class="start-actions">
-            <button class="secondary" id="import-level" type="button">Cargar nivel</button>
-            <button class="secondary" id="import-song" type="button">Cargar canción</button>
-            <button class="secondary" id="export-level" type="button">Guardar nivel</button>
+            <button class="secondary" id="import-level" type="button"><svg class="icon"><use href="#i-download"></use></svg> Cargar nivel</button>
+            <button class="secondary" id="export-level" type="button"><svg class="icon"><use href="#i-external"></use></svg> Guardar nivel</button>
             <button class="primary" id="start-btn" type="button">Jugar</button>
           </div>
         </div>
@@ -231,6 +250,14 @@
         </div>
       </div>
       <p class="sub">Dos jugadores en el mismo equipo. J1 usa las flechas; J2 usa D F J K. Sin salas, sin internet y sin rankings online.</p>
+      <div class="versus-mode-tabs">
+        <button class="vs-mode active" data-vs-mode="1v1" type="button">1 vs 1</button>
+        <button class="vs-mode online" data-vs-online type="button"><svg class="icon"><use href="#i-globe"></use></svg> Online</button>
+      </div>
+      <div class="vs-names">
+        <label>J1<input id="vs-p1-input" maxlength="24" autocomplete="off"></label>
+        <label>J2<input id="vs-p2-input" maxlength="24" autocomplete="off"></label>
+      </div>
       <div class="guest-chip"><span class="guest-avatar">J1</span><strong id="vs-p1-name">Invitado</strong><span class="vs-sep">VS</span><span class="guest-avatar pink">J2</span><strong id="vs-p2-name">Invitado J2</strong></div>
       <div class="difficulty" id="versus-difficulty">
         <button class="vs-diff" data-diff="Easy" type="button">Easy</button>
@@ -276,23 +303,124 @@
   </section>
 
   <section id="view-settings" class="view">
-    <div class="panel-page">
+    <div class="panel-page config-page">
       <div class="page-head">
         <button class="secondary" id="settings-back" type="button">← Hub</button>
-        <div><div class="kicker">CONFIGURACIÓN</div><h1>Modo offline</h1></div>
+        <div><div class="kicker">CONFIGURACIÓN</div><h1>Opciones de MuzicMania</h1></div>
       </div>
-      <div class="settings-card">
-        <div class="settings-row"><span>Almacenamiento</span><strong>Local (este equipo)</strong></div>
-        <div class="settings-row"><span>Niveles locales</span><strong id="stat-levels">0</strong></div>
-        <div class="settings-row"><span>Canciones locales</span><strong id="stat-songs">0</strong></div>
-        <div class="settings-row"><span>Red</span><strong>No requerida</strong></div>
-        <div class="settings-row"><span>Cuenta</span><strong>Invitado local</strong></div>
-      </div>
-      <p class="sub">Los récords y niveles offline son independientes de los online. Si borras los datos locales, no se pueden recuperar.</p>
-      <div class="settings-actions">
-        <button class="secondary" id="settings-controls" type="button">Cambiar controles</button>
-        <button class="secondary" id="clear-records" type="button">Borrar récords locales</button>
-        <button class="secondary" id="clear-local" type="button">Borrar todos los datos locales</button>
+      <div class="config-shell">
+        <nav class="config-tabs" id="config-tabs">
+          <button type="button" class="config-tab active" data-config-tab="general"><svg class="icon"><use href="#i-settings"></use></svg><span>General</span></button>
+          <button type="button" class="config-tab" data-config-tab="audio"><svg class="icon"><use href="#i-music"></use></svg><span>Audio</span></button>
+          <button type="button" class="config-tab" data-config-tab="controls"><svg class="icon"><use href="#i-monitor"></use></svg><span>Controles</span></button>
+          <button type="button" class="config-tab" data-config-tab="visuals"><svg class="icon"><use href="#i-star"></use></svg><span>Visuales</span></button>
+          <button type="button" class="config-tab" data-config-tab="offset"><svg class="icon"><use href="#i-clock"></use></svg><span>Offset</span></button>
+          <button type="button" class="config-tab" data-config-tab="accessibility"><svg class="icon"><use href="#i-user"></use></svg><span>Accesibilidad</span></button>
+          <button type="button" class="config-tab" data-config-tab="debug"><svg class="icon"><use href="#i-about"></use></svg><span>Debug</span></button>
+        </nav>
+        <div class="config-panes">
+          <section class="config-pane active" data-config-pane="general">
+            <h2>General</h2>
+            <p class="sub">Datos de la sesión local y preferencias base.</p>
+            <div class="settings-card">
+              <div class="settings-row"><span>Almacenamiento</span><strong>Local (este equipo)</strong></div>
+              <div class="settings-row"><span>Niveles locales</span><strong id="stat-levels">0</strong></div>
+              <div class="settings-row"><span>Canciones locales</span><strong id="stat-songs">0</strong></div>
+              <div class="settings-row"><span>Red</span><strong>No requerida</strong></div>
+              <div class="settings-row"><span>Cuenta</span><strong>Invitado local</strong></div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-row"><span>Jugador 1</span><input id="settings-player1" maxlength="24" placeholder="Invitado" autocomplete="off"></div>
+              <div class="settings-row"><span>Jugador 2 · 1v1</span><input id="settings-player2" maxlength="24" placeholder="Invitado J2" autocomplete="off"></div>
+              <div class="settings-row"><span>Controles</span><strong id="settings-controls-label">DFJK</strong></div>
+            </div>
+            <div class="settings-line"><span><svg class="icon"><use href="#i-moon"></use></svg> Tema</span><select id="settings-theme" class="settings-select"><option value="light">Claro</option><option value="dark">Oscuro</option></select></div>
+            <div class="settings-line"><span><svg class="icon"><use href="#i-globe"></use></svg> Idioma</span><button id="settings-language-button" class="secondary" type="button"><img id="settings-language-flag" class="hub-lang-flag" src="../flags/es.svg" alt=""><span id="settings-language-label">Español</span></button></div>
+            <div class="settings-actions">
+              <button class="secondary" id="settings-controls" type="button"><svg class="icon"><use href="#i-monitor"></use></svg> Tutorial de controles</button>
+            </div>
+          </section>
+          <section class="config-pane" data-config-pane="audio">
+            <h2>Audio</h2>
+            <p class="sub">Volumen, sonidos y compensación de latencia local.</p>
+            <div class="config-slider"><label>Volumen general <output id="settings-volume-value">80%</output></label><input id="settings-volume" type="range" min="0" max="100" value="80"></div>
+            <div class="config-slider"><label>Volumen de música <output id="settings-music-volume-value">80%</output></label><input id="settings-music-volume" type="range" min="0" max="100" value="80"></div>
+            <div class="settings-line"><span>Sonidos de acierto</span><label class="switch"><input id="settings-hitsound" type="checkbox" checked><span></span></label></div>
+            <div class="settings-line"><span>Silenciar al perder foco</span><label class="switch"><input id="settings-mute-focus" type="checkbox" checked><span></span></label></div>
+          </section>
+          <section class="config-pane" data-config-pane="controls">
+            <h2>Controles</h2>
+            <p class="sub">Los mismos modos de la web, incluido personalizado.</p>
+            <div class="input-choices config-input-choices">
+              <button class="input-choice" data-setting-input="arrows" type="button">← ↓ ↑ →</button>
+              <button class="input-choice" data-setting-input="wasd" type="button">A S W D</button>
+              <button class="input-choice active" data-setting-input="dfjk" type="button">D F J K</button>
+              <button class="input-choice" data-setting-input="custom" type="button">Personalizado</button>
+            </div>
+            <div class="custom-keys hidden" id="settings-custom-keys">
+              <label>Carril 1<input id="settings-key-0" maxlength="1" value="d"></label>
+              <label>Carril 2<input id="settings-key-1" maxlength="1" value="f"></label>
+              <label>Carril 3<input id="settings-key-2" maxlength="1" value="j"></label>
+              <label>Carril 4<input id="settings-key-3" maxlength="1" value="k"></label>
+            </div>
+            <div class="settings-subtitle">Controles J1 · 1 vs 1</div>
+            <div class="custom-keys" id="settings-j1-keys">
+              <label>Carril 1<input id="settings-j1-key-0" maxlength="12" placeholder="←"></label>
+              <label>Carril 2<input id="settings-j1-key-1" maxlength="12" placeholder="↓"></label>
+              <label>Carril 3<input id="settings-j1-key-2" maxlength="12" placeholder="↑"></label>
+              <label>Carril 4<input id="settings-j1-key-3" maxlength="12" placeholder="→"></label>
+            </div>
+            <div class="settings-subtitle">Controles J2 · 1 vs 1</div>
+            <div class="custom-keys" id="settings-j2-keys">
+              <label>Carril 1<input id="settings-j2-key-0" maxlength="12" placeholder="D"></label>
+              <label>Carril 2<input id="settings-j2-key-1" maxlength="12" placeholder="F"></label>
+              <label>Carril 3<input id="settings-j2-key-2" maxlength="12" placeholder="J"></label>
+              <label>Carril 4<input id="settings-j2-key-3" maxlength="12" placeholder="K"></label>
+            </div>
+            <div class="settings-actions"><button class="secondary" id="settings-open-tutorial" type="button">Abrir tutorial de controles</button></div>
+          </section>
+          <section class="config-pane" data-config-pane="visuals">
+            <h2>Visuales</h2>
+            <p class="sub">Ajustes de lectura del chart y efectos.</p>
+            <div class="settings-line"><span>Mostrar zonas de golpe</span><label class="switch"><input id="settings-show-hit-zones" type="checkbox" checked><span></span></label></div>
+            <div class="settings-line"><span>Mostrar EARLY / LATE</span><label class="switch"><input id="settings-show-early-late" type="checkbox" checked><span></span></label></div>
+            <div class="settings-line"><span>Precisión en milisegundos</span><label class="switch"><input id="settings-ms-precision" type="checkbox"><span></span></label></div>
+            <div class="config-slider"><label>Velocidad de scroll <output id="settings-scroll-value">480</output></label><input id="settings-scroll-speed" type="range" min="240" max="900" step="10" value="480"></div>
+            <div class="settings-line"><span>Colores para daltonismo</span><select id="settings-colorblind" class="settings-select"><option value="none">Normal</option><option value="protanopia">Protanopia</option><option value="deuteranopia">Deuteranopia</option><option value="tritanopia">Tritanopia</option></select></div>
+          </section>
+          <section class="config-pane" data-config-pane="offset">
+            <h2>Offset</h2>
+            <p class="sub">Compensa el retraso de audio/vídeo del equipo.</p>
+            <div class="config-slider"><label>Offset de audio <output id="settings-offset-value">0 ms</output></label><input id="settings-audio-offset" type="range" min="-300" max="300" step="1" value="0"></div>
+            <div class="settings-actions">
+              <button class="secondary" id="settings-offset-reset" type="button">Restablecer a 0</button>
+            </div>
+          </section>
+          <section class="config-pane" data-config-pane="accessibility">
+            <h2>Accesibilidad</h2>
+            <p class="sub">Opciones para reducir movimiento y mejorar la lectura.</p>
+            <div class="settings-line"><span>Reducir movimiento</span><label class="switch"><input id="settings-reduce-motion" type="checkbox"><span></span></label></div>
+            <div class="settings-line"><span>Texto grande</span><label class="switch"><input id="settings-large-text" type="checkbox"><span></span></label></div>
+            <div class="settings-line"><span>Alto contraste de carriles</span><label class="switch"><input id="settings-high-contrast" type="checkbox"><span></span></label></div>
+          </section>
+          <section class="config-pane" data-config-pane="debug">
+            <h2>Debug</h2>
+            <p class="sub">Información local del motor. No requiere internet.</p>
+            <div class="debug-grid" id="settings-debug-info">
+              <div><small>MOTOR</small><strong>Canvas 2D local</strong></div>
+              <div><small>FPS</small><strong id="debug-fps">—</strong></div>
+              <div><small>NOTAS</small><strong id="debug-notes">0</strong></div>
+              <div><small>CHART</small><strong id="debug-chart">—</strong></div>
+              <div><small>ALMACENAMIENTO</small><strong id="debug-storage">—</strong></div>
+              <div><small>VERSIÓN</small><strong>2.5.1</strong></div>
+            </div>
+            <div class="settings-actions">
+              <button class="secondary" id="settings-export-data" type="button"><svg class="icon"><use href="#i-download"></use></svg> Exportar datos locales</button>
+              <button class="secondary" id="clear-records" type="button">Borrar récords locales</button>
+              <button class="secondary" id="clear-local" type="button">Borrar todos los datos locales</button>
+            </div>
+          </section>
+        </div>
       </div>
     </div>
   </section>
@@ -301,31 +429,57 @@
     <div class="panel-page editor-page">
       <div class="page-head">
         <button class="secondary" id="editor-back" type="button">← Hub</button>
-        <div><div class="kicker">EDITOR LOCAL · FASE 2</div><h1>Crea un nivel</h1></div>
+        <div><div class="kicker">EDITOR LOCAL · MUZICMANIA</div><h1 id="editor-page-title">Crea un nivel</h1></div>
       </div>
-      <p class="sub">Elige una pista oficial, define el BPM y pulsa las celdas para colocar notas. Todo se guarda únicamente en este equipo.</p>
-      <div class="editor-form">
-        <label>Título<input id="editor-title" maxlength="80" placeholder="Mi nivel"></label>
-        <label>Artista<input id="editor-artist" maxlength="80" placeholder="Invitado"></label>
-        <label>Pista<select id="editor-track"></select></label>
-        <label>Dificultad<select id="editor-difficulty"><option>Easy</option><option>Normal</option><option>Hard</option><option>Expert</option></select></label>
-        <label>BPM<input id="editor-bpm" type="number" min="40" max="320" value="120"></label>
-        <label>Editar existente<select id="editor-existing"><option value="">Nuevo nivel</option></select></label>
+      <div class="editor-tabs" id="editor-tabs">
+        <button type="button" class="editor-tab active" data-editor-tab="create"><svg class="icon"><use href="#i-customize"></use></svg> Crear</button>
+        <button type="button" class="editor-tab" data-editor-tab="edit"><svg class="icon"><use href="#i-monitor"></use></svg> Editar</button>
+        <button type="button" class="editor-tab" data-editor-tab="info"><svg class="icon"><use href="#i-about"></use></svg> Información</button>
+        <button type="button" class="secondary" id="editor-new"><svg class="icon"><use href="#i-star"></use></svg> Nuevo nivel</button>
       </div>
-      <div class="editor-toolbar">
-        <div class="note-tools" id="editor-note-tools">
-          <button class="input-choice active" data-note="tap" type="button">TAP</button>
-          <button class="input-choice" data-note="hold" type="button">HOLD</button>
-          <button class="input-choice" data-note="mine" type="button">MINE</button>
+      <div id="editor-body">
+        <p class="sub">Elige una pista oficial, define el BPM y pulsa las celdas para colocar notas. Las flechas muestran el carril; el color indica la dirección.</p>
+        <div class="editor-form">
+          <label><span><svg class="icon"><use href="#i-music"></use></svg> Título</span><input id="editor-title" maxlength="80" placeholder="Mi nivel"></label>
+          <label><span><svg class="icon"><use href="#i-user"></use></svg> Artista</span><input id="editor-artist" maxlength="80" placeholder="Invitado"></label>
+          <label><span><svg class="icon"><use href="#i-monitor"></use></svg> Pista</span><select id="editor-track"></select></label>
+          <label><span><svg class="icon"><use href="#i-star"></use></svg> Dificultad</span><select id="editor-difficulty"><option>Easy</option><option>Normal</option><option>Hard</option><option>Expert</option></select></label>
+          <label><span><svg class="icon"><use href="#i-clock"></use></svg> BPM</span><input id="editor-bpm" type="number" min="40" max="320" value="120"></label>
+          <label><span><svg class="icon"><use href="#i-book"></use></svg> Editar existente</span><select id="editor-existing"><option value="">Nuevo nivel</option></select></label>
         </div>
-        <button class="secondary" id="editor-clear" type="button">Limpiar</button>
-        <button class="secondary" id="editor-import" type="button">Cargar JSON</button>
-        <button class="secondary" id="editor-export" type="button">Exportar JSON</button>
-        <button class="secondary" id="editor-save" type="button">Guardar</button>
-        <button class="primary" id="editor-play" type="button">Guardar y jugar</button>
+        <div class="editor-toolbar">
+          <div class="note-tools" id="editor-note-tools">
+            <button class="input-choice active" data-note="tap" type="button"><svg class="icon"><use href="#i-arrow"></use></svg> TAP</button>
+            <button class="input-choice" data-note="hold" type="button"><svg class="icon"><use href="#i-arrow"></use></svg> HOLD</button>
+            <button class="input-choice" data-note="mine" type="button"><svg class="icon"><use href="#i-about"></use></svg> MINE</button>
+          </div>
+          <button class="secondary" id="editor-clear" type="button"><svg class="icon"><use href="#i-delete"></use></svg> Limpiar</button>
+          <button class="secondary" id="editor-import" type="button"><svg class="icon"><use href="#i-download"></use></svg> Cargar JSON</button>
+          <button class="secondary" id="editor-song" type="button"><svg class="icon"><use href="#i-music"></use></svg> Cargar canción</button>
+          <button class="secondary" id="editor-export" type="button"><svg class="icon"><use href="#i-external"></use></svg> Exportar JSON</button>
+          <button class="secondary" id="editor-save" type="button"><svg class="icon"><use href="#i-check"></use></svg> Guardar</button>
+          <button class="primary" id="editor-play" type="button"><svg class="icon"><use href="#i-play"></use></svg> Guardar y jugar</button>
+        </div>
+        <div class="editor-scroll"><div id="editor-grid"></div></div>
+        <p class="hint" id="editor-status"></p>
       </div>
-      <div class="editor-scroll"><div id="editor-grid"></div></div>
-      <p class="hint" id="editor-status"></p>
+      <div class="editor-info hidden" id="editor-info">
+        <div class="editor-info-grid">
+          <div><small>TÍTULO</small><strong id="editor-info-title">—</strong></div>
+          <div><small>ARTISTA</small><strong id="editor-info-artist">—</strong></div>
+          <div><small>PISTA</small><strong id="editor-info-track">—</strong></div>
+          <div><small>DIFICULTAD</small><strong id="editor-info-difficulty">—</strong></div>
+          <div><small>BPM</small><strong id="editor-info-bpm">—</strong></div>
+          <div><small>NOTAS</small><strong id="editor-info-notes">0</strong></div>
+          <div><small>DURACIÓN</small><strong id="editor-info-duration">—</strong></div>
+          <div><small>ESTADO</small><strong id="editor-info-status">Nuevo</strong></div>
+        </div>
+        <div class="editor-info-actions">
+          <button class="secondary" id="editor-info-edit" type="button"><svg class="icon"><use href="#i-customize"></use></svg> Editar información</button>
+          <button class="secondary" id="editor-info-export" type="button"><svg class="icon"><use href="#i-download"></use></svg> Exportar</button>
+        </div>
+        <p class="sub">La información se guarda junto al nivel. Los cambios de título, artista, BPM o dificultad se hacen en la pestaña Editar.</p>
+      </div>
     </div>
   </section>
 </main>

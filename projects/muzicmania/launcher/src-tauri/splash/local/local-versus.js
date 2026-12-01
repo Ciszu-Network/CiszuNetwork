@@ -50,7 +50,14 @@
       button.style.setProperty('--accent', track.color || '#0f9eff');
       var cover = document.createElement('span');
       cover.className = 'cover';
-      cover.textContent = '♪';
+      if (track.cover) {
+        var image = document.createElement('img');
+        image.src = track.cover;
+        image.alt = '';
+        cover.appendChild(image);
+      } else {
+        cover.textContent = '♪';
+      }
       var copy = document.createElement('span');
       var name = document.createElement('span');
       name.className = 'tname';
@@ -300,8 +307,48 @@
     }
   }
 
+  function applyNames() {
+    var names = shell && shell.getPlayerNames ? shell.getPlayerNames() : null;
+    if (!names) return;
+    if ($('vs-p1-name')) $('vs-p1-name').textContent = names.p1;
+    if ($('vs-p2-name')) $('vs-p2-name').textContent = names.p2;
+    if ($('vs-p1-input')) $('vs-p1-input').value = names.p1;
+    if ($('vs-p2-input')) $('vs-p2-input').value = names.p2;
+  }
+
   function bind() {
     if (!shell) return;
+    applyNames();
+    $('vs-p1-input')?.addEventListener('change', function (event) {
+      var names = shell.getPlayerNames();
+      shell.setPlayerNames(event.target.value, names.p2);
+      applyNames();
+    });
+    $('vs-p2-input')?.addEventListener('change', function (event) {
+      var names = shell.getPlayerNames();
+      shell.setPlayerNames(names.p1, event.target.value);
+      applyNames();
+    });
+    document.querySelectorAll('.vs-mode').forEach(function (button) {
+      button.addEventListener('click', function () {
+        var mode = button.getAttribute('data-vs-mode');
+        if (mode && mode !== '1v1') {
+          $('versus-status').textContent = mode === 'duos' ? 'Duos estará disponible próximamente.' : 'Tríos estará disponible próximamente.';
+          return;
+        }
+        if (button.hasAttribute('data-vs-online')) {
+          try {
+            if (window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke) {
+              window.__TAURI_INTERNALS__.invoke('launcher_ready');
+              return;
+            }
+          } catch (e) {}
+          window.open('https://muzicmania.vercel.app/play', '_blank');
+          return;
+        }
+        document.querySelectorAll('.vs-mode').forEach(function (item) { item.classList.toggle('active', item === button); });
+      });
+    });
     var hub = $('hub-multi');
     if (hub) hub.addEventListener('click', function () { shell.showView('versus'); renderLobby(); });
     $('versus-back').addEventListener('click', function () { shell.showView('hub'); });
@@ -322,15 +369,16 @@
     window.addEventListener('resize', function () { if (running) resizeCanvas(); });
     document.addEventListener('keydown', function (event) {
       if (!running) return;
+      var tag = String((event.target && event.target.tagName) || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || (event.target && event.target.isContentEditable)) return;
       var key = event.key.toLowerCase();
+      var controls = shell.getControls ? shell.getControls() : { j1: ['arrowleft', 'arrowdown', 'arrowup', 'arrowright'], j2: ['d', 'f', 'j', 'k'] };
+      var j1Lane = controls.j1.map(function (value) { return String(value).toLowerCase(); }).indexOf(key);
+      var j2Lane = controls.j2.map(function (value) { return String(value).toLowerCase(); }).indexOf(key);
       var lane = null;
       var player = 1;
-      if (key.indexOf('arrow') === 0) {
-        lane = { arrowleft: 0, arrowdown: 1, arrowup: 2, arrowright: 3 }[key];
-      } else {
-        lane = { d: 0, f: 1, j: 2, k: 3 }[key];
-        player = 2;
-      }
+      if (j1Lane >= 0) lane = j1Lane;
+      else if (j2Lane >= 0) { lane = j2Lane; player = 2; }
       if (lane !== undefined && lane !== null) {
         event.preventDefault();
         press(player, lane);

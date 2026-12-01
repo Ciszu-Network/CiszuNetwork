@@ -12,6 +12,119 @@
   var MAX_NOTES = 10000;
   var MAX_AUDIO_BYTES = 50 * 1024 * 1024;
 
+  var LOCAL_LANGUAGES = [
+    { code: '1034', label: 'Español', short: 'ES', flag: 'es.svg' },
+    { code: '1033', label: 'English', short: 'EN', flag: 'gb.svg' },
+    { code: '1046', label: 'Português', short: 'PT', flag: 'br.svg' },
+    { code: '1036', label: 'Français', short: 'FR', flag: 'fr.svg' },
+    { code: '1031', label: 'Deutsch', short: 'DE', flag: 'de.svg' },
+    { code: '1040', label: 'Italiano', short: 'IT', flag: 'it.svg' },
+    { code: '1041', label: '日本語', short: 'JP', flag: 'jp.svg' },
+    { code: '1050', label: '한국어', short: 'KR', flag: 'kr.svg' },
+    { code: '2052', label: '简体中文', short: 'ZH', flag: 'cn.svg' },
+    { code: '1028', label: '繁體中文', short: 'TW', flag: 'tw.svg' },
+    { code: '1051', label: 'Русский', short: 'RU', flag: 'ru.svg' },
+    { code: '1043', label: 'Nederlands', short: 'NL', flag: 'nl.svg' },
+    { code: '1045', label: 'Polski', short: 'PL', flag: 'pl.svg' },
+    { code: '1025', label: 'العربية', short: 'AR', flag: 'sa.svg' },
+    { code: '1055', label: 'Türkçe', short: 'TR', flag: 'tr.svg' },
+    { code: '1029', label: 'Čeština', short: 'CZ', flag: 'cz.svg' },
+    { code: '1038', label: 'Magyar', short: 'HU', flag: 'hu.svg' },
+    { code: '1053', label: 'Svenska', short: 'SE', flag: 'se.svg' }
+  ];
+  var LOCAL_TEXTS = {
+    es: {
+      modes: { historia: 'HISTORIA', solo: 'MODO SOLO', multijugador: 'MULTIJUGADOR', crear: 'CREAR', eventos: 'EVENTOS', tienda: 'TIENDA' },
+      options: { inventario: 'INVENTARIO', ayuda: 'AYUDA', info: 'INFO', creditos: 'CRÉDITOS', leaderboard: 'LEADERBOARD', forum: 'FORUM', redes: 'REDES', cambios: 'CAMBIOS', config: 'CONFIG' },
+      tabs: { general: 'General', audio: 'Audio', controls: 'Controles', visuals: 'Visuales', offset: 'Offset', accessibility: 'Accesibilidad', debug: 'Debug' },
+      prompt: 'SELECCIONA UN MODO', guest: 'SESIÓN LOCAL · SIN CUENTA ONLINE', profile: 'LOCAL', config: 'Opciones de MuzicMania'
+    },
+    en: {
+      modes: { historia: 'STORY', solo: 'SOLO MODE', multijugador: 'MULTIPLAYER', crear: 'CREATE', eventos: 'EVENTS', tienda: 'STORE' },
+      options: { inventario: 'INVENTORY', ayuda: 'HELP', info: 'INFO', creditos: 'CREDITS', leaderboard: 'LEADERBOARD', forum: 'FORUM', redes: 'SOCIAL', cambios: 'CHANGELOG', config: 'CONFIG' },
+      tabs: { general: 'General', audio: 'Audio', controls: 'Controls', visuals: 'Visuals', offset: 'Offset', accessibility: 'Accessibility', debug: 'Debug' },
+      prompt: 'SELECT A MODE', guest: 'LOCAL SESSION · NO ONLINE ACCOUNT', profile: 'LOCAL', config: 'MuzicMania options'
+    }
+  };
+
+  function localLanguage(code) {
+    return LOCAL_LANGUAGES.filter(function (item) { return item.code === String(code); })[0] || LOCAL_LANGUAGES[0];
+  }
+
+  function applyLocalLanguage(code) {
+    var language = localLanguage(code);
+    var texts = LOCAL_TEXTS[language.code === '1034' ? 'es' : 'en'];
+    document.documentElement.lang = language.code === '1034' ? 'es' : 'en';
+    document.querySelectorAll('.hub-mode').forEach(function (button) {
+      var key = button.getAttribute('data-hub-mode');
+      var label = button.querySelector('strong');
+      if (label && texts.modes[key]) label.textContent = texts.modes[key];
+    });
+    document.querySelectorAll('[data-hub-panel]').forEach(function (button) {
+      var key = button.getAttribute('data-hub-panel');
+      var label = button.querySelector('span');
+      if (label && texts.options[key]) label.textContent = texts.options[key];
+    });
+    var configLabel = document.querySelector('#hub-settings span');
+    if (configLabel) configLabel.textContent = texts.options.config;
+    document.querySelectorAll('[data-config-tab]').forEach(function (button) {
+      var key = button.getAttribute('data-config-tab');
+      var label = button.querySelector('span');
+      if (label && texts.tabs[key]) label.textContent = texts.tabs[key];
+    });
+    var prompt = $('hub-prompt');
+    if (prompt) prompt.textContent = texts.prompt;
+    var guest = $('hub-guest-note');
+    if (guest) guest.textContent = texts.guest;
+    var tag = document.querySelector('.hub-profile-tag');
+    if (tag) tag.textContent = texts.profile;
+    var pageTitle = document.querySelector('#view-settings .page-head h1');
+    if (pageTitle) pageTitle.textContent = texts.config;
+    var flag = $('hub-lang-flag');
+    if (flag) flag.src = '../flags/' + language.flag;
+    var short = $('hub-lang-label');
+    if (short) short.textContent = language.short;
+    var settingsFlag = $('settings-language-flag');
+    if (settingsFlag) settingsFlag.src = '../flags/' + language.flag;
+    var settingsLabel = $('settings-language-label');
+    if (settingsLabel) settingsLabel.textContent = language.label;
+  }
+
+  function setLocalLanguage(code) {
+    store.settings = store.settings || {};
+    store.settings.language = String(code);
+    saveStore();
+    applyLocalLanguage(code);
+  }
+
+  function openLanguageModal() {
+    var modal = $('local-modal');
+    var body = $('local-modal-body');
+    if (!modal || !body) return;
+    var current = (store.settings && store.settings.language) || '1034';
+    body.innerHTML = '<div class="kicker">IDIOMA</div><h2>Elige tu idioma</h2><p>La lista usa las banderas oficiales. El shell local aplica español o inglés; el resto usa inglés como respaldo.</p>';
+    var grid = document.createElement('div');
+    grid.className = 'language-grid';
+    LOCAL_LANGUAGES.forEach(function (language) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'language-option' + (language.code === current ? ' active' : '');
+      var flag = document.createElement('img');
+      flag.src = '../flags/' + language.flag;
+      flag.alt = '';
+      var label = document.createElement('span');
+      label.textContent = language.label;
+      button.append(flag, label);
+      button.addEventListener('click', function () {
+        setLocalLanguage(language.code);
+        closeLocalModal();
+      });
+      grid.appendChild(button);
+    });
+    body.appendChild(grid);
+    modal.classList.remove('hidden');
+  }
+
   var store = { levels: [], settings: {}, createdAt: Date.now() };
   var statusTimer = null;
 
@@ -208,14 +321,30 @@
     if ($('hub-stat-levels')) $('hub-stat-levels').textContent = String(store.levels.length);
     if ($('hub-stat-songs')) $('hub-stat-songs').textContent = String(songs);
     if ($('hub-stat-official')) $('hub-stat-official').textContent = String(typeof OFFICIAL_TRACKS !== 'undefined' ? OFFICIAL_TRACKS.length : 0);
+    if ($('debug-storage')) $('debug-storage').textContent = (((localStorage.getItem(STORE_KEY) || '').length) / 1024).toFixed(1) + ' KB';
+    if ($('debug-chart')) $('debug-chart').textContent = selectedTrack ? selectedTrack.id : '—';
+    if ($('debug-notes')) $('debug-notes').textContent = String((store.levels || []).reduce(function (sum, level) { return sum + ((level.chart && level.chart.notes) ? level.chart.notes.length : 0); }, 0));
   }
 
-  var identity = { name: 'Invitado', guest: true, avatar: '' };
+  var identity = { name: 'Invitado', p2: 'Invitado J2', guest: true, avatar: '' };
   var hubNoticeTimer = null;
   var easter = {
     clicks: Number(localStorage.getItem('muzic_local_logo_clicks') || 0) || 0,
     cat: localStorage.getItem('muzic_local_cat_mode') === '1'
   };
+
+  function safeHttpsUrl(value, requireImage) {
+    if (typeof value !== 'string' || value.length > 2048) return '';
+    try {
+      var url = new URL(value, location.origin);
+      if (url.protocol !== 'https:') return '';
+      if (url.username || url.password) return '';
+      if (requireImage && !/\.(png|jpe?g|webp|gif|avif)$/i.test(url.pathname)) return '';
+      return url.href;
+    } catch (e) {
+      return '';
+    }
+  }
 
   function readIdentity() {
     var params = new URLSearchParams(location.search);
@@ -235,11 +364,20 @@
     }
     var display = params.get('name');
     if (display) {
-      identity.guest = false;
-      identity.name = display.slice(0, 48);
+      display = String(display).replace(/[<>"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 48);
+      if (display) {
+        identity.guest = false;
+        identity.name = display;
+      }
     }
     var avatar = params.get('avatar');
-    if (avatar && /^https:\/\//.test(avatar)) identity.avatar = avatar;
+    if (avatar) identity.avatar = safeHttpsUrl(avatar, true);
+    if (!display && store.settings && store.settings.player1) {
+      identity.name = String(store.settings.player1).slice(0, 24);
+    }
+    identity.p2 = (store.settings && store.settings.player2)
+      ? String(store.settings.player2).slice(0, 24)
+      : (identity.name + ' J2');
   }
 
   function applyIdentity() {
@@ -255,15 +393,25 @@
     var p1 = $('vs-p1-name');
     if (p1) p1.textContent = name;
     var p2 = $('vs-p2-name');
-    if (p2) p2.textContent = name + ' · J2';
+    if (p2) p2.textContent = identity.p2 || (name + ' J2');
+    var setup1 = $('setup-player1');
+    if (setup1) setup1.value = identity.name === 'Invitado' ? '' : identity.name;
+    var setup2 = $('setup-player2');
+    if (setup2) setup2.value = identity.p2 && identity.p2 !== (name + ' J2') ? identity.p2 : '';
+    var settings1 = $('settings-player1');
+    if (settings1) settings1.value = identity.name === 'Invitado' ? '' : identity.name;
+    var settings2 = $('settings-player2');
+    if (settings2) settings2.value = identity.p2 && identity.p2 !== (name + ' J2') ? identity.p2 : '';
     ['hub-avatar', 'setup-guest-avatar', 'welcome-guest-avatar'].forEach(function (id) {
       var el = $(id);
       if (!el) return;
-      if (identity.avatar) {
-        el.innerHTML = '';
+      var avatarUrl = safeHttpsUrl(identity.avatar, true);
+      if (avatarUrl) {
+        el.replaceChildren();
         var image = document.createElement('img');
-        image.src = identity.avatar;
+        image.setAttribute('src', avatarUrl);
         image.alt = '';
+        image.referrerPolicy = 'no-referrer';
         el.appendChild(image);
       } else {
         el.textContent = name.trim().charAt(0).toUpperCase() || 'G';
@@ -282,20 +430,22 @@
   }
 
   function openExternalUrl(url) {
-    if (!url) return;
+    var safe = safeHttpsUrl(url, false);
+    if (!safe) return;
     try {
       if (window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke) {
-        window.__TAURI_INTERNALS__.invoke('open_url', { url: url });
+        window.__TAURI_INTERNALS__.invoke('open_url', { url: safe });
         return;
       }
     } catch (e) {}
-    window.open(url, '_blank', 'noopener');
+    window.open(safe, '_blank', 'noopener,noreferrer');
   }
 
   function setLocalTheme(theme) {
     var next = theme === 'dark' ? 'dark' : 'light';
     document.documentElement.dataset.theme = next;
     try { localStorage.setItem('muzic_launcher_theme', next); } catch (e) {}
+    if (typeof applyLocalSettings === 'function') applyLocalSettings();
   }
 
   function panelHtml(panel) {
@@ -360,16 +510,16 @@
         + '<button class="secondary" data-panel-action="inventory" type="button">Abrir inventario</button></div>';
     }
     if (panel === 'perfil') {
-      return '<div class="kicker">PERFIL LOCAL</div><h2>' + identity.name + '</h2>'
-        + '<p>' + (identity.guest ? 'Invitado local con numeración persistente.' : 'Sesión de cuenta en este equipo.') + '</p>'
-        + '<p><code>' + (identity.guest ? '@' + identity.name.toLowerCase() : '@' + identity.name.toLowerCase()) + '</code></p>'
+      return '<div class="kicker">PERFIL LOCAL</div><h2 data-bind="identity-name"></h2>'
+        + '<p data-bind="identity-kind"></p>'
+        + '<p><code data-bind="identity-id"></code></p>'
         + '<div class="modal-actions"><button class="secondary" data-panel-action="settings" type="button">Configuración</button>'
-        + '<button class="secondary" data-panel-action="launcher" type="button">Volver al launcher</button></div>';
+        + '<button class="secondary" data-panel-action="reconnect" type="button">Intentar reconectar</button></div>';
     }
     if (panel === 'idioma') {
       return '<div class="kicker">IDIOMA</div><h2>Idioma del shell local</h2>'
         + '<p>El shell local hereda el idioma configurado en las Opciones del launcher. Cambia el idioma allí y vuelve a abrir el modo local.</p>'
-        + '<div class="modal-actions"><button class="secondary" data-panel-action="launcher" type="button">Abrir Opciones del launcher</button></div>';
+        + '<div class="modal-actions"><button class="secondary" data-panel-action="reconnect" type="button">Intentar reconectar</button></div>';
     }
     return '<h2>—</h2>';
   }
@@ -378,11 +528,19 @@
     $('local-modal')?.classList.add('hidden');
   }
 
+  var PANEL_KEYS = ['ayuda', 'info', 'creditos', 'redes', 'cambios', 'leaderboard', 'forum', 'otros', 'perfil', 'idioma'];
+
   function openLocalModal(panel) {
     var modal = $('local-modal');
     var body = $('local-modal-body');
     if (!modal || !body) return;
+    if (PANEL_KEYS.indexOf(panel) < 0) return;
     body.innerHTML = panelHtml(panel);
+    body.querySelectorAll('[data-bind="identity-name"]').forEach(function (el) { el.textContent = identity.name; });
+    body.querySelectorAll('[data-bind="identity-kind"]').forEach(function (el) {
+      el.textContent = identity.guest ? 'Invitado local con numeración persistente.' : 'Sesión de cuenta en este equipo.';
+    });
+    body.querySelectorAll('[data-bind="identity-id"]').forEach(function (el) { el.textContent = '@' + identity.name.toLowerCase(); });
     modal.classList.remove('hidden');
     body.querySelectorAll('[data-external]').forEach(function (button) {
       button.addEventListener('click', function () { openExternalUrl(button.getAttribute('data-external')); });
@@ -399,13 +557,99 @@
         var action = button.getAttribute('data-panel-action');
         if (action === 'settings') showView('settings');
         if (action === 'inventory') showView('inventory');
-        if (action === 'launcher') leaveToLauncher();
+        if (action === 'reconnect') reconnectFromLocal();
       });
+    });
+  }
+
+  function changelogIcon(type) {
+    if (type === 'sec') return 'i-lock';
+    if (type === 'bugfix' || type === 'fix' || type === 'hotfix') return 'i-about';
+    if (type === 'ui' || type === 'ux' || type === 'style') return 'i-monitor';
+    if (type === 'perf' || type === 'build') return 'i-refresh';
+    return 'i-star';
+  }
+
+  async function openChangelogModal() {
+    var modal = $('local-modal');
+    var body = $('local-modal-body');
+    if (!modal || !body) return;
+    modal.classList.remove('hidden');
+    body.innerHTML = '<div class="kicker">CAMBIOS</div><h2>Últimas novedades</h2><p>Cargando el changelog oficial…</p>';
+    var items = [];
+    try {
+      var data = await window.__TAURI_INTERNALS__.invoke('launcher_changelog', { limit: 12 });
+      items = Array.isArray(data && data.items) ? data.items : [];
+    } catch (e) {}
+    body.innerHTML = '';
+    var kicker = document.createElement('div');
+    kicker.className = 'kicker';
+    kicker.textContent = 'CAMBIOS';
+    var title = document.createElement('h2');
+    title.textContent = 'Últimas novedades';
+    body.append(kicker, title);
+    if (!items.length) {
+      var empty = document.createElement('p');
+      empty.textContent = 'No se pudo cargar el changelog ahora mismo. Puedes abrir el historial completo en la web.';
+      var link = document.createElement('button');
+      link.type = 'button';
+      link.className = 'modal-link';
+      link.textContent = 'Abrir changelog completo en la web';
+      link.addEventListener('click', function () { openExternalUrl('https://muzicmania.vercel.app/changelog'); });
+      body.append(empty, link);
+      return;
+    }
+    items.forEach(function (item) {
+      var article = document.createElement('article');
+      article.className = 'changelog-entry';
+      var head = document.createElement('div');
+      head.className = 'changelog-entry-head';
+      var icon = document.createElement('span');
+      icon.className = 'changelog-entry-icon';
+      var type = item.types && item.types.length ? item.types[0] : 'add';
+      icon.innerHTML = '<svg class="icon"><use href="#' + changelogIcon(type) + '"></use></svg>';
+      var copy = document.createElement('div');
+      var version = document.createElement('small');
+      version.textContent = (item.version || '') + ' · ' + (item.date || '');
+      var name = document.createElement('strong');
+      name.textContent = item.title || 'Actualización';
+      copy.append(version, name);
+      head.append(icon, copy);
+      var description = document.createElement('p');
+      description.textContent = item.description || '';
+      var tags = document.createElement('div');
+      tags.className = 'changelog-entry-tags';
+      (item.types || []).forEach(function (tag) {
+        var chip = document.createElement('span');
+        chip.textContent = String(tag).toUpperCase();
+        tags.appendChild(chip);
+      });
+      article.append(head, description, tags);
+      if (Array.isArray(item.details) && item.details.length) {
+        var list = document.createElement('ul');
+        item.details.slice(0, 4).forEach(function (detail) {
+          var li = document.createElement('li');
+          li.textContent = detail.text || '';
+          list.appendChild(li);
+        });
+        article.appendChild(list);
+      }
+      if (item.href) {
+        var open = document.createElement('button');
+        open.type = 'button';
+        open.className = 'modal-link';
+        open.textContent = 'Ver entrada completa';
+        open.addEventListener('click', function () { openExternalUrl('https://muzicmania.vercel.app' + item.href); });
+        article.appendChild(open);
+      }
+      body.appendChild(article);
     });
   }
 
   function openHubPanel(panel) {
     if (panel === 'inventario') { showView('inventory'); return; }
+    if (panel === 'cambios') { openChangelogModal(); return; }
+    if (panel === 'idioma') { openLanguageModal(); return; }
     if (panel === 'historia') { hubNotice('Historia estará disponible próximamente.'); return; }
     if (panel === 'eventos') { hubNotice('Los eventos requieren conexión y estarán disponibles próximamente.'); return; }
     if (panel === 'tienda') { hubNotice('La tienda requiere conexión. En local no hay compras.'); return; }
@@ -645,21 +889,24 @@
       var duration = await readAudioDuration(url);
       URL.revokeObjectURL(url);
       if (!duration) duration = 180;
-      store.levels.push({
-        id: uid(),
-        title: file.name.replace(/\.[^.]+$/, '').slice(0, 80) || 'Canción local',
-        artist: 'Local',
-        trackId: null,
-        audioId: audioId,
-        difficulty: selectedDifficulty,
-        bpm: 120,
-        duration: Math.max(5, Math.min(900, duration)),
-        chart: null,
-        createdAt: Date.now()
-      });
-      if (!saveStore()) { store.levels.pop(); return; }
-      await rebuildTracks();
-      setStatus('Canción local cargada. Se guardó en este equipo.');
+      editor.audioId = audioId;
+      editor.songDuration = Math.max(5, Math.min(900, duration));
+      var el = editorElements();
+      if (el.title && (!el.title.value || el.title.value === 'Mi nivel')) {
+        el.title.value = file.name.replace(/\.[^.]+$/, '').slice(0, 80) || 'Canción local';
+      }
+      if (editor.editingId) {
+        var level = store.levels.filter(function (item) { return item.id === editor.editingId; })[0];
+        if (level) {
+          level.audioId = audioId;
+          level.duration = editor.songDuration;
+          if (!level.title || level.title === 'Mi nivel') level.title = el.title.value;
+          saveStore();
+          await rebuildTracks();
+        }
+      }
+      renderEditorInfo();
+      setStatus('Canción cargada en el editor. Guarda el nivel para conservarla.');
     } catch (error) {
       setStatus('No se pudo cargar la canción: ' + (error && error.message ? error.message : error), true);
     } finally {
@@ -685,8 +932,13 @@
     if (target) target.classList.add('active');
     if (name === 'solo') {
       $('menu').style.display = 'flex';
-      renderTracks();
-      updateStats();
+      if (['Easy', 'Normal', 'Hard', 'Expert'].indexOf(selectedDifficulty) === -1) selectedDifficulty = 'Normal';
+      if (!TRACKS.length) {
+        rebuildTracks().then(function () { renderTracks(); updateStats(); });
+      } else {
+        renderTracks();
+        updateStats();
+      }
     }
     if (name === 'hub') {
       setHubPreview(null, null);
@@ -701,6 +953,30 @@
     showView('hub');
   }
 
+  function reconnectFromLocal() {
+    var api = 'https://muzicmania.vercel.app';
+    try {
+      var internals = window.__TAURI_INTERNALS__;
+      if (internals && internals.invoke) {
+        internals.invoke('server_status', { url: api }).then(function (code) {
+          var status = Number(code) || 0;
+          if (status >= 200 && status < 400) {
+            internals.invoke('launcher_ready').catch(function (error) { setStatus(String(error), true); });
+          } else {
+            hubNotice('El servicio online no está disponible ahora mismo (' + status + '). Sigue en modo local.');
+            setStatus('Sin conexión con el servicio online.', true);
+          }
+        }).catch(function () {
+          hubNotice('No se pudo comprobar la conexión. Sigue en modo local.');
+          setStatus('No se pudo comprobar la conexión.', true);
+        });
+        return;
+      }
+    } catch (e) {}
+    hubNotice('Abriendo el servicio online en el navegador...');
+    window.open(api + '/play', '_blank');
+  }
+
   function leaveToLauncher() {
     try {
       if (window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke) {
@@ -711,7 +987,7 @@
     window.location.href = '../index.html?offline=1';
   }
 
-  var editor = { notes: [], trackId: '', type: 'tap', editingId: null };
+  var editor = { notes: [], trackId: '', type: 'tap', editingId: null, audioId: null, songDuration: 0 };
   var fileTarget = 'solo';
 
   function editorElements() {
@@ -786,14 +1062,14 @@
       for (let lane = 0; lane < 4; lane += 1) {
         var cell = document.createElement('button');
         cell.type = 'button';
-        cell.className = 'editor-cell';
+        cell.className = 'editor-cell lane-' + lane;
         cell.dataset.step = String(step);
         cell.dataset.lane = String(lane);
+        cell.innerHTML = '<svg class="editor-arrow" viewBox="0 0 24 24"><use href="#i-arrow"></use></svg>';
         var note = noteMap.get(step + ':' + lane);
         if (note) {
           cell.classList.add('active');
           if (note.type && note.type !== 'tap') cell.classList.add(note.type);
-          cell.textContent = note.type === 'hold' ? 'H' : note.type === 'mine' ? 'M' : '·';
         }
         cell.addEventListener('click', function () { toggleEditorNote(step, lane); });
         row.appendChild(cell);
@@ -836,7 +1112,8 @@
       trackId: editor.trackId,
       difficulty: el.difficulty.value || 'Normal',
       bpm: editorBpm(),
-      duration: base ? base.duration : 180,
+      duration: editor.songDuration || (base ? base.duration : 180),
+      audioId: editor.audioId || undefined,
       chart: { formatVersion: '1.0', offset: 0, notes: editor.notes }
     };
   }
@@ -847,6 +1124,8 @@
     editor.editingId = level.id || null;
     editor.trackId = level.trackId || editor.trackId || (OFFICIAL_TRACKS[0] && OFFICIAL_TRACKS[0].id);
     editor.notes = Array.isArray(level.chart && level.chart.notes) ? level.chart.notes.slice() : [];
+    editor.audioId = level.audioId || null;
+    editor.songDuration = Number(level.duration) || 0;
     el.title.value = level.title || 'Mi nivel';
     el.artist.value = level.artist || 'Invitado';
     el.difficulty.value = level.difficulty || 'Normal';
@@ -854,6 +1133,8 @@
     el.track.value = editor.trackId;
     renderEditorExisting();
     renderEditorGrid();
+    renderEditorInfo();
+    setEditorTab('edit');
   }
 
   async function saveEditorLevel() {
@@ -880,7 +1161,10 @@
     if (!saveStore()) return null;
     await rebuildTracks();
     renderEditorExisting();
-    setStatus('Nivel guardado: ' + level.title);
+    renderEditorInfo();
+    var savedTrack = TRACKS.filter(function (item) { return item.id === level.id; })[0];
+    if (savedTrack) selectedTrack = savedTrack;
+    setStatus('Nivel guardado: ' + level.title + '. Ya aparece en Modo solo.');
     return level;
   }
 
@@ -910,48 +1194,211 @@
     }
   }
 
+  function renderEditorInfo() {
+    var el = editorElements();
+    var base = officialById(editor.trackId) || OFFICIAL_TRACKS[0];
+    var set = function (id, value) { if ($(id)) $(id).textContent = value; };
+    set('editor-info-title', el.title.value || 'Mi nivel');
+    set('editor-info-artist', el.artist.value || 'Invitado');
+    set('editor-info-track', base ? base.name : '—');
+    set('editor-info-difficulty', el.difficulty.value || 'Normal');
+    set('editor-info-bpm', String(editorBpm()));
+    set('editor-info-notes', String(editor.notes.length));
+    set('editor-info-duration', base ? formatTime(base.duration) : '—');
+    set('editor-info-status', editor.editingId ? 'Guardado' : 'Nuevo');
+  }
+
+  function setEditorTab(tab) {
+    document.querySelectorAll('.editor-tab').forEach(function (button) {
+      button.classList.toggle('active', button.getAttribute('data-editor-tab') === tab);
+    });
+    var body = $('editor-body');
+    var info = $('editor-info');
+    if (body) body.classList.toggle('hidden', tab === 'info');
+    if (info) info.classList.toggle('hidden', tab !== 'info');
+    var pageTitle = $('editor-page-title');
+    if (pageTitle) pageTitle.textContent = tab === 'info' ? 'Información del nivel' : tab === 'edit' ? 'Edita un nivel' : 'Crea un nivel';
+    if (tab === 'info') renderEditorInfo();
+  }
+
+  function newEditorLevel() {
+    var el = editorElements();
+    editor.editingId = null;
+    editor.notes = [];
+    editor.audioId = null;
+    editor.songDuration = 0;
+    el.title.value = 'Mi nivel';
+    el.artist.value = identity.name || 'Invitado';
+    el.difficulty.value = selectedDifficulty || 'Normal';
+    var base = officialById(editor.trackId) || OFFICIAL_TRACKS[0];
+    el.bpm.value = String(base ? base.bpm : 120);
+    renderEditorExisting();
+    renderEditorTrackOptions();
+    renderEditorGrid();
+    renderEditorInfo();
+    setEditorTab('create');
+    setStatus('Nuevo nivel. Pulsa las flechas para colocar notas.');
+  }
+
   function openEditor() {
     editor.trackId = editor.trackId || (OFFICIAL_TRACKS[0] && OFFICIAL_TRACKS[0].id);
     renderEditorTrackOptions();
     renderEditorExisting();
     var el = editorElements();
     if (!el.title.value) el.title.value = 'Mi nivel';
-    if (!el.artist.value) el.artist.value = 'Invitado';
+    if (!el.artist.value) el.artist.value = identity.name || 'Invitado';
     renderEditorGrid();
+    renderEditorInfo();
+    setEditorTab(editor.editingId ? 'edit' : 'create');
     showView('editor');
   }
 
   function applyInputMode(mode) {
-    var allowed = { arrows: true, wasd: true, dfjk: true };
+    var allowed = { arrows: true, wasd: true, dfjk: true, custom: true };
     var selected = allowed[mode] ? mode : 'dfjk';
     inputMode = selected;
+    if (selected === 'custom') {
+      var keys = [];
+      for (var i = 0; i < 4; i += 1) {
+        var input = $('custom-key-' + i);
+        var value = input ? String(input.value || '').trim().toLowerCase().slice(0, 1) : '';
+        keys.push(value || ['d', 'f', 'j', 'k'][i]);
+        if (input) input.value = keys[i].toUpperCase();
+      }
+      customKeys = keys;
+    }
     store.settings = store.settings || {};
     store.settings.inputMode = selected;
+    if (selected === 'custom') store.settings.customKeys = customKeys.slice();
     saveStore();
-    var labels = { arrows: ['←', '↓', '↑', '→'], wasd: ['A', 'S', 'W', 'D'], dfjk: ['D', 'F', 'J', 'K'] }[selected];
+    var labels = selected === 'custom'
+      ? customKeys.map(function (key) { return key.toUpperCase(); })
+      : { arrows: ['←', '↓', '↑', '→'], wasd: ['A', 'S', 'W', 'D'], dfjk: ['D', 'F', 'J', 'K'] }[selected];
     document.querySelectorAll('.input-choice').forEach(function (button) {
       button.classList.toggle('active', button.getAttribute('data-input') === selected);
     });
+    $('setup-custom-keys')?.classList.toggle('hidden', selected !== 'custom');
+    $('settings-custom-keys')?.classList.toggle('hidden', selected !== 'custom');
+    for (var keyIndex = 0; keyIndex < 4; keyIndex += 1) {
+      var settingKey = $('settings-key-' + keyIndex);
+      if (settingKey) settingKey.value = (customKeys[keyIndex] || ['d', 'f', 'j', 'k'][keyIndex]).toUpperCase();
+      var setupKey = $('custom-key-' + keyIndex);
+      if (setupKey) setupKey.value = (customKeys[keyIndex] || ['d', 'f', 'j', 'k'][keyIndex]).toUpperCase();
+    }
     var hint = $('control-hint');
     if (hint) hint.textContent = 'Controles: ' + labels.join(' ') + ' · Esc pausa';
     var label = $('setup-input-label');
-    if (label) label.textContent = selected.toUpperCase() + ' · ' + (selected === 'arrows' ? 'flechas' : selected === 'wasd' ? 'WASD' : 'configuración clásica');
+    if (label) label.textContent = selected === 'custom' ? 'PERSONALIZADO · ' + labels.join(' ') : selected.toUpperCase() + ' · ' + (selected === 'arrows' ? 'flechas' : selected === 'wasd' ? 'WASD' : 'configuración clásica');
+    var settingsLabel = $('settings-controls-label');
+    if (settingsLabel) settingsLabel.textContent = selected === 'custom' ? labels.join(' ') : selected.toUpperCase();
     document.querySelectorAll('.keys .key').forEach(function (element, index) {
       if (labels[index]) element.textContent = labels[index];
     });
   }
 
+  function applyLocalSettings() {
+    var settings = store.settings || {};
+    audioVolume = typeof settings.audioVolume === 'number' ? settings.audioVolume : 0.8;
+    musicVolume = typeof settings.musicVolume === 'number' ? settings.musicVolume : 0.8;
+    audioOffset = Number(settings.audioOffset) || 0;
+    scrollSpeed = Number(settings.scrollSpeed) || 480;
+    showHitZones = settings.showHitZones !== false;
+    showEarlyLate = settings.showEarlyLate !== false;
+    msPrecision = settings.msPrecision === true;
+    reduceMotion = settings.reduceMotion === true;
+    colorblind = settings.colorblind || 'none';
+    hitsound = settings.hitsound !== false;
+    document.documentElement.classList.toggle('reduce-motion', reduceMotion);
+    document.documentElement.classList.toggle('large-text', settings.largeText === true);
+    document.documentElement.classList.toggle('high-contrast', settings.highContrast === true);
+    var setRange = function (id, value, suffix) {
+      var input = $(id);
+      if (input) input.value = String(value);
+      var output = $(id + '-value');
+      if (output) output.textContent = suffix ? value + suffix : String(value);
+    };
+    setRange('settings-volume', Math.round(audioVolume * 100), '%');
+    setRange('settings-music-volume', Math.round(musicVolume * 100), '%');
+    setRange('settings-scroll-speed', scrollSpeed, '');
+    setRange('settings-audio-offset', audioOffset, ' ms');
+    var setCheck = function (id, value) { var el = $(id); if (el) el.checked = value === true; };
+    setCheck('settings-hitsound', hitsound);
+    setCheck('settings-show-hit-zones', showHitZones);
+    setCheck('settings-show-early-late', showEarlyLate);
+    setCheck('settings-ms-precision', msPrecision);
+    setCheck('settings-reduce-motion', reduceMotion);
+    setCheck('settings-large-text', settings.largeText === true);
+    setCheck('settings-high-contrast', settings.highContrast === true);
+    setCheck('settings-mute-focus', settings.muteOnFocus !== false);
+    var theme = $('settings-theme');
+    if (theme) theme.value = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+    var color = $('settings-colorblind');
+    if (color) color.value = colorblind;
+    for (var i = 0; i < 4; i += 1) {
+      var keyInput = $('settings-key-' + i);
+      if (keyInput) keyInput.value = (customKeys[i] || ['d', 'f', 'j', 'k'][i]).toUpperCase();
+      var j1Input = $('settings-j1-key-' + i);
+      if (j1Input) {
+        var j1Value = (store.settings.j1Keys && store.settings.j1Keys[i]) || ['arrowleft', 'arrowdown', 'arrowup', 'arrowright'][i];
+        j1Input.value = { arrowleft: '←', arrowdown: '↓', arrowup: '↑', arrowright: '→' }[j1Value] || String(j1Value).toUpperCase();
+      }
+      var j2Input = $('settings-j2-key-' + i);
+      if (j2Input) j2Input.value = ((store.settings.j2Keys && store.settings.j2Keys[i]) || ['d', 'f', 'j', 'k'][i]).toUpperCase();
+    }
+    var controlsLabel = $('settings-controls-label');
+    if (controlsLabel) controlsLabel.textContent = inputMode === 'custom' ? customKeys.map(function (key) { return key.toUpperCase(); }).join(' ') : inputMode.toUpperCase();
+    document.querySelectorAll('[data-setting-input]').forEach(function (button) {
+      button.classList.toggle('active', button.getAttribute('data-setting-input') === inputMode);
+    });
+    $('settings-custom-keys')?.classList.toggle('hidden', inputMode !== 'custom');
+  }
+
+  function saveSetting(patch) {
+    store.settings = Object.assign({}, store.settings || {}, patch);
+    saveStore();
+    applyLocalSettings();
+  }
+
   function bind() {
-    loadStore();
     $('welcome-enter').addEventListener('click', function () { showView('setup'); });
-    $('welcome-exit').addEventListener('click', leaveToLauncher);
     $('setup-back').addEventListener('click', function () { showView('welcome'); });
-    $('setup-exit').addEventListener('click', leaveToLauncher);
-    $('setup-continue').addEventListener('click', function () { showView('hub'); });
+    $('setup-continue').addEventListener('click', function () {
+      var p1 = ($('setup-player1')?.value || '').trim().slice(0, 24);
+      var p2 = ($('setup-player2')?.value || '').trim().slice(0, 24);
+      store.settings = store.settings || {};
+      store.settings.player1 = p1;
+      store.settings.player2 = p2;
+      store.settings.setupDone = true;
+      if (p1) { identity.name = p1; identity.guest = true; }
+      identity.p2 = p2 || ((identity.name || 'Invitado') + ' J2');
+      saveStore();
+      applyIdentity();
+      updateNowPlaying();
+      showView('hub');
+    });
     $('settings-controls').addEventListener('click', function () { showView('setup'); });
+    $('settings-player1')?.addEventListener('change', function (event) {
+      var value = String(event.target.value || '').trim().slice(0, 24);
+      store.settings = store.settings || {};
+      store.settings.player1 = value;
+      identity.name = value || 'Invitado';
+      saveStore();
+      applyIdentity();
+    });
+    $('settings-player2')?.addEventListener('change', function (event) {
+      var value = String(event.target.value || '').trim().slice(0, 24);
+      store.settings = store.settings || {};
+      store.settings.player2 = value;
+      identity.p2 = value || ((identity.name || 'Invitado') + ' J2');
+      saveStore();
+      applyIdentity();
+    });
     document.querySelectorAll('#input-choices .input-choice').forEach(function (button) {
       button.addEventListener('click', function () { applyInputMode(button.getAttribute('data-input')); });
     });
+    for (var customIndex = 0; customIndex < 4; customIndex += 1) {
+      $('custom-key-' + customIndex)?.addEventListener('change', function () { applyInputMode('custom'); });
+    }
     document.querySelectorAll('#editor-note-tools .input-choice').forEach(function (button) {
       button.addEventListener('click', function () {
         editor.type = button.getAttribute('data-note') || 'tap';
@@ -959,6 +1406,62 @@
       });
     });
     $('hub-settings')?.addEventListener('click', function () { showView('settings'); });
+    document.querySelectorAll('.config-tab').forEach(function (button) {
+      button.addEventListener('click', function () {
+        var tab = button.getAttribute('data-config-tab');
+        document.querySelectorAll('.config-tab').forEach(function (item) { item.classList.toggle('active', item === button); });
+        document.querySelectorAll('.config-pane').forEach(function (pane) { pane.classList.toggle('active', pane.getAttribute('data-config-pane') === tab); });
+        if (tab === 'debug') { updateStats(); if (game && game.notes) { $('debug-notes').textContent = String(game.notes.length); $('debug-chart').textContent = selectedTrack ? selectedTrack.id : '—'; } }
+      });
+    });
+    $('settings-theme')?.addEventListener('change', function (event) { setLocalTheme(event.target.value); saveSetting({ theme: event.target.value }); });
+    $('settings-language-button')?.addEventListener('click', openLanguageModal);
+    $('settings-volume')?.addEventListener('input', function (event) { saveSetting({ audioVolume: Number(event.target.value) / 100 }); });
+    $('settings-music-volume')?.addEventListener('input', function (event) { saveSetting({ musicVolume: Number(event.target.value) / 100 }); });
+    $('settings-scroll-speed')?.addEventListener('input', function (event) { saveSetting({ scrollSpeed: Number(event.target.value) }); });
+    $('settings-audio-offset')?.addEventListener('input', function (event) { saveSetting({ audioOffset: Number(event.target.value) }); });
+    $('settings-hitsound')?.addEventListener('change', function (event) { saveSetting({ hitsound: event.target.checked }); });
+    $('settings-mute-focus')?.addEventListener('change', function (event) { saveSetting({ muteOnFocus: event.target.checked }); });
+    $('settings-show-hit-zones')?.addEventListener('change', function (event) { saveSetting({ showHitZones: event.target.checked }); });
+    $('settings-show-early-late')?.addEventListener('change', function (event) { saveSetting({ showEarlyLate: event.target.checked }); });
+    $('settings-ms-precision')?.addEventListener('change', function (event) { saveSetting({ msPrecision: event.target.checked }); });
+    $('settings-reduce-motion')?.addEventListener('change', function (event) { saveSetting({ reduceMotion: event.target.checked }); });
+    $('settings-large-text')?.addEventListener('change', function (event) { saveSetting({ largeText: event.target.checked }); });
+    $('settings-high-contrast')?.addEventListener('change', function (event) { saveSetting({ highContrast: event.target.checked }); });
+    $('settings-colorblind')?.addEventListener('change', function (event) { saveSetting({ colorblind: event.target.value }); });
+    $('settings-offset-reset')?.addEventListener('click', function () { saveSetting({ audioOffset: 0 }); });
+    document.querySelectorAll('[data-setting-input]').forEach(function (button) {
+      button.addEventListener('click', function () { applyInputMode(button.getAttribute('data-setting-input')); saveSetting({ inputMode: inputMode, customKeys: customKeys.slice() }); });
+    });
+    ['settings-key-0', 'settings-key-1', 'settings-key-2', 'settings-key-3'].forEach(function (id, index) {
+      $(id)?.addEventListener('change', function (event) {
+        var setupInput = $('custom-key-' + index);
+        if (setupInput) setupInput.value = event.target.value;
+        applyInputMode('custom');
+        saveSetting({ inputMode: 'custom', customKeys: customKeys.slice() });
+      });
+    });
+    ['j1', 'j2'].forEach(function (player) {
+      ['0', '1', '2', '3'].forEach(function (index) {
+        var id = 'settings-' + player + '-key-' + index;
+        $(id)?.addEventListener('change', function (event) {
+          var values = [];
+          for (var k = 0; k < 4; k += 1) {
+            var raw = String($('settings-' + player + '-key-' + k)?.value || '').trim().toLowerCase();
+            var map = { '←': 'arrowleft', '↓': 'arrowdown', '↑': 'arrowup', '→': 'arrowright' };
+            values.push(map[raw] || raw || (player === 'j1' ? ['arrowleft', 'arrowdown', 'arrowup', 'arrowright'][k] : ['d', 'f', 'j', 'k'][k]));
+          }
+          var patch = {};
+          patch[player === 'j1' ? 'j1Keys' : 'j2Keys'] = values;
+          saveSetting(patch);
+        });
+      });
+    });
+    $('settings-open-tutorial')?.addEventListener('click', function () { showView('setup'); });
+    $('settings-export-data')?.addEventListener('click', function () {
+      downloadJson({ settings: store.settings, levels: store.levels }, 'muzicmania-local-data.json');
+      setStatus('Datos locales exportados.');
+    });
     $('hub-isotipo')?.addEventListener('click', registerEasterClick);
     $('hub-profile-card')?.addEventListener('click', function () { openHubPanel('perfil'); });
     $('hub-latest')?.addEventListener('click', function () { openHubPanel('cambios'); });
@@ -993,10 +1496,10 @@
     $('inventory-back').addEventListener('click', function () { showView('hub'); });
     $('settings-back').addEventListener('click', function () { showView('hub'); });
     $('editor-back').addEventListener('click', function () { showView('hub'); });
-    $('back-launcher').addEventListener('click', leaveToLauncher);
+    $('back-launcher')?.addEventListener('click', reconnectFromLocal);
     $('import-level').addEventListener('click', function () { fileTarget = 'solo'; $('level-file').click(); });
     $('editor-import').addEventListener('click', function () { fileTarget = 'editor'; $('level-file').click(); });
-    $('import-song').addEventListener('click', function () { $('song-file').click(); });
+    $('editor-song')?.addEventListener('click', function () { $('song-file').click(); });
     $('export-level').addEventListener('click', exportSelectedLevel);
     $('level-file').addEventListener('change', function (event) {
       var file = event.target.files && event.target.files[0];
@@ -1009,16 +1512,18 @@
     $('editor-existing').addEventListener('change', function () {
       var id = $('editor-existing').value;
       if (!id) {
-        editor.editingId = null;
-        editor.notes = [];
-        $('editor-title').value = 'Mi nivel';
-        $('editor-artist').value = 'Invitado';
-        renderEditorGrid();
+        newEditorLevel();
         return;
       }
       var level = store.levels.filter(function (item) { return item.id === id; })[0];
       if (level) loadEditorLevel(level);
     });
+    document.querySelectorAll('.editor-tab').forEach(function (button) {
+      button.addEventListener('click', function () { setEditorTab(button.getAttribute('data-editor-tab')); });
+    });
+    $('editor-new')?.addEventListener('click', newEditorLevel);
+    $('editor-info-edit')?.addEventListener('click', function () { setEditorTab('edit'); });
+    $('editor-info-export')?.addEventListener('click', exportEditorLevel);
     $('editor-clear').addEventListener('click', function () { editor.notes = []; renderEditorGrid(); setStatus('Editor limpio.'); });
     $('editor-save').addEventListener('click', function () { saveEditorLevel(); });
     $('editor-export').addEventListener('click', exportEditorLevel);
@@ -1058,6 +1563,25 @@
     showView: showView,
     stopLocalGame: stopLocalGame,
     getTracks: function () { return TRACKS; },
+    getPlayerNames: function () { return { p1: identity.name, p2: identity.p2 }; },
+    getControls: function () {
+      var settings = store.settings || {};
+      return {
+        j1: Array.isArray(settings.j1Keys) && settings.j1Keys.length === 4 ? settings.j1Keys.slice() : ['arrowleft', 'arrowdown', 'arrowup', 'arrowright'],
+        j2: Array.isArray(settings.j2Keys) && settings.j2Keys.length === 4 ? settings.j2Keys.slice() : ['d', 'f', 'j', 'k'],
+      };
+    },
+    setPlayerNames: function (p1, p2) {
+      var first = String(p1 || '').trim().slice(0, 24);
+      var second = String(p2 || '').trim().slice(0, 24);
+      store.settings = store.settings || {};
+      store.settings.player1 = first;
+      store.settings.player2 = second;
+      identity.name = first || 'Invitado';
+      identity.p2 = second || ((identity.name || 'Invitado') + ' J2');
+      saveStore();
+      applyIdentity();
+    },
     get selectedDifficulty() { return selectedDifficulty; },
     set selectedDifficulty(value) { selectedDifficulty = value; },
     refreshTracks: rebuildTracks,
@@ -1065,6 +1589,8 @@
   };
 
   async function boot() {
+    loadStore();
+    applyLocalLanguage((store.settings && store.settings.language) || '1034');
     const embedded = window.self !== window.top;
     document.documentElement.dataset.embedded = embedded ? 'true' : 'false';
     document.body.classList.toggle('embedded', embedded);
@@ -1080,13 +1606,22 @@
       try { localStorage.setItem('muzic_launcher_theme', next); } catch {}
     });
     readIdentity();
+    if (store.settings && Array.isArray(store.settings.customKeys) && store.settings.customKeys.length === 4) {
+      customKeys = store.settings.customKeys.slice();
+      for (var storedKey = 0; storedKey < 4; storedKey += 1) {
+        if ($('custom-key-' + storedKey)) $('custom-key-' + storedKey).value = customKeys[storedKey].toUpperCase();
+        if ($('settings-key-' + storedKey)) $('settings-key-' + storedKey).value = customKeys[storedKey].toUpperCase();
+      }
+    }
     applyIdentity();
     bind();
     renderEaster();
     applyInputMode((store.settings && store.settings.inputMode) || 'dfjk');
+    applyLocalSettings();
     await rebuildTracks();
     updateNowPlaying();
-    showView('welcome');
+    if (store.settings && store.settings.setupDone) showView('hub');
+    else showView('welcome');
     if (!store.levels.length) setStatus('Modo local listo. Puedes cargar un nivel JSON o una canción desde “Modo local”.');
   }
 

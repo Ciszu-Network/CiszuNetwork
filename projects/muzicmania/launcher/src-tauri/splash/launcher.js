@@ -33,6 +33,9 @@ const state = {
   readServerIds: new Set(),
   notificationPrefs: null,
   splashSupportTimer: null,
+  changelogItems: [],
+  changelogFetchedAt: 0,
+  changelogLoading: false,
 };
 
 const LANGUAGES = [
@@ -1159,8 +1162,67 @@ function renderHub() {
   renderHubChangelog();
 }
 
+const LOCAL_STORE_KEY = 'muzicmania.local.v1';
+const LOCAL_KEY_MAP = { '←': 'arrowleft', '↓': 'arrowdown', '↑': 'arrowup', '→': 'arrowright' };
+
+function readLocalStore() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(LOCAL_STORE_KEY) || 'null');
+    return parsed && typeof parsed === 'object'
+      ? { levels: Array.isArray(parsed.levels) ? parsed.levels : [], settings: parsed.settings || {}, createdAt: parsed.createdAt || Date.now() }
+      : { levels: [], settings: {}, createdAt: Date.now() };
+  } catch {
+    return { levels: [], settings: {}, createdAt: Date.now() };
+  }
+}
+
+function writeLocalSettings(patch) {
+  const store = readLocalStore();
+  store.settings = { ...store.settings, ...patch };
+  try { localStorage.setItem(LOCAL_STORE_KEY, JSON.stringify(store)); } catch {}
+}
+
+function decodeLocalKey(value) {
+  const raw = String(value || '').trim().toLowerCase();
+  return LOCAL_KEY_MAP[raw] || raw;
+}
+
+function encodeLocalKey(value) {
+  const key = String(value || '').toLowerCase();
+  return { arrowleft: '←', arrowdown: '↓', arrowup: '↑', arrowright: '→' }[key] || key.toUpperCase();
+}
+
+function renderLocalPlayerSettings() {
+  const settings = readLocalStore().settings;
+  const set = (id, value) => { const el = $(id); if (el) el.value = value || ''; };
+  set('modal-player1', settings.player1 || '');
+  set('modal-player2', settings.player2 || '');
+  const j1 = Array.isArray(settings.j1Keys) && settings.j1Keys.length === 4 ? settings.j1Keys : ['arrowleft', 'arrowdown', 'arrowup', 'arrowright'];
+  const j2 = Array.isArray(settings.j2Keys) && settings.j2Keys.length === 4 ? settings.j2Keys : ['d', 'f', 'j', 'k'];
+  for (let i = 0; i < 4; i += 1) {
+    set(`modal-j1-key-${i}`, encodeLocalKey(j1[i]));
+    set(`modal-j2-key-${i}`, encodeLocalKey(j2[i]));
+  }
+}
+
+function saveLocalPlayerSettings() {
+  const j1 = [];
+  const j2 = [];
+  for (let i = 0; i < 4; i += 1) {
+    j1.push(decodeLocalKey($(`modal-j1-key-${i}`)?.value) || ['arrowleft', 'arrowdown', 'arrowup', 'arrowright'][i]);
+    j2.push(decodeLocalKey($(`modal-j2-key-${i}`)?.value) || ['d', 'f', 'j', 'k'][i]);
+  }
+  writeLocalSettings({
+    player1: String($('modal-player1')?.value || '').trim().slice(0, 24),
+    player2: String($('modal-player2')?.value || '').trim().slice(0, 24),
+    j1Keys: j1,
+    j2Keys: j2,
+  });
+}
+
 function syncSettingsForm() {
   if (!state.settings) return;
+  renderLocalPlayerSettings();
   const auto = $('modal-auto-update');
   if (auto) auto.checked = state.settings.auto_update !== false;
   const link = $('modal-link-confirm');
@@ -1269,9 +1331,9 @@ const DEFAULT_NOTIF_PREFS = {
 };
 
 const LAUNCHER_CHANGELOG = [
-  { version: '2.5.0', date: '27 nov 2026', title: 'Cuenta, tema claro, notificaciones y logs' },
-  { version: '2.4.2', date: '26 nov 2026', title: 'Modo offline, editor y 1v1 local' },
-  { version: '2.4.0', date: '25 nov 2026', title: 'Instaladores Linux y autostart' },
+  { version: '2.5.1', date: '27 nov 2026', title: 'Splash animado, hub centrado y paridad offline', description: 'Isotipo y logotipo animados, hub centrado, changelog real y motor local alineado con /play.', types: ['ui', 'add', 'fix'] },
+  { version: '2.5.0', date: '27 nov 2026', title: 'Cuenta, tema claro y notificaciones', description: 'Invitados persistentes, menú de cuenta, tema claro y bandeja de notificaciones con logs.', types: ['add', 'ui', 'sec'] },
+  { version: '2.4.2', date: '26 nov 2026', title: 'Modo offline, editor y 1v1 local', description: 'Shell offline con niveles locales, editor y duelo 1 vs 1 en el mismo equipo.', types: ['add', 'ui'] },
 ];
 
 function loadNotificationPrefs() {
@@ -1336,24 +1398,79 @@ function pruneReadNotifications() {
   }
 }
 
+function changelogIcon(type) {
+  if (['sec', 'security'].includes(type)) return 'i-shield';
+  if (['bugfix', 'fix', 'hotfix'].includes(type)) return 'i-info';
+  if (['perf', 'build', 'ci'].includes(type)) return 'i-refresh';
+  if (['ui', 'style', 'ux'].includes(type)) return 'i-monitor';
+  if (['docs', 'test'].includes(type)) return 'i-file';
+  if (['delete', 'revert'].includes(type)) return 'i-power';
+  return 'i-download';
+}
+
+async function fetchLauncherChangelog(limit = 3) {
+  const data = await invoke('launcher_changelog', { limit });
+  return Array.isArray(data?.items) ? data.items : [];
+}
+window.loadLauncherChangelog = fetchLauncherChangelog;
+
+function renderChangelogItems(host, items, limit) {
+  host.innerHTML = '';
+  items.slice(0, limit).forEach((entry) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'changelog-item';
+    const icon = document.createElement('span');
+    icon.className = 'changelog-icon';
+    const type = Array.isArray(entry.types) && entry.types.length ? entry.types[0] : 'add';
+    icon.innerHTML = `<svg class="icon"><use href="#${changelogIcon(type)}"></use></svg>`;
+    const body = document.createElement('span');
+    body.className = 'changelog-body';
+    const top = document.createElement('span');
+    top.className = 'changelog-top';
+    const title = document.createElement('strong');
+    title.textContent = entry.title || 'Actualización';
+    const version = document.createElement('small');
+    version.textContent = `${entry.version || ''} · ${entry.date || ''}`.trim();
+    top.append(title, version);
+    const description = document.createElement('span');
+    description.className = 'changelog-desc';
+    description.textContent = entry.description || '';
+    const tags = document.createElement('span');
+    tags.className = 'changelog-tags';
+    (entry.types || []).slice(0, 4).forEach((tag) => {
+      const chip = document.createElement('em');
+      chip.textContent = String(tag).toUpperCase();
+      tags.appendChild(chip);
+    });
+    body.append(top, description, tags);
+    button.append(icon, body);
+    button.addEventListener('click', () => {
+      if (entry.href) openExternal(entry.href.startsWith('http') ? entry.href : `${API_BASE}${entry.href}`);
+    });
+    host.appendChild(button);
+  });
+}
+
 function renderHubChangelog() {
   const host = $('hub-changelog-list');
   if (!host) return;
-  host.innerHTML = '';
-  LAUNCHER_CHANGELOG.forEach((entry) => {
-    const item = document.createElement('div');
-    item.className = 'changelog-item';
-    const title = document.createElement('strong');
-    title.textContent = entry.title;
-    const meta = document.createElement('small');
-    const version = document.createElement('span');
-    version.textContent = `v${entry.version}`;
-    const date = document.createElement('span');
-    date.textContent = entry.date;
-    meta.append(version, date);
-    item.append(title, meta);
-    host.appendChild(item);
-  });
+  if (state.changelogItems.length) {
+    renderChangelogItems(host, state.changelogItems, 3);
+    return;
+  }
+  renderChangelogItems(host, LAUNCHER_CHANGELOG, 3);
+  if (state.changelogLoading) return;
+  state.changelogLoading = true;
+  fetchLauncherChangelog(3)
+    .then((items) => {
+      if (!items.length) return;
+      state.changelogItems = items;
+      state.changelogFetchedAt = Date.now();
+      renderChangelogItems(host, items, 3);
+    })
+    .catch(() => {})
+    .finally(() => { state.changelogLoading = false; });
 }
 
 const NOTIF_KEY = 'muzic_launcher_notifications_v1';
@@ -2092,6 +2209,10 @@ function bind() {
     'modal-notif-capture-update', 'modal-notif-capture-account', 'modal-notif-capture-error',
     'modal-notif-capture-log', 'modal-notif-capture-social'].forEach((id) => {
     $(id)?.addEventListener('change', saveNotifPrefsFromForm);
+  });
+  ['modal-player1', 'modal-player2', 'modal-j1-key-0', 'modal-j1-key-1', 'modal-j1-key-2', 'modal-j1-key-3',
+    'modal-j2-key-0', 'modal-j2-key-1', 'modal-j2-key-2', 'modal-j2-key-3'].forEach((id) => {
+    $(id)?.addEventListener('change', saveLocalPlayerSettings);
   });
   $('modal-theme')?.addEventListener('change', async (event) => {
     const theme = event.target.value === 'dark' ? 'dark' : 'light';

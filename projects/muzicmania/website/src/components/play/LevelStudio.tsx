@@ -114,6 +114,31 @@ function LevelStatus({ level }: { level: CustomLevelSummary }) {
   );
 }
 
+function EditorArrow({ lane, type }: { lane: number; type?: string }) {
+  const rotation = { 0: -90, 1: 180, 2: 0, 3: 90 }[lane] ?? 0;
+  const color = { 0: '#ff33cc', 1: '#68cfff', 2: '#b400ff', 3: '#59b4ff' }[lane] ?? '#68cfff';
+  const active = Boolean(type);
+  return (
+    <span className="relative flex h-full w-full items-center justify-center">
+      <svg
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+        className="h-[18px] w-[18px] transition-all"
+        style={{
+          color,
+          opacity: active ? 1 : 0.14,
+          transform: `rotate(${rotation}deg)`,
+          filter: active ? `drop-shadow(0 0 5px ${color})` : 'none',
+        }}
+      >
+        <path d="M12 2 20 10h-5v12H9V10H4z" fill="currentColor" />
+      </svg>
+      {type === 'hold' && <span className="absolute inset-y-1 left-1/2 w-[3px] -translate-x-1/2 rounded-full" style={{ background: color, opacity: 0.6 }} />}
+      {type === 'mine' && <span className="absolute h-2.5 w-2.5 rounded-full bg-red-500 shadow-[0_0_8px_#ff2244]" />}
+    </span>
+  );
+}
+
 function TrackThumb({ trackId, size = 'h-12 w-12' }: { trackId: string; size?: string }) {
   const [failed, setFailed] = useState(false);
   return (
@@ -161,6 +186,7 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
   const [chartOffset, setChartOffset] = useState(0);
   const [notes, setNotes] = useState<ChartNote[]>([]);
   const [mode, setMode] = useState<EditorMode>('tap');
+  const [editorView, setEditorView] = useState<'chart' | 'info' | 'events'>('chart');
 
   const selectedTrack = trackOf(trackId);
   const duration = selectedTrack?.duration_sec ?? 180;
@@ -170,6 +196,14 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
     const map = new Map<string, ChartNote>();
     for (const note of notes) map.set(`${note.time.toFixed(3)}:${note.lane}`, note);
     return map;
+  }, [notes]);
+  const eventGroups = useMemo(() => {
+    const groups = new Map<number, ChartNote[]>();
+    for (const note of notes) {
+      const bucket = Math.round(note.time * 10) / 10;
+      groups.set(bucket, [...(groups.get(bucket) ?? []), note]);
+    }
+    return Array.from(groups.entries()).sort((a, b) => a[0] - b[0]);
   }, [notes]);
 
   const loadLevels = useCallback(async () => {
@@ -225,6 +259,7 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
     setChartOffset(0);
     setNotes([]);
     setMode('tap');
+    setEditorView('chart');
     setEditorOpen(true);
   };
 
@@ -240,6 +275,7 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
     setChartOffset(0);
     setNotes([]);
     setMode('tap');
+    setEditorView('chart');
     setEditorOpen(true);
   };
 
@@ -257,6 +293,7 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
       setChartOffset(Number(level.chart_offset ?? 0));
       setNotes(Array.isArray(level.chart?.notes) ? level.chart.notes : []);
       setMode('tap');
+      setEditorView('chart');
       setEditorOpen(true);
     } catch (cause) {
       toast(cause instanceof Error ? cause.message : 'No se pudo abrir el nivel.', 'error');
@@ -462,6 +499,24 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
           </div>
         </div>
 
+        <div className="mb-4 flex flex-wrap items-center gap-1.5 rounded-2xl border border-white/10 bg-black/40 p-1.5">
+          {([
+            { id: 'chart', label: 'Editor', icon: 'gamepad' },
+            { id: 'info', label: 'Información', icon: 'about' },
+            { id: 'events', label: 'Eventos', icon: 'clock' },
+          ] as const).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setEditorView(item.id)}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-[8px] font-black uppercase tracking-widest transition ${editorView === item.id ? 'bg-gradient-to-r from-emerald-400 to-teal-400 text-black shadow-lg shadow-emerald-400/20' : 'text-white/35 hover:bg-white/5 hover:text-white'}`}
+            >
+              <Icon name={item.icon} size={13} /> {item.label}
+            </button>
+          ))}
+          <span className="ml-auto px-3 text-[8px] font-black uppercase tracking-widest text-white/25">{editingId ? 'Editando nivel' : 'Nuevo nivel'}</span>
+        </div>
+
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
           <div className="space-y-4">
             {isOfficial && (
@@ -514,7 +569,7 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
               </div>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-black/40 p-3">
+            <div className={`rounded-2xl border border-white/10 bg-black/40 p-3 ${editorView === "chart" ? "" : "hidden"}`}>
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="text-[8px] font-black uppercase tracking-widest text-white/35">Pincel</span>
@@ -533,6 +588,32 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
                 <div className="flex items-center gap-2">
                   <span className="text-[8px] font-black uppercase tracking-widest text-white/35">{notes.length} notas</span>
                   <button type="button" onClick={() => setNotes([])} className="rounded-lg border border-red-400/20 bg-red-400/5 px-2 py-1 text-[8px] font-black uppercase tracking-widest text-red-300/70 hover:bg-red-400/10">Limpiar</button>
+                </div>
+              </div>
+              <div className="mb-2 rounded-xl border border-white/5 bg-black/35 p-2">
+                <div className="mb-1 flex items-center justify-between text-[7px] font-black uppercase tracking-widest text-white/30">
+                  <span>Línea de eventos</span>
+                  <span>{notes.length} notas · {duration}s</span>
+                </div>
+                <div className="relative h-8 overflow-hidden rounded-lg border border-white/5 bg-white/[0.025]">
+                  {Array.from({ length: Math.max(1, Math.ceil(duration / 10)) }, (_, index) => (
+                    <span key={`beat-${index}`} className="absolute inset-y-0 border-l border-white/5" style={{ left: `${(index * 10 / duration) * 100}%` }} />
+                  ))}
+                  {notes.map((note, index) => {
+                    const colors = { 0: '#ff33cc', 1: '#68cfff', 2: '#b400ff', 3: '#59b4ff' } as Record<number, string>;
+                    return (
+                      <span
+                        key={`event-${index}`}
+                        title={`${note.type.toUpperCase()} · carril ${note.lane} · ${note.time.toFixed(2)}s`}
+                        className="absolute top-1/2 h-3 w-1.5 -translate-y-1/2 rounded-sm"
+                        style={{
+                          left: `${Math.min(99.5, (note.time / duration) * 100)}%`,
+                          background: note.type === 'mine' ? '#ff2244' : note.type === 'hold' ? '#ffd900' : colors[note.lane] || '#68cfff',
+                          boxShadow: `0 0 6px ${note.type === 'mine' ? '#ff2244' : colors[note.lane] || '#68cfff'}`,
+                        }}
+                      />
+                    );
+                  })}
                 </div>
               </div>
               <div className="max-h-[48vh] overflow-y-auto rounded-xl border border-white/5 bg-black/30">
@@ -559,17 +640,17 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
                             type="button"
                             onClick={() => toggleNote(time, lane)}
                             aria-label={`${note ? 'Quitar' : 'Añadir'} nota en carril ${lane} a ${time.toFixed(2)}s`}
-                            className={`m-0.5 h-6 rounded-md border transition ${
+                            className={`m-0.5 h-7 rounded-md border transition ${
                               note
                                 ? note.type === 'hold'
-                                  ? 'border-amber-300/70 bg-amber-400/35'
+                                  ? 'border-amber-300/40 bg-amber-400/10'
                                   : note.type === 'mine'
-                                    ? 'border-red-400/70 bg-red-500/30'
-                                    : 'border-neon-cyan/60 bg-neon-cyan/25'
+                                    ? 'border-red-400/40 bg-red-500/10'
+                                    : 'border-neon-cyan/30 bg-neon-cyan/10'
                                 : 'border-white/[0.04] bg-white/[0.025] hover:border-white/20 hover:bg-white/10'
                             }`}
                           >
-                            {note?.type === 'hold' ? <span className="text-[8px] font-black text-amber-200">H</span> : note?.type === 'mine' ? <span className="text-[8px] font-black text-red-200">M</span> : null}
+                            <EditorArrow lane={lane} type={note?.type} />
                           </button>
                         );
                       })}
@@ -578,6 +659,68 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
                 })}
               </div>
             </div>
+            {editorView === 'info' && (
+              <div className="rounded-2xl border border-white/10 bg-black/40 p-5">
+                <div className="mb-4 flex items-center gap-3">
+                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-400/10 text-emerald-300"><Icon name="about" size={20} /></span>
+                  <div>
+                    <p className="text-[8px] font-black uppercase tracking-[0.25em] text-emerald-300">Información del nivel</p>
+                    <h3 className="font-header text-2xl font-black uppercase tracking-tighter text-white">{title || 'Sin título'}</h3>
+                  </div>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {[
+                    ['CANCIÓN', selectedTrack?.name ?? '—'],
+                    ['ARTISTA', selectedTrack?.artist ?? '—'],
+                    ['DIFICULTAD', levelDifficulty],
+                    ['BPM', `${bpm}`],
+                    ['OFFSET', `${chartOffset}s`],
+                    ['NOTAS', `${notes.length}`],
+                    ['DURACIÓN', `${Math.floor(duration / 60)}:${String(duration % 60).padStart(2, '0')}`],
+                    ['ESTADO', editingId ? 'Guardado' : 'Nuevo'],
+                  ].map(([label, value]) => (
+                    <div key={label} className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
+                      <p className="text-[7px] font-black uppercase tracking-widest text-white/30">{label}</p>
+                      <p className="mt-0.5 text-xs font-bold text-white">{value}</p>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-4 text-[10px] leading-relaxed text-white/35">Título, descripción, canción, dificultad, BPM y offset se editan en el formulario superior. Los cambios se guardan con “Guardar borrador” o “Publicar”.</p>
+              </div>
+            )}
+            {editorView === 'events' && (
+              <div className="rounded-2xl border border-white/10 bg-black/40 p-5">
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[8px] font-black uppercase tracking-[0.25em] text-neon-cyan">Línea de eventos</p>
+                    <h3 className="font-header text-2xl font-black uppercase tracking-tighter text-white">Eventos del chart</h3>
+                  </div>
+                  <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[8px] font-black uppercase tracking-widest text-white/45">{notes.length} notas</span>
+                </div>
+                <div className="relative mb-4 h-14 overflow-hidden rounded-xl border border-white/10 bg-white/[0.025]">
+                  {Array.from({ length: Math.max(1, Math.ceil(duration / 10)) }, (_, index) => (
+                    <span key={`event-grid-${index}`} className="absolute inset-y-0 border-l border-white/5" style={{ left: `${(index * 10 / duration) * 100}%` }} />
+                  ))}
+                  {notes.map((note, index) => (
+                    <span key={`event-dot-${index}`} className="absolute top-1/2 h-4 w-2 -translate-y-1/2 rounded-sm" style={{ left: `${Math.min(99.5, (note.time / duration) * 100)}%`, background: note.type === 'mine' ? '#ff2244' : note.type === 'hold' ? '#ffd900' : ['#ff33cc', '#68cfff', '#b400ff', '#59b4ff'][note.lane] || '#68cfff', boxShadow: `0 0 8px ${note.type === 'mine' ? '#ff2244' : ['#ff33cc', '#68cfff', '#b400ff', '#59b4ff'][note.lane] || '#68cfff'}` }} />
+                  ))}
+                </div>
+                <div className="max-h-[40vh] space-y-1.5 overflow-y-auto">
+                  {eventGroups.length === 0 ? <p className="py-6 text-center text-[10px] uppercase tracking-widest text-white/25">Sin eventos todavía.</p> : eventGroups.map(([time, group]) => (
+                    <div key={time} className="flex items-center gap-3 rounded-xl border border-white/5 bg-white/[0.025] px-3 py-2">
+                      <span className="w-14 font-header text-xs font-black tabular-nums text-neon-cyan">{time.toFixed(2)}s</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {group.map((note, index) => (
+                          <span key={`${time}-${index}`} className="rounded-md border border-white/10 bg-black/30 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest" style={{ color: note.type === 'mine' ? '#ff6b7a' : note.type === 'hold' ? '#ffd900' : ['#ff33cc', '#68cfff', '#b400ff', '#59b4ff'][note.lane] || '#68cfff' }}>
+                            {note.type.toUpperCase()} · {['←', '↓', '↑', '→'][note.lane] || note.lane}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <aside className="space-y-3">

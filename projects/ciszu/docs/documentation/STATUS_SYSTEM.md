@@ -422,4 +422,25 @@ _Última revisión: 14 nov 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `STATISTICS
 - **Validación**: `cargo check` ✅, `tsc --noEmit` MuzicMania/Ciszubot ✅, builds Next de ambas webs ✅, pruebas Playwright de launcher, cuenta, tema, notificaciones, shell local y páginas nuevas.
 - **Estado**: Vercel sigue pausado (402); sin deploy online. Flatpak/Snap/AUR pendientes.
 
-ÚLTIMA ACTUALIZACIÓN: 2026-11-27
+## Sesión 29 nov 2026 — plugin C++ de Panel Colorizer en Fedora
+
+- **Síntoma**: el widget Panel Colorizer 8.2.0 mostraba "C++ plugin not found" en Fondo personalizado (blur) y en Reemplazo de iconos de la bandeja.
+- **Causa**: la KDE Store instala solo el plasmoid en `~/.local/share/plasma/plasmoids/luisbocanegra.panel.colorizer`; el módulo QML C++ `org.kde.plasma.panelcolorizer` (`libpanelcolorizerplugin.so`) es un artefacto aparte que no estaba en `/usr/lib64/qt6/qml` ni en `~/.local/lib*`, y `QML_IMPORT_PATH` estaba vacío.
+- **Solución**: repo OBS oficial del autor (`home:luisbocanegra`, Fedora_45) + `dnf install plasma-panel-colorizer` 8.2.0-1.1 (RPM firmado; requiere Qt 6.11 y LayerShellQt, ambos presentes). Se retiró la copia de usuario del plasmoid para que la única fuente sea `/usr/share/plasma/plasmoids` y las actualizaciones lleguen con `dnf upgrade`.
+- **Verificación**: `pluginFound=true` en las 3 instancias tras reiniciar `plasma-plasmashell.service`; `ldd` sin dependencias rotas; efecto Blur activo; v8.2.0 coincide con la última release upstream (25 nov 2026).
+- **Respaldo**: `.opencode/temp/opencode-go/panel-colorizer/` (plasmoid de usuario + `appletsrc-20261129.bak`).
+- **Pendiente**: el video wallpaper `luisbocanegra.smart.video.wallpaper.reborn` sigue sin su módulo C++ `com.github.luisbocanegra.svwr` (mismo patrón: instalado desde la tienda sin el plugin).
+
+## Sesión 29 nov 2026 (cont.) — dock de Ciszu y título para la barra
+
+- **Iconos del dock**: cada carpeta usa los PNG de `Archivos/Personalizacion/Dock` mediante `.directory` y `~/.local/share/plasma_icons/*.desktop`: Archivos→`template`, Imagenes→`imagens`, Videos→`multimedia`, Audios/Musica→`music`, Downloads→`download`, Documentos→`documents`, Dibujos→`paints`, Personalizacion→`config`, Codes→`programs`.
+- **Carpetas nuevas**: añadidos 4 applets `org.kde.plasma.icon` al panel inferior 283 (Documentos, Dibujos, Personalizacion, Codes) vía scripting de plasmashell; el panel queda con 12 applets.
+- **Título**: plasmoid propio `network.ciszu.title` (Rajdhani Bold, texto cyan y punto rosa, configurable en sus ajustes) insertado después del lanzador en el panel 2 (`AppletOrder=3;304;129;131;5;243;294`).
+- **Tienda KDE**: `knewstuff-dialog6 /usr/share/knsrcfiles/plasmoids.knsrc` lista widgets correctamente, así que la infraestructura KNS y la red funcionan; reparado el symlink roto `aurorae.knsregistry → window-decorations.knsregistry` (apuntaba a `/home/ciszukoantony`). El fallo del diálogo embebido de plasmashell no se reprodujo.
+- **Dolphin**: `~/.local/share/user-places.xbel` ampliado con accesos para Archivos, Documentos, Imagenes, Videos, Audios, Música, Dibujos, Personalizacion y Codes, cada uno con su PNG de `Personalizacion/Dock`; corregido el icono de Audios (tenía `inode-directory`). Daemon de Dolphin reiniciado para recargar.
+- **Iconos del dock (corrección)**: el applet `org.kde.plasma.icon` resuelve el icono con `KIO::iconNameForUrl`, así que una carpeta sin `.directory` se pinta con el icono del tema. Faltaba en Documentos, Dibujos, Personalizacion y Codes; creados con su PNG. Caché `~/.cache/icon-cache.kcache` regenerada y plasmashell reiniciado.
+- **Iconos por nombre (2.ª corrección)**: para evitar fallos al resolver rutas absolutas con espacios, los 10 PNG se copiaron a `~/.local/share/icons/hicolor/256x256/apps/ciszu-dock-*.png` y todos los `.desktop`, `.directory` y bookmarks de Dolphin usan el nombre del icono. `kiconfinder6` resuelve los 10 correctamente.
+- **Reloj del taskbar**: el widget es `com.marcinorlowski.htmlclock` 2.3.0 (panel 309, applet 340); su formato vive en la plantilla HTML, no en un ajuste 12/24h. Cambiado `{hh}` (24h) por `{kk}` (12h) y añadido `{AA}` (AM/PM) en `[Containments][309][Applets][340][Configuration][Layout]`. Los errores de `CalendarView.qml` son preexistentes del widget y no afectan al reloj.
+- **Respaldos**: `.opencode/temp/opencode-go/ciszu-dock/` (appletsrc antes/después y `plasma_icons`).
+
+ÚLTIMA ACTUALIZACIÓN: 2026-11-29

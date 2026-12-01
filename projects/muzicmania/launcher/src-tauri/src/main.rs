@@ -622,6 +622,47 @@ fn curl_json(
 }
 
 #[tauri::command]
+async fn launcher_changelog(limit: Option<usize>) -> Result<serde_json::Value, String> {
+    let max = limit.unwrap_or(3).clamp(1, 12);
+    let api_url = format!(
+        "https://muzicmania.vercel.app/api/changelogs?limit={}",
+        max
+    );
+    for attempt in 0..2 {
+        if let Ok(value) = curl_json(&api_url, "GET", "", None) {
+            if value
+                .get("items")
+                .and_then(|items| items.as_array())
+                .map(|items| !items.is_empty())
+                .unwrap_or(false)
+            {
+                return Ok(value);
+            }
+        }
+        if attempt == 0 {
+            std::thread::sleep(Duration::from_millis(350));
+        }
+    }
+    // Fallback público mientras la web está pausada: el JSON vive en el repo.
+    let raw_url = "https://raw.githubusercontent.com/Ciszu-Network/CiszuNetwork/main/projects/muzicmania/website/public/changelog.json";
+    for attempt in 0..2 {
+        if let Ok(value) = curl_json(raw_url, "GET", "", None) {
+            if value
+                .get("items")
+                .and_then(|items| items.as_array())
+                .map(|items| !items.is_empty())
+                .unwrap_or(false)
+            {
+                return Ok(value);
+            }
+        }
+        if attempt == 0 {
+            std::thread::sleep(Duration::from_millis(350));
+        }
+    }
+    Err("changelog_unavailable".to_string())
+}
+#[tauri::command]
 async fn launcher_notifications(
     state: tauri::State<'_, LauncherState>,
 ) -> Result<serde_json::Value, String> {
@@ -2954,6 +2995,7 @@ fn main() {
             launcher_logs_read,
             launcher_logs_clear,
             launcher_heartbeat,
+            launcher_changelog,
             launcher_notifications,
             launcher_notifications_read,
             launcher_guest,

@@ -7,10 +7,10 @@
  * mismo algoritmo y la misma semilla que `src/data/charts.ts`.
  */
 var TRACKS = [
-  { id: "oled_darkness", name: "OLED Darkness", artist: "CiszukoAntony", duration: 301, bpm: 110, color: "#59b4ff", audio: "offline/music/oled_darkness.opus" },
-  { id: "neon_dreams", name: "Neon Dreams", artist: "CiszukoAntony", duration: 225, bpm: 124, color: "#68cfff", audio: "offline/music/neon_dreams.opus" },
-  { id: "digital_soul", name: "Digital Soul", artist: "CiszukoAntony", duration: 252, bpm: 128, color: "#b400ff", audio: "offline/music/digital_soul.opus" },
-  { id: "cyber_beat", name: "Cyber Beat", artist: "CiszukoAntony", duration: 208, bpm: 140, color: "#ff33cc", audio: "offline/music/cyber_beat.opus" }
+  { id: "oled_darkness", name: "OLED Darkness", artist: "CiszukoAntony", duration: 301, bpm: 110, color: "#59b4ff", audio: "offline/music/oled_darkness.opus", cover: "covers/oled_darkness.webp" },
+  { id: "neon_dreams", name: "Neon Dreams", artist: "CiszukoAntony", duration: 225, bpm: 124, color: "#68cfff", audio: "offline/music/neon_dreams.opus", cover: "covers/neon_dreams.webp" },
+  { id: "digital_soul", name: "Digital Soul", artist: "CiszukoAntony", duration: 252, bpm: 128, color: "#b400ff", audio: "offline/music/digital_soul.opus", cover: "covers/digital_soul.webp" },
+  { id: "cyber_beat", name: "Cyber Beat", artist: "CiszukoAntony", duration: 208, bpm: 140, color: "#ff33cc", audio: "offline/music/cyber_beat.opus", cover: "covers/cyber_beat.webp" }
 ];
 
 var isRunning = false;
@@ -18,6 +18,24 @@ var isPaused = false;
 var selectedTrack = TRACKS[0];
 var selectedDifficulty = "Normal";
 var inputMode = "dfjk";
+var customKeys = ["d", "f", "j", "k"];
+var audioVolume = 0.8;
+var musicVolume = 0.8;
+var audioOffset = 0;
+var scrollSpeed = 480;
+var showHitZones = true;
+var showEarlyLate = true;
+var msPrecision = false;
+var reduceMotion = false;
+var colorblind = "none";
+var hitsound = true;
+
+function laneColor(lane) {
+  if (colorblind === "protanopia") return ["#0072b2", "#e69f00", "#009e73", "#cc79a7"][lane] || "#68cfff";
+  if (colorblind === "deuteranopia") return ["#d55e00", "#56b4e9", "#009e73", "#f0e442"][lane] || "#68cfff";
+  if (colorblind === "tritanopia") return ["#d55e00", "#0072b2", "#cc79a7", "#009e73"][lane] || "#68cfff";
+  return GAME_CONFIG.laneColors[lane];
+}
 
 var GAME_CONFIG = {
   lanes: 4,
@@ -38,6 +56,8 @@ var raf = 0;
 var pausedAt = 0;
 var countdownTimer = null;
 var lastFrame = 0;
+var lastTick = 0;
+var fps = 0;
 
 function $(id) { return document.getElementById(id); }
 function formatNumber(n) { return Number(n || 0).toLocaleString("en-US"); }
@@ -118,11 +138,18 @@ function renderTracks() {
     button.className = "track" + (selectedTrack && track.id === selectedTrack.id ? " selected" : "");
     button.style.setProperty("--accent", track.color);
     var best = bestScore(track, selectedDifficulty);
-    button.innerHTML = '<span class="cover">♪</span><span><span class="tname">' + escapeHtml(track.name) + '</span><span class="tmeta">' + escapeHtml(track.artist) + ' · ' + Number(track.bpm) + ' BPM · ' + formatTime(track.duration) + '</span></span><span class="best">Local best<strong>' + (best ? formatNumber(best) : "—") + '</strong></span>';
+    var cover = track.cover
+      ? '<span class="cover"><img src="' + escapeHtml(track.cover) + '" alt=""></span>'
+      : '<span class="cover">♪</span>';
+    button.innerHTML = cover + '<span><span class="tname">' + escapeHtml(track.name) + '</span><span class="tmeta">' + escapeHtml(track.artist) + ' · ' + Number(track.bpm) + ' BPM · ' + formatTime(track.duration) + '</span></span><span class="best">Local best<strong>' + (best ? formatNumber(best) : "—") + '</strong></span>';
     button.addEventListener("click", function () { selectedTrack = track; renderTracks(); if (window.MuzicLocalShell) window.MuzicLocalShell.selectedDifficulty = selectedDifficulty; });
     list.appendChild(button);
   });
   if ($("start-btn")) $("start-btn").disabled = !selectedTrack;
+  if (!selectedTrack && TRACKS.length) selectedTrack = TRACKS[0];
+  document.querySelectorAll("#difficulty .diff").forEach(function (button) {
+    button.classList.toggle("active", button.getAttribute("data-diff") === selectedDifficulty);
+  });
 }
 
 function resetGameState() {
@@ -139,9 +166,9 @@ function resetGameState() {
 
 function getElapsed() {
   if (!game) return 0;
-  if (audio && audio.currentTime > 0) return audio.currentTime;
+  if (audio && audio.currentTime > 0) return Math.max(0, audio.currentTime + audioOffset / 1000);
   if (!game.startTime) return 0;
-  return Math.max(0, (performance.now() - game.startTime - game.pausedTotal) / 1000);
+  return Math.max(0, (performance.now() - game.startTime - game.pausedTotal) / 1000 + audioOffset / 1000);
 }
 
 function accuracy() {
@@ -196,10 +223,14 @@ function registerJudgments(keys, hitCount) {
   if (game.life <= 0) finishGame();
 }
 
-function showJudgement(label, color) {
+function showJudgement(label, color, deltaMs) {
   var element = $("judgement");
   if (!element) return;
-  element.textContent = label;
+  var suffix = "";
+  if (showEarlyLate && typeof deltaMs === "number" && label !== "MINE" && label !== "HOLD MISS") {
+    suffix = msPrecision ? ` ${deltaMs > 0 ? "+" : ""}${Math.round(deltaMs)}ms ${deltaMs > 0 ? "LATE" : "EARLY"}` : ` · ${deltaMs > 0 ? "LATE" : "EARLY"}`;
+  }
+  element.textContent = label + suffix;
   element.style.color = color;
   element.classList.remove("show");
   void element.offsetWidth;
@@ -257,7 +288,7 @@ function pressLane(lane) {
     game.holding = note;
   }
   registerJudgments([key], 1);
-  showJudgement(JUDGMENT_LABELS[key], JUDGMENT_COLORS[key]);
+  showJudgement(JUDGMENT_LABELS[key], JUDGMENT_COLORS[key], found.delta);
 }
 
 function releaseLane(lane) {
@@ -293,6 +324,12 @@ function updateHud() {
   set("hud-time", formatTime(elapsed));
   set("hud-time-left", "-" + formatTime(Math.max(0, duration - elapsed)));
   if ($("hud-progress")) $("hud-progress").style.width = Math.max(0, Math.min(100, (elapsed / duration) * 100)) + "%";
+  if ($("debug-fps")) $("debug-fps").textContent = "—";
+  if ($("debug-notes")) $("debug-notes").textContent = String(game.notes.length);
+  if ($("debug-chart")) $("debug-chart").textContent = selectedTrack ? selectedTrack.id : "—";
+  if ($("debug-storage")) {
+    try { $("debug-storage").textContent = (((localStorage.getItem("muzicmania.local.v1") || "").length) / 1024).toFixed(1) + " KB"; } catch (e) {}
+  }
   var counts = $("hud-judgements");
   if (counts) {
     counts.innerHTML = "";
@@ -321,6 +358,76 @@ function resizeCanvas() {
   return ctx;
 }
 
+function drawDefaultArrow(ctx, cx, cy, size, direction, color, state) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  var rotations = [-Math.PI / 2, Math.PI, 0, Math.PI / 2];
+  ctx.rotate(rotations[direction] || 0);
+  var isPress = state === "press";
+  var isFail = state === "fail";
+  if (isPress) {
+    ctx.shadowBlur = 50;
+    ctx.shadowColor = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(0, 0, size * 0.75, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,0.08)";
+    ctx.fill();
+  } else if (isFail) {
+    ctx.shadowBlur = 6;
+    ctx.shadowColor = "#ff2244";
+    ctx.globalAlpha = 0.5;
+  } else {
+    ctx.shadowBlur = 10;
+    ctx.shadowColor = color;
+  }
+  var s = isPress ? size * 1.08 : size;
+  ctx.beginPath();
+  ctx.moveTo(0, -s);
+  ctx.lineTo(s * 0.6, s * 0.3);
+  ctx.lineTo(s * 0.25, s * 0.15);
+  ctx.lineTo(s * 0.25, s);
+  ctx.lineTo(-s * 0.25, s);
+  ctx.lineTo(-s * 0.25, s * 0.15);
+  ctx.lineTo(-s * 0.6, s * 0.3);
+  ctx.closePath();
+  if (isFail) {
+    ctx.fillStyle = color + "33";
+    ctx.strokeStyle = color + "44";
+    ctx.lineWidth = 1;
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.35, -s * 0.35);
+    ctx.lineTo(s * 0.35, s * 0.35);
+    ctx.moveTo(-s * 0.35, s * 0.35);
+    ctx.lineTo(s * 0.35, -s * 0.35);
+    ctx.strokeStyle = "#ff2244";
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = "round";
+    ctx.stroke();
+  } else if (isPress) {
+    var pressGrad = ctx.createLinearGradient(-s, -s, s, s);
+    pressGrad.addColorStop(0, "#ffffff");
+    pressGrad.addColorStop(1, "#e0e0ff");
+    ctx.fillStyle = pressGrad;
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  } else {
+    var grad = ctx.createLinearGradient(-s, -s, s, s);
+    grad.addColorStop(0, color + "dd");
+    grad.addColorStop(1, color + "77");
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+  ctx.shadowBlur = 0;
+  ctx.restore();
+}
+
 function draw() {
   var canvas = $("game-canvas");
   if (!canvas) return;
@@ -335,7 +442,7 @@ function draw() {
   var x0 = (width - boardWidth) / 2;
   var hitY = height * GAME_CONFIG.hitZoneRatio;
   var elapsed = getElapsed();
-  var speed = height * 0.55;
+  var speed = height * 0.55 * (scrollSpeed / 480);
   ctx.clearRect(0, 0, width, height);
   var bg = ctx.createLinearGradient(0, 0, 0, height);
   bg.addColorStop(0, "rgba(5,5,10,.9)");
@@ -362,7 +469,7 @@ function draw() {
     if (y < -120 || y > height + 120) return;
     var nx = x0 + note.lane * laneWidth;
     var cx = nx + laneWidth / 2;
-    var color = GAME_CONFIG.laneColors[note.lane];
+    var color = laneColor(note.lane);
     ctx.save();
     ctx.shadowBlur = 16;
     ctx.shadowColor = color;
@@ -377,39 +484,38 @@ function draw() {
       var bottom = Math.max(y, endY);
       ctx.fillStyle = color + "55";
       ctx.fillRect(cx - laneWidth * 0.16, top, laneWidth * 0.32, bottom - top);
+      drawDefaultArrow(ctx, cx, y, Math.min(24, laneWidth * 0.28), note.lane, color, "normal");
       ctx.fillStyle = color;
-      ctx.fillRect(cx - laneWidth * 0.22, y - 5, laneWidth * 0.44, 10);
-      ctx.fillRect(cx - laneWidth * 0.22, endY - 7, laneWidth * 0.44, 14);
+      ctx.fillRect(cx - laneWidth * 0.22, endY - 4, laneWidth * 0.44, 8);
     } else {
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.moveTo(cx, y - 18);
-      ctx.lineTo(cx + 17, y);
-      ctx.lineTo(cx, y + 18);
-      ctx.lineTo(cx - 17, y);
-      ctx.closePath();
-      ctx.fill();
+      drawDefaultArrow(ctx, cx, y, Math.min(28, laneWidth * 0.32), note.lane, color, "normal");
     }
     ctx.restore();
   });
 
-  ctx.strokeStyle = "rgba(255,255,255,.7)";
-  ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(x0, hitY); ctx.lineTo(x0 + boardWidth, hitY); ctx.stroke();
-  var labels = inputMode === "arrows" ? ["←", "↓", "↑", "→"] : inputMode === "wasd" ? ["A", "S", "W", "D"] : ["D", "F", "J", "K"];
+  if (showHitZones) {
+    ctx.strokeStyle = "rgba(255,255,255,.7)";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x0, hitY); ctx.lineTo(x0 + boardWidth, hitY); ctx.stroke();
+  }
+  var labels = inputMode === "arrows" ? ["←", "↓", "↑", "→"] : inputMode === "wasd" ? ["A", "S", "W", "D"] : inputMode === "custom" ? customKeys.map(function (key) { return key.toUpperCase(); }) : ["D", "F", "J", "K"];
   for (var l = 0; l < 4; l += 1) {
     var lx = x0 + l * laneWidth + laneWidth / 2;
     ctx.fillStyle = "rgba(255,255,255,.55)";
     ctx.font = "700 11px Rajdhani, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(labels[l], lx, hitY + 24);
-    ctx.strokeStyle = GAME_CONFIG.laneColors[l] + "66";
+    ctx.strokeStyle = laneColor(l) + "66";
     ctx.strokeRect(x0 + l * laneWidth + 10, hitY - 4, laneWidth - 20, 8);
   }
 }
 
 function tick() {
   if (!game || !game.isRunning || game.isPaused || game.isGameOver) return;
+  var nowMs = performance.now();
+  if (lastTick) fps = Math.round(1000 / Math.max(1, nowMs - lastTick));
+  lastTick = nowMs;
+  if ($("debug-fps")) $("debug-fps").textContent = fps ? String(fps) : "—";
   var elapsed = getElapsed();
   var changed = false;
   game.notes.forEach(function (note) {
@@ -468,7 +574,7 @@ function startGame() {
   game.isGameOver = false;
   audio = track.audio ? new Audio(track.audio) : null;
   if (audio) {
-    audio.volume = 0.8;
+    audio.volume = musicVolume;
     audio.addEventListener("error", function () { if (game) game.audioFailed = true; });
     audio.play().catch(function () { if (game) game.audioFailed = true; });
   }
@@ -568,6 +674,12 @@ window.showCloseDialog = function () {
   try { window.__TAURI_INTERNALS__.invoke("offline_game_close"); } catch (e) { window.close(); }
 };
 
+function isEditableTarget(target) {
+  if (!target) return false;
+  var tag = String(target.tagName || "").toLowerCase();
+  return tag === "input" || tag === "textarea" || tag === "select" || target.isContentEditable === true;
+}
+
 function init() {
   if (window.self !== window.top) {
     var frameClose = $("close-app");
@@ -601,6 +713,7 @@ function init() {
   document.addEventListener("visibilitychange", function () { if (document.hidden) pauseGame(); });
   document.addEventListener("contextmenu", function (event) { event.preventDefault(); });
   document.addEventListener("keydown", function (event) {
+    if (isEditableTarget(event.target)) return;
     var key = event.key.toLowerCase();
     if (event.repeat) {
       if (key === "escape") event.preventDefault();
@@ -609,6 +722,7 @@ function init() {
     var lane;
     if (key.indexOf("arrow") === 0) lane = { arrowleft: 0, arrowdown: 1, arrowup: 2, arrowright: 3 }[key];
     else if (inputMode === "wasd") lane = { a: 0, s: 1, w: 2, d: 3 }[key];
+    else if (inputMode === "custom") lane = customKeys.indexOf(key);
     else lane = { d: 0, f: 1, j: 2, k: 3 }[key];
     if (lane !== undefined) {
       event.preventDefault();
@@ -623,10 +737,12 @@ function init() {
     if (event.key === "F5" || event.key === "F12" || (event.ctrlKey && ["p", "r", "f", "s", "u"].indexOf(key) !== -1)) event.preventDefault();
   });
   document.addEventListener("keyup", function (event) {
+    if (isEditableTarget(event.target)) return;
     var key = event.key.toLowerCase();
     var lane;
     if (key.indexOf("arrow") === 0) lane = { arrowleft: 0, arrowdown: 1, arrowup: 2, arrowright: 3 }[key];
     else if (inputMode === "wasd") lane = { a: 0, s: 1, w: 2, d: 3 }[key];
+    else if (inputMode === "custom") lane = customKeys.indexOf(key);
     else lane = { d: 0, f: 1, j: 2, k: 3 }[key];
     if (lane !== undefined) releaseLane(lane);
   });
