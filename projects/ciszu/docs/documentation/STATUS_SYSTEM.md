@@ -453,4 +453,11 @@ _Última revisión: 14 nov 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `STATISTICS
 - **Build script**: `build-installer.ps1` invoca `node ../website/node_modules/@tauri-apps/cli/tauri.js` porque el layout pnpm no crea `.bin/tauri.cmd`.
 - **Pendiente**: publicar el release `launcher-v2.5.2-beta` con los artefactos para que las `downloadUrl` del manifiesto resuelvan; `pnpm` en Windows rechaza el `node_modules` creado por Linux por `virtual-store-dir-max-length` (120 frente a 60).
 
-ÚLTIMA ACTUALIZACIÓN: 2026-11-30
+## Sesión 1 dic 2026 — release 2.5.2 y parches de dependencias
+
+- **Release publicado**: `launcher-v2.5.2-beta` (marcado *latest*) con los cuatro binarios; las `downloadUrl` del manifiesto responden 200 y los SHA256 coinciden con el registro (Windows 12.071.981, deb 12.164.852, rpm 12.170.042 bytes).
+- **Dependabot #152** (crítica): `cross-spawn` 7.0.6 → 7.1.0 por GHSA-ghv9-86vm-4v8m (inyección de comandos al invocar `.bat` en Windows).
+- **Dependabot #151** (media): `glob` 14.0.4 → 14.0.6 por GHSA-qxr8-q827-836c; el override de 13.0.6 también apunta ya a 14.0.6.
+- **pnpm entre sistemas**: `virtualStoreDirMaxLength: 120` en `pnpm-workspace.yaml`; Windows deja de rechazar el `node_modules` creado por Linux y `pnpm install --lockfile-only` corre sin flags. Residual: node en Windows no sigue los symlinks creados por ntfs3, así que `tsc`, `lint-staged` y el CLI de Tauri requieren reinstalar `node_modules` desde Windows antes de usarlos.
+
+ÚLTIMA ACTUALIZACIÓN: 2026-12-01

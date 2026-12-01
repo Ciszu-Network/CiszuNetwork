@@ -153,6 +153,12 @@ Multi-formato (TXT/MD/DOCX/PDF) en los 5 proyectos + `documentation/` con los si
 > Este historial absorbe `PROJECT_HISTORY.md` (eliminado 13 ago 2026). Añadir aquí los
 > nuevos hitos al cierre de sesión.
 
+### 1 de Diciembre, 2026 — Release 2.5.2 y parches de dependencias
+
+- **Release**: `launcher-v2.5.2-beta` publicado en GitHub como *latest* con los instaladores de Windows 10/11 y los paquetes deb/rpm de Linux; las cuatro `downloadUrl` del manifiesto responden 200 y los SHA256 coinciden con el registro.
+- **Dependabot**: `cross-spawn` 7.0.6 → 7.1.0 (crítica, GHSA-ghv9-86vm-4v8m) y `glob` 14.0.4 → 14.0.6 (media, GHSA-qxr8-q827-836c) mediante overrides en `pnpm-workspace.yaml`; lockfile regenerado.
+- **pnpm híbrido**: `virtualStoreDirMaxLength: 120` compartido para que Windows no rechace el `node_modules` creado por Linux; queda pendiente reinstalar módulos desde Windows para que node siga los symlinks de ntfs3.
+
 ### 30 de Noviembre, 2026 — MuzicMania 2.5.2 en Windows y Linux y cierre de CodeQL
 
 - **Paridad**: la diferencia entre Windows y Linux era de artefactos, no de código. El working tree es único y la fuente ya estaba en 2.5.2; Windows instalado seguía en 2.4.2 y el manifiesto en 2.4.2.
