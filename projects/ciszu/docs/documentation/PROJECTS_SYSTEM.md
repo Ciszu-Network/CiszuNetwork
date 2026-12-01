@@ -153,6 +153,16 @@ Multi-formato (TXT/MD/DOCX/PDF) en los 5 proyectos + `documentation/` con los si
 > Este historial absorbe `PROJECT_HISTORY.md` (eliminado 13 ago 2026). Añadir aquí los
 > nuevos hitos al cierre de sesión.
 
+### 30 de Noviembre, 2026 — MuzicMania 2.5.2 en Windows y Linux y cierre de CodeQL
+
+- **Paridad**: la diferencia entre Windows y Linux era de artefactos, no de código. El working tree es único y la fuente ya estaba en 2.5.2; Windows instalado seguía en 2.4.2 y el manifiesto en 2.4.2.
+- **Windows 2.5.2**: instalador NSIS reconstruido con `build-installer.ps1` (12.071.981 bytes, SHA256 `E3BDE3B1…`), manifiesto firmado e instalación verificada (`version.txt` y `muzicmania.exe` en 2.5.2).
+- **Linux 2.5.2**: el workflow *Build launcher* compiló deb y rpm desde `ubuntu-latest` para el commit `6309f927`; publicados con `scripts/publish-linux-downloads.mjs` (deb 12.164.852 bytes, rpm 12.170.042 bytes) y añadidos al registro de descargas.
+- **Manifiesto firmado**: cuatro entradas 2.5.2 (Windows 10/11 y Linux deb/rpm); canal beta `latest 2.5.2`, mínimo soportado 2.4.1; firma validada con `release-policy.pub`.
+- **CodeQL**: #77 `js/client-side-unvalidated-url-redirection` y #78/#79 `js/xss` cerradas como *fixed*. `local.js` estrena `safeHttpsUrl` para avatares y enlaces externos, perfil renderizado con `textContent` y allowlist de paneles en el modal.
+- **Herramienta**: `build-installer.ps1` ahora ejecuta `node ../website/node_modules/@tauri-apps/cli/tauri.js` (el layout pnpm no expone `.bin/tauri.cmd`).
+- **Pendiente**: release `launcher-v2.5.2-beta` con los binarios para que las `downloadUrl` del manifiesto resuelvan.
+
 ### 27 de Noviembre, 2026 — Launcher: cuenta, tema, notificaciones y paridad offline
 
 - **Invitados**: numeración local persistente `Guest` + 6 dígitos en launcher y shell offline; `/play` recibe `?guest=` y conserva el mismo nombre. Con cuenta online se muestra `display_name` y avatar.

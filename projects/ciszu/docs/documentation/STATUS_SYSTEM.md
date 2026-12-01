@@ -15,7 +15,7 @@ Identificador: STATUS_SYSTEM_V2.3.2_2026_11_27_ciszunetwork
 |---|---|---|---|---|---|
 | CiszuNetwork Page | ⏸️ Pausado en Vercel | — | ✅ Completo | ✅ | ✅ |
 | Ciszuko Antony Portfolio | ⏸️ Pausado en Vercel | — | ✅ Completo | ✅ | ✅ |
-| MuzicMania | ⏸️ Pausado en Vercel | ✅ Tauri 2.1.1 / NSIS 2.3.1 / desinstalador 2.1.0 | ✅ Completo | ✅ | ✅ |
+| MuzicMania | ⏸️ Pausado en Vercel | ✅ Tauri 2.1.1 / NSIS 2.5.2 / desinstalador 2.1.0 | ✅ Completo | ✅ | ✅ |
 | CiszuBot | ⏸️ Web pausada / bot activo / Top.gg denegado | ✅ Discord bot v3.4.0 | ✅ Completo | ✅ | ✅ |
 | CiszuGamens | — | — | ✅ Histórico | ✅ | — |
 | @ciszunetwork/cdn | — | ✅ Activo | — | — | — |
@@ -126,7 +126,7 @@ Multi-formato (TXT/MD/DOCX/PDF) en los 5 proyectos + `documentation/` con los si
 |---|---|---|
 | CiszuNetwork | Pausado temporalmente | Último deploy válido; Vercel en pausa por fair use hasta el 7 dic 2026 |
 | CiszukoAntony | Pausado temporalmente | Último deploy válido; Vercel en pausa por fair use hasta el 7 dic 2026 |
-| MuzicMania | Pausado temporalmente | Juego + app Tauri 2.1.1 (NSIS 2.3.1); Vercel en pausa hasta el 7 dic 2026 |
+| MuzicMania | Pausado temporalmente | Juego + app Tauri 2.1.1 (NSIS 2.5.2 en Windows y deb/rpm en Linux); Vercel en pausa hasta el 7 dic 2026 |
 | CiszuBot | Operativo con web pausada | Bot Discord v3.4.0 activo; landing y dashboard caídos por Vercel (HTTP 402). Top.gg denegó la verificación el 13 nov 2026 por el dashboard no disponible |
 | CDN Supabase | Operativo | `ciszu-cdn`, 7.577 objetos |
 | CI/CD | Operativo | GitHub Actions: CI, CodeQL, DAST, deploy ×4, uptime-watch. **3 runners self-hosted online** (servicios Windows en `E:\actions-runners\CISZU-PC`, `CISZU-PC-2`, `CISZU-PC-3`) desde 15 ago 2026: jobs portables del CI y deploys ×4 en `self-hosted`, sin consumir minutos de la org |
@@ -443,4 +443,14 @@ _Última revisión: 14 nov 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `STATISTICS
 - **Reloj del taskbar**: el widget es `com.marcinorlowski.htmlclock` 2.3.0 (panel 309, applet 340); su formato vive en la plantilla HTML, no en un ajuste 12/24h. Cambiado `{hh}` (24h) por `{kk}` (12h) y añadido `{AA}` (AM/PM) en `[Containments][309][Applets][340][Configuration][Layout]`. Los errores de `CalendarView.qml` son preexistentes del widget y no afectan al reloj.
 - **Respaldos**: `.opencode/temp/opencode-go/ciszu-dock/` (appletsrc antes/después y `plasma_icons`).
 
-ÚLTIMA ACTUALIZACIÓN: 2026-11-29
+## Sesión 30 nov 2026 — MuzicMania 2.5.2 en Windows y Linux y cierre de CodeQL
+
+- **Paridad**: Windows y Linux comparten el mismo working tree y la misma fuente 2.5.2; la brecha era de artefactos (Windows instalado y manifiesto en 2.4.2), no de código.
+- **Windows**: instalador NSIS 2.5.2 reconstruido con `build-installer.ps1` (12.071.981 bytes, SHA256 `E3BDE3B1…`), manifiesto firmado e instalación verificada (`version.txt` 2.5.2, `muzicmania.exe` 2.5.2).
+- **Linux**: el workflow *Build launcher* compiló deb y rpm en ubuntu-latest para el commit `6309f927`; publicados con `scripts/publish-linux-downloads.mjs` (deb 12.164.852 bytes, rpm 12.170.042 bytes) y registrados en `downloads-registry.json`.
+- **Manifiesto**: `release-manifest.json` + `.sig` con las cuatro entradas 2.5.2 (Windows 10/11, Linux deb/rpm); canal beta con `latest 2.5.2` y mínimo soportado 2.4.1; firma verificada contra `release-policy.pub`.
+- **CodeQL**: #77 (`client-side-unvalidated-url-redirection`), #78 y #79 (`xss`) cerradas como *fixed* con el análisis del commit. `local.js` valida avatares y enlaces externos con `safeHttpsUrl` (solo https, sin credenciales, extensión de imagen cuando aplica), pinta el perfil con `textContent` y limita los paneles del modal a una allowlist.
+- **Build script**: `build-installer.ps1` invoca `node ../website/node_modules/@tauri-apps/cli/tauri.js` porque el layout pnpm no crea `.bin/tauri.cmd`.
+- **Pendiente**: publicar el release `launcher-v2.5.2-beta` con los artefactos para que las `downloadUrl` del manifiesto resuelvan; `pnpm` en Windows rechaza el `node_modules` creado por Linux por `virtual-store-dir-max-length` (120 frente a 60).
+
+ÚLTIMA ACTUALIZACIÓN: 2026-11-30
