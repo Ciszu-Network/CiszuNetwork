@@ -460,4 +460,12 @@ _Última revisión: 14 nov 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `STATISTICS
 - **Dependabot #151** (media): `glob` 14.0.4 → 14.0.6 por GHSA-qxr8-q827-836c; el override de 13.0.6 también apunta ya a 14.0.6.
 - **pnpm entre sistemas**: `virtualStoreDirMaxLength: 120` en `pnpm-workspace.yaml`; Windows deja de rechazar el `node_modules` creado por Linux y `pnpm install --lockfile-only` corre sin flags. Residual: node en Windows no sigue los symlinks creados por ntfs3, así que `tsc`, `lint-staged` y el CLI de Tauri requieren reinstalar `node_modules` desde Windows antes de usarlos.
 
-ÚLTIMA ACTUALIZACIÓN: 2026-12-01
+## Sesión 2 dic 2026 — avisos de Dependabot
+
+- **minimatch** 11.0.5 → 11.0.8: cierra #153 (caché global retiene expansiones) y #155 (tiempo cuadrático en patrones largos); override de rango `>=11.0.0 <=11.0.7`.
+- **tar** 7.5.22 → 8.0.5: cierra #156 y #157 (UnpackSync no termina tras una entrada fallida). Dependencia directa de desarrollo sin uso en scripts.
+- **cookie (Rust)** 0.18.1 → 0.18.3: cierra #154 (nonces repetidos en procesos que bifurcan) en el `Cargo.lock` del launcher; `cargo metadata --locked` OK.
+- **Extra de auditoría**: `ws` 8.21.0/8.21.3 → 8.23.1 (DoS por pong) y `terser` 5.51.2 → 5.51.4 (fuga de `sourcesContent`), ambos vía overrides.
+- **Verificación**: `pnpm audit` y `pnpm audit --prod` sin vulnerabilidades; lockfile regenerado con las políticas de suministro del workspace.
+
+ÚLTIMA ACTUALIZACIÓN: 2026-12-02

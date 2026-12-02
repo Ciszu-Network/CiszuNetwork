@@ -153,6 +153,14 @@ Multi-formato (TXT/MD/DOCX/PDF) en los 5 proyectos + `documentation/` con los si
 > Este historial absorbe `PROJECT_HISTORY.md` (eliminado 13 ago 2026). Añadir aquí los
 > nuevos hitos al cierre de sesión.
 
+### 2 de Diciembre, 2026 — Parches de Dependabot: minimatch, tar, cookie, ws y terser
+
+- **minimatch** 11.0.5 → 11.0.8 (#153 memoria, #155 tiempo cuadrático) con override de rango `>=11.0.0 <=11.0.7`.
+- **tar** 7.5.22 → 8.0.5 (#156 y #157, UnpackSync) como dependencia directa de desarrollo; no se usa en los scripts del repo.
+- **cookie (Rust)** 0.18.1 → 0.18.3 (#154, nonces repetidos al bifurcar) en el `Cargo.lock` del launcher.
+- **Extra de `pnpm audit`**: `ws` 8.21.x → 8.23.1 y `terser` 5.51.2 → 5.51.4 vía overrides.
+- **Verificación**: `pnpm audit` y `pnpm audit --prod` sin vulnerabilidades; `cargo metadata --locked` OK.
+
 ### 1 de Diciembre, 2026 — Release 2.5.2 y parches de dependencias
 
 - **Release**: `launcher-v2.5.2-beta` publicado en GitHub como *latest* con los instaladores de Windows 10/11 y los paquetes deb/rpm de Linux; las cuatro `downloadUrl` del manifiesto responden 200 y los SHA256 coinciden con el registro.
