@@ -25,7 +25,10 @@ export async function setupStatsServer(client?: Client): Promise<Server> {
   activeClient = client ?? null;
   setActiveClient(activeClient);
 
-  const app = await NestFactory.create<NestFastifyApplication>(StatsModule, new FastifyAdapter());
+  const adapter = new FastifyAdapter();
+  // `rawBody: true` conserva el cuerpo crudo en `req.rawBody` para verificar
+  // la firma HMAC de top.gg v1 (x-topgg-signature firma `${t}.${rawBody}`).
+  const app = await NestFactory.create<NestFastifyApplication>(StatsModule, adapter, { rawBody: true });
   app.enableShutdownHooks();
   app.enableCors({ origin: false });
 

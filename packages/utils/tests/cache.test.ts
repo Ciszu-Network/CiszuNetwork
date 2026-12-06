@@ -210,12 +210,17 @@ describe('createRateLimiter', () => {
     expect(limiter.allow('5.6.7.8').allowed).toBe(true); // otra IP libre
   });
 
-  it('reinicia ventana tras el windowMs', async () => {
-    const limiter = createRateLimiter({ windowMs: 20, max: 1 });
-    expect(limiter.allow('ip').allowed).toBe(true);
-    expect(limiter.allow('ip').allowed).toBe(false);
-    await new Promise((r) => setTimeout(r, 40));
-    expect(limiter.allow('ip').allowed).toBe(true);
+  it('reinicia ventana tras el windowMs', () => {
+    vi.useFakeTimers();
+    try {
+      const limiter = createRateLimiter({ windowMs: 20, max: 1 });
+      expect(limiter.allow('ip').allowed).toBe(true);
+      expect(limiter.allow('ip').allowed).toBe(false);
+      vi.advanceTimersByTime(25);
+      expect(limiter.allow('ip').allowed).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('reset libera la clave', () => {

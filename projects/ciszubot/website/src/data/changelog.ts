@@ -25,6 +25,23 @@ export type {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'patch-v2.7.0',
+    version: 'PATCH V2.7.0',
+    code: 'P-270-MNT',
+    title: 'Mantenimiento, Legal y Webhooks de Votos',
+    description: 'Términos y privacidad coherentes, webhooks de votos de Top.gg v1 con HMAC, recompensas al guild correcto y dependencias auditadas.',
+    date: '2026-12-06',
+    author: 'CiszukoAntony',
+    types: ['sec', 'fix', 'docs', 'perf'],
+    likes: 0,
+    details: [
+      { text: 'Webhook de Top.gg v1 con firma HMAC, límite anti-DoS alto y recompensa solo si el votante comparte guild.', type: 'sec' },
+      { text: 'Legal coherente: el código se rige por MIT y la privacidad aclara el alcance de la IP en web y launcher.', type: 'docs' },
+      { text: 'Estadísticas de DiscordBotList con la suma real de miembros en lugar de la caché de usuarios.', type: 'fix' },
+      { text: 'Dependencias auditadas sin avisos, Sentry al 10% y changelogs con ISR de 24 h.', type: 'perf' },
+    ],
+  },
+  {
     id: 'patch-v2.6.5',
     version: 'PATCH V2.6.5',
     code: 'P-265-IV',
@@ -231,11 +248,11 @@ export const CHANGELOG_DATA: ChangelogItem[] = [
  * y el diagrama de "Próximos Nodos" del encabezado.
  */
 export const CHANGELOG_STATUS: ChangelogStatus = {
-  headline: 'CISZUBOT V2.5',
-  progress: 84,
+  headline: 'CISZUBOT V2.7',
+  progress: 86,
   progressStartLabel: 'Acceso reforzado (2FA)',
   progressEndLabel: 'Bot público',
-  version: 'v2.5.0',
+  version: 'v2.7.0',
   deploy: 'OPERATIVO / DISCORD',
   developer: 'CiszukoAntony',
   nodes: [

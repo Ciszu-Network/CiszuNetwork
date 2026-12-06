@@ -66,6 +66,11 @@ function payload(app: string, eventType: string, properties: Record<string, unkn
   };
 }
 
+const queue: unknown[] = [];
+const MAX_BATCH = 50;
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+let flushing = false;
+
 async function send(events: unknown[]): Promise<boolean> {
   try {
     const response = await fetch(ENDPOINT, {
@@ -76,9 +81,36 @@ async function send(events: unknown[]): Promise<boolean> {
   } catch { return false; }
 }
 
+function scheduleFlush(delay = 300_000): void {
+  if (flushTimer || typeof window === 'undefined') return;
+  flushTimer = setTimeout(() => {
+    flushTimer = null;
+    void flushQueue();
+  }, delay);
+}
+
+export async function flushQueue(): Promise<void> {
+  if (flushing || queue.length === 0) return;
+  flushing = true;
+  const batch = queue.splice(0, MAX_BATCH);
+  const ok = await send(batch);
+  flushing = false;
+  if (!ok) {
+    // Reintenta una vez en el siguiente ciclo sin bloquear la cola.
+    queue.unshift(...batch.slice(0, Math.max(0, MAX_BATCH - queue.length)));
+  }
+  if (queue.length > 0) scheduleFlush(ok ? 30_000 : 120_000);
+}
+
 export async function trackWebEvent(app: string, eventType: string, properties: Record<string, unknown> = {}): Promise<boolean> {
   if (typeof window === 'undefined' || !isWebTelemetryEnabled() || navigator.onLine === false) return false;
-  return send([payload(app, eventType, properties)]);
+  queue.push(payload(app, eventType, properties));
+  if (queue.length >= MAX_BATCH) {
+    await flushQueue();
+  } else {
+    scheduleFlush();
+  }
+  return true;
 }
 
 export function TelemetryTracker({ app }: { app: string }) {
@@ -96,17 +128,24 @@ export function TelemetryTracker({ app }: { app: string }) {
     (window as unknown as { ciszuTelemetry?: typeof api }).ciszuTelemetry = api;
     tick('session_start'); tick('page_view');
     const timer = setInterval(heartbeat, 60_000);
+    const flushHidden = () => { if (document.visibilityState === 'hidden') void flushQueue(); };
+    const flushPage = () => { void flushQueue(); };
     document.addEventListener('visibilitychange', heartbeat);
+    document.addEventListener('visibilitychange', flushHidden);
+    window.addEventListener('pagehide', flushPage);
     window.addEventListener('online', online);
     window.addEventListener('offline', offline);
     window.addEventListener('ciszu-telemetry-preference', preference);
     return () => {
       stopped = true; clearInterval(timer);
       document.removeEventListener('visibilitychange', heartbeat);
+      document.removeEventListener('visibilitychange', flushHidden);
+      window.removeEventListener('pagehide', flushPage);
       window.removeEventListener('online', online);
       window.removeEventListener('offline', offline);
       window.removeEventListener('ciszu-telemetry-preference', preference);
       void trackWebEvent(app, 'session_end');
+      void flushQueue();
     };
   }, [app]);
   return null;

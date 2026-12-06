@@ -10,7 +10,7 @@ import QuickDocks from '@/components/molecules/QuickDocks';
 import PageAmbience from '@/components/layout/PageAmbience';
 import PageReveal from '@/components/layout/PageReveal';
 
-const NETWORK_LINK: RichPart = { link: 'Ciszuko Network', href: 'https://ciszunetwork.vercel.app' };
+const NETWORK_LINK: RichPart = { link: 'Ciszu Network', href: 'https://ciszunetwork.vercel.app' };
 
 const THEME: InfoTheme = {
   accent: 'text-neon-blue',
@@ -115,7 +115,7 @@ export default function PoliciesPage() {
           className="mt-12 p-6 rounded-2xl bg-white/[0.02] border border-white/5 text-center"
         >
           <p className="text-gray-500 text-xs leading-relaxed">
-            Last updated: July 2026. For more information, contact us on{' '}
+            Last updated: December 6, 2026 · v2026.12. For more information, contact us on{' '}
             <a href="/contact" className="text-brand hover:text-brand-200 transition-colors">{dict.policies.contactLink}</a>.
           </p>
         </motion.div>

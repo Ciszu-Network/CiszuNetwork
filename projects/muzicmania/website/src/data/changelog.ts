@@ -26,6 +26,23 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'launcher-v2.6.0-beta',
+    version: 'LAUNCHER V2.6.0 BETA',
+    code: 'L-260-BETA',
+    title: 'Mantenimiento, Seguridad y Paridad Total',
+    description: 'Mantenimiento de diciembre: dependencias al día, auditoría sin vulnerabilidades, Linux y Windows en la misma versión y descargas verificadas.',
+    date: '2026-12-06',
+    author: 'CiszukoAntony',
+    types: ['sec', 'fix', 'build', 'docs'],
+    likes: 0,
+    details: [
+      { text: 'Dependencias actualizadas y auditadas: cross-spawn, glob, minimatch, tar, ws, terser y cookie sin avisos de seguridad.', type: 'sec' },
+      { text: 'Windows y Linux comparten la misma versión 2.6.0 con instaladores firmados y manifiesto verificado.', type: 'build' },
+      { text: 'Changelog interno del launcher al día, con fallback local actualizado y enlace directo a la web.', type: 'fix' },
+      { text: 'Documentación legal y páginas de documentación revisadas en las cuatro webs.', type: 'docs' },
+    ],
+  },
+  {
     id: 'launcher-v2.5.2-beta',
     version: 'LAUNCHER V2.5.2 BETA',
     code: 'L-252-BETA',

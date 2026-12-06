@@ -26,6 +26,23 @@ export type {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'patch-v2.8.0',
+    version: 'PATCH V2.8.0',
+    code: 'P-280-MNT',
+    title: 'Mantenimiento, Seguridad y Vercel',
+    description: 'Auditoría de dependencias sin vulnerabilidades, páginas legales fechadas, documentación sincronizada y ajustes de caché para reducir el consumo de Vercel.',
+    date: '2026-12-06',
+    author: 'CiszukoAntony',
+    types: ['sec', 'perf', 'docs', 'fix'],
+    likes: 0,
+    details: [
+      { text: 'Dependencias auditadas sin avisos: cross-spawn, glob, minimatch, tar, ws, terser y cookie actualizados.', type: 'sec' },
+      { text: 'Changelogs de la web con ISR de 24 h y Sentry al 10% de muestreo para bajar escrituras e invocaciones.', type: 'perf' },
+      { text: 'Telemetría web enviada por lotes cada 5 minutos: misma información con ~80% menos peticiones.', type: 'perf' },
+      { text: 'Páginas legales con fecha y versión 2026.12, y documentación pública re-sincronizada.', type: 'docs' },
+    ],
+  },
+  {
     id: 'patch-v2.7.0',
     version: 'PATCH V2.7.0',
     code: 'P-270-GTM',
@@ -340,11 +357,11 @@ export const CHANGELOG_DATA: ChangelogItem[] = [
  * y el diagrama de "Próximos Nodos" del encabezado.
  */
 export const CHANGELOG_STATUS: ChangelogStatus = {
-  headline: 'PLATAFORMA CISZU V2.5',
-  progress: 88,
+  headline: 'PLATAFORMA CISZU V2.8',
+  progress: 90,
   progressStartLabel: 'Registro de cambios en vivo',
   progressEndLabel: 'Lanzamiento estable',
-  version: 'v2.5.0',
+  version: 'v2.8.0',
   deploy: 'OPERATIVO / SUPABASE',
   developer: 'CiszukoAntony',
   nodes: [

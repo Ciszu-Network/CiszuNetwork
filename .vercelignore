@@ -140,6 +140,14 @@ supabase/download/
 archives
 **/archives/**
 **/content/**
+# Artefactos locales de descarga: son gitignored y no deben viajar en el upload
+# de Vercel (hasta 315 MB en MuzicMania). La página /downloads no se ve afectada.
+projects/*/website/public/downloads/**
+*.AppImage
+*.deb
+*.rpm
+clones/
+**/clones/**
 *.tar.gz
 *.tgz
 *.map

@@ -1,11 +1,27 @@
 [project]
 name = "ciszupy"
-version = "0.1.0"
+version = "0.1.1"
 description = "Una librería y CLI de Python híbrida que invierte el clásico HelloWorld y rinde homenaje a los seres queridos."
-authors = [{ name = "CiszukoAntony", email = "fplayersoffcial@gmail.com" }]
+authors = [{ name = "CiszukoAntony", email = "ciszunetwork@outlook.com" }]
 readme = "README.md"
 requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Operating System :: OS Independent",
+    "Environment :: Console",
+]
 dependencies = ["typer>=0.27.2", "rich>=10.0.0", "keyboard>=0.13.5"]
+
+[project.scripts]
+ciszupy = "ciszupy.main:app"
+
+[project.urls]
+Homepage = "https://ciszunetwork.vercel.app/projects/ciszupy"
+Repository = "https://github.com/Ciszu-Network/CiszuNetwork/tree/main/projects/ciszupy"
+Issues = "https://github.com/Ciszu-Network/CiszuNetwork/issues"
 
 [tool.poetry]
 packages = [{ include = "ciszupy", from = "src" }]
@@ -13,6 +29,3 @@ packages = [{ include = "ciszupy", from = "src" }]
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"
-
-[tool.poetry.scripts]
-ciszupy = "ciszupy.main:app"

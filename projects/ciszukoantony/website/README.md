@@ -1,6 +1,6 @@
 # Ciszuko Antony — Portfolio
 
-Sitio web oficial de **Ciszuko Antony**, CEO & Fundador de **Ciszuko Network**.
+Sitio web oficial de **Ciszuko Antony**, CEO & Fundador de **Ciszu Network**.
 
 ## Stack
 
@@ -25,4 +25,4 @@ pnpm build
 
 ---
 
-&copy; 2026 Ciszuko Network — Ciszuko Antony. MIT License.
+&copy; 2026 Ciszu Network — Ciszuko Antony. MIT License.

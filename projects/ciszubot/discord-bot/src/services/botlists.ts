@@ -49,7 +49,8 @@ export async function postBotStats(client: Client): Promise<void> {
   try {
     await init(client);
     const guilds = client.guilds.cache.size;
-    const users = client.users.cache.size;
+    // Suma de memberCount: users.cache solo contiene usuarios cacheados.
+    const users = client.guilds.cache.reduce((total, guild) => total + (guild.memberCount || 0), 0);
     if (dbl) {
       await dbl.postStats({ guilds, users }).catch((err: Error) => logger.warn('DBL postStats:', err.message));
     }

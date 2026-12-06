@@ -196,7 +196,16 @@ Si se supera el 60% de cualquier métrica, revisar antes de hacer más cambios.
 8. Revisar el uso a las 24h y 72h.
 9. Si el consumo vuelve a subir, desactivar features no críticas antes de tocar límites.
 
-## 9. Relacionados
+## 9. Actualización 6 dic 2026 — optimizaciones aplicadas
+
+- **ISR**: los 67 changelogs pasan de 3600 s a 86400 s (24× menos escrituras) y `/api/changelogs` de 60 s a 300 s.
+- **Observabilidad**: Sentry al 10 % de trazas y replays; el `fetch` de analítica de usuario solo corre con sesión.
+- **Telemetría**: eventos por lotes de hasta 50, flush cada 5 minutos y al ocultar/cerrar la pestaña.
+- **Notificaciones**: polling de 120 s y pausa cuando la pestaña está oculta.
+- **Deploy**: `.vercelignore` excluye descargas locales y binarios; `ensure-deploys` limita a 3 intentos por SHA.
+- **Runbook y escenarios**: `ECOSYSTEM_MAINTENANCE_REPORT.md`.
+
+## 10. Relacionados
 
 - `projects/muzicmania/docs/documentation/STORE_ECONOMY_PLAN.md` — economía y tienda.
 - `projects/muzicmania/docs/documentation/STORE_ECONOMY_PHASE1_IMPLEMENTATION_PLAN.md` — implementación de tienda.
@@ -206,4 +215,4 @@ Si se supera el 60% de cualquier métrica, revisar antes de hacer más cambios.
 
 ---
 
-_Última revisión: 13 nov 2026. Pausa activa hasta el 7 de diciembre; `VERCEL_PAUSED=true` evita reintentos._
+_Última revisión: 6 dic 2026. Pausa activa hasta el 7 de diciembre; `VERCEL_PAUSED=true` evita reintentos. El runbook de relanzamiento está en `ECOSYSTEM_MAINTENANCE_REPORT.md`._

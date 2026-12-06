@@ -153,6 +153,15 @@ Multi-formato (TXT/MD/DOCX/PDF) en los 5 proyectos + `documentation/` con los si
 > Este historial absorbe `PROJECT_HISTORY.md` (eliminado 13 ago 2026). Añadir aquí los
 > nuevos hitos al cierre de sesión.
 
+### 6 de Diciembre, 2026 — Mantenimiento integral y preparación del relanzamiento
+
+- **Vercel**: ISR de changelogs a 24 h, `/api/changelogs` a 300 s, Sentry al 10 %, telemetría web por lotes, notificaciones cada 120 s, `.vercelignore` sin binarios y tope de reintentos en `ensure-deploys`.
+- **Dependencias**: árbol JS sin vulnerabilidades (`pnpm audit` limpio), `cookie` 0.18.3 y `sea-orm` sin MySQL (elimina `rsa`).
+- **Legal y marca**: fechas/versión 2026.12 en las cuatro webs, contradicciones de licencia y privacidad corregidas en CiszuBot y “Ciszuko Network” → “Ciszu Network” en Antony y MuzicMania.
+- **Contenido**: changelogs 2.8.0, 2.10.0, 2.7.0 y launcher 2.6.0; documentación sincronizada.
+- **Top.gg y PyPI**: webhook v1 con HMAC y recompensas corregidas; ciszupy 0.1.1 listo para publicar.
+- **Entorno**: `node_modules` reinstalado en Windows, typecheck/lint/tests en verde y guía de relanzamiento en `ECOSYSTEM_MAINTENANCE_REPORT.md`.
+
 ### 2 de Diciembre, 2026 — Parches de Dependabot: minimatch, tar, cookie, ws y terser
 
 - **minimatch** 11.0.5 → 11.0.8 (#153 memoria, #155 tiempo cuadrático) con override de rango `>=11.0.0 <=11.0.7`.

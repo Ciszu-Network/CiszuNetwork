@@ -5,4 +5,4 @@
 
 from .modules import clear_cls_command, install_libs, hotkeys, helloworldprintmeme
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"

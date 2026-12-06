@@ -13,7 +13,7 @@ import ChangelogDetail from './client';
  * `revalidate` acota la caché de las rutas generadas bajo demanda (devcon) a
  * 1 h; el shell de los ids estáticos solo cambia con cada deploy.
  */
-export const revalidate = 3600;
+export const revalidate = 86400;
 
 export function generateStaticParams() {
   return CHANGELOG_DATA.map((entry) => ({ id: entry.id }));

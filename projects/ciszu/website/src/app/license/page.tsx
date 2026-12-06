@@ -88,7 +88,7 @@ export default function LicensePage() {
           subtitle="Open Source & Transparencia"
           docLabel="Documento de Validez Tecnográfica"
           articles={ARTICLES}
-          signOff={{ title: 'Declaración de Libertad de Software', subtitle: 'Red Ciszu — Ciszu Network 2026' }}
+          signOff={{ title: 'Declaración de Libertad de Software', subtitle: 'Red Ciszu — Ciszu Network · Actualizado el 6 de diciembre de 2026 · v2026.12' }}
           officialLink={{ label: 'Ver versión oficial', href: 'https://ciszunetwork.vercel.app/license' }}
           theme={THEME}
         />

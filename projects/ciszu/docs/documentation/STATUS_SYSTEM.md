@@ -468,4 +468,14 @@ _Última revisión: 14 nov 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `STATISTICS
 - **Extra de auditoría**: `ws` 8.21.0/8.21.3 → 8.23.1 (DoS por pong) y `terser` 5.51.2 → 5.51.4 (fuga de `sourcesContent`), ambos vía overrides.
 - **Verificación**: `pnpm audit` y `pnpm audit --prod` sin vulnerabilidades; lockfile regenerado con las políticas de suministro del workspace.
 
-ÚLTIMA ACTUALIZACIÓN: 2026-12-02
+## Sesión 6 dic 2026 — mantenimiento integral y preparación del relanzamiento
+
+- **Entorno**: `node_modules` reinstalado de forma nativa en Windows (los symlinks de Linux no eran legibles por Node); typecheck de ui + 4 webs y del bot en verde, lint de 9 paquetes en verde y 416 pruebas unitarias aprobadas.
+- **Vercel**: changelogs con ISR de 24 h (67 rutas), `/api/changelogs` a 300 s, Sentry al 10 %, telemetría por lotes cada 5 min, notificaciones cada 120 s, `.vercelignore` sin binarios locales y tope de 3 reintentos en `ensure-deploys`.
+- **Contenido**: páginas legales con fecha y versión 2026.12; marca “Ciszu Network” corregida en Antony y MuzicMania; changelogs 2.8.0/2.10.0/2.7.0/2.6.0; docs a 2026-12-06 y sincronizadas.
+- **Top.gg**: webhook v1 con HMAC y cuerpo crudo, límite anti-DoS alto, recompensa en guild real y conteo de miembros de DBL; pruebas del statsServer en verde.
+- **ciszupy**: 0.1.1 con licencia MIT, metadatos completos y workflow restringido a tags `ciszupy-v*` con `skip-existing`.
+- **Launcher**: 2.6.0 con changelog interno al día; pendiente de compilar y publicar.
+- **Pendiente**: builds de las 4 webs, release del launcher y E2E (los smoke tests apuntan a producción y siguen bloqueados por la pausa).
+
+ÚLTIMA ACTUALIZACIÓN: 2026-12-06

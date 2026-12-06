@@ -108,7 +108,8 @@ Cada web tiene `src/app/api/*` para lógica serverless:
 | API | Función |
 |---|---|
 | `/api/verify-turnstile` | Verificar Turnstile (protegido con rate limit) |
-| `/api/votes` | Recibir votos de top.gg/DBL (HMAC) |
+
+- Los webhooks de votos (`/api/votes`, `/api/votes/dbl`) se sirven desde el statsServer NestJS del bot (`projects/ciszubot/discord-bot`), no desde Next.js.
 
 - Todas las API mutantes llevan rate limit (ver `SECURITY_PROTOCOLS.md`).
 
@@ -140,11 +141,11 @@ Cada web tiene `src/app/api/*` para lógica serverless:
 | `/` (estáticos `discord-bot/public`) | GET | Assets del panel |
 | `/api/stats` | GET | Estado del bot (`online`, `guilds`, `users`, `uptime`, etc.) |
 | `/api/update-stats` | POST | Actualizar métricas (requiere `STATS_UPDATE_SECRET` en `Authorization: Bearer …`) |
-| `/api/votes` | POST | Webhook top.gg — fail-closed sin `TOP_GG_TOKEN`; recompensa 500 monedas con token válido y rate limit |
+| `/api/votes` | POST | Webhook top.gg — acepta firma v1 (`x-topgg-signature`, HMAC SHA-256 del cuerpo crudo) o token legacy; recompensa 500 monedas en un guild compartido |
 | `/api/votes/dbl` | POST | Webhook DiscordBotList — igual, con `DBL_WEBHOOK_SECRET` o `DISCORDBOTLIST_TOKEN` |
 
-- **Rate limit** propio para votos (`createRateLimiter`, máx. 10/IP/hora); autenticación
-  fail-closed por token en `/api/votes` y `/api/votes/dbl`, y `STATS_UPDATE_SECRET` para
+- **Rate limit** de salvaguarda para votos (`createRateLimiter`, 600/IP/hora); la autenticación
+  real es la firma v1 de top.gg o el token fail-closed, y `STATS_UPDATE_SECRET` para
   `/api/update-stats`. Sin secreto configurado no se otorgan recompensas.
 - Devuelve el `http.Server` para poder cerrarlo en tests.
 - Ver evaluación de reemplazo (Fastify/http nativo) en §19.

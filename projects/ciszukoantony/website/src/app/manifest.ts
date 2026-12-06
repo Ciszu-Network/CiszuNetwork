@@ -2,10 +2,10 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Ciszuko Antony | CEO & Founder of Ciszuko Network",
+    name: "Ciszuko Antony | CEO & Founder of Ciszu Network",
     short_name: "CiszukoAntony",
     description:
-      "Portfolio oficial de Ciszuko Antony (Francisco García Antonio M.) — CEO & Founder de Ciszuko Network. Innovación, desarrollo y tecnología.",
+      "Portfolio oficial de Ciszuko Antony (Francisco García Antonio M.) — CEO & Founder de Ciszu Network. Innovación, desarrollo y tecnología.",
     start_url: "/",
     scope: "/",
     display: "standalone",

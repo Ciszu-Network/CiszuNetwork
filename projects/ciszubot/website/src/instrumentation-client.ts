@@ -7,10 +7,10 @@ Sentry.init({
   // con environment=production en Sentry).
   environment: process.env.NEXT_PUBLIC_VERCEL_ENV || process.env.NODE_ENV,
   // Todas las características activas: traces, replays y feedback (widget en la web).
-  tracesSampleRate: 1,
+  tracesSampleRate: 0.1,
   // Replays al 100% temporalmente (pruebas). Bajar a 0.1 en producción tras validar.
-  replaysSessionSampleRate: 1,
-  replaysOnErrorSampleRate: 1,
+  replaysSessionSampleRate: 0.1,
+  replaysOnErrorSampleRate: 0.1,
   // Errores de scripts de terceros (AdSense/GTM/GA): su propio RUM lanza
   // fallos internos como "Error: int64" desde pagead/js/rum.js que no son
   // de la app (Sentry los capturaba en /musicboard y similares).

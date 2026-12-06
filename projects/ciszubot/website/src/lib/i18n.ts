@@ -518,7 +518,7 @@ const es = {
   legalPage: {
     creditsTitle: 'CRÉDITOS Y CONTRIBUCIONES',
     policyTitle: 'POLÍTICA',
-    updated: 'Última actualización: 10 de octubre de 2026',
+    updated: 'Última actualización: 6 de diciembre de 2026 · v2026.12',
     back: 'Volver',
     sections: [
       {
@@ -531,7 +531,7 @@ const es = {
       },
       {
         h: '3. Propiedad intelectual',
-        p: 'CiszuBot, su logotipo, marca y código son propiedad de CiszukoAntony. No se otorga ninguna licencia salvo el derecho de invitar al Bot a un servidor.',
+        p: 'CiszuBot, su logotipo y su marca pertenecen a CiszukoAntony. El código publicado en el repositorio se rige por la licencia MIT descrita en /license; la marca y el logotipo no se licencian. El uso del Bot se limita a invitarlo y utilizarlo dentro de Discord conforme a estos términos.',
       },
       {
         h: '4. Cambios en el servicio',
@@ -576,7 +576,7 @@ const es = {
     ],
   },
   privacyPage: {
-    updated: 'Última actualización: 2 de agosto de 2026',
+    updated: 'Última actualización: 6 de diciembre de 2026 · v2026.12',
     back: 'Volver',
     sections: [
       {
@@ -585,7 +585,7 @@ const es = {
       },
       {
         h: '2. Datos que NO recopilamos',
-        p: 'No almacenamos mensajes, contenido de comandos, datos personales, direcciones IP ni información de usuarios de Discord.',
+        p: 'No almacenamos mensajes, contenido de comandos, datos personales ni información de usuarios de Discord. El Bot no recibe direcciones IP de Discord; el sitio web y el launcher aplican la telemetría descrita en la política del ecosistema (art. 99), que puede usar la IP para seguridad y diagnóstico.',
       },
       {
         h: '3. Almacenamiento y seguridad',
@@ -2408,7 +2408,7 @@ const en = {
   legalPage: {
     creditsTitle: 'CREDITS & CONTRIBUTIONS',
     policyTitle: 'POLICY',
-    updated: 'Last updated: October 10, 2026',
+    updated: 'Last updated: December 6, 2026 · v2026.12',
     back: 'Back',
     sections: [
       {
@@ -2421,7 +2421,7 @@ const en = {
       },
       {
         h: '3. Intellectual property',
-        p: 'CiszuBot, its logo, brand and code are owned by CiszukoAntony. No license is granted except the right to invite the Bot to a server.',
+        p: 'CiszuBot, its logo and brand belong to CiszukoAntony. The code published in the repository is governed by the MIT license described at /license; the brand and logo are not licensed. Use of the Bot is limited to inviting it and using it within Discord under these terms.',
       },
       {
         h: '4. Changes to the service',
@@ -2466,7 +2466,7 @@ const en = {
     ],
   },
   privacyPage: {
-    updated: 'Last updated: August 2, 2026',
+    updated: 'Last updated: December 6, 2026 · v2026.12',
     back: 'Back',
     sections: [
       {
@@ -2475,7 +2475,7 @@ const en = {
       },
       {
         h: '2. Data we DO NOT collect',
-        p: 'We do not store messages, command content, personal data, IP addresses or Discord user information.',
+        p: 'We do not store messages, command content, personal data or Discord user information. The Bot does not receive IP addresses from Discord; the website and launcher apply the telemetry described in the ecosystem policy (art. 99), which may use the IP for security and diagnostics.',
       },
       {
         h: '3. Storage and security',

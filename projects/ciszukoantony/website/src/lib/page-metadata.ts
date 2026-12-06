@@ -19,11 +19,11 @@ export const SITE_NAME = 'Ciszuko Antony';
 const META: Record<string, { title: string; description: string }> = {
   '/': {
     title: `${SITE_NAME} | HOME`,
-    description: 'Official portfolio of Ciszuko Antony (Francisco Garcia Antonio M. / y8) — CEO & Founder of Ciszuko Network. Innovation, development and technology.',
+    description: 'Official portfolio of Ciszuko Antony (Francisco Garcia Antonio M. / y8) — CEO & Founder of Ciszu Network. Innovation, development and technology.',
   },
   '/about': {
     title: `About | ${SITE_NAME}`,
-    description: 'Learn about Ciszuko Antony: biography, mission and the story behind Ciszuko Network.',
+    description: 'Learn about Ciszuko Antony: biography, mission and the story behind Ciszu Network.',
   },
   '/projects': {
     title: `Projects | ${SITE_NAME}`,
@@ -57,19 +57,19 @@ const META: Record<string, { title: string; description: string }> = {
   },
   '/faq': {
     title: `FAQ | ${SITE_NAME}`,
-    description: 'Frequently asked questions about Ciszuko Antony and Ciszuko Network.',
+    description: 'Frequently asked questions about Ciszuko Antony and Ciszu Network.',
   },
   '/team': {
     title: `Team | ${SITE_NAME}`,
-    description: 'The team behind Ciszuko Network and Ciszuko Antony.',
+    description: 'The team behind Ciszu Network and Ciszuko Antony.',
   },
   '/support': {
     title: `Support | ${SITE_NAME}`,
-    description: 'Support and help for Ciszuko Network products and services.',
+    description: 'Support and help for Ciszu Network products and services.',
   },
   '/feedback': {
     title: `Feedback | ${SITE_NAME}`,
-    description: 'Send your feedback about Ciszuko Antony and the Ciszuko Network ecosystem.',
+    description: 'Send your feedback about Ciszuko Antony and the Ciszu Network ecosystem.',
   },
   '/certificates': {
     title: `Certificates | ${SITE_NAME}`,
@@ -77,7 +77,7 @@ const META: Record<string, { title: string; description: string }> = {
   },
   '/policies': {
     title: `Policies | ${SITE_NAME}`,
-    description: 'Policies and guidelines of Ciszuko Network.',
+    description: 'Policies and guidelines of Ciszu Network.',
   },
   '/downloads': {
     title: `Downloads | ${SITE_NAME}`,
@@ -103,7 +103,7 @@ for (const social of SOCIAL_ENTRIES) {
 
 const FALLBACK: { title: string; description: string } = {
   title: SITE_NAME,
-  description: 'Official portfolio of Ciszuko Antony (Francisco Garcia Antonio M. / y8) — CEO & Founder of Ciszuko Network. Innovation, development and technology.',
+  description: 'Official portfolio of Ciszuko Antony (Francisco Garcia Antonio M. / y8) — CEO & Founder of Ciszu Network. Innovation, development and technology.',
 };
 
 /** Busca metadata por ruta exacta o prefix (/changelog/xxx → /changelog). */

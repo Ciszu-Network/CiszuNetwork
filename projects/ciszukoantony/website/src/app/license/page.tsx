@@ -94,7 +94,7 @@ export default function LicensePage() {
           subtitle="Open source, autoría y transparencia"
           docLabel="Documento de Licencia de Ciszuko Antony"
           articles={ARTICLES}
-          signOff={{ title: 'Declaración de Autoría', subtitle: 'Ciszuko Antony — 2026' }}
+          signOff={{ title: 'Declaración de Autoría', subtitle: 'Ciszuko Antony · Actualizado el 6 de diciembre de 2026 · v2026.12' }}
           theme={THEME}
         />
       </PageReveal>

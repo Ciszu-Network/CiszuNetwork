@@ -76,7 +76,7 @@ export default function FeedbackPage() {
         <InfoHero
           icon="message"
           title="Feedback"
-          subtitle="Help us improve Ciszuko Network"
+          subtitle="Help us improve Ciszu Network"
           theme={THEME}
         />
 

@@ -65,6 +65,14 @@ jobs:
               ;;
           esac
 
+          # Cap de reintentos: evita relanzar el mismo build cada hora durante 24 h
+          # cuando el fallo es de código y no de cuota.
+          ATTEMPTS=$(echo "$RUNS" | jq --arg sha "$SHA" '[.[] | select(.headSha == $sha)] | length')
+          if [ "$ATTEMPTS" -ge 3 ]; then
+            echo "Ya hay $ATTEMPTS intentos para este SHA; no se relanza más."
+            exit 0
+          fi
+
           echo "Relanzando $WF para $SHA (deploy previo: $CONCLUSION)"
           gh workflow run "$WF"
           echo "Lanzado. Si Vercel sigue con la cuota diaria agotada, se reintentará en la próxima pasada."

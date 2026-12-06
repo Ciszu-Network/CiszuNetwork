@@ -100,8 +100,15 @@ export default function NotificationBell({ userId }: { userId: string | null }) 
   useEffect(() => {
     if (!userId) return;
     void load();
-    const timer = setInterval(() => void load(), 30_000);
-    return () => clearInterval(timer);
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') void load();
+    }, 120_000);
+    const onVisible = () => { if (document.visibilityState === 'visible') void load(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [load, userId]);
 
   useEffect(() => {

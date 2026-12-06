@@ -24,9 +24,9 @@ sin necesidad:
 1. **Leaderboard de MuzicMania** — todos los visitantes repiten la misma query por página.
 2. **Dashboard de CiszuBot** — cada admin repite `GET /users/@me/guilds` y
    `GET /applications/@me/guilds` en cada carga.
-3. **Webhook de votos top.gg (`POST /api/votes`)** — endpoint **fail-closed**: sin
-   `TOP_GG_TOKEN` responde 503 y no otorga recompensas; con token exige el header
-   `Authorization` correcto. `/api/votes/dbl` aplica el mismo criterio con su secreto.
+3. **Webhook de votos top.gg (`POST /api/votes`, statsServer del bot)** — acepta la firma
+   v1 (`x-topgg-signature`) o el token legacy; sin credenciales responde 503/401 y no otorga
+   recompensas. `/api/votes/dbl` aplica el mismo criterio con su secreto.
 4. **Stats de votos** — no existía contador persistente de votos recibidos.
 
 ## 2. Arquitectura (qué hay)

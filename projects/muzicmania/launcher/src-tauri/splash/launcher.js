@@ -1331,6 +1331,8 @@ const DEFAULT_NOTIF_PREFS = {
 };
 
 const LAUNCHER_CHANGELOG = [
+  { version: '2.6.0', date: '6 dic 2026', title: 'Mantenimiento, seguridad y paridad total', description: 'Dependencias auditadas, Windows y Linux en 2.6.0, manifiesto firmado y changelog al día.', types: ['sec', 'fix', 'build'] },
+  { version: '2.5.2', date: '28 nov 2026', title: 'Changelog real, configuración y editor', description: 'Changelog conectado a la web, configuración por pestañas, nombres locales y editor con flechas.', types: ['add', 'ui', 'fix'] },
   { version: '2.5.1', date: '27 nov 2026', title: 'Splash animado, hub centrado y paridad offline', description: 'Isotipo y logotipo animados, hub centrado, changelog real y motor local alineado con /play.', types: ['ui', 'add', 'fix'] },
   { version: '2.5.0', date: '27 nov 2026', title: 'Cuenta, tema claro y notificaciones', description: 'Invitados persistentes, menú de cuenta, tema claro y bandeja de notificaciones con logs.', types: ['add', 'ui', 'sec'] },
   { version: '2.4.2', date: '26 nov 2026', title: 'Modo offline, editor y 1v1 local', description: 'Shell offline con niveles locales, editor y duelo 1 vs 1 en el mismo equipo.', types: ['add', 'ui'] },

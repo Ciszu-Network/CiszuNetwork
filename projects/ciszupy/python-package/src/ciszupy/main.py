@@ -52,7 +52,7 @@ def main(ctx: typer.Context):
     """
     if ctx.invoked_subcommand is None:
         rprint("[bold cyan]=========================================[/bold cyan]")
-        rprint("[bold green]  Ciszupy CLI - Versión 0.1.0[/bold green]")
+        rprint("[bold green]  Ciszupy CLI - Versión 0.1.1[/bold green]")
         rprint("[bold cyan]=========================================[/bold cyan]")
         rprint("[yellow]Autor:[/yellow] CiszukoAntony (Francisco Garcia)")
         rprint(

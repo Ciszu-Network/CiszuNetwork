@@ -101,7 +101,7 @@ export default async function TermsPage() {
           subtitle="Condiciones de uso de los servicios"
           docLabel={`Términos y Condiciones de ${CISZU_NETWORK.name}`}
           articles={ARTICLES}
-          signOff={{ title: 'Compromiso de Transparencia', subtitle: 'Actualizado 2026 — Ciszu Network' }}
+          signOff={{ title: 'Compromiso de Transparencia', subtitle: 'Actualizado el 6 de diciembre de 2026 · v2026.12 — Ciszu Network' }}
           officialLink={{ label: 'Ver versión oficial', href: 'https://ciszunetwork.vercel.app/terms' }}
           theme={THEME}
         />

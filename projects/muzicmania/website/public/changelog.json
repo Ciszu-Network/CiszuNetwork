@@ -1,20 +1,38 @@
 {
   "items": [
     {
+      "id": "launcher-v2.6.0-beta",
+      "version": "LAUNCHER V2.6.0 BETA",
+      "code": "L-260-BETA",
+      "title": "Mantenimiento, Seguridad y Paridad Total",
+      "description": "Mantenimiento de diciembre: dependencias al día, auditoría sin vulnerabilidades, Linux y Windows en la misma versión y descargas verificadas.",
+      "date": "2026-12-06",
+      "types": ["sec", "fix", "build", "docs"],
+      "likes": 0,
+      "details": [
+        { "text": "Dependencias actualizadas y auditadas: cross-spawn, glob, minimatch, tar, ws, terser y cookie sin avisos de seguridad.", "type": "sec" },
+        { "text": "Windows y Linux comparten la misma versión 2.6.0 con instaladores firmados y manifiesto verificado.", "type": "build" },
+        { "text": "Changelog interno del launcher al día, con fallback local actualizado y enlace directo a la web.", "type": "fix" },
+        { "text": "Documentación legal y páginas de documentación revisadas en las cuatro webs.", "type": "docs" }
+      ],
+      "href": "/changelog/launcher-v2.6.0-beta"
+    },
+    {
       "id": "launcher-v2.5.2-beta",
       "version": "LAUNCHER V2.5.2 BETA",
       "code": "L-252-BETA",
       "title": "Changelog Real, Configuración y Editor",
       "description": "Changelog conectado a la web, configuración con pestañas y sliders, nombres locales, controles personalizados y editor con flechas y varios niveles.",
       "date": "2026-11-28",
-      "types": ["add", "ui", "ux", "fix"],
+      "types": ["add", "ui", "ux", "fix", "sec"],
       "likes": 0,
       "details": [
         { "text": "El hub carga los últimos cambios reales desde la web y mantiene un fallback local.", "type": "add" },
         { "text": "Configuración con General, Audio, Controles, Visuales, Offset, Accesibilidad y Debug.", "type": "ui" },
         { "text": "Nombres de J1/J2 editables y guardados solo en el equipo.", "type": "add" },
         { "text": "Controles personalizados y editor con pestañas Crear/Editar/Información.", "type": "add" },
-        { "text": "Editor con flechas por carril, holds, minas, nuevos niveles y carga automática en Modo solo.", "type": "fix" }
+        { "text": "Editor con flechas por carril, holds, minas, nuevos niveles y carga automática en Modo solo.", "type": "fix" },
+        { "text": "Cierre de avisos CodeQL: validación de URLs de avatares y enlaces externos, y renderizado seguro del perfil local.", "type": "sec" }
       ],
       "href": "/changelog/launcher-v2.5.2-beta"
     },

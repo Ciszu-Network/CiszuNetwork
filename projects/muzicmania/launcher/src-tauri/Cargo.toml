@@ -1,6 +1,6 @@
 [package]
 name = "muzicmania"
-version = "2.5.2"
+version = "2.6.0"
 description = "MuzicMania 2.0 - Ecosistema Rítmico de Alto Rendimiento | Ciszu Network"
 authors = ["Ciszu Network <fplayersoffcial@gmail.com>"]
 license = "MIT"
@@ -40,7 +40,7 @@ windows = { version = "0.61", features = [
 
 # Capa de datos local (⚠️ condicional, ver TOOLS_EVALUATION_PLAN §7/§11):
 # SeaORM para persistencia local Tauri. `--features local-db` habilita sqlite.
-sea-orm = { version = "1", features = ["sqlx-sqlite", "runtime-tokio-rustls"], optional = true }
+sea-orm = { version = "1", default-features = false, features = ["sqlx-sqlite", "runtime-tokio-rustls"], optional = true }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"], optional = true }
 
 [features]

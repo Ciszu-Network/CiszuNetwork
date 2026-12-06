@@ -4,7 +4,7 @@ export default function manifest() {
     name: "MuzicMania — El Juego de Ritmo Definitivo",
     short_name: "MuzicMania",
     description:
-      "Domina el beat en una dimensión online con estética futurista. Juego de ritmo musical de Ciszuko Network.",
+      "Domina el beat en una dimensión online con estética futurista. Juego de ritmo musical de Ciszu Network.",
     start_url: "/",
     scope: "/",
     display: "standalone",

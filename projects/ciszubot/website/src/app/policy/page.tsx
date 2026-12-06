@@ -114,7 +114,7 @@ export default async function PolicyPage() {
               subtitle="Privacidad, datos y transparencia"
               docLabel="Política Oficial de CiszuBot"
               articles={ARTICLES}
-              signOff={{ title: 'Compromiso de Privacidad', subtitle: 'Actualizado 2026 — Ciszu Network' }}
+              signOff={{ title: 'Compromiso de Privacidad', subtitle: 'Actualizado el 6 de diciembre de 2026 · v2026.12 — Ciszu Network' }}
               theme={THEME}
             />
           </PageReveal>

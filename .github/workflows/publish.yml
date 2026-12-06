@@ -8,6 +8,9 @@ jobs:
   pypi-publish:
     name: Build, TestPyPI and PyPI Publish
     runs-on: ubuntu-latest
+    # Solo releases del paquete (tag ciszupy-vX.Y.Z); evita que un release de
+    # MuzicMania o del launcher dispare una publicación duplicada.
+    if: startsWith(github.event.release.tag_name, 'ciszupy-v')
     
     # ⚠️ OBLIGATORIO para que OpenID Connect (Trusted Publishing) funcione
     permissions:
@@ -36,10 +39,12 @@ jobs:
         with:
           repository-url: https://test.pypi.org/legacy/
           attestations: false  # 👈 Evita el error de archivos duplicados de certificación
+          skip-existing: true
           packages-dir: projects/ciszupy/python-package/dist
           
       # 2️⃣ Después al PyPI oficial de producción (aquí sí las genera y sube con éxito)
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
+          skip-existing: true
           packages-dir: projects/ciszupy/python-package/dist

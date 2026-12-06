@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Server } from 'http';
 import type { Client } from 'discord.js';
+import { createHmac } from 'node:crypto';
 
 // Evita depender de top.gg en los tests (webhook handler no disponible sin TOP_GG_TOKEN).
 vi.mock('../src/services/botlists', () => ({
@@ -31,6 +32,7 @@ afterAll(async () => {
   delete process.env.PORT;
   delete process.env.DBL_WEBHOOK_SECRET;
   delete process.env.STATS_UPDATE_SECRET;
+  delete process.env.TOP_GG_WEBHOOK_SECRET;
 });
 
 async function getStats(): Promise<Record<string, unknown>> {
@@ -82,8 +84,34 @@ describe('setupStatsServer — API HTTP', () => {
     });
   });
 
-  it('POST /api/votes/dbl exige autenticación (401)', async () => {
-    const res = await fetch(`${base}/api/votes/dbl`, {
+  it('POST /api/votes acepta la firma v1 de top.gg', async () => {
+    process.env.TOP_GG_WEBHOOK_SECRET = 'whsec_test';
+    const payload = JSON.stringify({ user: 'u1', type: 'upvote' });
+    const t = String(Math.floor(Date.now() / 1000));
+    const v1 = createHmac('sha256', 'whsec_test').update(`${t}.${payload}`).digest('hex');
+    const res = await fetch(`${base}/api/votes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-topgg-signature': `t=${t},v1=${v1}` },
+      body: payload,
+    });
+    expect(res.status).toBe(200);
+    delete process.env.TOP_GG_WEBHOOK_SECRET;
+  });
+
+  it('POST /api/votes rechaza una firma v1 inválida', async () => {
+    process.env.TOP_GG_WEBHOOK_SECRET = 'whsec_test';
+    const payload = JSON.stringify({ user: 'u2', type: 'upvote' });
+    const t = String(Math.floor(Date.now() / 1000));
+    const res = await fetch(`${base}/api/votes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-topgg-signature': `t=${t},v1=deadbeef` },
+      body: payload,
+    });
+    expect(res.status).toBe(401);
+    delete process.env.TOP_GG_WEBHOOK_SECRET;
+  });
+
+  it('POST /api/votes/dbl exige autenticación (401)', async () => {    const res = await fetch(`${base}/api/votes/dbl`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: 'u9' }),

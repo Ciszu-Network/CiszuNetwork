@@ -25,6 +25,23 @@ export type {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'patch-v2.10.0',
+    version: 'PATCH V2.10.0',
+    code: 'P-210-MNT',
+    title: 'Mantenimiento, Marca y Documentación',
+    description: 'Metadatos y PWA con la marca correcta, dependencias auditadas, páginas legales fechadas y documentación re-sincronizada.',
+    date: '2026-12-06',
+    author: 'CiszukoAntony',
+    types: ['fix', 'sec', 'docs', 'perf'],
+    likes: 0,
+    details: [
+      { text: 'Marca corregida a "Ciszu Network" en metadatos, navegación, PWA, feedback y README (antes "Ciszuko Network").', type: 'fix' },
+      { text: 'Dependencias auditadas sin avisos y Sentry al 10% de muestreo para reducir coste por visita.', type: 'sec' },
+      { text: 'Páginas legales (policy, policies y license) con fecha y versión 2026.12.', type: 'docs' },
+      { text: 'Changelogs con ISR de 24 h y documentación pública sincronizada.', type: 'perf' },
+    ],
+  },
+  {
     id: 'patch-v2.9.0',
     version: 'PATCH V2.9.0',
     code: 'P-290-ADULT',
@@ -289,11 +306,11 @@ export const CHANGELOG_DATA: ChangelogItem[] = [
  * y el diagrama de "Próximos Nodos" del encabezado.
  */
 export const CHANGELOG_STATUS: ChangelogStatus = {
-  headline: 'PORTFOLIO ANTONY V2.6',
-  progress: 91,
+  headline: 'PORTFOLIO ANTONY V2.10',
+  progress: 93,
   progressStartLabel: 'Certificados verificables',
   progressEndLabel: 'Portfolio público',
-  version: 'v2.6.0',
+  version: 'v2.10.0',
   deploy: 'OPERATIVO / SUPABASE',
   developer: 'CiszukoAntony',
   nodes: [

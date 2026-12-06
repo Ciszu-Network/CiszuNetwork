@@ -3,7 +3,7 @@ import { CHANGELOG_DATA } from '@/data/changelog';
 import { mergeChangelogSources } from '@ciszunetwork/utils/changelog';
 
 export const runtime = 'nodejs';
-export const revalidate = 60;
+export const revalidate = 300;
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://obwzzmbvkrcscqwptlqo.supabase.co';
 const SUPABASE_ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
             Authorization: `Bearer ${SUPABASE_ANON}`,
             'Accept-Profile': 'ciszunetwork',
           },
-          next: { revalidate: 60 },
+          next: { revalidate: 300 },
         },
       );
       if (response.ok) {
@@ -77,6 +77,6 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json(
     { items: merged, source: published.length ? 'live' : 'static' },
-    { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' } },
+    { headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' } },
   );
 }

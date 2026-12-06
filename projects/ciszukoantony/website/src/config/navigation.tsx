@@ -270,8 +270,8 @@ export const FOOTER_SECTIONS = [
 ];
 
 export const PAGE_TITLES: Record<string, { title: string; desc: string }> = {
-  '/': { title: 'Ciszuko Antony | CEO of Ciszuko Network', desc: 'Official portfolio of Ciszuko Antony — CEO & Founder of Ciszuko Network.' },
-  '/about': { title: 'About | Ciszuko Antony', desc: 'Learn more about Ciszuko Antony (Francisco Garcia Antonio M.), CEO & Founder of Ciszuko Network.' },
+  '/': { title: 'Ciszuko Antony | CEO of Ciszu Network', desc: 'Official portfolio of Ciszuko Antony — CEO & Founder of Ciszu Network.' },
+  '/about': { title: 'About | Ciszuko Antony', desc: 'Learn more about Ciszuko Antony (Francisco Garcia Antonio M.), CEO & Founder of Ciszu Network.' },
   '/projects': { title: 'Projects | Ciszuko Antony', desc: 'Personal projects of Ciszuko Antony — content, music and development.' },
   '/portfolio': { title: 'Portfolio | Ciszuko Antony', desc: 'Portfolio of Ciszuko Antony: web, bots, game, community, content and tools.' },
   '/curriculum': { title: 'Curriculum | Ciszuko Antony', desc: 'Curriculum of Ciszuko Antony: the 2 versiones de CVs in PDF with on-screen preview, plus experience, education, skills, languages and certifications.' },
@@ -282,20 +282,20 @@ export const PAGE_TITLES: Record<string, { title: string; desc: string }> = {
   '/projects/musicboard': { title: 'MusicBoard | Ciszuko Antony', desc: 'MusicBoard: the music project of Ciszuko Antony — studio album FL Studio Track Practice 2024 and the Genesis Neon soundtrack.' },
   '/projects/francisco-garcia': { title: 'Francisco García | Ciszuko Antony', desc: 'Francisco García: the person behind the artist — 2 versiones de CVs, verifiable certificates and professional trajectory.' },
   '/projects/ciszunetwork': { title: 'Ciszu Network | Ciszuko Antony', desc: 'Ciszu Network: the digital innovation company founded by Ciszuko Antony — four websites, Discord bot and rhythm game.' },
-  '/team': { title: 'Team | Ciszuko Antony', desc: 'Meet the team behind Ciszuko Network.' },
-  '/contact': { title: 'Contact | Ciszuko Antony', desc: 'Get in touch with Ciszuko Antony and the Ciszuko Network team.' },
-  '/faq': { title: 'FAQ | Ciszuko Antony', desc: 'Frequently asked questions about Ciszuko Network and its projects.' },
+  '/team': { title: 'Team | Ciszuko Antony', desc: 'Meet the team behind Ciszu Network.' },
+  '/contact': { title: 'Contact | Ciszuko Antony', desc: 'Get in touch with Ciszuko Antony and the Ciszu Network team.' },
+  '/faq': { title: 'FAQ | Ciszuko Antony', desc: 'Frequently asked questions about Ciszu Network and its projects.' },
   '/policies': { title: 'Policies | Ciszuko Antony', desc: 'Terms of Service, Privacy Policy, Cookie Policy and Legal Notice.' },
-  '/support': { title: 'Support | Ciszuko Antony', desc: 'Get help and support for Ciszuko Network projects.' },
+  '/support': { title: 'Support | Ciszuko Antony', desc: 'Get help and support for Ciszu Network projects.' },
   '/certificates': { title: 'Certificates | Ciszuko Antony', desc: 'Certifications and achievements of Ciszuko Antony.' },
-  '/feedback': { title: 'Feedback | Ciszuko Antony', desc: 'Send feedback and report problems about Ciszuko Network projects.' },
+  '/feedback': { title: 'Feedback | Ciszuko Antony', desc: 'Send feedback and report problems about Ciszu Network projects.' },
   '/downloads': { title: 'Downloads | Ciszuko Antony', desc: 'Install Ciszuko Antony as a desktop app (PDWA): what it is and installation steps.' },
-  '/changelog': { title: 'Changelog | Ciszuko Antony', desc: 'Latest updates and changes to Ciszuko Network projects.' },
-  '/reviews': { title: 'Reviews | Ciszuko Antony', desc: 'Reviews and testimonials from the Ciszuko Network community.' },
-  '/stats': { title: 'Stats | Ciszuko Antony', desc: 'Statistics and metrics for Ciszuko Network projects.' },
-  '/forum': { title: 'Forum | Ciszuko Antony', desc: 'Community discussions and forum for Ciszuko Network.' },
-  '/documentation': { title: 'Documentation | Ciszuko Antony', desc: 'Official documentation and guides for Ciszuko Network projects.' },
-  '/help': { title: 'Help | Ciszuko Antony', desc: 'Help center and support resources for Ciszuko Network.' },
+  '/changelog': { title: 'Changelog | Ciszuko Antony', desc: 'Latest updates and changes to Ciszu Network projects.' },
+  '/reviews': { title: 'Reviews | Ciszuko Antony', desc: 'Reviews and testimonials from the Ciszu Network community.' },
+  '/stats': { title: 'Stats | Ciszuko Antony', desc: 'Statistics and metrics for Ciszu Network projects.' },
+  '/forum': { title: 'Forum | Ciszuko Antony', desc: 'Community discussions and forum for Ciszu Network.' },
+  '/documentation': { title: 'Documentation | Ciszuko Antony', desc: 'Official documentation and guides for Ciszu Network projects.' },
+  '/help': { title: 'Help | Ciszuko Antony', desc: 'Help center and support resources for Ciszu Network.' },
   // Una entrada de metadata por red real (misma fuente: src/data/socials.ts).
   ...Object.fromEntries(
     SOCIAL_ENTRIES.map((social) => [

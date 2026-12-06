@@ -82,7 +82,7 @@ export default function LicensePage() {
               subtitle="Open Source & Transparencia"
               docLabel="Licencia Oficial de CiszuBot"
               articles={ARTICLES}
-              signOff={{ title: 'Declaración de Libertad de Software', subtitle: 'CiszuBot — Ciszu Network 2026' }}
+              signOff={{ title: 'Declaración de Libertad de Software', subtitle: 'CiszuBot — Ciszu Network · Actualizado el 6 de diciembre de 2026 · v2026.12' }}
               theme={THEME}
             />
           </PageReveal>
