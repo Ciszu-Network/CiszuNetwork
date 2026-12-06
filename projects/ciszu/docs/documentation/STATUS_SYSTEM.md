@@ -476,6 +476,6 @@ _Última revisión: 14 nov 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `STATISTICS
 - **Top.gg**: webhook v1 con HMAC y cuerpo crudo, límite anti-DoS alto, recompensa en guild real y conteo de miembros de DBL; pruebas del statsServer en verde.
 - **ciszupy**: 0.1.1 con licencia MIT, metadatos completos y workflow restringido a tags `ciszupy-v*` con `skip-existing`.
 - **Launcher**: 2.6.0 con changelog interno al día; pendiente de compilar y publicar.
-- **Pendiente**: builds de las 4 webs, release del launcher y E2E (los smoke tests apuntan a producción y siguen bloqueados por la pausa).
+- **Pendiente**: release del launcher 2.6.0 (Linux en CI) y E2E (los smoke tests apuntan a producción y siguen bloqueados por la pausa).
 
 ÚLTIMA ACTUALIZACIÓN: 2026-12-06

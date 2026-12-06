@@ -149,8 +149,11 @@ Los valores son bajos porque no hay tráfico. La referencia real es el mes que p
 | `pnpm audit` / `pnpm audit --prod` | Sin vulnerabilidades |
 | CodeQL abierto | 0 |
 | Dependabot abierto | 1 (`rsa`, medio; desaparece al compilar sin MySQL) |
-| `next build` ×4 | (completar tras la ejecución) |
-| Launcher 2.6.0 Windows/Linux | (completar) |
+| `next build` ×4 | OK (92, 83, 84 y 68 páginas estáticas; changelogs con `Revalidate 1d`) |
+| Launcher 2.6.0 Windows | OK (12.072.408 bytes, SHA256 `EE7D90AA…`, manifiesto firmado) |
+| Launcher 2.6.0 Linux | Build launcher en curso en CI |
+| ciszupy 0.1.1 | Publicado en TestPyPI y PyPI |
+| E2E Playwright | Bloqueado: los smoke tests apuntan a producción (402 hasta el 7 dic) |
 
 ---
 
