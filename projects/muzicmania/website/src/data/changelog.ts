@@ -41,6 +41,7 @@ export const CHANGELOG_DATA: ChangelogItem[] = [
       { text: 'Ventana de login más grande; fuerza tema oscuro y zoom 100 % para evitar la pantalla en blanco.', type: 'fix' },
       { text: 'Instalación silenciosa, recuperación del setup y limpieza de la notificación de update.', type: 'fix' },
       { text: 'Jugar online exige sesión CISZU ID; el login tiene timeout y salida a invitado.', type: 'ux' },
+      { text: 'Actualización obligatoria: las versiones anteriores a 2.6.2 quedan bloqueadas por el arreglo crítico de inicio de sesión.', type: 'sec' },
     ],
   },
   {
