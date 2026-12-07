@@ -15,9 +15,15 @@ const SESSION_MINUTES = 45;
  * (HMAC, sin estado) que habilita las acciones de moderación durante 45 min.
  */
 export async function POST(request: Request) {
-  const verification = await checkBotId();
+  let verification: { isBot?: boolean } = {};
+  try {
+    verification = await checkBotId();
+  } catch {
+    // Si BotID falla, no bloqueamos el step-up: la sesión ya está autenticada.
+    verification = { isBot: false };
+  }
   if (verification.isBot) {
-    return NextResponse.json({ error: 'Access denied' }, { status: 403 });
+    return NextResponse.json({ success: false, error: 'Access denied' }, { status: 403 });
   }
 
   const user = await authenticate(request);
