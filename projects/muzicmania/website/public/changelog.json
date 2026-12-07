@@ -1,6 +1,24 @@
 {
   "items": [
     {
+      "id": "launcher-v2.6.2-beta",
+      "version": "LAUNCHER V2.6.2 BETA",
+      "code": "L-262-BETA",
+      "title": "Instalador Oscuro y Login Corregido",
+      "description": "El instalador arranca en oscuro, estrena botón de tema y un modo claro legible; la ventana de CISZU ID ya no hereda zoom ni tema y el launcher exige sesión para online.",
+      "date": "2026-12-07",
+      "types": ["fix", "ui", "ux"],
+      "likes": 0,
+      "details": [
+        { "text": "Instalador con tema oscuro por defecto y botón de tema en la barra de título.", "type": "ui" },
+        { "text": "Modo claro del instalador corregido: paneles, barra, consola y textos legibles.", "type": "fix" },
+        { "text": "Ventana de login más grande; fuerza tema oscuro y zoom 100 % para evitar la pantalla en blanco.", "type": "fix" },
+        { "text": "Instalación silenciosa, recuperación del setup y limpieza de la notificación de update.", "type": "fix" },
+        { "text": "Jugar online exige sesión CISZU ID; el login tiene timeout y salida a invitado.", "type": "ux" }
+      ],
+      "href": "/changelog/launcher-v2.6.2-beta"
+    },
+    {
       "id": "launcher-v2.6.1-beta",
       "version": "LAUNCHER V2.6.1 BETA",
       "code": "L-261-BETA",

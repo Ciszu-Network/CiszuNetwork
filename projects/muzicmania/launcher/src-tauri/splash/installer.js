@@ -1951,6 +1951,18 @@ function init() {
     tauriInvoke("installer_cancel").then(function() { window.close(); });
   });
   $("footer-lang").addEventListener("click", function() { if (!isInstalling && !isFinished) { window.MuzicRoadmap.setActive("lang"); goView("v-lang", true); } });
+  var themeToggle = $("setup-theme");
+  function applySetupTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem("muzic_launcher_theme", theme); } catch (e) {}
+    if (themeToggle) themeToggle.textContent = theme === "dark" ? "☀" : "☾";
+  }
+  if (themeToggle) {
+    themeToggle.addEventListener("click", function () {
+      applySetupTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+    });
+    applySetupTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark");
+  }
   $("setup-minimize").addEventListener("click", function() { tauriInvoke("window_minimize").catch(function() {}); });
   $("setup-close").addEventListener("click", function() { if (window.showCloseModal) window.showCloseModal(); });
   $("btn-welcome-back").addEventListener("click", function() { window.MuzicRoadmap.setActive("lang"); goView("v-lang", true); });

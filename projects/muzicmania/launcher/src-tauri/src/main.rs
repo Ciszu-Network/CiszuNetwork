@@ -63,7 +63,7 @@ fn default_language() -> String {
 }
 
 fn default_theme() -> String {
-    "light".to_string()
+    "dark".to_string()
 }
 
 fn default_close_action() -> String {
@@ -1423,10 +1423,11 @@ fn launcher_open_login(app: tauri::AppHandle) -> Result<(), String> {
     }
     let auth_app = app.clone();
     let auth = WebviewWindowBuilder::new(&app, "launcher-auth", WebviewUrl::External(auth_url))
-        .inner_size(560.0, 760.0)
-        .min_inner_size(460.0, 620.0)
+        .inner_size(720.0, 820.0)
+        .min_inner_size(520.0, 640.0)
         .center()
         .resizable(true)
+        .closable(true)
         .title("MuzicMania — CISZU ID")
         .on_navigation(move |url| {
             if url.host_str() == Some("muzicmania.vercel.app")

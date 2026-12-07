@@ -644,7 +644,7 @@ async function boot() {
     state.boot = await invoke('launcher_boot');
     state.settings = await invoke('get_settings');
     state.session = state.boot?.session || null;
-    applyTheme(state.settings?.theme || 'light');
+    applyTheme(state.settings?.theme || 'dark');
     if (!state.settings?.language) {
       state.settings = { ...(state.settings || {}), language: navigator.language.startsWith('es') ? '1034' : '1033' };
     }
@@ -1343,6 +1343,7 @@ const DEFAULT_NOTIF_PREFS = {
 };
 
 const LAUNCHER_CHANGELOG = [
+  { version: '2.6.2', date: '7 dic 2026', title: 'Instalador oscuro y login corregido', description: 'Tema oscuro por defecto con botón, modo claro legible y login sin zoom heredado.', types: ['fix', 'ui'] },
   { version: '2.6.1', date: '7 dic 2026', title: 'Actualizador y acceso online', description: 'Un solo botón de update, instalación silenciosa con recuperación y login obligatorio para online.', types: ['fix', 'ux'] },
   { version: '2.6.0', date: '6 dic 2026', title: 'Mantenimiento, seguridad y paridad total', description: 'Dependencias auditadas, Windows y Linux en 2.6.0, manifiesto firmado y changelog al día.', types: ['sec', 'fix', 'build'] },
   { version: '2.5.2', date: '28 nov 2026', title: 'Changelog real, configuración y editor', description: 'Changelog conectado a la web, configuración por pestañas, nombres locales y editor con flechas.', types: ['add', 'ui', 'fix'] },

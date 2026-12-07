@@ -243,6 +243,16 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!isLauncherLogin()) return;
+    // La ventana de auth comparte localStorage con el webview del launcher:
+    // fuerza tema oscuro y zoom 100% para que no herede una vista ampliada
+    // que dejaba la página en blanco o recortada.
+    try {
+      const raw = JSON.parse(localStorage.getItem('ciszu_preferences') || '{}');
+      localStorage.setItem('ciszu_preferences', JSON.stringify({ ...raw, theme: 'dark', zoom: 100 }));
+      document.documentElement.classList.remove('light');
+      document.documentElement.classList.add('dark');
+      document.documentElement.style.zoom = '';
+    } catch {}
     document.body.classList.add('launcher-auth');
     const style = document.createElement('style');
     style.textContent =

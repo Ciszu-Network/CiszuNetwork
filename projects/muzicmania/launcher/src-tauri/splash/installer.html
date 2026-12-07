@@ -8,9 +8,9 @@
 <script>
   try {
     const storedTheme = localStorage.getItem('muzic_launcher_theme');
-    document.documentElement.dataset.theme = storedTheme === 'dark' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = storedTheme === 'light' ? 'light' : 'dark';
   } catch {
-    document.documentElement.dataset.theme = 'light';
+    document.documentElement.dataset.theme = 'dark';
   }
 </script>
 <style>
@@ -254,6 +254,13 @@
   html[data-theme="light"] .checkbox-wrapper:hover { color: var(--text-main); }
   html[data-theme="light"] [style*="rgba(0,0,0,0.3)"],
   html[data-theme="light"] [style*="rgba(0,0,0,.22)"] { background: rgba(13, 30, 55, .04) !important; }
+  html[data-theme="light"] .setup-titlebar { background: #fff; border-bottom-color: rgba(13, 30, 55, .12); }
+  html[data-theme="light"] .setup-titlebar-btn,
+  html[data-theme="light"] .setup-titlebar-version { color: #0b1526; }
+  html[data-theme="light"] .glass-panel { background: rgba(255, 255, 255, .9); border-color: rgba(13, 30, 55, .12); box-shadow: 0 18px 50px rgba(13, 30, 55, .08); }
+  html[data-theme="light"] .console,
+  html[data-theme="light"] .full-log { background: #f7f9fc; color: #334155; }
+  html[data-theme="light"] .btn-primary { color: #fff; }
 </style>
 </head>
 <body>
@@ -299,6 +306,7 @@
   </div>
   <button type="button" class="setup-titlebar-lang footer-lang" id="footer-lang" aria-label="Language"><img id="footer-lang-flag" src="flags/gb.svg" alt=""><span id="footer-lang-label">English</span></button>
   <div class="setup-titlebar-actions">
+    <button type="button" class="setup-titlebar-btn" id="setup-theme" title="Tema" aria-label="Cambiar tema">☀</button>
     <button type="button" class="setup-titlebar-btn" id="setup-minimize" title="Minimizar">&#8211;</button>
     <button type="button" class="setup-titlebar-btn close" id="setup-close" title="Cerrar">&#215;</button>
   </div>
