@@ -144,7 +144,7 @@ const FAQS: InfoFaqItem[] = [
   {
     category: 'proyectos',
     q: '¿Qué proyectos forman el ecosistema?',
-    a: 'CiszuBot (bot de Discord), MuzicMania (juego de ritmo), CiszuGamens (comunidad gamer), el portfolio de Ciszuko Antony y las herramientas internas de desarrollo. Cada uno tiene su página con detalles y enlaces.',
+    a: 'CiszuBot (bot multisocial), MuzicMania (juego de ritmo), CiszuGamens (comunidad gamer), el portfolio de Ciszuko Antony y las herramientas internas de desarrollo. Cada uno tiene su página con detalles y enlaces.',
     tags: 'proyectos ecosistema ciszubot muzicmania ciszugamens portfolio',
   },
   {

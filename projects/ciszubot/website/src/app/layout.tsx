@@ -48,12 +48,12 @@ export const viewport = {
 };
 export const metadata: Metadata = {
   ...buildSeoMetadata({
-    title: 'CiszuBot | El bot de Discord de Ciszu Network',
+    title: 'CiszuBot | Bot multisocial de Ciszu Network',
     description:
-      'El bot de Discord de Ciszu Network. Comandos divertidos, de información y utilidad con prefijo cz! y slash commands. Moderno, rápido y en español.',
+      'CiszuBot funciona en Discord y prepara su llegada a Telegram y WhatsApp. Comandos divertidos, de información y utilidad con prefijo cz! y slash commands.',
     url: 'https://ciszubot.vercel.app/',
     siteName: 'CiszuBot',
-    keywords: ['ciszubot', 'bot discord', 'discord bot', 'ciszu network', 'comandos', 'slash commands'],
+    keywords: ['ciszubot', 'bot multisocial', 'discord bot', 'telegram bot', 'whatsapp bot', 'ciszu network', 'comandos'],
     image: 'https://ciszubot.vercel.app/pwa/icon-512.png',
   }),
   appleWebApp: { capable: true, title: "CiszuBot", statusBarStyle: "black-translucent" },
@@ -91,7 +91,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             __html: seoJsonLdString(
               'CiszuBot',
               'https://ciszubot.vercel.app/',
-              'El bot de Discord de Ciszu Network. Comandos divertidos, de información y utilidad con prefijo cz! y slash commands.',
+              'CiszuBot funciona en Discord y prepara su llegada a Telegram y WhatsApp. Comandos divertidos, de información y utilidad con prefijo cz! y slash commands.',
               'https://ciszubot.vercel.app/pwa/icon-512.png',
             ),
           }}

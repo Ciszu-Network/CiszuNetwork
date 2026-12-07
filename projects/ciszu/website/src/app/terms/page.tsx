@@ -32,7 +32,7 @@ const ARTICLES: LegalArticle[] = [
     id: 1,
     title: 'ACEPTACIÓN DE LOS TÉRMINOS',
     content:
-      'Al acceder o usar cualquiera de los servicios de Ciszu Network (webs, bot de Discord, juegos, aplicaciones y contenido) aceptas estos Términos y Condiciones y la Política de Privacidad. Si no estás de acuerdo, no uses los servicios.',
+      'Al acceder o usar cualquiera de los servicios de Ciszu Network (webs, bot multisocial, juegos, aplicaciones y contenido) aceptas estos Términos y Condiciones y la Política de Privacidad. Si no estás de acuerdo, no uses los servicios.',
   },
   {
     id: 2,

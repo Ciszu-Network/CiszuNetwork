@@ -2,10 +2,10 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "CiszuBot — Bot de Discord de Ciszu Network",
+    name: "CiszuBot — Bot multisocial de Ciszu Network",
     short_name: "CiszuBot",
     description:
-      "Bot multifuncional de Discord con moderación, música, economía, niveles y más. Panel de estado en vivo.",
+      "Bot multisocial de Ciszu Network: Discord hoy, Telegram y WhatsApp próximamente. Moderación, música, economía, niveles y más.",
     start_url: "/",
     scope: "/",
     display: "standalone",

@@ -83,7 +83,7 @@ export default function DonationPage() {
               {t.pages.donateExt.heroSubtitle}
             </p>
             <p className="mx-auto max-w-2xl pt-2 text-sm leading-relaxed text-white/45">
-              Tus donaciones mantienen las webs, el bot de Discord, MuzicMania y la comunidad
+              Tus donaciones mantienen las webs, el bot multisocial, MuzicMania y la comunidad
               CiszuGamens en pie. Cualquier aporte, por pequeño que sea, se agradece de corazón.
             </p>
           </header>

@@ -264,9 +264,9 @@ export const PROJECTS: Project[] = [
     name: 'Ciszu Network',
     tagline: 'La empresa que fundó',
     description:
-      'La compañía de innovación digital creada por Ciszuko Antony: cuatro webs, bot de Discord, juego de ritmo y paquetes compartidos.',
+      'La compañía de innovación digital creada por Ciszuko Antony: cuatro webs, bot multisocial, juego de ritmo y paquetes compartidos.',
     longDescription:
-      'Ciszu Network es la empresa que Ciszuko Antony fundó y donde aplica todo su trabajo: desarrolla y opera las cuatro webs del ecosistema (Ciszu Network, Ciszuko Antony, CiszuBot y MuzicMania), el bot de Discord, el juego de ritmo y los paquetes compartidos del monorepo. Desde aquí también se ofrecen servicios de desarrollo web, automatización, bots y diseño a la medida.',
+      'Ciszu Network es la empresa que Ciszuko Antony fundó y donde aplica todo su trabajo: desarrolla y opera las cuatro webs del ecosistema (Ciszu Network, Ciszuko Antony, CiszuBot y MuzicMania), el bot multisocial, el juego de ritmo y los paquetes compartidos del monorepo. Desde aquí también se ofrecen servicios de desarrollo web, automatización, bots y diseño a la medida.',
     icon: 'portfolio',
     logo: 'projects/ciszu/content/logos/images/outline/isotype/gradient/color/ciszu_logo_isotipo_outline_degradado_zwhite_ccolor.svg',
     preview: 'projects/ciszu/content/logos/images/outline/isotype/gradient/color/ciszu_logo_isotipo_outline_degradado_zwhite_ccolor.svg',
@@ -288,7 +288,7 @@ export const PROJECTS: Project[] = [
     stats: [
       { icon: 'globe', value: '4', label: 'Webs en producción' },
       { icon: 'terminal', value: '7', label: 'Paquetes compartidos' },
-      { icon: 'robot', value: '1', label: 'Bot de Discord propio' },
+      { icon: 'robot', value: '1', label: 'Bot multisocial propio' },
       { icon: 'gamepad', value: '1', label: 'Juego de ritmo: MuzicMania' },
     ],
     highlights: [

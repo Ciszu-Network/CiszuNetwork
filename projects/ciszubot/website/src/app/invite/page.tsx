@@ -16,7 +16,15 @@ import QuickDocks from '@/components/molecules/QuickDocks';
 import PageAmbience from '@/components/layout/PageAmbience';
 import PageReveal from '@/components/layout/PageReveal';
 import Reveal from '@/components/home/Reveal';
-import { INFO_THEME as THEME } from '@/components/layout/pageTheme';
+
+const THEME = {
+  accent: 'text-[#5865F2]',
+  accentBg: 'bg-[#5865F2]/10',
+  accentBorder: 'border-[#5865F2]/40',
+  card: 'bg-card',
+  border: 'border-border',
+  gradient: 'from-[#5865F2] to-[#4752c4]',
+};
 
 const PERMISSION_ICONS = ['settings', 'message', 'security', 'music', 'group', 'globe'];
 const MODULE_ICONS = ['terminal', 'music', 'money', 'shield', 'star', 'gamepad'];

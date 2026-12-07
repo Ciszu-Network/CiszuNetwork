@@ -160,7 +160,7 @@ export const PROJECTS: Project[] = [
     description:
       'El bot oficial del ecosistema: moderación, música, economía, minijuegos y automatización, con más de 60 comandos, web propia y estado en vivo.',
     longDescription:
-      'CiszuBot es el mayordomo del ecosistema dentro de Discord. Modera tu servidor (ban, kick, mute, cierres programados), reproduce música en los canales de voz, mantiene una economía completa con daily, depósitos y tienda, y automatiza el día a día con sorteos, embeds, roles y mensajes. Está programado en TypeScript sobre Discord.js, empaquetado en Docker y listado en los directorios Top.gg y Discord Bot List, con landing propia que muestra su estado en tiempo real.',
+      'CiszuBot es el mayordomo del ecosistema: hoy vive en Discord y prepara su llegada a Telegram y WhatsApp. Modera tu servidor (ban, kick, mute, cierres programados), reproduce música en los canales de voz, mantiene una economía completa con daily, depósitos y tienda, y automatiza el día a día con sorteos, embeds, roles y mensajes. Está programado en TypeScript sobre Discord.js, empaquetado en Docker y listado en los directorios Top.gg y Discord Bot List, con landing propia que muestra su estado en tiempo real.',
     logo: 'projects/ciszubot/content/logos/images/samples/circle/ciszubot_logo_isotipo_color_circle.png',
     banner: 'projects/ciszubot/content/banners/banner.webp',
     categories: ['Bot', 'Discord', 'Automatización'],
@@ -307,7 +307,7 @@ export const PROJECTS: Project[] = [
     description:
       'El núcleo del ecosistema: desarrollo web, infraestructura cloud, UI/UX, bots y paquetes compartidos para todos los proyectos. Bright Future Promised.',
     longDescription:
-      'Ciszu Network es la compañía detrás de todo: diseña, construye y opera las cuatro webs (Ciszu Network, Ciszuko Antony, CiszuBot y MuzicMania), el bot de Discord, el juego de ritmo y los paquetes compartidos del monorepo (@ciszu/ui, cdn, db, email, payments, utils). Trabaja con Next.js 15, React 19, Tailwind 4, Supabase y Vercel, con CI/CD, seguridad y documentación de nivel profesional. Fundada por Ciszuko Antony.',
+      'Ciszu Network es la compañía detrás de todo: diseña, construye y opera las cuatro webs (Ciszu Network, Ciszuko Antony, CiszuBot y MuzicMania), el bot multisocial, el juego de ritmo y los paquetes compartidos del monorepo (@ciszu/ui, cdn, db, email, payments, utils). Trabaja con Next.js 15, React 19, Tailwind 4, Supabase y Vercel, con CI/CD, seguridad y documentación de nivel profesional. Fundada por Ciszuko Antony.',
     logo: 'projects/ciszu/content/logos/images/outline/isotype/gradient/color/ciszu_logo_isotipo_outline_degradado_zwhite_ccolor.svg',
     banner: 'projects/ciszu/content/banners/images/banner.webp',
     categories: ['Empresa', 'Web', 'Cloud'],

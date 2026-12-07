@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon, LanguagesModal, LANGUAGE_OPTIONS, isLangAvailable, LANG_BLOCKED_MESSAGE, useToast } from '@ciszu/ui';
 import { updatePreferences } from '@/lib/preferences';
 import InviteLink from './InviteLink';
+import OtherPlatformsPromo from './OtherPlatformsPromo';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import { dashboardGuard } from '@/lib/dashboardGuard';
 
@@ -763,6 +764,7 @@ export default function DashboardShell({ guilds, lang, inviteUrl, me, footer, ch
 
       {/* Fuera de la zona de configuración: secciones pre-QuickDocks + docks */}
       <footer className="mx-auto mt-12 w-full max-w-[1500px] px-2 sm:px-3">
+        <OtherPlatformsPromo lang={lang} />
         {footer}
       </footer>
       <QuickDocks />

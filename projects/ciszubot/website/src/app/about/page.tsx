@@ -21,7 +21,7 @@ const WHAT: InfoCardItem[] = [
   {
     icon: 'gamepad',
     title: '¿Qué es CiszuBot?',
-    body: `Un bot de Discord de Ciszu Network con prefijo ${BOT_PREFIX} y slash commands. Módulos de comunidad, moderación, música, utilidades, economía y sorteos, todos en español e inglés.`,
+    body: `Un bot multisocial de Ciszu Network con prefijo ${BOT_PREFIX} y slash commands. Hoy vive en Discord y prepara su llegada a Telegram y WhatsApp, con módulos de comunidad, moderación, música, utilidades, economía y sorteos en español e inglés.`,
   },
   {
     icon: 'shield',

@@ -114,7 +114,7 @@ const FAQS: InfoFaqItem[] = [
   {
     category: 'proyectos',
     q: '¿Qué proyectos forman parte del ecosistema?',
-    a: 'Además del portfolio, se documentan MuzicMania (juego de ritmo), CiszuBot (bot de Discord), CiszuGamens (comunidad gamer) y herramientas como la aplicación de escritorio PDWA. Puedes verlos todos en Projects y Downloads.',
+    a: 'Además del portfolio, se documentan MuzicMania (juego de ritmo), CiszuBot (bot multisocial), CiszuGamens (comunidad gamer) y herramientas como la aplicación de escritorio PDWA. Puedes verlos todos en Projects y Downloads.',
     tags: 'proyectos ecosistema muzicmania ciszubot ciszugamens pdwa',
   },
   {

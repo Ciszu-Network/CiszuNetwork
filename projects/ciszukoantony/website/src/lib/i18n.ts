@@ -904,7 +904,7 @@ const es = {
     process: 'Proceso de una comisión',
   },
   curriculum: {
-    lastUpdate: 'Última actualización: oct 2026',
+    lastUpdate: 'Última actualización: dic 2026',
     mainVersion: 'Versión principal',
     fullscreen: 'Pantalla completa',
     cvSummary: 'Resumen del CV',
@@ -1845,7 +1845,7 @@ const en: typeof es = {
     process: 'Commission process',
   },
   curriculum: {
-    lastUpdate: 'Last updated: Oct 2026',
+    lastUpdate: 'Last updated: Dec 2026',
     mainVersion: 'Main version',
     fullscreen: 'Fullscreen',
     cvSummary: 'CV summary',

@@ -757,6 +757,16 @@ export const COMMANDS: CommandInfo[] = [
     tags: ["utilidad","ping","muestra","bot","pong"],
   },
   {
+    name: 'platforms',
+    description: 'Muestra las redes donde está o estará CiszuBot',
+    aliases: ["redes","plataformas","telegram","whatsapp"],
+    usage: 'cz!platforms',
+    category: 'Utilidad',
+    icon: 'settings',
+    premium: false,
+    tags: ["utilidad","platforms","muestra","redes","donde","esta","estara","ciszubot"],
+  },
+  {
     name: 'poll',
     description: 'Crea una encuesta con votos (anónimos o públicos) y cierre por tiempo o manual',
     aliases: ["encuesta","votacion","vote"],

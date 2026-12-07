@@ -56,7 +56,7 @@ const NAV_PAGES: { href: string; key: keyof Dict['nav']; icon: string }[] = [
   { href: '/', key: 'home', icon: 'home' },
   { href: '/commands', key: 'commands', icon: 'gamepad' },
   { href: '/explore', key: 'explore', icon: 'globe' },
-  { href: '/invite', key: 'invite', icon: 'discord' },
+  { href: '/discord', key: 'invite', icon: 'discord' },
   { href: '/stats', key: 'stats', icon: 'chart-bar' },
   { href: '/changelog', key: 'changelog', icon: 'history' },
   { href: '/reviews', key: 'reviews', icon: 'star' },
@@ -520,14 +520,30 @@ export default function Navbar({ account }: NavbarProps) {
           <div className="flex items-center gap-2 ml-auto shrink-0">
             {/* Invitar — botón con texto: navega a la página /invite (flujo exclusivo) */}
             <Link
-              href="/invite"
+              href="/discord"
               onClick={() => { setAuthOpen(false); setSearchOpen(false); setIsMenuOpen(false); setInviteOpen(false); }}
-              className="hidden lg:flex items-center gap-2 rounded-xl px-3 py-2 transition-all duration-300 cursor-pointer shadow-md border group font-header font-bold text-sm bg-gradient-to-r from-neon-blue via-[#6600ff] to-neon-pink text-white hover:scale-105 hover:shadow-[0_10px_28px_-8px_rgba(0,212,255,0.8)] active:scale-95"
+              className="hidden lg:flex items-center gap-2 rounded-xl px-3 py-2 transition-all duration-300 cursor-pointer shadow-md border group font-header font-bold text-sm bg-gradient-to-r from-[#5865F2] via-[#5865F2] to-[#4752c4] text-white hover:scale-105 hover:shadow-[0_10px_28px_-8px_rgba(88,101,242,0.8)] active:scale-95"
               aria-label={dict.nav.invite}
               title={dict.nav.invite}
             >
               <Icon name="discord" size={16} className="[&>g]:fill-current" />
               <span>{dict.nav.invite}</span>
+            </Link>
+            <Link
+              href="/invite/telegram"
+              className="hidden lg:flex h-11 w-11 items-center justify-center rounded-full border border-[#229ED9]/40 bg-[#229ED9]/10 text-[#229ED9] transition-all hover:scale-105 hover:bg-[#229ED9]/20 active:scale-95"
+              aria-label={dict.nav.telegramInvite}
+              title={dict.nav.telegramInvite}
+            >
+              <Icon name="telegram" size={18} />
+            </Link>
+            <Link
+              href="/invite/whatsapp"
+              className="hidden lg:flex h-11 w-11 items-center justify-center rounded-full border border-[#25D366]/40 bg-[#25D366]/10 text-[#25D366] transition-all hover:scale-105 hover:bg-[#25D366]/20 active:scale-95"
+              aria-label={dict.nav.whatsappInvite}
+              title={dict.nav.whatsappInvite}
+            >
+              <Icon name="whatsapp" size={18} />
             </Link>
 
             {/* Buscador — toggle (panel full-width bajo el nav) */}
@@ -859,12 +875,28 @@ export default function Navbar({ account }: NavbarProps) {
 
                 <div className="h-px bg-white/10 my-4" />
                 <Link
-                  href="/invite"
+                  href="/discord"
                   onClick={() => { setIsMenuOpen(false); setSidebarView('main'); }}
-                  className="flex items-center justify-center gap-2 w-full py-3 bg-gradient-to-r from-neon-blue via-[#6600ff] to-neon-pink text-white rounded-xl font-header font-bold text-sm shadow-[0_4px_15px_rgba(0,212,255,0.2)] hover:shadow-[0_4px_25px_rgba(0,212,255,0.5)] transition-all"
+                  className="flex items-center justify-center gap-2 w-full py-3 bg-[#5865F2] text-white rounded-xl font-header font-bold text-sm shadow-[0_4px_15px_rgba(88,101,242,0.25)] hover:bg-[#4752c4] transition-all"
                 >
                   <Icon name="discord" size={16} className="[&>g]:fill-current" />
                   <span>{dict.nav.invite}</span>
+                </Link>
+                <Link
+                  href="/invite/telegram"
+                  onClick={() => { setIsMenuOpen(false); setSidebarView('main'); }}
+                  className="mt-2 flex items-center justify-center gap-2 w-full py-3 border border-[#229ED9]/40 bg-[#229ED9]/10 text-[#229ED9] rounded-xl font-header font-bold text-sm transition-all hover:bg-[#229ED9]/20"
+                >
+                  <Icon name="telegram" size={16} />
+                  <span>{dict.nav.telegramInvite}</span>
+                </Link>
+                <Link
+                  href="/invite/whatsapp"
+                  onClick={() => { setIsMenuOpen(false); setSidebarView('main'); }}
+                  className="mt-2 flex items-center justify-center gap-2 w-full py-3 border border-[#25D366]/40 bg-[#25D366]/10 text-[#25D366] rounded-xl font-header font-bold text-sm transition-all hover:bg-[#25D366]/20"
+                >
+                  <Icon name="whatsapp" size={16} />
+                  <span>{dict.nav.whatsappInvite}</span>
                 </Link>
               </>
             ) : (

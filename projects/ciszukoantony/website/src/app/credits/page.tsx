@@ -47,7 +47,7 @@ const SECTIONS: CreditSection[] = [
     credits: [
       { role: 'Ecosistema Digital', name: 'Ciszu Network', link: 'https://ciszunetwork.vercel.app' },
       { role: 'Juego de Ritmo', name: 'MuzicMania', link: 'https://muzicmania.vercel.app' },
-      { role: 'Bot de Discord', name: 'CiszuBot', link: 'https://ciszubot.vercel.app' },
+      { role: 'Bot multisocial', name: 'CiszuBot', link: 'https://ciszubot.vercel.app' },
       { role: 'Comunidad Gamer', name: 'CiszuGamens', link: 'https://discord.com/invite/W3kMtMMj6E' },
     ],
   },

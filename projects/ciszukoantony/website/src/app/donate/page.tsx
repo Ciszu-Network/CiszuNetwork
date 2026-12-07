@@ -55,7 +55,7 @@ export default function DonatePage() {
         <InfoHero
           icon="heart"
           title="Donar"
-          subtitle="Apoya el ecosistema de Ciszuko Antony. Tus donaciones ayudan a mantener las webs, el bot de Discord, MuzicMania y la comunidad CiszuGamens funcionando. Cualquier aporte, por pequeño que sea, se agradece de corazón."
+          subtitle="Apoya el ecosistema de Ciszuko Antony. Tus donaciones ayudan a mantener las webs, el bot multisocial, MuzicMania y la comunidad CiszuGamens funcionando. Cualquier aporte, por pequeño que sea, se agradece de corazón."
           theme={THEME}
         />
 
