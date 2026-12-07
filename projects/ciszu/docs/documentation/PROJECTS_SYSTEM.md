@@ -153,6 +153,11 @@ Multi-formato (TXT/MD/DOCX/PDF) en los 5 proyectos + `documentation/` con los si
 > Este historial absorbe `PROJECT_HISTORY.md` (eliminado 13 ago 2026). Añadir aquí los
 > nuevos hitos al cierre de sesión.
 
+### 7 de Diciembre, 2026 — Avisos de Dependabot del día y espera de Vercel
+
+- **Dependabot**: `cross-spawn` 7.1.1 (#159) y `minimatch` 11.0.10 (#161) corregidos; `glob` 7.2.3 (#160) aceptado como riesgo dev-only.
+- **Vercel**: las cuatro webs siguen en HTTP 402; el runbook del relanzamiento está listo en `ECOSYSTEM_MAINTENANCE_REPORT.md`.
+
 ### 6 de Diciembre, 2026 — Mantenimiento integral y preparación del relanzamiento
 
 - **Vercel**: ISR de changelogs a 24 h, `/api/changelogs` a 300 s, Sentry al 10 %, telemetría web por lotes, notificaciones cada 120 s, `.vercelignore` sin binarios y tope de reintentos en `ensure-deploys`.

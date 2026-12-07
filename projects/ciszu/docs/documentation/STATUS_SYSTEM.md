@@ -479,4 +479,9 @@ _Última revisión: 14 nov 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `STATISTICS
 - **ciszupy**: 0.1.1 publicado en TestPyPI y PyPI (Trusted Publishing).
 - **Pendiente**: E2E (los smoke tests apuntan a producción y siguen bloqueados por la pausa) y reaplicar Top.gg tras 48 h de estabilidad.
 
-ÚLTIMA ACTUALIZACIÓN: 2026-12-06
+## Sesión 7 dic 2026 — avisos nuevos y espera del desbloqueo
+
+- **Dependabot**: `cross-spawn` 7.1.1 (#159) y `minimatch` 11.0.10 (#161) corregidos; `glob` 7.2.3 (#160) queda como riesgo aceptado, solo dev vía flat-cache/rimraf del eslint 8 legacy.
+- **Vercel**: las cuatro URLs siguen devolviendo HTTP 402; el relanzamiento se ejecuta con el runbook de `ECOSYSTEM_MAINTENANCE_REPORT.md` cuando respondan 200.
+
+ÚLTIMA ACTUALIZACIÓN: 2026-12-07

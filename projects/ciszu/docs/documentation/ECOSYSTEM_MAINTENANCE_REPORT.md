@@ -127,7 +127,7 @@ Los valores son bajos porque no hay tráfico. La referencia real es el mes que p
 ## 8. Mantenimiento realizado
 
 - **Repositorio**: `node_modules` reinstalado de forma nativa en Windows (los symlinks creados por Linux no eran legibles desde Node en Windows). Se conserva una copia en `.opencode/temp/opencode-go/nm-linux` para limpieza diferida.
-- **Dependencias JS**: `cross-spawn` 7.1.0, `glob` 14.0.6, `minimatch` 11.0.8, `tar` 8.0.5, `ws` 8.23.1, `terser` 5.51.4; `pnpm audit` y `pnpm audit --prod` sin vulnerabilidades.
+- **Dependencias JS**: `cross-spawn` 7.1.1, `glob` 14.0.6, `minimatch` 11.0.10, `tar` 8.0.5, `ws` 8.23.1, `terser` 5.51.4; `pnpm audit` y `pnpm audit --prod` sin vulnerabilidades.
 - **Rust**: `cookie` 0.18.3; `sea-orm` sin MySQL/SQLite; `rsa` fuera del grafo.
 - **Legal**: fechas y versión `2026.12` en terms/policy/license de ciszu, policy/policies/license de antony, terms/privacy/policy/license de ciszubot y terms/policy/license de muzicmania (ES/EN). Corregidas las contradicciones de licencia MIT y alcance de IP en ciszubot.
 - **Marca**: “Ciszuko Network” → “Ciszu Network” en metadatos, navegación, PWA, feedback y README de Antony, y en el manifest de MuzicMania.
@@ -148,7 +148,7 @@ Los valores son bajos porque no hay tráfico. La referencia real es el mes que p
 | `pnpm test` (Vitest) | OK (40 archivos, 416 pruebas) |
 | `pnpm audit` / `pnpm audit --prod` | Sin vulnerabilidades |
 | CodeQL abierto | 0 |
-| Dependabot abierto | 1 (`rsa`, medio; desaparece al compilar sin MySQL) |
+| Dependabot abierto | 1 (`glob` 7.2.3, medio y solo dev: llega por flat-cache/rimraf del eslint 8 legacy; sin `ignore`/`cwd` controlados) |
 | `next build` ×4 | OK (92, 83, 84 y 68 páginas estáticas; changelogs con `Revalidate 1d`) |
 | Launcher 2.6.0 Windows | OK (12.072.408 bytes, SHA256 `EE7D90AA…`, manifiesto firmado) |
 | Launcher 2.6.0 Linux | OK (deb 12.167.900 / rpm 12.173.277); release `launcher-v2.6.0-beta` con los cuatro assets |
