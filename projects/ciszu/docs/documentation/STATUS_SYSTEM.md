@@ -475,7 +475,8 @@ _Última revisión: 14 nov 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `STATISTICS
 - **Contenido**: páginas legales con fecha y versión 2026.12; marca “Ciszu Network” corregida en Antony y MuzicMania; changelogs 2.8.0/2.10.0/2.7.0/2.6.0; docs a 2026-12-06 y sincronizadas.
 - **Top.gg**: webhook v1 con HMAC y cuerpo crudo, límite anti-DoS alto, recompensa en guild real y conteo de miembros de DBL; pruebas del statsServer en verde.
 - **ciszupy**: 0.1.1 con licencia MIT, metadatos completos y workflow restringido a tags `ciszupy-v*` con `skip-existing`.
-- **Launcher**: 2.6.0 con changelog interno al día; pendiente de compilar y publicar.
-- **Pendiente**: release del launcher 2.6.0 (Linux en CI) y E2E (los smoke tests apuntan a producción y siguen bloqueados por la pausa).
+- **Launcher**: 2.6.0 compilado para Windows y Linux, manifiesto firmado y release `launcher-v2.6.0-beta` publicado con los cuatro binarios.
+- **ciszupy**: 0.1.1 publicado en TestPyPI y PyPI (Trusted Publishing).
+- **Pendiente**: E2E (los smoke tests apuntan a producción y siguen bloqueados por la pausa) y reaplicar Top.gg tras 48 h de estabilidad.
 
 ÚLTIMA ACTUALIZACIÓN: 2026-12-06

@@ -159,8 +159,9 @@ Multi-formato (TXT/MD/DOCX/PDF) en los 5 proyectos + `documentation/` con los si
 - **Dependencias**: árbol JS sin vulnerabilidades (`pnpm audit` limpio), `cookie` 0.18.3 y `sea-orm` sin MySQL (elimina `rsa`).
 - **Legal y marca**: fechas/versión 2026.12 en las cuatro webs, contradicciones de licencia y privacidad corregidas en CiszuBot y “Ciszuko Network” → “Ciszu Network” en Antony y MuzicMania.
 - **Contenido**: changelogs 2.8.0, 2.10.0, 2.7.0 y launcher 2.6.0; documentación sincronizada.
-- **Top.gg y PyPI**: webhook v1 con HMAC y recompensas corregidas; ciszupy 0.1.1 listo para publicar.
+- **Top.gg y PyPI**: webhook v1 con HMAC y recompensas corregidas; ciszupy 0.1.1 publicado en TestPyPI y PyPI.
 - **Entorno**: `node_modules` reinstalado en Windows, typecheck/lint/tests en verde y guía de relanzamiento en `ECOSYSTEM_MAINTENANCE_REPORT.md`.
+- **Launcher**: 2.6.0 compilado para Windows y Linux y release `launcher-v2.6.0-beta` con manifiesto firmado.
 
 ### 2 de Diciembre, 2026 — Parches de Dependabot: minimatch, tar, cookie, ws y terser
 
