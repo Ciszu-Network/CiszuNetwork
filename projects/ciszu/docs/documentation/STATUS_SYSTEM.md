@@ -490,5 +490,6 @@ _Última revisión: 14 nov 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `STATISTICS
 - **Deploys**: ciszu, antony, muzicmania y ciszubot desplegados con éxito; smoke 200 en `/`, changelog, documentación, legal y descargas.
 - **Contenido live**: changelogs 2.8.0, 2.10.0, 2.6.0 y 2.7.0 visibles; `/api/changelogs` devuelve 2.6.0.
 - **CiszuBot**: OAuth verificado (redirect exacto al callback con scopes identify/email/guilds). Top.gg: propuesta enviada; bot restaurado desde backup tras caducar Bot-Hosting.
+- **Launcher 2.6.1**: un solo botón de actualización, instalador NSIS `/S` con control de UAC, recuperación del setup tras reiniciar, notificación de update limpiada al instalar y acceso online condicionado a sesión CISZU ID. Login webview con timeout y salida a invitado; el rework a formulario directo queda pendiente.
 
 ÚLTIMA ACTUALIZACIÓN: 2026-12-07
