@@ -171,12 +171,12 @@ overrides:
   js-yaml: '>=5.4.2'
   read-yaml-file: 2.1.0
   nanoid@^3: 3.3.18
-  minimatch@^9: 11.0.8
+  minimatch@^9: 11.0.10
   glob@13.0.6: 14.0.6
   glob@>=14.0.0 <=14.0.5: 14.0.6
-  minimatch@10.2.6: 11.0.8
-  minimatch@9.0.7: 11.0.8
-  minimatch@>=11.0.0 <=11.0.7: 11.0.8
+  minimatch@10.2.6: 11.0.10
+  minimatch@9.0.7: 11.0.10
+  minimatch@>=11.0.0 <=11.0.9: 11.0.10
   '@typescript-eslint/eslint-plugin': 8.63.0
   '@typescript-eslint/parser': 8.63.0
   uuid: 13.0.1
@@ -195,8 +195,8 @@ overrides:
   '@vitest/mocker@<4.1.12': '>=4.1.12'
   '@vitest/mocker@>=5.0.0 <5.0.3': '>=5.0.3'
   sharp@<0.35.5: '>=0.35.5'
-  cross-spawn@>=7.0.0 <7.1.0: 7.1.0
-  cross-spawn@<6.0.7: 6.0.7
+  cross-spawn@>=7.0.0 <7.1.1: 7.1.1
+  cross-spawn@<6.0.8: 6.0.8
   ws@>=8.0.0 <8.23.0: 8.23.1
   terser@>=5.0.0 <5.51.3: 5.51.4
 
@@ -3586,6 +3586,7 @@ packages:
   '@sentry/cli@2.58.6':
     resolution: {integrity: sha512-baBcNPLLfUi9WuL+Tpri9BFaAdvugZIKelC5X0tt0Zdy+K0K+PCVSrnNmwMWU/HyaF/SEv6b6UHnXIdqanBlcg==}
     engines: {node: '>= 10'}
+    deprecated: Use the sentry package instead.
     hasBin: true
 
   '@sentry/conventions@0.16.0':
@@ -5340,8 +5341,8 @@ packages:
     resolution: {integrity: sha512-ei8Aos7ja0weRpFzJnEA9UHJ/7XQmqglbRwnf2ATjcB9Wq874VKH9kfjjirM6UhU2/E5fFYadylyhFldcqSidQ==}
     engines: {node: '>=18'}
 
-  cross-spawn@7.1.0:
-    resolution: {integrity: sha512-/PHUIV1x/hZLpJN8KmyV2aYkT8pll4RjQ59TmhwkL/9B4HdOtlBQ2pos6iB2cfVRzpGHk3HXlRa8sdVYrPjIYw==}
+  cross-spawn@7.1.1:
+    resolution: {integrity: sha512-5C1f5EJPk6MZcJQRmWrfv8T5Vo+9H/OIZTOJdrTAZlmQDeMdmZxMQD6IHJMkvmF253SajbDvJ8UHJy3xjj9tyA==}
     engines: {node: '>= 8'}
 
   css-line-break@2.1.0:
@@ -7038,8 +7039,8 @@ packages:
       kerberos:
         optional: true
 
-  minimatch@11.0.8:
-    resolution: {integrity: sha512-nFQuYSTVrGvysVBps5Ih+0BdnYFN/Cj3C816r6+p7yK+FHrVLGE4O4N9AFwykrlNlvM2HYt+Rad1Uiro6h88Ig==}
+  minimatch@11.0.10:
+    resolution: {integrity: sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==}
     engines: {node: 20 || >=22}
 
   minimatch@3.1.5:
@@ -10180,7 +10181,7 @@ snapshots:
       '@logtail/types': 0.5.8
       '@msgpack/msgpack': 2.8.0
       '@types/stack-trace': 0.0.33
-      minimatch: 11.0.8
+      minimatch: 11.0.10
       stack-trace: 0.0.10
 
   '@logtail/pino@0.5.8(pino@9.14.0)':
@@ -12732,7 +12733,7 @@ snapshots:
       '@typescript-eslint/types': 8.63.0
       '@typescript-eslint/visitor-keys': 8.63.0
       debug: 4.4.3(supports-color@10.2.2)
-      minimatch: 11.0.8
+      minimatch: 11.0.10
       semver: 7.8.5
       tinyglobby: 0.2.17
       ts-api-utils: 2.5.0(typescript@6.0.3)
@@ -12747,7 +12748,7 @@ snapshots:
       '@typescript-eslint/types': 8.63.0
       '@typescript-eslint/visitor-keys': 8.63.0
       debug: 4.4.3(supports-color@5.5.0)
-      minimatch: 11.0.8
+      minimatch: 11.0.10
       semver: 7.8.5
       tinyglobby: 0.2.17
       ts-api-utils: 2.5.0(typescript@6.0.3)
@@ -13527,7 +13528,7 @@ snapshots:
 
   cookie@1.1.1: {}
 
-  cross-spawn@7.1.0:
+  cross-spawn@7.1.1:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
@@ -14287,7 +14288,7 @@ snapshots:
       '@ungap/structured-clone': 1.4.0
       ajv: 6.15.0
       chalk: 4.1.2
-      cross-spawn: 7.1.0
+      cross-spawn: 7.1.1
       debug: 4.4.3(supports-color@10.2.2)
       doctrine: 3.0.0
       escape-string-regexp: 4.0.0
@@ -14334,7 +14335,7 @@ snapshots:
       '@types/estree': 1.0.9
       ajv: 6.15.0
       chalk: 4.1.2
-      cross-spawn: 7.1.0
+      cross-spawn: 7.1.1
       debug: 4.4.3(supports-color@10.2.2)
       escape-string-regexp: 4.0.0
       eslint-scope: 8.4.0
@@ -14375,7 +14376,7 @@ snapshots:
       '@types/estree': 1.0.9
       ajv: 6.15.0
       chalk: 4.1.2
-      cross-spawn: 7.1.0
+      cross-spawn: 7.1.1
       debug: 4.4.3(supports-color@5.5.0)
       escape-string-regexp: 4.0.0
       eslint-scope: 8.4.0
@@ -14761,7 +14762,7 @@ snapshots:
 
   glob@14.0.6:
     dependencies:
-      minimatch: 11.0.8
+      minimatch: 11.0.10
       minipass: 7.1.3
       path-scurry: 3.0.0
 
@@ -15779,7 +15780,7 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  minimatch@11.0.8:
+  minimatch@11.0.10:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.0.12
@@ -15969,7 +15970,7 @@ snapshots:
       chokidar: 3.6.0
       debug: 4.4.3(supports-color@5.5.0)
       ignore-by-default: 1.0.1
-      minimatch: 11.0.8
+      minimatch: 11.0.10
       pstree.remy: 1.1.8
       semver: 7.8.5
       simple-update-notifier: 2.0.0
@@ -17255,7 +17256,7 @@ snapshots:
 
   spawndamnit@3.0.1:
     dependencies:
-      cross-spawn: 7.1.0
+      cross-spawn: 7.1.1
       signal-exit: 4.1.0
 
   split2@4.2.0: {}
