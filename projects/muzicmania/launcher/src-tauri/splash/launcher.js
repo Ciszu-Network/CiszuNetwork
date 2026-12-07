@@ -626,6 +626,12 @@ async function boot() {
   } catch {
     state.readServerIds = new Set();
   }
+  try {
+    const savedRemoved = JSON.parse(localStorage.getItem('muzic_launcher_notif_removed_v1') || '[]');
+    state.removedServerIds = new Set(Array.isArray(savedRemoved) ? savedRemoved : []);
+  } catch {
+    state.removedServerIds = new Set();
+  }
   renderNotificationBadge();
   show('view-splash');
   $('splash-support')?.classList.add('hidden');
@@ -1621,8 +1627,9 @@ async function syncOnlineNotifications() {
         href: row.href || '',
         source: 'online',
       };
-    });
+    }).filter((item) => !state.removedServerIds.has(item.serverId) && !state.removedServerIds.has(item.id));
     for (const request of data.friendRequests || []) {
+      if (state.removedServerIds.has(`friend-${request.id}`)) continue;
       const sender = request.sender || {};
       state.serverNotifications.unshift({
         id: `friend-${request.id}`,
@@ -1731,6 +1738,13 @@ async function markAllNotificationsRead() {
 }
 
 async function clearNotifications() {
+  if (!window.confirm('Se borrarán todos los mensajes para siempre. ¿Continuar?')) return;
+  state.serverNotifications.forEach((item) => {
+    state.removedServerIds.add(item.serverId || item.id);
+  });
+  try {
+    localStorage.setItem('muzic_launcher_notif_removed_v1', JSON.stringify(Array.from(state.removedServerIds).slice(-500)));
+  } catch {}
   if (state.serverNotifications.some((item) => !item.read)) {
     await invoke('launcher_notifications_read', { ids: [], all: true }).catch(() => {});
   }
@@ -2036,14 +2050,47 @@ function bind() {
       setText('login-status', 'Sesión iniciada. Abriendo el hub…');
       showHub();
     } catch (error) {
+      const raw = String(error || '');
       const chip = $('login-online-chip');
-      if (chip) {
-        chip.textContent = 'Servicio con fallos';
-        chip.className = 'login-chip offline';
+      if (raw.includes('invalid_credentials')) {
+        if (chip) {
+          chip.textContent = 'Credenciales incorrectas';
+          chip.className = 'login-chip offline';
+        }
+        setText('login-status', 'Correo o contraseña incorrectos. Revisa tus datos, usa «Olvidé mi contraseña» o explora como invitado.');
+      } else if (raw.includes('rate_limited')) {
+        if (chip) {
+          chip.textContent = 'Demasiados intentos';
+          chip.className = 'login-chip offline';
+        }
+        setText('login-status', 'Demasiados intentos seguidos. Espera un minuto antes de volver a probar.');
+      } else {
+        if (chip) {
+          chip.textContent = 'Servicio con fallos';
+          chip.className = 'login-chip offline';
+        }
+        setText('login-status', 'No se pudo conectar con CISZU ID. El servicio puede estar caído; revisa tu conexión o continúa como invitado.');
       }
-      setText('login-status', `No se pudo iniciar sesión: ${error}. Revisa tus credenciales o continúa como invitado.`);
       $('login-open').disabled = false;
     }
+  });
+
+  $('login-forgot')?.addEventListener('click', () => {
+    toast('Te abriremos la web para restablecer tu contraseña.', 'info');
+    openExternal(`${API_BASE}/reset-password`);
+  });
+
+  $('login-register')?.addEventListener('click', () => {
+    toast('Te abriremos la web para crear tu cuenta CISZU ID.', 'info');
+    openExternal(`${API_BASE}/register`);
+  });
+
+  try {
+    const remember = localStorage.getItem('muzic_launcher_remember');
+    if (remember === '0' && $('login-remember')) $('login-remember').checked = false;
+  } catch {}
+  $('login-remember')?.addEventListener('change', (event) => {
+    try { localStorage.setItem('muzic_launcher_remember', event.target.checked ? '1' : '0'); } catch {}
   });
   $('login-guest')?.addEventListener('click', async () => {
     state.session = await invoke('launcher_guest').catch(() => null);
