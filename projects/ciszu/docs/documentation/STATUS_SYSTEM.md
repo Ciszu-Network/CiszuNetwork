@@ -484,4 +484,11 @@ _Última revisión: 14 nov 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `STATISTICS
 - **Dependabot**: `cross-spawn` 7.1.1 (#159) y `minimatch` 11.0.10 (#161) corregidos; `glob` 7.2.3 (#160) queda como riesgo aceptado, solo dev vía flat-cache/rimraf del eslint 8 legacy.
 - **Vercel**: las cuatro URLs siguen devolviendo HTTP 402; el relanzamiento se ejecuta con el runbook de `ECOSYSTEM_MAINTENANCE_REPORT.md` cuando respondan 200.
 
+## Sesión 7 dic 2026 — Vercel desbloqueado y despliegues
+
+- **Desbloqueo**: a las 12:30 las cuatro URLs pasaron a 200; `VERCEL_PAUSED=false`.
+- **Deploys**: ciszu, antony, muzicmania y ciszubot desplegados con éxito; smoke 200 en `/`, changelog, documentación, legal y descargas.
+- **Contenido live**: changelogs 2.8.0, 2.10.0, 2.6.0 y 2.7.0 visibles; `/api/changelogs` devuelve 2.6.0.
+- **CiszuBot**: OAuth verificado (redirect exacto al callback con scopes identify/email/guilds). Top.gg: propuesta enviada; bot restaurado desde backup tras caducar Bot-Hosting.
+
 ÚLTIMA ACTUALIZACIÓN: 2026-12-07

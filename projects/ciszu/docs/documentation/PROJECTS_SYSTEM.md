@@ -153,6 +153,12 @@ Multi-formato (TXT/MD/DOCX/PDF) en los 5 proyectos + `documentation/` con los si
 > Este historial absorbe `PROJECT_HISTORY.md` (eliminado 13 ago 2026). Añadir aquí los
 > nuevos hitos al cierre de sesión.
 
+### 7 de Diciembre, 2026 — Vercel desbloqueado y despliegues
+
+- **Vercel**: desbloqueo a las 12:30; `VERCEL_PAUSED=false` y las cuatro webs desplegadas en producción.
+- **Verificación**: 200 en las cuatro raíces, changelogs y páginas legales; `/api/changelogs` sirve el launcher 2.6.0.
+- **Top.gg**: propuesta enviada; bot restaurado desde backup tras la baja de Bot-Hosting y OAuth verificado.
+
 ### 7 de Diciembre, 2026 — Avisos de Dependabot del día y espera de Vercel
 
 - **Dependabot**: `cross-spawn` 7.1.1 (#159) y `minimatch` 11.0.10 (#161) corregidos; `glob` 7.2.3 (#160) aceptado como riesgo dev-only.

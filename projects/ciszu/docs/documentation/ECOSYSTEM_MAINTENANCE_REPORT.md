@@ -109,6 +109,8 @@ Los valores son bajos porque no hay tráfico. La referencia real es el mes que p
 
 ## 7. Runbook del 7 de diciembre
 
+**Ejecutado el 7 dic 2026**: desbloqueo a las 12:30, `VERCEL_PAUSED=false`, cuatro deploys de producción en verde y smoke tests 200. Antony tardó ~20 min por cola de build; el resto entre 8 y 15 min.
+
 1. Confirmar en el dashboard que la pausa terminó (sin HTTP 402).
 2. `gh variable set VERCEL_PAUSED --body false`.
 3. Desplegar en este orden y esperar `READY` entre cada uno:
@@ -154,6 +156,7 @@ Los valores son bajos porque no hay tráfico. La referencia real es el mes que p
 | Launcher 2.6.0 Linux | OK (deb 12.167.900 / rpm 12.173.277); release `launcher-v2.6.0-beta` con los cuatro assets |
 | ciszupy 0.1.1 | Publicado en TestPyPI y PyPI |
 | E2E Playwright | Bloqueado: los smoke tests apuntan a producción (402 hasta el 7 dic) |
+| Deploys de producción | 4/4 OK el 7 dic; URLs y changelogs 200 |
 
 ---
 
