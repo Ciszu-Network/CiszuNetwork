@@ -1410,11 +1410,16 @@ fn apply_launcher_session(app: &tauri::AppHandle, session: LauncherSession) {
 }
 
 #[tauri::command]
-fn launcher_login(app: tauri::AppHandle, email: String, password: String) -> Result<LauncherSession, String> {
+fn launcher_login(app: tauri::AppHandle, email: String, password: String, staff_code: Option<String>) -> Result<LauncherSession, String> {
     use std::io::Write;
     use std::process::Stdio;
 
-    let payload = serde_json::json!({ "email": email, "password": password }).to_string();
+    let payload = serde_json::json!({
+        "email": email,
+        "password": password,
+        "staffCode": staff_code.unwrap_or_default()
+    })
+    .to_string();
     let mut child = hidden_command("curl")
         .args([
             "-sS",

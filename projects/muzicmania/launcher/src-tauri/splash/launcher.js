@@ -2037,6 +2037,7 @@ function bind() {
     }
     const email = $('login-email')?.value.trim() || '';
     const password = $('login-password')?.value || '';
+    const staffCode = $('login-staff-code')?.value.trim() || '';
     if (!email || !password) {
       setText('login-status', 'Escribe tu correo y contraseña de CISZU ID.');
       return;
@@ -2045,14 +2046,28 @@ function bind() {
     $('login-open').disabled = true;
     $('login-online-chip').className = 'login-chip';
     try {
-      const session = await invoke('launcher_login', { email, password });
+      const session = await invoke('launcher_login', { email, password, staffCode });
       state.session = session;
       setText('login-status', 'Sesión iniciada. Abriendo el hub…');
       showHub();
     } catch (error) {
       const raw = String(error || '');
       const chip = $('login-online-chip');
-      if (raw.includes('invalid_credentials')) {
+      if (raw.includes('staff_guard_required')) {
+        if (chip) {
+          chip.textContent = 'Clave staff requerida';
+          chip.className = 'login-chip offline';
+        }
+        setText('login-status', 'Esta cuenta es staff. Pide una clave ELEV- a otro miembro del staff, escríbela en el tercer campo e inténtalo de nuevo.');
+        $('login-staff-code')?.focus();
+      } else if (raw.includes('invalid_staff_code')) {
+        if (chip) {
+          chip.textContent = 'Clave staff inválida';
+          chip.className = 'login-chip offline';
+        }
+        setText('login-status', 'La clave ELEV- no es válida, ya se usó o caducó. Pide otra clave al staff.');
+        $('login-staff-code')?.focus();
+      } else if (raw.includes('invalid_credentials')) {
         if (chip) {
           chip.textContent = 'Credenciales incorrectas';
           chip.className = 'login-chip offline';
