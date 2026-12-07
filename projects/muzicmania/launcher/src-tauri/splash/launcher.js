@@ -1091,7 +1091,7 @@ function showLogin() {
     chip.className = `login-chip ${state.online ? 'online' : 'offline'}`;
   }
   setText('login-status', state.online
-    ? 'Se abrirá el login oficial de CISZU ID. No necesitas registrarte de nuevo.'
+    ? 'Escribe tu correo y contraseña de CISZU ID. Si el servicio falla, el aviso se pondrá en rojo.'
     : 'No hay conexión. Puedes continuar como invitado local o reintentar desde el hub.');
   $('login-open')?.toggleAttribute('disabled', !state.online);
 }
@@ -1343,6 +1343,7 @@ const DEFAULT_NOTIF_PREFS = {
 };
 
 const LAUNCHER_CHANGELOG = [
+  { version: '2.6.3', date: '7 dic 2026', title: 'Login directo y actualizador con reapertura', description: 'CISZU ID sin webview, instalador con progreso y reapertura, logs copiables.', types: ['fix', 'sec'] },
   { version: '2.6.2', date: '7 dic 2026', title: 'Instalador oscuro y login corregido', description: 'Tema oscuro por defecto con botón, modo claro legible y login sin zoom heredado.', types: ['fix', 'ui'] },
   { version: '2.6.1', date: '7 dic 2026', title: 'Actualizador y acceso online', description: 'Un solo botón de update, instalación silenciosa con recuperación y login obligatorio para online.', types: ['fix', 'ux'] },
   { version: '2.6.0', date: '6 dic 2026', title: 'Mantenimiento, seguridad y paridad total', description: 'Dependencias auditadas, Windows y Linux en 2.6.0, manifiesto firmado y changelog al día.', types: ['sec', 'fix', 'build'] },
@@ -2020,13 +2021,27 @@ function bind() {
       toast('Sin conexión: inicia el launcher en modo online para usar CISZU ID.', 'error');
       return;
     }
-    setText('login-status', 'Esperando el login oficial de CISZU ID…');
+    const email = $('login-email')?.value.trim() || '';
+    const password = $('login-password')?.value || '';
+    if (!email || !password) {
+      setText('login-status', 'Escribe tu correo y contraseña de CISZU ID.');
+      return;
+    }
+    setText('login-status', 'Conectando con CISZU ID…');
     $('login-open').disabled = true;
+    $('login-online-chip').className = 'login-chip';
     try {
-      await invoke('launcher_open_login');
-      startLoginPoll();
+      const session = await invoke('launcher_login', { email, password });
+      state.session = session;
+      setText('login-status', 'Sesión iniciada. Abriendo el hub…');
+      showHub();
     } catch (error) {
-      setText('login-status', `No se pudo abrir CISZU ID: ${error}`);
+      const chip = $('login-online-chip');
+      if (chip) {
+        chip.textContent = 'Servicio con fallos';
+        chip.className = 'login-chip offline';
+      }
+      setText('login-status', `No se pudo iniciar sesión: ${error}. Revisa tus credenciales o continúa como invitado.`);
       $('login-open').disabled = false;
     }
   });

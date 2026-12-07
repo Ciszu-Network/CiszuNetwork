@@ -1410,6 +1410,58 @@ fn apply_launcher_session(app: &tauri::AppHandle, session: LauncherSession) {
 }
 
 #[tauri::command]
+fn launcher_login(app: tauri::AppHandle, email: String, password: String) -> Result<LauncherSession, String> {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let payload = serde_json::json!({ "email": email, "password": password }).to_string();
+    let mut child = hidden_command("curl")
+        .args([
+            "-sS",
+            "-X",
+            "POST",
+            "-H",
+            "Content-Type: application/json",
+            "--data-binary",
+            "@-",
+            "https://muzicmania.vercel.app/api/launcher/login",
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| format!("login_spawn: {error}"))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin
+            .write_all(payload.as_bytes())
+            .map_err(|error| format!("login_stdin: {error}"))?;
+    }
+    let output = child
+        .wait_with_output()
+        .map_err(|error| format!("login_wait: {error}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "login_http: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    let value: serde_json::Value =
+        serde_json::from_slice(&output.stdout).map_err(|_| "login_invalid_json".to_string())?;
+    if let Some(error) = value.get("error").and_then(|item| item.as_str()) {
+        return Err(error.to_string());
+    }
+    let session: LauncherSession = serde_json::from_value(
+        value
+            .get("session")
+            .cloned()
+            .ok_or_else(|| "login_no_session".to_string())?,
+    )
+    .map_err(|_| "login_invalid_session".to_string())?;
+    apply_launcher_session(&app, session.clone());
+    Ok(session)
+}
+
+#[tauri::command]
 fn launcher_open_login(app: tauri::AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("launcher-auth") {
         let _ = window.set_focus();
@@ -1699,10 +1751,11 @@ fn launcher_apply_update(app: tauri::AppHandle) -> Result<(), String> {
 
     #[cfg(target_os = "windows")]
     {
-        // `/S` instala en silencio; si el usuario cancela el UAC, PowerShell
-        // sale con error y el launcher permanece abierto para reintentar.
+        // Instalador con interfaz visible. Al terminar, relanza el launcher
+        // instalado; si el usuario cancela el UAC, el comando falla y el
+        // launcher sigue abierto para reintentar.
         let ps = format!(
-            "$ErrorActionPreference='Stop'; Start-Process -FilePath '{}' -ArgumentList '/S' -Verb RunAs",
+            "$ErrorActionPreference='Stop'; Start-Process -FilePath '{}' -Verb RunAs -Wait; $exe=Join-Path $env:ProgramFiles 'MuzicMania\\muzicmania.exe'; if(-not (Test-Path $exe)) {{ $exe=Join-Path $env:LOCALAPPDATA 'Programs\\MuzicMania\\muzicmania.exe' }}; if(Test-Path $exe) {{ Start-Process -FilePath $exe }}",
             ps_quote(&path)
         );
         let status = hidden_command("powershell")
@@ -3059,6 +3112,7 @@ fn main() {
             launcher_show_small,
             launcher_show_info,
             launcher_pin_taskbar,
+            launcher_login,
             launcher_open_login,
             launcher_restart,
             launcher_check_update,

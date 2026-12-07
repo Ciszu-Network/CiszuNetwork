@@ -26,6 +26,24 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'launcher-v2.6.3-beta',
+    version: 'LAUNCHER V2.6.3 BETA',
+    code: 'L-263-BETA',
+    title: 'Login Directo y Actualizador con Reapertura',
+    description: 'CISZU ID se inicia dentro del launcher sin webview, el instalador vuelve a mostrar su progreso y relanza la app al terminar; los logs ya se pueden seleccionar y copiar.',
+    date: '2026-12-07',
+    author: 'CiszukoAntony',
+    types: ['fix', 'sec', 'ui', 'ux'],
+    likes: 0,
+    details: [
+      { text: 'Formulario directo de correo y contraseña contra /api/launcher/login; se elimina el webview que quedaba en blanco.', type: 'fix' },
+      { text: 'Servicio disponible cambia a rojo y bloquea el inicio si el auth falla; botón de invitado renombrado a “Explorar como invitado”.', type: 'ux' },
+      { text: 'El instalador se ejecuta con su interfaz, espera a terminar y relanza MuzicMania automáticamente.', type: 'fix' },
+      { text: 'Logs y mensajes de error se pueden seleccionar y copiar.', type: 'ui' },
+      { text: 'Actualización obligatoria: las versiones anteriores a 2.6.3 quedan bloqueadas por el arreglo crítico de login.', type: 'sec' },
+    ],
+  },
+  {
     id: 'launcher-v2.6.2-beta',
     version: 'LAUNCHER V2.6.2 BETA',
     code: 'L-262-BETA',

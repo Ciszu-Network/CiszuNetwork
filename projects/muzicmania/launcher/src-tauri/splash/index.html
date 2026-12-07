@@ -208,15 +208,18 @@
           <p>El hub usa tu cuenta CISZU ID para guardar progreso, ajustes y reputación. Inicia sesión con tu cuenta; desde el launcher no se pueden crear cuentas nuevas.</p>
           <div class="login-row">
             <span class="login-chip" id="login-online-chip">Comprobando…</span>
-            <span class="login-chip">MuzicMania</span>
           </div>
-          <div class="row" style="margin-top:18px">
-            <button id="login-open" class="btn primary wide">Iniciar sesión con CISZU ID</button>
+          <div class="row" style="margin-top:16px; display:grid; gap:8px">
+            <input id="login-email" class="input" type="email" autocomplete="username" placeholder="Correo de CISZU ID" style="width:100%;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:inherit" />
+            <input id="login-password" class="input" type="password" autocomplete="current-password" placeholder="Contraseña" style="width:100%;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:inherit" />
+          </div>
+          <div class="row" style="margin-top:12px">
+            <button id="login-open" class="btn primary wide">Iniciar sesión</button>
           </div>
           <div class="row" style="margin-top:8px">
-            <button id="login-guest" class="btn ghost wide">Continuar como invitado</button>
+            <button id="login-guest" class="btn ghost wide">Explorar como invitado</button>
           </div>
-          <p class="note" id="login-status" style="margin-top:14px">La ventana de CISZU ID se abrirá con el login oficial.</p>
+          <p class="note" id="login-status" style="margin-top:14px">Escribe tu correo y contraseña de CISZU ID. No se pueden crear cuentas desde el launcher.</p>
           <p class="note" style="margin-top:8px"><a href="https://ciszunetwork.vercel.app/help" data-url>Ayuda</a> · <a href="https://muzicmania.vercel.app/support" data-url>Soporte</a> · <a href="https://wa.me/584126858111" data-url>WhatsApp</a></p>
         </div>
       </div>

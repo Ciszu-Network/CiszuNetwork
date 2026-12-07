@@ -1101,3 +1101,7 @@ html[data-theme="light"] .notif-body p { color: #506078; }
 html[data-theme="light"] .notif-item[data-kind="error"] .notif-icon { background: rgba(217,45,63,.1); color: #b42335; }
 html[data-theme="light"] .notif-empty { color: #78859a; }
 html[data-theme="light"] .notif-head button { color: #506078; }
+
+/* Permite seleccionar y copiar logs, errores y mensajes de notificaciones. */
+.notifications-menu, .notifications-menu *, #view-update, #view-update *, .modal-body, .modal-body *, .console, .log-view, .toast, .notif-item { user-select: text; -webkit-user-select: text; cursor: text; }
+

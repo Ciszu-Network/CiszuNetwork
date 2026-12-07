@@ -1,10 +1,10 @@
 ﻿{
-  "launcherVersion": "2.6.2",
+  "launcherVersion": "2.6.3",
   "gameVersion": "2.1.1",
   "channel": "beta",
   "buildDate": "2026-12-07",
-  "changelogUrl": "https://muzicmania.vercel.app/changelog/launcher-v2.6.2-beta",
-  "releaseTag": "launcher-v2.6.2-beta",
+  "changelogUrl": "https://muzicmania.vercel.app/changelog/launcher-v2.6.3-beta",
+  "releaseTag": "launcher-v2.6.3-beta",
   "minimumWindows": "10"
 }
 
