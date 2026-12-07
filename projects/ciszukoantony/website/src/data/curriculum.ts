@@ -85,7 +85,7 @@ export type CurriculumData = {
  * CVs en PDF subidos al CDN (ciszu-cdn → shared/docs/cv/). Los archivos viven
  * fuera del repo git; aquí solo los metadatos y la URL pública de descarga.
  *
- * SOLO 2 versiones oficiales (03 oct 2026): la Custom (prioritaria, primera) y
+ * SOLO 2 versiones oficiales (07 dic 2026): la Custom (prioritaria, primera) y
  * la de LinkedIn. Las versiones antiguas viven en `shared/docs/cv/olds-cvs/`.
  */
 export const CV_DOCUMENTS: CvDocument[] = [
@@ -94,17 +94,16 @@ export const CV_DOCUMENTS: CvDocument[] = [
     label: 'CV Oficial',
     description:
       'Currículum profesional customizado: perfil completo, experiencia, formación, habilidades con logos, FODA y todo el ecosistema Ciszu Network.',
-    href: assetUrl('shared/docs/cv/CV-Curriculum-Custom-Francisco_Garcia_Menolascina_Antonio-2026-Oficial.pdf'),
+    href: assetUrl('shared/docs/cv/CV-Curriculum-Custom-Francisco_Garcia_Menolascina_Antonio-2027-Oficial.pdf'),
     size: '0.9 MB',
     pages: 2,
     type: 'pdf',
     orientation: 'portrait',
-    updated: '2026-11-24',
+    updated: '2026-12-07',
     featured: true,
     downloads: [
-      { label: 'PDF', ext: 'pdf', href: assetUrl('shared/docs/cv/CV-Curriculum-Custom-Francisco_Garcia_Menolascina_Antonio-2026-Oficial.pdf'), size: '0.9 MB' },
-      { label: 'Presentación (PPTX)', ext: 'pptx', href: assetUrl('shared/docs/cv/CV-Curriculum-Custom-Francisco_Garcia_Menolascina_Antonio-2026-Oficial.pptx'), size: '0.8 MB' },
-      { label: 'Comprimido (RAR/ZIP)', ext: 'zip', href: assetUrl('shared/docs/cv/CV-Curriculum-Custom-Francisco_Garcia_Menolascina_Antonio-2026-Oficial.zip'), size: '0.4 MB' },
+      { label: 'PDF', ext: 'pdf', href: assetUrl('shared/docs/cv/CV-Curriculum-Custom-Francisco_Garcia_Menolascina_Antonio-2027-Oficial.pdf'), size: '0.9 MB' },
+      { label: 'Presentación (PPTX)', ext: 'pptx', href: assetUrl('shared/docs/cv/CV-Curriculum-Custom-Francisco_Garcia_Menolascina_Antonio-2027-Oficial.pptx'), size: '0.8 MB' },
       { label: 'Imagen (WEBP) — pág. 1', ext: 'webp', href: assetUrl('shared/docs/cv/1.webp'), size: '217 KB' },
       { label: 'Imagen (WEBP) — pág. 2', ext: 'webp', href: assetUrl('shared/docs/cv/2.webp'), size: '232 KB' },
     ],
@@ -114,12 +113,12 @@ export const CV_DOCUMENTS: CvDocument[] = [
     label: 'CV LinkedIn',
     description:
       'Versión exportada del perfil de LinkedIn (actualizada): aptitudes principales, extracto profesional y datos de contacto.',
-    href: assetUrl('shared/docs/cv/CV-Curriculum-LinkedinFrancisco_Garcia_Menolascina_Antonio-2026-Oficial.pdf'),
+    href: assetUrl('shared/docs/cv/CV-Curriculum-LinkedinFrancisco_Garcia_Menolascina_Antonio-2027-Oficial.pdf'),
     size: '47 KB',
     pages: 2,
     type: 'pdf',
     orientation: 'portrait',
-    updated: '2026-10-03',
+    updated: '2026-12-07',
   },
 ];
 
