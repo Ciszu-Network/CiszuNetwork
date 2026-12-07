@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { createHash, createHmac } from 'crypto';
+import { checkBotId } from 'botid/server';
 import { createRateLimiter } from '@ciszunetwork/utils';
 import { adminClient } from '../../auth/2fa/_lib';
 import { launcherSecret } from '../_lib';
@@ -15,6 +16,14 @@ const limiter = createRateLimiter({ windowMs: 60_000, max: 10 });
  * Supabase y devuelve el payload de sesión que consume Tauri.
  */
 export async function POST(request: Request) {
+  try {
+    const verification = await checkBotId();
+    if (verification.isBot) {
+      return NextResponse.json({ error: 'bot_detected' }, { status: 403 });
+    }
+  } catch {
+    // Sin BotID disponible se mantiene el rate limit como segunda barrera.
+  }
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
   const rl = limiter.allow(ip);
   if (!rl.allowed) {
