@@ -1641,23 +1641,76 @@ fn launcher_start_update(
     Ok(())
 }
 
+fn launcher_update_dir() -> std::path::PathBuf {
+    #[cfg(target_os = "windows")]
+    {
+        std::env::var("LOCALAPPDATA")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|_| std::env::temp_dir())
+            .join("MuzicMania")
+            .join("update")
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        dirs::cache_dir()
+            .unwrap_or_else(std::env::temp_dir)
+            .join("MuzicMania")
+            .join("update")
+    }
+}
+
+fn find_downloaded_setup() -> Option<std::path::PathBuf> {
+    let dir = launcher_update_dir();
+    let mut best: Option<(std::time::SystemTime, std::path::PathBuf)> = None;
+    for entry in std::fs::read_dir(dir).ok()?.flatten() {
+        let path = entry.path();
+        let name = path
+            .file_name()
+            .map(|name| name.to_string_lossy().to_lowercase())
+            .unwrap_or_default();
+        if !(name.ends_with(".exe") || name.ends_with(".appimage")) {
+            continue;
+        }
+        let modified = entry
+            .metadata()
+            .ok()
+            .and_then(|metadata| metadata.modified().ok())
+            .unwrap_or(std::time::UNIX_EPOCH);
+        if best.as_ref().map(|(time, _)| modified > *time).unwrap_or(true) {
+            best = Some((modified, path));
+        }
+    }
+    best.map(|(_, path)| path)
+}
+
 #[tauri::command]
 fn launcher_apply_update(app: tauri::AppHandle) -> Result<(), String> {
     let state = app.state::<UpdateState>();
-    let path = state.0.lock().unwrap().path.clone();
+    let mut path = state.0.lock().unwrap().path.clone();
+    if path.is_empty() || !std::path::Path::new(&path).exists() {
+        path = find_downloaded_setup()
+            .map(|found| found.to_string_lossy().to_string())
+            .unwrap_or_default();
+    }
     if path.is_empty() || !std::path::Path::new(&path).exists() {
         return Err("update_not_downloaded".to_string());
     }
 
     #[cfg(target_os = "windows")]
     {
+        // `/S` instala en silencio; si el usuario cancela el UAC, PowerShell
+        // sale con error y el launcher permanece abierto para reintentar.
         let ps = format!(
-            "$ErrorActionPreference='SilentlyContinue'; Start-Process -FilePath '{}' -Verb RunAs",
+            "$ErrorActionPreference='Stop'; Start-Process -FilePath '{}' -ArgumentList '/S' -Verb RunAs",
             ps_quote(&path)
         );
-        let _ = hidden_command("powershell")
+        let status = hidden_command("powershell")
             .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", &ps])
-            .spawn();
+            .status()
+            .map_err(|error| format!("update_install_failed: {error}"))?;
+        if !status.success() {
+            return Err("update_install_failed".to_string());
+        }
     }
 
     #[cfg(target_os = "linux")]

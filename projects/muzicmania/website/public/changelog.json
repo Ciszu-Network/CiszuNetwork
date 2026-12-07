@@ -1,6 +1,24 @@
 {
   "items": [
     {
+      "id": "launcher-v2.6.1-beta",
+      "version": "LAUNCHER V2.6.1 BETA",
+      "code": "L-261-BETA",
+      "title": "Actualizador y Acceso Online",
+      "description": "Corrige el flujo de actualización (botones duplicados, instalación silenciosa y recuperación tras reiniciar) y exige sesión CISZU ID para jugar online.",
+      "date": "2026-12-07",
+      "types": ["fix", "ux", "sec"],
+      "likes": 0,
+      "details": [
+        { "text": "Un solo botón de actualización cuando la versión más cercana y la última coinciden.", "type": "fix" },
+        { "text": "Instalador NSIS en modo silencioso y elevado; si se cancela el UAC, el launcher sigue abierto con el error.", "type": "fix" },
+        { "text": "Recupera el setup descargado tras reiniciar y limpia la notificación de actualización al instalar.", "type": "fix" },
+        { "text": "Jugar online exige sesión CISZU ID; sin sesión se abre el login en lugar de una pantalla en blanco.", "type": "ux" },
+        { "text": "Login con timeout de 20 s, mensaje claro y opción de continuar como invitado.", "type": "ux" }
+      ],
+      "href": "/changelog/launcher-v2.6.1-beta"
+    },
+    {
       "id": "launcher-v2.6.0-beta",
       "version": "LAUNCHER V2.6.0 BETA",
       "code": "L-260-BETA",

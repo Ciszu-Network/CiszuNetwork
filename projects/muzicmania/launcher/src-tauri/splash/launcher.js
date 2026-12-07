@@ -765,7 +765,8 @@ function renderPolicyPanel(info, options = []) {
     if (nearest) nearestButton.textContent = `Actualizar a ${nearest.version}`;
   }
   if (latestButton) {
-    latestButton.classList.toggle('hidden', !latest || Boolean(info.releaseAvailable && !info.autoSwitchRelease));
+    const duplicateVersion = Boolean(nearest && latest && nearest.version === latest.version);
+    latestButton.classList.toggle('hidden', !latest || duplicateVersion || Boolean(info.releaseAvailable && !info.autoSwitchRelease));
     if (latest) latestButton.textContent = `Actualizar a ${latest.version}`;
   }
   if (chooseButton) chooseButton.classList.toggle('hidden', options.length < 2 || Boolean(info.releaseAvailable && !info.autoSwitchRelease));
@@ -932,6 +933,10 @@ async function runUpdateFlow(fromBoot) {
   }
 
   if (!info.available || !info.options?.length) {
+    state.availableUpdate = null;
+    state.notifications = state.notifications.filter((item) => item.kind !== 'update');
+    saveLocalNotifications();
+    renderNotificationBadge();
     setText('update-title', info.error ? 'Actualizado (política local)' : 'MuzicMania está actualizado');
     setText('update-desc', `Versión instalada: ${info.current}. No hay actualizaciones pendientes.`);
     setText('update-note', info.error || '');
@@ -1093,6 +1098,7 @@ function showLogin() {
 
 function startLoginPoll() {
   stopLoginPoll();
+  const startedAt = Date.now();
   state.loginPoll = setInterval(async () => {
     try {
       const session = await invoke('launcher_session');
@@ -1100,8 +1106,14 @@ function startLoginPoll() {
         state.session = session;
         stopLoginPoll();
         showHub();
+        return;
       }
     } catch {}
+    if (Date.now() - startedAt > 20000) {
+      stopLoginPoll();
+      setText('login-status', 'No se pudo completar el login. Cierra la ventana de CISZU ID e inténtalo de nuevo, o continúa como invitado.');
+      $('login-open')?.removeAttribute('disabled');
+    }
   }, 1000);
 }
 
@@ -1331,6 +1343,7 @@ const DEFAULT_NOTIF_PREFS = {
 };
 
 const LAUNCHER_CHANGELOG = [
+  { version: '2.6.1', date: '7 dic 2026', title: 'Actualizador y acceso online', description: 'Un solo botón de update, instalación silenciosa con recuperación y login obligatorio para online.', types: ['fix', 'ux'] },
   { version: '2.6.0', date: '6 dic 2026', title: 'Mantenimiento, seguridad y paridad total', description: 'Dependencias auditadas, Windows y Linux en 2.6.0, manifiesto firmado y changelog al día.', types: ['sec', 'fix', 'build'] },
   { version: '2.5.2', date: '28 nov 2026', title: 'Changelog real, configuración y editor', description: 'Changelog conectado a la web, configuración por pestañas, nombres locales y editor con flechas.', types: ['add', 'ui', 'fix'] },
   { version: '2.5.1', date: '27 nov 2026', title: 'Splash animado, hub centrado y paridad offline', description: 'Isotipo y logotipo animados, hub centrado, changelog real y motor local alineado con /play.', types: ['ui', 'add', 'fix'] },
@@ -1972,7 +1985,12 @@ function bind() {
   $('update-install')?.addEventListener('click', () => {
     if (state.autoApplying) return;
     state.autoApplying = true;
-    invoke('launcher_apply_update').catch((error) => {
+    invoke('launcher_apply_update').then(() => {
+      state.availableUpdate = null;
+      state.notifications = state.notifications.filter((item) => item.kind !== 'update');
+      saveLocalNotifications();
+      renderNotificationBadge();
+    }).catch((error) => {
       state.autoApplying = false;
       toast(String(error), 'error');
     });
@@ -2060,6 +2078,11 @@ function bind() {
     if (state.policy?.mandatory) return;
     if (!state.online || state.forcedOffline) {
       toast('El servicio online no está disponible. Usa el modo offline.', 'error');
+      return;
+    }
+    if (!state.session || state.session.guest) {
+      toast('Inicia sesión con CISZU ID para jugar online.', 'info');
+      showLogin();
       return;
     }
     invoke('launcher_ready').catch((error) => toast(String(error), 'error'));
