@@ -605,3 +605,8 @@ deploy/
 # Release policy private signing key (never commit)
 release-policy.private
 
+
+# Telemetria y OSINT locales del staff: datos personales, nunca al repo publico.
+services/telemetry/
+**/osint/
+
