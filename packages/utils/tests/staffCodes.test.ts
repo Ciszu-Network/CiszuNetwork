@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { hashStaffCode, verifyStaffCode } from '../src/staffCodes';
 
-describe('claves de staff (scrypt)', () => {
-  it('guarda con scrypt y salt, no con un hash rápido', () => {
+describe('claves de staff (PBKDF2)', () => {
+  it('guarda con PBKDF2 y salt, no con un hash rápido', () => {
     const stored = hashStaffCode('ELEV-ABC123');
-    expect(stored.startsWith('scrypt$')).toBe(true);
-    expect(stored.split('$')).toHaveLength(3);
+    expect(stored.startsWith('pbkdf2$sha512$')).toBe(true);
+    expect(stored.split('$')).toHaveLength(5);
     expect(stored).not.toContain('ELEV-ABC123');
   });
 
