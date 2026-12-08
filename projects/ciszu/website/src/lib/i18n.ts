@@ -371,7 +371,7 @@ const es = {
   donatePage: {
     heroTitle: 'Donar',
     heroSubtitle:
-      'Apoya el ecosistema de {site}: tus donaciones mantienen las webs, el bot de Discord, MuzicMania y la comunidad CiszuGamens funcionando.',
+      'Apoya el ecosistema de {site}: tus donaciones mantienen las webs, el bot multisocial, MuzicMania y la comunidad CiszuGamens funcionando.',
     kicker: 'Apoyo',
     kofiTitle: 'Apoya en Ko-fi',
     kofiEmbedTitle: 'Apoya a Ciszu Network en Ko-fi',
@@ -398,7 +398,7 @@ const es = {
     kicker: 'Ecosistema',
     builtTitle: 'Construido en abierto',
     builtDesc:
-      'Todo el ecosistema vive en un monorepo pnpm: 4 webs Next.js, el bot de Discord, el juego y los paquetes compartidos. Explora el código o escríbenos para colaborar.',
+      'Todo el ecosistema vive en un monorepo pnpm: 4 webs Next.js, el bot multisocial, el juego y los paquetes compartidos. Explora el código o escríbenos para colaborar.',
     githubRepo: 'Repositorio GitHub',
     workWithUs: 'Trabaja con nosotros',
   },
@@ -1001,7 +1001,7 @@ const es = {
       { title: 'Visión', body: 'Ser el referente de innovación digital de la región: un ecosistema de productos conectados por una misma identidad que inspire a creadores y usuarios, y que demuestre que se puede construir tecnología de clase mundial desde Venezuela.' },
     ],
     generalGoals: [
-      { title: 'Consolidar el ecosistema', body: 'Coordinar las 4 webs, el bot de Discord y el juego bajo una misma identidad, estándares de calidad y experiencia de usuario.' },
+      { title: 'Consolidar el ecosistema', body: 'Coordinar las 4 webs, el bot multisocial y el juego bajo una misma identidad, estándares de calidad y experiencia de usuario.' },
       { title: 'Hacer crecer la comunidad', body: 'Convertir Ciszugamens, MuzicMania y CiszuBot en puntos de encuentro activos, con soporte, eventos y canales de feedback reales.' },
       { title: 'Estandarizar la marca', body: 'Aplicar el mismo sistema visual en todas las webs y canales oficiales: paleta, tipografía, iconografía y componentes compartidos.' },
       { title: 'Documentar y abrir', body: 'Mantener documentación viva y código abierto para que el ecosistema sea auditable, mantenible y replicable.' },
@@ -1049,7 +1049,7 @@ const es = {
       { items: [
         { name: 'Todos los proyectos', desc: 'Índice completo del ecosistema' },
         { name: 'Ciszugamens', desc: 'Comunidad en Discord, WhatsApp y Telegram' },
-        { name: 'CiszuBot', desc: 'Bot de Discord del ecosistema' },
+        { name: 'CiszuBot', desc: 'Bot multisocial del ecosistema (Discord, Telegram y WhatsApp)' },
         { name: 'MuzicMania', desc: 'Juego de ritmo con estética futurista' },
         { name: 'Ciszu Network', desc: 'Compañía de innovación digital' },
         { name: 'Ciszuko Antony', desc: 'Youtuber, streamer y desarrollador' },
@@ -1081,7 +1081,7 @@ const es = {
       ] },
     ],
     steps: [
-      { title: 'Monorepo pnpm', body: 'Un único repositorio reúne las 4 webs Next.js, el bot de Discord, el juego y los paquetes; turbo orquesta dev, build, lint y tests.' },
+      { title: 'Monorepo pnpm', body: 'Un único repositorio reúne las 4 webs Next.js, el bot multisocial, el juego y los paquetes; turbo orquesta dev, build, lint y tests.' },
       { title: 'Paquetes compartidos', body: '@ciszu/ui (componentes), @ciszunetwork/db (esquemas Drizzle), utils, cdn, email, payments y config: un cambio se propaga a todo el ecosistema sin duplicar código.' },
       { title: 'Datos y autenticación', body: 'Supabase centraliza Postgres con RLS, el auth CISZU ID compartido y el Storage CDN que sirve logos, iconos y multimedia.' },
       { title: 'Despliegue continuo', body: 'GitHub Actions ejecuta CI (lint, tests, SAST, DAST, CodeQL) y publica cada web en Vercel; UptimeRobot y Sentry vigilan la producción.' },
@@ -1561,7 +1561,7 @@ const en = {
     tagCiszugamens: 'Community Server',
     descCiszugamens:
       'The gamer and digital community of Ciszu Network on Discord, WhatsApp and Telegram. Events, matches, support and more. Join from the platform you prefer.',
-    tagCiszubot: 'Smart Discord Bot',
+    tagCiszubot: 'Smart Multisocial Bot',
     descCiszubot:
       'The official bot of the ecosystem: moderation, music, games, economy and automation. Website with live status, commands and support.',
     tagMuzicmania: 'The Ultimate Rhythm Game',
@@ -1794,7 +1794,7 @@ const en = {
   donatePage: {
     heroTitle: 'Donate',
     heroSubtitle:
-      'Support the {site} ecosystem: your donations keep the sites, the Discord bot, MuzicMania and the CiszuGamens community running.',
+      'Support the {site} ecosystem: your donations keep the sites, the multisocial bot, MuzicMania and the CiszuGamens community running.',
     kicker: 'Support',
     kofiTitle: 'Support on Ko-fi',
     kofiEmbedTitle: 'Support Ciszu Network on Ko-fi',
@@ -1821,7 +1821,7 @@ const en = {
     kicker: 'Ecosystem',
     builtTitle: 'Built in the open',
     builtDesc:
-      'The whole ecosystem lives in a pnpm monorepo: 4 Next.js sites, the Discord bot, the game and the shared packages. Browse the code or write to us to collaborate.',
+      'The whole ecosystem lives in a pnpm monorepo: 4 Next.js sites, the multisocial bot, the game and the shared packages. Browse the code or write to us to collaborate.',
     githubRepo: 'GitHub repository',
     workWithUs: 'Work with us',
   },
@@ -2424,7 +2424,7 @@ const en = {
       { title: 'Vision', body: "Become the region's benchmark for digital innovation: an ecosystem of products connected by a single identity that inspires creators and users, proving world-class technology can be built from Venezuela." },
     ],
     generalGoals: [
-      { title: 'Consolidate the ecosystem', body: 'Coordinate the 4 websites, the Discord bot and the game under one identity, quality standards and user experience.' },
+      { title: 'Consolidate the ecosystem', body: 'Coordinate the 4 websites, the multisocial bot and the game under one identity, quality standards and user experience.' },
       { title: 'Grow the community', body: 'Turn Ciszugamens, MuzicMania and CiszuBot into active meeting points with real support, events and feedback channels.' },
       { title: 'Standardise the brand', body: 'Apply the same visual system across all websites and official channels: palette, typography, iconography and shared components.' },
       { title: 'Document and open up', body: 'Keep living documentation and open source so the ecosystem is auditable, maintainable and replicable.' },
@@ -2472,7 +2472,7 @@ const en = {
       { items: [
         { name: 'All projects', desc: 'Complete ecosystem index' },
         { name: 'Ciszugamens', desc: 'Community on Discord, WhatsApp and Telegram' },
-        { name: 'CiszuBot', desc: 'The ecosystem Discord bot' },
+        { name: 'CiszuBot', desc: 'The ecosystem multisocial bot (Discord, Telegram and WhatsApp)' },
         { name: 'MuzicMania', desc: 'Rhythm game with futuristic aesthetics' },
         { name: 'Ciszu Network', desc: 'Digital innovation company' },
         { name: 'Ciszuko Antony', desc: 'YouTuber, streamer and developer' },
@@ -2504,7 +2504,7 @@ const en = {
       ] },
     ],
     steps: [
-      { title: 'pnpm monorepo', body: 'A single repository gathers the 4 Next.js websites, the Discord bot, the game and the packages; turbo orchestrates dev, build, lint and tests.' },
+      { title: 'pnpm monorepo', body: 'A single repository gathers the 4 Next.js websites, the multisocial bot, the game and the packages; turbo orchestrates dev, build, lint and tests.' },
       { title: 'Shared packages', body: '@ciszu/ui (components), @ciszunetwork/db (Drizzle schemas), utils, cdn, email, payments and config: one change propagates to the whole ecosystem without duplicating code.' },
       { title: 'Data and authentication', body: 'Supabase centralises Postgres with RLS, the shared CISZU ID auth and the Storage CDN that serves logos, icons and media.' },
       { title: 'Continuous deployment', body: 'GitHub Actions runs CI (lint, tests, SAST, DAST, CodeQL) and publishes every website to Vercel; UptimeRobot and Sentry watch production.' },

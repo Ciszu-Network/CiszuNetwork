@@ -8,6 +8,7 @@ import {
   DISCORD_BOT_LIST_SERVER,
   DISCORD_SERVER,
   DISBOARD_SERVER,
+  INVITE_URL,
   LOGO_ISOTIPO_CIRCLE,
   TOP_GG_BOT,
   TOP_GG_BOT_VOTE,
@@ -29,6 +30,42 @@ interface PlatformsSectionProps {
  * oficiales de Top.gg con su código embebible y el servidor de soporte.
  */
 export default function PlatformsSection({ dict }: PlatformsSectionProps) {
+  const apps = [
+    {
+      key: 'discord',
+      name: 'Discord',
+      desc: dict.appsHub.discordCard,
+      href: INVITE_URL,
+      external: true,
+      icon: 'discord',
+      accent: 'text-[#5865F2]',
+      bg: 'bg-[#5865F2]/10',
+      border: 'hover:border-[#5865F2]/60',
+    },
+    {
+      key: 'telegram',
+      name: 'Telegram',
+      desc: dict.appsHub.telegramCard,
+      href: '/invite/telegram',
+      external: false,
+      icon: 'telegram',
+      accent: 'text-[#229ED9]',
+      bg: 'bg-[#229ED9]/10',
+      border: 'hover:border-[#229ED9]/60',
+    },
+    {
+      key: 'whatsapp',
+      name: 'WhatsApp',
+      desc: dict.appsHub.whatsappCard,
+      href: '/invite/whatsapp',
+      external: false,
+      icon: 'whatsapp',
+      accent: 'text-[#25D366]',
+      bg: 'bg-[#25D366]/10',
+      border: 'hover:border-[#25D366]/60',
+    },
+  ] as const;
+
   const platforms = [
     {
       key: 'topggBot',
@@ -98,6 +135,46 @@ export default function PlatformsSection({ dict }: PlatformsSectionProps) {
             <Icon name="globe" size={13} />
             {dict.explorePage.viewAll}
           </Link>
+        </Reveal>
+
+        {/* Apps de CiszuBot: el mismo bot en cada plataforma */}
+        <Reveal className="mb-10">
+          <div className="grid gap-4 sm:grid-cols-3">
+            {apps.map((app) => {
+              const card = (
+                <article className={`cz-card group flex h-full items-start gap-4 rounded-2xl border border-border bg-card p-5 transition-all duration-300 hover:-translate-y-1 ${app.border}`}>
+                  <span className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${app.bg} ${app.accent} transition-transform duration-300 group-hover:scale-110`}>
+                    <Icon name={app.icon} style="brand" size={24} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-header font-bold text-ink">{app.name}</h3>
+                    <p className="mt-1 text-sm text-muted leading-relaxed">{app.desc}</p>
+                  </div>
+                </article>
+              );
+              return app.external ? (
+                <a
+                  key={app.key}
+                  href={app.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block h-full"
+                  onClick={() => track('platform_click', { platform: app.key, action: 'open' })}
+                >
+                  {card}
+                </a>
+              ) : (
+                <Link
+                  key={app.key}
+                  href={app.href}
+                  className="block h-full"
+                  onClick={() => track('platform_click', { platform: app.key, action: 'open' })}
+                >
+                  {card}
+                </Link>
+              );
+            })}
+          </div>
         </Reveal>
 
         {/* Plataformas reales */}

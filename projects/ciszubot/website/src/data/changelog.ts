@@ -177,7 +177,7 @@ export const CHANGELOG_DATA: ChangelogItem[] = [
     version: 'PATCH V2.4.0',
     code: 'P-240-BT',
     title: 'Bot Unificado y Seguridad',
-    description: 'Integración del sistema híbrido de comandos, corrección de vulnerabilidades en el bot de Discord, protección contra spam y mejoras en la estabilidad del servicio.',
+    description: 'Integración del sistema híbrido de comandos, corrección de vulnerabilidades en el bot, protección contra spam y mejoras en la estabilidad del servicio.',
     date: '2026-07-29',
     author: 'CiszukoAntony',
     types: ['build', 'sec', 'refactor'],

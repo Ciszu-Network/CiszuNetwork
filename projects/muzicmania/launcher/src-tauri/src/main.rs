@@ -1647,6 +1647,10 @@ fn version_is_newer(latest: &str, current: &str) -> bool {
     version_tuple(latest) > version_tuple(current)
 }
 
+fn version_is_older(candidate: &str, current: &str) -> bool {
+    version_tuple(candidate) < version_tuple(current)
+}
+
 fn settings_channel(settings: &DesktopSettings) -> String {
     let channel = settings.update_channel.trim().to_lowercase();
     if channel == "beta" || channel == "release" {
@@ -1858,19 +1862,26 @@ fn launcher_apply_update(app: tauri::AppHandle) -> Result<(), String> {
 
     #[cfg(target_os = "windows")]
     {
-        // Instalador con interfaz visible. Al terminar, relanza el launcher
-        // instalado; si el usuario cancela el UAC, el comando falla y el
-        // launcher sigue abierto para reintentar.
+        // El instalador necesita reemplazar el .exe: se oculta el launcher y se
+        // lanza el setup en un proceso separado (sin bloquear la UI). El script
+        // espera a que termine y vuelve a abrir la app instalada.
+        if let Some(window) = app.get_webview_window("launcher") {
+            let _ = window.set_always_on_top(false);
+            let _ = window.hide();
+        }
         let ps = format!(
-            "$ErrorActionPreference='Stop'; Start-Process -FilePath '{}' -Verb RunAs -Wait; $exe=Join-Path $env:ProgramFiles 'MuzicMania\\muzicmania.exe'; if(-not (Test-Path $exe)) {{ $exe=Join-Path $env:LOCALAPPDATA 'Programs\\MuzicMania\\muzicmania.exe' }}; if(Test-Path $exe) {{ Start-Process -FilePath $exe }}",
+            "$ErrorActionPreference='Stop'; Start-Sleep -Milliseconds 900; Start-Process -FilePath '{}' -Verb RunAs -Wait; $exe=Join-Path $env:ProgramFiles 'MuzicMania\\muzicmania.exe'; if(-not (Test-Path $exe)) {{ $exe=Join-Path $env:LOCALAPPDATA 'Programs\\MuzicMania\\muzicmania.exe' }}; if(Test-Path $exe) {{ Start-Process -FilePath $exe }}",
             ps_quote(&path)
         );
-        let status = hidden_command("powershell")
+        let spawned = hidden_command("powershell")
             .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", &ps])
-            .status()
-            .map_err(|error| format!("update_install_failed: {error}"))?;
-        if !status.success() {
-            return Err("update_install_failed".to_string());
+            .spawn();
+        if let Err(error) = spawned {
+            if let Some(window) = app.get_webview_window("launcher") {
+                let _ = window.show();
+                let _ = window.set_always_on_top(true);
+            }
+            return Err(format!("update_install_failed: {error}"));
         }
     }
 
@@ -2383,7 +2394,7 @@ fn installer_start_update(
     version: String,
 ) -> Result<(), String> {
     let detected = detect_installed();
-    if detected.installed && !version_is_newer(&version, &detected.version) {
+    if detected.installed && version_is_older(&version, &detected.version) {
         return Err("update_version_not_newer".to_string());
     }
     launcher_start_update(app, url, size, version)
@@ -2530,21 +2541,15 @@ fn installer_reinstall_start() -> Result<(), String> {
         .trim()
         .trim_end_matches(|c| c == '\\' || c == '/')
         .to_string();
-    let uninstaller = format!("{}\\uninstall.exe", install_dir);
-    if !std::path::Path::new(&uninstaller).exists() {
-        return Err("uninstaller_not_found".to_string());
-    }
 
-    cleanup_stale_uninstaller();
     set_reinstall_status("running", 0, 5, "");
     let dir = ipc_dir();
     let _ = std::fs::create_dir_all(&dir);
     let _ = std::fs::write(dir.join("cmd.txt"), "ABORT");
 
     let target_dir = install_dir.clone();
-    let uninstaller_path = uninstaller.clone();
     std::thread::spawn(move || {
-        let mut setup_path = match initial_setup {
+        let setup_path = match initial_setup {
             Some(path) => cache_reinstall_setup(&path).unwrap_or(path),
             None => {
                 set_reinstall_status("running", 0, 8, "");
@@ -2557,34 +2562,14 @@ fn installer_reinstall_start() -> Result<(), String> {
                 }
             }
         };
-        set_reinstall_status("running", 1, 15, "");
-        let uninstall_status = hidden_command(&uninstaller_path)
-            .env("MUZICMANIA_REINSTALL", "1")
-            .args(["/S", &format!("_?={}", target_dir)])
-            .status();
-        match uninstall_status {
-            Ok(status) if status.success() => {}
-            Ok(status) => {
-                set_reinstall_status("error", 1, 15, &format!("uninstall_exit:{}", status.code().unwrap_or(-1)));
-                return;
-            }
-            Err(error) => {
-                set_reinstall_status("error", 1, 15, &error.to_string());
-                return;
-            }
-        }
-
         if !std::path::Path::new(&setup_path).exists() {
-            set_reinstall_status("running", 0, 10, "");
-            setup_path = match download_reinstall_setup() {
-                Ok(path) => path,
-                Err(error) => {
-                    set_reinstall_status("error", 0, 10, &error);
-                    return;
-                }
-            };
+            set_reinstall_status("error", 0, 10, "setup_missing");
+            return;
         }
 
+        // Instala ENCIMA de la versión actual: el setup NSIS reemplaza los
+        // archivos y conserva la cuenta y los datos locales. No se desinstala
+        // antes para no fallar si el uninstaller falta o está bloqueado.
         set_reinstall_status("running", 2, 55, "");
         let setup_status = hidden_command(&setup_path)
             .env("MUZICMANIA_REINSTALL", "1")

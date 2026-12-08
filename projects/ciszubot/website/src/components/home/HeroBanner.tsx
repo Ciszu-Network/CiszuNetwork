@@ -199,11 +199,18 @@ export default function HeroBanner({ dict, status, serverNow }: HeroBannerProps)
             {dict.hero.ctaGithub}
           </a>
           <Link
-            href="#apps"
-            className="inline-flex items-center gap-2.5 px-8 py-3.5 rounded-xl text-sm font-bold tracking-wide btn-ghost"
+            href="/invite/telegram"
+            className="inline-flex items-center gap-2.5 px-8 py-3.5 rounded-xl text-sm font-bold tracking-wide border border-[#229ED9]/40 bg-[#229ED9]/10 text-[#229ED9] transition-all hover:-translate-y-0.5 hover:bg-[#229ED9]/20"
           >
-            <Icon name="globe" size={18} />
-            {dict.appsHub.viewApps}
+            <Icon name="telegram" style="brand" size={18} />
+            {dict.nav.telegramInvite}
+          </Link>
+          <Link
+            href="/invite/whatsapp"
+            className="inline-flex items-center gap-2.5 px-8 py-3.5 rounded-xl text-sm font-bold tracking-wide border border-[#25D366]/40 bg-[#25D366]/10 text-[#25D366] transition-all hover:-translate-y-0.5 hover:bg-[#25D366]/20"
+          >
+            <Icon name="whatsapp" style="brand" size={18} />
+            {dict.nav.whatsappInvite}
           </Link>
         </div>
 

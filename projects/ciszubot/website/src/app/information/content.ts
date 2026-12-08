@@ -92,7 +92,7 @@ export interface LinkGroupData {
 export const HERO = {
   kicker: `${BOT_VERSION} · Ciszu Network`,
   subtitle:
-    'Identidad, marca y arquitectura de CiszuBot: la guía completa del bot de Discord de Ciszu Network, su paleta, su stack y todas las secciones del sitio.',
+    'Identidad, marca y arquitectura de CiszuBot: la guía completa del bot multisocial de Ciszu Network, su paleta, su stack y todas las secciones del sitio.',
 };
 
 export const SECTION_TITLES = {

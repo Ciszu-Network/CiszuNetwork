@@ -1,12 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { Icon } from '@ciszu/ui';
+import { Icon, SmartImage } from '@ciszu/ui';
 import {
   CISZU_NETWORK,
   CISZUKO_ANTONY,
   DISCORD_SERVER,
   INVITE_URL,
+  LOGO_ISOTIPO,
   type Dict,
 } from '@/lib/i18n';
 import Reveal from './Reveal';
@@ -29,7 +30,8 @@ export default function AppsHubSection({ dict }: AppsHubSectionProps) {
     name: string;
     desc: string;
     href: string;
-    icon: string;
+    icon?: string;
+    logo?: string;
     style?: 'brand';
     accent: string;
     bg: string;
@@ -37,11 +39,11 @@ export default function AppsHubSection({ dict }: AppsHubSectionProps) {
     internal?: boolean;
   };
   const apps: AppItem[] = [
-    { name: dict.appsHub.apps[0].name, desc: dict.appsHub.apps[0].desc, href: CISZU_NETWORK, icon: 'globe', accent: 'text-neon-blue', bg: 'bg-neon-blue/10', border: 'hover:border-neon-blue/60' },
-    { name: dict.appsHub.apps[1].name, desc: dict.appsHub.apps[1].desc, href: CISZUKO_ANTONY, icon: 'portfolio', accent: 'text-neon-purple', bg: 'bg-neon-purple/10', border: 'hover:border-neon-purple/60' },
-    { name: dict.appsHub.apps[2].name, desc: dict.appsHub.apps[2].desc, href: MUZICMANIA, icon: 'music', accent: 'text-neon-cyan', bg: 'bg-neon-cyan/10', border: 'hover:border-neon-cyan/60' },
-    { name: dict.appsHub.apps[3].name, desc: dict.appsHub.apps[3].desc, href: '/invite', icon: 'discord', accent: 'text-[#5865F2]', bg: 'bg-[#5865F2]/10', border: 'hover:border-[#5865F2]/60', internal: true },
-    { name: dict.appsHub.apps[4].name, desc: dict.appsHub.apps[4].desc, href: DISCORD_SERVER, icon: 'gamepad', accent: 'text-neon-pink', bg: 'bg-neon-pink/10', border: 'hover:border-neon-pink/60' },
+    { name: dict.appsHub.apps[0].name, desc: dict.appsHub.apps[0].desc, href: CISZU_NETWORK, logo: 'projects/ciszu/content/logos/images/not-outline/isotype/color/ciszu_logo_isotipo_outline_zwhite_ccolor.svg', accent: 'text-neon-blue', bg: 'bg-neon-blue/10', border: 'hover:border-neon-blue/60' },
+    { name: dict.appsHub.apps[1].name, desc: dict.appsHub.apps[1].desc, href: CISZUKO_ANTONY, logo: 'projects/ciszukoantony/content/logos/images/not-outline/isotype/color/ciszuko_logo_isotipo_outline_zwhite_ccolor.svg', accent: 'text-neon-purple', bg: 'bg-neon-purple/10', border: 'hover:border-neon-purple/60' },
+    { name: dict.appsHub.apps[2].name, desc: dict.appsHub.apps[2].desc, href: MUZICMANIA, logo: 'projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg', accent: 'text-neon-cyan', bg: 'bg-neon-cyan/10', border: 'hover:border-neon-cyan/60' },
+    { name: dict.appsHub.apps[3].name, desc: dict.appsHub.apps[3].desc, href: '/invite', logo: LOGO_ISOTIPO, accent: 'text-[#5865F2]', bg: 'bg-[#5865F2]/10', border: 'hover:border-[#5865F2]/60', internal: true },
+    { name: dict.appsHub.apps[4].name, desc: dict.appsHub.apps[4].desc, href: DISCORD_SERVER, logo: 'projects/ciszugamens/content/logos/images/not-outline/isotype/color/ciszugamens_logo_isotipo_notoutline_color_cpurple_zblack.webp', accent: 'text-neon-pink', bg: 'bg-neon-pink/10', border: 'hover:border-neon-pink/60' },
     { name: dict.appsHub.apps[5].name, desc: dict.appsHub.apps[5].desc, href: CISZUPY, icon: 'python', style: 'brand', accent: 'text-yellow-400', bg: 'bg-yellow-400/10', border: 'hover:border-yellow-400/60' },
   ];
 
@@ -109,8 +111,12 @@ export default function AppsHubSection({ dict }: AppsHubSectionProps) {
           {apps.map((app, index) => {
             const content = (
               <article className={`cz-card group flex h-full items-start gap-4 rounded-2xl border border-border bg-card p-5 transition-all duration-300 hover:-translate-y-1 ${app.border}`}>
-                <span className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${app.bg} ${app.accent} transition-transform duration-300 group-hover:scale-110`}>
-                  <Icon name={app.icon} style={app.style ?? 'outline'} size={22} />
+                <span className={`inline-flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl ${app.bg} ${app.accent} transition-transform duration-300 group-hover:scale-110`}>
+                  {app.logo ? (
+                    <SmartImage src={app.logo} alt={app.name} width={44} height={44} className="h-9 w-9 object-contain" />
+                  ) : (
+                    <Icon name={app.icon ?? 'globe'} style={app.style ?? 'outline'} size={22} />
+                  )}
                 </span>
                 <div className="min-w-0 flex-1">
                   <h3 className="font-header font-bold text-ink">{app.name}</h3>

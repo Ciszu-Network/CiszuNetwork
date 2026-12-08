@@ -262,6 +262,24 @@ export default function Footer({ commandCount = 0 }: FooterProps) {
               <span>{dict.footer.communityServer}</span>
             </a>
 
+            {/* Mismo bot en Telegram y WhatsApp */}
+            <div className="mb-4 grid w-full grid-cols-2 gap-2">
+              <Link
+                href="/invite/telegram"
+                className="group flex items-center justify-center gap-2 rounded-xl border border-[#229ED9]/40 bg-[#229ED9]/10 px-3 py-2.5 font-header text-xs font-bold text-[#229ED9] transition-all hover:bg-[#229ED9]/20 active:scale-95"
+              >
+                <Icon name="telegram" style="brand" size={16} />
+                Telegram
+              </Link>
+              <Link
+                href="/invite/whatsapp"
+                className="group flex items-center justify-center gap-2 rounded-xl border border-[#25D366]/40 bg-[#25D366]/10 px-3 py-2.5 font-header text-xs font-bold text-[#25D366] transition-all hover:bg-[#25D366]/20 active:scale-95"
+              >
+                <Icon name="whatsapp" style="brand" size={16} />
+                WhatsApp
+              </Link>
+            </div>
+
             {/* Open Source — repositorio del ecosistema */}
             <a
               href={GITHUB_REPO}

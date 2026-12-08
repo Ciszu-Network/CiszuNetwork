@@ -36,7 +36,7 @@ export const CV_CUSTOM_SUMMARY: CvSummaryBlock[] = [
     title: 'Experiencia',
     tone: 'cyan',
     highlights: [
-      { icon: 'rocket', label: 'Ciszu Network', body: '4 webs Next.js, bot de Discord, juego MuzicMania, paquetes compartidos e infraestructura Vercel/Supabase/GCP.' },
+      { icon: 'rocket', label: 'Ciszu Network', body: '4 webs Next.js, bot multisocial, juego MuzicMania, paquetes compartidos e infraestructura Vercel/Supabase/GCP.' },
       { icon: 'terminal', label: 'Full-stack', body: 'WebApps, bots, CLI y herramientas sobre monorepo propio con Next.js, TypeScript, Python y Supabase.' },
       { icon: 'play', label: 'Contenido', body: 'YouTube/Twitch gaming, tutoriales, mods, servidores y bots de Discord.' },
     ],

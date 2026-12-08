@@ -160,7 +160,7 @@ export const PROJECTS: Project[] = [
     description:
       'El bot oficial del ecosistema: moderación, música, economía, minijuegos y automatización, con más de 60 comandos, web propia y estado en vivo.',
     longDescription:
-      'CiszuBot es el mayordomo del ecosistema: hoy vive en Discord y prepara su llegada a Telegram y WhatsApp. Modera tu servidor (ban, kick, mute, cierres programados), reproduce música en los canales de voz, mantiene una economía completa con daily, depósitos y tienda, y automatiza el día a día con sorteos, embeds, roles y mensajes. Está programado en TypeScript sobre Discord.js, empaquetado en Docker y listado en los directorios Top.gg y Discord Bot List, con landing propia que muestra su estado en tiempo real.',
+      'CiszuBot es el bot todo en uno del ecosistema: Discord, Telegram y WhatsApp. Modera tu servidor (ban, kick, mute, cierres programados), reproduce música en los canales de voz, mantiene una economía completa con daily, depósitos y tienda, y automatiza el día a día con sorteos, embeds, roles y mensajes. Está programado en TypeScript sobre Discord.js, empaquetado en Docker y listado en los directorios Top.gg y Discord Bot List, con landing propia que muestra su estado en tiempo real.',
     logo: 'projects/ciszubot/content/logos/images/samples/circle/ciszubot_logo_isotipo_color_circle.png',
     banner: 'projects/ciszubot/content/banners/banner.webp',
     categories: ['Bot', 'Discord', 'Automatización'],

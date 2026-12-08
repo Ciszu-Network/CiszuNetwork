@@ -56,7 +56,6 @@ const NAV_PAGES: { href: string; key: keyof Dict['nav']; icon: string }[] = [
   { href: '/', key: 'home', icon: 'home' },
   { href: '/commands', key: 'commands', icon: 'gamepad' },
   { href: '/explore', key: 'explore', icon: 'globe' },
-  { href: '/discord', key: 'invite', icon: 'discord' },
   { href: '/stats', key: 'stats', icon: 'chart-bar' },
   { href: '/changelog', key: 'changelog', icon: 'history' },
   { href: '/reviews', key: 'reviews', icon: 'star' },
@@ -535,7 +534,7 @@ export default function Navbar({ account }: NavbarProps) {
               aria-label={dict.nav.telegramInvite}
               title={dict.nav.telegramInvite}
             >
-              <Icon name="telegram" size={18} />
+              <Icon name="telegram" style="brand" size={18} />
             </Link>
             <Link
               href="/invite/whatsapp"
@@ -543,7 +542,7 @@ export default function Navbar({ account }: NavbarProps) {
               aria-label={dict.nav.whatsappInvite}
               title={dict.nav.whatsappInvite}
             >
-              <Icon name="whatsapp" size={18} />
+              <Icon name="whatsapp" style="brand" size={18} />
             </Link>
 
             {/* Buscador — toggle (panel full-width bajo el nav) */}

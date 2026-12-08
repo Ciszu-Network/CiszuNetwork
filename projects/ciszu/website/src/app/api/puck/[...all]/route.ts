@@ -7,7 +7,7 @@ const handleRequest = (request: Request) => {
   return puckHandler(request, {
     ai: {
       context:
-        "Ciszu Network es un ecosistema digital creado por Ciszuko Antony: red principal en ciszunetwork.vercel.app, portfolio en ciszukoantony.vercel.app, juego de ritmo MuzicMania en muzicmania.vercel.app y el bot de Discord CiszuBot en ciszubot.vercel.app. Identidad visual neon cyan/rosa sobre fondo negro, fuente Geomanist. Crea landing pages y secciones de alta calidad que respeten esa identidad.",
+        "Ciszu Network es un ecosistema digital creado por Ciszuko Antony: red principal en ciszunetwork.vercel.app, portfolio en ciszukoantony.vercel.app, juego de ritmo MuzicMania en muzicmania.vercel.app y el bot multisocial CiszuBot (Discord, Telegram y WhatsApp) en ciszubot.vercel.app. Identidad visual neon cyan/rosa sobre fondo negro, fuente Geomanist. Crea landing pages y secciones de alta calidad que respeten esa identidad.",
     },
   });
 };

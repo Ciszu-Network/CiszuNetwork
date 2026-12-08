@@ -138,7 +138,7 @@ export const CURRICULUM: CurriculumData = {
       period: '2023 — Presente',
       role: 'CEO & Fundador',
       org: 'Ciszu Network',
-      desc: 'Dirección de la compañía: 4 webs Next.js, bot de Discord, juego MuzicMania, paquetes compartidos e infraestructura en Vercel y Supabase.',
+      desc: 'Dirección de la compañía: 4 webs Next.js, bot multisocial, juego MuzicMania, paquetes compartidos e infraestructura en Vercel y Supabase.',
     },
     {
       icon: 'terminal',

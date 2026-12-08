@@ -281,7 +281,7 @@ export const PAGE_TITLES: Record<string, { title: string; desc: string }> = {
   '/projects/ciszukoantony': { title: 'Ciszuko Antony | Ciszuko Antony', desc: 'Ciszuko Antony: youtuber, streamer and developer.' },
   '/projects/musicboard': { title: 'MusicBoard | Ciszuko Antony', desc: 'MusicBoard: the music project of Ciszuko Antony — studio album FL Studio Track Practice 2024 and the Genesis Neon soundtrack.' },
   '/projects/francisco-garcia': { title: 'Francisco García | Ciszuko Antony', desc: 'Francisco García: the person behind the artist — 2 versiones de CVs, verifiable certificates and professional trajectory.' },
-  '/projects/ciszunetwork': { title: 'Ciszu Network | Ciszuko Antony', desc: 'Ciszu Network: the digital innovation company founded by Ciszuko Antony — four websites, Discord bot and rhythm game.' },
+  '/projects/ciszunetwork': { title: 'Ciszu Network | Ciszuko Antony', desc: 'Ciszu Network: the digital innovation company founded by Ciszuko Antony — four websites, multisocial bot and rhythm game.' },
   '/team': { title: 'Team | Ciszuko Antony', desc: 'Meet the team behind Ciszu Network.' },
   '/contact': { title: 'Contact | Ciszuko Antony', desc: 'Get in touch with Ciszuko Antony and the Ciszu Network team.' },
   '/faq': { title: 'FAQ | Ciszuko Antony', desc: 'Frequently asked questions about Ciszu Network and its projects.' },

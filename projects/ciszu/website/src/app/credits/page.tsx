@@ -51,7 +51,7 @@ const SECTIONS: CreditSection[] = [
   {
     title: 'Proyectos del Ecosistema',
     credits: [
-      { role: 'Bot de Discord', name: 'CiszuBot', link: 'https://ciszubot.vercel.app' },
+      { role: 'Bot multisocial', name: 'CiszuBot', link: 'https://ciszubot.vercel.app' },
       { role: 'Juego de Ritmo', name: 'MuzicMania', link: 'https://muzicmania.vercel.app' },
       { role: 'Comunidad Gamer', name: 'CiszuGamens', link: 'https://discord.com/invite/W3kMtMMj6E' },
       { role: 'Portfolio del Fundador', name: 'Ciszuko Antony', link: 'https://ciszukoantony.vercel.app' },

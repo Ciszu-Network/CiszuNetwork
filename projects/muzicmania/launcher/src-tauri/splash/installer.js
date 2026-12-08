@@ -1633,14 +1633,18 @@ function renderMaintPolicy(info) {
   var options = $("maint-policy-options");
   if (!options) return;
   options.innerHTML = "";
+  var installedVersion = installedInfo && installedInfo.installed_version
+    ? String(installedInfo.installed_version)
+    : "";
   var seen = {};
   (info.options || []).forEach(function(option) {
     if (seen[option.version]) return;
     seen[option.version] = true;
+    var sameVersion = installedVersion && String(option.version) === installedVersion;
     var button = document.createElement("button");
     button.type = "button";
     button.className = "btn btn-primary";
-    button.textContent = "Actualizar a " + option.version;
+    button.textContent = sameVersion ? "Reinstalar " + option.version : "Actualizar a " + option.version;
     button.addEventListener("click", function() { beginUpdateOption(option, info); });
     options.appendChild(button);
   });
@@ -1652,7 +1656,7 @@ function renderMaintPolicy(info) {
     options.appendChild(note);
   }
   var reinstall = $("btn-maint-reinstall");
-  if (reinstall) reinstall.disabled = Boolean(info.mandatory);
+  if (reinstall) reinstall.disabled = false;
 }
 
 function beginUpdateOption(option, info) {
