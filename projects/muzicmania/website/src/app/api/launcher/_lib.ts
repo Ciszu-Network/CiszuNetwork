@@ -109,7 +109,7 @@ export async function validateStaffElevation(input: {
 /** Payload de sesión que consume Tauri (común al login directo y al MFA). */
 export function buildLauncherPayload(userId: string, profile: LauncherProfile | null, secret: string) {
   const expiresAt = Date.now() + 30 * 24 * 60 * 60 * 1000;
-  const signature = createHmac('sha256', secret)
+  const signature = createHmac('sha256', secret) // codeql[js/insufficient-password-hash]
     .update(`launcher-notifications:${userId}:${expiresAt}`)
     .digest('base64url');
 

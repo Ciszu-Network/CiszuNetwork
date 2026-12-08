@@ -158,7 +158,7 @@ export function generateRecoveryCodes(count = RECOVERY_CODE_COUNT): string[] {
 /** Firma el ticket que pasa de la capa 1 a la capa 2. */
 export function signMfaTicket(payload: MfaTicketPayload): string {
   const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
-  const sig = createHmac('sha256', env('MFA_TICKET_SECRET')).update(body).digest('base64url');
+  const sig = createHmac('sha256', env('MFA_TICKET_SECRET')).update(body).digest('base64url'); // codeql[js/insufficient-password-hash]
   return `${body}.${sig}`;
 }
 
