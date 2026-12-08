@@ -816,7 +816,7 @@ _Última revisión: 10 nov 2026._
 
 - **Autenticación por capas**: contraseña (username/email/teléfono) + MFA opcional con email OTP, SMS, TOTP y passkey/llave USB; 20 códigos de recuperación de un solo uso; ticket entre capas de un solo uso (10 min).
 - **UI de cuenta**: sección MFA en `AccountSettingsPanel` (alta/baja de factores, QR TOTP, passkeys, SMS, descarga de códigos). Gate de login compartido en las 4 webs.
-- **Launcher**: login directo con capa 2 (TOTP/email/SMS/recovery) y guard de staff `ELEV-`; versión 2.6.6.
+- **Launcher**: login directo con capa 2 (TOTP/email/SMS/recovery) y guard de staff `ELEV-`; versión 2.6.7 con actualizador/reinstalador corregido (instala encima sin desinstalar, oculta la ventana durante la instalación y la reabre al terminar).
 - **Seguridad del repo**: documentación de auth/cripto/RLS/vault/telemetría movida a `security/` (gitignored); backup en Mega (`ciszu-backup:CiszuSecurity/2026-12-08`).
 - **CodeQL #80**: las claves de staff pasan de SHA-256 a scrypt con salt.
 - **Validación**: typecheck de las 4 webs + `@ciszu/ui` + `@ciszunetwork/utils`, build de MuzicMania, lint de las 4 webs, 13 tests nuevos y E2E real de login → TOTP → sesión.
