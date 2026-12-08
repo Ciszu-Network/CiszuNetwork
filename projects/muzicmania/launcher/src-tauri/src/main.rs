@@ -2397,6 +2397,15 @@ fn installer_start_update(
     if detected.installed && version_is_older(&version, &detected.version) {
         return Err("update_version_not_newer".to_string());
     }
+    // Evita el bloqueo clásico: el launcher abierto mantiene el .exe y el setup
+    // no puede reemplazarlo. El instalador corre en otro proceso, así que
+    // cerrar muzicmania.exe aquí es seguro.
+    #[cfg(target_os = "windows")]
+    {
+        let _ = hidden_command("taskkill")
+            .args(["/IM", "muzicmania.exe", "/F"])
+            .status();
+    }
     launcher_start_update(app, url, size, version)
 }
 
@@ -2423,6 +2432,12 @@ fn installer_apply_update(app: tauri::AppHandle) -> Result<(), String> {
         install_dir
     };
     let exe_path = format!("{}\\muzicmania.exe", target);
+    #[cfg(target_os = "windows")]
+    {
+        let _ = hidden_command("taskkill")
+            .args(["/IM", "muzicmania.exe", "/F"])
+            .status();
+    }
     let ps = format!(
         "$ErrorActionPreference='SilentlyContinue'; Start-Sleep -Milliseconds 1200; Start-Process -FilePath '{}' -ArgumentList @('/S','/D={}') -Wait; Start-Process -FilePath '{}'",
         ps_quote(&path),
