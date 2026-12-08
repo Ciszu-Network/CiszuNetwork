@@ -1972,7 +1972,7 @@ fn launcher_apply_update(app: tauri::AppHandle) -> Result<(), String> {
             let _ = window.hide();
         }
         let ps = format!(
-            "$ErrorActionPreference='Stop'; Start-Sleep -Milliseconds 900; try {{ Start-Process -FilePath '{}' -ArgumentList '--auto-update' -Verb RunAs -Wait }} catch {{}}; $exe=Join-Path $env:ProgramFiles 'MuzicMania\\muzicmania.exe'; if(-not (Test-Path $exe)) {{ $exe=Join-Path $env:LOCALAPPDATA 'Programs\\MuzicMania\\muzicmania.exe' }}; if((Test-Path $exe) -and -not (Get-Process muzicmania -ErrorAction SilentlyContinue)) {{ Start-Process -FilePath $exe }}",
+            "$ErrorActionPreference='Stop'; Start-Sleep -Milliseconds 900; try {{ Start-Process -FilePath '{}' -ArgumentList '--auto-update' -Verb RunAs -Wait }} catch {{}}",
             ps_quote(&path)
         );
         let spawned = hidden_command("powershell")
