@@ -11,14 +11,15 @@
 import {
   createCipheriv,
   createDecipheriv,
-  createHash,
   createHmac,
   randomBytes,
+  randomInt,
   timingSafeEqual,
 } from 'node:crypto';
 import * as OTPAuth from 'otpauth';
 import QRCode from 'qrcode';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
+import { hashStaffCode, verifyStaffCode } from './staffCodes';
 import {
   MFA_EMAIL_TTL_MS,
   MFA_MAX_ATTEMPTS,
@@ -144,9 +145,10 @@ export function hashRecoveryCode(code: string): string {
 export function generateRecoveryCodes(count = RECOVERY_CODE_COUNT): string[] {
   const codes: string[] = [];
   while (codes.length < count) {
-    const bytes = randomBytes(RECOVERY_CODE_HALF * 2);
     let raw = '';
-    for (const byte of bytes) raw += RECOVERY_CODE_ALPHABET[byte % RECOVERY_CODE_ALPHABET.length];
+    for (let i = 0; i < RECOVERY_CODE_HALF * 2; i += 1) {
+      raw += RECOVERY_CODE_ALPHABET[randomInt(0, RECOVERY_CODE_ALPHABET.length)];
+    }
     const formatted = formatRecoveryCode(raw);
     if (!codes.includes(formatted)) codes.push(formatted);
   }
@@ -177,13 +179,17 @@ export function verifyMfaTicket(token: string, site: string): MfaTicketPayload |
   }
 }
 
-/** Hash corto para guardar códigos OTP de SMS sin texto plano. */
+/** Digest lento (scrypt) de un OTP de SMS; nunca un hash rápido. */
 export function hashOtp(code: string, salt: string): string {
-  return createHash('sha256').update(`${salt}:${code}`).digest('hex');
+  return hashStaffCode(`${salt}:${code}`);
+}
+
+export function verifyOtp(code: string, salt: string, stored: string): boolean {
+  return verifyStaffCode(`${salt}:${code}`, stored);
 }
 
 export function randomOtp(): string {
-  return String(randomBytes(4).readUInt32BE(0) % 1_000_000).padStart(6, '0');
+  return String(randomInt(0, 1_000_000)).padStart(6, '0');
 }
 
 /* ------------------------------------------------------------------ */

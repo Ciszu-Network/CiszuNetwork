@@ -11,9 +11,10 @@
 
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
-const SCRYPT_N = 16384;
+const SCRYPT_N = 131072;
 const SCRYPT_R = 8;
 const SCRYPT_P = 1;
+const SCRYPT_MAXMEM = 256 * 1024 * 1024;
 const KEY_LEN = 32;
 
 function normalize(code: string): string {
@@ -26,6 +27,7 @@ export function hashStaffCode(code: string): string {
     N: SCRYPT_N,
     r: SCRYPT_R,
     p: SCRYPT_P,
+    maxmem: SCRYPT_MAXMEM,
   });
   return `scrypt$${salt.toString('base64url')}$${hash.toString('base64url')}`;
 }
@@ -40,6 +42,7 @@ export function verifyStaffCode(code: string, stored: string): boolean {
       N: SCRYPT_N,
       r: SCRYPT_R,
       p: SCRYPT_P,
+      maxmem: SCRYPT_MAXMEM,
     });
     return actual.length === expected.length && timingSafeEqual(actual, expected);
   } catch {

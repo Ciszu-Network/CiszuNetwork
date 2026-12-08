@@ -57,6 +57,7 @@ import {
   totpFor,
   totpQrSvg,
   verifyEmailCode,
+  verifyOtp,
   verifyTotp,
   type MfaFactorRow,
   type MfaSession,
@@ -717,7 +718,7 @@ export function mfaSmsConfirm(site: string) {
     if (!challenge) return json({ success: false, error: 'El código caducó. Pide otro.' }, 400);
     const phone = String(challenge.payload.phone ?? '');
     const salt = String(challenge.payload.salt ?? '');
-    if (hashOtp(code, salt) !== challenge.challenge) {
+    if (!verifyOtp(code, salt, challenge.challenge ?? '')) {
       await failChallenge(challenge.id, challenge.attempts);
       return json({ success: false, error: 'Código incorrecto.' }, 400);
     }
@@ -983,7 +984,7 @@ export async function verifyMfaFactor(
     const challenge = await getChallenge(challengeId, userId, site, 'sms-login');
     if (!challenge) return { ok: false, error: 'El código SMS caducó. Pide otro.' };
     const salt = String(challenge.payload.salt ?? '');
-    if (hashOtp(code.replace(/\D/g, ''), salt) !== challenge.challenge) {
+    if (!verifyOtp(code.replace(/\D/g, ''), salt, challenge.challenge ?? '')) {
       await failChallenge(challenge.id, challenge.attempts);
       return { ok: false, error: 'Código SMS incorrecto.' };
     }
