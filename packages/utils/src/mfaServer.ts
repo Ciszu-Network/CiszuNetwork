@@ -12,6 +12,7 @@ import {
   createCipheriv,
   createDecipheriv,
   createHmac,
+  pbkdf2Sync,
   randomBytes,
   randomInt,
   timingSafeEqual,
@@ -19,7 +20,6 @@ import {
 import * as OTPAuth from 'otpauth';
 import QRCode from 'qrcode';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
-import { hashStaffCode, verifyStaffCode } from './staffCodes';
 import {
   MFA_EMAIL_TTL_MS,
   MFA_MAX_ATTEMPTS,
@@ -181,12 +181,26 @@ export function verifyMfaTicket(token: string, site: string): MfaTicketPayload |
 
 /** Digest lento (PBKDF2-SHA512 210k) de un OTP de SMS; nunca un hash rápido. */
 export function hashOtp(code: string, salt: string): string {
-  // codeql[js/insufficient-password-hash] -- PBKDF2-SHA512 con 210k iteraciones dentro de hashStaffCode.
-  return hashStaffCode(`${salt}:${code}`);
+  const input = `${salt}:${code}`.toUpperCase();
+  const saltBytes = randomBytes(16);
+  const hash = pbkdf2Sync(input, saltBytes, 210_000, 32, 'sha512');
+  return `pbkdf2$sha512$210000$${saltBytes.toString('base64url')}$${hash.toString('base64url')}`;
 }
 
 export function verifyOtp(code: string, salt: string, stored: string): boolean {
-  return verifyStaffCode(`${salt}:${code}`, stored);
+  const [scheme, digest, iterationsPart, saltPart, hashPart] = stored.split('$');
+  if (scheme !== 'pbkdf2' || digest !== 'sha512' || !iterationsPart || !saltPart || !hashPart) return false;
+  const iterations = Number(iterationsPart);
+  if (!Number.isInteger(iterations) || iterations < 100_000) return false;
+  const expected = Buffer.from(hashPart, 'base64url');
+  const actual = pbkdf2Sync(
+    `${salt}:${code}`.toUpperCase(),
+    Buffer.from(saltPart, 'base64url'),
+    iterations,
+    expected.length,
+    'sha512',
+  );
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
 export function randomOtp(): string {

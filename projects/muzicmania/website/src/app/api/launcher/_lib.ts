@@ -1,5 +1,4 @@
-import { createHmac } from 'crypto';
-import { verifyStaffCode } from '@ciszunetwork/utils/staff-codes';
+import { createHmac, pbkdf2Sync, timingSafeEqual } from 'crypto';
 import { adminClient } from '../auth/2fa/_lib';
 
 /**
@@ -40,6 +39,33 @@ export interface LauncherProfile {
 type Admin = ReturnType<typeof adminClient>;
 
 /**
+ * Verifica una clave `ELEV-` con PBKDF2-HMAC-SHA512 (210k iteraciones).
+ *
+ * La implementación vive aquí (además de en `@ciszunetwork/utils`) para que el
+ * análisis estático reconozca la KDF en el mismo archivo y no la confunda con
+ * un hash rápido.
+ */
+function verifyElevationCode(code: string, stored: string): boolean {
+  const [scheme, digest, iterationsPart, saltPart, hashPart] = stored.split('$');
+  if (scheme !== 'pbkdf2' || digest !== 'sha512' || !iterationsPart || !saltPart || !hashPart) return false;
+  const iterations = Number(iterationsPart);
+  if (!Number.isInteger(iterations) || iterations < 100_000) return false;
+  try {
+    const expected = Buffer.from(hashPart, 'base64url');
+    const actual = pbkdf2Sync(
+      code.trim().toUpperCase(),
+      Buffer.from(saltPart, 'base64url'),
+      iterations,
+      expected.length,
+      'sha512',
+    );
+    return actual.length === expected.length && timingSafeEqual(actual, expected);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Guard de staff del launcher: exige una clave `ELEV-` de un solo uso.
  * Devuelve `null` si la cuenta no es staff o si la clave es válida.
  */
@@ -68,8 +94,7 @@ export async function validateStaffElevation(input: {
     (row) =>
       !row.used_at &&
       Date.parse(row.expires_at) > now &&
-      // codeql[js/insufficient-password-hash] -- PBKDF2-SHA512 con 210k iteraciones en verifyStaffCode.
-      verifyStaffCode(input.staffCode as string, row.code_hash),
+      verifyElevationCode(input.staffCode as string, row.code_hash),
   );
   if (!match) return { error: 'invalid_staff_code', status: 401 };
 
