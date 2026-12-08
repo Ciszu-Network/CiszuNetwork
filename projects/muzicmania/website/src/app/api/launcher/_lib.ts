@@ -68,6 +68,7 @@ export async function validateStaffElevation(input: {
     (row) =>
       !row.used_at &&
       Date.parse(row.expires_at) > now &&
+      // codeql[js/insufficient-password-hash] -- PBKDF2-SHA512 con 210k iteraciones en verifyStaffCode.
       verifyStaffCode(input.staffCode as string, row.code_hash),
   );
   if (!match) return { error: 'invalid_staff_code', status: 401 };

@@ -179,8 +179,9 @@ export function verifyMfaTicket(token: string, site: string): MfaTicketPayload |
   }
 }
 
-/** Digest lento (scrypt) de un OTP de SMS; nunca un hash rápido. */
+/** Digest lento (PBKDF2-SHA512 210k) de un OTP de SMS; nunca un hash rápido. */
 export function hashOtp(code: string, salt: string): string {
+  // codeql[js/insufficient-password-hash] -- PBKDF2-SHA512 con 210k iteraciones dentro de hashStaffCode.
   return hashStaffCode(`${salt}:${code}`);
 }
 
