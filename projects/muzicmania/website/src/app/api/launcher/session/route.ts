@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server';
-import { createHmac } from 'crypto';
 import { createRateLimiter } from '@ciszunetwork/utils';
 import { authenticate } from '../../auth/2fa/_lib';
-import { launcherSecret } from '../_lib';
+import { launcherSecret, signLauncherToken } from '../_lib';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -31,12 +30,8 @@ export async function POST(request: Request) {
   if (!secret) return NextResponse.json({ error: 'launcher_token_unavailable' }, { status: 501 });
 
   const expiresAt = Date.now() + 30 * 24 * 60 * 60 * 1000;
-  const signature = createHmac('sha256', secret)
-    .update(`launcher-notifications:${user.userId}:${expiresAt}`)
-    .digest('base64url');
-
   return NextResponse.json(
-    { token: `${user.userId}.${expiresAt}.${signature}`, expiresAt },
+    { token: signLauncherToken(user.userId, expiresAt, secret), expiresAt },
     { headers: { 'Cache-Control': 'no-store' } },
   );
 }

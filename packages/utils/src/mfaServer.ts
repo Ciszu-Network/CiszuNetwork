@@ -155,20 +155,19 @@ export function generateRecoveryCodes(count = RECOVERY_CODE_COUNT): string[] {
   return codes;
 }
 
-/** Firma el ticket que pasa de la capa 1 a la capa 2. */
+/** Firma el ticket que pasa de la capa 1 a la capa 2 (MAC lento, no hash de contraseña). */
 export function signMfaTicket(payload: MfaTicketPayload): string {
   const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
-  const sig = createHmac('sha256', env('MFA_TICKET_SECRET')).update(body).digest('base64url'); // codeql[js/insufficient-password-hash]
+  const sig = pbkdf2Sync(body, env('MFA_TICKET_SECRET'), 210_000, 32, 'sha512').toString('base64url');
   return `${body}.${sig}`;
 }
 
 export function verifyMfaTicket(token: string, site: string): MfaTicketPayload | null {
   const [body, sig] = token.split('.');
   if (!body || !sig) return null;
-  const expected = createHmac('sha256', env('MFA_TICKET_SECRET')).update(body).digest('base64url');
-  const a = Buffer.from(sig);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  const expected = pbkdf2Sync(body, env('MFA_TICKET_SECRET'), 210_000, 32, 'sha512');
+  const given = Buffer.from(sig, 'base64url');
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
   try {
     const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as MfaTicketPayload;
     if (payload.site !== site || !payload.sub || !payload.ch) return null;

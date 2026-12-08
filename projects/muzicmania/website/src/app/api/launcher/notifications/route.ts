@@ -1,35 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createHmac, timingSafeEqual } from 'crypto';
 import { createRateLimiter } from '@ciszunetwork/utils';
 import { adminClient } from '../../auth/2fa/_lib';
-import { launcherSecret } from '../_lib';
+import { launcherSecret, verifyLauncherToken } from '../_lib';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const limiter = createRateLimiter({ windowMs: 60_000, max: 60 });
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const KINDS = new Set(['system', 'security', 'social', 'achievement', 'friend', 'commerce', 'support']);
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function verifyLauncherToken(request: Request): string | null {
+function verifyToken(request: Request): string | null {
   const header = request.headers.get('authorization');
   if (!header?.startsWith('Bearer ')) return null;
-  const parts = header.slice('Bearer '.length).trim().split('.');
-  if (parts.length !== 3) return null;
-  const [userId, expText, signature] = parts;
-  if (!UUID.test(userId)) return null;
-  const exp = Number(expText);
-  if (!Number.isFinite(exp) || exp < Date.now()) return null;
-
   const secret = launcherSecret();
   if (!secret) return null;
-  const expected = createHmac('sha256', secret)
-    .update(`launcher-notifications:${userId}:${exp}`)
-    .digest('base64url');
-  const given = Buffer.from(signature);
-  const wanted = Buffer.from(expected);
-  if (given.length !== wanted.length || !timingSafeEqual(given, wanted)) return null;
-  return userId;
+  return verifyLauncherToken(header.slice('Bearer '.length).trim(), secret);
 }
 
 function clientIp(request: Request) {
@@ -37,7 +23,7 @@ function clientIp(request: Request) {
 }
 
 export async function GET(request: NextRequest) {
-  const userId = verifyLauncherToken(request);
+  const userId = verifyToken(request);
   if (!userId) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   const rl = limiter.allow(clientIp(request));
   if (!rl.allowed) {
@@ -80,7 +66,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const userId = verifyLauncherToken(request);
+  const userId = verifyToken(request);
   if (!userId) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   const rl = limiter.allow(clientIp(request));
   if (!rl.allowed) {
@@ -92,7 +78,7 @@ export async function PATCH(request: NextRequest) {
 
   const body = await request.json().catch(() => null);
   const ids = Array.isArray(body?.ids)
-    ? body.ids.filter((id: unknown): id is string => typeof id === 'string' && UUID.test(id)).slice(0, 100)
+    ? body.ids.filter((id: unknown): id is string => typeof id === 'string' && ID.test(id)).slice(0, 100)
     : [];
   const all = body?.all === true;
   if (!all && !ids.length) return NextResponse.json({ error: 'ids_required' }, { status: 400 });

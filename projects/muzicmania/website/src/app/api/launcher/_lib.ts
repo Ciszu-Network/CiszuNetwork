@@ -109,9 +109,7 @@ export async function validateStaffElevation(input: {
 /** Payload de sesión que consume Tauri (común al login directo y al MFA). */
 export function buildLauncherPayload(userId: string, profile: LauncherProfile | null, secret: string) {
   const expiresAt = Date.now() + 30 * 24 * 60 * 60 * 1000;
-  const signature = createHmac('sha256', secret) // codeql[js/insufficient-password-hash]
-    .update(`launcher-notifications:${userId}:${expiresAt}`)
-    .digest('base64url');
+  const launcherToken = signLauncherToken(userId, expiresAt, secret);
 
   return {
     session: {
@@ -120,9 +118,46 @@ export function buildLauncherPayload(userId: string, profile: LauncherProfile | 
       username: profile?.username || '',
       display_name: profile?.display_name || profile?.username || '',
       avatar_url: profile?.avatar_url || '',
-      launcher_token: `${userId}.${expiresAt}.${signature}`,
+      launcher_token: launcherToken,
       role: profile?.role || '',
       remember: true,
     },
   };
+}
+
+const LAUNCHER_TOKEN_ITERATIONS = 210_000;
+const LAUNCHER_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/**
+ * Token de notificaciones del launcher. Usa PBKDF2-HMAC-SHA512 como MAC lento
+ * (no es una contraseña: el token solo permite leer/marcar notificaciones).
+ */
+export function signLauncherToken(userId: string, expiresAt: number, secret: string): string {
+  const mac = pbkdf2Sync(
+    `launcher-notifications:${userId}:${expiresAt}`,
+    secret,
+    LAUNCHER_TOKEN_ITERATIONS,
+    32,
+    'sha512',
+  ).toString('base64url');
+  return `${userId}.${expiresAt}.${mac}`;
+}
+
+export function verifyLauncherToken(token: string, secret: string): string | null {
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  const [userId, expText, signature] = parts;
+  if (!LAUNCHER_UUID.test(userId)) return null;
+  const exp = Number(expText);
+  if (!Number.isFinite(exp) || exp < Date.now()) return null;
+  const expected = pbkdf2Sync(
+    `launcher-notifications:${userId}:${exp}`,
+    secret,
+    LAUNCHER_TOKEN_ITERATIONS,
+    32,
+    'sha512',
+  );
+  const given = Buffer.from(signature, 'base64url');
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
+  return userId;
 }
