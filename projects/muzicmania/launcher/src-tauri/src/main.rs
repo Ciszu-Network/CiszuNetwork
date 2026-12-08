@@ -1699,7 +1699,7 @@ fn launcher_start_update(
     if !url.starts_with("https://github.com/Ciszu-Network/CiszuNetwork/releases/download/") {
         return Err("update_url_invalid".to_string());
     }
-    if !version_is_newer(&version, LAUNCHER_VERSION) {
+    if version_is_older(&version, LAUNCHER_VERSION) {
         return Err("update_version_not_newer".to_string());
     }
     let state = app.state::<UpdateState>();
