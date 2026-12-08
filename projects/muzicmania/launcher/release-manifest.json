@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "policyVersion": 2,
-  "issuedAt": "2026-11-18T00:00:00Z",
-  "generatedAt": "2026-12-07T20:34:01.169Z",
+  "issuedAt": "2026-12-08T00:00:00Z",
+  "generatedAt": "2026-12-08T11:25:33.775Z",
   "product": "muzicmania",
   "minimumSupported": {
     "launcher": "2.4.1",
-    "beta": "2.6.5",
+    "beta": "2.6.6",
     "release": "2.4.1"
   },
   "blocks": [],
@@ -17,8 +17,8 @@
   },
   "channels": {
     "beta": {
-      "latest": "2.6.5",
-      "minimumSupported": "2.6.5"
+      "latest": "2.6.6",
+      "minimumSupported": "2.6.6"
     },
     "release": {
       "latest": "",
@@ -26,6 +26,46 @@
     }
   },
   "releases": [
+    {
+      "launcherVersion": "2.6.6",
+      "gameVersion": "2.1.1",
+      "channel": "beta",
+      "os": "windows10",
+      "osLabel": "Windows 10",
+      "arch": "x64",
+      "format": "",
+      "minimumWindows": "10",
+      "fileName": "MuzicMania_Game-v2.1.1_Launcher-v2.6.6_beta_windows10_x64.exe",
+      "remoteFileName": "MuzicMania_Game-v2.1.1_Launcher-v2.6.6_beta_windows10_x64.exe",
+      "path": "windows/x64/2.6.6/beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.6_beta_windows10_x64.exe",
+      "size": 12084667,
+      "sha256": "BE70F7D5D995EA543372B8528FD0281E39B928BDD434368511D27E3418D8B447",
+      "buildDate": "2026-12-08",
+      "changelogUrl": "https://muzicmania.vercel.app/changelog/launcher-v2.6.6-beta",
+      "releaseTag": "launcher-v2.6.6-beta",
+      "downloadUrl": "https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.6-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.6_beta_windows10_x64.exe",
+      "status": "supported"
+    },
+    {
+      "launcherVersion": "2.6.6",
+      "gameVersion": "2.1.1",
+      "channel": "beta",
+      "os": "windows11",
+      "osLabel": "Windows 11",
+      "arch": "x64",
+      "format": "",
+      "minimumWindows": "10",
+      "fileName": "MuzicMania_Game-v2.1.1_Launcher-v2.6.6_beta_windows11_x64.exe",
+      "remoteFileName": "MuzicMania_Game-v2.1.1_Launcher-v2.6.6_beta_windows11_x64.exe",
+      "path": "windows/x64/2.6.6/beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.6_beta_windows11_x64.exe",
+      "size": 12084667,
+      "sha256": "BE70F7D5D995EA543372B8528FD0281E39B928BDD434368511D27E3418D8B447",
+      "buildDate": "2026-12-08",
+      "changelogUrl": "https://muzicmania.vercel.app/changelog/launcher-v2.6.6-beta",
+      "releaseTag": "launcher-v2.6.6-beta",
+      "downloadUrl": "https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.6-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.6_beta_windows11_x64.exe",
+      "status": "supported"
+    },
     {
       "launcherVersion": "2.6.5",
       "gameVersion": "2.1.1",
@@ -43,7 +83,7 @@
       "changelogUrl": "https://muzicmania.vercel.app/changelog/launcher-v2.6.5-beta",
       "releaseTag": "launcher-v2.6.5-beta",
       "downloadUrl": "https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.5-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.5_beta_linux_x64.rpm",
-      "status": "supported"
+      "status": "blocked_support"
     },
     {
       "launcherVersion": "2.6.5",
@@ -62,7 +102,7 @@
       "changelogUrl": "https://muzicmania.vercel.app/changelog/launcher-v2.6.5-beta",
       "releaseTag": "launcher-v2.6.5-beta",
       "downloadUrl": "https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.5-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.5_beta_linux_x64.deb",
-      "status": "supported"
+      "status": "blocked_support"
     },
     {
       "launcherVersion": "2.6.5",
@@ -82,7 +122,7 @@
       "changelogUrl": "https://muzicmania.vercel.app/changelog/launcher-v2.6.5-beta",
       "releaseTag": "launcher-v2.6.5-beta",
       "downloadUrl": "https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.5-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.5_beta_windows10_x64.exe",
-      "status": "supported"
+      "status": "blocked_support"
     },
     {
       "launcherVersion": "2.6.5",
@@ -102,7 +142,7 @@
       "changelogUrl": "https://muzicmania.vercel.app/changelog/launcher-v2.6.5-beta",
       "releaseTag": "launcher-v2.6.5-beta",
       "downloadUrl": "https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.5-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.5_beta_windows11_x64.exe",
-      "status": "supported"
+      "status": "blocked_support"
     },
     {
       "launcherVersion": "2.6.4",
@@ -309,25 +349,6 @@
       "os": "linux",
       "osLabel": "Linux",
       "arch": "x64",
-      "format": "deb",
-      "fileName": "MuzicMania_Game-v2.1.1_Launcher-v2.6.0_beta_linux_x64.deb",
-      "remoteFileName": "MuzicMania_Game-v2.1.1_Launcher-v2.6.0_beta_linux_x64.deb",
-      "path": "linux/x64/2.6.0/beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.0_beta_linux_x64.deb",
-      "size": 12167900,
-      "sha256": "E11CABFFC207F1AE84E2154EE4FD7DE85945CFB85F1BE429CD3410E3DEB429F3",
-      "buildDate": "2026-12-06",
-      "changelogUrl": "https://muzicmania.vercel.app/changelog/launcher-v2.6.0-beta",
-      "releaseTag": "launcher-v2.6.0-beta",
-      "downloadUrl": "https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.0-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.0_beta_linux_x64.deb",
-      "status": "blocked_support"
-    },
-    {
-      "launcherVersion": "2.6.0",
-      "gameVersion": "2.1.1",
-      "channel": "beta",
-      "os": "linux",
-      "osLabel": "Linux",
-      "arch": "x64",
       "format": "rpm",
       "fileName": "MuzicMania_Game-v2.1.1_Launcher-v2.6.0_beta_linux_x64.rpm",
       "remoteFileName": "MuzicMania_Game-v2.1.1_Launcher-v2.6.0_beta_linux_x64.rpm",
@@ -338,6 +359,25 @@
       "changelogUrl": "https://muzicmania.vercel.app/changelog/launcher-v2.6.0-beta",
       "releaseTag": "launcher-v2.6.0-beta",
       "downloadUrl": "https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.0-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.0_beta_linux_x64.rpm",
+      "status": "blocked_support"
+    },
+    {
+      "launcherVersion": "2.6.0",
+      "gameVersion": "2.1.1",
+      "channel": "beta",
+      "os": "linux",
+      "osLabel": "Linux",
+      "arch": "x64",
+      "format": "deb",
+      "fileName": "MuzicMania_Game-v2.1.1_Launcher-v2.6.0_beta_linux_x64.deb",
+      "remoteFileName": "MuzicMania_Game-v2.1.1_Launcher-v2.6.0_beta_linux_x64.deb",
+      "path": "linux/x64/2.6.0/beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.0_beta_linux_x64.deb",
+      "size": 12167900,
+      "sha256": "E11CABFFC207F1AE84E2154EE4FD7DE85945CFB85F1BE429CD3410E3DEB429F3",
+      "buildDate": "2026-12-06",
+      "changelogUrl": "https://muzicmania.vercel.app/changelog/launcher-v2.6.0-beta",
+      "releaseTag": "launcher-v2.6.0-beta",
+      "downloadUrl": "https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.0-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.0_beta_linux_x64.deb",
       "status": "blocked_support"
     },
     {

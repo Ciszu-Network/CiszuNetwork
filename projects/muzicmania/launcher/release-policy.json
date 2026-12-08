@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "policyVersion": 2,
-  "issuedAt": "2026-11-18T00:00:00Z",
+  "issuedAt": "2026-12-08T00:00:00Z",
   "minimumSupported": {
     "launcher": "2.4.1",
-    "beta": "2.6.5",
+    "beta": "2.6.6",
     "release": "2.4.1"
   },
   "blocks": [],

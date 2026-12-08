@@ -34,6 +34,7 @@ Identificador: STATUS_SYSTEM_V2.3.2_2026_11_27_ciszunetwork
 | Preferencias locales | ✅ En **modal centrado** (botón "Preferencias locales" del dropdown AUTH) en las 4 webs; idioma, tema, ayuda, zoom y silenciar pestaña con botones iguales al hamburguesa/footer; localStorage siempre + sync a `profiles` si sesión — 20 ago 2026 |
 | Auth Supabase (MuzicMania) | ✅ REST corregido, RLS activo |
 | Auth CISZU ID (4 webs) | ✅ Login/registro por schema propio (ciszu/ciszukoantony/ciszubot/muzicmania), migración 20 (profiles + RLS + trigger), branding CISZU ID (isotipo CISZU + X + isotipo web), OAuth Google/Microsoft bajo "CONTINUAR CON:", footer de acciones (recuperar/registrar/acceder/soporte), errores a la izquierda, Discord obligatorio en ciszubot — 20 ago 2026 |
+| Autenticación por capas (CISZU ID) | ✅ Contraseña + MFA opcional (email OTP, SMS, TOTP, passkey/llave USB) + 20 códigos de recuperación; ticket de un solo uso; launcher con capa 2; docs sensibles fuera del repo (`security/`) — 8 dic 2026 |
 | Componentes de auth compartidos | ✅ `packages/ui/src/auth/*` (CiszuIdBrand, AuthField, PasswordStrengthBar, OAuthProviders, AuthSecondaryActions, PreferencesModal) usados en las 4 webs — 20 ago 2026 |
 | Bot de Discord | ✅ v3.4.0, 72 comandos, Supabase conectado (heartbeat `bot_status`) |
 | Caché multi-tienda | ✅ Implementado (9 ago 2026) — memoria → KV Upstash (`upstash-kv-ciszunetwork`) → Postgres `ciszu.cache` |
