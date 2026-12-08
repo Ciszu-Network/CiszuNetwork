@@ -126,6 +126,7 @@ pub struct PolicyOption {
     pub format: String,
     pub size: u64,
     pub url: String,
+    pub mirror_url: String,
     pub download_page_url: String,
     pub changelog_url: String,
     pub build_date: String,
@@ -421,6 +422,21 @@ fn to_option(release: &ReleaseRecord) -> PolicyOption {
     } else {
         "https://muzicmania.vercel.app/download".to_string()
     };
+    // Espejo propio (mismo binario servido por la web): sirve cuando GitHub
+    // Releases está bloqueado, limitado o devuelve un error transitorio.
+    let mirror_url = if release.download_url.is_empty() {
+        String::new()
+    } else {
+        let file = release
+            .download_url
+            .rsplit('/')
+            .next()
+            .unwrap_or_default();
+        format!(
+            "https://obwzzmbvkrcscqwptlqo.supabase.co/storage/v1/object/public/ciszu-cdn/downloads/{}/{}/{}/{}/{}",
+            release.os, release.arch, release.launcher_version, release.channel, file
+        )
+    };
     PolicyOption {
         version: release.launcher_version.clone(),
         game_version: release.game_version.clone(),
@@ -430,6 +446,7 @@ fn to_option(release: &ReleaseRecord) -> PolicyOption {
         format: release.format.clone(),
         size: release.size,
         url: release.download_url.clone(),
+        mirror_url,
         download_page_url,
         changelog_url: release.changelog_url.clone(),
         build_date: release.build_date.clone(),

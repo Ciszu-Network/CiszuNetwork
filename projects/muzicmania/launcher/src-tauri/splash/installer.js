@@ -1660,7 +1660,7 @@ function renderMaintPolicy(info) {
 }
 
 function beginUpdateOption(option, info) {
-  beginUpdate({ url: option.url, size: option.size, latest: option.version, notes: option.changelogUrl || "", error: "" });
+  beginUpdate({ url: option.url, size: option.size, latest: option.version, mirrorUrl: option.mirrorUrl, notes: option.changelogUrl || "", error: "" });
 }
 
 function checkForUpdate() {
@@ -1680,7 +1680,7 @@ function beginUpdate(info) {
   showMaintModal(T("update-progress"), T("update-progress"), T("maint-modal-confirm"), null, { progress: true, cancelLabel: T("maint-modal-cancel") });
   var confirm = $("maint-modal-confirm");
   if (confirm) confirm.style.display = "none";
-  tauriInvoke("installer_start_update", { url: info.url, size: info.size, version: info.latest }).then(function() {
+  tauriInvoke("installer_start_update", { url: info.url, size: info.size, version: info.latest, mirrorUrl: info.mirrorUrl || null }).then(function() {
     var poll = function() {
       tauriInvoke("installer_update_progress").then(function(status) {
         if (!status || !status.state) {
@@ -1692,7 +1692,7 @@ function beginUpdate(info) {
         var pct = total > 0 ? (downloaded / total) * 100 : 30;
         setMaintProgress(Math.max(8, Math.min(98, pct)), T("update-progress"));
         if (status.state === "ready") {
-          setMaintProgress(100, T("update-ready"));
+          setMaintProgress(100, "Instalando la actualización. No cierres esta ventana…");
           tauriInvoke("installer_apply_update").catch(function(error) { showMaintError(String(error)); });
           return;
         }
@@ -1886,6 +1886,21 @@ function init() {
       renderMaintenanceVersion(info);
       tauriInvoke("installer_check_update").then(function(policy) {
         if (policy) renderMaintPolicy(policy);
+        if (info.auto_update) {
+          var option = policy && policy.options && policy.options[0];
+          if (option) {
+            beginUpdate({
+              url: option.url,
+              size: option.size,
+              latest: option.version,
+              mirrorUrl: option.mirrorUrl,
+              notes: option.changelogUrl || "",
+              error: ""
+            });
+          } else {
+            showMaintError("No hay una actualización disponible para instalar.");
+          }
+        }
       }).catch(function() {});
       goView("v-maintenance");
     }

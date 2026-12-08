@@ -1103,5 +1103,9 @@ html[data-theme="light"] .notif-empty { color: #78859a; }
 html[data-theme="light"] .notif-head button { color: #506078; }
 
 /* Permite seleccionar y copiar logs, errores y mensajes de notificaciones. */
-.notifications-menu, .notifications-menu *, #view-update, #view-update *, .modal-body, .modal-body *, .console, .log-view, .toast, .notif-item { user-select: text; -webkit-user-select: text; cursor: text; }
+.notifications-menu, .notifications-menu *, #view-update, #view-update *, .modal-body, .modal-body *, .console, .log-view, .toast, .notif-item { user-select: text; -webkit-user-select: text; }
+#view-update button, #view-update a, #view-update label, #view-update select, #view-update summary,
+.modal-body button, .modal-body a, .modal-body label, .modal-body select, .modal-body summary,
+.notifications-menu button, .notifications-menu a, .toast button, .notif-item button { cursor: pointer; }
+#view-update input, #view-update textarea, .modal-body input, .modal-body textarea { cursor: text; }
 

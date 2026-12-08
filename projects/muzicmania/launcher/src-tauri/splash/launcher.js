@@ -841,6 +841,7 @@ async function startUpdateOption(option, info) {
       url: option.url,
       size: option.size,
       version: option.version,
+      mirrorUrl: option.mirrorUrl || null,
     });
     await waitForDownload();
   } catch (error) {
@@ -977,11 +978,28 @@ async function waitForDownload() {
       setPct('update-pct', 100);
       setText('update-title', 'Actualización lista');
       setText('update-desc', 'Cierra el launcher y aplica la actualización. El sistema puede pedir permisos de administrador.');
-      setText('update-note', 'Se descargó de forma segura desde GitHub Releases.');
+      setText(
+        'update-note',
+        status.cached
+          ? 'El paquete ya estaba descargado; se reutiliza sin volver a bajarlo.'
+          : 'Se descargó de forma segura desde GitHub Releases.',
+      );
       $('update-spinner')?.classList.add('hidden');
       $('update-install')?.classList.remove('hidden');
       $('update-retry')?.classList.add('hidden');
       $('update-skip')?.classList.add('hidden');
+      // Actualización obligatoria: aplicar directamente, sin un segundo clic.
+      if (state.policy?.mandatory && !state.autoApplying) {
+        state.autoApplying = true;
+        await sleep(600);
+        invoke('launcher_apply_update').catch((error) => {
+          state.autoApplying = false;
+          setText('update-title', 'Error al instalar');
+          setText('update-desc', 'No se pudo abrir el instalador. Usa la descarga oficial.');
+          setText('update-note', String(error));
+          $('update-retry')?.classList.remove('hidden');
+        });
+      }
       return;
     }
     if (status.state === 'error') {
@@ -1997,6 +2015,11 @@ function bind() {
   });
   $('update-close')?.addEventListener('click', () => {
     invoke('launcher_close').catch(() => {});
+  });
+  $('update-retry')?.addEventListener('click', () => {
+    if (!state.update) return;
+    state.autoApplying = false;
+    void beginUpdate(state.update, state.policy);
   });
   $('update-install')?.addEventListener('click', () => {
     if (state.autoApplying) return;

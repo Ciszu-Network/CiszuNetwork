@@ -1,6 +1,6 @@
 [package]
 name = "muzicmania"
-version = "2.6.7"
+version = "2.6.8"
 description = "MuzicMania 2.0 - Ecosistema Rítmico de Alto Rendimiento | Ciszu Network"
 authors = ["Ciszu Network <fplayersoffcial@gmail.com>"]
 license = "MIT"

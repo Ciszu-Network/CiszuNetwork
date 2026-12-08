@@ -121,6 +121,7 @@ struct UpdateStatus {
     version: String,
     error: String,
     path: String,
+    cached: bool,
 }
 
 struct UpdateState(Mutex<UpdateStatus>);
@@ -1695,6 +1696,7 @@ fn launcher_start_update(
     url: String,
     size: u64,
     version: String,
+    mirror_url: Option<String>,
 ) -> Result<(), String> {
     if !url.starts_with("https://github.com/Ciszu-Network/CiszuNetwork/releases/download/") {
         return Err("update_url_invalid".to_string());
@@ -1703,6 +1705,23 @@ fn launcher_start_update(
         return Err("update_version_not_newer".to_string());
     }
     let state = app.state::<UpdateState>();
+
+    // 1) Si el paquete ya está descargado, se reutiliza (sin descargar otro).
+    if let Some(cached) = find_cached_update(&version, size) {
+        let length = std::fs::metadata(&cached).map(|m| m.len()).unwrap_or(0);
+        let mut status = state.0.lock().unwrap();
+        *status = UpdateStatus {
+            state: "ready".to_string(),
+            downloaded: length,
+            total: if size > 0 { size } else { length },
+            version,
+            error: String::new(),
+            path: cached.to_string_lossy().to_string(),
+            cached: true,
+        };
+        return Ok(());
+    }
+
     {
         let mut status = state.0.lock().unwrap();
         if status.state == "downloading" {
@@ -1712,59 +1731,43 @@ fn launcher_start_update(
             state: "downloading".to_string(),
             downloaded: 0,
             total: size,
-            version,
+            version: version.clone(),
             error: String::new(),
             path: String::new(),
+            cached: false,
         };
     }
 
     let update_app = app.clone();
+    let mirror = mirror_url.filter(|value| !value.is_empty());
     std::thread::spawn(move || {
         let update_state = update_app.state::<UpdateState>();
-        #[cfg(target_os = "windows")]
-        let update_base = std::env::var("LOCALAPPDATA")
-            .map(std::path::PathBuf::from)
-            .unwrap_or_else(|_| std::env::temp_dir());
-        #[cfg(not(target_os = "windows"))]
-        let update_base = dirs::cache_dir().unwrap_or_else(std::env::temp_dir);
-        let update_dir = update_base.join("MuzicMania").join("update");
+        let update_dir = launcher_update_dir();
         let _ = std::fs::create_dir_all(&update_dir);
-        let file_name = url
-            .rsplit('/')
-            .next()
-            .filter(|name| !name.is_empty() && name.len() < 180)
-            .unwrap_or("MuzicMania-update");
-        let setup_path = update_dir.join(file_name);
-        let _ = std::fs::remove_file(&setup_path);
+        let extension = url.rsplit('.').next().unwrap_or("exe");
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_millis())
+            .unwrap_or(0);
+        // Nombre único por intento: evita chocar con un setup bloqueado por
+        // una ejecución anterior (la causa típica de "descarga interrumpida").
+        let setup_path = update_dir.join(format!("MuzicMania-{version}-{stamp}.{extension}"));
         {
             let mut status = update_state.0.lock().unwrap();
             status.path = setup_path.to_string_lossy().to_string();
         }
 
-        let mut child = match hidden_command("curl")
-            .args([
-                "-L",
-                "--fail",
-                "--retry",
-                "3",
-                "--retry-delay",
-                "2",
-                "--silent",
-                "--show-error",
-                "--output",
-                &setup_path.to_string_lossy(),
-                &url,
-            ])
-            .spawn()
-        {
+        let mut active_url = url.clone();
+        let mut child = match spawn_update_curl(&active_url, &setup_path) {
             Ok(child) => child,
             Err(error) => {
                 let mut status = update_state.0.lock().unwrap();
                 status.state = "error".to_string();
-                status.error = format!("No se pudo iniciar la descarga: {error}");
+                status.error = error;
                 return;
             }
         };
+        let mut tried_mirror = false;
 
         loop {
             let downloaded = std::fs::metadata(&setup_path)
@@ -1779,30 +1782,129 @@ fn launcher_start_update(
             }
             match child.try_wait() {
                 Ok(Some(exit)) => {
-                    let mut status = update_state.0.lock().unwrap();
                     if exit.success() && downloaded > 0 {
+                        if size > 0 && downloaded != size {
+                            let mut status = update_state.0.lock().unwrap();
+                            status.state = "error".to_string();
+                            status.error = format!("update_size_mismatch:{downloaded}:{size}");
+                            return;
+                        }
+                        let mut status = update_state.0.lock().unwrap();
                         status.state = "ready".to_string();
                         status.downloaded = downloaded;
+                        status.cached = false;
                         if status.total < downloaded {
                             status.total = downloaded;
                         }
-                    } else {
-                        status.state = "error".to_string();
-                        status.error = format!("La descarga terminó con código {exit}.");
+                        return;
                     }
+                    if !tried_mirror {
+                        if let Some(mirror_url) = mirror.as_ref() {
+                            tried_mirror = true;
+                            let _ = std::fs::remove_file(&setup_path);
+                            match spawn_update_curl(mirror_url, &setup_path) {
+                                Ok(next) => {
+                                    child = next;
+                                    active_url = mirror_url.clone();
+                                    continue;
+                                }
+                                Err(error) => {
+                                    let mut status = update_state.0.lock().unwrap();
+                                    status.state = "error".to_string();
+                                    status.error = error;
+                                    return;
+                                }
+                            }
+                        }
+                    }
+                    let mut status = update_state.0.lock().unwrap();
+                    status.state = "error".to_string();
+                    status.error = format!("download_exit:{exit}:{active_url}");
                     return;
                 }
                 Ok(None) => std::thread::sleep(Duration::from_millis(250)),
                 Err(error) => {
                     let mut status = update_state.0.lock().unwrap();
                     status.state = "error".to_string();
-                    status.error = format!("Descarga interrumpida: {error}");
+                    status.error = format!("download_interrupted:{error}");
                     return;
                 }
             }
         }
     });
     Ok(())
+}
+
+fn spawn_update_curl(url: &str, path: &std::path::Path) -> Result<std::process::Child, String> {
+    hidden_command("curl")
+        .args([
+            "-L",
+            "--fail",
+            "--retry",
+            "3",
+            "--retry-delay",
+            "2",
+            "--silent",
+            "--show-error",
+            "--output",
+            &path.to_string_lossy(),
+            url,
+        ])
+        .spawn()
+        .map_err(|error| format!("No se pudo iniciar la descarga: {error}"))
+}
+
+fn find_cached_update(version: &str, size: u64) -> Option<std::path::PathBuf> {
+    let mut dirs = vec![launcher_update_dir()];
+    #[cfg(target_os = "windows")]
+    if let Ok(local) = std::env::var("LOCALAPPDATA") {
+        dirs.push(
+            std::path::PathBuf::from(local)
+                .join("MuzicMania")
+                .join("installer-cache"),
+        );
+    }
+    let mut best: Option<(std::time::SystemTime, std::path::PathBuf)> = None;
+    for dir in dirs {
+        let entries = match std::fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(_) => continue,
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let name = path
+                .file_name()
+                .map(|value| value.to_string_lossy().to_string())
+                .unwrap_or_default();
+            let lower = name.to_lowercase();
+            if !(lower.ends_with(".exe")
+                || lower.ends_with(".appimage")
+                || lower.ends_with(".deb")
+                || lower.ends_with(".rpm"))
+            {
+                continue;
+            }
+            if !name.contains(version) {
+                continue;
+            }
+            let metadata = match entry.metadata() {
+                Ok(metadata) => metadata,
+                Err(_) => continue,
+            };
+            if metadata.len() == 0 || (size > 0 && metadata.len() != size) {
+                continue;
+            }
+            let modified = metadata.modified().unwrap_or(std::time::UNIX_EPOCH);
+            if best
+                .as_ref()
+                .map(|(time, _)| modified > *time)
+                .unwrap_or(true)
+            {
+                best = Some((modified, path));
+            }
+        }
+    }
+    best.map(|(_, path)| path)
 }
 
 fn launcher_update_dir() -> std::path::PathBuf {
@@ -1870,7 +1972,7 @@ fn launcher_apply_update(app: tauri::AppHandle) -> Result<(), String> {
             let _ = window.hide();
         }
         let ps = format!(
-            "$ErrorActionPreference='Stop'; Start-Sleep -Milliseconds 900; Start-Process -FilePath '{}' -Verb RunAs -Wait; $exe=Join-Path $env:ProgramFiles 'MuzicMania\\muzicmania.exe'; if(-not (Test-Path $exe)) {{ $exe=Join-Path $env:LOCALAPPDATA 'Programs\\MuzicMania\\muzicmania.exe' }}; if(Test-Path $exe) {{ Start-Process -FilePath $exe }}",
+            "$ErrorActionPreference='Stop'; Start-Sleep -Milliseconds 900; try {{ Start-Process -FilePath '{}' -ArgumentList '--auto-update' -Verb RunAs -Wait }} catch {{}}; $exe=Join-Path $env:ProgramFiles 'MuzicMania\\muzicmania.exe'; if(-not (Test-Path $exe)) {{ $exe=Join-Path $env:LOCALAPPDATA 'Programs\\MuzicMania\\muzicmania.exe' }}; if((Test-Path $exe) -and -not (Get-Process muzicmania -ErrorAction SilentlyContinue)) {{ Start-Process -FilePath $exe }}",
             ps_quote(&path)
         );
         let spawned = hidden_command("powershell")
@@ -1901,7 +2003,9 @@ fn launcher_apply_update(app: tauri::AppHandle) -> Result<(), String> {
 
     std::thread::spawn(move || {
         append_launcher_log("info", "launcher_closed_update", "rust");
-        std::thread::sleep(Duration::from_millis(1200));
+        // Cierre forzado: el instalador ya está lanzado y no debe quedar una
+        // ventana del launcher (ni blanca ni siempre encima) tapándolo.
+        std::thread::sleep(Duration::from_millis(350));
         LAUNCHER_FORCE_CLOSE.store(true, Ordering::SeqCst);
         app.exit(0);
     });
@@ -1937,6 +2041,7 @@ struct InstallerInfo {
     installed_version: String,
     installed_path: String,
     webview2: String,
+    auto_update: bool,
 }
 
 fn read_reg_value(key: &str, value: &str) -> Option<String> {
@@ -2092,6 +2197,14 @@ fn window_minimize(window: tauri::Window) -> Result<(), String> {
 
 #[tauri::command]
 fn installer_info() -> InstallerInfo {
+    // El instalador toma el control: cierra cualquier launcher abierto para
+    // que no quede una ventana congelada encima del proceso de instalación.
+    #[cfg(target_os = "windows")]
+    {
+        let _ = hidden_command("taskkill")
+            .args(["/IM", "muzicmania.exe", "/F"])
+            .status();
+    }
     let installer_mode = std::env::args().any(|a| a == "--installer");
     let installed = detect_installed();
     let dir = if installer_mode {
@@ -2117,6 +2230,7 @@ fn installer_info() -> InstallerInfo {
         installed_version: installed.version,
         installed_path: installed.path,
         webview2: read_reg_value(r"HKLM\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}", "pv").or_else(|| read_reg_value(r"HKCU\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}", "pv")).unwrap_or_default(),
+        auto_update: std::env::args().any(|arg| arg == "--auto-update"),
     }
 }
 
@@ -2392,6 +2506,7 @@ fn installer_start_update(
     url: String,
     size: u64,
     version: String,
+    mirror_url: Option<String>,
 ) -> Result<(), String> {
     let detected = detect_installed();
     if detected.installed && version_is_older(&version, &detected.version) {
@@ -2406,7 +2521,7 @@ fn installer_start_update(
             .args(["/IM", "muzicmania.exe", "/F"])
             .status();
     }
-    launcher_start_update(app, url, size, version)
+    launcher_start_update(app, url, size, version, mirror_url)
 }
 
 #[tauri::command]
@@ -2448,6 +2563,8 @@ fn installer_apply_update(app: tauri::AppHandle) -> Result<(), String> {
         .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", &ps])
         .spawn()
         .map_err(|error| error.to_string())?;
+    // Deja visible el estado "Instalando…" antes de cerrar esta ventana.
+    std::thread::sleep(Duration::from_millis(900));
     abort_installer(app);
     Ok(())
 }
