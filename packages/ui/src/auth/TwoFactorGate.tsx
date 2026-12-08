@@ -1,27 +1,26 @@
 'use client';
 
 /**
- * TwoFactorGate — pantalla de verificación en dos pasos al iniciar sesión.
+ * TwoFactorGate — verificación de la capa 2 al iniciar sesión.
  *
  * POR QUÉ: no existía NINGUNA pantalla que pidiera el código. Las rutas
  * `/api/auth/2fa/*` estaban escritas pero nadie las llamaba, así que en la
- * práctica el 2FA no se podía completar (y en MuzicMania el login decía
- * literalmente "2FA no implementado en esta versión beta").
+ * práctica el 2FA no se podía completar.
  *
- * Es autónomo a propósito: habla con la API por sí mismo y avisa al formulario
- * con `onVerified`. Así los 4 logins lo integran con 3 líneas y el
- * comportamiento es idéntico en todas las webs.
+ * Ahora este gate es el punto único de la capa 2 en las 4 webs:
+ *   1. Consulta `/api/auth/mfa/status`.
+ *   2. Si la cuenta tiene TOTP, passkey/llave USB o SMS, muestra el selector
+ *      (`MfaGate`) y solo deja continuar tras verificar.
+ *   3. Si el único método es el OTP por email (o no hay ninguno), usa el flujo
+ *      existente de `/api/auth/2fa/*`, con reenvíos y cuenta atrás.
  *
- * Flujo:
- *  1. Consulta el estado. Si el 2FA no está activo en esta web, llama a
- *     `onVerified` de inmediato (no se muestra nada).
- *  2. Si está activo, pide el código (si no había uno vigente) y lo envía por
- *     email, mostrando el tiempo restante y los reenvíos disponibles.
- *  3. Al verificar, avisa con `onVerified`; el formulario continúa su flujo.
+ * Es autónomo: los 4 logins solo tienen que montarlo con el `accessToken`.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AuthCodePanel, { type AuthCodePanelState } from './AuthCodePanel';
+import MfaGate from './MfaGate';
+import type { MfaFactorType } from '@ciszunetwork/utils/mfa-core';
 
 export interface TwoFactorGateProps {
   /** Token de la sesión recién creada (Bearer). */
@@ -34,7 +33,7 @@ export interface TwoFactorGateProps {
   onVerified: () => void;
   /** Se llama si el usuario quiere cancelar. */
   onCancel?: () => void;
-  /** Ruta base de la API, por si alguna web la monta en otro sitio. */
+  /** Ruta base de la API del 2FA por email. */
   apiBase?: string;
   /**
    * Exige la verificación aunque el 2FA esté DESACTIVADO en la web (registro:
@@ -56,6 +55,8 @@ interface StatusPayload {
   error?: string;
 }
 
+const VALID_TYPES: MfaFactorType[] = ['email', 'totp', 'webauthn', 'sms'];
+
 export default function TwoFactorGate({
   accessToken,
   email,
@@ -74,8 +75,10 @@ export default function TwoFactorGate({
   const [resendsRemaining, setResendsRemaining] = useState<number | undefined>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [mfaMethods, setMfaMethods] = useState<MfaFactorType[] | null>(null);
 
   const verifiedRef = useRef(false);
+  const mfaBase = apiBase.replace(/\/2fa\/?$/, '/mfa');
 
   const call = useCallback(
     async (path: string, init?: RequestInit): Promise<StatusPayload> => {
@@ -102,42 +105,65 @@ export default function TwoFactorGate({
     if (typeof data.resendsRemaining === 'number') setResendsRemaining(data.resendsRemaining);
   }, []);
 
-  // 1) Estado inicial: ¿2FA activo en esta web? ¿Hay código vigente?
+  /** Flujo del OTP por email (el que ya existía). */
+  const loadEmailFlow = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const status = await call('/status');
+      if (!status.enabled && !force) {
+        verifiedRef.current = true;
+        onVerified();
+        return;
+      }
+      if (status.active) {
+        applyStatus(status);
+      } else {
+        const requested = await call('/generate', { method: 'POST' });
+        if (requested.success === false) {
+          setError(requested.error ?? 'No pudimos enviar la clave.');
+          applyStatus(requested);
+        } else {
+          applyStatus({ ...requested, state: 'valid', message: undefined });
+        }
+      }
+    } catch {
+      setError('No pudimos comprobar la verificación en dos pasos.');
+    } finally {
+      setLoading(false);
+    }
+  }, [call, applyStatus, onVerified, force]);
+
+  // 1) ¿Hay métodos distintos del email? Entonces manda el selector MFA.
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const status = await call('/status', { method: 'GET' });
-        if (cancelled) return;
-
-        if (!status.enabled && !force) {
-          verifiedRef.current = true;
-          onVerified();
+        const res = await fetch(`${mfaBase}/status`, {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        const data = (await res.json().catch(() => null)) as { available?: unknown } | null;
+        const available = Array.isArray(data?.available)
+          ? (data.available as string[]).filter((t): t is MfaFactorType =>
+              VALID_TYPES.includes(t as MfaFactorType),
+            )
+          : [];
+        const extra = available.filter((t) => t !== 'email');
+        if (!cancelled && extra.length > 0) {
+          setMfaMethods(available);
+          setLoading(false);
           return;
         }
-
-        if (status.active) {
-          applyStatus(status);
-        } else {
-          const requested = await call('/generate', { method: 'POST' });
-          if (cancelled) return;
-          if (requested.success === false) {
-            setError(requested.error ?? 'No pudimos enviar la clave.');
-            applyStatus(requested);
-          } else {
-            applyStatus({ ...requested, state: 'valid', message: undefined });
-          }
-        }
       } catch {
-        if (!cancelled) setError('No pudimos comprobar la verificación en dos pasos.');
-      } finally {
-        if (!cancelled) setLoading(false);
+        // Si la consulta falla, seguimos con el flujo email: nunca se bloquea
+        // el acceso por un fallo del endpoint nuevo.
       }
+      if (!cancelled) await loadEmailFlow();
     })();
     return () => {
       cancelled = true;
     };
-  }, [call, applyStatus, onVerified, force]);
+  }, [accessToken, mfaBase, loadEmailFlow]);
 
   const handleVerify = useCallback(
     async (value: string) => {
@@ -174,6 +200,24 @@ export default function TwoFactorGate({
       setError('No pudimos reenviar la clave.');
     }
   }, [call, applyStatus]);
+
+  if (mfaMethods) {
+    return (
+      <MfaGate
+        accessToken={accessToken}
+        siteName={siteName}
+        email={email}
+        available={mfaMethods}
+        apiBase={mfaBase}
+        onVerified={onVerified}
+        onUseEmail={() => {
+          setMfaMethods(null);
+          void loadEmailFlow();
+        }}
+        onCancel={onCancel}
+      />
+    );
+  }
 
   if (loading && state === 'valid' && !error && msLeft === null) {
     return (

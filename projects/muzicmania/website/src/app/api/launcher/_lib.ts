@@ -1,4 +1,6 @@
 import { createHmac } from 'crypto';
+import { verifyStaffCode } from '@ciszunetwork/utils/staff-codes';
+import { adminClient } from '../auth/2fa/_lib';
 
 /**
  * Clave de firma de los tokens del launcher.
@@ -15,4 +17,86 @@ export function launcherSecret(): string | null {
   const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!service) return null;
   return createHmac('sha256', service).update('ciszu-launcher-notifications-key').digest('hex');
+}
+
+export const STAFF_ROLES = new Set([
+  'admin',
+  'owner',
+  'mod',
+  'moderator',
+  'staff',
+  'ceo',
+  'supervisor',
+  'manager',
+]);
+
+export interface LauncherProfile {
+  username?: string | null;
+  display_name?: string | null;
+  avatar_url?: string | null;
+  role?: string | null;
+}
+
+type Admin = ReturnType<typeof adminClient>;
+
+/**
+ * Guard de staff del launcher: exige una clave `ELEV-` de un solo uso.
+ * Devuelve `null` si la cuenta no es staff o si la clave es válida.
+ */
+export async function validateStaffElevation(input: {
+  userId: string;
+  role: string;
+  staffCode: string | undefined;
+  admin: Admin;
+}): Promise<{ error: string; status: number } | null> {
+  const role = input.role.toLowerCase();
+  if (!STAFF_ROLES.has(role)) return null;
+  if (!input.staffCode) return { error: 'staff_guard_required', status: 428 };
+
+  const { data: rows } = await input.admin
+    .schema('public')
+    .from('staff_elevations')
+    .select('id, code_hash, expires_at, used_at')
+    .eq('user_id', input.userId)
+    .order('created_at', { ascending: false })
+    .limit(5);
+
+  const now = Date.now();
+  const list =
+    (rows as Array<{ id: string; code_hash: string; expires_at: string; used_at: string | null }> | null) ?? [];
+  const match = list.find(
+    (row) =>
+      !row.used_at &&
+      Date.parse(row.expires_at) > now &&
+      verifyStaffCode(input.staffCode as string, row.code_hash),
+  );
+  if (!match) return { error: 'invalid_staff_code', status: 401 };
+
+  await input.admin
+    .schema('public')
+    .from('staff_elevations')
+    .update({ used_at: new Date(now).toISOString() })
+    .eq('id', match.id);
+  return null;
+}
+
+/** Payload de sesión que consume Tauri (común al login directo y al MFA). */
+export function buildLauncherPayload(userId: string, profile: LauncherProfile | null, secret: string) {
+  const expiresAt = Date.now() + 30 * 24 * 60 * 60 * 1000;
+  const signature = createHmac('sha256', secret)
+    .update(`launcher-notifications:${userId}:${expiresAt}`)
+    .digest('base64url');
+
+  return {
+    session: {
+      guest: false,
+      user_id: userId,
+      username: profile?.username || '',
+      display_name: profile?.display_name || profile?.username || '',
+      avatar_url: profile?.avatar_url || '',
+      launcher_token: `${userId}.${expiresAt}.${signature}`,
+      role: profile?.role || '',
+      remember: true,
+    },
+  };
 }

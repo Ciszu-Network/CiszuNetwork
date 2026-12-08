@@ -209,13 +209,25 @@
           <div class="login-row">
             <span class="login-chip" id="login-online-chip">Comprobando…</span>
           </div>
-          <div class="row" style="margin-top:16px; display:grid; gap:8px">
+          <div class="row" id="login-fields" style="margin-top:16px; display:grid; gap:8px">
             <input id="login-email" class="input" type="email" autocomplete="username" placeholder="Correo de CISZU ID" style="width:100%;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:inherit" />
             <input id="login-password" class="input" type="password" autocomplete="current-password" placeholder="Contraseña" style="width:100%;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:inherit" />
             <input id="login-staff-code" class="input" type="text" autocomplete="one-time-code" placeholder="Clave staff ELEV-... (solo cuentas staff)" style="width:100%;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:inherit" />
           </div>
           <div class="row" style="margin-top:12px">
             <button id="login-open" class="btn primary wide"><svg class="icon"><use href="#i-user"></use></svg>Iniciar sesión</button>
+          </div>
+          <div id="login-mfa" style="display:none; margin-top:14px; padding:14px; border:1px solid rgba(34,211,238,.35); border-radius:12px; background:rgba(34,211,238,.05)">
+            <div class="eyebrow">VERIFICACIÓN EN DOS PASOS</div>
+            <p class="note" id="login-mfa-hint" style="margin-top:6px">Elige cómo confirmar que eres tú.</p>
+            <div id="login-mfa-methods" style="display:grid; gap:6px; margin-top:10px"></div>
+            <input id="login-mfa-code" class="input" type="text" autocomplete="one-time-code" placeholder="Código" style="width:100%;margin-top:10px;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:inherit" />
+            <div class="row" style="margin-top:8px; display:grid; grid-template-columns:1fr 1fr; gap:8px">
+              <button id="login-mfa-send" class="btn ghost" type="button" style="display:none">Enviar código</button>
+              <button id="login-mfa-verify" class="btn primary" type="button">Verificar</button>
+            </div>
+            <button id="login-mfa-back" class="btn ghost wide" type="button" style="margin-top:8px">Volver</button>
+            <p class="note" id="login-mfa-status" style="margin-top:8px"></p>
           </div>
           <div class="row" style="margin-top:8px">
             <button id="login-guest" class="btn ghost wide"><svg class="icon"><use href="#i-globe"></use></svg>Explorar como invitado</button>

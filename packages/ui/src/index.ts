@@ -229,6 +229,10 @@ export type { AuthCodePanelProps, AuthCodePanelState } from './auth/AuthCodePane
 // 2FA por email: pantalla completa lista para conectar a /api/auth/2fa
 export { default as TwoFactorGate } from './auth/TwoFactorGate';
 export type { TwoFactorGateProps } from './auth/TwoFactorGate';
+export { default as MfaGate } from './auth/MfaGate';
+export type { MfaGateProps } from './auth/MfaGate';
+export { default as MfaSection } from './auth/MfaSection';
+export type { MfaSectionProps } from './auth/MfaSection';
 // Recordar sesión: modal opcional post-login + persistencia por website
 export { default as RememberSessionPrompt } from './auth/RememberSessionPrompt';
 export type { RememberSessionPromptProps } from './auth/RememberSessionPrompt';

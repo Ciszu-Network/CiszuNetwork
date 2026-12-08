@@ -610,3 +610,20 @@ release-policy.private
 services/telemetry/
 **/osint/
 
+
+# Boveda local de seguridad: documentacion, codigo sensible y backups.
+# Nunca se sube al repo publico (ver security/README.md).
+security/
+archives/security/
+services/supabase/migrations/
+scripts/apply-migration-*.js
+scripts/staff-elevate.js
+scripts/mfa-selftest.ts
+scripts/mfa-e2e.ts
+*.age
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore

@@ -76,6 +76,11 @@ La documentación oficial vive en `projects/ciszu/docs/documentation/` (127 docs
 (`projects/<name>/docs/documentation/`), pero **lo genérico se referencia a ciszu, no se
 duplica**. Las reglas del propio sistema de docs viven en `DOCUMENTATION_SYSTEM.md`.
 
+> **Seguridad**: la documentación que explica con exactitud autenticación, contraseñas, MFA,
+> TOTP/WebAuthn, vault, RLS, step-up, telemetría y releases firmados **no está en el repo
+> público**. Vive en `security/docs/` (ignorada por Git) y en el backup de Mega. En el repo
+> solo queda `SECURITY_INDEX.md` con el índice y el canal de contacto.
+
 ### 3.1 Convención de nombres
 
 `<NOMBRE>_<SUFIJO>.md` — inglés, MAYÚSCULAS, `_` como separador (sin `-`, sin espacios).
@@ -553,6 +558,13 @@ Checklist completo: `SECURITY_PROTOCOLS.md`. Reglas no negociables:
 9. **Verificar con fuentes externas** (dbvr en Windows o `psql` en Fedora, curl a producción,
    output de build) — no confiar en el propio estado.
 10. Tras cambios en policies/funciones, verificar Security + Performance Advisors en Dashboard.
+11. **Autenticación por capas**: contraseña (capa 1) + MFA opcional (email OTP, SMS, TOTP,
+    passkey/llave USB) + códigos de recuperación. Los secretos TOTP se guardan cifrados con
+    AES-256-GCM (`MFA_ENCRYPTION_KEY`); los códigos de recuperación solo como HMAC. El ticket
+    entre capas es de un solo uso y caduca en 10 minutos.
+12. **Documentación sensible fuera del repo**: los docs de auth/cripto/RLS/vault/telemetría
+    viven en `security/docs/` (gitignored). No reintroducirlos en `documentation/` ni en PRs.
+    El backup actualizado se sube a Mega con `rclone copy security/backups/<fecha> ciszu-backup:CiszuSecurity/<fecha>`.
 
 ### 7.1 Dependencias y secretos
 

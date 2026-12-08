@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createHash } from 'crypto';
+import { verifyStaffCode } from '@ciszunetwork/utils/staff-codes';
 import { checkBotId } from 'botid/server';
 import { adminClient, authenticate, signStaffElevation } from '../../auth/2fa/_lib';
 
@@ -38,7 +38,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'Código inválido.' }, { status: 400 });
     }
 
-    const codeHash = createHash('sha256').update(code).digest('hex');
     const admin = adminClient();
     const { data: rows } = await admin
       .schema('public')
@@ -52,7 +51,7 @@ export async function POST(request: Request) {
     const list =
       (rows as Array<{ id: string; code_hash: string; expires_at: string; used_at: string | null }> | null) ?? [];
     const match = list.find(
-      (r) => !r.used_at && Date.parse(r.expires_at) > now && r.code_hash === codeHash,
+      (r) => !r.used_at && Date.parse(r.expires_at) > now && verifyStaffCode(code, r.code_hash),
     );
     if (!match) {
       return NextResponse.json(

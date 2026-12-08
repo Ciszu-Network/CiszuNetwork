@@ -26,7 +26,11 @@
     "./telemetry": "./src/telemetry.ts",
     "./contact-support": "./src/contactSupport.ts",
     "./support-server": "./src/supportServer.ts",
-    "./support-client": "./src/supportClient.ts"
+    "./support-client": "./src/supportClient.ts",
+    "./mfa-core": "./src/mfaCore.ts",
+    "./mfa-server": "./src/mfaServer.ts",
+    "./mfa-routes": "./src/mfaRoutes.ts",
+    "./staff-codes": "./src/staffCodes.ts"
   },
   "scripts": {
     "lint": "tsc --noEmit",
@@ -34,14 +38,19 @@
   },
   "dependencies": {
     "@logtail/pino": "^0.5.8",
+    "@simplewebauthn/server": "^14.1.0",
     "@sinclair/typebox": "^0.34.52",
     "@supabase/supabase-js": "^2.119.0",
+    "libphonenumber-js": "^1.13.18",
+    "otpauth": "^9.6.0",
     "pino": "^9.14.0",
     "pino-pretty": "^13.2.0",
+    "qrcode": "^1.5.4",
     "zod": "^4.6.6"
   },
   "devDependencies": {
     "@types/node": "^25.9.5",
+    "@types/qrcode": "^1.5.6",
     "typescript": "^6.0.3"
   },
   "keywords": [

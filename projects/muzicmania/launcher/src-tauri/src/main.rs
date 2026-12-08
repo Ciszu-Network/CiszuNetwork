@@ -1410,50 +1410,34 @@ fn apply_launcher_session(app: &tauri::AppHandle, session: LauncherSession) {
 }
 
 #[tauri::command]
-fn launcher_login(app: tauri::AppHandle, email: String, password: String, staff_code: Option<String>) -> Result<LauncherSession, String> {
-    use std::io::Write;
-    use std::process::Stdio;
-
-    let payload = serde_json::json!({
-        "email": email,
-        "password": password,
-        "staffCode": staff_code.unwrap_or_default()
-    })
-    .to_string();
-    let mut child = hidden_command("curl")
-        .args([
-            "-sS",
-            "-X",
-            "POST",
-            "-H",
-            "Content-Type: application/json",
-            "--data-binary",
-            "@-",
-            "https://muzicmania.vercel.app/api/launcher/login",
-        ])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|error| format!("login_spawn: {error}"))?;
-    if let Some(mut stdin) = child.stdin.take() {
-        stdin
-            .write_all(payload.as_bytes())
-            .map_err(|error| format!("login_stdin: {error}"))?;
-    }
-    let output = child
-        .wait_with_output()
-        .map_err(|error| format!("login_wait: {error}"))?;
-    if !output.status.success() {
-        return Err(format!(
-            "login_http: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        ));
-    }
-    let value: serde_json::Value =
-        serde_json::from_slice(&output.stdout).map_err(|_| "login_invalid_json".to_string())?;
+fn launcher_login(
+    app: tauri::AppHandle,
+    email: String,
+    password: String,
+    staff_code: Option<String>,
+) -> Result<serde_json::Value, String> {
+    let value = post_launcher_json(
+        "https://muzicmania.vercel.app/api/launcher/login",
+        &serde_json::json!({
+            "email": email,
+            "password": password,
+            "staffCode": staff_code.unwrap_or_default()
+        }),
+    )?;
     if let Some(error) = value.get("error").and_then(|item| item.as_str()) {
         return Err(error.to_string());
+    }
+    if value
+        .get("mfa_required")
+        .and_then(|item| item.as_bool())
+        .unwrap_or(false)
+    {
+        return Ok(serde_json::json!({
+            "status": "mfa",
+            "ticket": value.get("ticket").cloned().unwrap_or_default(),
+            "factors": value.get("factors").cloned().unwrap_or_default(),
+            "email_hint": value.get("email_hint").cloned().unwrap_or_default()
+        }));
     }
     let session: LauncherSession = serde_json::from_value(
         value
@@ -1463,7 +1447,125 @@ fn launcher_login(app: tauri::AppHandle, email: String, password: String, staff_
     )
     .map_err(|_| "login_invalid_session".to_string())?;
     apply_launcher_session(&app, session.clone());
-    Ok(session)
+    Ok(serde_json::json!({ "status": "ok", "session": session }))
+}
+
+/// Envía el código de la capa 2 (email o SMS) para el ticket de login.
+#[tauri::command]
+fn launcher_mfa_start(ticket: String, method: String) -> Result<serde_json::Value, String> {
+    let url = match method.as_str() {
+        "email" => "https://muzicmania.vercel.app/api/launcher/mfa/email/start",
+        "sms" => "https://muzicmania.vercel.app/api/launcher/mfa/sms/login/start",
+        _ => return Ok(serde_json::json!({ "status": "ready" })),
+    };
+    let value = post_launcher_json(url, &serde_json::json!({ "ticket": ticket }))?;
+    if let Some(error) = value.get("error").and_then(|item| item.as_str()) {
+        return Err(error.to_string());
+    }
+    Ok(serde_json::json!({
+        "status": "sent",
+        "challengeId": value.get("challengeId").cloned().unwrap_or_default(),
+        "hint": value
+            .get("emailHint")
+            .or_else(|| value.get("phoneHint"))
+            .cloned()
+            .unwrap_or_default(),
+        "expiresInMs": value.get("expiresInMs").cloned().unwrap_or_default()
+    }))
+}
+
+/// Verifica la capa 2 y cierra la sesión del launcher (con guard de staff).
+#[tauri::command]
+fn launcher_mfa_verify(
+    app: tauri::AppHandle,
+    ticket: String,
+    method: String,
+    code: String,
+    challenge_id: Option<String>,
+    staff_code: Option<String>,
+) -> Result<serde_json::Value, String> {
+    let mut payload = serde_json::json!({
+        "ticket": ticket,
+        "type": method,
+        "code": code
+    });
+    if let Some(challenge) = challenge_id {
+        if !challenge.is_empty() {
+            payload["challengeId"] = serde_json::json!(challenge);
+        }
+    }
+    let value = post_launcher_json("https://muzicmania.vercel.app/api/launcher/mfa", &payload)?;
+    if value.get("success").and_then(|item| item.as_bool()) != Some(true) {
+        return Err(value
+            .get("error")
+            .and_then(|item| item.as_str())
+            .unwrap_or("mfa_invalid")
+            .to_string());
+    }
+    let access_token = value
+        .get("session")
+        .and_then(|item| item.get("access_token"))
+        .and_then(|item| item.as_str())
+        .ok_or_else(|| "mfa_no_session".to_string())?
+        .to_string();
+
+    let complete = post_launcher_json(
+        "https://muzicmania.vercel.app/api/launcher/complete",
+        &serde_json::json!({
+            "accessToken": access_token,
+            "staffCode": staff_code.unwrap_or_default()
+        }),
+    )?;
+    if let Some(error) = complete.get("error").and_then(|item| item.as_str()) {
+        return Err(error.to_string());
+    }
+    let session: LauncherSession = serde_json::from_value(
+        complete
+            .get("session")
+            .cloned()
+            .ok_or_else(|| "login_no_session".to_string())?,
+    )
+    .map_err(|_| "login_invalid_session".to_string())?;
+    apply_launcher_session(&app, session.clone());
+    Ok(serde_json::json!({ "status": "ok", "session": session }))
+}
+
+/// POST JSON con curl (el webview no hace CORS contra Vercel).
+fn post_launcher_json(url: &str, payload: &serde_json::Value) -> Result<serde_json::Value, String> {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let mut child = hidden_command("curl")
+        .args([
+            "-sS",
+            "-X",
+            "POST",
+            "-H",
+            "Content-Type: application/json",
+            "--data-binary",
+            "@-",
+            url,
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| format!("http_spawn: {error}"))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin
+            .write_all(payload.to_string().as_bytes())
+            .map_err(|error| format!("http_stdin: {error}"))?;
+    }
+    let output = child
+        .wait_with_output()
+        .map_err(|error| format!("http_wait: {error}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "http: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    serde_json::from_slice(&output.stdout).map_err(|_| "http_invalid_json".to_string())
 }
 
 #[tauri::command]
@@ -3118,6 +3220,8 @@ fn main() {
             launcher_show_info,
             launcher_pin_taskbar,
             launcher_login,
+            launcher_mfa_start,
+            launcher_mfa_verify,
             launcher_open_login,
             launcher_restart,
             launcher_check_update,

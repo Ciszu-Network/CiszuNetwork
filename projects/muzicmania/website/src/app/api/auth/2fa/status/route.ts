@@ -15,12 +15,17 @@ export async function GET(request: Request) {
   }
 
   try {
-    const { twoFactorService } = await import('../_lib');
-    const [enabled, result] = await Promise.all([
+    const { SITE, twoFactorService } = await import('../_lib');
+    const { availableFactorTypes } = await import('@ciszunetwork/utils/mfa-server');
+    const [enabled, result, mfaFactors] = await Promise.all([
       isTwoFactorEnabled(user.userId),
       twoFactorService().status({ userId: user.userId }),
+      availableFactorTypes(user.userId, SITE).catch(() => []),
     ]);
-    return NextResponse.json({ ...result.body, enabled }, { status: result.status });
+    return NextResponse.json(
+      { ...result.body, enabled: enabled || mfaFactors.length > 0 },
+      { status: result.status },
+    );
   } catch (err) {
     return NextResponse.json(
       { success: false, error: err instanceof Error ? err.message : 'Error interno.' },

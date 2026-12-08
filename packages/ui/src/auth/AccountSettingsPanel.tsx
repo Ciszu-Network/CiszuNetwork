@@ -83,6 +83,7 @@ const btnGhost =
 import { AccountStatusPanel } from './AccountStatusPanel';
 import { VideoVoicePanel } from './VideoVoicePanel';
 import { TelemetryPreference } from '../TelemetryTracker';
+import MfaSection from './MfaSection';
 
 export default function AccountSettingsPanel({
   supabase,
@@ -584,6 +585,8 @@ export default function AccountSettingsPanel({
         </div>
         {otpMsg && <p className="text-[11px] font-bold text-muted">{otpMsg}</p>}
       </Section>
+
+      <MfaSection supabase={supabase} siteName={siteName} />
 
       <Section title="Sesión" description={`Las sesiones expiran por seguridad; puedes mantenerla recordada en este dispositivo.`}>
         <label className="flex items-center gap-3 cursor-pointer">

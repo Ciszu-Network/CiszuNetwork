@@ -19,4 +19,5 @@ export * from './src/anticheat';
 export * from './src/premiumPlans';
 export * from './src/sms';
 export * from './src/telemetry';
+export * from './src/mfaCore';
 

@@ -2030,6 +2030,123 @@ function bind() {
   });
   $('tutorial-skip')?.addEventListener('click', finishTutorial);
 
+  const MFA_LABELS = {
+    webauthn: 'Passkey / llave USB',
+    totp: 'App autenticadora',
+    email: 'Código por email',
+    sms: 'Código por SMS',
+    recovery: 'Código de recuperación',
+  };
+
+  function renderMfa(result) {
+    state.mfa = result;
+    state.mfaMethod = null;
+    state.mfaChallenge = '';
+    $('login-fields').style.display = 'none';
+    $('login-mfa').style.display = 'block';
+    setText(
+      'login-mfa-hint',
+      result.email_hint ? `Cuenta ${result.email_hint}. Elige un método.` : 'Elige cómo confirmar que eres tú.',
+    );
+    const box = $('login-mfa-methods');
+    box.innerHTML = '';
+    const factors = Array.isArray(result.factors) ? result.factors : [];
+    for (const factor of factors) {
+      if (factor.type === 'webauthn') continue;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn ghost wide';
+      btn.textContent = MFA_LABELS[factor.type] || factor.type;
+      btn.addEventListener('click', () => selectMfa(factor.type));
+      box.appendChild(btn);
+    }
+    const recovery = document.createElement('button');
+    recovery.type = 'button';
+    recovery.className = 'btn ghost wide';
+    recovery.textContent = MFA_LABELS.recovery;
+    recovery.addEventListener('click', () => selectMfa('recovery'));
+    box.appendChild(recovery);
+    const first = factors.find((factor) => factor.type !== 'webauthn');
+    selectMfa(first?.type || 'recovery');
+  }
+
+  async function selectMfa(method) {
+    state.mfaMethod = method;
+    state.mfaChallenge = '';
+    setText('login-mfa-status', '');
+    const send = $('login-mfa-send');
+    const needsSend = method === 'email' || method === 'sms';
+    send.style.display = needsSend ? 'inline-flex' : 'none';
+    if (needsSend) {
+      send.disabled = true;
+      setText('login-mfa-status', 'Enviando el código…');
+      try {
+        const sent = await invoke('launcher_mfa_start', { ticket: state.mfa.ticket, method });
+        state.mfaChallenge = sent?.challengeId || '';
+        setText('login-mfa-status', sent?.hint ? `Código enviado a ${sent.hint}.` : 'Código enviado.');
+        send.disabled = false;
+      } catch (error) {
+        setText('login-mfa-status', String(error || 'No se pudo enviar el código.'));
+      }
+    }
+    $('login-mfa-code').focus();
+  }
+
+  async function verifyMfa() {
+    const code = $('login-mfa-code')?.value.trim() || '';
+    if (!state.mfa || !state.mfaMethod) return;
+    if (code.replace(/\D/g, '').length < 6) {
+      setText('login-mfa-status', 'Escribe el código completo.');
+      return;
+    }
+    const staffCode = $('login-staff-code')?.value.trim() || '';
+    setText('login-mfa-status', 'Verificando…');
+    $('login-mfa-verify').disabled = true;
+    try {
+      const result = await invoke('launcher_mfa_verify', {
+        ticket: state.mfa.ticket,
+        method: state.mfaMethod,
+        code,
+        challengeId: state.mfaChallenge || null,
+        staffCode,
+      });
+      state.session = result.session;
+      state.mfa = null;
+      setText('login-status', 'Sesión iniciada. Abriendo el hub…');
+      showHub();
+    } catch (error) {
+      const raw = String(error || '');
+      if (raw.includes('staff_guard_required')) {
+        setText(
+          'login-mfa-status',
+          'Esta cuenta es staff: escribe la clave ELEV- en el campo superior y verifica otra vez.',
+        );
+        $('login-staff-code')?.focus();
+      } else if (raw.includes('invalid_staff_code')) {
+        setText('login-mfa-status', 'La clave ELEV- no es válida, ya se usó o caducó.');
+        $('login-staff-code')?.focus();
+      } else {
+        setText('login-mfa-status', raw.replace(/^Error:\s*/, '') || 'Código incorrecto.');
+      }
+      $('login-mfa-verify').disabled = false;
+    }
+  }
+
+  $('login-mfa-verify')?.addEventListener('click', verifyMfa);
+  $('login-mfa-code')?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      verifyMfa();
+    }
+  });
+  $('login-mfa-send')?.addEventListener('click', () => selectMfa(state.mfaMethod));
+  $('login-mfa-back')?.addEventListener('click', () => {
+    state.mfa = null;
+    $('login-mfa').style.display = 'none';
+    $('login-fields').style.display = 'grid';
+    $('login-open').disabled = false;
+  });
+
   $('login-open')?.addEventListener('click', async () => {
     if (!state.online) {
       toast('Sin conexión: inicia el launcher en modo online para usar CISZU ID.', 'error');
@@ -2046,8 +2163,14 @@ function bind() {
     $('login-open').disabled = true;
     $('login-online-chip').className = 'login-chip';
     try {
-      const session = await invoke('launcher_login', { email, password, staffCode });
-      state.session = session;
+      const result = await invoke('launcher_login', { email, password, staffCode });
+      if (result?.status === 'mfa') {
+        renderMfa(result);
+        setText('login-status', 'Verificación en dos pasos pendiente.');
+        $('login-open').disabled = false;
+        return;
+      }
+      state.session = result.session;
       setText('login-status', 'Sesión iniciada. Abriendo el hub…');
       showHub();
     } catch (error) {
