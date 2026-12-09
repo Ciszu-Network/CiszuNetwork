@@ -49,6 +49,7 @@ export default function SocialHub({ userId }: { userId: string | null }) {
   const [threads, setThreads] = useState<DmThread[]>([]);
   const [unread, setUnread] = useState(0);
   const [draft, setDraft] = useState('');
+  const [emojiOpen, setEmojiOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const endRef = useRef<HTMLDivElement | null>(null);
@@ -184,7 +185,7 @@ export default function SocialHub({ userId }: { userId: string | null }) {
             <div className="flex gap-1">
               <button type="button" onClick={() => setTab('chat')} className={`rounded-lg px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest ${tab === 'chat' ? 'bg-white/10 text-white' : 'text-white/35'}`}>Chat</button>
               <button type="button" onClick={() => setTab('alerts')} className={`relative rounded-lg px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest ${tab === 'alerts' ? 'bg-white/10 text-white' : 'text-white/35'}`}>
-                Notificaciones
+                Amigos
                 {unread > 0 && <span className="ml-1 text-neon-pink">{unread}</span>}
               </button>
             </div>
@@ -193,9 +194,14 @@ export default function SocialHub({ userId }: { userId: string | null }) {
 
           {tab === 'alerts' ? (
             <div className="flex-1 overflow-y-auto p-3">
-              <div className="mb-2 rounded-xl border border-white/10 bg-white/[0.03] p-3">
-                <p className="text-[9px] font-black uppercase tracking-widest text-white/45">Sistema</p>
-                <p className="mt-1 text-[11px] text-white/70">Sesión iniciada como {userId.slice(0, 8)}. Los mensajes directos no leídos aparecen aquí.</p>
+              <div className="mb-2 rounded-xl border border-neon-cyan/20 bg-neon-cyan/5 p-3">
+                <p className="text-[9px] font-black uppercase tracking-widest text-neon-cyan/80">Amigos</p>
+                <p className="mt-1 text-[11px] leading-relaxed text-white/60">
+                  Aquí aparecen tus conversaciones directas. Gestiona solicitudes y nuevos amigos en la sección Amigos.
+                </p>
+                <a href="/friends" className="mt-2 inline-flex rounded-lg border border-neon-cyan/30 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-neon-cyan">
+                  Gestionar amigos
+                </a>
               </div>
               {threads.length === 0 ? (
                 <p className="py-8 text-center text-[10px] uppercase tracking-widest text-white/30">Sin notificaciones pendientes</p>
@@ -229,13 +235,26 @@ export default function SocialHub({ userId }: { userId: string | null }) {
                 </select>
               </div>
 
+              <div className="border-b border-white/5 bg-white/[0.02] px-3 py-2 text-[8px] leading-relaxed text-white/35">
+                Reglas: respeto, sin spam ni contenido ilegal. Los mensajes viajan cifrados en tránsito (TLS); los directos solo los ve el destinatario.
+                <a href="/rules" className="ml-1 text-neon-cyan">Ver reglas</a>
+              </div>
+
               <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
                 {loading ? <p className="py-8 text-center text-[9px] uppercase tracking-widest text-white/30">Cargando…</p> : displayMessages.length === 0 ? (
                   <p className="py-8 text-center text-[10px] uppercase tracking-widest text-white/25">Sin mensajes. Rompe el hielo.</p>
                 ) : displayMessages.map((message) => {
                   const mine = message.sender_id === userId;
                   return (
-                    <div key={message.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+                    <div key={message.id} className={`flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'}`}>
+                      {!mine && (message.sender?.avatar_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={message.sender.avatar_url} alt="" className="h-6 w-6 rounded-full object-cover" />
+                      ) : (
+                        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/10 text-[9px] font-black text-white/60">
+                          {(message.sender?.display_name || message.sender?.username || '?').charAt(0).toUpperCase()}
+                        </span>
+                      ))}
                       <div className={`max-w-[85%] rounded-2xl px-3 py-2 ${mine ? 'bg-neon-cyan/15 text-white' : 'bg-white/[0.06] text-white/85'}`}>
                         {!mine && (message.placeholder ? <span className="mb-0.5 block text-left text-[8px] font-black uppercase tracking-widest text-neon-cyan/80">{message.sender?.display_name || message.sender?.username || 'Usuario'} <span className="text-[6px] text-amber-300">BOT</span></span> : <button type="button" onClick={() => { if (message.sender) { setScope('dm'); setDmUser(message.sender); } }} className="mb-0.5 text-left text-[8px] font-black uppercase tracking-widest text-neon-cyan/80 hover:text-neon-cyan">{message.sender?.display_name || message.sender?.username || 'Usuario'}</button>)}
                         <p className="break-words text-[11px] leading-relaxed">{message.content}</p>
@@ -250,6 +269,33 @@ export default function SocialHub({ userId }: { userId: string | null }) {
               {error && <p className="px-3 text-[9px] text-red-300">{error}</p>}
               <div className="border-t border-white/10 p-2.5">
                 <div className="flex items-center gap-2">
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setEmojiOpen((value) => !value)}
+                      className="grid h-8 w-8 place-items-center rounded-xl border border-white/10 bg-black/40 text-sm text-white/70 hover:border-neon-cyan/50"
+                      aria-label="Emojis"
+                    >
+                      😀
+                    </button>
+                    {emojiOpen && (
+                      <div className="absolute bottom-10 left-0 z-10 grid w-48 grid-cols-6 gap-1 rounded-xl border border-white/15 bg-[#0b0b14] p-2 shadow-xl">
+                        {['😀', '😂', '😍', '🔥', '🎵', '👏', '💜', '😎', '😭', '🤝', '✨', '🎮'].map((emoji) => (
+                          <button
+                            key={emoji}
+                            type="button"
+                            onClick={() => {
+                              setDraft((value) => `${value}${emoji}`);
+                              setEmojiOpen(false);
+                            }}
+                            className="rounded-lg p-1 text-base hover:bg-white/10"
+                          >
+                            {emoji}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                   <input
                     value={draft}
                     onChange={(event) => setDraft(event.target.value)}
