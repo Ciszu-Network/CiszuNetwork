@@ -26,6 +26,23 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'launcher-v2.6.11-beta',
+    version: 'LAUNCHER V2.6.11 BETA',
+    code: 'L-2611-BETA',
+    title: 'Acceso con Google y GitHub desde el launcher',
+    description: 'El launcher abre la ventana de CISZU ID con los botones de Google y GitHub; la sesión vuelve sola al hub y Google usa el callback propio de la web.',
+    date: '2026-12-09',
+    author: 'CiszukoAntony',
+    types: ['add', 'ui', 'sec'],
+    likes: 0,
+    details: [
+      { text: 'Botón «Entrar con Google o GitHub» en el login del splash.', type: 'add' },
+      { text: 'La ventana web de CISZU ID devuelve la sesión al hub automáticamente al completar el acceso.', type: 'add' },
+      { text: 'Google usa el callback propio de la web (sin el dominio de Supabase en el consentimiento).', type: 'sec' },
+      { text: 'GitHub disponible como proveedor alternativo en las 4 webs y en el launcher.', type: 'add' },
+    ],
+  },
+  {
     id: 'launcher-v2.6.10-beta',
     version: 'LAUNCHER V2.6.10 BETA',
     code: 'L-2610-BETA',

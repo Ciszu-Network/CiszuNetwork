@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { adminClient } from '../../../2fa/_lib';
 import { GOOGLE_OAUTH_CALLBACK, OAUTH_ALLOWED_ORIGINS, oauthSecret } from '../_lib';
 
@@ -81,8 +81,9 @@ export async function GET(request: Request) {
     if (!email || !profile?.email_verified) return fail(state.origin, 'email_not_verified');
 
     const admin = adminClient() as any;
-    // Crea la cuenta si es nueva; si ya existe, sigue con el vínculo por email.
-    await admin.auth.admin
+    // Crea la cuenta si es nueva; si el username derivado del email choca con
+    // otro, reintenta con sufijo. Si ya existe, sigue con el vínculo por email.
+    const create = await admin.auth.admin
       .createUser({
         email,
         email_confirm: true,
@@ -92,7 +93,22 @@ export async function GET(request: Request) {
           provider: 'google',
         },
       })
-      .catch(() => undefined);
+      .catch(() => ({ error: null }));
+    if (create?.error && /duplicate|unique|already/i.test(String(create.error.message || ''))) {
+      const suffix = randomUUID().slice(0, 4);
+      await admin.auth.admin
+        .createUser({
+          email,
+          email_confirm: true,
+          user_metadata: {
+            username: `${email.split('@')[0]}_${suffix}`,
+            full_name: profile.name ?? null,
+            avatar_url: profile.picture ?? null,
+            provider: 'google',
+          },
+        })
+        .catch(() => undefined);
+    }
 
     const { data: link, error: linkError } = await admin.auth.admin.generateLink({
       type: 'magiclink',

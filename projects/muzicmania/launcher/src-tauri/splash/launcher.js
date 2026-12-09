@@ -1383,6 +1383,7 @@ const DEFAULT_NOTIF_PREFS = {
 };
 
 const LAUNCHER_CHANGELOG = [
+  { version: '2.6.11', date: '9 dic 2026', title: 'Acceso con Google y GitHub', description: 'Login OAuth desde el launcher con vuelta automática de la sesión al hub.', types: ['add', 'sec'] },
   { version: '2.6.10', date: '9 dic 2026', title: 'VIP automático y sesión real en el juego', description: 'VIP de staff/VIP al iniciar sesión online, identidad real en el juego y desactivación desde el hub.', types: ['add', 'fix', 'sec'] },
   { version: '2.6.3', date: '7 dic 2026', title: 'Login directo y actualizador con reapertura', description: 'CISZU ID sin webview, instalador con progreso y reapertura, logs copiables.', types: ['fix', 'sec'] },
   { version: '2.6.2', date: '7 dic 2026', title: 'Instalador oscuro y login corregido', description: 'Tema oscuro por defecto con botón, modo claro legible y login sin zoom heredado.', types: ['fix', 'ui'] },
