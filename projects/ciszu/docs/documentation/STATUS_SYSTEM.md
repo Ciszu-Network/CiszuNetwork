@@ -1,8 +1,8 @@
 # STATUS_SYSTEM — Estado del Ecosistema CISZU NETWORK
 
-Versión: 2.3.2
-Actualización: 2026-11-27
-Identificador: STATUS_SYSTEM_V2.3.2_2026_11_27_ciszunetwork
+Versión: 2.4.0
+Actualización: 2026-12-09
+Identificador: STATUS_SYSTEM_V2.4.0_2026_12_09_ciszunetwork
 
 > **Definición**: documento operativo de estado del monorepo. Se actualiza al cerrar cada
 > sesión de trabajo. Refleja la foto actual de proyectos, sistemas y scripts.
@@ -15,7 +15,7 @@ Identificador: STATUS_SYSTEM_V2.3.2_2026_11_27_ciszunetwork
 |---|---|---|---|---|---|
 | CiszuNetwork Page | ⏸️ Pausado en Vercel | — | ✅ Completo | ✅ | ✅ |
 | Ciszuko Antony Portfolio | ⏸️ Pausado en Vercel | — | ✅ Completo | ✅ | ✅ |
-| MuzicMania | ⏸️ Pausado en Vercel | ✅ Tauri 2.1.1 / NSIS 2.5.2 / desinstalador 2.1.0 | ✅ Completo | ✅ | ✅ |
+| MuzicMania | ⏸️ Pausado en Vercel | ✅ Tauri launcher 2.6.10 (NSIS) | ✅ Completo | ✅ | ✅ |
 | CiszuBot | ⏸️ Web pausada / bot activo / Top.gg denegado | ✅ Discord bot v3.4.0 | ✅ Completo | ✅ | ✅ |
 | CiszuGamens | — | — | ✅ Histórico | ✅ | — |
 | @ciszunetwork/cdn | — | ✅ Activo | — | — | — |
@@ -24,6 +24,11 @@ Identificador: STATUS_SYSTEM_V2.3.2_2026_11_27_ciszunetwork
 
 | Sistema | Estado |
 |---|---|
+| Launcher MuzicMania | ✅ 2.6.10 beta publicado (9 dic 2026): release GitHub + espejo CDN + manifiesto firmado; VIP automático para staff/VIP solo en sesión online, identidad real en el juego, actualizador con caché/espejo |
+| Step-up de staff | ✅ Duración configurable desde consola (`internal.staff_settings` + `scripts/staff-elevate.js duration`); cierre remoto de sesiones por categoría en `/api/moderation/action` y StaffDock — 9 dic 2026 |
+| Cuenta global CISZU ID | ✅ Vínculos automáticos al registrar (`internal.account_links`/`account_identifiers`, `@ciszunetwork/utils/account-links`); sección Vínculos (Google/Microsoft) en el panel compartido de las 4 webs — 9 dic 2026 |
+| Promocodes premium | ✅ `muzicmania.premium_promos` + API `/api/premium/promo` + consola `scripts/premium-promos.js` — 9 dic 2026 |
+| Settings MuzicMania | ✅ Traducciones ES/EN completas, campana de notificaciones en el header, IP + ubicación aproximada, teléfono guardable; `/settings/security` rastreada — 9 dic 2026 |
 | OpenCode V2 (agente) | ✅ `opencode 2.4.1` (API v2); servidor headless en `7777` (loopback; `0.0.0.0` durante `pair`); LSP retirado del agente; plugin de voz V2 cargado (14 comandos); Windows y Fedora (`ciszu-ai`) |
 | Consola dev local | ✅ Windows: `test/website/debug/dev_console.ps1` (TUI + CLI, 3000-3003); Fedora: CLI `dev` (`shared/scripts/linux/dev.sh`) + consolas por `pwsh` — 25 nov 2026 |
 | 4 websites en producción (Vercel) | ⏸️ Pausadas por fair use hasta el 7 dic 2026 (`VERCEL_PAUSED=true`); verificado el 13 nov 2026: las 4 URLs responden HTTP 402 `DEPLOYMENT_DISABLED`. Top.gg denegó la verificación de CiszuBot por el dashboard caído |

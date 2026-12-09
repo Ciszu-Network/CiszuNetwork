@@ -153,6 +153,16 @@ Multi-formato (TXT/MD/DOCX/PDF) en los 5 proyectos + `documentation/` con los si
 > Este historial absorbe `PROJECT_HISTORY.md` (eliminado 13 ago 2026). Añadir aquí los
 > nuevos hitos al cierre de sesión.
 
+### 9 de Diciembre, 2026 — Launcher 2.6.10 con VIP, vínculos globales y cierre de bloqueos
+
+- **Launcher 2.6.10** (beta): VIP automático para cuentas staff/VIP al iniciar sesión online (nunca local/offline), identidad real (avatar y @username) en el juego, interruptor de VIP en el hub, changelog propio y actualizador con espejo CDN. Release de GitHub `launcher-v2.6.10-beta` + CDN `ciszu-cdn` (200) + manifiesto firmado: canal beta → 2.6.10, mínimo soportado 2.6.9.
+- **Cuenta global CISZU ID**: al completar el registro en cualquier web se crean los vínculos `internal.account_links` y el identificador de email verificado (`@ciszunetwork/utils/account-links`, subpath `./account-links`); sección "Vínculos" (correo principal + Google/Microsoft) en el panel de cuenta compartido de las 4 webs.
+- **Staff**: duración de la elevación configurable desde consola (`internal.staff_settings`, comando `duration` de `scripts/staff-elevate.js`); cierre remoto de sesiones por categoría (mods/admins/staff/bots) en `/api/moderation/action` y en el StaffDock (admin+).
+- **Settings MuzicMania**: traducciones ES/EN completas (perfil, cuenta, seguridad y estado), campana de notificaciones en el header de settings, IP con ubicación aproximada (cabeceras geo de Vercel), teléfono guardable y página `/settings/security` rastreada (excepción en `.gitignore`).
+- **Premium**: promocodes con rebajas (tabla `muzicmania.premium_promos`, API `/api/premium/promo`, consola `scripts/premium-promos.js`) aplicados en la página de planes.
+- **Chat**: los mensajes directos generan notificación de cuenta (la lee el launcher); blog del chat restringido a staff.
+- **Correcciones**: botón de biografía traducido, label skins en perfil, tarjeta del jugador con foto real y contador de usuarios sin bots/pruebas.
+
 ### 7 de Diciembre, 2026 — Vercel desbloqueado y despliegues
 
 - **Vercel**: desbloqueo a las 12:30; `VERCEL_PAUSED=false` y las cuatro webs desplegadas en producción.
