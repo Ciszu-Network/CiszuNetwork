@@ -313,3 +313,5 @@ export { PublicProfileView } from './PublicProfileView';
 export type { PublicProfileData, PublicProfileViewProps } from './PublicProfileView';
 export { TelemetryTracker, TelemetryPreference, trackWebEvent, setWebTelemetryEnabled, isWebTelemetryEnabled } from './TelemetryTracker';
 
+
+export { default as StaffDock } from './auth/StaffDock';
