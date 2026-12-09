@@ -51,6 +51,7 @@ type UserInfo = {
   id: string;
   email: string;
   metadata: Record<string, unknown>;
+  identities: { provider: string }[];
 };
 
 function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
@@ -138,6 +139,9 @@ export default function AccountSettingsPanel({
   // Privacidad del perfil (aplicada especialmente en muzicmania).
   const [visibility, setVisibility] = useState<'public' | 'friends' | 'private'>('public');
   const [visibilityMsg, setVisibilityMsg] = useState<string | null>(null);
+  // Vínculos (Google/Microsoft) de la cuenta global CISZU ID.
+  const [linkMsg, setLinkMsg] = useState<string | null>(null);
+  const [linkBusy, setLinkBusy] = useState<string | null>(null);
 
   const api = useCallback(
     async (path: string, init?: RequestInit) => {
@@ -173,7 +177,15 @@ export default function AccountSettingsPanel({
         if (cancelled) return;
         if (data.user) {
           const metadata = (data.user.user_metadata ?? {}) as Record<string, unknown>;
-          setUser({ id: data.user.id, email: data.user.email ?? '', metadata });
+          const rawUser = data.user as { identities?: Array<{ provider?: string }> };
+          setUser({
+            id: data.user.id,
+            email: data.user.email ?? '',
+            metadata,
+            identities: (rawUser.identities ?? [])
+              .map((identity) => ({ provider: String(identity.provider ?? '') }))
+              .filter((identity) => identity.provider.length > 0),
+          });
           setDisplayName(typeof metadata.display_name === 'string' ? metadata.display_name : '');
           setPhone(typeof metadata.phone === 'string' ? metadata.phone : '');
           setSavedPhone(typeof metadata.phone === 'string' ? metadata.phone : '');
@@ -399,7 +411,35 @@ export default function AccountSettingsPanel({
     setMsg(value ? 'Sesión recordada en este dispositivo.' : 'La sesión ya no se recordará en este dispositivo.');
   };
 
-  /** Verifica un código step-up (generado en la devcon) y activa 45 min de elevación. */
+  /** Vincula un proveedor (Google/Microsoft) a la cuenta actual vía OAuth de Supabase. */
+  const linkProvider = async (provider: 'google' | 'azure') => {
+    setLinkBusy(provider);
+    setLinkMsg(null);
+    try {
+      const auth = supabase.auth as unknown as {
+        signInWithOAuth?(input: {
+          provider: string;
+          options?: { redirectTo?: string; skipBrowserRedirect?: boolean };
+        }): Promise<{ error: { message: string } | null }>;
+      };
+      if (!auth.signInWithOAuth) throw new Error('Este proyecto no tiene OAuth configurado.');
+      const { error } = await auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: typeof window !== 'undefined' ? window.location.href.split('#')[0] : undefined,
+          skipBrowserRedirect: false,
+        },
+      });
+      if (error) throw error;
+      setLinkMsg('Redirigiendo al proveedor para vincular la cuenta…');
+    } catch (error) {
+      setLinkMsg(error instanceof Error ? error.message : 'No se pudo iniciar la vinculación.');
+    } finally {
+      setLinkBusy(null);
+    }
+  };
+
+  /** Verifica un código step-up (generado en la devcon) y activa la elevación temporal (duración configurada en consola). */
   const verifyStepUp = async () => {
     setElevMsg(null);
     const code = elevCode.trim();
@@ -719,6 +759,52 @@ export default function AccountSettingsPanel({
           <p>Correo: <span className="font-bold text-ink">{user.email}</span></p>
           <p>Web: <span className="font-bold text-ink">{siteName} ({site})</span></p>
         </div>
+      </Section>
+
+      <Section
+        title="Vínculos"
+        description="Tu CISZU ID (correo principal) y los proveedores vinculados. Vincular Google o Microsoft no desvincula tu cuenta: el correo principal sigue mandando."
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3">
+          <div className="min-w-0">
+            <p className="truncate text-xs font-bold text-ink">{user.email || '—'}</p>
+            <p className="text-[10px] uppercase tracking-widest text-muted">Correo principal (CISZU ID)</p>
+          </div>
+          <span className="rounded-full border border-emerald-400/40 bg-emerald-400/10 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-emerald-300">
+            Principal
+          </span>
+        </div>
+        {(
+          [
+            { provider: 'google', label: 'Google' },
+            { provider: 'azure', label: 'Microsoft' },
+          ] as const
+        ).map(({ provider, label }) => {
+          const linked = user.identities.some((identity) => identity.provider === provider);
+          return (
+            <div key={provider} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3">
+              <div>
+                <p className="text-xs font-bold text-ink">{label}</p>
+                <p className="text-[10px] uppercase tracking-widest text-muted">{linked ? 'Vinculado' : 'No vinculado'}</p>
+              </div>
+              {linked ? (
+                <span className="rounded-full border border-emerald-400/40 bg-emerald-400/10 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-emerald-300">
+                  Vinculado
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  disabled={linkBusy === provider}
+                  onClick={() => void linkProvider(provider)}
+                  className={btnGhost}
+                >
+                  {linkBusy === provider ? 'Vinculando…' : 'Vincular'}
+                </button>
+              )}
+            </div>
+          );
+        })}
+        {linkMsg && <p className="text-[11px] font-bold text-muted">{linkMsg}</p>}
       </Section>
 
       <Section title="Novedades" description="Cambios y novedades del ecosistema.">

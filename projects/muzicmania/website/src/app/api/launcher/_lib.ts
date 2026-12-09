@@ -110,6 +110,8 @@ export async function validateStaffElevation(input: {
 export function buildLauncherPayload(userId: string, profile: LauncherProfile | null, secret: string) {
   const expiresAt = Date.now() + 30 * 24 * 60 * 60 * 1000;
   const launcherToken = signLauncherToken(userId, expiresAt, secret);
+  const role = (profile?.role || '').toLowerCase();
+  const vip = role === 'vip' || STAFF_ROLES.has(role);
 
   return {
     session: {
@@ -118,6 +120,7 @@ export function buildLauncherPayload(userId: string, profile: LauncherProfile | 
       username: profile?.username || '',
       display_name: profile?.display_name || profile?.username || '',
       avatar_url: profile?.avatar_url || '',
+      vip,
       launcher_token: launcherToken,
       role: profile?.role || '',
       remember: true,

@@ -44,6 +44,7 @@ export default function StaffDock() {
   const [open, setOpen] = useState(false);
   const [role, setRole] = useState('staff');
   const [target, setTarget] = useState('');
+  const [category, setCategory] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
@@ -142,6 +143,39 @@ export default function StaffDock() {
     }
   };
 
+  const revokeByCategory = async () => {
+    if (!category || busy) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const accessToken = readAccessToken();
+      const elevationToken = window.sessionStorage.getItem(elevationKey);
+      if (!accessToken || !elevationToken) throw new Error('La elevación staff caducó. Vuelve a iniciar sesión.');
+      const response = await fetch('/api/moderation/action', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+          'x-staff-elevation': elevationToken,
+        },
+        body: JSON.stringify({ action: 'revoke_sessions', targetId: 'categoria', category }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        success?: boolean;
+        revoked?: number;
+        affected?: number;
+        error?: string;
+      };
+      if (!response.ok || !data.success) throw new Error(data.error || 'No se pudieron cerrar las sesiones.');
+      setMessage(`Sesiones de ${data.affected ?? 0} usuario(s) cerradas (${data.revoked ?? 0} revocadas).`);
+      setCategory('');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Error al cerrar sesiones.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const leaveStaff = () => {
     window.sessionStorage.removeItem(elevationKey);
     window.sessionStorage.removeItem(`${elevationKey}:expires`);
@@ -195,6 +229,31 @@ export default function StaffDock() {
             {busy ? 'Cerrando…' : 'Cerrar sesiones del usuario'}
           </button>
           {message && <p className="mt-2 text-[10px] font-bold text-emerald-200">{message}</p>}
+
+          <div className="mt-3 rounded-xl border border-white/10 bg-black/30 p-3">
+            <p className="text-[9px] font-black uppercase tracking-widest text-emerald-300/80">Cierre por categoría (admin+)</p>
+            <div className="mt-2 flex gap-2">
+              <select
+                value={category}
+                onChange={(event) => setCategory(event.target.value)}
+                className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/50 px-2 py-1.5 text-[10px] text-white outline-none focus:border-emerald-400/60"
+              >
+                <option value="">Categoría…</option>
+                <option value="mods">Mods</option>
+                <option value="admins">Admins</option>
+                <option value="staff">Todo el staff</option>
+                <option value="bots">Bots</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => void revokeByCategory()}
+                disabled={busy || !category}
+                className="shrink-0 rounded-lg border border-red-400/40 bg-red-400/10 px-2 py-1.5 text-[9px] font-black uppercase tracking-widest text-red-200 disabled:opacity-50"
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
 
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button type="button" onClick={() => window.location.reload()} className="rounded-xl border border-white/10 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-white">

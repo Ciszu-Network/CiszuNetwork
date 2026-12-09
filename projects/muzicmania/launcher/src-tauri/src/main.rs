@@ -107,6 +107,8 @@ struct LauncherSession {
     launcher_token: String,
     #[serde(default)]
     role: String,
+    #[serde(default)]
+    vip: bool,
     #[serde(default = "default_true")]
     remember: bool,
 }
@@ -752,18 +754,52 @@ fn cancel_close() {
     CLOSE_TIMEOUT_ACTIVE.store(false, Ordering::SeqCst);
 }
 
+fn url_encode(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for byte in input.as_bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(*byte as char)
+            }
+            _ => out.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    out
+}
+
 #[tauri::command]
-fn launcher_ready(app: tauri::AppHandle) {
+fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) {
     if POLICY_BLOCKED.load(Ordering::SeqCst) {
         let _ = app.emit("launcher-blocked", ());
         return;
     }
     let mut play_url = "https://muzicmania.vercel.app/play".to_string();
+    let mut params: Vec<String> = Vec::new();
     if let Some(session) = app.state::<LauncherState>().0.lock().unwrap().clone() {
         if session.guest && guest_name_valid(&session.display_name) {
-            play_url.push_str("?guest=");
-            play_url.push_str(&session.display_name);
+            params.push(format!("guest={}", url_encode(&session.display_name)));
+        } else if !session.guest {
+            // Identidad real de la sesión online: el juego la muestra en la
+            // tarjeta del jugador aunque el webview no tenga sesión web propia.
+            if !session.display_name.is_empty() {
+                params.push(format!("name={}", url_encode(&session.display_name)));
+            }
+            if !session.username.is_empty() {
+                params.push(format!("user={}", url_encode(&session.username)));
+            }
+            if !session.avatar_url.is_empty() {
+                params.push(format!("avatar={}", url_encode(&session.avatar_url)));
+            }
+            // VIP solo llega del servidor (rol vip o staff) y solo en modo
+            // online: nunca en invitado local/offline.
+            if session.vip && vip_enabled.unwrap_or(true) {
+                params.push("vip=1".to_string());
+            }
         }
+    }
+    if !params.is_empty() {
+        play_url.push('?');
+        play_url.push_str(&params.join("&"));
     }
     let main = WebviewWindowBuilder::new(
         &app,

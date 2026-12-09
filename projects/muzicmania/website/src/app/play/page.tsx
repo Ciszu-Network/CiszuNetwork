@@ -36,6 +36,8 @@ import { TAG_CONFIG as CHANGELOG_TAGS, I as CHANGELOG_I } from '@/config/changel
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useT } from '@/hooks/useT';
 import { getGuestId, getGuestName } from '@/lib/guest';
+import { isTauri } from '@/lib/isTauri';
+import { setLauncherVip } from '@/lib/launcherVip';
 import { fetchEconomy } from '@/lib/economy/client';
 import { updatePreferences, isLangAvailable, reloadAfterPrefChange } from '@/lib/preferences';
 import { useToast, useActivityGuard, useDebugMode, LANGUAGE_OPTIONS } from '@ciszu/ui';
@@ -390,6 +392,9 @@ function PlayPageContent() {
   const [newPlaylistName, setNewPlaylistName] = useState('');
   const [guestName, setGuestName] = useState<string>('');
   const [guestId, setGuestId] = useState<string>('');
+  const [launcherVip, setLauncherVipState] = useState(false);
+  const [launcherAvatar, setLauncherAvatar] = useState('');
+  const [launcherSession, setLauncherSession] = useState(false);
   const { user } = useAppStore();
   const { toast } = useToast();
 
@@ -697,8 +702,26 @@ function PlayPageContent() {
       setGuestId(user.id);
       return;
     }
-    setGuestName(getGuestName());
-    setGuestId(getGuestId());
+    const params = new URLSearchParams(window.location.search);
+    const launcherName = params.get('name');
+    const launcherUser = params.get('user');
+    if (launcherName) {
+      // Sesión online del launcher: identidad real aunque el webview no
+      // tenga una sesión web propia.
+      setGuestName(launcherName);
+      setGuestId(launcherUser ? `@${launcherUser}` : `@${launcherName.toLowerCase()}`);
+      setLauncherAvatar(params.get('avatar') || '');
+      setLauncherSession(true);
+    } else {
+      setGuestName(getGuestName());
+      setGuestId(getGuestId());
+      setLauncherSession(false);
+    }
+    // VIP solo se acepta dentro del launcher (isTauri) y nunca en modo
+    // invitado/offline: la URL solo la firma el launcher para staff/VIP.
+    const vip = isTauri() && params.get('vip') === '1';
+    setLauncherVipState(vip);
+    setLauncherVip(vip);
   }, [user]);
 
   // Sincronizar display settings con el engine y persistir
@@ -2387,19 +2410,33 @@ function PlayPageContent() {
                             )}
                           </div>
                           <div className="min-w-0">
-                            <div className="text-[10px] font-black text-white truncate flex items-center gap-1.5">{user.display_name || user.username} <div className="w-3 h-3 text-blue-400">{I.verified}</div></div>
+                            <div className="text-[10px] font-black text-white truncate flex items-center gap-1.5">{user.display_name || user.username} <div className="w-3 h-3 text-blue-400">{I.verified}</div>
+                              {(user.role === 'vip' || launcherVip) && (
+                                <span className="shrink-0 rounded-md border border-amber-300/50 bg-amber-300/10 px-1.5 py-0.5 text-[7px] font-black tracking-widest text-amber-300">VIP</span>
+                              )}
+                            </div>
                             <div className="text-[7px] text-gray-500 font-bold truncate">@{user.username}</div>
                           </div>
                         </div>
                       ) : (
                         <div className="flex items-center gap-3 bg-gradient-to-r from-white/[0.08] to-white/[0.03] rounded-2xl px-5 py-2.5 border border-white/[0.08] hover:border-neon-cyan/30 transition-all group/account">
-                          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-neon-cyan/20 to-neon-purple/20 border border-neon-cyan/30 flex items-center justify-center font-black text-lg shadow-lg shadow-neon-cyan/10 group-hover/account:scale-110 transition-transform">
-                            <span className="text-transparent bg-clip-text bg-gradient-to-br from-neon-cyan to-neon-purple">?</span>
+                          <div className="w-10 h-10 overflow-hidden rounded-full bg-gradient-to-br from-neon-cyan/20 to-neon-purple/20 border border-neon-cyan/30 flex items-center justify-center font-black text-lg shadow-lg shadow-neon-cyan/10 group-hover/account:scale-110 transition-transform">
+                            {launcherAvatar ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={launcherAvatar} alt={guestName} className="h-full w-full object-cover" />
+                            ) : (
+                              <span className="text-transparent bg-clip-text bg-gradient-to-br from-neon-cyan to-neon-purple">{guestName.charAt(0).toUpperCase() || '?'}</span>
+                            )}
                           </div>
                           <div className="min-w-0">
-                            <div className="text-[10px] font-black text-white truncate flex items-center gap-1.5">{guestName}</div>
+                            <div className="text-[10px] font-black text-white truncate flex items-center gap-1.5">{guestName}
+                              {launcherVip && (
+                                <span className="shrink-0 rounded-md border border-amber-300/50 bg-amber-300/10 px-1.5 py-0.5 text-[7px] font-black tracking-widest text-amber-300">VIP</span>
+                              )}
+                            </div>
                             <div className="text-[7px] text-gray-500 font-bold truncate">{guestId || ('@' + guestName.toLowerCase())}</div>
                           </div>
+                          {!launcherSession && (
                           <div className="flex gap-1.5">
                             <Link href="/login" className="px-3 py-1.5 bg-gradient-to-r from-neon-cyan/30 to-neon-blue/30 border border-neon-cyan/40 rounded-xl text-[7px] font-black uppercase tracking-widest text-neon-cyan hover:from-neon-cyan/50 hover:to-neon-blue/50 transition-all shadow-lg shadow-neon-cyan/5 shrink-0">
                               {t.pages.play.loginBtn}
@@ -2408,6 +2445,7 @@ function PlayPageContent() {
                               REGISTRARSE
                             </Link>
                           </div>
+                          )}
                         </div>
                       )}
                     </div>

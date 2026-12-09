@@ -26,6 +26,24 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'launcher-v2.6.10-beta',
+    version: 'LAUNCHER V2.6.10 BETA',
+    code: 'L-2610-BETA',
+    title: 'VIP automático y sesión real en el juego',
+    description: 'El launcher activa el VIP de las cuentas staff/VIP al iniciar sesión online y pasa tu identidad real al juego; se puede desactivar desde el hub y nunca funciona en modo invitado u offline.',
+    date: '2026-12-09',
+    author: 'CiszukoAntony',
+    types: ['add', 'fix', 'sec', 'ux'],
+    likes: 0,
+    details: [
+      { text: 'El payload de sesión incluye VIP calculado en el servidor (rol vip o staff).', type: 'add' },
+      { text: 'El juego recibe nombre, usuario y avatar de la sesión online del launcher en la tarjeta del jugador.', type: 'fix' },
+      { text: 'Insignia VIP junto al jugador y publicidad premium desactivada dentro del juego.', type: 'add' },
+      { text: 'Interruptor “VIP activo · automático” en la cuenta del hub para que el staff pueda desactivarlo.', type: 'ux' },
+      { text: 'El parámetro VIP solo se honra dentro del webview del launcher; nunca en invitado local ni offline.', type: 'sec' },
+    ],
+  },
+  {
     id: 'launcher-v2.6.3-beta',
     version: 'LAUNCHER V2.6.3 BETA',
     code: 'L-263-BETA',

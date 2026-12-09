@@ -6,8 +6,27 @@ import { adminClient, authenticate, signStaffElevation } from '../../auth/2fa/_l
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** Duración de la sesión de elevación (step-up). */
-const SESSION_MINUTES = 45;
+/** Duración por defecto de la sesión de elevación (step-up). */
+const DEFAULT_SESSION_MINUTES = 45;
+/** Rango permitido: 5 min – 8 h (la consola la configura en internal.staff_settings). */
+const MIN_SESSION_MINUTES = 5;
+const MAX_SESSION_MINUTES = 480;
+
+async function sessionMinutes(admin: ReturnType<typeof adminClient>): Promise<number> {
+  try {
+    const { data } = await admin
+      .schema('internal')
+      .from('staff_settings')
+      .select('value')
+      .eq('key', 'elevation_minutes')
+      .maybeSingle();
+    const parsed = Number((data as { value?: string } | null)?.value);
+    if (!Number.isFinite(parsed)) return DEFAULT_SESSION_MINUTES;
+    return Math.min(MAX_SESSION_MINUTES, Math.max(MIN_SESSION_MINUTES, Math.round(parsed)));
+  } catch {
+    return DEFAULT_SESSION_MINUTES;
+  }
+}
 
 /**
  * Step-up de staff: valida un código de un solo uso (generado en la devcon,
@@ -60,7 +79,7 @@ export async function POST(request: Request) {
       .update({ used_at: new Date(now).toISOString() })
       .eq('id', match.id);
 
-    const expMs = now + SESSION_MINUTES * 60 * 1000;
+    const expMs = now + (await sessionMinutes(admin)) * 60 * 1000;
     const token = signStaffElevation(user.userId, expMs);
     if (!token) {
       return NextResponse.json(

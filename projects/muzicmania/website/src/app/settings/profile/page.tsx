@@ -14,6 +14,7 @@ import { usePageTitle } from '@/lib/usePageTitle';
 import { useT } from '@/hooks/useT';
 import { COUNTRIES } from '@/utils/countries';
 import { isTrustedImageUrl } from '@/lib/trustedImageHosts';
+import SettingsHeader from '@/components/layout/SettingsHeader';
 
 const LANGUAGES = [
   { code: 'es', label: 'Español' }, { code: 'en', label: 'English' },
@@ -81,8 +82,8 @@ export default function ProfileSettingsPage() {
   if (!isHydrated || !user || !profileData) return null;
 
   const tabs: { id: string; label: string; icon: React.ReactNode; color?: string }[] = [
-    { id: 'account', label: 'Perfil y apariencia', icon: <Icon name="user" size={16} /> },
-    { id: 'privacy', label: 'Privacidad', icon: <Icon name="lock" size={16} /> },
+    { id: 'account', label: t.pages.profileSettings.tabAccount, icon: <Icon name="user" size={16} /> },
+    { id: 'privacy', label: t.pages.profileSettings.tabPrivacy, icon: <Icon name="lock" size={16} /> },
   ];
 
   const saveProfile = async (patch: Record<string, unknown>, message: string) => {
@@ -109,22 +110,22 @@ export default function ProfileSettingsPage() {
 
   const uploadBanner = async (file: File) => {
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      toast('Formato no permitido. Usa JPG, PNG o WebP.', 'error');
+      toast(t.pages.profileSettings.toastBadFormat, 'error');
       return;
     }
     if (file.size > 8 * 1024 * 1024) {
-      toast('El banner supera el límite de 8 MB.', 'error');
+      toast(t.pages.profileSettings.toastBannerTooBig, 'error');
       return;
     }
     setBannerBusy(true);
     try {
       const bitmap = await createImageBitmap(file);
       if (bitmap.width < 1200 || bitmap.height < 400) {
-        throw new Error('El banner debe medir al menos 1200×400 px.');
+        throw new Error(t.pages.profileSettings.toastBannerSmall);
       }
       const { data: session } = await supabase.auth.getSession();
       const token = session.session?.access_token;
-      if (!token) throw new Error('Sesión no disponible.');
+      if (!token) throw new Error(t.pages.profileSettings.toastNoSession);
       const form = new FormData();
       form.append('file', file);
       const response = await fetch('/api/profile/banner', {
@@ -133,12 +134,12 @@ export default function ProfileSettingsPage() {
         body: form,
       });
       const data = (await response.json().catch(() => ({}))) as { banner_url?: string; error?: string };
-      if (!response.ok || !data.banner_url) throw new Error(data.error || 'No se pudo subir el banner.');
+      if (!response.ok || !data.banner_url) throw new Error(data.error || t.pages.profileSettings.toastBannerFailed);
       setBannerUrl(data.banner_url);
       setProfileData((current: any) => ({ ...current, banner_url: data.banner_url }));
-      toast('Banner actualizado.', 'success');
+      toast(t.pages.profileSettings.toastBannerSaved, 'success');
     } catch (cause) {
-      toast(cause instanceof Error ? cause.message : 'No se pudo subir el banner.', 'error');
+      toast(cause instanceof Error ? cause.message : t.pages.profileSettings.toastBannerFailed, 'error');
     } finally {
       setBannerBusy(false);
     }
@@ -146,7 +147,7 @@ export default function ProfileSettingsPage() {
 
   const handleLogout = async () => {    await supabase.auth.signOut();
     setUser(null);
-    toast('[SISTEMA]: Sesión finalizada', 'success');
+    toast(t.pages.profileSettings.toastSessionEnded, 'success');
     router.push('/');
   };
 
@@ -198,7 +199,7 @@ export default function ProfileSettingsPage() {
                 </div>
                 <div className="flex gap-4">
                   <input type="text" defaultValue={`@${user.username}`} disabled className="w-full bg-black/80 border border-white/10 rounded-xl px-5 py-3 text-white font-header font-bold opacity-50" />
-                  <button disabled className="px-6 py-3 bg-neon-blue/20 text-neon-blue font-bold text-xs uppercase rounded-xl border border-neon-blue/30 opacity-50 cursor-not-allowed">Cambiar</button>
+                  <button disabled className="px-6 py-3 bg-neon-blue/20 text-neon-blue font-bold text-xs uppercase rounded-xl border border-neon-blue/30 opacity-50 cursor-not-allowed">{t.pages.profileSettings.changeUsernameBtn}</button>
                 </div>
               </div>
 
@@ -220,39 +221,39 @@ export default function ProfileSettingsPage() {
                     onClick={async () => {
                       setIsSavingBio(true);
                       try {
-                        await saveProfile({ bio }, 'Biografía actualizada.');
+                        await saveProfile({ bio }, t.pages.profileSettings.toastBioSaved);
                       } finally {
                         setIsSavingBio(false);
                       }
                     }}
                     className="px-6 py-2 bg-neon-blue/20 text-neon-blue font-bold text-xs uppercase rounded-lg border border-neon-blue/30 hover:bg-neon-blue hover:text-black transition-all disabled:opacity-50 flex items-center gap-2"
                   >
-                    <Icon name="check" size={16} /> {isSavingBio ? 'Guardando…' : 'Guardar biografía'}
+                    <Icon name="check" size={16} /> {isSavingBio ? t.pages.profileSettings.saving : t.pages.profileSettings.saveBioBtn}
                   </button>
                 </div>
               </div>
 
               <div className="bg-white/5 p-6 rounded-2xl border border-white/10 space-y-4">
-                <label className="text-[10px] font-black uppercase tracking-[0.2em] text-white">Perfil público</label>
+                <label className="text-[10px] font-black uppercase tracking-[0.2em] text-white">{t.pages.profileSettings.publicProfile}</label>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="text-[9px] font-black uppercase tracking-widest text-gray-500">
-                    Nombre visible
+                    {t.pages.profileSettings.visibleName}
                     <input value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={40} className="mt-1 w-full bg-black/80 border border-white/10 rounded-xl px-4 py-3 text-white font-bold" />
                   </label>
                   <label className="text-[9px] font-black uppercase tracking-widest text-gray-500">
-                    País
+                    {t.pages.profileSettings.country}
                     <select value={country} onChange={(event) => setCountry(event.target.value)} className="mt-1 w-full bg-black/80 border border-white/10 rounded-xl px-4 py-3 text-white font-bold">
-                      <option value="">Sin país</option>
+                      <option value="">{t.pages.profileSettings.noCountry}</option>
                       {COUNTRIES.map((entry) => <option key={entry.code} value={entry.code.toUpperCase()}>{flagFor(entry.code)} {entry.name}</option>)}
                     </select>
                   </label>
                 </div>
                 <div className="block text-[9px] font-black uppercase tracking-widest text-gray-500">
-                  Banner
+                  {t.pages.profileSettings.banner}
                   <div className="mt-1 flex flex-col gap-2 sm:flex-row">
                     <input value={bannerUrl} onChange={(event) => setBannerUrl(event.target.value)} maxLength={500} placeholder="https://..." className="flex-1 bg-black/80 border border-white/10 rounded-xl px-4 py-3 text-white font-bold" />
                     <label className="inline-flex cursor-pointer items-center justify-center rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-[9px] font-black uppercase tracking-widest text-white/70 hover:border-neon-cyan/50 hover:text-white">
-                      {bannerBusy ? 'Subiendo…' : 'Subir imagen'}
+                      {bannerBusy ? t.pages.profileSettings.bannerUploading : t.pages.profileSettings.bannerUpload}
                       <input
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
@@ -266,7 +267,7 @@ export default function ProfileSettingsPage() {
                     </label>
                   </div>
                   <p className="mt-1 text-[9px] font-bold normal-case tracking-normal text-gray-500">
-                    Mínimo 1200×400 px, máximo 8 MB. Si usas URL, debe ser HTTPS de un host confiable (Imgur, GitHub, YouTube, Supabase, Discord, X, Unsplash…).
+                    {t.pages.profileSettings.bannerHint}
                   </p>
                   {bannerUrl && (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -274,16 +275,16 @@ export default function ProfileSettingsPage() {
                   )}
                 </div>
                 <div>
-                  <p className="text-[9px] font-black uppercase tracking-widest text-gray-500">Label skin</p>
+                  <p className="text-[9px] font-black uppercase tracking-widest text-gray-500">{t.pages.profileSettings.labelSkin}</p>
                   <div className="mt-1 flex flex-wrap items-center gap-2">
                     <select
                       value={labelSkin.startsWith('#') ? 'custom' : labelSkin}
                       onChange={(event) => setLabelSkin(event.target.value === 'custom' ? '#22d3ee' : event.target.value)}
                       className="rounded-xl border border-white/10 bg-black/80 px-4 py-3 text-white font-bold outline-none focus:border-neon-cyan/50"
                     >
-                      <option value="">Desactivado</option>
-                      <option value="rainbow">Rainbow (owner)</option>
-                      <option value="custom">Color personalizado (VIP)</option>
+                      <option value="">{t.pages.profileSettings.skinOff}</option>
+                      <option value="rainbow">{t.pages.profileSettings.skinRainbow}</option>
+                      <option value="custom">{t.pages.profileSettings.skinCustom}</option>
                     </select>
                     {labelSkin.startsWith('#') && (
                       <input
@@ -295,11 +296,11 @@ export default function ProfileSettingsPage() {
                     )}
                   </div>
                   <p className="mt-1 text-[9px] font-bold normal-case tracking-normal text-gray-500">
-                    Cambia el color de tu nombre en el perfil y en la tarjeta del header.
+                    {t.pages.profileSettings.skinHint}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[9px] font-black uppercase tracking-widest text-gray-500">Idiomas</p>
+                  <p className="text-[9px] font-black uppercase tracking-widest text-gray-500">{t.pages.profileSettings.languages}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {LANGUAGES.map((entry) => {
                       const active = languages.includes(entry.code);
@@ -310,11 +311,11 @@ export default function ProfileSettingsPage() {
                 <div className="flex justify-end">
                   <button type="button" disabled={isSavingProfile || displayName.trim().length === 0} onClick={() => {
                     if (bannerUrl && !isTrustedImageUrl(bannerUrl)) {
-                      toast('El banner debe ser una URL HTTPS de un host confiable.', 'error');
+                      toast(t.pages.profileSettings.toastTrustedHost, 'error');
                       return;
                     }
-                    void saveProfile({ display_name: displayName.trim(), banner_url: bannerUrl || null, country: country || null, languages, label_skin: labelSkin || null }, 'Perfil público actualizado.').catch(() => undefined);
-                  }} className="px-6 py-2 bg-neon-cyan/20 text-neon-cyan font-bold text-xs uppercase rounded-lg border border-neon-cyan/30 hover:bg-neon-cyan hover:text-black transition-all disabled:opacity-50">{isSavingProfile ? 'Guardando...' : 'Guardar perfil'}</button>
+                    void saveProfile({ display_name: displayName.trim(), banner_url: bannerUrl || null, country: country || null, languages, label_skin: labelSkin || null }, t.pages.profileSettings.toastProfileSaved).catch(() => undefined);
+                  }} className="px-6 py-2 bg-neon-cyan/20 text-neon-cyan font-bold text-xs uppercase rounded-lg border border-neon-cyan/30 hover:bg-neon-cyan hover:text-black transition-all disabled:opacity-50">{isSavingProfile ? t.pages.profileSettings.saving : t.pages.profileSettings.saveProfileBtn}</button>
                 </div>
               </div>
 
@@ -340,7 +341,7 @@ export default function ProfileSettingsPage() {
               onUploadSuccess={(url) => {
                 setProfileData({ ...profileData, avatar_url: url });
                 setUser({ ...user, avatar_url: url });
-                toast('[SISTEMA]: Avatar actualizado correctamente.', 'success');
+                toast(t.pages.profileSettings.toastAvatarUpdated, 'success');
               }}
             />
           </div>
@@ -350,7 +351,7 @@ export default function ProfileSettingsPage() {
         return (
           <div className="space-y-10 relative z-10">
             <div>
-              <h2 className="text-2xl font-header font-black text-neon-cyan italic tracking-tighter">SEGURIDAD</h2>
+              <h2 className="text-2xl font-header font-black text-neon-cyan italic tracking-tighter">{t.pages.profileSettings.securityTitle}</h2>
               <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest mt-1">{t.pages.profileSettings.secureDesc}</p>
             </div>
 
@@ -373,7 +374,7 @@ export default function ProfileSettingsPage() {
                   <h3 className="font-header font-black uppercase text-sm text-white mb-1">{t.pages.profileSettings.twoFactor}</h3>
                   <p className="text-[10px] text-gray-500 font-bold">{t.pages.profileSettings.twoFactorDesc}</p>
                 </div>
-                <button className="px-6 py-3 bg-white/10 text-white font-bold text-xs uppercase rounded-xl border border-white/20 hover:bg-white/20 transition-all">Activar</button>
+                <button className="px-6 py-3 bg-white/10 text-white font-bold text-xs uppercase rounded-xl border border-white/20 hover:bg-white/20 transition-all">{t.pages.profileSettings.activate}</button>
               </div>
 
               <div className="bg-white/5 p-6 rounded-2xl border border-white/10 space-y-4">
@@ -382,7 +383,7 @@ export default function ProfileSettingsPage() {
                   <button 
                     onClick={async () => {
                       await supabase.auth.signOut({ scope: 'others' });
-                      toast('[SISTEMA]: Sesiones en otros dispositivos cerradas.', 'success');
+                      toast(t.pages.profileSettings.toastSessionsClosed, 'success');
                     }}
                     className="text-[10px] font-black uppercase tracking-widest text-red-400 hover:text-red-300 hover:underline transition-all"
                   >
@@ -415,10 +416,10 @@ export default function ProfileSettingsPage() {
                     </div>
                   </div>
                   <button 
-                    onClick={() => toast('[SISTEMA]: Utiliza "{t.pages.profileSettings.closeOtherSessions}" para forzar la desconexión.')}
+                    onClick={() => toast(`[SISTEMA]: ${t.pages.profileSettings.toastUseCloseAll}`)}
                     className="px-4 py-2 bg-red-500/10 text-red-400 font-bold text-[10px] uppercase rounded-lg hover:bg-red-500 hover:text-white transition-all"
                   >
-                    Desconectar
+                    {t.pages.profileSettings.disconnect}
                   </button>
                 </div>
               </div>
@@ -430,7 +431,7 @@ export default function ProfileSettingsPage() {
         return (
           <div className="space-y-10 relative z-10">
             <div>
-              <h2 className="text-2xl font-header font-black text-neon-purple italic tracking-tighter">PRIVACIDAD</h2>
+              <h2 className="text-2xl font-header font-black text-neon-purple italic tracking-tighter">{t.pages.profileSettings.privacyTitle}</h2>
               <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest mt-1">{t.pages.profileSettings.privacyDesc}</p>
             </div>
             <div className="space-y-4">
@@ -442,7 +443,7 @@ export default function ProfileSettingsPage() {
                   </div>
                   <select disabled className="bg-black border border-white/20 rounded-xl px-4 py-2 text-white font-header font-bold text-xs outline-none cursor-not-allowed opacity-50">
                     <option>{t.pages.profileSettings.visibilityPublic}</option>
-                    <option>Privada</option>
+                    <option>{t.pages.profileSettings.visibilityPrivateOpt}</option>
                   </select>
                 </div>
               </div>
@@ -459,7 +460,7 @@ export default function ProfileSettingsPage() {
                       const newPrivacy = e.target.value;
                       setProfileData({ ...profileData, birth_privacy: newPrivacy });
                       await supabase.from('profiles').update({ birth_privacy: newPrivacy }).eq('id', user.id);
-                      toast('[SISTEMA]: Privacidad de edad actualizada.', 'success');
+                      toast(t.pages.profileSettings.toastPrivacyUpdated, 'success');
                     }}
                     className="bg-black border border-white/20 rounded-xl px-4 py-2 text-white font-header font-bold text-xs outline-none hover:border-white/40 focus:border-neon-purple transition-all"
                   >
@@ -477,11 +478,11 @@ export default function ProfileSettingsPage() {
         return (
           <div className="space-y-10 relative z-10">
             <div>
-              <h2 className="text-2xl font-header font-black text-yellow-500 italic tracking-tighter">NOTIFICACIONES</h2>
+              <h2 className="text-2xl font-header font-black text-yellow-500 italic tracking-tighter">{t.pages.profileSettings.notificationsTitle}</h2>
               <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest mt-1">{t.pages.profileSettings.communityDesc}</p>
             </div>
             <div className="space-y-2">
-              {['Noticias y Actualizaciones (Push)', 'Nuevos retos y canciones (Email)', 'Alertas de Seguridad (Ambos)'].map((item, i) => (
+              {[t.pages.profileSettings.notifNews, t.pages.profileSettings.notifChallenges, t.pages.profileSettings.notifSecurity].map((item, i) => (
                 <div key={i} className="flex items-center justify-between bg-white/5 p-4 rounded-xl border border-white/10">
                   <span className="text-sm font-bold text-white uppercase">{item}</span>
                   <input type="checkbox" defaultChecked className="w-5 h-5 accent-yellow-500" />
@@ -542,7 +543,7 @@ export default function ProfileSettingsPage() {
               <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest mt-1">{t.pages.profileSettings.helpSupportDesc}</p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {['Términos de Servicio', 'Política de Privacidad', 'FAQ del Juego', 'Contactar al Soporte', 'Manual de Atajos', 'Reportar un Bug'].map((item, i) => (
+              {[t.pages.profileSettings.helpTerms, t.pages.profileSettings.helpPrivacy, t.pages.profileSettings.helpFaq, t.pages.profileSettings.helpContact, t.pages.profileSettings.helpShortcuts, t.pages.profileSettings.helpBug].map((item, i) => (
                 <button key={i} className="p-6 bg-white/5 border border-white/10 rounded-xl text-left hover:bg-white/10 hover:border-neon-blue/50 transition-all group">
                   <div className="text-white font-header font-black uppercase text-sm group-hover:text-neon-blue">{item}</div>
                   <div className="text-[10px] text-gray-500 mt-2">{t.pages.profileSettings.readArticle}</div>
@@ -569,7 +570,7 @@ export default function ProfileSettingsPage() {
                   </p>
                 </div>
                 <button className="px-6 py-3 bg-red-500/20 text-red-500 border border-red-500/30 rounded-xl font-bold text-xs uppercase hover:bg-red-500 hover:text-white transition-all whitespace-nowrap">
-                  Desactivar
+                  {t.pages.profileSettings.deactivateBtn}
                 </button>
               </div>
 
@@ -599,7 +600,8 @@ export default function ProfileSettingsPage() {
         <div className="absolute top-1/4 right-1/4 w-[800px] h-[800px] bg-neon-purple/5 rounded-full blur-[150px] animate-pulse" />
       </div>
 
-      <div className="max-w-6xl mx-auto px-4 md:px-6 pt-12 pb-32">
+      <div className="max-w-6xl mx-auto px-4 md:px-6 pt-12 pb-32 relative">
+        <SettingsHeader />
         <motion.header 
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -647,7 +649,7 @@ export default function ProfileSettingsPage() {
                 className="mb-2 w-full flex items-center gap-4 px-6 py-4 rounded-2xl font-header font-black uppercase tracking-widest text-xs bg-cyan-500/5 text-cyan-300 hover:bg-cyan-500/15 transition-all border border-cyan-500/20"
               >
                 <Icon name="credit-card" size={16} />
-                Facturación
+                {t.pages.profileSettings.billing}
               </button>
               <button
                 onClick={handleLogout}

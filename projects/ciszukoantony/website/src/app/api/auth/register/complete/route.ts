@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { ensureAccountLinks } from '@ciszunetwork/utils/account-links';
 import { adminClient, authenticate, setTwoFactorEnabled } from '../../2fa/_lib';
 
 export const runtime = 'nodejs';
@@ -27,6 +28,8 @@ export async function POST(request: Request) {
     if (error) throw error;
 
     await setTwoFactorEnabled(user.userId, true);
+    // Cuenta global CISZU ID: vincula esta cuenta al identificador global.
+    await ensureAccountLinks(adminClient(), { site: 'ciszukoantony', userId: user.userId, email: user.email || null });
     return NextResponse.json({ success: true });
   } catch (err) {
     return NextResponse.json(

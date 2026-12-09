@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Icon } from '@ciszu/ui';
+import SettingsHeader from '@/components/layout/SettingsHeader';
 
 const cards = [
   {
@@ -37,6 +38,7 @@ const cards = [
 export default function SettingsHubPage() {
   return (
     <div className="min-h-screen pt-24 pb-20 px-4 relative overflow-hidden">
+      <SettingsHeader />
       <div className="pointer-events-none absolute inset-0 -z-10">
         <div className="absolute left-1/2 top-10 h-72 w-72 -translate-x-1/2 rounded-full bg-neon-blue/10 blur-[120px]" />
       </div>

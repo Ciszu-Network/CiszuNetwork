@@ -162,6 +162,24 @@ export async function POST(req: NextRequest) {
     }).select('*').single();
     if (error) throw new Error(error.message);
     const profile = (await profilesFor(admin, [user.userId])).get(user.userId) ?? null;
+    // Aviso de mensaje directo: la notificación la leen la web y el launcher
+    // (/api/launcher/notifications consume la misma tabla).
+    if (parsed.data.scope === 'dm' && parsed.data.to) {
+      const senderName = ((profile as { display_name?: string | null; username?: string | null } | null)?.display_name ||
+        (profile as { username?: string | null } | null)?.username) || 'Alguien';
+      await admin
+        .schema('muzicmania')
+        .from('notifications')
+        .insert({
+          user_id: parsed.data.to,
+          kind: 'social',
+          title: 'Nuevo mensaje',
+          body: `${senderName} te ha enviado un mensaje.`,
+          href: '/friends',
+          metadata: { sender_id: user.userId },
+        })
+        .catch(() => undefined);
+    }
     return NextResponse.json({ message: { ...data, sender: profile } }, { status: 201 });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'chat_send_error' }, { status: 500 });

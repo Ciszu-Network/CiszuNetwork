@@ -615,6 +615,10 @@ services/telemetry/
 # Nunca se sube al repo publico (ver security/README.md).
 security/
 archives/security/
+# Excepción: la página de settings de seguridad es CÓDIGO de la web
+# (la regla `security/` de la bóveda local la ignoraba por nombre).
+!projects/*/website/src/app/settings/security/
+!projects/*/website/src/app/settings/security/**
 services/supabase/migrations/
 scripts/apply-migration-*.js
 scripts/staff-elevate.js

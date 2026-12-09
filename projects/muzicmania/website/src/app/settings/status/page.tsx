@@ -5,6 +5,8 @@ import Link from 'next/link';
 import MainLayout from '@/components/templates/MainLayout';
 import { supabase } from '@/config/supabase';
 import { useAppStore } from '@/store';
+import { useT } from '@/hooks/useT';
+import SettingsHeader from '@/components/layout/SettingsHeader';
 
 interface Sanction {
   id?: string;
@@ -23,6 +25,7 @@ interface Appeal {
 }
 
 export default function AccountStatusPage() {
+  const t = useT();
   const user = useAppStore((state: { user: { id: string } | null }) => state.user);
   const [profile, setProfile] = useState<{ level?: number; xp?: number; created_at?: string; email_verified?: boolean } | null>(null);
   const [status, setStatus] = useState('active');
@@ -67,55 +70,56 @@ export default function AccountStatusPage() {
 
   return (
     <MainLayout>
-      <div className="mx-auto max-w-3xl space-y-6 px-4 py-16">
+      <div className="mx-auto max-w-3xl space-y-6 px-4 py-16 relative">
+        <SettingsHeader />
         <header>
-          <p className="text-[10px] font-black uppercase tracking-[0.35em] text-neon-blue">Cuenta</p>
-          <h1 className="mt-2 font-header text-3xl font-black uppercase tracking-widest text-ink">Estado de la cuenta</h1>
-          <p className="mt-1 text-sm text-muted">Karma, strikes, sanciones y apelaciones.</p>
+          <p className="text-[10px] font-black uppercase tracking-[0.35em] text-neon-blue">{t.pages.profileSettings.accountEyebrow}</p>
+          <h1 className="mt-2 font-header text-3xl font-black uppercase tracking-widest text-ink">{t.pages.profileSettings.statusTitle}</h1>
+          <p className="mt-1 text-sm text-muted">{t.pages.profileSettings.statusDesc}</p>
         </header>
 
-        {!user && <p className="text-sm text-muted">Inicia sesión para ver el estado de tu cuenta.</p>}
-        {loading && user && <p className="text-sm text-muted">Cargando…</p>}
+        {!user && <p className="text-sm text-muted">{t.pages.profileSettings.loginToSeeStatus}</p>}
+        {loading && user && <p className="text-sm text-muted">{t.pages.profileSettings.loadingText}</p>}
 
         {user && !loading && (
           <>
             <section className="rounded-2xl border border-border bg-card p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <p className="text-[10px] font-black uppercase tracking-widest text-muted">Karma</p>
-                  <p className="mt-1 font-header text-2xl font-black text-ink">Nivel {level} · {xp} XP</p>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-muted">{t.pages.profileSettings.karmaLabel}</p>
+                  <p className="mt-1 font-header text-2xl font-black text-ink">{t.pages.profileSettings.levelWord} {level} · {xp} XP</p>
                 </div>
                 <span className={`rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-widest ${
                   status === 'active' ? 'border-emerald-400/40 bg-emerald-400/10 text-emerald-300' : 'border-amber-400/40 bg-amber-400/10 text-amber-300'
                 }`}>
-                  {status === 'active' ? 'Cuenta activa' : status}
+                  {status === 'active' ? t.pages.profileSettings.accountActive : status}
                 </span>
               </div>
               <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/10">
                 <div className="h-full rounded-full bg-gradient-to-r from-neon-blue to-neon-pink" style={{ width: `${progress}%` }} />
               </div>
               <p className="mt-2 text-[10px] font-bold uppercase tracking-widest text-muted">
-                {strikes} strike(s) · {active.length} sanción(es) activa(s)
+                {strikes} {t.pages.profileSettings.strikesLabel} · {active.length} {t.pages.profileSettings.activeSanctionsLabel}
               </p>
             </section>
 
             <section className="rounded-2xl border border-border bg-card p-6">
               <div className="flex items-center justify-between gap-3">
-                <h2 className="font-header text-sm font-black uppercase tracking-widest text-ink">Sanciones</h2>
+                <h2 className="font-header text-sm font-black uppercase tracking-widest text-ink">{t.pages.profileSettings.sanctionsTitle}</h2>
                 <Link href="/appeal" className="rounded-xl border border-neon-blue/40 bg-neon-blue/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-neon-blue">
-                  Apelar sanción actual
+                  {t.pages.profileSettings.appealCurrent}
                 </Link>
               </div>
               {sanctions.length === 0 ? (
-                <p className="mt-3 text-xs text-muted">Sin sanciones registradas.</p>
+                <p className="mt-3 text-xs text-muted">{t.pages.profileSettings.noSanctions}</p>
               ) : (
                 <ul className="mt-3 space-y-2">
                   {sanctions.map((sanction, index) => (
                     <li key={sanction.id ?? index} className="rounded-xl border border-border p-3">
-                      <p className="text-xs font-bold text-ink">{sanction.type || 'sanción'} · {sanction.reason || 'Sin motivo indicado'}</p>
+                      <p className="text-xs font-bold text-ink">{sanction.type || t.pages.profileSettings.sanctionWord} · {sanction.reason || t.pages.profileSettings.noReason}</p>
                       <p className="mt-1 text-[10px] uppercase tracking-widest text-muted">
                         {sanction.created_at ? new Date(sanction.created_at).toLocaleString() : '—'}
-                        {sanction.expires_at ? ` · expira ${new Date(sanction.expires_at).toLocaleString()}` : ' · sin caducidad'}
+                        {sanction.expires_at ? `${t.pages.profileSettings.expiresPrefix}${new Date(sanction.expires_at).toLocaleString()}` : t.pages.profileSettings.noExpiry}
                       </p>
                     </li>
                   ))}
@@ -124,14 +128,14 @@ export default function AccountStatusPage() {
             </section>
 
             <section className="rounded-2xl border border-border bg-card p-6">
-              <h2 className="font-header text-sm font-black uppercase tracking-widest text-ink">Apelaciones</h2>
+              <h2 className="font-header text-sm font-black uppercase tracking-widest text-ink">{t.pages.profileSettings.appealsTitle}</h2>
               {appeals.length === 0 ? (
-                <p className="mt-3 text-xs text-muted">No has enviado apelaciones.</p>
+                <p className="mt-3 text-xs text-muted">{t.pages.profileSettings.noAppeals}</p>
               ) : (
                 <ul className="mt-3 space-y-2">
                   {appeals.map((appeal, index) => (
                     <li key={appeal.id ?? index} className="rounded-xl border border-border p-3">
-                      <p className="text-xs font-bold text-ink">{appeal.status || 'pendiente'}</p>
+                      <p className="text-xs font-bold text-ink">{appeal.status || t.pages.profileSettings.appealPending}</p>
                       <p className="mt-1 text-[10px] uppercase tracking-widest text-muted">
                         {appeal.created_at ? new Date(appeal.created_at).toLocaleString() : '—'}
                       </p>

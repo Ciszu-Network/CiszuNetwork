@@ -7,6 +7,7 @@ import { useT } from '@/hooks/useT';
 import { supabase } from '@/config/supabase';
 import { useAppStore } from '@/store';
 import { fetchEconomy } from '@/lib/economy/client';
+import SettingsHeader from '@/components/layout/SettingsHeader';
 
 /**
  * {t.pages.misc.settingsTitle} (CISZU ID) — paridad entre webs.
@@ -39,7 +40,7 @@ export default function SettingsPage() {
     try {
       const { data: session } = await supabase.auth.getSession();
       const token = session.session?.access_token;
-      if (!token) throw new Error('Inicia sesión para solicitar tus datos.');
+      if (!token) throw new Error(t.pages.profileSettings.toastDataNeedLogin);
       const res = await fetch('/api/account/data-request', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
@@ -48,8 +49,8 @@ export default function SettingsPage() {
         const body = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(
           body.error === 'data_request_cooldown'
-            ? 'Ya solicitaste tus datos en las últimas 24 h. Inténtalo más tarde.'
-            : body.error || 'No se pudo generar el archivo.',
+            ? t.pages.profileSettings.toastDataCooldown
+            : body.error || t.pages.profileSettings.toastDataFailed,
         );
       }
       const blob = await res.blob();
@@ -59,22 +60,23 @@ export default function SettingsPage() {
       link.download = `ciszu-muzicmania-data-${new Date().toISOString().slice(0, 10)}.json`;
       link.click();
       URL.revokeObjectURL(url);
-      setDataMsg('Archivo generado y descargado.');
+      setDataMsg(t.pages.profileSettings.toastDataDone);
     } catch (error) {
-      setDataMsg(error instanceof Error ? error.message : 'No se pudo generar el archivo.');
+      setDataMsg(error instanceof Error ? error.message : t.pages.profileSettings.toastDataFailed);
     } finally {
       setDataBusy(false);
     }
   };
   return (
     <div className="min-h-screen pt-24 pb-20 px-4 relative overflow-hidden">
+      <SettingsHeader />
       <div className="max-w-2xl mx-auto space-y-6">
         <nav className="flex flex-wrap gap-2 text-[10px] font-black uppercase tracking-widest">
-          <a href="/settings" className="rounded-full border border-border px-3 py-1.5 text-muted hover:text-ink">Resumen</a>
-          <a href="/settings/profile" className="rounded-full border border-border px-3 py-1.5 text-muted hover:text-ink">Perfil</a>
-          <a href="/settings/security" className="rounded-full border border-border px-3 py-1.5 text-muted hover:text-ink">Seguridad</a>
-          <a href="/settings/status" className="rounded-full border border-border px-3 py-1.5 text-muted hover:text-ink">Estado</a>
-          <span className="rounded-full border border-neon-blue/40 bg-neon-blue/10 px-3 py-1.5 text-neon-blue">Cuenta</span>
+          <a href="/settings" className="rounded-full border border-border px-3 py-1.5 text-muted hover:text-ink">{t.pages.profileSettings.navSummary}</a>
+          <a href="/settings/profile" className="rounded-full border border-border px-3 py-1.5 text-muted hover:text-ink">{t.pages.profileSettings.navProfile}</a>
+          <a href="/settings/security" className="rounded-full border border-border px-3 py-1.5 text-muted hover:text-ink">{t.pages.profileSettings.navSecurity}</a>
+          <a href="/settings/status" className="rounded-full border border-border px-3 py-1.5 text-muted hover:text-ink">{t.pages.profileSettings.navStatus}</a>
+          <span className="rounded-full border border-neon-blue/40 bg-neon-blue/10 px-3 py-1.5 text-neon-blue">{t.pages.profileSettings.navAccount}</span>
         </nav>
         <header>
           <h1 className="font-header text-2xl font-black uppercase tracking-widest text-ink">{t.pages.misc.settingsTitle}</h1>
@@ -85,7 +87,7 @@ export default function SettingsPage() {
         <section className="rounded-2xl border border-yellow-400/30 bg-yellow-400/5 p-5">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-widest text-yellow-300">Puntos MZP</p>
+              <p className="text-[10px] font-black uppercase tracking-widest text-yellow-300">{t.pages.profileSettings.pointsMzp}</p>
               <p className="mt-1 font-header text-3xl font-black text-ink">
                 {points === null ? '—' : showPoints ? points.toLocaleString() : '••••••'}
               </p>
@@ -96,22 +98,22 @@ export default function SettingsPage() {
               className="inline-flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-[9px] font-black uppercase tracking-widest text-muted hover:text-ink"
             >
               <Icon name={showPoints ? 'eye-off' : 'eye'} size={14} />
-              {showPoints ? 'Ocultar' : 'Mostrar'}
+              {showPoints ? t.pages.profileSettings.hideBtn : t.pages.profileSettings.showBtn}
             </button>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
             <Link href="/play" className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-yellow-400 to-amber-500 px-4 py-2.5 font-header text-[10px] font-black uppercase tracking-widest text-black">
-              <Icon name="plus" size={14} /> Comprar más
+              <Icon name="plus" size={14} /> {t.pages.profileSettings.buyMore}
             </Link>
             <a href="#billing" className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 font-header text-[10px] font-black uppercase tracking-widest text-muted hover:text-ink">
-              Ver facturación
+              {t.pages.profileSettings.viewBilling}
             </a>
           </div>
         </section>
         <section className="rounded-2xl border border-border bg-card p-5">
-          <p className="text-[10px] font-black uppercase tracking-widest text-muted">Mis datos</p>
+          <p className="text-[10px] font-black uppercase tracking-widest text-muted">{t.pages.profileSettings.myData}</p>
           <p className="mt-1 text-xs leading-relaxed text-muted">
-            Descarga un archivo JSON con tu perfil, puntuaciones, amigos, mensajes y ajustes. Límite: una solicitud cada 24 horas.
+            {t.pages.profileSettings.myDataDesc}
           </p>
           <button
             type="button"
@@ -120,7 +122,7 @@ export default function SettingsPage() {
             className="mt-3 inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 font-header text-[10px] font-black uppercase tracking-widest text-muted hover:text-ink disabled:opacity-50"
           >
             <Icon name="download" size={14} />
-            {dataBusy ? 'Generando…' : 'Solicitar mis datos'}
+            {dataBusy ? t.pages.profileSettings.generating : t.pages.profileSettings.requestMyData}
           </button>
           {dataMsg && <p className="mt-2 text-[11px] font-bold text-neon-cyan">{dataMsg}</p>}
         </section>

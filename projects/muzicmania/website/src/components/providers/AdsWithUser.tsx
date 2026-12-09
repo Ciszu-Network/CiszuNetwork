@@ -6,6 +6,7 @@
 
 import { AdsProvider } from '@ciszu/ui';
 import { useAppStore } from '@/store/useAppStore';
+import { getLauncherVip } from '@/lib/launcherVip';
 
 export default function AdsWithUser({
   site,
@@ -16,8 +17,9 @@ export default function AdsWithUser({
 }) {
   const user = useAppStore().user;
   const userId = user?.id ?? null;
+  const premium = user?.role === 'vip' || getLauncherVip();
   return (
-    <AdsProvider site={site} authenticated={!!user} premium={user?.role === 'vip'} userId={userId}>
+    <AdsProvider site={site} authenticated={!!user} premium={premium} userId={userId}>
       {children}
     </AdsProvider>
   );

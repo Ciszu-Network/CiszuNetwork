@@ -34,13 +34,16 @@ export async function POST(request: Request) {
       reason?: string;
       hours?: number;
       text?: string;
+      category?: string;
     };
     const action = (body.action ?? '') as (typeof ACTIONS)[number];
     const targetId = (body.targetId ?? '').trim();
-    if (!ACTIONS.includes(action) || !targetId) {
+    const category = (body.category ?? '').trim().toLowerCase();
+    const hasCategory = action === 'revoke_sessions' && Boolean(category);
+    if (!ACTIONS.includes(action) || (!targetId && !hasCategory)) {
       return NextResponse.json({ success: false, error: 'Acción inválida.' }, { status: 400 });
     }
-    if (targetId === user.userId && action !== 'unban' && action !== 'unmute') {
+    if (targetId === user.userId && action !== 'unban' && action !== 'unmute' && !hasCategory) {
       return NextResponse.json({ success: false, error: 'No puedes moderarte a ti mism@.' }, { status: 400 });
     }
 
@@ -81,13 +84,13 @@ export async function POST(request: Request) {
     const targetRole = (targetRows.data as { role?: string } | null)?.role ?? null;
     const targetRank = RANK[targetRole ?? ''] ?? 0;
 
-    if ((targetRole === 'bot' || targetRole === 'owner') && actorRank < 100) {
+    if (!hasCategory && (targetRole === 'bot' || targetRole === 'owner') && actorRank < 100) {
       return NextResponse.json(
         { success: false, error: 'Protegido: solo el owner puede moderar esta cuenta.' },
         { status: 403 },
       );
     }
-    if (targetRank >= actorRank && actorRank < 100) {
+    if (!hasCategory && targetRank >= actorRank && actorRank < 100) {
       return NextResponse.json(
         { success: false, error: 'No puedes moderar a un rango igual o superior.' },
         { status: 403 },
@@ -201,8 +204,8 @@ export async function POST(request: Request) {
       // objetivo (la función RPC corre como definer y solo la ejecuta el service role).
       const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
       const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-      let revoked = 0;
-      if (supabaseUrl && serviceKey) {
+      const revokeOne = async (userId: string): Promise<number> => {
+        if (!supabaseUrl || !serviceKey) return 0;
         const res = await fetch(`${supabaseUrl}/rest/v1/rpc/revoke_user_sessions`, {
           method: 'POST',
           headers: {
@@ -210,13 +213,76 @@ export async function POST(request: Request) {
             Authorization: `Bearer ${serviceKey}`,
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ p_user_id: targetId }),
+          body: JSON.stringify({ p_user_id: userId }),
         });
         if (res.ok) {
           const value = await res.json().catch(() => 0);
-          revoked = typeof value === 'number' ? value : 0;
+          return typeof value === 'number' ? value : 0;
         }
+        return 0;
+      };
+
+      // Cierre remoto por categoría (solo admin+): revoca las sesiones de
+      // todos los usuarios de un grupo de roles en esta web.
+      if (hasCategory) {
+        if (actorRank < 50) {
+          return NextResponse.json(
+            { success: false, error: 'Cerrar sesiones por categoría requiere rango admin.' },
+            { status: 403 },
+          );
+        }
+        const CATEGORY_ROLES: Record<string, string[]> = {
+          mods: ['mod'],
+          admins: ['admin'],
+          staff: ['mod', 'admin'],
+          bots: ['bot'],
+        };
+        const roles = CATEGORY_ROLES[category];
+        if (!roles) {
+          return NextResponse.json(
+            { success: false, error: 'Categoría inválida: usa mods, admins, staff o bots.' },
+            { status: 400 },
+          );
+        }
+        const { data: categoryRows, error: categoryError } = await (admin
+          .schema('public') as any)
+          .from('user_roles')
+          .select('user_id, role')
+          .eq('website', SITE)
+          .in('role', roles)
+          .limit(200);
+        if (categoryError) throw categoryError;
+        const targets = ((categoryRows as Array<{ user_id: string; role: string }> | null) ?? [])
+          .filter((row) => {
+            if (row.role === 'bot' || row.role === 'owner') return false;
+            const rowRank = RANK[row.role] ?? 0;
+            return actorRank >= 100 || rowRank < actorRank;
+          })
+          .slice(0, 100);
+        let revoked = 0;
+        for (const row of targets) {
+          revoked += await revokeOne(row.user_id);
+          // Auditoría por usuario afectado (target_user_id es uuid not null).
+          try {
+            await admin.schema('public').from('moderation_actions').insert({
+              website: SITE,
+              target_user_id: row.user_id,
+              actor,
+              action,
+              reason: `categoria:${category}`,
+              details: { category, roles },
+            });
+          } catch {
+            // la auditoría nunca debe bloquear la revocación
+          }
+        }
+        notify(
+          `[moderación] ${SITE}: revoke_sessions categoría=${category} roles=${roles.join(',')} afectados=${targets.length} por ${actor}`,
+        );
+        return NextResponse.json({ success: true, revoked, affected: targets.length });
       }
+
+      const revoked = await revokeOne(targetId);
       await logAction({ revoked });
       return NextResponse.json({ success: true, revoked });
     }

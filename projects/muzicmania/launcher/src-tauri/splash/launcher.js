@@ -125,6 +125,9 @@ const I18N = {
     disclaimerOffline: 'Sin conexión con el servicio. El modo offline está disponible y no requiere internet.',
     sessionNoteGuest: 'Invitado local. No hay cuenta online vinculada.',
     sessionNote: 'Sesión recordada: @{username}.',
+    vipOn: 'VIP activo',
+    vipAuto: 'automático',
+    vipHint: 'Solo cuentas staff o VIP. Nunca en modo offline.',
     connectionChecked: 'La conexión se comprueba al iniciar.',
     madeBy: 'Hecho por',
     rights: 'MIT License',
@@ -241,6 +244,9 @@ const I18N = {
     disclaimerOffline: 'No connection to the service. Offline mode is available and does not require internet.',
     sessionNoteGuest: 'Local guest. No online account linked.',
     sessionNote: 'Remembered session: @{username}.',
+    vipOn: 'VIP enabled',
+    vipAuto: 'automatic',
+    vipHint: 'Staff or VIP accounts only. Never in offline mode.',
     connectionChecked: 'Connection is checked on startup.',
     madeBy: 'Made by',
     rights: 'MIT License',
@@ -326,8 +332,10 @@ function htmlLanguage(code) {
   return normalized === '1034' ? 'es' : normalized === '1033' ? 'en' : normalized === '2052' ? 'zh-CN' : normalized === '1028' ? 'zh-TW' : normalized === '1046' ? 'pt-BR' : normalized === '1051' ? 'ru' : normalized === '1041' ? 'ja' : normalized === '1050' ? 'ko' : normalized === '1036' ? 'fr' : normalized === '1031' ? 'de' : normalized === '1040' ? 'it' : normalized === '1043' ? 'nl' : normalized === '1045' ? 'pl' : normalized === '1025' ? 'ar' : normalized === '1055' ? 'tr' : normalized === '1029' ? 'cs' : normalized === '1038' ? 'hu' : normalized === '1053' ? 'sv' : 'en';
 }
 
-function tr(key) {
-  const lang = normalizeLanguage(state.settings?.language);
+function vipEnabledPref() {
+  return localStorage.getItem('launcher_vip_enabled') !== '0';
+}
+function tr(key) {  const lang = normalizeLanguage(state.settings?.language);
   return I18N[lang]?.[key] || I18N['1033']?.[key] || key;
 }
 
@@ -1190,6 +1198,14 @@ function renderHub() {
   setText('hub-session-note', isGuest
     ? tr('sessionNoteGuest')
     : tr('sessionNote').replace('{username}', session?.username || name));
+  const vipRow = $('hub-vip-row');
+  if (vipRow) {
+    const showVip = Boolean(session && !session.guest && session.vip);
+    vipRow.classList.toggle('hidden', !showVip);
+    vipRow.title = tr('vipHint');
+    const toggle = $('vip-toggle');
+    if (toggle) toggle.checked = vipEnabledPref();
+  }
   setText('hub-version', state.boot?.version || BUILD.launcherVersion);
   setText('hub-game-version', state.boot?.game_version || BUILD.gameVersion);
   setText('hub-channel', String(state.boot?.channel || BUILD.channel || 'beta').toUpperCase());
@@ -1367,6 +1383,7 @@ const DEFAULT_NOTIF_PREFS = {
 };
 
 const LAUNCHER_CHANGELOG = [
+  { version: '2.6.10', date: '9 dic 2026', title: 'VIP automático y sesión real en el juego', description: 'VIP de staff/VIP al iniciar sesión online, identidad real en el juego y desactivación desde el hub.', types: ['add', 'fix', 'sec'] },
   { version: '2.6.3', date: '7 dic 2026', title: 'Login directo y actualizador con reapertura', description: 'CISZU ID sin webview, instalador con progreso y reapertura, logs copiables.', types: ['fix', 'sec'] },
   { version: '2.6.2', date: '7 dic 2026', title: 'Instalador oscuro y login corregido', description: 'Tema oscuro por defecto con botón, modo claro legible y login sin zoom heredado.', types: ['fix', 'ui'] },
   { version: '2.6.1', date: '7 dic 2026', title: 'Actualizador y acceso online', description: 'Un solo botón de update, instalación silenciosa con recuperación y login obligatorio para online.', types: ['fix', 'ux'] },
@@ -2403,7 +2420,7 @@ function bind() {
       showLogin();
       return;
     }
-    invoke('launcher_ready').catch((error) => toast(String(error), 'error'));
+    invoke('launcher_ready', { vipEnabled: vipEnabledPref() }).catch((error) => toast(String(error), 'error'));
   });
   $('hub-play-offline')?.addEventListener('click', openOfflineScreen);
   $('offline-back')?.addEventListener('click', showHub);
@@ -2479,7 +2496,7 @@ function bind() {
         toast(state.settings?.language === 'en'
           ? 'Connection restored. Session is active.'
           : 'Conexión restaurada. La sesión está activa.');
-        setTimeout(() => invoke('launcher_ready').catch((error) => toast(String(error), 'error')), 350);
+        setTimeout(() => invoke('launcher_ready', { vipEnabled: vipEnabledPref() }).catch((error) => toast(String(error), 'error')), 350);
       } else {
         state.session = null;
         showLogin();
@@ -2495,14 +2512,18 @@ function bind() {
     }
   });
 
-  $('account-login')?.addEventListener('click', showLogin);
-  $('account-profile')?.addEventListener('click', () => {
+  $('account-login')?.addEventListener('click', showLogin);  $('account-profile')?.addEventListener('click', () => {
     const username = state.session?.username;
     openExternal(username
       ? `${API_BASE}/profile/@${encodeURIComponent(username)}`
       : `${API_BASE}/login`);
   });
   $('account-logout')?.addEventListener('click', logout);
+  $('vip-toggle')?.addEventListener('change', (event) => {
+    const input = event.target;
+    if (input) localStorage.setItem('launcher_vip_enabled', input.checked ? '1' : '0');
+    toast(tr('vipHint'), 'info');
+  });
 
   $('launcher-language-trigger')?.addEventListener('click', (event) => {
     event.stopPropagation();

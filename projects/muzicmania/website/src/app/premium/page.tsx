@@ -111,6 +111,15 @@ const COPY = {
     support: 'Soporte',
     back: 'Volver al inicio',
     stats: ['planes', 'pago seguro', 'soporte', 'sin permanencia'],
+    promoTitle: '¿Tienes un promocode?',
+    promoPlaceholder: 'Código (ej. VIP30)',
+    promoApply: 'Aplicar',
+    promoApplied: 'Aplicado: ahorra un',
+    promoBadge: 'PROMO',
+    promoInvalid: 'Código inválido o inactivo.',
+    promoExpired: 'Ese código ya expiró.',
+    promoExhausted: 'Ese código agotó sus usos.',
+    promoWrongPlan: 'El código no aplica a este ciclo de pago.',
   },
   en: {
     kicker: 'MuzicMania Premium',
@@ -140,6 +149,15 @@ const COPY = {
     support: 'Support',
     back: 'Back home',
     stats: ['plans', 'secure payment', 'support', 'no lock-in'],
+    promoTitle: 'Have a promo code?',
+    promoPlaceholder: 'Code (e.g. VIP30)',
+    promoApply: 'Apply',
+    promoApplied: 'Applied: save',
+    promoBadge: 'PROMO',
+    promoInvalid: 'Invalid or inactive code.',
+    promoExpired: 'That code has expired.',
+    promoExhausted: 'That code is out of uses.',
+    promoWrongPlan: 'The code does not apply to this billing cycle.',
   },
 } as const;
 
@@ -152,6 +170,44 @@ export default function PremiumPage() {
   const isEn = lang.startsWith('en');
   const t = COPY[isEn ? 'en' : 'es'];
   const [cycle, setCycle] = useState<'monthly' | 'annual'>('annual');
+  const [promoCode, setPromoCode] = useState('');
+  const [promoBusy, setPromoBusy] = useState(false);
+  const [promoError, setPromoError] = useState('');
+  const [promo, setPromo] = useState<{ plan: 'vip' | 'business'; discountPercent: number } | null>(null);
+
+  const applyPromo = async () => {
+    const code = promoCode.trim();
+    if (!code || promoBusy) return;
+    setPromoBusy(true);
+    setPromoError('');
+    try {
+      const res = await fetch(`/api/premium/promo?code=${encodeURIComponent(code)}`, { cache: 'no-store' });
+      const data = (await res.json().catch(() => ({}))) as {
+        valid?: boolean;
+        plan?: 'vip' | 'business';
+        discountPercent?: number;
+        error?: string;
+      };
+      if (res.ok && data.valid && data.plan && data.discountPercent) {
+        setPromo({ plan: data.plan, discountPercent: data.discountPercent });
+        setPromoError('');
+      } else if (data.error === 'expired') {
+        setPromo(null);
+        setPromoError(t.promoExpired);
+      } else if (data.error === 'exhausted') {
+        setPromo(null);
+        setPromoError(t.promoExhausted);
+      } else {
+        setPromo(null);
+        setPromoError(t.promoInvalid);
+      }
+    } catch {
+      setPromo(null);
+      setPromoError(t.promoInvalid);
+    } finally {
+      setPromoBusy(false);
+    }
+  };
 
   return (
     <MainLayout>
@@ -194,6 +250,35 @@ export default function PremiumPage() {
             ))}
           </div>
 
+          <div className="mx-auto mt-6 max-w-xl">
+            <p className="text-center text-[10px] font-black uppercase tracking-widest text-white/40">{t.promoTitle}</p>
+            <div className="mt-2 flex gap-2">
+              <input
+                value={promoCode}
+                onChange={(event) => setPromoCode(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') void applyPromo();
+                }}
+                placeholder={t.promoPlaceholder}
+                className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/50 px-4 py-2.5 text-sm uppercase tracking-widest text-white outline-none placeholder:text-white/25 focus:border-emerald-400/60"
+              />
+              <button
+                type="button"
+                onClick={() => void applyPromo()}
+                disabled={promoBusy || !promoCode.trim()}
+                className="rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-emerald-300 disabled:opacity-50"
+              >
+                {promoBusy ? '…' : t.promoApply}
+              </button>
+            </div>
+            {promoError && <p className="mt-1.5 text-center text-[10px] font-bold text-rose-300">{promoError}</p>}
+            {promo && (
+              <p className="mt-1.5 text-center text-[10px] font-bold text-emerald-300">
+                {t.promoApplied} <span className="font-black">{promo.discountPercent}%</span> · {promo.plan === 'vip' ? 'VIP' : 'Empresarial'}
+              </p>
+            )}
+          </div>
+
           <section className="mt-12">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
@@ -219,7 +304,13 @@ export default function PremiumPage() {
             <div className="mt-6 grid gap-5 lg:grid-cols-4">
               {PLANS.map((plan) => {
                 const isLifetime = false;
-                const price = isLifetime ? plan.lifetime : cycle === 'annual' ? plan.annual : plan.monthly;
+                const basePrice = isLifetime ? plan.lifetime : cycle === 'annual' ? plan.annual : plan.monthly;
+                const promoApplies = promo !== null && promo.plan === plan.id;
+                const discountedPrice =
+                  promoApplies && basePrice !== null && basePrice > 0
+                    ? basePrice * (1 - promo.discountPercent / 100)
+                    : null;
+                const price = discountedPrice ?? basePrice;
                 const original = !isLifetime && cycle === 'annual' && plan.monthly !== null ? plan.monthly * 12 : null;
                 return (
                   <article
@@ -254,6 +345,14 @@ export default function PremiumPage() {
                         {t.original}: <span className="line-through">{usd(original)}</span>{' '}
                         <span className="ml-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[9px] font-black text-emerald-300">
                           -{plan.discount}% {t.off}
+                        </span>
+                      </p>
+                    )}
+                    {discountedPrice !== null && basePrice !== null && (
+                      <p className="mt-1 text-xs text-white/35">
+                        {t.original}: <span className="line-through">{usd(basePrice)}</span>{' '}
+                        <span className="ml-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[9px] font-black text-emerald-300">
+                          {t.promoBadge} -{promo?.discountPercent}%
                         </span>
                       </p>
                     )}

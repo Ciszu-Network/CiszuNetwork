@@ -30,7 +30,8 @@
     "./mfa-core": "./src/mfaCore.ts",
     "./mfa-server": "./src/mfaServer.ts",
     "./mfa-routes": "./src/mfaRoutes.ts",
-    "./staff-codes": "./src/staffCodes.ts"
+    "./staff-codes": "./src/staffCodes.ts",
+    "./account-links": "./src/accountLinks.ts"
   },
   "scripts": {
     "lint": "tsc --noEmit",
