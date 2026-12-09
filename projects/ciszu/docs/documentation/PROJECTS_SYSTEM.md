@@ -167,7 +167,9 @@ Multi-formato (TXT/MD/DOCX/PDF) en los 5 proyectos + `documentation/` con los si
 
 - **Correos de la cuenta**: lista, añadir, verificar (código C-XXX XXX con namespace propio `muzicmania-email`), eliminar y reenviar en `/settings/security`; APIs `/api/account/emails` y `/api/account/emails/verify`; el email no puede pertenecer a otra cuenta verificada.
 - **Dispositivos**: historial real en `internal.account_devices` (navegador, SO, tipo, IP, país/ciudad vía cabeceras geo); se registra al abrir seguridad, al hacer login en el launcher y al completar el registro; un dispositivo nuevo genera una notificación de seguridad que lee el launcher.
-- **Extras**: fecha real de alta ("Miembro desde") en `/settings/status`; textos de vínculos actualizados.
+- **OAuth externo**: proveedor **Google habilitado** en Supabase (cliente del vault) vía Management API y `site_url` corregido a `ciszunetwork.vercel.app`; la callback (`…/auth/v1/callback`) cubre las 4 webs por el `uri_allow_list`. Queda pendiente autorizar esa redirect URI en Google Console (redirect_uri_mismatch si no) y crear la app Azure para Microsoft.
+- **SMS**: soporte Twilio nativo añadido (`SMS_PROVIDER=twilio` + `TWILIO_ACCOUNT_SID/AUTH_TOKEN/FROM`); hoy corre Textbelt (plan gratuito limitado).
+- **Extras**: fecha real de alta ("Miembro desde") en `/settings/status`; engranaje del juego navega a `/settings/profile` (cambiar foto); textos de vínculos actualizados.
 
 ### 7 de Diciembre, 2026 — Vercel desbloqueado y despliegues
 
