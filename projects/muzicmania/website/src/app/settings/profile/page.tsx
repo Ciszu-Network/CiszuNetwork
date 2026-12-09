@@ -13,6 +13,7 @@ import Image from 'next/image';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useT } from '@/hooks/useT';
 import { COUNTRIES } from '@/utils/countries';
+import { isTrustedImageUrl } from '@/lib/trustedImageHosts';
 
 const LANGUAGES = [
   { code: 'es', label: 'Español' }, { code: 'en', label: 'English' },
@@ -22,6 +23,11 @@ const LANGUAGES = [
   { code: 'zh', label: '中文' }, { code: 'ru', label: 'Русский' },
   { code: 'ar', label: 'العربية' }, { code: 'hi', label: 'हिन्दी' },
 ] as const;
+
+const flagFor = (code: string) =>
+  code
+    .toUpperCase()
+    .replace(/./g, (character) => String.fromCodePoint(127397 + character.charCodeAt(0)));
 
 
 export default function ProfileSettingsPage() {
@@ -38,6 +44,7 @@ export default function ProfileSettingsPage() {
   const [isSavingBio, setIsSavingBio] = useState(false);
   const [displayName, setDisplayName] = useState('');
   const [bannerUrl, setBannerUrl] = useState('');
+  const [bannerBusy, setBannerBusy] = useState(false);
   const [country, setCountry] = useState('');
   const [languages, setLanguages] = useState<string[]>([]);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
@@ -98,8 +105,44 @@ export default function ProfileSettingsPage() {
     }
   };
 
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
+  const uploadBanner = async (file: File) => {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      toast('Formato no permitido. Usa JPG, PNG o WebP.', 'error');
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      toast('El banner supera el límite de 8 MB.', 'error');
+      return;
+    }
+    setBannerBusy(true);
+    try {
+      const bitmap = await createImageBitmap(file);
+      if (bitmap.width < 1200 || bitmap.height < 400) {
+        throw new Error('El banner debe medir al menos 1200×400 px.');
+      }
+      const { data: session } = await supabase.auth.getSession();
+      const token = session.session?.access_token;
+      if (!token) throw new Error('Sesión no disponible.');
+      const form = new FormData();
+      form.append('file', file);
+      const response = await fetch('/api/profile/banner', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: form,
+      });
+      const data = (await response.json().catch(() => ({}))) as { banner_url?: string; error?: string };
+      if (!response.ok || !data.banner_url) throw new Error(data.error || 'No se pudo subir el banner.');
+      setBannerUrl(data.banner_url);
+      setProfileData((current: any) => ({ ...current, banner_url: data.banner_url }));
+      toast('Banner actualizado.', 'success');
+    } catch (cause) {
+      toast(cause instanceof Error ? cause.message : 'No se pudo subir el banner.', 'error');
+    } finally {
+      setBannerBusy(false);
+    }
+  };
+
+  const handleLogout = async () => {    await supabase.auth.signOut();
     setUser(null);
     toast('[SISTEMA]: Sesión finalizada', 'success');
     router.push('/');
@@ -198,15 +241,36 @@ export default function ProfileSettingsPage() {
                     País
                     <select value={country} onChange={(event) => setCountry(event.target.value)} className="mt-1 w-full bg-black/80 border border-white/10 rounded-xl px-4 py-3 text-white font-bold">
                       <option value="">Sin país</option>
-                      {COUNTRIES.map((entry) => <option key={entry.code} value={entry.code.toUpperCase()}>{entry.name}</option>)}
+                      {COUNTRIES.map((entry) => <option key={entry.code} value={entry.code.toUpperCase()}>{flagFor(entry.code)} {entry.name}</option>)}
                     </select>
                   </label>
                 </div>
-                <label className="block text-[9px] font-black uppercase tracking-widest text-gray-500">
-                  Banner (URL https)
-                  <input value={bannerUrl} onChange={(event) => setBannerUrl(event.target.value)} maxLength={500} placeholder="https://..." className="mt-1 w-full bg-black/80 border border-white/10 rounded-xl px-4 py-3 text-white font-bold" />
-                </label>
-                {bannerUrl && <p className="text-[10px] font-bold text-gray-500">La vista previa se mostrará al guardar el perfil.</p>}
+                <div className="block text-[9px] font-black uppercase tracking-widest text-gray-500">
+                  Banner
+                  <div className="mt-1 flex flex-col gap-2 sm:flex-row">
+                    <input value={bannerUrl} onChange={(event) => setBannerUrl(event.target.value)} maxLength={500} placeholder="https://..." className="flex-1 bg-black/80 border border-white/10 rounded-xl px-4 py-3 text-white font-bold" />
+                    <label className="inline-flex cursor-pointer items-center justify-center rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-[9px] font-black uppercase tracking-widest text-white/70 hover:border-neon-cyan/50 hover:text-white">
+                      {bannerBusy ? 'Subiendo…' : 'Subir imagen'}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="hidden"
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          if (file) void uploadBanner(file);
+                          event.currentTarget.value = '';
+                        }}
+                      />
+                    </label>
+                  </div>
+                  <p className="mt-1 text-[9px] font-bold normal-case tracking-normal text-gray-500">
+                    Mínimo 1200×400 px, máximo 8 MB. Si usas URL, debe ser HTTPS de un host confiable (Imgur, GitHub, YouTube, Supabase, Discord, X, Unsplash…).
+                  </p>
+                  {bannerUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={bannerUrl} alt="Banner" className="mt-2 h-28 w-full rounded-xl object-cover" />
+                  )}
+                </div>
                 <div>
                   <p className="text-[9px] font-black uppercase tracking-widest text-gray-500">Idiomas</p>
                   <div className="mt-2 flex flex-wrap gap-2">
@@ -217,7 +281,13 @@ export default function ProfileSettingsPage() {
                   </div>
                 </div>
                 <div className="flex justify-end">
-                  <button type="button" disabled={isSavingProfile || displayName.trim().length === 0} onClick={() => void saveProfile({ display_name: displayName.trim(), banner_url: bannerUrl || null, country: country || null, languages }, 'Perfil público actualizado.').catch(() => undefined)} className="px-6 py-2 bg-neon-cyan/20 text-neon-cyan font-bold text-xs uppercase rounded-lg border border-neon-cyan/30 hover:bg-neon-cyan hover:text-black transition-all disabled:opacity-50">{isSavingProfile ? 'Guardando...' : 'Guardar perfil'}</button>
+                  <button type="button" disabled={isSavingProfile || displayName.trim().length === 0} onClick={() => {
+                    if (bannerUrl && !isTrustedImageUrl(bannerUrl)) {
+                      toast('El banner debe ser una URL HTTPS de un host confiable.', 'error');
+                      return;
+                    }
+                    void saveProfile({ display_name: displayName.trim(), banner_url: bannerUrl || null, country: country || null, languages }, 'Perfil público actualizado.').catch(() => undefined);
+                  }} className="px-6 py-2 bg-neon-cyan/20 text-neon-cyan font-bold text-xs uppercase rounded-lg border border-neon-cyan/30 hover:bg-neon-cyan hover:text-black transition-all disabled:opacity-50">{isSavingProfile ? 'Guardando...' : 'Guardar perfil'}</button>
                 </div>
               </div>
 
