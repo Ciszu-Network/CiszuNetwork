@@ -1518,6 +1518,48 @@ fn launcher_mfa_verify(
         }),
     )?;
     if let Some(error) = complete.get("error").and_then(|item| item.as_str()) {
+        if error == "staff_guard_required" || error == "invalid_staff_code" {
+            return Ok(serde_json::json!({
+                "status": "staff_guard_required",
+                "accessToken": access_token,
+                "error": error
+            }));
+        }
+        return Err(error.to_string());
+    }
+    let session: LauncherSession = serde_json::from_value(
+        complete
+            .get("session")
+            .cloned()
+            .ok_or_else(|| "login_no_session".to_string())?,
+    )
+    .map_err(|_| "login_invalid_session".to_string())?;
+    apply_launcher_session(&app, session.clone());
+    Ok(serde_json::json!({ "status": "ok", "session": session }))
+}
+
+/// Termina la sesión del launcher con la credencial staff (tras la capa 2).
+#[tauri::command]
+fn launcher_complete(
+    app: tauri::AppHandle,
+    access_token: String,
+    staff_code: Option<String>,
+) -> Result<serde_json::Value, String> {
+    let complete = post_launcher_json(
+        "https://muzicmania.vercel.app/api/launcher/complete",
+        &serde_json::json!({
+            "accessToken": access_token,
+            "staffCode": staff_code.unwrap_or_default()
+        }),
+    )?;
+    if let Some(error) = complete.get("error").and_then(|item| item.as_str()) {
+        if error == "staff_guard_required" || error == "invalid_staff_code" {
+            return Ok(serde_json::json!({
+                "status": "staff_guard_required",
+                "accessToken": access_token,
+                "error": error
+            }));
+        }
         return Err(error.to_string());
     }
     let session: LauncherSession = serde_json::from_value(
@@ -3339,6 +3381,7 @@ fn main() {
             launcher_login,
             launcher_mfa_start,
             launcher_mfa_verify,
+            launcher_complete,
             launcher_open_login,
             launcher_restart,
             launcher_check_update,

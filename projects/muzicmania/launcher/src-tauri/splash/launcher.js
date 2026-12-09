@@ -2122,7 +2122,6 @@ function bind() {
       setText('login-mfa-status', 'Escribe el código completo.');
       return;
     }
-    const staffCode = $('login-staff-code')?.value.trim() || '';
     setText('login-mfa-status', 'Verificando…');
     $('login-mfa-verify').disabled = true;
     try {
@@ -2131,23 +2130,25 @@ function bind() {
         method: state.mfaMethod,
         code,
         challengeId: state.mfaChallenge || null,
-        staffCode,
+        staffCode: null,
       });
+      if (result?.status === 'staff_guard_required') {
+        state.pendingAccessToken = result.accessToken || null;
+        state.mfa = null;
+        $('login-mfa').style.display = 'none';
+        $('login-fields').style.display = 'grid';
+        openStaffModal(result.error === 'invalid_staff_code' ? 'La clave no es válida, ya se usó o caducó.' : '');
+        $('login-mfa-verify').disabled = false;
+        return;
+      }
       state.session = result.session;
       state.mfa = null;
       setText('login-status', 'Sesión iniciada. Abriendo el hub…');
       showHub();
     } catch (error) {
       const raw = String(error || '');
-      if (raw.includes('staff_guard_required')) {
-        setText(
-          'login-mfa-status',
-          'Esta cuenta es staff: escribe la clave ELEV- en el campo superior y verifica otra vez.',
-        );
-        $('login-staff-code')?.focus();
-      } else if (raw.includes('invalid_staff_code')) {
-        setText('login-mfa-status', 'La clave ELEV- no es válida, ya se usó o caducó.');
-        $('login-staff-code')?.focus();
+      if (raw.includes('staff_guard_required') || raw.includes('invalid_staff_code')) {
+        openStaffModal(raw.includes('invalid_staff_code') ? 'La clave no es válida, ya se usó o caducó.' : '');
       } else {
         setText('login-mfa-status', raw.replace(/^Error:\s*/, '') || 'Código incorrecto.');
       }
@@ -2170,6 +2171,100 @@ function bind() {
     $('login-open').disabled = false;
   });
 
+  function openStaffModal(message) {
+    const modal = $('login-staff-modal');
+    if (!modal) return;
+    modal.style.display = 'flex';
+    const input = $('login-staff-modal-input');
+    const confirm = $('login-staff-modal-confirm');
+    if (confirm) confirm.disabled = false;
+    if (input) {
+      input.value = '';
+      input.focus();
+    }
+    setText('login-staff-modal-status', message || '');
+    setText(
+      'login-staff-modal-desc',
+      state.pendingAccessToken
+        ? 'La verificación en dos pasos se completó. Falta la credencial staff para terminar.'
+        : 'Esta cuenta es staff. Introduce la clave ELEV- de un solo uso que te entregó otro miembro del staff.',
+    );
+  }
+
+  function closeStaffModal() {
+    const modal = $('login-staff-modal');
+    if (modal) modal.style.display = 'none';
+  }
+
+  async function submitStaffModal() {
+    const code = $('login-staff-modal-input')?.value.trim() || '';
+    if (!code) {
+      setText('login-staff-modal-status', 'Escribe la credencial.');
+      return;
+    }
+    const confirm = $('login-staff-modal-confirm');
+    if (confirm) confirm.disabled = true;
+    setText('login-staff-modal-status', 'Validando…');
+    try {
+      if (state.pendingAccessToken) {
+        const result = await invoke('launcher_complete', {
+          accessToken: state.pendingAccessToken,
+          staffCode: code,
+        });
+        if (result?.status === 'staff_guard_required') {
+          setText('login-staff-modal-status', 'La clave no es válida, ya se usó o caducó.');
+          if (confirm) confirm.disabled = false;
+          return;
+        }
+        state.session = result.session;
+        state.pendingAccessToken = null;
+        closeStaffModal();
+        setText('login-status', 'Sesión iniciada. Abriendo el hub…');
+        showHub();
+        return;
+      }
+      const credentials = state.loginCredentials || {};
+      const result = await invoke('launcher_login', {
+        email: credentials.email || '',
+        password: credentials.password || '',
+        staffCode: code,
+      });
+      if (result?.status === 'mfa') {
+        closeStaffModal();
+        renderMfa(result);
+        setText('login-status', 'Verificación en dos pasos pendiente.');
+        return;
+      }
+      state.session = result.session;
+      closeStaffModal();
+      setText('login-status', 'Sesión iniciada. Abriendo el hub…');
+      showHub();
+    } catch (error) {
+      const raw = String(error || '');
+      setText(
+        'login-staff-modal-status',
+        raw.includes('invalid_staff_code')
+          ? 'La clave no es válida, ya se usó o caducó.'
+          : raw.replace(/^Error:\s*/, '') || 'No se pudo validar la credencial.',
+      );
+      if (confirm) confirm.disabled = false;
+    }
+  }
+
+  $('login-staff-modal-confirm')?.addEventListener('click', submitStaffModal);
+  $('login-staff-modal-input')?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      submitStaffModal();
+    }
+  });
+  $('login-staff-modal-cancel')?.addEventListener('click', () => {
+    closeStaffModal();
+    state.pendingAccessToken = null;
+    setText('login-status', 'Operación cancelada. Puedes intentarlo de nuevo o entrar como invitado.');
+    $('login-open').disabled = false;
+  });
+
   $('login-open')?.addEventListener('click', async () => {
     if (!state.online) {
       toast('Sin conexión: inicia el launcher en modo online para usar CISZU ID.', 'error');
@@ -2177,7 +2272,8 @@ function bind() {
     }
     const email = $('login-email')?.value.trim() || '';
     const password = $('login-password')?.value || '';
-    const staffCode = $('login-staff-code')?.value.trim() || '';
+    const staffCode = '';
+    state.loginCredentials = { email, password };
     if (!email || !password) {
       setText('login-status', 'Escribe tu correo y contraseña de CISZU ID.');
       return;
@@ -2201,18 +2297,16 @@ function bind() {
       const chip = $('login-online-chip');
       if (raw.includes('staff_guard_required')) {
         if (chip) {
-          chip.textContent = 'Clave staff requerida';
+          chip.textContent = 'Credencial staff requerida';
           chip.className = 'login-chip offline';
         }
-        setText('login-status', 'Esta cuenta es staff. Pide una clave ELEV- a otro miembro del staff, escríbela en el tercer campo e inténtalo de nuevo.');
-        $('login-staff-code')?.focus();
+        openStaffModal();
       } else if (raw.includes('invalid_staff_code')) {
         if (chip) {
           chip.textContent = 'Clave staff inválida';
           chip.className = 'login-chip offline';
         }
-        setText('login-status', 'La clave ELEV- no es válida, ya se usó o caducó. Pide otra clave al staff.');
-        $('login-staff-code')?.focus();
+        openStaffModal('La clave no es válida, ya se usó o caducó. Pide otra al staff.');
       } else if (raw.includes('invalid_credentials')) {
         if (chip) {
           chip.textContent = 'Credenciales incorrectas';

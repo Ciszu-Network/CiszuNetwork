@@ -263,7 +263,12 @@ export default function DynamicProfilePage() {
                  )}
               </div>
               {isOwnProfile && (
-                <button className="absolute bottom-2 right-2 w-10 h-10 bg-neon-blue text-black rounded-full border-4 border-black flex items-center justify-center hover:scale-110 transition-all shadow-lg">
+                <button
+                  type="button"
+                  onClick={() => router.push('/profile/settings')}
+                  className="absolute bottom-2 right-2 w-10 h-10 bg-neon-blue text-black rounded-full border-4 border-black flex items-center justify-center hover:scale-110 transition-all shadow-lg"
+                  aria-label="Editar perfil"
+                >
                   <Icon name="settings" size={20} />
                 </button>
               )}

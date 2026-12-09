@@ -692,10 +692,14 @@ function PlayPageContent() {
   }, []);
 
   useEffect(() => {
-    const name = getGuestName();
-    setGuestName(name);
+    if (user?.id) {
+      setGuestName(user.display_name || user.username || 'Jugador');
+      setGuestId(user.id);
+      return;
+    }
+    setGuestName(getGuestName());
     setGuestId(getGuestId());
-  }, []);
+  }, [user]);
 
   // Sincronizar display settings con el engine y persistir
   useEffect(() => { activeSetScrollSpeed(scrollSpeed); localStorage.setItem('display_scroll_speed', String(scrollSpeed)); }, [scrollSpeed, activeSetScrollSpeed]);

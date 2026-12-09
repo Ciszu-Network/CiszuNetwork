@@ -58,7 +58,13 @@ export default function StatsPage() {
   }, [dateRange]);
 
   const fetchGlobalCounts = async () => {
-    const { count: users } = await supabase.from('profiles').select('id', { count: 'exact', head: true });
+    const { count: users } = await supabase
+      .from('profiles')
+      .select('id', { count: 'exact', head: true })
+      .not('username', 'in', '(ciszubot,muzicmania,ciszunetwork,anticheat,muzicmania_anticheat)')
+      .not('username', 'ilike', 'e2e%')
+      .not('username', 'ilike', 'prod%')
+      .not('username', 'ilike', 'localtest%');
     const { count: scores } = await supabase.from('scores').select('*', { count: 'exact', head: true });
     
     setGlobalCounts({

@@ -1203,6 +1203,51 @@ export function mfaWebauthnAssertVerify(site: string) {
   };
 }
 
+/* ------------------------------------------------------------------ */
+/* Estado de staff para el step-up del login web                       */
+/* ------------------------------------------------------------------ */
+
+const STAFF_ROLE_SET = new Set([
+  'admin',
+  'owner',
+  'mod',
+  'moderator',
+  'staff',
+  'ceo',
+  'supervisor',
+  'manager',
+]);
+
+export function authStaffStatus(site: string) {
+  void site;
+  return async function GET(request: Request): Promise<Response> {
+    const user = await authenticateBearer(request);
+    if (!user) return json({ success: false, error: 'No autorizado.' }, 401);
+    try {
+      const base = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
+      const key = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+      const res = await fetch(
+        `${base}/rest/v1/user_roles?select=role&user_id=eq.${encodeURIComponent(user.userId)}`,
+        {
+          headers: {
+            apikey: key,
+            Authorization: `Bearer ${key}`,
+            'Accept-Profile': 'public',
+          },
+          cache: 'no-store',
+        },
+      );
+      const rows = res.ok ? ((await res.json()) as Array<{ role?: string }>) : [];
+      const role = rows
+        .map((row) => String(row.role || '').toLowerCase())
+        .find((value) => STAFF_ROLE_SET.has(value));
+      return json({ success: true, staff: Boolean(role), role: role || '' });
+    } catch {
+      return json({ success: true, staff: false, role: '' });
+    }
+  };
+}
+
 /** Utilidades compartidas por las rutas de cada web. */
 export const mfaInternals = {
   factorLabel,

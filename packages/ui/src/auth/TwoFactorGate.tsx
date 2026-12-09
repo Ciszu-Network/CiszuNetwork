@@ -76,9 +76,86 @@ export default function TwoFactorGate({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [mfaMethods, setMfaMethods] = useState<MfaFactorType[] | null>(null);
+  const [staffRequired, setStaffRequired] = useState(false);
+  const [staffCode, setStaffCode] = useState('');
+  const [staffBusy, setStaffBusy] = useState(false);
+  const [staffError, setStaffError] = useState<string | null>(null);
+  const [staffRole, setStaffRole] = useState('staff');
 
   const verifiedRef = useRef(false);
   const mfaBase = apiBase.replace(/\/2fa\/?$/, '/mfa');
+  const siteKey = siteName.toLowerCase().includes('muzic')
+    ? 'muzicmania'
+    : siteName.toLowerCase().includes('bot')
+      ? 'ciszubot'
+      : siteName.toLowerCase().includes('antony')
+        ? 'ciszukoantony'
+        : 'ciszu';
+
+  /**
+   * Antes de dejar entrar: si la cuenta es staff, exige la credencial ELEV-
+   * (step-up). El token se guarda en sessionStorage con la misma clave que usan
+   * las acciones de staff; si sigue vigente, no se vuelve a pedir.
+   */
+  const finish = useCallback(async () => {
+    try {
+      const token = window.sessionStorage.getItem(`ciszu-staff-elevation:${siteKey}`);
+      const expires = Number(
+        window.sessionStorage.getItem(`ciszu-staff-elevation:${siteKey}:expires`) || 0,
+      );
+      if (token && expires > Date.now()) {
+        onVerified();
+        return;
+      }
+      const res = await fetch('/api/auth/staff/status', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      const data = (await res.json().catch(() => null)) as { staff?: boolean; role?: string } | null;
+      if (data?.staff) {
+        setStaffRole(data.role || 'staff');
+        setStaffRequired(true);
+        return;
+      }
+    } catch {
+      // Si el endpoint falla, no se bloquea el acceso.
+    }
+    onVerified();
+  }, [accessToken, onVerified, siteKey]);
+
+  const submitStaff = useCallback(async () => {
+    setStaffBusy(true);
+    setStaffError(null);
+    try {
+      const res = await fetch('/api/staff/elevate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ code: staffCode }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        token?: string;
+        expiresAt?: string;
+        error?: string;
+      };
+      if (!data.success || !data.token) {
+        setStaffError(data.error || 'La credencial no es válida o caducó.');
+        return;
+      }
+      window.sessionStorage.setItem(`ciszu-staff-elevation:${siteKey}`, data.token);
+      window.sessionStorage.setItem(
+        `ciszu-staff-elevation:${siteKey}:expires`,
+        String(data.expiresAt ? Date.parse(data.expiresAt) : Date.now() + 45 * 60 * 1000),
+      );
+      onVerified();
+    } catch {
+      setStaffError('No pudimos validar la credencial.');
+    } finally {
+      setStaffBusy(false);
+    }
+  }, [accessToken, onVerified, siteKey, staffCode]);
 
   const call = useCallback(
     async (path: string, init?: RequestInit): Promise<StatusPayload> => {
@@ -113,7 +190,7 @@ export default function TwoFactorGate({
       const status = await call('/status');
       if (!status.enabled && !force) {
         verifiedRef.current = true;
-        onVerified();
+        void finish();
         return;
       }
       if (status.active) {
@@ -132,7 +209,7 @@ export default function TwoFactorGate({
     } finally {
       setLoading(false);
     }
-  }, [call, applyStatus, onVerified, force]);
+  }, [call, applyStatus, finish, force]);
 
   // 1) ¿Hay métodos distintos del email? Entonces manda el selector MFA.
   useEffect(() => {
@@ -173,7 +250,7 @@ export default function TwoFactorGate({
         const res = await call('/verify', { method: 'POST', body: JSON.stringify({ code: value }) });
         if (res.success) {
           verifiedRef.current = true;
-          onVerified();
+          void finish();
           return;
         }
         setError(res.error ?? 'La clave no es correcta.');
@@ -184,7 +261,7 @@ export default function TwoFactorGate({
         setLoading(false);
       }
     },
-    [call, onVerified, applyStatus],
+    [call, finish, applyStatus],
   );
 
   const handleResend = useCallback(async () => {
@@ -209,13 +286,56 @@ export default function TwoFactorGate({
         email={email}
         available={mfaMethods}
         apiBase={mfaBase}
-        onVerified={onVerified}
+        onVerified={finish}
         onUseEmail={() => {
           setMfaMethods(null);
           void loadEmailFlow();
         }}
         onCancel={onCancel}
       />
+    );
+  }
+
+  if (staffRequired) {
+    return (
+      <div className="space-y-4 text-center" data-testid="staff-key-gate">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-neon-blue/40 bg-neon-blue/10 text-neon-blue">
+          <span className="font-header text-lg font-black">S</span>
+        </div>
+        <p className="font-header text-sm font-black uppercase tracking-widest text-white">
+          Credencial staff
+        </p>
+        <p className="text-[11px] leading-relaxed text-gray-400">
+          La cuenta tiene rango <span className="font-bold text-neon-blue">{staffRole}</span>. Introduce la
+          clave ELEV- de un solo uso para completar el step-up.
+        </p>
+        <input
+          type="password"
+          value={staffCode}
+          onChange={(event) => setStaffCode(event.target.value)}
+          placeholder="ELEV-..."
+          autoComplete="off"
+          className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-center text-sm tracking-widest text-white outline-none focus:border-neon-blue"
+        />
+        {staffError && <p className="text-[11px] font-bold text-red-400">{staffError}</p>}
+        <button
+          type="button"
+          onClick={() => void submitStaff()}
+          disabled={staffBusy || staffCode.trim().length < 6}
+          className="w-full rounded-xl bg-gradient-to-r from-neon-blue via-[#6600ff] to-neon-pink px-4 py-2.5 font-header text-[11px] font-black uppercase tracking-widest text-white disabled:opacity-50"
+        >
+          {staffBusy ? 'Validando…' : 'Validar credencial'}
+        </button>
+        {onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="w-full text-[10px] font-bold uppercase tracking-widest text-gray-500 hover:text-gray-300"
+          >
+            Cerrar sesión
+          </button>
+        )}
+      </div>
     );
   }
 

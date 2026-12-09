@@ -16,8 +16,14 @@ export function StatsTicker() {
   useEffect(() => {
     async function fetchStats() {
       try {
-        // Usuarios Totales
-        const { count: userCount } = await supabase.from('profiles').select('id', { count: 'exact', head: true });
+        // Usuarios Totales (solo personas: fuera bots y cuentas de prueba)
+        const { count: userCount } = await supabase
+          .from('profiles')
+          .select('id', { count: 'exact', head: true })
+          .not('username', 'in', '(ciszubot,muzicmania,ciszunetwork,anticheat,muzicmania_anticheat)')
+          .not('username', 'ilike', 'e2e%')
+          .not('username', 'ilike', 'prod%')
+          .not('username', 'ilike', 'localtest%');
 
         // Partidas Hoy (Simulado por ahora o desde tabla scores)
         const { count: matchCount } = await supabase
@@ -38,7 +44,11 @@ export function StatsTicker() {
         const { count: activeCount } = await supabase
           .from('profiles')
           .select('id', { count: 'exact', head: true })
-          .gte('updated_at', yesterday); // Asumiendo actividad reciente o nuevos registros
+          .gte('updated_at', yesterday) // Asumiendo actividad reciente o nuevos registros
+          .not('username', 'in', '(ciszubot,muzicmania,ciszunetwork,anticheat,muzicmania_anticheat)')
+          .not('username', 'ilike', 'e2e%')
+          .not('username', 'ilike', 'prod%')
+          .not('username', 'ilike', 'localtest%');
 
         setStats([
           { label: "JUGADORES ACTIVOS", value: (activeCount || 0).toString(), icon: 'users' },

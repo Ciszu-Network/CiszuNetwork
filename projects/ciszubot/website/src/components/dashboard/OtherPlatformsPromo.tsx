@@ -7,18 +7,18 @@ const COPY = {
   es: {
     kicker: 'MÁS REDES',
     title: 'CiszuBot también llega a Telegram y WhatsApp',
-    body: 'Discord es el canal principal. Las versiones para Telegram y WhatsApp están en preparación; puedes reservar tu sitio y ver el estado.',
+    body: 'El mismo CiszuBot en Discord, Telegram y WhatsApp. Elige la red donde vive tu comunidad.',
     telegram: 'Añadir Telegram',
     whatsapp: 'WhatsApp Bot',
-    soon: 'Próximamente',
+    soon: 'Ver estado',
   },
   en: {
     kicker: 'MORE NETWORKS',
     title: 'CiszuBot is also coming to Telegram and WhatsApp',
-    body: 'Discord is the main channel. Telegram and WhatsApp versions are in progress; you can reserve your spot and follow the status.',
+    body: 'The same CiszuBot on Discord, Telegram and WhatsApp. Choose where your community lives.',
     telegram: 'Add Telegram',
     whatsapp: 'WhatsApp Bot',
-    soon: 'Coming soon',
+    soon: 'View status',
   },
 } as const;
 
@@ -34,7 +34,7 @@ export default function OtherPlatformsPromo({ lang = 'es' }: { lang?: 'es' | 'en
           href="/invite/telegram"
           className="flex items-center gap-3 rounded-xl border border-[#229ED9]/40 bg-[#229ED9]/10 px-4 py-3 transition hover:bg-[#229ED9]/20"
         >
-          <Icon name="telegram" size={18} className="text-[#229ED9]" />
+          <Icon name="telegram" style="brand" size={18} className="text-[#229ED9]" />
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-bold text-white">{t.telegram}</span>
             <span className="text-[10px] uppercase tracking-widest text-[#229ED9]">{t.soon}</span>
@@ -44,7 +44,7 @@ export default function OtherPlatformsPromo({ lang = 'es' }: { lang?: 'es' | 'en
           href="/invite/whatsapp"
           className="flex items-center gap-3 rounded-xl border border-[#25D366]/40 bg-[#25D366]/10 px-4 py-3 transition hover:bg-[#25D366]/20"
         >
-          <Icon name="whatsapp" size={18} className="text-[#25D366]" />
+          <Icon name="whatsapp" style="brand" size={18} className="text-[#25D366]" />
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-bold text-white">{t.whatsapp}</span>
             <span className="text-[10px] uppercase tracking-widest text-[#25D366]">{t.soon}</span>
