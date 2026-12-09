@@ -122,7 +122,8 @@ export default function RegisterPage() {
 
   useEffect(() => {
     if (user) {
-      router.push(`/profile/@${user.username}`);
+      const username = (user.username || '').trim();
+      router.push(username ? `/profile/@${username}` : '/');
     }
   }, [user, router]);
 

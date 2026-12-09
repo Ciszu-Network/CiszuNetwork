@@ -385,7 +385,7 @@ export default function HomeContent() {
                     <div className="flex items-center gap-x-1.5">
                       <svg viewBox="0 0 24 24" className="w-2.5 h-2.5 shrink-0 text-gray-500" fill="none" stroke="currentColor" strokeWidth={2}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                       <span className="text-gray-400 font-black uppercase text-[7px] tracking-wider">{t.pages.homeBody.authorLabel}</span>
-                      <Link href="/profile/@ciszukoantony_" className="text-white font-bold text-[7px] tracking-wider normal-case hover:text-neon-cyan transition-colors">{t.pages.homeBody.creatorName}</Link>
+                      <Link href="/profile/@ciszukoantony" className="text-white font-bold text-[7px] tracking-wider normal-case hover:text-neon-cyan transition-colors">{t.pages.homeBody.creatorName}</Link>
                       <div className="w-2 h-2 text-blue-400 shrink-0">{I.verified}</div>
                     </div>
                     <div className="flex items-center gap-x-1.5">

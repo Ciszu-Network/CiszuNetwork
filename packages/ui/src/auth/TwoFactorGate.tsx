@@ -99,13 +99,13 @@ export default function TwoFactorGate({
    */
   const finish = useCallback(async () => {
     try {
-      const token = window.sessionStorage.getItem(`ciszu-staff-elevation:${siteKey}`);
-      const expires = Number(
-        window.sessionStorage.getItem(`ciszu-staff-elevation:${siteKey}:expires`) || 0,
-      );
-      if (token && expires > Date.now()) {
-        onVerified();
-        return;
+      // La elevación es por inicio de sesión: se descarta cualquier token
+      // viejo y se vuelve a pedir la clave ELEV- a las cuentas staff.
+      try {
+        window.sessionStorage.removeItem(`ciszu-staff-elevation:${siteKey}`);
+        window.sessionStorage.removeItem(`ciszu-staff-elevation:${siteKey}:expires`);
+      } catch {
+        // sessionStorage bloqueado
       }
       const res = await fetch('/api/auth/staff/status', {
         headers: { Authorization: `Bearer ${accessToken}` },

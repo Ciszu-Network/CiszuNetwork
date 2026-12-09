@@ -133,6 +133,12 @@ export default function StaffDock() {
         body: JSON.stringify({ action: 'revoke_sessions', targetId: target.trim() }),
       });
       const data = (await response.json().catch(() => ({}))) as { success?: boolean; revoked?: number; error?: string };
+      if (response.status === 401 || data.error === 'step_up_required') {
+        window.sessionStorage.removeItem(elevationKey);
+        window.sessionStorage.removeItem(`${elevationKey}:expires`);
+        setElevated(false);
+        throw new Error('La elevación caducó. Vuelve a iniciar sesión para pedir una nueva clave.');
+      }
       if (!response.ok || !data.success) throw new Error(data.error || 'No se pudieron cerrar las sesiones.');
       setMessage(`Sesiones cerradas: ${data.revoked ?? 0}.`);
       setTarget('');
@@ -166,6 +172,12 @@ export default function StaffDock() {
         affected?: number;
         error?: string;
       };
+      if (response.status === 401 || data.error === 'step_up_required') {
+        window.sessionStorage.removeItem(elevationKey);
+        window.sessionStorage.removeItem(`${elevationKey}:expires`);
+        setElevated(false);
+        throw new Error('La elevación caducó. Vuelve a iniciar sesión para pedir una nueva clave.');
+      }
       if (!response.ok || !data.success) throw new Error(data.error || 'No se pudieron cerrar las sesiones.');
       setMessage(`Sesiones de ${data.affected ?? 0} usuario(s) cerradas (${data.revoked ?? 0} revocadas).`);
       setCategory('');

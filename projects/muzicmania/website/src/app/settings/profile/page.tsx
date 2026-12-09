@@ -84,6 +84,10 @@ export default function ProfileSettingsPage() {
   const tabs: { id: string; label: string; icon: React.ReactNode; color?: string }[] = [
     { id: 'account', label: t.pages.profileSettings.tabAccount, icon: <Icon name="user" size={16} /> },
     { id: 'privacy', label: t.pages.profileSettings.tabPrivacy, icon: <Icon name="lock" size={16} /> },
+    { id: 'notifications', label: t.pages.profileSettings.notificationsTitle, icon: <Icon name="bell" size={16} /> },
+    { id: 'info', label: t.pages.profileSettings.detailedInfo, icon: <Icon name="info" size={16} /> },
+    { id: 'help', label: t.pages.profileSettings.helpSupport, icon: <Icon name="help" size={16} /> },
+    { id: 'danger', label: t.pages.profileSettings.dangerZone, icon: <Icon name="warning" size={16} /> },
   ];
 
   const saveProfile = async (patch: Record<string, unknown>, message: string) => {
@@ -145,7 +149,15 @@ export default function ProfileSettingsPage() {
     }
   };
 
-  const handleLogout = async () => {    await supabase.auth.signOut();
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    try {
+      for (const key of Object.keys(window.sessionStorage)) {
+        if (key.startsWith('ciszu-staff-elevation:')) window.sessionStorage.removeItem(key);
+      }
+    } catch {
+      // sessionStorage bloqueado
+    }
     setUser(null);
     toast(t.pages.profileSettings.toastSessionEnded, 'success');
     router.push('/');
@@ -504,7 +516,11 @@ export default function ProfileSettingsPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-[9px] text-gray-500 font-black uppercase tracking-widest block mb-1">{t.pages.profileSettings.creationDate}</label>
-                  <div className="text-white font-bold text-sm">{t.pages.profileSettings.registeredBeta}</div>
+                  <div className="text-white font-bold text-sm">
+                    {profileData?.created_at
+                      ? new Date(profileData.created_at).toLocaleDateString()
+                      : t.pages.profileSettings.registeredBeta}
+                  </div>
                 </div>
                 <div>
                   <label className="text-[9px] text-gray-500 font-black uppercase tracking-widest block mb-1">{t.pages.profileSettings.accountStatus}</label>
@@ -645,10 +661,31 @@ export default function ProfileSettingsPage() {
             
             <div className="pt-8 mt-4 border-t border-white/5">
               <button
+                onClick={() => router.push('/settings/account')}
+                className="mb-2 w-full flex items-center gap-4 px-6 py-4 rounded-2xl font-header font-black uppercase tracking-widest text-xs bg-white/5 text-white/80 hover:bg-white/10 transition-all border border-white/10"
+              >
+                <Icon name="shield" size={16} />
+                {t.pages.profileSettings.navAccountMfa}
+              </button>
+              <button
+                onClick={() => router.push('/settings/security')}
+                className="mb-2 w-full flex items-center gap-4 px-6 py-4 rounded-2xl font-header font-black uppercase tracking-widest text-xs bg-white/5 text-white/80 hover:bg-white/10 transition-all border border-white/10"
+              >
+                <Icon name="monitor" size={16} />
+                {t.pages.profileSettings.navDevices}
+              </button>
+              <button
+                onClick={() => router.push('/settings/status')}
+                className="mb-2 w-full flex items-center gap-4 px-6 py-4 rounded-2xl font-header font-black uppercase tracking-widest text-xs bg-white/5 text-white/80 hover:bg-white/10 transition-all border border-white/10"
+              >
+                <Icon name="info" size={16} />
+                {t.pages.profileSettings.navStatus}
+              </button>
+              <button
                 onClick={() => router.push('/profile/billing')}
                 className="mb-2 w-full flex items-center gap-4 px-6 py-4 rounded-2xl font-header font-black uppercase tracking-widest text-xs bg-cyan-500/5 text-cyan-300 hover:bg-cyan-500/15 transition-all border border-cyan-500/20"
               >
-                <Icon name="credit-card" size={16} />
+                <Icon name="money" size={16} />
                 {t.pages.profileSettings.billing}
               </button>
               <button

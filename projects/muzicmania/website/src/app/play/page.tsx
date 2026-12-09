@@ -395,6 +395,7 @@ function PlayPageContent() {
   const [launcherVip, setLauncherVipState] = useState(false);
   const [launcherAvatar, setLauncherAvatar] = useState('');
   const [launcherSession, setLauncherSession] = useState(false);
+  const [points, setPoints] = useState<number | null>(null);
   const { user } = useAppStore();
   const { toast } = useToast();
 
@@ -723,6 +724,23 @@ function PlayPageContent() {
     setLauncherVipState(vip);
     setLauncherVip(vip);
   }, [user]);
+
+  // Puntos MZP en el header del juego (se ocultan si no hay sesión).
+  useEffect(() => {
+    if (!user?.id) {
+      setPoints(null);
+      return;
+    }
+    let alive = true;
+    fetchEconomy()
+      .then((snapshot) => {
+        if (alive) setPoints(snapshot.wallet.points);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [user?.id]);
 
   // Sincronizar display settings con el engine y persistir
   useEffect(() => { activeSetScrollSpeed(scrollSpeed); localStorage.setItem('display_scroll_speed', String(scrollSpeed)); }, [scrollSpeed, activeSetScrollSpeed]);
@@ -1571,7 +1589,7 @@ function PlayPageContent() {
               <span className="text-gray-700 text-[6px]">•</span>
               <div className="w-2.5 h-2.5 text-gray-500">{I.disc}</div>
               <span className="text-[8px] text-gray-500 font-bold">
-                <Link href="/profile/@ciszukoantony_" className="hover:text-neon-blue transition-colors">{track.artist}</Link>
+                <Link href="/profile/@ciszukoantony" className="hover:text-neon-blue transition-colors">{track.artist}</Link>
               </span>
               <span className="text-gray-700 text-[6px]">•</span>
               <div className="w-2.5 h-2.5 text-gray-500">{I.user}</div>
@@ -1898,7 +1916,7 @@ function PlayPageContent() {
                     <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-1">
                       <svg viewBox="0 0 24 24" className="w-2.5 h-2.5 shrink-0 text-gray-500" fill="none" stroke="currentColor" strokeWidth={2}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                       <span className="text-gray-400 font-black uppercase text-[8px] tracking-wider">{t.pages.play.authorLabel}</span>
-                      <Link href="/profile/@ciszukoantony_" className="text-white font-bold text-[8px] tracking-wider hover:text-neon-blue">{t.pages.play.creatorName}</Link>
+                      <Link href="/profile/@ciszukoantony" className="text-white font-bold text-[8px] tracking-wider hover:text-neon-blue">{t.pages.play.creatorName}</Link>
                       <svg viewBox="0 0 24 24" className="w-2.5 h-2.5 text-blue-400 shrink-0" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>
                     </div>
                     <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
@@ -2449,6 +2467,25 @@ function PlayPageContent() {
                         </div>
                       )}
                       {(user || launcherSession) && (
+                        <div className="flex items-center gap-1 rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1.5">
+                          <span className="text-[9px] font-black tracking-widest text-amber-200">
+                            {points === null ? '—' : points.toLocaleString()} MZP
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setHubSidebarView('main');
+                              setPhase('tienda');
+                            }}
+                            title={t.pages.profileSettings.buyMore}
+                            aria-label={t.pages.profileSettings.buyMore}
+                            className="ml-1 flex h-5 w-5 items-center justify-center rounded-full bg-amber-300 text-[11px] font-black text-black"
+                          >
+                            +
+                          </button>
+                        </div>
+                      )}
+                      {(user || launcherSession) && (
                         <button
                           type="button"
                           onClick={() => router.push('/settings/profile')}
@@ -2673,7 +2710,7 @@ function PlayPageContent() {
                         <div className="flex flex-wrap items-center gap-x-1 gap-y-0 mt-0.5">
                           <svg viewBox="0 0 24 24" className="w-2 h-2 shrink-0 text-gray-500" fill="none" stroke="currentColor" strokeWidth={2}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                           <span className="text-gray-500 font-black uppercase text-[6px] tracking-wider">{t.pages.play.authorLabel}</span>
-                          <Link href="/profile/@ciszukoantony_" className="text-white font-bold text-[7px] tracking-wider hover:text-neon-blue">{t.pages.play.creatorName}</Link>
+                          <Link href="/profile/@ciszukoantony" className="text-white font-bold text-[7px] tracking-wider hover:text-neon-blue">{t.pages.play.creatorName}</Link>
                           <svg viewBox="0 0 24 24" className="w-2 h-2 text-blue-400 shrink-0" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>
                         </div>
                         <div className="flex flex-wrap items-center gap-x-1 gap-y-0">
@@ -3397,7 +3434,7 @@ function PlayPageContent() {
                                 <div className="flex items-center gap-2 mb-0.5">
                                   <div className="w-3 h-3 text-gray-500">{I.disc}</div>
                                    <span className="text-[9px] font-black text-gray-500 uppercase tracking-widest flex items-center gap-1">
-                                      {t.pages.play.authorLabel} <Link href="/profile/@ciszukoantony_" className="text-neon-blue hover:underline normal-case">{t.pages.play.creatorName}</Link>
+                                      {t.pages.play.authorLabel} <Link href="/profile/@ciszukoantony" className="text-neon-blue hover:underline normal-case">{t.pages.play.creatorName}</Link>
                                      <div className="w-3 h-3 text-blue-400 shrink-0">{I.verified}</div>
                                    </span>
                                 </div>
@@ -3750,7 +3787,7 @@ function PlayPageContent() {
                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-1">
                            <svg viewBox="0 0 24 24" className="w-2.5 h-2.5 shrink-0 text-gray-500" fill="none" stroke="currentColor" strokeWidth={2}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                            <span className="text-gray-400 font-black uppercase text-[8px] tracking-wider">{t.pages.play.authorLabel}</span>
-                           <Link href="/profile/@ciszukoantony_" className="text-white font-bold text-[8px] tracking-wider hover:text-neon-blue">{t.pages.play.creatorName}</Link>
+                           <Link href="/profile/@ciszukoantony" className="text-white font-bold text-[8px] tracking-wider hover:text-neon-blue">{t.pages.play.creatorName}</Link>
                            <svg viewBox="0 0 24 24" className="w-2.5 h-2.5 text-blue-400 shrink-0" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>
                          </div>
                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
@@ -4024,7 +4061,7 @@ function PlayPageContent() {
                             <div className="w-3 h-3 text-gray-500">{I.user}</div>
                             <div className="min-w-0">
                               <div className="text-[7px] uppercase tracking-widest text-gray-500 font-black">Autor</div>
-                              <Link href="/profile/@ciszukoantony_" className="text-[10px] font-header text-white truncate hover:text-neon-blue transition-colors flex items-center gap-1">{t.pages.play.creatorName}<div className="w-2.5 h-2.5 text-neon-cyan shrink-0">{I.verified}</div></Link>
+                              <Link href="/profile/@ciszukoantony" className="text-[10px] font-header text-white truncate hover:text-neon-blue transition-colors flex items-center gap-1">{t.pages.play.creatorName}<div className="w-2.5 h-2.5 text-neon-cyan shrink-0">{I.verified}</div></Link>
                             </div>
                           </div>
                           <div className="bg-white/5 p-2.5 rounded-xl border border-white/5 flex items-center gap-2">

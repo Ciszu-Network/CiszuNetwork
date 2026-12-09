@@ -143,7 +143,8 @@ export default function LoginPage() {
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('launcher') === '1') {
       return;
     }
-    router.push(`/profile/@${user.username}`);
+    const username = (user.username || '').trim();
+    router.push(username ? `/profile/@${username}` : '/');
   }, [user, router]);
 
   const sectionVariants = {
