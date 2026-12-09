@@ -225,7 +225,7 @@ export default function ProfileSettingsPage() {
                     }}
                     className="px-6 py-2 bg-neon-blue/20 text-neon-blue font-bold text-xs uppercase rounded-lg border border-neon-blue/30 hover:bg-neon-blue hover:text-black transition-all disabled:opacity-50 flex items-center gap-2"
                   >
-                    <Icon name="check" size={16} /> {isSavingBio ? 'Guardando' : 'Guardar {t.pages.profileSettings.bioLabel}'}
+                    <Icon name="check" size={16} /> {isSavingBio ? 'Guardando…' : 'Guardar biografía'}
                   </button>
                 </div>
               </div>
