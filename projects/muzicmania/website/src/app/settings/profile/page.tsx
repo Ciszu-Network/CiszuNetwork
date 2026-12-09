@@ -50,6 +50,7 @@ export default function ProfileSettingsPage() {
   const [country, setCountry] = useState('');
   const [languages, setLanguages] = useState<string[]>([]);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     if (isHydrated && !user) {
@@ -60,12 +61,17 @@ export default function ProfileSettingsPage() {
   useEffect(() => {
     const fetchProfile = async () => {
       if (user?.id) {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from('profiles')
           .select('id, username, display_name, avatar_url, banner_url, bio, country, languages, role, created_at, updated_at, email_verified, level, xp, high_score, games_played, accuracy, rank, birth_privacy, label_skin')
           .eq('id', user.id)
           .maybeSingle();
+        if (error) {
+          setLoadError(error.message);
+          return;
+        }
         if (data) {
+          setLoadError('');
           setProfileData(data);
           setBio(data.bio || '');
           setDisplayName(data.display_name || '');
@@ -73,13 +79,32 @@ export default function ProfileSettingsPage() {
           setLabelSkin(data.label_skin || '');
           setCountry((data.country || '').toUpperCase());
           setLanguages(Array.isArray(data.languages) ? data.languages : []);
+        } else {
+          setLoadError('Tu perfil no existe todavía en MuzicMania.');
         }
       }
     };
     fetchProfile();
   }, [user]);
 
-  if (!isHydrated || !user || !profileData) return null;
+  if (!isHydrated || !user) return null;
+
+  if (!profileData) {
+    return (
+      <MainLayout>
+        <div className="mx-auto max-w-xl px-4 py-24 text-center">
+          <h2 className="font-header text-2xl font-black uppercase tracking-widest text-white">Configuración</h2>
+          {loadError ? (
+            <p className="mt-4 text-sm text-red-300">
+              No se pudo cargar tu perfil: {loadError}
+            </p>
+          ) : (
+            <p className="mt-4 text-sm text-gray-400">Cargando tu perfil…</p>
+          )}
+        </div>
+      </MainLayout>
+    );
+  }
 
   const tabs: { id: string; label: string; icon: React.ReactNode; color?: string }[] = [
     { id: 'account', label: t.pages.profileSettings.tabAccount, icon: <Icon name="user" size={16} /> },
