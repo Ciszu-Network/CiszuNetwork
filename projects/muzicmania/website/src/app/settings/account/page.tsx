@@ -1,9 +1,12 @@
 'use client';
 
-import { AccountSettingsPanel, BillingPanel } from '@ciszu/ui';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { AccountSettingsPanel, BillingPanel, Icon } from '@ciszu/ui';
 import { useT } from '@/hooks/useT';
 import { supabase } from '@/config/supabase';
 import { useAppStore } from '@/store';
+import { fetchEconomy } from '@/lib/economy/client';
 
 /**
  * {t.pages.misc.settingsTitle} (CISZU ID) — paridad entre webs.
@@ -13,6 +16,56 @@ import { useAppStore } from '@/store';
 export default function SettingsPage() {
   const t = useT();
   const lang = useAppStore((state: { lang: string }) => state.lang);
+  const [points, setPoints] = useState<number | null>(null);
+  const [showPoints, setShowPoints] = useState(false);
+  const [dataBusy, setDataBusy] = useState(false);
+  const [dataMsg, setDataMsg] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    fetchEconomy()
+      .then((snapshot) => {
+        if (alive) setPoints(snapshot.wallet.points);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const requestData = async () => {
+    setDataBusy(true);
+    setDataMsg('');
+    try {
+      const { data: session } = await supabase.auth.getSession();
+      const token = session.session?.access_token;
+      if (!token) throw new Error('Inicia sesión para solicitar tus datos.');
+      const res = await fetch('/api/account/data-request', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(
+          body.error === 'data_request_cooldown'
+            ? 'Ya solicitaste tus datos en las últimas 24 h. Inténtalo más tarde.'
+            : body.error || 'No se pudo generar el archivo.',
+        );
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `ciszu-muzicmania-data-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+      setDataMsg('Archivo generado y descargado.');
+    } catch (error) {
+      setDataMsg(error instanceof Error ? error.message : 'No se pudo generar el archivo.');
+    } finally {
+      setDataBusy(false);
+    }
+  };
   return (
     <div className="min-h-screen pt-24 pb-20 px-4 relative overflow-hidden">
       <div className="max-w-2xl mx-auto space-y-6">
@@ -27,6 +80,48 @@ export default function SettingsPage() {
             {t.pages.misc.settingsSubtitleA} <span className="text-ink">MuzicMania</span>.
           </p>
         </header>
+        <section className="rounded-2xl border border-yellow-400/30 bg-yellow-400/5 p-5">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-widest text-yellow-300">Puntos MZP</p>
+              <p className="mt-1 font-header text-3xl font-black text-ink">
+                {points === null ? '—' : showPoints ? points.toLocaleString() : '••••••'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowPoints((value) => !value)}
+              className="inline-flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-[9px] font-black uppercase tracking-widest text-muted hover:text-ink"
+            >
+              <Icon name={showPoints ? 'eye-off' : 'eye'} size={14} />
+              {showPoints ? 'Ocultar' : 'Mostrar'}
+            </button>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link href="/play" className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-yellow-400 to-amber-500 px-4 py-2.5 font-header text-[10px] font-black uppercase tracking-widest text-black">
+              <Icon name="plus" size={14} /> Comprar más
+            </Link>
+            <a href="#billing" className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 font-header text-[10px] font-black uppercase tracking-widest text-muted hover:text-ink">
+              Ver facturación
+            </a>
+          </div>
+        </section>
+        <section className="rounded-2xl border border-border bg-card p-5">
+          <p className="text-[10px] font-black uppercase tracking-widest text-muted">Mis datos</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted">
+            Descarga un archivo JSON con tu perfil, puntuaciones, amigos, mensajes y ajustes. Límite: una solicitud cada 24 horas.
+          </p>
+          <button
+            type="button"
+            onClick={() => void requestData()}
+            disabled={dataBusy}
+            className="mt-3 inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 font-header text-[10px] font-black uppercase tracking-widest text-muted hover:text-ink disabled:opacity-50"
+          >
+            <Icon name="download" size={14} />
+            {dataBusy ? 'Generando…' : 'Solicitar mis datos'}
+          </button>
+          {dataMsg && <p className="mt-2 text-[11px] font-bold text-neon-cyan">{dataMsg}</p>}
+        </section>
         <AccountSettingsPanel supabase={supabase} site="muzicmania" siteName="MuzicMania" />
         <div id="billing">
           <BillingPanel
