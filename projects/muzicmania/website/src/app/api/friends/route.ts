@@ -63,6 +63,18 @@ export async function POST(req: NextRequest) {
     if (error.code === '23505') return NextResponse.json({ error: 'friend_request_pending' }, { status: 409 });
     return NextResponse.json({ error: 'friend_request_failed' }, { status: 500 });
   }
+  const { data: sender } = await admin.schema('muzicmania').from('profiles')
+    .select('username')
+    .eq('id', user.userId)
+    .maybeSingle();
+  await admin.schema('muzicmania').from('notifications').insert({
+    user_id: recipient.id,
+    kind: 'friend',
+    title: 'Solicitud de amistad',
+    body: `@${(sender as { username?: string } | null)?.username || 'un jugador'} quiere ser tu amigo.`,
+    href: '/friends',
+    metadata: { sender_id: user.userId },
+  }).catch(() => undefined);
   return NextResponse.json({ request: data });
 }
 
