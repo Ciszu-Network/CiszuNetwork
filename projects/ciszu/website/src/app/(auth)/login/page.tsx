@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { assetResolver } from '@ciszunetwork/cdn';
 import { supabase } from '@/config/supabase';
+import { oauthErrorMessage } from '@ciszunetwork/utils/oauth-messages';
 import { useAppStore } from '@/store';
 import { syncPreferencesToProfile, loadPreferences } from '@/lib/preferences';
 import { usePageTitle } from '@/lib/usePageTitle';
@@ -124,11 +125,7 @@ export default function LoginPage() {
       return;
     }
     if (normalized.includes('github')) {
-      void supabase.auth
-        .signInWithOAuth({ provider: 'github', options: { redirectTo: `${window.location.origin}/login` } })
-        .then(({ error }) => {
-          if (error) toast(error.message, 'error');
-        });
+      window.location.href = `https://ciszunetwork.vercel.app/api/auth/oauth/github/start?site=ciszunetwork&origin=${encodeURIComponent(window.location.origin)}`;
       return;
     }
     toast(`${provider} estará disponible en la beta soon. Usa CISZU ID por ahora.`, 'warning');
@@ -139,7 +136,7 @@ export default function LoginPage() {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     const oauthError = params.get('oauth_error');
-    if (oauthError) toast(`No se pudo completar el acceso con Google (${oauthError}).`, 'error');
+    if (oauthError) toast(oauthErrorMessage(oauthError), 'error');
     const tokenHash = params.get('oauth_token_hash');
     if (!tokenHash) return;
     void supabase.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash }).then(({ error }) => {

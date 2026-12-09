@@ -14,6 +14,7 @@ import {
   userErrorForEmailFailure,
 } from '@ciszunetwork/utils';
 import { supabase } from '@/config/supabase';
+import { oauthErrorMessage } from '@ciszunetwork/utils/oauth-messages';
 import { useAppStore } from '@/store/useAppStore';
 import { useRouter } from 'next/navigation';
 import AuthFeedback from '@/components/molecules/AuthFeedback';
@@ -185,18 +186,20 @@ export default function LoginPage() {
       window.location.href = `https://ciszunetwork.vercel.app/api/auth/oauth/google/start?site=muzicmania&origin=${encodeURIComponent(window.location.origin)}`;
       return;
     }
+    if (normalized.includes('github')) {
+      window.location.href = `https://ciszunetwork.vercel.app/api/auth/oauth/github/start?site=muzicmania&origin=${encodeURIComponent(window.location.origin)}`;
+      return;
+    }
     const providerId = normalized.includes('microsoft')
       ? 'azure'
-      : normalized.includes('github')
-        ? 'github'
-        : normalized.includes('discord')
-          ? 'discord'
-          : normalized.includes('apple')
-            ? 'apple'
-            : 'google';
+      : normalized.includes('discord')
+        ? 'discord'
+        : normalized.includes('apple')
+          ? 'apple'
+          : 'google';
     const redirectTo = `${window.location.origin}/login${isLauncherLogin() ? '?launcher=1' : ''}`;
     const { error } = await supabase.auth.signInWithOAuth({
-      provider: providerId as 'google' | 'apple' | 'azure' | 'github' | 'discord',
+      provider: providerId as 'google' | 'apple' | 'azure' | 'discord',
       options: { redirectTo },
     });
     if (error) toast(error.message, 'error');
@@ -207,7 +210,7 @@ export default function LoginPage() {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     const oauthError = params.get('oauth_error');
-    if (oauthError) toast(`No se pudo completar el acceso con Google (${oauthError}).`, 'error');
+    if (oauthError) toast(oauthErrorMessage(oauthError), 'error');
     const tokenHash = params.get('oauth_token_hash');
     if (!tokenHash) return;
     void supabase.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash }).then((result: { error: { message: string } | null }) => {

@@ -142,6 +142,7 @@ export default function AccountSettingsPanel({
   // Vínculos (Google/Microsoft) de la cuenta global CISZU ID.
   const [linkMsg, setLinkMsg] = useState<string | null>(null);
   const [linkBusy, setLinkBusy] = useState<string | null>(null);
+  const [linkedProviders, setLinkedProviders] = useState<string[]>([]);
 
   const api = useCallback(
     async (path: string, init?: RequestInit) => {
@@ -186,6 +187,20 @@ export default function AccountSettingsPanel({
               .map((identity) => ({ provider: String(identity.provider ?? '') }))
               .filter((identity) => identity.provider.length > 0),
           });
+          // Vínculos registrados por el proxy OAuth (Google/GitHub).
+          try {
+            const session = await supabase.auth.getSession();
+            const token = session.data.session?.access_token;
+            if (token) {
+              const linkRes = await fetch('/api/account/identities', {
+                headers: { Authorization: `Bearer ${token}` },
+              });
+              const linkJson = (await linkRes.json().catch(() => ({}))) as { providers?: string[] };
+              if (Array.isArray(linkJson.providers)) setLinkedProviders(linkJson.providers.map(String));
+            }
+          } catch {
+            // sin vínculos del proxy
+          }
           setDisplayName(typeof metadata.display_name === 'string' ? metadata.display_name : '');
           setPhone(typeof metadata.phone === 'string' ? metadata.phone : '');
           setSavedPhone(typeof metadata.phone === 'string' ? metadata.phone : '');
@@ -792,7 +807,7 @@ export default function AccountSettingsPanel({
             return true;
           })
           .map(({ provider, label }) => {
-          const linked = user.identities.some((identity) => identity.provider === provider);
+          const linked = user.identities.some((identity) => identity.provider === provider) || linkedProviders.includes(provider);
           return (
             <div key={provider} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3">
               <div>

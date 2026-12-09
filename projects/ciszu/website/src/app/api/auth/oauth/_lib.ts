@@ -1,0 +1,196 @@
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { adminClient } from '../2fa/_lib';
+
+/** Núcleo compartido del OAuth propio (Google y GitHub) del ecosistema. */
+
+export const OAUTH_ALLOWED_ORIGINS = new Set([
+  'https://ciszunetwork.vercel.app',
+  'https://muzicmania.vercel.app',
+  'https://ciszubot.vercel.app',
+  'https://ciszukoantony.vercel.app',
+  'http://localhost:3000',
+  'http://localhost:3001',
+  'http://localhost:3002',
+  'http://localhost:3003',
+]);
+
+export const OAUTH_SITE_SCHEMA: Record<string, string> = {
+  ciszunetwork: 'ciszunetwork',
+  muzicmania: 'muzicmania',
+  ciszubot: 'ciszubot',
+  ciszukoantony: 'ciszukoantony',
+};
+
+export const OAUTH_CALLBACKS = {
+  google: 'https://ciszunetwork.vercel.app/api/auth/oauth/google/callback',
+  github: 'https://ciszunetwork.vercel.app/api/auth/oauth/github/callback',
+};
+
+export function oauthSecret(): string {
+  return (
+    process.env.OAUTH_PROXY_SECRET ||
+    process.env.STAFF_ELEVATION_SECRET ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    'ciszu-oauth-fallback'
+  );
+}
+
+export interface OAuthState {
+  origin: string;
+  site: string;
+  provider: string;
+  exp: number;
+  nonce: string;
+}
+
+export function signState(input: { origin: string; site: string; provider: string }): string {
+  const payload = Buffer.from(
+    JSON.stringify({ ...input, exp: Date.now() + 10 * 60_000, nonce: randomUUID() }),
+  ).toString('base64url');
+  const signature = createHmac('sha256', oauthSecret()).update(payload).digest('base64url');
+  return `${payload}.${signature}`;
+}
+
+export function parseState(raw: string): OAuthState | null {
+  const [payload, signature] = raw.split('.');
+  if (!payload || !signature) return null;
+  const expected = createHmac('sha256', oauthSecret()).update(payload).digest('base64url');
+  const given = Buffer.from(signature);
+  const want = Buffer.from(expected);
+  if (given.length !== want.length || !timingSafeEqual(given, want)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as OAuthState;
+    if (!parsed.exp || parsed.exp < Date.now()) return null;
+    if (!OAUTH_ALLOWED_ORIGINS.has(parsed.origin)) return null;
+    if (!OAUTH_SITE_SCHEMA[parsed.site]) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function oauthFail(origin: string | null, reason: string) {
+  const target = origin && OAUTH_ALLOWED_ORIGINS.has(origin) ? origin : 'https://ciszunetwork.vercel.app';
+  return Response.redirect(`${target}/login?oauth_error=${encodeURIComponent(reason)}`, 302);
+}
+
+export interface RegisteredProfile {
+  id: string;
+  email?: string | null;
+  avatar_url?: string | null;
+  display_name?: string | null;
+  country?: string | null;
+  phone?: string | null;
+}
+
+/**
+ * Regla del ecosistema: el OAuth NO crea cuentas. Solo entra si el correo ya
+ * está registrado (profile creado en el registro normal de cualquiera de las
+ * webs). Devuelve el perfil existente de la web de origen.
+ */
+export async function findRegisteredProfile(
+  site: string,
+  email: string,
+): Promise<RegisteredProfile | null> {
+  const admin = adminClient() as any;
+  const schema = OAUTH_SITE_SCHEMA[site] ?? 'ciszunetwork';
+  const { data } = await admin
+    .schema(schema)
+    .from('profiles')
+    .select('id, email, avatar_url, display_name, country, phone')
+    .ilike('email', email)
+    .maybeSingle();
+  return (data as RegisteredProfile | null) ?? null;
+}
+
+/** Vincula el proveedor al usuario en su web y en el resto (sin sobrescribir). */
+export async function linkOAuthIdentity(input: {
+  userId: string;
+  email: string;
+  provider: 'google' | 'github';
+  originSite: string;
+}): Promise<void> {
+  try {
+    const admin = adminClient() as any;
+    const now = new Date().toISOString();
+    await admin
+      .schema('internal')
+      .from('account_identifiers')
+      .upsert(
+        {
+          user_id: input.userId,
+          site: input.originSite,
+          kind: input.provider,
+          value: input.email,
+          value_normalized: input.email,
+          verified_at: now,
+        },
+        { onConflict: 'site,kind,value_normalized' },
+      );
+    for (const site of Object.keys(OAUTH_SITE_SCHEMA)) {
+      await admin
+        .schema('internal')
+        .from('account_links')
+        .upsert(
+          {
+            auth_user_id: input.userId,
+            site,
+            site_user_id: input.userId,
+            verified_at: now,
+            verified_by: `oauth:${input.provider}`,
+          },
+          { onConflict: 'auth_user_id,site' },
+        )
+        .catch(() => undefined);
+    }
+  } catch {
+    // El vínculo nunca bloquea el acceso.
+  }
+}
+
+/**
+ * Rellena SOLO campos vacíos del perfil con lo que aporte el OAuth. Lo que el
+ * usuario ya configuró no se toca (regla: sumar, nunca reemplazar).
+ */
+export async function fillEmptyProfileFields(
+  site: string,
+  userId: string,
+  data: { avatar_url?: string | null; display_name?: string | null; phone?: string | null },
+): Promise<void> {
+  try {
+    const admin = adminClient() as any;
+    const schema = OAUTH_SITE_SCHEMA[site] ?? 'ciszunetwork';
+    const { data: row } = await admin
+      .schema(schema)
+      .from('profiles')
+      .select('avatar_url, display_name, phone')
+      .eq('id', userId)
+      .maybeSingle();
+    if (!row) return;
+    const patch: Record<string, string> = {};
+    const empty = (value: unknown) => value === null || value === undefined || String(value).trim() === '';
+    if (empty(row.avatar_url) && data.avatar_url) patch.avatar_url = data.avatar_url;
+    if (empty(row.display_name) && data.display_name) patch.display_name = data.display_name;
+    if (empty(row.phone) && data.phone) patch.phone = data.phone;
+    if (Object.keys(patch).length > 0) {
+      await admin.schema(schema).from('profiles').update(patch).eq('id', userId);
+    }
+  } catch {
+    // Completar campos es best-effort.
+  }
+}
+
+/** Emite una sesión de un solo uso (magiclink) para un usuario existente. */
+export async function mintSessionForEmail(email: string): Promise<string | null> {
+  const admin = adminClient() as any;
+  const { data, error } = await admin.auth.admin.generateLink({ type: 'magiclink', email });
+  if (error) return null;
+  return data?.properties?.hashed_token ?? null;
+}
+
+export function oauthSuccessRedirect(origin: string, provider: string, tokenHash: string) {
+  return Response.redirect(
+    `${origin}/login?oauth_token_hash=${encodeURIComponent(tokenHash)}&oauth_provider=${provider}`,
+    302,
+  );
+}
