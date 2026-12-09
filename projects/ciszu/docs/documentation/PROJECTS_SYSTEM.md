@@ -163,6 +163,14 @@ Multi-formato (TXT/MD/DOCX/PDF) en los 5 proyectos + `documentation/` con los si
 - **Chat**: los mensajes directos generan notificación de cuenta (la lee el launcher); blog del chat restringido a staff.
 - **Correcciones**: botón de biografía traducido, label skins en perfil, tarjeta del jugador con foto real y contador de usuarios sin bots/pruebas.
 
+### 9 de Diciembre, 2026 — OAuth propio, launcher 2.6.11 y arreglo de privilegios
+
+- **Google OAuth con callback propio**: rutas `/api/auth/oauth/google/start` y `/callback` en ciszunetwork; el consentimiento muestra `ciszunetwork.vercel.app` en vez de Supabase; state firmado con HMAC, intercambio server-side y sesión de un solo uso (magiclink) devuelta a la web de origen. Funciona en las 4 webs y en el launcher.
+- **GitHub OAuth**: botones y mapeo en las 4 webs, fila en Vínculos y `linkIdentity` en el panel, tras el flag `NEXT_PUBLIC_GITHUB_OAUTH_ENABLED`. Pendiente el OAuth App del usuario (GitHub no permite crearlo por API).
+- **Launcher 2.6.11**: botón «Entrar con Google o GitHub» en el splash; abre la ventana web de CISZU ID y la sesión vuelve sola al hub por `/launcher-auth`. Release GitHub + CDN 200 + manifiesto firmado (beta → 2.6.11).
+- **Arreglo crítico de auth**: los perfiles devolvían 404 y settings se veía en blanco porque a `profiles` (4 esquemas), `public.user_roles` y `public.sanctions` les faltaban los GRANT para `anon`/`authenticated`. Restaurados + `notify pgrst`; verificado por REST (200). settings/profile ahora muestra el error real en vez de quedarse en blanco.
+- **Medios**: recuperados 96 assets de ciszukoantony desde el CDN + backups de Mega; los medios de edición perdidos no estaban en git/CDN/Mega (informe en `archives/backups/incidente-ciszukoantony-20261209.md`), backup actualizado para incluirlos.
+
 ### 9 de Diciembre, 2026 — Correos secundarios y historial de dispositivos
 
 - **Correos de la cuenta**: lista, añadir, verificar (código C-XXX XXX con namespace propio `muzicmania-email`), eliminar y reenviar en `/settings/security`; APIs `/api/account/emails` y `/api/account/emails/verify`; el email no puede pertenecer a otra cuenta verificada.

@@ -24,7 +24,7 @@ Identificador: STATUS_SYSTEM_V2.4.0_2026_12_09_ciszunetwork
 
 | Sistema | Estado |
 |---|---|
-| Launcher MuzicMania | ✅ 2.6.10 beta publicado (9 dic 2026): release GitHub + espejo CDN + manifiesto firmado; VIP automático para staff/VIP solo en sesión online, identidad real en el juego, actualizador con caché/espejo |
+| Launcher MuzicMania | ✅ 2.6.11 beta publicado (9 dic 2026): release GitHub + espejo CDN + manifiesto firmado; login OAuth (Google/GitHub) desde el splash con vuelta automática de la sesión al hub; VIP automático, identidad real en el juego y actualizador con caché/espejo |
 | Step-up de staff | ✅ Duración configurable desde consola (`internal.staff_settings` + `scripts/staff-elevate.js duration`); cierre remoto de sesiones por categoría en `/api/moderation/action` y StaffDock — 9 dic 2026 |
 | Cuenta global CISZU ID | ✅ Vínculos automáticos al registrar (`internal.account_links`/`account_identifiers`, `@ciszunetwork/utils/account-links`); sección Vínculos (Google/Microsoft) en el panel compartido de las 4 webs — 9 dic 2026 |
 | Promocodes premium | ✅ `muzicmania.premium_promos` + API `/api/premium/promo` + consola `scripts/premium-promos.js` — 9 dic 2026 |
@@ -41,7 +41,7 @@ Identificador: STATUS_SYSTEM_V2.4.0_2026_12_09_ciszunetwork
 | Preferencias locales | ✅ En **modal centrado** (botón "Preferencias locales" del dropdown AUTH) en las 4 webs; idioma, tema, ayuda, zoom y silenciar pestaña con botones iguales al hamburguesa/footer; localStorage siempre + sync a `profiles` si sesión — 20 ago 2026 |
 | Auth Supabase (MuzicMania) | ✅ REST corregido, RLS activo |
 | Auth CISZU ID (4 webs) | ✅ Login/registro por schema propio (ciszu/ciszukoantony/ciszubot/muzicmania), migración 20 (profiles + RLS + trigger), branding CISZU ID (isotipo CISZU + X + isotipo web), OAuth Google/Microsoft bajo "CONTINUAR CON:", footer de acciones (recuperar/registrar/acceder/soporte), errores a la izquierda, Discord obligatorio en ciszubot — 20 ago 2026 |
-| OAuth externo (Supabase) | ✅ Proveedor **Google habilitado** (cliente del vault) con callback `…/auth/v1/callback` y `site_url` corregido a ciszunetwork.vercel.app — 9 dic 2026; **verificado: Google devuelve `redirect_uri_mismatch`** → falta autorizar la redirect URI en Google Console (manual, 1 paso) y crear la app Azure para Microsoft |
+| OAuth externo (Supabase) | ✅ **Google con callback propio** en ciszunetwork (`/api/auth/oauth/google/start|callback`): el consentimiento muestra ciszunetwork.vercel.app, no Supabase; funciona en las 4 webs y el launcher. GitHub listo en código (flag `NEXT_PUBLIC_GITHUB_OAUTH_ENABLED`) pendiente del OAuth App del usuario. Microsoft bloqueado (sin tenant) — 9 dic 2026 |
 | SMS (Twilio) | ✅ Credenciales Twilio en vault cifrado + Vercel (4 proyectos: `TWILIO_ACCOUNT_SID`/`TWILIO_AUTH_TOKEN`); cuenta Trial activa verificada por API. **Pendiente**: verificar el número en la consola Twilio (error 21404) para comprar el número remitente y activar `SMS_PROVIDER=twilio` + `TWILIO_FROM` — 9 dic 2026 |
 | Autenticación por capas (CISZU ID) | ✅ Contraseña + MFA opcional (email OTP, SMS, TOTP, passkey/llave USB) + 20 códigos de recuperación; ticket de un solo uso; launcher con capa 2; docs sensibles fuera del repo (`security/`) — 8 dic 2026 |
 | Componentes de auth compartidos | ✅ `packages/ui/src/auth/*` (CiszuIdBrand, AuthField, PasswordStrengthBar, OAuthProviders, AuthSecondaryActions, PreferencesModal) usados en las 4 webs — 20 ago 2026 |
