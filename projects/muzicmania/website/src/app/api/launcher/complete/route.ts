@@ -3,6 +3,7 @@ import { checkBotId } from 'botid/server';
 import { createRateLimiter } from '@ciszunetwork/utils';
 import { adminClient } from '../../auth/2fa/_lib';
 import { buildLauncherPayload, launcherSecret, validateStaffElevation, type LauncherProfile } from '../_lib';
+import { recordDevice, requestDeviceContext } from '../../account/devices/_lib';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -70,6 +71,10 @@ export async function POST(request: Request) {
   if (staffError) {
     return NextResponse.json({ error: staffError.error }, { status: staffError.status });
   }
+
+  // Registro del dispositivo (launcher): historial + aviso de seguridad.
+  const deviceCtx = requestDeviceContext(request);
+  void recordDevice({ userId: auth.user.id, site: 'muzicmania', ...deviceCtx });
 
   return NextResponse.json(buildLauncherPayload(auth.user.id, launcherProfile, secret), {
     headers: { 'Cache-Control': 'no-store' },

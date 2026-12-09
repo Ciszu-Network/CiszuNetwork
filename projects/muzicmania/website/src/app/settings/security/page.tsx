@@ -14,6 +14,28 @@ const flagFor = (code: string) =>
     .toUpperCase()
     .replace(/./g, (character) => String.fromCodePoint(127397 + character.charCodeAt(0)));
 
+interface DeviceRow {
+  id: string;
+  site: string;
+  browser: string | null;
+  os: string | null;
+  device_type: string;
+  ip: string | null;
+  country: string | null;
+  region: string | null;
+  city: string | null;
+  first_seen: string;
+  last_seen: string;
+}
+
+interface EmailEntry {
+  email: string;
+  site: string;
+  verified: boolean;
+  primary: boolean;
+  createdAt: string;
+}
+
 export default function SecurityPage() {
   const t = useT();
   const user = useAppStore((state: { user: { id: string } | null }) => state.user);
@@ -24,8 +46,27 @@ export default function SecurityPage() {
   const [phoneBusy, setPhoneBusy] = useState(false);
   const [phoneMsg, setPhoneMsg] = useState('');
   const [device, setDevice] = useState({ browser: 'Navegador', os: 'Desconocido', mobile: false });
+  const [devices, setDevices] = useState<DeviceRow[]>([]);
+  const [emails, setEmails] = useState<EmailEntry[]>([]);
+  const [newEmail, setNewEmail] = useState('');
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [verifyFor, setVerifyFor] = useState('');
+  const [verifyCode, setVerifyCode] = useState('');
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const [emailMsg, setEmailMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+
+  const apiFetch = async (path: string, init: RequestInit = {}) => {
+    const { data: session } = await supabase.auth.getSession();
+    const token = session.session?.access_token;
+    if (!token) throw new Error(t.pages.profileSettings.toastNoSession);
+    const res = await fetch(path, {
+      ...init,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    });
+    return res;
+  };
 
   useEffect(() => {
     const ua = navigator.userAgent;
@@ -70,6 +111,27 @@ export default function SecurityPage() {
         setLocation(body.location || {});
       }
     })().catch(() => undefined);
+    // Registra (o refresca) este dispositivo y trae el historial.
+    (async () => {
+      try {
+        await apiFetch('/api/account/devices', { method: 'POST' });
+        const res = await apiFetch('/api/account/devices', { method: 'GET' });
+        const body = (await res.json().catch(() => ({}))) as { devices?: DeviceRow[] };
+        if (alive) setDevices(body.devices ?? []);
+      } catch {
+        // sin sesión o red: el historial queda vacío
+      }
+    })();
+    // Correos de la cuenta.
+    (async () => {
+      try {
+        const res = await apiFetch('/api/account/emails', { method: 'GET' });
+        const body = (await res.json().catch(() => ({}))) as { emails?: EmailEntry[] };
+        if (alive) setEmails(body.emails ?? []);
+      } catch {
+        // sin sesión o red
+      }
+    })();
     supabase
       .from('profiles')
       .select('phone')
@@ -113,9 +175,104 @@ export default function SecurityPage() {
     }
   };
 
-  const locationLabel = [location.city, location.region]
-    .filter(Boolean)
-    .join(', ') || undefined;
+  const addEmail = async (target?: string) => {
+    const email = (target ?? newEmail).trim();
+    if (!email || emailBusy) return;
+    setEmailBusy(true);
+    setEmailMsg('');
+    try {
+      const res = await apiFetch('/api/account/emails', {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { success?: boolean; sent?: boolean; error?: string };
+      if (res.status === 409 && body.error === 'primary_email') {
+        setEmailMsg(t.pages.profileSettings.toastEmailPrimary);
+        return;
+      }
+      if (res.status === 409 && body.error === 'email_in_use') {
+        setEmailMsg(t.pages.profileSettings.toastEmailInUse);
+        return;
+      }
+      if (!res.ok || !body.success) {
+        setEmailMsg(body.error || t.pages.profileSettings.toastEmailInvalid);
+        return;
+      }
+      setNewEmail('');
+      setEmailMsg(body.sent ? t.pages.profileSettings.toastEmailAdded : t.pages.profileSettings.toastEmailSentNoProvider);
+      const listRes = await apiFetch('/api/account/emails', { method: 'GET' });
+      const listBody = (await listRes.json().catch(() => ({}))) as { emails?: EmailEntry[] };
+      setEmails(listBody.emails ?? []);
+    } catch (error) {
+      setEmailMsg(error instanceof Error ? error.message : t.pages.profileSettings.toastEmailInvalid);
+    } finally {
+      setEmailBusy(false);
+    }
+  };
+
+  const verifyEmail = async (email: string) => {
+    if (!verifyCode.trim() || verifyBusy) return;
+    setVerifyBusy(true);
+    setEmailMsg('');
+    try {
+      const res = await apiFetch('/api/account/emails/verify', {
+        method: 'POST',
+        body: JSON.stringify({ email, code: verifyCode }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
+      if (!res.ok || !body.success) {
+        setEmailMsg(body.error === 'invalid_code' ? t.pages.profileSettings.toastCodeInvalid : body.error || t.pages.profileSettings.toastCodeInvalid);
+        return;
+      }
+      setVerifyFor('');
+      setVerifyCode('');
+      setEmailMsg(t.pages.profileSettings.toastEmailVerified);
+      const listRes = await apiFetch('/api/account/emails', { method: 'GET' });
+      const listBody = (await listRes.json().catch(() => ({}))) as { emails?: EmailEntry[] };
+      setEmails(listBody.emails ?? []);
+    } catch (error) {
+      setEmailMsg(error instanceof Error ? error.message : t.pages.profileSettings.toastCodeInvalid);
+    } finally {
+      setVerifyBusy(false);
+    }
+  };
+
+  const removeEmail = async (email: string) => {
+    setEmailMsg('');
+    try {
+      const res = await apiFetch('/api/account/emails', {
+        method: 'DELETE',
+        body: JSON.stringify({ email }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
+      if (!res.ok || !body.success) {
+        setEmailMsg(body.error || t.pages.profileSettings.toastSaveFailed);
+        return;
+      }
+      setEmailMsg(t.pages.profileSettings.toastEmailRemoved);
+      const listRes = await apiFetch('/api/account/emails', { method: 'GET' });
+      const listBody = (await listRes.json().catch(() => ({}))) as { emails?: EmailEntry[] };
+      setEmails(listBody.emails ?? []);
+    } catch (error) {
+      setEmailMsg(error instanceof Error ? error.message : t.pages.profileSettings.toastSaveFailed);
+    }
+  };
+
+  const locationLabel = [location.city, location.region].filter(Boolean).join(', ') || undefined;
+
+  const deviceIcon = (deviceType: string) =>
+    deviceType === 'mobile' ? 'smartphone' : deviceType === 'tablet' ? 'tablet' : 'monitor';
+
+  const deviceTypeLabel = (deviceType: string) =>
+    deviceType === 'mobile'
+      ? t.pages.profileSettings.deviceMobile
+      : deviceType === 'tablet'
+        ? t.pages.profileSettings.deviceTablet
+        : t.pages.profileSettings.deviceDesktop;
+
+  const otherDevices = devices.filter(
+    (row) => !(row.browser === device.browser && row.os === device.os),
+  );
 
   return (
     <MainLayout>
@@ -181,17 +338,148 @@ export default function SecurityPage() {
 
         {user && (
           <section className="rounded-2xl border border-border bg-card p-6">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[10px] font-black uppercase tracking-widest text-muted">{t.pages.profileSettings.connectedDevices}</p>
+              <p className="text-[10px] font-bold text-muted">{t.pages.profileSettings.deviceNote}</p>
+            </div>
+            <div className="mt-3 space-y-2">
+              {otherDevices.length === 0 ? (
+                <p className="text-xs text-muted">{t.pages.profileSettings.noOtherDevices}</p>
+              ) : (
+                otherDevices.map((row) => (
+                  <div key={row.id} className="flex items-start gap-3 rounded-xl border border-border p-3">
+                    <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/5 text-muted">
+                      <Icon name={deviceIcon(row.device_type)} size={20} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold text-ink">
+                        {row.browser || t.pages.profileSettings.deviceDesktop} · {row.os || '—'}{' '}
+                        <span className="ml-1 text-muted">({deviceTypeLabel(row.device_type)})</span>
+                      </p>
+                      <p className="mt-0.5 text-[10px] uppercase tracking-widest text-muted">
+                        {t.pages.profileSettings.firstSeen}: {new Date(row.first_seen).toLocaleString()}
+                        {' · '}{t.pages.profileSettings.lastSeen}: {new Date(row.last_seen).toLocaleString()}
+                      </p>
+                      {row.country && (
+                        <p className="mt-0.5 text-[10px] font-bold uppercase tracking-widest text-muted">
+                          {flagFor(row.country)} {[row.city, row.region].filter(Boolean).join(', ') || row.country}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </section>
+        )}
+
+        {user && (
+          <section className="rounded-2xl border border-border bg-card p-6">
+            <p className="text-[10px] font-black uppercase tracking-widest text-muted">{t.pages.profileSettings.emailsTitle}</p>
+            <div className="mt-3 space-y-2">
+              {emails.map((entry) => (
+                <div key={`${entry.site}:${entry.email}`} className="rounded-xl border border-border p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="min-w-0 truncate text-xs font-bold text-ink">{entry.email}</p>
+                    <div className="flex items-center gap-1.5">
+                      {entry.primary && (
+                        <span className="rounded-full border border-emerald-400/40 bg-emerald-400/10 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-emerald-300">{t.pages.profileSettings.primaryBadge}</span>
+                      )}
+                      {!entry.primary && (
+                        <span className={`rounded-full border px-2 py-0.5 text-[9px] font-black uppercase tracking-widest ${
+                          entry.verified
+                            ? 'border-sky-400/40 bg-sky-400/10 text-sky-300'
+                            : 'border-amber-400/40 bg-amber-400/10 text-amber-300'
+                        }`}>
+                          {entry.verified ? t.pages.profileSettings.verifiedBadge : t.pages.profileSettings.pendingBadge}
+                        </span>
+                      )}
+                      {!entry.primary && (
+                        <button
+                          type="button"
+                          onClick={() => void removeEmail(entry.email)}
+                          className="rounded-lg border border-border px-2 py-1 text-[9px] font-black uppercase tracking-widest text-muted hover:text-red-300"
+                        >
+                          {t.pages.profileSettings.removeBtn}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  {!entry.primary && !entry.verified && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      {verifyFor === entry.email ? (
+                        <>
+                          <input
+                            type="text"
+                            value={verifyCode}
+                            onChange={(event) => setVerifyCode(event.target.value)}
+                            placeholder={t.pages.profileSettings.verifyCodePlaceholder}
+                            className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-xs text-ink outline-none focus:border-neon-blue"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => void verifyEmail(entry.email)}
+                            disabled={verifyBusy || verifyCode.trim().length < 6}
+                            className="rounded-lg border border-neon-blue/40 bg-neon-blue/10 px-2.5 py-2 text-[9px] font-black uppercase tracking-widest text-neon-blue disabled:opacity-50"
+                          >
+                            {verifyBusy ? t.pages.profileSettings.verifyingEmail : t.pages.profileSettings.verifyBtn}
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setVerifyFor(entry.email);
+                            setVerifyCode('');
+                          }}
+                          className="rounded-lg border border-border px-2.5 py-2 text-[9px] font-black uppercase tracking-widest text-muted hover:text-ink"
+                        >
+                          {t.pages.profileSettings.verifyBtn}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void addEmail(entry.email)}
+                        className="rounded-lg border border-border px-2.5 py-2 text-[9px] font-black uppercase tracking-widest text-muted hover:text-ink"
+                      >
+                        {t.pages.profileSettings.resendBtn}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+              <div className="flex flex-wrap gap-2 pt-1">
+                <input
+                  type="email"
+                  value={newEmail}
+                  onChange={(event) => setNewEmail(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') void addEmail();
+                  }}
+                  placeholder={t.pages.profileSettings.addEmailPlaceholder}
+                  className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-xs text-ink outline-none focus:border-neon-blue"
+                />
+                <button
+                  type="button"
+                  onClick={() => void addEmail()}
+                  disabled={emailBusy || !newEmail.trim()}
+                  className="rounded-lg border border-neon-blue/40 bg-neon-blue/10 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-neon-blue disabled:opacity-50"
+                >
+                  {t.pages.profileSettings.addBtn}
+                </button>
+              </div>
+              {emailMsg && <p className="text-[11px] font-bold text-neon-cyan">{emailMsg}</p>}
+            </div>
+            <p className="mt-3 text-[10px] font-bold uppercase tracking-widest text-muted">
+              {t.pages.profileSettings.extraEmailsNote}
+            </p>
+          </section>
+        )}
+
+        {user && (
+          <section className="rounded-2xl border border-border bg-card p-6">
             <p className="text-[10px] font-black uppercase tracking-widest text-muted">{t.pages.profileSettings.emailPhoneTitle}</p>
             <div className="mt-3 space-y-3">
-              <div className="rounded-xl border border-border p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-bold text-ink">{user.email || '—'}</p>
-                  <span className="rounded-full border border-emerald-400/40 bg-emerald-400/10 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-emerald-300">{t.pages.profileSettings.primaryBadge}</span>
-                </div>
-                <p className="mt-1 text-[10px] uppercase tracking-widest text-muted">
-                  {t.pages.profileSettings.extraEmailsNote}
-                </p>
-              </div>
               <div className="rounded-xl border border-border p-3">
                 <label className="text-[9px] font-black uppercase tracking-widest text-muted">
                   {t.pages.profileSettings.phoneLabel}

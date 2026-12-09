@@ -101,6 +101,11 @@ export default function AccountStatusPage() {
               <p className="mt-2 text-[10px] font-bold uppercase tracking-widest text-muted">
                 {strikes} {t.pages.profileSettings.strikesLabel} · {active.length} {t.pages.profileSettings.activeSanctionsLabel}
               </p>
+              {profile?.created_at && (
+                <p className="mt-1 text-[10px] font-bold uppercase tracking-widest text-muted">
+                  {t.pages.profileSettings.memberSince}: {new Date(profile.created_at).toLocaleDateString()}
+                </p>
+              )}
             </section>
 
             <section className="rounded-2xl border border-border bg-card p-6">
