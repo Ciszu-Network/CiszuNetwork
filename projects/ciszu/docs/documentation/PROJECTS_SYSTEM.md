@@ -163,6 +163,12 @@ Multi-formato (TXT/MD/DOCX/PDF) en los 5 proyectos + `documentation/` con los si
 - **Chat**: los mensajes directos generan notificación de cuenta (la lee el launcher); blog del chat restringido a staff.
 - **Correcciones**: botón de biografía traducido, label skins en perfil, tarjeta del jugador con foto real y contador de usuarios sin bots/pruebas.
 
+### 9 de Diciembre, 2026 — Correos secundarios y historial de dispositivos
+
+- **Correos de la cuenta**: lista, añadir, verificar (código C-XXX XXX con namespace propio `muzicmania-email`), eliminar y reenviar en `/settings/security`; APIs `/api/account/emails` y `/api/account/emails/verify`; el email no puede pertenecer a otra cuenta verificada.
+- **Dispositivos**: historial real en `internal.account_devices` (navegador, SO, tipo, IP, país/ciudad vía cabeceras geo); se registra al abrir seguridad, al hacer login en el launcher y al completar el registro; un dispositivo nuevo genera una notificación de seguridad que lee el launcher.
+- **Extras**: fecha real de alta ("Miembro desde") en `/settings/status`; textos de vínculos actualizados.
+
 ### 7 de Diciembre, 2026 — Vercel desbloqueado y despliegues
 
 - **Vercel**: desbloqueo a las 12:30; `VERCEL_PAUSED=false` y las cuatro webs desplegadas en producción.
