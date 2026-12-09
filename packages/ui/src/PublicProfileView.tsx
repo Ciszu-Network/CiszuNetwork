@@ -27,6 +27,7 @@ export interface PublicProfileViewProps {
   accentTextClass?: string;
   accentBorderClass?: string;
   glowClass?: string;
+  isPrivate?: boolean;
 }
 
 export function PublicProfileView({
@@ -39,6 +40,7 @@ export function PublicProfileView({
   accentTextClass = 'text-neon-blue',
   accentBorderClass = 'border-neon-blue/30',
   glowClass = 'bg-neon-blue/10',
+  isPrivate = false,
 }: PublicProfileViewProps) {
   const [avatarFailed, setAvatarFailed] = useState(false);
   const displayName = profile.displayName?.trim() || profile.username || 'Usuario';
@@ -53,6 +55,30 @@ export function PublicProfileView({
         : 'border-cyan-400/40 bg-cyan-400/10 text-cyan-200';
   const isNew = Boolean(profile.createdAt) && Date.now() - Date.parse(profile.createdAt as string) < 3 * 24 * 60 * 60 * 1000;
   const languages = Array.isArray(profile.languages) ? profile.languages : [];
+
+  if (isPrivate) {
+    return (
+      <div className="mx-auto w-full max-w-md px-4 py-20">
+        <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-8 text-center shadow-2xl">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-neon-blue/40 bg-neon-blue/10 text-neon-blue">
+            <Icon name="lock" size={26} />
+          </div>
+          <h1 className="mt-4 font-header text-xl font-black uppercase tracking-widest text-white">
+            Perfil privado
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-white/50">
+            Este usuario decidió mantener su perfil privado. No puedes ver su información, actividad ni logros.
+          </p>
+          <a
+            href={backHref}
+            className="mt-6 inline-flex items-center justify-center rounded-xl border border-white/15 px-5 py-2.5 font-header text-[10px] font-black uppercase tracking-widest text-white transition hover:border-neon-blue/60"
+          >
+            {backLabel}
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-16">

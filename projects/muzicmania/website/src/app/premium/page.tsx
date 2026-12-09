@@ -8,7 +8,7 @@ import { Icon, PaymentTrustBadges } from '@ciszu/ui';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useAppStore } from '@/store';
 
-type PlanId = 'free' | 'plus' | 'pro' | 'lifetime';
+type PlanId = 'free' | 'vip' | 'business';
 
 interface MuzicPlan {
   id: PlanId;
@@ -41,52 +41,44 @@ const PLANS: MuzicPlan[] = [
     features: ['Juego completo', 'Ranking global', 'Perfil público', 'Anuncios no intrusivos'],
   },
   {
-    id: 'plus',
-    name: 'Plus',
-    tagline: 'La experiencia limpia',
-    monthly: 2.99,
-    annual: 28.7,
-    lifetime: null,
-    discount: 20,
-    popular: false,
-    badge: '20% OFF anual',
-    colorFrom: '#0891b2',
-    colorTo: '#67e8f9',
-    features: ['Sin anuncios', 'Historial ilimitado', 'Skins exclusivas', 'Insignia Plus'],
-  },
-  {
-    id: 'pro',
-    name: 'Pro',
-    tagline: 'Para jugadores serios',
-    monthly: 7.99,
-    annual: 76.7,
+    id: 'vip',
+    name: 'VIP',
+    tagline: 'La experiencia completa',
+    monthly: 3.99,
+    annual: 38.3,
     lifetime: null,
     discount: 20,
     popular: true,
     badge: 'Más popular',
-    colorFrom: '#7c3aed',
-    colorTo: '#e879f9',
+    colorFrom: '#0891b2',
+    colorTo: '#67e8f9',
     features: [
-      'Todo lo de Plus',
+      'Sin anuncios',
+      'Historial ilimitado',
+      'Skins y color de nombre exclusivos',
       'Acceso anticipado a charts',
-      'Torneos prioritarios',
-      'Guardado en la nube',
-      'Insignia Pro',
+      'Insignia VIP en perfil y juego',
     ],
   },
   {
-    id: 'lifetime',
-    name: 'Lifetime',
-    tagline: 'Un pago, para siempre',
-    monthly: null,
-    annual: null,
-    lifetime: 79,
-    discount: 0,
+    id: 'business',
+    name: 'Empresarial',
+    tagline: 'Para creadores y equipos',
+    monthly: 9.99,
+    annual: 95.9,
+    lifetime: null,
+    discount: 20,
     popular: false,
-    badge: 'Pago único',
-    colorFrom: '#0f766e',
-    colorTo: '#2dd4bf',
-    features: ['Todo lo de Pro', 'Sin renovaciones', 'Sin subidas de precio', 'Insignia Lifetime'],
+    badge: 'Soporte directo',
+    colorFrom: '#7c3aed',
+    colorTo: '#e879f9',
+    features: [
+      'Todo lo de VIP',
+      'Soporte directo prioritario',
+      'Sin rate limits para subir niveles',
+      'Protección legal y revisión de contenido',
+      'Insignia Empresarial y prioridad en torneos',
+    ],
   },
 ];
 
@@ -113,7 +105,7 @@ const COPY = {
     trust: 'Pagos y confianza',
     refundTitle: 'Reembolsos',
     refundBody: 'No existe un sistema de reembolsos. Los pagos son definitivos.',
-    termsBody: 'Los planes mensuales y anuales se renuevan automáticamente hasta que los canceles. El plan Lifetime es un pago único. Los precios pueden cambiar con aviso previo.',
+    termsBody: 'Los planes mensuales y anuales se renuevan automáticamente hasta que los canceles. Los precios pueden cambiar con aviso previo.',
     terms: 'Leer términos',
     privacy: 'Privacidad',
     support: 'Soporte',
@@ -142,7 +134,7 @@ const COPY = {
     trust: 'Payments and trust',
     refundTitle: 'Refunds',
     refundBody: 'There is no refund system. Payments are final.',
-    termsBody: 'Monthly and annual plans renew automatically until you cancel. Lifetime is a one-time payment. Prices may change with prior notice.',
+    termsBody: 'Monthly and annual plans renew automatically until you cancel. Prices may change with prior notice.',
     terms: 'Read terms',
     privacy: 'Privacy',
     support: 'Support',
@@ -226,7 +218,7 @@ export default function PremiumPage() {
 
             <div className="mt-6 grid gap-5 lg:grid-cols-4">
               {PLANS.map((plan) => {
-                const isLifetime = plan.id === 'lifetime';
+                const isLifetime = false;
                 const price = isLifetime ? plan.lifetime : cycle === 'annual' ? plan.annual : plan.monthly;
                 const original = !isLifetime && cycle === 'annual' && plan.monthly !== null ? plan.monthly * 12 : null;
                 return (

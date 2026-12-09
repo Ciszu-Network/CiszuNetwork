@@ -31,6 +31,27 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
+  const [isPrivate, setIsPrivate] = useState(false);
+
+  useEffect(() => {
+    if (!profile?.id) return;
+    let alive = true;
+    Promise.all([
+      supabase.schema('public').from('account_privacy').select('visibility').eq('user_id', profile.id).maybeSingle(),
+      supabase.auth.getUser(),
+    ])
+      .then(([privacy, auth]) => {
+        if (!alive) return;
+        const visibility = (privacy.data as { visibility?: string } | null)?.visibility;
+        setIsPrivate(visibility === 'private' && auth.data.user?.id !== profile.id);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [profile?.id]);
+
+
   useEffect(() => {
     let alive = true;
     const raw = rawIdentifier;
@@ -122,7 +143,7 @@ export default function ProfilePage() {
 
   return (
     <MainLayout>
-      <PublicProfileView profile={profile} siteName="Ciszu Network" />
+      <PublicProfileView profile={profile} siteName="Ciszu Network" isPrivate={isPrivate} />
     </MainLayout>
   );
 }
