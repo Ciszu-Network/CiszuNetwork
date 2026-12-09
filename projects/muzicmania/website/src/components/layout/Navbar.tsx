@@ -485,6 +485,9 @@ export const NavbarContent = () => {
                           <Link href={`/profile/@${user.username}`} prefetch={false} className="flex items-center gap-3 px-4 py-2 text-white/70 hover:text-neon-cyan hover:bg-white/5 rounded-lg transition-all font-header font-bold text-xs">
                             {I.user} {dict.menu.myProfile}
                           </Link>
+                          <Link href="/friends" prefetch={false} className="flex items-center gap-3 px-4 py-2 text-white/70 hover:text-neon-cyan hover:bg-white/5 rounded-lg transition-all font-header font-bold text-xs">
+                            {I.user} Amigos
+                          </Link>
                           <Link href="/settings" prefetch={false} className="flex items-center gap-3 px-4 py-2 text-white/70 hover:text-neon-purple hover:bg-white/5 rounded-lg transition-all font-header font-bold text-xs">
                             {I.policy} {dict.menu.settings}
                           </Link>
