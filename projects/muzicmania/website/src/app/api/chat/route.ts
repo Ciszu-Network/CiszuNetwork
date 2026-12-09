@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 const limiter = createRateLimiter({ windowMs: 60_000, max: 40 });
 const postSchema = z.object({
-  scope: z.enum(['global', 'room', 'dm']),
+  scope: z.enum(['global', 'room', 'dm', 'blog']),
   content: z.string().trim().min(1).max(1000),
   room_id: z.string().uuid().optional(),
   to: z.string().uuid().optional(),
@@ -31,6 +31,19 @@ async function withProfiles(admin: any, rows: Row[]) {
 async function roomMember(admin: any, roomId: string, userId: string) {
   const { data } = await admin.schema('muzicmania').from('multiplayer_room_players').select('room_id').eq('room_id', roomId).eq('user_id', userId).maybeSingle();
   return Boolean(data);
+}
+
+const STAFF_ROLES = new Set(['owner', 'admin', 'mod', 'moderator', 'staff', 'ceo', 'supervisor', 'manager']);
+
+async function isStaff(admin: any, userId: string) {
+  const { data } = await admin
+    .schema('public')
+    .from('user_roles')
+    .select('role')
+    .eq('user_id', userId)
+    .maybeSingle();
+  const role = ((data as { role?: string } | null)?.role ?? '').toLowerCase();
+  return STAFF_ROLES.has(role);
 }
 
 export async function GET(req: NextRequest) {
@@ -101,6 +114,21 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ messages: (await withProfiles(admin, (data ?? []) as Row[])).reverse() }, { headers: { 'Cache-Control': 'no-store' } });
     }
 
+    if (scope === 'blog') {
+      const { data, error } = await admin
+        .schema('muzicmania')
+        .from('chat_messages')
+        .select('*')
+        .eq('scope', 'blog')
+        .order('created_at', { ascending: false })
+        .limit(80);
+      if (error) throw new Error(error.message);
+      return NextResponse.json(
+        { messages: (await withProfiles(admin, (data ?? []) as Row[])).reverse() },
+        { headers: { 'Cache-Control': 'no-store' } },
+      );
+    }
+
     const { data, error } = await admin.schema('muzicmania').from('chat_messages').select('*').eq('scope', 'global').order('created_at', { ascending: false }).limit(80);
     if (error) throw new Error(error.message);
     return NextResponse.json({ messages: (await withProfiles(admin, (data ?? []) as Row[])).reverse() }, { headers: { 'Cache-Control': 'no-store' } });
@@ -122,6 +150,9 @@ export async function POST(req: NextRequest) {
       if (!parsed.data.room_id || !(await roomMember(admin, parsed.data.room_id, user.userId))) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     }
     if (parsed.data.scope === 'dm' && !parsed.data.to) return NextResponse.json({ error: 'recipient_required' }, { status: 400 });
+    if (parsed.data.scope === 'blog' && !(await isStaff(admin, user.userId))) {
+      return NextResponse.json({ error: 'staff_only' }, { status: 403 });
+    }
     const { data, error } = await admin.schema('muzicmania').from('chat_messages').insert({
       scope: parsed.data.scope,
       room_id: parsed.data.scope === 'room' ? parsed.data.room_id : null,

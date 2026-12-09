@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon, useDebugMode } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
 
-type ChatScope = 'global' | 'dm';
+type ChatScope = 'global' | 'dm' | 'blog';
 interface SenderProfile {
   id: string;
   username: string | null;
@@ -62,7 +62,7 @@ export default function SocialHub({ userId }: { userId: string | null }) {
       { id: 'debug-social-2', scope: 'global', room_id: null, sender_id: 'debug-player', recipient_id: null, content: 'Nos vemos en la sala 1v1.', created_at: now, placeholder: true, sender: { id: 'debug-player', username: 'player_bot', display_name: 'PlayerBot', avatar_url: null } },
     ];
   }, [debug.features.placeholders]);
-  const displayMessages = scope === 'global' ? [...placeholderMessages, ...messages] : messages;
+  const displayMessages = scope !== 'dm' ? [...placeholderMessages, ...messages] : messages;
 
   const conversationKey = scope === 'dm' && dmUser ? `dm:${dmUser.id}` : 'global';
 
@@ -117,13 +117,13 @@ export default function SocialHub({ userId }: { userId: string | null }) {
           setUnread((value) => value + 1);
           void loadThreads();
         }
-        const matches = (scope === 'global' && row.scope === 'global')
+        const matches = ((scope === 'global' || scope === 'blog') && row.scope === scope)
           || (scope === 'dm' && dmUser && row.scope === 'dm' && (
             (row.sender_id === userId && row.recipient_id === dmUser.id)
             || (row.sender_id === dmUser.id && row.recipient_id === userId)
           ));
         if (matches) {
-          const withSender = await apiFetch(`/api/chat?scope=${row.scope === 'global' ? 'global' : `dm&with=${encodeURIComponent(dmUser?.id ?? '')}`}`, { cache: 'no-store' });
+          const withSender = await apiFetch(`/api/chat?scope=${row.scope === 'dm' ? `dm&with=${encodeURIComponent(dmUser?.id ?? '')}` : row.scope}`, { cache: 'no-store' });
           if (withSender.ok) {
             const data = (await withSender.json()) as { messages?: ChatMessage[] };
             setMessages(Array.isArray(data.messages) ? data.messages : []);
@@ -149,7 +149,7 @@ export default function SocialHub({ userId }: { userId: string | null }) {
     const response = await apiFetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ scope: scope === 'dm' ? 'dm' : 'global', content, ...(scope === 'dm' && dmUser ? { to: dmUser.id } : {}) }),
+      body: JSON.stringify({ scope, content, ...(scope === 'dm' && dmUser ? { to: dmUser.id } : {}) }),
     });
     if (!response.ok) {
       const data = (await response.json().catch(() => ({}))) as { error?: string };
@@ -225,6 +225,7 @@ export default function SocialHub({ userId }: { userId: string | null }) {
             <>
               <div className="flex gap-1 border-b border-white/5 px-3 py-2">
                 <button type="button" onClick={() => { setScope('global'); setDmUser(null); }} className={`rounded-lg px-2 py-1 text-[8px] font-black uppercase tracking-widest ${scope === 'global' ? 'bg-neon-cyan/15 text-neon-cyan' : 'text-white/35'}`}>Global</button>
+                <button type="button" onClick={() => { setScope('blog'); setDmUser(null); }} className={`rounded-lg px-2 py-1 text-[8px] font-black uppercase tracking-widest ${scope === 'blog' ? 'bg-emerald-400/15 text-emerald-300' : 'text-white/35'}`}>Blog</button>
                 <select value={scope === 'dm' ? dmUser?.id ?? '' : ''} onChange={(event) => {
                   const thread = threads.find((item) => item.user.id === event.target.value);
                   if (thread) { setScope('dm'); setDmUser(thread.user); }
