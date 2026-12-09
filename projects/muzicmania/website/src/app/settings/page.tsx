@@ -20,6 +20,18 @@ const cards = [
     title: 'Facturación y puntos',
     desc: 'Plan actual, puntos MZP, métodos de pago y compras.',
   },
+  {
+    href: '/settings/security',
+    icon: 'shield',
+    title: 'Seguridad y dispositivos',
+    desc: 'Sesión actual, IP, cierre de sesiones y acceso a MFA.',
+  },
+  {
+    href: '/settings/status',
+    icon: 'chart-bar',
+    title: 'Estado de la cuenta',
+    desc: 'Karma, strikes, sanciones, apelaciones y estado general.',
+  },
 ];
 
 export default function SettingsHubPage() {

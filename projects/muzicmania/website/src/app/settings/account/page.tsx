@@ -72,6 +72,8 @@ export default function SettingsPage() {
         <nav className="flex flex-wrap gap-2 text-[10px] font-black uppercase tracking-widest">
           <a href="/settings" className="rounded-full border border-border px-3 py-1.5 text-muted hover:text-ink">Resumen</a>
           <a href="/settings/profile" className="rounded-full border border-border px-3 py-1.5 text-muted hover:text-ink">Perfil</a>
+          <a href="/settings/security" className="rounded-full border border-border px-3 py-1.5 text-muted hover:text-ink">Seguridad</a>
+          <a href="/settings/status" className="rounded-full border border-border px-3 py-1.5 text-muted hover:text-ink">Estado</a>
           <span className="rounded-full border border-neon-blue/40 bg-neon-blue/10 px-3 py-1.5 text-neon-blue">Cuenta</span>
         </nav>
         <header>

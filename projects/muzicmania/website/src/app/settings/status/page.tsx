@@ -1,0 +1,148 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import MainLayout from '@/components/templates/MainLayout';
+import { supabase } from '@/config/supabase';
+import { useAppStore } from '@/store';
+
+interface Sanction {
+  id?: string;
+  type?: string;
+  reason?: string | null;
+  created_at?: string | null;
+  expires_at?: string | null;
+  active?: boolean | null;
+}
+
+interface Appeal {
+  id?: string;
+  status?: string | null;
+  created_at?: string | null;
+  reason?: string | null;
+}
+
+export default function AccountStatusPage() {
+  const user = useAppStore((state: { user: { id: string } | null }) => state.user);
+  const [profile, setProfile] = useState<{ level?: number; xp?: number; created_at?: string; email_verified?: boolean } | null>(null);
+  const [status, setStatus] = useState('active');
+  const [sanctions, setSanctions] = useState<Sanction[]>([]);
+  const [appeals, setAppeals] = useState<Appeal[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!user?.id) {
+      setLoading(false);
+      return;
+    }
+    let alive = true;
+    (async () => {
+      const [{ data: profileRow }, { data: statusRow }, { data: sanctionRows }, appealResult] = await Promise.all([
+        supabase.from('profiles').select('level,xp,created_at,email_verified').eq('id', user.id).maybeSingle(),
+        supabase.schema('public').from('account_public_status').select('status').eq('user_id', user.id).maybeSingle(),
+        supabase.schema('public').from('sanctions').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(30),
+        supabase.schema('public').from('appeals').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(20),
+      ]);
+      if (!alive) return;
+      setProfile((profileRow as typeof profile) ?? null);
+      setStatus(((statusRow as { status?: string } | null)?.status) || 'active');
+      setSanctions((sanctionRows as Sanction[] | null) ?? []);
+      setAppeals(((appealResult as { data?: Appeal[] }).data) ?? []);
+      setLoading(false);
+    })().catch(() => setLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [user?.id]);
+
+  const active = sanctions.filter((sanction) => {
+    if (sanction.active === false) return false;
+    if (!sanction.expires_at) return true;
+    return Date.parse(sanction.expires_at) > Date.now();
+  });
+  const strikes = sanctions.filter((sanction) => ['strike', 'warn', 'warning'].includes(String(sanction.type))).length;
+  const xp = Number(profile?.xp) || 0;
+  const level = Number(profile?.level) || 1;
+  const progress = Math.max(0, Math.min(100, xp % 100));
+
+  return (
+    <MainLayout>
+      <div className="mx-auto max-w-3xl space-y-6 px-4 py-16">
+        <header>
+          <p className="text-[10px] font-black uppercase tracking-[0.35em] text-neon-blue">Cuenta</p>
+          <h1 className="mt-2 font-header text-3xl font-black uppercase tracking-widest text-ink">Estado de la cuenta</h1>
+          <p className="mt-1 text-sm text-muted">Karma, strikes, sanciones y apelaciones.</p>
+        </header>
+
+        {!user && <p className="text-sm text-muted">Inicia sesión para ver el estado de tu cuenta.</p>}
+        {loading && user && <p className="text-sm text-muted">Cargando…</p>}
+
+        {user && !loading && (
+          <>
+            <section className="rounded-2xl border border-border bg-card p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-muted">Karma</p>
+                  <p className="mt-1 font-header text-2xl font-black text-ink">Nivel {level} · {xp} XP</p>
+                </div>
+                <span className={`rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-widest ${
+                  status === 'active' ? 'border-emerald-400/40 bg-emerald-400/10 text-emerald-300' : 'border-amber-400/40 bg-amber-400/10 text-amber-300'
+                }`}>
+                  {status === 'active' ? 'Cuenta activa' : status}
+                </span>
+              </div>
+              <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/10">
+                <div className="h-full rounded-full bg-gradient-to-r from-neon-blue to-neon-pink" style={{ width: `${progress}%` }} />
+              </div>
+              <p className="mt-2 text-[10px] font-bold uppercase tracking-widest text-muted">
+                {strikes} strike(s) · {active.length} sanción(es) activa(s)
+              </p>
+            </section>
+
+            <section className="rounded-2xl border border-border bg-card p-6">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="font-header text-sm font-black uppercase tracking-widest text-ink">Sanciones</h2>
+                <Link href="/appeal" className="rounded-xl border border-neon-blue/40 bg-neon-blue/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-neon-blue">
+                  Apelar sanción actual
+                </Link>
+              </div>
+              {sanctions.length === 0 ? (
+                <p className="mt-3 text-xs text-muted">Sin sanciones registradas.</p>
+              ) : (
+                <ul className="mt-3 space-y-2">
+                  {sanctions.map((sanction, index) => (
+                    <li key={sanction.id ?? index} className="rounded-xl border border-border p-3">
+                      <p className="text-xs font-bold text-ink">{sanction.type || 'sanción'} · {sanction.reason || 'Sin motivo indicado'}</p>
+                      <p className="mt-1 text-[10px] uppercase tracking-widest text-muted">
+                        {sanction.created_at ? new Date(sanction.created_at).toLocaleString() : '—'}
+                        {sanction.expires_at ? ` · expira ${new Date(sanction.expires_at).toLocaleString()}` : ' · sin caducidad'}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className="rounded-2xl border border-border bg-card p-6">
+              <h2 className="font-header text-sm font-black uppercase tracking-widest text-ink">Apelaciones</h2>
+              {appeals.length === 0 ? (
+                <p className="mt-3 text-xs text-muted">No has enviado apelaciones.</p>
+              ) : (
+                <ul className="mt-3 space-y-2">
+                  {appeals.map((appeal, index) => (
+                    <li key={appeal.id ?? index} className="rounded-xl border border-border p-3">
+                      <p className="text-xs font-bold text-ink">{appeal.status || 'pendiente'}</p>
+                      <p className="mt-1 text-[10px] uppercase tracking-widest text-muted">
+                        {appeal.created_at ? new Date(appeal.created_at).toLocaleString() : '—'}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </>
+        )}
+      </div>
+    </MainLayout>
+  );
+}
