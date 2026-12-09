@@ -4,7 +4,7 @@
   "issuedAt": "2026-12-08T00:00:00Z",
   "minimumSupported": {
     "launcher": "2.4.1",
-    "beta": "2.6.8",
+    "beta": "2.6.9",
     "release": "2.4.1"
   },
   "blocks": [],

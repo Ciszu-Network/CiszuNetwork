@@ -1,0 +1,586 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import MainLayout from '@/components/templates/MainLayout';
+import QuickDocks from '@/components/molecules/QuickDocks';
+import { useAppStore } from '@/store/useAppStore';
+import { useRouter } from 'next/navigation';
+import { supabase } from '@/config/supabase';
+import { Icon, useToast } from '@ciszu/ui';
+import AvatarUploadModal from '@/components/profile/AvatarUploadModal';
+import Image from 'next/image';
+import { usePageTitle } from '@/lib/usePageTitle';
+import { useT } from '@/hooks/useT';
+import { COUNTRIES } from '@/utils/countries';
+
+const LANGUAGES = [
+  { code: 'es', label: 'Español' }, { code: 'en', label: 'English' },
+  { code: 'pt', label: 'Português' }, { code: 'fr', label: 'Français' },
+  { code: 'de', label: 'Deutsch' }, { code: 'it', label: 'Italiano' },
+  { code: 'ja', label: '日本語' }, { code: 'ko', label: '한국어' },
+  { code: 'zh', label: '中文' }, { code: 'ru', label: 'Русский' },
+  { code: 'ar', label: 'العربية' }, { code: 'hi', label: 'हिन्दी' },
+] as const;
+
+
+export default function ProfileSettingsPage() {
+  const t = useT();
+  usePageTitle('PROFILE');
+  const { user,  setUser,  isHydrated } = useAppStore();
+  const { toast } = useToast();
+  const router = useRouter();
+  const [activeTab, setActiveTab] = useState('account');
+  const [showUUID, setShowUUID] = useState(false);
+  const [profileData, setProfileData] = useState<any>(null);
+  const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
+  const [bio, setBio] = useState('');
+  const [isSavingBio, setIsSavingBio] = useState(false);
+  const [displayName, setDisplayName] = useState('');
+  const [bannerUrl, setBannerUrl] = useState('');
+  const [country, setCountry] = useState('');
+  const [languages, setLanguages] = useState<string[]>([]);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+
+  useEffect(() => {
+    if (isHydrated && !user) {
+      router.push('/login?redirect=/settings/profile');
+    }
+  }, [user, isHydrated, router]);
+
+  useEffect(() => {
+    const fetchProfile = async () => {
+      if (user?.id) {
+        const { data } = await supabase
+          .from('profiles')
+          .select('id, username, display_name, avatar_url, banner_url, bio, country, languages, role, created_at, updated_at, email_verified, level, xp, high_score, games_played, accuracy, rank, birth_privacy')
+          .eq('id', user.id)
+          .maybeSingle();
+        if (data) {
+          setProfileData(data);
+          setBio(data.bio || '');
+          setDisplayName(data.display_name || '');
+          setBannerUrl(data.banner_url || '');
+          setCountry((data.country || '').toUpperCase());
+          setLanguages(Array.isArray(data.languages) ? data.languages : []);
+        }
+      }
+    };
+    fetchProfile();
+  }, [user]);
+
+  if (!isHydrated || !user || !profileData) return null;
+
+  const tabs: { id: string; label: string; icon: React.ReactNode; color?: string }[] = [
+    { id: 'account', label: 'Perfil y apariencia', icon: <Icon name="user" size={16} /> },
+    { id: 'privacy', label: 'Privacidad', icon: <Icon name="lock" size={16} /> },
+  ];
+
+  const saveProfile = async (patch: Record<string, unknown>, message: string) => {
+    setIsSavingProfile(true);
+    try {
+      const { data: session } = await supabase.auth.getSession();
+      const response = await fetch('/api/profile/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', ...(session.session?.access_token ? { Authorization: `Bearer ${session.session.access_token}` } : {}) },
+        body: JSON.stringify(patch),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.issue || data.error || 'No se pudo guardar.');
+      setProfileData((current: any) => ({ ...current, ...(data.profile ?? patch) }));
+      if (patch.display_name && user) setUser({ ...user, display_name: String(patch.display_name) });
+      toast(message, 'success');
+    } catch (cause) {
+      toast(cause instanceof Error ? cause.message : 'No se pudo guardar.', 'error');
+      throw cause;
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    setUser(null);
+    toast('[SISTEMA]: Sesión finalizada', 'success');
+    router.push('/');
+  };
+
+  const renderContent = () => {
+    switch (activeTab) {
+      case 'account':
+        return (
+          <div className="space-y-10 relative z-10">
+            <div>
+              <h2 className="text-2xl font-header font-black text-neon-blue italic tracking-tighter">{t.pages.profileSettings.accountData}</h2>
+              <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest mt-1">{t.pages.profileSettings.accountDataDesc}</p>
+            </div>
+            
+            <div className="space-y-6">
+              
+              <div className="bg-white/5 p-6 rounded-2xl border border-white/10 space-y-4">
+                <label className="text-[10px] font-black uppercase tracking-[0.2em] text-white">{t.pages.profileSettings.profilePic}</label>
+                <div className="flex items-center gap-6">
+                  <div className="relative w-24 h-24 rounded-full bg-black border-2 border-white/20 overflow-hidden group">
+                    {profileData.avatar_url ? (
+                      <Image src={profileData.avatar_url} alt="Avatar" fill className="object-cover" />
+                    ) : (
+                      <div className="w-full h-full bg-gradient-to-tr from-neon-blue/20 to-neon-purple/20 flex items-center justify-center text-3xl font-header font-black text-neon-cyan">
+                        {user.display_name?.charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                    <button 
+                      onClick={() => setIsAvatarModalOpen(true)}
+                      className="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                    >
+                      <Icon name="camera" size={24} className="text-white" />
+                    </button>
+                  </div>
+                  <div className="space-y-2">
+                    <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest max-w-xs">
+                      {t.pages.profileSettings.uploadHint}
+                    </p>
+                    <button onClick={() => setIsAvatarModalOpen(true)} className="px-4 py-2 bg-white/10 text-white font-bold text-xs uppercase rounded-lg border border-white/20 hover:bg-white/20 transition-all">
+                      {t.pages.profileSettings.changePhoto}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/5 p-6 rounded-2xl border border-white/10 space-y-4">
+                <div className="flex justify-between items-center">
+                  <label className="text-[10px] font-black uppercase tracking-[0.2em] text-white">{t.pages.profileSettings.usernameLabel}</label>
+                  <span className="text-[9px] font-bold text-gray-500 bg-black/50 px-3 py-1 rounded-full border border-white/10">{t.pages.profileSettings.usernameCooldown}</span>
+                </div>
+                <div className="flex gap-4">
+                  <input type="text" defaultValue={`@${user.username}`} disabled className="w-full bg-black/80 border border-white/10 rounded-xl px-5 py-3 text-white font-header font-bold opacity-50" />
+                  <button disabled className="px-6 py-3 bg-neon-blue/20 text-neon-blue font-bold text-xs uppercase rounded-xl border border-neon-blue/30 opacity-50 cursor-not-allowed">Cambiar</button>
+                </div>
+              </div>
+
+              <div className="bg-white/5 p-6 rounded-2xl border border-white/10 space-y-4">
+                <div className="flex justify-between items-center">
+                  <label className="text-[10px] font-black uppercase tracking-[0.2em] text-white">{t.pages.profileSettings.bioLabel}</label>
+                  <span className="text-[9px] font-bold text-gray-500">{bio.length}/160</span>
+                </div>
+                <textarea 
+                  value={bio}
+                  onChange={(e) => setBio(e.target.value)}
+                  maxLength={160}
+                  placeholder={t.pages.profileSettings.phBio}
+                  className="w-full bg-black/80 border border-white/10 rounded-xl px-5 py-3 text-white font-bold resize-none h-24 placeholder:text-gray-700"
+                />
+                <div className="flex justify-end">
+                  <button 
+                    disabled={isSavingBio || bio === (profileData.bio || '')}
+                    onClick={async () => {
+                      setIsSavingBio(true);
+                      try {
+                        await saveProfile({ bio }, 'Biografía actualizada.');
+                      } finally {
+                        setIsSavingBio(false);
+                      }
+                    }}
+                    className="px-6 py-2 bg-neon-blue/20 text-neon-blue font-bold text-xs uppercase rounded-lg border border-neon-blue/30 hover:bg-neon-blue hover:text-black transition-all disabled:opacity-50 flex items-center gap-2"
+                  >
+                    <Icon name="check" size={16} /> {isSavingBio ? 'Guardando' : 'Guardar {t.pages.profileSettings.bioLabel}'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="bg-white/5 p-6 rounded-2xl border border-white/10 space-y-4">
+                <label className="text-[10px] font-black uppercase tracking-[0.2em] text-white">Perfil público</label>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="text-[9px] font-black uppercase tracking-widest text-gray-500">
+                    Nombre visible
+                    <input value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={40} className="mt-1 w-full bg-black/80 border border-white/10 rounded-xl px-4 py-3 text-white font-bold" />
+                  </label>
+                  <label className="text-[9px] font-black uppercase tracking-widest text-gray-500">
+                    País
+                    <select value={country} onChange={(event) => setCountry(event.target.value)} className="mt-1 w-full bg-black/80 border border-white/10 rounded-xl px-4 py-3 text-white font-bold">
+                      <option value="">Sin país</option>
+                      {COUNTRIES.map((entry) => <option key={entry.code} value={entry.code.toUpperCase()}>{entry.name}</option>)}
+                    </select>
+                  </label>
+                </div>
+                <label className="block text-[9px] font-black uppercase tracking-widest text-gray-500">
+                  Banner (URL https)
+                  <input value={bannerUrl} onChange={(event) => setBannerUrl(event.target.value)} maxLength={500} placeholder="https://..." className="mt-1 w-full bg-black/80 border border-white/10 rounded-xl px-4 py-3 text-white font-bold" />
+                </label>
+                {bannerUrl && <p className="text-[10px] font-bold text-gray-500">La vista previa se mostrará al guardar el perfil.</p>}
+                <div>
+                  <p className="text-[9px] font-black uppercase tracking-widest text-gray-500">Idiomas</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {LANGUAGES.map((entry) => {
+                      const active = languages.includes(entry.code);
+                      return <button key={entry.code} type="button" onClick={() => setLanguages((current) => active ? current.filter((code) => code !== entry.code) : [...current, entry.code])} className={`rounded-full border px-3 py-1 text-[9px] font-black uppercase tracking-widest ${active ? 'border-neon-cyan/50 bg-neon-cyan/10 text-neon-cyan' : 'border-white/10 text-white/40'}`}>{entry.label}</button>;
+                    })}
+                  </div>
+                </div>
+                <div className="flex justify-end">
+                  <button type="button" disabled={isSavingProfile || displayName.trim().length === 0} onClick={() => void saveProfile({ display_name: displayName.trim(), banner_url: bannerUrl || null, country: country || null, languages }, 'Perfil público actualizado.').catch(() => undefined)} className="px-6 py-2 bg-neon-cyan/20 text-neon-cyan font-bold text-xs uppercase rounded-lg border border-neon-cyan/30 hover:bg-neon-cyan hover:text-black transition-all disabled:opacity-50">{isSavingProfile ? 'Guardando...' : 'Guardar perfil'}</button>
+                </div>
+              </div>
+
+              <div className="bg-white/5 p-6 rounded-2xl border border-white/10 space-y-4">
+                <label className="text-[10px] font-black uppercase tracking-[0.2em] text-white">{t.pages.profileSettings.emailPhone}</label>
+                <div className="space-y-3">
+                  <div className="flex gap-4 items-center">
+                    <input type="email" defaultValue={user.email} disabled className="flex-1 bg-black/80 border border-white/10 rounded-xl px-5 py-3 text-white font-header font-bold" />
+                    <button className="px-6 py-3 bg-white/10 text-white font-bold text-xs uppercase rounded-xl border border-white/20 hover:bg-white/20 transition-all">{t.pages.profileSettings.verifyNew}</button>
+                  </div>
+                  <div className="flex gap-4 items-center">
+                    <input type="tel" placeholder={t.pages.profileSettings.phAddPhone} disabled className="flex-1 bg-black/80 border border-white/10 rounded-xl px-5 py-3 text-white font-header font-bold placeholder:text-gray-700" />
+                    <button className="px-6 py-3 bg-white/10 text-white font-bold text-xs uppercase rounded-xl border border-white/20 hover:bg-white/20 transition-all">{t.pages.profileSettings.addBtn}</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <AvatarUploadModal 
+              isOpen={isAvatarModalOpen}
+              onClose={() => setIsAvatarModalOpen(false)}
+              userId={user.id}
+              onUploadSuccess={(url) => {
+                setProfileData({ ...profileData, avatar_url: url });
+                setUser({ ...user, avatar_url: url });
+                toast('[SISTEMA]: Avatar actualizado correctamente.', 'success');
+              }}
+            />
+          </div>
+        );
+
+      case 'security':
+        return (
+          <div className="space-y-10 relative z-10">
+            <div>
+              <h2 className="text-2xl font-header font-black text-neon-cyan italic tracking-tighter">SEGURIDAD</h2>
+              <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest mt-1">{t.pages.profileSettings.secureDesc}</p>
+            </div>
+
+            <div className="space-y-6">
+              <div className="bg-white/5 p-6 rounded-2xl border border-white/10 space-y-4">
+                <div className="flex items-center gap-3 text-white mb-2">
+                  <Icon name="key" size={20} className="text-neon-cyan" />
+                  <h3 className="font-header font-black uppercase text-sm">{t.pages.profileSettings.changePassword}</h3>
+                </div>
+                <div className="space-y-3">
+                  <input type="password" placeholder={t.pages.profileSettings.phOldPassword} className="w-full bg-black/80 border border-white/10 rounded-xl px-5 py-3 text-white font-header font-bold" />
+                  <input type="password" placeholder={t.pages.profileSettings.phNewPassword} className="w-full bg-black/80 border border-white/10 rounded-xl px-5 py-3 text-white font-header font-bold" />
+                  <input type="password" placeholder={t.pages.profileSettings.phRepeatPassword} className="w-full bg-black/80 border border-white/10 rounded-xl px-5 py-3 text-white font-header font-bold" />
+                  <button className="w-full py-3 bg-neon-cyan/20 text-neon-cyan font-bold text-xs uppercase rounded-xl border border-neon-cyan/30 hover:bg-neon-cyan hover:text-black transition-all">{t.pages.profileSettings.updatePassword}</button>
+                </div>
+              </div>
+
+              <div className="bg-white/5 p-6 rounded-2xl border border-white/10 flex items-center justify-between">
+                <div>
+                  <h3 className="font-header font-black uppercase text-sm text-white mb-1">{t.pages.profileSettings.twoFactor}</h3>
+                  <p className="text-[10px] text-gray-500 font-bold">{t.pages.profileSettings.twoFactorDesc}</p>
+                </div>
+                <button className="px-6 py-3 bg-white/10 text-white font-bold text-xs uppercase rounded-xl border border-white/20 hover:bg-white/20 transition-all">Activar</button>
+              </div>
+
+              <div className="bg-white/5 p-6 rounded-2xl border border-white/10 space-y-4">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="font-header font-black uppercase text-sm text-white">{t.pages.profileSettings.connectedDevices}</h3>
+                  <button 
+                    onClick={async () => {
+                      await supabase.auth.signOut({ scope: 'others' });
+                      toast('[SISTEMA]: Sesiones en otros dispositivos cerradas.', 'success');
+                    }}
+                    className="text-[10px] font-black uppercase tracking-widest text-red-400 hover:text-red-300 hover:underline transition-all"
+                  >
+                    {t.pages.profileSettings.closeOtherSessions}
+                  </button>
+                </div>
+                
+                {/* Dispositivo Actual */}
+                <div className="flex items-center justify-between p-4 bg-neon-cyan/10 border border-neon-cyan/20 rounded-xl relative overflow-hidden group">
+                  <div className="absolute top-0 right-0 w-20 h-20 bg-neon-cyan/20 blur-2xl group-hover:bg-neon-cyan/30 transition-all" />
+                  <div className="flex items-center gap-4 relative z-10">
+                    <Icon name="monitor" size={32} className="text-neon-cyan drop-shadow-sm" />
+                    <div>
+                      <div className="text-white font-black text-sm uppercase">{t.pages.profileSettings.thisDevice}</div>
+                      <div className="text-neon-cyan text-[10px] font-bold uppercase tracking-widest flex items-center gap-2 mt-1">
+                        <span className="w-2 h-2 rounded-full bg-neon-cyan animate-pulse" />
+                        {t.pages.profileSettings.currentSession}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Otros dispositivos (Simulado visualmente hasta tener tracking en BD) */}
+                <div className="flex items-center justify-between p-4 bg-black/50 border border-white/5 rounded-xl group hover:border-white/20 transition-all">
+                  <div className="flex items-center gap-4 opacity-50 group-hover:opacity-100 transition-opacity">
+                    <Icon name="smartphone" size={32} className="text-gray-500 group-hover:text-white transition-colors" />
+                    <div>
+                      <div className="text-gray-300 font-black text-sm uppercase">{t.pages.profileSettings.mobileDevice}</div>
+                      <div className="text-gray-600 text-[10px] font-bold uppercase tracking-widest">{t.pages.profileSettings.mobileDeviceDesc}</div>
+                    </div>
+                  </div>
+                  <button 
+                    onClick={() => toast('[SISTEMA]: Utiliza "{t.pages.profileSettings.closeOtherSessions}" para forzar la desconexión.')}
+                    className="px-4 py-2 bg-red-500/10 text-red-400 font-bold text-[10px] uppercase rounded-lg hover:bg-red-500 hover:text-white transition-all"
+                  >
+                    Desconectar
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+
+      case 'privacy':
+        return (
+          <div className="space-y-10 relative z-10">
+            <div>
+              <h2 className="text-2xl font-header font-black text-neon-purple italic tracking-tighter">PRIVACIDAD</h2>
+              <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest mt-1">{t.pages.profileSettings.privacyDesc}</p>
+            </div>
+            <div className="space-y-4">
+              <div className="bg-white/5 p-6 rounded-2xl border border-white/10 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="font-header font-black uppercase text-sm text-white mb-1">{t.pages.profileSettings.visibilityTitle}</h3>
+                    <p className="text-[10px] text-gray-500 font-bold">{t.pages.profileSettings.visibilityDesc}</p>
+                  </div>
+                  <select disabled className="bg-black border border-white/20 rounded-xl px-4 py-2 text-white font-header font-bold text-xs outline-none cursor-not-allowed opacity-50">
+                    <option>{t.pages.profileSettings.visibilityPublic}</option>
+                    <option>Privada</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="bg-white/5 p-6 rounded-2xl border border-white/10 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="font-header font-black uppercase text-sm text-white mb-1">{t.pages.profileSettings.birthPrivacy}</h3>
+                    <p className="text-[10px] text-gray-500 font-bold">{t.pages.profileSettings.birthPrivacyDesc}</p>
+                  </div>
+                  <select 
+                    value={profileData.birth_privacy || 'private'} 
+                    onChange={async (e) => {
+                      const newPrivacy = e.target.value;
+                      setProfileData({ ...profileData, birth_privacy: newPrivacy });
+                      await supabase.from('profiles').update({ birth_privacy: newPrivacy }).eq('id', user.id);
+                      toast('[SISTEMA]: Privacidad de edad actualizada.', 'success');
+                    }}
+                    className="bg-black border border-white/20 rounded-xl px-4 py-2 text-white font-header font-bold text-xs outline-none hover:border-white/40 focus:border-neon-purple transition-all"
+                  >
+                    <option value="public">{t.pages.profileSettings.publicOpt}</option>
+                    <option value="friends">{t.pages.profileSettings.friendsOnly}</option>
+                    <option value="private">{t.pages.profileSettings.noOne}</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+
+      case 'notifications':
+        return (
+          <div className="space-y-10 relative z-10">
+            <div>
+              <h2 className="text-2xl font-header font-black text-yellow-500 italic tracking-tighter">NOTIFICACIONES</h2>
+              <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest mt-1">{t.pages.profileSettings.communityDesc}</p>
+            </div>
+            <div className="space-y-2">
+              {['Noticias y Actualizaciones (Push)', 'Nuevos retos y canciones (Email)', 'Alertas de Seguridad (Ambos)'].map((item, i) => (
+                <div key={i} className="flex items-center justify-between bg-white/5 p-4 rounded-xl border border-white/10">
+                  <span className="text-sm font-bold text-white uppercase">{item}</span>
+                  <input type="checkbox" defaultChecked className="w-5 h-5 accent-yellow-500" />
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+
+      case 'info':
+        return (
+          <div className="space-y-10 relative z-10">
+            <div>
+              <h2 className="text-2xl font-header font-black text-white italic tracking-tighter">{t.pages.profileSettings.detailedInfo}</h2>
+              <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest mt-1">{t.pages.profileSettings.detailedInfoDesc}</p>
+            </div>
+            
+            <div className="bg-white/5 p-6 rounded-2xl border border-white/10 space-y-6">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-[9px] text-gray-500 font-black uppercase tracking-widest block mb-1">{t.pages.profileSettings.creationDate}</label>
+                  <div className="text-white font-bold text-sm">{t.pages.profileSettings.registeredBeta}</div>
+                </div>
+                <div>
+                  <label className="text-[9px] text-gray-500 font-black uppercase tracking-widest block mb-1">{t.pages.profileSettings.accountStatus}</label>
+                  <div className="text-neon-green font-bold text-sm uppercase">{t.pages.profileSettings.activeVerified}</div>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[9px] text-gray-500 font-black uppercase tracking-widest block mb-2">{t.pages.profileSettings.uuidLabel}</label>
+                <div className="flex gap-4 items-center">
+                  <div className="flex-1 bg-black/80 border border-white/10 rounded-xl px-5 py-3 text-gray-400 font-mono text-sm tracking-widest">
+                    {showUUID ? user.id : '••••••••-••••-••••-••••-••••••••••••'}
+                  </div>
+                  <button onClick={() => setShowUUID(!showUUID)} className="p-3 bg-white/10 rounded-xl hover:bg-white/20 transition-all text-white">
+                    {showUUID ? <Icon name="eye-off" size={20} /> : <Icon name="eye" size={20} />}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <button className="w-full flex items-center justify-center gap-3 p-6 rounded-2xl border-2 border-dashed border-white/20 text-white hover:border-white/50 hover:bg-white/5 transition-all">
+              <Icon name="download" size={24} />
+              <div>
+                <div className="font-header font-black uppercase tracking-widest">{t.pages.profileSettings.requestData}</div>
+                <div className="text-[10px] text-gray-400">{t.pages.profileSettings.requestDataDesc}</div>
+              </div>
+            </button>
+          </div>
+        );
+
+      case 'help':
+        return (
+          <div className="space-y-10 relative z-10">
+            <div>
+              <h2 className="text-2xl font-header font-black text-neon-blue italic tracking-tighter">{t.pages.profileSettings.helpSupport}</h2>
+              <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest mt-1">{t.pages.profileSettings.helpSupportDesc}</p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {['Términos de Servicio', 'Política de Privacidad', 'FAQ del Juego', 'Contactar al Soporte', 'Manual de Atajos', 'Reportar un Bug'].map((item, i) => (
+                <button key={i} className="p-6 bg-white/5 border border-white/10 rounded-xl text-left hover:bg-white/10 hover:border-neon-blue/50 transition-all group">
+                  <div className="text-white font-header font-black uppercase text-sm group-hover:text-neon-blue">{item}</div>
+                  <div className="text-[10px] text-gray-500 mt-2">{t.pages.profileSettings.readArticle}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+
+      case 'danger':
+        return (
+          <div className="space-y-10 relative z-10">
+            <div>
+              <h2 className="text-2xl font-header font-black text-red-500 italic tracking-tighter">{t.pages.profileSettings.dangerZone}</h2>
+              <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest mt-1">{t.pages.profileSettings.dangerDesc}</p>
+            </div>
+            
+            <div className="space-y-4">
+              <div className="p-6 border border-red-500/20 bg-red-500/5 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                  <h3 className="text-red-400 font-header font-black uppercase">{t.pages.profileSettings.deactivate}</h3>
+                  <p className="text-gray-500 text-[10px] uppercase font-bold mt-1 max-w-sm">
+                    {t.pages.profileSettings.deactivateDesc}
+                  </p>
+                </div>
+                <button className="px-6 py-3 bg-red-500/20 text-red-500 border border-red-500/30 rounded-xl font-bold text-xs uppercase hover:bg-red-500 hover:text-white transition-all whitespace-nowrap">
+                  Desactivar
+                </button>
+              </div>
+
+              <div className="p-6 border border-red-500/50 bg-red-500/10 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                  <h3 className="text-red-500 font-header font-black uppercase text-lg">{t.pages.profileSettings.deletePermanent}</h3>
+                  <p className="text-gray-400 text-[10px] uppercase font-bold mt-1 max-w-sm">
+                    {t.pages.profileSettings.deleteDesc}
+                  </p>
+                </div>
+                <button className="px-6 py-3 bg-red-500 text-white font-black text-xs uppercase rounded-xl hover:bg-red-600 transition-all whitespace-nowrap shadow-[0_0_20px_rgba(239,68,68,0.4)]">
+                  {t.pages.profileSettings.deleteBtn}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <MainLayout>
+      <div className="fixed inset-0 pointer-events-none -z-10 overflow-hidden">
+        <div className="absolute top-1/4 right-1/4 w-[800px] h-[800px] bg-neon-purple/5 rounded-full blur-[150px] animate-pulse" />
+      </div>
+
+      <div className="max-w-6xl mx-auto px-4 md:px-6 pt-12 pb-32">
+        <motion.header 
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-12"
+        >
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 bg-white/5 border border-white/10 rounded-2xl flex items-center justify-center text-white shadow-lg">
+              <Icon name="settings" size={24} />
+            </div>
+            <div>
+              <h1 className="text-3xl md:text-5xl font-header font-black uppercase tracking-tighter text-white">
+                {t.pages.profileSettings.configTitle}
+              </h1>
+              <p className="text-neon-cyan font-black tracking-[0.2em] uppercase text-[10px]">
+                {t.pages.profileSettings.configDesc}
+              </p>
+            </div>
+          </div>
+        </motion.header>
+
+        <div className="flex flex-col lg:flex-row gap-8 items-start">
+          {/* Sidebar */}
+          <aside className="w-full lg:w-72 flex flex-col gap-2 sticky top-24">
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`w-full flex items-center gap-4 px-6 py-4 rounded-2xl font-header font-bold uppercase tracking-widest text-xs transition-all group
+                  ${activeTab === tab.id 
+                    ? `bg-white/10 text-white border border-white/20 shadow-lg ${tab.color || ''}` 
+                    : `bg-transparent text-gray-500 hover:bg-white/5 hover:text-white border border-transparent`
+                  }
+                `}
+              >
+                <div className={`${activeTab === tab.id ? 'scale-110' : 'group-hover:scale-110'} transition-transform`}>
+                  {tab.icon}
+                </div>
+                {tab.label}
+              </button>
+            ))}
+            
+            <div className="pt-8 mt-4 border-t border-white/5">
+              <button
+                onClick={() => router.push('/profile/billing')}
+                className="mb-2 w-full flex items-center gap-4 px-6 py-4 rounded-2xl font-header font-black uppercase tracking-widest text-xs bg-cyan-500/5 text-cyan-300 hover:bg-cyan-500/15 transition-all border border-cyan-500/20"
+              >
+                <Icon name="credit-card" size={16} />
+                Facturación
+              </button>
+              <button
+                onClick={handleLogout}
+                className="w-full flex items-center gap-4 px-6 py-4 rounded-2xl font-header font-black uppercase tracking-widest text-xs bg-red-500/5 text-red-400 hover:bg-red-500 hover:text-white transition-all shadow-lg active:scale-95 border border-red-500/20"
+              >
+                <Icon name="logout" size={16} />
+                {t.pages.profileSettings.logoutBtn}
+              </button>
+            </div>
+          </aside>
+
+          {/* Main Content */}
+          <main className="flex-1 w-full">
+            <AnimatePresence mode="wait">
+              <motion.div 
+                key={activeTab}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -20 }}
+                transition={{ duration: 0.2 }}
+                className="bg-[#050505] border border-white/5 rounded-[3rem] p-6 sm:p-10 md:p-14 shadow-2xl relative overflow-hidden"
+              >
+                {renderContent()}
+              </motion.div>
+            </AnimatePresence>
+          </main>
+        </div>
+
+        <QuickDocks />
+      </div>
+    </MainLayout>
+  );
+}
