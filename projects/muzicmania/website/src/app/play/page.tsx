@@ -2374,14 +2374,21 @@ function PlayPageContent() {
                     <div className="flex items-center gap-3">
                       {user ? (
                         <div className="flex items-center gap-4 bg-gradient-to-r from-neon-cyan/[0.08] to-neon-purple/[0.05] rounded-2xl px-5 py-2.5 border border-white/[0.08] hover:border-neon-cyan/20 transition-all group/account cursor-pointer"
-                          onClick={() => router.push('/profile')}
+                          onClick={() => router.push(user.username ? `/profile/@${user.username}` : '/profile')}
                         >
-                          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-neon-cyan via-neon-blue to-neon-purple flex items-center justify-center text-black font-black text-sm shadow-lg shadow-neon-cyan/20 group-hover/account:scale-110 transition-transform">
-                            {user.username?.charAt(0).toUpperCase() || '?'}
+                          <div className="w-10 h-10 overflow-hidden rounded-full border border-neon-cyan/30 shadow-lg shadow-neon-cyan/20 group-hover/account:scale-110 transition-transform">
+                            {user.avatar_url ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={user.avatar_url} alt={user.display_name || user.username || ''} className="h-full w-full object-cover" />
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-neon-cyan via-neon-blue to-neon-purple text-black font-black text-sm">
+                                {(user.display_name || user.username || '?').charAt(0).toUpperCase()}
+                              </div>
+                            )}
                           </div>
                           <div className="min-w-0">
-                            <div className="text-[10px] font-black text-white truncate flex items-center gap-1.5">{user.username} <div className="w-3 h-3 text-blue-400">{I.verified}</div></div>
-                            <div className="text-[7px] text-gray-500 font-bold truncate">{user.email}</div>
+                            <div className="text-[10px] font-black text-white truncate flex items-center gap-1.5">{user.display_name || user.username} <div className="w-3 h-3 text-blue-400">{I.verified}</div></div>
+                            <div className="text-[7px] text-gray-500 font-bold truncate">@{user.username}</div>
                           </div>
                         </div>
                       ) : (

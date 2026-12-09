@@ -45,6 +45,7 @@ export default function ProfileSettingsPage() {
   const [displayName, setDisplayName] = useState('');
   const [bannerUrl, setBannerUrl] = useState('');
   const [bannerBusy, setBannerBusy] = useState(false);
+  const [labelSkin, setLabelSkin] = useState('');
   const [country, setCountry] = useState('');
   const [languages, setLanguages] = useState<string[]>([]);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
@@ -60,7 +61,7 @@ export default function ProfileSettingsPage() {
       if (user?.id) {
         const { data } = await supabase
           .from('profiles')
-          .select('id, username, display_name, avatar_url, banner_url, bio, country, languages, role, created_at, updated_at, email_verified, level, xp, high_score, games_played, accuracy, rank, birth_privacy')
+          .select('id, username, display_name, avatar_url, banner_url, bio, country, languages, role, created_at, updated_at, email_verified, level, xp, high_score, games_played, accuracy, rank, birth_privacy, label_skin')
           .eq('id', user.id)
           .maybeSingle();
         if (data) {
@@ -68,6 +69,7 @@ export default function ProfileSettingsPage() {
           setBio(data.bio || '');
           setDisplayName(data.display_name || '');
           setBannerUrl(data.banner_url || '');
+          setLabelSkin(data.label_skin || '');
           setCountry((data.country || '').toUpperCase());
           setLanguages(Array.isArray(data.languages) ? data.languages : []);
         }
@@ -272,6 +274,31 @@ export default function ProfileSettingsPage() {
                   )}
                 </div>
                 <div>
+                  <p className="text-[9px] font-black uppercase tracking-widest text-gray-500">Label skin</p>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <select
+                      value={labelSkin.startsWith('#') ? 'custom' : labelSkin}
+                      onChange={(event) => setLabelSkin(event.target.value === 'custom' ? '#22d3ee' : event.target.value)}
+                      className="rounded-xl border border-white/10 bg-black/80 px-4 py-3 text-white font-bold outline-none focus:border-neon-cyan/50"
+                    >
+                      <option value="">Desactivado</option>
+                      <option value="rainbow">Rainbow (owner)</option>
+                      <option value="custom">Color personalizado (VIP)</option>
+                    </select>
+                    {labelSkin.startsWith('#') && (
+                      <input
+                        type="color"
+                        value={labelSkin}
+                        onChange={(event) => setLabelSkin(event.target.value)}
+                        className="h-11 w-14 cursor-pointer rounded-xl border border-white/10 bg-black/80"
+                      />
+                    )}
+                  </div>
+                  <p className="mt-1 text-[9px] font-bold normal-case tracking-normal text-gray-500">
+                    Cambia el color de tu nombre en el perfil y en la tarjeta del header.
+                  </p>
+                </div>
+                <div>
                   <p className="text-[9px] font-black uppercase tracking-widest text-gray-500">Idiomas</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {LANGUAGES.map((entry) => {
@@ -286,7 +313,7 @@ export default function ProfileSettingsPage() {
                       toast('El banner debe ser una URL HTTPS de un host confiable.', 'error');
                       return;
                     }
-                    void saveProfile({ display_name: displayName.trim(), banner_url: bannerUrl || null, country: country || null, languages }, 'Perfil público actualizado.').catch(() => undefined);
+                    void saveProfile({ display_name: displayName.trim(), banner_url: bannerUrl || null, country: country || null, languages, label_skin: labelSkin || null }, 'Perfil público actualizado.').catch(() => undefined);
                   }} className="px-6 py-2 bg-neon-cyan/20 text-neon-cyan font-bold text-xs uppercase rounded-lg border border-neon-cyan/30 hover:bg-neon-cyan hover:text-black transition-all disabled:opacity-50">{isSavingProfile ? 'Guardando...' : 'Guardar perfil'}</button>
                 </div>
               </div>

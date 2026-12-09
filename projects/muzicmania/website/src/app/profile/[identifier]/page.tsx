@@ -46,7 +46,7 @@ export default function DynamicProfilePage() {
     const fetchProfile = async () => {
       setLoading(true);
       try {
-        let query = supabase.from('profiles').select('id,username,display_name,avatar_url,banner_url,bio,country,languages,role,created_at,updated_at,email_verified,high_score,games_played,accuracy,rank,level,xp');
+        let query = supabase.from('profiles').select('id,username,display_name,avatar_url,banner_url,bio,country,languages,role,created_at,updated_at,email_verified,high_score,games_played,accuracy,rank,level,xp,label_skin');
         const idStr = decodeURIComponent(Array.isArray(identifier) ? identifier[0] : identifier);
 
         if (idStr.startsWith('@')) {
@@ -302,7 +302,21 @@ export default function DynamicProfilePage() {
 
             <div className="flex-1 space-y-6">
               <div className="space-y-1">
-                <h2 className="text-5xl md:text-6xl font-header font-black tracking-tighter italic text-white drop-shadow-sm">
+                <h2
+                  className="text-5xl md:text-6xl font-header font-black tracking-tighter italic drop-shadow-sm"
+                  style={
+                    profile.label_skin?.startsWith('#')
+                      ? { color: profile.label_skin }
+                      : profile.label_skin === 'rainbow'
+                        ? {
+                            backgroundImage: 'linear-gradient(90deg,#ff0040,#ff8c00,#ffe600,#22d3ee,#7c3aed,#ff33cc)',
+                            WebkitBackgroundClip: 'text',
+                            backgroundClip: 'text',
+                            color: 'transparent',
+                          }
+                        : { color: '#ffffff' }
+                  }
+                >
                   {profile.display_name}
                 </h2>
                 <p className="text-neon-cyan font-black tracking-widest text-sm opacity-80 uppercase italic">
