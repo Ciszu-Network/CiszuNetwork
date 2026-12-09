@@ -138,6 +138,32 @@ export default function DynamicProfilePage() {
   // Moderación (vista de staff): requiere rango en esta web + toggle activado.
   const canModerate = !!viewerRank && staffViewOn && !isOwnProfile && !!profile;
 
+  if (profile && !isOwnProfile && visibility === 'private') {
+    return (
+      <MainLayout>
+        <main className="min-h-[70vh] flex items-center justify-center px-6 py-24">
+          <div className="w-full max-w-md rounded-[2rem] border border-white/10 bg-white/5 p-10 text-center space-y-4">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-neon-cyan/40 bg-neon-cyan/10 text-neon-cyan">
+              <Icon name="lock" size={24} />
+            </div>
+            <h1 className="font-header text-xl font-black uppercase tracking-widest text-white">Perfil privado</h1>
+            <p className="text-sm text-gray-400 leading-relaxed">
+              Este usuario decidió mantener su perfil privado. No puedes ver su información, actividad ni logros.
+            </p>
+            <button
+              type="button"
+              onClick={() => router.back()}
+              className="inline-flex items-center justify-center rounded-xl border border-white/15 px-5 py-2.5 font-header text-[10px] font-black uppercase tracking-widest text-white hover:border-neon-cyan/60"
+            >
+              Volver
+            </button>
+          </div>
+          <QuickDocks />
+        </main>
+      </MainLayout>
+    );
+  }
+
   const runModeration = async (action: string, extra: Record<string, unknown> = {}) => {
     if (!profile?.id) return;
     setModBusy(true);
@@ -303,7 +329,8 @@ export default function DynamicProfilePage() {
                     </span>
                   )}
                   {['owner', 'admin', 'mod', 'bot'].includes(roleKey) && (
-                    <span className={`rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-widest ${roleStyles[roleKey] ?? roleStyles.staff}`}>
+                    <span className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-widest ${roleStyles[roleKey] ?? roleStyles.staff}`}>
+                      <Icon name="shield" size={12} />
                       {roleKey.toUpperCase()}
                     </span>
                   )}
@@ -349,10 +376,6 @@ export default function DynamicProfilePage() {
                 <div className="flex items-center gap-2 bg-white/5 px-4 py-2 rounded-full border border-white/5">
                   <Icon name="calendar" size={16} className="text-neon-blue" />
                   MIEMBRO DESDE {profile.created_at ? new Date(profile.created_at).getFullYear() : '-'}
-                </div>
-                <div className="flex items-center gap-2 bg-white/5 px-4 py-2 rounded-full border border-white/5">
-                  <Icon name="shield-check" size={16} className="text-neon-green" />
-                  RANGO: {profile.role || 'USUARIO'}
                 </div>
                 <div className="flex items-center gap-2 bg-white/5 px-4 py-2 rounded-full border border-white/5">
                   <Icon name="star" size={16} className="text-neon-pink" />

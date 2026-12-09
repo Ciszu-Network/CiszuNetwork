@@ -449,7 +449,7 @@ export const NavbarContent = () => {
                   <div className="absolute right-0 top-full pt-3 w-80 z-50 animate-fade-in-down origin-top">
                     <div className="bg-[#070710]/98 backdrop-blur-2xl border border-white/10 rounded-xl overflow-hidden shadow-2xl max-h-[80vh] overflow-y-auto custom-scrollbar">
                       {user ? (
-                        <div className="p-4 border-b border-white/5 bg-white/5 flex items-center gap-3">
+                        <Link href={`/profile/@${encodeURIComponent(user.username)}`} prefetch={false} className="p-4 border-b border-white/5 bg-white/5 flex items-center gap-3 hover:bg-white/10 transition-colors">
                           <div className="relative w-10 h-10 rounded-full border-2 border-neon-cyan/50 overflow-hidden shrink-0">
                             {user.avatar_url ? (
                               <Image src={user.avatar_url} alt={user.display_name} fill className="object-cover" />
@@ -463,7 +463,7 @@ export const NavbarContent = () => {
                             <p className="text-white font-black text-xs uppercase tracking-widest truncate">{user.display_name}</p>
                             <p className="text-gray-500 text-[10px] font-bold truncate">@{user.username}</p>
                           </div>
-                        </div>
+                        </Link>
                       ) : (
                         <div className="p-4 border-b border-white/5 bg-white/5 flex flex-wrap items-center gap-3">
                           <div className="relative w-10 h-10 rounded-full border-2 border-neon-pink/50 bg-gradient-to-br from-neon-blue/40 via-[#6600ff]/40 to-neon-pink/40 flex items-center justify-center shrink-0 overflow-hidden">
