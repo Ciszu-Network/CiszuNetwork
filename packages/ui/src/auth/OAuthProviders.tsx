@@ -91,6 +91,9 @@ export function OAuthProviders({
   heading = 'CONTINUAR CON:',
   containerClassName = '',
 }: OAuthProvidersProps) {
+  // Microsoft/Azure solo aparece cuando el proveedor está configurado
+  // (NEXT_PUBLIC_AZURE_OAUTH_ENABLED=true). Evita botones que fallan.
+  const microsoftEnabled = process.env.NEXT_PUBLIC_AZURE_OAUTH_ENABLED === 'true';
   return (
     <div className={`pt-6 border-t border-white/10 ${containerClassName}`}>
       <p className="text-center text-[10px] text-gray-500 font-black uppercase tracking-[0.2em] mb-4">
@@ -119,7 +122,7 @@ export function OAuthProviders({
             accentHover="hover:border-[#4285F4]/60 hover:bg-[#4285F4]/10 hover:text-[#4285F4]"
           />
         )}
-        {renderMicrosoft ? (
+        {(renderMicrosoft || microsoftEnabled) && (renderMicrosoft ? (
           renderMicrosoft()
         ) : (
           <OAuthProviderButton
@@ -128,7 +131,7 @@ export function OAuthProviders({
             onSelect={onSelect || (() => {})}
             accentHover="hover:border-[#05A6F0]/60 hover:bg-[#05A6F0]/10 hover:text-[#05A6F0]"
           />
-        )}
+        ))}
       </div>
     </div>
   );

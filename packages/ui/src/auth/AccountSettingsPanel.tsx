@@ -779,7 +779,9 @@ export default function AccountSettingsPanel({
             { provider: 'google', label: 'Google' },
             { provider: 'azure', label: 'Microsoft' },
           ] as const
-        ).map(({ provider, label }) => {
+        )
+          .filter(({ provider }) => provider !== 'azure' || process.env.NEXT_PUBLIC_AZURE_OAUTH_ENABLED === 'true')
+          .map(({ provider, label }) => {
           const linked = user.identities.some((identity) => identity.provider === provider);
           return (
             <div key={provider} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3">
