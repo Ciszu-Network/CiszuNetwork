@@ -2448,6 +2448,17 @@ function PlayPageContent() {
                           )}
                         </div>
                       )}
+                      {(user || launcherSession) && (
+                        <button
+                          type="button"
+                          onClick={() => router.push('/settings/profile')}
+                          title={t.pages.play.settingsLabel}
+                          aria-label={t.pages.play.settingsLabel}
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-gray-400 transition-all hover:border-neon-cyan/50 hover:text-neon-cyan"
+                        >
+                          <div className="w-4 h-4">{I.settings}</div>
+                        </button>
+                      )}
                     </div>
                     {/* Latest Update Panel - Top Right */}
                     {(() => {

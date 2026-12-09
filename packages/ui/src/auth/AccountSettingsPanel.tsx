@@ -727,7 +727,7 @@ export default function AccountSettingsPanel({
         </label>
         <div className="space-y-2 rounded-xl border border-border p-3">
           <p className="text-xs font-bold text-ink">Avisos por teléfono (SMS)</p>
-          <p className="text-[11px] text-muted">Guardamos tu número en la cuenta; los SMS se activarán cuando el proveedor SMS esté configurado.</p>
+          <p className="text-[11px] text-muted">Guardamos tu número en la cuenta; el envío usa el proveedor SMS configurado del ecosistema (el plan gratuito actual es limitado).</p>
           <input
             type="tel"
             value={phone}
