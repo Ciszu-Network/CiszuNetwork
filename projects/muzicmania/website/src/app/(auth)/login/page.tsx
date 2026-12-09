@@ -179,20 +179,49 @@ export default function LoginPage() {
 
   const handleOAuth = async (provider: string) => {
     const normalized = String(provider).toLowerCase();
+    // Google pasa por nuestro callback (dominio propio, sin supabase.co en el
+    // consentimiento). GitHub usa el proveedor de Supabase.
+    if (normalized.includes('google')) {
+      window.location.href = `https://ciszunetwork.vercel.app/api/auth/oauth/google/start?site=muzicmania&origin=${encodeURIComponent(window.location.origin)}`;
+      return;
+    }
     const providerId = normalized.includes('microsoft')
       ? 'azure'
-      : normalized.includes('discord')
-        ? 'discord'
-        : normalized.includes('apple')
-          ? 'apple'
-          : 'google';
+      : normalized.includes('github')
+        ? 'github'
+        : normalized.includes('discord')
+          ? 'discord'
+          : normalized.includes('apple')
+            ? 'apple'
+            : 'google';
     const redirectTo = `${window.location.origin}/login${isLauncherLogin() ? '?launcher=1' : ''}`;
     const { error } = await supabase.auth.signInWithOAuth({
-      provider: providerId as 'google' | 'apple' | 'azure' | 'discord',
+      provider: providerId as 'google' | 'apple' | 'azure' | 'github' | 'discord',
       options: { redirectTo },
     });
     if (error) toast(error.message, 'error');
   };
+
+  // Vuelta del proxy OAuth: verifica el token de un solo uso y deja la sesión.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const oauthError = params.get('oauth_error');
+    if (oauthError) toast(`No se pudo completar el acceso con Google (${oauthError}).`, 'error');
+    const tokenHash = params.get('oauth_token_hash');
+    if (!tokenHash) return;
+    void supabase.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash }).then((result: { error: { message: string } | null }) => {
+      const error = result?.error;
+      if (error) {
+        toast(error.message, 'error');
+        return;
+      }
+      params.delete('oauth_token_hash');
+      params.delete('oauth_provider');
+      window.history.replaceState({}, '', `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Launcher de escritorio: reutiliza exactamente este login y devuelve la
   // sesión a Tauri mediante una navegación interceptada por el host.

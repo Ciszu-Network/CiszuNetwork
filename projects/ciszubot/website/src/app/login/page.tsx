@@ -128,6 +128,44 @@ export default function LoginPage() {
   const [recovery, setRecovery] = useState<{ token: string; email: string } | null>(null);
   const { toast } = useToast();
 
+  // OAuth: Google pasa por nuestro callback (dominio propio) y GitHub por Supabase.
+  const handleOAuth = (provider: string) => {
+    const normalized = provider.toLowerCase();
+    if (normalized.includes('google')) {
+      window.location.href = `https://ciszunetwork.vercel.app/api/auth/oauth/google/start?site=ciszubot&origin=${encodeURIComponent(window.location.origin)}`;
+      return;
+    }
+    if (normalized.includes('github')) {
+      void supabase.auth
+        .signInWithOAuth({ provider: 'github', options: { redirectTo: `${window.location.origin}/login` } })
+        .then(({ error }) => {
+          if (error) toast(error.message, 'error');
+        });
+      return;
+    }
+    toast(`${provider} estará disponible en la beta soon. Usa Discord o CISZU ID por ahora.`, 'warning');
+  };
+
+  // Vuelta del proxy OAuth: verifica el token de un solo uso y deja la sesión.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const oauthError = params.get('oauth_error');
+    if (oauthError) toast(`No se pudo completar el acceso con Google (${oauthError}).`, 'error');
+    const tokenHash = params.get('oauth_token_hash');
+    if (!tokenHash) return;
+    void supabase.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash }).then(({ error }) => {
+      if (error) {
+        toast(error.message, 'error');
+        return;
+      }
+      params.delete('oauth_token_hash');
+      params.delete('oauth_provider');
+      window.history.replaceState({}, '', `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Sesiones duales e INDEPENDIENTES: cada una se verifica contra su propia
   // fuente (Discord = cookie HMAC vía API; CISZU ID = Supabase). Antes se
   // mostraba "CISZU ID conectado" con solo la sesión de Discord (falso positivo).
@@ -529,7 +567,7 @@ export default function LoginPage() {
                     )
                     )
                   }
-                  onSelect={(p) => toast(`${p} estará disponible en la beta soon. Usa Discord o CISZU ID por ahora.`, 'warning')}
+                  onSelect={handleOAuth}
                 />
 
                 {process.env.NODE_ENV === 'development' && (
@@ -596,7 +634,7 @@ export default function LoginPage() {
                 </form>
 
                 <OAuthProviders
-                  onSelect={(p) => toast(`${p} estará disponible en la beta soon. Usa Discord o CISZU ID por ahora.`, 'warning')}
+                  onSelect={handleOAuth}
                 />
 
                 <AuthSecondaryActions

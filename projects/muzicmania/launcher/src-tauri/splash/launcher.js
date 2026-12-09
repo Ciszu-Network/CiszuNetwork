@@ -2352,6 +2352,33 @@ function bind() {
     openExternal(`${API_BASE}/reset-password`);
   });
 
+  // OAuth (Google/GitHub): abre la ventana web de CISZU ID, que ya tiene los
+  // botones y devuelve la sesión a Tauri vía /launcher-auth. Sondeamos la
+  // sesión porque el splash no recibe eventos del webview de auth.
+  $('login-oauth')?.addEventListener('click', async () => {
+    if (!state.online) {
+      toast('Sin conexión: inicia el launcher en modo online para usar CISZU ID.', 'error');
+      return;
+    }
+    try {
+      await invoke('launcher_open_login');
+    } catch (error) {
+      toast(String(error), 'error');
+      return;
+    }
+    setText('login-status', 'Completa el acceso (Google o GitHub) en la ventana de CISZU ID…');
+    const timer = setInterval(async () => {
+      const session = await invoke('launcher_session').catch(() => null);
+      if (session && !session.guest) {
+        clearInterval(timer);
+        state.session = session;
+        setText('login-status', 'Sesión iniciada. Abriendo el hub…');
+        showHub();
+      }
+    }, 2000);
+    setTimeout(() => clearInterval(timer), 300000);
+  });
+
   $('login-register')?.addEventListener('click', () => {
     toast('Te abriremos la web para crear tu cuenta CISZU ID.', 'info');
     openExternal(`${API_BASE}/register`);

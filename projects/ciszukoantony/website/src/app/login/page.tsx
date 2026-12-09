@@ -123,6 +123,44 @@ export default function LoginPage() {
   const [recovery, setRecovery] = useState<{ token: string; email: string } | null>(null);
   const { toast } = useToast();
 
+  // OAuth: Google pasa por nuestro callback (dominio propio) y GitHub por Supabase.
+  const handleOAuth = (provider: string) => {
+    const normalized = provider.toLowerCase();
+    if (normalized.includes('google')) {
+      window.location.href = `https://ciszunetwork.vercel.app/api/auth/oauth/google/start?site=ciszukoantony&origin=${encodeURIComponent(window.location.origin)}`;
+      return;
+    }
+    if (normalized.includes('github')) {
+      void supabase.auth
+        .signInWithOAuth({ provider: 'github', options: { redirectTo: `${window.location.origin}/login` } })
+        .then(({ error }) => {
+          if (error) toast(error.message, 'error');
+        });
+      return;
+    }
+    toast(`OAuth de ${provider} disponible en futura versión beta`, 'warning');
+  };
+
+  // Vuelta del proxy OAuth: verifica el token de un solo uso y deja la sesión.
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const oauthError = params.get('oauth_error');
+    if (oauthError) toast(`No se pudo completar el acceso con Google (${oauthError}).`, 'error');
+    const tokenHash = params.get('oauth_token_hash');
+    if (!tokenHash) return;
+    void supabase.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash }).then(({ error }) => {
+      if (error) {
+        toast(error.message, 'error');
+        return;
+      }
+      params.delete('oauth_token_hash');
+      params.delete('oauth_provider');
+      window.history.replaceState({}, '', `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
     setErrors(prev => ({ ...prev, [e.target.name]: '' }));
@@ -445,7 +483,7 @@ export default function LoginPage() {
                 </form>
 
                 <OAuthProviders
-                  onSelect={(p) => toast(`OAuth de ${p} disponible en futura versión beta`, 'warning')}
+                  onSelect={handleOAuth}
                 />
 
                 <AuthSecondaryActions

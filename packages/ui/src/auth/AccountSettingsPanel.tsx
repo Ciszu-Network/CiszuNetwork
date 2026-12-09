@@ -411,19 +411,24 @@ export default function AccountSettingsPanel({
     setMsg(value ? 'Sesión recordada en este dispositivo.' : 'La sesión ya no se recordará en este dispositivo.');
   };
 
-  /** Vincula un proveedor (Google/Microsoft) a la cuenta actual vía OAuth de Supabase. */
-  const linkProvider = async (provider: 'google' | 'azure') => {
+  /** Vincula un proveedor (Google/GitHub/Microsoft) a la cuenta actual. */
+  const linkProvider = async (provider: 'google' | 'azure' | 'github') => {
     setLinkBusy(provider);
     setLinkMsg(null);
     try {
       const auth = supabase.auth as unknown as {
+        linkIdentity?(input: {
+          provider: string;
+          options?: { redirectTo?: string; skipBrowserRedirect?: boolean };
+        }): Promise<{ error: { message: string } | null }>;
         signInWithOAuth?(input: {
           provider: string;
           options?: { redirectTo?: string; skipBrowserRedirect?: boolean };
         }): Promise<{ error: { message: string } | null }>;
       };
-      if (!auth.signInWithOAuth) throw new Error('Este proyecto no tiene OAuth configurado.');
-      const { error } = await auth.signInWithOAuth({
+      const method = auth.linkIdentity ?? auth.signInWithOAuth;
+      if (!method) throw new Error('Este proyecto no tiene OAuth configurado.');
+      const { error } = await method.call(auth, {
         provider,
         options: {
           redirectTo: typeof window !== 'undefined' ? window.location.href.split('#')[0] : undefined,
@@ -777,10 +782,15 @@ export default function AccountSettingsPanel({
         {(
           [
             { provider: 'google', label: 'Google' },
+            { provider: 'github', label: 'GitHub' },
             { provider: 'azure', label: 'Microsoft' },
           ] as const
         )
-          .filter(({ provider }) => provider !== 'azure' || process.env.NEXT_PUBLIC_AZURE_OAUTH_ENABLED === 'true')
+          .filter(({ provider }) => {
+            if (provider === 'azure') return process.env.NEXT_PUBLIC_AZURE_OAUTH_ENABLED === 'true';
+            if (provider === 'github') return process.env.NEXT_PUBLIC_GITHUB_OAUTH_ENABLED === 'true';
+            return true;
+          })
           .map(({ provider, label }) => {
           const linked = user.identities.some((identity) => identity.provider === provider);
           return (
