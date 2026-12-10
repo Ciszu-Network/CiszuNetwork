@@ -24,6 +24,39 @@ import {  fill, getDict, parseLang, readCookieLang } from '@/lib/i18n';
 import PreferencesPanel from '@/components/molecules/PreferencesPanel';
 import SocialHub from '@/components/social/SocialHub';
 import NotificationBell from '@/components/layout/NotificationBell';
+import { fetchEconomy } from '@/lib/economy/client';
+
+function PointsChip({ userId }: { userId?: string }) {
+  const [points, setPoints] = useState<number | null>(null);
+  useEffect(() => {
+    let alive = true;
+    if (!userId) {
+      setPoints(null);
+      return;
+    }
+    fetchEconomy()
+      .then((snapshot) => {
+        if (alive) setPoints(snapshot.wallet.points);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
+  if (!userId) return null;
+  return (
+    <Link
+      href="/settings/account#billing"
+      prefetch={false}
+      className="hidden sm:inline-flex items-center gap-2 rounded-full border border-yellow-300/30 bg-yellow-300/10 px-3 py-2 text-[10px] font-black uppercase tracking-widest text-yellow-200 transition-all hover:border-yellow-300/60"
+    >
+      <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor">
+        <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-1.2a3.4 3.4 0 0 1-2.6-2.3l1.9-.6c.3.8.9 1.2 1.7 1.2.7 0 1.1-.3 1.1-.8 0-.6-.4-.8-1.6-1.1-1.7-.4-2.9-1-2.9-2.7 0-1.4 1-2.3 2.4-2.6V6h2v1.6c1.1.2 1.9.9 2.2 2l-1.9.6c-.2-.6-.7-1-1.4-1-.6 0-1 .3-1 .7 0 .5.4.7 1.7 1 1.8.4 2.8 1.1 2.8 2.8 0 1.5-1 2.4-2.4 2.7V17Z" />
+      </svg>
+      {points === null ? '—' : points.toLocaleString()} MZP
+    </Link>
+  );
+}
 import {  LANGUAGE_OPTIONS, isLangAvailable } from '@ciszu/ui';
 import type { SearchUserItem } from '@ciszu/ui';
 
@@ -407,6 +440,7 @@ export const NavbarContent = () => {
               </button>
 
               {/* Account / User Button + Dropdown */}
+              <PointsChip userId={user?.id} />
               <NotificationBell userId={user?.id ?? null} />
               <div className="relative">
                 {user ? (
@@ -485,12 +519,22 @@ export const NavbarContent = () => {
                           <Link href={user.username ? `/profile/@${user.username}` : '/profile'} prefetch={false} className="flex items-center gap-3 px-4 py-2 text-white/70 hover:text-neon-cyan hover:bg-white/5 rounded-lg transition-all font-header font-bold text-xs">
                             {I.user} {dict.menu.myProfile}
                           </Link>
-                          <Link href="/friends" prefetch={false} className="flex items-center gap-3 px-4 py-2 text-white/70 hover:text-neon-cyan hover:bg-white/5 rounded-lg transition-all font-header font-bold text-xs">
-                            {I.user} Amigos
+                          <Link href="/social" prefetch={false} className="flex items-center gap-3 px-4 py-2 text-white/70 hover:text-neon-cyan hover:bg-white/5 rounded-lg transition-all font-header font-bold text-xs">
+                            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.4 2.5 3.6 5.5 3.6 9S14.4 18.5 12 21c-2.4-2.5-3.6-5.5-3.6-9S9.6 5.5 12 3Z" /></svg>
+                            Social
                           </Link>
                           <Link href="/settings" prefetch={false} className="flex items-center gap-3 px-4 py-2 text-white/70 hover:text-neon-purple hover:bg-white/5 rounded-lg transition-all font-header font-bold text-xs">
-                            {I.policy} {dict.menu.settings}
+                            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4v-.2a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H2v-4h.2a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L3.4 7 6.2 4.2l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.6V3h4v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4h-.2a1.7 1.7 0 0 0-1.6 1Z" /></svg>
+                            {dict.menu.settings}
                           </Link>
+                          <button
+                            type="button"
+                            onClick={() => setIsPrefsOpen(true)}
+                            className="w-full flex items-center gap-3 px-4 py-2 text-white/70 hover:text-neon-cyan hover:bg-white/5 rounded-lg transition-all font-header font-bold text-xs"
+                          >
+                            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><circle cx="8.5" cy="9" r="1.2" fill="currentColor" /><circle cx="12" cy="9" r="1.2" fill="currentColor" /><circle cx="15.5" cy="9" r="1.2" fill="currentColor" /><path d="M12 21a2 2 0 0 1-1.6-3.2c.4-.5 1-.8 1.6-.8h1a2.5 2.5 0 0 0 0-5h-1" /></svg>
+                            {dict.menu.localPreferences}
+                          </button>
                           <button
                             onClick={() => {
                               // Deslogueo optimista para evitar bloqueos si Supabase no responde
@@ -526,20 +570,19 @@ export const NavbarContent = () => {
                         </div>
                       )}
 
-                      {/* Botón de preferencias locales -> abre el modal centrado */}
-                      <div className="p-3 border-t border-white/10">
-                        <button
-                          type="button"
-                          onClick={() => setIsPrefsOpen(true)}
-                          className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-xs font-header font-bold text-white/80 border border-white/10 bg-white/5 hover:border-neon-cyan/50 hover:text-neon-cyan transition-all active:scale-95 cursor-pointer"
-                        >
-                          <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                            <circle cx="12" cy="12" r="3" />
-                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-                          </svg>
-                          {dict.menu.localPreferences}
-                        </button>
-                      </div>
+                      {/* Preferencias integradas en la lista del menú */}
+                      {!user && (
+                        <div className="p-2 pt-0">
+                          <button
+                            type="button"
+                            onClick={() => setIsPrefsOpen(true)}
+                            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-[10px] font-header font-bold text-white/70 border border-white/10 bg-white/5 hover:border-neon-cyan/50 hover:text-neon-cyan transition-all active:scale-95 cursor-pointer"
+                          >
+                            <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><circle cx="8.5" cy="9" r="1.2" fill="currentColor" /><circle cx="12" cy="9" r="1.2" fill="currentColor" /><circle cx="15.5" cy="9" r="1.2" fill="currentColor" /><path d="M12 21a2 2 0 0 1-1.6-3.2c.4-.5 1-.8 1.6-.8h1a2.5 2.5 0 0 0 0-5h-1" /></svg>
+                            {dict.menu.localPreferences}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}

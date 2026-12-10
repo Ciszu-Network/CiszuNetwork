@@ -315,3 +315,4 @@ export { TelemetryTracker, TelemetryPreference, trackWebEvent, setWebTelemetryEn
 
 
 export { default as StaffDock } from './auth/StaffDock';
+export { default as AuthPendingGuard } from './auth/AuthPendingGuard';

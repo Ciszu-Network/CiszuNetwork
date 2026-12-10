@@ -199,7 +199,7 @@ export default function SocialHub({ userId }: { userId: string | null }) {
                 <p className="mt-1 text-[11px] leading-relaxed text-white/60">
                   Aquí aparecen tus conversaciones directas. Gestiona solicitudes y nuevos amigos en la sección Amigos.
                 </p>
-                <a href="/friends" className="mt-2 inline-flex rounded-lg border border-neon-cyan/30 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-neon-cyan">
+                <a href="/social" className="mt-2 inline-flex rounded-lg border border-neon-cyan/30 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-neon-cyan">
                   Gestionar amigos
                 </a>
               </div>

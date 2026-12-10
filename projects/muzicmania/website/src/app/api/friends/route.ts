@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
     kind: 'friend',
     title: 'Solicitud de amistad',
     body: `@${(sender as { username?: string } | null)?.username || 'un jugador'} quiere ser tu amigo.`,
-    href: '/friends',
+    href: '/social',
     metadata: { sender_id: user.userId },
   }).catch(() => undefined);
   return NextResponse.json({ request: data });

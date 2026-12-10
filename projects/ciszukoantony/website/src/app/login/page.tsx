@@ -146,6 +146,7 @@ export default function LoginPage() {
     if (oauthError) toast(oauthErrorMessage(oauthError), 'error');
     const tokenHash = params.get('oauth_token_hash');
     if (!tokenHash) return;
+    try { window.localStorage.setItem('ciszu-auth-pending', '1'); } catch {}
     void supabase.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash }).then(async (result: { error: { message: string } | null }) => {
       const error = result?.error;
       if (error) {
@@ -219,7 +220,8 @@ export default function LoginPage() {
         );
       }
 
-      const { error: otpError } = await supabase.auth.verifyOtp({
+      try { window.localStorage.setItem('ciszu-auth-pending', '1'); } catch {}
+        const { error: otpError } = await supabase.auth.verifyOtp({
         type: 'magiclink',
         token_hash: loginData.tokenHash,
       });
@@ -359,8 +361,9 @@ export default function LoginPage() {
               accessToken={twoFactor.token}
               email={twoFactor.email}
               siteName="Ciszuko Antony"
-              onVerified={() => router.push('/')}
+              onVerified={() => { try { window.localStorage.removeItem('ciszu-auth-pending'); } catch {} router.push('/'); }}
               onCancel={() => {
+                try { window.localStorage.removeItem('ciszu-auth-pending'); } catch {}
                 setTwoFactor(null);
                 void supabase.auth.signOut();
                 setLocalError('Verificación cancelada. Vuelve a iniciar sesión cuando tengas la clave.');

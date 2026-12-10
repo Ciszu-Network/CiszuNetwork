@@ -107,12 +107,12 @@ export default function ProfileSettingsPage() {
   }
 
   const tabs: { id: string; label: string; icon: React.ReactNode; color?: string }[] = [
-    { id: 'account', label: t.pages.profileSettings.tabAccount, icon: <Icon name="user" size={16} /> },
-    { id: 'privacy', label: t.pages.profileSettings.tabPrivacy, icon: <Icon name="lock" size={16} /> },
-    { id: 'notifications', label: t.pages.profileSettings.notificationsTitle, icon: <Icon name="bell" size={16} /> },
-    { id: 'info', label: t.pages.profileSettings.detailedInfo, icon: <Icon name="info" size={16} /> },
-    { id: 'help', label: t.pages.profileSettings.helpSupport, icon: <Icon name="help" size={16} /> },
-    { id: 'danger', label: t.pages.profileSettings.dangerZone, icon: <Icon name="warning" size={16} /> },
+    { id: 'account', label: t.pages.profileSettings.tabAccount, icon: <Icon name="user" size={16} />, color: 'text-neon-blue' },
+    { id: 'privacy', label: t.pages.profileSettings.tabPrivacy, icon: <Icon name="lock" size={16} />, color: 'text-neon-purple' },
+    { id: 'notifications', label: t.pages.profileSettings.notificationsTitle, icon: <Icon name="bell" size={16} />, color: 'text-yellow-400' },
+    { id: 'info', label: t.pages.profileSettings.detailedInfo, icon: <Icon name="info" size={16} />, color: 'text-sky-400' },
+    { id: 'help', label: t.pages.profileSettings.helpSupport, icon: <Icon name="help" size={16} />, color: 'text-emerald-400' },
+    { id: 'danger', label: t.pages.profileSettings.dangerZone, icon: <Icon name="warning" size={16} />, color: 'text-red-400' },
   ];
 
   const saveProfile = async (patch: Record<string, unknown>, message: string) => {
@@ -666,61 +666,73 @@ export default function ProfileSettingsPage() {
         <div className="flex flex-col lg:flex-row gap-8 items-start">
           {/* Sidebar */}
           <aside className="w-full lg:w-72 flex flex-col gap-2 sticky top-24">
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`w-full flex items-center gap-4 px-6 py-4 rounded-2xl font-header font-bold uppercase tracking-widest text-xs transition-all group
-                  ${activeTab === tab.id 
-                    ? `bg-white/10 text-white border border-white/20 shadow-lg ${tab.color || ''}` 
-                    : `bg-transparent text-gray-500 hover:bg-white/5 hover:text-white border border-transparent`
-                  }
-                `}
-              >
-                <div className={`${activeTab === tab.id ? 'scale-110' : 'group-hover:scale-110'} transition-transform`}>
-                  {tab.icon}
-                </div>
-                {tab.label}
-              </button>
-            ))}
-            
-            <div className="pt-8 mt-4 border-t border-white/5">
-              <button
-                onClick={() => router.push('/settings/account')}
-                className="mb-2 w-full flex items-center gap-4 px-6 py-4 rounded-2xl font-header font-black uppercase tracking-widest text-xs bg-white/5 text-white/80 hover:bg-white/10 transition-all border border-white/10"
-              >
+            {tabs
+              .filter((tab) => tab.id !== 'danger')
+              .map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`w-full flex items-center gap-4 px-6 py-4 rounded-2xl font-header font-bold uppercase tracking-widest text-xs transition-all group
+                    ${activeTab === tab.id
+                      ? `bg-white/10 text-white border border-white/20 shadow-lg ${tab.color || ''}`
+                      : `bg-transparent text-gray-500 hover:bg-white/5 hover:text-white border border-transparent`
+                    }
+                  `}
+                >
+                  <div className={`${tab.color || ''} ${activeTab === tab.id ? 'scale-110' : 'group-hover:scale-110'} transition-transform`}>
+                    {tab.icon}
+                  </div>
+                  {tab.label}
+                </button>
+              ))}
+
+            {/* Seguridad: grupo único con subopciones en árbol */}
+            <div className="mt-2 rounded-2xl border border-emerald-400/20 bg-emerald-400/[0.04] p-2">
+              <p className="flex items-center gap-3 px-3 py-2 font-header text-xs font-black uppercase tracking-widest text-emerald-300">
                 <Icon name="shield" size={16} />
-                {t.pages.profileSettings.navAccountMfa}
-              </button>
-              <button
-                onClick={() => router.push('/settings/security')}
-                className="mb-2 w-full flex items-center gap-4 px-6 py-4 rounded-2xl font-header font-black uppercase tracking-widest text-xs bg-white/5 text-white/80 hover:bg-white/10 transition-all border border-white/10"
-              >
-                <Icon name="monitor" size={16} />
-                {t.pages.profileSettings.navDevices}
-              </button>
-              <button
-                onClick={() => router.push('/settings/status')}
-                className="mb-2 w-full flex items-center gap-4 px-6 py-4 rounded-2xl font-header font-black uppercase tracking-widest text-xs bg-white/5 text-white/80 hover:bg-white/10 transition-all border border-white/10"
-              >
-                <Icon name="info" size={16} />
-                {t.pages.profileSettings.navStatus}
-              </button>
-              <button
-                onClick={() => router.push('/profile/billing')}
-                className="mb-2 w-full flex items-center gap-4 px-6 py-4 rounded-2xl font-header font-black uppercase tracking-widest text-xs bg-cyan-500/5 text-cyan-300 hover:bg-cyan-500/15 transition-all border border-cyan-500/20"
-              >
-                <Icon name="money" size={16} />
-                {t.pages.profileSettings.billing}
-              </button>
-              <button
-                onClick={handleLogout}
-                className="w-full flex items-center gap-4 px-6 py-4 rounded-2xl font-header font-black uppercase tracking-widest text-xs bg-red-500/5 text-red-400 hover:bg-red-500 hover:text-white transition-all shadow-lg active:scale-95 border border-red-500/20"
-              >
-                <Icon name="logout" size={16} />
-                {t.pages.profileSettings.logoutBtn}
-              </button>
+                {t.pages.profileSettings.securityTitle}
+              </p>
+              <div className="ml-4 space-y-1 border-l border-emerald-400/20 pl-3">
+                <button onClick={() => router.push('/settings/account')} className="w-full flex items-center gap-3 rounded-lg px-3 py-2 text-[11px] font-bold uppercase tracking-widest text-white/70 hover:bg-white/5 hover:text-emerald-200">
+                  <Icon name="key" size={14} /> {t.pages.profileSettings.navAccountMfa}
+                </button>
+                <button onClick={() => router.push('/settings/security')} className="w-full flex items-center gap-3 rounded-lg px-3 py-2 text-[11px] font-bold uppercase tracking-widest text-white/70 hover:bg-white/5 hover:text-emerald-200">
+                  <Icon name="monitor" size={14} /> {t.pages.profileSettings.navDevices}
+                </button>
+                <button onClick={() => router.push('/settings/status')} className="w-full flex items-center gap-3 rounded-lg px-3 py-2 text-[11px] font-bold uppercase tracking-widest text-white/70 hover:bg-white/5 hover:text-emerald-200">
+                  <Icon name="info" size={14} /> {t.pages.profileSettings.navStatus}
+                </button>
+              </div>
             </div>
+
+            <button
+              onClick={() => router.push('/profile/billing')}
+              className="mt-1 w-full flex items-center gap-4 px-6 py-4 rounded-2xl font-header font-black uppercase tracking-widest text-xs bg-cyan-500/5 text-cyan-300 hover:bg-cyan-500/15 transition-all border border-cyan-500/20"
+            >
+              <Icon name="money" size={16} />
+              {t.pages.profileSettings.billing}
+            </button>
+
+            {/* Zona de peligro: siempre de última antes de cerrar sesión */}
+            <button
+              onClick={() => setActiveTab('danger')}
+              className={`mt-2 w-full flex items-center gap-4 px-6 py-4 rounded-2xl font-header font-black uppercase tracking-widest text-xs border transition-all ${
+                activeTab === 'danger'
+                  ? 'bg-red-500/15 text-red-300 border-red-500/40'
+                  : 'bg-red-500/5 text-red-400/80 border-red-500/20 hover:bg-red-500/15'
+              }`}
+            >
+              <Icon name="warning" size={16} />
+              {t.pages.profileSettings.dangerZone}
+            </button>
+
+            <button
+              onClick={handleLogout}
+              className="w-full flex items-center gap-4 px-6 py-4 rounded-2xl font-header font-black uppercase tracking-widest text-xs bg-red-500/5 text-red-400 hover:bg-red-500 hover:text-white transition-all shadow-lg active:scale-95 border border-red-500/20"
+            >
+              <Icon name="logout" size={16} />
+              {t.pages.profileSettings.logoutBtn}
+            </button>
           </aside>
 
           {/* Main Content */}

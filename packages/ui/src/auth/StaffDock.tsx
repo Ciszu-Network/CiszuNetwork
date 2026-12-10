@@ -52,6 +52,10 @@ export default function StaffDock() {
 
   const checkElevation = useCallback(() => {
     try {
+      if (window.localStorage.getItem('ciszu-auth-pending') === '1') {
+        setElevated(false);
+        return;
+      }
       const token = window.sessionStorage.getItem(elevationKey);
       const expires = Number(window.sessionStorage.getItem(`${elevationKey}:expires`) || 0);
       setElevated(Boolean(token) && expires > Date.now());
@@ -93,7 +97,7 @@ export default function StaffDock() {
   const pointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
     if (!drag.current) return;
     const next = {
-      x: Math.max(8, Math.min(window.innerWidth - 64, event.clientX - drag.current.x)),
+      x: Math.max(8, Math.min(window.innerWidth - 140, event.clientX - drag.current.x)),
       y: Math.max(8, Math.min(window.innerHeight - 64, event.clientY - drag.current.y)),
     };
     if (Math.abs(next.x - (pos?.x ?? next.x)) > 4 || Math.abs(next.y - (pos?.y ?? next.y)) > 4) {
@@ -202,11 +206,12 @@ export default function StaffDock() {
         onPointerMove={pointerMove}
         onPointerUp={pointerUp}
         style={pos ? { left: pos.x, top: pos.y } : { right: 24, bottom: 96 }}
-        className="fixed z-[1500] flex h-12 w-12 cursor-grab items-center justify-center rounded-full border-2 border-emerald-300/60 bg-emerald-500 text-black shadow-[0_0_30px_rgba(16,185,129,0.45)] active:cursor-grabbing"
+        className="fixed z-[1500] flex h-10 cursor-grab items-center gap-2 rounded-full border-2 border-emerald-300/60 bg-emerald-500 px-4 text-black shadow-[0_0_30px_rgba(16,185,129,0.45)] active:cursor-grabbing"
         title="Panel staff (arrastra para mover)"
         aria-label="Panel staff"
       >
-        <Icon name="shield" size={22} />
+        <Icon name="shield" size={18} />
+        <span className="font-header text-[10px] font-black uppercase tracking-widest">Staff</span>
       </button>
 
       {open && (

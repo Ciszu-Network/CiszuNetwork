@@ -145,16 +145,10 @@ export default function HomeContent() {
           <div className="flex gap-4 flex-wrap justify-center mb-5">
             <Link
               href="/play"
-              className="flex items-center gap-2 px-8 py-4 bg-green-950/40 text-white font-black rounded-lg border-2 border-green-500 hover:bg-green-800 hover:scale-105 transition-all text-lg font-header shadow-[0_0_20px_rgba(0,255,100,0.3)] hover:shadow-[0_0_30px_rgba(0,255,100,0.5)]"
+              className="group relative flex items-center gap-3 px-12 py-5 bg-gradient-to-r from-neon-purple via-[#7c3aed] to-neon-cyan text-white font-black rounded-2xl border-2 border-white/25 hover:scale-105 active:scale-95 transition-all text-2xl font-header uppercase tracking-widest shadow-[0_0_35px_rgba(145,70,255,0.45)] hover:shadow-[0_0_55px_rgba(34,211,238,0.55)]"
             >
-              <svg viewBox="0 0 24 24" className="w-5 h-5" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-              {t.pages.home.playGuest.toUpperCase()}
-            </Link>
-            <Link href="/register"
-              className="flex items-center gap-2 px-8 py-4 bg-red-950/40 text-white font-black rounded-lg border-2 border-red-500 hover:bg-red-800 hover:scale-105 transition-all text-lg font-header shadow-[0_0_20px_rgba(255,0,80,0.3)] hover:shadow-[0_0_30px_rgba(255,0,80,0.5)]"
-            >
-              <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
-              {t.pages.home.registerOrLogin.toUpperCase()}
+              <svg viewBox="0 0 24 24" className="w-7 h-7" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              Jugar
             </Link>
           </div>
 

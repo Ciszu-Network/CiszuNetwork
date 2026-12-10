@@ -175,7 +175,7 @@ export async function POST(req: NextRequest) {
           kind: 'social',
           title: 'Nuevo mensaje',
           body: `${senderName} te ha enviado un mensaje.`,
-          href: '/friends',
+          href: '/social',
           metadata: { sender_id: user.userId },
         })
         .catch(() => undefined);
