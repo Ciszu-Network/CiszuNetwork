@@ -38,6 +38,7 @@ import { useT } from '@/hooks/useT';
 import { getGuestId, getGuestName } from '@/lib/guest';
 import { isTauri } from '@/lib/isTauri';
 import { setLauncherVip } from '@/lib/launcherVip';
+import { isTrustedImageUrl } from '@/lib/trustedImageHosts';
 import { fetchEconomy } from '@/lib/economy/client';
 import { updatePreferences, isLangAvailable, reloadAfterPrefChange } from '@/lib/preferences';
 import { useToast, useActivityGuard, useDebugMode, LANGUAGE_OPTIONS } from '@ciszu/ui';
@@ -711,7 +712,8 @@ function PlayPageContent() {
       // tenga una sesión web propia.
       setGuestName(launcherName);
       setGuestId(launcherUser ? `@${launcherUser}` : `@${launcherName.toLowerCase()}`);
-      setLauncherAvatar(params.get('avatar') || '');
+      const avatarParam = params.get('avatar') || '';
+      setLauncherAvatar(avatarParam && isTrustedImageUrl(avatarParam) ? avatarParam : '');
       setLauncherSession(true);
     } else {
       setGuestName(getGuestName());
