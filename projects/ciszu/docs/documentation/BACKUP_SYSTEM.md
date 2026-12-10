@@ -204,9 +204,10 @@ rclone copyto ciszu-backup:CiszuNetwork-trash/2026-09-05/<ruta> /ruta/restore/<r
 - El script **nunca** sube `.env*` ni archivos con secretos (doble filtro: exclude + `.gitignore` como referencia).
 - El remote se puede añadir con `--drive-acknowledge-abuse`-style confirmaciones solo si rclone las pide (no aplica a Mega).
 
-## ⏳ Pasos pendientes (solo usuario — credenciales propias)
+## Configuración del remote (ya completada)
 
-> rclone ya está instalado (v1.75.1). Falta la cuenta Mega y la primera configuración.
+> rclone v1.75.1 y el remote `ciszu-backup` ya están configurados en esta
+> máquina. Estos pasos solo aplican a un equipo nuevo o a una cuenta Mega nueva.
 
 ### 1. Crear la cuenta Mega (2 min)
 
@@ -313,5 +314,6 @@ no encontraba `E:\...run-hidden.vbs`). Mismo patrón aplicado a `Ciszu SSH Login
 
 - Comandos útiles: `bash scripts/backup-cloud.sh --dry-run` (vista previa),
   `--check` (verificar integridad), `rclone size ciszu-backup:CiszuNetwork --json` (progreso).
+  Medios: `pnpm media:inventory` (foto con SHA-256) y `pnpm media:check` (detecta faltantes).
 
-_Última revisión: 10 nov 2026._ Relacionado: `TOOLS_SYSTEM.md`, `SECURITY_PROTOCOLS.md`.
+_Última revisión: 10 dic 2026._ Relacionado: `TOOLS_SYSTEM.md`, `SECURITY_PROTOCOLS.md`.
