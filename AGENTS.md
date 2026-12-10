@@ -380,6 +380,10 @@ Pipeline de documentación: `node scripts/txt2md.js` (txt→md) · `node scripts
 - **Permisos**: el usuario es dueño del repo y de las unidades NTFS. Si una carpeta creada por
   Windows queda en `555`, ejecutar `ciszu` y `fixperms` (o `chmod u+rwx`). No se da permiso
   total a `/`, `/etc` ni `/usr`: para eso está `sudo`.
+- **Nunca `git clean -fdX` ni limpiezas de ignorados**: `.gitignore` oculta medios
+  (`*.mp4`, `*.mp3`, `*.gif`, `content/`, `archives/`); un `git clean` los borra y git no
+  puede restaurarlos. Limpiar solo rutas concretas y verificadas. El backup cloud usa
+  `rclone copy` (aditivo): no borra en MEGA; `--mirror` solo de forma explícita.
 - **OpenCode data dir**: cada SO mantiene su DB local; en Fedora es
   `~/.local/share/opencode/opencode.db` (ver `opencode debug paths`). En Windows el junction
   `C:\Users\fplay\.local\share\opencode` apunta a `E:\Ciszu Network\.opencode\data` (dentro del

@@ -113,12 +113,14 @@ rclone lsd ciszu-backup:
 # Vista previa (no sube nada)
 bash scripts/backup-cloud.sh --dry-run
 
-# Backup real (sync espejo: borra en la nube lo que ya no existe en local,
-# y mueve lo reemplazado/borrado a una papelera con fecha en la nube)
+# Backup real: copia aditiva. NUNCA borra en MEGA.
 bash scripts/backup-cloud.sh
 
-# Backup + verificación de integridad (rclone check)
+# Backup + verificación de integridad (rclone check --one-way)
 bash scripts/backup-cloud.sh --check
+
+# Espejo explícito: puede mover/borrar en MEGA. Solo bajo petición.
+bash scripts/backup-cloud.sh --mirror
 ```
 
 ### Qué incluye
@@ -130,15 +132,23 @@ Todo el monorepo **excepto** lo excluido (ver lista en el script):
 - ✅ Código fuente de todas las webs, packages, workers y servicios
 - ✅ Scripts, tools (código), tests (código), configs
 
-### Qué excluye (regla de oro: regenerable o secreto)
+### Qué excluye (solo temporal pesado, entornos y encriptados)
 
-- `node_modules`, `pnpm-store`, caches y builds (`.next`, `dist`, `out`, `build`, `.turbo`)
-- `.env*`, `.env.keys` y cualquier credencial (regla de seguridad: **nunca** en la nube)
-- `.git` (GitHub ya guarda la historia del código)
-- Logs (`*.log`, `cdn*.log`, `dev*.log`, `gude-*.log`, playright/consolas)
-- Pesado regenerable o personal: `archives/`, `downloads/`, `reports/`, `clones/`,
-  `tools/*/runtime`, `tools/directus/data`, `test/art|music|video|osint|database|website/outputs`
-- Directorios de agentes locales: `.opencode/`, `.playwright-mcp/`, `.kiro/`, `.agents/`
+- `node_modules`, `pnpm-store`, caches y builds (`.next`, `dist`, `out`, `build`, `.turbo`, `target`)
+- `.env*`, `.env.keys`, `SECRET_TEMP.env` y cualquier credencial (nunca en la nube)
+- Archivos encriptados (`*.age`, `*.gpg`, `*.enc`, `security/backups/`)
+- `.git` y `**/.git/**` (GitHub ya guarda la historia del código)
+- Logs y temporales de agentes/herramientas (`.opencode/temp`, `.opencode/data`,
+  `.opencode/pw-browsers`, `tools/*/runtime`, `tools/directus/data`, etc.)
+- `services/mega/recovery/**` (copia local de la papelera, no re-subir)
+
+**Todo lo demás se respalda**: `archives/`, `downloads/`, `reports/`, `clones/`,
+`test/`, `tools/`, `.opencode/skills`, contenido, medios y código.
+
+> **Prohibido** ejecutar `git clean -fdX` (o cualquier `git clean` que borre
+> ignorados) en este repo: `.gitignore` ignora `*.mp4`, `*.mp3`, `*.gif`,
+> `content/` y `archives/`; un `git clean -fdX` borraría medios irrecuperables
+> desde git. Si hace falta limpiar, borrar solo rutas concretas y verificadas.
 
 ### Medios ignorados por git — obligatorio en el backup
 
@@ -163,10 +173,40 @@ ignoren en la nube:
   diferencias. También se subieron `ciszugamens/content` (370), `docs` (28) y
   `ciszukoantony/musicboard` (34). La papelera de Mega del 2026-11-30 solo
   contenía carpetas vacías (el borrado fue anterior al backup).
+- **Papelera de MEGA**: `scripts/mega-recover-trash.mjs` descarga solo-lectura
+  los `.mp4/.mp3/.ai/.mov/.ts` a `services/mega/recovery` (sin mover ni borrar
+  nada en MEGA) y verifica el MAC de cada archivo. El backup por defecto es
+  `rclone copy`: un borrado local ya no borra la copia en la nube.
+
+### Por qué aparecían archivos en la papelera de MEGA
+
+El script antiguo usaba `rclone sync` (espejo). Si un archivo desaparecía del
+repo, la siguiente ejecución lo **borraba de MEGA**; el backend de MEGA envía
+los borrados a la papelera de la cuenta (salvo `--mega-hard-delete`). Por eso
+los medios borrados localmente aparecían en la papelera con la fecha de la
+ejecución del backup. La copia `--backup-dir` y la papelera de MEGA podían
+duplicar el mismo archivo.
+
+Desde el 2026-12-10:
+
+- El modo por defecto es `rclone copy` (aditivo). **No borra nada en MEGA.**
+- `rclone sync` solo se ejecuta con `--mirror` explícito.
+- Se eliminó la limpieza automática de `CiszuNetwork-trash`.
+- La tarea programada `Ciszu Cloud Backup` (diaria 04:00) usa el script nuevo.
+
+La eliminación **local** no la hace el backup: no hay ningún `git clean` ni
+`Remove-Item` de contenido en los scripts ni en la tarea programada. La causa
+más probable fue una limpieza manual/agente de archivos no rastreados. Regla:
+nunca ejecutar `git clean -fdX` en este repo.
 
 ## Automatización (backup periódico)
 
 ### Windows — Programador de tareas
+
+> La tarea **Ciszu Cloud Backup** ya existe (diaria 04:00, vía
+> `C:\Users\fplay\ciszu-tasks\ciszu-backup.vbs`). Llama a este script, así que
+> usa la copia aditiva y no borra nada en MEGA. Los pasos siguientes son para
+> un equipo nuevo.
 
 1. `Win+R` → `taskschd.msc` → *Crear tarea básica*.
 2. Nombre: `Ciszu Cloud Backup` → disparador: *Diariamente* a la hora que quieras.
