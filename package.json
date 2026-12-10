@@ -41,6 +41,8 @@
     "backup:dry-run": "bash scripts/backup-cloud.sh --dry-run",
     "backup": "bash scripts/backup-cloud.sh",
     "backup:check": "bash scripts/backup-cloud.sh --check",
+    "media:inventory": "node scripts/media-inventory.mjs",
+    "media:check": "node scripts/media-inventory.mjs --check",
     "backup:restore": "bash -lc 'rclone copy ciszu-backup:CiszuNetwork /tmp/ciszu-restore --progress'",
     "notify": "node scripts/ntfy-notif.js",
     "api:test": "node scripts/run-bru.js run . -r --env prod --exclude-tags local",

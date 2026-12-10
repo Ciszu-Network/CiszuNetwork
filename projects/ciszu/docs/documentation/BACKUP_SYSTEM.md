@@ -1,7 +1,7 @@
 ﻿# Sistema de Backup Cloud — Ciszu Network
 
 > Fecha: 2026-09-05 · Tarea #3 del TODO.md
-> Estado: ✅ Elegido e implementado (script + documentación). Pendiente: crear cuenta Mega y ejecutar `rclone config` una sola vez.
+> Estado: ✅ Implementado y en uso (rclone → `ciszu-backup`). Actualizado: 2026-12-10.
 
 ## Problema
 
@@ -139,6 +139,30 @@ Todo el monorepo **excepto** lo excluido (ver lista en el script):
 - Pesado regenerable o personal: `archives/`, `downloads/`, `reports/`, `clones/`,
   `tools/*/runtime`, `tools/directus/data`, `test/art|music|video|osint|database|website/outputs`
 - Directorios de agentes locales: `.opencode/`, `.playwright-mcp/`, `.kiro/`, `.agents/`
+
+### Medios ignorados por git — obligatorio en el backup
+
+`.gitignore` excluye `*.mp4`, `*.mp3`, `*.gif`, `*.mov` y el contenido pesado
+(`content/`) para no inflar el repo público. Eso **no** significa que se
+ignoren en la nube:
+
+- `scripts/backup-cloud.sh` sube **todo** `projects/*/content/` (incluidos
+  vídeo, audio y GIF). No hay ninguna exclusión de medios.
+- El script aborta si una sesión futura añade una exclusión que toque
+  `mp4/mp3/gif/mov/wav/webm/m4a/ogg/opus/flac/avi/mkv`.
+- MEGAsync Desktop **no se usa** (no está instalado). El único sync es rclone;
+  no crear un sync de Mega Desktop sobre el repo (ver aviso de la sección
+  "Regla de oro").
+- Inventario de integridad:
+  - `pnpm media:inventory` crea `archives/backups/media-inventory-<fecha>.json`
+    y `media-inventory-latest.json` con tamaño, fecha y SHA-256.
+  - `pnpm media:check` compara el estado actual con el último inventario y
+    falla si falta o cambia un archivo.
+- Incidente 2026-12-10: los 17 MP4 de `ciszukoantony/content/media` (2,7 GB)
+  no estaban en Mega; se subieron y `rclone check` confirmó 18/18 archivos sin
+  diferencias. También se subieron `ciszugamens/content` (370), `docs` (28) y
+  `ciszukoantony/musicboard` (34). La papelera de Mega del 2026-11-30 solo
+  contenía carpetas vacías (el borrado fue anterior al backup).
 
 ## Automatización (backup periódico)
 
