@@ -249,7 +249,6 @@ export default function SocialHub({ userId }: { userId: string | null }) {
                   return (
                     <div key={message.id} className={`flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'}`}>
                       {!mine && (message.sender?.avatar_url ? (
-                        // eslint-disable-next-line @next/next/no-img-element
                         <img src={message.sender.avatar_url} alt="" className="h-6 w-6 rounded-full object-cover" />
                       ) : (
                         <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/10 text-[9px] font-black text-white/60">

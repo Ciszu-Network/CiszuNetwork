@@ -213,7 +213,6 @@ export default function SocialPage() {
 
 function Avatar({ person }: { person: Person | null }) {
   if (person?.avatar_url) {
-    // eslint-disable-next-line @next/next/no-img-element
     return <img src={person.avatar_url} alt="" className="h-10 w-10 rounded-full object-cover" />;
   }
   return (

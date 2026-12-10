@@ -83,6 +83,8 @@ export interface TwoFactorServiceOptions {
   siteName: string;
   store: TwoFactorStore;
   mailer: TwoFactorMailer;
+  /** Staff/testing: sin enfriamiento ni topes de reenvío/intentos. */
+  isPrivileged?: (userId: string) => Promise<boolean>;
   now?: () => number;
   random?: () => number;
 }
@@ -95,6 +97,15 @@ export interface TwoFactorResult {
 const MS_PER_MINUTE = 60_000;
 
 const minutes = (ms: number) => Math.max(1, Math.ceil(ms / MS_PER_MINUTE));
+
+/** Clasifica el fallo de entrega para que la UI no muestre siempre lo mismo. */
+function deliveryReason(error: string | undefined, dailyLimit: boolean | undefined): string {
+  if (dailyLimit) return 'rate-limit';
+  const text = (error || '').toLowerCase();
+  if (/535|534|530|auth|credential|app password|web login required/.test(text)) return 'auth';
+  if (/rate|limit|quota|too many|421|454|452|daily/.test(text)) return 'rate-limit';
+  return 'delivery';
+}
 
 /**
  * Servicio 2FA. Se instancia una vez por web (la `site` forma parte de la clave
@@ -111,6 +122,7 @@ export function createTwoFactorService(opts: TwoFactorServiceOptions) {
     isResend: boolean;
   }): Promise<TwoFactorResult> {
     const at = now();
+    const privileged = (await opts.isPrivileged?.(args.userId)) === true;
     const existing = await opts.store.findLatest(args.userId, opts.site);
 
     if (existing) {
@@ -125,7 +137,7 @@ export function createTwoFactorService(opts: TwoFactorServiceOptions) {
       // Solo se bloquea si la suspensión SIGUE vigente. Si ya venció, el
       // registro es inservible (intentos agotados) pero el usuario tiene que
       // poder pedir uno nuevo: si no, quedaría bloqueado para siempre.
-      if (existing.suspendedUntil > at) {
+      if (existing.suspendedUntil > at && !privileged) {
         return {
           status: 429,
           body: {
@@ -137,7 +149,7 @@ export function createTwoFactorService(opts: TwoFactorServiceOptions) {
         };
       }
 
-      if (args.isResend) {
+      if (args.isResend && !privileged) {
         const policy = evaluateResend({
           resends: existing.resends,
           lastSentAt: existing.lastSentAt,
@@ -208,15 +220,23 @@ export function createTwoFactorService(opts: TwoFactorServiceOptions) {
     });
 
     if (!delivery.sent) {
-      // Cupo diario/email caído: mensaje GENÉRICO para el usuario, sin detalle
-      // técnico (el detalle queda en logs/staff). El aviso global (advisor)
-      // lo publica el mailer de cada web al detectar `dailyLimit`.
+      // Cupo diario/email caído: mensaje claro y clasificado. El detalle
+      // técnico se devuelve aparte para que el usuario/staff sepa si es un
+      // límite del proveedor, una credencial inválida o una entrega fallida.
+      const reason = deliveryReason(delivery.error, delivery.dailyLimit);
+      console.warn('[2fa] email delivery failed', {
+        site: opts.site,
+        reason,
+        detail: (delivery.error || '').slice(0, 180),
+      });
       if (delivery.dailyLimit) {
         return {
           status: 503,
           body: {
             success: false,
             state: 'email-maintenance',
+            reason,
+            detail: delivery.error,
             error: EMAIL_MAINTENANCE_USER_ERROR,
           },
         };
@@ -226,8 +246,14 @@ export function createTwoFactorService(opts: TwoFactorServiceOptions) {
         body: {
           success: false,
           state: 'delivery-failed',
-          error: 'No pudimos enviar el código por email. Intenta de nuevo en un momento.',
+          reason,
           detail: delivery.error,
+          error:
+            reason === 'rate-limit'
+              ? 'El proveedor de correo alcanzó su límite de envío. Espera unos minutos y vuelve a pedir la clave.'
+              : reason === 'auth'
+                ? 'El servidor no pudo autenticarse con el proveedor de correo. Avisa a soporte.'
+                : 'No pudimos enviar el código por email. Intenta de nuevo en un momento.',
         },
       };
     }
@@ -279,6 +305,12 @@ export function createTwoFactorService(opts: TwoFactorServiceOptions) {
         };
       }
 
+      const privileged = (await opts.isPrivileged?.(args.userId)) === true;
+      if (privileged && record.suspendedUntil > at) {
+        await opts.store.clearSuspension(record.id);
+        record.suspendedUntil = 0;
+      }
+
       const status = evaluateAuthCode({
         createdAt: record.createdAt,
         now: at,
@@ -302,7 +334,7 @@ export function createTwoFactorService(opts: TwoFactorServiceOptions) {
       if (!authCodesMatch(record.code, provided)) {
         const attempts = await opts.store.incrementAttempts(record.id);
         const exhausted = attempts >= AUTH_CODE_MAX_ATTEMPTS;
-        if (exhausted) {
+        if (exhausted && !privileged) {
           const until = at + AUTH_CODE_SUSPENSION_MS;
           await opts.store.suspend(record.id, until);
           return {
@@ -322,8 +354,10 @@ export function createTwoFactorService(opts: TwoFactorServiceOptions) {
             success: false,
             state: 'wrong-code',
             attempts,
-            attemptsRemaining: Math.max(0, AUTH_CODE_MAX_ATTEMPTS - attempts),
-            error: `Código incorrecto. Te quedan ${Math.max(0, AUTH_CODE_MAX_ATTEMPTS - attempts)} intentos.`,
+            attemptsRemaining: privileged ? 99 : Math.max(0, AUTH_CODE_MAX_ATTEMPTS - attempts),
+            error: privileged
+              ? 'Código incorrecto. Inténtalo de nuevo.'
+              : `Código incorrecto. Te quedan ${Math.max(0, AUTH_CODE_MAX_ATTEMPTS - attempts)} intentos.`,
           },
         };
       }
@@ -335,6 +369,7 @@ export function createTwoFactorService(opts: TwoFactorServiceOptions) {
     /** Estado del código para esta web (para pintar la pantalla). */
     async status(args: { userId: string }): Promise<TwoFactorResult> {
       const at = now();
+      const privileged = (await opts.isPrivileged?.(args.userId)) === true;
       const record = await opts.store.findLatest(args.userId, opts.site);
       if (!record) {
         return {
@@ -367,10 +402,10 @@ export function createTwoFactorService(opts: TwoFactorServiceOptions) {
           expiresAt: status.expiresAt,
           expiresInMs: status.msLeft,
           attempts: record.attempts,
-          attemptsRemaining: Math.max(0, AUTH_CODE_MAX_ATTEMPTS - record.attempts),
-          resendsRemaining: resend.remaining,
-          resendAllowed: resend.allowed,
-          resendWaitMs: resend.waitMs,
+          attemptsRemaining: privileged ? 99 : Math.max(0, AUTH_CODE_MAX_ATTEMPTS - record.attempts),
+          resendsRemaining: privileged ? undefined : resend.remaining,
+          resendAllowed: privileged || resend.allowed,
+          resendWaitMs: privileged ? 0 : resend.waitMs,
           suspendedUntil: record.suspendedUntil > at ? record.suspendedUntil : null,
           cooldownMs: AUTH_CODE_RESEND_COOLDOWN_MS,
         },

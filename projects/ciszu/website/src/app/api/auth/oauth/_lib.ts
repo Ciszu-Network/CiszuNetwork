@@ -1,4 +1,5 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createAuthTicket } from '@ciszunetwork/utils/auth-tickets';
 import { adminClient } from '../2fa/_lib';
 
 /** Núcleo compartido del OAuth propio (Google y GitHub) del ecosistema. */
@@ -180,17 +181,29 @@ export async function fillEmptyProfileFields(
   }
 }
 
-/** Emite una sesión de un solo uso (magiclink) para un usuario existente. */
-export async function mintSessionForEmail(email: string): Promise<string | null> {
-  const admin = adminClient() as any;
-  const { data, error } = await admin.auth.admin.generateLink({ type: 'magiclink', email });
-  if (error) return null;
-  return data?.properties?.hashed_token ?? null;
+/**
+ * Emite un ticket (no una sesión) para el usuario que vuelve del proveedor.
+ * El ticket exige captcha obligatorio y MFA/staff antes de canjearse, así que
+ * el OAuth tampoco crea sesión antes de completar la seguridad.
+ */
+export async function createOAuthTicket(input: {
+  userId: string;
+  site: string;
+  email: string;
+  provider: 'google' | 'github';
+}): Promise<string | null> {
+  return createAuthTicket({
+    userId: input.userId,
+    site: input.site,
+    email: input.email,
+    provider: input.provider,
+    requiresCaptcha: true,
+  });
 }
 
-export function oauthSuccessRedirect(origin: string, provider: string, tokenHash: string) {
+export function oauthSuccessRedirect(origin: string, provider: string, ticket: string) {
   return Response.redirect(
-    `${origin}/login?oauth_token_hash=${encodeURIComponent(tokenHash)}&oauth_provider=${provider}`,
+    `${origin}/login?oauth_ticket=${encodeURIComponent(ticket)}&oauth_provider=${provider}`,
     302,
   );
 }

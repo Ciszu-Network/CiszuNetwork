@@ -52,6 +52,25 @@ export default function ProfileSettingsPage() {
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [loadError, setLoadError] = useState('');
 
+  // Solo HTTPS: evita que un banner/avatar con `javascript:`, `data:` u otro
+  // esquema llegue al `<img src>` (CodeQL: XSS vía DOM).
+  const safeBannerUrl = (() => {
+    try {
+      const url = new URL(bannerUrl.trim());
+      return url.protocol === 'https:' ? url.toString() : '';
+    } catch {
+      return '';
+    }
+  })();
+  const safeAvatarUrl = (() => {
+    try {
+      const url = new URL(typeof profileData?.avatar_url === 'string' ? profileData.avatar_url.trim() : '');
+      return url.protocol === 'https:' ? url.toString() : '';
+    } catch {
+      return '';
+    }
+  })();
+
   useEffect(() => {
     if (isHydrated && !user) {
       router.push('/login?redirect=/settings/profile');
@@ -204,8 +223,8 @@ export default function ProfileSettingsPage() {
                 <label className="text-[10px] font-black uppercase tracking-[0.2em] text-white">{t.pages.profileSettings.profilePic}</label>
                 <div className="flex items-center gap-6">
                   <div className="relative w-24 h-24 rounded-full bg-black border-2 border-white/20 overflow-hidden group">
-                    {profileData.avatar_url ? (
-                      <Image src={profileData.avatar_url} alt="Avatar" fill className="object-cover" />
+                    {safeAvatarUrl ? (
+                      <Image src={safeAvatarUrl} alt="Avatar" fill className="object-cover" />
                     ) : (
                       <div className="w-full h-full bg-gradient-to-tr from-neon-blue/20 to-neon-purple/20 flex items-center justify-center text-3xl font-header font-black text-neon-cyan">
                         {user.display_name?.charAt(0).toUpperCase()}
@@ -306,9 +325,8 @@ export default function ProfileSettingsPage() {
                   <p className="mt-1 text-[9px] font-bold normal-case tracking-normal text-gray-500">
                     {t.pages.profileSettings.bannerHint}
                   </p>
-                  {bannerUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={bannerUrl} alt="Banner" className="mt-2 h-28 w-full rounded-xl object-cover" />
+                  {safeBannerUrl && (
+                    <img src={safeBannerUrl} alt="Banner" className="mt-2 h-28 w-full rounded-xl object-cover" />
                   )}
                 </div>
                 <div>

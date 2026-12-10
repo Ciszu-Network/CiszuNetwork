@@ -1,4 +1,4 @@
-import { getAuthTicket } from '@ciszunetwork/utils/auth-tickets';
+import { getAuthTicket, isPrivilegedUser } from '@ciszunetwork/utils/auth-tickets';
 import { createClient } from '@supabase/supabase-js';
 import { createHmac } from 'crypto';
 import {
@@ -189,6 +189,8 @@ export function twoFactorService(client: Db = adminClient()) {
     siteName: SITE_NAME,
     store: createStore(client),
     mailer: createMailer(),
+    // Staff y testing no tienen enfriamiento ni topes de reenvío.
+    isPrivileged: (userId) => isPrivilegedUser(userId),
   });
 }
 

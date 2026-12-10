@@ -218,6 +218,7 @@ export default function StaffDock() {
         onPointerUp={pointerUp}
         style={pos ? { left: pos.x, top: pos.y, touchAction: 'none' } : { right: 24, bottom: 96, touchAction: 'none' }}
         className="fixed z-[1500] flex h-10 cursor-grab items-center gap-2 rounded-full border-2 border-emerald-300/60 bg-emerald-500 px-4 text-black shadow-[0_0_30px_rgba(16,185,129,0.45)] active:cursor-grabbing"
+        data-staff-dock="pill"
         title="Panel staff (arrastra para mover)"
         aria-label="Panel staff"
       >
@@ -226,7 +227,7 @@ export default function StaffDock() {
       </button>
 
       {open && (
-        <div className="fixed bottom-24 right-4 z-[1500] w-[min(92vw,22rem)] rounded-2xl border border-emerald-400/40 bg-[#04120c]/98 p-4 text-white shadow-2xl backdrop-blur-xl">
+        <div className="fixed bottom-24 right-4 z-[1500] w-[min(92vw,22rem)] rounded-2xl border border-emerald-400/40 bg-[#04120c]/98 p-4 text-white shadow-2xl backdrop-blur-xl" data-staff-dock="panel">
           <div className="flex items-center justify-between"
             onPointerDown={pointerDown}
             onPointerMove={pointerMove}

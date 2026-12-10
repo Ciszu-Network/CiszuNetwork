@@ -212,16 +212,30 @@ export default function AuthCodePanel({
         {loading ? 'Verificando…' : 'Verificar clave'}
       </button>
 
-      <div className="flex flex-col items-center gap-2">
+      <div className="flex flex-col items-center gap-3">
         {onResend && (
           <button
             type="button"
             disabled={!resendAllowed || resendWait > 0}
             onClick={onResend}
-            className="text-[10px] font-black uppercase tracking-widest text-neon-blue hover:text-white transition-colors disabled:text-gray-600 disabled:cursor-not-allowed"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 font-header text-[10px] font-black uppercase tracking-widest text-neon-blue transition hover:border-neon-blue/60 hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:border-white/5 disabled:text-gray-600"
           >
+            <svg
+              viewBox="0 0 24 24"
+              width="13"
+              height="13"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+            >
+              <path d="M21 12a9 9 0 1 1-3-6.7" />
+              <path d="M21 3v6h-6" />
+            </svg>
             {resendWait > 0
-              ? `Podrás reenviar en ${describeMs(resendWait)}`
+              ? `Reenviar en ${describeMs(resendWait)}`
               : resendAllowed
                 ? 'Reenviar clave'
                 : 'Sin reenvíos disponibles'}

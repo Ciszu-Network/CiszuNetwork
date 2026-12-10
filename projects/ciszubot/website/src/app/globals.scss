@@ -651,3 +651,14 @@ button,
 a {
   -webkit-tap-highlight-color: transparent;
 }
+
+/* Gate de 2FA activo: sin navbar ni footer globales */
+body.auth-gate-active header,
+body.auth-gate-active footer {
+  display: none !important;
+}
+
+/* Gate de 2FA activo: sin píldora staff (ni panel) */
+body.auth-gate-active [data-staff-dock] {
+  display: none !important;
+}

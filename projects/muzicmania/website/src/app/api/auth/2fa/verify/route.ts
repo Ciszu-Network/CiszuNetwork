@@ -1,3 +1,4 @@
+import { markAuthTicket } from '@ciszunetwork/utils/auth-tickets';
 import { NextResponse } from 'next/server';
 import { authenticate } from '../_lib';
 
@@ -18,6 +19,11 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => ({}))) as { code?: string };
     const { twoFactorService } = await import('../_lib');
     const result = await twoFactorService().verify({ userId: user.userId, code: body.code ?? '' });
+    // El ticket solo se marca aquí, después de validar el código en el servidor.
+    if (result.body.success) {
+      const ticketId = (request.headers.get('x-auth-ticket') || '').trim();
+      if (ticketId) await markAuthTicket(ticketId, 'mfa_verified_at');
+    }
     return NextResponse.json(result.body, { status: result.status });
   } catch (err) {
     return NextResponse.json(

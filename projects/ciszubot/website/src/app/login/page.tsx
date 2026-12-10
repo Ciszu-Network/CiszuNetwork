@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { SmartImage } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
-import { OAuthCaptchaModal } from '@ciszu/ui';
 import { oauthErrorMessage } from '@ciszunetwork/utils/oauth-messages';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useClientI18n } from '@/hooks/useClientI18n';
@@ -125,8 +124,26 @@ export default function LoginPage() {
   const [captchaV2, setCaptchaV2] = useState<string | null>(null);
   const v3ExecutorRef = useRef<(() => Promise<string | null>) | null>(null);
   // Sesión a medio autenticar: la contraseña ya es válida pero falta la clave 2FA.
-  const [twoFactor, setTwoFactor] = useState<{ token: string; email: string } | null>(null);
-  const [oauthPending, setOauthPending] = useState<string | null>(null);
+  const [twoFactor, setTwoFactor] = useState<{ token: string; email: string; mode?: 'password' | 'oauth' } | null>(null);
+  useEffect(() => {
+    try {
+      if (twoFactor) {
+        window.localStorage.setItem('ciszu-auth-pending', '1');
+        document.body.classList.add('auth-gate-active');
+      } else {
+        document.body.classList.remove('auth-gate-active');
+      }
+    } catch {
+      // sin storage
+    }
+    return () => {
+      try {
+        document.body.classList.remove('auth-gate-active');
+      } catch {
+        // sin storage
+      }
+    };
+  }, [twoFactor]);
   const [oauthProvider, setOauthProvider] = useState('google');
   // Cuenta en suspensión de eliminación: se bloquea hasta aceptar (o rechazar y salir).
   const [recovery, setRecovery] = useState<{ token: string; email: string } | null>(null);
@@ -152,24 +169,14 @@ export default function LoginPage() {
     const params = new URLSearchParams(window.location.search);
     const oauthError = params.get('oauth_error');
     if (oauthError) toast(oauthErrorMessage(oauthError), 'error');
-    const tokenHash = params.get('oauth_token_hash');
-    if (!tokenHash) return;
+    const oauthTicket = params.get('oauth_ticket');
+    if (!oauthTicket) return;
     setOauthProvider((params.get('oauth_provider') || 'google').toLowerCase());
-    params.delete('oauth_token_hash');
+    params.delete('oauth_ticket');
     params.delete('oauth_provider');
     window.history.replaceState({}, '', `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`);
-    void supabase.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash }).then(async (result: { error: { message: string } | null }) => {
-      const error = result?.error;
-      if (error) {
-        toast(error.message, 'error');
-        return;
-      }
-      const { data: sessionData } = await supabase.auth.getSession();
-      if (sessionData.session) {
-        setTwoFactor({ token: sessionData.session.access_token, email: sessionData.session.user.email ?? '' });
-      }
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Sin sesión: el ticket se canjea solo después de captcha + MFA + staff.
+    setTwoFactor({ token: oauthTicket, email: '', mode: 'oauth' });
   }, []);
 
   // Sesiones duales e INDEPENDIENTES: cada una se verifica contra su propia
@@ -271,7 +278,7 @@ export default function LoginPage() {
         }
         // Sin sesión todavía: el gate verificará MFA/staff y el ticket se
         // canjea por la sesión solo al final.
-        setTwoFactor({ token: loginData.ticket, email: emailToUse });
+        setTwoFactor({ token: loginData.ticket, email: emailToUse, mode: 'password' });
     } catch (err) {
       setError(
         err instanceof Error
@@ -395,10 +402,19 @@ export default function LoginPage() {
               ticket={twoFactor.token}
               email={twoFactor.email}
               siteName="CiszuBot"
+              oauth={twoFactor.mode === 'oauth'}
+              captchaSiteKeyV2={process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY_V2_CISZUBOT || ''}
+              captchaSiteKeyV3={process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY_V3_CISZUBOT || ''}
               onVerified={async (tokenHash?: string) => {
                 if (tokenHash) {
                   try { window.localStorage.setItem('ciszu-auth-pending', '1'); } catch {}
-                  await supabase.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash });
+                  const { error: verifyError } = await supabase.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash });
+                  if (verifyError) {
+                    try { window.localStorage.removeItem('ciszu-auth-pending'); } catch {}
+                    toast(verifyError.message, 'error');
+                    setTwoFactor(null);
+                    return;
+                  }
                 } try { window.localStorage.removeItem('ciszu-auth-pending'); } catch {} router.replace('/dashboard'); }}
               onCancel={() => {
                 try { window.localStorage.removeItem('ciszu-auth-pending'); } catch {}

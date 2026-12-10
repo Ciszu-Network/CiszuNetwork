@@ -20,6 +20,8 @@ export interface MfaGateProps {
   available: MfaFactorType[];
   email?: string;
   apiBase?: string;
+  /** Método ya elegido por el usuario (evita mostrar el selector dos veces). */
+  initialMethod?: MfaFactorType | 'recovery' | null;
   onVerified: () => void;
   onUseEmail: () => void;
   onCancel?: () => void;
@@ -39,11 +41,12 @@ export default function MfaGate({
   available,
   email,
   apiBase = '/api/auth/mfa',
+  initialMethod = null,
   onVerified,
   onUseEmail,
   onCancel,
 }: MfaGateProps) {
-  const [method, setMethod] = useState<MfaFactorType | 'recovery' | null>(null);
+  const [method, setMethod] = useState<MfaFactorType | 'recovery' | null>(initialMethod);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -137,6 +140,13 @@ export default function MfaGate({
       setBusy(false);
     }
   };
+
+  // El usuario ya eligió un método en el selector del gate: arrancarlo directo.
+  useEffect(() => {
+    if (initialMethod === 'sms') void startSms();
+    if (initialMethod === 'webauthn') void usePasskey();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialMethod]);
 
   return (
     <div className="space-y-4" data-testid="mfa-gate">

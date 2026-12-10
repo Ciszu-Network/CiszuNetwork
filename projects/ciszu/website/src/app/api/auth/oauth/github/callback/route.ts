@@ -4,7 +4,7 @@ import {
   fillEmptyProfileFields,
   findRegisteredProfile,
   linkOAuthIdentity,
-  mintSessionForEmail,
+  createOAuthTicket,
   oauthFail,
   oauthSuccessRedirect,
   parseState,
@@ -81,9 +81,14 @@ export async function GET(request: Request) {
       originSite: state.site,
     });
 
-    const tokenHash = await mintSessionForEmail(email);
-    if (!tokenHash) return oauthFail(state.origin, 'session_failed');
-    return oauthSuccessRedirect(state.origin, 'github', tokenHash);
+    const ticket = await createOAuthTicket({
+      userId: registered.id,
+      site: state.site,
+      email,
+      provider: 'github',
+    });
+    if (!ticket) return oauthFail(state.origin, 'session_failed');
+    return oauthSuccessRedirect(state.origin, 'github', ticket);
   } catch {
     return oauthFail(state.origin, 'oauth_failed');
   }

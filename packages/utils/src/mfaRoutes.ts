@@ -1,4 +1,4 @@
-import { getAuthTicket } from './authTickets';
+import { getAuthTicket, isPrivilegedUser, markAuthTicket } from './authTickets';
 /**
  * Handlers HTTP de autenticación por capas (CISZU ID).
  *
@@ -146,6 +146,16 @@ function maskEmail(email: string | null): string | null {
   const [name, domain] = email.split('@');
   const visible = name.slice(0, 2);
   return `${visible}${'•'.repeat(Math.max(2, name.length - 2))}@${domain}`;
+}
+
+/**
+ * El ticket solo se marca como MFA verificado cuando el código lo validó el
+ * servidor. Así `/session/complete` no puede saltarse la capa 2 llamando a un
+ * endpoint de marcado desde el cliente.
+ */
+async function markMfaTicket(request: Request): Promise<void> {
+  const ticketId = (request.headers.get('x-auth-ticket') || '').trim();
+  if (ticketId) await markAuthTicket(ticketId, 'mfa_verified_at');
 }
 
 function guard(): Response | null {
@@ -1037,10 +1047,12 @@ export function mfaTotpVerify(site: string) {
   return async function POST(request: Request): Promise<Response> {
     const stop = guard();
     if (stop) return stop;
-    const throttle = limited(request, verifyLimiter);
-    if (throttle) return throttle;
     const user = await authenticateBearer(request);
     if (!user) return json({ success: false, error: 'No autorizado.' }, 401);
+    if (!(await isPrivilegedUser(user.userId))) {
+      const throttle = limited(request, verifyLimiter);
+      if (throttle) return throttle;
+    }
     const body = await readBody<{ code?: string }>(request);
     const result = await verifyMfaFactor(site, user.userId, 'totp', String(body?.code ?? ''), '', request);
     await logAuthEvent({
@@ -1050,7 +1062,11 @@ export function mfaTotpVerify(site: string) {
       result: result.ok ? 'ok' : 'bad_code',
       ip: ipOf(request),
     });
-    return result.ok ? json({ success: true }) : json({ success: false, error: result.error }, 400);
+    if (result.ok) {
+      await markMfaTicket(request);
+      return json({ success: true });
+    }
+    return json({ success: false, error: result.error }, 400);
   };
 }
 
@@ -1058,10 +1074,12 @@ export function mfaRecoveryVerify(site: string) {
   return async function POST(request: Request): Promise<Response> {
     const stop = guard();
     if (stop) return stop;
-    const throttle = limited(request, verifyLimiter);
-    if (throttle) return throttle;
     const user = await authenticateBearer(request);
     if (!user) return json({ success: false, error: 'No autorizado.' }, 401);
+    if (!(await isPrivilegedUser(user.userId))) {
+      const throttle = limited(request, verifyLimiter);
+      if (throttle) return throttle;
+    }
     const body = await readBody<{ code?: string }>(request);
     const result = await verifyMfaFactor(site, user.userId, 'recovery', String(body?.code ?? ''), '', request);
     await logAuthEvent({
@@ -1071,9 +1089,11 @@ export function mfaRecoveryVerify(site: string) {
       result: result.ok ? 'ok' : 'bad_code',
       ip: ipOf(request),
     });
-    return result.ok
-      ? json({ success: true, remaining: await countRecoveryCodes(user.userId, site) })
-      : json({ success: false, error: result.error }, 400);
+    if (result.ok) {
+      await markMfaTicket(request);
+      return json({ success: true, remaining: await countRecoveryCodes(user.userId, site) });
+    }
+    return json({ success: false, error: result.error }, 400);
   };
 }
 
@@ -1112,10 +1132,12 @@ export function mfaSmsVerify(site: string) {
   return async function POST(request: Request): Promise<Response> {
     const stop = guard();
     if (stop) return stop;
-    const throttle = limited(request, verifyLimiter);
-    if (throttle) return throttle;
     const user = await authenticateBearer(request);
     if (!user) return json({ success: false, error: 'No autorizado.' }, 401);
+    if (!(await isPrivilegedUser(user.userId))) {
+      const throttle = limited(request, verifyLimiter);
+      if (throttle) return throttle;
+    }
     const body = await readBody<{ challengeId?: string; code?: string }>(request);
     const result = await verifyMfaFactor(
       site,
@@ -1125,7 +1147,11 @@ export function mfaSmsVerify(site: string) {
       String(body?.challengeId ?? ''),
       request,
     );
-    return result.ok ? json({ success: true }) : json({ success: false, error: result.error }, 400);
+    if (result.ok) {
+      await markMfaTicket(request);
+      return json({ success: true });
+    }
+    return json({ success: false, error: result.error }, 400);
   };
 }
 
@@ -1202,6 +1228,7 @@ export function mfaWebauthnAssertVerify(site: string) {
         last_used_at: new Date().toISOString(),
       });
       await consumeChallenge(challenge.id);
+      await markMfaTicket(request);
       return json({ success: true });
     } catch (err) {
       return json({ success: false, error: err instanceof Error ? err.message : 'Error WebAuthn.' }, 400);

@@ -94,15 +94,24 @@ export async function markAuthTicket(
   }
 }
 
-export async function consumeAuthTicket(id: string): Promise<void> {
+export async function consumeAuthTicket(id: string): Promise<boolean> {
   try {
-    await fetch(`${SUPABASE_URL}/rest/v1/auth_tickets?id=eq.${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      headers: headers({ Prefer: 'return=minimal', 'Content-Profile': 'internal' }),
-      body: JSON.stringify({ used_at: new Date().toISOString() }),
-    });
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/auth_tickets?id=eq.${encodeURIComponent(id)}&used_at=is.null`,
+      {
+        method: 'PATCH',
+        headers: headers({
+          Prefer: 'return=representation',
+          'Content-Profile': 'internal',
+        }),
+        body: JSON.stringify({ used_at: new Date().toISOString() }),
+      },
+    );
+    if (!res.ok) return false;
+    const rows = (await res.json().catch(() => [])) as unknown[];
+    return Array.isArray(rows) && rows.length > 0;
   } catch {
-    // si falla, el ticket caduca solo
+    return false;
   }
 }
 
@@ -133,6 +142,39 @@ export async function isStaffUser(userId: string, site: string): Promise<boolean
     const rows = (await res.json().catch(() => [])) as Array<{ role?: string }>;
     const role = String(rows[0]?.role || '').toLowerCase();
     return ['owner', 'admin', 'mod', 'moderator', 'staff', 'ceo', 'supervisor', 'manager'].includes(role);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * ¿La cuenta es staff o de testing? Se usa para eximir del enfriamiento del
+ * código 2FA. A diferencia de `isStaffUser`, mira todos los sitios: una cuenta
+ * de testing puede tener el rol solo en la web principal.
+ */
+export async function isPrivilegedUser(userId: string): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/user_roles?user_id=eq.${encodeURIComponent(userId)}&select=role&limit=20`,
+      { headers: headers({ 'Accept-Profile': 'public' }), cache: 'no-store' },
+    );
+    if (!res.ok) return false;
+    const rows = (await res.json().catch(() => [])) as Array<{ role?: string }>;
+    return rows.some((row) =>
+      [
+        'owner',
+        'admin',
+        'mod',
+        'moderator',
+        'staff',
+        'ceo',
+        'supervisor',
+        'manager',
+        'tester',
+        'testing',
+        'qa',
+      ].includes(String(row.role || '').toLowerCase()),
+    );
   } catch {
     return false;
   }
