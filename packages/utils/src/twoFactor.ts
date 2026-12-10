@@ -236,7 +236,6 @@ export function createTwoFactorService(opts: TwoFactorServiceOptions) {
             success: false,
             state: 'email-maintenance',
             reason,
-            detail: delivery.error,
             error: EMAIL_MAINTENANCE_USER_ERROR,
           },
         };
