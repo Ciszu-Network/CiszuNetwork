@@ -134,8 +134,9 @@ export default function RegisterPage() {
   const { toast } = useToast();
 
   React.useEffect(() => {
-    if (user) router.push('/');
-  }, [user, router]);
+    // El registro no inicia sesión: tras verificar el correo se manda al login.
+    if (!user) return;
+  }, [user]);
 
   const validate = (name: string, value: string) => {
     let error = '';
@@ -211,6 +212,18 @@ export default function RegisterPage() {
           },
         },
       });
+
+      // Credenciales por servicio (auth dinámico): esta web + ciszunetwork.
+      void fetch('/api/auth/service/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: form.email.trim().toLowerCase(),
+          password: form.password,
+          username,
+          displayName: username,
+        }),
+      }).catch(() => undefined);
       if (error) throw error;
 
       if (!data.user || (data.user.identities && data.user.identities.length === 0)) {
@@ -292,13 +305,10 @@ export default function RegisterPage() {
       if (!res.ok || data.success === false) {
         throw new Error(data.error || 'No pudimos completar el registro.');
       }
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: pending.email,
-        password: form.password,
-      });
+      const { error: signInError } = await supabase.auth.signOut();
       if (signInError) throw signInError;
       setPending(null);
-      router.replace('/');
+      router.replace('/login?registered=1');
     } catch (err: any) {
       setPending(null);
       setLocalError(err?.message || 'No pudimos completar el registro.');

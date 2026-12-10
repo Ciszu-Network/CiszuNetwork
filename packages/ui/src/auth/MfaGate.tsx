@@ -165,6 +165,12 @@ export default function MfaGate({
             <span className="text-lg">🧩</span>
             <span className="text-xs font-bold text-white">Código de recuperación</span>
           </button>
+          <p className="pt-1 text-center text-[10px] font-bold uppercase tracking-widest text-gray-500">
+            ¿Perdiste un método? Usa el correo o{' '}
+            <a href="/support" className="text-neon-blue hover:underline">
+              contacta soporte
+            </a>
+          </p>
         </div>
       )}
 

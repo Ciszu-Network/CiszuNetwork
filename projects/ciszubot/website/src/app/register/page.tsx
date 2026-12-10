@@ -252,6 +252,18 @@ export default function RegisterPage() {
         },
       });
 
+      // Credenciales por servicio (auth dinámico): esta web + ciszunetwork.
+      void fetch('/api/auth/service/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: form.email.trim().toLowerCase(),
+          password: form.password,
+          username: form.username.trim().toLowerCase(),
+          displayName: form.display_name.trim() || form.username.trim(),
+        }),
+      }).catch(() => undefined);
+
       if (signUpError) {
         if (signUpError.message.toLowerCase().includes('already registered')) {
           // ¿Correo de una cuenta ELIMINADA? Puede re-crearse (con aviso) reemplazando datos.

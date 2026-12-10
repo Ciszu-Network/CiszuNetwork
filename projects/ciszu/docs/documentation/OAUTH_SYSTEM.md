@@ -132,8 +132,9 @@ El **email es el único identificador compartido**; el resto de datos
 (país, teléfono, bio, avatar…) es independiente por web.
 
 - **Registro**: crea la cuenta global (`auth.users` + `profiles` en las 4 webs
-  por trigger) y siembra la credencial del sitio; si el email ya existía, solo
-  activa la credencial del sitio con la contraseña indicada.
+  por trigger) y siembra la credencial del sitio **y la de ciszunetwork** en las
+  cuatro webs; si el email ya existía, solo activa la credencial del sitio con
+  la contraseña indicada.
 - **Login** (`/api/auth/service/login`): prioridad → credencial del sitio →
   credencial de ciszunetwork (se replica al sitio) → contraseña histórica de
   Supabase (bootstrap de cuentas antiguas, se migra a credenciales). Si la
@@ -154,9 +155,8 @@ El **email es el único identificador compartido**; el resto de datos
   passkey, staff ELEV).
 - El gate ofrece reenvío con cuenta atrás, límite de intentos, cambio de
   método, enlace a soporte y recomendación de probar otro método.
-- El registro queda exento del gate: se verifica el correo y se manda al login.
-- Pendiente: desactivar 2FA con el canal alternativo (email↔SMS) desde el gate;
-  hoy se gestiona desde la configuración de la cuenta y soporte.
+- Si se perdió un factor, el gate permite entrar con el correo (o el código de
+  recuperación) y luego desactivar el factor perdido en Configuración → Cuenta.
 
 ### 7.2 Migración y compatibilidad
 
