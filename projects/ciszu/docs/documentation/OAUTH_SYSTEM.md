@@ -124,7 +124,50 @@ Un proveedor futuro (redes sociales) seguirá la misma tabla: se añade a
 
 ---
 
-## 7. Pendientes conocidos
+## 7. Auth dinámico por servicio (contraseña independiente)
+
+Cada web guarda su propia contraseña en `internal.service_credentials`
+(PBKDF2-HMAC-SHA512, 210k iteraciones, salt aleatorio; nunca en claro).
+El **email es el único identificador compartido**; el resto de datos
+(país, teléfono, bio, avatar…) es independiente por web.
+
+- **Registro**: crea la cuenta global (`auth.users` + `profiles` en las 4 webs
+  por trigger) y siembra la credencial del sitio; si el email ya existía, solo
+  activa la credencial del sitio con la contraseña indicada.
+- **Login** (`/api/auth/service/login`): prioridad → credencial del sitio →
+  credencial de ciszunetwork (se replica al sitio) → contraseña histórica de
+  Supabase (bootstrap de cuentas antiguas, se migra a credenciales). Si la
+  contraseña del sitio no coincide, no se prueba la de ciszunetwork: cada web
+  manda sobre su propia contraseña.
+- **Cambio de contraseña** (`/api/auth/service/password`): actualiza solo la
+  credencial de esa web. La contraseña global de Supabase deja de usarse para
+  login (solo bootstrap).
+- **La sesión se emite con magiclink** tras verificar la contraseña; el cliente
+  la canjea y **siempre** pasa por el gate de seguridad (2FA/staff/OTP) antes
+  de navegar. El registro no abre sesión: dirige al login para completar la
+  seguridad allí.
+
+### 7.1 Gate de seguridad obligatorio
+
+- Tras cualquier login (contraseña u OAuth) la página permanece en `/login`
+  hasta completar todos los factores configurados (email OTP, TOTP, SMS,
+  passkey, staff ELEV).
+- El gate ofrece reenvío con cuenta atrás, límite de intentos, cambio de
+  método, enlace a soporte y recomendación de probar otro método.
+- El registro queda exento del gate: se verifica el correo y se manda al login.
+- Pendiente: desactivar 2FA con el canal alternativo (email↔SMS) desde el gate;
+  hoy se gestiona desde la configuración de la cuenta y soporte.
+
+### 7.2 Migración y compatibilidad
+
+- Migración `20261209000006_service_credentials.sql` (RLS solo service role).
+- Los usuarios existentes siguen entrando con su contraseña actual: el primer
+  login crea sus credenciales de sitio y de ciszunetwork automáticamente.
+- Limitación conocida: la recuperación de contraseña sigue usando el enlace de
+  Supabase; tras restablecerla hay que fijar la contraseña del sitio en
+  Configuración → Cuenta (pendiente de enlazar el flujo de recuperación).
+
+## 8. Pendientes conocidos
 
 - Microsoft: bloqueado por falta de tenant Entra sin plan de pago.
 - Vínculos por web independientes (desactivar un proveedor por sitio): requiere tabla

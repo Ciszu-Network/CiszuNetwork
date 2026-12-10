@@ -121,11 +121,9 @@ export default function RegisterPage() {
   });
 
   useEffect(() => {
-    if (user) {
-      const username = (user.username || '').trim();
-      router.push(username ? `/profile/@${username}` : '/');
-    }
-  }, [user, router]);
+    // El registro no inicia sesión: tras verificar el correo se manda al login.
+    if (!user) return;
+  }, [user]);
 
   const [form, setForm] = useState({
     username: '',
@@ -329,6 +327,18 @@ export default function RegisterPage() {
         throw new Error(error.message);
       }
 
+      // Credenciales por servicio (auth dinámico): esta web + ciszunetwork.
+      void fetch('/api/auth/service/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: form.email.trim().toLowerCase(),
+          password: form.password,
+          username: form.username.trim().toLowerCase(),
+          displayName: form.displayName,
+        }),
+      }).catch(() => undefined);
+
       if (data.user) {
         // Si el usuario ya existe pero no ha confirmado el email, Supabase devuelve user sin session
         if (!data.session && data.user.identities?.length === 0) {
@@ -417,14 +427,11 @@ export default function RegisterPage() {
       if (!res.ok || data.success === false) {
         throw new Error(data.error || 'No pudimos completar el registro.');
       }
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: pending.email,
-        password: form.password,
-      });
+      const { error: signInError } = await supabase.auth.signOut();
       if (signInError) throw signInError;
       setPending(null);
-      toast('Cuenta verificada. ¡Bienvenido a MuzicMania!', 'success');
-      router.replace('/');
+      toast('Cuenta verificada. Inicia sesión para continuar.', 'success');
+      router.replace('/login?registered=1');
     } catch (err: any) {
       setPending(null);
       setFeedback({ isVisible: true, type: 'error', title: 'Verificación', message: err?.message || 'No pudimos completar el registro.' });

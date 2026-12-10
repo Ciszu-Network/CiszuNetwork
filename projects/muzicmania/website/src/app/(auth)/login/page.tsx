@@ -138,15 +138,10 @@ export default function LoginPage() {
   const [recovery, setRecovery] = useState<{ token: string; email: string } | null>(null);
 
   useEffect(() => {
-    // Si ya hay usuario logeado, mandarlo a su perfil salvo en el launcher,
-    // donde la sesión debe volver al host mediante el callback interceptado.
+    // Ya no se redirige automáticamente: tras cualquier login se completa la
+    // seguridad (2FA/staff/OTP) en esta misma página antes de navegar.
     if (!user) return;
-    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('launcher') === '1') {
-      return;
-    }
-    const username = (user.username || '').trim();
-    router.push(username ? `/profile/@${username}` : '/');
-  }, [user, router]);
+  }, [user]);
 
   const sectionVariants = {
     hidden: { opacity: 0, y: 30 },
@@ -213,7 +208,7 @@ export default function LoginPage() {
     if (oauthError) toast(oauthErrorMessage(oauthError), 'error');
     const tokenHash = params.get('oauth_token_hash');
     if (!tokenHash) return;
-    void supabase.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash }).then((result: { error: { message: string } | null }) => {
+    void supabase.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash }).then(async (result: { error: { message: string } | null }) => {
       const error = result?.error;
       if (error) {
         toast(error.message, 'error');
@@ -222,6 +217,13 @@ export default function LoginPage() {
       params.delete('oauth_token_hash');
       params.delete('oauth_provider');
       window.history.replaceState({}, '', `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`);
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (sessionData.session) {
+        setTwoFactor({
+          token: sessionData.session.access_token,
+          email: sessionData.session.user.email ?? '',
+        });
+      }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -354,90 +356,45 @@ export default function LoginPage() {
           }
         }
 
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: emailToUse,
-          password: form.password,
+        const loginRes = await fetch('/api/auth/service/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: emailToUse, password: form.password }),
         });
-
-        if (error) {
-          if (error.message === 'Invalid login credentials') {
-            throw new Error('Credenciales inválidas. Verifica tu usuario/email y contraseña.');
-          }
-          throw error;
+        const loginData = (await loginRes.json().catch(() => ({}))) as { tokenHash?: string; error?: string };
+        if (!loginRes.ok || !loginData.tokenHash) {
+          if (loginData.error === 'rate_limited') throw new Error('Demasiados intentos seguidos. Espera un minuto.');
+          throw new Error('Credenciales inválidas. Verifica tu usuario/email y contraseña.');
         }
 
-        // Si la cuenta tiene la verificación en dos pasos activa EN ESTA WEB, la
-        // sesión no se da por buena todavía: se pide la clave antes de entrar.
-        const accessToken = data.session?.access_token;
-        if (accessToken) {
-          // ¿Cuenta en suspensión de eliminación? Se bloquea hasta aceptar la recuperación.
-          const { data: ownDeletion } = await supabase
-            .schema('public')
-            .from('account_deletions')
-            .select('status')
-            .eq('user_id', data.user?.id ?? '')
-            .maybeSingle();
-          if ((ownDeletion as { status?: string } | null)?.status === 'pending') {
-            setRecovery({ token: accessToken, email: data.user?.email ?? '' });
-            return;
-          }
+        // Auth del servicio → sesión de Supabase mediante token de un solo uso.
+        const { error: otpError } = await supabase.auth.verifyOtp({
+          type: 'magiclink',
+          token_hash: loginData.tokenHash,
+        });
+        if (otpError) throw new Error('No se pudo iniciar sesión. Inténtalo de nuevo.');
 
-          const twoFactorStatus = await fetch('/api/auth/2fa/status', {
-            headers: { Authorization: `Bearer ${accessToken}` },
-          })
-            .then((res) => res.json())
-            .catch(() => null);
+        const { data: sessionData } = await supabase.auth.getSession();
+        const accessToken = sessionData.session?.access_token;
+        const sessionUserId = sessionData.session?.user.id;
+        const sessionEmail = sessionData.session?.user.email ?? emailToUse;
+        if (!accessToken || !sessionUserId) throw new Error('No se pudo crear la sesión.');
 
-          if (twoFactorStatus?.enabled) {
-            setTwoFactor({ token: accessToken, email: data.user?.email ?? '' });
-            return;
-          }
-        }
-
-        // Obtener datos extendidos del perfil
-        const { data: profile, error: profileError } = await supabase
-          .from('profiles')
-          .select('id, username, display_name, avatar_url, role, is_admin')
-          .eq('id', data.user.id)
+        // ¿Cuenta en suspensión de eliminación? Se bloquea hasta aceptar la recuperación.
+        const { data: ownDeletion } = await supabase
+          .schema('public')
+          .from('account_deletions')
+          .select('status')
+          .eq('user_id', sessionUserId)
           .maybeSingle();
-
-        if (profileError) {
-          console.error('[PROFILE SYNC ERROR]:', profileError);
+        if ((ownDeletion as { status?: string } | null)?.status === 'pending') {
+          setRecovery({ token: accessToken, email: sessionEmail });
+          return;
         }
 
-        // Guardar en el store global
-        setUser({
-          id: data.user.id,
-          email: data.user.email,
-          username: profile?.username || 'user',
-          display_name: profile?.display_name || data.user.email,
-          avatar_url: profile?.avatar_url,
-          role: profile?.role || 'user'
-        });
-
-        // Sincronizar ajustes locales a la nube si es la primera vez o han cambiado
-        const { lang, darkMode } = useAppStore.getState();
-        await supabase
-          .from('profiles')
-          .update({
-            settings_lang: lang,
-            settings_theme: darkMode ? 'dark' : 'light'
-          })
-          .eq('id', data.user.id);
-
-        if (await returnToLauncher(data.session, data.user, profile)) return;
-
-        setFeedback({ 
-          isVisible: true, 
-          type: 'success', 
-          title: 'Acceso Concedido', 
-          message: `¡Bienvenido de nuevo, ${profile?.display_name || data.user.email}! Tus ajustes se han sincronizado.` 
-        });
-
-        // Esperar un momento para que el usuario vea el éxito y luego redirigir
-        setTimeout(() => {
-          router.push(`/profile/${profile?.username ? `@${profile.username}` : data.user.id}`);
-        }, 1500);
+        // SIEMPRE se pasa por el gate de seguridad (2FA, staff, OTP…): la
+        // sesión no da acceso hasta completarlo.
+        setTwoFactor({ token: accessToken, email: sessionEmail });
 
       } else {
         // La rama 2FA vive ahora en `twoFactor` (TwoFactorGate), que solo se

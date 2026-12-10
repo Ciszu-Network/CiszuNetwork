@@ -313,20 +313,34 @@ export default function AccountSettingsPanel({
       setPwMsg('No hay email de sesión.');
       return;
     }
-    const reauth = await supabase.auth.signInWithPassword({ email: user.email, password: curPw });
-    if (reauth.error) {
-      setPwMsg('La contraseña actual no es correcta.');
+    // La contraseña es POR SERVICIO (auth dinámico): se cambia en la API del
+    // sitio, nunca la contraseña global de Supabase.
+    const { data: sessionData } = await supabase.auth.getSession();
+    const token = sessionData.session?.access_token;
+    if (!token) {
+      setPwMsg('Sesión no disponible. Vuelve a iniciar sesión.');
       return;
     }
-    const { error } = await supabase.auth.updateUser({ password: newPw });
-    if (error) {
-      setPwMsg(error.message);
+    const res = await fetch('/api/auth/service/password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ currentPassword: curPw, newPassword: newPw }),
+    });
+    const body = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
+    if (!res.ok || body.success !== true) {
+      setPwMsg(
+        body.error === 'invalid_password'
+          ? 'La contraseña actual no es correcta.'
+          : body.error === 'no_service_password'
+            ? 'Esta web aún no tiene contraseña propia. Inicia sesión de nuevo para crearla.'
+            : 'No se pudo actualizar la contraseña.',
+      );
       return;
     }
     setCurPw('');
     setNewPw('');
     setNewPw2('');
-    setPwMsg('Contraseña actualizada. Se recomienda volver a iniciar sesión.');
+    setPwMsg('Contraseña de esta web actualizada. Las demás webs mantienen la suya.');
   };
 
   const toggleOtpOn = async () => {

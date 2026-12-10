@@ -151,7 +151,8 @@ export default function LoginPage() {
     if (oauthError) toast(oauthErrorMessage(oauthError), 'error');
     const tokenHash = params.get('oauth_token_hash');
     if (!tokenHash) return;
-    void supabase.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash }).then(({ error }) => {
+    void supabase.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash }).then(async (result: { error: { message: string } | null }) => {
+      const error = result?.error;
       if (error) {
         toast(error.message, 'error');
         return;
@@ -159,6 +160,10 @@ export default function LoginPage() {
       params.delete('oauth_token_hash');
       params.delete('oauth_provider');
       window.history.replaceState({}, '', `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`);
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (sessionData.session) {
+        setTwoFactor({ token: sessionData.session.access_token, email: sessionData.session.user.email ?? '' });
+      }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -250,42 +255,45 @@ export default function LoginPage() {
         emailToUse = data.email;
       }
 
-      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
-        email: emailToUse,
-        password: form.password,
+      const loginRes = await fetch('/api/auth/service/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: emailToUse, password: form.password }),
       });
-
-      if (signInError) throw signInError;
-
-      // Si la cuenta tiene la verificación en dos pasos activa EN ESTA WEB, la
-      // sesión no se da por buena todavía: se pide la clave antes de entrar.
-      const accessToken = signInData.session?.access_token;
-      if (accessToken) {
-        // ¿Cuenta en suspensión de eliminación? Se bloquea hasta aceptar la recuperación.
-        const { data: ownDeletion } = await supabase
-          .schema('public')
-          .from('account_deletions')
-          .select('status')
-          .eq('user_id', signInData.user?.id ?? '')
-          .maybeSingle();
-        if ((ownDeletion as { status?: string } | null)?.status === 'pending') {
-          setRecovery({ token: accessToken, email: signInData.user?.email ?? '' });
-          return;
-        }
-
-        const twoFactorStatus = await fetch('/api/auth/2fa/status', {
-          headers: { Authorization: `Bearer ${accessToken}` },
-        })
-          .then((res) => res.json())
-          .catch(() => null);
-
-        if (twoFactorStatus?.enabled) {
-          setTwoFactor({ token: accessToken, email: signInData.user?.email ?? '' });
-          return;
-        }
+      const loginData = (await loginRes.json().catch(() => ({}))) as { tokenHash?: string; error?: string };
+      if (!loginRes.ok || !loginData.tokenHash) {
+        throw new Error(
+          loginData.error === 'rate_limited'
+            ? 'Demasiados intentos seguidos. Espera un minuto.'
+            : 'Correo o contraseña incorrectos.',
+        );
       }
 
-      router.replace('/dashboard');
+      const { error: otpError } = await supabase.auth.verifyOtp({
+        type: 'magiclink',
+        token_hash: loginData.tokenHash,
+      });
+      if (otpError) throw new Error('No se pudo iniciar sesión. Intenta de nuevo.');
+
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      const sessionUserId = sessionData.session?.user.id;
+      const sessionEmail = sessionData.session?.user.email ?? emailToUse;
+      if (!accessToken || !sessionUserId) throw new Error('No se pudo crear la sesión.');
+
+      const { data: ownDeletion } = await supabase
+        .schema('public')
+        .from('account_deletions')
+        .select('status')
+        .eq('user_id', sessionUserId)
+        .maybeSingle();
+      if ((ownDeletion as { status?: string } | null)?.status === 'pending') {
+        setRecovery({ token: accessToken, email: sessionEmail });
+        return;
+      }
+
+      // Siempre se completa la seguridad (2FA/staff/OTP) antes de navegar.
+      setTwoFactor({ token: accessToken, email: sessionEmail });
     } catch (err) {
       setError(
         err instanceof Error

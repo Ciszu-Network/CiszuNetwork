@@ -32,7 +32,8 @@
     "./mfa-routes": "./src/mfaRoutes.ts",
     "./staff-codes": "./src/staffCodes.ts",
     "./account-links": "./src/accountLinks.ts",
-    "./oauth-messages": "./src/oauthMessages.ts"
+    "./oauth-messages": "./src/oauthMessages.ts",
+    "./service-auth": "./src/serviceAuth.ts"
   },
   "scripts": {
     "lint": "tsc --noEmit",

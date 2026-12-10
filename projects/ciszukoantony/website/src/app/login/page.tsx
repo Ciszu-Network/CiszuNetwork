@@ -146,7 +146,8 @@ export default function LoginPage() {
     if (oauthError) toast(oauthErrorMessage(oauthError), 'error');
     const tokenHash = params.get('oauth_token_hash');
     if (!tokenHash) return;
-    void supabase.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash }).then(({ error }) => {
+    void supabase.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash }).then(async (result: { error: { message: string } | null }) => {
+      const error = result?.error;
       if (error) {
         toast(error.message, 'error');
         return;
@@ -154,6 +155,10 @@ export default function LoginPage() {
       params.delete('oauth_token_hash');
       params.delete('oauth_provider');
       window.history.replaceState({}, '', `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`);
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (sessionData.session) {
+        setTwoFactor({ token: sessionData.session.access_token, email: sessionData.session.user.email ?? '' });
+      }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -165,8 +170,9 @@ export default function LoginPage() {
   };
 
   React.useEffect(() => {
-    if (user) router.push('/');
-  }, [user, router]);
+    // Ya no se redirige automáticamente: la seguridad se completa en el login.
+    if (!user) return;
+  }, [user]);
 
   const validate = () => {
     const next: Record<string, string> = {};
@@ -199,46 +205,45 @@ export default function LoginPage() {
         throw new Error(verifyData.error || 'Verificación de reCAPTCHA fallida');
       }
 
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: form.email.trim(),
-        password: form.password,
+      const loginRes = await fetch('/api/auth/service/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: form.email.trim(), password: form.password }),
       });
-
-      if (error) {
-        throw new Error(error.message === 'Invalid login credentials'
-          ? 'Credenciales inválidas. Verifica tu email y contraseña.'
-          : error.message);
+      const loginData = (await loginRes.json().catch(() => ({}))) as { tokenHash?: string; error?: string };
+      if (!loginRes.ok || !loginData.tokenHash) {
+        throw new Error(
+          loginData.error === 'rate_limited'
+            ? 'Demasiados intentos seguidos. Espera un minuto.'
+            : 'Credenciales inválidas. Verifica tu email y contraseña.',
+        );
       }
 
-      // Si la cuenta tiene la verificación en dos pasos activa EN ESTA WEB, la
-      // sesión no se da por buena todavía: se pide la clave antes de entrar.
-      const accessToken = data.session?.access_token;
-      if (accessToken) {
-        // ¿Cuenta en suspensión de eliminación? Se bloquea hasta aceptar la recuperación.
-        const { data: ownDeletion } = await supabase
-          .schema('public')
-          .from('account_deletions')
-          .select('status')
-          .eq('user_id', data.user?.id ?? '')
-          .maybeSingle();
-        if ((ownDeletion as { status?: string } | null)?.status === 'pending') {
-          setRecovery({ token: accessToken, email: data.user?.email ?? '' });
-          return;
-        }
+      const { error: otpError } = await supabase.auth.verifyOtp({
+        type: 'magiclink',
+        token_hash: loginData.tokenHash,
+      });
+      if (otpError) throw new Error('No se pudo iniciar sesión. Inténtalo de nuevo.');
 
-        const twoFactorStatus = await fetch('/api/auth/2fa/status', {
-          headers: { Authorization: `Bearer ${accessToken}` },
-        })
-          .then((res) => res.json())
-          .catch(() => null);
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      const sessionUserId = sessionData.session?.user.id;
+      const sessionEmail = sessionData.session?.user.email ?? form.email.trim();
+      if (!accessToken || !sessionUserId) throw new Error('No se pudo crear la sesión.');
 
-        if (twoFactorStatus?.enabled) {
-          setTwoFactor({ token: accessToken, email: data.user?.email ?? '' });
-          return;
-        }
+      const { data: ownDeletion } = await supabase
+        .schema('public')
+        .from('account_deletions')
+        .select('status')
+        .eq('user_id', sessionUserId)
+        .maybeSingle();
+      if ((ownDeletion as { status?: string } | null)?.status === 'pending') {
+        setRecovery({ token: accessToken, email: sessionEmail });
+        return;
       }
 
-      setTimeout(() => router.push('/'), 900);
+      // Siempre se completa la seguridad (2FA/staff/OTP) antes de navegar.
+      setTwoFactor({ token: accessToken, email: sessionEmail });
     } catch (err: any) {
       console.error('[LOGIN ERROR]:', err);
       setLocalError(err.message || 'Error desconocido al iniciar sesión');

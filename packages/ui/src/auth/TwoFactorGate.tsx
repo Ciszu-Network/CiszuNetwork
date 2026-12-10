@@ -335,6 +335,12 @@ export default function TwoFactorGate({
             Cerrar sesión
           </button>
         )}
+        <p className="text-[10px] font-bold uppercase tracking-widest text-gray-500">
+          ¿Perdiste la credencial?{' '}
+          <a href="/support" className="text-neon-blue hover:underline">
+            Contacta soporte
+          </a>
+        </p>
       </div>
     );
   }
@@ -349,22 +355,31 @@ export default function TwoFactorGate({
   }
 
   return (
-    <AuthCodePanel
-      email={email}
-      siteName={siteName}
-      value={code}
-      onValueChange={setCode}
-      onSubmit={handleVerify}
-      state={state}
-      stateMessage={stateMessage}
-      msLeft={msLeft}
-      loading={loading}
-      error={error}
-      onResend={handleResend}
-      resendAllowed={resendAllowed}
-      resendWaitMs={resendWaitMs}
-      resendsRemaining={resendsRemaining}
-      onCancel={onCancel}
-    />
+    <div className="space-y-3">
+      <AuthCodePanel
+        email={email}
+        siteName={siteName}
+        value={code}
+        onValueChange={setCode}
+        onSubmit={handleVerify}
+        state={state}
+        stateMessage={stateMessage}
+        msLeft={msLeft}
+        loading={loading}
+        error={error}
+        onResend={handleResend}
+        resendAllowed={resendAllowed}
+        resendWaitMs={resendWaitMs}
+        resendsRemaining={resendsRemaining}
+        onCancel={onCancel}
+      />
+      <p className="text-center text-[10px] font-bold uppercase tracking-widest text-gray-500">
+        ¿Perdiste el acceso?{' '}
+        <a href="/support" className="text-neon-blue hover:underline">
+          Contacta soporte
+        </a>{' '}
+        o prueba otro método.
+      </p>
+    </div>
   );
 }
