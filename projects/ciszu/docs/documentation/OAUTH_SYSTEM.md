@@ -167,6 +167,28 @@ El **email es el único identificador compartido**; el resto de datos
   Supabase; tras restablecerla hay que fijar la contraseña del sitio en
   Configuración → Cuenta (pendiente de enlazar el flujo de recuperación).
 
+### 7.3 Sesión definitiva solo tras el MFA (diseño listo, pendiente de implementar)
+
+Hoy la sesión de Supabase se crea al validar la contraseña y el gate la bloquea en
+cliente (marca `ciszu-auth-pending`, guard global y `signOut` al intentar escapar).
+Para que la sesión **no exista** hasta terminar la seguridad:
+
+1. `internal.auth_tickets` (id, user_id, site, email, provider,
+   requires_captcha, captcha_verified_at, mfa_verified_at, staff_verified_at,
+   created_at, expires_at, used_at; RLS solo service role).
+2. `service/login` verifica la contraseña y devuelve un **ticket** (sin sesión).
+3. `/api/auth/mfa/*`, `/api/auth/2fa/*` y `/api/staff/elevate` aceptan
+   `x-auth-ticket` además del bearer; los verificadores marcan el ticket.
+4. `/api/auth/session/complete` exige ticket válido + MFA (si hay factores) +
+   staff (si aplica) + captcha (si el ticket es OAuth) y solo entonces emite el
+   magiclink de un solo uso.
+5. El gate trabaja en modo ticket y el cliente solo hace `verifyOtp` al final.
+6. OAuth usa el mismo ticket con `requires_captcha` y el gate muestra el
+   reCAPTCHA obligatorio antes de completar.
+
+Sin este flujo, un usuario técnico podría llamar a la API con el token antes de
+terminar el MFA; la interfaz ya no lo permite (escape = cierre de sesión).
+
 ## 8. Pendientes conocidos
 
 - Microsoft: bloqueado por falta de tenant Entra sin plan de pago.
