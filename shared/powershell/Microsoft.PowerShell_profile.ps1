@@ -1,6 +1,6 @@
 # Perfil personal de PowerShell (Windows).
-# Solo dos cosas: fastfetch y el comando `ciszu` para entrar al perfil de la empresa.
-# No define prompt, ni alias, ni banner: es un perfil normal.
+# Fastfetch, prompt personal azul/morado (sin repo) y comando `ciszu` para
+# entrar al perfil de la empresa.
 
 $ErrorActionPreference = 'Continue'
 
@@ -34,6 +34,34 @@ if (Get-Command fastfetch -ErrorAction SilentlyContinue) {
   winfetch
 } elseif (Get-Command neofetch -ErrorAction SilentlyContinue) {
   neofetch
+}
+
+# --- Prompt personal --------------------------------------------------------
+# Azul/morado, sin repo. Dos líneas con esquinas redondeadas y símbolos.
+# Usa ANSI RGB (Windows Terminal / PowerShell 7); no depende de Starship.
+function prompt {
+  $e = [char]27
+  $blue = "${e}[38;2;59;130;246m"
+  $purple = "${e}[38;2;168;85;247m"
+  $violet = "${e}[38;2;124;58;237m"
+  $muted = "${e}[38;2;138;143;168m"
+  $reset = "${e}[0m"
+
+  $userName = if ($env:USERNAME) { $env:USERNAME } else { 'user' }
+  $hostName = if ($env:COMPUTERNAME) { $env:COMPUTERNAME } else { [System.Net.Dns]::GetHostName() }
+
+  $displayPath = $PWD.Path
+  if ($displayPath.StartsWith($HOME, [System.StringComparison]::OrdinalIgnoreCase)) {
+    $displayPath = '~' + $displayPath.Substring($HOME.Length)
+  }
+  $parts = $displayPath -split '[\\/]'
+  if ($parts.Count -gt 4) {
+    $displayPath = '…\' + (($parts | Select-Object -Last 3) -join '\')
+  }
+
+  $time = Get-Date -Format 'HH:mm'
+  "${blue}╭─${purple}◆${blue} $userName@$hostName ${violet}·${purple} $displayPath ${violet}·${muted} $time${reset}`n" +
+  "${blue}╰─${purple}❯${reset} "
 }
 
 # --- Entrar al perfil corporativo ------------------------------------------

@@ -40,12 +40,12 @@ if command -v fastfetch >/dev/null 2>&1; then
   unset _ff
 fi
 
-# --- Prompt -----------------------------------------------------------------
-if command -v starship >/dev/null 2>&1; then
-  eval "$(starship init zsh)"
-else
-  PROMPT='%F{cyan}%n@%m%f %F{magenta}%~%f %# '
-fi
+# --- Prompt personal --------------------------------------------------------
+# Azul/morado, sin repo. Dos líneas con esquinas redondeadas y símbolos.
+# Si starship estaba instalado, este prompt lo reemplaza en el perfil personal.
+setopt prompt_subst
+PROMPT="%F{#3B82F6}╭─%f%F{#A855F7}◆%f %F{#3B82F6}%n@%m%f %F{#7C3AED}·%f %F{#A855F7}%3~%f %F{#7C3AED}·%f %F{#8A8FA8}%D{%H:%M}%f"$'\n'"%F{#3B82F6}╰─%f%F{#A855F7}❯%f "
+RPROMPT=''
 
 # --- Atajos personales ------------------------------------------------------
 alias g='git'
