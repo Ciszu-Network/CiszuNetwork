@@ -10,7 +10,7 @@ import AuthProvider from "@/components/providers/AuthProvider";
 import AdsWithUser from "@/components/providers/AdsWithUser";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { assetResolver } from "@ciszunetwork/cdn";
-import { PwaRegister, InstallPdwaButton, DebugProvider, DebugDock, AdBlockerGuard, AdStatusNotice, PostHogAnalytics, GoogleAnalytics, GoogleScripts, AdsProvider, AdFloat, AdPill, FabStackProvider, ZoomWarning, DisclaimerProvider, DisclaimerStack, DisclaimerDebug, GlobalDisclaimer, GlobalAdvisor, LocalDevDisclaimer, ToastProvider, RedirectGuard, ActivityGuardProvider, StaffDock, AuthPendingGuard } from "@ciszu/ui";
+import { PwaRegister, InstallPdwaButton, DebugProvider, DebugDock, AdBlockerGuard, AdStatusNotice, PostHogAnalytics, GoogleAnalytics, GoogleScripts, AdsProvider, AdFloat, AdPill, FabStackProvider, ZoomWarning, DisclaimerProvider, DisclaimerStack, DisclaimerDebug, GlobalDisclaimer, GlobalAdvisor, LocalDevDisclaimer, ToastProvider, RedirectGuard, ActivityGuardProvider, StaffDock, AuthPendingGuard, ChromeGate } from "@ciszu/ui";
 import HideOnEdit from "@/components/layout/HideOnEdit";
 import SiteMain from "@/components/layout/SiteMain";
 
@@ -119,7 +119,7 @@ export default function RootLayout({
               <AdStatusNotice donateHref="https://muzicmania.vercel.app/donate" />
              <AdBlockerGuard site="muzicmania" logo={assetResolver.resolve('projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg')} title="MuzicMania" accent="#c026d3" accentAlt="#ff33cc" donateHref="https://muzicmania.vercel.app/donate">
               {/* BetaDisclaimer removido: ahora usa el sistema de push global (GlobalDisclaimer) */}
-              <HideOnEdit><Navbar /></HideOnEdit>
+              <HideOnEdit><ChromeGate><Navbar /></ChromeGate></HideOnEdit>
               <HideOnEdit><ZoomWarning /></HideOnEdit>
               <HideOnEdit><DisclaimerStack headerHeight={60} /></HideOnEdit>
           <DisclaimerDebug site="muzicmania" />
@@ -130,7 +130,7 @@ export default function RootLayout({
                   {children}
                 </NuqsAdapter>
               </SiteMain>
-              <HideOnEdit><Footer /></HideOnEdit>
+              <HideOnEdit><ChromeGate><Footer /></ChromeGate></HideOnEdit>
               <HideOnEdit><CookiesBanner /></HideOnEdit>
               </AdBlockerGuard>
             </CloudflareGuard>

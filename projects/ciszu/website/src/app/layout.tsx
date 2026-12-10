@@ -4,7 +4,7 @@ import Script from "next/script";
 import { IBM_Plex_Sans, IBM_Plex_Sans_Condensed } from "next/font/google";
 import { assetResolver } from "@ciszunetwork/cdn";
 import { buildSeoMetadata, seoJsonLdString } from "@ciszunetwork/utils/seo";
-import { PwaRegister, InstallPdwaButton, DebugProvider, DebugDock, CloudflareGuard, AdBlockerGuard, AdStatusNotice, PostHogAnalytics, GoogleAnalytics, GoogleScripts, AdsProvider, AdFloat, AdPill, FabStackProvider, ZoomWarning, DisclaimerProvider, DisclaimerStack, DisclaimerDebug, GlobalDisclaimer, GlobalAdvisor, LocalDevDisclaimer, ToastProvider, RedirectGuard, ActivityGuardProvider, StaffDock, AuthPendingGuard } from "@ciszu/ui";
+import { PwaRegister, InstallPdwaButton, DebugProvider, DebugDock, CloudflareGuard, AdBlockerGuard, AdStatusNotice, PostHogAnalytics, GoogleAnalytics, GoogleScripts, AdsProvider, AdFloat, AdPill, FabStackProvider, ZoomWarning, DisclaimerProvider, DisclaimerStack, DisclaimerDebug, GlobalDisclaimer, GlobalAdvisor, LocalDevDisclaimer, ToastProvider, RedirectGuard, ActivityGuardProvider, StaffDock, AuthPendingGuard, ChromeGate } from "@ciszu/ui";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import Navbar from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
@@ -120,12 +120,12 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
                 <AdStatusNotice donateHref="https://ciszunetwork.vercel.app/donate" />
              <AdBlockerGuard site="ciszu" logo={ICON_SVG} title={SITE_NAME} accent="#22d3ee" accentAlt="#f472b6" donateHref="https://ciszunetwork.vercel.app/donate">
                 <HideOnEdit><ZoomWarning /></HideOnEdit>
-                <HideOnEdit><Navbar /></HideOnEdit>
+                <HideOnEdit><ChromeGate><Navbar /></ChromeGate></HideOnEdit>
                 <HideOnEdit><DisclaimerStack headerHeight={64} /></HideOnEdit>
                 <DisclaimerDebug site="ciszu" />
                 <GlobalDisclaimer site="ciszu" />
                 <main className="flex-grow pt-16">{children}</main>
-                <HideOnEdit><Footer /></HideOnEdit>
+                <HideOnEdit><ChromeGate><Footer /></ChromeGate></HideOnEdit>
                 <HideOnEdit><CookiesBanner /></HideOnEdit>
                 </AdBlockerGuard>
               </CloudflareGuard>

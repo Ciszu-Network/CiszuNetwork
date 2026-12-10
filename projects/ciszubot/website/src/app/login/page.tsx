@@ -127,6 +127,7 @@ export default function LoginPage() {
   // Sesión a medio autenticar: la contraseña ya es válida pero falta la clave 2FA.
   const [twoFactor, setTwoFactor] = useState<{ token: string; email: string } | null>(null);
   const [oauthPending, setOauthPending] = useState<string | null>(null);
+  const [oauthProvider, setOauthProvider] = useState('google');
   // Cuenta en suspensión de eliminación: se bloquea hasta aceptar (o rechazar y salir).
   const [recovery, setRecovery] = useState<{ token: string; email: string } | null>(null);
   const { toast } = useToast();
@@ -153,6 +154,10 @@ export default function LoginPage() {
     if (oauthError) toast(oauthErrorMessage(oauthError), 'error');
     const tokenHash = params.get('oauth_token_hash');
     if (!tokenHash) return;
+    setOauthProvider((params.get('oauth_provider') || 'google').toLowerCase());
+    params.delete('oauth_token_hash');
+    params.delete('oauth_provider');
+    window.history.replaceState({}, '', `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`);
     setOauthPending(tokenHash);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
