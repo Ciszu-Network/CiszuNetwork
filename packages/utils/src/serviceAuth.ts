@@ -113,6 +113,16 @@ async function mintToken(admin: any, email: string): Promise<string | null> {
   return data?.properties?.hashed_token ?? null;
 }
 
+/** El correo debe estar confirmado por el flujo de registro (C-XXX XXX). */
+async function emailConfirmed(admin: any, userId: string): Promise<boolean> {
+  try {
+    const { data } = await admin.auth.admin.getUserById(userId);
+    return Boolean(data?.user?.email_confirmed_at);
+  } catch {
+    return false;
+  }
+}
+
 async function supabasePasswordValid(
   email: string,
   password: string,
@@ -150,6 +160,9 @@ export async function serviceLogin(
     if (!verifyServicePassword(input.password, siteCredential.password_hash)) {
       return { status: 401, body: { error: 'invalid_credentials' } };
     }
+    if (!(await emailConfirmed(admin, siteCredential.user_id))) {
+      return { status: 403, body: { error: 'email_not_verified' } };
+    }
     const token = await mintToken(admin, email);
     return token ? { status: 200, body: { tokenHash: token } } : { status: 500, body: { error: 'session_failed' } };
   }
@@ -158,6 +171,9 @@ export async function serviceLogin(
   if (baseCredential) {
     if (!verifyServicePassword(input.password, baseCredential.password_hash)) {
       return { status: 401, body: { error: 'invalid_credentials' } };
+    }
+    if (!(await emailConfirmed(admin, baseCredential.user_id))) {
+      return { status: 403, body: { error: 'email_not_verified' } };
     }
     await upsertCredential(admin, {
       userId: baseCredential.user_id,
@@ -175,6 +191,9 @@ export async function serviceLogin(
   }
   const userId = await findProfileId(admin, site, email);
   if (!userId) return { status: 401, body: { error: 'invalid_credentials' } };
+  if (!(await emailConfirmed(admin, userId))) {
+    return { status: 403, body: { error: 'email_not_verified' } };
+  }
   const hash = hashServicePassword(input.password);
   await upsertCredential(admin, { userId, site: 'ciszunetwork', email, hash });
   await upsertCredential(admin, { userId, site, email, hash });
