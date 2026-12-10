@@ -1,3 +1,4 @@
+import { getAuthTicket } from '@ciszunetwork/utils/auth-tickets';
 import { createClient } from '@supabase/supabase-js';
 import { createHmac } from 'crypto';
 import {
@@ -202,6 +203,11 @@ export interface AuthedUser {
  * Devuelve `null` si no hay sesión válida (la ruta responde 401).
  */
 export async function authenticate(request: Request): Promise<AuthedUser | null> {
+  const ticketId = (request.headers.get('x-auth-ticket') || '').trim();
+  if (ticketId) {
+    const ticket = await getAuthTicket(ticketId);
+    if (ticket) return { userId: ticket.user_id, email: ticket.email, token: '' };
+  }
   const header = request.headers.get('authorization');
   if (!header?.startsWith('Bearer ')) return null;
   const token = header.slice('Bearer '.length).trim();

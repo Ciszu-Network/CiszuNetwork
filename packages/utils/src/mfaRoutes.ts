@@ -1,3 +1,4 @@
+import { getAuthTicket } from './authTickets';
 /**
  * Handlers HTTP de autenticación por capas (CISZU ID).
  *
@@ -119,6 +120,11 @@ async function readBody<T extends Record<string, unknown>>(request: Request): Pr
 async function authenticateBearer(
   request: Request,
 ): Promise<{ userId: string; email: string | null } | null> {
+  const ticketId = (request.headers.get('x-auth-ticket') || '').trim();
+  if (ticketId) {
+    const ticket = await getAuthTicket(ticketId);
+    if (ticket) return { userId: ticket.user_id, email: ticket.email };
+  }
   const header = request.headers.get('authorization');
   if (!header?.startsWith('Bearer ')) return null;
   const token = header.slice('Bearer '.length).trim();

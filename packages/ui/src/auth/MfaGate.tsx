@@ -14,7 +14,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { factorLabel, type MfaFactorType } from '@ciszunetwork/utils/mfa-core';
 
 export interface MfaGateProps {
-  accessToken: string;
+  accessToken?: string;
+  ticket?: string;
   siteName?: string;
   available: MfaFactorType[];
   email?: string;
@@ -32,7 +33,8 @@ const methodIcon: Record<MfaFactorType, string> = {
 };
 
 export default function MfaGate({
-  accessToken,
+  accessToken = '',
+  ticket,
   siteName = 'CISZU ID',
   available,
   email,
@@ -46,6 +48,9 @@ export default function MfaGate({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sms, setSms] = useState<{ challengeId: string; hint: string } | null>(null);
+  const authHeaders: Record<string, string> = ticket
+    ? { 'x-auth-ticket': ticket }
+    : { Authorization: `Bearer ${accessToken}` };
 
   const call = useCallback(
     async (path: string, body?: Record<string, unknown>) => {
@@ -53,7 +58,7 @@ export default function MfaGate({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${accessToken}`,
+          ...authHeaders,
         },
         ...(body ? { body: JSON.stringify(body) } : {}),
       });

@@ -33,7 +33,9 @@
     "./staff-codes": "./src/staffCodes.ts",
     "./account-links": "./src/accountLinks.ts",
     "./oauth-messages": "./src/oauthMessages.ts",
-    "./service-auth": "./src/serviceAuth.ts"
+    "./service-auth": "./src/serviceAuth.ts",
+    "./auth-tickets": "./src/authTickets.ts",
+    "./auth-session": "./src/authSession.ts"
   },
   "scripts": {
     "lint": "tsc --noEmit",

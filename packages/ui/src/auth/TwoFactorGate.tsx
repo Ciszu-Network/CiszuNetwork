@@ -17,20 +17,21 @@
  * Es autónomo: los 4 logins solo tienen que montarlo con el `accessToken`.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AuthCodePanel, { type AuthCodePanelState } from './AuthCodePanel';
 import MfaGate from './MfaGate';
 import type { MfaFactorType } from '@ciszunetwork/utils/mfa-core';
 
 export interface TwoFactorGateProps {
   /** Token de la sesión recién creada (Bearer). */
-  accessToken: string;
+  accessToken?: string;
+  ticket?: string;
   /** Email del usuario, para el texto de la pantalla. */
   email?: string;
   /** Nombre de la web ("CiszuBot"). */
   siteName?: string;
   /** Se llama cuando el código es correcto (o el 2FA no está activo). */
-  onVerified: () => void;
+  onVerified: (tokenHash?: string) => void;
   /** Se llama si el usuario quiere cancelar. */
   onCancel?: () => void;
   /** Ruta base de la API del 2FA por email. */
@@ -58,7 +59,8 @@ interface StatusPayload {
 const VALID_TYPES: MfaFactorType[] = ['email', 'totp', 'webauthn', 'sms'];
 
 export default function TwoFactorGate({
-  accessToken,
+  accessToken = '',
+  ticket,
   email,
   siteName = 'Ciszu Network',
   onVerified,
@@ -83,6 +85,12 @@ export default function TwoFactorGate({
   const [staffRole, setStaffRole] = useState('staff');
 
   const verifiedRef = useRef(false);
+  const authHeaders: Record<string, string> = useMemo(() => {
+    const headers: Record<string, string> = {};
+    if (ticket) headers['x-auth-ticket'] = ticket;
+    else headers.Authorization = `Bearer ${accessToken}`;
+    return headers;
+  }, [ticket, accessToken]);
   const mfaBase = apiBase.replace(/\/2fa\/?$/, '/mfa');
   const siteKey = siteName.toLowerCase().includes('muzic')
     ? 'muzicmania'
@@ -108,7 +116,7 @@ export default function TwoFactorGate({
         // sessionStorage bloqueado
       }
       const res = await fetch('/api/auth/staff/status', {
-        headers: { Authorization: `Bearer ${accessToken}` },
+        headers: authHeaders,
       });
       const data = (await res.json().catch(() => null)) as { staff?: boolean; role?: string } | null;
       if (data?.staff) {
@@ -119,8 +127,22 @@ export default function TwoFactorGate({
     } catch {
       // Si el endpoint falla, no se bloquea el acceso.
     }
+    if (ticket) {
+      const complete = await fetch('/api/auth/session/complete', { method: 'POST', headers: authHeaders });
+      const data = (await complete.json().catch(() => ({}))) as { tokenHash?: string; error?: string };
+      if (complete.status === 403 && data.error === 'staff_pending') {
+        setStaffRequired(true);
+        return;
+      }
+      if (!complete.ok || !data.tokenHash) {
+        setError('No se pudo completar la sesión.');
+        return;
+      }
+      onVerified(data.tokenHash);
+      return;
+    }
     onVerified();
-  }, [accessToken, onVerified, siteKey]);
+  }, [accessToken, authHeaders, onVerified, siteKey, ticket]);
 
   const submitStaff = useCallback(async () => {
     setStaffBusy(true);
@@ -130,7 +152,7 @@ export default function TwoFactorGate({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${accessToken}`,
+          ...authHeaders,
         },
         body: JSON.stringify({ code: staffCode }),
       });
@@ -149,6 +171,10 @@ export default function TwoFactorGate({
         `ciszu-staff-elevation:${siteKey}:expires`,
         String(data.expiresAt ? Date.parse(data.expiresAt) : Date.now() + 45 * 60 * 1000),
       );
+      if (ticket) {
+        void finish();
+        return;
+      }
       onVerified();
     } catch {
       setStaffError('No pudimos validar la credencial.');
@@ -163,7 +189,7 @@ export default function TwoFactorGate({
         ...init,
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${accessToken}`,
+          ...authHeaders,
           ...(init?.headers ?? {}),
         },
       });
@@ -217,7 +243,7 @@ export default function TwoFactorGate({
     (async () => {
       try {
         const res = await fetch(`${mfaBase}/status`, {
-          headers: { Authorization: `Bearer ${accessToken}` },
+          headers: authHeaders,
         });
         const data = (await res.json().catch(() => null)) as { available?: unknown } | null;
         const available = Array.isArray(data?.available)
@@ -249,6 +275,9 @@ export default function TwoFactorGate({
       try {
         const res = await call('/verify', { method: 'POST', body: JSON.stringify({ code: value }) });
         if (res.success) {
+          if (ticket) {
+            await fetch('/api/auth/session/mfa-ok', { method: 'POST', headers: authHeaders }).catch(() => undefined);
+          }
           verifiedRef.current = true;
           void finish();
           return;

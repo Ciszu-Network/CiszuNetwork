@@ -1,3 +1,4 @@
+import { markAuthTicket } from '@ciszunetwork/utils/auth-tickets';
 import { NextResponse } from 'next/server';
 import { verifyStaffCode } from '@ciszunetwork/utils/staff-codes';
 import { checkBotId } from 'botid/server';
@@ -88,6 +89,8 @@ export async function POST(request: Request) {
       );
     }
 
+    const ticketId = (request.headers.get('x-auth-ticket') || '').trim();
+    if (ticketId) await markAuthTicket(ticketId, 'staff_verified_at');
     return NextResponse.json({ success: true, token, expiresAt: new Date(expMs).toISOString() });
   } catch (err) {
     return NextResponse.json(
