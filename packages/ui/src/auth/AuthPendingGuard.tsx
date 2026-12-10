@@ -14,6 +14,9 @@ export default function AuthPendingGuard() {
       try {
         if (window.localStorage.getItem('ciszu-auth-pending') !== '1') return;
         if (window.location.pathname.startsWith('/login')) return;
+        // Si intenta escapar del gate, se cierra la sesión de Supabase: deberá
+        // volver a entrar y completar la seguridad.
+        window.dispatchEvent(new Event('ciszu-auth-escape'));
         window.location.replace('/login?pending=1');
       } catch {
         // localStorage bloqueado

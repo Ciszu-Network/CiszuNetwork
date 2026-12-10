@@ -88,13 +88,13 @@ export default function StaffDock() {
 
   if (!elevated) return null;
 
-  const pointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
+  const pointerDown = (event: React.PointerEvent<HTMLElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     drag.current = { x: event.clientX - rect.left, y: event.clientY - rect.top, moved: false };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
-  const pointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
+  const pointerMove = (event: React.PointerEvent<HTMLElement>) => {
     if (!drag.current) return;
     const next = {
       x: Math.max(8, Math.min(window.innerWidth - 140, event.clientX - drag.current.x)),
@@ -115,6 +115,17 @@ export default function StaffDock() {
       }
     } else if (drag.current && !drag.current.moved) {
       setOpen((value) => !value);
+    }
+    drag.current = null;
+  };
+
+  const pointerUpNoToggle = () => {
+    if (drag.current?.moved && pos) {
+      try {
+        window.localStorage.setItem(`ciszu-staff-dock:${site}`, JSON.stringify(pos));
+      } catch {
+        // sin persistencia
+      }
     }
     drag.current = null;
   };
@@ -205,7 +216,7 @@ export default function StaffDock() {
         onPointerDown={pointerDown}
         onPointerMove={pointerMove}
         onPointerUp={pointerUp}
-        style={pos ? { left: pos.x, top: pos.y } : { right: 24, bottom: 96 }}
+        style={pos ? { left: pos.x, top: pos.y, touchAction: 'none' } : { right: 24, bottom: 96, touchAction: 'none' }}
         className="fixed z-[1500] flex h-10 cursor-grab items-center gap-2 rounded-full border-2 border-emerald-300/60 bg-emerald-500 px-4 text-black shadow-[0_0_30px_rgba(16,185,129,0.45)] active:cursor-grabbing"
         title="Panel staff (arrastra para mover)"
         aria-label="Panel staff"
@@ -216,7 +227,12 @@ export default function StaffDock() {
 
       {open && (
         <div className="fixed bottom-24 right-4 z-[1500] w-[min(92vw,22rem)] rounded-2xl border border-emerald-400/40 bg-[#04120c]/98 p-4 text-white shadow-2xl backdrop-blur-xl">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between"
+            onPointerDown={pointerDown}
+            onPointerMove={pointerMove}
+            onPointerUp={pointerUpNoToggle}
+            style={{ touchAction: 'none' }}
+          >
             <div>
               <p className="text-[9px] font-black uppercase tracking-[0.3em] text-emerald-300">Panel staff</p>
               <p className="mt-0.5 text-xs font-bold text-white">{role.toUpperCase()}</p>

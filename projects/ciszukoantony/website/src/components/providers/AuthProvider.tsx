@@ -58,7 +58,18 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
   //    IMPORTANTE: skipReload=true. Sin esto, setTheme/setLanguage programan
   //    la recarga diferida del store y la página se recargaba SOLA ~1.8s
   //    después de cargar ("se actualiza antes del guard"), en cada visita.
+  
+  // Escape del gate de seguridad (login a medias): se cierra la sesión para
+  // que el usuario no pueda seguir navegando sin completar 2FA/staff/OTP.
   useEffect(() => {
+    const handler = () => {
+      void supabase.auth.signOut();
+    };
+    window.addEventListener('ciszu-auth-escape', handler);
+    return () => window.removeEventListener('ciszu-auth-escape', handler);
+  }, []);
+
+useEffect(() => {
     const prefs = getPreferences();
     // El idioma se resuelve cookie-first y SIEMPRE antes de setTheme: setTheme
     // persiste preferencias (updatePreferences) y, con localStorage vacío,

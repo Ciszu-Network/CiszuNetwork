@@ -690,8 +690,8 @@ export const NavbarContent = () => {
                         <Link key={link.name} href={link.href} onClick={() => setIsMenuOpen(false)}
                           className={`flex justify-start items-center px-4 py-3 rounded-2xl transition-all font-header font-bold text-[15px] group mb-1 active:scale-95 border ${
                             active
-                              ? (isPlay ? 'border-green-500 bg-green-500 shadow-[0_0_15px_rgba(34,197,94,0.6)] text-black animate-pulse' : 'border-neon-blue bg-neon-blue/20 shadow-[0_0_15px_rgba(0,212,255,0.3)] text-neon-blue hover:text-white')
-                              : (isPlay ? 'border-transparent text-white hover:border-green-500 hover:bg-green-500 hover:text-black hover:shadow-[0_0_20px_rgba(34,197,94,0.5)]' : 'border-transparent text-gray-300 hover:text-neon-cyan hover:bg-white/5 hover:border-white/10')
+                              ? (isPlay ? 'border-green-500 bg-green-500/20 shadow-[0_0_15px_rgba(34,197,94,0.6)] text-white animate-pulse' : 'border-neon-blue bg-neon-blue/20 shadow-[0_0_15px_rgba(0,212,255,0.3)] text-neon-blue hover:text-white')
+                              : (isPlay ? 'border-transparent text-white hover:border-green-500 hover:bg-green-500/15 hover:text-white hover:shadow-[0_0_20px_rgba(34,197,94,0.5)]' : 'border-transparent text-gray-300 hover:text-neon-cyan hover:bg-white/5 hover:border-white/10')
                           }`}
                         >
                           <div className="flex items-center gap-4">

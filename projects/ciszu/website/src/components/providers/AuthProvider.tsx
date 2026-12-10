@@ -15,7 +15,18 @@ import { loadPreferences, savePreferences, syncPreferencesToProfile, applyTheme,
 export default function AuthProvider({ children }: { children: React.ReactNode }) {
   const { setUser, setIsHydrated } = useAppStore();
 
+  
+  // Escape del gate de seguridad (login a medias): se cierra la sesión para
+  // que el usuario no pueda seguir navegando sin completar 2FA/staff/OTP.
   useEffect(() => {
+    const handler = () => {
+      void supabase.auth.signOut();
+    };
+    window.addEventListener('ciszu-auth-escape', handler);
+    return () => window.removeEventListener('ciszu-auth-escape', handler);
+  }, []);
+
+useEffect(() => {
     // 0. Re-aplicar preferencias tras la hidratación: themeScript añade la
     // clase 'light' al <html> ANTES de hidratar, pero React resetea el
     // atributo className del <html> al hidratar (lo controla Next) y borra
