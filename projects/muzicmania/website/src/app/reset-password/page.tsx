@@ -174,6 +174,21 @@ export default function ResetPasswordPage() {
       const { error: updateError } = await supabase.auth.updateUser({ password });
       if (updateError) throw updateError;
 
+      // Auth dinámico: la contraseña de ESTA web también se actualiza.
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData.session?.access_token;
+        if (token) {
+          await fetch('/api/auth/service/password', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ newPassword: password }),
+          });
+        }
+      } catch {
+        // La contraseña de Supabase ya cambió; el próximo login creará la credencial.
+      }
+
       // Sesión TEMPORAL: se cierra sola y hay que volver a iniciar sesión.
       await supabase.auth.signOut().catch(() => {});
       clearRecoveryMarkers();
