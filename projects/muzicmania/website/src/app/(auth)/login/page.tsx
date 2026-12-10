@@ -362,41 +362,14 @@ export default function LoginPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: emailToUse, password: form.password }),
         });
-        const loginData = (await loginRes.json().catch(() => ({}))) as { tokenHash?: string; error?: string };
-        if (!loginRes.ok || !loginData.tokenHash) {
+        const loginData = (await loginRes.json().catch(() => ({}))) as { ticket?: string; error?: string };
+        if (!loginRes.ok || !loginData.ticket) {
           if (loginData.error === 'rate_limited') throw new Error('Demasiados intentos seguidos. Espera un minuto.');
           throw new Error('Credenciales inválidas. Verifica tu usuario/email y contraseña.');
         }
-
-        // Auth del servicio → sesión de Supabase mediante token de un solo uso.
-        try { window.localStorage.setItem('ciszu-auth-pending', '1'); } catch {}
-        const { error: otpError } = await supabase.auth.verifyOtp({
-          type: 'magiclink',
-          token_hash: loginData.tokenHash,
-        });
-        if (otpError) throw new Error('No se pudo iniciar sesión. Inténtalo de nuevo.');
-
-        const { data: sessionData } = await supabase.auth.getSession();
-        const accessToken = sessionData.session?.access_token;
-        const sessionUserId = sessionData.session?.user.id;
-        const sessionEmail = sessionData.session?.user.email ?? emailToUse;
-        if (!accessToken || !sessionUserId) throw new Error('No se pudo crear la sesión.');
-
-        // ¿Cuenta en suspensión de eliminación? Se bloquea hasta aceptar la recuperación.
-        const { data: ownDeletion } = await supabase
-          .schema('public')
-          .from('account_deletions')
-          .select('status')
-          .eq('user_id', sessionUserId)
-          .maybeSingle();
-        if ((ownDeletion as { status?: string } | null)?.status === 'pending') {
-          setRecovery({ token: accessToken, email: sessionEmail });
-          return;
-        }
-
-        // SIEMPRE se pasa por el gate de seguridad (2FA, staff, OTP…): la
-        // sesión no da acceso hasta completarlo.
-        setTwoFactor({ token: accessToken, email: sessionEmail });
+        // Sin sesión todavía: el gate verificará MFA/staff y el ticket se
+        // canjea por la sesión solo al final.
+        setTwoFactor({ token: loginData.ticket, email: emailToUse });
 
       } else {
         // La rama 2FA vive ahora en `twoFactor` (TwoFactorGate), que solo se
@@ -538,10 +511,14 @@ export default function LoginPage() {
         <div className="min-h-[70vh] flex items-center justify-center px-4 py-20">
           <div className="w-full max-w-md p-6 md:p-8 bg-white/5 border border-white/10 rounded-3xl shadow-2xl backdrop-blur-3xl">
             <TwoFactorGate
-              accessToken={twoFactor.token}
+              ticket={twoFactor.token}
               email={twoFactor.email}
               siteName="MuzicMania"
-              onVerified={() => {
+              onVerified={async (tokenHash?: string) => {
+                if (tokenHash) {
+                  try { window.localStorage.setItem('ciszu-auth-pending', '1'); } catch {}
+                  await supabase.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash });
+                }
                 try { window.localStorage.removeItem('ciszu-auth-pending'); } catch {}
                 if (isLauncherLogin()) {
                   void finishLauncherFromSession();

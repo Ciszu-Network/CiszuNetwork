@@ -257,45 +257,18 @@ export default function LoginPage() {
       }
 
       const loginRes = await fetch('/api/auth/service/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: emailToUse, password: form.password }),
-      });
-      const loginData = (await loginRes.json().catch(() => ({}))) as { tokenHash?: string; error?: string };
-      if (!loginRes.ok || !loginData.tokenHash) {
-        throw new Error(
-          loginData.error === 'rate_limited'
-            ? 'Demasiados intentos seguidos. Espera un minuto.'
-            : 'Correo o contraseña incorrectos.',
-        );
-      }
-
-      try { window.localStorage.setItem('ciszu-auth-pending', '1'); } catch {}
-        const { error: otpError } = await supabase.auth.verifyOtp({
-        type: 'magiclink',
-        token_hash: loginData.tokenHash,
-      });
-      if (otpError) throw new Error('No se pudo iniciar sesión. Intenta de nuevo.');
-
-      const { data: sessionData } = await supabase.auth.getSession();
-      const accessToken = sessionData.session?.access_token;
-      const sessionUserId = sessionData.session?.user.id;
-      const sessionEmail = sessionData.session?.user.email ?? emailToUse;
-      if (!accessToken || !sessionUserId) throw new Error('No se pudo crear la sesión.');
-
-      const { data: ownDeletion } = await supabase
-        .schema('public')
-        .from('account_deletions')
-        .select('status')
-        .eq('user_id', sessionUserId)
-        .maybeSingle();
-      if ((ownDeletion as { status?: string } | null)?.status === 'pending') {
-        setRecovery({ token: accessToken, email: sessionEmail });
-        return;
-      }
-
-      // Siempre se completa la seguridad (2FA/staff/OTP) antes de navegar.
-      setTwoFactor({ token: accessToken, email: sessionEmail });
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: emailToUse, password: form.password }),
+        });
+        const loginData = (await loginRes.json().catch(() => ({}))) as { ticket?: string; error?: string };
+        if (!loginRes.ok || !loginData.ticket) {
+          if (loginData.error === 'rate_limited') throw new Error('Demasiados intentos seguidos. Espera un minuto.');
+          throw new Error('Credenciales inválidas. Verifica tu usuario/email y contraseña.');
+        }
+        // Sin sesión todavía: el gate verificará MFA/staff y el ticket se
+        // canjea por la sesión solo al final.
+        setTwoFactor({ token: loginData.ticket, email: emailToUse });
     } catch (err) {
       setError(
         err instanceof Error
@@ -416,10 +389,14 @@ export default function LoginPage() {
         <div className="max-w-md mx-auto px-4 pt-24 relative">
           <div className="p-6 md:p-8 bg-surface border border-border rounded-[2rem] shadow-2xl backdrop-blur-3xl">
             <TwoFactorGate
-              accessToken={twoFactor.token}
+              ticket={twoFactor.token}
               email={twoFactor.email}
               siteName="CiszuBot"
-              onVerified={() => { try { window.localStorage.removeItem('ciszu-auth-pending'); } catch {} router.replace('/dashboard'); }}
+              onVerified={async (tokenHash?: string) => {
+                if (tokenHash) {
+                  try { window.localStorage.setItem('ciszu-auth-pending', '1'); } catch {}
+                  await supabase.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash });
+                } try { window.localStorage.removeItem('ciszu-auth-pending'); } catch {} router.replace('/dashboard'); }}
               onCancel={() => {
                 try { window.localStorage.removeItem('ciszu-auth-pending'); } catch {}
                 setTwoFactor(null);

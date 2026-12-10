@@ -14,6 +14,7 @@
  */
 
 import { pbkdf2Sync, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createAuthTicket } from './authTickets';
 
 const ITERATIONS = 210_000;
 const KEY_LEN = 32;
@@ -163,8 +164,8 @@ export async function serviceLogin(
     if (!(await emailConfirmed(admin, siteCredential.user_id))) {
       return { status: 403, body: { error: 'email_not_verified' } };
     }
-    const token = await mintToken(admin, email);
-    return token ? { status: 200, body: { tokenHash: token } } : { status: 500, body: { error: 'session_failed' } };
+    const ticket = await createAuthTicket({ userId: siteCredential.user_id, site, email, provider: 'password' });
+    return ticket ? { status: 200, body: { ticket } } : { status: 500, body: { error: 'session_failed' } };
   }
 
   const baseCredential = await findCredential(admin, 'ciszunetwork', email);
@@ -181,8 +182,8 @@ export async function serviceLogin(
       email,
       hash: baseCredential.password_hash,
     });
-    const token = await mintToken(admin, email);
-    return token ? { status: 200, body: { tokenHash: token } } : { status: 500, body: { error: 'session_failed' } };
+    const ticket = await createAuthTicket({ userId: baseCredential.user_id, site, email, provider: 'password' });
+    return ticket ? { status: 200, body: { ticket } } : { status: 500, body: { error: 'session_failed' } };
   }
 
   // Bootstrap: cuentas anteriores a este sistema (contraseña en Supabase).
@@ -197,8 +198,8 @@ export async function serviceLogin(
   const hash = hashServicePassword(input.password);
   await upsertCredential(admin, { userId, site: 'ciszunetwork', email, hash });
   await upsertCredential(admin, { userId, site, email, hash });
-  const token = await mintToken(admin, email);
-  return token ? { status: 200, body: { tokenHash: token } } : { status: 500, body: { error: 'session_failed' } };
+  const ticket = await createAuthTicket({ userId: userId, site, email, provider: 'password' });
+  return ticket ? { status: 200, body: { ticket } } : { status: 500, body: { error: 'session_failed' } };
 }
 
 /**
