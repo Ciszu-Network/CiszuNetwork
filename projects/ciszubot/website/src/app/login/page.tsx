@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { SmartImage } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
+import { OAuthCaptchaModal } from '@ciszu/ui';
 import { oauthErrorMessage } from '@ciszunetwork/utils/oauth-messages';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useClientI18n } from '@/hooks/useClientI18n';
@@ -125,6 +126,7 @@ export default function LoginPage() {
   const v3ExecutorRef = useRef<(() => Promise<string | null>) | null>(null);
   // Sesión a medio autenticar: la contraseña ya es válida pero falta la clave 2FA.
   const [twoFactor, setTwoFactor] = useState<{ token: string; email: string } | null>(null);
+  const [oauthPending, setOauthPending] = useState<string | null>(null);
   // Cuenta en suspensión de eliminación: se bloquea hasta aceptar (o rechazar y salir).
   const [recovery, setRecovery] = useState<{ token: string; email: string } | null>(null);
   const { toast } = useToast();
@@ -151,21 +153,7 @@ export default function LoginPage() {
     if (oauthError) toast(oauthErrorMessage(oauthError), 'error');
     const tokenHash = params.get('oauth_token_hash');
     if (!tokenHash) return;
-    try { window.localStorage.setItem('ciszu-auth-pending', '1'); } catch {}
-    void supabase.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash }).then(async (result: { error: { message: string } | null }) => {
-      const error = result?.error;
-      if (error) {
-        toast(error.message, 'error');
-        return;
-      }
-      params.delete('oauth_token_hash');
-      params.delete('oauth_provider');
-      window.history.replaceState({}, '', `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`);
-      const { data: sessionData } = await supabase.auth.getSession();
-      if (sessionData.session) {
-        setTwoFactor({ token: sessionData.session.access_token, email: sessionData.session.user.email ?? '' });
-      }
-    });
+    setOauthPending(tokenHash);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
