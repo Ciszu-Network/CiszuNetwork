@@ -153,7 +153,17 @@ export default function LoginPage() {
     params.delete('oauth_token_hash');
     params.delete('oauth_provider');
     window.history.replaceState({}, '', `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`);
-    setOauthPending(tokenHash);
+    void supabase.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash }).then(async (result: { error: { message: string } | null }) => {
+      const error = result?.error;
+      if (error) {
+        toast(error.message, 'error');
+        return;
+      }
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (sessionData.session) {
+        setTwoFactor({ token: sessionData.session.access_token, email: sessionData.session.user.email ?? '' });
+      }
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

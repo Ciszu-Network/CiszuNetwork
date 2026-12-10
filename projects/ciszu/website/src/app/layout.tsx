@@ -120,12 +120,12 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
                 <AdStatusNotice donateHref="https://ciszunetwork.vercel.app/donate" />
              <AdBlockerGuard site="ciszu" logo={ICON_SVG} title={SITE_NAME} accent="#22d3ee" accentAlt="#f472b6" donateHref="https://ciszunetwork.vercel.app/donate">
                 <HideOnEdit><ZoomWarning /></HideOnEdit>
-                <HideOnEdit><ChromeGate><Navbar /></ChromeGate></HideOnEdit>
+                <HideOnEdit><Navbar /></HideOnEdit>
                 <HideOnEdit><DisclaimerStack headerHeight={64} /></HideOnEdit>
                 <DisclaimerDebug site="ciszu" />
                 <GlobalDisclaimer site="ciszu" />
                 <main className="flex-grow pt-16">{children}</main>
-                <HideOnEdit><ChromeGate><Footer /></ChromeGate></HideOnEdit>
+                <HideOnEdit><Footer /></HideOnEdit>
                 <HideOnEdit><CookiesBanner /></HideOnEdit>
                 </AdBlockerGuard>
               </CloudflareGuard>

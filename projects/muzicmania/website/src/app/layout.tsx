@@ -119,7 +119,7 @@ export default function RootLayout({
               <AdStatusNotice donateHref="https://muzicmania.vercel.app/donate" />
              <AdBlockerGuard site="muzicmania" logo={assetResolver.resolve('projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg')} title="MuzicMania" accent="#c026d3" accentAlt="#ff33cc" donateHref="https://muzicmania.vercel.app/donate">
               {/* BetaDisclaimer removido: ahora usa el sistema de push global (GlobalDisclaimer) */}
-              <HideOnEdit><ChromeGate><Navbar /></ChromeGate></HideOnEdit>
+              <HideOnEdit><Navbar /></HideOnEdit>
               <HideOnEdit><ZoomWarning /></HideOnEdit>
               <HideOnEdit><DisclaimerStack headerHeight={60} /></HideOnEdit>
           <DisclaimerDebug site="muzicmania" />
@@ -130,7 +130,7 @@ export default function RootLayout({
                   {children}
                 </NuqsAdapter>
               </SiteMain>
-              <HideOnEdit><ChromeGate><Footer /></ChromeGate></HideOnEdit>
+              <HideOnEdit><Footer /></HideOnEdit>
               <HideOnEdit><CookiesBanner /></HideOnEdit>
               </AdBlockerGuard>
             </CloudflareGuard>

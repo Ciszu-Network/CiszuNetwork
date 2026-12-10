@@ -122,13 +122,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               <DisclaimerProvider>
               {/* BetaDisclaimer removido: ahora usa el sistema de push global (GlobalDisclaimer) */}
               <BotOfflineDisclaimer />
-              <HideOnEdit><ChromeGate><Navbar /></ChromeGate></HideOnEdit>
+              <HideOnEdit><Navbar /></HideOnEdit>
               <HideOnEdit><ZoomWarning /></HideOnEdit>
               <HideOnEdit><DisclaimerStack headerHeight={64} /></HideOnEdit>
               <DisclaimerDebug site="ciszubot" />
               <GlobalDisclaimer site="ciszubot" />
               <SiteMain>{children}</SiteMain>
-              <HideOnEdit><ChromeGate><Footer commandCount={COMMANDS.length} /></ChromeGate></HideOnEdit>
+              <HideOnEdit><Footer commandCount={COMMANDS.length} /></HideOnEdit>
               <HideOnEdit><CookiesBanner /></HideOnEdit>
               </DisclaimerProvider>
               </AdsWithUser>

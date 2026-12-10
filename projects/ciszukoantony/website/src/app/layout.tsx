@@ -125,13 +125,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               <AdStatusNotice donateHref="https://ciszukoantony.vercel.app/donate" />
              <AdBlockerGuard site="ciszukoantony" logo={PROFILE_PIC} title={SITE_NAME} accent="#a78bfa" accentAlt="#ff33cc" donateHref="https://ciszukoantony.vercel.app/donate">
               {/* BetaDisclaimer removido: ahora usa el sistema de push global (GlobalDisclaimer) */}
-              <HideOnEdit><ChromeGate><Navbar /></ChromeGate></HideOnEdit>
+              <HideOnEdit><Navbar /></HideOnEdit>
               <HideOnEdit><ZoomWarning /></HideOnEdit>
               <HideOnEdit><DisclaimerStack headerHeight={64} /></HideOnEdit>
               <DisclaimerDebug site="ciszukoantony" />
               <GlobalDisclaimer site="ciszukoantony" />
               <main className="flex-grow pt-16">{children}</main>
-              <HideOnEdit><ChromeGate><Footer /></ChromeGate></HideOnEdit>
+              <HideOnEdit><Footer /></HideOnEdit>
               <HideOnEdit><CookiesBanner /></HideOnEdit>
               </AdBlockerGuard>
             </CloudflareGuard>

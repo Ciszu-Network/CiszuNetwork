@@ -215,7 +215,17 @@ export default function LoginPage() {
     params.delete('oauth_token_hash');
     params.delete('oauth_provider');
     window.history.replaceState({}, '', `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`);
-    setOauthPending(tokenHash);
+    void supabase.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash }).then(async (result: { error: { message: string } | null }) => {
+      const error = result?.error;
+      if (error) {
+        toast(error.message, 'error');
+        return;
+      }
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (sessionData.session) {
+        setTwoFactor({ token: sessionData.session.access_token, email: sessionData.session.user.email ?? '' });
+      }
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -490,28 +500,6 @@ export default function LoginPage() {
             </div>
           </div>
         </div>
-      <OAuthCaptchaModal
-        open={Boolean(oauthPending)}
-        siteKeyV2={process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY_V2_MUZIC || ''}
-        siteKeyV3={process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY_V3_MUZIC || ''}
-        onVerified={async () => {
-          const token = oauthPending;
-          setOauthPending(null);
-          if (!token) return;
-          try { window.localStorage.setItem('ciszu-auth-pending', '1'); } catch {}
-          const { error } = await supabase.auth.verifyOtp({ type: 'magiclink', token_hash: token });
-          if (error) {
-            toast(error.message, 'error');
-            // Token usado o caducado: reinicia el flujo OAuth para obtener uno nuevo.
-            window.location.href = `https://ciszunetwork.vercel.app/api/auth/oauth/${oauthProvider}/start?site=muzicmania&origin=${encodeURIComponent(window.location.origin)}`;
-            return;
-          }
-          const { data } = await supabase.auth.getSession();
-          if (data.session) {
-            setTwoFactor({ token: data.session.access_token, email: data.session.user.email ?? '' });
-          }
-        }}
-      />
       </MainLayout>
     );
   }
