@@ -11,7 +11,7 @@ import {
 } from './types';
 
 const AUTH_KEY_RE = /(^|-)auth-token$/;
-const ELEVATION_KEY = (site: DebugSite) => `ciszu_staff_elevation:${site}`;
+const ELEVATION_KEY = (site: DebugSite) => `ciszu-staff-elevation:${site}`;
 const ENABLED_KEY = (site: DebugSite) => `ciszu_debug_enabled:${site}`;
 const FEATURES_KEY = (site: DebugSite) => `ciszu_debug_features:${site}`;
 const PLACEHOLDERS_KEY = (site: DebugSite) => `ciszu_debug_placeholders:${site}`;
@@ -35,6 +35,15 @@ function readAuthToken(): string | null {
     }
   }
   return null;
+}
+
+function readElevation(site: DebugSite, fallback: string | null): string | null {
+  if (typeof window === 'undefined') return fallback;
+  try {
+    return window.sessionStorage.getItem(ELEVATION_KEY(site));
+  } catch {
+    return fallback;
+  }
 }
 
 function readJson<T>(key: string, fallback: T): T {
@@ -114,6 +123,11 @@ export function DebugProvider({ site, children }: { site: DebugSite; children: R
   elevationRef.current = elevation;
 
   const refresh = useCallback(async () => {
+    const currentElevation = readElevation(site, elevationRef.current);
+    if (currentElevation !== elevationRef.current) {
+      elevationRef.current = currentElevation;
+      setElevation(currentElevation);
+    }
     const token = readAuthToken();
     if (!token) {
       setStatus(null);
@@ -125,7 +139,7 @@ export function DebugProvider({ site, children }: { site: DebugSite; children: R
         cache: 'no-store',
         headers: {
           Authorization: `Bearer ${token}`,
-          ...(elevationRef.current ? { 'x-staff-elevation': elevationRef.current } : {}),
+          ...(currentElevation ? { 'x-staff-elevation': currentElevation } : {}),
         },
       });
       if (!response.ok) {
@@ -139,7 +153,7 @@ export function DebugProvider({ site, children }: { site: DebugSite; children: R
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [site]);
 
   useEffect(() => {
     void refresh();
@@ -248,15 +262,16 @@ export function DebugProvider({ site, children }: { site: DebugSite; children: R
 
   const apiFetch = useCallback(async (input: string, init: RequestInit = {}) => {
     const token = readAuthToken();
+    const currentElevation = readElevation(site, elevationRef.current);
     return fetch(input, {
       ...init,
       headers: {
         ...(init.headers ?? {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(elevationRef.current ? { 'x-staff-elevation': elevationRef.current } : {}),
+        ...(currentElevation ? { 'x-staff-elevation': currentElevation } : {}),
       },
     });
-  }, []);
+  }, [site]);
 
   const simulatedNumber = useCallback((value: number, salt = 0) => {
     if (!features.simulatedAnalytics) return value;

@@ -1,8 +1,8 @@
 # STATUS_SYSTEM — Estado del Ecosistema CISZU NETWORK
 
-Versión: 2.4.0
-Actualización: 2026-12-09
-Identificador: STATUS_SYSTEM_V2.4.0_2026_12_09_ciszunetwork
+Versión: 2.4.1
+Actualización: 2026-12-11
+Identificador: STATUS_SYSTEM_V2.4.1_2026_12_11_ciszunetwork
 
 > **Definición**: documento operativo de estado del monorepo. Se actualiza al cerrar cada
 > sesión de trabajo. Refleja la foto actual de proyectos, sistemas y scripts.
@@ -15,7 +15,7 @@ Identificador: STATUS_SYSTEM_V2.4.0_2026_12_09_ciszunetwork
 |---|---|---|---|---|---|
 | CiszuNetwork Page | ⏸️ Pausado en Vercel | — | ✅ Completo | ✅ | ✅ |
 | Ciszuko Antony Portfolio | ⏸️ Pausado en Vercel | — | ✅ Completo | ✅ | ✅ |
-| MuzicMania | ⏸️ Pausado en Vercel | ✅ Tauri launcher 2.6.10 (NSIS) | ✅ Completo | ✅ | ✅ |
+| MuzicMania | ⏸️ Pausado en Vercel | ✅ Tauri launcher 2.6.12 (NSIS) | ✅ Completo | ✅ | ✅ |
 | CiszuBot | ⏸️ Web pausada / bot activo / Top.gg denegado | ✅ Discord bot v3.4.0 | ✅ Completo | ✅ | ✅ |
 | CiszuGamens | — | — | ✅ Histórico | ✅ | — |
 | @ciszunetwork/cdn | — | ✅ Activo | — | — | — |
@@ -24,7 +24,7 @@ Identificador: STATUS_SYSTEM_V2.4.0_2026_12_09_ciszunetwork
 
 | Sistema | Estado |
 |---|---|
-| Launcher MuzicMania | ✅ 2.6.11 beta publicado (9 dic 2026): release GitHub + espejo CDN + manifiesto firmado; login OAuth (Google/GitHub) desde el splash con vuelta automática de la sesión al hub; VIP automático, identidad real en el juego y actualizador con caché/espejo |
+| Launcher MuzicMania | ✅ 2.6.12 beta publicado (11 dic 2026): updater con el botón degradado siempre en la versión más nueva, opciones como botones y cierre rojo; espejo CDN corregido (`windows/x64`); botón STAFF verde con escudo; el modo debug reutiliza el step-up del login. Incluye login OAuth (Google/GitHub), VIP automático e identidad real en el juego |
 | Step-up de staff | ✅ Duración configurable desde consola (`internal.staff_settings` + `scripts/staff-elevate.js duration`); cierre remoto de sesiones por categoría en `/api/moderation/action` y StaffDock — 9 dic 2026 |
 | Cuenta global CISZU ID | ✅ Vínculos automáticos al registrar (`internal.account_links`/`account_identifiers`, `@ciszunetwork/utils/account-links`); sección Vínculos (Google/Microsoft) en el panel compartido de las 4 webs — 9 dic 2026 |
 | Promocodes premium | ✅ `muzicmania.premium_promos` + API `/api/premium/promo` + consola `scripts/premium-promos.js` — 9 dic 2026 |
@@ -512,5 +512,13 @@ _Última revisión: 14 nov 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `STATISTICS
 - **Exclusión**: `services/mega/recovery/` queda ignorada en Git y en el backup de MEGA (la carpeta completa, no solo su contenido).
 - **Ventana emergente**: la tarea `Ciszu Mega Recovery` se eliminó (reintentaba cada 10 min); `Ciszu Cloud Backup`, `Ciszu SSH Login Alert` y `opencode-server-ciszu` quedaron ocultas y lanzan sin ventana.
 - **Respaldo**: commit y push a `main`; copia aditiva a MEGA completada: 4.069 GiB / 8.450 archivos (100 %), 14,97 GiB usados y 10,04 GiB libres. El script terminó con un aviso de sintaxis por edición en caliente, sin afectar la copia.
+
+## Sesión 11 dic 2026 — launcher 2.6.12 y arreglos del updater
+
+- **Updater**: el botón degradado corresponde siempre a la versión más nueva; las opciones (quedarse, elegir, descargar, soporte) son botones visibles y Cerrar tiene énfasis rojo. El espejo CDN usa la ruta real del manifiesto (`windows/x64/...`), no el `os` (`windows10/...`).
+- **Descarga**: se subieron a GitHub Releases los instaladores 2.6.11 con el nombre largo que espera el updater; la URL pasó de 404 a 200 y el 2.6.9 puede actualizar.
+- **2.6.12**: build NSIS de Windows 10/11 (12.092.328 bytes, SHA256 `C4877093…C40B`), manifiesto firmado y release `launcher-v2.6.12-beta`.
+- **Staff/debug**: botón STAFF verde con escudo; el DebugDock lee el token `ciszu-staff-elevation:<site>` que guarda el login y no vuelve a pedir el código step-up.
+- **Validación**: `pnpm typecheck`, `cargo test` (firma del manifiesto y ruta del espejo), `node --check` del splash y build NSIS correcto.
 
 ÚLTIMA ACTUALIZACIÓN: 2026-12-11

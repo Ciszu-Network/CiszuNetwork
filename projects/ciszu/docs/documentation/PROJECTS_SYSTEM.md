@@ -861,4 +861,11 @@ _Última revisión: 8 dic 2026._
 - **Operación**: tarea `Ciszu Mega Recovery` eliminada (era la ventana que aparecía cada 10 min); tareas restantes ocultas.
 - **Respaldo**: commit, push a `main` y copia aditiva a MEGA completada (4.069 GiB / 8.450 archivos; 14,97 GiB usados, 10,04 GiB libres). El aviso de sintaxis del script fue por edición en caliente y no afectó la copia.
 
+## Historial — Sesión 11 dic 2026
+
+- **Updater**: el botón degradado queda en la versión más nueva; las opciones son botones visibles y Cerrar usa rojo. El espejo CDN se arma con `path` (`windows/x64/...`) y ya no con `os` (`windows10/...`).
+- **Descarga**: los instaladores 2.6.11 se subieron a GitHub Releases con el nombre largo esperado (404 → 200); el 2.6.9 puede actualizar. Se publicó la 2.6.12 beta para Windows 10/11 (12.092.328 bytes, SHA256 `C4877093…C40B`).
+- **Staff/debug**: botón STAFF verde con escudo; el DebugDock lee el token `ciszu-staff-elevation:<site>` del login y no repite el step-up.
+- **Validación**: `pnpm typecheck`, `cargo test` (firma y espejo), `node --check` y build NSIS correcto.
+
 _Última revisión: 11 dic 2026._

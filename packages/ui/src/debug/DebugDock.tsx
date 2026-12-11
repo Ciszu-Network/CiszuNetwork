@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Icon } from '../Icon';
 import { useDebugMode } from './DebugProvider';
 import type { DebugFeature } from './types';
 
@@ -49,15 +50,19 @@ export function DebugDock() {
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setOpen(true);
+          void debug.refresh();
+        }}
         className={`fixed right-3 top-[72px] z-[120] flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest shadow-lg backdrop-blur-md transition ${
           debug.authorized && debug.enabled
             ? 'border-emerald-400/60 bg-emerald-400/15 text-emerald-300'
-            : 'border-amber-400/40 bg-amber-400/10 text-amber-300'
+            : 'border-emerald-400/45 bg-emerald-400/10 text-emerald-300'
         }`}
         title="Debug / beta testing"
       >
-        <span className={`h-1.5 w-1.5 rounded-full ${debug.authorized && debug.enabled ? 'animate-pulse bg-emerald-400' : 'bg-amber-400'}`} />
+        <Icon name="shield" size={12} />
+        <span className={`h-1.5 w-1.5 rounded-full ${debug.authorized && debug.enabled ? 'animate-pulse bg-emerald-400' : 'bg-emerald-400'}`} />
         {debug.authorized && debug.enabled ? 'DEBUG' : 'STAFF'}
       </button>
 

@@ -774,13 +774,15 @@ function renderPolicyPanel(info, options = []) {
     stay.textContent = info.releaseAvailable ? 'Seguir en beta' : 'Quedarme en esta versión';
   }
   if (switchButton) switchButton.classList.toggle('hidden', !(info.releaseAvailable && !info.autoSwitchRelease));
+  const duplicateVersion = Boolean(nearest && latest && nearest.version === latest.version);
   if (nearestButton) {
     nearestButton.classList.toggle('hidden', !nearest || Boolean(info.releaseAvailable && !info.autoSwitchRelease));
+    nearestButton.classList.toggle('primary', !latest || duplicateVersion);
     if (nearest) nearestButton.textContent = `Actualizar a ${nearest.version}`;
   }
   if (latestButton) {
-    const duplicateVersion = Boolean(nearest && latest && nearest.version === latest.version);
     latestButton.classList.toggle('hidden', !latest || duplicateVersion || Boolean(info.releaseAvailable && !info.autoSwitchRelease));
+    latestButton.classList.toggle('primary', Boolean(latest && !duplicateVersion));
     if (latest) latestButton.textContent = `Actualizar a ${latest.version}`;
   }
   if (chooseButton) chooseButton.classList.toggle('hidden', options.length < 2 || Boolean(info.releaseAvailable && !info.autoSwitchRelease));
@@ -792,16 +794,18 @@ function renderVersionList(options, info) {
   if (!list) return;
   list.innerHTML = '';
   options.forEach((option) => {
-    const row = document.createElement('div');
-    row.className = 'update-version-item';
-    const label = document.createElement('span');
-    label.textContent = `${option.version} · ${String(option.channel).toUpperCase()} · ${option.gameVersion || ''}`;
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = 'Elegir';
+    button.className = 'update-version-item';
     button.addEventListener('click', () => startUpdateOption(option, info));
-    row.append(label, button);
-    list.appendChild(row);
+    const label = document.createElement('span');
+    label.className = 'update-version-label';
+    label.textContent = `${option.version} · ${String(option.channel).toUpperCase()} · ${option.gameVersion || ''}`;
+    const action = document.createElement('span');
+    action.className = 'update-version-action';
+    action.textContent = 'Elegir';
+    button.append(label, action);
+    list.appendChild(button);
   });
 }
 
@@ -990,7 +994,7 @@ async function waitForDownload() {
         'update-note',
         status.cached
           ? 'El paquete ya estaba descargado; se reutiliza sin volver a bajarlo.'
-          : 'Se descargó de forma segura desde GitHub Releases.',
+          : 'Se descargó de forma segura desde el CDN oficial o GitHub Releases.',
       );
       $('update-spinner')?.classList.add('hidden');
       $('update-install')?.classList.remove('hidden');
@@ -1383,6 +1387,7 @@ const DEFAULT_NOTIF_PREFS = {
 };
 
 const LAUNCHER_CHANGELOG = [
+  { version: '2.6.12', date: '11 dic 2026', title: 'Updater más claro y acceso staff', description: 'Botón principal en la versión más nueva, opciones como botones, cierre en rojo y diagnóstico staff sin repetir el step-up.', types: ['fix', 'ux'] },
   { version: '2.6.11', date: '9 dic 2026', title: 'Acceso con Google y GitHub', description: 'Login OAuth desde el launcher con vuelta automática de la sesión al hub.', types: ['add', 'sec'] },
   { version: '2.6.10', date: '9 dic 2026', title: 'VIP automático y sesión real en el juego', description: 'VIP de staff/VIP al iniciar sesión online, identidad real en el juego y desactivación desde el hub.', types: ['add', 'fix', 'sec'] },
   { version: '2.6.3', date: '7 dic 2026', title: 'Login directo y actualizador con reapertura', description: 'CISZU ID sin webview, instalador con progreso y reapertura, logs copiables.', types: ['fix', 'sec'] },

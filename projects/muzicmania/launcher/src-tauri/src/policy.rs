@@ -427,14 +427,24 @@ fn to_option(release: &ReleaseRecord) -> PolicyOption {
     let mirror_url = if release.download_url.is_empty() {
         String::new()
     } else {
-        let file = release
-            .download_url
-            .rsplit('/')
-            .next()
-            .unwrap_or_default();
+        // `path` ya contiene la ruta real del objeto en el CDN
+        // (`windows/x64/...`); usar `os` producía `windows10/x64/...` y 400.
+        let mirror_path = if release.path.trim().is_empty() {
+            let file = release
+                .download_url
+                .rsplit('/')
+                .next()
+                .unwrap_or_default();
+            format!(
+                "{}/{}/{}/{}/{}",
+                release.os, release.arch, release.launcher_version, release.channel, file
+            )
+        } else {
+            release.path.trim_start_matches('/').to_string()
+        };
         format!(
-            "https://obwzzmbvkrcscqwptlqo.supabase.co/storage/v1/object/public/ciszu-cdn/downloads/{}/{}/{}/{}/{}",
-            release.os, release.arch, release.launcher_version, release.channel, file
+            "https://obwzzmbvkrcscqwptlqo.supabase.co/storage/v1/object/public/ciszu-cdn/downloads/{}",
+            mirror_path
         )
     };
     PolicyOption {
@@ -672,6 +682,23 @@ mod tests {
         assert!(compare_versions("2.4.0-beta", "2.3.2") == std::cmp::Ordering::Greater);
         assert!(in_range("2.3.2", "2.3.0", "2.3.2"));
         assert!(!in_range("2.4.0", "2.3.0", "2.3.2"));
+    }
+
+    #[test]
+    fn mirror_url_uses_release_path() {
+        let release = ReleaseRecord {
+            launcher_version: "2.6.12".to_string(),
+            channel: "beta".to_string(),
+            os: "windows10".to_string(),
+            arch: "x64".to_string(),
+            path: "windows/x64/2.6.12/beta/setup.exe".to_string(),
+            download_url: "https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.12-beta/setup.exe".to_string(),
+            ..Default::default()
+        };
+        let option = to_option(&release);
+        assert!(option
+            .mirror_url
+            .ends_with("/downloads/windows/x64/2.6.12/beta/setup.exe"));
     }
 }
 

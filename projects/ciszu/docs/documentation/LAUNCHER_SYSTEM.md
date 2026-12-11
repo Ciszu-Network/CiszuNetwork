@@ -393,7 +393,10 @@ actualiza el registro de descargas.
   instalada menor = recomendar update/reinstall; instalada mayor = advertir y **bloquear
   reinstall**. Nunca se degrada una instalación.
 - **Updater**: distingue error de red (recomendar setup local), release del repositorio más
-  nueva (descargar) y versión local más reciente que la publicada (avisar, no descargar).
+  nueva (descargar) y versión local más reciente que la publicada (avisar, no descargar). El
+  botón degradado apunta siempre a la versión más nueva; las demás opciones son botones
+  visibles y Cerrar usa énfasis rojo. El espejo CDN usa `path` del manifiesto
+  (`windows/x64/...`), no `os` (`windows10/...`).
 - **UI**: titlebar propia con isotipo, tag de canal y estado/cuenta; el hub no repite el logo
   grande ni el botón de configuración. Los setups usan la misma barra compacta con idioma.
 - **Changelog**: cada build apunta a su URL real (`changelogUrl`) y el tag de release
