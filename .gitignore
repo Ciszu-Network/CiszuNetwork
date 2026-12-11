@@ -275,6 +275,8 @@ services/*
 !services/supabase/
 services/supabase/*
 !services/supabase/migrations/
+# Recuperación temporal de la papelera de MEGA: nunca al repo ni a la nube
+services/mega/recovery/
 # Herramientas de desarrollo (IA, OSINT, conversores, etc.)
 tools/
 # Tests E2E, debug, playwright outputs

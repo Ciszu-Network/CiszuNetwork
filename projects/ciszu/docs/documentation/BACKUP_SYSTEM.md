@@ -140,7 +140,8 @@ Todo el monorepo **excepto** lo excluido (ver lista en el script):
 - `.git` y `**/.git/**` (GitHub ya guarda la historia del código)
 - Logs y temporales de agentes/herramientas (`.opencode/temp`, `.opencode/data`,
   `.opencode/pw-browsers`, `tools/*/runtime`, `tools/directus/data`, etc.)
-- `services/mega/recovery/**` (copia local de la papelera, no re-subir)
+- `services/mega/recovery/` (carpeta completa: copia local de la papelera; no se
+  sube a MEGA ni se versiona en Git)
 
 **Todo lo demás se respalda**: `archives/`, `downloads/`, `reports/`, `clones/`,
 `test/`, `tools/`, `.opencode/skills`, contenido, medios y código.

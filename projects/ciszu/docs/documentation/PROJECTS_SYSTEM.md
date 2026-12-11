@@ -857,6 +857,7 @@ _Última revisión: 8 dic 2026._
 - **Código**: 610 duplicados exactos eliminados; 915 archivos únicos o versiones antiguas en `archives/backups/recovery-code-20261210` (6 versiones previas de archivos actuales). Nada único se perdió.
 - **Nombres**: sin sufijos `__handle`; 5 vídeos y 2 iconos renombrados con nombres descriptivos.
 - **Limpieza**: `services/mega/recovery` vacío. Dos archivos no bajaron por HTTP 509 (`params.py` y un PFL), descartados por indicación.
+- **Exclusión**: `services/mega/recovery/` ignorada en Git y en el backup de MEGA (carpeta completa).
 - **Operación**: tarea `Ciszu Mega Recovery` eliminada (era la ventana que aparecía cada 10 min); tareas restantes ocultas.
 - **Respaldo**: commit, push a `main` y `rclone copy` aditivo a MEGA.
 

@@ -509,6 +509,7 @@ _Última revisión: 14 nov 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `STATISTICS
 - **Código**: 610 duplicados exactos eliminados y 915 archivos únicos o versiones antiguas conservados en `archives/backups/recovery-code-20261210` (6 versiones anteriores de archivos actuales). No se borró ningún archivo único.
 - **Nombres**: eliminados los sufijos `__handle` de MEGA; 5 vídeos numéricos renombrados (`background_neon_grid`, `background_particle_vortex`, `background_synthwave_city`, `background_scifi_tunnel`, `neon_heart`) y 2 iconos (`megaphone.png`, `info.png`).
 - **Cierre**: `services/mega/recovery` quedó vacío (0 archivos, sin manifest ni progreso). Los 2 archivos que MEGA no entregó por HTTP 509 (`params.py` 59.648 B y un PFL de 19.164 B) se descartaron por indicación.
+- **Exclusión**: `services/mega/recovery/` queda ignorada en Git y en el backup de MEGA (la carpeta completa, no solo su contenido).
 - **Ventana emergente**: la tarea `Ciszu Mega Recovery` se eliminó (reintentaba cada 10 min); `Ciszu Cloud Backup`, `Ciszu SSH Login Alert` y `opencode-server-ciszu` quedaron ocultas y lanzan sin ventana.
 - **Respaldo**: commit y push a `main`; subida aditiva a MEGA (`rclone copy`) en curso.
 
