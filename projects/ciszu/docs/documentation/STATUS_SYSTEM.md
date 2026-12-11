@@ -502,4 +502,14 @@ _Última revisión: 14 nov 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `STATISTICS
 - **CiszuBot**: OAuth verificado (redirect exacto al callback con scopes identify/email/guilds). Top.gg: propuesta enviada; bot restaurado desde backup tras caducar Bot-Hosting.
 - **Launcher 2.6.1**: un solo botón de actualización, instalador NSIS `/S` con control de UAC, recuperación del setup tras reiniciar, notificación de update limpiada al instalar y acceso online condicionado a sesión CISZU ID. Login webview con timeout y salida a invitado; el rework a formulario directo queda pendiente.
 
-ÚLTIMA ACTUALIZACIÓN: 2026-12-07
+## Sesión 10 dic 2026 — recuperación de la papelera de MEGA
+
+- **Recuperación**: 2.189 archivos descargados y verificados por MAC (663 de diseño/media/PFL y 1.526 de código). La papelera de MEGA quedó intacta: solo lectura, sin mover ni borrar nodos.
+- **Diseño y media**: 210 archivos movidos junto a sus pares del repo (PSD/AI junto a PNG/SVG; MP3/MP4/PFL junto a su proyecto), 91 variantes únicas conservadas como `_v2`/`_v3` y 362 duplicados exactos eliminados. Los 4 MOV y los PFL quedaron en `projects/ciszukoantony/content/media`; los PFL de outro en `content/videos/outros`.
+- **Código**: 610 duplicados exactos eliminados y 915 archivos únicos o versiones antiguas conservados en `archives/backups/recovery-code-20261210` (6 versiones anteriores de archivos actuales). No se borró ningún archivo único.
+- **Nombres**: eliminados los sufijos `__handle` de MEGA; 5 vídeos numéricos renombrados (`background_neon_grid`, `background_particle_vortex`, `background_synthwave_city`, `background_scifi_tunnel`, `neon_heart`) y 2 iconos (`megaphone.png`, `info.png`).
+- **Cierre**: `services/mega/recovery` quedó vacío (0 archivos, sin manifest ni progreso). Los 2 archivos que MEGA no entregó por HTTP 509 (`params.py` 59.648 B y un PFL de 19.164 B) se descartaron por indicación.
+- **Ventana emergente**: la tarea `Ciszu Mega Recovery` se eliminó (reintentaba cada 10 min); `Ciszu Cloud Backup`, `Ciszu SSH Login Alert` y `opencode-server-ciszu` quedaron ocultas y lanzan sin ventana.
+- **Respaldo**: commit y push a `main`; subida aditiva a MEGA (`rclone copy`) en curso.
+
+ÚLTIMA ACTUALIZACIÓN: 2026-12-10

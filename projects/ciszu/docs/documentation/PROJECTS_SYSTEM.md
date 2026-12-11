@@ -849,3 +849,15 @@ _Última revisión: 10 nov 2026._
 - **Validación**: typecheck de las 4 webs + `@ciszu/ui` + `@ciszunetwork/utils`, build de MuzicMania, lint de las 4 webs, 13 tests nuevos y E2E real de login → TOTP → sesión.
 
 _Última revisión: 8 dic 2026._
+
+## Historial — Sesión 10 dic 2026
+
+- **Papelera de MEGA**: recuperación solo-lectura de 2.189 archivos (5,2 GB); 663 de diseño/media/PFL y 1.526 de código, todos verificados por MAC. La papelera no se modificó.
+- **Orden**: 210 archivos devueltos junto a sus pares del repo, 91 variantes únicas (`_v2`/`_v3`) y 362 duplicados exactos eliminados; PFL y MOV en `ciszukoantony/content`, diseño en la carpeta de su proyecto.
+- **Código**: 610 duplicados exactos eliminados; 915 archivos únicos o versiones antiguas en `archives/backups/recovery-code-20261210` (6 versiones previas de archivos actuales). Nada único se perdió.
+- **Nombres**: sin sufijos `__handle`; 5 vídeos y 2 iconos renombrados con nombres descriptivos.
+- **Limpieza**: `services/mega/recovery` vacío. Dos archivos no bajaron por HTTP 509 (`params.py` y un PFL), descartados por indicación.
+- **Operación**: tarea `Ciszu Mega Recovery` eliminada (era la ventana que aparecía cada 10 min); tareas restantes ocultas.
+- **Respaldo**: commit, push a `main` y `rclone copy` aditivo a MEGA.
+
+_Última revisión: 10 dic 2026._
