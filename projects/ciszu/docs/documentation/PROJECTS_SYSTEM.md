@@ -859,6 +859,6 @@ _Última revisión: 8 dic 2026._
 - **Limpieza**: `services/mega/recovery` vacío. Dos archivos no bajaron por HTTP 509 (`params.py` y un PFL), descartados por indicación.
 - **Exclusión**: `services/mega/recovery/` ignorada en Git y en el backup de MEGA (carpeta completa).
 - **Operación**: tarea `Ciszu Mega Recovery` eliminada (era la ventana que aparecía cada 10 min); tareas restantes ocultas.
-- **Respaldo**: commit, push a `main` y `rclone copy` aditivo a MEGA.
+- **Respaldo**: commit, push a `main` y copia aditiva a MEGA completada (4.069 GiB / 8.450 archivos; 14,97 GiB usados, 10,04 GiB libres). El aviso de sintaxis del script fue por edición en caliente y no afectó la copia.
 
-_Última revisión: 10 dic 2026._
+_Última revisión: 11 dic 2026._

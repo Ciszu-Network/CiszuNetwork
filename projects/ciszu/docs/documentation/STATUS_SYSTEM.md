@@ -511,6 +511,6 @@ _Última revisión: 14 nov 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `STATISTICS
 - **Cierre**: `services/mega/recovery` quedó vacío (0 archivos, sin manifest ni progreso). Los 2 archivos que MEGA no entregó por HTTP 509 (`params.py` 59.648 B y un PFL de 19.164 B) se descartaron por indicación.
 - **Exclusión**: `services/mega/recovery/` queda ignorada en Git y en el backup de MEGA (la carpeta completa, no solo su contenido).
 - **Ventana emergente**: la tarea `Ciszu Mega Recovery` se eliminó (reintentaba cada 10 min); `Ciszu Cloud Backup`, `Ciszu SSH Login Alert` y `opencode-server-ciszu` quedaron ocultas y lanzan sin ventana.
-- **Respaldo**: commit y push a `main`; subida aditiva a MEGA (`rclone copy`) en curso.
+- **Respaldo**: commit y push a `main`; copia aditiva a MEGA completada: 4.069 GiB / 8.450 archivos (100 %), 14,97 GiB usados y 10,04 GiB libres. El script terminó con un aviso de sintaxis por edición en caliente, sin afectar la copia.
 
-ÚLTIMA ACTUALIZACIÓN: 2026-12-10
+ÚLTIMA ACTUALIZACIÓN: 2026-12-11
