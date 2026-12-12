@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { FlagIcon } from '@/components/atoms/FlagIcon';
 import { COUNTRIES, countryByCode } from '@/lib/countries';
 import { createTicket } from '@/lib/supportApi';
 import { FormField, inputClass } from './SupportField';
@@ -43,9 +44,31 @@ export default function TicketForm({ profile, email, onCreated, toast }: TicketF
     message: '',
   });
   const [busy, setBusy] = useState(false);
+  const [countryOpen, setCountryOpen] = useState(false);
+  const [countrySearch, setCountrySearch] = useState('');
+  const countryBoxRef = useRef<HTMLDivElement | null>(null);
 
   const countries = useMemo(() => [{ code: 'global', name: 'Internacional', flag: '🌐' }, ...COUNTRIES], []);
   const selectedCountry = countryByCode(form.region);
+  const filteredCountries = useMemo(() => {
+    const term = countrySearch.trim().toLowerCase();
+    if (!term) return countries;
+    return countries.filter((country) => country.name.toLowerCase().includes(term) || country.code.toLowerCase().includes(term));
+  }, [countries, countrySearch]);
+
+  useEffect(() => {
+    if (!countryOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (countryBoxRef.current && !countryBoxRef.current.contains(event.target as Node)) setCountryOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setCountryOpen(false); };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [countryOpen]);
 
   const set = (patch: Partial<typeof form>) => setForm((prev) => ({ ...prev, ...patch }));
 
@@ -115,13 +138,61 @@ export default function TicketForm({ profile, email, onCreated, toast }: TicketF
             </select>
           </FormField>
           <FormField label="Pais / region" required hint="Todos los paises ISO. Se usa para enrutar el ticket y estadisticas.">
-            <div className="relative">
-              <select className={`${inputClass} pl-12`} value={form.region} onChange={(e) => set({ region: e.target.value })}>
-                {countries.map((country) => <option key={country.code} value={country.code} className="bg-doc-dark">{country.flag} {country.name}</option>)}
-              </select>
-              <div className="absolute left-4 top-1/2 -translate-y-1/2 text-lg leading-none">
-                {selectedCountry?.flag ?? '🌐'}
-              </div>
+            <div ref={countryBoxRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setCountryOpen((value) => !value)}
+                aria-haspopup="listbox"
+                aria-expanded={countryOpen}
+                className={`${inputClass} flex items-center gap-3 text-left`}
+              >
+                <span className="flex h-5 w-7 shrink-0 items-center justify-center overflow-hidden rounded-[3px] border border-white/10 bg-black/30">
+                  {selectedCountry?.code === 'global' || !selectedCountry
+                    ? <span className="text-base leading-none">🌐</span>
+                    : <FlagIcon code={selectedCountry.code} className="h-full w-full" />}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{selectedCountry?.name ?? 'Selecciona un pais'}</span>
+                <svg viewBox="0 0 24 24" className={`h-4 w-4 shrink-0 text-white/40 transition-transform ${countryOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth={2}><path d="m6 9 6 6 6-6" /></svg>
+              </button>
+              {countryOpen && (
+                <div className="absolute left-0 right-0 top-full z-[150] mt-2 overflow-hidden rounded-2xl border border-white/15 bg-[#08080f] shadow-2xl">
+                  <div className="border-b border-white/10 p-2">
+                    <input
+                      autoFocus
+                      value={countrySearch}
+                      onChange={(event) => setCountrySearch(event.target.value)}
+                      placeholder="Buscar pais..."
+                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-[11px] font-bold text-white outline-none placeholder:text-gray-600 focus:border-neon-cyan/50"
+                    />
+                  </div>
+                  <div role="listbox" className="max-h-64 overflow-y-auto p-1 custom-scrollbar">
+                    {filteredCountries.length === 0 ? (
+                      <p className="px-3 py-6 text-center text-[9px] font-bold uppercase tracking-widest text-gray-600">Sin resultados</p>
+                    ) : filteredCountries.map((country) => (
+                      <button
+                        key={country.code}
+                        type="button"
+                        role="option"
+                        aria-selected={form.region === country.code}
+                        onClick={() => {
+                          set({ region: country.code });
+                          setCountryOpen(false);
+                          setCountrySearch('');
+                        }}
+                        className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[11px] font-bold transition-colors ${form.region === country.code ? 'bg-neon-cyan/15 text-neon-cyan' : 'text-white/75 hover:bg-white/5 hover:text-white'}`}
+                      >
+                        <span className="flex h-5 w-7 shrink-0 items-center justify-center overflow-hidden rounded-[3px] border border-white/10 bg-black/30">
+                          {country.code === 'global'
+                            ? <span className="text-base leading-none">🌐</span>
+                            : <FlagIcon code={country.code} className="h-full w-full" />}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">{country.name}</span>
+                        <span className="text-[8px] font-black uppercase tracking-widest text-white/25">{country.code === 'global' ? 'INT' : country.code.toUpperCase()}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </FormField>
           <FormField label="Categoria" required hint="Agrupa el ticket por area para asignarlo al especialista correcto.">
