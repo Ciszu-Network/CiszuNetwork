@@ -2273,16 +2273,32 @@ fn window_minimize(window: tauri::Window) -> Result<(), String> {
     window.minimize().map_err(|error| format!("window_minimize: {error}"))
 }
 
-#[tauri::command]
-fn installer_info() -> InstallerInfo {
-    // El instalador toma el control: cierra cualquier launcher abierto para
-    // que no quede una ventana congelada encima del proceso de instalación.
+/// Cierra solo las instancias del launcher, nunca el hub del instalador.
+/// El hub es el mismo `muzicmania.exe` con `--installer`; un taskkill
+/// indiscriminado mataba ambos procesos y el hub desaparecía al instante.
+fn close_running_launchers() {
     #[cfg(target_os = "windows")]
     {
-        let _ = hidden_command("taskkill")
-            .args(["/IM", "muzicmania.exe", "/F"])
+        let current_pid = std::process::id();
+        let script = format!(
+            "$me={current_pid}; Get-CimInstance Win32_Process -Filter \"Name='muzicmania.exe'\" -ErrorAction SilentlyContinue | Where-Object {{ $_.ProcessId -ne $me -and $_.CommandLine -notmatch '(?i)--installer|--uninstaller' }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}"
+        );
+        let _ = hidden_command("powershell")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-WindowStyle",
+                "Hidden",
+                "-Command",
+                &script,
+            ])
             .status();
     }
+}
+
+#[tauri::command]
+fn installer_info() -> InstallerInfo {
+    close_running_launchers();
     let installer_mode = std::env::args().any(|a| a == "--installer");
     let installed = detect_installed();
     let dir = if installer_mode {
@@ -2586,19 +2602,14 @@ fn installer_start_update(
     version: String,
     mirror_url: Option<String>,
 ) -> Result<(), String> {
+    close_running_launchers();
     let detected = detect_installed();
     if detected.installed && version_is_older(&version, &detected.version) {
         return Err("update_version_not_newer".to_string());
     }
-    // Evita el bloqueo clásico: el launcher abierto mantiene el .exe y el setup
-    // no puede reemplazarlo. El instalador corre en otro proceso, así que
-    // cerrar muzicmania.exe aquí es seguro.
-    #[cfg(target_os = "windows")]
-    {
-        let _ = hidden_command("taskkill")
-            .args(["/IM", "muzicmania.exe", "/F"])
-            .status();
-    }
+    // El hub del instalador también es `muzicmania.exe` (con `--installer`):
+    // matar todos los procesos aquí cerraba el propio hub. La descarga no
+    // necesita ese taskkill; el cierre del launcher lo hace `launcher_apply_update`.
     launcher_start_update(app, url, size, version, mirror_url)
 }
 
@@ -2609,6 +2620,7 @@ fn installer_update_progress(state: tauri::State<UpdateState>) -> UpdateStatus {
 
 #[tauri::command]
 fn installer_apply_update(app: tauri::AppHandle) -> Result<(), String> {
+    close_running_launchers();
     let state = app.state::<UpdateState>();
     let path = state.0.lock().unwrap().path.clone();
     if path.is_empty() || !std::path::Path::new(&path).exists() {
@@ -2625,12 +2637,8 @@ fn installer_apply_update(app: tauri::AppHandle) -> Result<(), String> {
         install_dir
     };
     let exe_path = format!("{}\\muzicmania.exe", target);
-    #[cfg(target_os = "windows")]
-    {
-        let _ = hidden_command("taskkill")
-            .args(["/IM", "muzicmania.exe", "/F"])
-            .status();
-    }
+    // No matar `muzicmania.exe`: este hub es el proceso actual. `abort_installer`
+    // lo cierra después de lanzar el setup silencioso.
     let ps = format!(
         "$ErrorActionPreference='SilentlyContinue'; Start-Sleep -Milliseconds 1200; Start-Process -FilePath '{}' -ArgumentList @('/S','/D={}') -Wait; Start-Process -FilePath '{}'",
         ps_quote(&path),

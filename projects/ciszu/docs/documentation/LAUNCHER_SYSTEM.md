@@ -397,6 +397,8 @@ actualiza el registro de descargas.
   botón degradado apunta siempre a la versión más nueva; las demás opciones son botones
   visibles y Cerrar usa énfasis rojo. El espejo CDN usa `path` del manifiesto
   (`windows/x64/...`), no `os` (`windows10/...`).
+- **Instalador**: al abrir el hub cierra solo procesos `muzicmania.exe` sin
+  `--installer`/`--uninstaller`; el hub es el mismo binario y debe sobrevivir.
 - **UI**: titlebar propia con isotipo, tag de canal y estado/cuenta; el hub no repite el logo
   grande ni el botón de configuración. Los setups usan la misma barra compacta con idioma.
 - **Changelog**: cada build apunta a su URL real (`changelogUrl`) y el tag de release

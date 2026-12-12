@@ -1,13 +1,23 @@
 {
   "schemaVersion": 1,
-  "policyVersion": 2,
-  "issuedAt": "2026-12-08T00:00:00Z",
+  "policyVersion": 3,
+  "issuedAt": "2026-12-11T00:00:00Z",
   "minimumSupported": {
     "launcher": "2.4.1",
     "beta": "2.6.9",
     "release": "2.4.1"
   },
-  "blocks": [],
+  "blocks": [
+    {
+      "id": "launcher-installer-hub-2.6.10-2.6.12",
+      "reason": "integrity",
+      "from": "2.6.10",
+      "to": "2.6.12",
+      "fixedIn": "2.6.13",
+      "message": "Las versiones 2.6.10–2.6.12 cerraban el hub del instalador. Actualiza directamente a 2.6.13.",
+      "detailsUrl": "https://muzicmania.vercel.app/changelog/launcher-v2.6.13-beta"
+    }
+  ],
   "support": {
     "downloadsUrl": "https://muzicmania.vercel.app/download",
     "supportUrl": "https://muzicmania.vercel.app/support",

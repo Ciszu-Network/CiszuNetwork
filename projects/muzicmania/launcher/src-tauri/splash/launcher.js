@@ -1387,6 +1387,7 @@ const DEFAULT_NOTIF_PREFS = {
 };
 
 const LAUNCHER_CHANGELOG = [
+  { version: '2.6.13', date: '11 dic 2026', title: 'Instalador estable y reintento del updater', description: 'El hub del instalador ya no se cierra solo y el reintento del updater funciona sin errores.', types: ['fix'] },
   { version: '2.6.12', date: '11 dic 2026', title: 'Updater más claro y acceso staff', description: 'Botón principal en la versión más nueva, opciones como botones, cierre en rojo y diagnóstico staff sin repetir el step-up.', types: ['fix', 'ux'] },
   { version: '2.6.11', date: '9 dic 2026', title: 'Acceso con Google y GitHub', description: 'Login OAuth desde el launcher con vuelta automática de la sesión al hub.', types: ['add', 'sec'] },
   { version: '2.6.10', date: '9 dic 2026', title: 'VIP automático y sesión real en el juego', description: 'VIP de staff/VIP al iniciar sesión online, identidad real en el juego y desactivación desde el hub.', types: ['add', 'fix', 'sec'] },
@@ -2038,11 +2039,6 @@ function bind() {
   });
   $('update-close')?.addEventListener('click', () => {
     invoke('launcher_close').catch(() => {});
-  });
-  $('update-retry')?.addEventListener('click', () => {
-    if (!state.update) return;
-    state.autoApplying = false;
-    void beginUpdate(state.update, state.policy);
   });
   $('update-install')?.addEventListener('click', () => {
     if (state.autoApplying) return;

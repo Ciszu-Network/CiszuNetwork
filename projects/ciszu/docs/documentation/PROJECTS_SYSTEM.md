@@ -864,7 +864,8 @@ _Última revisión: 8 dic 2026._
 ## Historial — Sesión 11 dic 2026
 
 - **Updater**: el botón degradado queda en la versión más nueva; las opciones son botones visibles y Cerrar usa rojo. El espejo CDN se arma con `path` (`windows/x64/...`) y ya no con `os` (`windows10/...`).
-- **Descarga**: los instaladores 2.6.11 se subieron a GitHub Releases con el nombre largo esperado (404 → 200); el 2.6.9 puede actualizar. Se publicó la 2.6.12 beta para Windows 10/11 (12.092.328 bytes, SHA256 `C4877093…C40B`).
+- **Descarga**: los instaladores 2.6.11 se subieron a GitHub Releases con el nombre largo esperado (404 → 200); el 2.6.9 puede actualizar. Se publicó la 2.6.13 beta para Windows 10/11 (12.093.098 bytes, SHA256 `650D23BC…A2A8F74`); reemplaza a 2.6.12, cuyo hub se cerraba solo.
+- **Instalador**: el cierre de procesos es selectivo: solo mata `muzicmania.exe` sin `--installer`/`--uninstaller`, de modo que el hub sobrevive. La política bloquea 2.6.10–2.6.12.
 - **Staff/debug**: botón STAFF verde con escudo; el DebugDock lee el token `ciszu-staff-elevation:<site>` del login y no repite el step-up.
 - **Validación**: `pnpm typecheck`, `cargo test` (firma y espejo), `node --check` y build NSIS correcto.
 
