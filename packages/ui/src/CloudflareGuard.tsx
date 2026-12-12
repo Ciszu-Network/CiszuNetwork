@@ -590,13 +590,13 @@ export default function CloudflareGuard({
                         animation: 'cfspin 1s linear infinite',
                       }}
                     />
-                    <span style={{ color: '#9ca3af', fontSize: '0.5625rem', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.2em' }}>
+                    <span data-cf-status style={{ color: '#9ca3af', fontSize: '0.5625rem', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.2em' }}>
                       {statusText}
                     </span>
                   </div>
                 )}
                 {state === 'loading' && statusText && (
-                  <p style={{ color: '#9ca3af', fontSize: '0.5625rem', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.2em', marginTop: '0.75rem', textAlign: 'center' }}>
+                  <p data-cf-status style={{ color: '#9ca3af', fontSize: '0.5625rem', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.2em', marginTop: '0.75rem', textAlign: 'center' }}>
                     {statusText}
                   </p>
                 )}
