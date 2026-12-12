@@ -518,6 +518,15 @@ function PlayPageContent() {
         if (typeof equippedKey === 'string' && equippedKey.length > 0) {
           setCurrentArrowSkin(equippedKey);
           activeSetArrowSkin(equippedKey);
+        } else {
+          // Si no hay equipado en la DB, conservar el elegido localmente.
+          try {
+            const saved = window.localStorage.getItem('muzic_arrow_skin');
+            if (saved && (saved === 'default' || keys.includes(saved))) {
+              setCurrentArrowSkin(saved);
+              activeSetArrowSkin(saved);
+            }
+          } catch {}
         }
       })
       .catch(() => { if (alive) setOwnedSkinKeys([]); })
@@ -2900,6 +2909,15 @@ function PlayPageContent() {
                   <span className={`px-3 py-1.5 rounded-lg border text-[8px] font-black uppercase tracking-widest ${phase === 'local' ? 'border-neon-cyan/30 bg-neon-cyan/10 text-neon-cyan' : 'border-white/10 bg-white/5 text-gray-500'}`}>
                     {phase === 'local' ? 'MODO LOCAL · CUENTA' : 'MODO SOLO'}
                   </span>
+                  {phase === 'local' && (
+                    <button
+                      type="button"
+                      onClick={() => setPhase('crear')}
+                      className="px-3 py-1.5 rounded-lg border border-emerald-400/30 bg-emerald-400/10 text-[8px] font-black uppercase tracking-widest text-emerald-300 hover:bg-emerald-400/20"
+                    >
+                      RHYTHMOR · CARGAR
+                    </button>
+                  )}
                   <div ref={menuRef} className="relative">
                     <button 
                       onClick={() => setIsMenuOpen(!isMenuOpen)} 
@@ -5782,7 +5800,11 @@ function PlayPageContent() {
                       <div className="grid grid-cols-3 gap-2">
                         {visibleSkins.map(skin => (
                           <button key={skin.id}
-                            onClick={() => { setCurrentArrowSkin(skin.id); activeSetArrowSkin(skin.id); }}
+                            onClick={() => {
+                              setCurrentArrowSkin(skin.id);
+                              activeSetArrowSkin(skin.id);
+                              try { window.localStorage.setItem('muzic_arrow_skin', skin.id); } catch {}
+                            }}
                             className={`py-3 text-xs font-bold uppercase rounded-xl border transition-all ${
                               currentArrowSkin === skin.id
                                 ? 'bg-neon-cyan/20 border-neon-cyan text-neon-cyan shadow-neon-cyan/20'

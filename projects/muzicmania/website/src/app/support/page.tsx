@@ -121,6 +121,20 @@ export default function SupportPage() {
     fetchUserAndTickets();
   }, []);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const report = params.get('report');
+    if (!report) return;
+    setFormData((prev) => ({
+      ...prev,
+      contactType: 'Denuncia de Usuario',
+      category: 'Comunidad',
+      subCategory: 'Reportes',
+      message: `Quiero denunciar al usuario @${report}. Motivo: \n\nExplicación: `,
+    }));
+  }, []);
+
   const fetchUserAndTickets = async () => {
     setLoading(true);
     const { data: { user } } = await supabase.auth.getUser();
@@ -426,7 +440,7 @@ export default function SupportPage() {
                              disabled={submitting} 
                              variant="neon" 
                              fullWidth 
-                             className="py-6 rounded-3xl bg-gradient-to-r from-neon-pink via-neon-purple to-neon-blue border-none shadow-[0_0_30px_rgba(255,0,255,0.2)] hover:shadow-[0_0_50px_rgba(255,0,255,0.4)] transition-all"
+                             className="py-3 rounded-2xl bg-gradient-to-r from-neon-pink via-neon-purple to-neon-blue border-none shadow-[0_0_30px_rgba(255,0,255,0.2)] hover:shadow-[0_0_50px_rgba(255,0,255,0.4)] transition-all"
                            >
                               <div className="flex items-center gap-4 text-sm font-black italic tracking-widest">
                                  {submitting ? <div className="w-5 h-5 border-2 border-black/20 border-t-black rounded-full animate-spin" /> : I.send}

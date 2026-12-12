@@ -7,7 +7,7 @@ import MainLayout from '@/components/templates/MainLayout';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import { Button } from '@/components/atoms/Button';
 import { supabase } from '@/config/supabase';
-import { DebugTag, useDebugMode } from '@ciszu/ui';
+import { DebugTag, useDebugMode, useToast } from '@ciszu/ui';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePageTitle } from '@/lib/usePageTitle';
@@ -34,6 +34,7 @@ export default function StatsPage() {
   const t = useT();
   const debug = useDebugMode();
   usePageTitle('STATS');
+  const { toast } = useToast();
   const [search, setSearch] = useState('');
   const [selectedUser, setSelectedUser] = useState<any>(null);
   const [searchResults, setSearchResults] = useState<any[]>([]);
@@ -413,10 +414,16 @@ export default function StatsPage() {
 
                        <div className="space-y-3 pt-6 border-t border-white/5">
                           <div className="grid grid-cols-2 gap-3">
-                             <ActionButton icon={I.friend} label="AMIGO" color="blue" />
-                             <ActionButton icon={I.block} label="BLOQUEAR" color="red" />
-                             <ActionButton icon={I.report} label="DENUNCIAR" color="red" />
-                             <ActionButton icon={I.share} label="COMPARTIR" color="blue" />
+                             <ActionButton icon={I.friend} label="AMIGO" color="blue" onClick={() => { window.location.href = '/social'; }} />
+                             <ActionButton icon={I.block} label="BLOQUEAR" color="red" onClick={() => toast('El bloqueo de usuarios estará disponible al terminar la beta.', 'warning')} />
+                             <ActionButton icon={I.report} label="DENUNCIAR" color="red" onClick={() => { window.location.href = `/support?report=${encodeURIComponent(selectedUser.username)}&kind=profile`; }} />
+                             <ActionButton icon={I.share} label="COMPARTIR" color="blue" onClick={() => {
+                               const url = `${window.location.origin}/profile/@${encodeURIComponent(selectedUser.username)}`;
+                               void navigator.clipboard.writeText(url).then(
+                                 () => toast('Enlace del perfil copiado.', 'success'),
+                                 () => toast('No se pudo copiar el enlace.', 'error'),
+                               );
+                             }} />
                           </div>
                           <div className="grid grid-cols-1 gap-4 pt-4">
                              <button onClick={() => navigator.clipboard.writeText(selectedUser.id)} className="w-full h-16 bg-white/5 border border-white/10 rounded-2xl flex items-center justify-between px-8 text-white/40 hover:text-white hover:bg-white/10 transition-all text-[11px] font-black uppercase tracking-widest group">
@@ -468,8 +475,8 @@ const StatBox = ({ label, value, color }: { label: string, value: string, color:
   </div>
 );
 
-const ActionButton = ({ icon, label, color }: { icon: any, label: string, color: string }) => (
-  <button className={`flex items-center justify-center gap-3 px-4 py-3 bg-black border border-white/5 rounded-xl hover:border-neon-${color}/50 hover:bg-neon-${color}/5 transition-all group`}>
+const ActionButton = ({ icon, label, color, onClick }: { icon: any, label: string, color: string, onClick?: () => void }) => (
+  <button type="button" onClick={onClick} className={`flex items-center justify-center gap-3 px-4 py-3 bg-black border border-white/5 rounded-xl hover:border-neon-${color}/50 hover:bg-neon-${color}/5 transition-all group`}>
      <div className={`w-4 h-4 text-neon-${color} group-hover:scale-110 transition-transform`}>{icon}</div>
      <span className="text-[9px] font-black uppercase tracking-widest text-white/60 group-hover:text-white">{label}</span>
   </button>
