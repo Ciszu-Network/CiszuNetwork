@@ -12,6 +12,10 @@
 - **Modo claro**: bloque LIGHT-AUDIT regenerado con el script local, reglas para footer/nav, dificultades, medios de pago, keycaps y grises; verificado con `scripts/check-light-theme.mjs` en home, soporte, tienda, stats, contacto, glosario, premium, information y FAQ.
 - **Debug del juego**: barra de cheats con vida infinita, skins infinitas, score +100k/0, cambio de nivel y skip; `setDebugScore` añadido a los tres motores.
 - Migración local: `20261212000001_support_reports_inventory.sql` (aplicada en Supabase; `services/` no se versiona).
+- **Launcher 2.6.17** (12 Dic 2026): el callback OAuth de `/auth` ya no cierra el listener ante favicon/robots ni callbacks inválidos; se publicó release `launcher-v2.6.17-beta` (SHA256 `980E2A09…C766`) y se instaló en el equipo. Manifiesto beta actualizado.
+- **Banderas del soporte**: 250 PNG locales en `public/flags/` y selector propio con búsqueda; se ven igual en Windows/Linux/móvil, sin depender del emoji del sistema.
+- **Kill switch**: pantalla 503 compartida con isotipo + martillo, tonos por web, motivo, cuenta atrás/indefinido, footer de soporte/contacto/redes y botón de actualizar; historial de bloqueos/mantenimientos en `public.site_control_history` y consola. Desbloqueo por número de lista (corrige el desfase de IDs).
+- **Step-up y staff**: DEVCON reintenta si el usuario no existe y captura la negativa del owner sin cerrar la consola; los nombres se capitalizan al crear/modificar y RAFAEL quedó como Rafael Menolascina.
 
 ## Launcher 2.4.2, política y telemetría (19 Nov 2026)
 

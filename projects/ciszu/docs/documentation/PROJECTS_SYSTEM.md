@@ -869,6 +869,10 @@ _Última revisión: 8 dic 2026._
 - **Modo claro**: LIGHT-AUDIT regenerado y corregido para footer/nav, dificultades, medios de pago, keycaps y grises; verificación con contraste real en 9 rutas.
 - **Debug del juego**: cheats de vida infinita, skins infinitas, score +100k/0, cambio de nivel y skip; `setDebugScore` en los tres motores.
 - **Validación**: `tsc` y ESLint de MuzicMania y `@ciszu/ui` en verde; `next build` correcto; APIs de tickets, personal staff, denuncias, strike automático e inventario probadas contra Supabase real y limpiadas.
+- **Launcher 2.6.17**: callback OAuth local resistente a favicon/robots y callbacks inválidos; release `launcher-v2.6.17-beta` con SHA256 `980E2A09…C766`, manifiesto beta y equipo actualizado.
+- **Banderas**: 250 PNG locales en `projects/muzicmania/website/public/flags/` y selector con búsqueda; `ciszukoantony/about` desbloqueado.
+- **Kill switch**: pantalla 503 compartida con isotipo/martillo, tonos por web, motivo, cuenta atrás, footer de soporte y botón de actualizar; historial en `public.site_control_history`; desbloqueo por índice de lista.
+- **Step-up/staff**: reintento si el usuario no existe, negativa del owner capturada sin cerrar DEVCON y nombres capitalizados (RAFAEL → Rafael Menolascina).
 
 ## Historial — Sesión 11 dic 2026
 
