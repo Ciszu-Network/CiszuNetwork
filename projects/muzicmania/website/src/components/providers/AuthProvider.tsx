@@ -26,21 +26,9 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
   }, []);
 
 useEffect(() => {
-    // 1. Cargar sesión existente al montar (hidratación inicial)
-    const loadSession = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user) {
-        setGaUserId(session.user.id);
-        await syncUserToStore(session.user.id, session.user.email ?? '');
-      } else {
-        setGaUserId(null);
-      }
-      setIsHydrated(true);
-    };
-
-    loadSession();
-
-    // 2. Suscribirse a cambios futuros de auth (login, logout, token refresh, email confirm)
+    // 1. Suscribirse PRIMERO a los cambios de auth: la detección de sesión en
+    // la URL (magic link / OAuth) puede emitir SIGNED_IN antes de que termine
+    // getSession(); si se suscribe después, el evento se pierde.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event: AuthChangeEvent, session: Session | null) => {
       if ((event === 'SIGNED_IN' || event === 'USER_UPDATED') && session?.user) {
         setGaUserId(session.user.id);
@@ -54,7 +42,26 @@ useEffect(() => {
       }
     });
 
-    return () => subscription.unsubscribe();
+    // 2. Cargar sesión existente al montar (hidratación inicial).
+    const loadSession = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user) {
+        setGaUserId(session.user.id);
+        await syncUserToStore(session.user.id, session.user.email ?? '');
+      } else {
+        setGaUserId(null);
+      }
+      setIsHydrated(true);
+    };
+
+    void loadSession();
+    // Tercer intento por si detectSessionInUrl termina después del montaje.
+    const retry = window.setTimeout(() => void loadSession(), 1200);
+
+    return () => {
+      window.clearTimeout(retry);
+      subscription.unsubscribe();
+    };
   }, [setUser]);
 
   async function syncUserToStore(userId: string, email: string) {

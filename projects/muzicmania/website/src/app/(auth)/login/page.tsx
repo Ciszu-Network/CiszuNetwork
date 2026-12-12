@@ -291,6 +291,7 @@ export default function LoginPage() {
   // elegido arranque el OAuth sin un segundo clic. El callback/estado viajan
   // en la URL y se guardan para sobrevivir al salto al proveedor.
   const autoOAuthRef = useRef(false);
+  const launcherReturnRef = useRef(false);
   useEffect(() => {
     if (typeof window === 'undefined' || autoOAuthRef.current) return;
     const params = new URLSearchParams(window.location.search);
@@ -420,6 +421,29 @@ export default function LoginPage() {
     if (!isLauncherLogin() || !user) return;
     void finishLauncherFromSession();
   }, [user]);
+
+  // El cliente de Supabase puede detectar la sesión de la URL (magic link /
+  // OAuth) después de que el store se hidrate. En modo launcher no esperamos
+  // al store: consultamos la sesión directamente y reintentamos unos segundos.
+  useEffect(() => {
+    if (!isLauncherLogin()) return;
+    let cancelled = false;
+    const tryReturn = async () => {
+      if (cancelled || launcherReturnRef.current) return;
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) return;
+      launcherReturnRef.current = true;
+      await finishLauncherFromSession();
+    };
+    void tryReturn();
+    const interval = window.setInterval(() => void tryReturn(), 1000);
+    const stop = window.setTimeout(() => window.clearInterval(interval), 20000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+      window.clearTimeout(stop);
+    };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
