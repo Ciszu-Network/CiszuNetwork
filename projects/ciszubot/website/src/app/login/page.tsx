@@ -151,6 +151,7 @@ export default function LoginPage() {
 
   // OAuth: Google pasa por nuestro callback (dominio propio) y GitHub por Supabase.
   const handleOAuth = (provider: string) => {
+    endActivity('auth-form');
     const normalized = provider.toLowerCase();
     if (normalized.includes('google')) {
       window.location.href = `https://ciszunetwork.vercel.app/api/auth/oauth/google/start?site=ciszubot&origin=${encodeURIComponent(window.location.origin)}`;
