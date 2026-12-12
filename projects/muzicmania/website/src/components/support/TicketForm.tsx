@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FlagIcon } from '@/components/atoms/FlagIcon';
 import { COUNTRIES, countryByCode } from '@/lib/countries';
 import { createTicket } from '@/lib/supportApi';
 import { FormField, inputClass } from './SupportField';
@@ -20,6 +19,23 @@ const CATEGORIES = {
   Contenido: ['Canciones', 'Mapas / Charts', 'Gráficos', 'Eventos'],
   Comunidad: ['Moderación', 'Foros', 'Competitivo', 'Reportes'],
 } as const;
+
+/** Bandera local (PNG 80px) para que se vea igual en Windows, Linux y móvil. */
+function CountryFlag({ code, label }: { code: string; label: string }) {
+  if (code === 'global') {
+    return <span className="text-base leading-none" aria-hidden>🌐</span>;
+  }
+  return (
+    <img
+      src={`/flags/${code}.png`}
+      alt={label}
+      width={28}
+      height={20}
+      loading="lazy"
+      className="h-full w-full object-cover"
+    />
+  );
+}
 
 export interface TicketFormProps {
   profile: { display_name?: string | null; username?: string | null } | null;
@@ -149,7 +165,7 @@ export default function TicketForm({ profile, email, onCreated, toast }: TicketF
                 <span className="flex h-5 w-7 shrink-0 items-center justify-center overflow-hidden rounded-[3px] border border-white/10 bg-black/30">
                   {selectedCountry?.code === 'global' || !selectedCountry
                     ? <span className="text-base leading-none">🌐</span>
-                    : <FlagIcon code={selectedCountry.code} className="h-full w-full" />}
+                    : <CountryFlag code={selectedCountry.code} label={selectedCountry.name} />}
                 </span>
                 <span className="min-w-0 flex-1 truncate">{selectedCountry?.name ?? 'Selecciona un pais'}</span>
                 <svg viewBox="0 0 24 24" className={`h-4 w-4 shrink-0 text-white/40 transition-transform ${countryOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth={2}><path d="m6 9 6 6 6-6" /></svg>
@@ -184,7 +200,7 @@ export default function TicketForm({ profile, email, onCreated, toast }: TicketF
                         <span className="flex h-5 w-7 shrink-0 items-center justify-center overflow-hidden rounded-[3px] border border-white/10 bg-black/30">
                           {country.code === 'global'
                             ? <span className="text-base leading-none">🌐</span>
-                            : <FlagIcon code={country.code} className="h-full w-full" />}
+                            : <CountryFlag code={country.code} label={country.name} />}
                         </span>
                         <span className="min-w-0 flex-1 truncate">{country.name}</span>
                         <span className="text-[8px] font-black uppercase tracking-widest text-white/25">{country.code === 'global' ? 'INT' : country.code.toUpperCase()}</span>
