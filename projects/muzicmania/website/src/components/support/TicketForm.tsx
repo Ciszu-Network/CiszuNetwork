@@ -1,9 +1,8 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { FlagIcon } from '@/components/atoms/FlagIcon';
 import { COUNTRIES, countryByCode } from '@/lib/countries';
-import { createTicket, type SupportTicket } from '@/lib/supportApi';
+import { createTicket } from '@/lib/supportApi';
 import { FormField, inputClass } from './SupportField';
 
 const CONTACT_TYPES = [
@@ -92,10 +91,10 @@ export default function TicketForm({ profile, email, onCreated, toast }: TicketF
           <FormField label="Usuario" required hint="Tu @usuario de MuzicMania, sin espacios. Se usa para vincularte al ticket.">
             <input required className={inputClass} value={form.username} onChange={(e) => set({ username: e.target.value.replace(/^@/, '') })} placeholder="ciszuko" />
           </FormField>
-          <FormField label="Nombre" required>
+          <FormField label="Nombre" required hint="Tu nombre de pila. No se publica; solo lo ve el staff.">
             <input required className={inputClass} value={form.firstName} onChange={(e) => set({ firstName: e.target.value })} placeholder="Francisco" />
           </FormField>
-          <FormField label="Apellido" required>
+          <FormField label="Apellido" required hint="Tu apellido. Se usa para identificar la cuenta si hay varias con el mismo usuario.">
             <input required className={inputClass} value={form.lastName} onChange={(e) => set({ lastName: e.target.value })} placeholder="Garcia" />
           </FormField>
           <FormField label="Email" required hint="Aqui recibiras copia de las respuestas y avisos del ticket." className="md:col-span-2">
@@ -120,10 +119,8 @@ export default function TicketForm({ profile, email, onCreated, toast }: TicketF
               <select className={`${inputClass} pl-12`} value={form.region} onChange={(e) => set({ region: e.target.value })}>
                 {countries.map((country) => <option key={country.code} value={country.code} className="bg-doc-dark">{country.flag} {country.name}</option>)}
               </select>
-              <div className="absolute left-4 top-1/2 -translate-y-1/2">
-                {selectedCountry && selectedCountry.code !== 'global'
-                  ? <FlagIcon code={selectedCountry.code} className="h-4 w-5" />
-                  : <span className="text-base leading-none">🌐</span>}
+              <div className="absolute left-4 top-1/2 -translate-y-1/2 text-lg leading-none">
+                {selectedCountry?.flag ?? '🌐'}
               </div>
             </div>
           </FormField>
@@ -139,7 +136,7 @@ export default function TicketForm({ profile, email, onCreated, toast }: TicketF
               {Object.keys(CATEGORIES).map((category) => <option key={category} value={category} className="bg-doc-dark">{category}</option>)}
             </select>
           </FormField>
-          <FormField label="Subcategoria" required>
+          <FormField label="Subcategoria" required hint="Concreta el area. Si no encaja, elige 'Otro' en la categoria y explicalo abajo.">
             <select className={inputClass} value={form.subCategory} onChange={(e) => set({ subCategory: e.target.value })}>
               {CATEGORIES[form.category].map((sub) => <option key={sub} value={sub} className="bg-doc-dark">{sub}</option>)}
             </select>
