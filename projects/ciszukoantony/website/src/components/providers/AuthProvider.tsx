@@ -94,6 +94,16 @@ useEffect(() => {
     };
 
     loadSession();
+    // La detección de sesión en la URL puede terminar después del montaje.
+    const retry = window.setInterval(async () => {
+      const { data } = await supabase.auth.getSession();
+      if (data.session?.user) {
+        window.clearInterval(retry);
+        setGaUserId(data.session.user.id);
+        await syncUserToStore(data.session.user.id, data.session.user.email ?? undefined);
+      }
+    }, 1000);
+    const stopRetry = window.setTimeout(() => window.clearInterval(retry), 12000);
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event: AuthChangeEvent, session: Session | null) => {
@@ -107,7 +117,11 @@ useEffect(() => {
       }
     );
 
-    return () => subscription.unsubscribe();
+    return () => {
+      window.clearInterval(retry);
+      window.clearTimeout(stopRetry);
+      subscription.unsubscribe();
+    };
   }, [setUser, setIsHydrated]);
 
   // 3. Persistencia de tema/idioma (siempre) + sincronización al perfil (si hay sesión)

@@ -50,6 +50,16 @@ useEffect(() => {
     };
 
     loadSession();
+    // La detección de sesión en la URL puede terminar después del montaje.
+    const retry = window.setInterval(async () => {
+      const { data } = await supabase.auth.getSession();
+      if (data.session?.user) {
+        window.clearInterval(retry);
+        setGaUserId(data.session.user.id);
+        await syncUserToStore(data.session.user.id, data.session.user.email ?? '');
+      }
+    }, 1000);
+    const stopRetry = window.setTimeout(() => window.clearInterval(retry), 12000);
 
     // 2. Suscribirse a cambios futuros de auth (login, logout, token refresh, email confirm)
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event: AuthChangeEvent, session: Session | null) => {
@@ -62,7 +72,11 @@ useEffect(() => {
       }
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      window.clearInterval(retry);
+      window.clearTimeout(stopRetry);
+      subscription.unsubscribe();
+    };
   }, [setUser]);
 
   async function syncUserToStore(userId: string, email: string) {
