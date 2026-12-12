@@ -31,7 +31,8 @@ function CountryFlag({ code, label }: { code: string; label: string }) {
       alt={label}
       width={28}
       height={20}
-      loading="lazy"
+      loading="eager"
+      decoding="async"
       className="h-full w-full object-cover"
     />
   );
