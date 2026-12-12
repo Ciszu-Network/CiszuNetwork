@@ -156,7 +156,7 @@ export default function StatsPage() {
                     onChange={(e) => setSearch(e.target.value.replace(/\s/g, ''))}
                     onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
                     placeholder="USERNAME_SIN_ESPACIOS" 
-                    className="flex-1 bg-transparent border-none outline-none text-white font-header font-bold text-xl uppercase tracking-widest placeholder:text-white/5"
+                    className="flex-1 bg-transparent border-none outline-none text-white font-header font-bold text-xl tracking-widest placeholder:text-white/5"
                  />
                  <button onClick={handleSearch} className="w-12 h-12 bg-neon-blue/20 text-neon-blue rounded-full flex items-center justify-center hover:bg-neon-green hover:text-black transition-all active:scale-90">
                     {I.search}
@@ -186,8 +186,8 @@ export default function StatsPage() {
                               {user.avatar_url ? <Image src={user.avatar_url} alt={`Avatar de ${user.display_name}`} width={48} height={48} className="rounded-full" /> : <div className="w-full h-full rounded-full bg-white/5" />}
                            </div>
                            <div className="flex-1">
-                              <h4 className="text-lg font-header font-black text-white group-hover:text-neon-green transition-colors uppercase italic">{user.display_name}</h4>
-                              <p className="text-[9px] text-neon-blue font-black tracking-widest uppercase">@{user.username}</p>
+                              <h4 className="text-lg font-header font-black text-white group-hover:text-neon-green transition-colors italic">{user.display_name}</h4>
+                              <p className="text-[9px] text-neon-blue font-black tracking-widest">@{user.username}</p>
                            </div>
                            <div className="px-4 py-2 bg-black/40 rounded-xl border border-white/5 group-hover:border-neon-green/30 transition-all">
                               <span className="text-[10px] font-black text-white italic uppercase">{t.pages.stats.viewStats}</span>
@@ -399,8 +399,8 @@ export default function StatsPage() {
                              </div>
                           </div>
                           <div className="space-y-1">
-                             <h3 className="text-3xl font-header font-black text-white uppercase italic tracking-tighter">{selectedUser.display_name}</h3>
-                             <p className="text-neon-blue font-black uppercase text-[10px] tracking-[0.4em]">@{selectedUser.username}</p>
+                             <h3 className="text-3xl font-header font-black text-white italic tracking-tighter">{selectedUser.display_name}</h3>
+                             <p className="text-neon-blue font-black text-[10px] tracking-[0.4em]">@{selectedUser.username}</p>
                           </div>
                        </div>
 
@@ -426,7 +426,7 @@ export default function StatsPage() {
                                    <div className="w-5 h-5 group-hover:scale-110 transition-transform">{I.copy}</div>
                                 </div>
                              </button>
-                             <button onClick={() => navigator.clipboard.writeText(selectedUser.username)} className="w-full h-16 bg-white/5 border border-white/10 rounded-2xl flex items-center justify-between px-8 text-white/40 hover:text-white hover:bg-white/10 transition-all text-[11px] font-black uppercase tracking-widest group">
+                             <button onClick={() => navigator.clipboard.writeText(selectedUser.username)} className="w-full h-16 bg-white/5 border border-white/10 rounded-2xl flex items-center justify-between px-8 text-white/40 hover:text-white hover:bg-white/10 transition-all text-[11px] font-black tracking-widest group">
                                 <span className="opacity-50">{t.pages.stats.usernameLabel}</span>
                                 <div className="flex items-center gap-3">
                                    <span className="text-white font-mono">{selectedUser.username}</span>
