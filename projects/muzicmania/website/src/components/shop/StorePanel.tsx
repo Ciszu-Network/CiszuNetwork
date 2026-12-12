@@ -7,6 +7,7 @@ import { claimDaily, claimTask, createInvoice, equipItem, fetchCreatorCode, fetc
 import type { EconomySnapshot, PointPackage, ShopItem } from '@/lib/economy/types';
 import { AgeGateModal } from './AgeGateModal';
 import { WalletChip } from './WalletChip';
+import { BeatzIcon, BeatBillIcon, BeatCoinIcon, IvoryExpIcon } from '@/components/icons/MuzicBrandIcons';
 
 type Tab = 'packages' | 'cosmetics' | 'inventory' | 'missions' | 'gifts' | 'creator';
 
@@ -98,7 +99,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
         if (status === 'fulfilled') {
           if (productId) removeInvoiceIdempotencyKey(userId, productId);
           else clearInvoiceIdempotencyKeys(userId);
-          setPaymentStatus('Pago confirmado. MuziPoints acreditados.');
+          setPaymentStatus('Pago confirmado. Beatz acreditados.');
           await load();
           return;
         }
@@ -142,7 +143,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
 
   const buyPackage = async (pkg: PointPackage) => {
     if (!userId) {
-      setError('Inicia sesión para comprar MuziPoints.');
+      setError('Inicia sesión para comprar Beatz.');
       return;
     }
     setPendingPackage(pkg.id);
@@ -164,7 +165,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
         return;
       }
       if (message === 'email_unverified') {
-        setError('Verifica tu email antes de comprar MuziPoints.');
+        setError('Verifica tu email antes de comprar Beatz.');
         return;
       }
       if (message === 'terms_required') {
@@ -177,7 +178,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
       }
       if (message === 'already_fulfilled') {
         removeInvoiceIdempotencyKey(userId, pkg.id);
-        setPaymentStatus('Este pago ya se completó. Los MuziPoints ya están acreditados.');
+        setPaymentStatus('Este pago ya se completó. Los Beatz ya están acreditados.');
         await load().catch(() => setError('No se pudo actualizar la tienda.'));
         return;
       }
@@ -291,7 +292,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <button type="button" onClick={onBack} className="rounded-xl border border-white/10 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-white/50">Volver</button>
         <div className="flex items-center gap-2">
-          {profile && <span className="rounded-full border border-neon-purple/30 bg-neon-purple/10 px-3 py-1 text-[8px] font-black uppercase tracking-widest text-neon-purple">NIVEL {profile.level} · {profile.xp} XP</span>}
+          {profile && <span className="inline-flex items-center gap-1 rounded-full border border-neon-purple/30 bg-neon-purple/10 px-3 py-1 text-[8px] font-black uppercase tracking-widest text-neon-purple"><IvoryExpIcon size={12} /> NIVEL {profile.level} · {profile.xp} Ivoryexps</span>}
           <Link href="/profile/billing" className="rounded-full border border-cyan-300/30 bg-cyan-300/10 px-3 py-1 text-[8px] font-black uppercase tracking-widest text-cyan-200">Facturación</Link>
           <WalletChip points={snapshot?.wallet.points ?? 0} />
         </div>
@@ -304,15 +305,18 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
       {tab === 'packages' && (
         <label className="mb-3 block text-[8px] font-black uppercase tracking-widest text-white/35">
           Código de creador (opcional)
-          <input value={creatorCode} onChange={(event) => setCreatorCode(event.target.value.toUpperCase())} maxLength={20} placeholder="MZ..." className="mt-1 w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-[10px] font-normal normal-case tracking-normal text-white outline-none placeholder:text-white/20" />
+          <input value={creatorCode} onChange={(event) => setCreatorCode(event.target.value.toUpperCase())} maxLength={20} placeholder="BTZ..." className="mt-1 w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-[10px] font-normal normal-case tracking-normal text-white outline-none placeholder:text-white/20" />
         </label>
       )}
       {tab === 'packages' && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {packages.map((pkg) => (
             <button key={pkg.id} type="button" disabled={!flags.crypto || busy !== null} onClick={() => void buyPackage(pkg)} className="rounded-2xl border border-white/10 bg-black/40 p-4 text-left disabled:opacity-50">
-              <p className="text-[8px] font-black uppercase tracking-widest text-yellow-300">{pkg.badge ?? 'MZP'}</p>
-              <p className="mt-1 font-header text-xl font-black text-white">{formatMzP(pkg.points_base + pkg.bonus_points)}</p>
+              <div className="flex items-start justify-between gap-3">
+                <p className="text-[8px] font-black uppercase tracking-widest text-yellow-300">{pkg.badge ?? 'Beatz'}</p>
+                {pkg.points_base >= 1000 ? <BeatBillIcon size={36} /> : <BeatCoinIcon size={26} />}
+              </div>
+              <p className="mt-1 flex items-center gap-1.5 font-header text-xl font-black text-white"><BeatzIcon size={18} />{formatMzP(pkg.points_base + pkg.bonus_points)}</p>
               <p className="text-[10px] text-white/40">${(pkg.price_cents / 100).toFixed(2)} USD</p>
               {!flags.crypto && <p className="mt-2 text-[8px] uppercase tracking-widest text-white/30">Cripto desactivado</p>}
             </button>
@@ -359,7 +363,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-yellow-400/20 bg-yellow-400/5 p-4">
             <div>
               <p className="text-[8px] font-black uppercase tracking-widest text-yellow-300">Recompensa diaria</p>
-              <p className="mt-1 font-header text-xl font-black text-white">{daily?.can_claim ? `${daily?.next_points ?? 10} MZP · ${daily?.next_xp ?? 5} XP` : `Racha de ${daily?.streak ?? 0} día(s)`}</p>
+              <p className="mt-1 font-header text-xl font-black text-white">{daily?.can_claim ? `${daily?.next_points ?? 10} Beatz · ${daily?.next_xp ?? 5} Ivoryexps` : `Racha de ${daily?.streak ?? 0} día(s)`}</p>
               <p className="text-[9px] uppercase tracking-widest text-white/35">{daily?.can_claim ? 'Disponible hoy' : 'Vuelve mañana para continuar la racha'}</p>
             </div>
             <button type="button" disabled={!daily?.can_claim || missionBusy !== null} onClick={() => void handleDaily()} className="rounded-xl bg-yellow-400 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-black disabled:opacity-40">{daily?.can_claim ? 'Reclamar' : 'Reclamado'}</button>
@@ -375,7 +379,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
                   <span className="shrink-0 rounded-full border border-neon-cyan/20 bg-neon-cyan/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-neon-cyan">{task.cadence === 'daily' ? 'DIARIA' : 'SEMANAL'}</span>
                 </div>
                 <div className="mt-2 flex items-center justify-between gap-2">
-                  <p className="text-[8px] font-black uppercase tracking-widest text-white/35">{task.progress}/{task.target} · {task.points} MZP · {task.xp} XP</p>
+                  <p className="text-[8px] font-black uppercase tracking-widest text-white/35">{task.progress}/{task.target} · {task.points} Beatz · {task.xp} Ivoryexps</p>
                   <button type="button" disabled={!task.complete || task.claimed || missionBusy !== null} onClick={() => void handleTask(task.key)} className="rounded-lg border border-emerald-300/25 bg-emerald-300/5 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-emerald-300 disabled:opacity-40">{task.claimed ? 'Reclamada' : task.complete ? 'Reclamar' : 'Pendiente'}</button>
                 </div>
               </div>
@@ -385,10 +389,10 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
       )}
       {tab === 'gifts' && (
         <div className="max-w-xl space-y-3 rounded-2xl border border-white/10 bg-black/40 p-4">
-          <p className="text-[8px] font-black uppercase tracking-widest text-neon-pink">Regalar MuziPoints</p>
+          <p className="text-[8px] font-black uppercase tracking-widest text-neon-pink">Regalar Beatz</p>
           <p className="text-[10px] text-white/35">El emisor y el receptor deben ser mayores de 18 años y tener email verificado.</p>
           <input value={giftUser} onChange={(event) => setGiftUser(event.target.value)} placeholder="Usuario destino" className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-[11px] text-white outline-none placeholder:text-white/20" />
-          <input value={giftAmount} onChange={(event) => setGiftAmount(event.target.value)} type="number" min="1" placeholder="MZP" className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-[11px] text-white outline-none placeholder:text-white/20" />
+          <input value={giftAmount} onChange={(event) => setGiftAmount(event.target.value)} type="number" min="1" placeholder="Beatz" className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-[11px] text-white outline-none placeholder:text-white/20" />
           <input value={giftMessage} onChange={(event) => setGiftMessage(event.target.value)} maxLength={200} placeholder="Mensaje opcional" className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-[11px] text-white outline-none placeholder:text-white/20" />
           <button type="button" disabled={missionBusy !== null || !giftUser || Number(giftAmount) < 1} onClick={() => void handleGift()} className="rounded-xl bg-neon-pink px-4 py-2 text-[9px] font-black uppercase tracking-widest text-black disabled:opacity-40">Enviar regalo</button>
         </div>
@@ -396,9 +400,9 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
       {tab === 'creator' && (
         <div className="max-w-xl space-y-3 rounded-2xl border border-neon-purple/25 bg-neon-purple/5 p-4">
           <p className="text-[8px] font-black uppercase tracking-widest text-neon-purple">Programa de creadores</p>
-          <p className="text-[10px] text-white/40">Publica al menos un nivel para generar tu código. Tus compradores reciben sus MZP y tú un 5% de los MZP base.</p>
+          <p className="text-[10px] text-white/40">Publica al menos un nivel para generar tu código. Tus compradores reciben sus Beatz y tú un 5% de los Beatz base.</p>
           {creatorCode ? <p className="font-header text-3xl font-black tracking-widest text-white">{creatorCode}</p> : <button type="button" disabled={missionBusy !== null} onClick={() => void handleCreatorCode()} className="rounded-xl border border-neon-purple/40 bg-neon-purple/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-neon-purple disabled:opacity-40">Generar mi código</button>}
-          {creatorData && <p className="text-[9px] uppercase tracking-widest text-white/35">Donaciones: {creatorData.totals?.donations ?? 0} MZP · Código: {creatorData.totals?.codePoints ?? 0} MZP</p>}
+          {creatorData && <p className="text-[9px] uppercase tracking-widest text-white/35">Donaciones: {creatorData.totals?.donations ?? 0} Beatz · Código: {creatorData.totals?.codePoints ?? 0} Beatz</p>}
         </div>
       )}
     </div>

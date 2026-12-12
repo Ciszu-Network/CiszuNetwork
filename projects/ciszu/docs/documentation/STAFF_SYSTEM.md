@@ -198,7 +198,7 @@ staffcon.ps1 (TUI)  ──>  scripts/staffcon.js (motor)  ──>  staff.json
 vault local y exige nivel ≤2 (CEO, CFO o Gerencia). Permite listar y resolver
 reembolsos/retiros (aprobar, marcar pagado/reembolsado o rechazar) y crear códigos
 promocionales de puntos. Cada acción queda en el log de STAFFCON y dispara la
-notificación del usuario afectado; rechazar un retiro devuelve los MZP. El pago
+notificación del usuario afectado; rechazar un retiro devuelve los Beatz. El pago
 bancario real sigue siendo manual/contable.
 
 ### 5.4 Permisos (matriz)

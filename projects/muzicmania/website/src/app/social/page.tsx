@@ -120,9 +120,9 @@ export default function SocialPage() {
     <MainLayout>
       <div className="mx-auto max-w-3xl px-4 py-16 space-y-6">
         <header>
-          <p className="text-[10px] font-black uppercase tracking-[0.35em] text-neon-cyan">Comunidad</p>
-          <h1 className="mt-2 font-header text-3xl font-black uppercase tracking-widest text-white">Social</h1>
-          <p className="mt-1 text-sm text-muted">Amigos, seguidores y bloqueados en un solo lugar.</p>
+          <p className="text-[10px] font-black uppercase tracking-[0.35em] text-neon-cyan">VibeWave</p>
+          <h1 className="mt-2 font-header text-3xl font-black uppercase tracking-widest text-white">VibeWave</h1>
+          <p className="mt-1 text-sm text-muted">La red completa de MuzicMania: amigos, staff, jugadores y creadores en un solo ecosistema social.</p>
           <div className="mt-4 flex flex-wrap gap-2 text-[10px] font-black uppercase tracking-widest">
             <span className="rounded-full border border-neon-cyan/40 bg-neon-cyan/10 px-3 py-1.5 text-neon-cyan">Amigos</span>
             <span className="rounded-full border border-white/10 px-3 py-1.5 text-white/35">Seguidores</span>

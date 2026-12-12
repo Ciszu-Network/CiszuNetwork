@@ -13,6 +13,7 @@ import Image from 'next/image';
 import { usePageTitle } from '@/lib/usePageTitle';
 import BadgesSection from '@/components/profile/BadgesSection';
 import { nextRankForLevel, rankForLevel } from '@/lib/ranks';
+import { IvoryExpIcon } from '@/components/icons/MuzicBrandIcons';
 
 
 
@@ -324,7 +325,7 @@ export default function DynamicProfilePage() {
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-2 md:justify-start">
 <span className={`rounded-full border px-3 py-1 text-[9px] font-black uppercase tracking-widest ${accountRank.border} ${accountRank.color} bg-black/30`}>{accountRank.name} · LV {profile.level || 1}</span>
-                  <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-white/40">{profile.xp || 0} XP{nextAccountRank ? ` · siguiente ${nextAccountRank.name}` : ' · rango máximo'}</span>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-white/40"><IvoryExpIcon size={12} /> {profile.xp || 0} Ivoryexps{nextAccountRank ? ` · siguiente ${nextAccountRank.name}` : ' · rango máximo'}</span>
                   {!isOwnProfile && currentUser && (
                     <button type="button" onClick={() => void sendFriendRequest()} disabled={friendBusy || Boolean(friendStatus)} className="rounded-full border border-neon-cyan/35 bg-neon-cyan/10 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-neon-cyan disabled:opacity-50">
                       {friendStatus || (friendBusy ? 'Enviando…' : 'Añadir amigo')}

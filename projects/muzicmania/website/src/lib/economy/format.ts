@@ -1,5 +1,5 @@
 export function formatMzP(value: number): string {
-  return `${Math.max(0, Math.trunc(value)).toLocaleString('es-VE')} MZP`;
+  return `${Math.max(0, Math.trunc(value)).toLocaleString('es-VE')} Beatz`;
 }
 
 export function calculateAge(birthDate: string, today = new Date()): number {

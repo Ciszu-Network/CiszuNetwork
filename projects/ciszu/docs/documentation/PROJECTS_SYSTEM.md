@@ -265,7 +265,7 @@ Multi-formato (TXT/MD/DOCX/PDF) en los 5 proyectos + `documentation/` con los si
 
 ### 10 de Noviembre, 2026 — MuzicMania 2.1.1, documentación legal y auditoría de docs
 
-- **MuzicMania legal**: actualizados términos, privacidad, directrices, reglas y licencia con MZP/NOWPayments, compras 18+, reembolsos/retiros manuales, promociones, notificaciones, CISZU ID/OAuth, contenido de usuario, copyright y anticheat.
+- **MuzicMania legal**: actualizados términos, privacidad, directrices, reglas y licencia con Beatz/NOWPayments, compras 18+, reembolsos/retiros manuales, promociones, notificaciones, CISZU ID/OAuth, contenido de usuario, copyright y anticheat.
 - **Reglas nuevas**: subida de niveles/charts, límites técnicos, fotos de perfil y canciones con copyright; transparencia del anticheat en `/information` y `/about`.
 - **Navegación legal**: componente compartido en las cinco páginas legales; metadatos y fechas del portal al 10 nov 2026.
 - **Documentación**: fechas de revisión refrescadas en las cuatro carpetas de docs; TODO intactos.

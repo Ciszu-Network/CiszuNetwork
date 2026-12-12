@@ -14,13 +14,13 @@
 - Documentación: `RELEASE_POLICY_SYSTEM.md`, `TELEMETRY_SYSTEM.md`, `LAUNCHER_SYSTEM.md`, `INSTALLERS_SYSTEM.md`.
 - Bloqueo externo: Vercel pausado; el endpoint de telemetría no está público hasta reactivar el deploy. CodeQL: 0 alertas abiertas.
 
-## Tienda y economía MuziPoints (4 Nov 2026)
+## Tienda y economía Beatz (4 Nov 2026)
 
-- Fase 1 implementada: wallet/ledger, catálogo de cosméticos, compra/equipamiento, paquetes MZP, invoice NOWPayments, webhook firmado, estado de orden y gate 18+.
+- Fase 1 implementada: wallet/ledger, catálogo de cosméticos, compra/equipamiento, paquetes Beatz, invoice NOWPayments, webhook firmado, estado de orden y gate 18+.
 - La edad de compra vive en `muzicmania.purchase_credentials` (privada); no se exponen términos ni fecha de nacimiento en el perfil público.
 - La tienda está integrada en `/play` y las skins premium `prism`, `ember` y `void` requieren compra; las skins clásicas siguen gratis.
 - NOWPayments cripto está activo en producción (`PAYMENTS_CRYPTO_ENABLED=true`); se validó invoice real e idempotencia. Tarjetas y PayPal siguen bloqueados.
-- Fases 2–3 implementadas: login diario, rachas, tareas, XP, recompensas por publicar niveles/likes, regalos de MZP, donaciones a creadores y código de creador (5% de MZP base).
+- Fases 2–3 implementadas: login diario, rachas, tareas, XP, recompensas por publicar niveles/likes, regalos de Beatz, donaciones a creadores y código de creador (5% de Beatz base).
 - Fase 4 pendiente por bloqueo externo: tarjetas/PayPal requieren proveedor MoR aprobado (la edad ya está cumplida: 18 el 11 nov 2026); la UI muestra “próximamente” y los flags están en false.
 - Documentación: `STORE_ECONOMY_PLAN.md` y `STORE_ECONOMY_PHASE1_IMPLEMENTATION_PLAN.md`.
 
@@ -43,7 +43,7 @@
 
 ## 📄 Documentación legal y transparencia (10 Nov 2026)
 
-- Actualizados `terms`, `policy`, `guidelines`, `rules` y `license` con MZP/NOWPayments, reembolsos y retiros manuales, promociones, notificaciones, contenido de usuario, copyright, avatares y anticheat.
+- Actualizados `terms`, `policy`, `guidelines`, `rules` y `license` con Beatz/NOWPayments, reembolsos y retiros manuales, promociones, notificaciones, contenido de usuario, copyright, avatares y anticheat.
 - Añadida navegación legal compartida en todas las páginas legales y sección de transparencia del anticheat en `/information` y `/about`.
 - Reglas nuevas para subida de niveles/charts, fotos de perfil y canciones con copyright; límites técnicos alineados con `/api/levels` y `/api/profile/avatar`.
 - `ANTICHEAT_SYSTEM.md` (ciszu) sigue siendo la fuente técnica: señales ponderadas, umbrales, strikes, sanciones y apelaciones.

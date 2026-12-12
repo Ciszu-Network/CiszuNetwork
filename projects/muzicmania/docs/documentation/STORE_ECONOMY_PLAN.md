@@ -1,9 +1,9 @@
-# STORE_ECONOMY_PLAN — Tienda, MuziPoints y economía de MuzicMania
+# STORE_ECONOMY_PLAN — Tienda, Beatz y economía de MuzicMania
 
 **Versión:** 1.0
 **Actualización:** 2026-11-10
 **Identificador:** STORE_ECONOMY_PLAN
-**Definición:** diseño de la tienda, la moneda virtual cerrada MuziPoints (MZP), el ledger de movimientos, las compras con proveedor, las recompensas, los regalos, las donaciones a creadores y el programa de creadores de MuzicMania.
+**Definición:** diseño de la tienda, la moneda virtual cerrada Beatz (Beatz), el ledger de movimientos, las compras con proveedor, las recompensas, los regalos, las donaciones a creadores y el programa de creadores de MuzicMania.
 
 ---
 
@@ -11,14 +11,14 @@
 
 MuzicMania ya cuenta con cuentas, perfiles, badges, niveles personalizados, publicación de niveles, likes de niveles, multijugador y chat. La tienda aparece hoy bloqueada en el hub de `/play` y no existe una economía real.
 
-Este plan implementa una economía **cerrada**: los MuziPoints solo se compran, se ganan, se gastan, se regalan o se donan dentro de MuzicMania. **No se convierten en dinero real ni se retiran.** El objetivo es monetizar cosméticos y apoyar a creadores sin paywalls ni ventajas competitivas.
+Este plan implementa una economía **cerrada**: los Beatz solo se compran, se ganan, se gastan, se regalan o se donan dentro de MuzicMania. **No se convierten en dinero real ni se retiran.** El objetivo es monetizar cosméticos y apoyar a creadores sin paywalls ni ventajas competitivas.
 
 Decisiones aprobadas con Ciszuko Antony:
 
 1. Los pagos con cripto se activan ahora mediante NOWPayments.
 2. Las tarjetas y PayPal existirán en la tienda, pero permanecerán bloqueadas por feature flag hasta que exista un proveedor aprobado (la edad ya está cumplida).
 3. La verificación 18+ es autodeclarada, con bloqueo del lado del servidor y registro de aceptación de términos.
-4. Los creadores reciben MZP de uso interno, sin retiro ni conversión a dinero.
+4. Los creadores reciben Beatz de uso interno, sin retiro ni conversión a dinero.
 5. El ledger será append-only con claves de idempotencia y saldo materializado.
 
 ## 2. Restricciones y no objetivos
@@ -34,7 +34,7 @@ Decisiones aprobadas con Ciszuko Antony:
 
 ### 2.2 No objetivos de esta fase
 
-- Retiro de MZP a dinero, transferencias bancarias o pagos a creadores.
+- Retiro de Beatz a dinero, transferencias bancarias o pagos a creadores.
 - KYC documental.
 - Compra con tarjeta de crédito o PayPal activa.
 - Reembolsos automáticos.
@@ -46,12 +46,12 @@ Decisiones aprobadas con Ciszuko Antony:
 
 ### 3.1 Identidad de la moneda
 
-- Nombre visible: **MuziPoints**.
-- Símbolo corto: **MZP**.
+- Nombre visible: **Beatz**.
+- Símbolo corto: **Beatz**.
 - Tipo: moneda virtual cerrada, sin valor monetario externo, sin retiro.
-- Unidad mínima: 1 MZP. Todos los montos son enteros.
-- Los MZP no caducan.
-- Los MZP no generan intereses ni rendimientos.
+- Unidad mínima: 1 Beatz. Todos los montos son enteros.
+- Los Beatz no caducan.
+- Los Beatz no generan intereses ni rendimientos.
 
 ### 3.2 Wallet y ledger
 
@@ -96,7 +96,7 @@ Motivos iniciales: `purchase`, `daily_login`, `task_reward`, `level_upload`, `le
 
 ### 3.4 Experiencia (XP)
 
-La XP no es gastable y no se mezcla con MZP.
+La XP no es gastable y no se mezcla con Beatz.
 
 - `xp_ledger`: `user_id`, `amount`, `reason`, `idempotency_key` único, `created_at`.
 - `award_xp` actualiza `muzicmania.profiles.xp` y calcula `level`.
@@ -123,11 +123,11 @@ La tabla tiene RLS, sin grants para `anon`/`authenticated`; solo `service_role` 
 
 ### 4.2 Reglas
 
-1. Comprar MZP, regalar MZP/ítems y activar un código de creador requiere 18+.
+1. Comprar Beatz, regalar Beatz/ítems y activar un código de creador requiere 18+.
 2. La primera compra/regalo registra `adult_confirmed_at`, la versión de términos y bloquea `birth_date` en `purchase_credentials`.
 3. La lógica del endpoint rechaza cambiar `birth_date` después de `birth_date_locked_at`; la tabla es privada y solo la toca `service_role`.
 4. Si falta `birth_date`, la UI pide completarla antes de comprar; no se puede inventar una fecha desde el endpoint de pago.
-5. Ser menor no bloquea jugar, ganar MZP, recibir donaciones ni usar la tienda con MZP ganados, salvo que una norma legal exija otra cosa.
+5. Ser menor no bloquea jugar, ganar Beatz, recibir donaciones ni usar la tienda con Beatz ganados, salvo que una norma legal exija otra cosa.
 6. Las cuentas 18+ deben tener email verificado para comprar o regalar.
 7. Los términos de tienda explican: moneda virtual sin retiro, compras finales, licencia de uso de cosméticos, prohibición de fraude y límites de regalo.
 
@@ -135,8 +135,8 @@ La tabla tiene RLS, sin grants para `anon`/`authenticated`; solo `service_role` 
 
 Configurables en `economy_config`:
 
-- Regalos: máximo 5.000 MZP por día natural UTC.
-- Donaciones: máximo 10.000 MZP por día natural UTC.
+- Regalos: máximo 5.000 Beatz por día natural UTC.
+- Donaciones: máximo 10.000 Beatz por día natural UTC.
 - Cuenta mínima para regalar: 7 días desde el registro.
 - No se permite regalar a uno mismo.
 - No se permite donar a un nivel propio.
@@ -148,7 +148,7 @@ Configurables en `economy_config`:
 
 Los precios son configurables desde base de datos. La primera carga propone:
 
-| Slug | MZP base | Bonus | Precio USD | Etiqueta |
+| Slug | Beatz base | Bonus | Precio USD | Etiqueta |
 |---|---:|---:|---:|---|
 | `starter` | 200 | 0 | 1,99 | Inicio |
 | `popular` | 600 | 30 | 4,99 | Popular |
@@ -161,7 +161,7 @@ Reglas:
 
 - El bonus se suma al saldo del comprador.
 - El precio se muestra en USD; la pasarela muestra la moneda cripto elegida.
-- El código de creador se calcula sobre los MZP base, no sobre el bonus.
+- El código de creador se calcula sobre los Beatz base, no sobre el bonus.
 - Los precios no incluyen impuestos locales cuando el proveedor los gestione; NOWPayments no gestiona impuestos.
 
 ### 5.2 Catálogo de cosméticos
@@ -174,11 +174,11 @@ Categorías iniciales:
 - `title`: títulos de perfil.
 - `bundle`: paquete de varios ítems.
 
-Cada ítem tiene slug, nombre, descripción, rareza, precio en MZP, `asset_key`, disponibilidad y estado. Los ítems existentes que hoy son gratis conservan su acceso; los nuevos se venden.
+Cada ítem tiene slug, nombre, descripción, rareza, precio en Beatz, `asset_key`, disponibilidad y estado. Los ítems existentes que hoy son gratis conservan su acceso; los nuevos se venden.
 
 Rarezas y precios orientativos:
 
-| Rareza | Precio MZP |
+| Rareza | Precio Beatz |
 |---|---:|
 | Común | 200–400 |
 | Raro | 600–900 |
@@ -212,11 +212,11 @@ La UI muestra tarjeta/PayPal como “Próximamente” cuando el flag está apaga
 
 1. El usuario 18+ elige un paquete y un código de creador opcional.
 2. `POST /api/payments/invoice` crea una orden local `pending` y una invoice en NOWPayments.
-3. La orden guarda `provider_order_id`, precio, MZP base y bonus.
+3. La orden guarda `provider_order_id`, precio, Beatz base y bonus.
 4. El usuario es redirigido al checkout de NOWPayments.
 5. NOWPayments llama a `POST /api/webhooks/nowpayments` con el cuerpo crudo firmado.
 6. El servidor valida HMAC-SHA512 en tiempo constante, estado, importe, moneda y orden.
-7. Si todo coincide, `fulfill_points_order` marca la orden como `fulfilled` y acredita MZP una sola vez.
+7. Si todo coincide, `fulfill_points_order` marca la orden como `fulfilled` y acredita Beatz una sola vez.
 8. Si el importe no coincide, la orden queda `failed` o `review`; no se acredita nada.
 9. La UI consulta `GET /api/payments/order/[id]` y muestra el estado.
 
@@ -224,7 +224,7 @@ La UI muestra tarjeta/PayPal como “Próximamente” cuando el flag está apaga
 
 - `pagos.orders` tiene `provider_order_id` único y `idempotency_key` único.
 - `pagos.webhook_events` guarda `provider`, `event_id`, payload y resultado; `unique(provider, event_id)`.
-- Repetir un webhook no duplica MZP.
+- Repetir un webhook no duplica Beatz.
 - Reenviar una invoice no crea una segunda orden para la misma compra.
 - Los logs nunca incluyen claves ni payloads con datos sensibles completos.
 
@@ -243,18 +243,18 @@ Cuando exista proveedor aprobado:
 
 - Tabla `daily_streaks`: `user_id`, `last_claim_date`, `streak`, `longest_streak`.
 - Un claim por día UTC.
-- Día 1: 10 MZP; días 2–6 progresivos; día 7: 60 MZP; cada 30 días: 150 MZP.
+- Día 1: 10 Beatz; días 2–6 progresivos; día 7: 60 Beatz; cada 30 días: 150 Beatz.
 - La XP se suma aparte.
 - El claim es idempotente por `user_id + date`.
 - Si se pierde un día, la racha vuelve a 1.
 
 ### 7.2 Tareas
 
-Tabla `tasks` con cadencia `daily` o `weekly`, métrica, objetivo, MZP y XP. Tabla `task_progress` por usuario y periodo.
+Tabla `tasks` con cadencia `daily` o `weekly`, métrica, objetivo, Beatz y XP. Tabla `task_progress` por usuario y periodo.
 
 Tareas iniciales:
 
-| Tarea | Cadencia | Objetivo | MZP | XP |
+| Tarea | Cadencia | Objetivo | Beatz | XP |
 |---|---|---:|---:|---:|
 | Entrar al juego | diaria | 1 login | 10 | 5 |
 | Jugar una partida | diaria | 1 partida validada | 20 | 10 |
@@ -272,9 +272,9 @@ Reglas:
 
 ### 7.3 Creación y curación de niveles
 
-- Nivel publicado por primera vez: 100 MZP una vez por nivel, solo si pasa la validación mínima.
-- Like recibido en un nivel: 2 MZP al creador, máximo 200 MZP por nivel.
-- Los MZP por creación son deliberadamente bajos frente a la compra.
+- Nivel publicado por primera vez: 100 Beatz una vez por nivel, solo si pasa la validación mínima.
+- Like recibido en un nivel: 2 Beatz al creador, máximo 200 Beatz por nivel.
+- Los Beatz por creación son deliberadamente bajos frente a la compra.
 - No se paga por plays para evitar farming; los plays solo dan XP.
 - Un creador no puede auto-likear su nivel.
 - Niveles archivados o eliminados dejan de generar recompensas nuevas; lo ya acreditado no se revierte salvo fraude comprobado.
@@ -283,7 +283,7 @@ Reglas:
 
 ### 8.1 Regalos
 
-- Regalar MZP o un ítem del inventario.
+- Regalar Beatz o un ítem del inventario.
 - Requiere 18+ en emisor y receptor.
 - Requiere email verificado y cuenta con antigüedad mínima.
 - No se permite auto-regalo.
@@ -294,30 +294,30 @@ Reglas:
 
 ### 8.2 Donaciones a creadores
 
-- Donar MZP a un nivel publicado.
+- Donar Beatz a un nivel publicado.
 - El creador es el dueño del nivel; no se permite donar a uno mismo.
 - El 100% de lo donado llega al creador; no hay comisión en esta fase.
 - La donación deja un mensaje opcional y una entrada en el perfil del nivel.
-- El creador puede usar los MZP en la tienda, regalarlos o donarlos.
+- El creador puede usar los Beatz en la tienda, regalarlos o donarlos.
 - No hay retiro ni conversión a dinero.
 
 ### 8.3 Código de creador
 
 - Cada creador aprobado tiene un código único.
-- Se aplica al comprar un paquete de MZP.
-- El creador recibe un porcentaje configurable de los MZP base comprados.
+- Se aplica al comprar un paquete de Beatz.
+- El creador recibe un porcentaje configurable de los Beatz base comprados.
 - Porcentaje inicial: 5%.
 - El comprador no recibe bonus extra en la primera versión.
 - El uso queda registrado por orden; una orden paga una sola vez.
-- El código no se aplica a compras con MZP ganados ni a donaciones.
-- El programa no convierte MZP en dinero.
+- El código no se aplica a compras con Beatz ganados ni a donaciones.
+- El programa no convierte Beatz en dinero.
 
 ## 9. Experiencia de usuario
 
 ### 9.1 Hub de `/play`
 
 - Desbloquear `TIENDA` cuando el usuario tenga sesión.
-- Añadir chip de saldo MZP en la tienda y en el perfil.
+- Añadir chip de saldo Beatz en la tienda y en el perfil.
 - Mantener `HISTORIA` y `EVENTOS` bloqueados.
 - Añadir acceso a `INVENTARIO` y `MISIONES` dentro de la tienda.
 
@@ -331,10 +331,10 @@ Pestañas:
 4. **Misiones**: login, tareas diarias y semanales.
 5. **Creadores**: código, donaciones recibidas y niveles.
 
-Flujo de compra de MZP:
+Flujo de compra de Beatz:
 
 1. Elegir paquete.
-2. Ver precio, MZP base y bonus.
+2. Ver precio, Beatz base y bonus.
 3. Código de creador opcional.
 4. Aceptar términos si es la primera compra.
 5. Elegir cripto en NOWPayments.
@@ -344,7 +344,7 @@ Flujo de compra de cosmético:
 
 1. Ver precio y saldo.
 2. Confirmar.
-3. Descontar MZP y añadir al inventario.
+3. Descontar Beatz y añadir al inventario.
 4. Equipar o seguir comprando.
 
 ### 9.3 Regalos y donaciones
@@ -421,7 +421,7 @@ Todas las funciones que mueven saldo se ejecutan como `SECURITY INVOKER` desde e
 - `POST /api/economy/tasks`: reclamar tarea completada.
 - `POST /api/shop/purchase`: comprar cosmético.
 - `POST /api/shop/equip`: equipar/desequipar cosmético.
-- `POST /api/economy/gift`: regalar MZP o ítem.
+- `POST /api/economy/gift`: regalar Beatz o ítem.
 - `POST /api/economy/donate`: donar a un nivel.
 - `POST /api/payments/invoice`: crear orden/invoice cripto.
 - `POST /api/webhooks/nowpayments`: webhook firmado.
@@ -459,7 +459,7 @@ Todas las mutaciones requieren autenticación, rate limit y body validado con Zo
 ### 13.2 Pagos
 
 - Firma inválida se rechaza.
-- Webhook repetido no duplica MZP.
+- Webhook repetido no duplica Beatz.
 - Importe menor al de la orden no acredita.
 - Orden ajena no se puede leer.
 - Con `PAYMENTS_CARD_ENABLED=false` no se puede iniciar tarjeta/PayPal.
@@ -502,7 +502,7 @@ Todas las mutaciones requieren autenticación, rate limit y body validado con Zo
 
 ### Fase 3 — Social
 
-- Regalos de MZP e ítems.
+- Regalos de Beatz e ítems.
 - Donaciones a creadores.
 - Código de creador y panel de creador.
 - Límites antifraude y auditoría.
@@ -518,7 +518,7 @@ Todas las mutaciones requieren autenticación, rate limit y body validado con Zo
 
 | Riesgo | Mitigación |
 |---|---|
-| Duplicar MZP por reintentos | Claves de idempotencia + ledger único + webhook único |
+| Duplicar Beatz por reintentos | Claves de idempotencia + ledger único + webhook único |
 | Saldo negativo por concurrencia | `FOR UPDATE` y check `points >= 0` |
 | Webhook falso | HMAC SHA512, monto/moneda/orden y origen |
 | Menor comprando | Gate server-side con `birth_date` y bloqueo de fecha |

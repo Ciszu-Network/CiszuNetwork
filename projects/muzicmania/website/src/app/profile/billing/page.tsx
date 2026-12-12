@@ -6,6 +6,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { supabase } from '@/config/supabase';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useToast } from '@ciszu/ui';
+import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
 
 interface Order {
   id: string;
@@ -155,8 +156,8 @@ export default function BillingPage() {
       if (!response.ok) throw new Error(data.error ?? 'promo_failed');
       setPoints(Number(data.balance ?? points));
       setPromo('');
-      setPromoMessage(`Código aplicado: +${data.credited} MZP.`);
-      toast(`Código aplicado: +${data.credited} MZP`, 'success');
+      setPromoMessage(`Código aplicado: +${data.credited} Beatz.`);
+      toast(`Código aplicado: +${data.credited} Beatz`, 'success');
       await load();
     } catch (error) {
       const message = error instanceof Error ? error.message : 'promo_failed';
@@ -192,7 +193,7 @@ export default function BillingPage() {
     if (busy) return;
     const amount = Number(withdrawAmount);
     if (!Number.isFinite(amount) || amount < 100) {
-      setWithdrawMessage('El mínimo para retirar es 100 MZP.');
+      setWithdrawMessage('El mínimo para retirar es 100 Beatz.');
       return;
     }
     if (withdrawDestination.trim().length < 4) {
@@ -219,7 +220,7 @@ export default function BillingPage() {
       await load();
     } catch (error) {
       const message = error instanceof Error ? error.message : 'withdrawal_failed';
-      setWithdrawMessage(message === 'insufficient_points' ? 'No tienes suficientes MZP.' : message);
+      setWithdrawMessage(message === 'insufficient_points' ? 'No tienes suficientes Beatz.' : message);
     } finally {
       setBusy('');
     }
@@ -245,7 +246,7 @@ export default function BillingPage() {
         <section className="grid gap-4 md:grid-cols-3">
           <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
             <p className="text-[8px] font-black uppercase tracking-widest text-white/35">Saldo actual</p>
-            <p className="mt-2 font-header text-3xl font-black text-white">{points.toLocaleString()} <span className="text-neon-cyan">MZP</span></p>
+            <p className="mt-2 flex items-center gap-2 font-header text-3xl font-black text-white"><BeatzIcon size={24} /> {points.toLocaleString()} <span className="text-neon-cyan">Beatz</span></p>
           </div>
           <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
             <p className="text-[8px] font-black uppercase tracking-widest text-white/35">Compras realizadas</p>
@@ -282,7 +283,7 @@ export default function BillingPage() {
                 return (
                   <article key={order.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/30 p-4">
                     <div>
-                      <p className="text-[10px] font-black uppercase tracking-widest text-white">{order.points_total.toLocaleString()} MZP · {money(order.amount_cents, order.currency)}</p>
+                      <p className="text-[10px] font-black uppercase tracking-widest text-white">{order.points_total.toLocaleString()} Beatz · {money(order.amount_cents, order.currency)}</p>
                       <p className="mt-1 text-[9px] text-white/35">{dateLabel(order.created_at)} · {order.id.slice(0, 8)} · {STATUS_LABEL[order.status] ?? order.status}</p>
                       {refund && <p className="mt-1 text-[9px] text-amber-300">Reembolso: {STATUS_LABEL[refund.status] ?? refund.status}</p>}
                     </div>
@@ -298,9 +299,9 @@ export default function BillingPage() {
 
         <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
           <h2 className="font-header text-xl font-black uppercase tracking-tight text-white">Solicitar retiro</h2>
-          <p className="mt-1 text-[10px] text-white/40">Mínimo 100 MZP. Se descuentan al enviar la solicitud y el pago queda sujeto a revisión manual y disponibilidad de payout.</p>
+          <p className="mt-1 text-[10px] text-white/40">Mínimo 100 Beatz. Se descuentan al enviar la solicitud y el pago queda sujeto a revisión manual y disponibilidad de payout.</p>
           <div className="mt-4 grid gap-2 md:grid-cols-4">
-            <input value={withdrawAmount} onChange={(event) => setWithdrawAmount(event.target.value)} type="number" min="100" placeholder="MZP" className="rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-xs text-white outline-none" />
+            <input value={withdrawAmount} onChange={(event) => setWithdrawAmount(event.target.value)} type="number" min="100" placeholder="Beatz" className="rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-xs text-white outline-none" />
             <select value={withdrawMethod} onChange={(event) => setWithdrawMethod(event.target.value as 'bank' | 'paypal')} className="rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-xs text-white outline-none">
               <option value="paypal">PayPal</option>
               <option value="bank">Cuenta bancaria</option>
@@ -315,7 +316,7 @@ export default function BillingPage() {
             <div className="mt-4 space-y-2">
               {withdrawals.map((item) => (
                 <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/5 bg-black/25 p-3 text-[9px]">
-                  <span className="font-black uppercase tracking-widest text-white/70">{item.points_amount.toLocaleString()} MZP · {item.method}</span>
+                  <span className="font-black uppercase tracking-widest text-white/70">{item.points_amount.toLocaleString()} Beatz · {item.method}</span>
                   <span className="text-white/35">{dateLabel(item.created_at)} · {STATUS_LABEL[item.status] ?? item.status}</span>
                 </div>
               ))}
@@ -328,7 +329,7 @@ export default function BillingPage() {
           {ledger.length === 0 ? <p className="text-[10px] text-white/30">Sin movimientos.</p> : ledger.map((row) => (
             <div key={row.id} className="flex items-center justify-between gap-3 rounded-xl border border-white/5 px-3 py-2 text-[10px]">
               <span className="uppercase tracking-widest text-white/45">{row.reason}</span>
-              <span className={row.delta >= 0 ? 'font-black text-emerald-300' : 'font-black text-red-300'}>{row.delta >= 0 ? '+' : ''}{row.delta} MZP</span>
+              <span className={row.delta >= 0 ? 'font-black text-emerald-300' : 'font-black text-red-300'}>{row.delta >= 0 ? '+' : ''}{row.delta} Beatz</span>
               <span className="ml-auto text-white/25">{dateLabel(row.created_at)}</span>
             </div>
           ))}

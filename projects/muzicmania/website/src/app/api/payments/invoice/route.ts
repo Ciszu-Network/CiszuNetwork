@@ -120,7 +120,7 @@ export async function POST(req: NextRequest) {
   try {
     const invoice = await provider.createInvoice({
       id: orderId,
-      product: `MuzicMania ${pkg.slug} - ${pkg.points_base + pkg.bonus_points} MZP`,
+      product: `MuzicMania ${pkg.slug} - ${pkg.points_base + pkg.bonus_points} Beatz`,
       amountUsd: pkg.price_cents / 100,
       currency: pkg.currency,
       metadata: { ipnCallbackUrl: `${publicUrl}/api/webhooks/nowpayments` },

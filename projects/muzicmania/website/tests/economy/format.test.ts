@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { calculateAge, formatMzP, isAdultBirthDate, packageTotal } from '../../src/lib/economy/format';
 
 describe('economy format', () => {
-  it('formats MuziPoints with Spanish separators', () => {
-    expect(formatMzP(16000)).toBe('16.000 MZP');
+  it('formats Beatz with Spanish separators', () => {
+    expect(formatMzP(16000)).toBe('16.000 Beatz');
   });
 
   it('calculates age across birthdays', () => {

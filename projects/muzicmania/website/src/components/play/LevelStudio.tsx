@@ -441,7 +441,7 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
       toast('Inicia sesión para apoyar al creador.', 'error');
       return;
     }
-    const value = window.prompt('¿Cuántos MZP quieres donar?', '50');
+    const value = window.prompt('¿Cuántos Beatz quieres donar?', '50');
     if (!value) return;
     const amount = Number(value);
     if (!Number.isInteger(amount) || amount < 1) {
@@ -450,10 +450,10 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
     }
     try {
       await donateToCreator(level.id, amount);
-      toast(`Donaste ${amount} MZP al creador.`, 'success');
+      toast(`Donaste ${amount} Beatz al creador.`, 'success');
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'donation_failed';
-      toast(message === 'self_donation' ? 'No puedes donar a tu propio nivel.' : message === 'insufficient_points' ? 'No tienes MZP suficientes.' : 'No se pudo completar la donación.', 'error');
+      toast(message === 'self_donation' ? 'No puedes donar a tu propio nivel.' : message === 'insufficient_points' ? 'No tienes Beatz suficientes.' : 'No se pudo completar la donación.', 'error');
     }
   };
 
@@ -586,14 +586,14 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
                   ))}
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[8px] font-black uppercase tracking-widest text-white/35">{notes.length} notas</span>
+                  <span className="text-[8px] font-black uppercase tracking-widest text-white/35">{notes.length} Arrows Scale</span>
                   <button type="button" onClick={() => setNotes([])} className="rounded-lg border border-red-400/20 bg-red-400/5 px-2 py-1 text-[8px] font-black uppercase tracking-widest text-red-300/70 hover:bg-red-400/10">Limpiar</button>
                 </div>
               </div>
               <div className="mb-2 rounded-xl border border-white/5 bg-black/35 p-2">
                 <div className="mb-1 flex items-center justify-between text-[7px] font-black uppercase tracking-widest text-white/30">
                   <span>Línea de eventos</span>
-                  <span>{notes.length} notas · {duration}s</span>
+                  <span>{notes.length} Arrows Scale · {duration}s</span>
                 </div>
                 <div className="relative h-8 overflow-hidden rounded-lg border border-white/5 bg-white/[0.025]">
                   {Array.from({ length: Math.max(1, Math.ceil(duration / 10)) }, (_, index) => (
@@ -618,7 +618,7 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
               </div>
               <div className="max-h-[48vh] overflow-y-auto rounded-xl border border-white/5 bg-black/30">
                 <div className="sticky top-0 z-10 grid grid-cols-[3.6rem_repeat(4,minmax(0,1fr))] border-b border-white/10 bg-[#08080d]/95 text-center text-[7px] font-black uppercase tracking-widest text-white/35">
-                  <span className="py-1.5">Tiempo</span>
+                  <span className="py-1.5">Tempo</span>
                   <span className="py-1.5 text-neon-cyan">←</span>
                   <span className="py-1.5 text-[#68cfff]">↓</span>
                   <span className="py-1.5 text-neon-purple">↑</span>
@@ -675,7 +675,7 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
                     ['DIFICULTAD', levelDifficulty],
                     ['BPM', `${bpm}`],
                     ['OFFSET', `${chartOffset}s`],
-                    ['NOTAS', `${notes.length}`],
+                    ['ARROWS SCALE', `${notes.length}`],
                     ['DURACIÓN', `${Math.floor(duration / 60)}:${String(duration % 60).padStart(2, '0')}`],
                     ['ESTADO', editingId ? 'Guardado' : 'Nuevo'],
                   ].map(([label, value]) => (
@@ -695,7 +695,7 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
                     <p className="text-[8px] font-black uppercase tracking-[0.25em] text-neon-cyan">Línea de eventos</p>
                     <h3 className="font-header text-2xl font-black uppercase tracking-tighter text-white">Eventos del chart</h3>
                   </div>
-                  <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[8px] font-black uppercase tracking-widest text-white/45">{notes.length} notas</span>
+                  <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[8px] font-black uppercase tracking-widest text-white/45">{notes.length} Arrows Scale</span>
                 </div>
                 <div className="relative mb-4 h-14 overflow-hidden rounded-xl border border-white/10 bg-white/[0.025]">
                   {Array.from({ length: Math.max(1, Math.ceil(duration / 10)) }, (_, index) => (
@@ -759,13 +759,13 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="font-header text-3xl font-black uppercase italic tracking-tighter text-white sm:text-4xl">NIVELES</h2>
-          <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.18em] text-white/35">Crea, publica y descubre charts de la comunidad.</p>
+          <h2 className="font-header text-3xl font-black uppercase italic tracking-tighter text-white sm:text-4xl">RHYTHMOR</h2>
+          <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.18em] text-white/35">Crea, publica y descubre Melodevyls de la comunidad.</p>
         </div>
         <div className="flex rounded-xl border border-white/10 bg-black/35 p-1">
           {(['mine', 'explore', ...(canOfficial ? ['official'] : []), ...(canAdmin ? ['admin'] : [])] as Tab[]).map((item) => (
             <button key={item} type="button" onClick={() => setTab(item)} className={`rounded-lg px-3 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${tab === item ? 'bg-white/10 text-white' : 'text-white/35 hover:text-white'}`}>
-              {item === 'mine' ? 'MIS CREACIONES' : item === 'explore' ? 'EXPLORAR ONLINE' : item === 'official' ? 'OFICIALES' : 'ADMIN'}
+              {item === 'mine' ? 'MIS MELODEVYLS' : item === 'explore' ? 'EXPLORAR MELODEVYLS' : item === 'official' ? 'MELODEVYLS OFICIALES' : 'ADMIN'}
             </button>
           ))}
         </div>
@@ -869,7 +869,7 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
                           </button>
                           {level.user_id !== userId && (
                             <button type="button" disabled={saving} onClick={() => void donateLevel(level)} className="rounded-lg border border-yellow-400/25 bg-yellow-400/5 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-yellow-300 disabled:opacity-40">
-                              Donar MZP
+                              Donar Beatz
                             </button>
                           )}
                         </>

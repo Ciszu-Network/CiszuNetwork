@@ -7,6 +7,7 @@ import { supabase } from '@/config/supabase';
 import { useAppStore } from '@/store';
 import { useT } from '@/hooks/useT';
 import SettingsHeader from '@/components/layout/SettingsHeader';
+import { IvoryExpIcon } from '@/components/icons/MuzicBrandIcons';
 
 interface Sanction {
   id?: string;
@@ -87,7 +88,7 @@ export default function AccountStatusPage() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="text-[10px] font-black uppercase tracking-widest text-muted">{t.pages.profileSettings.karmaLabel}</p>
-                  <p className="mt-1 font-header text-2xl font-black text-ink">{t.pages.profileSettings.levelWord} {level} · {xp} XP</p>
+                  <p className="mt-1 flex items-center justify-center gap-1.5 font-header text-2xl font-black text-ink"><IvoryExpIcon size={18} /> {t.pages.profileSettings.levelWord} {level} · {xp} Ivoryexps</p>
                 </div>
                 <span className={`rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-widest ${
                   status === 'active' ? 'border-emerald-400/40 bg-emerald-400/10 text-emerald-300' : 'border-amber-400/40 bg-amber-400/10 text-amber-300'

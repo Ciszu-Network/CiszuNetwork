@@ -68,7 +68,7 @@
     </div>
     <button id="titlebar-hub" class="titlebar-btn" type="button" title="Volver al hub" aria-label="Volver al hub"><svg class="icon"><use href="#i-home"></use></svg><span>HUB</span></button>
     <button id="titlebar-update" class="titlebar-btn hidden" type="button" title="Actualización disponible" aria-label="Actualización disponible"><svg class="icon"><use href="#i-download"></use></svg><span class="notif-dot"></span></button>
-    <button id="titlebar-notifications" class="titlebar-btn notif-trigger" type="button" title="Notificaciones" aria-label="Notificaciones"><svg class="icon"><use href="#i-bell"></use></svg><span id="notif-badge" class="notif-badge hidden">0</span></button>
+    <button id="titlebar-notifications" class="titlebar-btn notif-trigger" type="button" title="Timbre" aria-label="Timbre"><svg class="icon"><use href="#i-bell"></use></svg><span id="notif-badge" class="notif-badge hidden">0</span></button>
     <button id="titlebar-settings" class="titlebar-btn" type="button" title="Configuración" aria-label="Configuración"><svg class="icon"><use href="#i-settings"></use></svg></button>
     <button id="titlebar-minimize" class="titlebar-btn" type="button" title="Minimizar" aria-label="Minimizar"><svg class="icon"><use href="#i-window-min"></use></svg></button>
     <button id="titlebar-maximize" class="titlebar-btn" type="button" title="Maximizar" aria-label="Maximizar"><svg class="icon"><use href="#i-window-max"></use></svg></button>
@@ -77,7 +77,7 @@
 </header>
 <div id="notifications-menu" class="notifications-menu hidden">
   <div class="notif-head">
-    <strong id="notif-title">Notificaciones</strong>
+    <strong id="notif-title">Timbre</strong>
     <span id="notif-count">0</span>
     <button id="notif-close" type="button" aria-label="Cerrar">×</button>
   </div>
@@ -417,10 +417,10 @@
         <div class="language-picker-menu" id="launcher-language-menu" role="listbox"></div>
       </div>
     </div>
-    <div class="settings-line"><span><svg class="icon"><use href="#i-monitor"></use></svg> <span data-i18n="themeLabel">Tema</span></span><select id="modal-theme" class="settings-select"><option value="light" data-i18n="themeLight">Claro</option><option value="dark" data-i18n="themeDark">Oscuro</option></select></div>
+    <div class="settings-line"><span><svg class="icon"><use href="#i-monitor"></use></svg> <span data-i18n="themeLabel">Tema</span></span><select id="modal-theme" class="settings-select"><option value="light" data-i18n="themeLight">Hymn Chant (light)</option><option value="dark" data-i18n="themeDark">Chanson Dirge (dark)</option></select></div>
     <div class="settings-line" id="startup-line"><span><svg class="icon"><use href="#i-monitor"></use></svg> <span data-i18n="startWithWindows">Iniciar con el sistema</span></span><label class="switch"><input id="modal-startup" type="checkbox"><span></span></label></div>
     <div class="settings-section notif-settings">
-      <div class="settings-label"><svg class="icon"><use href="#i-bell"></use></svg> <span>Notificaciones</span></div>
+      <div class="settings-label"><svg class="icon"><use href="#i-bell"></use></svg> <span>Timbre</span></div>
       <div class="settings-line"><span>No molestar</span><label class="switch"><input id="modal-notif-dnd" type="checkbox"><span></span></label></div>
       <div class="settings-line"><span>Sonidos de notificación</span><label class="switch"><input id="modal-notif-sound" type="checkbox" checked><span></span></label></div>
       <div class="settings-line"><span>Avisos por correo</span><label class="switch"><input id="modal-notif-email" type="checkbox"><span></span></label></div>

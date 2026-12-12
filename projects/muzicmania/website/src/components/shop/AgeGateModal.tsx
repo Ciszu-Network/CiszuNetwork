@@ -12,7 +12,7 @@ export function AgeGateModal({ open, onClose, onDeclared }: { open: boolean; onC
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-4">
       <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#08080c] p-5">
         <h3 className="font-header text-xl font-black uppercase text-white">Verificación 18+</h3>
-        <p className="mt-2 text-[11px] leading-relaxed text-white/50">Declara tu fecha de nacimiento para comprar MZP. Quedará bloqueada al confirmar.</p>
+        <p className="mt-2 text-[11px] leading-relaxed text-white/50">Declara tu fecha de nacimiento para comprar Beatz. Quedará bloqueada al confirmar.</p>
         <input type="date" value={birthDate} onChange={(event) => setBirthDate(event.target.value)} className="mt-4 w-full rounded-xl border border-white/10 bg-black/60 px-3 py-2 text-sm text-white" />
         {error && <p className="mt-2 text-[10px] text-red-300">{error}</p>}
         <div className="mt-4 flex justify-end gap-2">

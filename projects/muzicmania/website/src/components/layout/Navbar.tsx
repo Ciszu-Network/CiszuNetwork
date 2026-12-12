@@ -13,6 +13,7 @@ import {  PreferencesModal, SanctionNotice } from '@ciszu/ui';
 import {  usePathname, useRouter } from 'next/navigation';
 import {  useSearchParams } from 'next/navigation';
 import {  useAppStore } from '@/store';
+import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
 import {  supabase } from '@/config/supabase';
 
 // ── All icons and configs migrated to src/config/navigation.tsx ───────────────────
@@ -45,16 +46,25 @@ function PointsChip({ userId }: { userId?: string }) {
   }, [userId]);
   if (!userId) return null;
   return (
-    <Link
-      href="/settings/account#billing"
-      prefetch={false}
-      className="hidden sm:inline-flex items-center gap-2 rounded-full border border-yellow-300/30 bg-yellow-300/10 px-3 py-2 text-[10px] font-black uppercase tracking-widest text-yellow-200 transition-all hover:border-yellow-300/60"
-    >
-      <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor">
-        <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-1.2a3.4 3.4 0 0 1-2.6-2.3l1.9-.6c.3.8.9 1.2 1.7 1.2.7 0 1.1-.3 1.1-.8 0-.6-.4-.8-1.6-1.1-1.7-.4-2.9-1-2.9-2.7 0-1.4 1-2.3 2.4-2.6V6h2v1.6c1.1.2 1.9.9 2.2 2l-1.9.6c-.2-.6-.7-1-1.4-1-.6 0-1 .3-1 .7 0 .5.4.7 1.7 1 1.8.4 2.8 1.1 2.8 2.8 0 1.5-1 2.4-2.4 2.7V17Z" />
-      </svg>
-      {points === null ? '—' : points.toLocaleString()} MZP
-    </Link>
+    <div className="hidden sm:inline-flex items-center gap-1 rounded-full border border-yellow-300/30 bg-yellow-300/10 px-2 py-1 text-[10px] font-black uppercase tracking-widest text-yellow-200">
+      <Link
+        href="/settings/account#billing"
+        prefetch={false}
+        className="inline-flex items-center gap-1.5 rounded-full px-1.5 py-1 transition-all hover:text-yellow-100"
+      >
+        <BeatzIcon size={14} />
+        {points === null ? '—' : points.toLocaleString()} Beatz
+      </Link>
+      <Link
+        href="/shop"
+        prefetch={false}
+        aria-label="Comprar Beatz en Twangies"
+        title="Comprar Beatz en Twangies"
+        className="grid h-5 w-5 place-items-center rounded-full border border-yellow-300/40 bg-yellow-300/15 text-[11px] leading-none text-yellow-100 transition hover:bg-yellow-300/30"
+      >
+        +
+      </Link>
+    </div>
   );
 }
 import {  LANGUAGE_OPTIONS, isLangAvailable } from '@ciszu/ui';
@@ -519,9 +529,12 @@ export const NavbarContent = () => {
                           <Link href={user.username ? `/profile/@${user.username}` : '/profile'} prefetch={false} className="flex items-center gap-3 px-4 py-2 text-white/70 hover:text-neon-cyan hover:bg-white/5 rounded-lg transition-all font-header font-bold text-xs">
                             {I.user} {dict.menu.myProfile}
                           </Link>
+                          <Link href="/shop" prefetch={false} className="flex items-center gap-3 px-4 py-2 text-white/70 hover:text-fuchsia-300 hover:bg-white/5 rounded-lg transition-all font-header font-bold text-xs">
+                            <BeatzIcon size={16} /> Twangies
+                          </Link>
                           <Link href="/social" prefetch={false} className="flex items-center gap-3 px-4 py-2 text-white/70 hover:text-neon-cyan hover:bg-white/5 rounded-lg transition-all font-header font-bold text-xs">
                             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.4 2.5 3.6 5.5 3.6 9S14.4 18.5 12 21c-2.4-2.5-3.6-5.5-3.6-9S9.6 5.5 12 3Z" /></svg>
-                            Social
+                            VibeWave
                           </Link>
                           <Link href="/settings" prefetch={false} className="flex items-center gap-3 px-4 py-2 text-white/70 hover:text-neon-purple hover:bg-white/5 rounded-lg transition-all font-header font-bold text-xs">
                             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4v-.2a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H2v-4h.2a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L3.4 7 6.2 4.2l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.6V3h4v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4h-.2a1.7 1.7 0 0 0-1.6 1Z" /></svg>

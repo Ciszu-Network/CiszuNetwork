@@ -6,7 +6,7 @@ Este documento registra los hitos importantes, correcciones y evoluciones del pr
 
 ### Documentación legal, anticheat y reglas de contenido
 
-- **Legal**: reescritos los términos, la política de privacidad, las directrices, las reglas y la licencia de MuzicMania para reflejar MZP/NOWPayments, compras 18+, reembolsos y retiros con revisión manual, promociones, notificaciones, CISZU ID/OAuth, datos del anticheat y retención.
+- **Legal**: reescritos los términos, la política de privacidad, las directrices, las reglas y la licencia de MuzicMania para reflejar Beatz/NOWPayments, compras 18+, reembolsos y retiros con revisión manual, promociones, notificaciones, CISZU ID/OAuth, datos del anticheat y retención.
 - **Contenido de usuario**: nuevas reglas para subida de niveles/charts, límites técnicos, fotos de perfil (JPEG/PNG/WebP ≤5 MB), canciones con copyright y reclamaciones de titularidad.
 - **Anticheat**: sección de transparencia en `/information` y `/about`; se aclaró que el análisis es servidor-side, no instala drivers de kernel ni escanea archivos/procesos, y que las sanciones automáticas se apelan con revisión humana.
 - **Navegación legal**: componente compartido en `/terms`, `/policy`, `/guidelines`, `/rules` y `/license`; fechas y metadatos del portal actualizados al 10 nov 2026.

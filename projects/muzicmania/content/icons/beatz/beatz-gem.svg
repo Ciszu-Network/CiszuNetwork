@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Beatz">
+  <defs>
+    <linearGradient id="beatz-body" x1="120" y1="120" x2="400" y2="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f0abfc"/>
+      <stop offset=".42" stop-color="#a855f7"/>
+      <stop offset="1" stop-color="#5b21b6"/>
+    </linearGradient>
+    <linearGradient id="beatz-edge" x1="150" y1="180" x2="380" y2="380" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f5d0fe"/>
+      <stop offset="1" stop-color="#c026d3"/>
+    </linearGradient>
+    <linearGradient id="beatz-stem" x1="280" y1="90" x2="330" y2="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e879f9"/>
+      <stop offset="1" stop-color="#7e22ce"/>
+    </linearGradient>
+    <radialGradient id="beatz-glow" cx="50%" cy="55%" r="50%">
+      <stop offset="0" stop-color="#d946ef" stop-opacity=".45"/>
+      <stop offset=".7" stop-color="#a855f7" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#a855f7" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <circle cx="256" cy="280" r="230" fill="url(#beatz-glow)"/>
+
+  <!-- Nota: cabeza de gema facetada -->
+  <g transform="rotate(-14 210 350)">
+    <polygon points="210,270 292,326 262,428 158,428 128,326" fill="url(#beatz-body)" stroke="url(#beatz-edge)" stroke-width="7" stroke-linejoin="round"/>
+    <polygon points="210,270 250,330 210,380 170,330" fill="#f5d0fe" opacity=".38"/>
+    <polygon points="250,330 292,326 262,428 210,380" fill="#6b21a8" opacity=".45"/>
+    <polygon points="170,330 210,380 158,428 128,326" fill="#c084fc" opacity=".35"/>
+    <polygon points="210,380 262,428 158,428" fill="#f0abfc" opacity=".22"/>
+    <path d="M158 292 L196 300" stroke="#fdf4ff" stroke-width="6" stroke-linecap="round" opacity=".75"/>
+  </g>
+
+  <!-- Nota: tallo y bandera -->
+  <path d="M282 92 L334 76 L334 344 L282 360 Z" fill="url(#beatz-stem)" stroke="#e9d5ff" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M334 78 C410 96 448 170 408 254 C432 178 390 132 334 126 Z" fill="url(#beatz-body)" stroke="#f5d0fe" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M334 78 L334 126 C382 132 416 164 408 254 C430 174 398 100 334 78 Z" fill="#c026d3" opacity=".35"/>
+
+  <!-- Brillos rosas -->
+  <path d="M394 66 L404 96 L434 106 L404 116 L394 146 L384 116 L354 106 L384 96 Z" fill="#ff8ad8"/>
+  <path d="M104 188 L110 206 L128 212 L110 218 L104 236 L98 218 L80 212 L98 206 Z" fill="#f9a8d4" opacity=".9"/>
+  <path d="M420 360 L425 374 L439 379 L425 384 L420 398 L415 384 L401 379 L415 374 Z" fill="#fbcfe8" opacity=".8"/>
+  <circle cx="136" cy="300" r="5" fill="#fdf4ff" opacity=".9"/>
+  <circle cx="372" cy="300" r="4" fill="#f9a8d4"/>
+  <circle cx="310" cy="188" r="3.5" fill="#fdf4ff" opacity=".8"/>
+</svg>

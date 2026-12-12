@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Implementar el núcleo de MuziPoints, la tienda de cosméticos, la edad 18+ y la compra cripto con NOWPayments en MuzicMania.
+**Goal:** Implementar el núcleo de Beatz, la tienda de cosméticos, la edad 18+ y la compra cripto con NOWPayments en MuzicMania.
 
 **Architecture:** Migraciones SQL para wallet/ledger/catálogo/órdenes, RPCs atómicas idempotentes ejecutadas solo por `service_role`, APIs Next.js autenticadas y una UI de tienda integrada al hub de `/play`. El cliente nunca escribe saldo; el webhook firmado es la única fuente de verdad de un pago.
 
@@ -14,9 +14,9 @@
 
 ## Global Constraints
 
-- MuziPoints (MZP) es una moneda virtual cerrada; no se retira ni se convierte en dinero.
+- Beatz (Beatz) es una moneda virtual cerrada; no se retira ni se convierte en dinero.
 - Todos los montos son enteros y ninguna wallet puede quedar negativa.
-- Comprar MZP, comprar cosméticos con dinero, regalar y usar código de creador requiere 18+ autodeclarado y servidor autoritativo; los cosméticos con MZP ganados quedan disponibles para la cuenta.
+- Comprar Beatz, comprar cosméticos con dinero, regalar y usar código de creador requiere 18+ autodeclarado y servidor autoritativo; los cosméticos con Beatz ganados quedan disponibles para la cuenta.
 - Tarjetas y PayPal no se activan en esta fase; solo NOWPayments cripto.
 - Los endpoints mutantes usan autenticación, rate limit y Zod.
 - Toda tabla nueva tiene RLS y escritura solo por `service_role` salvo lectura pública de catálogo.
@@ -24,7 +24,7 @@
 - No se commitean secretos ni `.env*`; los pagos usan variables de entorno.
 - No se edita `TODO.md`.
 - Paquetes iniciales: 200/$1,99; 600+30/$4,99; 1.300+100/$9,99; 2.800+300/$19,99; 7.500+1.000/$49,99; 16.000+2.500/$99,99.
-- Skins premium iniciales: `prism` 600 MZP, `ember` 900 MZP, `void` 1.800 MZP.
+- Skins premium iniciales: `prism` 600 Beatz, `ember` 900 Beatz, `void` 1.800 Beatz.
 - Verificación: `pnpm --filter muzicmania-website exec tsc --noEmit`, `pnpm --filter muzicmania-website build` y pruebas de API con dos cuentas.
 
 ---
@@ -48,8 +48,8 @@ import { describe, expect, it } from 'vitest';
 import { calculateAge, formatMzP, isAdultBirthDate, packageTotal } from '../../src/lib/economy/format';
 
 describe('economy format', () => {
-  it('formats MuziPoints with Spanish separators', () => {
-    expect(formatMzP(16000)).toBe('16.000 MZP');
+  it('formats Beatz with Spanish separators', () => {
+    expect(formatMzP(16000)).toBe('16.000 Beatz');
   });
 
   it('calculates age across birthdays', () => {
@@ -90,7 +90,7 @@ Run: `pnpm install --lockfile-only`
 
 ```ts
 export function formatMzP(value: number): string {
-  return `${Math.max(0, Math.trunc(value)).toLocaleString('es-VE')} MZP`;
+  return `${Math.max(0, Math.trunc(value)).toLocaleString('es-VE')} Beatz`;
 }
 
 export function calculateAge(birthDate: string, today = new Date()): number {
@@ -1056,7 +1056,7 @@ export async function POST(req: NextRequest) {
   try {
     const invoice = await provider.createInvoice({
       id: orderId,
-      product: `MuzicMania ${pkg.slug} - ${pkg.points_base + pkg.bonus_points} MZP`,
+      product: `MuzicMania ${pkg.slug} - ${pkg.points_base + pkg.bonus_points} Beatz`,
       amountUsd: pkg.price_cents / 100,
       currency: pkg.currency,
       metadata: { ipnCallbackUrl: `${publicUrl}/api/webhooks/nowpayments` },
@@ -1550,7 +1550,7 @@ export function AgeGateModal({ open, onClose, onDeclared }: { open: boolean; onC
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-4">
       <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#08080c] p-5">
         <h3 className="font-header text-xl font-black uppercase text-white">Verificación 18+</h3>
-        <p className="mt-2 text-[11px] leading-relaxed text-white/50">Declara tu fecha de nacimiento para comprar MZP. Quedará bloqueada al confirmar.</p>
+        <p className="mt-2 text-[11px] leading-relaxed text-white/50">Declara tu fecha de nacimiento para comprar Beatz. Quedará bloqueada al confirmar.</p>
         <input type="date" value={birthDate} onChange={(event) => setBirthDate(event.target.value)} className="mt-4 w-full rounded-xl border border-white/10 bg-black/60 px-3 py-2 text-sm text-white" />
         {error && <p className="mt-2 text-[10px] text-red-300">{error}</p>}
         <div className="mt-4 flex justify-end gap-2">
@@ -1667,7 +1667,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
         {(['packages', 'cosmetics', 'inventory'] as Tab[]).map((value) => <button key={value} type="button" onClick={() => setTab(value)} className={`rounded-lg px-3 py-2 text-[8px] font-black uppercase tracking-widest ${tab === value ? 'bg-yellow-400/15 text-yellow-300' : 'text-white/35'}`}>{value === 'packages' ? 'Paquetes' : value === 'cosmetics' ? 'Cosméticos' : 'Inventario'}</button>)}
       </div>
       {error && <p className="mb-2 text-[10px] text-red-300">{error}</p>}
-      {tab === 'packages' && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{packages.map((pkg) => <button key={pkg.id} type="button" disabled={!flags.crypto || busy === pkg.id} onClick={() => void buyPackage(pkg)} className="rounded-2xl border border-white/10 bg-black/40 p-4 text-left disabled:opacity-50"><p className="text-[8px] font-black uppercase tracking-widest text-yellow-300">{pkg.badge ?? 'MZP'}</p><p className="mt-1 font-header text-xl font-black text-white">{formatMzP(pkg.points_base + pkg.bonus_points)}</p><p className="text-[10px] text-white/40">${(pkg.price_cents / 100).toFixed(2)} USD</p>{!flags.crypto && <p className="mt-2 text-[8px] uppercase tracking-widest text-white/30">Cripto desactivado</p>}</button>)}</div>}
+      {tab === 'packages' && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{packages.map((pkg) => <button key={pkg.id} type="button" disabled={!flags.crypto || busy === pkg.id} onClick={() => void buyPackage(pkg)} className="rounded-2xl border border-white/10 bg-black/40 p-4 text-left disabled:opacity-50"><p className="text-[8px] font-black uppercase tracking-widest text-yellow-300">{pkg.badge ?? 'Beatz'}</p><p className="mt-1 font-header text-xl font-black text-white">{formatMzP(pkg.points_base + pkg.bonus_points)}</p><p className="text-[10px] text-white/40">${(pkg.price_cents / 100).toFixed(2)} USD</p>{!flags.crypto && <p className="mt-2 text-[8px] uppercase tracking-widest text-white/30">Cripto desactivado</p>}</button>)}</div>}
       {tab === 'packages' && <div className="mt-3 flex flex-wrap gap-2 text-[8px] font-black uppercase tracking-widest"><span className="rounded-full border border-emerald-300/30 bg-emerald-300/10 px-3 py-1 text-emerald-300">Cripto disponible</span><span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-white/30">Tarjeta próximamente</span><span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-white/30">PayPal próximamente</span></div>}
       {tab === 'cosmetics' && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{items.map((item) => <div key={item.id} className="rounded-2xl border border-white/10 bg-black/40 p-4"><p className="font-header text-lg font-black text-white">{item.name}</p><p className="mt-1 text-[10px] text-white/40">{item.description}</p><p className="mt-2 text-[10px] font-black text-yellow-300">{formatMzP(item.price_points)}</p><button type="button" disabled={busy === item.id || item.owned} onClick={() => item.owned ? void equip(item) : void buyItem(item)} className="mt-3 w-full rounded-xl border border-white/10 py-2 text-[9px] font-black uppercase tracking-widest text-white disabled:opacity-50">{item.owned ? (item.equippedSlot ? 'Equipado' : 'Equipar') : 'Comprar'}</button></div>)}</div>}
       {tab === 'inventory' && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{items.filter((item) => item.owned).map((item) => <button key={item.id} type="button" onClick={() => void equip(item)} className="rounded-2xl border border-emerald-300/20 bg-emerald-300/5 p-4 text-left"><p className="font-header text-lg font-black text-white">{item.name}</p><p className="text-[9px] uppercase tracking-widest text-emerald-300">{item.equippedSlot ?? 'Equipar'}</p></button>)}{items.every((item) => !item.owned) && <p className="text-[10px] uppercase tracking-widest text-white/30">Sin ítems todavía.</p>}</div>}
@@ -1691,7 +1691,7 @@ Replace the placeholder `phase === 'tienda'` block with:
 Import `StorePanel` at the top. Change the mode entry to `locked: false` and remove `lockReason`:
 
 ```tsx
-{ id: 'tienda', label: 'TIENDA', icon: I.store, desc: 'MuziPoints, skins e inventario', soon: false },
+{ id: 'tienda', label: 'TIENDA', icon: I.store, desc: 'Beatz, skins e inventario', soon: false },
 ```
 
 - [ ] **Step 5: Verify and commit**
@@ -1843,7 +1843,7 @@ git commit -m "docs(muzicmania): plan de tienda y economia"
 
 ## Ejecución
 
-- Fase 1 produce una tienda usable con catálogo, MZP, edad 18+, compra cripto y persistencia.
+- Fase 1 produce una tienda usable con catálogo, Beatz, edad 18+, compra cripto y persistencia.
 - No se implementan login diario, tareas, XP, regalos, donaciones, códigos de creador ni tarjetas/PayPal en este plan; pertenecen a `STORE_ECONOMY_PHASE2/3/4`.
 - Cada task debe terminar con sus pruebas y commit propios.
 - Si un test falla por el entorno de Supabase, no se avanza a la siguiente task hasta corregir la migración o la lógica.

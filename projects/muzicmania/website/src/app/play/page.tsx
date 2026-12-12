@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { useQueryState } from 'nuqs';
 import NextImage from 'next/image';
 import AfterGameAd from '@/components/ads/AfterGameAd';
+import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
+import { difficultyLabel } from '@/lib/muzicTerms';
 import { resolveAssetPath } from '@ciszunetwork/cdn';
 import { trackBanner, trackCover, trackDisc } from '@/utils/musicAssets';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -736,7 +738,7 @@ function PlayPageContent() {
     setLauncherVip(vip);
   }, [user]);
 
-  // Puntos MZP en el header del juego (se ocultan si no hay sesión).
+  // Beatz en el header del juego (se ocultan si no hay sesión).
   useEffect(() => {
     if (!user?.id) {
       setPoints(null);
@@ -1611,7 +1613,7 @@ function PlayPageContent() {
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
               <span className="flex items-center gap-1 text-[8px] text-gray-500 font-bold">
                 <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: diffColor }} />
-                {track.difficulty}
+                {difficultyLabel(track.difficulty)}
               </span>
                <div className="flex">
                  {Array.from({length: Math.min(Math.ceil(track.stars / 4), 5)}).map((_, i) => (
@@ -2339,11 +2341,11 @@ function PlayPageContent() {
                     {[
                       { id: 'historia', label: t.pages.play.storyMode, icon: I.book, desc: 'Descubre la historia de MuzicMania', locked: true, lockReason: 'beta', pronto: true, soon: false },
                       { id: 'solo', label: 'MODO SOLO', icon: I.music, desc: 'Juega partidas individuales con 4 dificultades y canciones variadas', soon: false },
-                      { id: 'local', label: 'MODO LOCAL', icon: I.monitor, desc: 'Juega con tus niveles y configuración guardados en tu cuenta, sin restricciones online', soon: false },
+                      { id: 'local', label: 'MODO LOCAL', icon: I.monitor, desc: 'Juega con tus Melodevyls y configuración guardados en tu cuenta, sin restricciones online', soon: false },
                       { id: 'multijugador', label: 'MULTIJUGADOR', icon: I.radio, desc: 'Salas online, chat y modos 1v1/duos/tríos', soon: false },
-                      { id: 'crear', label: 'CREAR', icon: I.customize, desc: 'Crea y comparte tus propios niveles', soon: false },
+                      { id: 'crear', label: 'RHYTHMOR', icon: I.customize, desc: 'Crea y comparte tus propios Melodevyls', soon: false },
                       { id: 'eventos', label: 'EVENTOS', icon: I.trophy, desc: 'Eventos por tiempo limitado', locked: true, lockReason: 'beta', pronto: true, soon: false },
-                      { id: 'tienda', label: 'TIENDA', icon: I.store, desc: 'MuziPoints, skins e inventario', soon: false },
+                      { id: 'tienda', label: 'TWANGIES', icon: I.store, desc: 'Beatz, skins e inventario', soon: false },
                     ].map(mode => (
                       <button
                         key={mode.id}
@@ -2483,8 +2485,9 @@ function PlayPageContent() {
                       )}
                       {(user || launcherSession) && (
                         <div className="flex items-center gap-1 rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1.5">
-                          <span className="text-[9px] font-black tracking-widest text-amber-200">
-                            {points === null ? '—' : points.toLocaleString()} MZP
+                          <span className="flex items-center gap-1.5 text-[9px] font-black tracking-widest text-amber-200">
+                            <BeatzIcon size={14} />
+                            {points === null ? '—' : points.toLocaleString()} Beatz
                           </span>
                           <button
                             type="button"
@@ -2584,9 +2587,9 @@ function PlayPageContent() {
                         solo: {icon:I.music,title:'MODO SOLO',color:'from-neon-cyan via-white to-neon-blue',bg:'from-neon-cyan/20 to-neon-blue/20',desc:'Demuestra tu habilidad rítmica en partidas individuales. Elige entre 4 dificultades y completa cada canción al ritmo perfecto.',stats:[{label:'ESTILO',value:'Individual'},{label:'PRECISIÓN',value:'Descripción'},{label:'SUPERVIVENCIA',value:'Descripción'}]},
                         local: {icon:I.monitor,title:'MODO LOCAL',color:'from-neon-cyan via-white to-neon-purple',bg:'from-neon-cyan/20 to-neon-purple/20',desc:'Juega con tus niveles y configuración guardados en tu cuenta. Sin restricciones online; es un modo más del hub.',stats:[{label:'ESTILO',value:'Individual'},{label:'DATOS',value:'Cuenta'},{label:'ESTADO',value:'Sin restricciones'}]},
                         multijugador: {icon:I.radio,title:'MULTIJUGADOR',color:'from-neon-pink via-white to-neon-purple',bg:'from-neon-pink/20 to-neon-purple/20',desc:'Compite en tiempo real contra otros jugadores. Sube en el ranking global y conviértete en leyenda.',stats:[{label:'ESTILO',value:'Competitivo'},{label:'MODOS',value:'1v1 · Duos · Tríos'},{label:'ESTADO',value:'ONLINE'}]},
-                        crear: {icon:I.customize,title:'CREAR',color:'from-emerald-500 via-white to-teal-500',bg:'from-emerald-500/20 to-teal-500/20',desc:'Diseña tus propios niveles con nuestro editor integrado. Comparte tus creaciones con la comunidad.',stats:[{label:'EDITOR',value:'Editor visual de niveles'},{label:'PUBLICAR',value:'Comparte con la comunidad'},{label:'SELECTORES',value:'Aparece en selectores'}]},
+                        crear: {icon:I.customize,title:'RHYTHMOR',color:'from-emerald-500 via-white to-teal-500',bg:'from-emerald-500/20 to-teal-500/20',desc:'Diseña tus propios Melodevyls con Rhythmor. Comparte tus creaciones con la comunidad.',stats:[{label:'EDITOR',value:'Rhythmor'},{label:'PUBLICAR',value:'Comparte con la comunidad'},{label:'SELECTORES',value:'Aparece en selectores'}]},
                         eventos: {icon:I.trophy,title:'EVENTOS',color:'from-orange-500 via-white to-red-500',bg:'from-orange-500/20 to-red-500/20',desc:'Participa en eventos por tiempo limitado. Consigue recompensas exclusivas y compite por el podio.',stats:[{label:'RECOMPENSAS',value:'Por definir'},{label:'DURACIÓN',value:'Tiempo limitado'},{label:'PODIO',value:'Próximamente'}]},
-                        tienda: {icon:I.store,title:'TIENDA',color:'from-yellow-500 via-white to-purple-500',bg:'from-yellow-500/20 to-purple-500/20',desc:'Consigue nuevos ítems y skins exclusivos. Personaliza tu experiencia al máximo.',stats:[{label:'SKINS',value:'Próximamente'},{label:'CANCIONES',value:'Próximamente'},{label:'OFERTAS',value:'Próximamente'}]},
+                        tienda: {icon:I.store,title:'TWANGIES',color:'from-yellow-500 via-white to-purple-500',bg:'from-yellow-500/20 to-purple-500/20',desc:'La tienda de MuzicMania: Beatz, cosméticos e inventario. Compra más Beatz con monedas y billetes.',stats:[{label:'MONEDA',value:'Beatz'},{label:'BILLETES',value:'Paquetes'},{label:'OFERTAS',value:'Próximamente'}]},
                       };
                       const p = previews[hubHoveredMode] || previews.solo;
                       return (
@@ -3152,7 +3155,7 @@ function PlayPageContent() {
                                   )}
                                 </div>
                                 <div className="w-3 h-3" style={{ color }}>{I.star}</div>
-                                {diff}
+                                {difficultyLabel(diff)}
                               </button>
                             );
                           })}
@@ -3171,7 +3174,7 @@ function PlayPageContent() {
                       }`}
                     >
                       <div className="w-4 h-4">{I.album}</div>
-                      ÁLBUM
+                      ALBUMONY
                       {selectedAlbums.length > 0 && (
                         <span className="text-[8px] font-black ml-1">({selectedAlbums.length})</span>
                       )}
@@ -3418,7 +3421,7 @@ function PlayPageContent() {
                           <div className="flex flex-col items-end gap-1 shrink-0 mb-1">
                             <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest backdrop-blur-md bg-black/30 px-2 py-1 rounded-lg">
                               <div className="w-2 h-2 rounded-full" style={{ backgroundColor: selectedTrack.difficulty === 'Expert' ? '#FF0055' : selectedTrack.difficulty === 'Hard' ? '#BD00FF' : selectedTrack.difficulty === 'Normal' ? '#00D4FF' : '#00FFA3' }} />
-                              <span style={{ color: selectedTrack.difficulty === 'Expert' ? '#FF0055' : selectedTrack.difficulty === 'Hard' ? '#BD00FF' : selectedTrack.difficulty === 'Normal' ? '#00D4FF' : '#00FFA3' }}>{selectedTrack.difficulty}</span>
+                              <span style={{ color: selectedTrack.difficulty === 'Expert' ? '#FF0055' : selectedTrack.difficulty === 'Hard' ? '#BD00FF' : selectedTrack.difficulty === 'Normal' ? '#00D4FF' : '#00FFA3' }}>{difficultyLabel(selectedTrack.difficulty)}</span>
                             </div>
                             <div className="flex backdrop-blur-md bg-black/20 px-2 py-0.5 rounded-lg">
                               {Array.from({length: Math.min(Math.ceil(selectedTrack.stars / 4), 5)}).map((_, i) => (
@@ -3820,7 +3823,7 @@ function PlayPageContent() {
                      <div>
                    <div className="text-[8px] uppercase text-white/70 font-black tracking-widest mb-0.5 flex items-center gap-1.5">
                           <div className="w-3 h-3 text-neon-cyan">{I.stats}</div>
-                          Score
+                          Partitura
                         </div>
                         <div className="text-2xl font-header font-black text-white">{activeGameState.score.toLocaleString()}</div>
                       </div>
@@ -3921,7 +3924,7 @@ function PlayPageContent() {
                           >
                             {activeGameState.progress}%
                           </motion.div>
-                          <div className="text-[10px] font-bold text-white/60">{activeGameState.notesHit} / {activeGameState.totalNotes} notas</div>
+                          <div className="text-[10px] font-bold text-white/60">{activeGameState.notesHit} / {activeGameState.totalNotes} Arrows Scale</div>
                         </div>
                         <div className="h-3 bg-white/10 rounded-full mt-1.5 overflow-hidden relative">
                           {/* Segment tick marks */}
@@ -3983,7 +3986,7 @@ function PlayPageContent() {
                 {/* Mobile HUD Overlay */}
                 <div className="md:hidden absolute top-4 left-4 flex gap-6 pointer-events-none z-30">
                   <div className="flex flex-col drop-shadow-md">
-                    <span className="text-[9px] uppercase text-neon-cyan font-black tracking-widest">Score</span>
+                    <span className="text-[9px] uppercase text-neon-cyan font-black tracking-widest">Partitura</span>
                     <span className="text-lg font-header font-black text-white">{activeGameState.score.toLocaleString()}</span>
                   </div>
                   <div className="flex flex-col drop-shadow-md">
@@ -4058,7 +4061,7 @@ function PlayPageContent() {
                               </span>
                               <div className="flex items-center gap-1 text-[7px] font-black uppercase tracking-widest backdrop-blur-md bg-black/30 px-1.5 py-0.5 rounded-md">
                                 <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: selectedTrack.difficulty === 'Expert' ? '#FF0055' : selectedTrack.difficulty === 'Hard' ? '#BD00FF' : selectedTrack.difficulty === 'Normal' ? '#00D4FF' : '#00FFA3' }} />
-                                <span style={{ color: selectedTrack.difficulty === 'Expert' ? '#FF0055' : selectedTrack.difficulty === 'Hard' ? '#BD00FF' : selectedTrack.difficulty === 'Normal' ? '#00D4FF' : '#00FFA3' }}>{selectedTrack.difficulty}</span>
+                                <span style={{ color: selectedTrack.difficulty === 'Expert' ? '#FF0055' : selectedTrack.difficulty === 'Hard' ? '#BD00FF' : selectedTrack.difficulty === 'Normal' ? '#00D4FF' : '#00FFA3' }}>{difficultyLabel(selectedTrack.difficulty)}</span>
                               </div>
                               {Array.from({length: Math.min(Math.ceil(selectedTrack.stars / 4), 5)}).map((_, i) => (
                                 <div key={i} className="w-2 h-2" style={{ color: getStarColor(selectedTrack.stars) }}>{I.star}</div>
@@ -4211,6 +4214,7 @@ function PlayPageContent() {
                 <div className="absolute bottom-0 left-0 right-0 z-20 bg-white/5 backdrop-blur-xl border-t border-white/10 px-4 py-1.5 flex items-center gap-3">
                   <div className="flex items-center gap-1.5 text-gray-400">
                     <div className="w-3 h-3">{I.clock}</div>
+                    <span className="text-[8px] font-black uppercase tracking-widest text-white/40">Tempo</span>
                     <span className="text-[9px] font-black uppercase tracking-widest tabular-nums">{formatTime(Math.max(0, activeGameState.trackDuration - activeGameState.timeRemaining))}</span>
                   </div>
                   <div className="flex-1 h-3 bg-white/10 rounded-full overflow-hidden border border-white/5">
@@ -4289,14 +4293,14 @@ function PlayPageContent() {
                    {/* Stats Compact Grid */}
                    <div className="flex-1 grid grid-cols-2 md:grid-cols-4 gap-2 w-full">
                      {[
-                       { label: 'Score', val: activeGameState.score.toLocaleString(), cls: 'text-white', icon: I.stats, iconCls: 'text-neon-cyan' },
+                       { label: 'Partitura', val: activeGameState.score.toLocaleString(), cls: 'text-white', icon: I.stats, iconCls: 'text-neon-cyan' },
                        { label: 'Max Combo', val: `${activeGameState.maxCombo}x`, cls: 'text-neon-pink', icon: I.trophy, iconCls: 'text-yellow-500' },
                        { label: t.pages.play.accuracy, val: `${activeGameState.accuracy}%`, cls: 'text-neon-cyan', icon: I.target, iconCls: 'text-neon-cyan' },
                        { label: 'Errores', val: activeGameState.hits.miss, cls: 'text-red-500', icon: I.circleX, iconCls: 'text-red-400' },
                        { label: 'Punt. Máx', val: activeGameState.maxPotentialScore.toLocaleString(), cls: 'text-gray-300', icon: I.star, iconCls: 'text-yellow-400' },
                        { label: 'KPS', val: `${activeGameState.kps}`, cls: 'text-neon-green', icon: I.zap, iconCls: 'text-neon-green' },
                        { label: 'Vida', val: `${activeGameState.life}%`, cls: activeGameState.life > 50 ? 'text-green-400' : 'text-red-400', icon: I.heart, iconCls: activeGameState.life > 50 ? 'text-green-400' : 'text-red-400' },
-                        { label: 'Progreso', val: `${activeGameState.notesHit} / ${activeGameState.totalNotes} notas`, cls: 'text-neon-purple', icon: I.clock, iconCls: 'text-neon-purple' },
+                        { label: 'Arrows Scale', val: `${activeGameState.notesHit} / ${activeGameState.totalNotes}`, cls: 'text-neon-purple', icon: I.clock, iconCls: 'text-neon-purple' },
                      ].map((stat, i) => (
                        <motion.div 
                          initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
@@ -4572,7 +4576,7 @@ function PlayPageContent() {
                             className="w-full py-4 text-sm font-black uppercase tracking-widest rounded-xl border border-neon-cyan/30 bg-neon-cyan/10 text-neon-cyan flex items-center justify-center gap-3 cursor-default"
                           >
                             <div className="w-4 h-4">{I.moon}</div>
-                            {t.pages.play.autoDark}
+                            Chanson Dirge (dark)
                             <svg className="w-4 h-4 text-neon-cyan" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3}>
                               <polyline points="20 6 9 17 4 12"/>
                             </svg>
@@ -4581,7 +4585,7 @@ function PlayPageContent() {
                             className="w-full py-4 text-sm font-black uppercase tracking-widest rounded-xl border border-white/10 bg-white/5 text-gray-400 hover:text-white hover:bg-white/10 flex items-center justify-center gap-3 transition-all"
                           >
                             <div className="w-4 h-4">{I.sun}</div>
-                            Claro
+                            Hymn Chant (light)
                           </button>
                         </div>
                       </div>
@@ -5702,7 +5706,7 @@ function PlayPageContent() {
                         { label: 'Errores', val: lm.mistakes, cls: 'text-neon-pink' },
                         { label: 'KPS', val: lm.kps, cls: 'text-neon-green' },
                         { label: 'Vida Final', val: `${lm.life}%`, cls: lm.life > 50 ? 'text-green-400' : 'text-red-400' },
-                        { label: 'Progreso', val: `${lm.notesHit || 0} / ${lm.totalNotes || 0} notas`, cls: 'text-neon-purple' },
+                        { label: 'Arrows Scale', val: `${lm.notesHit || 0} / ${lm.totalNotes || 0}`, cls: 'text-neon-purple' },
                         { label: 'Muertes', val: lm.deaths || 0, cls: 'text-red-500' },
                       ].map(s => (
                         <div key={s.label} className="bg-black/30 rounded-xl p-3 text-center">

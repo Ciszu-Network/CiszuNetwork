@@ -158,8 +158,8 @@ export default function NotificationBell({ userId }: { userId: string | null }) 
         type="button"
         onClick={() => setOpen((value) => !value)}
         className={`relative flex h-11 w-11 items-center justify-center rounded-full border transition-all active:scale-95 ${open ? 'border-neon-cyan bg-neon-cyan text-black' : 'border-white/20 bg-white/5 text-white hover:border-neon-cyan'}`}
-        title="Notificaciones"
-        aria-label="Notificaciones"
+        title="Timbre"
+        aria-label="Timbre"
       >
         <Icon name="bell" size={18} />
         {unread > 0 && (
@@ -174,7 +174,7 @@ export default function NotificationBell({ userId }: { userId: string | null }) 
           <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
             <div>
               <p className="text-[8px] font-black uppercase tracking-[0.25em] text-neon-cyan">Actividad de la cuenta</p>
-              <p className="mt-1 text-[10px] text-white/40">Últimas 50 notificaciones</p>
+              <p className="mt-1 text-[10px] text-white/40">Últimos 50 Timbres</p>
             </div>
             <button type="button" onClick={() => setOpen(false)} className="text-white/40 hover:text-white" aria-label="Cerrar">✕</button>
           </div>
