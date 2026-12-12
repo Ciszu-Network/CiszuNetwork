@@ -18,6 +18,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { isRememberEnabled, setRememberEnabled } from './rememberSession';
+import { performLogout } from './logout';
 
 export interface AccountSettingsSupabase {
   /** Acceso al schema public para roles/estado (opcional; el cliente real lo trae). */
@@ -512,13 +513,14 @@ export default function AccountSettingsPanel({
   };
 
   const logout = async () => {
-    await supabase.auth.signOut().catch(() => {});
+    await performLogout(supabase);
   };
 
   const logoutAll = async () => {
     setMsg(null);
     const { error } = await supabase.auth.signOut({ scope: 'global' });
     if (error) setMsg(error.message);
+    else await performLogout(supabase);
   };
 
   /** Danger Zone: solicita la eliminación (15 días de suspensión, datos guardados). */

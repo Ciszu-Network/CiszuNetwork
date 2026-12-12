@@ -19,6 +19,7 @@ import {
   RecaptchaGate,
   RecoveryOneUseNotice,
   TwoFactorGate,
+  RememberSessionCheckbox,
 } from '@ciszu/ui';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import {
@@ -616,6 +617,8 @@ export default function LoginPage() {
                     onChange={handleChange}
                     error={errors.password}
                   />
+
+                  <RememberSessionCheckbox site="ciszubot" />
 
                   {error && <p className="text-red-400 text-[11px] font-bold px-1">{error}</p>}
 

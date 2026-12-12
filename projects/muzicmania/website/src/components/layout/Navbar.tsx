@@ -8,8 +8,8 @@ type TimeoutRef = React.MutableRefObject<ReturnType<typeof setTimeout> | null>;
 import Link from 'next/link';
 import Image from 'next/image';
 import {  resolveAssetPath } from '@ciszunetwork/cdn';
-import {  useZoomStatus, publishHeaderMode, useToast } from '@ciszu/ui';
-import {  PreferencesModal, RememberSessionPrompt, SanctionNotice } from '@ciszu/ui';
+import {  useZoomStatus, publishHeaderMode, useToast, performLogout } from '@ciszu/ui';
+import {  PreferencesModal, SanctionNotice } from '@ciszu/ui';
 import {  usePathname, useRouter } from 'next/navigation';
 import {  useSearchParams } from 'next/navigation';
 import {  useAppStore } from '@/store';
@@ -537,12 +537,8 @@ export const NavbarContent = () => {
                           </button>
                           <button
                             onClick={() => {
-                              // Deslogueo optimista para evitar bloqueos si Supabase no responde
-                              setUser(null);
-                              router.push('/');
                               toast(`[SISTEMA]: ${dict.system.sessionClosed}`, 'success');
-                              // Ejecutar signOut en background
-                              supabase.auth.signOut().catch(() => {});
+                              void performLogout(supabase);
                             }}
                             className="w-full flex items-center gap-3 px-4 py-2 text-red-400 hover:text-red-500 hover:bg-red-500/10 rounded-lg transition-all font-header font-bold text-xs"
                           >
@@ -617,8 +613,7 @@ export const NavbarContent = () => {
             </div>
           </div>
         )}
-      {/* Modal opcional: recordar sesión (solo en el index, tras login/registro). */}
-      <RememberSessionPrompt site="muzicmania" siteName="MuzicMania" userId={user?.id ?? null} />
+      {/* Aviso de sanciones */}
       <SanctionNotice
         supabase={supabase}
         site="muzicmania"

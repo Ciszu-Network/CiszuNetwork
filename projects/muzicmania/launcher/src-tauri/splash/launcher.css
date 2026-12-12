@@ -228,7 +228,8 @@ a { color: inherit; }
 .btn.oauth-google:hover { background: #f3f4f6; color: #111827; border-color: #fff; }
 .btn.oauth-github { background: #161b22; color: #fff; border-color: rgba(255,255,255,.22); }
 .btn.oauth-github:hover { background: #21262d; color: #fff; border-color: rgba(255,255,255,.45); }
-.btn.oauth-google .icon, .btn.oauth-github .icon { width: 18px; height: 18px; }
+.btn.oauth-google .icon, .btn.oauth-github .icon { width: 18px; height: 18px; stroke: none; }
+.btn.oauth-github .icon { fill: currentColor; }
 .login-password-wrap { position: relative; }
 .password-toggle { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; padding: 6px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
 .password-toggle:hover { color: var(--text); background: rgba(255,255,255,.06); }
@@ -297,6 +298,19 @@ a { color: inherit; }
 
 /* Login */
 .login-brand { margin-bottom: 4px; }
+#view-login .compact { padding: 12px 16px; }
+#view-login .compact-shell { gap: 8px; max-width: 440px; }
+#view-login .login-brand { max-width: 230px; margin: 0 auto 0; }
+#view-login .panel { padding: 16px; }
+#view-login .panel h1 { font-size: 17px; }
+#view-login .panel p { font-size: 11px; line-height: 1.45; margin-top: 5px; }
+#view-login .login-row { margin: 7px 0 0; }
+#view-login .row { gap: 7px; }
+#view-login .btn { padding: 10px 12px; }
+#view-login .input { font-size: 12px; }
+#view-login .note { font-size: 9px; line-height: 1.45; }
+#view-login .password-toggle { padding: 4px; }
+#view-login #login-status { min-height: 12px; }
 .login-row { display: flex; gap: 8px; align-items: center; justify-content: center; margin: 12px 0 0; }
 .login-chip {
   display: inline-flex;

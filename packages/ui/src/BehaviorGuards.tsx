@@ -20,6 +20,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { clearIntentionalExit, isIntentionalExit } from './auth/intentionalExit';
 
 const PREF_KEY = 'ciszu_preferences';
 
@@ -52,10 +53,13 @@ export function RedirectGuard({ disabled = false, debug = false }: { disabled?: 
 
     useEffect(() => {
         if (disabled) return;
+        clearIntentionalExit();
         const onClick = (e: MouseEvent) => {
             if (pendingRef.current) return; // ya hay un aviso activo
             // Preferencia en vivo (permite desactivar/activar sin recargar).
             if (!getPref('redirectGuard', true)) return;
+            // Logout / salir de staff: salida explícita, sin aviso.
+            if (isIntentionalExit()) return;
             const a = (e.target as HTMLElement).closest('a') as HTMLAnchorElement | null;
             if (!a || !a.href) return;
 
@@ -238,6 +242,8 @@ export function ActivityGuardProvider({
             if (!active || pendingNav) return;
             // Preferencia en vivo (permite desactivar/activar sin recargar).
             if (!getPref('activityGuard', true)) return;
+            // Logout / salir de staff: salida explícita, sin aviso.
+            if (isIntentionalExit()) return;
             const a = (e.target as HTMLElement).closest('a') as HTMLAnchorElement | null;
             if (!a || !a.href) return;
             const href = a.href;
@@ -263,7 +269,7 @@ export function ActivityGuardProvider({
     useEffect(() => {
         if (disabled) return;
         const onBefore = (e: BeforeUnloadEvent) => {
-            if (active && getPref('activityGuard', true)) {
+            if (active && getPref('activityGuard', true) && !isIntentionalExit()) {
                 e.preventDefault();
                 e.returnValue = '';
             }

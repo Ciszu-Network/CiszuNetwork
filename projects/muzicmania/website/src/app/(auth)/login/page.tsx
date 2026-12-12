@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useT } from '@/hooks/useT';
 import { motion, AnimatePresence } from 'framer-motion';
 import MainLayout from '@/components/templates/MainLayout';
-import { Button, useToast, useActivityGuard, AuthBenefitsPanel, AuthSecondaryActions, CiszuIdBrand, OAuthProviders as SharedOAuthProviders, RecaptchaGate, RecoveryOneUseNotice, TwoFactorGate } from '@ciszu/ui';
+import { Button, useToast, useActivityGuard, AuthBenefitsPanel, AuthSecondaryActions, CiszuIdBrand, OAuthProviders as SharedOAuthProviders, RecaptchaGate, RecoveryOneUseNotice, TwoFactorGate, RememberSessionCheckbox, getRememberPreference, setRememberEnabled } from '@ciszu/ui';
 import {
   describeDuration,
   evaluateRecoveryRequest,
@@ -128,7 +128,6 @@ export default function LoginPage() {
     confirmPassword: '',
     twoFactor: '',
   });
-  const [rememberMe, setRememberMe] = useState(true);
 
   // Guard de acciones no recuperables: login con contenido → no navegar sin aviso.
   useEffect(() => {
@@ -295,6 +294,9 @@ export default function LoginPage() {
   useEffect(() => {
     if (typeof window === 'undefined' || autoOAuthRef.current) return;
     const params = new URLSearchParams(window.location.search);
+    const launcherRemember = params.get('launcher_remember');
+    if (launcherRemember === '0') setRememberEnabled('muzicmania', false);
+    if (launcherRemember === '1') setRememberEnabled('muzicmania', true);
     if (params.get('launcher') === '1') {
       try {
         sessionStorage.setItem('ciszu_launcher', '1');
@@ -345,7 +347,7 @@ export default function LoginPage() {
       display_name: profile?.display_name || session.user?.email || 'MuzicMania',
       avatar_url: profile?.avatar_url || '',
       role: profile?.role || 'user',
-      remember: rememberMe,
+      remember: getRememberPreference('muzicmania') !== false,
       launcher_token: launcherToken,
     };
     endActivity('auth-form');
@@ -367,11 +369,12 @@ export default function LoginPage() {
       const target = new URL(callback);
       target.searchParams.set('session', JSON.stringify(payload));
       target.searchParams.set('state', launcherState);
-      try {
-        window.sessionStorage.removeItem('ciszu_launcher_callback');
-        window.sessionStorage.removeItem('ciszu_launcher_state');
-      } catch {}
-      window.location.href = target.toString();
+      // Página intermedia: explica que se vuelve al launcher y evita dejar al
+      // usuario en el login si el navegador bloquea la navegación al loopback.
+      const bridge = new URL('/launcher/redirect', window.location.origin);
+      bridge.searchParams.set('reason', 'oauth');
+      bridge.searchParams.set('target', target.toString());
+      window.location.href = bridge.toString();
       return true;
     }
     window.location.href = `/launcher-auth?session=${encodeURIComponent(JSON.stringify(payload))}`;
@@ -748,10 +751,7 @@ export default function LoginPage() {
               </div>
 
               {!isForgotPassword && !needs2FA && (
-                <label className="flex items-center gap-2 text-[10px] font-bold text-gray-500 cursor-pointer select-none">
-                  <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} className="w-3.5 h-3.5 accent-neon-cyan" />
-                  Recordarme en este dispositivo
-                </label>
+                <RememberSessionCheckbox site="muzicmania" />
               )}
               <div className="pt-2">
                 <Button type="submit" variant="neon" fullWidth size="lg" disabled={loading} className="hover:scale-[1.02] active:scale-[0.98] transition-all">

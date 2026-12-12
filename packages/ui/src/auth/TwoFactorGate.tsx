@@ -18,6 +18,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import AuthCodePanel, { type AuthCodePanelState } from './AuthCodePanel';
 import MfaGate from './MfaGate';
 import RecaptchaGate from './RecaptchaGate';
+import RememberSessionCheckbox from './RememberSessionCheckbox';
 import type { MfaFactorType } from '@ciszunetwork/utils/mfa-core';
 
 export interface TwoFactorGateProps {
@@ -46,6 +47,8 @@ export interface TwoFactorGateProps {
   captchaSiteKeyV2?: string;
   /** Site key v3 de esta web (modo clásico). */
   captchaSiteKeyV3?: string;
+  /** Identificador de la web para "recordar sesión" (por defecto, el host). */
+  site?: string;
 }
 
 interface StatusPayload {
@@ -68,6 +71,15 @@ interface StatusPayload {
 }
 
 type Stage = 'captcha' | 'loading' | 'email' | 'method' | 'staff' | 'blocked';
+
+function detectSite(): string {
+  if (typeof window === 'undefined') return 'ciszu';
+  const host = window.location.hostname;
+  if (host.includes('muzicmania')) return 'muzicmania';
+  if (host.includes('ciszubot')) return 'ciszubot';
+  if (host.includes('antony')) return 'ciszukoantony';
+  return 'ciszunetwork';
+}
 
 const VALID_TYPES: MfaFactorType[] = ['email', 'totp', 'webauthn', 'sms'];
 
@@ -93,6 +105,7 @@ export default function TwoFactorGate({
   oauth = false,
   captchaSiteKeyV2 = '',
   captchaSiteKeyV3 = '',
+  site,
 }: TwoFactorGateProps) {
   const [stage, setStage] = useState<Stage>(oauth ? 'captcha' : 'loading');
   const [code, setCode] = useState('');
@@ -582,6 +595,7 @@ export default function TwoFactorGate({
           v3ExecutorRef={captchaExecutor}
           resetKey={captchaResetKey}
         />
+        <RememberSessionCheckbox site={site ?? detectSite()} className="justify-center" />
         {captchaError && <p className="text-[11px] font-bold text-red-400 text-center">{captchaError}</p>}
         <button
           type="button"

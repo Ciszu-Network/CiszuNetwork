@@ -21,6 +21,7 @@ import {
   RecaptchaGate,
   RecoveryOneUseNotice,
   TwoFactorGate,
+  RememberSessionCheckbox,
 } from '@ciszu/ui';
 import {
   describeDuration,
@@ -461,6 +462,8 @@ export default function LoginPage() {
                     error={errors.password}
                     requirements={[dict.auth.reqMin8, dict.auth.reqUpper, dict.auth.reqLower, dict.auth.reqNumber]}
                   />
+
+                  <RememberSessionCheckbox site="ciszukoantony" />
 
                   {localError && <p className="text-red-400 text-[11px] font-bold">{localError}</p>}
 

@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { assetResolver } from '@ciszunetwork/cdn';
-import { SiteSearch, useZoomStatus, publishHeaderMode, useToast, LANGUAGE_OPTIONS, isLangAvailable, getLangLabel, LANG_BLOCKED_MESSAGE, RememberSessionPrompt, SanctionNotice } from '@ciszu/ui';
+import { SiteSearch, useZoomStatus, publishHeaderMode, useToast, LANGUAGE_OPTIONS, isLangAvailable, getLangLabel, LANG_BLOCKED_MESSAGE, SanctionNotice } from '@ciszu/ui';
 import type { SearchUserItem } from '@ciszu/ui';
 import { usePathname } from 'next/navigation';
 import { useAppStore } from '@/store';
@@ -602,8 +602,7 @@ export const NavbarContent = () => {
             </div>
           </div>
         )}
-      {/* Modal opcional: recordar sesión (solo en el index, tras login/registro). */}
-      <RememberSessionPrompt site="ciszunetwork" siteName="Ciszu Network" userId={user?.id ?? null} />
+      {/* Aviso de sanciones */}
       <SanctionNotice
         supabase={supabase}
         site="ciszunetwork"

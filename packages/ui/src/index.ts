@@ -197,6 +197,9 @@ export type { ModalProps } from './Modal';
 // Auth CISZU ID (LOGIN_REGISTER_PROTOCOLS): componentes compartidos de login/registro
 export { default as AuthField } from './auth/AuthField';
 export type { AuthFieldProps } from './auth/AuthField';
+export { markIntentionalExit, isIntentionalExit, clearIntentionalExit } from './auth/intentionalExit';
+export { performLogout } from './auth/logout';
+export type { LogoutClient, LogoutOptions } from './auth/logout';
 export { default as PasswordStrengthBar, evaluatePassword, MIN_ACCEPTABLE_SCORE, MAX_SCORE } from './auth/PasswordStrengthBar';
 export { passwordMeetsMinimum } from './auth/passwordPolicy';
 export { default as OAuthProviders, OAuthProviderButton, GoogleIcon, MicrosoftIcon, DiscordIcon } from './auth/OAuthProviders';
@@ -233,10 +236,9 @@ export { default as MfaGate } from './auth/MfaGate';
 export type { MfaGateProps } from './auth/MfaGate';
 export { default as MfaSection } from './auth/MfaSection';
 export type { MfaSectionProps } from './auth/MfaSection';
-// Recordar sesión: modal opcional post-login + persistencia por website
-export { default as RememberSessionPrompt } from './auth/RememberSessionPrompt';
-export type { RememberSessionPromptProps } from './auth/RememberSessionPrompt';
-export { createRememberStorage, isRememberEnabled, setRememberEnabled } from './auth/rememberSession';
+export { createRememberStorage, isRememberEnabled, setRememberEnabled, getRememberPreference } from './auth/rememberSession';
+export { default as RememberSessionCheckbox } from './auth/RememberSessionCheckbox';
+export type { RememberSessionCheckboxProps } from './auth/RememberSessionCheckbox';
 // Aviso de sanciones activas (ban/mute) para la cuenta afectada
 export { default as SanctionNotice } from './auth/SanctionNotice';
 export type { SanctionNoticeProps, SanctionNoticeSupabase } from './auth/SanctionNotice';

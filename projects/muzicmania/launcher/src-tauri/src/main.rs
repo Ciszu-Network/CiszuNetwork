@@ -854,7 +854,16 @@ fn open_url(url: String) {
     if !url.starts_with("https://") && !url.starts_with("http://") {
         return;
     }
-    let _ = open::that(&url);
+    let _ = open_default_browser(&url);
+}
+
+/// Abre una URL con el navegador predeterminado del usuario.
+///
+/// `open::that` usa ShellExecute/`xdg-open`, que respetan la asociación del
+/// sistema. No se fuerza ningún navegador: el que abre es el configurado por
+/// el usuario (p. ej. Opera GX si es su predeterminado).
+fn open_default_browser(url: &str) -> Result<(), String> {
+    open::that(url).map_err(|error| format!("open_browser: {error}"))
 }
 
 #[cfg(target_os = "windows")]
@@ -1439,9 +1448,18 @@ fn launcher_show_small(app: tauri::AppHandle) {
 const LAUNCHER_AUTH_URL: &str = "https://muzicmania.vercel.app/login?launcher=1";
 
 fn apply_launcher_session(app: &tauri::AppHandle, session: LauncherSession) {
-    save_launcher_session(Some(&session));
+    if session.remember {
+        save_launcher_session(Some(&session));
+    } else {
+        save_launcher_session(None);
+    }
     if let Some(state) = app.try_state::<LauncherState>() {
         *state.0.lock().unwrap() = Some(session);
+    }
+    if let Some(window) = app.get_webview_window("launcher") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
     }
     let _ = app.emit("launcher-auth-finished", ());
 }
@@ -1452,6 +1470,7 @@ fn launcher_login(
     email: String,
     password: String,
     staff_code: Option<String>,
+    remember: Option<bool>,
 ) -> Result<serde_json::Value, String> {
     let value = post_launcher_json(
         "https://muzicmania.vercel.app/api/launcher/login",
@@ -1476,13 +1495,16 @@ fn launcher_login(
             "email_hint": value.get("email_hint").cloned().unwrap_or_default()
         }));
     }
-    let session: LauncherSession = serde_json::from_value(
+    let mut session: LauncherSession = serde_json::from_value(
         value
             .get("session")
             .cloned()
             .ok_or_else(|| "login_no_session".to_string())?,
     )
     .map_err(|_| "login_invalid_session".to_string())?;
+    if let Some(remember) = remember {
+        session.remember = remember;
+    }
     apply_launcher_session(&app, session.clone());
     Ok(serde_json::json!({ "status": "ok", "session": session }))
 }
@@ -1520,6 +1542,7 @@ fn launcher_mfa_verify(
     code: String,
     challenge_id: Option<String>,
     staff_code: Option<String>,
+    remember: Option<bool>,
 ) -> Result<serde_json::Value, String> {
     let mut payload = serde_json::json!({
         "ticket": ticket,
@@ -1563,13 +1586,16 @@ fn launcher_mfa_verify(
         }
         return Err(error.to_string());
     }
-    let session: LauncherSession = serde_json::from_value(
+    let mut session: LauncherSession = serde_json::from_value(
         complete
             .get("session")
             .cloned()
             .ok_or_else(|| "login_no_session".to_string())?,
     )
     .map_err(|_| "login_invalid_session".to_string())?;
+    if let Some(remember) = remember {
+        session.remember = remember;
+    }
     apply_launcher_session(&app, session.clone());
     Ok(serde_json::json!({ "status": "ok", "session": session }))
 }
@@ -1580,6 +1606,7 @@ fn launcher_complete(
     app: tauri::AppHandle,
     access_token: String,
     staff_code: Option<String>,
+    remember: Option<bool>,
 ) -> Result<serde_json::Value, String> {
     let complete = post_launcher_json(
         "https://muzicmania.vercel.app/api/launcher/complete",
@@ -1598,13 +1625,16 @@ fn launcher_complete(
         }
         return Err(error.to_string());
     }
-    let session: LauncherSession = serde_json::from_value(
+    let mut session: LauncherSession = serde_json::from_value(
         complete
             .get("session")
             .cloned()
             .ok_or_else(|| "login_no_session".to_string())?,
     )
     .map_err(|_| "login_invalid_session".to_string())?;
+    if let Some(remember) = remember {
+        session.remember = remember;
+    }
     apply_launcher_session(&app, session.clone());
     Ok(serde_json::json!({ "status": "ok", "session": session }))
 }
@@ -1648,7 +1678,7 @@ fn post_launcher_json(url: &str, payload: &serde_json::Value) -> Result<serde_js
 }
 
 #[tauri::command]
-fn launcher_open_login(app: tauri::AppHandle, provider: Option<String>) -> Result<(), String> {
+fn launcher_open_login(app: tauri::AppHandle, provider: Option<String>, remember: Option<bool>) -> Result<(), String> {
     // OAuth en el navegador del sistema, con vuelta por loopback. La ventana
     // web embebida quedaba en blanco en algunos equipos; este flujo no depende
     // de que el webview del launcher pueda cargar CISZU ID.
@@ -1696,14 +1726,17 @@ fn launcher_open_login(app: tauri::AppHandle, provider: Option<String>) -> Resul
                     }
                     let valid = received_state == expected_state && session.is_some();
                     if valid {
+                        append_launcher_log("info", "oauth_callback_valid", "rust");
                         if let Some(session) = session {
                             apply_launcher_session(&auth_app, session);
                         }
+                    } else {
+                        append_launcher_log("warn", "oauth_callback_invalid", "rust");
                     }
                     let (status, body) = if valid {
                         (
                             "200 OK",
-                            "<!doctype html><html><head><meta charset=\"utf-8\"><title>MuzicMania</title></head><body style=\"font-family:system-ui;background:#07070d;color:#fff;display:grid;place-items:center;height:100vh;margin:0\"><div style=\"text-align:center\"><h1>Sesión recibida</h1><p>Ya puedes cerrar esta pestaña y volver al launcher.</p></div></body></html>",
+                            "<!doctype html><html><head><meta charset=\"utf-8\"><title>MuzicMania</title></head><body style=\"font-family:system-ui;background:#05050a;color:#fff;display:grid;place-items:center;height:100vh;margin:0\"><div style=\"max-width:420px;text-align:center;border:1px solid rgba(16,185,129,.35);background:#04120c;border-radius:20px;padding:32px\"><h1 style=\"margin:0;font-size:20px\">Sesión recibida</h1><p style=\"color:#9ca3af;font-size:13px;line-height:1.6\">El launcher ya inició sesión. Puedes cerrar esta pestaña; se cerrará sola en unos segundos.</p><p style=\"color:#34d399;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase\">CISZU ID · LAUNCHER</p></div><script>setTimeout(function(){try{window.close()}catch(e){}},4000)</script></body></html>",
                         )
                     } else {
                         (
@@ -1729,10 +1762,11 @@ fn launcher_open_login(app: tauri::AppHandle, provider: Option<String>) -> Resul
 
     let callback = format!("http://127.0.0.1:{port}/auth");
     let encoded_callback = url::form_urlencoded::byte_serialize(callback.as_bytes()).collect::<String>();
+    let remember_flag = if remember.unwrap_or(true) { "1" } else { "0" };
     let auth_url = format!(
-        "{LAUNCHER_AUTH_URL}&provider={provider}&launcher_callback={encoded_callback}&launcher_state={state}"
+        "{LAUNCHER_AUTH_URL}&provider={provider}&launcher_callback={encoded_callback}&launcher_state={state}&launcher_remember={remember_flag}"
     );
-    open::that(&auth_url).map_err(|error| format!("open_browser: {error}"))?;
+    open_default_browser(&auth_url)?;
     Ok(())
 }
 

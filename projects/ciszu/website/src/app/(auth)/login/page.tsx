@@ -22,6 +22,7 @@ import {
   RecaptchaGate,
   RecoveryOneUseNotice,
   TwoFactorGate,
+  RememberSessionCheckbox,
 } from '@ciszu/ui';
 import { Button } from '@heroui/react';
 import {
@@ -467,6 +468,8 @@ export default function LoginPage() {
                       error={errors.password}
                       requirements={[t.loginPage.form.pwReq1, t.loginPage.form.pwReq2, t.loginPage.form.pwReq3, t.loginPage.form.pwReq4]}
                     />
+
+                    <RememberSessionCheckbox site="ciszunetwork" />
 
                     {localError && <p className="text-red-400 text-[11px] font-bold">{localError}</p>}
 

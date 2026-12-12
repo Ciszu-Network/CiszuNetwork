@@ -864,11 +864,12 @@ _Última revisión: 8 dic 2026._
 ## Historial — Sesión 11 dic 2026
 
 - **Updater**: el botón degradado queda en la versión más nueva; las opciones son botones visibles y Cerrar usa rojo. El espejo CDN se arma con `path` (`windows/x64/...`) y ya no con `os` (`windows10/...`).
-- **Descarga**: los instaladores 2.6.11 se subieron a GitHub Releases con el nombre largo esperado (404 → 200); el 2.6.9 puede actualizar. Se publicó la 2.6.14 beta para Windows 10/11 (12.100.275 bytes, SHA256 `E6F63758…86C78`).
+- **Descarga**: los instaladores 2.6.11 se subieron a GitHub Releases con el nombre largo esperado (404 → 200); el 2.6.9 puede actualizar. Se publicó la 2.6.15 beta para Windows 10/11 (12.102.143 bytes, SHA256 `3086BECE…F7E281`), con release `launcher-v2.6.15-beta` y espejo CDN.
 - **Instalador**: el cierre de procesos es selectivo: solo mata `muzicmania.exe` sin `--installer`/`--uninstaller`, de modo que el hub sobrevive. La política bloquea 2.6.10–2.6.12.
-- **Staff/debug**: botón STAFF verde con escudo; el DebugDock lee el token `ciszu-staff-elevation:<site>` del login y no repite el step-up.
-- **Auth**: `service_role` no tenía GRANT sobre `internal.auth_tickets`; se aplicó la migración `20261211000001_auth_tickets_grants.sql` y se corrigió `session_failed`/servicio con fallos. Google y GitHub separados, OAuth en navegador con loopback, ojo de contraseña y botones visibles.
+- **Staff/debug**: un solo dock con píldora estilo DEBUG y panel con pestañas Staff/Debug; se eliminó el segundo panel flotante y se movió dentro de `DebugProvider`.
+- **Auth**: `service_role` no tenía GRANT sobre `internal.auth_tickets`; se aplicaron los grants y se corrigió `session_failed`. Google y GitHub separados, OAuth en navegador con loopback, ojo de contraseña y botones visibles. En 2.6.15 el retorno pasa por `/launcher/redirect` con reintento y el launcher se enfoca y avisa; logout silencioso y recordar sesión como checkbox de 30 días (también en OAuth), sin modal.
+- **Repo Guard**: la migración de grants se había forzado dentro de `services/`; se quitó del índice y se revirtió la excepción del `.gitignore`. Debe seguir viviendo solo en local/vault.
 - **Tailscale**: la sesión de OpenCode no caducó; el backend de Windows quedó en `NoState` porque `tailscale-ipn.exe` no corría y el nodo del móvil llevaba 63 días offline. `ensure-server.ps1` arranca la GUI y espera la IP; la sesión del móvil persiste y el enlace de 5 min es solo para emparejar.
-- **Validación**: `pnpm typecheck`, `cargo check`, `node --check` y build NSIS 2.6.14 correcto.
+- **Validación**: `pnpm typecheck` en las 4 webs y `@ciszu/ui`, `node --check` del splash y build NSIS 2.6.15 correcto.
 
 _Última revisión: 11 dic 2026._

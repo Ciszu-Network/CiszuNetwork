@@ -13,6 +13,17 @@
 
 const KEY = (site: string) => `ciszu-remember-session:${site}`;
 
+/** Preferencia explícita: true = recordar, false = no recordar, null = sin decidir. */
+export function getRememberPreference(site: string): boolean | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(KEY(site));
+    return raw === 'on' ? true : raw === 'off' ? false : null;
+  } catch {
+    return null;
+  }
+}
+
 export function isRememberEnabled(site: string): boolean {
   if (typeof window === 'undefined') return false;
   try {

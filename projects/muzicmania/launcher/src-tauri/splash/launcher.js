@@ -2151,6 +2151,7 @@ function bind() {
         code,
         challengeId: state.mfaChallenge || null,
         staffCode: null,
+        remember: $('login-remember')?.checked !== false,
       });
       if (result?.status === 'staff_guard_required') {
         state.pendingAccessToken = result.accessToken || null;
@@ -2230,6 +2231,7 @@ function bind() {
         const result = await invoke('launcher_complete', {
           accessToken: state.pendingAccessToken,
           staffCode: code,
+          remember: $('login-remember')?.checked !== false,
         });
         if (result?.status === 'staff_guard_required') {
           setText('login-staff-modal-status', 'La clave no es válida, ya se usó o caducó.');
@@ -2248,6 +2250,7 @@ function bind() {
         email: credentials.email || '',
         password: credentials.password || '',
         staffCode: code,
+        remember: $('login-remember')?.checked !== false,
       });
       if (result?.status === 'mfa') {
         closeStaffModal();
@@ -2302,7 +2305,7 @@ function bind() {
     $('login-open').disabled = true;
     $('login-online-chip').className = 'login-chip';
     try {
-      const result = await invoke('launcher_login', { email, password, staffCode });
+      const result = await invoke('launcher_login', { email, password, staffCode, remember: $('login-remember')?.checked !== false });
       if (result?.status === 'mfa') {
         renderMfa(result);
         setText('login-status', 'Verificación en dos pasos pendiente.');
@@ -2361,7 +2364,8 @@ function bind() {
       return;
     }
     try {
-      await invoke('launcher_open_login', { provider });
+      const remember = $('login-remember')?.checked !== false;
+      await invoke('launcher_open_login', { provider, remember });
     } catch (error) {
       toast(String(error), 'error');
       return;
@@ -2408,6 +2412,20 @@ function bind() {
     state.session = await invoke('launcher_guest').catch(() => null);
     showHub();
   });
+
+  // Vuelta del OAuth desde el navegador: si el loopback guarda la sesión
+  // mientras estamos en el login, abrimos el hub y avisamos.
+  setInterval(async () => {
+    if (!state.online || state.forcedOffline) return;
+    const loginView = $('view-login');
+    if (!loginView?.classList.contains('active')) return;
+    const session = await invoke('launcher_session').catch(() => null);
+    if (session && !session.guest) {
+      state.session = session;
+      toast('Sesión iniciada. Abriendo el hub…', 'success');
+      showHub();
+    }
+  }, 2500);
 
   $('settings-open')?.addEventListener('click', openSettings);
   $('settings-open-card')?.addEventListener('click', openSettings);

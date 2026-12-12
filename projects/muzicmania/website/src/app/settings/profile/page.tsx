@@ -7,7 +7,7 @@ import QuickDocks from '@/components/molecules/QuickDocks';
 import { useAppStore } from '@/store/useAppStore';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/config/supabase';
-import { Icon, useToast } from '@ciszu/ui';
+import { Icon, useToast, performLogout } from '@ciszu/ui';
 import AvatarUploadModal from '@/components/profile/AvatarUploadModal';
 import Image from 'next/image';
 import { usePageTitle } from '@/lib/usePageTitle';
@@ -194,17 +194,7 @@ export default function ProfileSettingsPage() {
   };
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
-    try {
-      for (const key of Object.keys(window.sessionStorage)) {
-        if (key.startsWith('ciszu-staff-elevation:')) window.sessionStorage.removeItem(key);
-      }
-    } catch {
-      // sessionStorage bloqueado
-    }
-    setUser(null);
-    toast(t.pages.profileSettings.toastSessionEnded, 'success');
-    router.push('/');
+    await performLogout(supabase);
   };
 
   const renderContent = () => {
