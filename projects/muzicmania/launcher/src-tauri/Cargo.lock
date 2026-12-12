@@ -2017,7 +2017,7 @@ dependencies = [
 
 [[package]]
 name = "muzicmania"
-version = "2.6.13"
+version = "2.6.14"
 dependencies = [
  "base64 0.22.1",
  "dirs",
@@ -2029,6 +2029,8 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tokio",
+ "url",
+ "uuid",
  "windows",
 ]
 

@@ -1,8 +1,8 @@
 # REMOTE_CONTROL_SYSTEM — Control remoto con OpenCode App + Tailscale
 
-Versión: 3.0.0
-Actualización: 2026-11-22
-Identificador: REMOTE_CONTROL_SYSTEM_V3.0.0_2026_11_22_ciszunetwork
+Versión: 3.0.1
+Actualización: 2026-12-11
+Identificador: REMOTE_CONTROL_SYSTEM_V3.0.1_2026_12_11_ciszunetwork
 
 > **Sistema**: acceso remoto al agente OpenCode del PC desde el móvil usando **Tailscale**
 > y la **OpenCode App**. Ya no se usa una terminal SSH de terceros: el móvil se conecta
@@ -101,8 +101,10 @@ En el móvil:
 3. Pegar el enlace de Tailscale en el campo de dirección del servidor.
 4. Esperar la confirmación de conexión.
 
-Los enlaces caducan en **5 minutos** y son de un solo uso. Si caducan, ejecutar
-`ciszu-ai pair` de nuevo.
+Los enlaces caducan en **5 minutos** y son de un solo uso; **la sesión ya emparejada no
+caduca**. Si el enlace caduca antes de escanearlo, ejecutar `ciszu-ai pair` de nuevo. Si el
+móvil aparece como `offline` en `tailscale status`, el problema no es el emparejamiento:
+abre Tailscale en el móvil y confirma que usa la misma cuenta.
 
 ## 6. Uso diario
 
@@ -150,6 +152,8 @@ ciszu-ai reset
 | Síntoma | Causa probable | Acción |
 |---|---|---|
 | La app no conecta | Tailscale desconectado | Abrir Tailscale y verificar `tailscale status` |
+| El móvil aparece `offline` | Tailscale del móvil apagado o clave caducada | Abrir Tailscale en el móvil, misma cuenta; reautenticar si lo pide |
+| `tailscale status` dice `NoState` en Windows | La app de bandeja no está corriendo | Abrir `tailscale-ipn.exe`; `ciszu-ai` ya lo garantiza al arrancar |
 | La app no conecta | Servidor en loopback | Ejecutar `ciszu-ai pair` |
 | La app no conecta | Firewall bloquea 7777 | Revisar regla de `opencode.exe` |
 | Enlace caducado | Pasaron más de 5 min | Generar otro con `ciszu-ai pair` |
@@ -176,12 +180,15 @@ tailscale status
 - **Emparejar móvil**: `ciszu-ai pair`.
 
 Los lanzadores no reinician el servidor por defecto; solo lo garantizan si no responde.
+En Windows, `ensure-server.ps1` arranca `tailscale-ipn.exe` si no está corriendo: el
+servicio solo puede quedarse en `NoState` y sin IP, y la app de bandeja es la que lo
+devuelve a `Running`.
 
 ## 11. Archivos y estado
 
 | Ruta | Uso |
 |---|---|
-| `tools/ciszu-ai/ensure-server.ps1` | Arranque idempotente del servidor |
+| `tools/ciszu-ai/ensure-server.ps1` | Arranque idempotente del servidor + Tailscale GUI si hace falta |
 | `tools/ciszu-ai/attach-session.ps1` | Cliente TUI contra el servidor |
 | `tools/ciszu-ai/pair-phone.ps1` | Enlaces de emparejamiento |
 | `tools/ciszu-ai/ciszu-ai.cmd` | Lanzador oficial |

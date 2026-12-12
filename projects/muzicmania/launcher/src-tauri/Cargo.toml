@@ -1,6 +1,6 @@
 [package]
 name = "muzicmania"
-version = "2.6.13"
+version = "2.6.14"
 description = "MuzicMania 2.0 - Ecosistema Rítmico de Alto Rendimiento | Ciszu Network"
 authors = ["Ciszu Network <fplayersoffcial@gmail.com>"]
 license = "MIT"
@@ -26,6 +26,8 @@ ed25519-dalek = "2"
 base64 = "0.22"
 dirs = "6"
 open = "5"
+url = "2"
+uuid = { version = "1", features = ["v4"] }
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.61", features = [

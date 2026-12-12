@@ -1,8 +1,8 @@
 # STATUS_SYSTEM — Estado del Ecosistema CISZU NETWORK
 
-Versión: 2.4.2
+Versión: 2.4.3
 Actualización: 2026-12-11
-Identificador: STATUS_SYSTEM_V2.4.2_2026_12_11_ciszunetwork
+Identificador: STATUS_SYSTEM_V2.4.3_2026_12_11_ciszunetwork
 
 > **Definición**: documento operativo de estado del monorepo. Se actualiza al cerrar cada
 > sesión de trabajo. Refleja la foto actual de proyectos, sistemas y scripts.
@@ -15,7 +15,7 @@ Identificador: STATUS_SYSTEM_V2.4.2_2026_12_11_ciszunetwork
 |---|---|---|---|---|---|
 | CiszuNetwork Page | ⏸️ Pausado en Vercel | — | ✅ Completo | ✅ | ✅ |
 | Ciszuko Antony Portfolio | ⏸️ Pausado en Vercel | — | ✅ Completo | ✅ | ✅ |
-| MuzicMania | ⏸️ Pausado en Vercel | ✅ Tauri launcher 2.6.13 (NSIS) | ✅ Completo | ✅ | ✅ |
+| MuzicMania | ⏸️ Pausado en Vercel | ✅ Tauri launcher 2.6.14 (NSIS) | ✅ Completo | ✅ | ✅ |
 | CiszuBot | ⏸️ Web pausada / bot activo / Top.gg denegado | ✅ Discord bot v3.4.0 | ✅ Completo | ✅ | ✅ |
 | CiszuGamens | — | — | ✅ Histórico | ✅ | — |
 | @ciszunetwork/cdn | — | ✅ Activo | — | — | — |
@@ -24,7 +24,7 @@ Identificador: STATUS_SYSTEM_V2.4.2_2026_12_11_ciszunetwork
 
 | Sistema | Estado |
 |---|---|
-| Launcher MuzicMania | ✅ 2.6.13 beta publicado (11 dic 2026): updater con el botón degradado siempre en la versión más nueva, opciones como botones y cierre rojo; espejo CDN corregido (`windows/x64`); botón STAFF verde con escudo; el modo debug reutiliza el step-up del login. El instalador ahora cierra solo el launcher, no el hub, y la política bloquea 2.6.10–2.6.12 por el fallo del hub. Incluye login OAuth (Google/GitHub), VIP automático e identidad real en el juego |
+| Launcher MuzicMania | ✅ 2.6.14 beta publicado (11 dic 2026): Google y GitHub separados con iconos/colores de marca; OAuth en el navegador del sistema con vuelta por loopback (sin ventana CISZU ID en blanco); ojo de contraseña; Crear cuenta/Olvidé/Invitado como botones visibles; errores de credenciales claros. El instalador cierra solo el launcher, no el hub (2.6.13+). Incluye updater con la versión más nueva en degradado, STAFF verde, debug sin repetir step-up, VIP e identidad real |
 | Step-up de staff | ✅ Duración configurable desde consola (`internal.staff_settings` + `scripts/staff-elevate.js duration`); cierre remoto de sesiones por categoría en `/api/moderation/action` y StaffDock — 9 dic 2026 |
 | Cuenta global CISZU ID | ✅ Vínculos automáticos al registrar (`internal.account_links`/`account_identifiers`, `@ciszunetwork/utils/account-links`); sección Vínculos (Google/Microsoft) en el panel compartido de las 4 webs — 9 dic 2026 |
 | Promocodes premium | ✅ `muzicmania.premium_promos` + API `/api/premium/promo` + consola `scripts/premium-promos.js` — 9 dic 2026 |

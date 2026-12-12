@@ -1648,49 +1648,91 @@ fn post_launcher_json(url: &str, payload: &serde_json::Value) -> Result<serde_js
 }
 
 #[tauri::command]
-fn launcher_open_login(app: tauri::AppHandle) -> Result<(), String> {
-    if let Some(window) = app.get_webview_window("launcher-auth") {
-        let _ = window.set_focus();
-        return Ok(());
-    }
-    let auth_url = LAUNCHER_AUTH_URL
-        .parse()
-        .map_err(|error| format!("auth_url: {error}"))?;
-    if let Some(launcher) = app.get_webview_window("launcher") {
-        let _ = launcher.set_always_on_top(false);
-    }
+fn launcher_open_login(app: tauri::AppHandle, provider: Option<String>) -> Result<(), String> {
+    // OAuth en el navegador del sistema, con vuelta por loopback. La ventana
+    // web embebida quedaba en blanco en algunos equipos; este flujo no depende
+    // de que el webview del launcher pueda cargar CISZU ID.
+    let provider = match provider.as_deref() {
+        Some("github") => "github",
+        _ => "google",
+    };
+    let listener = std::net::TcpListener::bind(("127.0.0.1", 0))
+        .map_err(|error| format!("callback_bind: {error}"))?;
+    let port = listener
+        .local_addr()
+        .map_err(|error| format!("callback_addr: {error}"))?
+        .port();
+    let state = uuid::Uuid::new_v4().simple().to_string();
+    let expected_state = state.clone();
     let auth_app = app.clone();
-    let auth = WebviewWindowBuilder::new(&app, "launcher-auth", WebviewUrl::External(auth_url))
-        .inner_size(720.0, 820.0)
-        .min_inner_size(520.0, 640.0)
-        .center()
-        .resizable(true)
-        .closable(true)
-        .title("MuzicMania — CISZU ID")
-        .on_navigation(move |url| {
-            if url.host_str() == Some("muzicmania.vercel.app")
-                && url.path() == "/launcher-auth"
-            {
-                let session = url
-                    .query_pairs()
-                    .find(|(key, _)| key == "session")
-                    .and_then(|(_, value)| serde_json::from_str::<LauncherSession>(&value).ok());
-                if let Some(session) = session {
-                    apply_launcher_session(&auth_app, session);
+
+    std::thread::spawn(move || {
+        use std::io::{Read, Write};
+        let _ = listener.set_nonblocking(true);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(600);
+        while std::time::Instant::now() < deadline {
+            match listener.accept() {
+                Ok((mut stream, _)) => {
+                    let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
+                    let mut buffer = [0u8; 8192];
+                    let read = stream.read(&mut buffer).unwrap_or(0);
+                    let request = String::from_utf8_lossy(&buffer[..read]);
+                    let target = request
+                        .lines()
+                        .next()
+                        .and_then(|line| line.split_whitespace().nth(1))
+                        .unwrap_or("");
+                    let query = target.split_once('?').map(|(_, value)| value).unwrap_or("");
+                    let mut session: Option<LauncherSession> = None;
+                    let mut received_state = String::new();
+                    for (key, value) in url::form_urlencoded::parse(query.as_bytes()) {
+                        match key.as_ref() {
+                            "session" => {
+                                session = serde_json::from_str::<LauncherSession>(&value).ok();
+                            }
+                            "state" => received_state = value.into_owned(),
+                            _ => {}
+                        }
+                    }
+                    let valid = received_state == expected_state && session.is_some();
+                    if valid {
+                        if let Some(session) = session {
+                            apply_launcher_session(&auth_app, session);
+                        }
+                    }
+                    let (status, body) = if valid {
+                        (
+                            "200 OK",
+                            "<!doctype html><html><head><meta charset=\"utf-8\"><title>MuzicMania</title></head><body style=\"font-family:system-ui;background:#07070d;color:#fff;display:grid;place-items:center;height:100vh;margin:0\"><div style=\"text-align:center\"><h1>Sesión recibida</h1><p>Ya puedes cerrar esta pestaña y volver al launcher.</p></div></body></html>",
+                        )
+                    } else {
+                        (
+                            "400 Bad Request",
+                            "<!doctype html><html><body><h1>No se pudo completar la sesión.</h1></body></html>",
+                        )
+                    };
+                    let response = format!(
+                        "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                        body.len(),
+                        body
+                    );
+                    let _ = stream.write_all(response.as_bytes());
+                    break;
                 }
-                if let Some(window) = auth_app.get_webview_window("launcher-auth") {
-                    let _ = window.close();
+                Err(ref error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                    std::thread::sleep(std::time::Duration::from_millis(200));
                 }
-                false
-            } else {
-                true
+                Err(_) => break,
             }
-        })
-        .build()
-        .map_err(|error| error.to_string())?;
-    let _ = auth.unminimize();
-    let _ = auth.show();
-    let _ = auth.set_focus();
+        }
+    });
+
+    let callback = format!("http://127.0.0.1:{port}/auth");
+    let encoded_callback = url::form_urlencoded::byte_serialize(callback.as_bytes()).collect::<String>();
+    let auth_url = format!(
+        "{LAUNCHER_AUTH_URL}&provider={provider}&launcher_callback={encoded_callback}&launcher_state={state}"
+    );
+    open::that(&auth_url).map_err(|error| format!("open_browser: {error}"))?;
     Ok(())
 }
 

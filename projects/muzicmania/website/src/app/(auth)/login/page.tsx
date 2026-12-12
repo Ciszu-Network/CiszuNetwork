@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useT } from '@/hooks/useT';
 import { motion, AnimatePresence } from 'framer-motion';
 import MainLayout from '@/components/templates/MainLayout';
@@ -53,6 +53,8 @@ const LOGIN_BENEFITS = [
 const LOGIN_FOOTER = 'Iniciar sesión es gratis. Usamos tus datos para personalizar anuncios y ofrecerte menos publicidad — consulta nuestras políticas en Ciszu Network.';
 
 const InputField = ({ label, name, icon, type = "text", placeholder, maxLength, required = false, value, error, onChange, onBlur }: any) => {
+  const [showPassword, setShowPassword] = React.useState(false);
+  const resolvedType = type === 'password' && showPassword ? 'text' : type;
   return (
     <div className="space-y-1 relative">
       <div className="flex items-center justify-between ml-1 mb-2">
@@ -68,17 +70,43 @@ const InputField = ({ label, name, icon, type = "text", placeholder, maxLength, 
           </span>
         )}
       </div>
-      <input 
-        type={type} 
-        name={name}
-        value={value}
-        onChange={onChange}
-        onBlur={onBlur}
-        placeholder={placeholder}
-        maxLength={maxLength}
-        required={required}
-        className={`w-full bg-black/60 border ${error ? 'border-red-500/50' : 'border-white/5'} rounded-2xl px-5 py-4 text-white font-header font-bold placeholder:text-gray-700 focus:border-neon-blue/50 transition-all outline-none [color-scheme:dark]`}
-      />
+      <div className="relative">
+        <input 
+          type={resolvedType} 
+          name={name}
+          value={value}
+          onChange={onChange}
+          onBlur={onBlur}
+          placeholder={placeholder}
+          maxLength={maxLength}
+          required={required}
+          className={`w-full bg-black/60 border ${error ? 'border-red-500/50' : 'border-white/5'} rounded-2xl px-5 py-4 pr-12 text-white font-header font-bold placeholder:text-gray-700 focus:border-neon-blue/50 transition-all outline-none [color-scheme:dark]`}
+        />
+        {type === 'password' && (
+          <button
+            type="button"
+            onClick={() => setShowPassword((current: boolean) => !current)}
+            aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+            aria-pressed={showPassword}
+            title={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+            className="absolute right-3 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-white/40 transition-colors hover:bg-white/5 hover:text-white"
+          >
+            {showPassword ? (
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
+                <line x1="1" y1="1" x2="23" y2="23" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            )}
+          </button>
+        )}
+      </div>
       <AnimatePresence>
         {error && (
           <motion.p initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="text-red-400 text-[10px] font-bold mt-1 ml-2">
@@ -194,6 +222,18 @@ export default function LoginPage() {
   };
 
   const handleOAuth = async (provider: string) => {
+    // OAuth no es una acción destructiva: no bloquear con beforeunload.
+    endActivity('auth-form');
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('launcher') === '1') sessionStorage.setItem('ciszu_launcher', '1');
+      const callback = params.get('launcher_callback');
+      const state = params.get('launcher_state');
+      if (callback && state && /^http:\/\/(127\.0\.0\.1|localhost):\d+\//.test(callback)) {
+        sessionStorage.setItem('ciszu_launcher_callback', callback);
+        sessionStorage.setItem('ciszu_launcher_state', state);
+      }
+    } catch {}
     const normalized = String(provider).toLowerCase();
     // Google pasa por nuestro callback (dominio propio, sin supabase.co en el
     // consentimiento). GitHub usa el proveedor de Supabase.
@@ -238,8 +278,48 @@ export default function LoginPage() {
 
   // Launcher de escritorio: reutiliza exactamente este login y devuelve la
   // sesión a Tauri mediante una navegación interceptada por el host.
-  const isLauncherLogin = () =>
-    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('launcher') === '1';
+  const isLauncherLogin = () => {
+    if (typeof window === 'undefined') return false;
+    if (new URLSearchParams(window.location.search).get('launcher') === '1') return true;
+    try {
+      return window.sessionStorage.getItem('ciszu_launcher') === '1';
+    } catch {
+      return false;
+    }
+  };
+
+  // El launcher abre esta página con provider=google/github para que el botón
+  // elegido arranque el OAuth sin un segundo clic. El callback/estado viajan
+  // en la URL y se guardan para sobrevivir al salto al proveedor.
+  const autoOAuthRef = useRef(false);
+  useEffect(() => {
+    if (typeof window === 'undefined' || autoOAuthRef.current) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('launcher') === '1') {
+      try {
+        sessionStorage.setItem('ciszu_launcher', '1');
+      } catch {}
+      const callback = params.get('launcher_callback');
+      const state = params.get('launcher_state');
+      if (callback && state && /^http:\/\/(127\.0\.0\.1|localhost):\d+\//.test(callback)) {
+        try {
+          sessionStorage.setItem('ciszu_launcher_callback', callback);
+          sessionStorage.setItem('ciszu_launcher_state', state);
+        } catch {}
+      }
+    }
+    const provider = (params.get('provider') || '').toLowerCase();
+    if (provider !== 'google' && provider !== 'github') return;
+    if (params.get('oauth_ticket') || params.get('oauth_error')) return;
+    autoOAuthRef.current = true;
+    params.delete('provider');
+    window.history.replaceState(
+      {},
+      '',
+      `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`,
+    );
+    void handleOAuth(provider);
+  }, []);
 
   const returnToLauncher = async (session: any, user: any, profile: any) => {
     if (!isLauncherLogin() || !session) return false;
@@ -268,6 +348,32 @@ export default function LoginPage() {
       remember: rememberMe,
       launcher_token: launcherToken,
     };
+    endActivity('auth-form');
+    const callback = (() => {
+      try {
+        return window.sessionStorage.getItem('ciszu_launcher_callback');
+      } catch {
+        return null;
+      }
+    })();
+    const launcherState = (() => {
+      try {
+        return window.sessionStorage.getItem('ciszu_launcher_state');
+      } catch {
+        return null;
+      }
+    })();
+    if (callback && launcherState && /^http:\/\/(127\.0\.0\.1|localhost):\d+\//.test(callback)) {
+      const target = new URL(callback);
+      target.searchParams.set('session', JSON.stringify(payload));
+      target.searchParams.set('state', launcherState);
+      try {
+        window.sessionStorage.removeItem('ciszu_launcher_callback');
+        window.sessionStorage.removeItem('ciszu_launcher_state');
+      } catch {}
+      window.location.href = target.toString();
+      return true;
+    }
     window.location.href = `/launcher-auth?session=${encodeURIComponent(JSON.stringify(payload))}`;
     return true;
   };

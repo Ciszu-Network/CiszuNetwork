@@ -1,8 +1,8 @@
 # OAUTH_SYSTEM — Acceso externo (Google/GitHub) del ecosistema
 
-Versión: 1.0.0
-Actualización: 2026-12-09
-Identificador: OAUTH_SYSTEM_V1.0.0_2026_12_09_ciszunetwork
+Versión: 1.1.0
+Actualización: 2026-12-11
+Identificador: OAUTH_SYSTEM_V1.1.0_2026_12_11_ciszunetwork
 
 > **Definición**: reglas y arquitectura del acceso con proveedores externos (OAuth) en las
 > webs de Ciszu Network. El OAuth **autentica** cuentas ya registradas; nunca crea cuentas
@@ -80,8 +80,14 @@ web /login?oauth_token_hash=… ──▶ supabase.auth.verifyOtp() ──▶ se
   orígenes de la allowlist (4 webs + localhost de desarrollo).
 - La sesión se emite con `admin.generateLink({ type: 'magiclink' })` y se canjea en el
   cliente; el token no sirve dos veces y caduca.
-- El launcher usa la misma ventana web (`/login?launcher=1`) y devuelve la sesión a Tauri
-  por `/launcher-auth`; no hay manejo de tokens OAuth en Rust.
+- El launcher abre el **navegador del sistema** con `provider`, `launcher_callback` y
+  `launcher_state`; la web guarda esos datos en `sessionStorage` (sobreviven al salto al
+  proveedor) y, tras el MFA, devuelve la sesión a un **loopback** `http://127.0.0.1:<puerto>/auth`.
+  `/launcher-auth` queda solo como fallback del webview antiguo. No hay tokens OAuth en Rust.
+- **Tickets**: `internal.auth_tickets` necesita `GRANT SELECT/INSERT/UPDATE` para
+  `service_role` (migración `20261211000001_auth_tickets_grants.sql`). Sin esos permisos
+  `createAuthTicket` devuelve `null` y el login responde `session_failed` o "servicio con
+  fallos" aunque las credenciales sean correctas.
 
 ---
 

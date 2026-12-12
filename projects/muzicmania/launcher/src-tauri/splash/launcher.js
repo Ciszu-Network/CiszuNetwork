@@ -1387,6 +1387,7 @@ const DEFAULT_NOTIF_PREFS = {
 };
 
 const LAUNCHER_CHANGELOG = [
+  { version: '2.6.14', date: '11 dic 2026', title: 'Acceso externo y botones de marca', description: 'Google y GitHub separados, OAuth en el navegador del sistema con vuelta automática, ojo de contraseña y botones visibles.', types: ['fix', 'ui', 'sec'] },
   { version: '2.6.13', date: '11 dic 2026', title: 'Instalador estable y reintento del updater', description: 'El hub del instalador ya no se cierra solo y el reintento del updater funciona sin errores.', types: ['fix'] },
   { version: '2.6.12', date: '11 dic 2026', title: 'Updater más claro y acceso staff', description: 'Botón principal en la versión más nueva, opciones como botones, cierre en rojo y diagnóstico staff sin repetir el step-up.', types: ['fix', 'ux'] },
   { version: '2.6.11', date: '9 dic 2026', title: 'Acceso con Google y GitHub', description: 'Login OAuth desde el launcher con vuelta automática de la sesión al hub.', types: ['add', 'sec'] },
@@ -2326,7 +2327,7 @@ function bind() {
           chip.className = 'login-chip offline';
         }
         openStaffModal('La clave no es válida, ya se usó o caducó. Pide otra al staff.');
-      } else if (raw.includes('invalid_credentials')) {
+      } else if (raw.includes('invalid_credentials') || raw.includes('invalid_login') || raw.includes('unauthorized')) {
         if (chip) {
           chip.textContent = 'Credenciales incorrectas';
           chip.className = 'login-chip offline';
@@ -2340,10 +2341,10 @@ function bind() {
         setText('login-status', 'Demasiados intentos seguidos. Espera un minuto antes de volver a probar.');
       } else {
         if (chip) {
-          chip.textContent = 'Servicio con fallos';
+          chip.textContent = 'No se pudo iniciar sesión';
           chip.className = 'login-chip offline';
         }
-        setText('login-status', 'No se pudo conectar con CISZU ID. El servicio puede estar caído; revisa tu conexión o continúa como invitado.');
+        setText('login-status', 'No pudimos validar la sesión. Revisa tu correo y contraseña; si están bien, el servicio puede estar caído. También puedes usar Google/GitHub o entrar como invitado.');
       }
       $('login-open').disabled = false;
     }
@@ -2354,21 +2355,18 @@ function bind() {
     openExternal(`${API_BASE}/reset-password`);
   });
 
-  // OAuth (Google/GitHub): abre la ventana web de CISZU ID, que ya tiene los
-  // botones y devuelve la sesión a Tauri vía /launcher-auth. Sondeamos la
-  // sesión porque el splash no recibe eventos del webview de auth.
-  $('login-oauth')?.addEventListener('click', async () => {
+  async function startOAuth(provider) {
     if (!state.online) {
       toast('Sin conexión: inicia el launcher en modo online para usar CISZU ID.', 'error');
       return;
     }
     try {
-      await invoke('launcher_open_login');
+      await invoke('launcher_open_login', { provider });
     } catch (error) {
       toast(String(error), 'error');
       return;
     }
-    setText('login-status', 'Completa el acceso (Google o GitHub) en la ventana de CISZU ID…');
+    setText('login-status', 'Completa el acceso en tu navegador. Al terminar, el launcher se conectará solo.');
     const timer = setInterval(async () => {
       const session = await invoke('launcher_session').catch(() => null);
       if (session && !session.guest) {
@@ -2379,6 +2377,19 @@ function bind() {
       }
     }, 2000);
     setTimeout(() => clearInterval(timer), 300000);
+  }
+  $('login-google')?.addEventListener('click', () => startOAuth('google'));
+  $('login-github')?.addEventListener('click', () => startOAuth('github'));
+
+  $('login-password-toggle')?.addEventListener('click', () => {
+    const input = $('login-password');
+    const toggle = $('login-password-toggle');
+    if (!input || !toggle) return;
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    toggle.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña');
+    toggle.setAttribute('title', show ? 'Ocultar contraseña' : 'Mostrar contraseña');
+    toggle.querySelector('use')?.setAttribute('href', show ? '#i-eye-off' : '#i-eye');
   });
 
   $('login-register')?.addEventListener('click', () => {

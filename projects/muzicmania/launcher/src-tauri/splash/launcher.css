@@ -224,6 +224,15 @@ a { color: inherit; }
 .btn.primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
 .btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
 .btn.danger { border-color: rgba(255, 64, 96, 0.4); color: var(--red); }
+.btn.oauth-google { background: #fff; color: #111827; border-color: #fff; }
+.btn.oauth-google:hover { background: #f3f4f6; color: #111827; border-color: #fff; }
+.btn.oauth-github { background: #161b22; color: #fff; border-color: rgba(255,255,255,.22); }
+.btn.oauth-github:hover { background: #21262d; color: #fff; border-color: rgba(255,255,255,.45); }
+.btn.oauth-google .icon, .btn.oauth-github .icon { width: 18px; height: 18px; }
+.login-password-wrap { position: relative; }
+.password-toggle { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; padding: 6px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
+.password-toggle:hover { color: var(--text); background: rgba(255,255,255,.06); }
+.password-toggle .icon { width: 18px; height: 18px; }
 .btn.wide { width: 100%; }
 .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; filter: none; }
 .row { display: flex; gap: 9px; flex-wrap: wrap; }

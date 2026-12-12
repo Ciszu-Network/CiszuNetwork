@@ -275,6 +275,7 @@ services/*
 !services/supabase/
 services/supabase/*
 !services/supabase/migrations/
+!services/supabase/migrations/**
 # Recuperación temporal de la papelera de MEGA: nunca al repo ni a la nube
 services/mega/recovery/
 # Herramientas de desarrollo (IA, OSINT, conversores, etc.)
@@ -306,7 +307,8 @@ projects/*/docs/plantillas/
 
 # Database files (SQL dumps, SQLite, etc.) - no data in public repo
 *.sql
-!services/supabase/migrations/**/*.sql
+!services/supabase/migrations/
+!services/supabase/migrations/****/*.sql
 *.db
 *.sqlite
 *.sqlite3
@@ -591,6 +593,8 @@ __marimo__/
 test/website/debug/
 # Migraciones/schema de Supabase - internas.
 services/supabase/
+!services/supabase/migrations/
+!services/supabase/migrations/**
 # Scripts de operacion (migraciones, roles, moderacion, bots...) - internos.
 scripts/
 # GitHub Actions necesita sus propios scripts; se versionan.

@@ -181,13 +181,39 @@ api_pair_code() {
   fi
 }
 
+tailscale_ip() {
+  command -v tailscale >/dev/null 2>&1 || return 0
+  tailscale ip -4 2>/dev/null | head -n 1 || true
+}
+
+ensure_tailscale() {
+  local i ip
+  if ! command -v tailscale >/dev/null 2>&1; then
+    echo "[ciszu-ai] Tailscale no instalado; el acceso remoto no estara disponible." >&2
+    return 0
+  fi
+  if [ -n "$(tailscale_ip)" ]; then return 0; fi
+  if ! systemctl is-active --quiet tailscaled 2>/dev/null; then
+    sudo -n systemctl start tailscaled >/dev/null 2>&1 || true
+  fi
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    ip="$(tailscale_ip)"
+    [ -n "$ip" ] && return 0
+    sleep 0.5
+  done
+  echo "[ciszu-ai] Tailscale no tiene IP. Ejecuta 'sudo tailscale up' y abre Tailscale en el telefono." >&2
+}
+
 collect_ips() {
   local lan ts
   lan="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i=1;i<=NF;i++) if ($i=="src") {print $(i+1); exit}}')"
   if [ -z "$lan" ]; then
     lan="$(ip -4 -brief addr show 2>/dev/null | awk '$1 != "lo" {print $3}' | cut -d/ -f1 | head -n 1)"
   fi
-  ts="$(ip -4 -brief addr show 2>/dev/null | awk '$1 ~ /^tailscale/ {print $3}' | cut -d/ -f1)"
+  ts="$(tailscale_ip)"
+  if [ -z "$ts" ]; then
+    ts="$(ip -4 -brief addr show 2>/dev/null | awk '$1 ~ /^tailscale/ {print $3}' | cut -d/ -f1)"
+  fi
   if [ -n "$lan" ]; then printf 'Wi-Fi/LAN %s\n' "$lan"; fi
   if [ -n "$ts" ] && [ "$ts" != "$lan" ]; then printf 'Tailscale %s\n' "$ts"; fi
 }
@@ -199,9 +225,10 @@ pair_phone() {
     host="0.0.0.0"
   fi
   ensure_server "$host"
+  ensure_tailscale
   printf '0.0.0.0' >"$HOST_FILE"
   echo
-  echo "[ciszu-ai] Enlaces de emparejamiento (caducan en 5 min, un solo uso):"
+  echo "[ciszu-ai] Enlaces de emparejamiento (el enlace caduca en 5 min; la sesion ya emparejada no caduca):"
   if collect_ips | while read -r label ip; do
     code="$(api_pair_code || true)"
     if [ -n "${code:-}" ]; then
@@ -216,7 +243,8 @@ pair_phone() {
   fi
   echo
   echo "Pega el enlace en la app de OpenCode o escanealo."
-  echo "Si el movil no conecta, revisa Tailscale y el firewall local del puerto $PORT."
+  echo "Si el movil no conecta, abre Tailscale en el telefono y revisa el firewall local del puerto $PORT."
+  echo "La sesion ya emparejada no caduca; el enlace de 5 min es solo para emparejar."
 }
 
 status_server() {
