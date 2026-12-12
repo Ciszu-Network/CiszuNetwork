@@ -45,6 +45,12 @@ const COPY = {
     ok: 'Mensaje recibido. Te responderemos pronto.',
     error: 'No se pudo enviar el mensaje. Inténtalo de nuevo.',
     privacy: 'Al enviar aceptas nuestra política de privacidad.',
+    hints: {
+      name: 'Cómo quieres que te llamemos en la respuesta. Mínimo 2 caracteres.',
+      email: 'Aquí respondemos. Revisa que esté bien escrito.',
+      subject: 'Un resumen corto del motivo. Mínimo 3 caracteres.',
+      message: 'Describe el caso con detalle (mínimo 10 caracteres). No incluyas contraseñas ni datos sensibles.',
+    },
   },
   en: {
     title: 'Send us a message',
@@ -58,6 +64,12 @@ const COPY = {
     ok: 'Message received. We will reply soon.',
     error: 'Could not send the message. Try again.',
     privacy: 'By sending you accept our privacy policy.',
+    hints: {
+      name: 'How should we address you in the reply? At least 2 characters.',
+      email: 'We reply here. Double-check the address.',
+      subject: 'A short summary of the reason. At least 3 characters.',
+      message: 'Describe the case in detail (at least 10 characters). Do not include passwords or sensitive data.',
+    },
   },
 };
 
@@ -99,22 +111,22 @@ export function ContactForm({ site, endpoint = '/api/contact', lang = 'es', clas
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
         <label className="block text-[10px] font-black uppercase tracking-widest text-white/45">
           <span>{t.name}<RequiredMark /></span>
-          <Hint text="Como quieres que te llamemos en la respuesta. Minimo 2 caracteres." />
+          <Hint text={t.hints.name} />
           <input required minLength={2} maxLength={120} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="mt-1.5 w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white outline-none focus:border-neon-blue" />
         </label>
         <label className="block text-[10px] font-black uppercase tracking-widest text-white/45">
           <span>{t.email}<RequiredMark /></span>
-          <Hint text="Aqui respondemos. Revisa que este bien escrito." />
+          <Hint text={t.hints.email} />
           <input required type="email" maxLength={254} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="mt-1.5 w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white outline-none focus:border-neon-blue" />
         </label>
         <label className="block text-[10px] font-black uppercase tracking-widest text-white/45 sm:col-span-2">
           <span>{t.subject}<RequiredMark /></span>
-          <Hint text="Un resumen corto del motivo. Minimo 3 caracteres." />
+          <Hint text={t.hints.subject} />
           <input required minLength={3} maxLength={160} value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} className="mt-1.5 w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white outline-none focus:border-neon-blue" />
         </label>
         <label className="block text-[10px] font-black uppercase tracking-widest text-white/45 sm:col-span-2">
           <span>{t.message}<RequiredMark /></span>
-          <Hint text="Describe el caso con detalle (minimo 10 caracteres). No incluyas contrasenas ni datos sensibles." />
+          <Hint text={t.hints.message} />
           <textarea required minLength={10} maxLength={5000} rows={5} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className="mt-1.5 w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white outline-none focus:border-neon-blue" />
         </label>
         <input tabIndex={-1} autoComplete="off" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} className="hidden" aria-hidden="true" />
