@@ -190,7 +190,7 @@ const ColorProfile = ({ profile }: { profile: typeof BRAND_COLORS[0] }) => {
 const Keycap = ({ label, color, isPressed }: { label: string; color: string; isPressed: boolean }) => {
   return (
     <div 
-      className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border-2 flex items-center justify-center font-header font-black text-2xl sm:text-3xl transition-all duration-100 select-none ${isPressed ? 'translate-y-1' : ''}`}
+      className={`keycap w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border-2 flex items-center justify-center font-header font-black text-2xl sm:text-3xl transition-all duration-100 select-none ${isPressed ? 'translate-y-1' : ''}`}
       style={{
         borderColor: isPressed ? color : `${color}40`,
         backgroundColor: isPressed ? `${color}20` : 'rgba(0,0,0,0.8)',

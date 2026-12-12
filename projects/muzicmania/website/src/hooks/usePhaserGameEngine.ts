@@ -28,6 +28,8 @@ export interface PhaserGameEngine {
   setAudioOffset: (offset: number) => void;
   setShowEarlyLate: (show: boolean) => void;
   setMsPrecision: (ms: number) => void;
+  setInvincible: (value: boolean) => void;
+  setDebugScore: (value: number) => void;
   destroy: () => void;
 }
 
@@ -231,6 +233,15 @@ export function usePhaserGameEngine({
     // Phaser engine placeholder
   }, []);
 
+  const setInvincible = useCallback((value: boolean) => {
+    // Phaser engine placeholder: no hay logica de vida propia todavia.
+  }, []);
+
+  const setDebugScore = useCallback((value: number) => {
+    const next = Math.max(0, Math.floor(value));
+    setGameState(prev => ({ ...prev, score: next }));
+  }, []);
+
   const destroy = useCallback(() => {
     stopGame();
     notesRef.current = [];
@@ -250,6 +261,8 @@ export function usePhaserGameEngine({
     setAudioOffset,
     setShowEarlyLate,
     setMsPrecision,
+    setInvincible,
+    setDebugScore,
     destroy,
   };
 }

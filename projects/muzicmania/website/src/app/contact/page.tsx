@@ -131,6 +131,13 @@ export default function ContactPage() {
         <div className="mx-auto max-w-3xl">
           <ContactForm site="MuzicMania" />
           <SupportPolicy mode="contact" siteName="MuzicMania" className="mt-4" />
+          <div className="mt-4 rounded-2xl border border-neon-pink/20 bg-neon-pink/5 p-4 text-center">
+            <p className="text-[9px] font-bold uppercase tracking-widest text-white/50">
+              ¿Necesitas denunciar a un usuario?{' '}
+              <Link href="/support?tab=reports" className="font-black text-neon-pink underline">Abre el centro de denuncias</Link>
+              {' '}o usa el boton Denunciar de su perfil.
+            </p>
+          </div>
         </div>
 
         {/* --- MAIN CONTACT GRID --- */}

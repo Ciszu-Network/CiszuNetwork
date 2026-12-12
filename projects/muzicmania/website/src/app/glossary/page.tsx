@@ -101,7 +101,7 @@ export default function GlossaryPage() {
           <h2 className="font-header text-lg font-black uppercase tracking-widest text-white">Dificultades</h2>
           <div className="mt-3 flex flex-wrap gap-2">
             {MUZIC_DIFFICULTIES.map((difficulty) => (
-              <span key={difficulty.id} className="rounded-full border px-3 py-1.5 text-[10px] font-black uppercase tracking-widest" style={{ borderColor: `${difficulty.color}66`, color: difficulty.color, background: `${difficulty.color}12` }}>
+              <span key={difficulty.id} data-difficulty={difficulty.id} className="rounded-full border px-3 py-1.5 text-[10px] font-black uppercase tracking-widest" style={{ borderColor: `${difficulty.color}66`, color: difficulty.color, background: `${difficulty.color}12` }}>
                 {difficulty.name} ({difficulty.tier})
               </span>
             ))}

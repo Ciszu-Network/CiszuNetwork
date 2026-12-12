@@ -1077,6 +1077,12 @@ export const useGameEngine = (
     invincibleRef.current = value;
   }, []);
 
+  const setDebugScore = useCallback((value: number) => {
+    const next = Math.max(0, Math.floor(value));
+    gameStateRef.current = { ...gameStateRef.current, score: next };
+    setGameState(prev => ({ ...prev, score: next }));
+  }, []);
+
   const setAudioOffset = useCallback((offsetMs: number) => {
     audioOffsetRef.current = Math.max(-500, Math.min(500, offsetMs));
   }, []);
@@ -1085,5 +1091,5 @@ export const useGameEngine = (
     msPrecisionRef.current = show;
   }, []);
 
-  return { gameState, startGame, stopGame, togglePause, handleInput, setShowHitZones, setShowEarlyLate, setMsPrecision, setArrowSkin, setParticleSkin, setScrollSpeed, setAudioOffset, setInvincible };
+  return { gameState, startGame, stopGame, togglePause, handleInput, setShowHitZones, setShowEarlyLate, setMsPrecision, setArrowSkin, setParticleSkin, setScrollSpeed, setAudioOffset, setInvincible, setDebugScore };
 };

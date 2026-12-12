@@ -27,6 +27,7 @@ import MultiplayerLobby from '@/components/play/MultiplayerLobby';
 import MultiplayerModeSelect from '@/components/play/MultiplayerModeSelect';
 import LevelStudio, { type CustomLevelDetail } from '@/components/play/LevelStudio';
 import StorePanel from '@/components/shop/StorePanel';
+import InventorySection from '@/components/profile/InventorySection';
 import { extractAccentColor } from '@/lib/colorUtils';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { Button } from '@/components/atoms/Button';
@@ -41,7 +42,7 @@ import { getGuestId, getGuestName } from '@/lib/guest';
 import { isTauri } from '@/lib/isTauri';
 import { setLauncherVip } from '@/lib/launcherVip';
 import { isTrustedImageUrl } from '@/lib/trustedImageHosts';
-import { fetchEconomy } from '@/lib/economy/client';
+import { fetchEconomy, equipItem } from '@/lib/economy/client';
 import { updatePreferences, isLangAvailable, reloadAfterPrefChange } from '@/lib/preferences';
 import { useToast, useActivityGuard, useDebugMode, LANGUAGE_OPTIONS } from '@ciszu/ui';
 // --- Icons Library ---
@@ -139,6 +140,7 @@ const I = {
 type PlayPhase = 'loading' | 'welcome' | 'disclaimer' | 'intro' | 'hub' | 'local' | 'solo' | 'multijugador' | 'crear' | 'tienda' | 'eventos' | 'historia' | 'config' | 'inventario' | 'game' | 'results' | 'gameover';
 
 type InventoryRow = {
+  item_id?: string | null;
   equipped_slot?: string | null;
   shop_items?: { category?: string | null; asset_key?: string | null } | null;
 };
@@ -427,6 +429,8 @@ function PlayPageContent() {
   const [currentArrowSkin, setCurrentArrowSkin] = useState<ArrowSkinId>('default');
   const [currentParticleSkin, setCurrentParticleSkin] = useState<string>('default');
   const [ownedSkinKeys, setOwnedSkinKeys] = useState<string[]>([]);
+  const [ownedSkinItemIds, setOwnedSkinItemIds] = useState<Record<string, string>>({});
+  const [debugAllSkins, setDebugAllSkins] = useState(false);
   const [economyLoaded, setEconomyLoaded] = useState(false);
   const [scrollSpeed, activeSetScrollSpeedState] = useState(() => {
     if (typeof window === 'undefined') return 480;
@@ -462,7 +466,7 @@ function PlayPageContent() {
   const [micVolume, setMicVolume] = useState(() => { if (typeof window !== 'undefined') return Number(localStorage.getItem('audio_mic_vol')) || 80; return 80; });
   const [renderer, setRenderer] = useState<'canvas2d' | 'pixi' | 'phaser'>(() => { if (typeof window !== 'undefined') return (localStorage.getItem('renderer') as any) || 'canvas2d'; return 'canvas2d'; });
 
-  const { gameState, startGame, stopGame, togglePause, handleInput, setShowHitZones, setShowEarlyLate: setShowEarlyLateEngine, setMsPrecision, setArrowSkin, setParticleSkin, setScrollSpeed, setAudioOffset, setInvincible } = useGameEngine(
+  const { gameState, startGame, stopGame, togglePause, handleInput, setShowHitZones, setShowEarlyLate: setShowEarlyLateEngine, setMsPrecision, setArrowSkin, setParticleSkin, setScrollSpeed, setAudioOffset, setInvincible, setDebugScore } = useGameEngine(
     canvasRef,
     currentLevel?.config ?? null,
     currentLevel?.chart ?? null,
@@ -496,7 +500,8 @@ function PlayPageContent() {
   const activeSetParticleSkin = renderer === 'pixi' ? pixiGame.setParticleSkin : renderer === 'phaser' ? phaserGame.setParticleSkin : setParticleSkin;
   const activeSetScrollSpeed = renderer === 'pixi' ? pixiGame.setScrollSpeed : renderer === 'phaser' ? phaserGame.setScrollSpeed : setScrollSpeed;
   const activeSetAudioOffset = renderer === 'pixi' ? pixiGame.setAudioOffset : renderer === 'phaser' ? phaserGame.setAudioOffset : setAudioOffset;
-  const activeSetInvincible = renderer === 'pixi' ? pixiGame.setInvincible : setInvincible;
+  const activeSetInvincible = renderer === 'pixi' ? pixiGame.setInvincible : renderer === 'phaser' ? phaserGame.setInvincible : setInvincible;
+  const activeSetDebugScore = renderer === 'pixi' ? pixiGame.setDebugScore : renderer === 'phaser' ? phaserGame.setDebugScore : setDebugScore;
 
   useEffect(() => {
     setOwnedSkinKeys([]);
@@ -512,7 +517,13 @@ function PlayPageContent() {
         const keys = rows
           .map((row) => row.shop_items?.category === 'arrow_skin' ? row.shop_items?.asset_key : null)
           .filter((key): key is string => typeof key === 'string');
+        const itemIds = Object.fromEntries(
+          rows
+            .filter((row) => row.shop_items?.category === 'arrow_skin' && typeof row.shop_items?.asset_key === 'string' && typeof row.item_id === 'string')
+            .map((row) => [row.shop_items!.asset_key as string, row.item_id as string]),
+        );
         setOwnedSkinKeys(keys);
+        setOwnedSkinItemIds(itemIds);
         const equipped = rows.find((row) => Boolean(row.equipped_slot) && row.shop_items?.category === 'arrow_skin');
         const equippedKey = equipped?.shop_items?.asset_key;
         if (typeof equippedKey === 'string' && equippedKey.length > 0) {
@@ -542,7 +553,22 @@ function PlayPageContent() {
     }
   }, [activeSetArrowSkin, currentArrowSkin, economyLoaded, ownedSkinKeys]);
 
-  const visibleSkins = getSkinList().filter((skin) => (user ? isArrowSkinOwned(skin.id, ownedSkinKeys) : skin.id === 'default'));
+  const visibleSkins = getSkinList().filter((skin) => (user ? (debugAllSkins || isArrowSkinOwned(skin.id, ownedSkinKeys)) : skin.id === 'default'));
+
+  // La tienda web y el inventario del perfil emiten este evento al equipar una
+  // skin; el juego la aplica al instante sin recargar.
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const key = (event as CustomEvent<string>).detail;
+      if (typeof key === 'string' && key.length > 0) {
+        setCurrentArrowSkin(key as ArrowSkinId);
+        setOwnedSkinKeys((keys) => (keys.includes(key) ? keys : [...keys, key]));
+        activeSetArrowSkin(key);
+      }
+    };
+    window.addEventListener('muzic-arrow-skin', handler as EventListener);
+    return () => window.removeEventListener('muzic-arrow-skin', handler as EventListener);
+  }, [activeSetArrowSkin]);
 
   // Guard de actividad no recuperable: jugando un nivel no se puede navegar
   // sin aviso (ActivityGuard rojo). begin al empezar partida, end al terminar.
@@ -5804,6 +5830,12 @@ function PlayPageContent() {
                               setCurrentArrowSkin(skin.id);
                               activeSetArrowSkin(skin.id);
                               try { window.localStorage.setItem('muzic_arrow_skin', skin.id); } catch {}
+                              const itemId = ownedSkinItemIds[skin.id];
+                              if (itemId && user) {
+                                void equipItem(itemId).catch(() => {
+                                  toast('No se pudo guardar la skin equipada en el servidor.', 'error');
+                                });
+                              }
                             }}
                             className={`py-3 text-xs font-bold uppercase rounded-xl border transition-all ${
                               currentArrowSkin === skin.id
@@ -5837,6 +5869,18 @@ function PlayPageContent() {
                         ))}
                       </div>
                     </div>
+                    {/* Inventario unificado (mismo que perfil y Twangies) */}
+                    {user && (
+                      <InventorySection
+                        userId={user.id}
+                        isOwnProfile
+                        onEquipArrow={(assetKey) => {
+                          setCurrentArrowSkin(assetKey);
+                          setOwnedSkinKeys((keys) => (keys.includes(assetKey) ? keys : [...keys, assetKey]));
+                          activeSetArrowSkin(assetKey);
+                        }}
+                      />
+                    )}
                     {/* Character Skins */}
                     <div>
                       <div className="flex items-center gap-2 text-[10px] text-gray-500 uppercase font-black tracking-widest mb-3">
@@ -6101,11 +6145,31 @@ function PlayPageContent() {
         </div>
       )}
       {phase === 'game' && debugMode.features.cheats && (
-        <div className="fixed left-1/2 top-20 z-[220] flex -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-2xl border border-emerald-400/30 bg-black/75 px-3 py-2 backdrop-blur-xl">
+        <div className="fixed left-1/2 top-20 z-[220] flex max-w-[96vw] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-2xl border border-emerald-400/30 bg-black/80 px-3 py-2 backdrop-blur-xl">
           <span className="text-[8px] font-black uppercase tracking-widest text-emerald-300">DEBUG CHEATS</span>
           <button type="button" onClick={() => setDebugInvincible((value) => !value)} className={`rounded-lg border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest ${debugInvincible ? 'border-emerald-400/60 bg-emerald-400/20 text-emerald-300' : 'border-white/15 bg-white/5 text-white/45'}`}>
             Vida ∞ {debugInvincible ? 'ON' : 'OFF'}
           </button>
+          <button type="button" onClick={() => setDebugAllSkins((value) => !value)} className={`rounded-lg border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest ${debugAllSkins ? 'border-amber-400/60 bg-amber-400/20 text-amber-300' : 'border-white/15 bg-white/5 text-white/45'}`}>
+            Skins ∞ {debugAllSkins ? 'ON' : 'OFF'}
+          </button>
+          <button type="button" onClick={() => activeSetDebugScore((activeGameState.score || 0) + 100_000)} className="rounded-lg border border-cyan-400/40 bg-cyan-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-cyan-300">
+            Score +100k
+          </button>
+          <button type="button" onClick={() => activeSetDebugScore(0)} className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-white/45">
+            Score 0
+          </button>
+          <select
+            aria-label="Cambiar nivel"
+            value={selectedTrack?.id ?? ''}
+            onChange={(event) => {
+              const track = TRACKS_DATA.find((item) => item.id === event.target.value);
+              if (track) handleStartGame(track);
+            }}
+            className="max-w-[150px] rounded-lg border border-white/15 bg-black/60 px-2 py-1 text-[8px] font-black uppercase tracking-widest text-white"
+          >
+            {TRACKS_DATA.map((track) => <option key={track.id} value={track.id} className="bg-black">{track.name}</option>)}
+          </select>
           <button type="button" onClick={handleDebugSkip} className="rounded-lg border border-amber-400/40 bg-amber-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-amber-300">
             Skip nivel
           </button>

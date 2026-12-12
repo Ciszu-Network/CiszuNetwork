@@ -104,6 +104,7 @@ export function PaymentTrustBadges({
       title={`${provider.name} — legal`}
       aria-label={`${provider.name} legal`}
       className="flex min-h-11 items-center justify-center rounded-xl border border-border bg-surface/70 px-3 py-2 text-ink transition hover:border-neon-blue/40 hover:bg-surface"
+      data-provider={provider.name.toLowerCase().replace(/\s+/g, '-')}
       style={{ color: provider.color }}
     >
       {provider.mark}

@@ -691,6 +691,12 @@ export const usePixiGameEngine = (
     invincibleRef.current = value;
   }, []);
 
+  const setDebugScore = useCallback((value: number) => {
+    const next = Math.max(0, Math.floor(value));
+    gameStateRef.current = { ...gameStateRef.current, score: next };
+    setGameState(prev => ({ ...prev, score: next }));
+  }, []);
+
   const setAudioOffset = useCallback((offsetMs: number) => {
     audioOffsetRef.current = Math.max(-500, Math.min(500, offsetMs));
   }, []);
@@ -709,5 +715,6 @@ export const usePixiGameEngine = (
     setScrollSpeed,
     setAudioOffset,
     setInvincible,
+    setDebugScore,
   };
 };

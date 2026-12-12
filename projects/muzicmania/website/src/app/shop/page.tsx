@@ -6,12 +6,14 @@ import MainLayout from '@/components/templates/MainLayout';
 import StorePanel from '@/components/shop/StorePanel';
 import { useAppStore } from '@/store/useAppStore';
 import { usePageTitle } from '@/lib/usePageTitle';
+import { useToast } from '@ciszu/ui';
 import { BeatzIcon, BeatBillIcon, BeatCoinIcon } from '@/components/icons/MuzicBrandIcons';
 
 export default function ShopPage() {
   usePageTitle('SHOP');
   const router = useRouter();
   const { user } = useAppStore();
+  const { toast } = useToast();
 
   return (
     <MainLayout>
@@ -45,7 +47,11 @@ export default function ShopPage() {
           <StorePanel
             userId={user?.id ?? null}
             onBack={() => router.push('/')}
-            onEquipArrow={() => undefined}
+            onEquipArrow={(assetKey) => {
+              try { window.localStorage.setItem('muzic_arrow_skin', assetKey); } catch {}
+              window.dispatchEvent(new CustomEvent('muzic-arrow-skin', { detail: assetKey }));
+              toast('Arrow skin equipada. Se aplicara en la proxima partida.', 'success');
+            }}
           />
         </div>
 

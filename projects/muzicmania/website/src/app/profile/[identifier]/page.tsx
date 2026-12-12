@@ -10,8 +10,10 @@ import QuickDocks from '@/components/molecules/QuickDocks';
 import { Icon, useToast } from '@ciszu/ui';
 import { useAppStore } from '@/store/useAppStore';
 import Image from 'next/image';
+import Link from 'next/link';
 import { usePageTitle } from '@/lib/usePageTitle';
 import BadgesSection from '@/components/profile/BadgesSection';
+import InventorySection from '@/components/profile/InventorySection';
 import { nextRankForLevel, rankForLevel } from '@/lib/ranks';
 import { IvoryExpIcon } from '@/components/icons/MuzicBrandIcons';
 
@@ -410,6 +412,15 @@ export default function DynamicProfilePage() {
                     </button>
                   </>
                 )}
+                {!isOwnProfile && profile?.username && (
+                  <Link
+                    href={`/support?tab=reports&report=${encodeURIComponent(profile.username)}`}
+                    className="flex items-center gap-3 px-6 py-3 bg-neon-pink/10 border border-neon-pink/30 rounded-2xl text-xs font-black tracking-widest text-neon-pink hover:bg-neon-pink hover:text-black transition-all shadow-lg active:scale-95"
+                  >
+                    <Icon name="flag" size={16} />
+                    Denunciar usuario
+                  </Link>
+                )}
               </div>
             </div>
           </div>
@@ -507,6 +518,7 @@ export default function DynamicProfilePage() {
         {/* Achievements & Activity */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
           <div className="lg:col-span-2 space-y-12">
+            <InventorySection userId={profile.id} isOwnProfile={isOwnProfile} />
             <BadgesSection userId={profile.id} isOwnProfile={isOwnProfile} />
 
             <section className="space-y-8">

@@ -37,6 +37,7 @@ export default function StatsPage() {
   const { toast } = useToast();
   const [search, setSearch] = useState('');
   const [selectedUser, setSelectedUser] = useState<any>(null);
+  const [blocked, setBlocked] = useState(false);
   const [searchResults, setSearchResults] = useState<any[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [session] = useState<any>(null);
@@ -57,6 +58,27 @@ export default function StatsPage() {
     fetchGlobalCounts();
     fetchServerHealth();
   }, [dateRange]);
+
+  useEffect(() => {
+    if (!selectedUser?.id) { setBlocked(false); return; }
+    let alive = true;
+    void (async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        if (!token) return;
+        const response = await fetch(`/api/relations/block?targetId=${encodeURIComponent(selectedUser.id)}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!response.ok || !alive) return;
+        const payload = await response.json().catch(() => ({}));
+        if (alive) setBlocked(Boolean(payload.blocked));
+      } catch {
+        /* silencio: el bloqueo no debe romper stats */
+      }
+    })();
+    return () => { alive = false; };
+  }, [selectedUser?.id]);
 
   const fetchGlobalCounts = async () => {
     const { count: users } = await supabase
@@ -415,7 +437,19 @@ export default function StatsPage() {
                        <div className="space-y-3 pt-6 border-t border-white/5">
                           <div className="grid grid-cols-2 gap-3">
                              <ActionButton icon={I.friend} label="AMIGO" color="blue" onClick={() => { window.location.href = '/social'; }} />
-                             <ActionButton icon={I.block} label="BLOQUEAR" color="red" onClick={() => toast('El bloqueo de usuarios estará disponible al terminar la beta.', 'warning')} />
+                             <ActionButton icon={I.block} label={blocked ? 'DESBLOQUEAR' : 'BLOQUEAR'} color="red" onClick={() => { void (async () => {
+                               const { data } = await supabase.auth.getSession();
+                               const token = data.session?.access_token;
+                               if (!token) { toast('Inicia sesion para bloquear usuarios.', 'error'); return; }
+                               const response = await fetch('/api/relations/block', {
+                                 method: blocked ? 'DELETE' : 'POST',
+                                 headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                                 body: JSON.stringify({ targetId: selectedUser.id }),
+                               });
+                               if (!response.ok) { toast('No se pudo actualizar el bloqueo.', 'error'); return; }
+                               setBlocked((value) => !value);
+                               toast(blocked ? 'Usuario desbloqueado.' : 'Usuario bloqueado.', 'success');
+                             })(); }} />
                              <ActionButton icon={I.report} label="DENUNCIAR" color="red" onClick={() => { window.location.href = `/support?report=${encodeURIComponent(selectedUser.username)}&kind=profile`; }} />
                              <ActionButton icon={I.share} label="COMPARTIR" color="blue" onClick={() => {
                                const url = `${window.location.origin}/profile/@${encodeURIComponent(selectedUser.username)}`;

@@ -298,6 +298,9 @@ workers/
 # VR/AR, clientes, descargas, reportes
 downloads/
 reports/
+# Rutas de API llamadas "reports" no son reportes de auditoría: sí se publican.
+!projects/*/website/src/app/api/reports/
+!projects/*/website/src/app/api/reports/**
 # Plantillas y checklist internos (legal propio, no público)
 projects/*/docs/plantillas/
 # Roadmaps y TODO internos del agente/proyecto

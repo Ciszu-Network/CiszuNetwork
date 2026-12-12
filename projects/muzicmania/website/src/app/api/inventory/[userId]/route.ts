@@ -1,0 +1,42 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createRateLimiter } from '@ciszunetwork/utils';
+import { adminDb, clientIp, isUuid } from '../../support/_lib';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+const limiter = createRateLimiter({ windowMs: 60_000, max: 60 });
+
+export async function GET(req: NextRequest, { params }: { params: Promise<{ userId: string }> }) {
+  const { userId } = await params;
+  if (!isUuid(userId)) return NextResponse.json({ error: 'invalid_user' }, { status: 400 });
+  if (!limiter.allow(clientIp(req)).allowed) return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
+
+  const admin = adminDb();
+  const { data: inventory, error } = await admin
+    .schema('muzicmania')
+    .from('user_inventory')
+    .select('item_id,acquired_via,equipped_slot,acquired_at')
+    .eq('user_id', userId)
+    .order('acquired_at', { ascending: false });
+
+  if (error) return NextResponse.json({ error: 'inventory_load_failed' }, { status: 500 });
+  const rows = (inventory ?? []) as Array<Record<string, any>>;
+  const itemIds = rows.map((row) => String(row.item_id));
+  let items: Array<Record<string, any>> = [];
+  if (itemIds.length > 0) {
+    const { data } = await admin
+      .schema('muzicmania')
+      .from('shop_items')
+      .select('id,slug,name,description,category,rarity,price_points,asset_key,enabled')
+      .in('id', itemIds);
+    items = (data ?? []) as Array<Record<string, any>>;
+  }
+  const itemMap = new Map(items.map((item) => [String(item.id), item]));
+
+  return NextResponse.json({
+    inventory: rows
+      .map((row) => ({ ...row, item: itemMap.get(String(row.item_id)) ?? null }))
+      .filter((row) => row.item),
+  }, { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' } });
+}

@@ -10,6 +10,28 @@ export interface ContactFormProps {
   className?: string;
 }
 
+function RequiredMark() {
+  return <span className="ml-1 text-rose-300" aria-hidden>*</span>;
+}
+
+function Hint({ text }: { text: string }) {
+  return (
+    <span className="group relative ml-1 inline-flex align-middle">
+      <span
+        tabIndex={0}
+        role="button"
+        aria-label={`Ayuda: ${text}`}
+        className="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full border border-white/25 text-[8px] font-black text-white/50 outline-none transition-colors hover:border-cyan-300 hover:text-cyan-300 focus:border-cyan-300 focus:text-cyan-300"
+      >
+        ?
+      </span>
+      <span className="pointer-events-none absolute bottom-full left-1/2 z-[120] mb-2 w-52 -translate-x-1/2 rounded-xl border border-white/15 bg-[#08080f] px-3 py-2 text-[9px] font-bold normal-case leading-relaxed tracking-normal text-white/80 opacity-0 shadow-2xl transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+        {text}
+      </span>
+    </span>
+  );
+}
+
 const COPY = {
   es: {
     title: 'Envíanos un mensaje',
@@ -76,26 +98,30 @@ export function ContactForm({ site, endpoint = '/api/contact', lang = 'es', clas
       <p className="mt-1 text-sm text-white/50">{site} · {t.hint}</p>
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
         <label className="block text-[10px] font-black uppercase tracking-widest text-white/45">
-          {t.name}
+          <span>{t.name}<RequiredMark /></span>
+          <Hint text="Como quieres que te llamemos en la respuesta. Minimo 2 caracteres." />
           <input required minLength={2} maxLength={120} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="mt-1.5 w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white outline-none focus:border-neon-blue" />
         </label>
         <label className="block text-[10px] font-black uppercase tracking-widest text-white/45">
-          {t.email}
+          <span>{t.email}<RequiredMark /></span>
+          <Hint text="Aqui respondemos. Revisa que este bien escrito." />
           <input required type="email" maxLength={254} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="mt-1.5 w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white outline-none focus:border-neon-blue" />
         </label>
         <label className="block text-[10px] font-black uppercase tracking-widest text-white/45 sm:col-span-2">
-          {t.subject}
+          <span>{t.subject}<RequiredMark /></span>
+          <Hint text="Un resumen corto del motivo. Minimo 3 caracteres." />
           <input required minLength={3} maxLength={160} value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} className="mt-1.5 w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white outline-none focus:border-neon-blue" />
         </label>
         <label className="block text-[10px] font-black uppercase tracking-widest text-white/45 sm:col-span-2">
-          {t.message}
+          <span>{t.message}<RequiredMark /></span>
+          <Hint text="Describe el caso con detalle (minimo 10 caracteres). No incluyas contrasenas ni datos sensibles." />
           <textarea required minLength={10} maxLength={5000} rows={5} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className="mt-1.5 w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white outline-none focus:border-neon-blue" />
         </label>
         <input tabIndex={-1} autoComplete="off" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} className="hidden" aria-hidden="true" />
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-[10px] text-white/35">{t.privacy}</p>
-        <button type="submit" disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-neon-blue via-[#6600ff] to-neon-pink px-5 py-2.5 font-header text-[10px] font-black uppercase tracking-widest text-white transition hover:scale-[1.02] disabled:opacity-50">
+        <button type="submit" disabled={busy} className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-neon-blue via-[#6600ff] to-neon-pink px-4 py-2 font-header text-[9px] font-black uppercase tracking-widest text-white transition hover:scale-[1.02] disabled:opacity-50">
           <Icon name="mail" size={14} /> {busy ? t.sending : t.send}
         </button>
       </div>

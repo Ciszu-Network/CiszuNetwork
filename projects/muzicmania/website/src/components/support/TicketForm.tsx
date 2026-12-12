@@ -1,0 +1,193 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import { FlagIcon } from '@/components/atoms/FlagIcon';
+import { COUNTRIES, countryByCode } from '@/lib/countries';
+import { createTicket, type SupportTicket } from '@/lib/supportApi';
+import { FormField, inputClass } from './SupportField';
+
+const CONTACT_TYPES = [
+  'Soporte Técnico General', 'Reporte de Bug', 'Denuncia de Usuario', 'Recomendación',
+  'Feedback de Audio', 'Problema de Seguridad', 'Recuperación de Cuenta',
+  'Error de Pago', 'Error de Traducción', 'Sugerencia de Función',
+  'Asociación / Partnership', 'Consulta de Prensa', 'Asunto Legal',
+  'Colaboración', 'Participación en Eventos', 'Otro',
+];
+
+const CATEGORIES = {
+  Técnico: ['Servidores', 'Carga de Assets', 'Sincronización Audio', 'Performance'],
+  Cuenta: ['Login / Registro', 'Perfil', 'Privacidad', 'Seguridad'],
+  Contenido: ['Canciones', 'Mapas / Charts', 'Gráficos', 'Eventos'],
+  Comunidad: ['Moderación', 'Foros', 'Competitivo', 'Reportes'],
+} as const;
+
+export interface TicketFormProps {
+  profile: { display_name?: string | null; username?: string | null } | null;
+  email: string;
+  onCreated: (ticket: { id: string; ref: string }) => void;
+  toast: (message: string, type?: 'success' | 'error' | 'info') => void;
+}
+
+export default function TicketForm({ profile, email, onCreated, toast }: TicketFormProps) {
+  const [form, setForm] = useState({
+    displayName: profile?.display_name ?? '',
+    username: profile?.username ?? '',
+    firstName: '',
+    lastName: '',
+    email,
+    region: 've',
+    contactType: 'Soporte Técnico General',
+    phone: '',
+    device: '',
+    category: 'Técnico' as keyof typeof CATEGORIES,
+    subCategory: CATEGORIES.Técnico[0] as string,
+    message: '',
+  });
+  const [busy, setBusy] = useState(false);
+
+  const countries = useMemo(() => [{ code: 'global', name: 'Internacional', flag: '🌐' }, ...COUNTRIES], []);
+  const selectedCountry = countryByCode(form.region);
+
+  const set = (patch: Partial<typeof form>) => setForm((prev) => ({ ...prev, ...patch }));
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    if (form.message.trim().length < 20) {
+      toast('El mensaje debe tener al menos 20 caracteres para poder diagnosticarlo.', 'error');
+      return;
+    }
+    setBusy(true);
+    try {
+      const created = await createTicket(form);
+      toast(`Ticket ${created.ref} creado. El equipo respondera en el mismo hilo.`, 'success');
+      setForm((prev) => ({ ...prev, message: '' }));
+      onCreated(created);
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      const message = code === 'ticket_limit'
+        ? 'Tienes 3 tickets activos. Cierra uno antes de abrir otro.'
+        : code === 'rate_limited'
+          ? 'Demasiados intentos. Espera unos minutos.'
+          : error instanceof Error ? error.message : 'No se pudo crear el ticket.';
+      toast(message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="relative space-y-8 overflow-hidden rounded-[3rem] border border-white/10 bg-doc-dark p-7 shadow-2xl md:p-10">
+      <div className="pointer-events-none absolute right-0 top-0 p-8 text-9xl font-black italic text-neon-pink opacity-[0.02]">NEW</div>
+
+      <div className="space-y-5">
+        <div className="flex items-center gap-3 border-b border-white/5 pb-2">
+          <span className="h-2 w-2 rounded-full bg-neon-pink" />
+          <h3 className="text-xs font-black uppercase tracking-[0.3em] text-white">Identidad del emisor</h3>
+        </div>
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+          <FormField label="Nombre visible" required hint="Es el nombre que vera el equipo de soporte en el hilo.">
+            <input required className={inputClass} value={form.displayName} onChange={(e) => set({ displayName: e.target.value })} placeholder="Tu nombre en MuzicMania" />
+          </FormField>
+          <FormField label="Usuario" required hint="Tu @usuario de MuzicMania, sin espacios. Se usa para vincularte al ticket.">
+            <input required className={inputClass} value={form.username} onChange={(e) => set({ username: e.target.value.replace(/^@/, '') })} placeholder="ciszuko" />
+          </FormField>
+          <FormField label="Nombre" required>
+            <input required className={inputClass} value={form.firstName} onChange={(e) => set({ firstName: e.target.value })} placeholder="Francisco" />
+          </FormField>
+          <FormField label="Apellido" required>
+            <input required className={inputClass} value={form.lastName} onChange={(e) => set({ lastName: e.target.value })} placeholder="Garcia" />
+          </FormField>
+          <FormField label="Email" required hint="Aqui recibiras copia de las respuestas y avisos del ticket." className="md:col-span-2">
+            <input type="email" required className={inputClass} value={form.email} onChange={(e) => set({ email: e.target.value })} placeholder="tucorreo@dominio.com" />
+          </FormField>
+        </div>
+      </div>
+
+      <div className="space-y-5 pt-2">
+        <div className="flex items-center gap-3 border-b border-white/5 pb-2">
+          <span className="h-2 w-2 rounded-full bg-neon-purple" />
+          <h3 className="text-xs font-black uppercase tracking-[0.3em] text-white">Naturaleza del ticket</h3>
+        </div>
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+          <FormField label="Tipo de contacto" required hint="Elige el canal que mejor describe tu caso.">
+            <select className={inputClass} value={form.contactType} onChange={(e) => set({ contactType: e.target.value })}>
+              {CONTACT_TYPES.map((type) => <option key={type} value={type} className="bg-doc-dark">{type}</option>)}
+            </select>
+          </FormField>
+          <FormField label="Pais / region" required hint="Todos los paises ISO. Se usa para enrutar el ticket y estadisticas.">
+            <div className="relative">
+              <select className={`${inputClass} pl-12`} value={form.region} onChange={(e) => set({ region: e.target.value })}>
+                {countries.map((country) => <option key={country.code} value={country.code} className="bg-doc-dark">{country.flag} {country.name}</option>)}
+              </select>
+              <div className="absolute left-4 top-1/2 -translate-y-1/2">
+                {selectedCountry && selectedCountry.code !== 'global'
+                  ? <FlagIcon code={selectedCountry.code} className="h-4 w-5" />
+                  : <span className="text-base leading-none">🌐</span>}
+              </div>
+            </div>
+          </FormField>
+          <FormField label="Categoria" required hint="Agrupa el ticket por area para asignarlo al especialista correcto.">
+            <select
+              className={inputClass}
+              value={form.category}
+              onChange={(e) => {
+                const category = e.target.value as keyof typeof CATEGORIES;
+                set({ category, subCategory: CATEGORIES[category][0] });
+              }}
+            >
+              {Object.keys(CATEGORIES).map((category) => <option key={category} value={category} className="bg-doc-dark">{category}</option>)}
+            </select>
+          </FormField>
+          <FormField label="Subcategoria" required>
+            <select className={inputClass} value={form.subCategory} onChange={(e) => set({ subCategory: e.target.value })}>
+              {CATEGORIES[form.category].map((sub) => <option key={sub} value={sub} className="bg-doc-dark">{sub}</option>)}
+            </select>
+          </FormField>
+          <FormField label="Telefono" hint="Opcional. Solo si necesitas que te contactemos por WhatsApp.">
+            <input className={inputClass} value={form.phone} onChange={(e) => set({ phone: e.target.value })} placeholder="+58 412 0000000" />
+          </FormField>
+          <FormField label="Dispositivo / navegador" hint="Opcional, pero acelera el diagnostico de bugs (Windows, Android, Chrome...).">
+            <input className={inputClass} value={form.device} onChange={(e) => set({ device: e.target.value })} placeholder="Windows 11 · Chrome 131" />
+          </FormField>
+        </div>
+      </div>
+
+      <div className="space-y-5 pt-2">
+        <div className="flex items-center gap-3 border-b border-white/5 pb-2">
+          <span className="h-2 w-2 rounded-full bg-neon-blue" />
+          <h3 className="text-xs font-black uppercase tracking-[0.3em] text-white">Detalle y transcripcion</h3>
+        </div>
+        <FormField
+          label="Mensaje"
+          required
+          hint="Minimo 20 caracteres. Describe que paso, cuando y que esperabas que ocurriera. Puedes adjuntar enlaces en el texto."
+        >
+          <textarea
+            required
+            minLength={20}
+            rows={6}
+            className={`${inputClass} resize-none rounded-3xl placeholder:text-gray-800`}
+            value={form.message}
+            onChange={(e) => set({ message: e.target.value })}
+            placeholder="Describe el problema con el mayor detalle posible..."
+          />
+        </FormField>
+        <p className="text-[9px] font-bold uppercase tracking-widest text-gray-500">
+          Este ticket abre un chat privado con el staff. Las respuestas quedan guardadas en <strong className="text-white/70">Mis tickets</strong>.
+        </p>
+      </div>
+
+      <button
+        type="submit"
+        disabled={busy}
+        className="flex w-full items-center justify-center gap-3 rounded-2xl border-none bg-gradient-to-r from-neon-pink via-neon-purple to-neon-blue py-3 text-[11px] font-black uppercase tracking-widest text-white shadow-[0_0_30px_rgba(255,0,255,0.2)] transition-all hover:shadow-[0_0_50px_rgba(255,0,255,0.4)] disabled:opacity-60"
+      >
+        {busy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" /> : (
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        )}
+        {busy ? 'TRANSMITIENDO...' : 'ABRIR TICKET Y CHAT'}
+      </button>
+    </form>
+  );
+}
