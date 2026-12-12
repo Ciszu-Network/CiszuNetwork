@@ -167,8 +167,10 @@ const usd = (value: number) =>
 export default function PremiumPage() {
   usePageTitle('PREMIUM');
   const lang = useAppStore((state: { lang: string }) => state.lang);
+  const user = useAppStore((state: { user?: { role?: string } | null }) => state.user ?? null);
   const isEn = lang.startsWith('en');
   const t = COPY[isEn ? 'en' : 'es'];
+  const isPremiumUser = Boolean(user && ['vip', 'premium', 'owner', 'admin'].includes(String(user.role || '').toLowerCase()));
   const [cycle, setCycle] = useState<'monthly' | 'annual'>('annual');
   const [promoCode, setPromoCode] = useState('');
   const [promoBusy, setPromoBusy] = useState(false);
@@ -235,6 +237,24 @@ export default function PremiumPage() {
               </span>
             </div>
           </header>
+
+          {isPremiumUser && (
+            <div className="mx-auto mt-8 max-w-3xl rounded-2xl border border-emerald-400/30 bg-emerald-400/10 px-5 py-4 text-center">
+              <p className="text-[10px] font-black uppercase tracking-[0.25em] text-emerald-300">Tu cuenta ya tiene premium</p>
+              <p className="mt-1 text-[12px] font-bold text-emerald-100/80">
+                Disfrutas de los beneficios VIP sin volver a comprarlos. Esta página queda como referencia de planes; no necesitas activar nada.
+              </p>
+            </div>
+          )}
+
+          {!user && (
+            <div className="mx-auto mt-8 max-w-3xl rounded-2xl border border-fuchsia-400/30 bg-fuchsia-400/10 px-5 py-4 text-center">
+              <p className="text-[10px] font-black uppercase tracking-[0.25em] text-fuchsia-300">Accede para premium</p>
+              <Link href="/login?next=/premium" className="mt-2 inline-flex rounded-xl bg-fuchsia-500 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-white hover:bg-fuchsia-400">
+                Iniciar sesión
+              </Link>
+            </div>
+          )}
 
           <div className="mx-auto mt-8 grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-4">
             {[

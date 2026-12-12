@@ -50,6 +50,7 @@ export const MAIN_NAV_LINKS = [
   { name: 'Changelog',   href: '/changelog',    icon: I.changelog,   hideCls: 'hidden min-[600px]:flex', keywords: ['cambios', 'updates', 'actualizaciones', 'historial', 'news', 'noticias'] },
   { name: 'Reviews',     href: '/reviews',      icon: I.reviews,     hideCls: 'hidden min-[650px]:flex', keywords: ['reseñas', 'criticas', 'opiniones', 'feedback', 'estrellas'] },
   { name: 'Download',    href: '/download',     icon: I.download,    hideCls: 'hidden min-[700px]:flex', keywords: ['descargas', 'download', 'pc', 'windows', 'ejecutable', 'tauri', 'app'] },
+  { name: 'Premium',     href: '/premium',      icon: I.premium,     hideCls: 'hidden min-[900px]:flex', keywords: ['premium', 'plus', 'pro', 'suscripcion', 'subscription', 'plan'] },
   { name: 'Feedback',    href: '/feedback',     icon: I.feedback,    hideCls: 'hidden min-[780px]:flex', keywords: ['feedback', 'opiniones', 'sugerencias', 'reporte', 'bug', 'quejas'] },
   { name: 'Donate',      href: '/donate',       icon: I.handshake,   hideCls: 'hidden min-[850px]:flex', keywords: ['donar', 'donation', 'apoyar', 'support', 'patreon', 'kofi'] },
 ];
@@ -69,6 +70,7 @@ const HEADER_ORDER: Record<string, string> = {
   '/changelog': 'hidden min-[680px]:flex',
   '/reviews': 'hidden min-[780px]:flex',
   '/download': 'hidden min-[880px]:flex',
+  '/premium': 'hidden min-[900px]:flex',
   '/feedback': 'hidden min-[980px]:flex',
 };
 
@@ -87,7 +89,6 @@ export const COMMUNITY_LINKS = [
   { name: 'Credits',       href: '/credits',       icon: I.credits,  keywords: ['creditos', 'contribuciones', 'agradecimientos', 'handshake', 'legal'] },
   { name: 'Contact',       href: '/contact',       icon: I.contact,    keywords: ['contacto', 'email', 'mensaje', 'soporte', 'support', 'hablar'] },
   { name: 'Support',        href: '/support',       icon: I.support,    keywords: ['ayuda', 'soporte', 'support', 'tecnico', 'technical', 'asistencia'] },
-  { name: 'Premium',        href: '/premium',       icon: I.premium,    keywords: ['premium', 'plus', 'pro', 'suscripcion', 'subscription', 'plan'] },
 ];
 
 export const LEGAL_LINKS = [

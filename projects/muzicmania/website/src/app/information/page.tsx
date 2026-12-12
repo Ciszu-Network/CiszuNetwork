@@ -10,6 +10,7 @@ import ScrollSpy from '@/components/molecules/ScrollSpy';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useT } from '@/hooks/useT';
+import { BeatzIcon, IvoryExpIcon } from '@/components/icons/MuzicBrandIcons';
 
 /**
  * Color de marca para usarlo como TEXTO sobre el tema activo.
@@ -239,6 +240,7 @@ export default function InformationPage() {
         { id: 'hero', label: 'Inicio' },
         { id: 'tutorial', label: '{t.pages.information.howToPlay}' },
         { id: 'anticheat', label: 'Anticheat' },
+  { id: 'glosario', label: 'Glosario' },
         { id: 'identidad', label: 'Identidad' },
         { id: 'color', label: 'Colorología' },
         { id: 'eslogan', label: 'Eslogan' },
@@ -410,6 +412,50 @@ export default function InformationPage() {
               <Link href="/rules" className="px-5 py-3 rounded-xl border border-white/10 text-white text-[10px] font-black uppercase tracking-[0.15em] hover:border-neon-red/50 transition-all">Reglas</Link>
               <Link href="/policy" className="px-5 py-3 rounded-xl border border-white/10 text-white text-[10px] font-black uppercase tracking-[0.15em] hover:border-neon-red/50 transition-all">Privacidad</Link>
             </div>
+          </div>
+        </motion.section>
+
+        {/* --- GLOSARIO --- */}
+        <motion.section id="glosario" data-scrollspy initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={sectionVariants} className="space-y-8">
+          <div className="flex items-center gap-4 justify-center">
+            <div className="w-8 h-8 text-neon-purple">
+              <BeatzIcon size={32} />
+            </div>
+            <h2 className="text-2xl font-header font-black text-white uppercase italic tracking-widest">Glosario MuzicMania</h2>
+          </div>
+          <p className="mx-auto max-w-2xl text-center text-[11px] font-bold leading-relaxed text-gray-400">
+            Nuestras palabras tienen música. Beatz es la moneda, Ivoryexps la experiencia, Melodevyl un nivel,
+            Albumony un álbum y VibeWave la comunidad completa.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              { term: 'Beatz', body: 'Moneda de MuzicMania: gema morada con forma de nota musical.' },
+              { term: 'Twangies', body: 'La tienda: paquetes, cosméticos, inventario y regalos.' },
+              { term: 'Ivoryexps', body: 'Experiencia de usuario: icosaedro amarillo con EXP.' },
+              { term: 'Melodevyl', body: 'Un nivel o canción jugable.' },
+              { term: 'Albumony', body: 'Un álbum o colección de Melodevyls.' },
+              { term: 'Rhythmor', body: 'El editor de Melodevyls.' },
+              { term: 'Partitura', body: 'El score final de la partida.' },
+              { term: 'Tempo', body: 'El tiempo restante del Melodevyl.' },
+              { term: 'Measure', body: 'La velocidad a la que caen las flechas.' },
+              { term: 'Arrows Scale', body: 'La cantidad de flechas del Melodevyl.' },
+              { term: 'VibeWave', body: 'Amigos, staff, jugadores y creadores en una red.' },
+              { term: 'Timbre', body: 'La campana de notificaciones.' },
+            ].map((item) => (
+              <div key={item.term} className="rounded-2xl border border-white/5 bg-doc-dark p-4">
+                <p className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-fuchsia-200">
+                  {item.term === 'Beatz' && <BeatzIcon size={14} />}
+                  {item.term === 'Ivoryexps' && <IvoryExpIcon size={14} />}
+                  {item.term}
+                </p>
+                <p className="mt-1 text-[11px] font-bold leading-relaxed text-gray-400">{item.body}</p>
+              </div>
+            ))}
+          </div>
+          <div className="text-center">
+            <Link href="/glossary" className="inline-flex items-center gap-2 rounded-xl border border-fuchsia-400/30 bg-fuchsia-500/10 px-5 py-3 text-[10px] font-black uppercase tracking-widest text-fuchsia-200 hover:bg-fuchsia-500/20">
+              Ver glosario completo <span aria-hidden="true">→</span>
+            </Link>
           </div>
         </motion.section>
 

@@ -106,6 +106,9 @@ export const NavbarContent = () => {
   const pathname  = usePathname();
   const router    = useRouter();
   const { isMusicPlaying,  toggleMusic,  isNavigating,  setIsNavigating,  isMenuOpen,  setIsMenuOpen,  sidebarView,  setSidebarView,  darkMode,  setDarkMode,  lang,  setLang,  user,  setUser } = useAppStore();
+  const isPremiumUser = Boolean(
+    user && ['vip', 'premium', 'owner', 'admin'].includes(String((user as { role?: string }).role || '').toLowerCase()),
+  );
   const dict = getDict(parseLang(lang));
   const { toast } = useToast();
   const [isInfoOpen,    setIsInfoOpen]    = useState(false);
@@ -381,6 +384,19 @@ export const NavbarContent = () => {
             {/* Desktop Nav - Dynamic Zoom Hiding & Active Prioritization */}
             <div className="hidden lg:flex items-center gap-1 flex-1 overflow-visible">
               {NAV_LINKS.filter(l => !(isDesktopApp && l.href === '/download')).map((link) => {
+                if (link.href === '/premium' && !isPremiumUser) {
+                  return (
+                    <Link
+                      key={link.name}
+                      href={user ? '/premium' : '/login?next=/premium'}
+                      className="flex items-center gap-1.5 rounded-full border border-fuchsia-300/40 bg-gradient-to-r from-amber-300/15 via-fuchsia-400/15 to-purple-500/15 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-fuchsia-100 shadow-[0_0_18px_-6px_rgba(217,70,239,0.7)] transition hover:border-fuchsia-200/70 hover:bg-fuchsia-400/20"
+                    >
+                      <span className="flex h-3.5 w-3.5 items-center justify-center">{link.icon}</span>
+                      <span className="hidden xl:inline">{user ? 'Obtén premium' : 'Accede para premium'}</span>
+                      <span className="xl:hidden">{user ? 'Premium' : 'Accede'}</span>
+                    </Link>
+                  );
+                }
                 const isLinkActive = isActive(link.href);
                 const responsiveClass = isLinkActive ? 'flex' : link.hideCls;
                 return (
@@ -526,24 +542,24 @@ export const NavbarContent = () => {
 
                       {user ? (
                         <div className="p-2 border-b border-white/5 space-y-1">
-                          <Link href={user.username ? `/profile/@${user.username}` : '/profile'} prefetch={false} className="flex items-center gap-3 px-4 py-2 text-white/70 hover:text-neon-cyan hover:bg-white/5 rounded-lg transition-all font-header font-bold text-xs">
+                          <Link href={user.username ? `/profile/@${user.username}` : '/profile'} prefetch={false} className="flex items-center gap-3 px-4 py-2 text-cyan-300 hover:text-cyan-200 hover:bg-cyan-400/10 rounded-lg transition-all font-header font-bold text-xs">
                             {I.user} {dict.menu.myProfile}
                           </Link>
                           <Link href="/shop" prefetch={false} className="flex items-center gap-3 px-4 py-2 text-white/70 hover:text-fuchsia-300 hover:bg-white/5 rounded-lg transition-all font-header font-bold text-xs">
                             <BeatzIcon size={16} /> Twangies
                           </Link>
-                          <Link href="/social" prefetch={false} className="flex items-center gap-3 px-4 py-2 text-white/70 hover:text-neon-cyan hover:bg-white/5 rounded-lg transition-all font-header font-bold text-xs">
+                          <Link href="/social" prefetch={false} className="flex items-center gap-3 px-4 py-2 text-violet-300 hover:text-violet-200 hover:bg-violet-400/10 rounded-lg transition-all font-header font-bold text-xs">
                             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.4 2.5 3.6 5.5 3.6 9S14.4 18.5 12 21c-2.4-2.5-3.6-5.5-3.6-9S9.6 5.5 12 3Z" /></svg>
                             VibeWave
                           </Link>
-                          <Link href="/settings" prefetch={false} className="flex items-center gap-3 px-4 py-2 text-white/70 hover:text-neon-purple hover:bg-white/5 rounded-lg transition-all font-header font-bold text-xs">
+                          <Link href="/settings" prefetch={false} className="flex items-center gap-3 px-4 py-2 text-amber-300 hover:text-amber-200 hover:bg-amber-400/10 rounded-lg transition-all font-header font-bold text-xs">
                             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4v-.2a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H2v-4h.2a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L3.4 7 6.2 4.2l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.6V3h4v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4h-.2a1.7 1.7 0 0 0-1.6 1Z" /></svg>
                             {dict.menu.settings}
                           </Link>
                           <button
                             type="button"
                             onClick={() => setIsPrefsOpen(true)}
-                            className="w-full flex items-center gap-3 px-4 py-2 text-white/70 hover:text-neon-cyan hover:bg-white/5 rounded-lg transition-all font-header font-bold text-xs"
+                            className="w-full flex items-center gap-3 px-4 py-2 text-emerald-300 hover:text-emerald-200 hover:bg-emerald-400/10 rounded-lg transition-all font-header font-bold text-xs"
                           >
                             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><circle cx="8.5" cy="9" r="1.2" fill="currentColor" /><circle cx="12" cy="9" r="1.2" fill="currentColor" /><circle cx="15.5" cy="9" r="1.2" fill="currentColor" /><path d="M12 21a2 2 0 0 1-1.6-3.2c.4-.5 1-.8 1.6-.8h1a2.5 2.5 0 0 0 0-5h-1" /></svg>
                             {dict.menu.localPreferences}
@@ -692,6 +708,16 @@ export const NavbarContent = () => {
                   <div className="mb-4">
                     <p className="px-4 text-[10px] font-black text-white/30 uppercase tracking-[0.2em] mb-2">{dict.menu.navigation}</p>
                      {NAV_LINKS.filter(l => !(isDesktopApp && l.href === '/download')).map((link) => {
+                      if (link.href === '/premium' && !isPremiumUser) {
+                        return (
+                          <Link key={link.name} href={user ? '/premium' : '/login?next=/premium'} onClick={() => setIsMenuOpen(false)}
+                            className="mb-1 flex items-center gap-4 rounded-2xl border border-fuchsia-300/40 bg-gradient-to-r from-amber-300/15 via-fuchsia-400/15 to-purple-500/15 px-4 py-3 font-header text-[14px] font-black uppercase tracking-widest text-fuchsia-100 active:scale-95"
+                          >
+                            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-black/40 text-fuchsia-200">{link.icon}</span>
+                            {user ? 'Obtén premium' : 'Accede para premium'}
+                          </Link>
+                        );
+                      }
                       const active = isActive(link.href);
                       const isPlay = link.href === '/play';
                       return (

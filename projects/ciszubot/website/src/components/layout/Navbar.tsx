@@ -178,6 +178,7 @@ export default function Navbar({ account }: NavbarProps) {
   const { lang, dict } = useClientI18n();
   const pathname = usePathname();
   const { isMenuOpen, setIsMenuOpen, sidebarView, setSidebarView, user, setUser, isHydrated } = useAppStore();
+  const isPremiumUser = Boolean(user && ['vip', 'premium', 'owner', 'admin'].includes(String((user as { role?: string }).role || '').toLowerCase()));
   const { toast } = useToast();
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -471,6 +472,16 @@ export default function Navbar({ account }: NavbarProps) {
                 </Link>
               );
             })}
+            {!isPremiumUser && (
+              <Link
+                href={user ? '/premium' : '/login?next=/premium'}
+                className="ml-1 flex flex-shrink-0 items-center gap-1.5 rounded-full border border-fuchsia-300/40 bg-gradient-to-r from-amber-300/15 via-fuchsia-400/15 to-purple-500/15 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-fuchsia-100 shadow-[0_0_18px_-6px_rgba(217,70,239,0.7)] transition hover:border-fuchsia-200/70 hover:bg-fuchsia-400/20"
+              >
+                <span className="flex h-3.5 w-3.5 items-center justify-center">{renderIcon('star', 14)}</span>
+                <span className="hidden xl:inline">{user ? 'Obtén premium' : 'Accede para premium'}</span>
+                <span className="xl:hidden">{user ? 'Premium' : 'Accede'}</span>
+              </Link>
+            )}
             <div
               className={
                 // El desplegable Information SIEMPRE visible: es el índice

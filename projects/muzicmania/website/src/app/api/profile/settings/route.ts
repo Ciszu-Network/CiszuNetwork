@@ -21,6 +21,12 @@ const httpsUrl = z.string().trim().max(500).refine((value) => {
   }
 }, 'invalid_url');
 const nullableUrl = z.union([httpsUrl, z.literal(''), z.null()]).optional();
+const labelSkin = z.union([
+  z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  z.literal('rainbow'),
+  z.literal(''),
+  z.null(),
+]).optional();
 
 const schema = z.object({
   display_name: safeText(40).min(1).optional(),
@@ -29,6 +35,7 @@ const schema = z.object({
   avatar_url: nullableUrl,
   country: z.union([z.string().regex(/^[A-Z]{2}$/), z.literal(''), z.null()]).optional(),
   languages: z.array(z.enum(LANGUAGES)).max(10).optional(),
+  label_skin: labelSkin,
 });
 
 function normalizeUrl(value: string | null | undefined): string | null {
@@ -40,7 +47,7 @@ export async function GET(req: NextRequest) {
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   const admin = adminClient() as any;
   const { data, error } = await admin.schema('muzicmania').from('profiles')
-    .select('display_name,bio,banner_url,avatar_url,country,languages,role,created_at,email_verified')
+    .select('display_name,bio,banner_url,avatar_url,country,languages,role,created_at,email_verified,label_skin')
     .eq('id', user.userId).maybeSingle();
   if (error) return NextResponse.json({ error: 'profile_load_failed' }, { status: 500 });
   if (!data) return NextResponse.json({ error: 'not_found' }, { status: 404 });
@@ -62,12 +69,13 @@ export async function PATCH(req: NextRequest) {
   if (parsed.data.avatar_url !== undefined) update.avatar_url = normalizeUrl(parsed.data.avatar_url);
   if (parsed.data.country !== undefined) update.country = parsed.data.country || null;
   if (parsed.data.languages !== undefined) update.languages = Array.from(new Set(parsed.data.languages));
+  if (parsed.data.label_skin !== undefined) update.label_skin = parsed.data.label_skin || null;
   if (Object.keys(update).length === 0) return NextResponse.json({ error: 'empty_update' }, { status: 400 });
 
   const admin = adminClient() as any;
   const { data, error } = await admin.schema('muzicmania').from('profiles')
     .update(update).eq('id', user.userId)
-    .select('display_name,bio,banner_url,avatar_url,country,languages,role,created_at,email_verified')
+    .select('display_name,bio,banner_url,avatar_url,country,languages,role,created_at,email_verified,label_skin')
     .maybeSingle();
   if (error) return NextResponse.json({ error: 'profile_update_failed' }, { status: 500 });
   return NextResponse.json({ profile: data });

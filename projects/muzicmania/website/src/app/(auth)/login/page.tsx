@@ -265,14 +265,28 @@ export default function LoginPage() {
     const params = new URLSearchParams(window.location.search);
     const oauthError = params.get('oauth_error');
     if (oauthError) toast(oauthErrorMessage(oauthError), 'error');
-    const oauthTicket = params.get('oauth_ticket');
-    if (!oauthTicket) return;
-    setOauthProvider((params.get('oauth_provider') || 'google').toLowerCase());
-    params.delete('oauth_ticket');
-    params.delete('oauth_provider');
-    window.history.replaceState({}, '', `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`);
-    // Sin sesión: el ticket se canjea solo después de captcha + MFA + staff.
-    setTwoFactor({ token: oauthTicket, email: '', mode: 'oauth' });
+
+    const urlTicket = params.get('oauth_ticket');
+    let ticket = urlTicket;
+    let provider = params.get('oauth_provider') || '';
+
+    // El ticket debe sobrevivir a la recarga de Cloudflare (o a un F5): se
+    // guarda en sessionStorage y NO se borra de la URL hasta completar el gate.
+    if (urlTicket) {
+      try {
+        sessionStorage.setItem('ciszu_oauth_ticket', urlTicket);
+        sessionStorage.setItem('ciszu_oauth_provider', provider || 'google');
+      } catch {}
+    } else {
+      try {
+        ticket = sessionStorage.getItem('ciszu_oauth_ticket');
+        provider = sessionStorage.getItem('ciszu_oauth_provider') || 'google';
+      } catch {}
+    }
+
+    if (!ticket) return;
+    setOauthProvider((provider || 'google').toLowerCase());
+    setTwoFactor({ token: ticket, email: '', mode: 'oauth' });
   }, []);
 
   // Launcher de escritorio: reutiliza exactamente este login y devuelve la
@@ -392,6 +406,23 @@ export default function LoginPage() {
       .eq('id', session.user.id)
       .maybeSingle();
     return returnToLauncher(session, session.user, profile);
+  };
+
+  const clearOAuthTicket = () => {
+    try {
+      window.sessionStorage.removeItem('ciszu_oauth_ticket');
+      window.sessionStorage.removeItem('ciszu_oauth_provider');
+    } catch {}
+    try {
+      const params = new URLSearchParams(window.location.search);
+      params.delete('oauth_ticket');
+      params.delete('oauth_provider');
+      window.history.replaceState(
+        {},
+        '',
+        `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`,
+      );
+    } catch {}
   };
 
   useEffect(() => {
@@ -663,12 +694,14 @@ export default function LoginPage() {
                   const { error: verifyError } = await supabase.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash });
                   if (verifyError) {
                     try { window.localStorage.removeItem('ciszu-auth-pending'); } catch {}
+                    clearOAuthTicket();
                     toast(verifyError.message, 'error');
                     setTwoFactor(null);
                     return;
                   }
                 }
                 try { window.localStorage.removeItem('ciszu-auth-pending'); } catch {}
+                clearOAuthTicket();
                 if (isLauncherLogin()) {
                   void finishLauncherFromSession();
                   return;
@@ -677,6 +710,7 @@ export default function LoginPage() {
               }}
               onCancel={() => {
                 try { window.localStorage.removeItem('ciszu-auth-pending'); } catch {}
+                clearOAuthTicket();
                 setTwoFactor(null);
                 void supabase.auth.signOut();
               }}
