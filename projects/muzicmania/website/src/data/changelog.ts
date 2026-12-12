@@ -26,6 +26,22 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'launcher-v2.6.17-beta',
+    version: 'LAUNCHER V2.6.17 BETA',
+    code: 'L-2617-BETA',
+    title: 'OAuth estable y retorno al launcher',
+    description: 'El callback local del OAuth deja de cerrarse ante favicon o peticiones previas; el navegador puede completar la vuelta al launcher sin ERR_CONNECTION_REFUSED.',
+    date: '2026-12-12',
+    author: 'CiszukoAntony',
+    types: ['fix', 'sec'],
+    likes: 0,
+    details: [
+      { text: 'El listener de 127.0.0.1 ignora favicon/robots y sigue escuchando hasta el callback real.', type: 'fix' },
+      { text: 'Un callback inválido ya no desmonta el servidor local: permite reintentar y registra el motivo.', type: 'fix' },
+      { text: 'Buffer de lectura ampliado para sesiones con avatar y token de launcher.', type: 'fix' },
+    ],
+  },
+  {
     id: 'launcher-v2.6.11-beta',
     version: 'LAUNCHER V2.6.11 BETA',
     code: 'L-2611-BETA',

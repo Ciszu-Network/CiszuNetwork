@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { createIast } from '@ciszunetwork/utils/iast';
 import { buildCsp } from '@ciszunetwork/utils/csp';
+import { buildSiteStatusScreen, type SiteStatusKey } from '@ciszunetwork/utils/site-status';
 import { cookieEqualsToken } from '@/lib/edit-auth';
 
 const iast = createIast('ciszukoantony');
@@ -13,7 +14,6 @@ const iast = createIast('ciszukoantony');
 // para no consultar en cada request. Las rutas /api/* quedan libres para no
 // romper integraciones. Ante cualquier fallo: fail-open (la web sigue).
 const SITE = 'ciszukoantony';
-const SITE_NAME = 'Ciszuko Antony';
 
 type SiteControl = {
   maintenance: boolean;
@@ -102,7 +102,6 @@ function matchBlocked(blocked: BlockedPath[], pathname: string): BlockedPath | n
   return null;
 }
 
-/** Pantalla 503 unica (mantenimiento total o pagina no disponible). */
 function screenResponse(
   title: string,
   message: string,
@@ -110,25 +109,14 @@ function screenResponse(
   until: string | null,
   fallback: string,
 ): Response {
-  const esc = (v: string) =>
-    v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-  const html =
-    '<!doctype html><html lang="es"><head><meta charset="utf-8">' +
-    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
-    '<meta name="robots" content="noindex">' +
-    `<title>${esc(title)} — ${SITE_NAME}</title>` +
-    '<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;' +
-    'background:#05050a;color:#e8e8f0;font-family:system-ui,sans-serif;text-align:center;padding:24px}' +
-    'main{max-width:520px}h1{font-size:22px;letter-spacing:.2em;text-transform:uppercase;color:#22d3ee;margin:14px 0}' +
-    'p{color:#9aa;line-height:1.6;font-size:14px}' +
-    '.tag{display:inline-block;padding:6px 12px;border:1px solid #ff33cc55;border-radius:999px;' +
-    'color:#ff33cc;font-size:11px;letter-spacing:.15em;text-transform:uppercase}</style></head>' +
-    `<body><main><div class="tag">Ciszu Network · ${SITE_NAME}</div>` +
-    `<h1>${esc(title)}</h1>` +
-    `<p>${esc(message || fallback)}</p>` +
-    (reason ? `<p><strong>Motivo:</strong> ${esc(reason)}</p>` : '') +
-    (until ? `<p><strong>Estimado:</strong> ${esc(new Date(until).toLocaleString('es-VE'))}</p>` : '') +
-    '</main></body></html>';
+  const html = buildSiteStatusScreen({
+    site: SITE as SiteStatusKey,
+    title,
+    message,
+    reason,
+    until,
+    fallback,
+  });
   return new Response(html, {
     status: 503,
     headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '300' },

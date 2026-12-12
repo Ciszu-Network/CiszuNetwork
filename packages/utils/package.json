@@ -35,7 +35,8 @@
     "./oauth-messages": "./src/oauthMessages.ts",
     "./service-auth": "./src/serviceAuth.ts",
     "./auth-tickets": "./src/authTickets.ts",
-    "./auth-session": "./src/authSession.ts"
+    "./auth-session": "./src/authSession.ts",
+    "./site-status": "./src/siteStatus.ts"
   },
   "scripts": {
     "lint": "tsc --noEmit",

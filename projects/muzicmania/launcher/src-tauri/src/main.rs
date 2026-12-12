@@ -1704,7 +1704,7 @@ fn launcher_open_login(app: tauri::AppHandle, provider: Option<String>, remember
             match listener.accept() {
                 Ok((mut stream, _)) => {
                     let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
-                    let mut buffer = [0u8; 8192];
+                    let mut buffer = [0u8; 16384];
                     let read = stream.read(&mut buffer).unwrap_or(0);
                     let request = String::from_utf8_lossy(&buffer[..read]);
                     let target = request
@@ -1712,7 +1712,23 @@ fn launcher_open_login(app: tauri::AppHandle, provider: Option<String>, remember
                         .next()
                         .and_then(|line| line.split_whitespace().nth(1))
                         .unwrap_or("");
-                    let query = target.split_once('?').map(|(_, value)| value).unwrap_or("");
+                    let (path, query) = target.split_once('?').unwrap_or((target, ""));
+
+                    // El navegador puede pedir /favicon.ico, /robots.txt u otra
+                    // ruta antes del callback real. Antes cualquier request
+                    // cerraba el listener y el callback terminaba en
+                    // ERR_CONNECTION_REFUSED; ahora solo /auth completa el flujo.
+                    if path != "/auth" {
+                        let body = "<!doctype html><html><body><h1>Not found</h1></body></html>";
+                        let response = format!(
+                            "HTTP/1.1 404 Not Found\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                            body.len(),
+                            body
+                        );
+                        let _ = stream.write_all(response.as_bytes());
+                        continue;
+                    }
+
                     let mut session: Option<LauncherSession> = None;
                     let mut received_state = String::new();
                     for (key, value) in url::form_urlencoded::parse(query.as_bytes()) {
@@ -1731,7 +1747,15 @@ fn launcher_open_login(app: tauri::AppHandle, provider: Option<String>, remember
                             apply_launcher_session(&auth_app, session);
                         }
                     } else {
-                        append_launcher_log("warn", "oauth_callback_invalid", "rust");
+                        append_launcher_log(
+                            "warn",
+                            &format!(
+                                "oauth_callback_invalid path=/auth state_match={} session_parsed={}",
+                                received_state == expected_state,
+                                session.is_some()
+                            ),
+                            "rust",
+                        );
                     }
                     let (status, body) = if valid {
                         (
@@ -1741,7 +1765,7 @@ fn launcher_open_login(app: tauri::AppHandle, provider: Option<String>, remember
                     } else {
                         (
                             "400 Bad Request",
-                            "<!doctype html><html><body><h1>No se pudo completar la sesión.</h1></body></html>",
+                            "<!doctype html><html><body style=\"font-family:system-ui;background:#05050a;color:#fff;padding:32px\"><h1>No se pudo completar la sesión.</h1><p>Vuelve al launcher e inténtalo de nuevo.</p></body></html>",
                         )
                     };
                     let response = format!(
@@ -1750,7 +1774,11 @@ fn launcher_open_login(app: tauri::AppHandle, provider: Option<String>, remember
                         body
                     );
                     let _ = stream.write_all(response.as_bytes());
-                    break;
+                    // Un callback inválido no cierra el listener: el navegador
+                    // puede reintentar la navegación con el state correcto.
+                    if valid {
+                        break;
+                    }
                 }
                 Err(ref error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                     std::thread::sleep(std::time::Duration::from_millis(200));
