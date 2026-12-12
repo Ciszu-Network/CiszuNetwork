@@ -186,7 +186,14 @@ export default function CloudflareGuard({
   // Salida de emergencia de debug: ?cf_bypass=1 fuerza el skip (sessionStorage no
   // se toca; solo dura en esa URL). Útil si Turnstile falla en un entorno controlado.
   const urlBypass = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('cf_bypass') === '1';
-  const enabled = Boolean(siteKey) && !urlBypass && !isLocalHost && (!isDev || forceInDev) && !disabled;
+  // La vuelta de OAuth ya trae su propio gate (reCAPTCHA + MFA + staff). Evitar
+  // que el guard de Cloudflare se repita y bloquee el ticket de un solo uso.
+  const oauthReturn = typeof window !== 'undefined' && (
+    window.location.pathname === '/launcher/redirect' ||
+    new URLSearchParams(window.location.search).has('oauth_ticket') ||
+    Boolean(sessionStorage.getItem('ciszu_oauth_ticket'))
+  );
+  const enabled = Boolean(siteKey) && !urlBypass && !isLocalHost && !oauthReturn && (!isDev || forceInDev) && !disabled;
 
   useEffect(() => {
     setMounted(true);
