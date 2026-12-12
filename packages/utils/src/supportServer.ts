@@ -141,6 +141,9 @@ export async function processSupport(request: Request, site: SupportSiteKey): Pr
       sub_category: parsed.data.subCategory,
       message: parsed.data.message,
       status: 'pending',
+      ...(site === 'muzicmania'
+        ? { subject: `${parsed.data.contactType} · ${parsed.data.category}/${parsed.data.subCategory}`.slice(0, 160) }
+        : {}),
     })
     .select('id, created_at')
     .single();
@@ -148,6 +151,25 @@ export async function processSupport(request: Request, site: SupportSiteKey): Pr
   if (inserted.error || !inserted.data) return json({ error: 'db_error' }, 500);
 
   const id = String(inserted.data.id);
+  if (site === 'muzicmania') {
+    // El hilo conversacional exige el mensaje inicial; el formulario clásico
+    // sigue funcionando aunque la página use ya /api/support/tickets.
+    try {
+      await admin
+        .schema(config.schema)
+        .from('ticket_messages')
+        .insert({
+          ticket_id: id,
+          author_id: authData.user.id,
+          author_role: 'user',
+          author_name: parsed.data.displayName || profile?.display_name || parsed.data.username || 'Usuario',
+          body: parsed.data.message,
+          is_internal: false,
+        });
+    } catch {
+      /* el ticket ya está creado; el mensaje inicial es best-effort */
+    }
+  }
   const ticketId = `${config.prefix}-${id.slice(0, 8).toUpperCase()}`;
   const result = await sendContactSupportEmails({
     site,
