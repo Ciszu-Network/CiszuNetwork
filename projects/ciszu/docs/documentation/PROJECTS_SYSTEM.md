@@ -864,12 +864,14 @@ _Última revisión: 8 dic 2026._
 ## Historial — Sesión 11 dic 2026
 
 - **Updater**: el botón degradado queda en la versión más nueva; las opciones son botones visibles y Cerrar usa rojo. El espejo CDN se arma con `path` (`windows/x64/...`) y ya no con `os` (`windows10/...`).
-- **Descarga**: los instaladores 2.6.11 se subieron a GitHub Releases con el nombre largo esperado (404 → 200); el 2.6.9 puede actualizar. Se publicó la 2.6.15 beta para Windows 10/11 (12.102.143 bytes, SHA256 `3086BECE…F7E281`), con release `launcher-v2.6.15-beta` y espejo CDN.
+- **Descarga**: los instaladores 2.6.11 se subieron a GitHub Releases con el nombre largo esperado (404 → 200); el 2.6.9 puede actualizar. Se publicó la 2.6.16 beta para Windows 10/11 (12.101.133 bytes, SHA256 `3A81A664…8B19`), con release `launcher-v2.6.16-beta` y espejo CDN.
 - **Instalador**: el cierre de procesos es selectivo: solo mata `muzicmania.exe` sin `--installer`/`--uninstaller`, de modo que el hub sobrevive. La política bloquea 2.6.10–2.6.12.
-- **Staff/debug**: un solo dock con píldora estilo DEBUG y panel con pestañas Staff/Debug; se eliminó el segundo panel flotante y se movió dentro de `DebugProvider`.
-- **Auth**: `service_role` no tenía GRANT sobre `internal.auth_tickets`; se aplicaron los grants y se corrigió `session_failed`. Google y GitHub separados, OAuth en navegador con loopback, ojo de contraseña y botones visibles. En 2.6.15 el retorno pasa por `/launcher/redirect` con reintento y el launcher se enfoca y avisa; logout silencioso y recordar sesión como checkbox de 30 días (también en OAuth), sin modal.
+- **Identidad MuzicMania**: Beatz sustituye a MZP/MuziPoints; Twangies es la tienda (`/shop`) y comparte `StorePanel` con el juego; Ivoryexps sustituye a XP; Melodevyl/Albumony/Partitura/Rhythmor/Tempo/Measure/Arrows Scale/Stave/Timbre/VibeWave; temas Chanson Dirge (dark) y Hymn Chant (light); 100 rangos de instrumentos y voces (Piano en el 100); dificultades Acoustics/Tuning/Chorus/Convert/Symphony. Documentado en `MUZIC_IDENTITY_SYSTEM.md`.
+- **OAuth**: el retorno al launcher fallaba porque el store de usuario no se hidrataba cuando Supabase detectaba la sesión de la URL; se suscribe antes de `getSession`, se reintenta la hidratación y el login en modo launcher consulta la sesión directamente y la envía al loopback.
+- **Staff/debug**: un solo dock con píldora estilo DEBUG y panel con pestañas Staff/Debug, arrastrable; se eliminó el segundo panel flotante y se movió dentro de `DebugProvider`.
+- **Auth**: `service_role` no tenía GRANT sobre `internal.auth_tickets`; se aplicaron los grants y se corrigió `session_failed`. Google y GitHub separados, OAuth en navegador con loopback, ojo de contraseña y botones visibles. Recordar sesión como checkbox de 30 días (también en OAuth), sin modal.
 - **Repo Guard**: la migración de grants se había forzado dentro de `services/`; se quitó del índice y se revirtió la excepción del `.gitignore`. Debe seguir viviendo solo en local/vault.
 - **Tailscale**: la sesión de OpenCode no caducó; el backend de Windows quedó en `NoState` porque `tailscale-ipn.exe` no corría y el nodo del móvil llevaba 63 días offline. `ensure-server.ps1` arranca la GUI y espera la IP; la sesión del móvil persiste y el enlace de 5 min es solo para emparejar.
-- **Validación**: `pnpm typecheck` en las 4 webs y `@ciszu/ui`, `node --check` del splash y build NSIS 2.6.15 correcto.
+- **Validación**: `pnpm typecheck` en las 4 webs y `@ciszu/ui`, `node --check` del splash y builds NSIS 2.6.15/2.6.16 correctos.
 
 _Última revisión: 11 dic 2026._

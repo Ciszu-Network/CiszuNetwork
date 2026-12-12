@@ -24,7 +24,7 @@ Identificador: STATUS_SYSTEM_V2.4.3_2026_12_11_ciszunetwork
 
 | Sistema | Estado |
 |---|---|
-| Launcher MuzicMania | ✅ 2.6.15 beta publicado (11 dic 2026): panel único staff/debug con la estética del indicador DEBUG; logout silencioso que limpia step-up, cierra sesión y retira paneles; OAuth con página intermedia de vuelta al launcher, reintento, foco automático y aviso; iconos oficiales y login compacto sin scroll; navegador predeterminado; recordar sesión como checkbox de 30 días (también en OAuth) sin modal. Mantiene updater, STAFF verde, debug sin repetir step-up, VIP e identidad real |
+| Launcher MuzicMania | ✅ 2.6.16 beta publicado (12 dic 2026): identidad musical completa (Beatz, Twangies, Melodevyls, Albumony, Partitura, Rhythmor, Tempo, Measure, Arrows Scale); temas Chanson Dirge (dark) y Hymn Chant (light); campana Timbre y panel Stave arrastrable. Mantiene el retorno OAuth al launcher con detección de la sesión de la URL, panel único staff/debug, logout limpio, recordar sesión y updater |
 | Step-up de staff | ✅ Duración configurable desde consola (`internal.staff_settings` + `scripts/staff-elevate.js duration`); cierre remoto de sesiones por categoría en `/api/moderation/action` y StaffDock — 9 dic 2026 |
 | Cuenta global CISZU ID | ✅ Vínculos automáticos al registrar (`internal.account_links`/`account_identifiers`, `@ciszunetwork/utils/account-links`); sección Vínculos (Google/Microsoft) en el panel compartido de las 4 webs — 9 dic 2026 |
 | Promocodes premium | ✅ `muzicmania.premium_promos` + API `/api/premium/promo` + consola `scripts/premium-promos.js` — 9 dic 2026 |
