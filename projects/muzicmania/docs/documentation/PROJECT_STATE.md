@@ -4,6 +4,15 @@
 **Autor y Propietario:** Ciszuko Antony (Francisco Garcia)
 **Stack:** Next.js 15 + TypeScript + Tailwind CSS v4 + Supabase + Tauri
 
+## Soporte conversacional, denuncias e inventario (12 Dic 2026)
+
+- **Soporte**: los tickets usan `muzicmania.ticket_messages` (hilo privado usuario ↔ staff, notas internas, no leídos). APIs `/api/support/tickets` con listado, creación, respuesta, cambio de estado/prioridad y borrado; panel staff dentro de `/support`.
+- **Denuncias**: `muzicmania.reports` + `report_appeals`; `file_report` guarda enviadas/recibidas, limita a 10/día y 3 denunciantes distintos en 24 h ⇒ strike temporal de 30 días en `anticheat.strikes`; notifica a denunciante y denunciado. Apelaciones desde Soporte y gestión staff en la web, STAFFCON y DEVCON (`scripts/supportcon.js`).
+- **Inventario**: `/api/inventory/[userId]` y `InventorySection` muestran el mismo `user_inventory` en perfil, juego y Twangies; equipar skins persiste en `equipped_slot`, `localStorage` y evento `muzic-arrow-skin`.
+- **Modo claro**: bloque LIGHT-AUDIT regenerado con el script local, reglas para footer/nav, dificultades, medios de pago, keycaps y grises; verificado con `scripts/check-light-theme.mjs` en home, soporte, tienda, stats, contacto, glosario, premium, information y FAQ.
+- **Debug del juego**: barra de cheats con vida infinita, skins infinitas, score +100k/0, cambio de nivel y skip; `setDebugScore` añadido a los tres motores.
+- Migración local: `20261212000001_support_reports_inventory.sql` (aplicada en Supabase; `services/` no se versiona).
+
 ## Launcher 2.4.2, política y telemetría (19 Nov 2026)
 
 - Build beta 2.4.2 publicada en GitHub con SHA256 `B728BACA0F9F8B11C224DD2AD78FCD2D5FC1578E6B83A5AE549DF005B5F95B0E`.

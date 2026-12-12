@@ -1,8 +1,8 @@
 # STATUS_SYSTEM — Estado del Ecosistema CISZU NETWORK
 
-Versión: 2.4.3
-Actualización: 2026-12-11
-Identificador: STATUS_SYSTEM_V2.4.3_2026_12_11_ciszunetwork
+Versión: 2.4.4
+Actualización: 2026-12-12
+Identificador: STATUS_SYSTEM_V2.4.4_2026_12_12_ciszunetwork
 
 > **Definición**: documento operativo de estado del monorepo. Se actualiza al cerrar cada
 > sesión de trabajo. Refleja la foto actual de proyectos, sistemas y scripts.
@@ -25,6 +25,7 @@ Identificador: STATUS_SYSTEM_V2.4.3_2026_12_11_ciszunetwork
 | Sistema | Estado |
 |---|---|
 | Launcher MuzicMania | ✅ 2.6.16 beta publicado (12 dic 2026): identidad musical completa (Beatz, Twangies, Melodevyls, Albumony, Partitura, Rhythmor, Tempo, Measure, Arrows Scale); temas Chanson Dirge (dark) y Hymn Chant (light); campana Timbre y panel Stave arrastrable. Mantiene el retorno OAuth al launcher con detección de la sesión de la URL, panel único staff/debug, logout limpio, recordar sesión y updater |
+| Soporte y denuncias MuzicMania | ✅ Chat privado por ticket (`ticket_messages`), panel staff, prioridades y no leídos; denuncias con RLS, rate limit, notificación a ambas partes, strike automático por 3 denunciantes/24 h, apelaciones y gestión en web/STAFFCON/DEVCON; inventario unificado perfil-juego-Twangies — 12 dic 2026 |
 | Step-up de staff | ✅ Duración configurable desde consola (`internal.staff_settings` + `scripts/staff-elevate.js duration`); cierre remoto de sesiones por categoría en `/api/moderation/action` y StaffDock — 9 dic 2026 |
 | Cuenta global CISZU ID | ✅ Vínculos automáticos al registrar (`internal.account_links`/`account_identifiers`, `@ciszunetwork/utils/account-links`); sección Vínculos (Google/Microsoft) en el panel compartido de las 4 webs — 9 dic 2026 |
 | Promocodes premium | ✅ `muzicmania.premium_promos` + API `/api/premium/promo` + consola `scripts/premium-promos.js` — 9 dic 2026 |

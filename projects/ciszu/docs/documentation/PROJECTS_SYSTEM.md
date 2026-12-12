@@ -1,8 +1,8 @@
 # PROJECTS_SYSTEM — Sistema de Proyectos del Ecosistema (Ciszu Network)
 
-Versión: 2.2.2
-Actualización: 2026-11-27
-Identificador: PROJECTS_SYSTEM_V2.2.2_2026_11_27_ciszunetwork
+Versión: 2.2.3
+Actualización: 2026-12-12
+Identificador: PROJECTS_SYSTEM_V2.2.3_2026_12_12_ciszunetwork
 
 > **Definición**: documento maestro de los proyectos de Ciszu Network. Fusiona la vista
 > general (Projects), el estado detallado (Project State) y el historial cronológico
@@ -861,6 +861,15 @@ _Última revisión: 8 dic 2026._
 - **Operación**: tarea `Ciszu Mega Recovery` eliminada (era la ventana que aparecía cada 10 min); tareas restantes ocultas.
 - **Respaldo**: commit, push a `main` y copia aditiva a MEGA completada (4.069 GiB / 8.450 archivos; 14,97 GiB usados, 10,04 GiB libres). El aviso de sintaxis del script fue por edición en caliente y no afectó la copia.
 
+## Historial — Sesión 12 dic 2026
+
+- **Soporte**: chat privado por ticket con `muzicmania.ticket_messages` (usuario/staff, notas internas y no leídos), panel staff en `/support` y APIs propias (`/api/support/tickets`). Los tickets ya no se escriben directo desde el navegador.
+- **Denuncias**: `muzicmania.reports` y `report_appeals`; rate limit 10/24 h, notificación a denunciante y denunciado, strike temporal automático al acumular 3 denunciantes distintos en 24 h, apelaciones y gestión desde web, STAFFCON y DEVCON (`scripts/supportcon.js`).
+- **Inventario**: `user_inventory` unificado en perfil, juego y Twangies (`/api/inventory/[userId]`, `InventorySection`); equipar arrow skins persiste `equipped_slot`, localStorage y evento entre pestañas.
+- **Modo claro**: LIGHT-AUDIT regenerado y corregido para footer/nav, dificultades, medios de pago, keycaps y grises; verificación con contraste real en 9 rutas.
+- **Debug del juego**: cheats de vida infinita, skins infinitas, score +100k/0, cambio de nivel y skip; `setDebugScore` en los tres motores.
+- **Validación**: `tsc` y ESLint de MuzicMania y `@ciszu/ui` en verde; `next build` correcto; APIs de tickets, personal staff, denuncias, strike automático e inventario probadas contra Supabase real y limpiadas.
+
 ## Historial — Sesión 11 dic 2026
 
 - **Updater**: el botón degradado queda en la versión más nueva; las opciones son botones visibles y Cerrar usa rojo. El espejo CDN se arma con `path` (`windows/x64/...`) y ya no con `os` (`windows10/...`).
@@ -874,4 +883,4 @@ _Última revisión: 8 dic 2026._
 - **Tailscale**: la sesión de OpenCode no caducó; el backend de Windows quedó en `NoState` porque `tailscale-ipn.exe` no corría y el nodo del móvil llevaba 63 días offline. `ensure-server.ps1` arranca la GUI y espera la IP; la sesión del móvil persiste y el enlace de 5 min es solo para emparejar.
 - **Validación**: `pnpm typecheck` en las 4 webs y `@ciszu/ui`, `node --check` del splash y builds NSIS 2.6.15/2.6.16 correctos.
 
-_Última revisión: 11 dic 2026._
+_Última revisión: 12 dic 2026._
