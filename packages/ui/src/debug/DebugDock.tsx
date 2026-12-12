@@ -5,6 +5,25 @@ import { Icon } from '../Icon';
 import { useDebugMode } from './DebugProvider';
 import type { DebugFeature } from './types';
 
+const DEBUG_PREMIUM_KEY = 'muzic_debug_premium';
+function readDebugPremium(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(DEBUG_PREMIUM_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+function writeDebugPremium(value: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(DEBUG_PREMIUM_KEY, value ? '1' : '0');
+    window.dispatchEvent(new Event('muzic:premium'));
+  } catch {
+    /* storage bloqueado */
+  }
+}
+
 const FEATURE_LABELS: Record<DebugFeature, { label: string; hint: string }> = {
   placeholders: { label: 'Cuentas placeholder', hint: 'Usuarios BOT simulados solo en tu navegador.' },
   simulatedAnalytics: { label: 'Analíticas simuladas', hint: 'Muestra métricas de prueba sin tocar la DB.' },
@@ -32,6 +51,11 @@ export function DebugPanelBody({ onClose, showHeader = true }: { onClose?: () =>
   const [wl, setWl] = useState<{ staff: Array<{ staff_id: string; nombre: string; nivel: number }>; whitelist: Array<{ staff_id: string; site: string; role: string; enabled: boolean }> } | null>(null);
   const [wlStaff, setWlStaff] = useState('');
   const [wlBusy, setWlBusy] = useState(false);
+  const [debugPremium, setDebugPremiumState] = useState(false);
+
+  useEffect(() => {
+    setDebugPremiumState(readDebugPremium());
+  }, []);
 
   useEffect(() => {
     if (!debug.authorized || debug.staff?.role !== 'owner') return;
@@ -97,6 +121,26 @@ export function DebugPanelBody({ onClose, showHeader = true }: { onClose?: () =>
             </div>
             <button type="button" onClick={() => debug.setEnabled(!debug.enabled)} className={`relative h-6 w-12 rounded-full border transition ${debug.enabled ? 'border-emerald-400 bg-emerald-400/70' : 'border-white/20 bg-white/10'}`}>
               <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${debug.enabled ? 'left-[26px]' : 'left-[1px]'}`} />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between rounded-xl border border-fuchsia-400/20 bg-fuchsia-400/[0.04] px-3 py-2.5">
+            <div>
+              <p className="text-[9px] font-black uppercase tracking-widest text-fuchsia-200">Rango premium (debug)</p>
+              <p className="mt-0.5 text-[8px] uppercase tracking-widest text-white/30">Simula VIP en esta cuenta y navegador</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const next = !debugPremium;
+                setDebugPremiumState(next);
+                writeDebugPremium(next);
+              }}
+              className={`relative h-6 w-12 rounded-full border transition ${debugPremium ? 'border-fuchsia-400 bg-fuchsia-400/70' : 'border-white/20 bg-white/10'}`}
+              aria-pressed={debugPremium}
+              aria-label="Activar rango premium de debug"
+            >
+              <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${debugPremium ? 'left-[26px]' : 'left-[1px]'}`} />
             </button>
           </div>
 

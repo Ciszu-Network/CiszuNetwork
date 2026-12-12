@@ -82,6 +82,7 @@ storybook
 *.ico
 !**/favicon.ico
 *.svg
+!public/tech/*.svg
 *.woff
 *.woff2
 *.ttf

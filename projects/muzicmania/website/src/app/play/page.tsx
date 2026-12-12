@@ -408,7 +408,7 @@ function PlayPageContent() {
     }
   })();  const [launcherSession, setLauncherSession] = useState(false);
   const [points, setPoints] = useState<number | null>(null);
-  const { user } = useAppStore();
+  const { user, isHydrated: storeHydrated } = useAppStore();
   const { toast } = useToast();
 
   const [searchUser, setSearchUser] = useState('');
@@ -1201,6 +1201,12 @@ function PlayPageContent() {
     
     if (!isMusicPlaying) playGlobalMusic();
 
+    // Un usuario con sesión web/launcher no debe ver el aviso de invitado.
+    if (!storeHydrated) return;
+    if (user?.id || launcherSession) {
+      handleAcceptDisclaimer();
+      return;
+    }
     setPhase('disclaimer');
   };
 
@@ -2484,8 +2490,8 @@ function PlayPageContent() {
                         </div>
                       )}
                       {(user || launcherSession) && (
-                        <div className="flex items-center gap-1 rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1.5">
-                          <span className="flex items-center gap-1.5 text-[9px] font-black tracking-widest text-amber-200">
+                        <div className="flex items-center gap-1 rounded-full border border-fuchsia-400/40 bg-gradient-to-r from-blue-500/15 via-purple-500/15 to-fuchsia-500/15 px-3 py-1.5">
+                          <span className="flex items-center gap-1.5 text-[9px] font-black tracking-widest text-fuchsia-100">
                             <BeatzIcon size={14} />
                             {points === null ? '—' : points.toLocaleString()} Beatz
                           </span>
@@ -2497,7 +2503,7 @@ function PlayPageContent() {
                             }}
                             title={t.pages.profileSettings.buyMore}
                             aria-label={t.pages.profileSettings.buyMore}
-                            className="ml-1 flex h-5 w-5 items-center justify-center rounded-full bg-amber-300 text-[11px] font-black text-black"
+                            className="ml-1 flex h-5 w-5 items-center justify-center rounded-full bg-fuchsia-400/30 text-[11px] font-black text-fuchsia-100"
                           >
                             +
                           </button>

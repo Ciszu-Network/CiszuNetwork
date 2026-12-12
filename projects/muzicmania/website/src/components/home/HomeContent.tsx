@@ -145,7 +145,7 @@ export default function HomeContent() {
           <div className="flex gap-4 flex-wrap justify-center mb-5">
             <Link
               href="/play"
-              className="group relative flex items-center gap-3 px-12 py-5 bg-gradient-to-r from-neon-purple via-[#7c3aed] to-neon-cyan text-white font-black rounded-2xl border-2 border-white/25 hover:scale-105 active:scale-95 transition-all text-2xl font-header uppercase tracking-widest shadow-[0_0_35px_rgba(145,70,255,0.45)] hover:shadow-[0_0_55px_rgba(34,211,238,0.55)]"
+              className="group relative flex items-center gap-3 px-12 py-5 bg-gradient-to-r from-[#7c3aed] via-[#6d28d9] to-[#2563eb] text-white font-black rounded-2xl border-2 border-white/25 hover:scale-105 active:scale-95 transition-all text-2xl font-header uppercase tracking-widest shadow-[0_0_35px_rgba(145,70,255,0.45)] hover:shadow-[0_0_55px_rgba(37,99,235,0.55)]"
             >
               <svg viewBox="0 0 24 24" className="w-7 h-7" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
               Jugar

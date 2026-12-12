@@ -7,6 +7,7 @@ import QuickDocks from '@/components/molecules/QuickDocks';
 import { Icon, PaymentTrustBadges } from '@ciszu/ui';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useAppStore } from '@/store';
+import { isPremiumAccount } from '@/lib/premiumStatus';
 
 type PlanId = 'free' | 'vip' | 'business';
 
@@ -170,7 +171,7 @@ export default function PremiumPage() {
   const user = useAppStore((state: { user?: { role?: string } | null }) => state.user ?? null);
   const isEn = lang.startsWith('en');
   const t = COPY[isEn ? 'en' : 'es'];
-  const isPremiumUser = Boolean(user && ['vip', 'premium', 'owner', 'admin'].includes(String(user.role || '').toLowerCase()));
+  const isPremiumUser = isPremiumAccount(user);
   const [cycle, setCycle] = useState<'monthly' | 'annual'>('annual');
   const [promoCode, setPromoCode] = useState('');
   const [promoBusy, setPromoBusy] = useState(false);

@@ -13,6 +13,7 @@ import {  PreferencesModal, SanctionNotice } from '@ciszu/ui';
 import {  usePathname, useRouter } from 'next/navigation';
 import {  useSearchParams } from 'next/navigation';
 import {  useAppStore } from '@/store';
+import { isPremiumAccount } from '@/lib/premiumStatus';
 import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
 import {  supabase } from '@/config/supabase';
 
@@ -46,11 +47,11 @@ function PointsChip({ userId }: { userId?: string }) {
   }, [userId]);
   if (!userId) return null;
   return (
-    <div className="hidden sm:inline-flex items-center gap-1 rounded-full border border-yellow-300/30 bg-yellow-300/10 px-2 py-1 text-[10px] font-black uppercase tracking-widest text-yellow-200">
+    <div className="hidden sm:inline-flex items-center gap-1 rounded-full border border-fuchsia-400/40 bg-gradient-to-r from-blue-500/15 via-purple-500/15 to-fuchsia-500/15 px-2 py-1 text-[10px] font-black uppercase tracking-widest text-fuchsia-100 shadow-[0_0_18px_-8px_rgba(168,85,247,0.8)]">
       <Link
         href="/settings/account#billing"
         prefetch={false}
-        className="inline-flex items-center gap-1.5 rounded-full px-1.5 py-1 transition-all hover:text-yellow-100"
+        className="inline-flex items-center gap-1.5 rounded-full px-1.5 py-1 transition-all hover:text-white"
       >
         <BeatzIcon size={14} />
         {points === null ? '—' : points.toLocaleString()} Beatz
@@ -60,7 +61,7 @@ function PointsChip({ userId }: { userId?: string }) {
         prefetch={false}
         aria-label="Comprar Beatz en Twangies"
         title="Comprar Beatz en Twangies"
-        className="grid h-5 w-5 place-items-center rounded-full border border-yellow-300/40 bg-yellow-300/15 text-[11px] leading-none text-yellow-100 transition hover:bg-yellow-300/30"
+        className="grid h-5 w-5 place-items-center rounded-full border border-fuchsia-300/40 bg-fuchsia-400/20 text-[11px] leading-none text-fuchsia-100 transition hover:bg-fuchsia-400/35"
       >
         +
       </Link>
@@ -106,9 +107,13 @@ export const NavbarContent = () => {
   const pathname  = usePathname();
   const router    = useRouter();
   const { isMusicPlaying,  toggleMusic,  isNavigating,  setIsNavigating,  isMenuOpen,  setIsMenuOpen,  sidebarView,  setSidebarView,  darkMode,  setDarkMode,  lang,  setLang,  user,  setUser } = useAppStore();
-  const isPremiumUser = Boolean(
-    user && ['vip', 'premium', 'owner', 'admin'].includes(String((user as { role?: string }).role || '').toLowerCase()),
-  );
+  const isPremiumUser = isPremiumAccount(user);
+  const [, forcePremiumRefresh] = useState(0);
+  useEffect(() => {
+    const refresh = () => forcePremiumRefresh((value) => value + 1);
+    window.addEventListener('muzic:premium', refresh);
+    return () => window.removeEventListener('muzic:premium', refresh);
+  }, []);
   const dict = getDict(parseLang(lang));
   const { toast } = useToast();
   const [isInfoOpen,    setIsInfoOpen]    = useState(false);

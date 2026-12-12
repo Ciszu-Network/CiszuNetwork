@@ -94,6 +94,7 @@ storybook
 *.ico
 !**/favicon.ico
 *.svg
+!projects/muzicmania/website/public/tech/*.svg
 *.woff
 *.woff2
 *.ttf

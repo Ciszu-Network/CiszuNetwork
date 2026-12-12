@@ -238,7 +238,7 @@ export default function InformationPage() {
 
       <ScrollSpy items={[
         { id: 'hero', label: 'Inicio' },
-        { id: 'tutorial', label: '{t.pages.information.howToPlay}' },
+        { id: 'tutorial', label: 'Cómo jugar' },
         { id: 'anticheat', label: 'Anticheat' },
   { id: 'glosario', label: 'Glosario' },
         { id: 'identidad', label: 'Identidad' },
@@ -248,8 +248,8 @@ export default function InformationPage() {
         { id: 'mision', label: 'Misión' },
         { id: 'vision', label: 'Visión' },
         { id: 'objetivos', label: 'Objetivos' },
-        { id: 'ideologia', label: '{t.pages.information.ideology}' },
-        { id: 'filosofia', label: '{t.pages.information.philosophy}' },
+        { id: 'ideologia', label: 'Ideología' },
+        { id: 'filosofia', label: 'Filosofía' },
         { id: 'libreria', label: 'Iconos' },
         { id: 'caracteristicas', label: 'Atributos' },
         { id: 'ecosistema', label: 'Tecnologías' },
@@ -526,7 +526,7 @@ export default function InformationPage() {
                         {[
                           { title: 'Sincronía Visual', icon: I.vision, color: 'blue', desc: 'Reconocimiento instantáneo de marca mediante el balance visual.' },
                           { title: 'Estructura Técnica', icon: I.identity, color: 'purple', desc: 'Respetando márgenes de seguridad áureos en cada activo.' },
-                          { title: '{t.pages.information.philosophy} Diseño', icon: I.mission, color: 'pink', desc: 'Simboliza la integridad y el fluir de la música digital.' }
+                          { title: `${t.pages.information.philosophy} Diseño`, icon: I.mission, color: 'pink', desc: 'Simboliza la integridad y el fluir de la música digital.' }
                         ].map(f => (
                           <div key={f.title} className="p-6 bg-black/50 rounded-3xl border border-white/5 space-y-3">
                              <div className={`w-8 h-8 text-neon-${f.color}`}>{f.icon}</div>
@@ -794,10 +794,10 @@ export default function InformationPage() {
               </div>
               <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-6">
                 {([
-                  { label: 'Minimalismo Técnico', color: '#00F0FF', colorAlpha: 'rgba(0,240,255,0.06)',   quote: '&quot;Cada línea de código que no existe es un bug que no puede ocurrir.&quot; Construimos con precisión quirúrgica.' },
-                  { label: 'Belleza Funcional',   color: '#8000FF', colorAlpha: 'rgba(128,0,255,0.06)',  quote: '&quot;Si no es hermoso, no está terminado.&quot; La estética no es decoración — es funcionalidad para el cerebro.' },
-                  { label: 'Iteración Radical',   color: '#279EFF', colorAlpha: 'rgba(39,158,255,0.06)', quote: '&quot;Lanzar roto y mejorarlo es mejor que no lanzar perfecto.&quot; La velocidad de aprendizaje supera la perfección inicial.' },
-                  { label: 'Comunidad Primero',   color: '#00FF88', colorAlpha: 'rgba(0,255,136,0.06)',  quote: '&quot;El mejor feedback viene de quien juega, no de quien diseña.&quot; Escuchar es la habilidad técnica más subestimada.' },
+                  { label: 'Minimalismo Técnico', color: '#00F0FF', colorAlpha: 'rgba(0,240,255,0.06)',   quote: '"Cada línea de código que no existe es un bug que no puede ocurrir." Construimos con precisión quirúrgica.' },
+                  { label: 'Belleza Funcional',   color: '#8000FF', colorAlpha: 'rgba(128,0,255,0.06)',  quote: '"Si no es hermoso, no está terminado." La estética no es decoración — es funcionalidad para el cerebro.' },
+                  { label: 'Iteración Radical',   color: '#279EFF', colorAlpha: 'rgba(39,158,255,0.06)', quote: '"Lanzar roto y mejorarlo es mejor que no lanzar perfecto." La velocidad de aprendizaje supera la perfección inicial.' },
+                  { label: 'Comunidad Primero',   color: '#00FF88', colorAlpha: 'rgba(0,255,136,0.06)',  quote: '"El mejor feedback viene de quien juega, no de quien diseña." Escuchar es la habilidad técnica más subestimada.' },
                 ] as const).map(f => (
                   <div key={f.label}
                     className="p-6 rounded-2xl bg-black/40 border-t-2 space-y-3 transition-all duration-300"

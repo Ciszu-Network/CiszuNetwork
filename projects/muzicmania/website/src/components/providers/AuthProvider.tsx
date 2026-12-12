@@ -43,9 +43,11 @@ useEffect(() => {
     });
 
     // 2. Cargar sesión existente al montar (hidratación inicial).
+    let settled = false;
     const loadSession = async () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (session?.user) {
+        settled = true;
         setGaUserId(session.user.id);
         await syncUserToStore(session.user.id, session.user.email ?? '');
       } else {
@@ -55,11 +57,21 @@ useEffect(() => {
     };
 
     void loadSession();
-    // Tercer intento por si detectSessionInUrl termina después del montaje.
-    const retry = window.setTimeout(() => void loadSession(), 1200);
+    // detectSessionInUrl puede terminar varios segundos después del montaje
+    // (magic link / OAuth). Reintentar hasta 12 s evita que home y el juego se
+    // queden en modo invitado con una sesión válida en storage.
+    const retry = window.setInterval(() => {
+      if (settled) {
+        window.clearInterval(retry);
+        return;
+      }
+      void loadSession();
+    }, 1000);
+    const stopRetry = window.setTimeout(() => window.clearInterval(retry), 12000);
 
     return () => {
-      window.clearTimeout(retry);
+      window.clearInterval(retry);
+      window.clearTimeout(stopRetry);
       subscription.unsubscribe();
     };
   }, [setUser]);

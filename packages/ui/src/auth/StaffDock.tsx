@@ -10,6 +10,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from '../Icon';
 import { useDebugMode } from '../debug/DebugProvider';
 import { DebugPanelBody } from '../debug/DebugDock';
@@ -25,6 +26,7 @@ export default function StaffDock() {
   const [category, setCategory] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [mountNode, setMountNode] = useState<HTMLElement | null>(null);
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const lastPos = useRef<{ x: number; y: number } | null>(null);
@@ -73,13 +75,20 @@ export default function StaffDock() {
   };
 
   useEffect(() => {
+    const update = () => setMountNode((document.fullscreenElement as HTMLElement | null) ?? document.body);
+    update();
+    document.addEventListener('fullscreenchange', update);
+    return () => document.removeEventListener('fullscreenchange', update);
+  }, []);
+
+  useEffect(() => {
     void debug.refresh();
     if (debug.staff) return;
     const timer = window.setInterval(() => void debug.refresh(), 10_000);
     return () => window.clearInterval(timer);
   }, [debug.refresh, debug.staff]);
 
-  if (!debug.staff) return null;
+  if (!debug.staff || !mountNode) return null;
 
   const label = debug.authorized && debug.enabled ? 'DEBUG' : 'STAVE';
 
@@ -136,7 +145,7 @@ export default function StaffDock() {
     }
   };
 
-  return (
+  return createPortal(
     <>
       <button
         type="button"
@@ -298,6 +307,7 @@ export default function StaffDock() {
           </div>
         </div>
       )}
-    </>
+    </>,
+    mountNode,
   );
 }
