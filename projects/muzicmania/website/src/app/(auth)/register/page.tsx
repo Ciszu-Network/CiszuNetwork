@@ -630,7 +630,7 @@ export default function RegisterPage() {
             </div>
 
               <div className="pt-4">
-                <Button type="submit" variant="neon" fullWidth size="lg" className="!bg-neon-purple shadow-neon-purple hover:scale-[1.02] active:scale-[0.98] transition-all">
+                <Button type="submit" variant="neon" fullWidth size="lg" className="!bg-neon-purple !text-white shadow-neon-purple hover:scale-[1.02] active:scale-[0.98] transition-all">
                   {t.pages.register.submitTitle}
                 </Button>
               </div>

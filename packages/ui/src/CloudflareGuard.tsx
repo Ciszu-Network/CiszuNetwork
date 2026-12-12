@@ -480,6 +480,7 @@ export default function CloudflareGuard({
           con blur del contenido detrás + humo oscuro translúcido. Al verificar
           (leaving) hace fundido y se desmonta, dejando ver la página ya cargada. */}
       <div
+        data-cf-guard
         style={{
           position: 'fixed',
           inset: 0,
@@ -524,7 +525,7 @@ export default function CloudflareGuard({
             >
               {state === 'error' ? 'Error de Verificación' : 'Verificando Conexión Segura'}
             </h2>
-            <p style={{ color: '#9ca3af', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase', margin: '0.5rem 0 0' }}>
+            <p data-cf-subtitle style={{ color: '#9ca3af', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase', margin: '0.5rem 0 0' }}>
               {subtitle}
             </p>
           </div>

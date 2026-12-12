@@ -610,6 +610,10 @@ body.focus-mode [data-focus-container] {
 .light [data-provider="visa"] { color: #1a1f71 !important; }
 .light [data-provider="mastercard"] { color: #b00014 !important; }
 .light .keycap { background-color: #eef1f8 !important; color: #0e4f66 !important; }
+.light .ad-donate-link { color: #0e6380 !important; }
+.light [data-cf-guard] { background: rgba(245, 247, 252, 0.9) !important; }
+.light [data-cf-guard] h2 { color: #0d1526 !important; }
+.light [data-cf-subtitle] { color: #33405a !important; }
 
 /* ============================================================
    Repaso de themes (07 oct 2026): texto blanco en modo claro.
@@ -642,8 +646,9 @@ body.focus-mode [data-focus-container] {
 .light .bg-neon-purple.text-white,
 .light .bg-neon-red.text-white,
 .light .bg-neon-yellow.text-white,
+.light .text-white[class*="bg-gradient"],
 .light [class*="bg-gradient"].text-white,
-.light [class*="bg-gradient"] .text-white { color: #ffffff !important; }
+.light [class*="bg-gradient"].text-white * { color: #ffffff !important; }
 
 /* ── Tema claro: auditoria completa (oct 2026) ───────────── */
 /* Texto neutro (header/footer/main): en claro pasa a tinta oscura. */

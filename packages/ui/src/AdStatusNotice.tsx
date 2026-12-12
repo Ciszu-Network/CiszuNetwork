@@ -133,7 +133,7 @@ export default function AdStatusNotice({ donateHref, accent = '#22d3ee' }: AdSta
           {state === 'waiting' && donateHref && (
             <>
               {' '}
-              <a href={donateHref} className="font-bold underline decoration-dotted" style={{ color: accent }}>
+              <a href={donateHref} className="ad-donate-link font-bold underline decoration-dotted" style={{ color: accent }}>
                 Donar
               </a>
             </>
