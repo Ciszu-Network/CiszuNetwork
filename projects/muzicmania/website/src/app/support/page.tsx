@@ -5,7 +5,7 @@ import { useT } from '@/hooks/useT';
 import { motion, AnimatePresence } from 'framer-motion';
 import MainLayout from '@/components/templates/MainLayout';
 import QuickDocks from '@/components/molecules/QuickDocks';
-import { SupportPolicy, useToast, Button } from '@ciszu/ui';
+import { SupportPolicy, useToast, Button, useDebugMode } from '@ciszu/ui';
 import { FlagIcon } from '@/components/atoms/FlagIcon';
 import { supabase } from '@/config/supabase';
 import { SOCIALS } from '@/config/navigation';
@@ -58,15 +58,15 @@ const CONTACT_TYPES = [
 ];
 
 const REGIONS = [
-  { code: 've', name: 'Venezuela' },
-  { code: 'es', name: 'España' },
-  { code: 'ar', name: 'Argentina' },
-  { code: 'cl', name: 'Chile' },
-  { code: 'co', name: 'Colombia' },
-  { code: 'mx', name: 'México' },
-  { code: 'us', name: 'Estados Unidos' },
-  { code: 'br', name: 'Brasil' },
-  { code: 'global', name: 'Internacional' },
+  { code: 've', name: 'Venezuela', flag: '🇻🇪' },
+  { code: 'es', name: 'España', flag: '🇪🇸' },
+  { code: 'ar', name: 'Argentina', flag: '🇦🇷' },
+  { code: 'cl', name: 'Chile', flag: '🇨🇱' },
+  { code: 'co', name: 'Colombia', flag: '🇨🇴' },
+  { code: 'mx', name: 'México', flag: '🇲🇽' },
+  { code: 'us', name: 'Estados Unidos', flag: '🇺🇸' },
+  { code: 'br', name: 'Brasil', flag: '🇧🇷' },
+  { code: 'global', name: 'Internacional', flag: '🌐' },
 ];
 
 const CATEGORIES = {
@@ -81,8 +81,12 @@ export default function SupportPage() {
   usePageTitle('SUPPORT');
   const [user, setUser] = useState<any>(null);
   const [tickets, setTickets] = useState<any[]>([]);
+  const [staffTickets, setStaffTickets] = useState<any[]>([]);
+  const [staffBusy, setStaffBusy] = useState<string | null>(null);
+  const debug = useDebugMode();
+  const isStaff = Boolean(debug.staff);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'new' | 'list'>('new');
+  const [activeTab, setActiveTab] = useState<'new' | 'list' | 'staff'>('new');
   const [submitting, setSubmitting] = useState(false);
   const { toast } = useToast();
   const [copied, setCopied] = useState(false);
@@ -122,6 +126,15 @@ export default function SupportPage() {
   }, []);
 
   useEffect(() => {
+    if (activeTab !== 'staff' || !isStaff) return;
+    void supabase
+      .from('tickets')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .then((result: { data: any[] | null }) => setStaffTickets(Array.isArray(result.data) ? result.data : []));
+  }, [activeTab, isStaff]);
+
+  useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     const report = params.get('report');
@@ -154,6 +167,17 @@ export default function SupportPage() {
 
   const showToast = (msg: string, type: 'success' | 'error' | 'info' = 'info') => {
     toast(msg, type);
+  };
+
+  const updateStaffTicket = async (id: string, patch: Record<string, unknown>) => {
+    setStaffBusy(id);
+    const { error } = await supabase.from('tickets').update(patch).eq('id', id);
+    if (error) showToast(error.message, 'error');
+    else {
+      setStaffTickets((prev) => prev.map((ticket) => (ticket.id === id ? { ...ticket, ...patch } : ticket)));
+      showToast('Ticket actualizado.', 'success');
+    }
+    setStaffBusy(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -267,6 +291,16 @@ export default function SupportPage() {
               >
                 Mis Tickets {tickets.length > 0 && `(${tickets.length})`}
               </button>
+              {isStaff && (
+                <button
+                  onClick={() => setActiveTab('staff')}
+                  className={`px-8 py-3 rounded-2xl font-black uppercase text-[10px] tracking-widest transition-all ${
+                    activeTab === 'staff' ? 'bg-emerald-400 text-black' : 'bg-white/5 text-gray-500 hover:bg-white/10'
+                  }`}
+                >
+                  Panel staff
+                </button>
+              )}
            </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
@@ -391,7 +425,7 @@ export default function SupportPage() {
                                    <label className="text-[9px] font-black uppercase tracking-widest text-gray-500 ml-2">{t.pages.support.regionLabel}</label>
                                    <div className="relative">
                                       <select value={formData.region} onChange={e => setFormData({...formData, region: e.target.value})} className="w-full bg-black/60 border border-white/10 rounded-2xl pl-12 pr-6 py-4 text-sm font-bold outline-none cursor-pointer">
-                                         {REGIONS.map(r => <option key={r.code} value={r.code} className="bg-doc-dark">{r.name}</option>)}
+                                         {REGIONS.map(r => <option key={r.code} value={r.code} className="bg-doc-dark">{r.flag} {r.name}</option>)}
                                       </select>
                                       <div className="absolute left-4 top-1/2 -translate-y-1/2">
                                          <FlagIcon code={formData.region} className="w-5 h-4" />
@@ -450,6 +484,45 @@ export default function SupportPage() {
                         </form>
                      </>
                    )}
+                </motion.div>
+              ) : activeTab === 'staff' && isStaff ? (
+                <motion.div key="staff" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-4 min-h-[600px]">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-3xl font-header font-black text-white italic tracking-tighter uppercase">Panel staff · tickets</h2>
+                    <span className="text-[9px] font-black uppercase tracking-widest text-emerald-300">{staffTickets.length} tickets</span>
+                  </div>
+                  {staffTickets.length === 0 ? (
+                    <p className="text-xs font-bold uppercase tracking-widest text-gray-500">No hay tickets para revisar.</p>
+                  ) : staffTickets.map((ticket) => (
+                    <div key={ticket.id} className="rounded-2xl border border-white/10 bg-doc-dark p-5 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="rounded-lg bg-white/5 px-2 py-1 text-[9px] font-black text-neon-blue">#{String(ticket.id).slice(0, 8).toUpperCase()}</span>
+                          <span className="text-[9px] font-black uppercase tracking-widest text-gray-400">{ticket.contact_type}</span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <select value={ticket.status || 'pending'} disabled={staffBusy === ticket.id} onChange={(e) => void updateStaffTicket(ticket.id, { status: e.target.value })} className="rounded-lg border border-white/10 bg-black/60 px-2 py-1 text-[9px] font-bold text-white">
+                            <option value="pending">Pendiente</option>
+                            <option value="open">En proceso</option>
+                            <option value="in_progress">Revisando</option>
+                            <option value="closed">Cerrado</option>
+                          </select>
+                          <select value={ticket.priority || 'normal'} disabled={staffBusy === ticket.id} onChange={(e) => void updateStaffTicket(ticket.id, { priority: e.target.value })} className="rounded-lg border border-white/10 bg-black/60 px-2 py-1 text-[9px] font-bold text-white">
+                            <option value="low">Baja</option>
+                            <option value="normal">Normal</option>
+                            <option value="high">Alta</option>
+                            <option value="critical">Crítica</option>
+                          </select>
+                        </div>
+                      </div>
+                      <p className="text-[11px] text-white/80 italic">"{ticket.message}"</p>
+                      <div className="flex flex-wrap gap-3 text-[9px] font-bold uppercase tracking-widest text-gray-500">
+                        <span>Emisor: {ticket.display_name || ticket.username || ticket.email || '—'}</span>
+                        <span>País: {ticket.region || '—'}</span>
+                        <span>{ticket.created_at ? new Date(ticket.created_at).toLocaleString() : ''}</span>
+                      </div>
+                    </div>
+                  ))}
                 </motion.div>
               ) : (
                 <motion.div key="list" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-6 min-h-[600px]">
