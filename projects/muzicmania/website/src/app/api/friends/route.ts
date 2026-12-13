@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createRateLimiter, parseJsonBody } from '@ciszunetwork/utils';
-import { isUserOffline } from '@ciszunetwork/utils/presence';
+import { isUserDnd, isUserOffline } from '@ciszunetwork/utils/presence';
 import { adminClient, authenticate } from '../auth/2fa/_lib';
 
 export const runtime = 'nodejs';
@@ -71,14 +71,16 @@ export async function POST(req: NextRequest) {
     .select('username')
     .eq('id', user.userId)
     .maybeSingle();
-  await admin.schema('muzicmania').from('notifications').insert({
-    user_id: recipient.id,
-    kind: 'friend',
-    title: 'Solicitud de amistad',
-    body: `@${(sender as { username?: string } | null)?.username || 'un jugador'} quiere ser tu amigo.`,
-    href: '/social',
-    metadata: { sender_id: user.userId },
-  }).catch(() => undefined);
+  if (!(await isUserDnd(admin, recipient.id, 'muzicmania'))) {
+    await admin.schema('muzicmania').from('notifications').insert({
+      user_id: recipient.id,
+      kind: 'friend',
+      title: 'Solicitud de amistad',
+      body: `@${(sender as { username?: string } | null)?.username || 'un jugador'} quiere ser tu amigo.`,
+      href: '/social',
+      metadata: { sender_id: user.userId },
+    }).catch(() => undefined);
+  }
   return NextResponse.json({ request: data });
 }
 

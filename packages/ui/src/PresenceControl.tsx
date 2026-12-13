@@ -101,7 +101,7 @@ export function PresenceControl({
         <div>
           <p className="text-[10px] font-black uppercase tracking-widest text-ink">Estado de la cuenta</p>
           <p className="mt-1 text-[9px] font-bold uppercase tracking-widest text-muted">
-            Visible en tu perfil y en las listas de MuzicMania.
+            Visible en tu perfil y en las listas de esta web.
           </p>
         </div>
         <Icon name="security" size={16} className="text-muted" />
