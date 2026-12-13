@@ -26,9 +26,9 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
-    id: 'launcher-v2.6.29-beta',
-    version: 'LAUNCHER V2.6.29 BETA',
-    code: 'L-2629-BETA',
+    id: 'launcher-v2.6.30-beta',
+    version: 'LAUNCHER V2.6.30 BETA',
+    code: 'L-2630-BETA',
     title: 'Jugar online dentro del launcher con titlebar y sesión',
     description: 'El juego se abre como webview hijo de la misma ventana: el titlebar del launcher sigue visible, la sesión CISZU ID se inyecta antes de cargar la web y el botón HUB vuelve al hub. Sin navegador externo ni segunda ventana WebView2.',
     date: '2026-12-13',
@@ -614,6 +614,7 @@ export const CHANGELOG_DATA: ChangelogItem[] = [
     ]
   }
 ];
+
 
 
 

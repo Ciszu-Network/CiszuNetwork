@@ -3687,6 +3687,11 @@ fn main() {
                     if external {
                         return;
                     }
+                    if let Some(webview) = GAME_WEBVIEW.lock().unwrap().take() {
+                        let _ = webview.close();
+                    }
+                    GAME_ONLINE_ACTIVE.store(false, Ordering::SeqCst);
+                    let _ = launcher_handle.eval("window.hideOnlineLoading && window.hideOnlineLoading();");
                     api.prevent_close();
                     let _ = launcher_handle.eval("showCloseDialog()");
                 }
