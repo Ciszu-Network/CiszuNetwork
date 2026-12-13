@@ -16,11 +16,20 @@ const postSchema = z.object({
 const readSchema = z.object({ scope: z.literal('dm'), with: z.string().uuid() });
 type Row = Record<string, any>;
 
+const STAFF_ROLES = new Set(['owner', 'admin', 'mod', 'moderator', 'staff', 'ceo', 'supervisor', 'manager']);
+
 async function profilesFor(admin: any, ids: string[]) {
   const unique = Array.from(new Set(ids.filter(Boolean)));
   if (unique.length === 0) return new Map<string, Row>();
   const { data } = await admin.schema('muzicmania').from('profiles').select('id,username,display_name,avatar_url').in('id', unique);
-  return new Map<string, Row>(((data ?? []) as Row[]).map((row) => [row.id, row]));
+  const { data: roles } = await admin.schema('public').from('user_roles').select('user_id,role').in('user_id', unique);
+  const roleMap = new Map<string, string>(((roles ?? []) as Row[]).map((row) => [String(row.user_id), String(row.role ?? '')]));
+  return new Map<string, Row>(
+    ((data ?? []) as Row[]).map((row) => {
+      const role = (roleMap.get(String(row.id)) ?? '').toLowerCase();
+      return [row.id, { ...row, role, is_staff: STAFF_ROLES.has(role) }];
+    }),
+  );
 }
 
 async function withProfiles(admin: any, rows: Row[]) {
@@ -32,8 +41,6 @@ async function roomMember(admin: any, roomId: string, userId: string) {
   const { data } = await admin.schema('muzicmania').from('multiplayer_room_players').select('room_id').eq('room_id', roomId).eq('user_id', userId).maybeSingle();
   return Boolean(data);
 }
-
-const STAFF_ROLES = new Set(['owner', 'admin', 'mod', 'moderator', 'staff', 'ceo', 'supervisor', 'manager']);
 
 async function isStaff(admin: any, userId: string) {
   const { data } = await admin

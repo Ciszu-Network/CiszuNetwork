@@ -61,6 +61,8 @@ export interface SupportTicket {
   assigned_to: string | null;
   user_unread: boolean;
   staff_unread: boolean;
+  user_unread_count?: number;
+  staff_unread_count?: number;
   created_at: string;
   updated_at: string;
   last_message_at: string;

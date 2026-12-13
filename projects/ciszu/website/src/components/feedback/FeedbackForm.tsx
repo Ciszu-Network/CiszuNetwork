@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { ArrowRight, Bug } from 'lucide-react';
-import { COUNTRIES, detectDeviceLabel } from '@ciszu/ui';
+import { COUNTRIES, CountrySelect, detectDeviceLabel } from '@ciszu/ui';
 import { openSentryFeedback } from '@/lib/sentry';
 import { CISZU_NETWORK } from '@/config/site';
 import { CiszButton } from '@/components/shared/CiszButton';
@@ -124,17 +124,7 @@ export function FeedbackForm({ email }: FeedbackFormProps) {
             </div>
             <div>
               <label className="block text-xs text-gray-500 font-bold uppercase tracking-widest mb-2">{t.feedbackForm.country}</label>
-              <select
-                value={country}
-                onChange={(e) => setCountry(e.target.value)}
-                className={inputCls}
-              >
-                {COUNTRIES.map((item) => (
-                  <option key={item.code} value={item.code} className="bg-black">
-                    {item.flag} {item.name}
-                  </option>
-                ))}
-              </select>
+              <CountrySelect value={country} onChange={setCountry} buttonClassName={inputCls} />
             </div>
           </div>
 

@@ -26,6 +26,39 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'launcher-v2.6.21-beta',
+    version: 'LAUNCHER V2.6.21 BETA',
+    code: 'L-2621-BETA',
+    title: 'Jugar online con registro completo',
+    description: 'El boton Jugar online ya no depende del ping ni de WebView2: abre MuzicMania en el navegador, registra cada intento en el log y prueba cmd, rundll32 y ShellExecute si el navegador predeterminado falla.',
+    date: '2026-12-13',
+    author: 'CiszukoAntony',
+    types: ['fix', 'ux'],
+    likes: 0,
+    details: [
+      { text: 'Jugar online abre la web aunque el ping inicial falle.', type: 'fix' },
+      { text: 'Se registran play_online_requested, browser_open_ok y play_online_failed.', type: 'fix' },
+      { text: 'Si el navegador predeterminado falla, se prueban fallbacks de Windows.', type: 'fix' },
+      { text: 'Prueba de humo con --test-play sin abrir la interfaz.', type: 'fix' },
+    ],
+  },
+  {
+    id: 'launcher-v2.6.20-beta',
+    version: 'LAUNCHER V2.6.20 BETA',
+    code: 'L-2620-BETA',
+    title: 'Jugar online abre en el navegador',
+    description: 'El botón Jugar online abre MuzicMania en el navegador del sistema. Se elimina la ventana WebView2 que se quedaba en blanco o bloqueaba la creación en algunos equipos.',
+    date: '2026-12-13',
+    author: 'CiszukoAntony',
+    types: ['fix', 'ux'],
+    likes: 0,
+    details: [
+      { text: 'Jugar online abre la web en el navegador predeterminado.', type: 'fix' },
+      { text: 'El launcher pasa usuario, avatar y VIP en la URL.', type: 'fix' },
+      { text: 'Sin ventanas blancas ni bloqueos de WebView2.', type: 'fix' },
+    ],
+  },
+  {
     id: 'launcher-v2.6.19-beta',
     version: 'LAUNCHER V2.6.19 BETA',
     code: 'L-2619-BETA',

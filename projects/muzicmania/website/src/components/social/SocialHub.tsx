@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { Icon, useDebugMode } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
 
@@ -10,6 +11,8 @@ interface SenderProfile {
   username: string | null;
   display_name: string | null;
   avatar_url: string | null;
+  role?: string | null;
+  is_staff?: boolean;
 }
 interface ChatMessage {
   id: number | string;
@@ -246,17 +249,44 @@ export default function SocialHub({ userId }: { userId: string | null }) {
                   <p className="py-8 text-center text-[10px] uppercase tracking-widest text-white/25">Sin mensajes. Rompe el hielo.</p>
                 ) : displayMessages.map((message) => {
                   const mine = message.sender_id === userId;
+                  const staff = Boolean(message.sender?.is_staff);
+                  const username = message.sender?.username || null;
+                  const author = message.sender?.display_name || message.sender?.username || 'Usuario';
+                  const avatar = (
+                    message.sender?.avatar_url ? (
+                      <img src={message.sender.avatar_url} alt="" className="h-6 w-6 rounded-full object-cover" />
+                    ) : (
+                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/10 text-[9px] font-black text-white/60">
+                        {author.charAt(0).toUpperCase()}
+                      </span>
+                    )
+                  );
                   return (
                     <div key={message.id} className={`flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'}`}>
-                      {!mine && (message.sender?.avatar_url ? (
-                        <img src={message.sender.avatar_url} alt="" className="h-6 w-6 rounded-full object-cover" />
-                      ) : (
-                        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/10 text-[9px] font-black text-white/60">
-                          {(message.sender?.display_name || message.sender?.username || '?').charAt(0).toUpperCase()}
-                        </span>
-                      ))}
-                      <div className={`max-w-[85%] rounded-2xl px-3 py-2 ${mine ? 'bg-neon-cyan/15 text-white' : 'bg-white/[0.06] text-white/85'}`}>
-                        {!mine && (message.placeholder ? <span className="mb-0.5 block text-left text-[8px] font-black uppercase tracking-widest text-neon-cyan/80">{message.sender?.display_name || message.sender?.username || 'Usuario'} <span className="text-[6px] text-amber-300">BOT</span></span> : <button type="button" onClick={() => { if (message.sender) { setScope('dm'); setDmUser(message.sender); } }} className="mb-0.5 text-left text-[8px] font-black uppercase tracking-widest text-neon-cyan/80 hover:text-neon-cyan">{message.sender?.display_name || message.sender?.username || 'Usuario'}</button>)}
+                      {!mine && (username ? (
+                        <Link href={`/profile/@${encodeURIComponent(username)}`} className="shrink-0" title={`Ver perfil de ${author}`}>{avatar}</Link>
+                      ) : avatar)}
+                      <div
+                        className={`max-w-[85%] rounded-2xl px-3 py-2 ${staff ? '' : mine ? 'bg-neon-cyan/15 text-white' : 'bg-white/[0.06] text-white/85'}`}
+                        style={staff ? { background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.35)' } : undefined}
+                      >
+                        {!mine && (
+                          <p className="mb-0.5 flex items-center gap-1.5 text-left text-[8px] font-black uppercase tracking-widest">
+                            {username ? (
+                              <Link href={`/profile/@${encodeURIComponent(username)}`} className="hover:underline" style={{ color: staff ? '#34d399' : '#67e8f9' }}>
+                                {author}
+                              </Link>
+                            ) : (
+                              <span style={{ color: staff ? '#34d399' : '#67e8f9' }}>{author}</span>
+                            )}
+                            {staff && (
+                              <span className="inline-flex items-center gap-0.5 rounded border border-emerald-400/40 bg-emerald-400/10 px-1 text-[6px] text-emerald-300">
+                                <Icon name="security" size={7} /> STAFF
+                              </span>
+                            )}
+                            {message.placeholder && <span className="text-[6px] text-amber-300">BOT</span>}
+                          </p>
+                        )}
                         <p className="break-words text-[11px] leading-relaxed">{message.content}</p>
                         <p className="mt-1 text-right text-[7px] text-white/30">{timeLabel(message.created_at)}</p>
                       </div>
@@ -304,7 +334,7 @@ export default function SocialHub({ userId }: { userId: string | null }) {
                     placeholder={activeProfile ? `Mensaje para ${activeProfile.display_name || activeProfile.username}` : 'Mensaje global…'}
                     className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-[11px] text-white outline-none placeholder:text-white/25 focus:border-neon-cyan/50"
                   />
-                  <button type="button" onClick={() => void send()} disabled={!draft.trim()} className="rounded-xl bg-neon-cyan px-3 py-2 text-[8px] font-black uppercase tracking-widest text-black disabled:opacity-40">Enviar</button>
+                  <button type="button" onClick={() => void send()} disabled={!draft.trim()} className="inline-flex items-center gap-1.5 rounded-xl bg-neon-cyan px-3 py-2 text-[8px] font-black uppercase tracking-widest text-black disabled:opacity-40"><Icon name="paper-plane" size={11} /> Enviar</button>
                 </div>
               </div>
             </>

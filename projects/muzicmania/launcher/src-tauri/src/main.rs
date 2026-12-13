@@ -768,10 +768,10 @@ fn url_encode(input: &str) -> String {
 }
 
 #[tauri::command]
-fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) {
+fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) -> Result<(), String> {
     if POLICY_BLOCKED.load(Ordering::SeqCst) {
         let _ = app.emit("launcher-blocked", ());
-        return;
+        return Ok(());
     }
     let mut play_url = "https://muzicmania.vercel.app/play".to_string();
     let mut params: Vec<String> = Vec::new();
@@ -801,99 +801,29 @@ fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) {
         play_url.push('?');
         play_url.push_str(&params.join("&"));
     }
-    let main = {
-        let loaded = Arc::new(AtomicBool::new(false));
-        let loaded_for_page = loaded.clone();
-        let target_json = serde_json::to_string(&play_url).unwrap_or_else(|_| "\"https://muzicmania.vercel.app/play\"".to_string());
-        let init_script = format!("window.__MUZIC_TARGET__ = {target_json};");
-        let builder = WebviewWindowBuilder::new(
-            &app,
-            "main",
-            WebviewUrl::App("game-loader.html".into()),
-        )
-        .data_directory(std::env::temp_dir().join("muzicmania-game-webview"))
-        .initialization_script(&init_script)
-        .on_page_load(move |_window, payload| {
-            if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished)
-                && payload.url().scheme() == "https"
-            {
-                loaded_for_page.store(true, Ordering::SeqCst);
-            }
-        })
-        .maximized(true)
-        .title("MuzicMania")
-        .decorations(true);
 
-        match builder.build() {
-            Ok(window) => {
-                append_launcher_log("info", "main_window_created", "rust");
-                let loaded_for_timeout = loaded.clone();
-                let app_timeout = app.clone();
-                let fallback_url = play_url.clone();
-                std::thread::spawn(move || {
-                    std::thread::sleep(Duration::from_secs(15));
-                    if loaded_for_timeout.load(Ordering::SeqCst) {
-                        return;
-                    }
-                    if app_timeout.get_webview_window("main").is_none() {
-                        return;
-                    }
-                    append_launcher_log("warn", "main_window_timeout", "rust");
-                    // Fallback permanente: si el WebView2 no pintó la web en 30 s,
-                    // se abre en el navegador del sistema en vez de dejar un blanco.
-                    let _ = open_default_browser(&fallback_url);
-                    if let Some(win) = app_timeout.get_webview_window("main") {
-                        let _ = win.close();
-                    }
-                });
-                window
+    // El WebView2 embebido se quedaba en blanco o bloqueaba la creación en
+    // algunos equipos. Abrimos MuzicMania en el navegador del sistema: es el
+    // flujo que funciona siempre y conserva la sesión web del usuario.
+    append_launcher_log(
+        "info",
+        &format!("play_online_requested url={play_url}"),
+        "rust",
+    );
+    match open_default_browser(&play_url) {
+        Ok(()) => {
+            append_launcher_log("info", "play_online_browser_opened", "rust");
+            LAUNCHER_FORCE_CLOSE.store(true, Ordering::SeqCst);
+            if let Some(launcher) = app.get_webview_window("launcher") {
+                let _ = launcher.close();
             }
-            Err(error) => {
-                append_launcher_log(
-                    "error",
-                    &format!("main_window_build_failed: {error}"),
-                    "rust",
-                );
-                let _ = open_default_browser(&play_url);
-                return;
-            }
+            Ok(())
         }
-    };
-
-    let _ = main.unminimize();
-    let _ = main.show();
-    let _ = main.set_focus();
-
-    let main_handle = main.clone();
-    let _ = main.on_window_event(move |event| {
-        if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-            if FORCE_CLOSE.load(Ordering::SeqCst) {
-                FORCE_CLOSE.store(false, Ordering::SeqCst);
-                return;
-            }
-            api.prevent_close();
-            let _ = main_handle.emit("close-requested", ());
-            if CLOSE_TIMEOUT_ACTIVE
-                .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
-                .is_ok()
-            {
-                let app_handle = main_handle.clone();
-                std::thread::spawn(move || {
-                    std::thread::sleep(Duration::from_secs(5));
-                    if CLOSE_TIMEOUT_ACTIVE.load(Ordering::SeqCst) {
-                        FORCE_CLOSE.store(true, Ordering::SeqCst);
-                        if let Some(win) = app_handle.get_webview_window("main") {
-                            let _ = win.close();
-                        }
-                    }
-                });
-            }
+        Err(error) => {
+            append_launcher_log("error", &format!("play_online_failed: {error}"), "rust");
+            let _ = app.emit("launcher-play-failed", error.clone());
+            Err(error)
         }
-    });
-
-    LAUNCHER_FORCE_CLOSE.store(true, Ordering::SeqCst);
-    if let Some(launcher) = app.get_webview_window("launcher") {
-        let _ = launcher.close();
     }
 }
 
@@ -911,7 +841,68 @@ fn open_url(url: String) {
 /// sistema. No se fuerza ningún navegador: el que abre es el configurado por
 /// el usuario (p. ej. Opera GX si es su predeterminado).
 fn open_default_browser(url: &str) -> Result<(), String> {
-    open::that(url).map_err(|error| format!("open_browser: {error}"))
+    match open::that(url) {
+        Ok(()) => {
+            append_launcher_log("info", "browser_open_ok method=open_crate", "rust");
+            return Ok(());
+        }
+        Err(error) => {
+            append_launcher_log(
+                "warn",
+                &format!("browser_open_retry method=open_crate error={error}"),
+                "rust",
+            );
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        // Fallbacks nativos de Windows. `cmd start` y `rundll32` usan
+        // ShellExecute igual que el Explorador, así que respetan al navegador
+        // predeterminado aunque la asociación de protocolo esté incompleta.
+        let attempts: [(&str, &[&str]); 2] = [
+            ("cmd", &["/C", "start", "", url]),
+            ("rundll32", &["url.dll,FileProtocolHandler", url]),
+        ];
+        for (program, args) in attempts {
+            match hidden_command(program).args(args).spawn() {
+                Ok(_) => {
+                    append_launcher_log(
+                        "info",
+                        &format!("browser_open_ok method={program}"),
+                        "rust",
+                    );
+                    return Ok(());
+                }
+                Err(error) => {
+                    append_launcher_log(
+                        "warn",
+                        &format!("browser_open_retry method={program} error={error}"),
+                        "rust",
+                    );
+                }
+            }
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        match hidden_command("xdg-open").arg(url).spawn() {
+            Ok(_) => {
+                append_launcher_log("info", "browser_open_ok method=xdg-open", "rust");
+                return Ok(());
+            }
+            Err(error) => {
+                append_launcher_log(
+                    "warn",
+                    &format!("browser_open_retry method=xdg-open error={error}"),
+                    "rust",
+                );
+            }
+        }
+    }
+
+    Err("browser_open_failed".to_string())
 }
 
 #[cfg(target_os = "windows")]
@@ -1778,6 +1769,44 @@ fn post_launcher_json(url: &str, payload: &serde_json::Value) -> Result<serde_js
     serde_json::from_slice(&output.stdout).map_err(|_| "http_invalid_json".to_string())
 }
 
+fn read_http_request(stream: &mut std::net::TcpStream) -> Option<(String, String, String)> {
+    use std::io::Read;
+    let mut data: Vec<u8> = Vec::new();
+    let mut chunk = [0u8; 8192];
+    loop {
+        match stream.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(read) => {
+                data.extend_from_slice(&chunk[..read]);
+                if let Some(head_end) = data.windows(4).position(|window| window == b"\r\n\r\n") {
+                    let headers = String::from_utf8_lossy(&data[..head_end]);
+                    let length = headers
+                        .lines()
+                        .find_map(|line| {
+                            let (name, value) = line.split_once(':')?;
+                            if name.eq_ignore_ascii_case("content-length") {
+                                value.trim().parse::<usize>().ok()
+                            } else {
+                                None
+                            }
+                        })
+                        .unwrap_or(0);
+                    if data.len() >= head_end + 4 + length {
+                        break;
+                    }
+                }
+            }
+            Err(_) => break,
+        }
+    }
+    let text = String::from_utf8_lossy(&data);
+    let (head, body) = text.split_once("\r\n\r\n").unwrap_or((text.as_ref(), ""));
+    let mut parts = head.lines().next()?.split_whitespace();
+    let method = parts.next()?.to_string();
+    let target = parts.next()?.to_string();
+    Some((method, target, body.to_string()))
+}
+
 #[tauri::command]
 fn launcher_open_login(app: tauri::AppHandle, provider: Option<String>, remember: Option<bool>) -> Result<(), String> {
     // OAuth en el navegador del sistema, con vuelta por loopback. La ventana
@@ -1804,16 +1833,12 @@ fn launcher_open_login(app: tauri::AppHandle, provider: Option<String>, remember
         while std::time::Instant::now() < deadline {
             match listener.accept() {
                 Ok((mut stream, _)) => {
+                    let _ = stream.set_nonblocking(false);
                     let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
-                    let mut buffer = [0u8; 16384];
-                    let read = stream.read(&mut buffer).unwrap_or(0);
-                    let request = String::from_utf8_lossy(&buffer[..read]);
-                    let target = request
-                        .lines()
-                        .next()
-                        .and_then(|line| line.split_whitespace().nth(1))
-                        .unwrap_or("");
-                    let (path, query) = target.split_once('?').unwrap_or((target, ""));
+                    let Some((method, target, request_body)) = read_http_request(&mut stream) else {
+                        continue;
+                    };
+                    let (path, query) = target.split_once('?').unwrap_or((target.as_str(), ""));
 
                     // El navegador puede pedir /favicon.ico, /robots.txt u otra
                     // ruta antes del callback real. Antes cualquier request
@@ -1830,9 +1855,17 @@ fn launcher_open_login(app: tauri::AppHandle, provider: Option<String>, remember
                         continue;
                     }
 
+                    // La web entrega la sesión por POST para no dejarla en la
+                    // barra de direcciones. GET se mantiene por compatibilidad.
+                    let payload = if method.eq_ignore_ascii_case("POST") {
+                        request_body.as_str()
+                    } else {
+                        query
+                    };
+
                     let mut session: Option<LauncherSession> = None;
                     let mut received_state = String::new();
-                    for (key, value) in url::form_urlencoded::parse(query.as_bytes()) {
+                    for (key, value) in url::form_urlencoded::parse(payload.as_bytes()) {
                         match key.as_ref() {
                             "session" => {
                                 session = serde_json::from_str::<LauncherSession>(&value).ok();
@@ -3276,6 +3309,20 @@ fn main() {
         append_launcher_log("error", &format!("panic: {info}"), "rust");
         previous_panic_hook(info);
     }));
+
+    // Prueba de humo del boton Jugar online: abre la misma URL que usa el
+    // hub y deja el resultado en launcher.log. Se ejecuta sin levantar la UI.
+    if std::env::args().any(|arg| arg == "--test-play") {
+        let url = "https://muzicmania.vercel.app/play?from=launcher-selftest";
+        append_launcher_log("info", "test_play_start", "rust");
+        match open_default_browser(url) {
+            Ok(()) => append_launcher_log("info", "test_play_ok", "rust"),
+            Err(error) => {
+                append_launcher_log("error", &format!("test_play_failed: {error}"), "rust")
+            }
+        }
+        return;
+    }
 
     tauri::Builder::default()
         .setup(|app| {

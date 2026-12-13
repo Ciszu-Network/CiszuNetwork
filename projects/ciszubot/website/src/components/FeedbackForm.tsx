@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import * as Sentry from '@sentry/nextjs';
-import { COUNTRIES, Icon, detectDeviceLabel } from '@ciszu/ui';
+import { COUNTRIES, CountrySelect, Icon, detectDeviceLabel } from '@ciszu/ui';
 import { FEEDBACK_EMAIL } from '@/lib/i18n';
 
 interface FeedbackTexts {
@@ -137,18 +137,11 @@ export default function FeedbackForm({ t }: FeedbackFormProps) {
             <label htmlFor="feedback-country" className={labelCls}>
               {t.country || 'País'}
             </label>
-            <select
-              id="feedback-country"
+            <CountrySelect
               value={country}
-              onChange={(e) => setCountry(e.target.value)}
-              className={`${inputCls} border-border focus:border-neon-blue/60 focus:shadow-[0_0_12px_rgba(0,212,255,0.2)]`}
-            >
-              {COUNTRIES.map((item) => (
-                <option key={item.code} value={item.code} className="bg-card">
-                  {item.flag} {item.name}
-                </option>
-              ))}
-            </select>
+              onChange={setCountry}
+              buttonClassName={`${inputCls} border-border focus:border-neon-blue/60 focus:shadow-[0_0_12px_rgba(0,212,255,0.2)]`}
+            />
           </div>
         </div>
 

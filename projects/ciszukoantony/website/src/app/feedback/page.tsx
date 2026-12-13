@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useDict } from '@/components/providers/I18nProvider';
 import { attachFeedback } from '@/lib/feedback';
-import { FabRestore, InfoHero, type InfoTheme, COUNTRIES, detectDeviceLabel } from '@ciszu/ui';
+import { FabRestore, InfoHero, type InfoTheme, COUNTRIES, CountrySelect, detectDeviceLabel } from '@ciszu/ui';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import PageAmbience from '@/components/layout/PageAmbience';
 import PageReveal from '@/components/layout/PageReveal';
@@ -163,18 +163,11 @@ export default function FeedbackPage() {
                 </div>
                 <div>
                   <label htmlFor="fb-country" className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">País</label>
-                  <select
-                    id="fb-country"
+                  <CountrySelect
                     value={form.country}
-                    onChange={(e) => setForm((f) => ({ ...f, country: e.target.value }))}
-                    className={inputCls}
-                  >
-                    {COUNTRIES.map((item) => (
-                      <option key={item.code} value={item.code} className="bg-black">
-                        {item.flag} {item.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(code) => setForm((f) => ({ ...f, country: code }))}
+                    buttonClassName={inputCls}
+                  />
                 </div>
               </div>
 

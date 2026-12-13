@@ -267,23 +267,11 @@ export default function LoginPage() {
     if (oauthError) toast(oauthErrorMessage(oauthError), 'error');
 
     const urlTicket = params.get('oauth_ticket');
-    let ticket = urlTicket;
-    let provider = params.get('oauth_provider') || '';
+    const ticket = urlTicket;
+    const provider = params.get('oauth_provider') || 'google';
 
-    // El ticket debe sobrevivir a la recarga de Cloudflare (o a un F5): se
-    // guarda en sessionStorage y NO se borra de la URL hasta completar el gate.
-    if (urlTicket) {
-      try {
-        sessionStorage.setItem('ciszu_oauth_ticket', urlTicket);
-        sessionStorage.setItem('ciszu_oauth_provider', provider || 'google');
-      } catch {}
-    } else {
-      try {
-        ticket = sessionStorage.getItem('ciszu_oauth_ticket');
-        provider = sessionStorage.getItem('ciszu_oauth_provider') || 'google';
-      } catch {}
-    }
-
+    // El ticket vive SOLO en la URL hasta completar el gate; no se persiste en
+    // almacenamiento del navegador (CodeQL: clear-text storage of sensitive data).
     if (!ticket) return;
     setOauthProvider((provider || 'google').toLowerCase());
     setTwoFactor({ token: ticket, email: '', mode: 'oauth' });

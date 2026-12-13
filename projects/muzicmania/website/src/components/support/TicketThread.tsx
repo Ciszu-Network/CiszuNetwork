@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useToast } from '@ciszu/ui';
+import { Icon, useToast } from '@ciszu/ui';
 import { countryLabel } from '@/lib/countries';
 import { deleteTicket, fetchTicket, sendTicketMessage, updateTicket, type SupportMessage, type SupportTicket } from '@/lib/supportApi';
 import { inputClass } from './SupportField';
@@ -34,6 +34,20 @@ function priorityColor(priority: string) {
   if (priority === 'high') return 'border-purple-400/40 bg-purple-400/10 text-purple-300';
   if (priority === 'low') return 'border-white/10 bg-white/5 text-white/40';
   return 'border-neon-blue/30 bg-neon-blue/10 text-neon-blue';
+}
+
+function statusIcon(status: string): 'clock' | 'message-square' | 'refresh' | 'check' {
+  if (status === 'pending') return 'clock';
+  if (status === 'open') return 'message-square';
+  if (status === 'in_progress') return 'refresh';
+  return 'check';
+}
+
+function priorityIcon(priority: string): 'flame' | 'bolt' | 'clock' | 'arrow-back' {
+  if (priority === 'critical') return 'flame';
+  if (priority === 'high') return 'bolt';
+  if (priority === 'low') return 'arrow-back';
+  return 'clock';
 }
 
 const STAFF_GREENS = ['#34d399', '#10b981', '#22c55e', '#4ade80', '#16a34a', '#059669', '#5eead4'];
@@ -170,7 +184,9 @@ export default function TicketThread({
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1500);
     toast('Transcripcion descargada.', 'success');
-  };  if (loading && !ticket) {
+  };
+
+  if (loading && !ticket) {
     return (
       <div className="flex min-h-[420px] flex-col items-center justify-center gap-4">
         <span className="h-10 w-10 animate-spin rounded-full border-4 border-neon-purple/20 border-t-neon-purple" />
@@ -198,12 +214,23 @@ export default function TicketThread({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={onBack} className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-white">
-                ← Volver
+              <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-white">
+                <Icon name="arrow-back" size={11} /> Volver
               </button>
-              <span className="rounded-lg bg-white/5 px-2.5 py-1 text-[9px] font-black uppercase tracking-widest text-neon-blue">{ticket.ref}</span>
-              <span className={`rounded-lg border px-2.5 py-1 text-[9px] font-black uppercase tracking-widest ${statusColor(ticket.status)}`}>{STATUS_LABEL[ticket.status] ?? ticket.status}</span>
-              <span className={`rounded-lg border px-2.5 py-1 text-[9px] font-black uppercase tracking-widest ${priorityColor(ticket.priority)}`}>{PRIORITY_LABEL[ticket.priority] ?? ticket.priority}</span>
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/5 px-2.5 py-1 text-[9px] font-black uppercase tracking-widest text-neon-blue">
+                <Icon name="file-text" size={11} /> {ticket.ref}
+              </span>
+              <span className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[9px] font-black uppercase tracking-widest ${statusColor(ticket.status)}`}>
+                <Icon name={statusIcon(ticket.status)} size={11} /> {STATUS_LABEL[ticket.status] ?? ticket.status}
+              </span>
+              <span className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[9px] font-black uppercase tracking-widest ${priorityColor(ticket.priority)}`}>
+                <Icon name={priorityIcon(ticket.priority)} size={11} /> {PRIORITY_LABEL[ticket.priority] ?? ticket.priority}
+              </span>
+              {staffControls && (
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[9px] font-black uppercase tracking-widest text-emerald-300">
+                  <Icon name="security" size={11} /> Modo staff
+                </span>
+              )}
             </div>
             <h2 className="truncate text-xl font-header font-black uppercase italic tracking-tight text-white md:text-2xl">{ticket.subject}</h2>
             <div className="flex flex-wrap gap-3 text-[9px] font-bold uppercase tracking-widest text-gray-500">
@@ -214,20 +241,26 @@ export default function TicketThread({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => setExpanded((value) => !value)} className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-white">
+            <button type="button" onClick={() => setExpanded((value) => !value)} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-white">
+              {expanded ? (
+                <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2}><path d="M9 3H5a2 2 0 0 0-2 2v4M15 3h4a2 2 0 0 1 2 2v4M9 21H5a2 2 0 0 1-2-2v-4M15 21h4a2 2 0 0 0 2-2v-4" /></svg>
+              ) : (
+                <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2}><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3" /></svg>
+              )}
               {expanded ? 'Restaurar' : 'Maximizar'}
             </button>
-            <button type="button" onClick={downloadTranscript} className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-white">
-              Descargar
+            <button type="button" onClick={downloadTranscript} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-white">
+              <Icon name="download" size={12} /> Descargar
             </button>
             {staffControls && (
-              <button type="button" disabled={busy || ticket.assigned_to === currentUserId} onClick={() => void patch({ assigned_to: currentUserId })} className="rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest text-emerald-300 disabled:opacity-40">
+              <button type="button" disabled={busy || ticket.assigned_to === currentUserId} onClick={() => void patch({ assigned_to: currentUserId })} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest text-emerald-300 disabled:opacity-40">
+                <Icon name={ticket.assigned_to === currentUserId ? 'check' : 'person'} size={12} />
                 {ticket.assigned_to === currentUserId ? 'Asignado' : 'Asignarme'}
               </button>
             )}
             {ticket.username && (
-              <Link href={`/support?tab=staff&q=${encodeURIComponent(ticket.username)}`} className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-white">
-                Historial
+              <Link href={`/support?tab=staff&q=${encodeURIComponent(ticket.username)}`} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-white">
+                <Icon name="history" size={12} /> Historial
               </Link>
             )}
             {staffControls ? (
@@ -257,12 +290,12 @@ export default function TicketThread({
                 </select>
               </>
             ) : !closed ? (
-              <button type="button" disabled={busy} onClick={() => void patch({ status: 'closed' })} className="rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-emerald-300">
-                Cerrar ticket
+              <button type="button" disabled={busy} onClick={() => void patch({ status: 'closed' })} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-emerald-300">
+                <Icon name="check" size={12} /> Cerrar ticket
               </button>
             ) : null}
-            <button type="button" disabled={busy} onClick={() => void remove()} className="rounded-lg border border-neon-pink/30 bg-neon-pink/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-neon-pink">
-              Eliminar
+            <button type="button" disabled={busy} onClick={() => void remove()} className="inline-flex items-center gap-1.5 rounded-lg border border-neon-pink/30 bg-neon-pink/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-neon-pink">
+              <Icon name="delete" size={12} /> Eliminar
             </button>
           </div>
         </div>
@@ -286,13 +319,23 @@ export default function TicketThread({
           const authorLabel = message.author?.display_name || message.author_name || (staff ? 'Staff' : 'Usuario');
           return (
             <div key={message.id} className={`flex min-w-0 gap-2 ${mine ? 'flex-row-reverse' : 'flex-row'}`}>
-              <div className="mt-1 h-8 w-8 shrink-0 overflow-hidden rounded-full border border-white/10 bg-white/5">
-                {avatar ? (
-                  <img src={avatar} alt="" className="h-full w-full object-cover" loading="lazy" />
-                ) : (
-                  <span className="flex h-full w-full items-center justify-center text-[11px] font-black text-white/60">{authorLabel.slice(0, 1).toUpperCase()}</span>
-                )}
-              </div>
+              {authorUsername ? (
+                <Link href={`/profile/@${encodeURIComponent(authorUsername)}`} className="mt-1 h-8 w-8 shrink-0 overflow-hidden rounded-full border border-white/10 bg-white/5 transition-transform hover:scale-105" title={`Ver perfil de ${authorLabel}`}>
+                  {avatar ? (
+                    <img src={avatar} alt="" className="h-full w-full object-cover" loading="lazy" />
+                  ) : (
+                    <span className="flex h-full w-full items-center justify-center text-[11px] font-black text-white/60">{authorLabel.slice(0, 1).toUpperCase()}</span>
+                  )}
+                </Link>
+              ) : (
+                <div className="mt-1 h-8 w-8 shrink-0 overflow-hidden rounded-full border border-white/10 bg-white/5">
+                  {avatar ? (
+                    <img src={avatar} alt="" className="h-full w-full object-cover" loading="lazy" />
+                  ) : (
+                    <span className="flex h-full w-full items-center justify-center text-[11px] font-black text-white/60">{authorLabel.slice(0, 1).toUpperCase()}</span>
+                  )}
+                </div>
+              )}
               <div className={`min-w-0 max-w-[85%] rounded-2xl border px-4 py-3 md:max-w-[78%] ${
                 message.is_internal
                   ? 'border-amber-400/30 bg-amber-400/10'
@@ -310,7 +353,13 @@ export default function TicketThread({
                   ) : (
                     <span style={{ color: staff ? green : '#67e8f9' }}>{authorLabel}</span>
                   )}
-                  {betatesting && <span className="rounded border border-fuchsia-400/40 bg-fuchsia-400/10 px-1 text-fuchsia-300">BETATESTING</span>}
+                  {betatesting && <span className="inline-flex items-center gap-1 rounded border border-fuchsia-400/40 bg-fuchsia-400/10 px-1 text-fuchsia-300"><Icon name="certificates" size={9} /> BETATESTING</span>}
+                  {staff && !betatesting && (
+                    <span className="inline-flex items-center gap-1 rounded border px-1" style={{ borderColor: `${green}66`, color: green, background: `${green}14` }}>
+                      <Icon name="security" size={9} /> STAFF
+                    </span>
+                  )}
+                  {mine && <span className="rounded border border-white/15 px-1 text-white/40">TÚ</span>}
                   {message.is_internal && <span className="rounded border border-amber-400/30 px-1 text-amber-300">Nota interna</span>}
                   <span className="ml-auto">{new Date(message.created_at).toLocaleString()}</span>
                 </div>
@@ -358,8 +407,9 @@ export default function TicketThread({
                 type="button"
                 onClick={() => void send()}
                 disabled={busy || !body.trim()}
-                className="rounded-xl bg-gradient-to-r from-neon-pink to-neon-purple px-5 py-2.5 text-[10px] font-black uppercase tracking-widest text-white transition-all hover:scale-[1.02] disabled:opacity-40"
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-neon-pink to-neon-purple px-5 py-2.5 text-[10px] font-black uppercase tracking-widest text-white transition-all hover:scale-[1.02] disabled:opacity-40"
               >
+                <Icon name={internal ? 'archive' : 'paper-plane'} size={13} />
                 {busy ? 'Enviando...' : internal ? 'Guardar nota' : 'Enviar'}
               </button>
             </div>

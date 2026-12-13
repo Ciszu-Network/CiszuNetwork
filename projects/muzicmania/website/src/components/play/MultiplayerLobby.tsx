@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { Icon, useDebugMode } from '@ciszu/ui';
 import RoomBadgeLineup from './RoomBadgeLineup';
 import { supabase } from '@/config/supabase';
@@ -45,7 +46,7 @@ interface ChatMessage {
   sender_id: string;
   content: string;
   created_at: string;
-  sender?: { username: string | null; display_name: string | null } | null;
+  sender?: { username: string | null; display_name: string | null; avatar_url?: string | null; role?: string | null; is_staff?: boolean } | null;
   placeholder?: boolean;
 }
 
@@ -426,13 +427,44 @@ export default function MultiplayerLobby({
           <div className="flex-1 space-y-2 overflow-y-auto p-2.5">
             {[...placeholderMessages, ...(chatTab === 'match' ? messages : globalMessages ?? [])].map((message) => {
               const mine = message.sender_id === userId;
-              return <div key={message.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}><div className={`max-w-[90%] rounded-xl px-2.5 py-1.5 text-[10px] ${mine ? 'bg-neon-cyan/15 text-white' : 'bg-white/[0.06] text-white/80'}`}>{!mine && <p className="text-[7px] font-black uppercase tracking-widest text-neon-cyan/70">{message.sender?.display_name || message.sender?.username || 'Jugador'}{message.placeholder && <span className="ml-1 text-[6px] text-amber-300">BOT</span>}</p>}<p className="break-words">{message.content}</p></div></div>;
+              const staff = Boolean(message.sender?.is_staff);
+              const username = message.sender?.username || null;
+              const author = message.sender?.display_name || message.sender?.username || 'Jugador';
+              const avatar = message.sender?.avatar_url ? (
+                <img src={message.sender.avatar_url} alt="" className="h-6 w-6 rounded-full object-cover" />
+              ) : (
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/10 text-[9px] font-black text-white/60">{author.charAt(0).toUpperCase()}</span>
+              );
+              return (
+                <div key={message.id} className={`flex items-end gap-1.5 ${mine ? 'justify-end' : 'justify-start'}`}>
+                  {!mine && (username ? (
+                    <Link href={`/profile/@${encodeURIComponent(username)}`} className="shrink-0" title={`Ver perfil de ${author}`}>{avatar}</Link>
+                  ) : avatar)}
+                  <div
+                    className={`max-w-[88%] rounded-xl px-2.5 py-1.5 text-[10px] ${staff ? '' : mine ? 'bg-neon-cyan/15 text-white' : 'bg-white/[0.06] text-white/80'}`}
+                    style={staff ? { background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.35)' } : undefined}
+                  >
+                    {!mine && (
+                      <p className="mb-0.5 flex items-center gap-1 text-[7px] font-black uppercase tracking-widest">
+                        {username ? (
+                          <Link href={`/profile/@${encodeURIComponent(username)}`} className="hover:underline" style={{ color: staff ? '#34d399' : '#67e8f9' }}>{author}</Link>
+                        ) : (
+                          <span style={{ color: staff ? '#34d399' : '#67e8f9' }}>{author}</span>
+                        )}
+                        {staff && <span className="inline-flex items-center gap-0.5 rounded border border-emerald-400/40 bg-emerald-400/10 px-1 text-[6px] text-emerald-300"><Icon name="security" size={6} /> STAFF</span>}
+                        {message.placeholder && <span className="text-[6px] text-amber-300">BOT</span>}
+                      </p>
+                    )}
+                    <p className="break-words">{message.content}</p>
+                  </div>
+                </div>
+              );
             })}
             <div ref={chatEndRef} />
           </div>
           <div className="flex gap-1.5 border-t border-white/10 p-2">
             <input value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void sendChat(); } }} maxLength={1000} placeholder="Mensaje…" className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/50 px-2.5 py-2 text-[10px] text-white outline-none placeholder:text-white/25" />
-            <button type="button" onClick={() => void sendChat()} disabled={!draft.trim()} className="rounded-lg bg-neon-cyan px-2.5 py-2 text-[8px] font-black uppercase tracking-widest text-black disabled:opacity-40">Enviar</button>
+            <button type="button" onClick={() => void sendChat()} disabled={!draft.trim()} className="inline-flex items-center gap-1 rounded-lg bg-neon-cyan px-2.5 py-2 text-[8px] font-black uppercase tracking-widest text-black disabled:opacity-40"><Icon name="paper-plane" size={10} /> Enviar</button>
           </div>
         </div>
       </div>

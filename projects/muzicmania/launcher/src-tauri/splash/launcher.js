@@ -619,7 +619,13 @@ function setAvatar(session) {
 async function checkOnline() {
   try {
     const code = Number(await invoke('server_status', { url: API_BASE })) || 0;
-    return code >= 200 && code < 400;
+    // Cualquier respuesta HTTP significa que hay ruta al servidor. Un 404/405
+    // en HEAD no es "sin internet"; solo el 0 (sin respuesta) lo es.
+    if (code > 0) return true;
+  } catch {}
+  try {
+    await fetch(`${API_BASE}/favicon.ico?ping=${Date.now()}`, { mode: 'no-cors', cache: 'no-store' });
+    return true;
   } catch {
     return false;
   }
@@ -1194,8 +1200,10 @@ function renderHub() {
 
   const playOnline = $('hub-play-online');
   if (playOnline) {
-    playOnline.disabled = !online;
-    setText('hub-play-online-label', online ? tr('playOnline') : tr('onlineUnavailable'));
+    // Nunca bloquear el boton por el ping: si hay sesion, el navegador del
+    // sistema es quien abre la web y decide si la conexion es real.
+    playOnline.disabled = false;
+    setText('hub-play-online-label', tr('playOnline'));
   }
   $('hub-restart-online')?.classList.toggle('hidden', online);
   $('hub-refresh')?.classList.toggle('hidden', online);
@@ -2469,17 +2477,23 @@ function bind() {
   $('hub-play-online')?.addEventListener('click', () => {
     window.CiszuTelemetry?.setActivity('online');
     window.CiszuTelemetry?.track('play_online', { mode: 'online' });
+    invoke('launcher_log', { level: 'info', message: 'play_online_click', source: 'webview' }).catch(() => {});
     if (state.policy?.mandatory) return;
-    if (!state.online || state.forcedOffline) {
-      toast('El servicio online no está disponible. Usa el modo offline.', 'error');
-      return;
-    }
     if (!state.session || state.session.guest) {
       toast('Inicia sesión con CISZU ID para jugar online.', 'info');
       showLogin();
       return;
     }
-    invoke('launcher_ready', { vipEnabled: vipEnabledPref() }).catch((error) => toast(String(error), 'error'));
+    // La comprobación de red es solo informativa: si el usuario tiene sesión
+    // pero el ping falló (Cloudflare, DNS lento), abrimos la web igualmente.
+    // El navegador del sistema es quien decide si hay conexión real.
+    if (!state.online || state.forcedOffline) {
+      toast('El ping falló; abriendo MuzicMania en el navegador…', 'info');
+    }
+    invoke('launcher_ready', { vipEnabled: vipEnabledPref() }).catch((error) => {
+      invoke('launcher_log', { level: 'error', message: `play_online_ui_error: ${String(error)}`, source: 'webview' }).catch(() => {});
+      toast(`No se pudo abrir el navegador: ${String(error)}`, 'error');
+    });
   });
   $('hub-play-offline')?.addEventListener('click', openOfflineScreen);
   $('offline-back')?.addEventListener('click', showHub);

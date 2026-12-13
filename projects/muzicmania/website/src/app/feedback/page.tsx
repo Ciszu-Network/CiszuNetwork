@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { COUNTRIES, detectDeviceLabel } from '@ciszu/ui';
+import { CountrySelect, COUNTRIES, detectDeviceLabel } from '@ciszu/ui';
 import { useT } from '@/hooks/useT';
 import { motion } from 'framer-motion';
 import MainLayout from '@/components/templates/MainLayout';
@@ -193,17 +193,11 @@ export default function FeedbackPage() {
                   </div>
                   <div className="space-y-2">
                     <label className="text-[9px] font-black uppercase tracking-widest text-gray-500 ml-2">País</label>
-                    <select
+                    <CountrySelect
                       value={country}
-                      onChange={e => setCountry(e.target.value)}
-                      className="w-full bg-black/60 border border-white/10 rounded-2xl px-6 py-4 text-sm font-bold outline-none cursor-pointer"
-                    >
-                      {COUNTRIES.map((item) => (
-                        <option key={item.code} value={item.code} className="bg-doc-dark">
-                          {item.flag} {item.name}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={setCountry}
+                      buttonClassName="w-full bg-black/60 border border-white/10 rounded-2xl px-6 py-4 text-sm font-bold outline-none cursor-pointer"
+                    />
                   </div>
                 </div>
 

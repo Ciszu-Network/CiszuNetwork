@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import Link from 'next/link';
 import MainLayout from '@/components/templates/MainLayout';
 import QuickDocks from '@/components/molecules/QuickDocks';
-import { SupportPolicy, useDebugMode, useToast } from '@ciszu/ui';
+import { Icon, SupportPolicy, useDebugMode, useToast } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
 import { SOCIALS } from '@/config/navigation';
 import { usePageTitle } from '@/lib/usePageTitle';
@@ -295,14 +295,14 @@ export default function SupportPage() {
                           <h2 className="font-header text-3xl font-black uppercase italic tracking-tighter text-white">Mis tickets</h2>
                           <p className="text-[9px] font-bold uppercase tracking-widest text-gray-500">Hilos privados y su estado actual.</p>
                         </div>
-                      <div className="min-w-[180px] rounded-2xl border border-white/10 bg-white/5 px-4 py-2">
-                        <div className="flex items-center justify-between text-[8px] font-black uppercase tracking-widest text-gray-400">
-                          <span>Tickets activos</span><span>{activeTickets}/3</span>
+                        <div className="min-w-[180px] rounded-2xl border border-white/10 bg-white/5 px-4 py-2">
+                          <div className="flex items-center justify-between text-[8px] font-black uppercase tracking-widest text-gray-400">
+                            <span>Tickets activos</span><span>{activeTickets}/3</span>
+                          </div>
+                          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
+                            <div className={`h-full rounded-full transition-all ${activeTickets >= 3 ? 'bg-neon-red' : 'bg-neon-cyan'}`} style={{ width: `${Math.min(100, (activeTickets / 3) * 100)}%` }} />
+                          </div>
                         </div>
-                        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
-                          <div className={`h-full rounded-full transition-all ${activeTickets >= 3 ? 'bg-neon-red' : 'bg-neon-cyan'}`} style={{ width: `${Math.min(100, (activeTickets / 3) * 100)}%` }} />
-                        </div>
-                      </div>
                       </div>
 
                       {loading ? (
@@ -311,7 +311,7 @@ export default function SupportPage() {
                         <div className="space-y-5 rounded-[3rem] border border-white/10 bg-black/30 py-20 text-center">
                           <p className="font-header text-2xl font-black uppercase italic text-white">Aun no tienes tickets</p>
                           <p className="text-[9px] font-bold uppercase tracking-widest text-gray-500">Cuando abras uno aparecera aqui con su chat.</p>
-                          <button type="button" onClick={() => setTab('new')} className="rounded-xl bg-neon-pink px-6 py-3 text-[9px] font-black uppercase tracking-widest text-black">Crear el primero</button>
+                          <button type="button" onClick={() => setTab('new')} className="inline-flex items-center gap-2 rounded-xl bg-neon-pink px-6 py-3 text-[9px] font-black uppercase tracking-widest text-black"><Icon name="add" size={12} /> Crear el primero</button>
                         </div>
                       ) : (
                         <div className="space-y-4">
@@ -320,13 +320,19 @@ export default function SupportPage() {
                               <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                                 <div className="min-w-0 space-y-2">
                                   <div className="flex flex-wrap items-center gap-2">
-                                    <span className="rounded-lg bg-white/5 px-2 py-1 text-[8px] font-black uppercase tracking-widest text-neon-blue">{ticket.ref}</span>
-                                    <span className={`rounded-lg border px-2 py-1 text-[8px] font-black uppercase tracking-widest ${STATUS_STYLE[ticket.status] ?? STATUS_STYLE.closed}`}>{STATUS_LABEL[ticket.status] ?? ticket.status}</span>
-                                    <span className={`text-[8px] font-black uppercase tracking-widest ${PRIORITY_STYLE[ticket.priority] ?? ''}`}>Prioridad {ticket.priority}</span>
+                                    <span className="inline-flex items-center gap-1 rounded-lg bg-white/5 px-2 py-1 text-[8px] font-black uppercase tracking-widest text-neon-blue"><Icon name="file-text" size={10} /> {ticket.ref}</span>
+                                    <span className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[8px] font-black uppercase tracking-widest ${STATUS_STYLE[ticket.status] ?? STATUS_STYLE.closed}`}>
+                                      <Icon name={ticket.status === 'pending' ? 'clock' : ticket.status === 'open' ? 'message-square' : ticket.status === 'in_progress' ? 'refresh' : 'check'} size={10} />
+                                      {STATUS_LABEL[ticket.status] ?? ticket.status}
+                                    </span>
+                                    <span className={`inline-flex items-center gap-1 text-[8px] font-black uppercase tracking-widest ${PRIORITY_STYLE[ticket.priority] ?? ''}`}>
+                                      <Icon name={ticket.priority === 'critical' ? 'flame' : ticket.priority === 'high' ? 'bolt' : ticket.priority === 'low' ? 'arrow-back' : 'clock'} size={10} />
+                                      Prioridad {ticket.priority}
+                                    </span>
                                     {ticket.user_unread && (
-                                      <span className="inline-flex items-center gap-1 rounded-lg border border-neon-red/40 bg-neon-red/10 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-widest text-neon-red" title="Mensaje sin leer">
+                                      <span className="inline-flex items-center gap-1 rounded-lg border border-neon-red/40 bg-neon-red/10 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-widest text-neon-red" title="Mensajes sin leer">
                                         <svg viewBox="0 0 24 24" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth={2}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
-                                        1
+                                        {Math.max(1, ticket.user_unread_count ?? 1)}
                                       </span>
                                     )}
                                   </div>
@@ -340,8 +346,12 @@ export default function SupportPage() {
                                   </div>
                                 </div>
                                 <div className="flex shrink-0 gap-2">
-                                  <button type="button" onClick={() => setSelectedTicket(ticket.id)} className="rounded-xl bg-white/10 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-white hover:bg-neon-cyan hover:text-black">Abrir chat</button>
-                                  <button type="button" disabled={deleting === ticket.id} onClick={() => void removeTicket(ticket.id)} className="rounded-xl border border-neon-pink/30 bg-neon-pink/10 px-3 py-2.5 text-[9px] font-black uppercase tracking-widest text-neon-pink">Eliminar</button>
+                                  <button type="button" onClick={() => setSelectedTicket(ticket.id)} className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-white hover:bg-neon-cyan hover:text-black">
+                                    <Icon name="message-square" size={12} /> Abrir chat
+                                  </button>
+                                  <button type="button" disabled={deleting === ticket.id} onClick={() => void removeTicket(ticket.id)} className="inline-flex items-center gap-1.5 rounded-xl border border-neon-pink/30 bg-neon-pink/10 px-3 py-2.5 text-[9px] font-black uppercase tracking-widest text-neon-pink">
+                                    <Icon name="delete" size={12} /> Eliminar
+                                  </button>
                                 </div>
                               </div>
                             </article>
@@ -368,9 +378,9 @@ export default function SupportPage() {
                       <button
                         type="button"
                         onClick={() => { setReportTarget(''); setReportOpen(true); }}
-                        className="rounded-xl bg-gradient-to-r from-neon-red to-rose-600 px-5 py-3 text-[9px] font-black uppercase tracking-widest text-white"
+                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-neon-red to-rose-600 px-5 py-3 text-[9px] font-black uppercase tracking-widest text-white"
                       >
-                        Denunciar usuario
+                        <Icon name="flag" size={13} /> Denunciar usuario
                       </button>
                     )}
                   </div>
@@ -407,7 +417,9 @@ export default function SupportPage() {
                         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-xl border border-white/10 bg-black/60 px-3 py-2.5 text-[9px] font-bold uppercase text-white">
                           <option value="">Todos</option><option value="pending">Pendientes</option><option value="open">Abiertos</option><option value="in_progress">En revision</option><option value="closed">Cerrados</option>
                         </select>
-                        <button type="button" onClick={() => void loadStaff()} className="rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-white/70">Filtrar</button>
+                        <button type="button" onClick={() => void loadStaff()} className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-white/70">
+                          <Icon name="search" size={12} /> Filtrar
+                        </button>
                       </div>
 
                       {staffTickets.length === 0 ? (
@@ -418,12 +430,25 @@ export default function SupportPage() {
                             <article key={ticket.id} className="rounded-2xl border border-white/10 bg-doc-dark p-5">
                               <div className="flex flex-wrap items-center justify-between gap-3">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <span className="rounded-lg bg-white/5 px-2 py-1 text-[8px] font-black uppercase tracking-widest text-neon-blue">{ticket.ref}</span>
-                                  <span className={`rounded-lg border px-2 py-1 text-[8px] font-black uppercase tracking-widest ${STATUS_STYLE[ticket.status] ?? STATUS_STYLE.closed}`}>{STATUS_LABEL[ticket.status] ?? ticket.status}</span>
-                                  <span className={`text-[8px] font-black uppercase tracking-widest ${PRIORITY_STYLE[ticket.priority] ?? ''}`}>{ticket.priority}</span>
-                                  {ticket.staff_unread && <span className="h-2 w-2 rounded-full bg-neon-red" title="Mensaje nuevo" />}
+                                  <span className="inline-flex items-center gap-1 rounded-lg bg-white/5 px-2 py-1 text-[8px] font-black uppercase tracking-widest text-neon-blue"><Icon name="file-text" size={9} /> {ticket.ref}</span>
+                                  <span className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[8px] font-black uppercase tracking-widest ${STATUS_STYLE[ticket.status] ?? STATUS_STYLE.closed}`}>
+                                    <Icon name={ticket.status === 'pending' ? 'clock' : ticket.status === 'open' ? 'message-square' : ticket.status === 'in_progress' ? 'refresh' : 'check'} size={9} />
+                                    {STATUS_LABEL[ticket.status] ?? ticket.status}
+                                  </span>
+                                  <span className={`inline-flex items-center gap-1 text-[8px] font-black uppercase tracking-widest ${PRIORITY_STYLE[ticket.priority] ?? ''}`}>
+                                    <Icon name={ticket.priority === 'critical' ? 'flame' : ticket.priority === 'high' ? 'bolt' : 'clock'} size={9} />
+                                    {ticket.priority}
+                                  </span>
+                                  {ticket.staff_unread && (
+                                    <span className="inline-flex items-center gap-1 rounded-lg border border-neon-red/40 bg-neon-red/10 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-widest text-neon-red" title="Mensajes sin leer">
+                                      <svg viewBox="0 0 24 24" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth={2}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+                                      {Math.max(1, ticket.staff_unread_count ?? 1)}
+                                    </span>
+                                  )}
                                 </div>
-                                <button type="button" onClick={() => setSelectedTicket(ticket.id)} className="rounded-lg bg-emerald-400/15 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-emerald-300">Gestionar</button>
+                                <button type="button" onClick={() => setSelectedTicket(ticket.id)} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-400/15 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-emerald-300">
+                                  <Icon name="edit" size={11} /> Gestionar
+                                </button>
                               </div>
                               <h3 className="mt-2 truncate font-header text-lg font-black uppercase italic text-white">{ticket.subject}</h3>
                               <p className="line-clamp-2 text-[11px] italic text-white/60">&quot;{ticket.last_message?.body ?? ticket.message}&quot;</p>

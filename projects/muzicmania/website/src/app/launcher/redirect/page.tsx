@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 const REASONS: Record<string, string> = {
   oauth: 'Has iniciado sesión con Google o GitHub.',
@@ -8,41 +8,63 @@ const REASONS: Record<string, string> = {
   login: 'Has completado el inicio de sesión.',
 };
 
-function isLoopback(target: string): boolean {
+const ALLOWED_FIELDS = ['session', 'state'] as const;
+
+type Handoff = { action: string; fields: Array<[string, string]> };
+
+/**
+ * El launcher escucha en loopback. Solo se acepta 127.0.0.1/localhost con un
+ * puerto numérico válido; el resto de la URL se descarta y se reconstruye con
+ * campos permitidos. La entrega se hace por POST para no poner la sesión en la
+ * barra de direcciones ni pasar por un sink de navegación.
+ */
+function parseLoopback(raw: string): Handoff | null {
+  let parsed: URL;
   try {
-    const url = new URL(target);
-    return (
-      (url.protocol === 'http:' || url.protocol === 'https:') &&
-      (url.hostname === '127.0.0.1' || url.hostname === 'localhost') &&
-      url.port.length > 0
-    );
+    parsed = new URL(raw);
   } catch {
-    return false;
+    return null;
   }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+  if (parsed.hostname !== '127.0.0.1' && parsed.hostname !== 'localhost') return null;
+  const port = Number(parsed.port);
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) return null;
+
+  const fields: Array<[string, string]> = [];
+  for (const key of ALLOWED_FIELDS) {
+    const value = parsed.searchParams.get(key);
+    if (value) fields.push([key, value]);
+  }
+  if (!fields.some(([key]) => key === 'session')) return null;
+
+  return { action: `http://127.0.0.1:${port}/auth`, fields };
 }
 
 export default function LauncherRedirectPage() {
   const [phase, setPhase] = useState<'redirecting' | 'waiting' | 'stalled' | 'error'>('redirecting');
   const [reason, setReason] = useState('oauth');
-  const [target, setTarget] = useState('');
+  const [handoff, setHandoff] = useState<Handoff | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const rawTarget = params.get('target') || '';
     const rawReason = params.get('reason') || 'oauth';
     setReason(rawReason);
-    setTarget(rawTarget);
-    if (!isLoopback(rawTarget)) {
+
+    const parsed = parseLoopback(rawTarget);
+    if (!parsed) {
       setPhase('error');
       return;
     }
+    setHandoff(parsed);
 
     const go = window.setTimeout(() => {
       setPhase('waiting');
-      window.location.replace(rawTarget);
-    }, 900);
+      formRef.current?.requestSubmit();
+    }, 700);
 
-    // Si la navegación al loopback fue bloqueada, la página sigue montada.
+    // Si el navegador bloqueó la entrega, la página sigue montada.
     const stalled = window.setTimeout(() => setPhase('stalled'), 5000);
 
     return () => {
@@ -55,6 +77,14 @@ export default function LauncherRedirectPage() {
 
   return (
     <main className="min-h-screen bg-[#05050a] text-white flex items-center justify-center p-6">
+      {handoff && (
+        <form ref={formRef} method="post" action={handoff.action} className="hidden">
+          {handoff.fields.map(([name, value]) => (
+            <input key={name} type="hidden" name={name} value={value} readOnly />
+          ))}
+        </form>
+      )}
+
       <div className="w-full max-w-md rounded-3xl border border-emerald-400/25 bg-[#04120c]/95 p-8 text-center shadow-[0_0_60px_-20px_rgba(16,185,129,0.55)]">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-400/40 bg-emerald-400/10 text-emerald-300">
           <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -87,7 +117,7 @@ export default function LauncherRedirectPage() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => window.location.reload()}
+                  onClick={() => formRef.current?.requestSubmit()}
                   className="mt-3 w-full rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-amber-200"
                 >
                   Reintentar
@@ -109,10 +139,6 @@ export default function LauncherRedirectPage() {
               Cerrar pestaña
             </button>
           </>
-        )}
-
-        {target && phase === 'error' && (
-          <p className="mt-4 break-all text-[9px] text-white/20">{target}</p>
         )}
       </div>
     </main>

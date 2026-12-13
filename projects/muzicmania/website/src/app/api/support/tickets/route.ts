@@ -95,6 +95,17 @@ export async function GET(req: NextRequest) {
     const all = messageMap.get(String(row.id)) ?? [];
     const visible = scope === 'staff' ? all : all.filter((message) => message.is_internal !== true);
     const last = visible[visible.length - 1] ?? null;
+    // Contador real de mensajes pendientes: los que llegaron despues del
+    // ultimo mensaje del autor de este lado del hilo.
+    const ownKey = scope === 'staff' ? 'staff' : 'user';
+    let lastOwn = -1;
+    visible.forEach((message, index) => {
+      if (message.author_role === ownKey) lastOwn = index;
+    });
+    const unreadCount = visible
+      .slice(lastOwn + 1)
+      .filter((message) => message.author_role !== ownKey && message.is_internal !== true)
+      .length;
     return {
       id: String(row.id),
       ref: ticketRef(String(row.id)),
@@ -112,6 +123,8 @@ export async function GET(req: NextRequest) {
       assigned_to: row.assigned_to,
       user_unread: row.user_unread,
       staff_unread: row.staff_unread,
+      user_unread_count: scope === 'staff' ? 0 : unreadCount,
+      staff_unread_count: scope === 'staff' ? unreadCount : 0,
       created_at: row.created_at,
       updated_at: row.updated_at,
       last_message_at: row.last_message_at,
