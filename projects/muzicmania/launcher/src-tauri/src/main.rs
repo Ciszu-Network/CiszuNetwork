@@ -19,6 +19,8 @@ const CHANGELOG_URL: &str = env!("MUZIC_CHANGELOG_URL");
 
 static FORCE_CLOSE: AtomicBool = AtomicBool::new(false);
 static LAUNCHER_FORCE_CLOSE: AtomicBool = AtomicBool::new(false);
+static GAME_ONLINE_ACTIVE: AtomicBool = AtomicBool::new(false);
+static LAUNCHER_HOME_URL: OnceLock<String> = OnceLock::new();
 static INSTALLER_FORCE_CLOSE: AtomicBool = AtomicBool::new(false);
 static UNINSTALLER_FORCE_CLOSE: AtomicBool = AtomicBool::new(false);
 static CLOSE_TIMEOUT_ACTIVE: AtomicBool = AtomicBool::new(false);
@@ -802,29 +804,55 @@ fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) -> Result<()
         play_url.push_str(&params.join("&"));
     }
 
-    // El WebView2 embebido se quedaba en blanco o bloqueaba la creación en
-    // algunos equipos. Abrimos MuzicMania en el navegador del sistema: es el
-    // flujo que funciona siempre y conserva la sesión web del usuario.
+    // El juego se abre DENTRO del launcher: la misma ventana WebView2 que pinta
+    // el hub navega a la web. Crear una segunda ventana WebView2 bloquea el
+    // hilo en algunos equipos; reutilizar la ventana existente es el camino que
+    // ya funciona en el modo offline.
+    let launcher = app
+        .get_webview_window("launcher")
+        .ok_or_else(|| "launcher_window_missing".to_string())?;
+    if let Ok(home) = launcher.url() {
+        let _ = LAUNCHER_HOME_URL.set(home.to_string());
+    }
     append_launcher_log(
         "info",
-        &format!("play_online_requested url={play_url}"),
+        &format!("play_online_navigating url={play_url}"),
         "rust",
     );
-    match open_default_browser(&play_url) {
-        Ok(()) => {
-            append_launcher_log("info", "play_online_browser_opened", "rust");
-            LAUNCHER_FORCE_CLOSE.store(true, Ordering::SeqCst);
-            if let Some(launcher) = app.get_webview_window("launcher") {
-                let _ = launcher.close();
-            }
-            Ok(())
-        }
-        Err(error) => {
-            append_launcher_log("error", &format!("play_online_failed: {error}"), "rust");
-            let _ = app.emit("launcher-play-failed", error.clone());
-            Err(error)
-        }
+    let _ = launcher.set_title("MuzicMania");
+    let _ = launcher.set_resizable(true);
+    let _ = launcher.set_maximizable(true);
+    // El hub usa un titlebar propio sin decoraciones; el juego necesita la
+    // barra nativa para poder cerrar/mover la ventana.
+    let _ = launcher.set_decorations(true);
+    let _ = launcher.unminimize();
+    let _ = launcher.show();
+    let _ = launcher.maximize();
+
+    let target = play_url
+        .parse::<tauri::Url>()
+        .map_err(|error| format!("play_url_invalid: {error}"))?;
+    GAME_ONLINE_ACTIVE.store(true, Ordering::SeqCst);
+    if let Err(error) = launcher.navigate(target) {
+        append_launcher_log(
+            "warn",
+            &format!("play_online_navigate_failed: {error}"),
+            "rust",
+        );
+        let js = format!(
+            "window.location.assign({});",
+            serde_json::to_string(&play_url).unwrap_or_else(|_| "\"https://muzicmania.vercel.app/play\"".to_string())
+        );
+        launcher
+            .eval(&js)
+            .map_err(|eval_error| {
+                GAME_ONLINE_ACTIVE.store(false, Ordering::SeqCst);
+                format!("play_online_navigate_failed: {error}; eval: {eval_error}")
+            })?;
     }
+    let _ = launcher.set_focus();
+    append_launcher_log("info", "play_online_navigated", "rust");
+    Ok(())
 }
 
 #[tauri::command]
@@ -3334,6 +3362,10 @@ fn main() {
             std::thread::spawn(|| loop {
                 std::thread::sleep(Duration::from_secs(15));
                 let now = now_millis();
+                if GAME_ONLINE_ACTIVE.load(Ordering::SeqCst) {
+                    LAST_HEARTBEAT.store(now, Ordering::SeqCst);
+                    continue;
+                }
                 let last = LAST_HEARTBEAT.load(Ordering::SeqCst);
                 if last > 0 && now.saturating_sub(last) > 120_000 {
                     append_launcher_log(
@@ -3493,6 +3525,49 @@ fn main() {
             .always_on_top(false)
             .title("MuzicMania")
             .decorations(false)
+            .initialization_script(r#"
+(function () {
+  function addLauncherBack() {
+    try {
+      if (location.hostname !== 'muzicmania.vercel.app') return;
+      if (document.getElementById('cz-launcher-back')) return;
+      var a = document.createElement('a');
+      a.id = 'cz-launcher-back';
+      a.href = '/launcher/exit';
+      a.textContent = '\u2190 Launcher';
+      a.setAttribute('aria-label', 'Volver al hub del launcher');
+      a.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:2147483647;display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:9999px;border:1px solid rgba(255,255,255,0.18);background:rgba(0,0,0,0.72);color:rgba(255,255,255,0.75);font:800 9px/1 system-ui,sans-serif;letter-spacing:0.18em;text-transform:uppercase;text-decoration:none;backdrop-filter:blur(8px);';
+      a.onmouseenter = function () { a.style.color = '#fff'; };
+      a.onmouseleave = function () { a.style.color = 'rgba(255,255,255,0.75)'; };
+      (document.documentElement || document.body).appendChild(a);
+    } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addLauncherBack);
+  else addLauncherBack();
+  setInterval(addLauncherBack, 2000);
+})();
+"#)
+            .on_navigation({
+                let nav_app = app.handle().clone();
+                move |url| {
+                    if url.path() == "/launcher/exit" {
+                        GAME_ONLINE_ACTIVE.store(false, Ordering::SeqCst);
+                        if let Some(home) = LAUNCHER_HOME_URL.get() {
+                            if let Ok(home_url) = tauri::Url::parse(home) {
+                                if let Some(win) = nav_app.get_webview_window("launcher") {
+                                    let _ = win.set_decorations(false);
+                                    let _ = win.set_title("MuzicMania");
+                                    let _ = win.set_size(tauri::LogicalSize::new(520.0, 560.0));
+                                    let _ = win.center();
+                                    let _ = win.navigate(home_url);
+                                }
+                            }
+                        }
+                        return false;
+                    }
+                    true
+                }
+            })
             .build()
             .expect("Failed to create launcher window");
             let _ = launcher.unminimize();
@@ -3505,6 +3580,20 @@ fn main() {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                     if LAUNCHER_FORCE_CLOSE.load(Ordering::SeqCst) {
                         LAUNCHER_FORCE_CLOSE.store(false, Ordering::SeqCst);
+                        return;
+                    }
+                    // Dentro del juego online la ventana ya no tiene el HTML del
+                    // launcher: cerrar debe cerrar la app, no intentar abrir un
+                    // diálogo que ya no existe.
+                    let external = launcher_handle
+                        .url()
+                        .ok()
+                        .map(|url| {
+                            let host = url.host_str().unwrap_or("").to_string();
+                            host != "tauri.localhost" && host != "localhost" && host != "127.0.0.1"
+                        })
+                        .unwrap_or(false);
+                    if external {
                         return;
                     }
                     api.prevent_close();

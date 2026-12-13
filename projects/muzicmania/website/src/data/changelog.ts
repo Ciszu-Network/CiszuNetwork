@@ -26,6 +26,23 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'launcher-v2.6.25-beta',
+    version: 'LAUNCHER V2.6.25 BETA',
+    code: 'L-2625-BETA',
+    title: 'Jugar online dentro del launcher',
+    description: 'El boton Jugar online vuelve a abrir el juego en una ventana WebView2 del launcher, no en el navegador. La ventana se crea oculta, se muestra cuando la web pinta y al cerrarla vuelve el hub.',
+    date: '2026-12-13',
+    author: 'CiszukoAntony',
+    types: ['fix', 'ux'],
+    likes: 0,
+    details: [
+      { text: 'Jugar online abre una ventana del launcher con WebView2.', type: 'fix' },
+      { text: 'Sin navegador externo ni ventana blanca: la ventana se muestra al terminar la carga.', type: 'fix' },
+      { text: 'Al cerrar el juego vuelve el hub del launcher.', type: 'ux' },
+      { text: 'Se elimina el perfil WebView2 aislado que bloqueaba la creacion.', type: 'fix' },
+    ],
+  },
+  {
     id: 'launcher-v2.6.21-beta',
     version: 'LAUNCHER V2.6.21 BETA',
     code: 'L-2621-BETA',
@@ -596,6 +613,9 @@ export const CHANGELOG_DATA: ChangelogItem[] = [
     ]
   }
 ];
+
+
+
 
 
 

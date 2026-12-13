@@ -1,8 +1,8 @@
 # PROJECTS_SYSTEM — Sistema de Proyectos del Ecosistema (Ciszu Network)
 
-Versión: 2.2.5
+Versión: 2.2.6
 Actualización: 2026-12-13
-Identificador: PROJECTS_SYSTEM_V2.2.5_2026_12_13_ciszunetwork
+Identificador: PROJECTS_SYSTEM_V2.2.6_2026_12_13_ciszunetwork
 
 > **Definición**: documento maestro de los proyectos de Ciszu Network. Fusiona la vista
 > general (Projects), el estado detallado (Project State) y el historial cronológico
@@ -877,6 +877,7 @@ _Última revisión: 8 dic 2026._
 - **Premium y feedback**: el plan activo ya no se puede comprar y se muestra “Ya tienes suscripción”; los formularios de feedback de las 4 webs incluyen dispositivo y país.
 - **Launcher 2.6.19**: perfil WebView2 aislado para el juego y fallback al navegador en 15 s; chat de soporte con avatares, perfiles, verdes por staff, maximizar, descarga, asignación e historial; denuncias y apelaciones separadas; contador animado de Beatz.
 - **Launcher 2.6.21**: “Jugar online” abre el navegador del sistema con log completo, fallbacks de Windows y prueba `--test-play`; verificado con UI Automation (Edge abierto). CodeQL en 0 alertas: ticket OAuth fuera de sessionStorage y redirect por POST al loopback. Banderas PNG en las 4 webs y chats global/amigos con perspectiva, avatar, perfil y STAFF.
+- **Launcher 2.6.25**: “Jugar online” se abre dentro del launcher (misma ventana WebView2 del hub, sin segunda ventana ni navegador externo), con barra nativa y enlace `← Launcher` que vuelve al hub; probado con UI Automation. CodeQL en 0 alertas.
 - **Soporte con hilos (paridad)**: CiszuNetwork, CiszuBot y CiszukoAntony estrenan `ticket_messages`, APIs `/api/support/tickets` y el componente compartido `SupportInbox` (lista, hilo, avatares, perfil, staff verde, no leídos, maximizar, descargar, asignar, historial, notas internas). Migración `20261213000001_support_chat_public.sql` aplicada; backfill del mensaje inicial y RLS de lectura propia.
 - **Email Smailor**: fallback entrante a `ciszunetwork@smailor.com` probado (HTTP 200) cuando Resend/Gmail fallan; fallback saliente preparado pero desactivado hasta verificar un dominio propio (las direcciones `@smailor.com` no pueden enviar por API). Evaluación y límites en `EMAILS_SYSTEM.md` §9.
 
