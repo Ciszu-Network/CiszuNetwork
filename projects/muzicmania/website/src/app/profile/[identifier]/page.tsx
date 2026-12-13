@@ -7,7 +7,7 @@ import { motion } from 'framer-motion';
 import { supabase } from '@/config/supabase';
 import MainLayout from '@/components/templates/MainLayout';
 import QuickDocks from '@/components/molecules/QuickDocks';
-import { Icon, useToast } from '@ciszu/ui';
+import { Icon, PresenceBadge, useToast } from '@ciszu/ui';
 import { useAppStore } from '@/store/useAppStore';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -291,6 +291,12 @@ export default function DynamicProfilePage() {
                    </div>
                  )}
               </div>
+              <PresenceBadge
+                userId={profile.id}
+                website="muzicmania"
+                size={22}
+                className="pointer-events-none absolute bottom-2 left-2 z-10"
+              />
               {isOwnProfile && (
                 <button
                   type="button"
