@@ -2105,12 +2105,14 @@ function PlayPageContent() {
 
                 {/* Permanent Footer Info / Disclaimer */}
                 <div className="w-full text-center space-y-3 mt-auto shrink-0 pb-4">
-                   <div className="inline-flex items-center gap-2 px-4 py-1.5 bg-red-500/10 border border-red-500/20 rounded-full">
-                      <div className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
-                      <span className="text-[9px] text-red-400 font-black uppercase tracking-widest">
-                        {t.pages.play.localSessionNote}
-                      </span>
-                   </div>
+                   {!user?.id && !launcherSession && (
+                     <div className="inline-flex items-center gap-2 px-4 py-1.5 bg-red-500/10 border border-red-500/20 rounded-full">
+                        <div className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
+                        <span className="text-[9px] text-red-400 font-black uppercase tracking-widest">
+                          {t.pages.play.localSessionNote}
+                        </span>
+                     </div>
+                   )}
                    <p className="text-[9px] text-gray-600 uppercase tracking-[0.5em] font-black">
                      {t.pages.play.copyrightLine}
                    </p>
