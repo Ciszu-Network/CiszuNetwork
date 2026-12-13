@@ -80,7 +80,7 @@ export async function processContact(request: Request, site: SupportSiteKey): Pr
     ticketId: `CONTACTO-${Date.now().toString(36).toUpperCase()}`,
     user,
   });
-  return json({ ok: true, email_sent: result.internal, receipt_sent: result.receipt });
+  return json({ ok: true, email_sent: result.internal, receipt_sent: result.receipt, smailor_inbox_sent: result.smailorInbox });
 }
 
 export async function processSupport(request: Request, site: SupportSiteKey): Promise<Response> {
@@ -125,6 +125,8 @@ export async function processSupport(request: Request, site: SupportSiteKey): Pr
     profile = null;
   }
 
+  const now = new Date().toISOString();
+  const subject = `${parsed.data.contactType} · ${parsed.data.category}/${parsed.data.subCategory}`.slice(0, 160);
   const inserted = await table
     .insert({
       user_id: authData.user.id,
@@ -140,10 +142,13 @@ export async function processSupport(request: Request, site: SupportSiteKey): Pr
       category: parsed.data.category,
       sub_category: parsed.data.subCategory,
       message: parsed.data.message,
+      subject,
       status: 'pending',
-      ...(site === 'muzicmania'
-        ? { subject: `${parsed.data.contactType} · ${parsed.data.category}/${parsed.data.subCategory}`.slice(0, 160) }
-        : {}),
+      priority: 'normal',
+      updated_at: now,
+      last_message_at: now,
+      user_unread: false,
+      staff_unread: true,
     })
     .select('id, created_at')
     .single();
@@ -151,24 +156,22 @@ export async function processSupport(request: Request, site: SupportSiteKey): Pr
   if (inserted.error || !inserted.data) return json({ error: 'db_error' }, 500);
 
   const id = String(inserted.data.id);
-  if (site === 'muzicmania') {
-    // El hilo conversacional exige el mensaje inicial; el formulario clásico
-    // sigue funcionando aunque la página use ya /api/support/tickets.
-    try {
-      await admin
-        .schema(config.schema)
-        .from('ticket_messages')
-        .insert({
-          ticket_id: id,
-          author_id: authData.user.id,
-          author_role: 'user',
-          author_name: parsed.data.displayName || profile?.display_name || parsed.data.username || 'Usuario',
-          body: parsed.data.message,
-          is_internal: false,
-        });
-    } catch {
-      /* el ticket ya está creado; el mensaje inicial es best-effort */
-    }
+  // El hilo conversacional arranca con el mensaje del formulario en todas las
+  // webs; el listado y el chat leen de la misma tabla de mensajes.
+  try {
+    await admin
+      .schema(config.schema)
+      .from(config.messageTable)
+      .insert({
+        ticket_id: id,
+        author_id: authData.user.id,
+        author_role: 'user',
+        author_name: parsed.data.displayName || profile?.display_name || parsed.data.username || 'Usuario',
+        body: parsed.data.message,
+        is_internal: false,
+      });
+  } catch {
+    /* el ticket ya está creado; el mensaje inicial es best-effort */
   }
   const ticketId = `${config.prefix}-${id.slice(0, 8).toUpperCase()}`;
   const result = await sendContactSupportEmails({
@@ -191,5 +194,5 @@ export async function processSupport(request: Request, site: SupportSiteKey): Pr
     ticketIndex: active.length + 1,
   });
 
-  return json({ ok: true, id: ticketId, email_sent: result.internal, receipt_sent: result.receipt });
+  return json({ ok: true, id: ticketId, ticket_id: id, email_sent: result.internal, receipt_sent: result.receipt, smailor_inbox_sent: result.smailorInbox });
 }

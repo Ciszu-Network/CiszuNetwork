@@ -1,8 +1,8 @@
 # STATUS_SYSTEM — Estado del Ecosistema CISZU NETWORK
 
-Versión: 2.4.5
+Versión: 2.4.6
 Actualización: 2026-12-13
-Identificador: STATUS_SYSTEM_V2.4.5_2026_12_13_ciszunetwork
+Identificador: STATUS_SYSTEM_V2.4.6_2026_12_13_ciszunetwork
 
 > **Definición**: documento operativo de estado del monorepo. Se actualiza al cerrar cada
 > sesión de trabajo. Refleja la foto actual de proyectos, sistemas y scripts.
@@ -26,6 +26,8 @@ Identificador: STATUS_SYSTEM_V2.4.5_2026_12_13_ciszunetwork
 |---|---|
 | Launcher MuzicMania | ✅ 2.6.21 beta publicada e instalada (13 dic 2026): “Jugar online” abre MuzicMania en el navegador del sistema con log completo y fallbacks; sin dependencia de WebView2; callback OAuth por POST; identidad musical completa (Beatz, Twangies, Melodevyls, Albumony, Partitura, Rhythmor, Tempo, Measure, Arrows Scale); temas Chanson Dirge (dark) y Hymn Chant (light) |
 | Soporte y denuncias MuzicMania | ✅ Chat privado por ticket (`ticket_messages`), panel staff, prioridades y no leídos; denuncias con RLS, rate limit, notificación a ambas partes, strike automático por 3 denunciantes/24 h, apelaciones y gestión en web/STAFFCON/DEVCON; inventario unificado perfil-juego-Twangies; banderas locales para 250 países — 12 dic 2026 |
+| Soporte con hilos (4 webs) | ✅ CiszuNetwork, CiszuBot y CiszukoAntony estrenan tablas de mensajes, APIs `/api/support/tickets` y `SupportInbox` compartido (lista, hilo, avatares, perfil, staff verde, no leídos, maximizar, descargar, asignar, historial y notas internas); migración `20261213000001_support_chat_public.sql` aplicada — 13 dic 2026 |
+| Email transaccional | ✅ Resend → Gmail SMTP → Gmail API; fallback entrante a Smailor (`ciszunetwork@smailor.com`) probado cuando los dos primeros fallan; saliente Smailor preparado pero desactivado hasta verificar un dominio propio — 13 dic 2026 |
 | Kill switch y step-up | ✅ Pantalla 503 compartida por las 4 webs con isotipo, martillo, tonos por web, motivo, cuenta atrás y footer de soporte; historial de bloqueos/mantenimientos y desbloqueo por índice; DEVCON reintenta step-up si el usuario no existe y captura la negativa del owner — 12 dic 2026 |
 | Step-up de staff | ✅ Duración configurable desde consola (`internal.staff_settings` + `scripts/staff-elevate.js duration`); cierre remoto de sesiones por categoría en `/api/moderation/action` y StaffDock — 9 dic 2026 |
 | Cuenta global CISZU ID | ✅ Vínculos automáticos al registrar (`internal.account_links`/`account_identifiers`, `@ciszunetwork/utils/account-links`); sección Vínculos (Google/Microsoft) en el panel compartido de las 4 webs — 9 dic 2026 |

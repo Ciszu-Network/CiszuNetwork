@@ -26,6 +26,7 @@
     "./telemetry": "./src/telemetry.ts",
     "./contact-support": "./src/contactSupport.ts",
     "./support-server": "./src/supportServer.ts",
+    "./support-tickets": "./src/supportTicketsServer.ts",
     "./support-client": "./src/supportClient.ts",
     "./mfa-core": "./src/mfaCore.ts",
     "./mfa-server": "./src/mfaServer.ts",

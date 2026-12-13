@@ -417,3 +417,63 @@ por la API de las webs (sin rate limit):
 > Vercel); en la devcon se lee del vault. Cuando se compre el dominio, se pasa a
 > **Resend** (`RESEND_API_KEY`), que es el transporte preferido y queda como
 > fallback automático (ver `sendBrandedEmail`).
+
+## 9. Smailor — evaluación y fallback (13 dic 2026)
+
+Smailor es un **buzón compartido con API** del mismo autor que Bothosting
+(Victor André, Francia; datos en la UE). No es un proveedor transaccional
+equivalente a Resend: su producto principal es la bandeja compartida, y el envío
+por API es una función secundaria.
+
+### 9.1 Planes y límites reales
+
+| Plan | Precio | Conversaciones salientes/mes | API |
+|---|---|---|---|
+| Free | 0 € | 100 | **No** (403 `forbidden`) |
+| Solo | 19,90 €/año | 600 | Sí |
+| Starter | 3,99 €/mes | 1.800 | Sí |
+| Pro | 9,99 €/mes | 6.000 | Sí |
+| Business | 31,99 €/mes | 30.000 | Sí |
+
+- “Gratis” solo cubre la bandeja compartida (3 personas, 100 conversaciones
+  nuevas/mes, dominio propio y avisos de Discord). **No** incluye API, widgets ni
+  automatización. La clave de API entregada funciona, así que la cuenta está en
+  plan de pago o en el trial de 14 días.
+- Una “conversación saliente” es un hilo nuevo; las respuestas no cuentan. Cada
+  `POST /api/v1/send` crea un ticket en la bandeja de Smailor (se puede ocultar
+  con `silent: true`) y consume una unidad.
+- Límite de ritmo: **5 segundos mínimo entre envíos** por cuenta (más si hay
+  fricción antiabuso). No sirve para ráfagas transaccionales.
+- `from` debe ser una dirección activa en un **dominio propio verificado**. Las
+  direcciones `@smailor.com` son rechazadas con `custom_domain_required`.
+- Adjuntos: el endpoint saliente no los admite; el widget entrante acepta 3
+  archivos de 5 MB (10 MB por envío).
+- Plantillas: la API `/api/templates` usa **cookie de sesión web**, no la API key.
+  El MCP (`/api/v1/mcp`) sí puede crear “saved replies”, pero requiere un plan de
+  pago y un protocolo MCP; no se usa para las plantillas de marca del proyecto.
+
+### 9.2 Qué se configuró
+
+- **Entrante (activo)**: si Resend y Gmail fallan al avisar al equipo,
+  `sendContactSupportEmails` entrega el ticket en `ciszunetwork@smailor.com` con
+  `POST /api/widget/submit`. No requiere dominio propio; probado con HTTP 200.
+- **Saliente (preparado, desactivado)**: `sendSmailorOutbound` se intenta al final
+  de la cadena de `sendBrandedEmail`/soporte solo si `SMAILOR_FROM_ADDRESS` es un
+  dominio propio verificado y `SMAILOR_OUTBOUND` no está en `0`. Hoy está vacío
+  porque `ciszunetwork.vercel.app` no se puede verificar (es un subdominio de
+  Vercel); hace falta un dominio real como `ciszunetwork.com`.
+- **Secretos**: `SMAILOR_API_KEY`, `SMAILOR_PLAYGROUND_KEY`, `SMAILOR_MCP_TOKEN`,
+  `SMAILOR_INBOX`, `SMAILOR_ADDRESS`, `SMAILOR_FROM_ADDRESS`,
+  `SMAILOR_OUTBOUND` y `SMAILOR_BASE_URL` viven solo en el vault cifrado
+  (`services/supabase/.env` + `.env.age`). Nunca en el repo.
+
+### 9.3 Veredicto
+
+- **No** como proveedor primario: cuota baja, límite de 5 s, dominio propio
+  obligatorio y ticket por envío.
+- **Sí** como **segundo canal de aviso interno** cuando Resend/Gmail fallan
+  (implementado y probado).
+- **Sí** como bandeja compartida de soporte/contacto si se quiere centralizar
+  `ciszunetwork@smailor.com`.
+- El fallback saliente queda listo para el día que exista un dominio verificado;
+  hasta entonces no se intenta y no añade latencia.

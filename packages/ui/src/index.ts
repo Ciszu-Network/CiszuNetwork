@@ -308,6 +308,8 @@ export { COUNTRIES, countryByCode, countryLabel, detectDeviceLabel } from './cou
 export type { CountryOption } from './countries';
 export { CountrySelect } from './CountrySelect';
 export type { CountrySelectProps } from './CountrySelect';
+export { SupportInbox } from './SupportInbox';
+export type { SupportInboxProps, SupportTicket, SupportMessage, SupportProfile } from './SupportInbox';
 
 export { BillingPanel } from './BillingPanel';
 export type { BillingPanelProps } from './BillingPanel';

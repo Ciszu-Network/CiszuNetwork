@@ -1,16 +1,18 @@
 import tls from 'node:tls';
 import { once } from 'node:events';
+import { sendSmailorInbox, sendSmailorOutbound } from './smailor';
 
 export type ContactSource = 'contact' | 'support';
 export type SupportSiteKey = 'ciszunetwork' | 'ciszubot' | 'ciszukoantony' | 'muzicmania';
 
 export const SUPPORT_SITES: Record<
   SupportSiteKey,
-  { name: string; table: string; schema: 'public' | 'muzicmania'; profileSchema: 'ciszunetwork' | 'ciszubot' | 'ciszukoantony' | 'muzicmania'; prefix: string; recipients: string[]; url: string }
+  { name: string; table: string; messageTable: string; schema: 'public' | 'muzicmania'; profileSchema: 'ciszunetwork' | 'ciszubot' | 'ciszukoantony' | 'muzicmania'; prefix: string; recipients: string[]; url: string }
 > = {
   ciszunetwork: {
     name: 'Ciszu Network',
     table: 'ciszunetwork_tickets',
+    messageTable: 'ciszunetwork_ticket_messages',
     schema: 'public',
     profileSchema: 'ciszunetwork',
     prefix: 'CZN',
@@ -20,6 +22,7 @@ export const SUPPORT_SITES: Record<
   ciszubot: {
     name: 'CiszuBot',
     table: 'ciszubot_tickets',
+    messageTable: 'ciszubot_ticket_messages',
     schema: 'public',
     profileSchema: 'ciszubot',
     prefix: 'CZB',
@@ -29,6 +32,7 @@ export const SUPPORT_SITES: Record<
   ciszukoantony: {
     name: 'Ciszuko Antony',
     table: 'ciszukoantony_tickets',
+    messageTable: 'ciszukoantony_ticket_messages',
     schema: 'public',
     profileSchema: 'ciszukoantony',
     prefix: 'CZA',
@@ -38,6 +42,7 @@ export const SUPPORT_SITES: Record<
   muzicmania: {
     name: 'MuzicMania',
     table: 'tickets',
+    messageTable: 'ticket_messages',
     schema: 'muzicmania',
     profileSchema: 'muzicmania',
     prefix: 'MZM',
@@ -236,20 +241,58 @@ async function sendViaGmail(to: string[], subject: string, html: string, replyTo
 
 async function send(to: string[], subject: string, html: string, replyTo?: string): Promise<boolean> {
   if (await sendViaResend(to, subject, html, replyTo)) return true;
-  return sendViaGmail(to, subject, html, replyTo);
+  if (await sendViaGmail(to, subject, html, replyTo)) return true;
+  // Ultimo recurso: Smailor solo si hay un remitente en dominio propio
+  // verificado. Sin dominio, el intento se omite sin coste ni espera.
+  if (to.length > 0) {
+    const text = html.replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    const smailor = await sendSmailorOutbound({ to: to[0], subject, html, text });
+    if (smailor.ok) return true;
+  }
+  return false;
+}
+
+function plainText(payload: ContactSupportPayload): string {
+  const site = SUPPORT_SITES[payload.site];
+  const form = Object.entries(payload.form)
+    .filter(([, value]) => String(value ?? '').trim())
+    .map(([key, value]) => `${key}: ${value}`)
+    .join('\n');
+  return [
+    `${payload.source === 'support' ? 'Nuevo ticket de soporte' : 'Nuevo mensaje de contacto'} — ${site.name}`,
+    `Referencia: ${payload.ticketId ?? 'CONTACTO-DIRECTO'}`,
+    `Nombre: ${payload.name}`,
+    `Email: ${payload.email}`,
+    `Asunto: ${payload.subject}`,
+    '',
+    form,
+    '',
+    'Mensaje:',
+    payload.message,
+  ].join('\n');
 }
 
 export async function sendContactSupportEmails(
   payload: ContactSupportPayload,
-): Promise<{ internal: boolean; receipt: boolean }> {
+): Promise<{ internal: boolean; receipt: boolean; smailorInbox: boolean }> {
   const site = SUPPORT_SITES[payload.site];
   const tag = payload.source === 'support' ? 'Soporte' : 'Contacto';
   const subject = `[${tag}] ${payload.subject}`.slice(0, 180);
   const internal = await send(siteRecipients(payload.site), subject, internalHtml(payload), payload.email);
+  // Si Resend y Gmail no pudieron avisar al equipo, el ticket entra igualmente
+  // en el buzon compartido de Smailor (endpoint inbound, no requiere dominio).
+  const smailorInbox = internal
+    ? false
+    : (await sendSmailorInbox({
+        from: payload.email,
+        name: payload.name,
+        subject,
+        message: plainText(payload),
+      })).ok;
   const receipt = await send(
     [payload.email],
     `[${site.name}] ${payload.ticketId ? `Recibimos tu ticket ${payload.ticketId}` : 'Recibimos tu mensaje'}`,
     receiptHtml(payload),
   );
-  return { internal, receipt };
+  return { internal, receipt, smailorInbox };
 }

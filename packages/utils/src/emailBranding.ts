@@ -33,6 +33,7 @@ import {
   type EmailLogo,
 } from './emailSites.generated';
 import { isGmailDailyLimit } from './emailErrors';
+import { sendSmailorOutbound } from './smailor';
 
 export const EMAIL_BRAND_NAME = 'Ciszu Network';
 export const EMAIL_BRAND_EMAIL = 'ciszunetwork@gmail.com';
@@ -666,7 +667,7 @@ export interface SendEmailResult {
   error?: string;
   providerId?: string;
   previewOnly?: boolean;
-  via?: 'Resend' | 'Gmail' | 'Gmail SMTP';
+  via?: 'Resend' | 'Gmail' | 'Gmail SMTP' | 'Smailor';
   /** true = Gmail rechazó por el cupo DIARIO de la cuenta (≈500/día). */
   dailyLimit?: boolean;
 }
@@ -926,9 +927,14 @@ export async function sendBrandedEmail(input: SendEmailInput): Promise<SendEmail
   const gmail = await sendViaGmail(input);
   if (gmail.sent) return gmail;
   if (gmail.previewOnly) return gmail;
+
+  // 4) Smailor, solo si hay un remitente en dominio propio verificado.
+  const smailor = await sendSmailorOutbound({ to: input.to, subject: input.subject, html: input.html, text: input.text });
+  if (smailor.ok) return { sent: true, providerId: smailor.id, via: 'Smailor' };
+
   if (allowPreview) return { sent: false, previewOnly: true, error: 'Vista previa local: falta RESEND_API_KEY, el SMTP o el OAuth de Gmail.' };
 
-  return { sent: false, error: `No hay transporte de email disponible: ${smtp.error} · ${gmail.error}. La credencial de envío es del sistema (vault/Vercel).` };
+  return { sent: false, error: `No hay transporte de email disponible: ${smtp.error} · ${gmail.error} · ${smailor.error ?? 'Smailor no configurado'}. La credencial de envío es del sistema (vault/Vercel).` };
 }
 
 export { EMAIL_SITE_ISOTYPES, EMAIL_CISZU_WORDMARK, EMAIL_SOCIAL_ICONS, EMAIL_CATEGORY_ICONS, EMAIL_UI_ICONS, EMAIL_SITE_HEADER_EXTRAS, EMAIL_FOOTER_ISOTYPE, EMAIL_CROSSOVER };

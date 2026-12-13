@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import QuickDocks from '@/components/molecules/QuickDocks';
-import { InfoHero, SupportPolicy, useToast, FlagIcon, type InfoTheme } from '@ciszu/ui';
+import { InfoHero, SupportPolicy, useToast, FlagIcon, SupportInbox, type InfoTheme } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
 import { SOCIALS } from '@/config/navigation';
 import Link from 'next/link';
@@ -14,6 +14,8 @@ import AuthWarningModal from '@/components/shared/AuthWarningModal';
 import PageAmbience from '@/components/layout/PageAmbience';
 import PageReveal from '@/components/layout/PageReveal';
 import { submitSupportTicket } from '@ciszunetwork/utils/support-client';
+
+const getSupportToken = async () => (await supabase.auth.getSession()).data.session?.access_token ?? null;
 
 const I = {
   // Icono de soporte: boya salvavidas circular (Lucide life-buoy), no auriculares.
@@ -90,6 +92,7 @@ export default function SupportPage() {
   const [tickets, setTickets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'new' | 'list'>('new');
+  const [ticketRefresh, setTicketRefresh] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [isAuthWarningOpen, setIsAuthWarningOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -166,35 +169,13 @@ export default function SupportPage() {
         showToast(`Ticket sincronizado. ID: #${result.id}`, 'success');
         setFormData({ ...formData, message: '' });
         fetchUserAndTickets();
+        setTicketRefresh((value) => value + 1);
         setActiveTab('list');
       }
     } catch {
       showToast('Falla en la transmisión.', 'error');
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const handleStatusUpdate = async (id: string, status: string) => {
-    const { error } = await supabase
-      .from('ciszukoantony_tickets')
-      .update({ status })
-      .eq('id', id);
-
-    if (error) showToast('Error de actualización: ' + error.message, 'error');
-    else {
-      showToast('Estado de ticket actualizado.', 'success');
-      fetchUserAndTickets();
-    }
-  };
-
-  const handleDelete = async (id: string) => {
-    if (!confirm('¿Seguro que deseas eliminar este ticket? Esta acción no se puede deshacer.')) return;
-    const { error } = await supabase.from('ciszukoantony_tickets').delete().eq('id', id);
-    if (error) showToast('Error de eliminación: ' + error.message, 'error');
-    else {
-      showToast('Ticket eliminado satisfactoriamente.', 'success');
-      fetchUserAndTickets();
     }
   };
 
@@ -403,48 +384,12 @@ export default function SupportPage() {
                 </motion.div>
               ) : (
                 <motion.div key="list" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-6">
-                  {loading ? (
-                    <div className="p-20 bg-white/5 border border-white/5 rounded-[4rem] text-center">
-                      <div className="w-12 h-12 border-2 border-brand-light border-t-transparent rounded-full animate-spin mx-auto mb-6" />
-                      <p className="text-white/40 text-[10px] font-black uppercase tracking-widest">{dict.support.loadingTickets}</p>
-                    </div>
-                  ) :
-                  tickets.length === 0 ? (
-                    <div className="p-20 bg-white/5 border border-white/5 rounded-[4rem] text-center space-y-6">
-                      <div className="w-20 h-20 bg-white/5 rounded-full flex items-center justify-center mx-auto text-white/10">
-                        {I.msg}
-                      </div>
-                      <div className="space-y-2">
-                         <h3 className="text-2xl font-header font-black text-white uppercase italic tracking-tighter">{dict.support.noTickets}</h3>
-                         <p className="text-white/20 text-[10px] font-black uppercase tracking-[0.3em]">{dict.support.noTicketsBody}</p>
-                      </div>
-                      <button onClick={() => setActiveTab('new')} className="px-8 py-3 bg-brand-light text-black font-header font-black uppercase italic tracking-widest rounded-2xl hover:shadow-lg hover:shadow-brand-light/20 transition-all">
-                         {dict.support.createFirst}
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      {tickets.map(ticket => (
-                        <div key={ticket.id} className="p-6 bg-white/5 border border-white/5 rounded-[2rem] hover:border-brand-light/30 transition-all">
-                          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
-                            <div className="flex items-center gap-3">
-                              <span className="px-3 py-1 rounded-full bg-brand/20 text-brand-light text-[10px] font-black font-mono">#{ticket.id.slice(0, 8).toUpperCase()}</span>
-                              <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${ticket.status === 'pending' ? 'bg-yellow-500/20 text-yellow-400' : ticket.status === 'open' ? 'bg-neon-blue/20 text-neon-blue' : ticket.status === 'closed' ? 'bg-neon-green/20 text-neon-green' : 'bg-white/10 text-white/40'}`}>
-                                {ticket.status}
-                              </span>
-                            </div>
-                            <span className="text-white/20 text-[10px] font-black uppercase tracking-widest">{new Date(ticket.created_at).toLocaleDateString()}</span>
-                          </div>
-                          <h4 className="text-white font-header font-bold text-sm mb-1">{ticket.contact_type} — {ticket.category}</h4>
-                          <p className="text-white/40 text-xs leading-relaxed line-clamp-2">{ticket.message}</p>
-                          <div className="flex gap-3 mt-4">
-                            <button onClick={() => handleStatusUpdate(ticket.id, 'closed')} className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-[10px] font-black text-white uppercase tracking-widest hover:bg-neon-green hover:text-black transition-all">{dict.support.closeTicket}</button>
-                            <button onClick={() => handleDelete(ticket.id)} className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-[10px] font-black text-white uppercase tracking-widest hover:bg-red-500 hover:text-white transition-all flex items-center gap-2"><div className="w-3 h-3">{I.trash}</div> {dict.support.deleteTicket}</button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  <SupportInbox
+                    currentUserId={user?.id ?? null}
+                    getToken={getSupportToken}
+                    refreshKey={ticketRefresh}
+                    onNewTicket={() => setActiveTab('new')}
+                  />
                 </motion.div>
               )}
             </AnimatePresence>

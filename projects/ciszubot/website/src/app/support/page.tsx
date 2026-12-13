@@ -8,7 +8,7 @@ import QuickDocks from '@/components/molecules/QuickDocks';
 import { supabase } from "@/config/supabase";
 import AuthWarningModal from "@/components/shared/AuthWarningModal";
 import { useAppStore } from '@/store';
-import { InfoHero, SupportPolicy, useToast, Button } from '@ciszu/ui';
+import { InfoHero, SupportPolicy, useToast, Button, SupportInbox } from '@ciszu/ui';
 import { FlagIcon } from '@ciszu/ui';
 import PageAmbience from '@/components/layout/PageAmbience';
 import PageReveal from '@/components/layout/PageReveal';
@@ -16,6 +16,8 @@ import { INFO_THEME as THEME } from '@/components/layout/pageTheme';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useClientI18n } from '@/hooks/useClientI18n';
 import { submitSupportTicket } from '@ciszunetwork/utils/support-client';
+
+const getSupportToken = async () => (await supabase.auth.getSession()).data.session?.access_token ?? null;
 
 const SUPPORT_EMAIL = 'ciszunetwork@gmail.com';
 
@@ -100,6 +102,7 @@ export default function SupportPage() {
   const [tickets, setTickets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'new' | 'list'>('new');
+  const [ticketRefresh, setTicketRefresh] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [isAuthWarningOpen, setIsAuthWarningOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -176,35 +179,13 @@ export default function SupportPage() {
         showToast(`Ticket sincronizado. ID: #${String(result.id).slice(0, 8).toUpperCase()}`, 'success');
         setFormData({ ...formData, message: '' });
         fetchUserAndTickets();
+        setTicketRefresh((value) => value + 1);
         setActiveTab('list');
       }
     } catch {
       showToast('Falla en la transmisión.', 'error');
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const handleStatusUpdate = async (id: string, status: string) => {
-    const { error } = await supabase
-      .from('ciszubot_tickets')
-      .update({ status })
-      .eq('id', id);
-
-    if (error) showToast('Error de actualización: ' + error.message, 'error');
-    else {
-      showToast('Estado de ticket actualizado.', 'success');
-      fetchUserAndTickets();
-    }
-  };
-
-  const handleDelete = async (id: string) => {
-    if (!confirm('¿Seguro que deseas eliminar este ticket? Esta acción no se puede deshacer.')) return;
-    const { error } = await supabase.from('ciszubot_tickets').delete().eq('id', id);
-    if (error) showToast('Error de eliminación: ' + error.message, 'error');
-    else {
-      showToast('Ticket eliminado satisfactoriamente.', 'success');
-      fetchUserAndTickets();
     }
   };
 
@@ -435,69 +416,12 @@ export default function SupportPage() {
                   </motion.div>
                 ) : (
                 <motion.div key="list" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-6 min-h-[600px]">
-                   <div className="flex items-center justify-between mb-8">
-                      <div className="space-y-1">
-                         <h2 className="text-3xl font-header font-black text-white italic tracking-tighter uppercase">{t.historyTitle}</h2>
-                         <p className="text-[10px] text-gray-500 font-bold uppercase tracking-widest">{t.historyDesc}</p>
-                      </div>
-                      <div className="px-4 py-2 bg-white/5 rounded-full border border-white/10 text-[9px] font-black uppercase text-gray-400">
-                         {tickets.length} TICKETS TOTALES
-                      </div>
-                   </div>
-
-                   {loading ? (
-                     <div className="flex flex-col items-center justify-center py-32 gap-4">
-                        <div className="w-12 h-12 border-4 border-neon-purple/20 border-t-neon-purple rounded-full animate-spin" />
-                        <p className="text-[10px] font-black uppercase tracking-[0.4em] text-gray-500">{t.syncing}</p>
-                     </div>
-                   ) :
-                  tickets.length === 0 ? (
-                     <div className="text-center py-32 space-y-6 bg-black/40 border border-white/5 rounded-[4rem]">
-                        <div className="w-20 h-20 text-gray-800 mx-auto">{I.msg}</div>
-                        <div className="space-y-1">
-                           <h3 className="text-xl font-header font-black text-white uppercase italic">{t.noTickets}</h3>
-                           <p className="text-xs text-gray-500 font-bold uppercase tracking-widest">{t.noTicketsDesc}</p>
-                        </div>
-                        <Button onClick={() => setActiveTab('new')} className="px-10">{t.createFirstTicket}</Button>
-                     </div>
-                   ) : (
-                     <div className="grid grid-cols-1 gap-6">
-                        {tickets.map(ticket => (
-                          <div key={ticket.id} className="group relative p-8 bg-doc-dark border border-white/5 rounded-[3rem] hover:border-white/10 transition-all">
-                             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                                <div className="space-y-3">
-                                   <div className="flex items-center gap-3">
-                                      <span className="px-3 py-1 bg-white/5 rounded-lg text-[9px] font-black text-neon-blue uppercase tracking-widest">#{ticket.id.slice(0, 8).toUpperCase()}</span>
-                                      <span className={`px-3 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest ${
-                                        ticket.status === 'pending' ? 'bg-neon-blue/10 text-neon-blue' :
-                                        ticket.status === 'open' ? 'bg-neon-green/10 text-neon-green' :
-                                        'bg-gray-800 text-gray-500'
-                                      }`}>
-                                        {ticket.status === 'pending' ? 'EN ESPERA' : ticket.status === 'open' ? 'EN PROCESO' : 'TERMINADO'}
-                                      </span>
-                                   </div>
-                                   <h4 className="text-2xl font-header font-black text-white uppercase italic tracking-tighter">{ticket.contact_type}</h4>
-                                   <p className="text-white text-sm font-medium line-clamp-2 italic">&quot;{ticket.message}&quot;</p>
-                                   <div className="flex items-center gap-4 text-[9px] font-black text-white/50 uppercase tracking-widest pt-2">
-                                      <div className="flex items-center gap-2"><div className="w-3 h-3">{I.clock}</div> {new Date(ticket.created_at).toLocaleDateString()}</div>
-                                      <div className="flex items-center gap-2"><div className="w-3 h-3">{I.tag}</div> {ticket.category} / {ticket.sub_category}</div>
-                                   </div>
-                                </div>
-                                <div className="flex md:flex-col gap-3 shrink-0">
-                                   {['pending','open','in_progress'].includes(String(ticket.status ?? '')) && (
-                                     <button onClick={() => handleStatusUpdate(ticket.id, 'closed')} className="flex-1 md:w-full px-6 py-3 bg-white/5 rounded-2xl text-[9px] font-black uppercase text-white hover:bg-neon-green hover:text-black transition-all flex items-center justify-center gap-2">
-                                        <div className="w-3 h-3">{I.close}</div> TERMINAR
-                                     </button>
-                                   )}
-                                   <button onClick={() => handleDelete(ticket.id)} className="flex-1 md:w-full px-6 py-3 bg-white/5 rounded-2xl text-[9px] font-black uppercase text-neon-pink hover:bg-neon-pink hover:text-black transition-all flex items-center justify-center gap-2">
-                                      <div className="w-3 h-3">{I.trash}</div> ELIMINAR
-                                   </button>
-                                </div>
-                             </div>
-                          </div>
-                        ))}
-                     </div>
-                   )}
+                  <SupportInbox
+                    currentUserId={user?.id ?? null}
+                    getToken={getSupportToken}
+                    refreshKey={ticketRefresh}
+                    onNewTicket={() => setActiveTab('new')}
+                  />
                 </motion.div>
               )}
             </AnimatePresence>
