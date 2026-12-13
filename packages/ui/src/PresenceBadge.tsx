@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { isLauncherEntry } from './launcherEntry';
 
 export type PresenceStatus = 'active' | 'dnd' | 'offline';
 export type PresenceDevice = 'desktop' | 'mobile' | 'tablet' | 'other';
@@ -81,7 +82,7 @@ function DeviceIcon({ device, size }: { device: PresenceDevice; size: number }) 
 export function PresenceBadge({
   userId,
   website = 'muzicmania',
-  client = 'web',
+  client,
   status,
   device,
   size = 16,
@@ -89,11 +90,18 @@ export function PresenceBadge({
   showLabel = false,
 }: PresenceBadgeProps) {
   const [remote, setRemote] = useState<{ status: PresenceStatus; device: PresenceDevice; client: PresenceClient } | null>(null);
+  const [fromLauncher, setFromLauncher] = useState<boolean | null>(null);
 
   useEffect(() => {
-    if (status || !userId) return;
+    setFromLauncher(isLauncherEntry());
+  }, []);
+
+  useEffect(() => {
+    if (status || !userId || fromLauncher === null) return;
     let alive = true;
-    const params = new URLSearchParams({ user: userId, website, client });
+    const resolvedClient = client ?? (fromLauncher ? 'launcher' : 'web');
+    const params = new URLSearchParams({ user: userId, website });
+    params.set('client', resolvedClient);
     fetch(`/api/presence?${params.toString()}`, { cache: 'no-store' })
       .then((response) => (response.ok ? response.json() : null))
       .then((data: { presence?: { status?: PresenceStatus; device?: PresenceDevice; client?: PresenceClient } } | null) => {
@@ -101,16 +109,16 @@ export function PresenceBadge({
         setRemote({
           status: data.presence.status ?? 'offline',
           device: data.presence.device ?? 'desktop',
-          client: data.presence.client ?? client,
+          client: data.presence.client ?? client ?? 'web',
         });
       })
       .catch(() => undefined);
     return () => { alive = false; };
-  }, [userId, website, client, status]);
+  }, [userId, website, client, status, fromLauncher]);
 
   const effectiveStatus = status ?? remote?.status ?? 'offline';
   const effectiveDevice = device ?? remote?.device ?? 'desktop';
-  const effectiveClient = client ?? remote?.client ?? 'web';
+  const effectiveClient = client ?? (fromLauncher ? 'launcher' : remote?.client ?? 'web');
   const color = STATUS_COLOR[effectiveStatus];
   const label = `${STATUS_LABEL[effectiveStatus]} · ${DEVICE_LABEL[effectiveDevice]}${effectiveClient === 'launcher' ? ' · Launcher' : ''}`;
 
