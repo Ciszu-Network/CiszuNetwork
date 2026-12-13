@@ -1,8 +1,8 @@
 ﻿# STATUS_SYSTEM — Estado del Ecosistema CISZU NETWORK
 
-Versión: 2.4.9
+Versión: 2.5.0
 Actualización: 2026-12-13
-Identificador: STATUS_SYSTEM_V2.4.9_2026_12_13_ciszunetwork
+Identificador: STATUS_SYSTEM_V2.5.0_2026_12_13_ciszunetwork
 
 > **Definición**: documento operativo de estado del monorepo. Se actualiza al cerrar cada
 > sesión de trabajo. Refleja la foto actual de proyectos, sistemas y scripts.
@@ -15,7 +15,7 @@ Identificador: STATUS_SYSTEM_V2.4.9_2026_12_13_ciszunetwork
 |---|---|---|---|---|---|
 | CiszuNetwork Page | ⏸️ Pausado en Vercel | — | ✅ Completo | ✅ | ✅ |
 | Ciszuko Antony Portfolio | ⏸️ Pausado en Vercel | — | ✅ Completo | ✅ | ✅ |
-| MuzicMania | ⏸️ Pausado en Vercel | ✅ Tauri launcher 2.6.14 (NSIS) | ✅ Completo | ✅ | ✅ |
+| MuzicMania | ⏸️ Pausado en Vercel | ✅ Tauri launcher 2.6.31 (NSIS) | ✅ Completo | ✅ | ✅ |
 | CiszuBot | ⏸️ Web pausada / bot activo / Top.gg denegado | ✅ Discord bot v3.4.0 | ✅ Completo | ✅ | ✅ |
 | CiszuGamens | — | — | ✅ Histórico | ✅ | — |
 | @ciszunetwork/cdn | — | ✅ Activo | — | — | — |
@@ -24,7 +24,8 @@ Identificador: STATUS_SYSTEM_V2.4.9_2026_12_13_ciszunetwork
 
 | Sistema | Estado |
 |---|---|
-| Launcher MuzicMania | ✅ 2.6.30 beta publicada e instalada (13 dic 2026): “Jugar online” se abre en un webview hijo de la misma ventana del launcher (titlebar propio, HUB, minimizar, maximizar y cerrar siempre visibles), con puente de sesión CISZU ID, pantalla de carga y retorno al hub; modo offline con iframe local; identidad musical completa (Beatz, Twangies, Melodevyls, Albumony, Partitura, Rhythmor, Tempo, Measure, Arrows Scale); temas Chanson Dirge (dark) y Hymn Chant (light) |
+| Launcher MuzicMania | ✅ 2.6.31 beta publicada e instalada (13 dic 2026): “Jugar online” se abre en un webview hijo de la misma ventana del launcher (titlebar propio, HUB, minimizar, maximizar y cerrar siempre visibles), con puente de sesión CISZU ID, pantalla de carga y retorno al hub; el juego abre con `?launcher=1` y la web desactiva anuncios; modo offline con iframe local; identidad musical completa (Beatz, Twangies, Melodevyls, Albumony, Partitura, Rhythmor, Tempo, Measure, Arrows Scale); temas Chanson Dirge (dark) y Hymn Chant (light) |
+| Estados de presencia (4 webs + launcher) | ✅ `public.user_presence` por `(user_id, website, client)`, APIs `/api/presence` y `/api/account/presence`, `PresenceBadge`/`PresenceControl` en `@ciszu/ui`; activo/no molestar/desconectado, dispositivo y variante web (globo) o launcher (M); no molestar silencia notificaciones, desconectado bloquea invitaciones y la cuenta privada fuerza offline — 13 dic 2026 |
 | Soporte y denuncias MuzicMania | ✅ Chat privado por ticket (`ticket_messages`), panel staff, prioridades y no leídos; denuncias con RLS, rate limit, notificación a ambas partes, strike automático por 3 denunciantes/24 h, apelaciones y gestión en web/STAFFCON/DEVCON; inventario unificado perfil-juego-Twangies; banderas locales para 250 países — 12 dic 2026 |
 | Soporte con hilos (4 webs) | ✅ CiszuNetwork, CiszuBot y CiszukoAntony estrenan tablas de mensajes, APIs `/api/support/tickets` y `SupportInbox` compartido (lista, hilo, avatares, perfil, staff verde, no leídos, maximizar, descargar, asignar, historial y notas internas); migración `20261213000001_support_chat_public.sql` aplicada — 13 dic 2026 |
 | Email transaccional | ✅ Resend → Gmail SMTP → Gmail API; fallback entrante a Smailor (`ciszunetwork@smailor.com`) probado cuando los dos primeros fallan; saliente Smailor preparado pero desactivado hasta verificar un dominio propio — 13 dic 2026 |
@@ -37,7 +38,7 @@ Identificador: STATUS_SYSTEM_V2.4.9_2026_12_13_ciszunetwork
 | Settings MuzicMania | ✅ Traducciones ES/EN completas, campana de notificaciones en el header, IP + ubicación aproximada, teléfono guardable; `/settings/security` rastreada — 9 dic 2026 |
 | OpenCode V2 (agente) | ✅ `opencode 2.4.1` (API v2); servidor headless en `7777` (loopback; `0.0.0.0` durante `pair`); LSP retirado del agente; plugin de voz V2 cargado (14 comandos); Windows y Fedora (`ciszu-ai`) |
 | Consola dev local | ✅ Windows: `test/website/debug/dev_console.ps1` (TUI + CLI, 3000-3003); Fedora: CLI `dev` (`shared/scripts/linux/dev.sh`) + consolas por `pwsh` — 25 nov 2026 |
-| 4 websites en producción (Vercel) | ⏸️ Pausadas por fair use hasta el 7 dic 2026 (`VERCEL_PAUSED=true`); verificado el 13 nov 2026: las 4 URLs responden HTTP 402 `DEPLOYMENT_DISABLED`. Top.gg denegó la verificación de CiszuBot por el dashboard caído |
+| 4 websites en producción (Vercel) | ✅ Activas y desplegando desde `main` (13 dic 2026): deploys de CiszuNetwork, CiszukoAntony, CiszuBot y MuzicMania en verde. Top.gg denegó la verificación de CiszuBot por el dashboard caído |
 | CDN Supabase Storage `ciszu-cdn` | ✅ 7.577 objetos (verificado 25 nov 2026; bucket legacy `ciszu-assets` eliminado 10 ago 2026) |
 | Sistema de formatos (avif/webp/opus) | ✅ Implementado (8 ago 2026) + `SmartImage` en las webs |
 | PWA (manifest + sw + botón instalar) | ✅ Las 4 webs |

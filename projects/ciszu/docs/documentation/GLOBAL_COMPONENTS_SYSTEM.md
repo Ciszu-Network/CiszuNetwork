@@ -1,8 +1,8 @@
 # GLOBAL_COMPONENTS_SYSTEM — Sistemas y Componentes Globales de las Webs (Ciszu Network)
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: GLOBAL_COMPONENTS_SYSTEM_V1.0.0_2026_08_24_ciszunetwork
+Versión: 1.1.0
+Actualización: 2026-12-13
+Identificador: GLOBAL_COMPONENTS_SYSTEM_V1.1.0_2026_12_13_ciszunetwork
 
 > **Definición**: documenta los **sistemas y componentes globales** que todas las webs de Ciszu
 > Network comparten (o deberían compartir): disclaimers, notificaciones/toasts, botones
@@ -378,6 +378,28 @@ UI**:
 | **Modal**                                                             | `Modal.tsx`                                 | Dialog accesible Radix (focus trap + teclado).                                                                                                  |
 | **Button / RichText / VinylDisc / ScrollSpy / FlagIcon / SocialIcon** | `src/*.tsx`                                 | Atoms portados desde los proyectos.                                                                                                             |
 | **CopyWithButton**                                                    | `CopyWithButton.tsx`                        | Botón copiar (sistema anti-copy).                                                                                                               |
+| **PresenceBadge / PresenceControl**                                   | `PresenceBadge.tsx` / `PresenceControl.tsx` | Estado de cuenta (activo, no molestar, desconectado), dispositivo y cliente (web/launcher) junto al avatar; selector en ajustes de cuenta.       |
+
+### 13.1 Estados de presencia (cuenta, servicio y dispositivo)
+
+El estado se guarda por `(user_id, website, client)` en `public.user_presence` (`client` =
+`web` o `launcher`), de modo que la misma cuenta puede estar activa en la web y en el launcher
+a la vez. La API es `/api/presence` (lectura pública por usuario o lote) y
+`/api/account/presence` (lectura y `PUT` autenticados); la lógica compartida vive en
+`@ciszunetwork/utils/presence` y `presence-server`.
+
+- **Activo** (verde): comportamiento normal.
+- **No molestar** (rojo): silencia las notificaciones de ese servicio (`isUserDnd`).
+- **Desconectado** (gris): bloquea invitaciones y solicitudes de amistad (`isUserOffline`).
+- **Cuenta privada** (`account_privacy.visibility = 'private'`): fuerza `offline` en la
+  lectura pública, aunque la fila guardada diga otra cosa.
+
+UI: `PresenceBadge` se coloca abajo-izquierda del avatar en navbars, perfiles, stats y la card
+del juego; muestra globo (web) o `M` (launcher) y un icono pequeño de dispositivo
+(PC/teléfono/tablet/otro). `PresenceControl` se monta en `AccountSettingsPanel` (sección
+"Apariencia y estado") y guarda estado y dispositivo. El launcher abre la web con
+`?launcher=1`; esa marca se conserva en `sessionStorage` (`isLauncherEntry`) para desactivar
+anuncios en las rutas internas.
 
 ---
 
@@ -454,7 +476,7 @@ publishHeaderMode('island' | 'full');
 
 ---
 
-_Última revisión: 10 nov 2026. Mantener este documento vivo._
+_Última revisión: 13 dic 2026. Mantener este documento vivo._
 _Relacionados: UI_COMPONENTS_SYSTEM · STYLES_SYSTEM · AUTH_SYSTEM · PACKAGES_SYSTEM · GLOBAL_ADVISOR_SYSTEM · TODO.md_
 
 

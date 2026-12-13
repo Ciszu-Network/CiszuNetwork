@@ -1,8 +1,8 @@
 ﻿# PROJECTS_SYSTEM — Sistema de Proyectos del Ecosistema (Ciszu Network)
 
-Versión: 2.2.8
+Versión: 2.2.9
 Actualización: 2026-12-13
-Identificador: PROJECTS_SYSTEM_V2.2.8_2026_12_13_ciszunetwork
+Identificador: PROJECTS_SYSTEM_V2.2.9_2026_12_13_ciszunetwork
 
 > **Definición**: documento maestro de los proyectos de Ciszu Network. Fusiona la vista
 > general (Projects), el estado detallado (Project State) y el historial cronológico
@@ -144,7 +144,7 @@ Multi-formato (TXT/MD/DOCX/PDF) en los 5 proyectos + `documentation/` con los si
 2. **Bot lists**: Top.gg denegó la verificación de CiszuBot el 13 nov 2026 por el dashboard caído;
    reintentar cuando Vercel vuelva a servir `ciszubot.vercel.app`. Quedan pendientes el callback OAuth
    y los tokens `TOP_GG_TOKEN`/`DISCORDBOTLIST_TOKEN`.
-3. **Vercel**: pausa por fair use hasta el 7 dic 2026; no desplegar hasta el reset.
+3. **Vercel**: activo; las 4 webs despliegan desde `main` (verificado 13 dic 2026).
 4. **MuzicMania**: validar OAuth, economía y notificaciones online cuando Vercel vuelva; payout/refund sigue siendo manual.
 5. **Mobile**: Android/iOS nativo pendiente de Android Studio/Xcode y firma.
 
@@ -860,6 +860,16 @@ _Última revisión: 8 dic 2026._
 - **Exclusión**: `services/mega/recovery/` ignorada en Git y en el backup de MEGA (carpeta completa).
 - **Operación**: tarea `Ciszu Mega Recovery` eliminada (era la ventana que aparecía cada 10 min); tareas restantes ocultas.
 - **Respaldo**: commit, push a `main` y copia aditiva a MEGA completada (4.069 GiB / 8.450 archivos; 14,97 GiB usados, 10,04 GiB libres). El aviso de sintaxis del script fue por edición en caliente y no afectó la copia.
+
+## Historial — Sesión 13 dic 2026
+
+- **Estados de presencia**: `public.user_presence` guarda estado y dispositivo por `(user_id, website, client)` (`web`/`launcher`); APIs `/api/presence` (lectura individual/lote) y `/api/account/presence` (GET/PUT autenticados) en las 4 webs, con lógica en `@ciszunetwork/utils/presence` y `presence-server`. Migración `20261213000002_user_presence.sql` aplicada con RLS propia.
+- **UI**: `PresenceBadge` (activo verde, no molestar rojo, desconectado gris; globo web o `M` launcher; icono de dispositivo) en navbars, perfiles, stats y card del juego; `PresenceControl` en ajustes de cuenta (sección Apariencia y estado). La cuenta privada fuerza `offline`.
+- **Efectos**: no molestar silencia notificaciones de soporte y mensajes directos (`isUserDnd`); desconectado bloquea solicitudes de amistad (`isUserOffline`).
+- **Launcher 2.6.31**: release `launcher-v2.6.31-beta` (SHA256 `9CAB3F3C…FDA8`) publicada e instalada. El juego abre con `?launcher=1` y la web desactiva los anuncios; el enlace de descargas del launcher abre `/download` con la marca de entrada.
+- **Descargas**: sección de beneficios del launcher (sin anuncios, juego dentro del launcher, sesión automática, offline, actualizaciones firmadas, rendimiento) y aviso cuando se entra desde la app.
+- **MuzicMania**: filtros multiselección por estado en los resultados de búsqueda de stats y corrección del z-index del toolbar de filtros para que los desplegables queden sobre las cards.
+- **Validación**: typecheck y build de las 4 webs en verde; APIs de presencia probadas contra Supabase real (PUT, lectura individual, lote y cuenta); CI y deploy de MuzicMania en verde; launcher `cargo check` y sintaxis JS correctos.
 
 ## Historial — Sesión 12 dic 2026
 

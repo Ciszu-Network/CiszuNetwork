@@ -143,7 +143,7 @@ export default function ProfilePage() {
 
   return (
     <MainLayout>
-      <PublicProfileView profile={profile} siteName="CiszuBot" isPrivate={isPrivate} />
+      <PublicProfileView profile={profile} siteName="CiszuBot" isPrivate={isPrivate} presenceSite="ciszubot" />
     </MainLayout>
   );
 }
