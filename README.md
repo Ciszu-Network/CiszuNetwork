@@ -5,7 +5,7 @@
 [![GitHub Watchers](https://img.shields.io/github/watchers/Ciszu-Network/CiszuNetwork?style=for-the-badge&logo=github&color=EC4899)](https://github.com/Ciszu-Network/CiszuNetwork/watchers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-7C3AED?style=for-the-badge&logo=opensourceinitiative&logoColor=white)](LICENSE)
 [![Node](https://img.shields.io/badge/Node-24+-339933?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org)
-[![pnpm](https://img.shields.io/badge/pnpm-10+-F69220?style=for-the-badge&logo=pnpm&logoColor=white)](https://pnpm.io)
+[![pnpm](https://img.shields.io/badge/pnpm-12+-F69220?style=for-the-badge&logo=pnpm&logoColor=white)](https://pnpm.io)
 [![Next.js](https://img.shields.io/badge/Next.js-15-000000?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://typescriptlang.org)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
@@ -25,7 +25,7 @@
 | **CiszuGamens**    | Comunidad gaming — servidor Discord                      | Discord                                  | 🟢 Activa     |
 | **CiszuPy**        | Paquete Python + CLI híbrida                             | Python 3.10+, Typer, Rich, Poetry        | 🟢 Publicado  |
 
-> **Todos los productos están desplegados en Vercel** y son accesibles públicamente.
+> **Las 4 webs están desplegadas en Vercel**, el bot corre 24/7 en Bot-Hosting y **CiszuPy** se publica en PyPI. Los instalables y sus versiones están en [Descargas e instalables](#-descargas-e-instalables).
 
 ---
 
@@ -68,7 +68,7 @@ ciszunetwork-monorepo/
 | Capa                      | Tecnología                         | Versión                   |
 | ------------------------- | ---------------------------------- | ------------------------- |
 | **Runtime**               | Node.js                            | 24+                       |
-| **Package Manager**       | pnpm                               | 10+                       |
+| **Package Manager**       | pnpm                               | 12+                       |
 | **Framework Web**         | Next.js                            | 15 (App Router)           |
 | **Styling**               | Tailwind CSS                       | 4                         |
 | **Language**              | TypeScript                         | 6                         |
@@ -123,6 +123,100 @@ ciszunetwork-monorepo/
 
 ---
 
+## 📥 Descargas e instalables
+
+> **Launcher MuzicMania 2.6.31 beta** (juego 2.1.1), publicado el 13 dic 2026.
+> Descarga siempre desde **GitHub Releases** o desde la página oficial de descargas; no se
+> distribuyen binarios por otros canales. La página
+> [muzicmania.vercel.app/download](https://muzicmania.vercel.app/download) lista todas las
+> versiones y permite filtrar por versión, sistema operativo, formato y arquitectura.
+
+### Versiones y sistemas operativos
+
+| Producto | Componente | Versión | SO / plataforma | Formato | Descarga |
+| --- | --- | --- | --- | --- | --- |
+| **MuzicMania** | Launcher beta | **2.6.31** | Windows 10 x64 | NSIS `.exe` · 12,1 MB | [Descargar](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.31-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.31_beta_windows10_x64.exe) |
+| **MuzicMania** | Launcher beta | **2.6.31** | Windows 11 x64 | NSIS `.exe` · 12,1 MB | [Descargar](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.31-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.31_beta_windows11_x64.exe) |
+| **MuzicMania** | Juego web | **2.1.1** | Navegador moderno (Windows, macOS, Linux, Android, iOS) | Web | [Jugar](https://muzicmania.vercel.app/play) |
+| **CiszuPy** | CLI + librería | **0.1.1** | Windows, macOS y Linux (Python >=3.10) | wheel / sdist | [PyPI](https://pypi.org/project/ciszupy/) |
+| **CiszuBot** | Bot alojado | **3.4.0** | Discord (Windows, macOS, Linux, Android, iOS) | Servicio 24/7 | [Web](https://ciszubot.vercel.app) |
+| **CiszuBot** | Autohospedaje | **3.4.0** | Linux, Windows o macOS (Node 24 + Docker) | Código fuente + Dockerfile | [Repositorio](https://github.com/Ciszu-Network/CiszuNetwork/tree/main/projects/ciszubot/discord-bot) |
+
+### Matriz de soporte por sistema operativo
+
+| Sistema | Launcher | Juego web | CiszuPy | CiszuBot | Webs |
+| --- | --- | --- | --- | --- | --- |
+| Windows 10/11 x64 | ✅ 2.6.31 beta | ✅ | ✅ 0.1.1 | ✅ Discord | ✅ |
+| macOS (Intel / Apple Silicon) | — (usar web) | ✅ | ✅ 0.1.1 | ✅ Discord | ✅ |
+| Linux x64 | — (usar web) | ✅ | ✅ 0.1.1 | ✅ Discord | ✅ |
+| Android / iOS | — (usar web) | ✅ | — | ✅ Discord | ✅ |
+
+> El launcher nativo se compila para **Windows 10/11 x64** (NSIS, instalación para todos los
+> usuarios). Linux y macOS pueden jugar desde la web; el launcher para esos sistemas aún no se
+> publica. El manifiesto de actualización va firmado y el launcher valida la firma antes de
+> actualizar.
+
+### Instalables por proyecto
+
+#### MuzicMania — launcher de escritorio
+
+- **Versión:** 2.6.31 beta · **juego:** 2.1.1 · **canal:** beta.
+- **SO:** Windows 10/11 x64. Usa WebView2 (incluido en Windows 11; en Windows 10 se instala el
+  runtime si falta).
+- **Formato:** instalador NSIS `.exe`, instalación para todos los usuarios y selector de idioma.
+- **Tamaño / SHA256:** 12.116.162 bytes · `9CAB3F3CBB45F3EE3DBEF2ADECB12507CEBDACDBB55497BE5C4F93D20F88FDA8`.
+- **Descarga:** [Windows 10](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.31-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.31_beta_windows10_x64.exe) ·
+  [Windows 11](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.31-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.31_beta_windows11_x64.exe) ·
+  [Release](https://github.com/Ciszu-Network/CiszuNetwork/releases/tag/launcher-v2.6.31-beta) ·
+  [Changelog](https://muzicmania.vercel.app/changelog/launcher-v2.6.31-beta).
+- **Web (sin instalación):** [muzicmania.vercel.app/play](https://muzicmania.vercel.app/play).
+- **Móvil:** pendiente; por ahora se usa la web.
+
+#### CiszuBot — bot de Discord
+
+- **Versión:** 3.4.0.
+- **Uso:** bot alojado 24/7; no requiere instalación. Entra desde
+  [ciszubot.vercel.app](https://ciszubot.vercel.app) o desde el servidor de Discord.
+- **Autohospedaje:** el código está en `projects/ciszubot/discord-bot` e incluye Dockerfile;
+  requiere Node 24, PostgreSQL/Supabase y credenciales propias. No se publica una imagen
+  pública.
+
+#### CiszuPy — CLI y librería Python
+
+- **Versión:** 0.1.1 · **Python:** >=3.10 · **SO:** independiente (Windows, macOS y Linux).
+- **Instalación:**
+
+  ```bash
+  pip install ciszupy
+  # o
+  pipx install ciszupy
+  ```
+
+- **PyPI:** [pypi.org/project/ciszupy](https://pypi.org/project/ciszupy/) ·
+  **Código:** `projects/ciszupy`.
+
+#### Webs y comunidad
+
+- **Ciszu Network, Ciszuko Antony, MuzicMania y la web de CiszuBot:** no se instalan; se usan
+  en el navegador.
+- **CiszuGamens:** comunidad en Discord; no hay instalable.
+
+#### Paquetes compartidos (solo monorepo)
+
+`@ciszu/ui`, `@ciszunetwork/cdn`, `@ciszunetwork/utils`, `@ciszunetwork/db`,
+`@ciszunetwork/email` y `@ciszunetwork/payments` son paquetes privados del workspace. No se
+publican en npm; se instalan con `pnpm install` al trabajar dentro del monorepo.
+
+### Verificación de integridad
+
+- **SHA256 del launcher 2.6.31:** `9CAB3F3CBB45F3EE3DBEF2ADECB12507CEBDACDBB55497BE5C4F93D20F88FDA8`.
+- **Manifiesto firmado:** [releases-manifest.json](https://muzicmania.vercel.app/releases-manifest.json)
+  y su firma `.sig`; el launcher valida la firma antes de actualizar.
+- **Release oficial:** [launcher-v2.6.31-beta](https://github.com/Ciszu-Network/CiszuNetwork/releases/tag/launcher-v2.6.31-beta).
+- No descargues instaladores de sitios no oficiales.
+
+---
+
 ## 📦 Paquetes Compartidos
 
 | Paquete             | Descripción                               | Exportaciones clave                                                 |
@@ -132,9 +226,12 @@ ciszunetwork-monorepo/
 
 ## 🐍 Paquete Python
 
-| Paquete   | Descripción                                     | Tecnologías          | Estado        |
-| --------- | ----------------------------------------------- | -------------------- | ------------- |
-| `ciszupy` | CLI + librería Python híbrida                   | Python 3.10+, Typer, Rich, Keyboard | 🟢 Publicado  |
+| Paquete | Versión | Descripción | Requisitos | Instalación |
+| --- | --- | --- | --- | --- |
+| `ciszupy` | **0.1.1** | CLI + librería Python híbrida (Typer, Rich, Keyboard) | Python >=3.10 · Windows, macOS y Linux | `pip install ciszupy` · `pipx install ciszupy` |
+
+Detalle y comandos en [`projects/ciszupy/README.md`](projects/ciszupy/README.md) y en la
+[ficha de PyPI](https://pypi.org/project/ciszupy/).
 
 ---
 
@@ -160,43 +257,6 @@ Este repositorio es **público por transparencia y credibilidad**. El código es
 - ✅ Verificación de prácticas de desarrollo
 
 **No incluye**: credenciales, tokens, `.env` files, claves privadas. Todas las variables sensibles están en `.gitignore` y se gestionan via GitHub Secrets / Vercel Environment Variables.
-
-# CiszuPy
-
-`ciszupy` es una herramienta híbrida de Python (CLI y librería) diseñada para ofrecer una experiencia interactiva y moderna en la terminal. Incluye comandos personalizados que invierten el clásico `HelloWorld` y rinden homenaje a seres queridos.
-
-## Características
-
-- CLI construida con **Typer**
-- Salida enriquecida con **Rich**
-- Hotkeys globales con **Keyboard**
-- Comandos: `profesor`, `papa`, `mama`, `helloworldmemetest`
-- Auto-instalación de dependencias
-
-## Instalación
-
-```bash
-pip install ciszupy
-pipx install ciszupy
-```
-
-## Requisitos
-
-- **Python**: `>=3.10`
-- **Dependencias principales**:
-  - `typer` — Gestión de argumentos y comandos de terminal
-  - `rich` — Interfaces visuales enriquecidas y colores en consola
-  - `keyboard` — Control y escucha de eventos de teclado
-
-## Uso
-
-```bash
-ciszupy --help
-ciszupy profesor
-ciszupy papa
-ciszupy mama
-ciszupy helloworldmemetest
-```
 
 ## 📄 Licencia
 
