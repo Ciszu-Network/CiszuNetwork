@@ -239,13 +239,59 @@ async function sendViaGmail(to: string[], subject: string, html: string, replyTo
   }
 }
 
+function stripHtml(html: string): string {
+  let out = '';
+  let inTag = false;
+  let inStyle = false;
+  let index = 0;
+  while (index < html.length) {
+    if (!inTag && html.startsWith('<style', index)) {
+      inStyle = true;
+      index += 6;
+      continue;
+    }
+    if (inStyle && html.startsWith('</style>', index)) {
+      inStyle = false;
+      index += 8;
+      continue;
+    }
+    if (inStyle) {
+      index += 1;
+      continue;
+    }
+    const char = html[index];
+    if (char === '<') {
+      inTag = true;
+    } else if (char === '>') {
+      inTag = false;
+      out += ' ';
+    } else if (!inTag) {
+      out += char;
+    }
+    index += 1;
+  }
+  let collapsed = '';
+  let lastSpace = false;
+  for (const char of out) {
+    const space = char === ' ' || char === '\n' || char === '\r' || char === '\t';
+    if (space) {
+      if (!lastSpace) collapsed += ' ';
+      lastSpace = true;
+    } else {
+      collapsed += char;
+      lastSpace = false;
+    }
+  }
+  return collapsed.trim();
+}
+
 async function send(to: string[], subject: string, html: string, replyTo?: string): Promise<boolean> {
   if (await sendViaResend(to, subject, html, replyTo)) return true;
   if (await sendViaGmail(to, subject, html, replyTo)) return true;
   // Ultimo recurso: Smailor solo si hay un remitente en dominio propio
   // verificado. Sin dominio, el intento se omite sin coste ni espera.
   if (to.length > 0) {
-    const text = html.replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    const text = stripHtml(html);
     const smailor = await sendSmailorOutbound({ to: to[0], subject, html, text });
     if (smailor.ok) return true;
   }
