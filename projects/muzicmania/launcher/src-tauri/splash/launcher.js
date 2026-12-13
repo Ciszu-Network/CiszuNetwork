@@ -1198,6 +1198,7 @@ function renderHub() {
     setText('hub-play-online-label', online ? tr('playOnline') : tr('onlineUnavailable'));
   }
   $('hub-restart-online')?.classList.toggle('hidden', online);
+  $('hub-refresh')?.classList.toggle('hidden', online);
   setText('hub-disclaimer', online ? tr('disclaimerOnline') : tr('disclaimerOffline'));
   setText('hub-session-note', isGuest
     ? tr('sessionNoteGuest')
@@ -2554,7 +2555,6 @@ function bind() {
         toast(state.settings?.language === 'en'
           ? 'Connection restored. Session is active.'
           : 'Conexión restaurada. La sesión está activa.');
-        setTimeout(() => invoke('launcher_ready', { vipEnabled: vipEnabledPref() }).catch((error) => toast(String(error), 'error')), 350);
       } else {
         state.session = null;
         showLogin();

@@ -1,7 +1,7 @@
 ﻿#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -801,16 +801,62 @@ fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) {
         play_url.push('?');
         play_url.push_str(&params.join("&"));
     }
-    let main = WebviewWindowBuilder::new(
-        &app,
-        "main",
-        WebviewUrl::External(play_url.parse().unwrap()),
-    )
-    .maximized(true)
-    .title("MuzicMania")
-    .decorations(true)
-    .build()
-    .expect("Failed to create main window");
+    let main = {
+        let loaded = Arc::new(AtomicBool::new(false));
+        let loaded_for_page = loaded.clone();
+        let target_json = serde_json::to_string(&play_url).unwrap_or_else(|_| "\"https://muzicmania.vercel.app/play\"".to_string());
+        let init_script = format!("window.__MUZIC_TARGET__ = {target_json};");
+        let builder = WebviewWindowBuilder::new(
+            &app,
+            "main",
+            WebviewUrl::App("game-loader.html".into()),
+        )
+        .initialization_script(&init_script)
+        .on_page_load(move |_window, payload| {
+            if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished)
+                && payload.url().scheme() == "https"
+            {
+                loaded_for_page.store(true, Ordering::SeqCst);
+            }
+        })
+        .maximized(true)
+        .title("MuzicMania")
+        .decorations(true);
+
+        match builder.build() {
+            Ok(window) => {
+                let loaded_for_timeout = loaded.clone();
+                let app_timeout = app.clone();
+                let fallback_url = play_url.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_secs(30));
+                    if loaded_for_timeout.load(Ordering::SeqCst) {
+                        return;
+                    }
+                    if app_timeout.get_webview_window("main").is_none() {
+                        return;
+                    }
+                    append_launcher_log("warn", "main_window_timeout", "rust");
+                    // Fallback permanente: si el WebView2 no pintó la web en 30 s,
+                    // se abre en el navegador del sistema en vez de dejar un blanco.
+                    let _ = open_default_browser(&fallback_url);
+                    if let Some(win) = app_timeout.get_webview_window("main") {
+                        let _ = win.close();
+                    }
+                });
+                window
+            }
+            Err(error) => {
+                append_launcher_log(
+                    "error",
+                    &format!("main_window_build_failed: {error}"),
+                    "rust",
+                );
+                let _ = open_default_browser(&play_url);
+                return;
+            }
+        }
+    };
 
     let _ = main.unminimize();
     let _ = main.show();
@@ -1447,6 +1493,59 @@ fn launcher_show_small(app: tauri::AppHandle) {
 
 const LAUNCHER_AUTH_URL: &str = "https://muzicmania.vercel.app/login?launcher=1";
 
+fn oauth_callback_html(valid: bool) -> String {
+    let (title, message, accent) = if valid {
+        (
+            "Sesión recibida",
+            "El launcher ya inició sesión. Esta pestaña se cerrará automáticamente.",
+            "#34d399",
+        )
+    } else {
+        (
+            "No se pudo completar la sesión",
+            "Vuelve al launcher e inténtalo de nuevo. Esta pestaña se cerrará automáticamente.",
+            "#fb7185",
+        )
+    };
+    format!(
+        r#"<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MuzicMania</title>
+<style>
+:root{{color-scheme:dark}}*{{box-sizing:border-box}}body{{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 20% 10%,rgba(34,211,238,.16),transparent 42%),radial-gradient(circle at 85% 90%,rgba(176,38,255,.14),transparent 42%),#05050a;color:#eef1f8;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}}
+.card{{width:100%;max-width:440px;border:1px solid {accent}55;border-radius:24px;background:rgba(8,10,18,.94);padding:34px 28px;text-align:center;box-shadow:0 30px 90px -30px {accent}88}}
+.iso{{width:58px;height:58px;margin:0 auto 16px;display:grid;place-items:center;border-radius:18px;font-weight:900;font-size:24px;color:#05050a;background:linear-gradient(135deg,#22d3ee,#b026ff)}}
+h1{{margin:8px 0;font-size:20px;letter-spacing:.04em}}p{{margin:8px 0;color:#9aa4b8;font-size:13px;line-height:1.65}}
+.count{{display:inline-flex;align-items:center;justify-content:center;min-width:52px;height:52px;margin:14px auto 4px;border-radius:50%;border:1px solid {accent}66;color:{accent};font-size:22px;font-weight:900}}
+.tag{{display:inline-block;margin-top:10px;padding:5px 10px;border:1px solid #22d3ee55;border-radius:999px;color:#67e8f9;font-size:9px;font-weight:900;letter-spacing:.16em;text-transform:uppercase}}
+button{{appearance:none;border:0;cursor:pointer;margin-top:14px;border-radius:12px;padding:11px 16px;font-size:10px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#05050a;background:linear-gradient(135deg,#22d3ee,#b026ff)}}
+</style></head><body><main class="card">
+<div class="iso">M</div>
+<h1>{title}</h1>
+<p>{message}</p>
+<div class="count" id="count">6</div>
+<p>Cerrando pestaña en <strong id="seconds">6</strong> s</p>
+<button type="button" id="close">Cerrar ahora</button>
+<div class="tag">CISZU ID · LAUNCHER</div>
+</main>
+<script>
+(function(){{
+  var n=6, count=document.getElementById('count'), seconds=document.getElementById('seconds');
+  function closeTab(){{
+    try{{ window.open('', '_self'); }}catch(e){{}}
+    try{{ window.close(); }}catch(e){{}}
+    setTimeout(function(){{ try{{ window.location.replace('about:blank'); }}catch(e){{}} }}, 700);
+  }}
+  document.getElementById('close').addEventListener('click', closeTab);
+  function tick(){{
+    count.textContent=String(n); seconds.textContent=String(n);
+    if(n<=0){{ closeTab(); return; }}
+    n--; setTimeout(tick,1000);
+  }}
+  tick();
+}})();
+</script></body></html>"#
+    )
+}
+
 fn apply_launcher_session(app: &tauri::AppHandle, session: LauncherSession) {
     if session.remember {
         save_launcher_session(Some(&session));
@@ -1757,17 +1856,8 @@ fn launcher_open_login(app: tauri::AppHandle, provider: Option<String>, remember
                             "rust",
                         );
                     }
-                    let (status, body) = if valid {
-                        (
-                            "200 OK",
-                            "<!doctype html><html><head><meta charset=\"utf-8\"><title>MuzicMania</title></head><body style=\"font-family:system-ui;background:#05050a;color:#fff;display:grid;place-items:center;height:100vh;margin:0\"><div style=\"max-width:420px;text-align:center;border:1px solid rgba(16,185,129,.35);background:#04120c;border-radius:20px;padding:32px\"><h1 style=\"margin:0;font-size:20px\">Sesión recibida</h1><p style=\"color:#9ca3af;font-size:13px;line-height:1.6\">El launcher ya inició sesión. Puedes cerrar esta pestaña; se cerrará sola en unos segundos.</p><p style=\"color:#34d399;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase\">CISZU ID · LAUNCHER</p></div><script>setTimeout(function(){try{window.close()}catch(e){}},4000)</script></body></html>",
-                        )
-                    } else {
-                        (
-                            "400 Bad Request",
-                            "<!doctype html><html><body style=\"font-family:system-ui;background:#05050a;color:#fff;padding:32px\"><h1>No se pudo completar la sesión.</h1><p>Vuelve al launcher e inténtalo de nuevo.</p></body></html>",
-                        )
-                    };
+                    let status = if valid { "200 OK" } else { "400 Bad Request" };
+                    let body = oauth_callback_html(valid);
                     let response = format!(
                         "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
                         body.len(),

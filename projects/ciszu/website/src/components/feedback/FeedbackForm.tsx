@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowRight, Bug } from 'lucide-react';
+import { COUNTRIES, detectDeviceLabel } from '@ciszu/ui';
 import { openSentryFeedback } from '@/lib/sentry';
 import { CISZU_NETWORK } from '@/config/site';
 import { CiszButton } from '@/components/shared/CiszButton';
@@ -18,9 +19,13 @@ export function FeedbackForm({ email }: FeedbackFormProps) {
   const t = useDict();
   const [name, setName] = useState('');
   const [from, setFrom] = useState('');
+  const [device, setDevice] = useState('');
+  const [country, setCountry] = useState('ve');
   const [message, setMessage] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+
+  useEffect(() => { setDevice(detectDeviceLabel()); }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,6 +50,8 @@ export function FeedbackForm({ email }: FeedbackFormProps) {
       [
         `${t.feedbackForm.name}: ${cleanName || t.feedbackForm.anonymous}`,
         cleanFrom ? `${t.feedbackForm.email}: ${cleanFrom}` : '',
+        `${t.feedbackForm.device}: ${device.trim() || 'No especificado'}`,
+        `${t.feedbackForm.country}: ${COUNTRIES.find((item) => item.code === country)?.name || country}`,
         '',
         t.feedbackForm.message,
         cleanMessage,
@@ -100,6 +107,34 @@ export function FeedbackForm({ email }: FeedbackFormProps) {
                 className={inputCls}
                 maxLength={120}
               />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs text-gray-500 font-bold uppercase tracking-widest mb-2">{t.feedbackForm.device}</label>
+              <input
+                type="text"
+                value={device}
+                onChange={(e) => setDevice(e.target.value)}
+                placeholder="Windows 11 · Chrome"
+                className={inputCls}
+                maxLength={120}
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 font-bold uppercase tracking-widest mb-2">{t.feedbackForm.country}</label>
+              <select
+                value={country}
+                onChange={(e) => setCountry(e.target.value)}
+                className={inputCls}
+              >
+                {COUNTRIES.map((item) => (
+                  <option key={item.code} value={item.code} className="bg-black">
+                    {item.flag} {item.name}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 

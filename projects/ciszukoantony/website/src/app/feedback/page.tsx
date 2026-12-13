@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useDict } from '@/components/providers/I18nProvider';
 import { attachFeedback } from '@/lib/feedback';
-import { FabRestore, InfoHero, type InfoTheme } from '@ciszu/ui';
+import { FabRestore, InfoHero, type InfoTheme, COUNTRIES, detectDeviceLabel } from '@ciszu/ui';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import PageAmbience from '@/components/layout/PageAmbience';
 import PageReveal from '@/components/layout/PageReveal';
@@ -27,13 +27,17 @@ export default function FeedbackPage() {
   const dict = useDict();
 
   const reportBtnRef = useRef<HTMLButtonElement>(null);
-  const [form, setForm] = useState({ name: '', email: '', message: '' });
+  const [form, setForm] = useState({ name: '', email: '', device: '', country: 've', message: '' });
   const [errors, setErrors] = useState<{ email?: string; message?: string }>({});
   const [sent, setSent] = useState(false);
   const [reportUnavailable, setReportUnavailable] = useState(false);
 
   useEffect(() => {
     return attachFeedback(reportBtnRef.current, () => setReportUnavailable(true));
+  }, []);
+
+  useEffect(() => {
+    setForm((current) => (current.device ? current : { ...current, device: detectDeviceLabel() }));
   }, []);
 
   const validate = (): boolean => {
@@ -60,6 +64,8 @@ export default function FeedbackPage() {
       '—',
       `Nombre: ${name || 'No especificado'}`,
       `Email: ${email || 'No especificado'}`,
+      `Dispositivo: ${form.device.trim() || 'No especificado'}`,
+      `País: ${COUNTRIES.find((item) => item.code === form.country)?.name || form.country}`,
       `Página: ${typeof window !== 'undefined' ? window.location.href : ''}`,
     ].join('\n');
     window.location.href = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
@@ -103,7 +109,7 @@ export default function FeedbackPage() {
               <button
                 onClick={() => {
                   setSent(false);
-                  setForm({ name: '', email: '', message: '' });
+                  setForm({ name: '', email: '', device: detectDeviceLabel(), country: 've', message: '' });
                   setErrors({});
                 }}
                 className="px-6 py-2.5 rounded-xl bg-neon-blue/20 border border-neon-blue/40 text-neon-blue font-header font-bold text-sm hover:bg-neon-blue hover:text-white transition-all active:scale-95 cursor-pointer"
@@ -140,6 +146,35 @@ export default function FeedbackPage() {
                     className={inputCls}
                   />
                   {errors.email && <p className="mt-1.5 text-xs text-red-400 font-bold">{errors.email}</p>}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div>
+                  <label htmlFor="fb-device" className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Dispositivo</label>
+                  <input
+                    id="fb-device"
+                    type="text"
+                    value={form.device}
+                    onChange={(e) => setForm((f) => ({ ...f, device: e.target.value }))}
+                    placeholder="Windows 11 · Chrome"
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="fb-country" className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">País</label>
+                  <select
+                    id="fb-country"
+                    value={form.country}
+                    onChange={(e) => setForm((f) => ({ ...f, country: e.target.value }))}
+                    className={inputCls}
+                  >
+                    {COUNTRIES.map((item) => (
+                      <option key={item.code} value={item.code} className="bg-black">
+                        {item.flag} {item.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 

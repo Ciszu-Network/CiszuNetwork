@@ -245,6 +245,8 @@ const es = {
   feedbackForm: {
     name: 'Nombre',
     email: 'Email',
+    device: 'Dispositivo',
+    country: 'País',
     anonymous: 'Anónimo',
     optional: 'Opcional',
     optionalEmail: 'Opcional — para responderte',
@@ -1669,6 +1671,8 @@ const en = {
   feedbackForm: {
     name: 'Name',
     email: 'Email',
+    device: 'Device',
+    country: 'Country',
     anonymous: 'Anonymous',
     optional: 'Optional',
     optionalEmail: 'Optional — so we can reply',

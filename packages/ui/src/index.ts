@@ -304,6 +304,8 @@ export type { SupportPolicyProps } from './SupportPolicy';
 
 export { ContactForm } from './ContactForm';
 export type { ContactFormProps } from './ContactForm';
+export { COUNTRIES, countryByCode, countryLabel, detectDeviceLabel } from './countries';
+export type { CountryOption } from './countries';
 
 export { BillingPanel } from './BillingPanel';
 export type { BillingPanelProps } from './BillingPanel';

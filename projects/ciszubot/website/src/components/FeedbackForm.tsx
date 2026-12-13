@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import * as Sentry from '@sentry/nextjs';
-import { Icon } from '@ciszu/ui';
+import { COUNTRIES, Icon, detectDeviceLabel } from '@ciszu/ui';
 import { FEEDBACK_EMAIL } from '@/lib/i18n';
 
 interface FeedbackTexts {
@@ -11,6 +11,8 @@ interface FeedbackTexts {
   namePlaceholder: string;
   email: string;
   emailPlaceholder: string;
+  device?: string;
+  country?: string;
   message: string;
   messagePlaceholder: string;
   messageRequired: string;
@@ -26,9 +28,13 @@ interface FeedbackFormProps {
 export default function FeedbackForm({ t }: FeedbackFormProps) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [device, setDevice] = useState('');
+  const [country, setCountry] = useState('ve');
   const [message, setMessage] = useState('');
   const [errors, setErrors] = useState<{ message?: string; email?: string }>({});
   const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => { setDevice(detectDeviceLabel()); }, []);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -42,7 +48,7 @@ export default function FeedbackForm({ t }: FeedbackFormProps) {
 
     const subject = encodeURIComponent('Feedback CiszuBot: ' + (name.trim() || 'sin nombre'));
     const body = encodeURIComponent(
-      `Nombre: ${name.trim() || '(sin nombre)'}\nEmail: ${email.trim() || '(sin email)'}\n\n${message.trim()}`
+      `Nombre: ${name.trim() || '(sin nombre)'}\nEmail: ${email.trim() || '(sin email)'}\nDispositivo: ${device.trim() || 'No especificado'}\nPaís: ${COUNTRIES.find((item) => item.code === country)?.name || country}\n\n${message.trim()}`
     );
     window.location.href = `mailto:${FEEDBACK_EMAIL}?subject=${subject}&body=${body}`;
     setSubmitted(true);
@@ -110,6 +116,39 @@ export default function FeedbackForm({ t }: FeedbackFormProps) {
               }`}
             />
             {errors.email && <p className="mt-1 text-xs text-danger">{errors.email}</p>}
+          </div>
+        </div>
+
+        <div className="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="feedback-device" className={labelCls}>
+              {t.device || 'Dispositivo'}
+            </label>
+            <input
+              id="feedback-device"
+              type="text"
+              value={device}
+              onChange={(e) => setDevice(e.target.value)}
+              placeholder="Windows 11 · Chrome"
+              className={`${inputCls} border-border focus:border-neon-blue/60 focus:shadow-[0_0_12px_rgba(0,212,255,0.2)]`}
+            />
+          </div>
+          <div>
+            <label htmlFor="feedback-country" className={labelCls}>
+              {t.country || 'País'}
+            </label>
+            <select
+              id="feedback-country"
+              value={country}
+              onChange={(e) => setCountry(e.target.value)}
+              className={`${inputCls} border-border focus:border-neon-blue/60 focus:shadow-[0_0_12px_rgba(0,212,255,0.2)]`}
+            >
+              {COUNTRIES.map((item) => (
+                <option key={item.code} value={item.code} className="bg-card">
+                  {item.flag} {item.name}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 

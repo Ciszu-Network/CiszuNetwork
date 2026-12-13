@@ -1,8 +1,8 @@
 window.MUZIC_BUILD = {
-    "launcherVersion":  "2.6.17",
+    "launcherVersion":  "2.6.18",
     "gameVersion":  "2.1.1",
     "channel":  "beta",
     "buildDate":  "2026-12-12",
-    "changelogUrl":  "https://muzicmania.vercel.app/changelog/launcher-v2.6.17-beta",
-    "releaseTag":  "launcher-v2.6.17-beta"
+    "changelogUrl":  "https://muzicmania.vercel.app/changelog/launcher-v2.6.18-beta",
+    "releaseTag":  "launcher-v2.6.18-beta"
 };

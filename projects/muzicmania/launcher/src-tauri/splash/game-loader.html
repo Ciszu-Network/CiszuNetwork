@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MuzicMania</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center;
+    background: radial-gradient(circle at 20% 10%, rgba(15,158,255,.18), transparent 42%),
+                radial-gradient(circle at 85% 90%, rgba(176,38,255,.16), transparent 42%), #05050a;
+    color: #eef1f8; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding: 24px;
+  }
+  .card {
+    width: 100%; max-width: 460px; border: 1px solid rgba(34,211,238,.25);
+    border-radius: 26px; background: rgba(8,10,18,.92); padding: 32px 26px;
+    text-align: center; box-shadow: 0 30px 90px -30px rgba(34,211,238,.5);
+  }
+  .iso {
+    width: 58px; height: 58px; margin: 0 auto 18px; display: grid; place-items: center;
+    border-radius: 18px; font-weight: 900; font-size: 24px; color: #05050a;
+    background: linear-gradient(135deg, #22d3ee, #b026ff);
+    box-shadow: 0 0 42px -8px rgba(34,211,238,.7);
+  }
+  h1 { margin: 8px 0 6px; font-size: 20px; letter-spacing: .12em; text-transform: uppercase; }
+  p { margin: 6px 0; color: #9aa4b8; font-size: 12px; line-height: 1.6; }
+  .bar { height: 6px; margin: 22px auto 10px; width: 220px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
+  .bar > span { display: block; height: 100%; width: 35%; border-radius: inherit; background: linear-gradient(90deg, #22d3ee, #b026ff); animation: slide 1.25s ease-in-out infinite; }
+  @keyframes slide { 0% { transform: translateX(-110%); } 100% { transform: translateX(320%); } }
+  #status { min-height: 18px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: 10px; color: #67e8f9; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 18px; }
+  button {
+    appearance: none; border: 0; cursor: pointer; border-radius: 12px; padding: 11px 16px;
+    font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+    color: #05050a; background: linear-gradient(135deg, #22d3ee, #b026ff);
+  }
+  button.ghost { color: #eef1f8; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); }
+  .hidden { display: none !important; }
+  .error { border-color: rgba(251,113,133,.4); }
+  .error h1 { color: #fda4af; }
+  code { color: #c4b5fd; word-break: break-all; font-size: 10px; }
+</style>
+</head>
+<body>
+  <main class="card" id="card">
+    <div class="iso" aria-hidden="true">M</div>
+    <h1 id="title">Cargando MuzicMania</h1>
+    <p id="desc">Preparando el motor rítmico y comprobando la conexión con el servicio.</p>
+    <div class="bar" id="bar"><span></span></div>
+    <p id="status">Conectando...</p>
+    <div class="actions hidden" id="actions">
+      <button type="button" id="retry">Reintentar</button>
+      <button type="button" id="browser" class="ghost">Abrir en navegador</button>
+    </div>
+    <p class="hidden" id="detail"><code></code></p>
+  </main>
+  <script>
+    (function () {
+      var target = window.__MUZIC_TARGET__ || '';
+      var status = document.getElementById('status');
+      var title = document.getElementById('title');
+      var desc = document.getElementById('desc');
+      var actions = document.getElementById('actions');
+      var detail = document.getElementById('detail');
+      var card = document.getElementById('card');
+      var bar = document.getElementById('bar');
+
+      function invoke(command, args) {
+        var internals = window.__TAURI_INTERNALS__;
+        if (internals && internals.invoke) return internals.invoke(command, args || {});
+        return Promise.reject(new Error('ipc_unavailable'));
+      }
+      function log(level, message) {
+        invoke('launcher_log', { level: level, message: message, source: 'game-loader' }).catch(function () {});
+      }
+      function showError(message, error) {
+        card.classList.add('error');
+        title.textContent = 'No se pudo abrir el juego';
+        desc.textContent = message;
+        status.textContent = 'Error de conexión';
+        bar.classList.add('hidden');
+        actions.classList.remove('hidden');
+        detail.classList.remove('hidden');
+        detail.querySelector('code').textContent = String(error || target || 'sin destino');
+        log('error', 'game_loader_error: ' + String(error || message));
+      }
+      function openBrowser() {
+        if (!target) return;
+        invoke('open_url', { url: target }).catch(function () { window.location.href = target; });
+      }
+      document.getElementById('retry').addEventListener('click', function () { window.location.reload(); });
+      document.getElementById('browser').addEventListener('click', openBrowser);
+
+      if (!target || !/^https?:\/\//i.test(target)) {
+        showError('El launcher no recibió una dirección válida del juego.', 'missing_target');
+        return;
+      }
+      log('info', 'game_loader_start');
+      status.textContent = 'Cargando la web del juego...';
+      // La ventana muestra este loader desde el primer frame (nunca un blanco).
+      window.setTimeout(function () {
+        try {
+          window.location.replace(target);
+        } catch (error) {
+          showError('El WebView no pudo navegar a la web del juego. Prueba a abrirlo en tu navegador.', error);
+        }
+      }, 220);
+      // Si el WebView vuelve al loader tras un fallo de navegación, permite reintentar.
+      window.addEventListener('pageshow', function () {
+        if (document.visibilityState === 'visible') {
+          status.textContent = 'Si esta pantalla no avanza, abre el juego en tu navegador.';
+          actions.classList.remove('hidden');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

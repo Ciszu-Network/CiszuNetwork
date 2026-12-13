@@ -26,6 +26,24 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'launcher-v2.6.18-beta',
+    version: 'LAUNCHER V2.6.18 BETA',
+    code: 'L-2618-BETA',
+    title: 'Fin de las ventanas blancas y aviso de conexión',
+    description: 'El juego se abre con una pantalla de carga propia y, si WebView2 no pinta la web en 30 segundos, se abre en el navegador. Reconectar ya no lanza una ventana blanca y el callback OAuth muestra cuenta atrás y cierra la pestaña.',
+    date: '2026-12-12',
+    author: 'CiszukoAntony',
+    types: ['fix', 'ux', 'sec'],
+    likes: 0,
+    details: [
+      { text: 'Game loader local: la ventana del juego nunca arranca en blanco.', type: 'fix' },
+      { text: 'Fallback automático al navegador si WebView2 no carga la web en 30 s.', type: 'fix' },
+      { text: '“Reintentar conexión” y “Actualizar estado” solo actualizan la sesión; no abren el juego.', type: 'fix' },
+      { text: 'Los botones de comprobar conexión se ocultan cuando ya estás online.', type: 'ux' },
+      { text: 'Callback OAuth con cuenta atrás de 6 s y cierre real de la pestaña.', type: 'fix' },
+    ],
+  },
+  {
     id: 'launcher-v2.6.17-beta',
     version: 'LAUNCHER V2.6.17 BETA',
     code: 'L-2617-BETA',

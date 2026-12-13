@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import MainLayout from '@/components/templates/MainLayout';
 import QuickDocks from '@/components/molecules/QuickDocks';
@@ -8,6 +8,7 @@ import { Icon, PaymentTrustBadges } from '@ciszu/ui';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useAppStore } from '@/store';
 import { isPremiumAccount } from '@/lib/premiumStatus';
+import { supabase } from '@/config/supabase';
 
 type PlanId = 'free' | 'vip' | 'business';
 
@@ -99,6 +100,16 @@ const COPY = {
     off: 'OFF',
     original: 'Antes',
     checkoutSoon: 'Checkout al salir de beta',
+    activePlan: 'Plan activo',
+    currentPlan: 'Plan actual',
+    alreadyTitle: 'Ya tienes suscripción',
+    alreadyBody: 'Tu cuenta disfruta de los beneficios premium. No necesitas comprar de nuevo.',
+    upgradeTitle: '¿Quieres mejorar tu plan?',
+    upgradeBody: 'Puedes solicitar el cambio a Empresarial y el equipo revisará tu caso.',
+    upgradeCta: 'Solicitar mejora',
+    maxPlan: 'Tienes el plan máximo disponible. No hay nada más que comprar.',
+    includedPlan: 'Incluido en tu plan',
+    downgrade: 'Ya incluido',
     billing: 'Gestionar facturación',
     popular: 'Popular',
     free: 'Gratis',
@@ -137,6 +148,16 @@ const COPY = {
     off: 'OFF',
     original: 'Was',
     checkoutSoon: 'Checkout after beta',
+    activePlan: 'Active plan',
+    currentPlan: 'Current plan',
+    alreadyTitle: 'You already have a subscription',
+    alreadyBody: 'Your account enjoys premium benefits. You do not need to buy again.',
+    upgradeTitle: 'Do you want to upgrade?',
+    upgradeBody: 'You can request the Business plan and the team will review your case.',
+    upgradeCta: 'Request upgrade',
+    maxPlan: 'You have the highest available plan. There is nothing else to buy.',
+    includedPlan: 'Included in your plan',
+    downgrade: 'Already included',
     billing: 'Manage billing',
     popular: 'Popular',
     free: 'Free',
@@ -168,10 +189,35 @@ const usd = (value: number) =>
 export default function PremiumPage() {
   usePageTitle('PREMIUM');
   const lang = useAppStore((state: { lang: string }) => state.lang);
-  const user = useAppStore((state: { user?: { role?: string } | null }) => state.user ?? null);
+  const user = useAppStore((state: { user?: { id?: string; role?: string } | null }) => state.user ?? null);
+  const [verifiedRole, setVerifiedRole] = useState<string | null>(null);
   const isEn = lang.startsWith('en');
   const t = COPY[isEn ? 'en' : 'es'];
-  const isPremiumUser = isPremiumAccount(user);
+  const effectiveRole = verifiedRole || String(user?.role || '');
+  const isPremiumUser = isPremiumAccount({ role: effectiveRole });
+  const role = effectiveRole.toLowerCase();
+  const currentPlan: PlanId | null = isPremiumUser
+    ? (role === 'owner' || role === 'admin' || role === 'business' ? 'business' : 'vip')
+    : null;
+  const planRank: Record<PlanId, number> = { free: 0, vip: 1, business: 2 };
+  const currentPlanLabel = currentPlan === 'business' ? 'Empresarial' : currentPlan === 'vip' ? 'VIP' : 'Free';
+
+  useEffect(() => {
+    const userId = user?.id;
+    if (!userId) { setVerifiedRole(null); return; }
+    let alive = true;
+    void supabase
+      .schema('public')
+      .from('user_roles')
+      .select('role')
+      .eq('user_id', userId)
+      .eq('website', 'muzicmania')
+      .maybeSingle()
+      .then((result: { data: { role?: string | null } | null }) => {
+        if (alive) setVerifiedRole(result.data?.role ?? null);
+      });
+    return () => { alive = false; };
+  }, [user?.id]);
   const [cycle, setCycle] = useState<'monthly' | 'annual'>('annual');
   const [promoCode, setPromoCode] = useState('');
   const [promoBusy, setPromoBusy] = useState(false);
@@ -240,11 +286,21 @@ export default function PremiumPage() {
           </header>
 
           {isPremiumUser && (
-            <div className="mx-auto mt-8 max-w-3xl rounded-2xl border border-emerald-400/30 bg-emerald-400/10 px-5 py-4 text-center">
-              <p className="text-[10px] font-black uppercase tracking-[0.25em] text-emerald-300">Tu cuenta ya tiene premium</p>
-              <p className="mt-1 text-[12px] font-bold text-emerald-100/80">
-                Disfrutas de los beneficios VIP sin volver a comprarlos. Esta página queda como referencia de planes; no necesitas activar nada.
+            <div className="mx-auto mt-8 max-w-3xl rounded-3xl border border-emerald-400/30 bg-emerald-400/10 px-6 py-5 text-center">
+              <p className="text-[10px] font-black uppercase tracking-[0.25em] text-emerald-300">{t.alreadyTitle}</p>
+              <p className="mt-2 font-header text-2xl font-black uppercase tracking-tight text-white">{t.currentPlan}: {currentPlanLabel}</p>
+              <p className="mt-1 text-[12px] font-bold leading-relaxed text-emerald-100/80">{t.alreadyBody}</p>
+              <p className="mt-3 text-[11px] font-bold leading-relaxed text-white/65">
+                {currentPlan === 'business' ? t.maxPlan : `${t.upgradeTitle} ${t.upgradeBody}`}
               </p>
+              {currentPlan !== 'business' && (
+                <Link
+                  href="/support?tab=new&subject=Mejorar%20plan%20a%20Empresarial"
+                  className="mt-4 inline-flex rounded-xl border border-emerald-400/40 bg-emerald-400/15 px-5 py-2.5 text-[10px] font-black uppercase tracking-widest text-emerald-100 hover:bg-emerald-400/25"
+                >
+                  {t.upgradeCta}
+                </Link>
+              )}
             </div>
           )}
 
@@ -325,6 +381,9 @@ export default function PremiumPage() {
             <div className="mt-6 grid gap-5 lg:grid-cols-4">
               {PLANS.map((plan) => {
                 const isLifetime = false;
+                const isActive = currentPlan === plan.id;
+                const isUpgrade = currentPlan !== null && planRank[plan.id] > planRank[currentPlan];
+                const isIncluded = currentPlan !== null && planRank[plan.id] < planRank[currentPlan];
                 const basePrice = isLifetime ? plan.lifetime : cycle === 'annual' ? plan.annual : plan.monthly;
                 const promoApplies = promo !== null && promo.plan === plan.id;
                 const discountedPrice =
@@ -389,13 +448,38 @@ export default function PremiumPage() {
                         </li>
                       ))}
                     </ul>
-                    <button
-                      type="button"
-                      disabled
-                      className="mt-6 w-full cursor-not-allowed rounded-xl bg-gradient-to-r from-neon-blue via-[#6600ff] to-neon-pink px-4 py-3 font-header text-[10px] font-black uppercase tracking-widest text-white opacity-40"
-                    >
-                      {t.checkoutSoon}
-                    </button>
+                    {isActive ? (
+                      <button
+                        type="button"
+                        disabled
+                        className="mt-6 flex w-full cursor-default items-center justify-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-400/15 px-4 py-3 font-header text-[10px] font-black uppercase tracking-widest text-emerald-200"
+                      >
+                        <Icon name="check" size={14} /> {t.activePlan}
+                      </button>
+                    ) : isUpgrade ? (
+                      <Link
+                        href={`/support?tab=new&subject=${encodeURIComponent(`Mejorar plan a ${plan.name}`)}`}
+                        className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-400/15 px-4 py-3 font-header text-[10px] font-black uppercase tracking-widest text-cyan-100 transition hover:bg-cyan-400/25"
+                      >
+                        {t.upgradeCta}
+                      </Link>
+                    ) : isIncluded ? (
+                      <button
+                        type="button"
+                        disabled
+                        className="mt-6 w-full cursor-not-allowed rounded-xl border border-white/10 bg-white/5 px-4 py-3 font-header text-[10px] font-black uppercase tracking-widest text-white/40"
+                      >
+                        {plan.id === 'free' ? t.includedPlan : t.downgrade}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled
+                        className="mt-6 w-full cursor-not-allowed rounded-xl bg-gradient-to-r from-neon-blue via-[#6600ff] to-neon-pink px-4 py-3 font-header text-[10px] font-black uppercase tracking-widest text-white opacity-40"
+                      >
+                        {t.checkoutSoon}
+                      </button>
+                    )}
                   </article>
                 );
               })}

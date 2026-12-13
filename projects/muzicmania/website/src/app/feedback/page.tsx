@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { COUNTRIES, detectDeviceLabel } from '@ciszu/ui';
 import { useT } from '@/hooks/useT';
 import { motion } from 'framer-motion';
 import MainLayout from '@/components/templates/MainLayout';
@@ -31,9 +32,13 @@ export default function FeedbackPage() {
   usePageTitle('FEEDBACK');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [device, setDevice] = useState('');
+  const [country, setCountry] = useState('ve');
   const [message, setMessage] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+
+  useEffect(() => { setDevice(detectDeviceLabel()); }, []);
 
   const sectionVariants = {
     hidden: { opacity: 0, y: 30 },
@@ -53,6 +58,8 @@ export default function FeedbackPage() {
     let body = trimmed;
     if (name.trim()) body += `\n\nNombre: ${name.trim()}`;
     if (email.trim()) body += `\nEmail: ${email.trim()}`;
+    body += `\nDispositivo: ${device.trim() || 'No especificado'}`;
+    body += `\nPaís: ${COUNTRIES.find((item) => item.code === country)?.name || country}`;
 
     const mailto = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     window.location.href = mailto;
@@ -170,6 +177,33 @@ export default function FeedbackPage() {
                     {email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && (
                       <p className="text-[9px] font-black uppercase tracking-widest text-neon-pink pl-2">{t.pages.feedback.invalidEmail}</p>
                     )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="space-y-2">
+                    <label className="text-[9px] font-black uppercase tracking-widest text-gray-500 ml-2">Dispositivo</label>
+                    <input
+                      value={device}
+                      onChange={e => setDevice(e.target.value)}
+                      className="w-full bg-black/60 border border-white/10 rounded-2xl px-6 py-4 text-sm font-bold focus:border-neon-cyan/50 outline-none transition-all"
+                      placeholder="Windows 11 · Chrome"
+                      maxLength={120}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[9px] font-black uppercase tracking-widest text-gray-500 ml-2">País</label>
+                    <select
+                      value={country}
+                      onChange={e => setCountry(e.target.value)}
+                      className="w-full bg-black/60 border border-white/10 rounded-2xl px-6 py-4 text-sm font-bold outline-none cursor-pointer"
+                    >
+                      {COUNTRIES.map((item) => (
+                        <option key={item.code} value={item.code} className="bg-doc-dark">
+                          {item.flag} {item.name}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
 
