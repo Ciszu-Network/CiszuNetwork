@@ -43,6 +43,53 @@ body {
   position: relative;
   z-index: 30;
 }
+.online-loading {
+  position: fixed;
+  top: 40px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: #07080d;
+  color: #fff;
+}
+.online-loading.hidden { display: none; }
+.online-loading-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 360px;
+  text-align: center;
+}
+.online-loading-spinner {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 3px solid rgba(15, 158, 255, 0.2);
+  border-top-color: #0f9eff;
+  animation: online-spin 0.9s linear infinite;
+}
+.online-loading-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.online-loading-note {
+  margin: 0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.45);
+}
+@keyframes online-spin { to { transform: rotate(360deg); } }
 .titlebar-brand { display: flex; align-items: center; gap: 8px; min-width: 0; pointer-events: none; }
 .titlebar-logo { width: 82px; height: auto; display: block; }
 .settings-select { background: rgba(0,0,0,.35); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 7px 10px; font-size: 11px; outline: none; }

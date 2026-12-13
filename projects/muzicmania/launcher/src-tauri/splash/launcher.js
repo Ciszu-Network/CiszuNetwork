@@ -507,10 +507,37 @@ function updateTitlebarState() {
   const active = document.querySelector('.view.active');
   const id = active ? active.id : '';
   const hub = $('titlebar-hub');
-  if (hub) hub.disabled = id === 'view-hub' || ['view-welcome', 'view-tutorial', 'view-login'].includes(id) || Boolean(state.policy?.mandatory);
+  if (hub) hub.disabled = onlineGameActive ? false : (id === 'view-hub' || ['view-welcome', 'view-tutorial', 'view-login'].includes(id) || Boolean(state.policy?.mandatory));
 }
 
+let onlineGameActive = false;
+
+function showOnlineLoading() {
+  onlineGameActive = true;
+  const el = $('online-loading');
+  if (el) el.classList.remove('hidden');
+  updateTitlebarState();
+}
+
+function hideOnlineLoading() {
+  onlineGameActive = false;
+  const el = $('online-loading');
+  if (el) el.classList.add('hidden');
+  updateTitlebarState();
+}
+
+function showOnlineError() {
+  hideOnlineLoading();
+  toast('No se pudo abrir el juego online. Revisa tu conexión e inténtalo de nuevo.', 'error');
+}
+
+window.showOnlineLoading = showOnlineLoading;
+window.hideOnlineLoading = hideOnlineLoading;
+window.showOnlineError = showOnlineError;
+
 async function showHub() {
+  invoke('launcher_online_close').catch(() => {});
+  hideOnlineLoading();
   window.CiszuTelemetry?.setActivity('hub');
   if (state.policy?.mandatory) return;
   if (!state.boot?.tutorial_done) return;
@@ -2484,15 +2511,11 @@ function bind() {
       showLogin();
       return;
     }
-    // La comprobación de red es solo informativa: si el usuario tiene sesión
-    // pero el ping falló (Cloudflare, DNS lento), abrimos la web igualmente.
-    // El navegador del sistema es quien decide si hay conexión real.
-    if (!state.online || state.forcedOffline) {
-      toast('El ping falló; abriendo MuzicMania en el navegador…', 'info');
-    }
+    showOnlineLoading();
     invoke('launcher_ready', { vipEnabled: vipEnabledPref() }).catch((error) => {
+      hideOnlineLoading();
       invoke('launcher_log', { level: 'error', message: `play_online_ui_error: ${String(error)}`, source: 'webview' }).catch(() => {});
-      toast(`No se pudo abrir el navegador: ${String(error)}`, 'error');
+      toast(`No se pudo abrir el juego: ${String(error)}`, 'error');
     });
   });
   $('hub-play-offline')?.addEventListener('click', openOfflineScreen);

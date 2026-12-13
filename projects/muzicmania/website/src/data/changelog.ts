@@ -26,20 +26,21 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
-    id: 'launcher-v2.6.25-beta',
-    version: 'LAUNCHER V2.6.25 BETA',
-    code: 'L-2625-BETA',
-    title: 'Jugar online dentro del launcher',
-    description: 'El boton Jugar online vuelve a abrir el juego en una ventana WebView2 del launcher, no en el navegador. La ventana se crea oculta, se muestra cuando la web pinta y al cerrarla vuelve el hub.',
+    id: 'launcher-v2.6.29-beta',
+    version: 'LAUNCHER V2.6.29 BETA',
+    code: 'L-2629-BETA',
+    title: 'Jugar online dentro del launcher con titlebar y sesión',
+    description: 'El juego se abre como webview hijo de la misma ventana: el titlebar del launcher sigue visible, la sesión CISZU ID se inyecta antes de cargar la web y el botón HUB vuelve al hub. Sin navegador externo ni segunda ventana WebView2.',
     date: '2026-12-13',
     author: 'CiszukoAntony',
     types: ['fix', 'ux'],
     likes: 0,
     details: [
-      { text: 'Jugar online abre una ventana del launcher con WebView2.', type: 'fix' },
-      { text: 'Sin navegador externo ni ventana blanca: la ventana se muestra al terminar la carga.', type: 'fix' },
-      { text: 'Al cerrar el juego vuelve el hub del launcher.', type: 'ux' },
-      { text: 'Se elimina el perfil WebView2 aislado que bloqueaba la creacion.', type: 'fix' },
+      { text: 'Webview hijo dentro de la ventana del launcher: titlebar, HUB, minimizar, maximizar y cerrar siempre visibles.', type: 'fix' },
+      { text: 'Puente de sesión web: el juego arranca con la cuenta CISZU ID, sin volver a pedir login.', type: 'fix' },
+      { text: 'Pantalla de carga mientras se prepara la sesión y se carga MuzicMania.', type: 'ux' },
+      { text: 'El botón HUB cierra el juego y devuelve al hub; el cierre de ventana sigue funcionando.', type: 'ux' },
+      { text: 'Sin navegador externo ni segunda ventana WebView2 que bloquee el hilo.', type: 'fix' },
     ],
   },
   {
@@ -613,6 +614,10 @@ export const CHANGELOG_DATA: ChangelogItem[] = [
     ]
   }
 ];
+
+
+
+
 
 
 
