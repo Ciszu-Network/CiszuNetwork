@@ -2069,7 +2069,8 @@ function bind() {
     $('update-version-list')?.classList.toggle('hidden');
   });
   $('update-downloads')?.addEventListener('click', () => {
-    openExternal(state.policy?.support?.downloadsUrl || `${API_BASE}/download`);
+    const downloadsUrl = state.policy?.support?.downloadsUrl || `${API_BASE}/download`;
+    openExternal(downloadsUrl.includes('?') ? `${downloadsUrl}&launcher=1` : `${downloadsUrl}?launcher=1`);
   });
   $('update-support')?.addEventListener('click', () => {
     openExternal(state.policy?.support?.supportUrl || `${API_BASE}/support`);

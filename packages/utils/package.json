@@ -27,6 +27,8 @@
     "./contact-support": "./src/contactSupport.ts",
     "./support-server": "./src/supportServer.ts",
     "./support-tickets": "./src/supportTicketsServer.ts",
+    "./presence": "./src/presence.ts",
+    "./presence-server": "./src/presenceServer.ts",
     "./support-client": "./src/supportClient.ts",
     "./mfa-core": "./src/mfaCore.ts",
     "./mfa-server": "./src/mfaServer.ts",

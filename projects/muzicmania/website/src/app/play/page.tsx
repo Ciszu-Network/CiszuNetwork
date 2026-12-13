@@ -44,7 +44,7 @@ import { setLauncherVip } from '@/lib/launcherVip';
 import { isTrustedImageUrl } from '@/lib/trustedImageHosts';
 import { fetchEconomy, equipItem } from '@/lib/economy/client';
 import { updatePreferences, isLangAvailable, reloadAfterPrefChange } from '@/lib/preferences';
-import { useToast, useActivityGuard, useDebugMode, LANGUAGE_OPTIONS } from '@ciszu/ui';
+import { useToast, useActivityGuard, useDebugMode, LANGUAGE_OPTIONS, PresenceBadge } from '@ciszu/ui';
 // --- Icons Library ---
 const I = {
   play: <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>,
@@ -2479,14 +2479,17 @@ function PlayPageContent() {
                         <div className="flex items-center gap-4 bg-gradient-to-r from-neon-cyan/[0.08] to-neon-purple/[0.05] rounded-2xl px-5 py-2.5 border border-white/[0.08] hover:border-neon-cyan/20 transition-all group/account cursor-pointer"
                           onClick={() => router.push(user.username ? `/profile/@${user.username}` : '/profile')}
                         >
-                          <div className="w-10 h-10 overflow-hidden rounded-full border border-neon-cyan/30 shadow-lg shadow-neon-cyan/20 group-hover/account:scale-110 transition-transform">
-                            {user.avatar_url ? (
-                              <img src={user.avatar_url} alt={user.display_name || user.username || ''} className="h-full w-full object-cover" />
-                            ) : (
-                              <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-neon-cyan via-neon-blue to-neon-purple text-black font-black text-sm">
-                                {(user.display_name || user.username || '?').charAt(0).toUpperCase()}
-                              </div>
-                            )}
+                          <div className="relative shrink-0">
+                            <div className="w-10 h-10 overflow-hidden rounded-full border border-neon-cyan/30 shadow-lg shadow-neon-cyan/20 group-hover/account:scale-110 transition-transform">
+                              {user.avatar_url ? (
+                                <img src={user.avatar_url} alt={user.display_name || user.username || ''} className="h-full w-full object-cover" />
+                              ) : (
+                                <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-neon-cyan via-neon-blue to-neon-purple text-black font-black text-sm">
+                                  {(user.display_name || user.username || '?').charAt(0).toUpperCase()}
+                                </div>
+                              )}
+                            </div>
+                            <PresenceBadge userId={user.id} website="muzicmania" size={13} className="absolute -bottom-0.5 -left-0.5" />
                           </div>
                           <div className="min-w-0">
                             <div className="text-[10px] font-black text-white truncate flex items-center gap-1.5">{user.display_name || user.username} <div className="w-3 h-3 text-blue-400">{I.verified}</div>
@@ -2925,7 +2928,7 @@ function PlayPageContent() {
           {/* --- SOLO PHASE --- */}
           {phase === 'solo' || phase === 'local' ? (
             <motion.div key="solo" initial="hidden" animate="visible" exit="exit" variants={sectionVariants} className="w-full h-full flex flex-col pt-2 pb-1 px-4">
-              <div className="flex items-center gap-2 bg-black px-2.5 py-1.5 rounded-xl border border-white/5 relative z-30 shrink-0">
+              <div className="flex items-center gap-2 bg-black px-2.5 py-1.5 rounded-xl border border-white/5 relative z-[120] shrink-0">
                   <button 
                     onClick={() => setPhase('hub')}
                     className="flex items-center gap-2 px-3 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest text-gray-500 hover:text-white hover:bg-white/10 transition-all border border-transparent hover:border-white/10"

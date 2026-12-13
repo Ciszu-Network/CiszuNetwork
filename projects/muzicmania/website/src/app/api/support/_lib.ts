@@ -1,4 +1,5 @@
 import { adminClient, authenticate } from '../auth/2fa/_lib';
+import { isUserDnd } from '@ciszunetwork/utils/presence';
 
 export const STAFF_ROLES = new Set(['owner', 'admin', 'mod', 'bot']);
 export const ACTIVE_TICKET_STATUSES = new Set(['pending', 'open', 'in_progress']);
@@ -67,6 +68,7 @@ export async function notifyUser(
 ): Promise<void> {
   if (!userId) return;
   const admin = adminDb();
+  if (await isUserDnd(admin, userId, 'muzicmania')) return;
   await admin.schema('muzicmania').from('notifications').insert({
     user_id: userId,
     kind: input.kind ?? 'support',
@@ -87,8 +89,13 @@ export async function notifyStaff(input: { title: string; body: string; href?: s
     .in('role', ['owner', 'admin', 'mod']);
   const ids = Array.from(new Set(((data ?? []) as Array<{ user_id?: string }>).map((row) => row.user_id).filter(Boolean))) as string[];
   if (ids.length === 0) return;
+  const allowed: string[] = [];
+  for (const userId of ids) {
+    if (!(await isUserDnd(admin, userId, 'muzicmania'))) allowed.push(userId);
+  }
+  if (allowed.length === 0) return;
   await admin.schema('muzicmania').from('notifications').insert(
-    ids.map((userId) => ({
+    allowed.map((userId) => ({
       user_id: userId,
       kind: 'support',
       title: input.title,

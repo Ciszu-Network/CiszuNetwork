@@ -88,6 +88,8 @@ export interface AdsProviderProps {
   authenticated?: boolean;
   /** true si el usuario es premium (suscripción futura): sin anuncios. */
   premium?: boolean;
+  /** true si la página se abrió desde el launcher: sin anuncios en absoluto. */
+  launcher?: boolean;
   /** UUID del usuario autenticado (CISZU ID). Se registra en ads_impressions para
    *  saber cuántos anuncios ha visto cada usuario registrado (punto 4 del sistema ADS). */
   userId?: string | null;
@@ -666,7 +668,7 @@ export function clearAdsDebug() {
   try { window.localStorage.removeItem(ADS_DEBUG_KEY); } catch { /* ignora */ }
 }
 
-export function AdsProvider({ site, children, catalog = DEFAULT_AD_CATALOG, authenticated = false, premium = false, userId = null }: AdsProviderProps) {
+export function AdsProvider({ site, children, catalog = DEFAULT_AD_CATALOG, authenticated = false, premium = false, launcher = false, userId = null }: AdsProviderProps) {
   const [current, setCurrent] = useState<AdConfig | null>(null);
   const [floatingActive, setFloatingActive] = useState(false);
   // Cookies rechazadas → anuncios (servicio opcional) DESACTIVADOS en vivo.
@@ -847,7 +849,8 @@ const dKey = `ciszu_ads_${site}_dismissed`;
   const effective = useMemo(() => {
     // Cookies rechazadas → catálogo vacío: show/trigger devuelven null, no se
     // registran impresiones ni se trackea. (Degradación segura, sin errores.)
-    if (consent === 'rejected') return [];
+    // Launcher → sin anuncios en ninguna superficie.
+    if (consent === 'rejected' || launcher) return [];
     const accent = SITE_ACCENT[site] || '#22d3ee';
     const host = SITE_URL[site] ? new URL(SITE_URL[site]).host : '';
     const dbg = debugRef.current;
@@ -880,7 +883,7 @@ const dKey = `ciszu_ads_${site}_dismissed`;
             minIntervalSec: (a.minIntervalSec ?? 0) * authedMul,
             content: { ...a.content, accent: a.content.accent || accent },
           });
-  }, [catalog, site, authenticated, premium, debugTick, consent]);
+  }, [catalog, site, authenticated, premium, launcher, debugTick, consent]);
 
   // Si el usuario rechaza cookies en vivo (sin recargar), se limpia cualquier
   // anuncio que esté en pantalla al instante.
@@ -978,9 +981,10 @@ const show = useCallback((id: string): AdConfig | null => {
     trackEvent('ad_impression', { ad_id: id, ad_type: ad.type, placement: ad.placement, site });
     return ad;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [effective, markSeen, site]);
+  }, [effective, launcher, markSeen, site]);
 
 const trigger = useCallback((type: AdType, placement: string): AdConfig | null => {
+    if (launcher) return null;
     // Cooldown por superficie: al cerrar un anuncio pasivo se espera 60-120s
     // (independiente por esquina / inferior). Si el cooldown no ha pasado, no
     // se muestra nada (el hint "Próximo anuncio en Xs" refleja el tiempo).

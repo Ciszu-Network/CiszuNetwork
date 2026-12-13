@@ -12,7 +12,7 @@ import { supabase } from '@/config/supabase';
 import { getGuestName, getGuestId } from '@/lib/guest';
 import { syncPreferencesToProfile, updatePreferences, loadPreferences } from '@/lib/preferences';
 import PreferencesPanel from '@/components/layout/PreferencesPanel';
-import { PreferencesModal, SanctionNotice } from '@ciszu/ui';
+import { PreferencesModal, SanctionNotice, PresenceBadge } from '@ciszu/ui';
 import { LOGO_ISOTIPO_CIRCLE, LOGO_LOGOTIPO, type Dict, type Lang } from '@/lib/i18n';
 import { useClientI18n } from '@/hooks/useClientI18n';
 import { SiteSearch } from '@ciszu/ui';
@@ -594,11 +594,14 @@ export default function Navbar({ account }: NavbarProps) {
                   aria-label={dict.nav.account}
                   aria-expanded={authOpen}
                 >
-                  <img
-                    src={accountAvatar(activeUser.id, activeUser.avatar)}
-                    alt=""
-                    className="h-7 w-7 rounded-full object-cover"
-                  />
+                  <span className="relative shrink-0">
+                    <img
+                      src={accountAvatar(activeUser.id, activeUser.avatar)}
+                      alt=""
+                      className="h-7 w-7 rounded-full object-cover"
+                    />
+                    <PresenceBadge userId={activeUser.id} website="ciszubot" size={11} className="absolute -bottom-0.5 -left-0.5" />
+                  </span>
                   <span className="hidden lg:block max-w-[90px] truncate text-xs font-bold text-ink/85">
                     {activeUser.name ?? 'Cuenta'}
                   </span>

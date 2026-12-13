@@ -821,6 +821,8 @@ fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) -> Result<()
         play_url.push('?');
         play_url.push_str(&params.join("&"));
     }
+    play_url.push(if play_url.contains('?') { '&' } else { '?' });
+    play_url.push_str("launcher=1");
 
     // Puente de sesión: el launcher ya está autenticado. Se pide una sesión web
     // de Supabase y se inyecta en el localStorage del webview del juego antes

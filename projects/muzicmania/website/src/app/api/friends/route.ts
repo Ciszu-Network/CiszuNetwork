@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createRateLimiter, parseJsonBody } from '@ciszunetwork/utils';
+import { isUserOffline } from '@ciszunetwork/utils/presence';
 import { adminClient, authenticate } from '../auth/2fa/_lib';
 
 export const runtime = 'nodejs';
@@ -55,6 +56,9 @@ export async function POST(req: NextRequest) {
   if (recipientError) return NextResponse.json({ error: 'friend_lookup_failed' }, { status: 500 });
   if (!recipient) return NextResponse.json({ error: 'user_not_found' }, { status: 404 });
   if (recipient.id === user.userId) return NextResponse.json({ error: 'self_friend_request' }, { status: 409 });
+  if (await isUserOffline(admin, recipient.id, 'muzicmania')) {
+    return NextResponse.json({ error: 'recipient_offline' }, { status: 409 });
+  }
   const { data, error } = await admin.schema('muzicmania').from('friend_requests')
     .insert({ sender_id: user.userId, recipient_id: recipient.id })
     .select('id,status,created_at')

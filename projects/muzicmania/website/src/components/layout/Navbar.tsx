@@ -9,7 +9,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import {  resolveAssetPath } from '@ciszunetwork/cdn';
 import {  useZoomStatus, publishHeaderMode, useToast, performLogout } from '@ciszu/ui';
-import {  PreferencesModal, SanctionNotice } from '@ciszu/ui';
+import {  PreferencesModal, SanctionNotice, PresenceBadge } from '@ciszu/ui';
 import {  usePathname, useRouter } from 'next/navigation';
 import {  useSearchParams } from 'next/navigation';
 import {  useAppStore } from '@/store';
@@ -475,6 +475,7 @@ export const NavbarContent = () => {
               <NotificationBell userId={user?.id ?? null} />
               <div className="relative">
                 {user ? (
+                  <>
                   <button
                     onClick={toggleAcceder}
                     className="relative w-11 h-11 rounded-full border-2 border-neon-cyan/50 overflow-hidden hover:border-neon-cyan transition-all active:scale-95 shadow-[0_0_15px_rgba(0,212,255,0.3)]"
@@ -488,6 +489,8 @@ export const NavbarContent = () => {
                       </div>
                     )}
                   </button>
+                  <PresenceBadge userId={user.id} website="muzicmania" size={13} className="pointer-events-none absolute -bottom-0.5 -left-0.5" />
+                  </>
                 ) : (
                   <button
                     onClick={toggleAcceder}

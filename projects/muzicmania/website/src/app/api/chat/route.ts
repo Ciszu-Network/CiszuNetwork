@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
+import { isUserDnd } from '@ciszunetwork/utils/presence';
 import { adminClient, authenticate } from '../auth/2fa/_lib';
 
 export const runtime = 'nodejs';
@@ -171,7 +172,7 @@ export async function POST(req: NextRequest) {
     const profile = (await profilesFor(admin, [user.userId])).get(user.userId) ?? null;
     // Aviso de mensaje directo: la notificación la leen la web y el launcher
     // (/api/launcher/notifications consume la misma tabla).
-    if (parsed.data.scope === 'dm' && parsed.data.to) {
+    if (parsed.data.scope === 'dm' && parsed.data.to && !(await isUserDnd(admin, parsed.data.to, 'muzicmania'))) {
       const senderName = ((profile as { display_name?: string | null; username?: string | null } | null)?.display_name ||
         (profile as { username?: string | null } | null)?.username) || 'Alguien';
       await admin

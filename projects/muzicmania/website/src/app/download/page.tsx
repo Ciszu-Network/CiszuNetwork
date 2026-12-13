@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import MainLayout from '@/components/templates/MainLayout';
 import { resolveAssetPath } from '@ciszunetwork/cdn';
-import { FabRestore, useToast } from '@ciszu/ui';
+import { FabRestore, useToast, isLauncherEntry } from '@ciszu/ui';
 import InstallPdwaInline from '@/components/InstallPdwaInline';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -192,6 +192,8 @@ export default function DownloadPage() {
   const {  } = useAppStore();
   const { toast } = useToast();
   const [isDownloading, setIsDownloading] = useState<string | null>(null);
+  const [fromLauncher, setFromLauncher] = useState(false);
+  useEffect(() => { setFromLauncher(isLauncherEntry()); }, []);
   const [releases, setReleases] = useState<ReleaseEntry[]>([]);
   const [releaseQuery, setReleaseQuery] = useState('');
   const [releaseChannel, setReleaseChannel] = useState('all');
@@ -751,6 +753,74 @@ export default function DownloadPage() {
               icon={<LayersIcon />}
               glowClass="bg-neon-pink/5 group-hover:bg-neon-pink/10"
               iconClass="text-neon-pink"
+            />
+          </div>
+        </motion.section>
+
+        {/* BENEFICIOS DEL LAUNCHER */}
+        <motion.section
+          initial="hidden"
+          animate="visible"
+          variants={sectionVariants}
+          className="space-y-6"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 className="text-2xl md:text-3xl font-header font-black text-white italic uppercase tracking-tight">
+                {fromLauncher ? 'BENEFICIOS DEL LAUNCHER' : 'POR QUÉ USAR EL LAUNCHER'}
+              </h2>
+              <p className="text-[9px] font-bold text-gray-500 uppercase tracking-[0.3em] mt-1">
+                La versión de escritorio incluye ventajas que la web no tiene.
+              </p>
+            </div>
+            {fromLauncher && (
+              <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-emerald-300">
+                Entraste desde el launcher · anuncios desactivados
+              </span>
+            )}
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <InfoCard
+              title="SIN ANUNCIOS"
+              desc="El launcher desactiva los anuncios de la web al detectar que entraste desde la app. Juega sin interrupciones."
+              icon={<svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2}><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>}
+              glowClass="bg-emerald-400/5 group-hover:bg-emerald-400/10"
+              iconClass="text-emerald-300"
+            />
+            <InfoCard
+              title="JUEGA DENTRO DEL LAUNCHER"
+              desc="MuzicMania se abre en una ventana WebView2 del launcher, con su titlebar, HUB y controles de ventana siempre visibles."
+              icon={<svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2}><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>}
+              glowClass="bg-neon-blue/5 group-hover:bg-neon-blue/10"
+              iconClass="text-neon-blue"
+            />
+            <InfoCard
+              title="SESIÓN CISZU ID AUTOMÁTICA"
+              desc="El launcher inicia tu sesión web antes de cargar el juego: no vuelves a escribir la contraseña ni ves la pantalla de invitado."
+              icon={<svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2}><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>}
+              glowClass="bg-neon-purple/5 group-hover:bg-neon-purple/10"
+              iconClass="text-neon-purple"
+            />
+            <InfoCard
+              title="MODO OFFLINE"
+              desc="Si no hay internet, el launcher conserva el modo offline con las pistas locales y tu cuenta de invitado."
+              icon={<svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2}><path d="M3 3l18 18M8.5 8.5A8.5 8.5 0 0 1 21 10M3 10a8.5 8.5 0 0 1 2.2-1.5M6.5 13.5a5 5 0 0 1 5-1.3M10.5 17.5a2 2 0 0 1 1.5-.4M12 20h.01"/></svg>}
+              glowClass="bg-amber-400/5 group-hover:bg-amber-400/10"
+              iconClass="text-amber-300"
+            />
+            <InfoCard
+              title="ACTUALIZACIONES FIRMADAS"
+              desc="El launcher verifica el manifiesto firmado y aplica las actualizaciones sin salir de la app."
+              icon={<svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2}><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>}
+              glowClass="bg-neon-pink/5 group-hover:bg-neon-pink/10"
+              iconClass="text-neon-pink"
+            />
+            <InfoCard
+              title="RENDIMIENTO NATIVO"
+              desc="Prioridad de proceso, atajos de teclado seguros y aceleración por GPU para mantener los frames estables."
+              icon={<svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2}><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>}
+              glowClass="bg-cyan-400/5 group-hover:bg-cyan-400/10"
+              iconClass="text-cyan-300"
             />
           </div>
         </motion.section>

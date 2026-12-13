@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Icon } from './Icon';
+import { PresenceBadge } from './PresenceBadge';
 
 export interface PublicProfileData {
   id: string;
@@ -28,6 +29,7 @@ export interface PublicProfileViewProps {
   accentBorderClass?: string;
   glowClass?: string;
   isPrivate?: boolean;
+  presenceSite?: string;
 }
 
 export function PublicProfileView({
@@ -41,6 +43,7 @@ export function PublicProfileView({
   accentBorderClass = 'border-neon-blue/30',
   glowClass = 'bg-neon-blue/10',
   isPrivate = false,
+  presenceSite = 'muzicmania',
 }: PublicProfileViewProps) {
   const [avatarFailed, setAvatarFailed] = useState(false);
   const displayName = profile.displayName?.trim() || profile.username || 'Usuario';
@@ -115,6 +118,7 @@ export function PublicProfileView({
                 {initial}
               </span>
             )}
+            <PresenceBadge userId={profile.id} website={presenceSite} size={22} className="absolute bottom-1 left-1" />
           </div>
 
           <div>

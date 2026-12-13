@@ -310,6 +310,11 @@ export { CountrySelect } from './CountrySelect';
 export type { CountrySelectProps } from './CountrySelect';
 export { SupportInbox } from './SupportInbox';
 export type { SupportInboxProps, SupportTicket, SupportMessage, SupportProfile } from './SupportInbox';
+export { PresenceBadge } from './PresenceBadge';
+export type { PresenceBadgeProps, PresenceStatus, PresenceDevice, PresenceClient } from './PresenceBadge';
+export { PresenceControl } from './PresenceControl';
+export type { PresenceControlProps } from './PresenceControl';
+export { isLauncherEntry } from './launcherEntry';
 
 export { BillingPanel } from './BillingPanel';
 export type { BillingPanelProps } from './BillingPanel';

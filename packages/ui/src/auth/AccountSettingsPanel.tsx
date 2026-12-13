@@ -86,6 +86,7 @@ import { AccountStatusPanel } from './AccountStatusPanel';
 import { VideoVoicePanel } from './VideoVoicePanel';
 import { TelemetryPreference } from '../TelemetryTracker';
 import MfaSection from './MfaSection';
+import { PresenceControl } from '../PresenceControl';
 
 export default function AccountSettingsPanel({
   supabase,
@@ -95,6 +96,10 @@ export default function AccountSettingsPanel({
 }: AccountSettingsPanelProps) {
   const [user, setUser] = useState<UserInfo | null>(null);
   const [loading, setLoading] = useState(true);
+  const getPresenceToken = useCallback(
+    async () => (await supabase.auth.getSession()).data.session?.access_token ?? null,
+    [supabase],
+  );
 
   const [displayName, setDisplayName] = useState('');
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
@@ -610,6 +615,10 @@ export default function AccountSettingsPanel({
           </button>
           {profileMsg && <span className="text-[11px] font-bold text-muted">{profileMsg}</span>}
         </div>
+      </Section>
+
+      <Section title="Apariencia y estado" description="Activo, no molestar o desconectado; se muestra junto a tu avatar en toda la web.">
+        <PresenceControl getToken={getPresenceToken} website={site} />
       </Section>
 
       <Section title="Seguridad" description="Contraseña y verificación en dos pasos por email (C-XXX XXX).">

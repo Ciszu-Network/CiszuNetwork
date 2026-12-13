@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useZoomStatus, publishHeaderMode, useToast, LANGUAGE_OPTIONS, isLangAvailable, LANG_BLOCKED_MESSAGE, SanctionNotice } from '@ciszu/ui';
+import { useZoomStatus, publishHeaderMode, useToast, LANGUAGE_OPTIONS, isLangAvailable, LANG_BLOCKED_MESSAGE, SanctionNotice, PresenceBadge } from '@ciszu/ui';
 import CdnImage from '@/components/shared/CdnImage';
 import { NAV_MAIN, SOCIALS, I, ALL_PAGES, SEARCH_INDEX, type NavGroup, type NavItem } from '@/config/navigation';
 import { useAppStore } from '@/store';
@@ -421,13 +421,16 @@ export default function Navbar() {
                   }`}
                   title={user ? `Account: ${accountLabel}` : `Guest: ${accountLabel}`}>
                   {user ? (
-                    user.avatar_url ? (
-                      <img src={user.avatar_url} alt="" className="w-6 h-6 rounded-full object-cover ring-2 ring-neon-blue/60 shrink-0" />
-                    ) : (
-                      <span className="w-6 h-6 rounded-full bg-gradient-to-br from-neon-blue to-[#6600ff] flex items-center justify-center text-white font-header font-black text-xs shrink-0">
-                        {(user.display_name || user.username || 'U').charAt(0).toUpperCase()}
-                      </span>
-                    )
+                    <span className="relative shrink-0">
+                      {user.avatar_url ? (
+                        <img src={user.avatar_url} alt="" className="w-6 h-6 rounded-full object-cover ring-2 ring-neon-blue/60" />
+                      ) : (
+                        <span className="w-6 h-6 rounded-full bg-gradient-to-br from-neon-blue to-[#6600ff] flex items-center justify-center text-white font-header font-black text-xs">
+                          {(user.display_name || user.username || 'U').charAt(0).toUpperCase()}
+                        </span>
+                      )}
+                      <PresenceBadge userId={user.id} website="ciszukoantony" size={11} className="absolute -bottom-0.5 -left-0.5" />
+                    </span>
                   ) : (
                     <span className="text-white/80 shrink-0"><GuestIcon className="w-5 h-5" /></span>
                   )}

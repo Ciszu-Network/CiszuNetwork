@@ -8,7 +8,7 @@ import { useDict } from '@/lib/useDict';
 import { supabase } from '@/config/supabase';
 import { getGuestName, getGuestUsername } from '@/lib/guest';
 import PreferencesPanel from '@/components/auth/PreferencesPanel';
-import { PreferencesModal, useToast } from '@ciszu/ui';
+import { PreferencesModal, useToast, PresenceBadge } from '@ciszu/ui';
 import { Button } from '@heroui/react';
 
 const GuestIcon = () => (
@@ -110,7 +110,7 @@ export default function AuthMenu({ open, onToggle, onClose, lang, dict }: { open
         onPress={toggle}
         className="flex min-h-11 items-center gap-2"
       >
-        <span className={`w-7 h-7 rounded-full flex items-center justify-center ${open ? 'bg-black/30' : 'bg-black/40 border border-brand-light/30'}`}>
+        <span className={`relative w-7 h-7 rounded-full flex items-center justify-center ${open ? 'bg-black/30' : 'bg-black/40 border border-brand-light/30'}`}>
           {user?.avatar_url ? (
             <Image
               src={user.avatar_url}
@@ -122,6 +122,7 @@ export default function AuthMenu({ open, onToggle, onClose, lang, dict }: { open
           ) : (
             <span className="text-brand-light"><GuestIcon /></span>
           )}
+          {user?.id && <PresenceBadge userId={user.id} website="ciszunetwork" size={11} className="absolute -bottom-0.5 -left-0.5" />}
         </span>
         <span className="hidden lg:block max-w-[120px] truncate text-xs font-header font-bold tracking-wide">
           {isHydrated ? (user ? displayName : guest) : '…'}

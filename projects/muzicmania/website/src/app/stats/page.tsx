@@ -7,7 +7,8 @@ import MainLayout from '@/components/templates/MainLayout';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import { Button } from '@/components/atoms/Button';
 import { supabase } from '@/config/supabase';
-import { DebugTag, useDebugMode, useToast } from '@ciszu/ui';
+import { DebugTag, useDebugMode, useToast, PresenceBadge } from '@ciszu/ui';
+import type { PresenceStatus } from '@ciszu/ui';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePageTitle } from '@/lib/usePageTitle';
@@ -39,6 +40,8 @@ export default function StatsPage() {
   const [selectedUser, setSelectedUser] = useState<any>(null);
   const [blocked, setBlocked] = useState(false);
   const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [presenceMap, setPresenceMap] = useState<Record<string, { status: PresenceStatus; device: 'desktop' | 'mobile' | 'tablet' | 'other'; client: 'web' | 'launcher' }>>({});
+  const [statusFilter, setStatusFilter] = useState<PresenceStatus[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [session] = useState<any>(null);
   const [dateRange, setDateRange] = useState({ start: '2026-04-01', end: '2026-04-26' });
@@ -133,6 +136,12 @@ export default function StatsPage() {
       .limit(5);
     
     setSearchResults(data || []);
+    const ids = (data ?? []).map((row: { id: string }) => row.id);
+    if (ids.length > 0) {
+      const response = await fetch(`/api/presence?users=${ids.map(encodeURIComponent).join(',')}&website=muzicmania`, { cache: 'no-store' });
+      const presence = (await response.json().catch(() => ({}))) as { presences?: Record<string, { status: PresenceStatus; device: 'desktop' | 'mobile' | 'tablet' | 'other'; client: 'web' | 'launcher' }> };
+      setPresenceMap(presence.presences ?? {});
+    }
     setIsSearching(false);
   };
 
@@ -140,7 +149,13 @@ export default function StatsPage() {
     setSearch('');
     setSearchResults([]);
     setSelectedUser(null);
+    setStatusFilter([]);
   };
+
+  const filteredSearchResults = useMemo(
+    () => searchResults.filter((user) => statusFilter.length === 0 || statusFilter.includes(presenceMap[user.id]?.status ?? 'offline')),
+    [searchResults, statusFilter, presenceMap],
+  );
 
   const sectionVariants = {
     hidden: { opacity: 0, y: 20 },
@@ -195,18 +210,48 @@ export default function StatsPage() {
                      exit={{ opacity: 0, y: 10 }}
                      className="absolute top-full left-0 w-full mt-4 bg-doc-dark border-2 border-neon-blue/30 rounded-[2.5rem] overflow-hidden z-50 shadow-2xl backdrop-blur-3xl"
                    >
-                      <div className="p-4 border-b border-white/5 flex justify-between items-center px-8">
+                      <div className="p-4 border-b border-white/5 flex flex-wrap justify-between items-center gap-2 px-8">
                          <span className="text-[10px] font-black text-neon-green uppercase tracking-widest">{t.pages.stats.networkMatches}</span>
+                         <div className="flex flex-wrap items-center gap-1">
+                           {([
+                             { id: 'active' as PresenceStatus, label: 'Activo' },
+                             { id: 'dnd' as PresenceStatus, label: 'No molestar' },
+                             { id: 'offline' as PresenceStatus, label: 'Desconectado' },
+                           ]).map((option) => (
+                             <button
+                               key={option.id}
+                               type="button"
+                               onClick={() => setStatusFilter((prev) => prev.includes(option.id) ? prev.filter((value) => value !== option.id) : [...prev, option.id])}
+                               className={`rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest transition-all ${statusFilter.includes(option.id) ? 'border-neon-blue/50 bg-neon-blue/15 text-neon-blue' : 'border-white/10 bg-white/5 text-white/35'}`}
+                             >
+                               {option.label}
+                             </button>
+                           ))}
+                           {statusFilter.length > 0 && (
+                             <button type="button" onClick={() => setStatusFilter([])} className="rounded-lg border border-white/10 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-white/35 hover:text-white">
+                               Todos
+                             </button>
+                           )}
+                         </div>
                          <button onClick={resetSearch} className="text-white/20 hover:text-neon-red transition-colors">{I.refresh}</button>
                       </div>
-                      {searchResults.map((user) => (
+                      {filteredSearchResults.map((user) => (
                         <button 
                           key={user.id} 
                           onClick={() => { setSelectedUser(user); setSearchResults([]); }}
                           className="w-full flex items-center gap-6 p-6 hover:bg-neon-blue/10 border-b border-white/5 last:border-0 transition-all text-left group"
                         >
-                           <div className="w-12 h-12 rounded-full border-2 border-neon-blue p-1">
-                              {user.avatar_url ? <Image src={user.avatar_url} alt={`Avatar de ${user.display_name}`} width={48} height={48} className="rounded-full" /> : <div className="w-full h-full rounded-full bg-white/5" />}
+                           <div className="relative w-12 h-12 shrink-0">
+                              <div className="w-12 h-12 rounded-full border-2 border-neon-blue p-1">
+                                 {user.avatar_url ? <Image src={user.avatar_url} alt={`Avatar de ${user.display_name}`} width={48} height={48} className="rounded-full" /> : <div className="w-full h-full rounded-full bg-white/5" />}
+                              </div>
+                              <PresenceBadge
+                                status={presenceMap[user.id]?.status ?? 'offline'}
+                                device={presenceMap[user.id]?.device}
+                                client={presenceMap[user.id]?.client}
+                                size={13}
+                                className="absolute -bottom-1 -left-1"
+                              />
                            </div>
                            <div className="flex-1">
                               <h4 className="text-lg font-header font-black text-white group-hover:text-neon-green transition-colors italic">{user.display_name}</h4>
