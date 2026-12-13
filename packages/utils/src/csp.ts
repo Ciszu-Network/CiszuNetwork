@@ -188,7 +188,9 @@ function buildCspUncached(opts: CspOptions, dev: boolean): string {
     ['worker-src', ["'self'", 'blob:', ...(opts.workerSrc ?? [])]],
     ['object-src', ["'none'"]],
     ['base-uri', ["'self'"]],
-    ['form-action', ["'self'"]],
+    // El puente OAuth del launcher entrega la sesión al listener local por
+    // POST (evita ponerla en la URL). form-action debe permitir loopback.
+    ['form-action', ["'self'", 'http://127.0.0.1:*', 'http://localhost:*']],
   ];
 
   return directives.map(([name, srcs]) => `${name} ${srcs.join(' ')}`).join('; ');
