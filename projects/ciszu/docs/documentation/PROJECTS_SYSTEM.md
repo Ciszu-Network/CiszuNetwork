@@ -1,8 +1,8 @@
 # PROJECTS_SYSTEM — Sistema de Proyectos del Ecosistema (Ciszu Network)
 
-Versión: 2.2.3
-Actualización: 2026-12-12
-Identificador: PROJECTS_SYSTEM_V2.2.3_2026_12_12_ciszunetwork
+Versión: 2.2.4
+Actualización: 2026-12-13
+Identificador: PROJECTS_SYSTEM_V2.2.4_2026_12_13_ciszunetwork
 
 > **Definición**: documento maestro de los proyectos de Ciszu Network. Fusiona la vista
 > general (Projects), el estado detallado (Project State) y el historial cronológico
@@ -876,6 +876,7 @@ _Última revisión: 8 dic 2026._
 - **Launcher 2.6.18**: loader local del juego, fallback al navegador a los 30 s, reconectar/actualizar estado ya no abre una ventana blanca y los botones de conexión se ocultan online; callback OAuth con cuenta atrás y cierre real.
 - **Premium y feedback**: el plan activo ya no se puede comprar y se muestra “Ya tienes suscripción”; los formularios de feedback de las 4 webs incluyen dispositivo y país.
 - **Launcher 2.6.19**: perfil WebView2 aislado para el juego y fallback al navegador en 15 s; chat de soporte con avatares, perfiles, verdes por staff, maximizar, descarga, asignación e historial; denuncias y apelaciones separadas; contador animado de Beatz.
+- **Launcher 2.6.21**: “Jugar online” abre el navegador del sistema con log completo, fallbacks de Windows y prueba `--test-play`; verificado con UI Automation (Edge abierto). CodeQL en 0 alertas: ticket OAuth fuera de sessionStorage y redirect por POST al loopback. Banderas PNG en las 4 webs y chats global/amigos con perspectiva, avatar, perfil y STAFF.
 
 ## Historial — Sesión 11 dic 2026
 

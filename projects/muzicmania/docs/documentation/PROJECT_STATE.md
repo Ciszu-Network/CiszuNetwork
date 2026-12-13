@@ -1,6 +1,6 @@
 # Estado del Proyecto MuzicMania 2.1.1 (Next.js Edition)
 
-**Última actualización:** 2026-11-14
+**Última actualización:** 2026-12-13
 **Autor y Propietario:** Ciszuko Antony (Francisco Garcia)
 **Stack:** Next.js 15 + TypeScript + Tailwind CSS v4 + Supabase + Tauri
 
@@ -14,6 +14,10 @@
 - Migración local: `20261212000001_support_reports_inventory.sql` (aplicada en Supabase; `services/` no se versiona).
 - **Launcher 2.6.17** (12 Dic 2026): el callback OAuth de `/auth` ya no cierra el listener ante favicon/robots ni callbacks inválidos; se publicó release `launcher-v2.6.17-beta` (SHA256 `980E2A09…C766`) y se instaló en el equipo. Manifiesto beta actualizado.
 - **Launcher 2.6.19** (12 Dic 2026): perfil WebView2 propio para el juego, loader local y fallback al navegador en 15 s; release `launcher-v2.6.19-beta` (SHA256 `05AFDD99…02F6`) instalada. Log `main_window_created` para diagnosticar aperturas.
+- **Launcher 2.6.21** (13 Dic 2026): “Jugar online” abre MuzicMania en el navegador del sistema sin depender de WebView2 ni del ping inicial; log `play_online_requested`/`browser_open_ok`/`play_online_failed`, fallbacks `cmd start`/`rundll32` y prueba `--test-play`. Release `launcher-v2.6.21-beta` (SHA256 `AF9E18EA…80A1`) instalada; botón probado por UI Automation con apertura real de Edge.
+- **CodeQL**: cerradas las 4 alertas (92–89). El ticket OAuth ya no se guarda en sessionStorage y `/launcher/redirect` entrega la sesión al loopback por POST, sin `location.replace` ni destino en la URL.
+- **Banderas del feedback (4 webs)**: 250 PNG en `public/flags/` y `CountrySelect` compartido con búsqueda; verificado en producción (`/flags/ve.png` 200 y sin `<select>` nativo).
+- **Chats de MuzicMania**: soporte, global y amigos alinean mensajes por emisor, muestran avatar/enlace al perfil y etiqueta STAFF en verde; los tickets muestran STAFF/BETATESTING/TÚ, iconos en tags y botones, contador de no leídos y barra de 3 activos.
 - **Chat de soporte**: mensajes alineados por autor, avatar e hipervínculo al perfil, staff en verdes por cuenta, etiqueta BETATESTING, maximizar, descargar transcripción, asignarse e historial; denuncias y apelaciones separadas con acento rojo/ámbar; barra 3 tickets activos y campana de no leídos.
 - **Beatz**: contador animado en la wallet con +N flotante, icono que crece y actualización sin recargar.
 - **Premium**: detecta el rol real en `public.user_roles`, muestra “Ya tienes suscripción” con el plan actual, marca el plan activo como no comprable, ofrece mejora a Empresarial o soporte y deshabilita los planes ya incluidos.

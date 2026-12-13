@@ -1,8 +1,8 @@
 # STATUS_SYSTEM — Estado del Ecosistema CISZU NETWORK
 
-Versión: 2.4.4
-Actualización: 2026-12-12
-Identificador: STATUS_SYSTEM_V2.4.4_2026_12_12_ciszunetwork
+Versión: 2.4.5
+Actualización: 2026-12-13
+Identificador: STATUS_SYSTEM_V2.4.5_2026_12_13_ciszunetwork
 
 > **Definición**: documento operativo de estado del monorepo. Se actualiza al cerrar cada
 > sesión de trabajo. Refleja la foto actual de proyectos, sistemas y scripts.
@@ -24,7 +24,7 @@ Identificador: STATUS_SYSTEM_V2.4.4_2026_12_12_ciszunetwork
 
 | Sistema | Estado |
 |---|---|
-| Launcher MuzicMania | ✅ 2.6.19 beta publicada e instalada (12 dic 2026): perfil WebView2 propio para el juego, loader local, fallback al navegador en 15 s, reconectar sin ventana blanca, conexión oculta online, callback OAuth con cuenta atrás; identidad musical completa (Beatz, Twangies, Melodevyls, Albumony, Partitura, Rhythmor, Tempo, Measure, Arrows Scale); temas Chanson Dirge (dark) y Hymn Chant (light) |
+| Launcher MuzicMania | ✅ 2.6.21 beta publicada e instalada (13 dic 2026): “Jugar online” abre MuzicMania en el navegador del sistema con log completo y fallbacks; sin dependencia de WebView2; callback OAuth por POST; identidad musical completa (Beatz, Twangies, Melodevyls, Albumony, Partitura, Rhythmor, Tempo, Measure, Arrows Scale); temas Chanson Dirge (dark) y Hymn Chant (light) |
 | Soporte y denuncias MuzicMania | ✅ Chat privado por ticket (`ticket_messages`), panel staff, prioridades y no leídos; denuncias con RLS, rate limit, notificación a ambas partes, strike automático por 3 denunciantes/24 h, apelaciones y gestión en web/STAFFCON/DEVCON; inventario unificado perfil-juego-Twangies; banderas locales para 250 países — 12 dic 2026 |
 | Kill switch y step-up | ✅ Pantalla 503 compartida por las 4 webs con isotipo, martillo, tonos por web, motivo, cuenta atrás y footer de soporte; historial de bloqueos/mantenimientos y desbloqueo por índice; DEVCON reintenta step-up si el usuario no existe y captura la negativa del owner — 12 dic 2026 |
 | Step-up de staff | ✅ Duración configurable desde consola (`internal.staff_settings` + `scripts/staff-elevate.js duration`); cierre remoto de sesiones por categoría en `/api/moderation/action` y StaffDock — 9 dic 2026 |
