@@ -13,7 +13,9 @@
 - **Debug del juego**: barra de cheats con vida infinita, skins infinitas, score +100k/0, cambio de nivel y skip; `setDebugScore` añadido a los tres motores.
 - Migración local: `20261212000001_support_reports_inventory.sql` (aplicada en Supabase; `services/` no se versiona).
 - **Launcher 2.6.17** (12 Dic 2026): el callback OAuth de `/auth` ya no cierra el listener ante favicon/robots ni callbacks inválidos; se publicó release `launcher-v2.6.17-beta` (SHA256 `980E2A09…C766`) y se instaló en el equipo. Manifiesto beta actualizado.
-- **Launcher 2.6.18** (12 Dic 2026): pantalla de carga local para el juego, fallback al navegador si WebView2 no pinta en 30 s, reconectar/actualizar ya no abre el juego, botones de conexión ocultos cuando estás online y callback OAuth con cuenta atrás de 6 s y cierre real. Release `launcher-v2.6.18-beta` (SHA256 `77CEBF6B…2A86`) instalada.
+- **Launcher 2.6.19** (12 Dic 2026): perfil WebView2 propio para el juego, loader local y fallback al navegador en 15 s; release `launcher-v2.6.19-beta` (SHA256 `05AFDD99…02F6`) instalada. Log `main_window_created` para diagnosticar aperturas.
+- **Chat de soporte**: mensajes alineados por autor, avatar e hipervínculo al perfil, staff en verdes por cuenta, etiqueta BETATESTING, maximizar, descargar transcripción, asignarse e historial; denuncias y apelaciones separadas con acento rojo/ámbar; barra 3 tickets activos y campana de no leídos.
+- **Beatz**: contador animado en la wallet con +N flotante, icono que crece y actualización sin recargar.
 - **Premium**: detecta el rol real en `public.user_roles`, muestra “Ya tienes suscripción” con el plan actual, marca el plan activo como no comprable, ofrece mejora a Empresarial o soporte y deshabilita los planes ya incluidos.
 - **Feedback (4 webs)**: campos de dispositivo (autodetectado) y país (catálogo ISO compartido) añadidos al mensaje de correo y a los formularios de CiszuNetwork, CiszukoAntony, CiszuBot y MuzicMania.
 - **Banderas del soporte**: 250 PNG locales en `public/flags/` y selector propio con búsqueda; se ven igual en Windows/Linux/móvil, sin depender del emoji del sistema.

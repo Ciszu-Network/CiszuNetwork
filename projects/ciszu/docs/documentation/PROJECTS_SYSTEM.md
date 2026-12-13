@@ -875,6 +875,7 @@ _Última revisión: 8 dic 2026._
 - **Step-up/staff**: reintento si el usuario no existe, negativa del owner capturada sin cerrar DEVCON y nombres capitalizados (RAFAEL → Rafael Menolascina).
 - **Launcher 2.6.18**: loader local del juego, fallback al navegador a los 30 s, reconectar/actualizar estado ya no abre una ventana blanca y los botones de conexión se ocultan online; callback OAuth con cuenta atrás y cierre real.
 - **Premium y feedback**: el plan activo ya no se puede comprar y se muestra “Ya tienes suscripción”; los formularios de feedback de las 4 webs incluyen dispositivo y país.
+- **Launcher 2.6.19**: perfil WebView2 aislado para el juego y fallback al navegador en 15 s; chat de soporte con avatares, perfiles, verdes por staff, maximizar, descarga, asignación e historial; denuncias y apelaciones separadas; contador animado de Beatz.
 
 ## Historial — Sesión 11 dic 2026
 
