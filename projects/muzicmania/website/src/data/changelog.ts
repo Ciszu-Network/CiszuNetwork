@@ -26,6 +26,22 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'launcher-v2.6.19-beta',
+    version: 'LAUNCHER V2.6.19 BETA',
+    code: 'L-2619-BETA',
+    title: 'Ventana del juego aislada y fallback rápido',
+    description: 'La ventana del juego usa un perfil WebView2 propio y, si no pinta en 15 segundos, abre MuzicMania en el navegador. Se acabaron las ventanas blancas.',
+    date: '2026-12-12',
+    author: 'CiszukoAntony',
+    types: ['fix', 'perf'],
+    likes: 0,
+    details: [
+      { text: 'Perfil WebView2 independiente para el juego (sin caché compartida con el launcher).', type: 'fix' },
+      { text: 'Fallback al navegador en 15 s en vez de 30 s.', type: 'perf' },
+      { text: 'Log main_window_created para diagnosticar aperturas.', type: 'fix' },
+    ],
+  },
+  {
     id: 'launcher-v2.6.18-beta',
     version: 'LAUNCHER V2.6.18 BETA',
     code: 'L-2618-BETA',

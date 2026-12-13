@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useToast } from '@ciszu/ui';
 import { countryLabel } from '@/lib/countries';
 import { deleteTicket, fetchTicket, sendTicketMessage, updateTicket, type SupportMessage, type SupportTicket } from '@/lib/supportApi';
@@ -35,6 +36,15 @@ function priorityColor(priority: string) {
   return 'border-neon-blue/30 bg-neon-blue/10 text-neon-blue';
 }
 
+const STAFF_GREENS = ['#34d399', '#10b981', '#22c55e', '#4ade80', '#16a34a', '#059669', '#5eead4'];
+
+function staffGreen(id: string | null | undefined): string {
+  const key = String(id || 'staff');
+  let hash = 0;
+  for (let index = 0; index < key.length; index += 1) hash = (hash * 31 + key.charCodeAt(index)) >>> 0;
+  return STAFF_GREENS[hash % STAFF_GREENS.length];
+}
+
 export default function TicketThread({
   ticketId,
   staffMode,
@@ -56,6 +66,7 @@ export default function TicketThread({
   const [body, setBody] = useState('');
   const [internal, setInternal] = useState(false);
   const [staffControls, setStaffControls] = useState(staffMode);
+  const [expanded, setExpanded] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
   const aliveRef = useRef(true);
 
@@ -134,7 +145,32 @@ export default function TicketThread({
     }
   };
 
-  if (loading && !ticket) {
+  const downloadTranscript = () => {
+    if (!ticket) return;
+    const lines = [
+      `Ticket: ${ticket.ref}`,
+      `Asunto: ${ticket.subject}`,
+      `Estado: ${ticket.status} · Prioridad: ${ticket.priority}`,
+      `Emisor: ${ticket.reporter?.display_name || ticket.display_name || '—'} (@${ticket.username || '—'})`,
+      `Pais: ${countryLabel(ticket.region)}`,
+      `Creado: ${ticket.created_at}`,
+      '',
+      ...messages.map((message) => {
+        const author = message.author?.username ? `@${message.author.username}` : (message.author_name || message.author_role);
+        return `[${new Date(message.created_at).toLocaleString()}] ${message.author_role === 'staff' ? 'STAFF ' : ''}${author}${message.is_internal ? ' (nota interna)' : ''}:\n${message.body}\n`;
+      }),
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `${ticket.ref || 'ticket'}.txt`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+    toast('Transcripcion descargada.', 'success');
+  };  if (loading && !ticket) {
     return (
       <div className="flex min-h-[420px] flex-col items-center justify-center gap-4">
         <span className="h-10 w-10 animate-spin rounded-full border-4 border-neon-purple/20 border-t-neon-purple" />
@@ -155,7 +191,9 @@ export default function TicketThread({
   const closed = ticket.status === 'closed' || ticket.status === 'cancelled';
 
   return (
-    <div className="overflow-hidden rounded-[3rem] border border-white/10 bg-doc-dark shadow-2xl">
+    <div className={expanded
+      ? 'fixed inset-3 z-[250] flex flex-col overflow-hidden rounded-[2rem] border border-white/10 bg-doc-dark shadow-2xl'
+      : 'overflow-hidden rounded-[3rem] border border-white/10 bg-doc-dark shadow-2xl'}>
       <div className="border-b border-white/10 p-5 md:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 space-y-2">
@@ -176,6 +214,22 @@ export default function TicketThread({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => setExpanded((value) => !value)} className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-white">
+              {expanded ? 'Restaurar' : 'Maximizar'}
+            </button>
+            <button type="button" onClick={downloadTranscript} className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-white">
+              Descargar
+            </button>
+            {staffControls && (
+              <button type="button" disabled={busy || ticket.assigned_to === currentUserId} onClick={() => void patch({ assigned_to: currentUserId })} className="rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest text-emerald-300 disabled:opacity-40">
+                {ticket.assigned_to === currentUserId ? 'Asignado' : 'Asignarme'}
+              </button>
+            )}
+            {ticket.username && (
+              <Link href={`/support?tab=staff&q=${encodeURIComponent(ticket.username)}`} className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-white">
+                Historial
+              </Link>
+            )}
             {staffControls ? (
               <>
                 <select
@@ -219,25 +273,48 @@ export default function TicketThread({
         </div>
       </div>
 
-      <div className="max-h-[46vh] min-h-[260px] space-y-3 overflow-y-auto p-5 custom-scrollbar md:p-7">
+      <div className={expanded
+        ? 'min-h-0 flex-1 space-y-3 overflow-y-auto p-5 custom-scrollbar md:p-7'
+        : 'max-h-[46vh] min-h-[260px] space-y-3 overflow-y-auto p-5 custom-scrollbar md:p-7'}>
         {messages.map((message) => {
           const mine = message.author_id === currentUserId;
           const staff = message.author_role === 'staff';
+          const green = staffGreen(message.author_id || message.author_name);
+          const betatesting = staff && message.author_id === ticket.user_id;
+          const authorUsername = message.author?.username || null;
+          const avatar = message.author?.avatar_url || null;
+          const authorLabel = message.author?.display_name || message.author_name || (staff ? 'Staff' : 'Usuario');
           return (
-            <div key={message.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-              <div className={`max-w-[92%] rounded-2xl border px-4 py-3 md:max-w-[78%] ${
+            <div key={message.id} className={`flex min-w-0 gap-2 ${mine ? 'flex-row-reverse' : 'flex-row'}`}>
+              <div className="mt-1 h-8 w-8 shrink-0 overflow-hidden rounded-full border border-white/10 bg-white/5">
+                {avatar ? (
+                  <img src={avatar} alt="" className="h-full w-full object-cover" loading="lazy" />
+                ) : (
+                  <span className="flex h-full w-full items-center justify-center text-[11px] font-black text-white/60">{authorLabel.slice(0, 1).toUpperCase()}</span>
+                )}
+              </div>
+              <div className={`min-w-0 max-w-[85%] rounded-2xl border px-4 py-3 md:max-w-[78%] ${
                 message.is_internal
                   ? 'border-amber-400/30 bg-amber-400/10'
                   : staff
-                    ? 'border-emerald-400/20 bg-emerald-400/5'
+                    ? ''
                     : 'border-white/10 bg-white/5'
-              }`}>
+              }`}
+                style={staff && !message.is_internal ? { borderColor: `${green}55`, background: `${green}14` } : undefined}
+              >
                 <div className="mb-1 flex flex-wrap items-center gap-2 text-[8px] font-black uppercase tracking-widest text-gray-500">
-                  <span className={staff ? 'text-emerald-300' : 'text-neon-cyan'}>{message.author_name || (staff ? 'Staff' : 'Usuario')}</span>
+                  {authorUsername ? (
+                    <Link href={`/profile/@${encodeURIComponent(authorUsername)}`} className="hover:underline" style={{ color: staff ? green : '#67e8f9' }}>
+                      {authorLabel} · @{authorUsername}
+                    </Link>
+                  ) : (
+                    <span style={{ color: staff ? green : '#67e8f9' }}>{authorLabel}</span>
+                  )}
+                  {betatesting && <span className="rounded border border-fuchsia-400/40 bg-fuchsia-400/10 px-1 text-fuchsia-300">BETATESTING</span>}
                   {message.is_internal && <span className="rounded border border-amber-400/30 px-1 text-amber-300">Nota interna</span>}
-                  <span>{new Date(message.created_at).toLocaleString()}</span>
+                  <span className="ml-auto">{new Date(message.created_at).toLocaleString()}</span>
                 </div>
-                <p className="whitespace-pre-wrap text-[12px] font-medium leading-relaxed text-white/85">{message.body}</p>
+                <p className="max-w-full whitespace-pre-wrap break-words text-[12px] font-medium leading-relaxed text-white/85 [overflow-wrap:anywhere]">{message.body}</p>
               </div>
             </div>
           );

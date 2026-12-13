@@ -28,9 +28,9 @@ function actorLabel(report: ReportRecord, scope: 'mine' | 'received' | 'staff') 
   return report.target?.username ? `@${report.target.username}` : (report.target_ref ?? '—');
 }
 
-export default function ReportsPanel({ staffMode = false }: { staffMode?: boolean }) {
+export default function ReportsPanel({ staffMode = false, onlyAppeals = false }: { staffMode?: boolean; onlyAppeals?: boolean }) {
   const { toast } = useToast();
-  const [scope, setScope] = useState<'mine' | 'received' | 'staff'>(staffMode ? 'staff' : 'mine');
+  const [scope, setScope] = useState<'mine' | 'received' | 'staff'>(onlyAppeals ? 'received' : staffMode ? 'staff' : 'mine');
   const [status, setStatus] = useState('');
   const [reports, setReports] = useState<ReportRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -41,7 +41,9 @@ export default function ReportsPanel({ staffMode = false }: { staffMode?: boolea
 
   useEffect(() => {
     if (staffMode) setScope('staff');
-  }, [staffMode]);
+    else if (onlyAppeals) setScope('received');
+    else setScope('mine');
+  }, [staffMode, onlyAppeals]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -90,11 +92,13 @@ export default function ReportsPanel({ staffMode = false }: { staffMode?: boolea
     }
   };
 
+  const visibleReports = onlyAppeals ? reports.filter((report) => report.appeals.length > 0) : reports;
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
-          {!staffMode && (
+          {!staffMode && !onlyAppeals && (
             <>
               <button type="button" onClick={() => setScope('mine')} className={`rounded-xl px-4 py-2 text-[9px] font-black uppercase tracking-widest ${scope === 'mine' ? 'bg-neon-pink text-black' : 'bg-white/5 text-gray-500'}`}>Enviadas</button>
               <button type="button" onClick={() => setScope('received')} className={`rounded-xl px-4 py-2 text-[9px] font-black uppercase tracking-widest ${scope === 'received' ? 'bg-neon-blue text-black' : 'bg-white/5 text-gray-500'}`}>Recibidas</button>
@@ -120,14 +124,14 @@ export default function ReportsPanel({ staffMode = false }: { staffMode?: boolea
           <span className="h-9 w-9 animate-spin rounded-full border-4 border-neon-pink/20 border-t-neon-pink" />
           <span className="text-[10px] font-black uppercase tracking-[0.4em] text-gray-500">Cargando denuncias...</span>
         </div>
-      ) : reports.length === 0 ? (
+      ) : visibleReports.length === 0 ? (
         <div className="rounded-[2.5rem] border border-white/10 bg-black/30 p-12 text-center">
           <p className="text-sm font-black uppercase tracking-widest text-white/50">No hay denuncias en esta bandeja.</p>
           <p className="mt-2 text-[9px] font-bold uppercase tracking-widest text-gray-600">Las denuncias enviadas y recibidas se guardan aqui.</p>
         </div>
       ) : (
         <div className="space-y-4">
-          {reports.map((report) => (
+          {visibleReports.map((report) => (
             <article key={report.id} className="rounded-[2rem] border border-white/10 bg-doc-dark p-5 md:p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-2">
@@ -204,3 +208,4 @@ export default function ReportsPanel({ staffMode = false }: { staffMode?: boolea
     </div>
   );
 }
+

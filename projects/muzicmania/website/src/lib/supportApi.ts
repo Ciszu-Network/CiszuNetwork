@@ -46,6 +46,7 @@ export interface ProfileSummary {
 export interface SupportTicket {
   id: string;
   ref: string;
+  user_id: string;
   subject: string;
   username: string | null;
   display_name: string | null;

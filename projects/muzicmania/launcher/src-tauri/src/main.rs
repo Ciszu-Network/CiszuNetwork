@@ -811,6 +811,7 @@ fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) {
             "main",
             WebviewUrl::App("game-loader.html".into()),
         )
+        .data_directory(std::env::temp_dir().join("muzicmania-game-webview"))
         .initialization_script(&init_script)
         .on_page_load(move |_window, payload| {
             if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished)
@@ -825,11 +826,12 @@ fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) {
 
         match builder.build() {
             Ok(window) => {
+                append_launcher_log("info", "main_window_created", "rust");
                 let loaded_for_timeout = loaded.clone();
                 let app_timeout = app.clone();
                 let fallback_url = play_url.clone();
                 std::thread::spawn(move || {
-                    std::thread::sleep(Duration::from_secs(30));
+                    std::thread::sleep(Duration::from_secs(15));
                     if loaded_for_timeout.load(Ordering::SeqCst) {
                         return;
                     }
