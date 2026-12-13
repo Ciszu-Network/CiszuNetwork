@@ -868,8 +868,9 @@ _Última revisión: 8 dic 2026._
 - **Efectos**: no molestar silencia notificaciones de soporte y mensajes directos (`isUserDnd`); desconectado bloquea solicitudes de amistad (`isUserOffline`).
 - **Launcher 2.6.31**: release `launcher-v2.6.31-beta` (SHA256 `9CAB3F3C…FDA8`) publicada e instalada. El juego abre con `?launcher=1` y la web desactiva los anuncios; el enlace de descargas del launcher abre `/download` con la marca de entrada.
 - **Descargas**: sección de beneficios del launcher (sin anuncios, juego dentro del launcher, sesión automática, offline, actualizaciones firmadas, rendimiento) y aviso cuando se entra desde la app.
-- **MuzicMania**: filtros multiselección por estado en los resultados de búsqueda de stats y corrección del z-index del toolbar de filtros para que los desplegables queden sobre las cards.
-- **Validación**: typecheck y build de las 4 webs en verde; APIs de presencia probadas contra Supabase real (PUT, lectura individual, lote y cuenta); CI y deploy de MuzicMania en verde; launcher `cargo check` y sintaxis JS correctos.
+- **MuzicMania**: filtros multiselección por estado en los resultados de búsqueda de stats, corrección del z-index del toolbar de filtros para que los desplegables queden sobre las cards y badge de presencia en el perfil propio (variante `M` al entrar desde el launcher).
+- **README**: nueva zona de descargas e instalables con versiones por sistema operativo (launcher 2.6.31 beta para Windows 10/11 x64, juego web 2.1.1, CiszuPy 0.1.1, bot 3.4.0), matriz de soporte, enlaces directos a GitHub Releases/PyPI, tamaño y SHA256; se eliminó la sección duplicada de CiszuPy.
+- **Validación**: typecheck y build de las 4 webs en verde; APIs de presencia probadas contra Supabase real (PUT, lectura individual, lote y cuenta); badge web (`Activo · PC`) y launcher (`Activo · PC · Launcher`) verificados en producción con Edge headless; CI y deploy de MuzicMania en verde; launcher `cargo check` y sintaxis JS correctos.
 
 ## Historial — Sesión 12 dic 2026
 
