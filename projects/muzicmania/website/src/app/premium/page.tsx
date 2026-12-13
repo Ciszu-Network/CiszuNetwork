@@ -107,6 +107,7 @@ const COPY = {
     upgradeTitle: '¿Quieres mejorar tu plan?',
     upgradeBody: 'Puedes solicitar el cambio a Empresarial y el equipo revisará tu caso.',
     upgradeCta: 'Solicitar mejora',
+    supportCta: 'Hablar con soporte',
     maxPlan: 'Tienes el plan máximo disponible. No hay nada más que comprar.',
     includedPlan: 'Incluido en tu plan',
     downgrade: 'Ya incluido',
@@ -155,6 +156,7 @@ const COPY = {
     upgradeTitle: 'Do you want to upgrade?',
     upgradeBody: 'You can request the Business plan and the team will review your case.',
     upgradeCta: 'Request upgrade',
+    supportCta: 'Talk to support',
     maxPlan: 'You have the highest available plan. There is nothing else to buy.',
     includedPlan: 'Included in your plan',
     downgrade: 'Already included',
@@ -299,6 +301,14 @@ export default function PremiumPage() {
                   className="mt-4 inline-flex rounded-xl border border-emerald-400/40 bg-emerald-400/15 px-5 py-2.5 text-[10px] font-black uppercase tracking-widest text-emerald-100 hover:bg-emerald-400/25"
                 >
                   {t.upgradeCta}
+                </Link>
+              )}
+              {currentPlan === 'business' && (
+                <Link
+                  href="/support?tab=new&subject=Consulta%20sobre%20mi%20plan"
+                  className="mt-4 inline-flex rounded-xl border border-emerald-400/40 bg-emerald-400/15 px-5 py-2.5 text-[10px] font-black uppercase tracking-widest text-emerald-100 hover:bg-emerald-400/25"
+                >
+                  {t.supportCta}
                 </Link>
               )}
             </div>
