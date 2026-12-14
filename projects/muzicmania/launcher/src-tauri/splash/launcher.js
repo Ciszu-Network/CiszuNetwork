@@ -1482,7 +1482,7 @@ window.setLauncherMode = function (mode) {
   $('titlebar-browser')?.classList.toggle('hidden', launcherMode !== 'web');
   const modeButton = $('titlebar-mode');
   if (modeButton) {
-    modeButton.classList.toggle('hidden', launcherMode !== 'web' && !onlineGameActive);
+    modeButton.classList.toggle('hidden', !onlineGameActive);
     setText('titlebar-mode-label', launcherMode === 'web' ? 'JUEGO' : 'WEB');
   }
 };
@@ -2638,7 +2638,11 @@ function bind() {
   $('account-menu-settings')?.addEventListener('click', () => { closeAccountMenu(); openSettings(); });
   $('account-menu-connection')?.addEventListener('click', () => { closeAccountMenu(); $('hub-refresh')?.click(); });
   $('account-menu-login')?.addEventListener('click', () => { closeAccountMenu(); showLogin(); });
-  $('account-menu-profile')?.addEventListener('click', () => { closeAccountMenu(); openExternal(`${API_BASE}/settings`); });
+  $('account-menu-profile')?.addEventListener('click', () => {
+    closeAccountMenu();
+    invoke('launcher_open_embed', { url: `${API_BASE}/settings/profile?embed=1` })
+      .catch(() => openExternal(`${API_BASE}/settings/profile`));
+  });
   $('account-menu-logout')?.addEventListener('click', () => { closeAccountMenu(); logout(); });
 
   $('hub-play-online')?.addEventListener('click', () => {

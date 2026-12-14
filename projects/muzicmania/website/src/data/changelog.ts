@@ -26,6 +26,23 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'launcher-v2.6.35-beta',
+    version: 'LAUNCHER V2.6.35 BETA',
+    code: 'L-2635-BETA',
+    title: 'Visor embebido sin entrar al juego',
+    description: 'El launcher abre la configuración de cuenta y otras páginas internas en un webview embebido con barra de navegación, sin pasar por el juego. El botón HUB cierra el visor y vuelve al hub.',
+    date: '2026-12-13',
+    author: 'CiszukoAntony',
+    types: ['add', 'ux'],
+    likes: 0,
+    details: [
+      { text: 'Nuevo modo embed del launcher para abrir páginas de MuzicMania sin iniciar una partida.', type: 'add' },
+      { text: 'La barra de navegación del visor permite atrás, refrescar, copiar la URL y abrir en el navegador.', type: 'add' },
+      { text: 'El visor usa la sesión CISZU ID y el chrome embebido oculta navbar/footer de la web.', type: 'fix' },
+      { text: 'El botón HUB cierra el visor y devuelve al hub; el cierre de ventana sigue mostrando la advertencia.', type: 'fix' },
+    ],
+  },
+  {
     id: 'launcher-v2.6.34-beta',
     version: 'LAUNCHER V2.6.34 BETA',
     code: 'L-2634-BETA',

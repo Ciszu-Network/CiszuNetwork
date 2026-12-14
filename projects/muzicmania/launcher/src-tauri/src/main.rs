@@ -1064,6 +1064,145 @@ fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) -> Result<()
 }
 
 #[tauri::command]
+fn launcher_open_embed(app: tauri::AppHandle, url: String) -> Result<(), String> {
+    if POLICY_BLOCKED.load(Ordering::SeqCst) {
+        return Err("launcher_update_required".to_string());
+    }
+    if GAME_ONLINE_ACTIVE.load(Ordering::SeqCst) {
+        return Err("game_active".to_string());
+    }
+    let target = url
+        .parse::<tauri::Url>()
+        .map_err(|_| "invalid_embed_url".to_string())?;
+    if target.scheme() != "https" {
+        return Err("invalid_embed_url".to_string());
+    }
+    let launcher = app
+        .get_webview_window("launcher")
+        .ok_or_else(|| "launcher_window_missing".to_string())?;
+    if let Some(existing) = app.get_webview("game") {
+        let _ = existing.close();
+    }
+    let token = app
+        .state::<LauncherState>()
+        .0
+        .lock()
+        .unwrap()
+        .as_ref()
+        .map(|session| session.launcher_token.clone())
+        .unwrap_or_default();
+    let session = launcher_web_session(&token);
+    let session_script = match session {
+        Some(session) => {
+            let json = serde_json::to_string(&session).unwrap_or_default();
+            format!(
+                "window.__MUZIC_LAUNCHER__ = true; try {{ localStorage.setItem('sb-obwzzmbvkrcscqwptlqo-auth-token', JSON.stringify({json})); }} catch (e) {{}}"
+            )
+        }
+        None => "window.__MUZIC_LAUNCHER__ = true;".to_string(),
+    };
+    let _ = launcher.eval("window.hideOnlineLoading && window.hideOnlineLoading();");
+    let _ = launcher.set_title("MuzicMania — Web");
+    let _ = launcher.set_resizable(true);
+    let _ = launcher.set_maximizable(true);
+    let _ = launcher.unminimize();
+    let _ = launcher.show();
+    let _ = launcher.maximize();
+    let _ = launcher.eval("window.setLauncherMode && window.setLauncherMode('web');");
+
+    let app_handle = app.clone();
+    std::thread::spawn(move || {
+        let Some(window) = app_handle.get_webview_window("launcher") else {
+            return;
+        };
+        let native = window.as_ref().window();
+        let scale = native.scale_factor().unwrap_or(1.0);
+        let physical = match native.inner_size() {
+            Ok(size) => size,
+            Err(_) => return,
+        };
+        let titlebar = (40.0 * scale).round() as u32;
+        let position = tauri::PhysicalPosition::new(0, titlebar as i32);
+        let child_size = tauri::PhysicalSize::new(
+            physical.width,
+            physical.height.saturating_sub(titlebar).max(1),
+        );
+        let builder = WebviewBuilder::new("game", WebviewUrl::External(target))
+            .initialization_script(session_script)
+            .initialization_script(GAME_SHORTCUT_SCRIPT)
+            .on_navigation({
+                let nav_app = app_handle.clone();
+                move |url| {
+                    let path = url.path().to_string();
+                    if path == "/launcher/open" {
+                        if let Some((_, target)) = url.query_pairs().find(|(key, _)| key == "url") {
+                            let _ = open_default_browser(target.as_ref());
+                        }
+                        return false;
+                    }
+                    if path == "/launcher/close" {
+                        if let Some(win) = nav_app.get_webview_window("launcher") {
+                            let _ = win.eval("window.showCloseDialog && window.showCloseDialog(true);");
+                        }
+                        return false;
+                    }
+                    if path == "/launcher/exit" || path.starts_with("/launcher/action/") {
+                        let action = if path == "/launcher/exit" {
+                            "hub"
+                        } else {
+                            path.trim_start_matches("/launcher/action/")
+                        };
+                        if ["hub", "close", "minimize", "maximize", "notifications", "refresh", "profile", "downloads", "theme", "menu"].contains(&action) {
+                            let action = action.to_string();
+                            let app = nav_app.clone();
+                            std::thread::spawn(move || {
+                                std::thread::sleep(Duration::from_millis(80));
+                                if let Some(win) = app.get_webview_window("launcher") {
+                                    if action == "close" {
+                                        let _ = win.eval("window.showCloseDialog && window.showCloseDialog(true);");
+                                    } else {
+                                        let _ = win.eval(&format!("window.launcherShortcut && window.launcherShortcut('{}');", action));
+                                    }
+                                }
+                            });
+                        }
+                        return false;
+                    }
+                    true
+                }
+            })
+            .on_page_load({
+                let app_page = app_handle.clone();
+                move |_webview, payload| {
+                    if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
+                        if let Some(win) = app_page.get_webview_window("launcher") {
+                            let url = payload.url().to_string();
+                            let json = serde_json::to_string(&url).unwrap_or_else(|_| "\"\"".to_string());
+                            let _ = win.eval(&format!(
+                                "window.setLauncherUrl && window.setLauncherUrl({json}); window.setLauncherMode && window.setLauncherMode('web');"
+                            ));
+                        }
+                    }
+                }
+            });
+        match native.add_child(builder, position, child_size) {
+            Ok(webview) => {
+                let _ = webview.set_bounds(tauri::Rect {
+                    position: tauri::Position::Physical(position),
+                    size: tauri::Size::Physical(child_size),
+                });
+                *GAME_WEBVIEW.lock().unwrap() = Some(webview);
+                append_launcher_log("info", "launcher_embed_created", "rust");
+            }
+            Err(error) => {
+                append_launcher_log("error", &format!("launcher_embed_failed: {error}"), "rust");
+            }
+        }
+    });
+    Ok(())
+}
+
+#[tauri::command]
 fn launcher_online_close(app: tauri::AppHandle) -> Result<(), String> {
     // Sacar la referencia del mutex ANTES de tocar la webview: `hide()` y
     // `close()` pueden disparar callbacks que intenten volver a bloquearlo.
@@ -4019,6 +4158,7 @@ fn main() {
             server_status,
             open_url,
             launcher_ready,
+            launcher_open_embed,
             launcher_online_close,
             launcher_hide_game,
             launcher_show_game,
