@@ -1250,3 +1250,56 @@ html[data-launcher-mode="web"] .titlebar-url { color: var(--text); }
 @media (max-width: 720px) {
   .titlebar-browser { display: none !important; }
 }
+
+/* En el hub el logo y la cuenta viven en el contenido; no se duplican en la
+   titlebar. En juego/Modo Web sí se muestran. */
+html[data-launcher-view="hub"] .titlebar-brand,
+html[data-launcher-view="hub"] .titlebar-live {
+  display: none;
+}
+/* En Modo Web la campana vive en el header de la web; la del launcher se oculta. */
+html[data-launcher-mode="web"]:not([data-launcher-embed="1"]) #titlebar-notifications {
+  display: none;
+}
+
+.account-presence {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px 6px 8px;
+}
+.account-presence button {
+  justify-content: center;
+  padding: 6px 4px !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 7px !important;
+  font-size: 7px !important;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.account-presence button[data-presence="active"].active { border-color: rgba(34,197,94,.5) !important; background: rgba(34,197,94,.12) !important; color: #22c55e !important; }
+.account-presence button[data-presence="dnd"].active { border-color: rgba(239,68,68,.5) !important; background: rgba(239,68,68,.12) !important; color: #ef4444 !important; }
+.account-presence button[data-presence="offline"].active { border-color: rgba(107,114,128,.5) !important; background: rgba(107,114,128,.15) !important; color: #9ca3af !important; }
+
+/* Visor embebido del hub: iframe interno para páginas de MuzicMania sin
+   entrar a jugar. La titlebar conserva la barra de navegación. */
+.hub-embed {
+  position: fixed;
+  inset: 40px 0 0;
+  z-index: 25;
+  background: #07080d;
+}
+.hub-embed.hidden { display: none; }
+#hub-embed-frame { width: 100%; height: 100%; border: 0; background: #07080d; display: block; }
+
+.hub-pages-card { grid-column: 1 / -1; }
+.pages-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 5px;
+}
+.pages-grid .link {
+  justify-content: flex-start;
+  min-width: 0;
+}
+.pages-grid .link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

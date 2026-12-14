@@ -66,6 +66,11 @@
           <strong id="account-menu-name">Invitado</strong>
           <small id="account-menu-status">Sesión local offline</small>
         </div>
+        <div class="account-presence" id="account-presence" role="group" aria-label="Estado de la cuenta">
+          <button type="button" data-presence="active">Activo</button>
+          <button type="button" data-presence="dnd">No molestar</button>
+          <button type="button" data-presence="offline">Desconectado</button>
+        </div>
         <button id="account-menu-settings" type="button"><svg class="icon"><use href="#i-settings"></use></svg><span data-i18n="launcherSettings">Configuración del launcher</span></button>
         <button id="account-menu-connection" type="button"><svg class="icon"><use href="#i-refresh"></use></svg><span data-i18n="updateConnection">Actualizar conexión</span></button>
         <button id="account-menu-login" type="button" class="hidden"><svg class="icon"><use href="#i-user"></use></svg><span data-i18n="accountLogin">Iniciar sesión</span></button>
@@ -98,6 +103,13 @@
       <option value="error">Errores</option>
       <option value="logs">Logs</option>
       <option value="account">Cuenta</option>
+      <option value="social">Social</option>
+      <option value="friend">Amistad</option>
+      <option value="support">Soporte</option>
+      <option value="commerce">Compras</option>
+      <option value="security">Seguridad</option>
+      <option value="system">Sistema</option>
+      <option value="achievement">Logros</option>
     </select>
     <select id="notif-sort">
       <option value="newest">Recientes</option>
@@ -334,6 +346,41 @@
       </div>
 
       <div class="hub-bottom hub-bottom-compact">
+        <article class="card hub-pages-card">
+          <h3><svg class="icon"><use href="#i-globe"></use></svg> Páginas de MuzicMania</h3>
+          <div class="pages-grid">
+            <button class="link" type="button" data-embed="/" data-embed-title="Inicio"><svg class="icon"><use href="#i-home"></use></svg><span>Inicio</span></button>
+            <button class="link" type="button" data-embed="/library" data-embed-title="Biblioteca"><svg class="icon"><use href="#i-play"></use></svg><span>Biblioteca</span></button>
+            <button class="link" type="button" data-embed="/leaderboard" data-embed-title="Leaderboard"><svg class="icon"><use href="#i-star"></use></svg><span>Leaderboard</span></button>
+            <button class="link" type="button" data-embed="/stats" data-embed-title="Estadísticas"><svg class="icon"><use href="#i-info"></use></svg><span>Estadísticas</span></button>
+            <button class="link" type="button" data-embed="/shop" data-embed-title="Twangies"><svg class="icon"><use href="#i-star"></use></svg><span>Twangies</span></button>
+            <button class="link" type="button" data-embed="/profile" data-embed-title="Perfil"><svg class="icon"><use href="#i-user"></use></svg><span>Perfil</span></button>
+            <button class="link" type="button" data-embed="/settings/profile" data-embed-title="Ajustes"><svg class="icon"><use href="#i-settings"></use></svg><span>Ajustes</span></button>
+            <button class="link" type="button" data-embed="/support" data-embed-title="Soporte"><svg class="icon"><use href="#i-help"></use></svg><span>Soporte</span></button>
+            <button class="link" type="button" data-embed="/changelog" data-embed-title="Changelog"><svg class="icon"><use href="#i-refresh"></use></svg><span>Changelog</span></button>
+            <button class="link" type="button" data-embed="/credits" data-embed-title="Créditos"><svg class="icon"><use href="#i-file"></use></svg><span>Créditos</span></button>
+            <button class="link" type="button" data-embed="/about" data-embed-title="Acerca de"><svg class="icon"><use href="#i-info"></use></svg><span>Acerca de</span></button>
+            <button class="link" type="button" data-embed="/premium" data-embed-title="Premium"><svg class="icon"><use href="#i-star"></use></svg><span>Premium</span></button>
+            <button class="link" type="button" data-embed="/reviews" data-embed-title="Reseñas"><svg class="icon"><use href="#i-star"></use></svg><span>Reseñas</span></button>
+            <button class="link" type="button" data-embed="/faq" data-embed-title="FAQ"><svg class="icon"><use href="#i-help"></use></svg><span>FAQ</span></button>
+            <button class="link" type="button" data-embed="/help" data-embed-title="Ayuda"><svg class="icon"><use href="#i-help"></use></svg><span>Ayuda</span></button>
+            <button class="link" type="button" data-embed="/information" data-embed-title="Información"><svg class="icon"><use href="#i-info"></use></svg><span>Información</span></button>
+            <button class="link" type="button" data-embed="/team" data-embed-title="Equipo"><svg class="icon"><use href="#i-user"></use></svg><span>Equipo</span></button>
+            <button class="link" type="button" data-embed="/contact" data-embed-title="Contacto"><svg class="icon"><use href="#i-file"></use></svg><span>Contacto</span></button>
+            <button class="link" type="button" data-embed="/social" data-embed-title="Social"><svg class="icon"><use href="#i-globe"></use></svg><span>Social</span></button>
+            <button class="link" type="button" data-embed="/forum" data-embed-title="Foro"><svg class="icon"><use href="#i-file"></use></svg><span>Foro</span></button>
+            <button class="link" type="button" data-embed="/glossary" data-embed-title="Glosario"><svg class="icon"><use href="#i-info"></use></svg><span>Glosario</span></button>
+            <button class="link" type="button" data-embed="/rules" data-embed-title="Reglas"><svg class="icon"><use href="#i-shield"></use></svg><span>Reglas</span></button>
+            <button class="link" type="button" data-embed="/guidelines" data-embed-title="Directrices"><svg class="icon"><use href="#i-shield"></use></svg><span>Directrices</span></button>
+            <button class="link" type="button" data-embed="/terms" data-embed-title="Términos"><svg class="icon"><use href="#i-file"></use></svg><span>Términos</span></button>
+            <button class="link" type="button" data-embed="/policy" data-embed-title="Política"><svg class="icon"><use href="#i-shield"></use></svg><span>Política</span></button>
+            <button class="link" type="button" data-embed="/license" data-embed-title="Licencia"><svg class="icon"><use href="#i-file"></use></svg><span>Licencia</span></button>
+            <button class="link" type="button" data-embed="/donate" data-embed-title="Donar"><svg class="icon"><use href="#i-star"></use></svg><span>Donar</span></button>
+            <button class="link" type="button" data-embed="/feedback" data-embed-title="Feedback"><svg class="icon"><use href="#i-help"></use></svg><span>Feedback</span></button>
+            <button class="link" type="button" data-embed="/appeal" data-embed-title="Apelación"><svg class="icon"><use href="#i-shield"></use></svg><span>Apelación</span></button>
+            <button class="link" type="button" data-embed="/notifications" data-embed-title="Notificaciones"><svg class="icon"><use href="#i-bell"></use></svg><span>Notificaciones</span></button>
+          </div>
+        </article>
         <article class="card">
           <h3><svg class="icon"><use href="#i-globe"></use></svg> <span data-i18n="community">Comunidad</span></h3>
           <div class="links">
@@ -350,7 +397,6 @@
           <div class="links">
             <a class="link" data-url href="https://muzicmania.vercel.app/support"><svg class="icon"><use href="#i-help"></use></svg><span data-i18n="support">Soporte</span></a>
             <a class="link" data-url href="https://muzicmania.vercel.app/changelog"><svg class="icon"><use href="#i-refresh"></use></svg><span>Changelog</span></a>
-            <a class="link" data-url href="https://muzicmania.vercel.app/download"><svg class="icon"><use href="#i-download"></use></svg><span data-i18n="download">Descargar</span></a>
             <a class="link social whatsapp" data-url href="https://wa.me/584126858111"><svg class="icon"><use href="#i-whatsapp"></use></svg><span>WhatsApp</span></a>
             <a class="link" data-url href="https://ciszunetwork.vercel.app"><svg class="icon"><use href="#i-globe"></use></svg><span data-i18n="ciszuNetwork">Ciszu Network</span></a>
           </div>
@@ -383,6 +429,21 @@
   </section>
 </div>
 
+<div id="offline-embed-dialog" class="overlay hidden">
+  <div class="panel">
+    <p class="eyebrow">SIN CONEXIÓN</p>
+    <h2>Esta página necesita internet</h2>
+    <p class="note">El hub puede abrir las páginas de MuzicMania dentro del launcher, pero ahora mismo no hay conexión. Reintenta o ábrela en tu navegador externo.</p>
+    <div class="row" style="flex-direction:column;align-items:stretch">
+      <button id="offline-embed-retry" class="btn primary" type="button">Reintentar conexión</button>
+      <button id="offline-embed-external" class="btn" type="button">Abrir web externa</button>
+      <button id="offline-embed-cancel" class="btn ghost" type="button">Cancelar</button>
+    </div>
+  </div>
+</div>
+<div id="hub-embed" class="hub-embed hidden" aria-live="polite">
+  <iframe id="hub-embed-frame" title="Página de MuzicMania" src="about:blank"></iframe>
+</div>
 <div id="launcher-menu" class="overlay hidden">
   <div class="panel">
     <p class="eyebrow">LAUNCHER</p>

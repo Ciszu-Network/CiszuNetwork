@@ -499,9 +499,21 @@ function PlayPageContent() {
     (window as unknown as { __muzicOpenViewer?: (url: string, title?: string) => void }).__muzicOpenViewer = (url, title) => {
       if (isInternalMuzicmaniaUrl(url)) setGameViewer({ url, title: title || 'MuzicMania' });
     };
+    (window as unknown as { __muzicSetPresence?: (status: string) => Promise<void> }).__muzicSetPresence = async (status) => {
+      if (!['active', 'dnd', 'offline'].includes(status)) return;
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) return;
+      await fetch('/api/account/presence', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ website: 'muzicmania', client: 'launcher', status, device: 'desktop' }),
+      }).catch(() => undefined);
+    };
     return () => {
       delete (window as unknown as { __muzicSetPresentation?: (mode: string) => void }).__muzicSetPresentation;
       delete (window as unknown as { __muzicOpenViewer?: (url: string, title?: string) => void }).__muzicOpenViewer;
+      delete (window as unknown as { __muzicSetPresence?: (status: string) => Promise<void> }).__muzicSetPresence;
     };
   }, [applyPresentation, launcherRuntime]);
 

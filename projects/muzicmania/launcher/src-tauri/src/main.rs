@@ -797,6 +797,38 @@ fn url_encode(input: &str) -> String {
     out
 }
 
+fn handle_launcher_profile(app: &tauri::AppHandle, url: &tauri::Url) {
+    let mut skin = String::new();
+    let mut animated = false;
+    let mut frame = "muzicmania".to_string();
+    for (key, value) in url.query_pairs() {
+        match key.as_ref() {
+            "skin" => skin = value.to_string(),
+            "animated" => animated = value == "1",
+            "frame" => frame = value.to_string(),
+            _ => {}
+        }
+    }
+    let state = app.state::<LauncherState>();
+    if let Some(session) = state.0.lock().unwrap().as_mut() {
+        session.label_skin = skin.clone();
+        session.label_skin_animated = animated;
+        session.profile_frame = frame.clone();
+        save_launcher_session(Some(session));
+    }
+    if let Some(win) = app.get_webview_window("launcher") {
+        let payload = serde_json::json!({
+            "label_skin": skin,
+            "label_skin_animated": animated,
+            "profile_frame": frame,
+        })
+        .to_string();
+        let _ = win.eval(&format!(
+            "window.applyLauncherProfile && window.applyLauncherProfile({payload});"
+        ));
+    }
+}
+
 fn launcher_web_session(token: &str) -> Option<serde_json::Value> {
     if token.is_empty() {
         return None;
@@ -933,6 +965,10 @@ fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) -> Result<()
                         if let Some((_, target)) = url.query_pairs().find(|(key, _)| key == "url") {
                             let _ = open_default_browser(target.as_ref());
                         }
+                        return false;
+                    }
+                    if path == "/launcher/profile" {
+                        handle_launcher_profile(&nav_app, url);
                         return false;
                     }
                     if path == "/launcher/presentation" {
@@ -1140,6 +1176,10 @@ fn launcher_open_embed(app: tauri::AppHandle, url: String) -> Result<(), String>
                         }
                         return false;
                     }
+                    if path == "/launcher/profile" {
+                        handle_launcher_profile(&nav_app, url);
+                        return false;
+                    }
                     if path == "/launcher/close" {
                         if let Some(win) = nav_app.get_webview_window("launcher") {
                             let _ = win.eval("window.showCloseDialog && window.showCloseDialog(true);");
@@ -1257,6 +1297,52 @@ fn launcher_set_presentation(app: tauri::AppHandle, mode: String) {
             mode
         ));
     }
+}
+
+#[tauri::command]
+fn launcher_set_presence(app: tauri::AppHandle, status: String) -> Result<(), String> {
+    if !["active", "dnd", "offline"].contains(&status.as_str()) {
+        return Err("invalid_presence".to_string());
+    }
+    let token = app
+        .state::<LauncherState>()
+        .0
+        .lock()
+        .unwrap()
+        .as_ref()
+        .map(|session| session.launcher_token.clone())
+        .unwrap_or_default();
+    let web_session = launcher_web_session(&token).ok_or_else(|| "no_web_session".to_string())?;
+    let access = web_session
+        .get("access_token")
+        .and_then(|value| value.as_str())
+        .ok_or_else(|| "no_web_session".to_string())?;
+    let body = serde_json::json!({
+        "website": "muzicmania",
+        "client": "launcher",
+        "status": status,
+        "device": "desktop",
+    })
+    .to_string();
+    let _ = curl_json(
+        "https://muzicmania.vercel.app/api/account/presence",
+        "PUT",
+        access,
+        Some(&body),
+    )?;
+    if let Some(win) = app.get_webview_window("launcher") {
+        let _ = win.eval(&format!(
+            "window.setPresenceStatus && window.setPresenceStatus('{}');",
+            status
+        ));
+    }
+    if let Some(webview) = app.get_webview("game") {
+        let _ = webview.eval(&format!(
+            "window.__muzicSetPresence && window.__muzicSetPresence('{}');",
+            status
+        ));
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -3979,6 +4065,22 @@ fn main() {
             .decorations(false)
             .initialization_script(r#"
 (function () {
+  function logError(message) {
+    try {
+      window.__TAURI_INTERNALS__.invoke('launcher_log', {
+        level: 'error',
+        message: String(message).slice(0, 900),
+        source: 'webview',
+      });
+    } catch (e) {}
+  }
+  window.addEventListener('error', function (event) {
+    logError('js_error: ' + (event.message || '') + ' @ ' + (event.filename || '') + ':' + (event.lineno || 0));
+  });
+  window.addEventListener('unhandledrejection', function (event) {
+    var reason = event.reason && (event.reason.stack || event.reason.message) || event.reason;
+    logError('js_rejection: ' + reason);
+  });
   function addLauncherBack() {
     try {
       if (location.hostname !== 'muzicmania.vercel.app') return;
@@ -4163,6 +4265,7 @@ fn main() {
             launcher_hide_game,
             launcher_show_game,
             launcher_set_presentation,
+            launcher_set_presence,
             launcher_web_back,
             launcher_web_refresh,
             launcher_web_copy_url,

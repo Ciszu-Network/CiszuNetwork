@@ -26,6 +26,7 @@ const state = {
   notifFilter: 'all',
   notifSort: 'newest',
   lastNotifiedUpdate: '',
+  presenceStatus: 'active',
   availableUpdate: null,
   watchersStarted: false,
   notifSyncWarned: false,
@@ -496,6 +497,7 @@ function show(id) {
   const target = $(id);
   if (target) target.classList.add('active');
   document.body.classList.toggle('onboarding', ['view-welcome', 'view-tutorial', 'view-login'].includes(id));
+  document.documentElement.dataset.launcherView = ['view-hub', 'view-welcome', 'view-tutorial', 'view-login'].includes(id) ? 'hub' : 'game';
   if (id !== 'view-splash') {
     clearTimeout(state.splashSupportTimer);
     $('splash-support')?.classList.add('hidden');
@@ -521,13 +523,13 @@ function showOnlineLoading() {
 }
 
 function hideOnlineLoading() {
-  onlineGameActive = false;
   const el = $('online-loading');
   if (el) el.classList.add('hidden');
   updateTitlebarState();
 }
 
 function showOnlineError() {
+  onlineGameActive = false;
   hideOnlineLoading();
   toast('No se pudo abrir el juego online. Revisa tu conexión e inténtalo de nuevo.', 'error');
 }
@@ -537,7 +539,9 @@ window.hideOnlineLoading = hideOnlineLoading;
 window.showOnlineError = showOnlineError;
 
 async function showHub() {
+  closeHubEmbed();
   invoke('launcher_online_close').catch(() => {});
+  onlineGameActive = false;
   window.setLauncherMode('game');
   hideOnlineLoading();
   window.CiszuTelemetry?.setActivity('hub');
@@ -553,6 +557,106 @@ async function showHub() {
   checkForUpdatesQuietly();
 }
 window.showHub = showHub;
+
+let hubEmbedOpen = false;
+let hubEmbedPath = '';
+let pendingEmbedPath = '';
+let pendingEmbedTitle = '';
+
+function openHubEmbed(path, title = 'MuzicMania') {
+  if (!state.online || state.forcedOffline) {
+    pendingEmbedPath = path;
+    pendingEmbedTitle = title;
+    $('offline-embed-dialog')?.classList.remove('hidden');
+    return;
+  }
+  const url = `${API_BASE}${path}${path.includes('?') ? '&' : '?'}embed=1&launcher=1`;
+  hubEmbedPath = path;
+  hubEmbedOpen = true;
+  state.hubEmbedUrl = url;
+  const frame = $('hub-embed-frame');
+  if (frame) frame.src = url;
+  $('hub-embed')?.classList.remove('hidden');
+  document.documentElement.dataset.launcherView = 'game';
+  document.documentElement.dataset.launcherEmbed = '1';
+  window.setLauncherMode('web');
+  window.setLauncherUrl(url);
+}
+
+function closeHubEmbed() {
+  if (!hubEmbedOpen) return;
+  hubEmbedOpen = false;
+  hubEmbedPath = '';
+  const frame = $('hub-embed-frame');
+  if (frame) frame.src = 'about:blank';
+  $('hub-embed')?.classList.add('hidden');
+  window.setLauncherMode('game');
+  document.documentElement.dataset.launcherView = 'hub';
+  delete document.documentElement.dataset.launcherEmbed;
+  window.setLauncherUrl('muzicmania.vercel.app');
+}
+
+function activeHubEmbedUrl() {
+  try {
+    const frame = $('hub-embed-frame');
+    const href = frame?.contentWindow?.location?.href;
+    if (href && href !== 'about:blank') return href;
+  } catch {
+    /* cross-origin: usar la última URL conocida */
+  }
+  return state.hubEmbedUrl || '';
+}
+
+function webBack() {
+  if (hubEmbedOpen) {
+    try { $('hub-embed-frame')?.contentWindow?.history.back(); } catch { /* noop */ }
+    return;
+  }
+  invoke('launcher_web_back').catch(() => {});
+}
+
+function webRefresh() {
+  if (hubEmbedOpen) {
+    try { $('hub-embed-frame')?.contentWindow?.location.reload(); } catch { /* noop */ }
+    return;
+  }
+  invoke('launcher_web_refresh').catch(() => {});
+}
+
+function webCopy() {
+  if (hubEmbedOpen) {
+    const url = activeHubEmbedUrl();
+    navigator.clipboard?.writeText(url).catch(() => {});
+    toast('URL copiada', 'success');
+    return;
+  }
+  invoke('launcher_web_copy_url').catch(() => {});
+}
+
+function webOpenExternal() {
+  if (hubEmbedOpen) {
+    const url = activeHubEmbedUrl();
+    if (url) openExternal(url);
+    return;
+  }
+  invoke('launcher_web_open_external').catch(() => {});
+}
+
+let gameHiddenForOverlay = false;
+
+/** La webview del juego queda encima del HTML del launcher; al abrir un panel
+ *  de la titlebar hay que ocultarla para que el panel reciba el foco y los clics. */
+function hideGameForOverlay() {
+  if (!onlineGameActive || gameHiddenForOverlay) return;
+  gameHiddenForOverlay = true;
+  invoke('launcher_hide_game').catch(() => {});
+}
+
+function restoreGameAfterOverlay() {
+  if (!gameHiddenForOverlay) return;
+  gameHiddenForOverlay = false;
+  if (onlineGameActive) invoke('launcher_show_game').catch(() => {});
+}
 
 function stopOfflineGame() {
   const frame = $('offline-game-frame');
@@ -641,6 +745,31 @@ const FRAME_GRADIENTS = {
   royal: 'linear-gradient(135deg,#fcd34d,#a855f7,#d946ef)',
 };
 
+function renderPresenceButtons() {
+  document.querySelectorAll('#account-presence button').forEach((button) => {
+    button.classList.toggle('active', button.dataset.presence === state.presenceStatus);
+  });
+}
+
+window.setPresenceStatus = function (status) {
+  state.presenceStatus = ['active', 'dnd', 'offline'].includes(status) ? status : 'active';
+  renderPresenceButtons();
+};
+
+window.applyLauncherProfile = function (patch = {}) {
+  if (!state.session) return;
+  state.session = {
+    ...state.session,
+    label_skin: patch.label_skin ?? state.session.label_skin ?? '',
+    label_skin_animated: patch.label_skin_animated ?? state.session.label_skin_animated ?? false,
+    profile_frame: patch.profile_frame ?? state.session.profile_frame ?? 'muzicmania',
+  };
+  setAvatar(state.session);
+  applyLabelSkin('hub-account-name', state.session);
+  applyLabelSkin('account-menu-name', state.session);
+  if (typeof window.renderAccountMenu === 'function') window.renderAccountMenu();
+};
+
 function setAvatar(session) {
   ['hub-avatar', 'account-avatar'].forEach((id) => {
     const element = $(id);
@@ -663,6 +792,8 @@ function setAvatar(session) {
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => {
         const status = data?.presence?.status || 'offline';
+        state.presenceStatus = status;
+        renderPresenceButtons();
         ['hub-avatar', 'account-avatar'].forEach((id) => {
           const element = $(id);
           if (!element) return;
@@ -1400,6 +1531,7 @@ function syncSettingsForm() {
 }
 
 async function openSettings() {
+  hideGameForOverlay();
   syncSettingsForm();
   renderInstallInfo();
   $('settings-modal')?.classList.remove('hidden');
@@ -1407,6 +1539,7 @@ async function openSettings() {
 
 function closeSettings() {
   $('settings-modal')?.classList.add('hidden');
+  restoreGameAfterOverlay();
 }
 
 function scrollToInstallInfo() {
@@ -1440,6 +1573,7 @@ function openExternal(url) {
     invoke('open_url', { url }).catch(() => {});
     return;
   }
+  hideGameForOverlay();
   state.pendingLink = url;
   setText('link-dialog-url', url);
   $('link-dialog')?.classList.remove('hidden');
@@ -1479,6 +1613,7 @@ let launcherMode = 'game';
 window.setLauncherMode = function (mode) {
   launcherMode = mode === 'web' ? 'web' : 'game';
   document.documentElement.dataset.launcherMode = launcherMode;
+  document.documentElement.dataset.launcherView = onlineGameActive || launcherMode === 'web' ? 'game' : 'hub';
   $('titlebar-browser')?.classList.toggle('hidden', launcherMode !== 'web');
   const modeButton = $('titlebar-mode');
   if (modeButton) {
@@ -1498,11 +1633,13 @@ window.launcherToast = toast;
 
 window.showLauncherMenu = function () {
   if ($('launcher-menu')?.classList.contains('hidden') === false) return;
+  hideGameForOverlay();
   $('launcher-menu')?.classList.remove('hidden');
 };
 
 window.hideLauncherMenu = function () {
   $('launcher-menu')?.classList.add('hidden');
+  restoreGameAfterOverlay();
 };
 
 window.launcherShortcut = function (action) {
@@ -2079,6 +2216,7 @@ function renderNotifications() {
 }
 
 function openNotifications() {
+  hideGameForOverlay();
   state.notifOpen = true;
   renderNotificationLabels();
   $('notifications-menu')?.classList.remove('hidden');
@@ -2090,6 +2228,7 @@ function openNotifications() {
 
 function closeNotifications() {
   state.notifOpen = false;
+  restoreGameAfterOverlay();
   $('notifications-menu')?.classList.add('hidden');
 }
 
@@ -2109,6 +2248,13 @@ function renderNotificationLabels() {
       error: tr('notifErrors'),
       logs: tr('notifLogs'),
       account: tr('notifAccount'),
+      social: 'Social',
+      friend: 'Amistad',
+      support: 'Soporte',
+      commerce: 'Compras',
+      security: 'Seguridad',
+      system: 'Sistema',
+      achievement: 'Logros',
     };
     Array.from(filter.options).forEach((option) => {
       option.textContent = labels[option.value] || option.textContent;
@@ -2605,7 +2751,10 @@ function bind() {
   $('settings-open')?.addEventListener('click', openSettings);
   $('settings-open-card')?.addEventListener('click', openSettings);
 
-  const closeAccountMenu = () => $('account-menu')?.classList.add('hidden');
+  const closeAccountMenu = () => {
+    $('account-menu')?.classList.add('hidden');
+    restoreGameAfterOverlay();
+  };
   const renderAccountMenu = () => {
     const session = state.session;
     const isGuest = !session || session.guest;
@@ -2623,10 +2772,12 @@ function bind() {
     $('account-menu-login')?.classList.toggle('hidden', !(online && isGuest));
     $('account-menu-profile')?.classList.toggle('hidden', !(online && !isGuest));
     $('account-menu-logout')?.classList.toggle('hidden', !(online && !isGuest));
+    renderPresenceButtons();
   };
   window.renderAccountMenu = renderAccountMenu;
   $('hub-account-chip')?.addEventListener('click', (event) => {
     event.stopPropagation();
+    hideGameForOverlay();
     renderAccountMenu();
     $('account-menu')?.classList.toggle('hidden');
   });
@@ -2640,10 +2791,22 @@ function bind() {
   $('account-menu-login')?.addEventListener('click', () => { closeAccountMenu(); showLogin(); });
   $('account-menu-profile')?.addEventListener('click', () => {
     closeAccountMenu();
-    invoke('launcher_open_embed', { url: `${API_BASE}/settings/profile?embed=1` })
-      .catch(() => openExternal(`${API_BASE}/settings/profile`));
+    openHubEmbed('/settings/profile', 'Mi cuenta');
   });
   $('account-menu-logout')?.addEventListener('click', () => { closeAccountMenu(); logout(); });
+  document.querySelectorAll('#account-presence button').forEach((button) => {
+    button.addEventListener('click', async (event) => {
+      event.stopPropagation();
+      const status = button.dataset.presence || 'active';
+      try {
+        await invoke('launcher_set_presence', { status });
+        window.setPresenceStatus(status);
+        toast(status === 'active' ? 'Estado: activo' : status === 'dnd' ? 'Estado: no molestar' : 'Estado: desconectado', 'success');
+      } catch (error) {
+        toast(`No se pudo cambiar el estado: ${String(error)}`, 'error');
+      }
+    });
+  });
 
   $('hub-play-online')?.addEventListener('click', () => {
     window.CiszuTelemetry?.setActivity('online');
@@ -2701,15 +2864,20 @@ function bind() {
   $('titlebar-maximize')?.addEventListener('click', () => invoke('launcher_toggle_maximize').catch(() => {}));
   $('titlebar-close')?.addEventListener('click', () => window.showCloseDialog());
   $('titlebar-mode')?.addEventListener('click', () => {
+    if (hubEmbedOpen) {
+      closeHubEmbed();
+      return;
+    }
     invoke('launcher_set_presentation', { mode: launcherMode === 'web' ? 'game' : 'web' }).catch(() => {});
     window.setLauncherMode(launcherMode === 'web' ? 'game' : 'web');
   });
-  $('titlebar-web-back')?.addEventListener('click', () => invoke('launcher_web_back').catch(() => {}));
-  $('titlebar-web-refresh')?.addEventListener('click', () => invoke('launcher_web_refresh').catch(() => {}));
-  $('titlebar-web-copy')?.addEventListener('click', () => invoke('launcher_web_copy_url').catch(() => {}));
-  $('titlebar-web-open')?.addEventListener('click', () => invoke('launcher_web_open_external').catch(() => {}));
+  $('titlebar-web-back')?.addEventListener('click', webBack);
+  $('titlebar-web-refresh')?.addEventListener('click', webRefresh);
+  $('titlebar-web-copy')?.addEventListener('click', webCopy);
+  $('titlebar-web-open')?.addEventListener('click', webOpenExternal);
   $('launcher-menu-web')?.addEventListener('click', () => {
     window.hideLauncherMenu();
+    restoreGameAfterOverlay();
     invoke('launcher_set_presentation', { mode: 'web' }).catch(() => {});
     window.setLauncherMode('web');
   });
@@ -2769,11 +2937,10 @@ function bind() {
     }
   });
 
-  $('account-login')?.addEventListener('click', showLogin);  $('account-profile')?.addEventListener('click', () => {
+  $('account-login')?.addEventListener('click', showLogin);
+  $('account-profile')?.addEventListener('click', () => {
     const username = state.session?.username;
-    openExternal(username
-      ? `${API_BASE}/profile/@${encodeURIComponent(username)}`
-      : `${API_BASE}/login`);
+    openHubEmbed(username ? `/profile/@${encodeURIComponent(username)}` : '/login', 'Mi cuenta');
   });
   $('account-logout')?.addEventListener('click', logout);
   $('vip-toggle')?.addEventListener('change', (event) => {
@@ -2867,14 +3034,74 @@ function bind() {
     });
   });
 
+  document.querySelectorAll('[data-embed]').forEach((element) => {
+    element.addEventListener('click', (event) => {
+      event.preventDefault();
+      openHubEmbed(element.dataset.embed || '/', element.dataset.embedTitle || 'MuzicMania');
+    });
+  });
+
+  $('offline-embed-cancel')?.addEventListener('click', () => {
+    pendingEmbedPath = '';
+    $('offline-embed-dialog')?.classList.add('hidden');
+  });
+  $('offline-embed-external')?.addEventListener('click', () => {
+    const path = pendingEmbedPath || '/';
+    pendingEmbedPath = '';
+    $('offline-embed-dialog')?.classList.add('hidden');
+    openExternal(`${API_BASE}${path}`);
+  });
+  $('offline-embed-retry')?.addEventListener('click', async () => {
+    const online = await checkOnline();
+    if (!online) {
+      toast('Sigue sin haber conexión. Prueba la web externa o reintenta más tarde.', 'error');
+      return;
+    }
+    state.online = true;
+    $('offline-embed-dialog')?.classList.add('hidden');
+    openHubEmbed(pendingEmbedPath || '/', pendingEmbedTitle || 'MuzicMania');
+  });
+
+  $('hub-embed-frame')?.addEventListener('load', () => {
+    if (!hubEmbedOpen) return;
+    const frame = $('hub-embed-frame');
+    let href = '';
+    try {
+      href = frame?.contentWindow?.location?.href || '';
+    } catch {
+      return;
+    }
+    if (!href || href === 'about:blank') return;
+    state.hubEmbedUrl = href;
+    window.setLauncherUrl(href);
+    try {
+      const doc = frame.contentDocument;
+      if (doc && !doc.dataset.muzicEmbedBound) {
+        doc.dataset.muzicEmbedBound = '1';
+        doc.addEventListener('click', (event) => {
+          const anchor = event.target instanceof Element ? event.target.closest('a') : null;
+          if (!anchor) return;
+          const target = anchor.href || '';
+          if (!target || isInternalLauncherUrl(target)) return;
+          event.preventDefault();
+          openExternal(target);
+        }, true);
+      }
+    } catch {
+      /* la página salió del origen permitido; el iframe no se controla */
+    }
+  });
+
   $('link-cancel')?.addEventListener('click', () => {
     state.pendingLink = '';
     $('link-dialog')?.classList.add('hidden');
+    restoreGameAfterOverlay();
   });
   $('link-confirm')?.addEventListener('click', () => {
     const url = state.pendingLink;
     state.pendingLink = '';
     $('link-dialog')?.classList.add('hidden');
+    restoreGameAfterOverlay();
     if (url) invoke('open_url', { url }).catch(() => {});
   });
 

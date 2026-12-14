@@ -18,7 +18,13 @@ export function isLauncherRuntime(): boolean {
     __MUZIC_LAUNCHER__?: boolean;
     __TAURI_INTERNALS__?: unknown;
   };
-  return Boolean(runtime.__MUZIC_LAUNCHER__ || runtime.__TAURI_INTERNALS__);
+  if (runtime.__MUZIC_LAUNCHER__ || runtime.__TAURI_INTERNALS__) return true;
+  try {
+    const parent = window.parent as unknown as { __MUZIC_LAUNCHER__?: boolean };
+    return Boolean(parent && parent !== window && parent.__MUZIC_LAUNCHER__);
+  } catch {
+    return false;
+  }
 }
 
 /** true si la URL pertenece a MuzicMania (mismo host o dominio de producción). */
@@ -29,6 +35,28 @@ export function isInternalMuzicmaniaUrl(url: string): boolean {
     return parsed.host === window.location.host || parsed.hostname === 'muzicmania.vercel.app';
   } catch {
     return false;
+  }
+}
+
+/**
+ * Avisa al launcher de un cambio de personalización para que su HUB y su
+ * titlebar actualicen label skin y marco sin reiniciar.
+ */
+export function notifyLauncherProfile(patch: {
+  label_skin?: string | null;
+  label_skin_animated?: boolean;
+  profile_frame?: string | null;
+}): void {
+  if (!isLauncherRuntime()) return;
+  const params = new URLSearchParams();
+  if (patch.label_skin !== undefined) params.set('skin', patch.label_skin ?? '');
+  if (patch.label_skin_animated !== undefined) params.set('animated', patch.label_skin_animated ? '1' : '0');
+  if (patch.profile_frame !== undefined) params.set('frame', patch.profile_frame ?? 'muzicmania');
+  const target = `${window.location.origin}/launcher/profile?${params.toString()}`;
+  try {
+    (window.top || window).location.assign(target);
+  } catch {
+    window.location.assign(target);
   }
 }
 

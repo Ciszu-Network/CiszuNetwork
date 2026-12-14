@@ -26,6 +26,43 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'launcher-v2.6.37-beta',
+    version: 'LAUNCHER V2.6.37 BETA',
+    code: 'L-2637-BETA',
+    title: 'Titlebar prioritaria sobre el juego',
+    description: 'Corrige el flag de juego activo: la titlebar ya no se queda debajo del webview al abrir ajustes, notificaciones o cuenta. El juego se oculta mientras el panel está abierto y se restaura al cerrar.',
+    date: '2026-12-13',
+    author: 'CiszukoAntony',
+    types: ['fix'],
+    likes: 0,
+    details: [
+      { text: 'hideOnlineLoading ya no desactiva el estado de juego activo; el flag se limpia solo al volver al HUB o cerrar.', type: 'fix' },
+      { text: 'Ajustes, notificaciones, cuenta, enlaces y menú ESC ocultan el juego y lo restauran al cerrar.', type: 'fix' },
+      { text: 'La titlebar mantiene prioridad de clics y foco sobre el webview del juego.', type: 'fix' },
+    ],
+  },
+  {
+    id: 'launcher-v2.6.36-beta',
+    version: 'LAUNCHER V2.6.36 BETA',
+    code: 'L-2636-BETA',
+    title: 'Hub con páginas embebidas y titlebar prioritaria',
+    description: 'La titlebar vuelve a estar por encima del juego al abrir ajustes, notificaciones o cuenta. El hub estrena un navbar de páginas de MuzicMania en iframe, sin descargas y con fallback offline. La skin y el marco del perfil se sincronizan al instante.',
+    date: '2026-12-13',
+    author: 'CiszukoAntony',
+    types: ['fix', 'add', 'ux'],
+    likes: 0,
+    details: [
+      { text: 'Ajustes, notificaciones, cuenta y diálogos ocultan el juego mientras están abiertos y lo restauran al cerrar.', type: 'fix' },
+      { text: 'El hub usa iframes para todas las páginas de MuzicMania; sin conexión ofrece reintentar o abrir la web externa.', type: 'add' },
+      { text: 'Se quitaron las descargas del hub y se añadieron perfil, ajustes, tienda, soporte, créditos y el resto de páginas.', type: 'ux' },
+      { text: 'El logo y la cuenta de la titlebar se ocultan en el hub y aparecen en juego/Modo Web.', type: 'fix' },
+      { text: 'Cambiar label skin o marco en la web actualiza el HUB y la titlebar del launcher sin reiniciar.', type: 'fix' },
+      { text: 'Estado rápido (activo, no molestar, desconectado) desde el menú de cuenta de la titlebar.', type: 'add' },
+      { text: 'En Modo Web se oculta la campana del launcher y se usa la del header; ambas comparten las mismas notificaciones.', type: 'fix' },
+      { text: 'Iconos en las acciones de amistad, seguir, mensaje y denuncia del perfil.', type: 'fix' },
+    ],
+  },
+  {
     id: 'launcher-v2.6.35-beta',
     version: 'LAUNCHER V2.6.35 BETA',
     code: 'L-2635-BETA',

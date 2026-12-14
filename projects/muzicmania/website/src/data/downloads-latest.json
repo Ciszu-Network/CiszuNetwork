@@ -1,62 +1,62 @@
 {
-    "generatedAt":  "2026-12-14T02:41:31Z",
-    "launcherVersion":  "2.6.35",
+    "generatedAt":  "2026-12-14T03:53:44Z",
+    "launcherVersion":  "2.6.37",
     "gameVersion":  "2.1.1",
     "channel":  "beta",
     "buildDate":  "2026-12-13",
-    "changelogUrl":  "https://muzicmania.vercel.app/changelog/launcher-v2.6.35-beta",
-    "releaseTag":  "launcher-v2.6.35-beta",
+    "changelogUrl":  "https://muzicmania.vercel.app/changelog/launcher-v2.6.37-beta",
+    "releaseTag":  "launcher-v2.6.37-beta",
     "files":  {
                   "windows11":  {
-                                    "launcherVersion":  "2.6.35",
+                                    "launcherVersion":  "2.6.37",
                                     "gameVersion":  "2.1.1",
                                     "channel":  "beta",
                                     "os":  "windows11",
                                     "osLabel":  "Windows 11",
                                     "arch":  "x64",
                                     "minimumWindows":  "10",
-                                    "fileName":  "MuzicMania_Game-v2.1.1_Launcher-v2.6.35_beta_windows11_x64.exe",
-                                    "path":  "windows/x64/2.6.35/beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.35_beta_windows11_x64.exe",
-                                    "size":  12127084,
-                                    "sha256":  "EC6C57C333642A8C925F21513D73D0382CF95E71E8E0F2832179E8CAC4091FD9",
+                                    "fileName":  "MuzicMania_Game-v2.1.1_Launcher-v2.6.37_beta_windows11_x64.exe",
+                                    "path":  "windows/x64/2.6.37/beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.37_beta_windows11_x64.exe",
+                                    "size":  12132296,
+                                    "sha256":  "948B2F189486D4858B49C9F3D8A872E8F1923B5A639A20D9801D61A235B44BEE",
                                     "buildDate":  "2026-12-13",
-                                    "changelogUrl":  "https://muzicmania.vercel.app/changelog/launcher-v2.6.35-beta",
-                                    "releaseTag":  "launcher-v2.6.35-beta"
+                                    "changelogUrl":  "https://muzicmania.vercel.app/changelog/launcher-v2.6.37-beta",
+                                    "releaseTag":  "launcher-v2.6.37-beta"
                                 },
                   "windows10":  {
-                                    "launcherVersion":  "2.6.35",
+                                    "launcherVersion":  "2.6.37",
                                     "gameVersion":  "2.1.1",
                                     "channel":  "beta",
                                     "os":  "windows10",
                                     "osLabel":  "Windows 10",
                                     "arch":  "x64",
                                     "minimumWindows":  "10",
-                                    "fileName":  "MuzicMania_Game-v2.1.1_Launcher-v2.6.35_beta_windows10_x64.exe",
-                                    "path":  "windows/x64/2.6.35/beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.35_beta_windows10_x64.exe",
-                                    "size":  12127084,
-                                    "sha256":  "EC6C57C333642A8C925F21513D73D0382CF95E71E8E0F2832179E8CAC4091FD9",
+                                    "fileName":  "MuzicMania_Game-v2.1.1_Launcher-v2.6.37_beta_windows10_x64.exe",
+                                    "path":  "windows/x64/2.6.37/beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.37_beta_windows10_x64.exe",
+                                    "size":  12132296,
+                                    "sha256":  "948B2F189486D4858B49C9F3D8A872E8F1923B5A639A20D9801D61A235B44BEE",
                                     "buildDate":  "2026-12-13",
-                                    "changelogUrl":  "https://muzicmania.vercel.app/changelog/launcher-v2.6.35-beta",
-                                    "releaseTag":  "launcher-v2.6.35-beta"
+                                    "changelogUrl":  "https://muzicmania.vercel.app/changelog/launcher-v2.6.37-beta",
+                                    "releaseTag":  "launcher-v2.6.37-beta"
                                 }
               },
     "release":  {
 
                 },
     "beta":  {
-                 "launcherVersion":  "2.6.35",
+                 "launcherVersion":  "2.6.37",
                  "gameVersion":  "2.1.1",
                  "channel":  "beta",
                  "os":  "windows10",
                  "osLabel":  "Windows 10",
                  "arch":  "x64",
                  "minimumWindows":  "10",
-                 "fileName":  "MuzicMania_Game-v2.1.1_Launcher-v2.6.35_beta_windows10_x64.exe",
-                 "path":  "windows/x64/2.6.35/beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.35_beta_windows10_x64.exe",
-                 "size":  12127084,
-                 "sha256":  "EC6C57C333642A8C925F21513D73D0382CF95E71E8E0F2832179E8CAC4091FD9",
+                 "fileName":  "MuzicMania_Game-v2.1.1_Launcher-v2.6.37_beta_windows10_x64.exe",
+                 "path":  "windows/x64/2.6.37/beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.37_beta_windows10_x64.exe",
+                 "size":  12132296,
+                 "sha256":  "948B2F189486D4858B49C9F3D8A872E8F1923B5A639A20D9801D61A235B44BEE",
                  "buildDate":  "2026-12-13",
-                 "changelogUrl":  "https://muzicmania.vercel.app/changelog/launcher-v2.6.35-beta",
-                 "releaseTag":  "launcher-v2.6.35-beta"
+                 "changelogUrl":  "https://muzicmania.vercel.app/changelog/launcher-v2.6.37-beta",
+                 "releaseTag":  "launcher-v2.6.37-beta"
              }
 }

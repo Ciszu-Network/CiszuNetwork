@@ -318,7 +318,7 @@ export { ProfileName } from './ProfileName';
 export type { ProfileNameProps } from './ProfileName';
 export { PresenceControl } from './PresenceControl';
 export type { PresenceControlProps } from './PresenceControl';
-export { isLauncherEntry, isLauncherRuntime, isInternalMuzicmaniaUrl } from './launcherEntry';
+export { isLauncherEntry, isLauncherRuntime, isInternalMuzicmaniaUrl, notifyLauncherProfile } from './launcherEntry';
 
 export { BillingPanel } from './BillingPanel';
 export type { BillingPanelProps } from './BillingPanel';

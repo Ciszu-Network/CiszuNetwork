@@ -7,7 +7,7 @@ import { motion } from 'framer-motion';
 import { supabase } from '@/config/supabase';
 import MainLayout from '@/components/templates/MainLayout';
 import QuickDocks from '@/components/molecules/QuickDocks';
-import { Icon, PresenceBadge, ProfileFrame, ProfileName, countryByCode, useToast } from '@ciszu/ui';
+import { Icon, PresenceBadge, ProfileFrame, ProfileName, countryByCode, notifyLauncherProfile, useToast } from '@ciszu/ui';
 import { useAppStore } from '@/store/useAppStore';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -377,6 +377,13 @@ export default function DynamicProfilePage() {
 
   const handleProfileSaved = (patch: Record<string, unknown>) => {
     setProfile((current: any) => ({ ...current, ...patch }));
+    if ('label_skin' in patch || 'label_skin_animated' in patch || 'profile_frame' in patch) {
+      notifyLauncherProfile({
+        ...('label_skin' in patch ? { label_skin: (patch.label_skin as string | null | undefined) ?? null } : {}),
+        ...('label_skin_animated' in patch ? { label_skin_animated: Boolean(patch.label_skin_animated) } : {}),
+        ...('profile_frame' in patch ? { profile_frame: (patch.profile_frame as string | undefined) ?? 'muzicmania' } : {}),
+      });
+    }
     if (isOwnProfile && currentUser) {
       if (typeof patch.display_name === 'string' || typeof patch.avatar_url === 'string') {
         setUser({ ...currentUser, ...(patch.display_name ? { display_name: String(patch.display_name) } : {}), ...(patch.avatar_url ? { avatar_url: String(patch.avatar_url) } : {}) });
@@ -612,19 +619,19 @@ export default function DynamicProfilePage() {
                       friendRelation === 'friends' ? (
                         <>
                           <span className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-emerald-300">
-                            <Icon name="check" size={14} /> Amigos
+                            <ActionIcon name="check" /> Amigos
                           </span>
                           <button type="button" onClick={() => void friendAction('remove')} disabled={friendBusy} className="rounded-2xl border border-white/15 bg-white/5 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-white/60 hover:border-red-400/40 hover:text-red-300 disabled:opacity-50">
-                            Cancelar amistad
+                            <ActionIcon name="user-minus" /> Cancelar amistad
                           </button>
                         </>
                       ) : friendRelation === 'pending_in' ? (
                         <button type="button" onClick={() => void friendAction('accept')} disabled={friendBusy} className="rounded-2xl border border-neon-cyan/40 bg-neon-cyan/10 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-neon-cyan hover:bg-neon-cyan hover:text-black disabled:opacity-50">
-                          {friendBusy ? 'Aceptando…' : 'Aceptar solicitud'}
+                          <ActionIcon name="user-plus" /> {friendBusy ? 'Aceptando…' : 'Aceptar solicitud'}
                         </button>
                       ) : (
                         <button type="button" onClick={() => void sendFriendRequest()} disabled={friendBusy || friendRelation === 'pending_out'} className="rounded-2xl border border-neon-cyan/35 bg-neon-cyan/10 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-neon-cyan hover:bg-neon-cyan hover:text-black disabled:opacity-50">
-                          {friendRelation === 'pending_out' ? 'Solicitud enviada' : friendBusy ? 'Enviando…' : 'Añadir amigo'}
+                          <ActionIcon name="user-plus" /> {friendRelation === 'pending_out' ? 'Solicitud enviada' : friendBusy ? 'Enviando…' : 'Añadir amigo'}
                         </button>
                       )
                     ) : (
@@ -635,20 +642,20 @@ export default function DynamicProfilePage() {
 
                     {currentUser && (
                       <button type="button" onClick={() => void toggleFollow()} disabled={followBusy} className={`inline-flex items-center gap-2 rounded-2xl border px-4 py-2.5 text-[9px] font-black uppercase tracking-widest transition disabled:opacity-50 ${followState.isFollowing ? 'border-neon-purple/40 bg-neon-purple/15 text-neon-purple' : 'border-white/15 bg-white/5 text-white/60 hover:border-neon-purple/40 hover:text-neon-purple'}`}>
-                        <Icon name={followState.isFollowing ? 'check' : 'user-plus'} size={14} />
+                        <ActionIcon name={followState.isFollowing ? 'check' : 'user-plus'} />
                         {followState.isFollowing ? 'Siguiendo' : 'Seguir'}
                       </button>
                     )}
 
                     {currentUser && followState.canMessage && (
                       <button type="button" onClick={openChat} className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-white/60 transition hover:border-neon-cyan/40 hover:text-neon-cyan">
-                        <Icon name="message-square" size={14} /> Mensaje
+                        <ActionIcon name="message" /> Mensaje
                       </button>
                     )}
 
                     {!previewMode && profile.username && (
                       <Link href={`/support?tab=reports&report=${encodeURIComponent(profile.username)}`} className="inline-flex items-center gap-2 rounded-2xl border border-neon-pink/30 bg-neon-pink/10 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-neon-pink transition hover:bg-neon-pink hover:text-black">
-                        <Icon name="flag" size={14} /> Denunciar
+                        <ActionIcon name="flag" /> Denunciar
                       </Link>
                     )}
                   </div>
@@ -819,6 +826,21 @@ export default function DynamicProfilePage() {
         <QuickDocks />
       </main>
     </MainLayout>
+  );
+}
+
+function ActionIcon({ name, size = 14 }: { name: 'user-plus' | 'user-minus' | 'check' | 'message' | 'flag'; size?: number }) {
+  const paths: Record<string, ReactNode> = {
+    'user-plus': <><circle cx="9" cy="8" r="4" /><path d="M3 21a6 6 0 0 1 12 0" /><path d="M19 8v6M16 11h6" /></>,
+    'user-minus': <><circle cx="9" cy="8" r="4" /><path d="M3 21a6 6 0 0 1 12 0" /><path d="M16 11h6" /></>,
+    check: <path d="m5 12 4 4L19 6" />,
+    message: <><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z" /></>,
+    flag: <><path d="M5 21V4" /><path d="M5 4h11l-2 4 2 4H5" /></>,
+  };
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {paths[name]}
+    </svg>
   );
 }
 

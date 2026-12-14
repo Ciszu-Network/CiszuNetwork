@@ -7,7 +7,7 @@ import QuickDocks from '@/components/molecules/QuickDocks';
 import { useAppStore } from '@/store/useAppStore';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/config/supabase';
-import { Icon, PROFILE_FRAMES, ProfileFrame, useToast, performLogout } from '@ciszu/ui';
+import { Icon, PROFILE_FRAMES, ProfileFrame, notifyLauncherProfile, useToast, performLogout } from '@ciszu/ui';
 import AvatarUploadModal from '@/components/profile/AvatarUploadModal';
 import Image from 'next/image';
 import { usePageTitle } from '@/lib/usePageTitle';
@@ -165,6 +165,13 @@ export default function ProfileSettingsPage() {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.issue || data.error || 'No se pudo guardar.');
       setProfileData((current: any) => ({ ...current, ...(data.profile ?? patch) }));
+      if ('label_skin' in patch || 'label_skin_animated' in patch || 'profile_frame' in patch) {
+        notifyLauncherProfile({
+          ...('label_skin' in patch ? { label_skin: (patch.label_skin as string | null | undefined) ?? null } : {}),
+          ...('label_skin_animated' in patch ? { label_skin_animated: Boolean(patch.label_skin_animated) } : {}),
+          ...('profile_frame' in patch ? { profile_frame: (patch.profile_frame as string | undefined) ?? 'muzicmania' } : {}),
+        });
+      }
       if (patch.display_name && user) setUser({ ...user, display_name: String(patch.display_name) });
       toast(message, 'success');
     } catch (cause) {
