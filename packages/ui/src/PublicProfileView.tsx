@@ -3,6 +3,9 @@
 import { useState } from 'react';
 import { Icon } from './Icon';
 import { PresenceBadge } from './PresenceBadge';
+import { ProfileFrame } from './ProfileFrame';
+import { ProfileName } from './ProfileName';
+import { countryByCode } from './countries';
 
 export interface PublicProfileData {
   id: string;
@@ -16,6 +19,10 @@ export interface PublicProfileData {
   role?: string | null;
   createdAt?: string | null;
   emailVerified?: boolean | null;
+  labelSkin?: string | null;
+  labelSkinAnimated?: boolean | null;
+  profileFrame?: string | null;
+  socialLinks?: Record<string, string> | null;
 }
 
 export interface PublicProfileViewProps {
@@ -32,6 +39,11 @@ export interface PublicProfileViewProps {
   presenceSite?: string;
 }
 
+const LANGUAGE_LABELS: Record<string, string> = {
+  es: 'Español', en: 'English', pt: 'Português', fr: 'Français', de: 'Deutsch', it: 'Italiano',
+  ja: '日本語', ko: '한국어', zh: '中文', ru: 'Русский', ar: 'العربية', hi: 'हिन्दी',
+};
+
 export function PublicProfileView({
   profile,
   siteName,
@@ -46,18 +58,37 @@ export function PublicProfileView({
   presenceSite = 'muzicmania',
 }: PublicProfileViewProps) {
   const [avatarFailed, setAvatarFailed] = useState(false);
+  const [copied, setCopied] = useState(false);
   const displayName = profile.displayName?.trim() || profile.username || 'Usuario';
   const initial = displayName.charAt(0).toUpperCase();
   const role = (profile.role ?? '').toLowerCase();
   const roleStyle = role === 'owner'
-    ? 'border-amber-300/40 bg-amber-400/10 text-amber-200'
+    ? 'border-purple-400/45 bg-purple-500/15 text-purple-200'
     : role === 'admin'
       ? 'border-fuchsia-400/40 bg-fuchsia-400/10 text-fuchsia-200'
       : role === 'mod'
         ? 'border-orange-400/40 bg-orange-400/10 text-orange-200'
         : 'border-cyan-400/40 bg-cyan-400/10 text-cyan-200';
+  const isStaff = ['owner', 'admin', 'mod', 'staff'].includes(role);
+  const isVip = ['owner', 'admin', 'vip', 'premium'].includes(role);
   const isNew = Boolean(profile.createdAt) && Date.now() - Date.parse(profile.createdAt as string) < 3 * 24 * 60 * 60 * 1000;
   const languages = Array.isArray(profile.languages) ? profile.languages : [];
+  const country = countryByCode(profile.country);
+  const bioText = profile.bio?.trim() || `I'm using ${siteName}`;
+  const socialLinks = profile.socialLinks && typeof profile.socialLinks === 'object'
+    ? Object.entries(profile.socialLinks).filter(([, value]) => typeof value === 'string' && value.length > 0)
+    : [];
+
+  const copyUsername = async () => {
+    if (!profile.username) return;
+    try {
+      await navigator.clipboard.writeText(profile.username);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      /* clipboard bloqueado */
+    }
+  };
 
   if (isPrivate) {
     return (
@@ -102,37 +133,117 @@ export function PublicProfileView({
         {profile.bannerUrl && <img src={profile.bannerUrl} alt="" className="absolute inset-0 h-full w-full object-cover opacity-25" />}
         <div className={'pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full blur-3xl ' + glowClass} />
         <div className="relative flex flex-col items-center gap-4">
-          <div className={'relative h-28 w-28 overflow-hidden rounded-full border-2 bg-white/5 ' + accentBorderClass}>
-            {profile.avatarUrl && !avatarFailed ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={profile.avatarUrl}
-                alt={displayName}
-                className="h-full w-full object-cover"
-                loading="lazy"
-                referrerPolicy="no-referrer"
-                onError={() => setAvatarFailed(true)}
-              />
-            ) : (
-              <span className={'flex h-full w-full items-center justify-center text-4xl font-black ' + accentTextClass}>
-                {initial}
-              </span>
-            )}
-            <PresenceBadge userId={profile.id} website={presenceSite} size={22} className="absolute bottom-1 left-1" />
+          <div className="relative">
+            <ProfileFrame frame={profile.profileFrame ?? 'muzicmania'} padding={4}>
+              <div className="relative h-28 w-28 overflow-hidden rounded-full bg-white/5">
+                {profile.avatarUrl && !avatarFailed ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={profile.avatarUrl}
+                    alt={displayName}
+                    className="h-full w-full object-cover"
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                    onError={() => setAvatarFailed(true)}
+                  />
+                ) : (
+                  <span className={'flex h-full w-full items-center justify-center text-4xl font-black ' + accentTextClass}>
+                    {initial}
+                  </span>
+                )}
+              </div>
+            </ProfileFrame>
+            <PresenceBadge userId={profile.id} website={presenceSite} size={24} className="absolute bottom-0 right-0 z-10" />
           </div>
 
-          <div>
+          <div className="w-full">
             <p className={'text-[10px] font-black uppercase tracking-[0.3em] ' + accentTextClass}>{publicLabel}</p>
-            <h1 className="mt-1 text-3xl font-black tracking-tight text-white sm:text-4xl">{displayName}</h1>
-            {profile.username && <p className="mt-1 text-sm font-semibold text-white/50">@{profile.username}</p>}
+            <ProfileName
+              name={displayName}
+              skin={profile.labelSkin}
+              animated={Boolean(profile.labelSkinAnimated)}
+              as="h1"
+              className="mt-1 text-3xl font-black tracking-tight text-white sm:text-4xl"
+            />
+            {profile.username && (
+              <div className="mt-1 flex items-center justify-center gap-2">
+                <p className="text-sm font-semibold text-white/50 normal-case">@{profile.username}</p>
+                <button
+                  type="button"
+                  onClick={() => void copyUsername()}
+                  className="rounded-lg border border-white/10 bg-white/5 p-1.5 text-white/45 transition hover:border-white/30 hover:text-white"
+                  aria-label="Copiar nombre de usuario"
+                  title={copied ? 'Copiado' : 'Copiar usuario'}
+                >
+                  <Icon name={copied ? 'check' : 'copy'} size={12} />
+                </button>
+              </div>
+            )}
+
             <div className="mt-3 flex flex-wrap justify-center gap-2">
-              {['owner', 'admin', 'mod', 'bot'].includes(role) && <span className={`rounded-full border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest ${roleStyle}`}>{role.toUpperCase()}</span>}
+              {['owner', 'admin', 'mod', 'bot', 'staff'].includes(role) && (
+                <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest ${roleStyle}`}>
+                  <Icon name={role === 'owner' ? 'crown' : 'shield'} size={10} />
+                  {role.toUpperCase()}
+                </span>
+              )}
+              {isStaff && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-emerald-300">
+                  <Icon name="shield-check" size={10} /> STAFF
+                </span>
+              )}
+              {isVip && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/50 bg-gradient-to-r from-amber-300 via-yellow-400 to-orange-500 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-black">
+                  <Icon name="star" size={10} /> VIP ACCESS
+                </span>
+              )}
               {profile.emailVerified && <span className="rounded-full border border-emerald-400/40 bg-emerald-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-emerald-300">VERIFICADO</span>}
               {isNew && <span className="rounded-full border border-lime-400/40 bg-lime-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-lime-300">NUEVO</span>}
-              {profile.country && <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-white/55">{profile.country}</span>}
-              {languages.map((language) => <span key={language} className="rounded-full border border-neon-purple/30 bg-neon-purple/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-neon-purple">{language}</span>)}
+              {country && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-white/55">
+                  <span aria-hidden="true">{country.flag}</span> {country.name}
+                </span>
+              )}
             </div>
-            {(profile.bio || description) && <p className="mt-3 max-w-sm whitespace-pre-line text-xs font-semibold leading-relaxed text-white/45">{profile.bio || description || ''}</p>}
+
+            {languages.length > 0 && (
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
+                <span className="inline-flex items-center gap-1 text-[7px] font-black uppercase tracking-widest text-sky-300/70">
+                  <Icon name="globe" size={10} /> IDIOMAS
+                </span>
+                {languages.map((language) => (
+                  <span key={language} className="rounded-full border border-sky-400/30 bg-sky-400/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-sky-200">
+                    {LANGUAGE_LABELS[language] ?? language}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            <p className="mx-auto mt-3 max-w-sm whitespace-pre-line rounded-xl border border-white/10 bg-white/5 p-3 text-xs font-semibold leading-relaxed text-white/45">
+              {bioText}
+            </p>
+
+            <div className="mt-3 flex flex-wrap justify-center gap-2 text-[8px] font-bold uppercase tracking-widest text-white/40">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/5 bg-white/5 px-3 py-1.5">
+                <Icon name="calendar" size={12} className={accentTextClass} />
+                Miembro desde {profile.createdAt ? new Date(profile.createdAt).getFullYear() : '-'}
+              </span>
+            </div>
+
+            <div className="mt-3 rounded-xl border border-white/10 bg-black/20 p-2.5 text-left">
+              <p className="mb-1.5 text-[7px] font-black uppercase tracking-[0.25em] text-white/30">Redes sociales</p>
+              {socialLinks.length > 0 ? (
+                <div className="flex flex-wrap justify-center gap-1.5">
+                  {socialLinks.map(([key, url]) => (
+                    <a key={key} href={url} target="_blank" rel="noreferrer noopener" className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-white/55 transition hover:text-white">
+                      {key === 'website' ? 'Web' : key}
+                    </a>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-center text-[8px] font-bold uppercase tracking-widest text-white/25">Sin redes vinculadas.</p>
+              )}
+            </div>
           </div>
 
           <span
@@ -146,6 +257,7 @@ export function PublicProfileView({
             <Icon name="verified" size={12} />
             CISZU ID · {siteName}
           </span>
+          {description && <p className="max-w-sm text-[9px] font-bold uppercase tracking-widest text-white/25">{description}</p>}
         </div>
       </section>
     </div>

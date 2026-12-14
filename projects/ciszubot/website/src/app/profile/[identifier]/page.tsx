@@ -20,6 +20,7 @@ interface ProfileRow {
   role?: string | null;
   created_at?: string | null;
   email_verified?: boolean | null;
+  label_skin?: string | null;
 }
 
 export default function ProfilePage() {
@@ -71,7 +72,7 @@ export default function ProfilePage() {
       decoded = raw;
     }
 
-    const query = supabase.from('profiles').select('id, username, display_name, avatar_url, banner_url, bio, country, languages, role, created_at, email_verified');
+    const query = supabase.from('profiles').select('id, username, display_name, avatar_url, banner_url, bio, country, languages, role, created_at, email_verified, label_skin');
     const request = decoded.startsWith('@')
       ? query.ilike('username', decoded.slice(1).toLowerCase())
       : query.eq('id', decoded);
@@ -95,6 +96,7 @@ export default function ProfilePage() {
           role: row.role,
           createdAt: row.created_at,
           emailVerified: row.email_verified,
+          labelSkin: row.label_skin,
         });
         setNotFound(false);
       }

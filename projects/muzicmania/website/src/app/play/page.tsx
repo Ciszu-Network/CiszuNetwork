@@ -44,7 +44,7 @@ import { setLauncherVip } from '@/lib/launcherVip';
 import { isTrustedImageUrl } from '@/lib/trustedImageHosts';
 import { fetchEconomy, equipItem } from '@/lib/economy/client';
 import { updatePreferences, isLangAvailable, reloadAfterPrefChange } from '@/lib/preferences';
-import { useToast, useActivityGuard, useDebugMode, LANGUAGE_OPTIONS, PresenceBadge } from '@ciszu/ui';
+import { useToast, useActivityGuard, useDebugMode, LANGUAGE_OPTIONS, PresenceBadge, ProfileFrame, ProfileName } from '@ciszu/ui';
 // --- Icons Library ---
 const I = {
   play: <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>,
@@ -412,6 +412,20 @@ function PlayPageContent() {
   const [points, setPoints] = useState<number | null>(null);
   const { user, isHydrated: storeHydrated } = useAppStore();
   const { toast } = useToast();
+  const [profileMeta, setProfileMeta] = useState<{ label_skin?: string | null; label_skin_animated?: boolean | null; profile_frame?: string | null }>({});
+  useEffect(() => {
+    if (!user?.id) {
+      setProfileMeta({});
+      return;
+    }
+    let alive = true;
+    supabase.from('profiles').select('label_skin,label_skin_animated,profile_frame').eq('id', user.id).maybeSingle()
+      .then((result: { data: any }) => {
+        if (alive && result.data) setProfileMeta(result.data as typeof profileMeta);
+      })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [user?.id]);
 
   const [searchUser, setSearchUser] = useState('');
   const [searchUserError, setSearchUserError] = useState('');
@@ -2480,19 +2494,23 @@ function PlayPageContent() {
                           onClick={() => router.push(user.username ? `/profile/@${user.username}` : '/profile')}
                         >
                           <div className="relative shrink-0">
-                            <div className="w-10 h-10 overflow-hidden rounded-full border border-neon-cyan/30 shadow-lg shadow-neon-cyan/20 group-hover/account:scale-110 transition-transform">
-                              {user.avatar_url ? (
-                                <img src={user.avatar_url} alt={user.display_name || user.username || ''} className="h-full w-full object-cover" />
-                              ) : (
-                                <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-neon-cyan via-neon-blue to-neon-purple text-black font-black text-sm">
-                                  {(user.display_name || user.username || '?').charAt(0).toUpperCase()}
-                                </div>
-                              )}
-                            </div>
-                            <PresenceBadge userId={user.id} website="muzicmania" size={13} className="absolute -bottom-0.5 -left-0.5" />
+                            <ProfileFrame frame={profileMeta.profile_frame} padding={2} className="group-hover/account:scale-110 transition-transform">
+                              <div className="w-10 h-10 overflow-hidden rounded-full border border-neon-cyan/30 shadow-lg shadow-neon-cyan/20">
+                                {user.avatar_url ? (
+                                  <img src={user.avatar_url} alt={user.display_name || user.username || ''} className="h-full w-full object-cover" />
+                                ) : (
+                                  <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-neon-cyan via-neon-blue to-neon-purple text-black font-black text-sm">
+                                    {(user.display_name || user.username || '?').charAt(0).toUpperCase()}
+                                  </div>
+                                )}
+                              </div>
+                            </ProfileFrame>
+                            <PresenceBadge userId={user.id} website="muzicmania" size={14} className="absolute bottom-0 right-0" />
                           </div>
                           <div className="min-w-0">
-                            <div className="text-[10px] font-black text-white truncate flex items-center gap-1.5">{user.display_name || user.username} <div className="w-3 h-3 text-blue-400">{I.verified}</div>
+                            <div className="text-[10px] font-black text-white truncate flex items-center gap-1.5">
+                              <ProfileName name={user.display_name || user.username || ''} skin={profileMeta.label_skin} animated={Boolean(profileMeta.label_skin_animated)} />
+                              <div className="w-3 h-3 text-blue-400">{I.verified}</div>
                               {(user.role === 'vip' || launcherVip) && (
                                 <span className="shrink-0 rounded-md border border-amber-300/50 bg-amber-300/10 px-1.5 py-0.5 text-[7px] font-black tracking-widest text-amber-300">VIP</span>
                               )}

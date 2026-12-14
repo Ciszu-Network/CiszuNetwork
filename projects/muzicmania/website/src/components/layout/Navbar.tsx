@@ -8,7 +8,7 @@ type TimeoutRef = React.MutableRefObject<ReturnType<typeof setTimeout> | null>;
 import Link from 'next/link';
 import Image from 'next/image';
 import {  resolveAssetPath } from '@ciszunetwork/cdn';
-import {  useZoomStatus, publishHeaderMode, useToast, performLogout } from '@ciszu/ui';
+import {  useZoomStatus, publishHeaderMode, useToast, performLogout, ProfileFrame, ProfileName } from '@ciszu/ui';
 import {  PreferencesModal, SanctionNotice, PresenceBadge } from '@ciszu/ui';
 import {  usePathname, useRouter } from 'next/navigation';
 import {  useSearchParams } from 'next/navigation';
@@ -108,6 +108,20 @@ export const NavbarContent = () => {
   const router    = useRouter();
   const { isMusicPlaying,  toggleMusic,  isNavigating,  setIsNavigating,  isMenuOpen,  setIsMenuOpen,  sidebarView,  setSidebarView,  darkMode,  setDarkMode,  lang,  setLang,  user,  setUser } = useAppStore();
   const isPremiumUser = isPremiumAccount(user);
+  const [profileMeta, setProfileMeta] = useState<{ label_skin?: string | null; label_skin_animated?: boolean | null; profile_frame?: string | null }>({});
+  useEffect(() => {
+    if (!user?.id) {
+      setProfileMeta({});
+      return;
+    }
+    let alive = true;
+    supabase.from('profiles').select('label_skin,label_skin_animated,profile_frame').eq('id', user.id).maybeSingle()
+      .then((result: { data: any }) => {
+        if (alive && result.data) setProfileMeta(result.data as typeof profileMeta);
+      })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [user?.id]);
   const [, forcePremiumRefresh] = useState(0);
   useEffect(() => {
     const refresh = () => forcePremiumRefresh((value) => value + 1);
@@ -476,20 +490,22 @@ export const NavbarContent = () => {
               <div className="relative">
                 {user ? (
                   <>
-                  <button
-                    onClick={toggleAcceder}
-                    className="relative w-11 h-11 rounded-full border-2 border-neon-cyan/50 overflow-hidden hover:border-neon-cyan transition-all active:scale-95 shadow-[0_0_15px_rgba(0,212,255,0.3)]"
-                    title={user.display_name}
-                  >
-                    {user.avatar_url ? (
-                      <Image src={user.avatar_url} alt={user.display_name} fill className="object-cover" />
-                    ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-neon-blue to-neon-purple flex items-center justify-center text-white font-black text-xs">
-                        {user.display_name.charAt(0).toUpperCase()}
-                      </div>
-                    )}
-                  </button>
-                  <PresenceBadge userId={user.id} website="muzicmania" size={13} className="pointer-events-none absolute -bottom-0.5 -left-0.5" />
+                  <ProfileFrame frame={profileMeta.profile_frame} padding={2} className="shadow-[0_0_15px_rgba(0,212,255,0.3)]">
+                    <button
+                      onClick={toggleAcceder}
+                      className="relative block w-11 h-11 rounded-full overflow-hidden transition-all active:scale-95"
+                      title={user.display_name}
+                    >
+                      {user.avatar_url ? (
+                        <Image src={user.avatar_url} alt={user.display_name} fill className="object-cover" />
+                      ) : (
+                        <div className="w-full h-full bg-gradient-to-br from-neon-blue to-neon-purple flex items-center justify-center text-white font-black text-xs">
+                          {user.display_name.charAt(0).toUpperCase()}
+                        </div>
+                      )}
+                    </button>
+                  </ProfileFrame>
+                  <PresenceBadge userId={user.id} website="muzicmania" size={14} className="pointer-events-none absolute bottom-0 right-0" />
                   </>
                 ) : (
                   <button
@@ -518,18 +534,20 @@ export const NavbarContent = () => {
                     <div className="bg-[#070710]/98 backdrop-blur-2xl border border-white/10 rounded-xl overflow-hidden shadow-2xl max-h-[80vh] overflow-y-auto custom-scrollbar">
                       {user ? (
                         <Link href={`/profile/@${encodeURIComponent(user.username)}`} prefetch={false} className="p-4 border-b border-white/5 bg-white/5 flex items-center gap-3 hover:bg-white/10 transition-colors">
-                          <div className="relative w-10 h-10 rounded-full border-2 border-neon-cyan/50 overflow-hidden shrink-0">
-                            {user.avatar_url ? (
-                              <Image src={user.avatar_url} alt={user.display_name} fill className="object-cover" />
-                            ) : (
-                              <div className="w-full h-full bg-gradient-to-br from-neon-blue to-neon-purple flex items-center justify-center text-white font-black text-xs">
-                                {user.display_name.charAt(0).toUpperCase()}
-                              </div>
-                            )}
-                          </div>
+                          <ProfileFrame frame={profileMeta.profile_frame} padding={2} className="shrink-0">
+                            <div className="relative w-10 h-10 rounded-full overflow-hidden">
+                              {user.avatar_url ? (
+                                <Image src={user.avatar_url} alt={user.display_name} fill className="object-cover" />
+                              ) : (
+                                <div className="w-full h-full bg-gradient-to-br from-neon-blue to-neon-purple flex items-center justify-center text-white font-black text-xs">
+                                  {user.display_name.charAt(0).toUpperCase()}
+                                </div>
+                              )}
+                            </div>
+                          </ProfileFrame>
                           <div className="min-w-0">
-                            <p className="text-white font-black text-xs uppercase tracking-widest truncate">{user.display_name}</p>
-                            <p className="text-gray-500 text-[10px] font-bold truncate">@{user.username}</p>
+                            <ProfileName name={user.display_name} skin={profileMeta.label_skin} animated={Boolean(profileMeta.label_skin_animated)} className="block truncate text-xs font-black uppercase tracking-widest text-white" />
+                            <p className="text-gray-500 text-[10px] font-bold truncate normal-case">@{user.username}</p>
                           </div>
                         </Link>
                       ) : (
@@ -766,14 +784,28 @@ export const NavbarContent = () => {
                   
                   <div className="h-px bg-white/10 my-4" />
                   <div className="px-4 text-[10px] font-black text-white/30 uppercase tracking-[0.2em] mb-3">{dict.menu.account}</div>
-                  <div className="grid grid-cols-2 gap-2 mt-2">
-                    <Link href="/login" onClick={() => setIsMenuOpen(false)} className="flex items-center justify-center gap-2 py-3 bg-neon-green/10 border border-neon-green/30 text-neon-green rounded-xl font-header font-bold cursor-pointer hover:bg-neon-green/20 text-xs shadow-[0_4px_15px_rgba(0,255,136,0.1)]">
-                      {I.login} {dict.menu.signIn}
-                    </Link>
-                    <Link href="/register" onClick={() => setIsMenuOpen(false)} className="flex items-center justify-center gap-2 py-3 bg-neon-pink/10 border border-neon-pink/30 text-neon-pink rounded-xl font-header font-bold cursor-pointer hover:bg-neon-pink/20 text-xs shadow-[0_4px_15px_rgba(255,51,204,0.1)]">
-                      {I.register} {dict.menu.signUp}
-                    </Link>
-                  </div>
+                  {user ? (
+                    <div className="mt-2 grid gap-2">
+                      <Link href="/profile" onClick={() => setIsMenuOpen(false)} className="flex items-center justify-center gap-2 rounded-xl border border-neon-cyan/30 bg-neon-cyan/10 py-3 font-header text-xs font-bold text-neon-cyan hover:bg-neon-cyan/20">
+                        {I.user} {dict.menu.myProfile}
+                      </Link>
+                      <Link href="/settings/profile" onClick={() => setIsMenuOpen(false)} className="flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 py-3 font-header text-xs font-bold text-white/75 hover:bg-white/10">
+                        {I.user} {dict.menu.settings}
+                      </Link>
+                      <button type="button" onClick={() => { setIsMenuOpen(false); void performLogout(supabase); }} className="flex items-center justify-center gap-2 rounded-xl border border-neon-pink/30 bg-neon-pink/10 py-3 font-header text-xs font-bold text-neon-pink hover:bg-neon-pink/20">
+                        {I.login} {dict.menu.logout}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2 mt-2">
+                      <Link href="/login" onClick={() => setIsMenuOpen(false)} className="flex items-center justify-center gap-2 py-3 bg-neon-green/10 border border-neon-green/30 text-neon-green rounded-xl font-header font-bold cursor-pointer hover:bg-neon-green/20 text-xs shadow-[0_4px_15px_rgba(0,255,136,0.1)]">
+                        {I.login} {dict.menu.signIn}
+                      </Link>
+                      <Link href="/register" onClick={() => setIsMenuOpen(false)} className="flex items-center justify-center gap-2 py-3 bg-neon-pink/10 border border-neon-pink/30 text-neon-pink rounded-xl font-header font-bold cursor-pointer hover:bg-neon-pink/20 text-xs shadow-[0_4px_15px_rgba(255,51,204,0.1)]">
+                        {I.register} {dict.menu.signUp}
+                      </Link>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-1 animate-fade-in-up pb-10">

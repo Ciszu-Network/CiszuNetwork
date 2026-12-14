@@ -30,6 +30,14 @@ export const profiles = muzicmania.table(
     username: text('username').notNull().unique(),
     displayName: text('display_name').notNull(),
     avatarUrl: text('avatar_url'),
+    bannerUrl: text('banner_url'),
+    languages: text('languages').array().default(drizzleSql`'{}'`),
+    labelSkin: text('label_skin'),
+    labelSkinAnimated: boolean('label_skin_animated').notNull().default(false),
+    profileFrame: text('profile_frame').notNull().default('muzicmania'),
+    socialLinks: jsonb('social_links').notNull().default(drizzleSql`'{}'`),
+    dmPrivacy: text('dm_privacy').notNull().default('everyone'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     likedSongs: jsonb('liked_songs').default(drizzleSql`'[]'`),
@@ -193,6 +201,19 @@ export const userRelations = muzicmania.table(
       t.targetUserId,
       t.relationType
     ),
+  ]
+);
+
+export const follows = muzicmania.table(
+  'follows',
+  {
+    followerId: uuid('follower_id').notNull(),
+    followingId: uuid('following_id').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.followerId, t.followingId] }),
+    index('follows_following_idx').on(t.followingId, t.createdAt),
   ]
 );
 

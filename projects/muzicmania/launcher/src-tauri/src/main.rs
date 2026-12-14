@@ -1,4 +1,4 @@
-﻿#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -17,6 +17,25 @@ const GAME_VERSION: &str = env!("MUZIC_GAME_VERSION");
 const BUILD_CHANNEL: &str = env!("MUZIC_CHANNEL");
 const BUILD_DATE: &str = env!("MUZIC_BUILD_DATE");
 const CHANGELOG_URL: &str = env!("MUZIC_CHANGELOG_URL");
+
+/// Atajos dentro del webview del juego. El webview remoto no puede invocar
+/// comandos Tauri directamente, así que navega a una ruta interceptada por
+/// `on_navigation` y el launcher ejecuta la acción.
+const GAME_SHORTCUT_SCRIPT: &str = r#"
+(() => {
+  const altMap = { F1: 'minimize', F2: 'hub', F3: 'maximize', F4: 'close', F7: 'profile', F8: 'downloads' };
+  const ctrlMap = { H: 'hub', Q: 'close', M: 'minimize', X: 'maximize' };
+  window.addEventListener('keydown', (event) => {
+    let action = '';
+    if (event.altKey && altMap[event.key]) action = altMap[event.key];
+    if (event.ctrlKey && event.shiftKey && ctrlMap[event.key.toUpperCase()]) action = ctrlMap[event.key.toUpperCase()];
+    if (!action) return;
+    event.preventDefault();
+    event.stopPropagation();
+    window.location.href = 'https://muzicmania.vercel.app/launcher/action/' + action;
+  }, true);
+})();
+"#;
 
 static FORCE_CLOSE: AtomicBool = AtomicBool::new(false);
 static LAUNCHER_FORCE_CLOSE: AtomicBool = AtomicBool::new(false);
@@ -113,6 +132,12 @@ struct LauncherSession {
     role: String,
     #[serde(default)]
     vip: bool,
+    #[serde(default)]
+    label_skin: String,
+    #[serde(default)]
+    label_skin_animated: bool,
+    #[serde(default)]
+    profile_frame: String,
     #[serde(default = "default_true")]
     remember: bool,
 }
@@ -895,6 +920,38 @@ fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) -> Result<()
         };
         let builder = WebviewBuilder::new("game", WebviewUrl::External(target))
             .initialization_script(session_script)
+            .initialization_script(GAME_SHORTCUT_SCRIPT)
+            .on_navigation({
+                let nav_app = app_handle.clone();
+                move |url| {
+                    let path = url.path().to_string();
+                    if path == "/launcher/exit" || path == "/launcher/close" || path.starts_with("/launcher/action/") {
+                        let action = if path == "/launcher/exit" {
+                            "hub"
+                        } else if path == "/launcher/close" {
+                            "close"
+                        } else {
+                            path.trim_start_matches("/launcher/action/")
+                        };
+                        if ["hub", "close", "minimize", "maximize", "notifications", "refresh", "profile", "downloads", "theme"].contains(&action) {
+                            let action = action.to_string();
+                            let app = nav_app.clone();
+                            std::thread::spawn(move || {
+                                std::thread::sleep(Duration::from_millis(80));
+                                if let Some(win) = app.get_webview_window("launcher") {
+                                    if action == "close" {
+                                        let _ = win.eval("window.showCloseDialog && window.showCloseDialog(true);");
+                                    } else {
+                                        let _ = win.eval(&format!("window.launcherShortcut && window.launcherShortcut('{}');", action));
+                                    }
+                                }
+                            });
+                        }
+                        return false;
+                    }
+                    true
+                }
+            })
             .on_page_load({
                 let app_page = app_handle.clone();
                 move |_webview, payload| {
@@ -937,15 +994,40 @@ fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) -> Result<()
 
 #[tauri::command]
 fn launcher_online_close(app: tauri::AppHandle) -> Result<(), String> {
-    if let Some(webview) = GAME_WEBVIEW.lock().unwrap().take() {
-        let _ = webview.close();
+    // Sacar la referencia del mutex ANTES de tocar la webview: `hide()` y
+    // `close()` pueden disparar callbacks que intenten volver a bloquearlo.
+    let game = GAME_WEBVIEW.lock().unwrap().take();
+    if let Some(webview) = game {
+        let _ = webview.hide();
     }
     GAME_ONLINE_ACTIVE.store(false, Ordering::SeqCst);
     if let Some(win) = app.get_webview_window("launcher") {
         let _ = win.eval("window.hideOnlineLoading && window.hideOnlineLoading();");
         let _ = win.set_title("MuzicMania");
     }
+    // El cierre real se hace fuera del hilo de la UI y sin el mutex tomado.
+    std::thread::spawn(move || {
+        if let Some(webview) = app.get_webview("game") {
+            let _ = webview.close();
+        }
+    });
     Ok(())
+}
+
+#[tauri::command]
+fn launcher_hide_game() {
+    let game = GAME_WEBVIEW.lock().unwrap().clone();
+    if let Some(webview) = game {
+        let _ = webview.hide();
+    }
+}
+
+#[tauri::command]
+fn launcher_show_game() {
+    let game = GAME_WEBVIEW.lock().unwrap().clone();
+    if let Some(webview) = game {
+        let _ = webview.show();
+    }
 }
 
 #[tauri::command]
@@ -1226,7 +1308,12 @@ fn set_launch_on_startup(enabled: bool) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn launcher_cancel_close() {}
+fn launcher_cancel_close() {
+    let game = GAME_WEBVIEW.lock().unwrap().clone();
+    if let Some(webview) = game {
+        let _ = webview.show();
+    }
+}
 
 #[tauri::command]
 fn get_settings(state: tauri::State<SettingsState>) -> DesktopSettings {
@@ -3675,30 +3762,21 @@ fn main() {
                         LAUNCHER_FORCE_CLOSE.store(false, Ordering::SeqCst);
                         return;
                     }
-                    // Dentro del juego online la ventana ya no tiene el HTML del
-                    // launcher: cerrar debe cerrar la app, no intentar abrir un
-                    // diálogo que ya no existe.
-                    let external = launcher_handle
-                        .url()
-                        .ok()
-                        .map(|url| {
-                            let host = url.host_str().unwrap_or("").to_string();
-                            host != "tauri.localhost" && host != "localhost" && host != "127.0.0.1"
-                        })
-                        .unwrap_or(false);
-                    if external {
-                        return;
-                    }
-                    if let Some(webview) = GAME_WEBVIEW.lock().unwrap().take() {
-                        let _ = webview.close();
-                    }
-                    GAME_ONLINE_ACTIVE.store(false, Ordering::SeqCst);
-                    let _ = launcher_handle.eval("window.hideOnlineLoading && window.hideOnlineLoading();");
+                    // Prevenir SIEMPRE antes de tocar el webview hijo. El cierre
+                    // del hijo dentro del callback de cierre bloqueaba la UI y
+                    // dejaba la ventana sin titlebar.
                     api.prevent_close();
-                    let _ = launcher_handle.eval("showCloseDialog()");
+                    let game = GAME_WEBVIEW.lock().unwrap().clone();
+                    if let Some(webview) = game {
+                        let _ = webview.hide();
+                    }
+                    let _ = launcher_handle.eval(
+                        "window.showCloseDialog && window.showCloseDialog(true);",
+                    );
                 }
                 if let tauri::WindowEvent::Resized(_) = event {
-                    if let Some(webview) = GAME_WEBVIEW.lock().unwrap().as_ref() {
+                    let game = GAME_WEBVIEW.lock().unwrap().clone();
+                    if let Some(webview) = game {
                         if let Ok(size) = launcher_handle.inner_size() {
                             let scale = launcher_handle.scale_factor().unwrap_or(1.0);
                             let titlebar = (40.0 * scale).round() as u32;
@@ -3809,6 +3887,8 @@ fn main() {
             open_url,
             launcher_ready,
             launcher_online_close,
+            launcher_hide_game,
+            launcher_show_game,
             launcher_offline_game,
             offline_game_close,
             offline_back_to_hub,

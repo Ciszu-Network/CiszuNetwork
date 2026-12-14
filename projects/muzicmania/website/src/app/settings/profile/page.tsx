@@ -7,7 +7,7 @@ import QuickDocks from '@/components/molecules/QuickDocks';
 import { useAppStore } from '@/store/useAppStore';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/config/supabase';
-import { Icon, useToast, performLogout } from '@ciszu/ui';
+import { Icon, PROFILE_FRAMES, ProfileFrame, useToast, performLogout } from '@ciszu/ui';
 import AvatarUploadModal from '@/components/profile/AvatarUploadModal';
 import Image from 'next/image';
 import { usePageTitle } from '@/lib/usePageTitle';
@@ -47,6 +47,8 @@ export default function ProfileSettingsPage() {
   const [bannerUrl, setBannerUrl] = useState('');
   const [bannerBusy, setBannerBusy] = useState(false);
   const [labelSkin, setLabelSkin] = useState('');
+  const [labelAnimated, setLabelAnimated] = useState(false);
+  const [profileFrame, setProfileFrame] = useState('muzicmania');
   const [country, setCountry] = useState('');
   const [languages, setLanguages] = useState<string[]>([]);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
@@ -82,7 +84,7 @@ export default function ProfileSettingsPage() {
       if (user?.id) {
         const { data, error } = await supabase
           .from('profiles')
-          .select('id, username, display_name, avatar_url, banner_url, bio, country, languages, role, created_at, updated_at, email_verified, level, xp, high_score, games_played, accuracy, rank, birth_privacy, label_skin')
+          .select('id, username, display_name, avatar_url, banner_url, bio, country, languages, role, created_at, updated_at, email_verified, level, xp, high_score, games_played, accuracy, rank, birth_privacy, label_skin, label_skin_animated, profile_frame, social_links, dm_privacy')
           .eq('id', user.id)
           .maybeSingle();
         if (error) {
@@ -96,6 +98,8 @@ export default function ProfileSettingsPage() {
           setDisplayName(data.display_name || '');
           setBannerUrl(data.banner_url || '');
           setLabelSkin(data.label_skin || '');
+          setLabelAnimated(Boolean(data.label_skin_animated));
+          setProfileFrame(data.profile_frame || 'muzicmania');
           setCountry((data.country || '').toUpperCase());
           setLanguages(Array.isArray(data.languages) ? data.languages : []);
         } else {
@@ -343,6 +347,28 @@ export default function ProfileSettingsPage() {
                   <p className="mt-1 text-[9px] font-bold normal-case tracking-normal text-gray-500">
                     {t.pages.profileSettings.skinHint}
                   </p>
+                  <label className="mt-2 flex items-center gap-2 text-[9px] font-black uppercase tracking-widest text-white/55">
+                    <input type="checkbox" checked={labelAnimated} onChange={(event) => setLabelAnimated(event.target.checked)} className="h-4 w-4 accent-cyan-400" />
+                    Animado
+                  </label>
+                </div>
+                <div>
+                  <p className="text-[9px] font-black uppercase tracking-widest text-gray-500">Marco de perfil</p>
+                  <div className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-8">
+                    {PROFILE_FRAMES.map((frame) => (
+                      <button
+                        key={frame.id}
+                        type="button"
+                        onClick={() => setProfileFrame(frame.id)}
+                        className={`flex flex-col items-center gap-1 rounded-xl border p-2 text-[7px] font-black uppercase tracking-widest transition ${profileFrame === frame.id ? 'border-neon-cyan/60 bg-neon-cyan/10 text-neon-cyan' : 'border-white/10 text-white/40 hover:border-white/25'}`}
+                      >
+                        <ProfileFrame frame={frame.id} padding={2}>
+                          <span className="block h-8 w-8 rounded-full bg-white/10" />
+                        </ProfileFrame>
+                        <span className="truncate">{frame.label}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <div>
                   <p className="text-[9px] font-black uppercase tracking-widest text-gray-500">{t.pages.profileSettings.languages}</p>
@@ -359,7 +385,7 @@ export default function ProfileSettingsPage() {
                       toast(t.pages.profileSettings.toastTrustedHost, 'error');
                       return;
                     }
-                    void saveProfile({ display_name: displayName.trim(), banner_url: bannerUrl || null, country: country || null, languages, label_skin: labelSkin || null }, t.pages.profileSettings.toastProfileSaved).catch(() => undefined);
+                    void saveProfile({ display_name: displayName.trim(), banner_url: bannerUrl || null, country: country || null, languages, label_skin: labelSkin || null, label_skin_animated: labelAnimated, profile_frame: profileFrame }, t.pages.profileSettings.toastProfileSaved).catch(() => undefined);
                   }} className="px-6 py-2 bg-neon-cyan/20 text-neon-cyan font-bold text-xs uppercase rounded-lg border border-neon-cyan/30 hover:bg-neon-cyan hover:text-black transition-all disabled:opacity-50">{isSavingProfile ? t.pages.profileSettings.saving : t.pages.profileSettings.saveProfileBtn}</button>
                 </div>
               </div>

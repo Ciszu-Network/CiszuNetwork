@@ -550,6 +550,7 @@ async function showHub() {
   syncOnlineNotifications();
   checkForUpdatesQuietly();
 }
+window.showHub = showHub;
 
 function stopOfflineGame() {
   const frame = $('offline-game-frame');
@@ -627,10 +628,24 @@ function avatarLetter(session) {
   return source.trim().charAt(0).toUpperCase() || '?';
 }
 
+const FRAME_GRADIENTS = {
+  muzicmania: 'linear-gradient(135deg,#00f0ff,#7c3aed,#ff33cc)',
+  aurora: 'linear-gradient(135deg,#6ee7b7,#22d3ee,#8b5cf6)',
+  sunset: 'linear-gradient(135deg,#fcd34d,#f97316,#f43f5e)',
+  ocean: 'linear-gradient(135deg,#7dd3fc,#3b82f6,#2dd4bf)',
+  ember: 'linear-gradient(135deg,#fde047,#f97316,#dc2626)',
+  prism: 'linear-gradient(135deg,#e879f9,#67e8f9,#bef264)',
+  monochrome: 'linear-gradient(135deg,#ffffff,#a1a1aa,#3f3f46)',
+  royal: 'linear-gradient(135deg,#fcd34d,#a855f7,#d946ef)',
+};
+
 function setAvatar(session) {
   ['hub-avatar', 'account-avatar'].forEach((id) => {
     const element = $(id);
     if (!element) return;
+    element.style.backgroundImage = FRAME_GRADIENTS[session?.profile_frame] || FRAME_GRADIENTS.muzicmania;
+    element.style.padding = '2px';
+    element.style.boxSizing = 'border-box';
     if (session?.avatar_url) {
       element.innerHTML = '';
       const image = document.createElement('img');
@@ -641,6 +656,39 @@ function setAvatar(session) {
       element.textContent = avatarLetter(session);
     }
   });
+  if (session?.user_id) {
+    fetch(`${API_BASE}/api/presence?user=${encodeURIComponent(session.user_id)}&website=muzicmania&client=launcher`, { cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        const status = data?.presence?.status || 'offline';
+        ['hub-avatar', 'account-avatar'].forEach((id) => {
+          const element = $(id);
+          if (!element) return;
+          element.querySelector('.avatar-presence')?.remove();
+          const dot = document.createElement('span');
+          dot.className = 'avatar-presence';
+          dot.dataset.status = status;
+          element.appendChild(dot);
+        });
+      })
+      .catch(() => undefined);
+  }
+}
+
+function applyLabelSkin(id, session) {
+  const element = $(id);
+  if (!element) return;
+  element.classList.remove('label-rainbow');
+  element.style.color = '';
+  element.style.backgroundImage = '';
+  element.style.webkitBackgroundClip = '';
+  element.style.backgroundClip = '';
+  const skin = session?.label_skin;
+  if (skin === 'rainbow') {
+    element.classList.add('label-rainbow');
+  } else if (typeof skin === 'string' && /^#[0-9a-fA-F]{6}$/.test(skin)) {
+    element.style.color = skin;
+  }
 }
 
 async function checkOnline() {
@@ -1214,6 +1262,7 @@ function renderHub() {
     ? tr('welcomeFirstText')
     : tr('welcomeBackText').replace('{name}', name));
   setText('hub-account-name', name);
+  applyLabelSkin('hub-account-name', session);
   setText('account-who', name);
   window.renderAccountMenu?.();
   setText('account-sub', isGuest
@@ -1398,7 +1447,16 @@ async function restartLauncher() {
   await invoke('launcher_restart').catch(() => {});
 }
 
-window.showCloseDialog = function () {
+window.showCloseDialog = function (forceAsk = false) {
+  if (forceAsk) {
+    // Alt+F4 / cierre del sistema: ocultar el juego para que el diálogo de la
+    // webview primaria no quede tapado y mostrar SIEMPRE la advertencia.
+    invoke('launcher_hide_game').catch(() => {});
+    const remember = $('close-remember');
+    if (remember) remember.checked = false;
+    $('close-dialog')?.classList.remove('hidden');
+    return;
+  }
   const action = state.settings?.close_action || 'ask';
   if (action === 'background') {
     invoke('launcher_hide').catch(() => {});
@@ -1410,7 +1468,43 @@ window.showCloseDialog = function () {
   }
   const remember = $('close-remember');
   if (remember) remember.checked = false;
+  invoke('launcher_hide_game').catch(() => {});
   $('close-dialog')?.classList.remove('hidden');
+};
+
+window.launcherShortcut = function (action) {
+  switch (action) {
+    case 'hub':
+      void showHub();
+      break;
+    case 'close':
+      window.showCloseDialog(true);
+      break;
+    case 'minimize':
+      invoke('launcher_minimize').catch(() => {});
+      break;
+    case 'maximize':
+      invoke('launcher_toggle_maximize').catch(() => {});
+      break;
+    case 'notifications':
+      if (state.notifOpen) closeNotifications();
+      else openNotifications();
+      break;
+    case 'refresh':
+      $('hub-refresh')?.click();
+      break;
+    case 'profile':
+      openExternal(`${API_BASE}/profile`);
+      break;
+    case 'downloads':
+      openExternal(`${API_BASE}/download`);
+      break;
+    case 'theme':
+      applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+      break;
+    default:
+      break;
+  }
 };
 
 const NOTIF_PREFS_KEY = 'muzic_launcher_notif_prefs_v1';
@@ -2477,6 +2571,7 @@ function bind() {
       : tr('guest');
     const name = isGuest ? guestLabel : (session?.display_name || session?.username || tr('guest'));
     setText('account-menu-name', name);
+    applyLabelSkin('account-menu-name', state.session);
     setText('account-menu-status', isGuest
       ? (online ? tr('sessionLocalOnline') : tr('sessionLocalOffline'))
       : tr('sessionCiszu').replace('{username}', session?.username || ''));
@@ -2726,6 +2821,7 @@ function bind() {
       await persistSettings({ close_action: 'background', close_confirm: false });
     }
     $('close-dialog')?.classList.add('hidden');
+    invoke('launcher_show_game').catch(() => {});
     invoke('launcher_hide').catch(() => {});
   });
   $('close-confirm')?.addEventListener('click', async () => {
@@ -2743,6 +2839,18 @@ function bind() {
     if (event.target === $('settings-modal')) closeSettings();
   });
   document.addEventListener('keydown', (event) => {
+    const altMap = { F1: 'minimize', F2: 'hub', F3: 'maximize', F4: 'close', F5: 'notifications', F6: 'refresh', F7: 'profile', F8: 'downloads', F9: 'theme' };
+    const ctrlMap = { H: 'hub', Q: 'close', N: 'notifications', M: 'minimize', X: 'maximize' };
+    if (event.altKey && altMap[event.key]) {
+      event.preventDefault();
+      window.launcherShortcut(altMap[event.key]);
+      return;
+    }
+    if (event.ctrlKey && event.shiftKey && ctrlMap[event.key.toUpperCase()]) {
+      event.preventDefault();
+      window.launcherShortcut(ctrlMap[event.key.toUpperCase()]);
+      return;
+    }
     if (event.key !== 'Escape') return;
     if (state.notifOpen) closeNotifications();
     if (!$('account-menu')?.classList.contains('hidden')) closeAccountMenu();

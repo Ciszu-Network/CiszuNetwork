@@ -57,6 +57,25 @@ export default function SocialHub({ userId }: { userId: string | null }) {
   const [error, setError] = useState('');
   const endRef = useRef<HTMLDivElement | null>(null);
   const debug = useDebugMode();
+
+  useEffect(() => {
+    const openDm = (event: Event) => {
+      const detail = (event as CustomEvent<SenderProfile>).detail;
+      if (!detail?.id) return;
+      setOpen(true);
+      setTab('chat');
+      setScope('dm');
+      setDmUser({
+        id: detail.id,
+        username: detail.username ?? null,
+        display_name: detail.display_name ?? null,
+        avatar_url: detail.avatar_url ?? null,
+        role: detail.role ?? null,
+      });
+    };
+    window.addEventListener('muzic-open-dm', openDm);
+    return () => window.removeEventListener('muzic-open-dm', openDm);
+  }, []);
   const placeholderMessages = useMemo<ChatMessage[]>(() => {
     if (!debug.features.placeholders) return [];
     const now = new Date().toISOString();

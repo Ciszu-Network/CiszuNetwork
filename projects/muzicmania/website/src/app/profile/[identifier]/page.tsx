@@ -7,7 +7,7 @@ import { motion } from 'framer-motion';
 import { supabase } from '@/config/supabase';
 import MainLayout from '@/components/templates/MainLayout';
 import QuickDocks from '@/components/molecules/QuickDocks';
-import { Icon, PresenceBadge, useToast } from '@ciszu/ui';
+import { Icon, PresenceBadge, ProfileFrame, ProfileName, countryByCode, useToast } from '@ciszu/ui';
 import { useAppStore } from '@/store/useAppStore';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -16,6 +16,8 @@ import BadgesSection from '@/components/profile/BadgesSection';
 import InventorySection from '@/components/profile/InventorySection';
 import { nextRankForLevel, rankForLevel } from '@/lib/ranks';
 import { IvoryExpIcon } from '@/components/icons/MuzicBrandIcons';
+import { RankIcon } from '@/components/profile/RankIcon';
+import ProfileCustomizeModal from '@/components/profile/ProfileCustomizeModal';
 
 
 
@@ -44,12 +46,18 @@ export default function DynamicProfilePage() {
   const [modBusy, setModBusy] = useState(false);
   const [friendBusy, setFriendBusy] = useState(false);
   const [friendStatus, setFriendStatus] = useState('');
+  const [friendRelation, setFriendRelation] = useState<'none' | 'pending_out' | 'pending_in' | 'friends'>('none');
+  const [friendRequestId, setFriendRequestId] = useState<string | null>(null);
+  const [followState, setFollowState] = useState({ followers: 0, following: 0, isFollowing: false, canMessage: true });
+  const [followBusy, setFollowBusy] = useState(false);
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [previewMode, setPreviewMode] = useState(false);
 
   useEffect(() => {
     const fetchProfile = async () => {
       setLoading(true);
       try {
-        let query = supabase.from('profiles').select('id,username,display_name,avatar_url,banner_url,bio,country,languages,role,created_at,updated_at,email_verified,high_score,games_played,accuracy,rank,level,xp,label_skin');
+        let query = supabase.from('profiles').select('id,username,display_name,avatar_url,banner_url,bio,country,languages,role,created_at,updated_at,email_verified,high_score,games_played,accuracy,rank,level,xp,label_skin,label_skin_animated,profile_frame,social_links,dm_privacy');
         const idStr = decodeURIComponent(Array.isArray(identifier) ? identifier[0] : identifier);
 
         if (idStr.startsWith('@')) {
@@ -119,18 +127,58 @@ export default function DynamicProfilePage() {
     if (identifier) fetchProfile();
   }, [identifier, currentUser?.id]);
 
+  useEffect(() => {
+    if (!profile?.id) return;
+    let alive = true;
+    const loadSocial = async () => {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+      const [followRes, friendRes] = await Promise.all([
+        fetch(`/api/follow?user=${encodeURIComponent(profile.id)}`, { headers, cache: 'no-store' }).catch(() => null),
+        currentUser && currentUser.id !== profile.id
+          ? fetch(`/api/friends?with=${encodeURIComponent(profile.id)}`, { headers, cache: 'no-store' }).catch(() => null)
+          : Promise.resolve(null),
+      ]);
+      if (!alive) return;
+      if (followRes?.ok) {
+        const follow = (await followRes.json().catch(() => ({}))) as {
+          followers?: number;
+          following?: number;
+          isFollowing?: boolean;
+          canMessage?: boolean;
+        };
+        setFollowState({
+          followers: Number(follow.followers ?? 0),
+          following: Number(follow.following ?? 0),
+          isFollowing: Boolean(follow.isFollowing),
+          canMessage: follow.canMessage !== false,
+        });
+      }
+      if (friendRes?.ok) {
+        const friend = (await friendRes.json().catch(() => ({}))) as { relation?: typeof friendRelation; requestId?: string };
+        setFriendRelation(friend.relation ?? 'none');
+        setFriendRequestId(friend.requestId ?? null);
+      }
+    };
+    void loadSocial();
+    return () => {
+      alive = false;
+    };
+  }, [profile?.id, currentUser?.id]);
+
   const isOwnProfile = currentUser?.id === profile?.id;
   const accountRank = rankForLevel(profile?.level);
   const nextAccountRank = nextRankForLevel(profile?.level);
   const isNewAccount = Boolean(profile?.created_at) && Date.now() - Date.parse(profile.created_at) < 3 * 24 * 60 * 60 * 1000;
   const roleKey = (userRole || profile?.role || '').toLowerCase();
   const roleStyles: Record<string, string> = {
-    owner: 'border-amber-300/50 bg-amber-400/10 text-amber-200',
+    owner: 'border-purple-400/50 bg-purple-500/15 text-purple-200',
     admin: 'border-fuchsia-400/50 bg-fuchsia-400/10 text-fuchsia-200',
     mod: 'border-orange-400/50 bg-orange-400/10 text-orange-200',
     modder: 'border-orange-400/50 bg-orange-400/10 text-orange-200',
     bot: 'border-violet-400/50 bg-violet-400/10 text-violet-200',
-    staff: 'border-cyan-400/50 bg-cyan-400/10 text-cyan-200',
+    staff: 'border-emerald-400/50 bg-emerald-400/10 text-emerald-300',
   };
 
   // Privacidad: 'friends' y 'private' limitan los datos detallados (records,
@@ -140,6 +188,21 @@ export default function DynamicProfilePage() {
 
   // Moderación (vista de staff): requiere rango en esta web + toggle activado.
   const canModerate = !!viewerRank && staffViewOn && !isOwnProfile && !!profile;
+  const isStaff = ['owner', 'admin', 'mod', 'staff'].includes(roleKey);
+  const isVip = ['owner', 'admin', 'vip', 'premium'].includes(roleKey);
+  const country = countryByCode(profile?.country);
+  const languages = Array.isArray(profile?.languages) ? (profile.languages as string[]) : [];
+  const languageLabels: Record<string, string> = {
+    es: 'Español', en: 'English', pt: 'Português', fr: 'Français', de: 'Deutsch', it: 'Italiano',
+    ja: '日本語', ko: '한국어', zh: '中文', ru: 'Русский', ar: 'العربية', hi: 'हिन्दी',
+  };
+  const labelAnimated = Boolean(profile?.label_skin_animated) || (profile?.label_skin === 'rainbow' && roleKey === 'owner');
+  const socialLinks = (profile?.social_links && typeof profile.social_links === 'object'
+    ? Object.entries(profile.social_links as Record<string, unknown>).filter(([, value]) => typeof value === 'string' && value.length > 0)
+    : []) as Array<[string, string]>;
+  const ownActions = isOwnProfile && !previewMode;
+  const visitorActions = !isOwnProfile || previewMode;
+  const bioText = profile?.bio?.trim() || "I'm using MuzicMania";
 
   if (profile && !isOwnProfile && visibility === 'private') {
     return (
@@ -225,6 +288,8 @@ export default function DynamicProfilePage() {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error ?? 'friend_request_failed');
+      setFriendRelation('pending_out');
+      setFriendRequestId(data.request?.id ?? null);
       setFriendStatus('Solicitud enviada');
       toast('Solicitud de amistad enviada.', 'success');
     } catch (cause) {
@@ -233,6 +298,89 @@ export default function DynamicProfilePage() {
       toast(message, 'error');
     } finally {
       setFriendBusy(false);
+    }
+  };
+
+  const friendAction = async (action: 'accept' | 'remove') => {
+    if (!profile?.id || friendBusy || !currentUser) return;
+    setFriendBusy(true);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      const response = await fetch('/api/friends', {
+        method: action === 'remove' ? 'DELETE' : 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify(action === 'remove' ? { userId: profile.id } : { id: friendRequestId, action: 'accept' }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error ?? 'friend_action_failed');
+      setFriendRelation(action === 'remove' ? 'none' : 'friends');
+      setFriendStatus('');
+      toast(action === 'remove' ? 'Amistad cancelada.' : 'Ahora son amigos.', 'success');
+    } catch (cause) {
+      toast(cause instanceof Error ? cause.message : 'No se pudo completar la acción.', 'error');
+    } finally {
+      setFriendBusy(false);
+    }
+  };
+
+  const toggleFollow = async () => {
+    if (!profile?.id || followBusy || !currentUser) return;
+    setFollowBusy(true);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error('Inicia sesión para seguir a este usuario.');
+      const response = await fetch('/api/follow', {
+        method: followState.isFollowing ? 'DELETE' : 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ userId: profile.id }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error ?? 'follow_failed');
+      setFollowState((current) => ({
+        ...current,
+        isFollowing: !current.isFollowing,
+        followers: Math.max(0, current.followers + (current.isFollowing ? -1 : 1)),
+      }));
+    } catch (cause) {
+      toast(cause instanceof Error ? cause.message : 'No se pudo seguir al usuario.', 'error');
+    } finally {
+      setFollowBusy(false);
+    }
+  };
+
+  const openChat = () => {
+    if (!profile || !followState.canMessage) return;
+    window.dispatchEvent(new CustomEvent('muzic-open-dm', {
+      detail: {
+        id: profile.id,
+        username: profile.username,
+        display_name: profile.display_name,
+        avatar_url: profile.avatar_url,
+      },
+    }));
+  };
+
+  const copyUsername = async () => {
+    if (!profile?.username) return;
+    try {
+      await navigator.clipboard.writeText(profile.username);
+      toast('Usuario copiado.', 'success');
+    } catch {
+      toast('No se pudo copiar el usuario.', 'error');
+    }
+  };
+
+  const handleProfileSaved = (patch: Record<string, unknown>) => {
+    setProfile((current: any) => ({ ...current, ...patch }));
+    if (isOwnProfile && currentUser) {
+      if (typeof patch.display_name === 'string' || typeof patch.avatar_url === 'string') {
+        setUser({ ...currentUser, ...(patch.display_name ? { display_name: String(patch.display_name) } : {}), ...(patch.avatar_url ? { avatar_url: String(patch.avatar_url) } : {}) });
+      }
     }
   };
 
@@ -279,153 +427,231 @@ export default function DynamicProfilePage() {
           <div className="absolute top-0 right-0 w-96 h-96 bg-neon-blue/10 blur-[120px] rounded-full -translate-y-1/2 translate-x-1/2" />
           <div className="absolute bottom-0 left-0 w-96 h-96 bg-neon-purple/10 blur-[120px] rounded-full translate-y-1/2 -translate-x-1/2" />
 
-          <div className="relative flex flex-col md:flex-row items-center gap-12 text-center md:text-left">
+          {previewMode && (
+            <div className="relative z-20 mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-4 py-3">
+              <span className="text-[9px] font-black uppercase tracking-widest text-amber-200">Vista previa como otro usuario · acciones desactivadas</span>
+              <button type="button" onClick={() => setPreviewMode(false)} className="rounded-xl border border-amber-300/40 bg-amber-300/10 px-4 py-2 text-[8px] font-black uppercase tracking-widest text-amber-100 hover:bg-amber-300 hover:text-black">
+                Volver a mi perfil
+              </button>
+            </div>
+          )}
+
+          <div className="relative flex flex-col md:flex-row items-center gap-10 text-center md:text-left">
             <div className="relative group">
-              <div className="absolute -inset-1 bg-gradient-to-br from-neon-blue via-neon-purple to-neon-pink rounded-full blur opacity-40 group-hover:opacity-100 transition duration-1000 group-hover:duration-200"></div>
-              <div className="relative w-44 h-44 rounded-full bg-black border-4 border-black flex items-center justify-center overflow-hidden shadow-inner">
-                 {!accountStatus && profile.avatar_url ? (
-                   <Image src={profile.avatar_url} alt={profile.display_name} fill className="object-cover transition-transform group-hover:scale-110 duration-500" />
-                 ) : (
-                   <div className="w-full h-full bg-gradient-to-tr from-neon-blue/20 to-neon-purple/20 flex items-center justify-center text-7xl font-header font-black text-neon-cyan drop-shadow-neon-blue">
-                     {accountStatus ? '?' : profile.display_name?.charAt(0).toUpperCase()}
-                   </div>
-                 )}
-              </div>
+              <ProfileFrame frame={profile.profile_frame} padding={5} className="shadow-2xl">
+                <div className="relative w-40 h-40 md:w-44 md:h-44 rounded-full bg-black flex items-center justify-center overflow-hidden shadow-inner">
+                  {!accountStatus && profile.avatar_url ? (
+                    <Image src={profile.avatar_url} alt={profile.display_name} fill className="object-cover transition-transform group-hover:scale-110 duration-500" />
+                  ) : (
+                    <div className="w-full h-full bg-gradient-to-tr from-neon-blue/20 to-neon-purple/20 flex items-center justify-center text-7xl font-header font-black text-neon-cyan drop-shadow-neon-blue">
+                      {accountStatus ? '?' : profile.display_name?.charAt(0).toUpperCase()}
+                    </div>
+                  )}
+                </div>
+              </ProfileFrame>
               <PresenceBadge
                 userId={profile.id}
                 website="muzicmania"
-                size={22}
-                className="pointer-events-none absolute bottom-2 left-2 z-10"
+                size={26}
+                className="pointer-events-none absolute bottom-0 right-0 z-20"
               />
-              {isOwnProfile && (
-                <button
-                  type="button"
-                  onClick={() => router.push('/settings/profile')}
-                  className="absolute bottom-2 right-2 w-10 h-10 bg-neon-blue text-black rounded-full border-4 border-black flex items-center justify-center hover:scale-110 transition-all shadow-lg"
-                  aria-label="Editar perfil"
-                >
-                  <Icon name="settings" size={20} />
-                </button>
-              )}
             </div>
 
-            <div className="flex-1 space-y-6">
+            <div className="flex-1 space-y-4">
               <div className="space-y-1">
-                <h2
+                <ProfileName
+                  name={profile.display_name}
+                  skin={profile.label_skin}
+                  animated={labelAnimated}
+                  as="h2"
                   className="text-5xl md:text-6xl font-header font-black tracking-tighter italic drop-shadow-sm"
-                  style={
-                    profile.label_skin?.startsWith('#')
-                      ? { color: profile.label_skin }
-                      : profile.label_skin === 'rainbow'
-                        ? {
-                            backgroundImage: 'linear-gradient(90deg,#ff0040,#ff8c00,#ffe600,#22d3ee,#7c3aed,#ff33cc)',
-                            WebkitBackgroundClip: 'text',
-                            backgroundClip: 'text',
-                            color: 'transparent',
-                          }
-                        : { color: '#ffffff' }
-                  }
-                >
-                  {profile.display_name}
-                </h2>
-                <p className="text-neon-cyan font-black tracking-widest text-sm opacity-80 uppercase italic">
-                  @{profile.username}
-                </p>
-                <div className="flex flex-wrap items-center justify-center gap-2 md:justify-start">
-<span className={`rounded-full border px-3 py-1 text-[9px] font-black uppercase tracking-widest ${accountRank.border} ${accountRank.color} bg-black/30`}>{accountRank.name} · LV {profile.level || 1}</span>
-                  <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-white/40"><IvoryExpIcon size={12} /> {profile.xp || 0} Ivoryexps{nextAccountRank ? ` · siguiente ${nextAccountRank.name}` : ' · rango máximo'}</span>
-                  {!isOwnProfile && currentUser && (
-                    <button type="button" onClick={() => void sendFriendRequest()} disabled={friendBusy || Boolean(friendStatus)} className="rounded-full border border-neon-cyan/35 bg-neon-cyan/10 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-neon-cyan disabled:opacity-50">
-                      {friendStatus || (friendBusy ? 'Enviando…' : 'Añadir amigo')}
+                />
+                <div className="flex items-center justify-center gap-2 md:justify-start">
+                  <p className="text-neon-cyan font-black tracking-widest text-sm opacity-80 italic normal-case">
+                    @{profile.username}
+                  </p>
+                  {profile.username && (
+                    <button
+                      type="button"
+                      onClick={() => void copyUsername()}
+                      className="rounded-lg border border-white/10 bg-white/5 p-1.5 text-white/45 transition hover:border-neon-cyan/40 hover:text-neon-cyan"
+                      aria-label="Copiar nombre de usuario"
+                      title="Copiar usuario"
+                    >
+                      <Icon name="copy" size={13} />
                     </button>
                   )}
                 </div>
-                <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 pt-2">
-                  {accountStatus && (
-                    <span className="rounded-full border border-red-500/40 bg-red-500/10 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-red-400">
-                      {t.pages.profile.accountDeleted}
-                    </span>
-                  )}
-                  {banInfo && (
-                    <span className="rounded-full border border-orange-500/40 bg-orange-500/10 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-orange-400">
-                      Baneado por {banInfo.actor}
-                    </span>
-                  )}
-                  {['owner', 'admin', 'mod', 'bot'].includes(roleKey) && (
-                    <span className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-widest ${roleStyles[roleKey] ?? roleStyles.staff}`}>
-                      <Icon name="shield" size={12} />
-                      {roleKey.toUpperCase()}
-                    </span>
-                  )}
-                  {['owner', 'admin', 'mod'].includes(roleKey) && (
-                    <span className="rounded-full border border-cyan-400/40 bg-cyan-400/10 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-cyan-200">
-                      STAFF
-                    </span>
-                  )}
-                  {profile.email_verified && (
-                    <span className="rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-emerald-300">
-                      VERIFICADO
-                    </span>
-                  )}
-                  {isNewAccount && (
-                    <span className="rounded-full border border-lime-400/40 bg-lime-400/10 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-lime-300">
-                      NUEVO
-                    </span>
-                  )}
-                  {profile.country && (
-                    <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-white/60">
-                      {profile.country}
-                    </span>
-                  )}
-                  {(Array.isArray(profile.languages) ? profile.languages : []).map((language: string) => (
-                    <span key={language} className="rounded-full border border-neon-purple/30 bg-neon-purple/10 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-neon-purple">
-                      {language}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-2 md:justify-start">
+                <span className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[9px] font-black uppercase tracking-widest ${accountRank.border} ${accountRank.color} bg-black/30`}>
+                  <RankIcon name={accountRank.name} size={14} />
+                  {accountRank.name} · LV {profile.level || 1}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-white/40">
+                  <IvoryExpIcon size={12} /> {profile.xp || 0} Ivoryexps{nextAccountRank ? ` · siguiente ${nextAccountRank.name}` : ' · rango máximo'}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-2 md:justify-start">
+                {accountStatus && (
+                  <span className="rounded-full border border-red-500/40 bg-red-500/10 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-red-400">{t.pages.profile.accountDeleted}</span>
+                )}
+                {banInfo && (
+                  <span className="rounded-full border border-orange-500/40 bg-orange-500/10 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-orange-400">Baneado por {banInfo.actor}</span>
+                )}
+                {['owner', 'admin', 'mod', 'bot', 'staff'].includes(roleKey) && (
+                  <span className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[9px] font-black uppercase tracking-widest ${roleStyles[roleKey] ?? roleStyles.staff}`}>
+                    <Icon name={roleKey === 'owner' ? 'crown' : 'shield'} size={12} />
+                    {roleKey.toUpperCase()}
+                  </span>
+                )}
+                {isStaff && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/45 bg-emerald-400/10 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-emerald-300">
+                    <Icon name="shield-check" size={12} />
+                    STAFF
+                  </span>
+                )}
+                {isVip && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/50 bg-gradient-to-r from-amber-300 via-yellow-400 to-orange-500 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-black shadow-[0_0_14px_rgba(251,191,36,0.25)]">
+                    <Icon name="star" size={12} />
+                    VIP ACCESS
+                  </span>
+                )}
+                {profile.email_verified && (
+                  <span className="rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-emerald-300">VERIFICADO</span>
+                )}
+                {isNewAccount && (
+                  <span className="rounded-full border border-lime-400/40 bg-lime-400/10 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-lime-300">NUEVO</span>
+                )}
+                {country && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-white/60">
+                    <img src={`/flags/${country.code}.png`} alt="" width={16} height={11} className="h-3 w-4 rounded-[2px] object-cover" />
+                    {country.name}
+                  </span>
+                )}
+              </div>
+
+              {languages.length > 0 && (
+                <div className="flex flex-wrap items-center justify-center gap-1.5 md:justify-start">
+                  <span className="inline-flex items-center gap-1 text-[8px] font-black uppercase tracking-widest text-sky-300/70">
+                    <Icon name="globe" size={11} /> IDIOMAS
+                  </span>
+                  {languages.map((language) => (
+                    <span key={language} className="rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-0.5 text-[8px] font-black uppercase tracking-widest text-sky-200">
+                      {languageLabels[language] ?? language}
                     </span>
                   ))}
                 </div>
-                {accountStatus ? (
-                  <p className="text-gray-500 font-bold text-sm max-w-md leading-relaxed mt-4 bg-white/5 p-4 rounded-xl border border-white/10">
-                    {t.pages.profile.accountDeletedDesc}
-                  </p>
-                ) :
-              profile.bio && (
-                  <p className="text-gray-300 font-bold text-sm max-w-md leading-relaxed mt-4 bg-white/5 p-4 rounded-xl border border-white/10">
-                    {profile.bio}
-                  </p>
+              )}
+
+              <p className="max-w-lg whitespace-pre-line rounded-xl border border-white/10 bg-white/5 p-4 text-sm font-bold leading-relaxed text-gray-300">
+                {accountStatus ? t.pages.profile.accountDeletedDesc : bioText}
+              </p>
+
+              <div className="flex flex-wrap items-center justify-center gap-3 text-[9px] font-bold uppercase tracking-widest text-gray-400 md:justify-start">
+                <div className="flex items-center gap-2 rounded-full border border-white/5 bg-white/5 px-4 py-2">
+                  <Icon name="calendar" size={14} className="text-neon-blue" />
+                  Miembro desde {profile.created_at ? new Date(profile.created_at).getFullYear() : '-'}
+                </div>
+                <div className="flex items-center gap-2 rounded-full border border-white/5 bg-white/5 px-4 py-2">
+                  <Icon name="users" size={14} className="text-neon-cyan" />
+                  {followState.followers} seguidores · {followState.following} siguiendo
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-black/20 p-3">
+                <p className="mb-2 text-[8px] font-black uppercase tracking-[0.25em] text-white/30">Redes sociales</p>
+                {socialLinks.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {socialLinks.map(([key, url]) => (
+                      <a key={key} href={url} target="_blank" rel="noreferrer noopener" className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-white/60 transition hover:border-neon-cyan/40 hover:text-neon-cyan">
+                        {key === 'website' ? 'Web' : key}
+                      </a>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-[9px] font-bold uppercase tracking-widest text-white/25">Sin redes vinculadas.</p>
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center justify-center md:justify-start gap-6 text-[10px] text-gray-400 font-bold uppercase tracking-widest">
-                <div className="flex items-center gap-2 bg-white/5 px-4 py-2 rounded-full border border-white/5">
-                  <Icon name="calendar" size={16} className="text-neon-blue" />
-                  MIEMBRO DESDE {profile.created_at ? new Date(profile.created_at).getFullYear() : '-'}
-                </div>
-                <div className="flex items-center gap-2 bg-white/5 px-4 py-2 rounded-full border border-white/5">
-                  <Icon name="star" size={16} className="text-neon-pink" />
-                  {t.pages.profile.vipAccess}
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-4 pt-2">
-                {isOwnProfile && (
+              <div className="flex flex-wrap gap-3 pt-1">
+                {ownActions && (
                   <>
-                    <button 
-                      onClick={() => router.push('/settings/profile')}
-                      className="flex items-center gap-3 px-8 py-3 bg-neon-purple/20 border border-neon-purple/40 rounded-2xl text-xs font-black tracking-widest text-white hover:bg-neon-purple hover:text-white transition-all shadow-lg active:scale-95"
+                    <button
+                      type="button"
+                      onClick={() => setCustomizeOpen(true)}
+                      className="flex items-center gap-2 rounded-2xl border border-neon-cyan/40 bg-neon-cyan/10 px-5 py-3 text-[10px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-neon-cyan hover:text-black active:scale-95"
                     >
-                      <Icon name="settings" size={16} />
+                      <Icon name="edit" size={15} />
+                      Modificar perfil
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => router.push('/settings/profile')}
+                      className="flex items-center gap-2 rounded-2xl border border-neon-purple/40 bg-neon-purple/20 px-5 py-3 text-[10px] font-black uppercase tracking-widest text-white transition hover:bg-neon-purple active:scale-95"
+                    >
+                      <Icon name="settings" size={15} />
                       {t.pages.profile.configureAccount}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewMode(true)}
+                      className="flex items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-5 py-3 text-[10px] font-black uppercase tracking-widest text-white/70 transition hover:border-white/30 hover:text-white active:scale-95"
+                    >
+                      <Icon name="eye" size={15} />
+                      Vista previa
                     </button>
                   </>
                 )}
-                {!isOwnProfile && profile?.username && (
-                  <Link
-                    href={`/support?tab=reports&report=${encodeURIComponent(profile.username)}`}
-                    className="flex items-center gap-3 px-6 py-3 bg-neon-pink/10 border border-neon-pink/30 rounded-2xl text-xs font-black tracking-widest text-neon-pink hover:bg-neon-pink hover:text-black transition-all shadow-lg active:scale-95"
-                  >
-                    <Icon name="flag" size={16} />
-                    Denunciar usuario
-                  </Link>
+
+                {visitorActions && (
+                  <div className={`flex flex-wrap gap-2 ${previewMode ? 'pointer-events-none opacity-50' : ''}`}>
+                    {currentUser ? (
+                      friendRelation === 'friends' ? (
+                        <>
+                          <span className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-emerald-300">
+                            <Icon name="check" size={14} /> Amigos
+                          </span>
+                          <button type="button" onClick={() => void friendAction('remove')} disabled={friendBusy} className="rounded-2xl border border-white/15 bg-white/5 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-white/60 hover:border-red-400/40 hover:text-red-300 disabled:opacity-50">
+                            Cancelar amistad
+                          </button>
+                        </>
+                      ) : friendRelation === 'pending_in' ? (
+                        <button type="button" onClick={() => void friendAction('accept')} disabled={friendBusy} className="rounded-2xl border border-neon-cyan/40 bg-neon-cyan/10 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-neon-cyan hover:bg-neon-cyan hover:text-black disabled:opacity-50">
+                          {friendBusy ? 'Aceptando…' : 'Aceptar solicitud'}
+                        </button>
+                      ) : (
+                        <button type="button" onClick={() => void sendFriendRequest()} disabled={friendBusy || friendRelation === 'pending_out'} className="rounded-2xl border border-neon-cyan/35 bg-neon-cyan/10 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-neon-cyan hover:bg-neon-cyan hover:text-black disabled:opacity-50">
+                          {friendRelation === 'pending_out' ? 'Solicitud enviada' : friendBusy ? 'Enviando…' : 'Añadir amigo'}
+                        </button>
+                      )
+                    ) : (
+                      <Link href="/login" className="rounded-2xl border border-white/15 bg-white/5 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-white">
+                        Inicia sesión para conectar
+                      </Link>
+                    )}
+
+                    {currentUser && (
+                      <button type="button" onClick={() => void toggleFollow()} disabled={followBusy} className={`inline-flex items-center gap-2 rounded-2xl border px-4 py-2.5 text-[9px] font-black uppercase tracking-widest transition disabled:opacity-50 ${followState.isFollowing ? 'border-neon-purple/40 bg-neon-purple/15 text-neon-purple' : 'border-white/15 bg-white/5 text-white/60 hover:border-neon-purple/40 hover:text-neon-purple'}`}>
+                        <Icon name={followState.isFollowing ? 'check' : 'user-plus'} size={14} />
+                        {followState.isFollowing ? 'Siguiendo' : 'Seguir'}
+                      </button>
+                    )}
+
+                    {currentUser && followState.canMessage && (
+                      <button type="button" onClick={openChat} className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-white/60 transition hover:border-neon-cyan/40 hover:text-neon-cyan">
+                        <Icon name="message-square" size={14} /> Mensaje
+                      </button>
+                    )}
+
+                    {!previewMode && profile.username && (
+                      <Link href={`/support?tab=reports&report=${encodeURIComponent(profile.username)}`} className="inline-flex items-center gap-2 rounded-2xl border border-neon-pink/30 bg-neon-pink/10 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-neon-pink transition hover:bg-neon-pink hover:text-black">
+                        <Icon name="flag" size={14} /> Denunciar
+                      </Link>
+                    )}
+                  </div>
                 )}
               </div>
             </div>
@@ -584,6 +810,12 @@ export default function DynamicProfilePage() {
           </div>
         )}
 
+        <ProfileCustomizeModal
+          open={customizeOpen && ownActions}
+          profile={profile}
+          onClose={() => setCustomizeOpen(false)}
+          onSaved={handleProfileSaved}
+        />
         <QuickDocks />
       </main>
     </MainLayout>

@@ -27,6 +27,26 @@ const labelSkin = z.union([
   z.literal(''),
   z.null(),
 ]).optional();
+const PROFILE_FRAMES = [
+  'muzicmania',
+  'aurora',
+  'sunset',
+  'ocean',
+  'ember',
+  'prism',
+  'monochrome',
+  'royal',
+] as const;
+const socialLink = z.union([httpsUrl, z.literal(''), z.null()]).optional();
+const socialLinks = z.object({
+  website: socialLink,
+  x: socialLink,
+  youtube: socialLink,
+  twitch: socialLink,
+  instagram: socialLink,
+  github: socialLink,
+  discord: socialLink,
+}).partial().optional();
 
 const schema = z.object({
   display_name: safeText(40).min(1).optional(),
@@ -36,6 +56,10 @@ const schema = z.object({
   country: z.union([z.string().regex(/^[A-Z]{2}$/), z.literal(''), z.null()]).optional(),
   languages: z.array(z.enum(LANGUAGES)).max(10).optional(),
   label_skin: labelSkin,
+  label_skin_animated: z.boolean().optional(),
+  profile_frame: z.enum(PROFILE_FRAMES).optional(),
+  social_links: socialLinks,
+  dm_privacy: z.enum(['everyone', 'friends', 'nobody']).optional(),
 });
 
 function normalizeUrl(value: string | null | undefined): string | null {
@@ -47,7 +71,7 @@ export async function GET(req: NextRequest) {
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   const admin = adminClient() as any;
   const { data, error } = await admin.schema('muzicmania').from('profiles')
-    .select('display_name,bio,banner_url,avatar_url,country,languages,role,created_at,email_verified,label_skin')
+    .select('display_name,bio,banner_url,avatar_url,country,languages,role,created_at,email_verified,label_skin,label_skin_animated,profile_frame,social_links,dm_privacy')
     .eq('id', user.userId).maybeSingle();
   if (error) return NextResponse.json({ error: 'profile_load_failed' }, { status: 500 });
   if (!data) return NextResponse.json({ error: 'not_found' }, { status: 404 });
@@ -70,12 +94,21 @@ export async function PATCH(req: NextRequest) {
   if (parsed.data.country !== undefined) update.country = parsed.data.country || null;
   if (parsed.data.languages !== undefined) update.languages = Array.from(new Set(parsed.data.languages));
   if (parsed.data.label_skin !== undefined) update.label_skin = parsed.data.label_skin || null;
+  if (parsed.data.label_skin_animated !== undefined) update.label_skin_animated = parsed.data.label_skin_animated;
+  if (parsed.data.profile_frame !== undefined) update.profile_frame = parsed.data.profile_frame;
+  if (parsed.data.dm_privacy !== undefined) update.dm_privacy = parsed.data.dm_privacy;
+  if (parsed.data.social_links !== undefined) {
+    const clean = Object.fromEntries(
+      Object.entries(parsed.data.social_links).filter(([, value]) => typeof value === 'string' && value.length > 0),
+    );
+    update.social_links = clean;
+  }
   if (Object.keys(update).length === 0) return NextResponse.json({ error: 'empty_update' }, { status: 400 });
 
   const admin = adminClient() as any;
   const { data, error } = await admin.schema('muzicmania').from('profiles')
     .update(update).eq('id', user.userId)
-    .select('display_name,bio,banner_url,avatar_url,country,languages,role,created_at,email_verified,label_skin')
+    .select('display_name,bio,banner_url,avatar_url,country,languages,role,created_at,email_verified,label_skin,label_skin_animated,profile_frame,social_links,dm_privacy')
     .maybeSingle();
   if (error) return NextResponse.json({ error: 'profile_update_failed' }, { status: 500 });
   return NextResponse.json({ profile: data });

@@ -56,7 +56,7 @@ export async function POST(request: Request) {
   const { data: profile } = await admin
     .schema('muzicmania')
     .from('profiles')
-    .select('username, display_name, avatar_url, role')
+    .select('username, display_name, avatar_url, role, label_skin, label_skin_animated, profile_frame')
     .eq('id', auth.user.id)
     .maybeSingle();
 

@@ -9,6 +9,7 @@ export const dynamic = 'force-dynamic';
 const limiter = createRateLimiter({ windowMs: 60_000, max: 20 });
 const createSchema = z.object({ username: z.string().trim().min(1).max(30) });
 const actionSchema = z.object({ id: z.string().uuid(), action: z.enum(['accept', 'reject']) });
+const removeSchema = z.object({ userId: z.string().uuid() });
 
 async function friendData(admin: any, userId: string) {
   const [{ data: received }, { data: sent }] = await Promise.all([
@@ -37,7 +38,26 @@ async function friendData(admin: any, userId: string) {
 export async function GET(req: NextRequest) {
   const user = await authenticate(req);
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-  return NextResponse.json(await friendData(adminClient() as any, user.userId), { headers: { 'Cache-Control': 'no-store' } });
+  const admin = adminClient() as any;
+  const withId = new URL(req.url).searchParams.get('with');
+  if (withId) {
+    if (!/^[0-9a-f-]{36}$/i.test(withId)) return NextResponse.json({ error: 'invalid_user' }, { status: 400 });
+    const { data } = await admin.schema('muzicmania').from('friend_requests')
+      .select('id,sender_id,recipient_id,status')
+      .or(`and(sender_id.eq.${user.userId},recipient_id.eq.${withId}),and(sender_id.eq.${withId},recipient_id.eq.${user.userId})`)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (!data) return NextResponse.json({ relation: 'none' }, { headers: { 'Cache-Control': 'no-store' } });
+    const status = (data as { status?: string }).status;
+    if (status === 'accepted') return NextResponse.json({ relation: 'friends', requestId: data.id }, { headers: { 'Cache-Control': 'no-store' } });
+    if (status === 'pending') {
+      const outgoing = (data as { sender_id?: string }).sender_id === user.userId;
+      return NextResponse.json({ relation: outgoing ? 'pending_out' : 'pending_in', requestId: data.id }, { headers: { 'Cache-Control': 'no-store' } });
+    }
+    return NextResponse.json({ relation: 'none' }, { headers: { 'Cache-Control': 'no-store' } });
+  }
+  return NextResponse.json(await friendData(admin, user.userId), { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function POST(req: NextRequest) {
@@ -100,4 +120,18 @@ export async function PATCH(req: NextRequest) {
   if (error) return NextResponse.json({ error: 'friend_update_failed' }, { status: 500 });
   if (!data) return NextResponse.json({ error: 'friend_request_not_found' }, { status: 404 });
   return NextResponse.json({ request: data });
+}
+
+export async function DELETE(req: NextRequest) {
+  const user = await authenticate(req);
+  if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  const parsed = await parseJsonBody(req, removeSchema);
+  if (!parsed.success) return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
+  if (parsed.data.userId === user.userId) return NextResponse.json({ error: 'self_friend' }, { status: 409 });
+  const admin = adminClient() as any;
+  const { error } = await admin.schema('muzicmania').from('friend_requests')
+    .delete()
+    .or(`and(sender_id.eq.${user.userId},recipient_id.eq.${parsed.data.userId}),and(sender_id.eq.${parsed.data.userId},recipient_id.eq.${user.userId})`);
+  if (error) return NextResponse.json({ error: 'friend_remove_failed' }, { status: 500 });
+  return NextResponse.json({ removed: true });
 }
