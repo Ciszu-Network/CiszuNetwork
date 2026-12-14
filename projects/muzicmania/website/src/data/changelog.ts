@@ -26,6 +26,22 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'launcher-v2.6.38-beta',
+    version: 'LAUNCHER V2.6.38 BETA',
+    code: 'L-2638-BETA',
+    title: 'Skin y marco sincronizados desde el hub',
+    description: 'La personalización del perfil guardada en las páginas embebidas del hub actualiza al instante la skin, el marco y el avatar de la cuenta en el launcher, sin reiniciar ni volver a iniciar sesión.',
+    date: '2026-12-14',
+    author: 'CiszukoAntony',
+    types: ['fix'],
+    likes: 0,
+    details: [
+      { text: 'El aviso de perfil desde un iframe del hub se intercepta en la webview principal sin navegar ni perder el hub.', type: 'fix' },
+      { text: 'El HUB y el menú de cuenta actualizan label skin, marco y avatar al guardar cambios.', type: 'fix' },
+      { text: 'La sesión del launcher persiste la nueva personalización para el próximo arranque.', type: 'fix' },
+    ],
+  },
+  {
     id: 'launcher-v2.6.37-beta',
     version: 'LAUNCHER V2.6.37 BETA',
     code: 'L-2637-BETA',

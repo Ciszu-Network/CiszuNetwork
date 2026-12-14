@@ -4104,6 +4104,10 @@ fn main() {
             .on_navigation({
                 let nav_app = app.handle().clone();
                 move |url| {
+                    if url.path() == "/launcher/profile" {
+                        handle_launcher_profile(&nav_app, url);
+                        return false;
+                    }
                     if url.path() == "/launcher/exit" {
                         GAME_ONLINE_ACTIVE.store(false, Ordering::SeqCst);
                         if let Some(home) = LAUNCHER_HOME_URL.get() {
