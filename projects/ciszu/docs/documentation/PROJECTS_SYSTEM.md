@@ -1,8 +1,8 @@
-﻿# PROJECTS_SYSTEM — Sistema de Proyectos del Ecosistema (Ciszu Network)
+# PROJECTS_SYSTEM — Sistema de Proyectos del Ecosistema (Ciszu Network)
 
-Versión: 2.2.9
+Versión: 2.3.0
 Actualización: 2026-12-13
-Identificador: PROJECTS_SYSTEM_V2.2.9_2026_12_13_ciszunetwork
+Identificador: PROJECTS_SYSTEM_V2.3.0_2026_12_13_ciszunetwork
 
 > **Definición**: documento maestro de los proyectos de Ciszu Network. Fusiona la vista
 > general (Projects), el estado detallado (Project State) y el historial cronológico
@@ -867,6 +867,9 @@ _Última revisión: 8 dic 2026._
 - **UI**: `PresenceBadge` (activo verde, no molestar rojo, desconectado gris; globo web o `M` launcher; icono de dispositivo) en navbars, perfiles, stats y card del juego; `PresenceControl` en ajustes de cuenta (sección Apariencia y estado). La cuenta privada fuerza `offline`.
 - **Efectos**: no molestar silencia notificaciones de soporte y mensajes directos (`isUserDnd`); desconectado bloquea solicitudes de amistad (`isUserOffline`).
 - **Launcher 2.6.31**: release `launcher-v2.6.31-beta` (SHA256 `9CAB3F3C…FDA8`) publicada e instalada. El juego abre con `?launcher=1` y la web desactiva los anuncios; el enlace de descargas del launcher abre `/download` con la marca de entrada.
+- **Launcher 2.6.32**: release `launcher-v2.6.32-beta` (SHA256 `D68FA08C…1375`) publicada e instalada. El cierre durante el juego ya no congela MuzicMania: `CloseRequested` previene la ventana antes de tocar el webview, oculta el juego y muestra el diálogo; el cierre real corre fuera del hilo de la UI y sin el mutex. Alt+F4 muestra siempre la advertencia, Alt+F2 vuelve al HUB y se añaden Alt+F1–F9 + Ctrl+Shift+H/Q/N/M/X. Probado con WM_CLOSE real.
+- **Perfil personalizable (MuzicMania)**: marcos de avatar, label skin animado/estático, bio con default, username copiable sin alterar mayúsculas, país completo con bandera, idiomas en fila propia, iconos de rango, OWNER morado, STAFF verde, VIP premium, redes sociales y vista previa como otro usuario. Modal de personalización por secciones y botón adicional junto a Configurar cuenta.
+- **Social del perfil**: amistad (solicitud/aceptar/cancelar), seguir/dejar de seguir y chat directo; tabla `muzicmania.follows` con RLS, API `/api/follow` y privacidad de MD (`everyone`/`friends`/`nobody`).
 - **Descargas**: sección de beneficios del launcher (sin anuncios, juego dentro del launcher, sesión automática, offline, actualizaciones firmadas, rendimiento) y aviso cuando se entra desde la app.
 - **MuzicMania**: filtros multiselección por estado en los resultados de búsqueda de stats, corrección del z-index del toolbar de filtros para que los desplegables queden sobre las cards y badge de presencia en el perfil propio (variante `M` al entrar desde el launcher).
 - **README**: nueva zona de descargas e instalables con versiones por sistema operativo (launcher 2.6.31 beta para Windows 10/11 x64, juego web 2.1.1, CiszuPy 0.1.1, bot 3.4.0), matriz de soporte, enlaces directos a GitHub Releases/PyPI, tamaño y SHA256; se eliminó la sección duplicada de CiszuPy.

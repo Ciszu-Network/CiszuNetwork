@@ -191,6 +191,8 @@ Opciones:
 - La ventana usa **decoración personalizada** (`decorations(false)`), sin la barra clásica de Windows.
 - La barra superior incluye logo, botón **HUB**, configuración global, minimizar, maximizar y cerrar.
 - El botón HUB vuelve al hub desde offline, juego offline, login o tutorial; configuración abre el modal global.
+- **Cierre seguro**: `CloseRequested` previene la ventana antes de tocar el webview hijo, oculta el juego y muestra el diálogo; el cierre real corre fuera del hilo de la UI. Alt+F4 muestra siempre la advertencia y el juego se restaura al cancelar.
+- **Atajos**: Alt+F1 minimizar, Alt+F2 HUB, Alt+F3 maximizar, Alt+F4 cerrar, Alt+F5 notificaciones, Alt+F6 actualizar, Alt+F7 perfil, Alt+F8 descargas, Alt+F9 tema; Ctrl+Shift+H/Q/N/M/X. En el juego se inyectan los seguros (F1–F4, F7, F8) y se enrutan por `on_navigation`.
 - El arrastre se realiza con `data-tauri-drag-region` y doble clic maximiza/restaura.
 - La X no cierra el proceso directamente.
 - Muestra un modal con:

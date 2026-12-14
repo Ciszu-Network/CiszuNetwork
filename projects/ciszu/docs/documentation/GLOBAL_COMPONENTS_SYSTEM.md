@@ -1,8 +1,8 @@
 # GLOBAL_COMPONENTS_SYSTEM — Sistemas y Componentes Globales de las Webs (Ciszu Network)
 
-Versión: 1.1.0
+Versión: 1.2.0
 Actualización: 2026-12-13
-Identificador: GLOBAL_COMPONENTS_SYSTEM_V1.1.0_2026_12_13_ciszunetwork
+Identificador: GLOBAL_COMPONENTS_SYSTEM_V1.2.0_2026_12_13_ciszunetwork
 
 > **Definición**: documenta los **sistemas y componentes globales** que todas las webs de Ciszu
 > Network comparten (o deberían compartir): disclaimers, notificaciones/toasts, botones
@@ -394,12 +394,24 @@ a la vez. La API es `/api/presence` (lectura pública por usuario o lote) y
 - **Cuenta privada** (`account_privacy.visibility = 'private'`): fuerza `offline` en la
   lectura pública, aunque la fila guardada diga otra cosa.
 
-UI: `PresenceBadge` se coloca abajo-izquierda del avatar en navbars, perfiles, stats y la card
-del juego; muestra globo (web) o `M` (launcher) y un icono pequeño de dispositivo
-(PC/teléfono/tablet/otro). `PresenceControl` se monta en `AccountSettingsPanel` (sección
-"Apariencia y estado") y guarda estado y dispositivo. El launcher abre la web con
-`?launcher=1`; esa marca se conserva en `sessionStorage` (`isLauncherEntry`) para desactivar
-anuncios en las rutas internas.
+UI: `PresenceBadge` se coloca abajo-derecha del avatar en perfiles, stats y la card del juego
+(y abajo-izquierda en navbars compactos); muestra globo (web) o `M` (launcher) y un icono
+pequeño de dispositivo (PC/teléfono/tablet/otro). `PresenceControl` se monta en
+`AccountSettingsPanel` (sección "Apariencia y estado") y en el modal de perfil de MuzicMania;
+guarda estado y dispositivo. El launcher abre la web con `?launcher=1`; esa marca se conserva
+en `sessionStorage` (`isLauncherEntry`) para desactivar anuncios en las rutas internas.
+
+### 13.2 Marco de avatar y label skin
+
+- **`ProfileFrame`** (`ProfileFrame.tsx`): anillo degradado alrededor del avatar con ocho
+  marcos (`muzicmania`, `aurora`, `sunset`, `ocean`, `ember`, `prism`, `monochrome`, `royal`).
+  El valor se guarda en `profiles.profile_frame`; el perfil de MuzicMania lo edita en el modal
+  y en `/settings/profile`. La web lo aplica en el perfil, el navbar y la card del juego; el
+  launcher lo replica en el HUB con el `profile_frame` de la sesión.
+- **`ProfileName`** (`ProfileName.tsx`): renderiza el nombre con `label_skin` (`rainbow` o
+  `#RRGGBB`). `label_skin_animated` activa el desplazamiento del degradado o un pulso suave;
+  el rainbow del owner se fuerza animado. El username se muestra siempre en su formato
+  original y con botón de copiar, nunca en mayúsculas forzadas.
 
 ---
 

@@ -131,6 +131,15 @@ Detalle y protocolos completos: `SECURITY_PROTOCOLS.md`.
 | `ciszu` | Infra compartida (NO REST) | cache, counters |
 | `auth` / `storage` | Supabase (NO tocar) | users, sessions, buckets |
 
+### Perfil y seguimiento (`muzicmania`)
+
+- `muzicmania.profiles` añade `profile_frame` (marco del avatar), `label_skin_animated`
+  (animación del nombre), `social_links` (jsonb de enlaces) y `dm_privacy`
+  (`everyone`/`friends`/`nobody`).
+- `muzicmania.follows` (`follower_id`, `following_id`, `created_at`, PK compuesta) guarda el
+  seguimiento entre usuarios; RLS permite leer/escribir solo las filas propias y la API usa
+  `service_role` para contadores. Migración `20261213000003_profile_customization.sql`.
+
 ## Cómo consultar desde las apps
 
 ```ts

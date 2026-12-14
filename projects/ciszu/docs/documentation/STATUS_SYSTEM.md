@@ -1,8 +1,8 @@
-﻿# STATUS_SYSTEM — Estado del Ecosistema CISZU NETWORK
+# STATUS_SYSTEM — Estado del Ecosistema CISZU NETWORK
 
-Versión: 2.5.0
+Versión: 2.5.1
 Actualización: 2026-12-13
-Identificador: STATUS_SYSTEM_V2.5.0_2026_12_13_ciszunetwork
+Identificador: STATUS_SYSTEM_V2.5.1_2026_12_13_ciszunetwork
 
 > **Definición**: documento operativo de estado del monorepo. Se actualiza al cerrar cada
 > sesión de trabajo. Refleja la foto actual de proyectos, sistemas y scripts.
@@ -24,7 +24,9 @@ Identificador: STATUS_SYSTEM_V2.5.0_2026_12_13_ciszunetwork
 
 | Sistema | Estado |
 |---|---|
-| Launcher MuzicMania | ✅ 2.6.31 beta publicada e instalada (13 dic 2026): “Jugar online” se abre en un webview hijo de la misma ventana del launcher (titlebar propio, HUB, minimizar, maximizar y cerrar siempre visibles), con puente de sesión CISZU ID, pantalla de carga y retorno al hub; el juego abre con `?launcher=1` y la web desactiva anuncios; modo offline con iframe local; identidad musical completa (Beatz, Twangies, Melodevyls, Albumony, Partitura, Rhythmor, Tempo, Measure, Arrows Scale); temas Chanson Dirge (dark) y Hymn Chant (light) |
+| Launcher MuzicMania | ✅ 2.6.32 beta publicada e instalada (13 dic 2026): “Jugar online” se abre en un webview hijo de la misma ventana del launcher (titlebar propio, HUB, minimizar, maximizar y cerrar siempre visibles), con puente de sesión CISZU ID, pantalla de carga y retorno al hub; el cierre durante el juego ya no congela la app (diálogo siempre visible, cierre fuera del hilo de la UI), Alt+F4 advierte, Alt+F2 vuelve al HUB y hay atajos Alt+F1–F9 + Ctrl+Shift; el juego abre con `?launcher=1` y la web desactiva anuncios; modo offline con iframe local; identidad musical completa (Beatz, Twangies, Melodevyls, Albumony, Partitura, Rhythmor, Tempo, Measure, Arrows Scale); temas Chanson Dirge (dark) y Hymn Chant (light) |
+| Perfil personalizable (MuzicMania) | ✅ Marcos de avatar, label skin animado/estático, bio con default, username copiable sin alterar mayúsculas, país completo con bandera, idiomas en fila propia, iconos de rango, OWNER morado, STAFF verde, VIP premium, redes sociales y vista previa como otro usuario; modal de personalización por secciones — 13 dic 2026 |
+| Social del perfil (MuzicMania) | ✅ Amistad (solicitud/aceptar/cancelar), seguir/dejar de seguir con contadores y chat directo; `muzicmania.follows` con RLS, API `/api/follow` y privacidad de MD — 13 dic 2026 |
 | Estados de presencia (4 webs + launcher) | ✅ `public.user_presence` por `(user_id, website, client)`, APIs `/api/presence` y `/api/account/presence`, `PresenceBadge`/`PresenceControl` en `@ciszu/ui`; activo/no molestar/desconectado, dispositivo y variante web (globo) o launcher (M); no molestar silencia notificaciones, desconectado bloquea invitaciones y la cuenta privada fuerza offline — 13 dic 2026 |
 | Soporte y denuncias MuzicMania | ✅ Chat privado por ticket (`ticket_messages`), panel staff, prioridades y no leídos; denuncias con RLS, rate limit, notificación a ambas partes, strike automático por 3 denunciantes/24 h, apelaciones y gestión en web/STAFFCON/DEVCON; inventario unificado perfil-juego-Twangies; banderas locales para 250 países — 12 dic 2026 |
 | Soporte con hilos (4 webs) | ✅ CiszuNetwork, CiszuBot y CiszukoAntony estrenan tablas de mensajes, APIs `/api/support/tickets` y `SupportInbox` compartido (lista, hilo, avatares, perfil, staff verde, no leídos, maximizar, descargar, asignar, historial y notas internas); migración `20261213000001_support_chat_public.sql` aplicada — 13 dic 2026 |

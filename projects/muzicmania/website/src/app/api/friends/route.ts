@@ -92,14 +92,18 @@ export async function POST(req: NextRequest) {
     .eq('id', user.userId)
     .maybeSingle();
   if (!(await isUserDnd(admin, recipient.id, 'muzicmania'))) {
-    await admin.schema('muzicmania').from('notifications').insert({
-      user_id: recipient.id,
-      kind: 'friend',
-      title: 'Solicitud de amistad',
-      body: `@${(sender as { username?: string } | null)?.username || 'un jugador'} quiere ser tu amigo.`,
-      href: '/social',
-      metadata: { sender_id: user.userId },
-    }).catch(() => undefined);
+    try {
+      await admin.schema('muzicmania').from('notifications').insert({
+        user_id: recipient.id,
+        kind: 'friend',
+        title: 'Solicitud de amistad',
+        body: `@${(sender as { username?: string } | null)?.username || 'un jugador'} quiere ser tu amigo.`,
+        href: '/social',
+        metadata: { sender_id: user.userId },
+      });
+    } catch {
+      /* la notificación es opcional: la solicitud ya quedó creada */
+    }
   }
   return NextResponse.json({ request: data });
 }

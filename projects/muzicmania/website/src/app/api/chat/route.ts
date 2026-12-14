@@ -175,18 +175,21 @@ export async function POST(req: NextRequest) {
     if (parsed.data.scope === 'dm' && parsed.data.to && !(await isUserDnd(admin, parsed.data.to, 'muzicmania'))) {
       const senderName = ((profile as { display_name?: string | null; username?: string | null } | null)?.display_name ||
         (profile as { username?: string | null } | null)?.username) || 'Alguien';
-      await admin
-        .schema('muzicmania')
-        .from('notifications')
-        .insert({
-          user_id: parsed.data.to,
-          kind: 'social',
-          title: 'Nuevo mensaje',
-          body: `${senderName} te ha enviado un mensaje.`,
-          href: '/social',
-          metadata: { sender_id: user.userId },
-        })
-        .catch(() => undefined);
+      try {
+        await admin
+          .schema('muzicmania')
+          .from('notifications')
+          .insert({
+            user_id: parsed.data.to,
+            kind: 'social',
+            title: 'Nuevo mensaje',
+            body: `${senderName} te ha enviado un mensaje.`,
+            href: '/social',
+            metadata: { sender_id: user.userId },
+          });
+      } catch {
+        /* la notificación es opcional: el mensaje ya quedó guardado */
+      }
     }
     return NextResponse.json({ message: { ...data, sender: profile } }, { status: 201 });
   } catch (error) {

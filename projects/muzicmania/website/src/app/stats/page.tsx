@@ -249,8 +249,8 @@ export default function StatsPage() {
                                 status={presenceMap[user.id]?.status ?? 'offline'}
                                 device={presenceMap[user.id]?.device}
                                 client={presenceMap[user.id]?.client}
-                                size={13}
-                                className="absolute -bottom-1 -left-1"
+                                size={14}
+                                className="absolute bottom-0 right-0"
                               />
                            </div>
                            <div className="flex-1">
