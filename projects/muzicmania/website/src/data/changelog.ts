@@ -1,4 +1,4 @@
-﻿import { ReactNode } from 'react';
+import { ReactNode } from 'react';
 
 export type ChangelogType = 
   | 'hotfix' | 'add' | 'ui' | 'bugfix' | 'perf' | 'ux' 
@@ -26,9 +26,9 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
-    id: 'launcher-v2.6.32-beta',
-    version: 'LAUNCHER V2.6.32 BETA',
-    code: 'L-2632-BETA',
+    id: 'launcher-v2.6.33-beta',
+    version: 'LAUNCHER V2.6.33 BETA',
+    code: 'L-2633-BETA',
     title: 'Cierre seguro y atajos del launcher',
     description: 'Cerrar durante el juego ya no congela MuzicMania: el diálogo aparece siempre, el webview del juego se oculta y se cierra fuera del hilo de la UI. Alt+F4 muestra la advertencia y Alt+F2 vuelve al HUB; se añaden atajos Alt+F1–F9 y Ctrl+Shift.',
     date: '2026-12-13',
@@ -36,7 +36,7 @@ export const CHANGELOG_DATA: ChangelogItem[] = [
     types: ['fix', 'ux'],
     likes: 0,
     details: [
-      { text: 'El cierre del launcher previene la ventana antes de tocar el webview y ya no bloquea el hilo principal.', type: 'fix' },
+      { text: 'El cierre del launcher previene la ventana antes de tocar el webview y ya no bloquea el hilo principal; si el juego aún se estaba creando, se cancela sin dejar un webview huérfano.', type: 'fix' },
       { text: 'El diálogo de cierre se muestra por encima del hub, sin tapar la titlebar, y el juego se restaura al cancelar.', type: 'fix' },
       { text: 'Alt+F4 muestra siempre la advertencia; Alt+F2 vuelve al HUB también desde el juego.', type: 'fix' },
       { text: 'Nuevos atajos: Alt+F1 minimizar, Alt+F3 maximizar, Alt+F5 notificaciones, Alt+F6 actualizar, Alt+F7 perfil, Alt+F8 descargas y Alt+F9 tema.', type: 'ux' },

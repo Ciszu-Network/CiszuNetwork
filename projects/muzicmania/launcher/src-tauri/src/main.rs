@@ -892,6 +892,9 @@ fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) -> Result<()
     let app_handle = app.clone();
     let play_url_thread = play_url.clone();
     std::thread::spawn(move || {
+        if !GAME_ONLINE_ACTIVE.load(Ordering::SeqCst) {
+            return;
+        }
         if let Some(existing) = app_handle.get_webview("game") {
             let _ = existing.close();
         }
@@ -969,6 +972,11 @@ fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) -> Result<()
         );
         match native.add_child(builder, position, child_size) {
             Ok(webview) => {
+                if !GAME_ONLINE_ACTIVE.load(Ordering::SeqCst) {
+                    let _ = webview.close();
+                    append_launcher_log("info", "play_online_child_cancelled", "rust");
+                    return;
+                }
                 let _ = webview.set_bounds(tauri::Rect {
                     position: tauri::Position::Physical(position),
                     size: tauri::Size::Physical(child_size),

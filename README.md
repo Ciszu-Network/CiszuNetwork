@@ -125,7 +125,7 @@ ciszunetwork-monorepo/
 
 ## 📥 Descargas e instalables
 
-> **Launcher MuzicMania 2.6.32 beta** (juego 2.1.1), publicado el 13 dic 2026.
+> **Launcher MuzicMania 2.6.33 beta** (juego 2.1.1), publicado el 13 dic 2026.
 > Descarga siempre desde **GitHub Releases** o desde la página oficial de descargas; no se
 > distribuyen binarios por otros canales. La página
 > [muzicmania.vercel.app/download](https://muzicmania.vercel.app/download) lista todas las
@@ -135,8 +135,8 @@ ciszunetwork-monorepo/
 
 | Producto | Componente | Versión | SO / plataforma | Formato | Descarga |
 | --- | --- | --- | --- | --- | --- |
-| **MuzicMania** | Launcher beta | **2.6.32** | Windows 10 x64 | NSIS `.exe` · 12,1 MB | [Descargar](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.32-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.32_beta_windows10_x64.exe) |
-| **MuzicMania** | Launcher beta | **2.6.32** | Windows 11 x64 | NSIS `.exe` · 12,1 MB | [Descargar](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.32-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.32_beta_windows11_x64.exe) |
+| **MuzicMania** | Launcher beta | **2.6.33** | Windows 10 x64 | NSIS `.exe` · 12,1 MB | [Descargar](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.33-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.33_beta_windows10_x64.exe) |
+| **MuzicMania** | Launcher beta | **2.6.33** | Windows 11 x64 | NSIS `.exe` · 12,1 MB | [Descargar](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.33-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.33_beta_windows11_x64.exe) |
 | **MuzicMania** | Juego web | **2.1.1** | Navegador moderno (Windows, macOS, Linux, Android, iOS) | Web | [Jugar](https://muzicmania.vercel.app/play) |
 | **CiszuPy** | CLI + librería | **0.1.1** | Windows, macOS y Linux (Python >=3.10) | wheel / sdist | [PyPI](https://pypi.org/project/ciszupy/) |
 | **CiszuBot** | Bot alojado | **3.4.0** | Discord (Windows, macOS, Linux, Android, iOS) | Servicio 24/7 | [Web](https://ciszubot.vercel.app) |
@@ -146,7 +146,7 @@ ciszunetwork-monorepo/
 
 | Sistema | Launcher | Juego web | CiszuPy | CiszuBot | Webs |
 | --- | --- | --- | --- | --- | --- |
-| Windows 10/11 x64 | ✅ 2.6.32 beta | ✅ | ✅ 0.1.1 | ✅ Discord | ✅ |
+| Windows 10/11 x64 | ✅ 2.6.33 beta | ✅ | ✅ 0.1.1 | ✅ Discord | ✅ |
 | macOS (Intel / Apple Silicon) | — (usar web) | ✅ | ✅ 0.1.1 | ✅ Discord | ✅ |
 | Linux x64 | — (usar web) | ✅ | ✅ 0.1.1 | ✅ Discord | ✅ |
 | Android / iOS | — (usar web) | ✅ | — | ✅ Discord | ✅ |
@@ -160,15 +160,15 @@ ciszunetwork-monorepo/
 
 #### MuzicMania — launcher de escritorio
 
-- **Versión:** 2.6.32 beta · **juego:** 2.1.1 · **canal:** beta.
+- **Versión:** 2.6.33 beta · **juego:** 2.1.1 · **canal:** beta.
 - **SO:** Windows 10/11 x64. Usa WebView2 (incluido en Windows 11; en Windows 10 se instala el
   runtime si falta).
 - **Formato:** instalador NSIS `.exe`, instalación para todos los usuarios y selector de idioma.
-- **Tamaño / SHA256:** 12.120.364 bytes · `D68FA08C5242CCAA7D2B50C614573FA21E0ED0855C7EED02886A90E48D491375`.
-- **Descarga:** [Windows 10](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.32-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.32_beta_windows10_x64.exe) ·
-  [Windows 11](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.32-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.32_beta_windows11_x64.exe) ·
-  [Release](https://github.com/Ciszu-Network/CiszuNetwork/releases/tag/launcher-v2.6.32-beta) ·
-  [Changelog](https://muzicmania.vercel.app/changelog/launcher-v2.6.32-beta).
+- **Tamaño / SHA256:** 12.120.179 bytes · `F5EA5A38127FA2C5C22D2D99E98928BCD8D2803598283E006821BC4A0870729B`.
+- **Descarga:** [Windows 10](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.33-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.33_beta_windows10_x64.exe) ·
+  [Windows 11](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.33-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.33_beta_windows11_x64.exe) ·
+  [Release](https://github.com/Ciszu-Network/CiszuNetwork/releases/tag/launcher-v2.6.33-beta) ·
+  [Changelog](https://muzicmania.vercel.app/changelog/launcher-v2.6.33-beta).
 - **Web (sin instalación):** [muzicmania.vercel.app/play](https://muzicmania.vercel.app/play).
 - **Móvil:** pendiente; por ahora se usa la web.
 
@@ -209,10 +209,10 @@ publican en npm; se instalan con `pnpm install` al trabajar dentro del monorepo.
 
 ### Verificación de integridad
 
-- **SHA256 del launcher 2.6.32:** `D68FA08C5242CCAA7D2B50C614573FA21E0ED0855C7EED02886A90E48D491375`.
+- **SHA256 del launcher 2.6.33:** `F5EA5A38127FA2C5C22D2D99E98928BCD8D2803598283E006821BC4A0870729B`.
 - **Manifiesto firmado:** [releases-manifest.json](https://muzicmania.vercel.app/releases-manifest.json)
   y su firma `.sig`; el launcher valida la firma antes de actualizar.
-- **Release oficial:** [launcher-v2.6.32-beta](https://github.com/Ciszu-Network/CiszuNetwork/releases/tag/launcher-v2.6.32-beta).
+- **Release oficial:** [launcher-v2.6.33-beta](https://github.com/Ciszu-Network/CiszuNetwork/releases/tag/launcher-v2.6.33-beta).
 - No descargues instaladores de sitios no oficiales.
 
 ---
