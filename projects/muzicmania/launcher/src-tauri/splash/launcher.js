@@ -1,4 +1,4 @@
-﻿const $ = (id) => document.getElementById(id);
+const $ = (id) => document.getElementById(id);
 const BUILD = window.MUZIC_BUILD || { launcherVersion: '2.3.2', gameVersion: '2.1.1', channel: 'beta', buildDate: 'unknown', changelogUrl: '' };
 const API_BASE = 'https://muzicmania.vercel.app';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -514,6 +514,7 @@ let onlineGameActive = false;
 
 function showOnlineLoading() {
   onlineGameActive = true;
+  window.setLauncherMode('game');
   const el = $('online-loading');
   if (el) el.classList.remove('hidden');
   updateTitlebarState();
@@ -537,6 +538,7 @@ window.showOnlineError = showOnlineError;
 
 async function showHub() {
   invoke('launcher_online_close').catch(() => {});
+  window.setLauncherMode('game');
   hideOnlineLoading();
   window.CiszuTelemetry?.setActivity('hub');
   if (state.policy?.mandatory) return;
@@ -1472,10 +1474,52 @@ window.showCloseDialog = function (forceAsk = false) {
   $('close-dialog')?.classList.remove('hidden');
 };
 
+let launcherMode = 'game';
+
+window.setLauncherMode = function (mode) {
+  launcherMode = mode === 'web' ? 'web' : 'game';
+  document.documentElement.dataset.launcherMode = launcherMode;
+  $('titlebar-browser')?.classList.toggle('hidden', launcherMode !== 'web');
+  const modeButton = $('titlebar-mode');
+  if (modeButton) {
+    modeButton.classList.toggle('hidden', launcherMode !== 'web' && !onlineGameActive);
+    setText('titlebar-mode-label', launcherMode === 'web' ? 'JUEGO' : 'WEB');
+  }
+};
+
+window.setLauncherUrl = function (url) {
+  const clean = String(url || '').replace(/#.*$/, '');
+  setText('titlebar-url', clean || 'muzicmania.vercel.app');
+  const element = $('titlebar-url');
+  if (element) element.title = clean || '';
+};
+
+window.launcherToast = toast;
+
+window.showLauncherMenu = function () {
+  if ($('launcher-menu')?.classList.contains('hidden') === false) return;
+  $('launcher-menu')?.classList.remove('hidden');
+};
+
+window.hideLauncherMenu = function () {
+  $('launcher-menu')?.classList.add('hidden');
+};
+
 window.launcherShortcut = function (action) {
   switch (action) {
     case 'hub':
       void showHub();
+      break;
+    case 'web':
+      invoke('launcher_set_presentation', { mode: 'web' }).catch(() => {});
+      window.setLauncherMode('web');
+      break;
+    case 'game':
+      invoke('launcher_set_presentation', { mode: 'game' }).catch(() => {});
+      window.setLauncherMode('game');
+      break;
+    case 'menu':
+      window.showLauncherMenu();
       break;
     case 'close':
       window.showCloseDialog(true);
@@ -2652,6 +2696,24 @@ function bind() {
   $('titlebar-minimize')?.addEventListener('click', () => invoke('launcher_minimize').catch(() => {}));
   $('titlebar-maximize')?.addEventListener('click', () => invoke('launcher_toggle_maximize').catch(() => {}));
   $('titlebar-close')?.addEventListener('click', () => window.showCloseDialog());
+  $('titlebar-mode')?.addEventListener('click', () => {
+    invoke('launcher_set_presentation', { mode: launcherMode === 'web' ? 'game' : 'web' }).catch(() => {});
+    window.setLauncherMode(launcherMode === 'web' ? 'game' : 'web');
+  });
+  $('titlebar-web-back')?.addEventListener('click', () => invoke('launcher_web_back').catch(() => {}));
+  $('titlebar-web-refresh')?.addEventListener('click', () => invoke('launcher_web_refresh').catch(() => {}));
+  $('titlebar-web-copy')?.addEventListener('click', () => invoke('launcher_web_copy_url').catch(() => {}));
+  $('titlebar-web-open')?.addEventListener('click', () => invoke('launcher_web_open_external').catch(() => {}));
+  $('launcher-menu-web')?.addEventListener('click', () => {
+    window.hideLauncherMenu();
+    invoke('launcher_set_presentation', { mode: 'web' }).catch(() => {});
+    window.setLauncherMode('web');
+  });
+  $('launcher-menu-exit')?.addEventListener('click', () => {
+    window.hideLauncherMenu();
+    window.showCloseDialog(true);
+  });
+  $('launcher-menu-cancel')?.addEventListener('click', () => window.hideLauncherMenu());
   $('window-titlebar')?.addEventListener('dblclick', (event) => {
     if (event.target.closest('button')) return;
     invoke('launcher_toggle_maximize').catch(() => {});
@@ -2852,9 +2914,25 @@ function bind() {
       return;
     }
     if (event.key !== 'Escape') return;
+    if (event.shiftKey || event.altKey) {
+      event.preventDefault();
+      window.showLauncherMenu();
+      return;
+    }
+    if (!$('launcher-menu')?.classList.contains('hidden')) {
+      window.hideLauncherMenu();
+      return;
+    }
     if (state.notifOpen) closeNotifications();
     if (!$('account-menu')?.classList.contains('hidden')) closeAccountMenu();
     if (!$('settings-modal')?.classList.contains('hidden')) closeSettings();
+    if (
+      !onlineGameActive &&
+      $('close-dialog')?.classList.contains('hidden') &&
+      $('settings-modal')?.classList.contains('hidden')
+    ) {
+      window.showLauncherMenu();
+    }
   });
   $('settings-save')?.addEventListener('click', async () => {
     const closeAction = $('modal-close-action')?.value || 'ask';

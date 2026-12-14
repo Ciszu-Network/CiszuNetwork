@@ -821,3 +821,13 @@ body.auth-gate-active [data-staff-dock] {
 .light ::-webkit-scrollbar-thumb { background: rgba(35, 63, 146, 0.35) !important; }
 .light ::selection { background: rgba(35, 63, 146, 0.22); color: #0d1526 !important; }
 /* !!END LIGHT-AUDIT!! */
+
+/* Modo Focus / visor embebido: el chrome global (navbar/footer) se oculta
+   cuando /play corre dentro del launcher o cuando la ruta se abre en el visor. */
+body[data-muzic-presentation="game"] [data-muzic-chrome],
+body[data-muzic-embed="1"] [data-muzic-chrome] {
+  display: none !important;
+}
+body[data-muzic-embed="1"] {
+  background: #000;
+}

@@ -110,6 +110,21 @@ export default function ProfileSettingsPage() {
     fetchProfile();
   }, [user]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined' || window.parent === window) return;
+    const dirty = Boolean(profileData) && (
+      displayName !== (profileData.display_name || '') ||
+      bio !== (profileData.bio || '') ||
+      bannerUrl !== (profileData.banner_url || '') ||
+      labelSkin !== (profileData.label_skin || '') ||
+      labelAnimated !== Boolean(profileData.label_skin_animated) ||
+      profileFrame !== (profileData.profile_frame || 'muzicmania') ||
+      country !== (profileData.country || '').toUpperCase() ||
+      JSON.stringify(languages) !== JSON.stringify(Array.isArray(profileData.languages) ? profileData.languages : [])
+    );
+    window.parent.postMessage({ type: 'muzic-dirty', dirty }, window.location.origin);
+  }, [bio, bannerUrl, country, displayName, labelAnimated, labelSkin, languages, profileData, profileFrame]);
+
   if (!isHydrated || !user) return null;
 
   if (!profileData) {

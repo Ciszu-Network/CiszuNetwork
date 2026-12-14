@@ -54,6 +54,7 @@ export function CookiesBanner() {
     <AnimatePresence>
       {show && (
         <motion.div
+          data-muzic-chrome="cookies"
           initial={{ y: 100, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 100, opacity: 0 }}

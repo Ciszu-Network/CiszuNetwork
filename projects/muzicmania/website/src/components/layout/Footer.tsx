@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React from 'react';
 import Link from 'next/link';
@@ -160,7 +160,7 @@ export const Footer = () => {
   ];
 
   return (
-    <footer className="relative bg-black border-t-2 border-white/10 pt-10 pb-6 px-4 md:px-8 overflow-hidden z-30">
+    <footer data-muzic-chrome="footer" className="relative bg-black border-t-2 border-white/10 pt-10 pb-6 px-4 md:px-8 overflow-hidden z-30">
       {/* Animated separator line Top of Footer */}
       <div className={`absolute top-0 left-0 w-full h-[3px] transition-colors duration-500 animate-gradient-x ${
         isNavigating

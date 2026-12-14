@@ -1213,3 +1213,40 @@ html[data-theme="light"] .notif-head button { color: #506078; }
   0% { background-position: 0% 50%; }
   100% { background-position: 200% 50%; }
 }
+
+/* Modo Web del launcher: barra de navegación tipo browser (solo lectura). */
+.titlebar-browser {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+  margin: 0 10px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .035);
+}
+.titlebar-browser.hidden { display: none; }
+.titlebar-url {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: rgba(0, 0, 0, .28);
+  color: var(--muted);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  user-select: text;
+}
+.titlebar-browser .titlebar-btn { height: 24px; min-width: 24px; padding: 0 6px; }
+.titlebar-browser .titlebar-btn .icon { width: 12px; height: 12px; }
+html[data-launcher-mode="web"] .titlebar-live { display: none; }
+html[data-launcher-mode="web"] .titlebar-url { color: var(--text); }
+@media (max-width: 720px) {
+  .titlebar-browser { display: none !important; }
+}

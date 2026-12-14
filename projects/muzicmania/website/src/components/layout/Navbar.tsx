@@ -365,7 +365,7 @@ export const NavbarContent = () => {
 
       {/* Global Warning Banner for Zoom — ver <ZoomWarning /> (layout, @ciszu/ui) */}
 
-<nav className={`fixed z-50 transition-all duration-500 ease-out ${
+<nav data-muzic-chrome="navbar" className={`fixed z-50 transition-all duration-500 ease-out ${
           floating
             ? 'top-3 inset-x-3 rounded-2xl bg-[#0a0a14]/60 backdrop-blur-2xl border border-white/10 shadow-[0_10px_40px_rgba(0,0,0,0.6)]'
             : `top-0 left-0 w-full ${scrolled ? 'bg-black/92 backdrop-blur-2xl border-b border-white/10' : 'bg-[#0a0a14]/80 backdrop-blur-xl border-b border-white/5'} ${isZoomWarning ? 'mt-8' : 'mt-0'}`

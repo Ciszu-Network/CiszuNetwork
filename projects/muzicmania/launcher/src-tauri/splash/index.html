@@ -50,6 +50,13 @@
     <img src="logo.svg" alt="MuzicMania" class="titlebar-logotype">
     <span class="titlebar-beta" id="titlebar-beta">BETA</span>
   </div>
+  <div class="titlebar-browser hidden" id="titlebar-browser">
+    <button id="titlebar-web-back" class="titlebar-btn" type="button" title="Atrás" aria-label="Atrás"><svg class="icon"><use href="#i-back"></use></svg></button>
+    <button id="titlebar-web-refresh" class="titlebar-btn" type="button" title="Refrescar" aria-label="Refrescar"><svg class="icon"><use href="#i-refresh"></use></svg></button>
+    <span class="titlebar-url" id="titlebar-url" title="URL actual">muzicmania.vercel.app/play</span>
+    <button id="titlebar-web-copy" class="titlebar-btn" type="button" title="Copiar URL" aria-label="Copiar URL"><svg class="icon"><use href="#i-file"></use></svg></button>
+    <button id="titlebar-web-open" class="titlebar-btn" type="button" title="Abrir en el navegador" aria-label="Abrir en el navegador"><svg class="icon"><use href="#i-globe"></use></svg></button>
+  </div>
   <div class="titlebar-actions">
     <div class="titlebar-live">
       <span class="status-pill" id="hub-status" data-i18n="checking">Comprobando</span>
@@ -66,6 +73,7 @@
         <button id="account-menu-logout" type="button" class="hidden"><svg class="icon"><use href="#i-power"></use></svg><span data-i18n="accountLogout">Cerrar sesión</span></button>
       </div>
     </div>
+    <button id="titlebar-mode" class="titlebar-btn hidden" type="button" title="Cambiar entre juego y web" aria-label="Cambiar entre juego y web"><svg class="icon"><use href="#i-eye"></use></svg><span id="titlebar-mode-label">WEB</span></button>
     <button id="titlebar-hub" class="titlebar-btn" type="button" title="Volver al hub" aria-label="Volver al hub"><svg class="icon"><use href="#i-home"></use></svg><span>HUB</span></button>
     <button id="titlebar-update" class="titlebar-btn hidden" type="button" title="Actualización disponible" aria-label="Actualización disponible"><svg class="icon"><use href="#i-download"></use></svg><span class="notif-dot"></span></button>
     <button id="titlebar-notifications" class="titlebar-btn notif-trigger" type="button" title="Timbre" aria-label="Timbre"><svg class="icon"><use href="#i-bell"></use></svg><span id="notif-badge" class="notif-badge hidden">0</span></button>
@@ -375,6 +383,18 @@
   </section>
 </div>
 
+<div id="launcher-menu" class="overlay hidden">
+  <div class="panel">
+    <p class="eyebrow">LAUNCHER</p>
+    <h2>¿Qué quieres hacer?</h2>
+    <p class="note">ESC pausa en partida; Shift+ESC abre este menú. En Modo Web la barra superior permite copiar la URL, refrescar y volver atrás.</p>
+    <div class="row" style="flex-direction:column;align-items:stretch">
+      <button id="launcher-menu-web" class="btn primary" type="button">Cambiar a Modo Web</button>
+      <button id="launcher-menu-exit" class="btn" type="button">Salir de MuzicMania</button>
+      <button id="launcher-menu-cancel" class="btn ghost" type="button">Cancelar</button>
+    </div>
+  </div>
+</div>
 <div id="close-dialog" class="overlay hidden">
   <div class="panel">
     <div class="eyebrow"><svg class="icon"><use href="#i-power"></use></svg> <span data-i18n="closeEyebrow">CERRAR MUZICMANIA</span></div>

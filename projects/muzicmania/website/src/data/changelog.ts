@@ -26,6 +26,24 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'launcher-v2.6.34-beta',
+    version: 'LAUNCHER V2.6.34 BETA',
+    code: 'L-2634-BETA',
+    title: 'Modo Web, visores y navegación híbrida',
+    description: 'El juego alterna entre Modo Juego y Modo Web sin recargar ni perder estado, abre páginas internas en un visor iframe y usa ESC para el menú del launcher. La titlebar muestra URL, atrás, refrescar, copiar y abrir en el navegador.',
+    date: '2026-12-13',
+    author: 'CiszukoAntony',
+    types: ['add', 'ux'],
+    likes: 0,
+    details: [
+      { text: 'Modo Juego (focus) y Modo Web conmutable en /play sin recargar; el chrome global se oculta en focus y vuelve en web.', type: 'add' },
+      { text: 'Visor iframe para perfil, soporte, créditos y páginas internas, con cierre y aviso de cambios sin guardar.', type: 'add' },
+      { text: 'ESC abre el menú del launcher (Modo Web, Salir, Cancelar); Shift+ESC durante la partida sin romper la pausa.', type: 'ux' },
+      { text: 'La titlebar del launcher cambia a barra de navegación en Modo Web: URL de solo lectura, atrás, refrescar, copiar y abrir en navegador.', type: 'add' },
+      { text: 'Enlaces externos e internos respetan el contexto: los externos van al navegador y los internos se quedan en el visor o en Modo Web.', type: 'fix' },
+    ],
+  },
+  {
     id: 'launcher-v2.6.33-beta',
     version: 'LAUNCHER V2.6.33 BETA',
     code: 'L-2633-BETA',

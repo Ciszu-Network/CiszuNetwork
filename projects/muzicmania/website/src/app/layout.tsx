@@ -13,6 +13,7 @@ import { assetResolver } from "@ciszunetwork/cdn";
 import { PwaRegister, InstallPdwaButton, DebugProvider, AdBlockerGuard, AdStatusNotice, PostHogAnalytics, GoogleAnalytics, GoogleScripts, AdsProvider, AdFloat, AdPill, FabStackProvider, ZoomWarning, DisclaimerProvider, DisclaimerStack, DisclaimerDebug, GlobalDisclaimer, GlobalAdvisor, LocalDevDisclaimer, ToastProvider, RedirectGuard, ActivityGuardProvider, StaffDock, AuthPendingGuard } from "@ciszu/ui";
 import HideOnEdit from "@/components/layout/HideOnEdit";
 import SiteMain from "@/components/layout/SiteMain";
+import ChromeMode from "@/components/layout/ChromeMode";
 
 const exo2 = Exo_2({
   subsets: ["latin"],
@@ -105,6 +106,7 @@ export default function RootLayout({
         <GoogleScripts />
       </head>
       <body className="min-h-screen font-sans flex flex-col">
+        <ChromeMode />
         <DebugProvider site="muzicmania">
         {/* AuthProvider: hidrata el store global con la sesión de Supabase en cada carga */}
         <AuthProvider>

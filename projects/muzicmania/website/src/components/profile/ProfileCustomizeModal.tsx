@@ -66,6 +66,20 @@ export default function ProfileCustomizeModal({
     );
   }, [open, profile]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined' || window.parent === window) return;
+    const dirty = Boolean(profile) && (
+      displayName !== (profile.display_name || '') ||
+      bio !== (profile.bio || '') ||
+      labelSkin !== (profile.label_skin || '') ||
+      labelAnimated !== Boolean(profile.label_skin_animated) ||
+      profileFrame !== (profile.profile_frame || 'muzicmania') ||
+      dmPrivacy !== (profile.dm_privacy || 'everyone') ||
+      JSON.stringify(socials) !== JSON.stringify(profile.social_links || {})
+    );
+    window.parent.postMessage({ type: 'muzic-dirty', dirty }, window.location.origin);
+  }, [bio, displayName, dmPrivacy, labelAnimated, labelSkin, profile, profileFrame, socials]);
+
   const getToken = useMemo(
     () => async () => (await supabase.auth.getSession()).data.session?.access_token ?? null,
     [],

@@ -44,7 +44,7 @@ import { setLauncherVip } from '@/lib/launcherVip';
 import { isTrustedImageUrl } from '@/lib/trustedImageHosts';
 import { fetchEconomy, equipItem } from '@/lib/economy/client';
 import { updatePreferences, isLangAvailable, reloadAfterPrefChange } from '@/lib/preferences';
-import { useToast, useActivityGuard, useDebugMode, LANGUAGE_OPTIONS, PresenceBadge, ProfileFrame, ProfileName } from '@ciszu/ui';
+import { useToast, useActivityGuard, useDebugMode, LANGUAGE_OPTIONS, PresenceBadge, ProfileFrame, ProfileName, isLauncherRuntime, isInternalMuzicmaniaUrl } from '@ciszu/ui';
 // --- Icons Library ---
 const I = {
   play: <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>,
@@ -413,6 +413,16 @@ function PlayPageContent() {
   const { user, isHydrated: storeHydrated } = useAppStore();
   const { toast } = useToast();
   const [profileMeta, setProfileMeta] = useState<{ label_skin?: string | null; label_skin_animated?: boolean | null; profile_frame?: string | null }>({});
+  const [launcherRuntime, setLauncherRuntime] = useState(false);
+  const [presentationMode, setPresentationMode] = useState<'game' | 'web'>('game');
+  const [gameViewer, setGameViewer] = useState<{ url: string; title: string } | null>(null);
+  const [launcherMenuOpen, setLauncherMenuOpen] = useState(false);
+  const [unsavedChanges, setUnsavedChanges] = useState(false);
+  useEffect(() => {
+    setLauncherRuntime(isLauncherRuntime());
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('muzic');
+    if (hash === 'web' || hash === 'game') setPresentationMode(hash);
+  }, []);
   useEffect(() => {
     if (!user?.id) {
       setProfileMeta({});
@@ -426,6 +436,108 @@ function PlayPageContent() {
       .catch(() => undefined);
     return () => { alive = false; };
   }, [user?.id]);
+
+  const openExternalUrl = useCallback((url: string) => {
+    if (launcherRuntime) {
+      window.location.assign(`${window.location.origin}/launcher/open?url=${encodeURIComponent(url)}`);
+      return;
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }, [launcherRuntime]);
+
+  const navigateApp = useCallback((url: string, title = 'MuzicMania') => {
+    if (!isInternalMuzicmaniaUrl(url)) {
+      openExternalUrl(url);
+      return;
+    }
+    if (launcherRuntime) {
+      setUnsavedChanges(false);
+      setGameViewer({ url, title });
+      return;
+    }
+    router.push(url);
+  }, [launcherRuntime, openExternalUrl, router]);
+
+  const closeGameViewer = useCallback(() => {
+    if (unsavedChanges && !window.confirm('Hay cambios sin guardar en este visor. ¿Cerrarlo y descartarlos?')) {
+      return;
+    }
+    setGameViewer(null);
+    setUnsavedChanges(false);
+  }, [unsavedChanges]);
+
+  const applyPresentation = useCallback((mode: 'game' | 'web') => {
+    if (mode === presentationMode) return true;
+    if (unsavedChanges && !window.confirm('Hay cambios sin guardar. ¿Cambiar de modo y descartarlos?')) {
+      return false;
+    }
+    setGameViewer(null);
+    setLauncherMenuOpen(false);
+    setPresentationMode(mode);
+    return true;
+  }, [presentationMode, unsavedChanges]);
+
+  useEffect(() => {
+    if (!launcherRuntime) {
+      delete document.body.dataset.muzicPresentation;
+      return;
+    }
+    document.body.dataset.muzicPresentation = presentationMode;
+    const url = new URL(window.location.href);
+    url.hash = `muzic=${presentationMode}`;
+    window.history.replaceState(null, '', url.toString());
+    return () => {
+      delete document.body.dataset.muzicPresentation;
+    };
+  }, [launcherRuntime, presentationMode]);
+
+  useEffect(() => {
+    if (!launcherRuntime) return;
+    (window as unknown as { __muzicSetPresentation?: (mode: string) => void }).__muzicSetPresentation = (mode) => {
+      if (mode === 'web' || mode === 'game') applyPresentation(mode);
+    };
+    (window as unknown as { __muzicOpenViewer?: (url: string, title?: string) => void }).__muzicOpenViewer = (url, title) => {
+      if (isInternalMuzicmaniaUrl(url)) setGameViewer({ url, title: title || 'MuzicMania' });
+    };
+    return () => {
+      delete (window as unknown as { __muzicSetPresentation?: (mode: string) => void }).__muzicSetPresentation;
+      delete (window as unknown as { __muzicOpenViewer?: (url: string, title?: string) => void }).__muzicOpenViewer;
+    };
+  }, [applyPresentation, launcherRuntime]);
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return;
+      if (event.data?.type === 'muzic-dirty') setUnsavedChanges(Boolean(event.data.dirty));
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
+
+  useEffect(() => {
+    if (!launcherRuntime) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (phase === 'game' && !event.shiftKey && !event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      event.preventDefault();
+      setLauncherMenuOpen(true);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [launcherRuntime, phase]);
+
+  useEffect(() => {
+    if (!launcherRuntime || phase !== 'game') return;
+    try {
+      if (localStorage.getItem('muzic_launcher_esc_tip_v1') === '1') return;
+      localStorage.setItem('muzic_launcher_esc_tip_v1', '1');
+    } catch {
+      return;
+    }
+    toast('Pulsa ESC en el menú para cambiar a Modo Web o salir de MuzicMania.', 'info');
+  }, [launcherRuntime, phase, toast]);
 
   const [searchUser, setSearchUser] = useState('');
   const [searchUserError, setSearchUserError] = useState('');
@@ -1471,6 +1583,8 @@ function PlayPageContent() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.repeat) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
       if ((e.key === 'Escape' || e.key === 'Enter') && phase === 'game') {
         if (resumeCountdown !== null) {
           if (resumeCountdownTimerRef.current) { clearTimeout(resumeCountdownTimerRef.current); resumeCountdownTimerRef.current = null; }
@@ -1821,6 +1935,11 @@ function PlayPageContent() {
               <span className="text-gray-500">{bootProgress >= 100 ? t.pages.play.loadingReady : t.pages.play.loadingResources}</span>
             </div>
             <p className="text-[9px] text-gray-700 font-black uppercase tracking-[0.3em]">{t.pages.play.initProto}</p>
+            {launcherRuntime && (
+              <p className="text-[8px] font-bold uppercase tracking-[0.25em] text-neon-cyan/60">
+                Pulsa ESC en el menú para cambiar a Modo Web
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -1973,7 +2092,7 @@ function PlayPageContent() {
                   exit={{ x: -100, opacity: 0 }}
                   className="absolute top-8 left-8 z-[60] bg-black/60 backdrop-blur-xl border border-white/10 p-4 rounded-[2rem] shadow-xl flex items-center gap-3"
                 >
-                  <div className="w-14 h-14 shrink-0 relative group/disc cursor-pointer" onClick={() => router.push(`/library?track=${selectedTrack?.id || titleTrack.id}`)}>
+                  <div className="w-14 h-14 shrink-0 relative group/disc cursor-pointer" onClick={() => navigateApp(`/library?track=${selectedTrack?.id || titleTrack.id}`)}>
                     <img src={trackDisc(selectedTrack?.id || titleTrack.id)} alt={`Disco de ${selectedTrack?.name || titleTrack.name}`}
                       className="absolute inset-0 w-full h-full -translate-y-2 z-0 transition-all duration-500 ease-out group-hover/disc:-translate-y-4 group-hover/disc:z-20"
                     />
@@ -1983,7 +2102,7 @@ function PlayPageContent() {
                   </div>
                   <div className="min-w-0">
                     <div className="text-[7px] text-neon-cyan font-black uppercase tracking-[0.2em]">{t.pages.play.nowPlayingDots}</div>
-                    <div className="text-white font-header font-black text-xs uppercase italic tracking-wider leading-tight truncate max-w-[180px] flex items-center gap-1.5 cursor-pointer hover:text-neon-cyan" onClick={() => router.push(`/library?track=${selectedTrack?.id || titleTrack.id}`)}>
+                    <div className="text-white font-header font-black text-xs uppercase italic tracking-wider leading-tight truncate max-w-[180px] flex items-center gap-1.5 cursor-pointer hover:text-neon-cyan" onClick={() => navigateApp(`/library?track=${selectedTrack?.id || titleTrack.id}`)}>
                       <svg viewBox="0 0 24 24" className="w-3 h-3 shrink-0 text-neon-cyan" fill="none" stroke="currentColor" strokeWidth={2}><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
                       {titleTrack.name}
                     </div>
@@ -2491,7 +2610,7 @@ function PlayPageContent() {
                     <div className="flex items-center gap-3">
                       {user ? (
                         <div className="flex items-center gap-4 bg-gradient-to-r from-neon-cyan/[0.08] to-neon-purple/[0.05] rounded-2xl px-5 py-2.5 border border-white/[0.08] hover:border-neon-cyan/20 transition-all group/account cursor-pointer"
-                          onClick={() => router.push(user.username ? `/profile/@${user.username}` : '/profile')}
+                          onClick={() => navigateApp(user.username ? `/profile/@${user.username}` : '/profile')}
                         >
                           <div className="relative shrink-0">
                             <ProfileFrame frame={profileMeta.profile_frame} padding={2} className="group-hover/account:scale-110 transition-transform">
@@ -2570,13 +2689,23 @@ function PlayPageContent() {
                       {(user || launcherSession) && (
                         <button
                           type="button"
-                          onClick={() => router.push('/settings/profile')}
+                          onClick={() => navigateApp('/settings/profile')}
                           title={t.pages.play.settingsLabel}
                           aria-label={t.pages.play.settingsLabel}
                           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-gray-400 transition-all hover:border-neon-cyan/50 hover:text-neon-cyan"
                         >
                           <div className="w-4 h-4">{I.settings}</div>
                         </button>
+                      )}
+                      {launcherRuntime && (
+                        <div className="flex items-center gap-1">
+                          <button type="button" onClick={() => navigateApp('/profile', 'Perfil')} className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-white/55 hover:border-neon-cyan/40 hover:text-neon-cyan">Perfil</button>
+                          <button type="button" onClick={() => navigateApp('/support', 'Soporte')} className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-white/55 hover:border-neon-cyan/40 hover:text-neon-cyan">Soporte</button>
+                          <button type="button" onClick={() => navigateApp('/credits', 'Créditos')} className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-white/55 hover:border-neon-cyan/40 hover:text-neon-cyan">Créditos</button>
+                          <button type="button" onClick={() => applyPresentation('web')} className="rounded-full border border-neon-cyan/35 bg-neon-cyan/10 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-neon-cyan hover:bg-neon-cyan hover:text-black">
+                            Web <span className="opacity-60">[ESC]</span>
+                          </button>
+                        </div>
                       )}
                     </div>
                     {/* Latest Update Panel - Top Right */}
@@ -2774,7 +2903,7 @@ function PlayPageContent() {
                     
                     {/* Now Playing - Full design, compact size */}
                     <div className="absolute bottom-6 left-4 flex items-center gap-3 bg-black/70 backdrop-blur-xl border border-white/10 px-3 py-2 rounded-[1.2rem] shadow-xl shadow-black/50">
-                      <div className="w-10 h-10 shrink-0 relative group/disc cursor-pointer" onClick={() => router.push(`/library?track=${titleTrack.id}`)}>
+                      <div className="w-10 h-10 shrink-0 relative group/disc cursor-pointer" onClick={() => navigateApp(`/library?track=${titleTrack.id}`)}>
                         <img src={trackDisc(titleTrack.id)} alt={`Disco de ${titleTrack.name}`}
                           className={`absolute inset-0 w-full h-full -translate-y-0.5 z-0 transition-all duration-500 ease-out group-hover/disc:-translate-y-3 group-hover/disc:z-20 ${isMusicPlaying ? 'animate-spin' : ''}`}
                           style={{animationDuration:'4s'}}
@@ -2785,7 +2914,7 @@ function PlayPageContent() {
                       </div>
                       <div className="min-w-0">
                         <div className="text-[6px] text-neon-cyan font-black uppercase tracking-[0.15em]">{t.pages.play.nowPlaying}</div>
-                        <div className="text-white font-header font-black text-[10px] uppercase italic tracking-wider leading-tight truncate max-w-[140px] flex items-center gap-1 cursor-pointer hover:text-neon-cyan" onClick={() => router.push(`/library?track=${titleTrack.id}`)}>
+                        <div className="text-white font-header font-black text-[10px] uppercase italic tracking-wider leading-tight truncate max-w-[140px] flex items-center gap-1 cursor-pointer hover:text-neon-cyan" onClick={() => navigateApp(`/library?track=${titleTrack.id}`)}>
                           <svg viewBox="0 0 24 24" className="w-2.5 h-2.5 shrink-0 text-neon-cyan" fill="none" stroke="currentColor" strokeWidth={2}><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
                           {titleTrack.name}
                         </div>
@@ -3860,7 +3989,7 @@ function PlayPageContent() {
                   {/* Now Playing & Level Info Integrated Dock */}
                   <div className="bg-black/70 backdrop-blur-md border border-white/10 p-5 rounded-[2rem] space-y-4 shadow-xl">
                    <div className="flex items-center gap-3 pointer-events-auto">
-                      <div className="w-14 h-14 shrink-0 relative group/disc cursor-pointer" onClick={() => router.push(`/library?track=${selectedTrack.id}`)}>
+                      <div className="w-14 h-14 shrink-0 relative group/disc cursor-pointer" onClick={() => navigateApp(`/library?track=${selectedTrack.id}`)}>
                          <img src={trackDisc(selectedTrack.id)} alt={`Disco de ${selectedTrack.name}`}
                            className={`absolute inset-0 w-full h-full -translate-y-2 z-0 transition-all duration-500 ease-out group-hover/disc:-translate-y-4 group-hover/disc:z-20 ${activeGameState.isPlaying && !activeGameState.isPaused ? 'animate-spin' : ''}`}
                            style={{ animationDuration: '4s' }}
@@ -3871,7 +4000,7 @@ function PlayPageContent() {
                        </div>
                        <div className="min-w-0">
                          <div className="text-[7px] text-neon-cyan font-black uppercase tracking-[0.2em]">{t.pages.play.nowPlayingDots}</div>
-                         <div className="text-white font-header font-black text-xs uppercase italic tracking-wider truncate leading-tight flex items-center gap-1.5 cursor-pointer hover:text-neon-cyan" onClick={() => router.push(`/library?track=${selectedTrack.id}`)}>
+                         <div className="text-white font-header font-black text-xs uppercase italic tracking-wider truncate leading-tight flex items-center gap-1.5 cursor-pointer hover:text-neon-cyan" onClick={() => navigateApp(`/library?track=${selectedTrack.id}`)}>
                            <svg viewBox="0 0 24 24" className="w-3 h-3 shrink-0 text-neon-cyan" fill="none" stroke="currentColor" strokeWidth={2}><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
                            {selectedTrack.name}
                          </div>
@@ -4118,12 +4247,12 @@ function PlayPageContent() {
                         className="bg-black/60 backdrop-blur-3xl border border-white/10 rounded-[2rem] p-5 mb-6"
                       >
                         <div className="flex items-center gap-4 mb-4">
-                          <div className="w-16 h-16 shrink-0 relative group/disc cursor-pointer" onClick={() => router.push(`/library?track=${selectedTrack.id}`)}>
+                          <div className="w-16 h-16 shrink-0 relative group/disc cursor-pointer" onClick={() => navigateApp(`/library?track=${selectedTrack.id}`)}>
                             <img src={trackDisc(selectedTrack.id)} alt={`Disco de ${selectedTrack.name}`} className="absolute inset-0 w-full h-full -translate-y-1 z-0 transition-all duration-500 ease-out group-hover/disc:-translate-y-2 group-hover/disc:z-20" />
                             <img src={trackCover(selectedTrack.id)} alt={`Carátula de ${selectedTrack.name}`} className="absolute inset-0 w-full h-full object-cover rounded-xl transition-all duration-500 ease-out z-10 shadow-lg group-hover/disc:opacity-15" />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <h2 className="text-lg font-header font-black text-white italic uppercase truncate flex items-center gap-2 cursor-pointer hover:text-neon-cyan transition-colors" onClick={() => router.push(`/library?track=${selectedTrack.id}`)}>
+                            <h2 className="text-lg font-header font-black text-white italic uppercase truncate flex items-center gap-2 cursor-pointer hover:text-neon-cyan transition-colors" onClick={() => navigateApp(`/library?track=${selectedTrack.id}`)}>
                               <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0 text-neon-cyan" fill="none" stroke="currentColor" strokeWidth={2}><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
                               {selectedTrack.name}
                             </h2>
@@ -6200,6 +6329,88 @@ function PlayPageContent() {
       )}
       <AuthWarningModal isOpen={isAuthWarningOpen} onClose={() => setIsAuthWarningOpen(false)} />
 
+      {launcherRuntime && presentationMode === 'web' && (
+        <button
+          type="button"
+          onClick={() => applyPresentation('game')}
+          className="fixed bottom-6 right-6 z-[150] flex items-center gap-2 rounded-2xl border border-neon-cyan/40 bg-black/85 px-5 py-3 text-[9px] font-black uppercase tracking-widest text-neon-cyan shadow-[0_0_30px_rgba(0,212,255,0.25)] backdrop-blur-xl transition hover:bg-neon-cyan hover:text-black"
+        >
+          Volver al juego <span className="opacity-50">[ESC]</span>
+        </button>
+      )}
+
+      <AnimatePresence>
+        {gameViewer && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[210] flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+          >
+            <motion.div
+              initial={{ y: 30, scale: 0.98 }}
+              animate={{ y: 0, scale: 1 }}
+              exit={{ y: 30, scale: 0.98 }}
+              className="flex h-[88vh] w-[94vw] max-w-6xl flex-col overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#07080d] shadow-2xl"
+            >
+              <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
+                <div className="min-w-0">
+                  <p className="text-[8px] font-black uppercase tracking-[0.3em] text-neon-cyan">Visor MuzicMania</p>
+                  <h3 className="truncate font-header text-sm font-black uppercase italic text-white">{gameViewer.title}</h3>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => openExternalUrl(gameViewer.url)} className="rounded-xl border border-white/10 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-white/55 hover:text-white">Abrir en navegador</button>
+                  <button type="button" onClick={closeGameViewer} className="rounded-xl border border-white/10 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-white/55 hover:text-white">Cerrar</button>
+                </div>
+              </div>
+              <iframe
+                src={`${gameViewer.url}${gameViewer.url.includes('?') ? '&' : '?'}embed=1`}
+                title={gameViewer.title}
+                className="h-full w-full flex-1 border-0 bg-black"
+                allow="clipboard-write; fullscreen"
+              />
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {launcherMenuOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[220] flex items-center justify-center bg-black/80 p-6 backdrop-blur-md"
+            onClick={() => setLauncherMenuOpen(false)}
+          >
+            <motion.div
+              initial={{ y: 30, scale: 0.97 }}
+              animate={{ y: 0, scale: 1 }}
+              exit={{ y: 30, scale: 0.97 }}
+              className="w-full max-w-md rounded-[2rem] border border-white/10 bg-[#080b12] p-7 shadow-2xl"
+              onClick={(event: React.MouseEvent) => event.stopPropagation()}
+            >
+              <p className="text-[8px] font-black uppercase tracking-[0.3em] text-neon-cyan">Launcher</p>
+              <h3 className="mt-1 font-header text-xl font-black uppercase italic text-white">¿Qué quieres hacer?</h3>
+              <p className="mt-2 text-[10px] font-bold uppercase tracking-widest text-white/35">
+                ESC pausa en partida; Shift+ESC abre este menú.
+              </p>
+              <div className="mt-5 grid gap-2">
+                <button type="button" onClick={() => { setLauncherMenuOpen(false); applyPresentation('web'); }} className="rounded-xl border border-neon-cyan/35 bg-neon-cyan/10 px-4 py-3 text-left text-[10px] font-black uppercase tracking-widest text-neon-cyan hover:bg-neon-cyan hover:text-black">
+                  Cambiar a Modo Web
+                </button>
+                <button type="button" onClick={() => { setLauncherMenuOpen(false); window.location.assign(`${window.location.origin}/launcher/close`); }} className="rounded-xl border border-red-400/30 bg-red-400/10 px-4 py-3 text-left text-[10px] font-black uppercase tracking-widest text-red-300 hover:bg-red-400 hover:text-black">
+                  Salir de MuzicMania
+                </button>
+                <button type="button" onClick={() => setLauncherMenuOpen(false)} className="rounded-xl border border-white/10 px-4 py-3 text-left text-[10px] font-black uppercase tracking-widest text-white/55 hover:text-white">
+                  Cancelar
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <AnimatePresence>
         {externalLinkUrl && (
           <div className="fixed inset-0 z-[200] flex items-center justify-center p-6 bg-black/80 backdrop-blur-md"
@@ -6221,7 +6432,7 @@ function PlayPageContent() {
                 <button onClick={() => setExternalLinkUrl(null)}
                   className="flex-1 px-5 py-3 bg-white/10 border border-white/20 rounded-2xl text-[9px] font-black uppercase tracking-widest text-white hover:bg-white/15 transition-all"
                 >CANCELAR</button>
-                <button onClick={() => { window.open(externalLinkUrl, '_blank'); setExternalLinkUrl(null); }}
+                <button onClick={() => { openExternalUrl(externalLinkUrl); setExternalLinkUrl(null); }}
                   className="flex-1 px-5 py-3 bg-gradient-to-r from-neon-cyan to-neon-blue rounded-2xl text-[9px] font-black uppercase tracking-widest text-black hover:scale-105 transition-all"
                 >CONTINUAR</button>
               </div>

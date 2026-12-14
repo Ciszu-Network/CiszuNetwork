@@ -29,6 +29,7 @@ const GAME_SHORTCUT_SCRIPT: &str = r#"
     let action = '';
     if (event.altKey && altMap[event.key]) action = altMap[event.key];
     if (event.ctrlKey && event.shiftKey && ctrlMap[event.key.toUpperCase()]) action = ctrlMap[event.key.toUpperCase()];
+    if (event.key === 'Escape' && (event.altKey || event.shiftKey)) action = 'menu';
     if (!action) return;
     event.preventDefault();
     event.stopPropagation();
@@ -857,12 +858,12 @@ fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) -> Result<()
         Some(session) => {
             let json = serde_json::to_string(&session).unwrap_or_default();
             format!(
-                "try {{ localStorage.setItem('sb-obwzzmbvkrcscqwptlqo-auth-token', JSON.stringify({json})); }} catch (e) {{}}"
+                "window.__MUZIC_LAUNCHER__ = true; try {{ localStorage.setItem('sb-obwzzmbvkrcscqwptlqo-auth-token', JSON.stringify({json})); }} catch (e) {{}}"
             )
         }
-        None => ";".to_string(),
+        None => "window.__MUZIC_LAUNCHER__ = true;".to_string(),
     };
-    if !launcher_token.is_empty() && session_script == ";" {
+    if !launcher_token.is_empty() && !session_script.contains("localStorage") {
         append_launcher_log("warn", "play_online_web_session_missing", "rust");
     }
 
@@ -928,6 +929,26 @@ fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) -> Result<()
                 let nav_app = app_handle.clone();
                 move |url| {
                     let path = url.path().to_string();
+                    if path == "/launcher/open" {
+                        if let Some((_, target)) = url.query_pairs().find(|(key, _)| key == "url") {
+                            let _ = open_default_browser(target.as_ref());
+                        }
+                        return false;
+                    }
+                    if path == "/launcher/presentation" {
+                        if let Some((_, mode)) = url.query_pairs().find(|(key, _)| key == "mode") {
+                            let mode = mode.to_string();
+                            if mode == "web" || mode == "game" {
+                                if let Some(win) = nav_app.get_webview_window("launcher") {
+                                    let _ = win.eval(&format!(
+                                        "window.setLauncherMode && window.setLauncherMode('{}');",
+                                        mode
+                                    ));
+                                }
+                            }
+                        }
+                        return false;
+                    }
                     if path == "/launcher/exit" || path == "/launcher/close" || path.starts_with("/launcher/action/") {
                         let action = if path == "/launcher/exit" {
                             "hub"
@@ -936,7 +957,7 @@ fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) -> Result<()
                         } else {
                             path.trim_start_matches("/launcher/action/")
                         };
-                        if ["hub", "close", "minimize", "maximize", "notifications", "refresh", "profile", "downloads", "theme"].contains(&action) {
+                        if ["hub", "close", "minimize", "maximize", "notifications", "refresh", "profile", "downloads", "theme", "menu"].contains(&action) {
                             let action = action.to_string();
                             let app = nav_app.clone();
                             std::thread::spawn(move || {
@@ -983,6 +1004,48 @@ fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) -> Result<()
                 });
                 *GAME_WEBVIEW.lock().unwrap() = Some(webview);
                 append_launcher_log("info", "play_online_child_created", "rust");
+
+                // La web expone el modo en el fragmento (`#muzic=web|game`).
+                // Un watcher ligero mantiene la titlebar sincronizada con la
+                // URL y el modo sin bloquear el hilo de la UI.
+                let watch_app = app_handle.clone();
+                std::thread::spawn(move || {
+                    let mut last_mode = String::new();
+                    let mut last_url = String::new();
+                    while GAME_ONLINE_ACTIVE.load(Ordering::SeqCst) {
+                        if let Some(webview) = watch_app.get_webview("game") {
+                            if let Ok(url) = webview.url() {
+                                let full = url.to_string();
+                                let mode = url
+                                    .fragment()
+                                    .and_then(|fragment| {
+                                        fragment
+                                            .split('&')
+                                            .find_map(|part| part.strip_prefix("muzic="))
+                                    })
+                                    .unwrap_or("game")
+                                    .to_string();
+                                if let Some(win) = watch_app.get_webview_window("launcher") {
+                                    if mode != last_mode {
+                                        last_mode = mode.clone();
+                                        let _ = win.eval(&format!(
+                                            "window.setLauncherMode && window.setLauncherMode('{}');",
+                                            mode
+                                        ));
+                                    }
+                                    if full != last_url {
+                                        last_url = full.clone();
+                                        let json = serde_json::to_string(&full).unwrap_or_else(|_| "\"\"".to_string());
+                                        let _ = win.eval(&format!(
+                                            "window.setLauncherUrl && window.setLauncherUrl({json});"
+                                        ));
+                                    }
+                                }
+                            }
+                        }
+                        std::thread::sleep(Duration::from_millis(450));
+                    }
+                });
             }
             Err(error) => {
                 append_launcher_log(
@@ -1036,6 +1099,68 @@ fn launcher_show_game() {
     if let Some(webview) = game {
         let _ = webview.show();
     }
+}
+
+#[tauri::command]
+fn launcher_set_presentation(app: tauri::AppHandle, mode: String) {
+    if mode != "web" && mode != "game" {
+        return;
+    }
+    if let Some(webview) = app.get_webview("game") {
+        let _ = webview.eval(&format!(
+            "window.__muzicSetPresentation && window.__muzicSetPresentation('{}');",
+            mode
+        ));
+    }
+    if let Some(win) = app.get_webview_window("launcher") {
+        let _ = win.eval(&format!(
+            "window.setLauncherMode && window.setLauncherMode('{}');",
+            mode
+        ));
+    }
+}
+
+#[tauri::command]
+fn launcher_web_back(app: tauri::AppHandle) {
+    if let Some(webview) = app.get_webview("game") {
+        let _ = webview.eval("window.history.back();");
+    }
+}
+
+#[tauri::command]
+fn launcher_web_refresh(app: tauri::AppHandle) {
+    if let Some(webview) = app.get_webview("game") {
+        let _ = webview.eval("window.location.reload();");
+    }
+}
+
+#[tauri::command]
+fn launcher_web_copy_url(app: tauri::AppHandle) {
+    if let Some(webview) = app.get_webview("game") {
+        let _ = webview.eval(
+            "navigator.clipboard && navigator.clipboard.writeText(window.location.href).catch(function(){});",
+        );
+    }
+    if let Some(win) = app.get_webview_window("launcher") {
+        let _ = win.eval("window.launcherToast && window.launcherToast('URL copiada', 'success');");
+    }
+}
+
+#[tauri::command]
+fn launcher_web_open_external(app: tauri::AppHandle) {
+    if let Some(webview) = app.get_webview("game") {
+        if let Ok(url) = webview.url() {
+            let _ = open_default_browser(url.as_str());
+        }
+    }
+}
+
+#[tauri::command]
+fn launcher_web_url(app: tauri::AppHandle) -> String {
+    app.get_webview("game")
+        .and_then(|webview| webview.url().ok())
+        .map(|url| url.to_string())
+        .unwrap_or_default()
 }
 
 #[tauri::command]
@@ -3897,6 +4022,12 @@ fn main() {
             launcher_online_close,
             launcher_hide_game,
             launcher_show_game,
+            launcher_set_presentation,
+            launcher_web_back,
+            launcher_web_refresh,
+            launcher_web_copy_url,
+            launcher_web_open_external,
+            launcher_web_url,
             launcher_offline_game,
             offline_game_close,
             offline_back_to_hub,

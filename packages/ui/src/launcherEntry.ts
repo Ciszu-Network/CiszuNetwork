@@ -7,6 +7,31 @@
  */
 const KEY = 'ciszu_launcher_entry';
 
+/**
+ * true cuando la web corre dentro del launcher real (Tauri) o en el webview
+ * embebido que inyecta `window.__MUZIC_LAUNCHER__`. Un navegador normal que
+ * abra `?launcher=1` solo obtiene `isLauncherEntry()`, no la UI de launcher.
+ */
+export function isLauncherRuntime(): boolean {
+  if (typeof window === 'undefined') return false;
+  const runtime = window as unknown as {
+    __MUZIC_LAUNCHER__?: boolean;
+    __TAURI_INTERNALS__?: unknown;
+  };
+  return Boolean(runtime.__MUZIC_LAUNCHER__ || runtime.__TAURI_INTERNALS__);
+}
+
+/** true si la URL pertenece a MuzicMania (mismo host o dominio de producción). */
+export function isInternalMuzicmaniaUrl(url: string): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const parsed = new URL(url, window.location.origin);
+    return parsed.host === window.location.host || parsed.hostname === 'muzicmania.vercel.app';
+  } catch {
+    return false;
+  }
+}
+
 export function isLauncherEntry(): boolean {
   if (typeof window === 'undefined') return false;
   try {
