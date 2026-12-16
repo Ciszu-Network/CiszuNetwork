@@ -20,4 +20,4 @@ jobs:
       - name: Finalizar eliminaciones vencidas
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: node scripts/finalize-deletions.js
+        run: node .github/scripts/finalize-deletions.js

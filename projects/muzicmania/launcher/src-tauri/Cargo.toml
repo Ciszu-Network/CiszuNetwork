@@ -7,7 +7,7 @@ license = "MIT"
 repository = "https://github.com/CiszukoAntony/MuzicMania"
 homepage = "https://muzicmania.vercel.app"
 edition = "2021"
-rust-version = "1.77.2"
+rust-version = "1.94.0"
 
 [profile.release]
 panic = "abort"
@@ -22,7 +22,7 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = ["tray-icon", "unstable"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-ed25519-dalek = "2"
+ed25519-dalek = "3"
 base64 = "0.22"
 dirs = "6"
 open = "5"
@@ -42,7 +42,7 @@ windows = { version = "0.61", features = [
 
 # Capa de datos local (⚠️ condicional, ver TOOLS_EVALUATION_PLAN §7/§11):
 # SeaORM para persistencia local Tauri. `--features local-db` habilita sqlite.
-sea-orm = { version = "1", default-features = false, features = ["sqlx-sqlite", "runtime-tokio-rustls"], optional = true }
+sea-orm = { version = "2", default-features = false, features = ["sqlx-sqlite", "runtime-tokio-rustls"], optional = true }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"], optional = true }
 
 [features]

@@ -70,7 +70,7 @@
 
 ## 🛠️ Pendientes Próximos (Prioridad Alta)
 
-1. **Desbloqueo de Vercel**: la plataforma está pausada por fair use hasta el 7 de diciembre de 2026; hasta entonces no hay deploy ni validación online de OAuth, economía o notificaciones.
+1. **Producción**: las 4 webs están activas en Vercel y desplegando desde `main` (verificado el 15 de diciembre de 2026); el bloqueo por fair use quedó resuelto.
 2. **Payout/refund real**: los reembolsos y retiros son solicitudes con revisión manual; falta integración automática con el proveedor de pagos.
 3. **Taskbar automática**: `TaskbarManager` funciona, pero el anclaje automático de Windows 11 requiere un escritorio interactivo; el botón manual del hub es el fallback.
 4. **App móvil nativa**: solo existe el plan (`MOBILE_LAUNCHER_PLAN.md`); Android Studio/Xcode y firma siguen bloqueados.

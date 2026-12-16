@@ -1,30 +1,30 @@
 # STATUS_SYSTEM — Estado del Ecosistema CISZU NETWORK
 
-Versión: 2.5.1
-Actualización: 2026-12-13
-Identificador: STATUS_SYSTEM_V2.5.1_2026_12_13_ciszunetwork
+Versión: 2.5.2
+Actualización: 2026-12-15
+Identificador: STATUS_SYSTEM_V2.5.2_2026_12_15_ciszunetwork
 
 > **Definición**: documento operativo de estado del monorepo. Se actualiza al cerrar cada
 > sesión de trabajo. Refleja la foto actual de proyectos, sistemas y scripts.
 
 ## Estado actual del monorepo
 
-### Resumen General (13 nov 2026)
+### Resumen General (15 dic 2026)
 
 | Proyecto | Website | App | Docs | documentation | public/docs/ |
 |---|---|---|---|---|---|
-| CiszuNetwork Page | ⏸️ Pausado en Vercel | — | ✅ Completo | ✅ | ✅ |
-| Ciszuko Antony Portfolio | ⏸️ Pausado en Vercel | — | ✅ Completo | ✅ | ✅ |
-| MuzicMania | ⏸️ Pausado en Vercel | ✅ Tauri launcher 2.6.31 (NSIS) | ✅ Completo | ✅ | ✅ |
-| CiszuBot | ⏸️ Web pausada / bot activo / Top.gg denegado | ✅ Discord bot v3.4.0 | ✅ Completo | ✅ | ✅ |
+| CiszuNetwork Page | ✅ Activa en Vercel | — | ✅ Completo | ✅ | ✅ |
+| Ciszuko Antony Portfolio | ✅ Activa en Vercel | — | ✅ Completo | ✅ | ✅ |
+| MuzicMania | ✅ Activa en Vercel | ✅ Tauri launcher 2.6.38 (NSIS) | ✅ Completo | ✅ | ✅ |
+| CiszuBot | ✅ Web activa / bot activo / Top.gg denegado | ✅ Discord bot v3.20.4 | ✅ Completo | ✅ | ✅ |
 | CiszuGamens | — | — | ✅ Histórico | ✅ | — |
 | @ciszunetwork/cdn | — | ✅ Activo | — | — | — |
 
-### Estado real (actualizado 25 nov 2026)
+### Estado real (actualizado 15 dic 2026)
 
 | Sistema | Estado |
 |---|---|
-| Launcher MuzicMania | ✅ 2.6.35 beta publicada e instalada (13 dic 2026): “Jugar online” se abre en un webview hijo de la misma ventana del launcher (titlebar propio, HUB, minimizar, maximizar y cerrar siempre visibles), con puente de sesión CISZU ID, pantalla de carga y retorno al hub; el cierre durante el juego ya no congela la app (diálogo siempre visible, cierre fuera del hilo de la UI), Alt+F4 advierte, Alt+F2 vuelve al HUB y hay atajos Alt+F1–F9 + Ctrl+Shift; el juego abre con `?launcher=1` y la web desactiva anuncios; navegación híbrida con Modo Juego/Modo Web, visor iframe, menú ESC, titlebar tipo navegador en Modo Web y visor embebido para páginas internas sin entrar a jugar; titlebar prioritaria sobre el juego, hub con navbar de páginas en iframe y skin/marco sincronizados desde las páginas embebidas; modo offline con iframe local; identidad musical completa (Beatz, Twangies, Melodevyls, Albumony, Partitura, Rhythmor, Tempo, Measure, Arrows Scale); temas Chanson Dirge (dark) y Hymn Chant (light) |
+| Launcher MuzicMania | ✅ 2.6.38 beta publicada e instalada (14 dic 2026): “Jugar online” se abre en un webview hijo de la misma ventana del launcher (titlebar propio, HUB, minimizar, maximizar y cerrar siempre visibles), con puente de sesión CISZU ID, pantalla de carga y retorno al hub; el cierre durante el juego ya no congela la app (diálogo siempre visible, cierre fuera del hilo de la UI), Alt+F4 advierte, Alt+F2 vuelve al HUB y hay atajos Alt+F1–F9 + Ctrl+Shift; el juego abre con `?launcher=1` y la web desactiva anuncios; navegación híbrida con Modo Juego/Modo Web, visor iframe, menú ESC (Shift+ESC en partida), titlebar tipo navegador en Modo Web y visor embebido para páginas internas sin entrar a jugar; titlebar prioritaria sobre el juego, hub con navbar de páginas en iframe (`?embed=1&launcher=1`, sin Descargar, enlaces externos al navegador y fallback offline con reintentar/abrir web), logo y cuenta ocultos en el hub, campana oculta en Modo Web y cambio rápido de estado desde la cuenta; skin, marco y avatar del launcher sincronizados desde las páginas embebidas; modo offline con iframe local; identidad musical completa (Beatz, Twangies, Melodevyls, Albumony, Partitura, Rhythmor, Tempo, Measure, Arrows Scale); temas Chanson Dirge (dark) y Hymn Chant (light) |
 | Perfil personalizable (MuzicMania) | ✅ Marcos de avatar, label skin animado/estático, bio con default, username copiable sin alterar mayúsculas, país completo con bandera, idiomas en fila propia, iconos de rango, OWNER morado, STAFF verde, VIP premium, redes sociales y vista previa como otro usuario; modal de personalización por secciones — 13 dic 2026 |
 | Social del perfil (MuzicMania) | ✅ Amistad (solicitud/aceptar/cancelar), seguir/dejar de seguir con contadores y chat directo; `muzicmania.follows` con RLS, API `/api/follow` y privacidad de MD — 13 dic 2026 |
 | Estados de presencia (4 webs + launcher) | ✅ `public.user_presence` por `(user_id, website, client)`, APIs `/api/presence` y `/api/account/presence`, `PresenceBadge`/`PresenceControl` en `@ciszu/ui`; activo/no molestar/desconectado, dispositivo y variante web (globo) o launcher (M); no molestar silencia notificaciones, desconectado bloquea invitaciones y la cuenta privada fuerza offline — 13 dic 2026 |
@@ -52,7 +52,7 @@ Identificador: STATUS_SYSTEM_V2.5.1_2026_12_13_ciszunetwork
 | SMS (Twilio) | ✅ Credenciales Twilio en vault cifrado + Vercel (4 proyectos: `TWILIO_ACCOUNT_SID`/`TWILIO_AUTH_TOKEN`); cuenta Trial activa verificada por API. **Pendiente**: verificar el número en la consola Twilio (error 21404) para comprar el número remitente y activar `SMS_PROVIDER=twilio` + `TWILIO_FROM` — 9 dic 2026 |
 | Autenticación por capas (CISZU ID) | ✅ Contraseña + MFA opcional (email OTP, SMS, TOTP, passkey/llave USB) + 20 códigos de recuperación; ticket de un solo uso; launcher con capa 2; docs sensibles fuera del repo (`security/`) — 8 dic 2026 |
 | Componentes de auth compartidos | ✅ `packages/ui/src/auth/*` (CiszuIdBrand, AuthField, PasswordStrengthBar, OAuthProviders, AuthSecondaryActions, PreferencesModal) usados en las 4 webs — 20 ago 2026 |
-| Bot de Discord | ✅ v3.4.0, 72 comandos, Supabase conectado (heartbeat `bot_status`) |
+| Bot de Discord | ✅ v3.20.4 (reportado por `bot_status`), Supabase conectado (heartbeat `bot_status`) |
 | Caché multi-tienda | ✅ Implementado (9 ago 2026) — memoria → KV Upstash (`upstash-kv-ciszunetwork`) → Postgres `ciszu.cache` |
 | Monitoreo externo | ✅ UptimeRobot 5 monitores + watcher ntfy (10 ago 2026) |
 | Logging centralizado | ✅ Better Stack Telemetry conectado (15 ago 2026) — `@logtail/pino` en `@ciszunetwork/utils/logger`, envía en producción con `BETTERSTACK_TELEMETRY_TOKEN` |
@@ -529,5 +529,5 @@ _Última revisión: 14 nov 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `STATISTICS
 - **Staff/debug**: botón STAFF verde con escudo; el DebugDock lee el token `ciszu-staff-elevation:<site>` que guarda el login y no vuelve a pedir el código step-up.
 - **Validación**: `pnpm typecheck`, `cargo test` (firma del manifiesto y ruta del espejo), `node --check` del splash y build NSIS correcto.
 
-ÚLTIMA ACTUALIZACIÓN: 2026-12-11
+ÚLTIMA ACTUALIZACIÓN: 2026-12-15
 

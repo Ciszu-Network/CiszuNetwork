@@ -29,7 +29,7 @@ impl LocalDb {
     }
 
     async fn ensure_schema(conn: &DatabaseConnection) -> Result<(), String> {
-        conn.execute(Statement::from_string(
+        conn.execute_raw(Statement::from_string(
             DatabaseBackend::Sqlite,
             "CREATE TABLE IF NOT EXISTS local_scores (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -49,7 +49,7 @@ impl LocalDb {
     pub async fn insert_score(&self, s: LocalScore) -> Result<u64, String> {
         Ok(self
             .conn
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DatabaseBackend::Sqlite,
                 "INSERT INTO local_scores (track_id, score, accuracy, played_at) VALUES (?, ?, ?, ?)",
                 vec![
@@ -68,7 +68,7 @@ impl LocalDb {
     pub async fn top_scores(&self, track_id: &str, limit: u64) -> Result<Vec<(i32, f32)>, String> {
         let rows = self
             .conn
-            .query_all(Statement::from_sql_and_values(
+            .query_all_raw(Statement::from_sql_and_values(
                 DatabaseBackend::Sqlite,
                 "SELECT score, accuracy FROM local_scores WHERE track_id = ? ORDER BY score DESC LIMIT ?",
                 vec![track_id.into(), limit.into()],

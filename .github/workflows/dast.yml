@@ -31,7 +31,7 @@ jobs:
         uses: zaproxy/action-baseline@v0.15.0
         with:
           target: ${{ matrix.url }}
-          cmd_options: '-j -t 20'
+          cmd_options: '-j -T 20'
       - name: Subir reporte HTML
         if: always()
         uses: actions/upload-artifact@v4
