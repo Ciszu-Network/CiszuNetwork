@@ -12,17 +12,19 @@ Identificador: PAYMENTS_SYSTEM_V2.2.0_2026_12_16_ciszunetwork
 (Beta Trial automático, planes pagados, cancelación y panel staff con step-up) en MuzicMania
 y CiszuBot; detalle en `PREMIUM_SUBSCRIPTION_SYSTEM.md`.
 
-**Estado (16 dic 2026)**: **NOWPayments ACTIVO** en `ciszunetworkpage` (donaciones/invoices) y
-`muzicmania` (paquetes de Beatz y planes Premium). La tienda de MuzicMania tiene 6 paquetes habilitados en
-`muzicmania.point_packages`; los endpoints de invoice, órdenes, webhook y refund están
-desplegados. **Ventas registradas: 0** (`pagos.orders = 0`, `pagos.webhook_events = 0`); hay 1
-wallet de prueba. **CiszuBot Premium sigue en beta gratuita**: planes y pantalla de facturación
-definidos, sin checkout ni cobro real (`premium_beta` activo). Las donaciones directas
+**Estado (16 dic 2026)**: **NOWPayments ACTIVO** en `ciszunetworkpage` (donaciones/invoices),
+`muzicmania` (paquetes de Beatz y planes Premium) y `ciszubot` (planes Premium). La tienda de
+MuzicMania tiene 6 paquetes habilitados en `muzicmania.point_packages`; los endpoints de
+invoice, órdenes, webhook, refund y suscripciones Premium están desplegados. **Ventas
+registradas al cierre: 0** (`pagos.orders = 0`; `pagos.premium_orders = 0`); hay 1 wallet de
+prueba. **Suscripciones Premium implementadas** en MuzicMania (VIP/Empresarial) y CiszuBot
+(Dorado/Diamante/Platino/De por vida) con Beta Trial automático, checkout cripto, cancelación y
+panel de staff con step-up (`PREMIUM_SUBSCRIPTION_SYSTEM.md`). Las donaciones directas
 `DONATE_ETH` y `DONATE_USDT_ERC20` están configuradas en la web principal. El RIF de persona
 natural ya está obtenido (nov 2026); la mayoría de edad se cumplió el 11 nov 2026. PayPal y
-Creditotal están bloqueados temporalmente; Payoneer, Zinli, Binance y MetaMask están operativos
-en el entorno del usuario. La radiografía completa de modelos, precios, cobro y retiro vive en
-`MONETIZATION_MODELS_SYSTEM.md`.
+Creditotal están bloqueados temporalmente; **Payoneer, Zinli, Binance, MetaMask y Airtm** están
+operativos en el entorno del usuario. La radiografía completa de modelos, precios, cobro y
+retiro vive en `MONETIZATION_MODELS_SYSTEM.md`.
 
 ## 1. Contexto y reglas de la financiación
 
@@ -46,10 +48,10 @@ en el entorno del usuario. La radiografía completa de modelos, precios, cobro y
 | Donaciones | **NOWPayments invoice** + **ETH/USDT-ERC20** directos en ciszunetwork; enlaces de apoyo en webs | + PayPal/monedas fiat cuando se reactive; + Lemon Squeezy si aplica | Stripe directo |
 | MuzicMania — paquetes Beatz | **NOWPayments cripto activo** (6 paquetes: USD 1,99–99,99) | Tarjetas/PayPal con MoR o Stripe (flags `PAYMENTS_CARD_ENABLED`/`PAYMENTS_PAYPAL_ENABLED` hoy desactivados) | Suscripciones/recurrencia con Stripe Billing/MoR |
 | MuzicMania — cosméticos | Compra con Beatz ganados/comprados; sin pago directo con dinero | Igual; catálogo y precios configurables en BD | Igual |
-| MuzicMania — suscripciones Premium | Página `/premium` y facturación informativas; checkout “al salir de beta” | Definir plan, precio, recurrencia y facturación | Stripe/recurrencia gestionada |
-| CiszuBot Premium | **Beta Trial gratis** (3 servidores); planes Gold/Diamond/Platinum/Lifetime definidos sin checkout | Checkout cripto o MoR; activación por cuenta/servidor, renovación y vencimientos | Suscripciones administradas con MoR/Stripe |
+| MuzicMania — suscripciones Premium | **Beta Trial VIP automático + checkout cripto activo** (VIP/Empresarial); cancelación y panel staff con step-up | Tarjetas/PayPal con MoR o Stripe; recurrencia gestionada | Stripe/recurrencia gestionada |
+| CiszuBot Premium | **Beta Trial Dorado automático + checkout cripto activo** (Dorado/Diamante/Platino/De por vida); activación por cuenta/servidor y cancelación | Tarjetas/PayPal con MoR; renovaciones y facturación gestionadas | Suscripciones administradas con MoR/Stripe |
 | Licencias de software | — | Keygen API (free tier) + MoR | Stripe Billing |
-| Servicios, arte y música | NOWPayments; Payoneer/Zinli/Binance para cobros B2B según acuerdo | Facturación digital formal + PayPal/Zinli | Facturación SAPI/LLC |
+| Servicios, arte y música | NOWPayments; Payoneer/Zinli/Binance/Airtm para cobros B2B y retiros según acuerdo | Facturación digital formal + PayPal/Zinli | Facturación SAPI/LLC |
 | Anuncios | AdSense/GA4/GTM y ads propios (`AD_SYSTEM.md`, `MONETIZATION_PROTOCOLS.md`) | Igual | Igual |
 
 ## 3. Rieles de pago por país (Venezuela)
@@ -60,6 +62,7 @@ en el entorno del usuario. La radiografía completa de modelos, precios, cobro y
 | **MetaMask / Ethereum** | Cobro directo y autocustodia | Cuenta creada; `DONATE_ETH`/`DONATE_USDT_ERC20` activos en ciszunetworkpage | Sin conciliación automática; comisión de red; confirmar red antes de enviar |
 | **Binance** | Recibir USDT, P2P y conversión a VES/USD | Cuenta operativa del usuario; riel principal de conversión | P2P USDT/VES con Pago Móvil/transferencia a BDV, Banesco, Bancamiga y otros; retiro directo VES en despliegue gradual (verificar en la app) |
 | **Payoneer** | Cobros B2B/freelance y retiro | Cuenta operativa; retiro directo a banco sujeto a disponibilidad | Alternativa oficial Payoneer→Airtm disponible en Venezuela para retirar por P2P; no es checkout para clientes finales |
+| **Airtm** | Billetera USD/USDC y red P2P de retiro/ingreso | **Cuenta operativa del usuario (dic 2026)** | Puente de tesorería: Payoneer→Airtm o USDC→Airtm, luego retiro P2P a banco venezolano o a cripto; comisiones/tasa variables según cajero; no es checkout para clientes finales |
 | **Zinli** | Billetera USD/tarjeta Visa prepagada | Cuenta operativa; no es checkout web ni salida bancaria general | Se gasta con tarjeta, se vende saldo por P2P o se envía a Mercantil por portal (reportado 4%, verificar); límites/KYC en la app |
 | **Tarjetas / PayPal** | Checkout fiat global | Desactivado por flags; PayPal y Creditotal bloqueados temporalmente | Requiere MoR/adquirente aprobado, KYC, facturación y política de reembolsos |
 | **Lemon Squeezy** | MoR tarjetas/PayPal | Stub en `@ciszunetwork/payments`; sin credenciales configuradas | Elegible por edad; verificación/activación pendiente; gestiona impuestos/facturas del MoR |
@@ -72,8 +75,8 @@ en el entorno del usuario. La radiografía completa de modelos, precios, cobro y
 - **Fase 0 (operativa)**: NOWPayments y wallets propias; MuzicMania tienda cripto (fases 1–3 de
   su economía implementadas); donaciones directas ETH/USDT-ERC20; registro contable manual en
   carpeta privada (`archives/legal` o vault, fuera del repo público).
-- **Fase 1 (18 años cumplidos, 11 nov 2026)**: RIF persona natural obtenido; Payoneer, Zinli y
-  Binance operativos según el usuario; PayPal/Creditotal bloqueados temporalmente; Lemon
+- **Fase 1 (18 años cumplidos, 11 nov 2026)**: RIF persona natural obtenido; Payoneer, Zinli,
+  Binance y Airtm operativos según el usuario; PayPal/Creditotal bloqueados temporalmente; Lemon
   Squeezy/Keygen pendientes de verificación; Stripe solo con LLC/entidad soportada.
 - **Fase 2 (dominio propio / entregabilidad)**: Resend y correo transaccional; hoy existe
   fallback entrante Smailor y saliente desactivado hasta dominio propio.
@@ -187,8 +190,10 @@ packages/payments/
 5. **Dólares en efectivo**: no salen directo de NOWPayments. Opciones: (a) cuenta en divisas de
    banco venezolano con retiro de USD en taquilla, sujeto a disponibilidad; el BCV fija
    comisión máxima de 3%–3,80% del monto (pagada en Bs); (b) vender USDT por USD efectivo a
-   contraparte P2P/cambista verificada con precaución; (c) Payoneer→Airtm (integración oficial
-   disponible en Venezuela) y retiro por P2P a banco/cripto.
+   contraparte P2P/cambista verificada con precaución; (c) **Payoneer→Airtm** (integración
+   oficial disponible en Venezuela; cuenta Airtm del usuario operativa) y desde Airtm retiro
+   por red P2P a banco venezolano o a cripto; revisar comisión/tasa y confirmar recepción en la
+   app del banco antes de liberar saldo. Airtm no es banco ni garantiza depósitos.
 6. **Zinli**: billetera USD/tarjeta Visa útil para gastos digitales; no es retiro bancario
    directo general (se puede vender saldo por P2P o usar envío a Mercantil reportado 4%, con
    límites/KYC). **Payoneer**: retiro directo a banco sujeto a disponibilidad/aprobación; no

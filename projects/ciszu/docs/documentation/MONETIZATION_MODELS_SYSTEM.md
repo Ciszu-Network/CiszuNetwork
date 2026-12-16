@@ -219,6 +219,7 @@ cosméticos se compran con Beatz (no con dinero directo) y no otorgan ventaja co
 | **Lemon Squeezy** | MoR (tarjetas/PayPal) | Stub/no configurado | Futuro | Elegible por edad; verificación/activación pendiente; puede gestionar impuestos/facturas del MoR |
 | **Stripe** | Procesador directo | No disponible para Venezuela; se evalúa con LLC | Futuro | Solo tiene sentido con entidad soportada/LLC y banco corporativo |
 | **Payoneer** | Cobro B2B/freelance | Cuenta operativa del usuario | Servicios, arte, música, colaboraciones | No es checkout para clientes finales; retiro a banco sujeto a disponibilidad; integración oficial Payoneer → Airtm disponible en Venezuela para retiro P2P |
+| **Airtm** | Billetera USD/USDC + red P2P | **Cuenta operativa del usuario (dic 2026)** | Tesorería y retiro; no checkout web | Recibe desde Payoneer (integración oficial) o vía USDC/cripto según métodos disponibles; retiro P2P a banco venezolano o a cripto; tasa/comisión variable según cajero/método; confirmar recepción antes de liberar; no es banco ni garantiza depósitos |
 | **Zinli** | Billetera USD/tarjeta Visa prepagada | Operativa en el entorno del usuario | Gasto operativo, pagos digitales; no checkout web | Saldo en USD; se gasta con tarjeta o se cambia por P2P; enviar a bolívares vía Mercantil (4%) o vender saldo, verificar límites/KYC; cajero con tarjeta física 1,50 USD (<30) o 5% (>30) |
 | **Binance / USDT** | Exchange + P2P | Cuenta operativa; P2P es el riel principal VE | Conversión de ingresos cripto a VES/USD | Vender USDT por VES con Pago Móvil/transferencia a BDV/Banesco/Bancamiga; retiro directo de Binance Fiat VE en gradual, verificar en la cuenta |
 | **Patria / Cashea / Krece** | Billeteras/consumo/BNPL | No son rieles de cobro del ecosistema | — | Patria es plataforma gubernamental; Cashea/Krece son crédito de consumo/BNPL; no sustituyen pasarela de pago de ingresos digitales |
@@ -240,9 +241,10 @@ cosméticos se compran con Beatz (no con dinero directo) y no otorgan ventaja co
 
 | Producto | Cripto NOWPayments | Donación directa | Tarjeta/PayPal | Suscripción recurrente |
 |---|---|---|---|---|
-| MuzicMania Beatz | Activo | No aplica | Desactivado (fase 4) | No implementada |
+| MuzicMania Beatz | Activo | No aplica | Desactivado (fase 4) | No aplica |
 | MuzicMania cosméticos | Vía Beatz | No aplica | No aplica | No aplica |
-| CiszuBot Premium | No integrado | Donación aparte | Bloqueado | No implementado (beta gratis) |
+| MuzicMania Premium (VIP/Empresarial) | **Activo** (checkout cripto) | No aplica | Desactivado por flags | Periodos prepagos mensual/anual; sin auto-renovación; Beta Trial VIP automático |
+| CiszuBot Premium (Dorado/Diamante/Platino/De por vida) | **Activo** (checkout cripto) | Donación aparte | Bloqueado | Periodos prepagos; Lifetime único; sin auto-renovación; Beta Trial Dorado automático |
 | CiszuNetwork | Invoice/donaciones | ETH/USDT-ERC20 activas | Bloqueado | No aplica |
 | CiszukoAntony | Enlaces de apoyo | Enlaces | Bloqueado | No aplica |
 
@@ -286,6 +288,7 @@ cosméticos se compran con Beatz (no con dinero directo) y no otorgan ventaja co
 | Retiro directo Binance Fiat VE | Reportado 0,3% | Despliegue gradual; confirmar límites en la app |
 | Retiro efectivo USD en banco VE | 3%–3,80% del monto (máximo BCV) | Pagado en bolívares; sujeto a disponibilidad de la agencia |
 | Payoneer → banco | Fee fijo/porcentaje según país/moneda | Retiro a banco sujeto a disponibilidad; ruta Payoneer→Airtm disponible en VE |
+| Airtm P2P → banco VE/cripto | Comisión/tasa variable según cajero y método | Cuenta Airtm del usuario operativa; revisar tasa/comisión en la app y confirmar abono en el banco antes de confirmar |
 
 ### 7.3 Opciones para obtener dólares en efectivo
 
@@ -300,14 +303,19 @@ cosméticos se compran con Beatz (no con dinero directo) y no otorgan ventaja co
 - **Casas de cambio/cambistas**: pueden entregar USD o VES; comparar tasa, legalidad, KYC,
   comprobantes y riesgo; no usar intermediarios que exijan salir de la plataforma.
 - **Payoneer/Airtm**: Payoneer puede mover saldo a Airtm (integración oficial disponible en
-  Venezuela) y desde Airtm retirar por P2P a banco venezolano o a otras billeteras/cripto;
-  revisar comisiones y tasa antes de confirmar. El retiro directo Payoneer→banco VE depende de
-  elegibilidad y aprobación de la cuenta.
+  Venezuela) y desde Airtm retirar por P2P a banco venezolano o a otras billeteras/cripto. El
+  usuario ya cuenta con **cuenta Airtm operativa (dic 2026)**, por lo que esta es una ruta de
+  tesorería disponible sin depender solo del retiro directo Payoneer→banco (sujeto a
+  elegibilidad/aprobación). Revisar comisiones y tasa antes de confirmar; confirmar el abono en
+  la app del banco antes de liberar el saldo en Airtm.
 - **Zinli**: sirve sobre todo para gastar en dólares digitales con tarjeta Visa; no es una
   salida directa a bolívares en banco general. Se puede vender saldo por P2P o usar el envío a
   Mercantil (reportado 4%) si la cuenta lo permite; verificar límites mensuales y comisiones.
-- **Airtm**: billetera de dólares digitales con red P2P; puede recibir desde Payoneer y entregar
-  bolívares en banco venezolano o retirar a cripto. No es banco ni garantiza depósitos.
+- **Airtm (cuenta del usuario operativa, dic 2026)**: billetera de dólares digitales/USDC con
+  red P2P; puede recibir desde Payoneer y entregar bolívares en banco venezolano o retirar a
+  cripto/billeteras. No es un banco ni garantiza depósitos; la disponibilidad de métodos y las
+  comisiones varían por perfil/país y deben revisarse en la app antes de cada operación. No es
+  una pasarela de checkout para clientes finales.
 
 ### 7.4 Seguridad operativa y fiscal del retiro
 
@@ -333,9 +341,12 @@ cosméticos se compran con Beatz (no con dinero directo) y no otorgan ventaja co
 - **Cloudflare Web Analytics**, **Sentry** y **UptimeRobot/ntfy**: tráfico, errores,
   disponibilidad y alertas.
 - **Telemetría de launcher/webs/bot**: eventos por dispositivo/sesión y heartbeat del bot.
-- **Base de datos de pagos**: `pagos.orders`, `pagos.webhook_events`,
+- **Base de datos de pagos**: `pagos.orders`, `pagos.webhook_events`, `pagos.premium_orders`,
+  `pagos.premium_subscriptions`, `pagos.premium_staff_controls/audit`,
   `muzicmania.point_packages`, `muzicmania.wallets`, `muzicmania.point_ledger`,
   `muzicmania.user_inventory`, `muzicmania.creator_*`, `ciszubot.premium_accounts/guilds`.
+- **Suscripciones Premium**: checkout cripto y Beta Trial automático ya implementados en
+  MuzicMania y CiszuBot; ver `PREMIUM_SUBSCRIPTION_SYSTEM.md`.
 
 ### 8.2 Estado actual y brechas
 
