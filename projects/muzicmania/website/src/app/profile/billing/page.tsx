@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import MainLayout from '@/components/templates/MainLayout';
 import { useAppStore } from '@/store/useAppStore';
 import { supabase } from '@/config/supabase';
@@ -98,6 +99,14 @@ export default function BillingPage() {
   const [ledger, setLedger] = useState<LedgerRow[]>([]);
   const [points, setPoints] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [premiumState, setPremiumState] = useState<{
+    betaActive?: boolean;
+    entitlement?: { plan?: string; source?: string; hasPremium?: boolean; staffBlocked?: boolean; trialActive?: boolean; trialAvailable?: boolean; trialDisabled?: boolean };
+    trial?: { active?: boolean; available?: boolean; disabled?: boolean; planName?: string };
+    paid?: { active?: boolean; plan_id?: string; billing_cycle?: string; current_period_end?: string | null } | null;
+    staff?: { blocked?: boolean; grantedPlan?: string | null } | null;
+    orders?: Array<{ id: string; plan_id: string; billing_cycle: string; amount_cents: number; currency: string; status: string; created_at: string }>;
+  } | null>(null);
   const [busy, setBusy] = useState('');
   const [promo, setPromo] = useState('');
   const [promoMessage, setPromoMessage] = useState('');
@@ -110,11 +119,15 @@ export default function BillingPage() {
     if (!user) return;
     setLoading(true);
     try {
-      const [orderRes, withdrawRes, economyRes] = await Promise.all([
+      const [orderRes, withdrawRes, economyRes, premiumRes] = await Promise.all([
         apiFetch('/api/payments/orders'),
         apiFetch('/api/economy/withdraw'),
         apiFetch('/api/economy/me'),
+        apiFetch('/api/premium/status'),
       ]);
+      if (premiumRes.ok) {
+        setPremiumState((await premiumRes.json().catch(() => null)) as typeof premiumState);
+      }
       if (orderRes.ok) {
         const data = await orderRes.json();
         setOrders(Array.isArray(data.orders) ? data.orders : []);
@@ -226,6 +239,24 @@ export default function BillingPage() {
     }
   }
 
+  async function cancelPremiumSubscription() {
+    if (busy) return;
+    if (!window.confirm('¿Cancelar tu suscripción Premium? Se aplicará de inmediato y no hay reembolsos. Si la beta sigue activa, recuperarás el free trial.')) return;
+    setBusy('premium-cancel');
+    try {
+      const response = await apiFetch('/api/premium/cancel', { method: 'POST' });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error ?? 'No se pudo cancelar la suscripción.');
+      setPremiumState(data as typeof premiumState);
+      toast('Suscripción cancelada. Si la beta sigue activa, tu free trial vuelve automáticamente.', 'success');
+      await load();
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'No se pudo cancelar la suscripción.', 'error');
+    } finally {
+      setBusy('');
+    }
+  }
+
   if (!isHydrated || loading) {
     return <MainLayout><div className="mx-auto max-w-4xl px-6 py-20 text-center text-[10px] font-black uppercase tracking-widest text-white/40">Cargando facturación…</div></MainLayout>;
   }
@@ -242,6 +273,77 @@ export default function BillingPage() {
           <h1 className="font-header text-4xl font-black uppercase tracking-tighter text-white md:text-6xl">Facturación</h1>
           <p className="max-w-2xl text-xs leading-relaxed text-white/40">Historial de compras, códigos promocionales, reembolsos y solicitudes de retiro. Los retiros quedan en revisión manual antes de cualquier pago.</p>
         </header>
+
+        {premiumState && (() => {
+          const ent = premiumState.entitlement;
+          const planLabel = ent?.plan === 'business' ? 'Empresarial' : ent?.plan === 'vip' ? 'VIP' : 'Free';
+          const paidActive = Boolean(premiumState.paid?.active);
+          const trialAvailable = Boolean(premiumState.trial?.available);
+          return (
+            <section className={`rounded-3xl border p-5 ${ent?.staffBlocked ? 'border-rose-400/30 bg-rose-400/10' : ent?.hasPremium ? 'border-emerald-400/30 bg-emerald-400/10' : 'border-white/10 bg-white/[0.03]'}`}>
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <p className="text-[8px] font-black uppercase tracking-widest text-white/40">Suscripción Premium</p>
+                  <h2 className="mt-1 font-header text-2xl font-black uppercase tracking-tight text-white">
+                    {planLabel}
+                    {ent?.source === 'beta_trial' && (
+                      <span className="ml-2 rounded-full border border-amber-300/40 bg-amber-400/15 px-2 py-0.5 text-[9px] font-black tracking-widest text-amber-200">Beta Trial</span>
+                    )}
+                    {ent?.source === 'staff' && (
+                      <span className="ml-2 rounded-full border border-fuchsia-300/40 bg-fuchsia-400/15 px-2 py-0.5 text-[9px] font-black tracking-widest text-fuchsia-200">Staff</span>
+                    )}
+                  </h2>
+                  {ent?.staffBlocked && <p className="mt-2 text-xs text-rose-200">Un miembro del staff desactivó el premium de esta cuenta.</p>}
+                  {!ent?.staffBlocked && ent?.source === 'beta_trial' && (
+                    <p className="mt-2 max-w-2xl text-xs text-amber-100/80">Beta Trial activo automáticamente mientras dure la beta. Puedes comprar un plan pagado igualmente: reemplaza al free trial mientras esté activo.</p>
+                  )}
+                  {!ent?.staffBlocked && ent?.source === 'staff' && (
+                    <p className="mt-2 text-xs text-fuchsia-100/80">Plan otorgado por staff: {planLabel}.</p>
+                  )}
+                  {!ent?.staffBlocked && paidActive && premiumState.paid && (
+                    <p className="mt-2 text-xs text-white/65">
+                      Plan pagado activo · {premiumState.paid.current_period_end ? `vence ${new Date(premiumState.paid.current_period_end).toLocaleDateString()}` : 'de por vida'}
+                    </p>
+                  )}
+                  {!ent?.staffBlocked && !ent?.hasPremium && <p className="mt-2 text-xs text-white/55">Ahora mismo no tienes un plan Premium activo.</p>}
+                  {!ent?.staffBlocked && paidActive && trialAvailable && (
+                    <p className="mt-3 rounded-xl border border-amber-400/25 bg-amber-400/10 px-3 py-2 text-xs text-amber-100">
+                      <strong className="font-black uppercase tracking-widest">Free Trial en pausa.</strong> Aún conservas el free trial de beta; tu suscripción pagada lo reemplaza mientras esté activa. Si quieres volver a usar el free trial, cancela tu suscripción o espera a que venza.
+                    </p>
+                  )}
+                  {!ent?.staffBlocked && premiumState.betaActive && premiumState.trial?.disabled && !paidActive && (
+                    <p className="mt-2 text-xs text-white/60">Tu free trial de beta fue desactivado por staff.</p>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Link href="/premium" className="rounded-xl border border-cyan-400/30 bg-cyan-400/10 px-4 py-2.5 font-header text-[10px] font-black uppercase tracking-widest text-cyan-200 hover:bg-cyan-400/20">
+                    Gestionar plan
+                  </Link>
+                  {paidActive && (
+                    <button
+                      type="button"
+                      onClick={() => void cancelPremiumSubscription()}
+                      disabled={busy !== ''}
+                      className="rounded-xl border border-rose-400/40 bg-rose-400/10 px-4 py-2.5 font-header text-[10px] font-black uppercase tracking-widest text-rose-200 disabled:opacity-50"
+                    >
+                      Cancelar suscripción
+                    </button>
+                  )}
+                </div>
+              </div>
+              {premiumState.orders && premiumState.orders.length > 0 && (
+                <div className="mt-4 space-y-1.5">
+                  {premiumState.orders.slice(0, 5).map((order) => (
+                    <div key={order.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-[10px]">
+                      <span className="font-black uppercase tracking-widest text-white/70">{order.plan_id} · {order.billing_cycle}</span>
+                      <span className="text-white/40">{new Date(order.created_at).toLocaleDateString()} · {money(order.amount_cents, order.currency)} · {STATUS_LABEL[order.status] ?? order.status}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          );
+        })()}
 
         <section className="grid gap-4 md:grid-cols-3">
           <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">

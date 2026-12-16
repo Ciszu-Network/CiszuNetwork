@@ -1,29 +1,21 @@
-import { redirect } from 'next/navigation';
 import { getBotGuildIds, getGuildsForUser, getSessionUserId } from '@/lib/auth';
-import { isPremiumBeta } from '@/lib/premiumFlags';
+import { getCiszubotStatusPayload } from '@/lib/premium/server';
 import PremiumClient from './client';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * Página Premium de CiszuBot.
- *
- * Acceso (cuando la beta termine): sesión CISZU ID + Discord + bot en al menos
- * un servidor del usuario. Durante la beta, el cliente muestra un modal
- * bloqueante con el disclaimer (todo gratis por ahora) y no hay checkout.
+ * Accesible sin sesión: la UI muestra login CTA y estados dinámicos (beta trial
+ * automático, plan pagado, free trial pausado/desactivado, sesión ausente).
  */
 export default async function PremiumPage() {
   const userId = await getSessionUserId();
-  if (!userId) redirect('/?auth=login');
-
-  const [guilds, botGuildIds, beta] = await Promise.all([
-    getGuildsForUser(userId),
+  const [payload, guilds, botGuildIds] = await Promise.all([
+    getCiszubotStatusPayload(userId),
+    userId ? getGuildsForUser(userId) : Promise.resolve([]),
     getBotGuildIds(),
-    isPremiumBeta(),
   ]);
-
-  // null = no se pudo verificar ⇒ false (la UI lo distingue con su CTA)
   const hasBotInServer = botGuildIds === null ? false : guilds.some((g) => botGuildIds.has(g.id));
-
-  return <PremiumClient beta={beta} hasBotInServer={hasBotInServer} />;
+  return <PremiumClient initial={payload} discordLoggedIn={Boolean(userId)} hasBotInServer={hasBotInServer} />;
 }

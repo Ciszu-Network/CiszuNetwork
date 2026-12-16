@@ -1,95 +1,135 @@
 # PAYMENTS_SYSTEM — Metodología de pagos y donaciones de Ciszu Network
 
-Versión: 2.1.0
-Actualización: 2026-11-10
-Identificador: PAYMENTS_SYSTEM_V2.1.0_2026_10_27_ciszunetwork
+Versión: 2.2.0
+Actualización: 2026-12-16
+Identificador: PAYMENTS_SYSTEM_V2.2.0_2026_12_16_ciszunetwork
 
 > **Definición**: metodología de pagos y donaciones del ecosistema: matriz producto×método,
-> rieles por país (VE), roadmap por edad, integración NOWPayments (paquete `@ciszunetwork/
-> payments`), retiros y seguridad.
+> rieles por país (Venezuela), integración NOWPayments (paquete `@ciszunetwork/payments`),
+> retiros/conversión, seguridad y estado operativo al 16 dic 2026.
 
-**Estado (12 ago 2026)**: **NOWPayments ACTIVO** — cuenta del usuario creada (11 ago 2026), credenciales en vault, env vars en Vercel (ciszunetworkpage), rutas API de invoice + webhook IPN desplegadas y verificadas con firma real. Paquete `@ciszunetwork/payments` completo (NOWPayments + Lemon Squeezy stub) + 9 tests. **Plan de monetización pendiente de activación (mayoría de edad cumplida el 11 nov 2026)** (decisión del usuario 12 ago 2026: problemas de verificación de identidad en PayPal/Zinli/TrustWallet; las apps móviles de Zinli y TrustWallet no funcionan en su teléfono). La infraestructura de recepción (wallets + DONATE_*) ya está lista y configurada, solo falta activarla. Complementa a `COMPANY_REGISTRATION_PLAN.md` (legal).
+**Actualización (16 dic 2026)**: implementado el checkout cripto de suscripciones Premium
+(Beta Trial automático, planes pagados, cancelación y panel staff con step-up) en MuzicMania
+y CiszuBot; detalle en `PREMIUM_SUBSCRIPTION_SYSTEM.md`.
+
+**Estado (16 dic 2026)**: **NOWPayments ACTIVO** en `ciszunetworkpage` (donaciones/invoices) y
+`muzicmania` (paquetes de Beatz y planes Premium). La tienda de MuzicMania tiene 6 paquetes habilitados en
+`muzicmania.point_packages`; los endpoints de invoice, órdenes, webhook y refund están
+desplegados. **Ventas registradas: 0** (`pagos.orders = 0`, `pagos.webhook_events = 0`); hay 1
+wallet de prueba. **CiszuBot Premium sigue en beta gratuita**: planes y pantalla de facturación
+definidos, sin checkout ni cobro real (`premium_beta` activo). Las donaciones directas
+`DONATE_ETH` y `DONATE_USDT_ERC20` están configuradas en la web principal. El RIF de persona
+natural ya está obtenido (nov 2026); la mayoría de edad se cumplió el 11 nov 2026. PayPal y
+Creditotal están bloqueados temporalmente; Payoneer, Zinli, Binance y MetaMask están operativos
+en el entorno del usuario. La radiografía completa de modelos, precios, cobro y retiro vive en
+`MONETIZATION_MODELS_SYSTEM.md`.
 
 ## 1. Contexto y reglas de la financiación
 
-- Sin tarjeta de crédito, sin plan de pago hasta que haya ingresos (regla del ecosistema).
-- El dueño **cumplió 18 años el 11 nov 2026** (RIF disponible): PayPal, Payoneer, Lemon Squeezy y Stripe ya son elegibles por edad; el bloqueo pasa a verificación, historial y decisión.
-- Objetivo: **empezar a recibir pagos reales HOY** con crypto (NOWPayments, sin KYC de merchant y sin edad mínima) y formalizar todo con la mayoría de edad ya cumplida.
+- Sin tarjeta de crédito ni planes de pago corporativos hasta que existan ingresos estables; la
+  infraestructura corre sobre free tiers monitoreados.
+- El dueño cumplió 18 años el 11 nov 2026 y cuenta con RIF de persona natural (nov 2026), por lo
+  que puede facturar y contratar servicios elegibles sujeto a verificación.
+- Objetivo: cobrar primero con cripto vía NOWPayments (la vía operativa actual) y añadir
+  tarjetas/PayPal solo mediante un proveedor aprobado (MoR o adquirente) que gestione
+  cumplimiento, impuestos y disputas.
+- Toda compra con dinero real (Beatz, cosméticos, propinas, suscripciones) es 18+; Beatz es
+  moneda virtual cerrada, no convertibles ni retirable.
+- Los secretos viven en el vault cifrado y variables de entorno de Vercel; nunca en el repo,
+  docs, logs ni capturas. En documentación solo se nombran variables (`NOWPAYMENTS_API_KEY`,
+  etc.).
 
-## 2. Matriz producto × método
+## 2. Matriz producto × método (dic 2026)
 
-| Producto | Hoy (18 desde 11 nov 2026) | Al formalizar | Futuro (LLC/dominio) |
+| Producto | Hoy | Al formalizar / aprobar proveedor | Futuro (LLC/dominio) |
 | --- | --- | --- | --- |
-| Donaciones | **USDT-TRC20 / BTC / ETH** (NOWPayments o direcciones directas) | + PayPal (paypal.me), + Lemon Squeezy | Stripe directo |
-| Compras digitales (MuzicMania, juegos) | NOWPayments invoice (0.5-1%) | Lemon Squeezy (MoR: tarjetas/PayPal globales, 5% + $0.50, IVA/impuestos/facturas los gestiona él) | Stripe |
-| Licencias de software | — | Keygen API (license keys, free tier) + Lemon Squeezy | Stripe Billing |
-| Suscripciones | NOWPayments recurring (no recomendado sin KYC) | Lemon Squeezy subscriptions | Stripe |
-| Venta de música/arte | NOWPayments + Binance P2P (VE) | PayPal + Payoneer (pagos internacionales de clientes) | Stripe + distribuidores |
-| Servicios (discord, comisiones) | Zinli (rieles VE, tarjeta virtual) + Binance P2P | PayPal/Zinli + facturación digital (FREELANCER_TAX_PLAN) | Facturación formal SAPI |
+| Donaciones | **NOWPayments invoice** + **ETH/USDT-ERC20** directos en ciszunetwork; enlaces de apoyo en webs | + PayPal/monedas fiat cuando se reactive; + Lemon Squeezy si aplica | Stripe directo |
+| MuzicMania — paquetes Beatz | **NOWPayments cripto activo** (6 paquetes: USD 1,99–99,99) | Tarjetas/PayPal con MoR o Stripe (flags `PAYMENTS_CARD_ENABLED`/`PAYMENTS_PAYPAL_ENABLED` hoy desactivados) | Suscripciones/recurrencia con Stripe Billing/MoR |
+| MuzicMania — cosméticos | Compra con Beatz ganados/comprados; sin pago directo con dinero | Igual; catálogo y precios configurables en BD | Igual |
+| MuzicMania — suscripciones Premium | Página `/premium` y facturación informativas; checkout “al salir de beta” | Definir plan, precio, recurrencia y facturación | Stripe/recurrencia gestionada |
+| CiszuBot Premium | **Beta Trial gratis** (3 servidores); planes Gold/Diamond/Platinum/Lifetime definidos sin checkout | Checkout cripto o MoR; activación por cuenta/servidor, renovación y vencimientos | Suscripciones administradas con MoR/Stripe |
+| Licencias de software | — | Keygen API (free tier) + MoR | Stripe Billing |
+| Servicios, arte y música | NOWPayments; Payoneer/Zinli/Binance para cobros B2B según acuerdo | Facturación digital formal + PayPal/Zinli | Facturación SAPI/LLC |
+| Anuncios | AdSense/GA4/GTM y ads propios (`AD_SYSTEM.md`, `MONETIZATION_PROTOCOLS.md`) | Igual | Igual |
 
-## 3. Riele de pago por país (Venezuela)
+## 3. Rieles de pago por país (Venezuela)
 
-| Riel | Sirve para | KYC/edad | Estado |
+| Riel | Sirve para | Estado (16 dic 2026) | Notas |
 | --- | --- | --- | --- |
-| **Binance** (P2P + Pay) | Comprar/vender USDT a Bs y $, pagar con crypto | Cuenta sí, Pay KYC | ⏳ Cuenta en preparación (ref `CPA_00WYSQTUZX` en vault) |
-| **MetaMask** | Billetera ETH/BTC auto-custodia para recibir pagos | Ninguno | ✅ Cuenta creada (12 ago) — `WALLET_METAMASK_ETH` en vault |
-| **Coinbase Wallet** | Alterna auto-custodia (ETH) | Ninguno | ✅ Cuenta creada (12 ago) — `WALLET_COINBASE_ETH` en vault |
-| **TrustWallet** | Wallet multi-cadena (USDT-TRC20/TRON) | Ninguno | ⚠️ App en teléfono con errores — pospuesta |
-| **Zinli** | Tarjeta virtual $ (compras online, pagos de servicios VE) | Cédula | ⚠️ No carga en web/teléfono — pospuesta |
-| **NOWPayments** | Pasarela crypto sin KYC merchant | Email | ✅ Activo |
-| PayPal | Pagos internacionales | **Cumplidos** | ❌ Cuenta antigua desactivada permanentemente (ago 2026); evaluar una cuenta nueva con identidad real |
-| Payoneer | Recibir pagos de freelancing (clientes US/EU) | **Cumplidos** | ⏳ Elegible desde 11 nov 2026 |
-| Lemon Squeezy | MoR: cobrar tarjetas/PayPal global sin LLC | **Cumplidos** (payout PayPal) | ⏳ Elegible desde 11 nov 2026; verificación pendiente |
-| Stripe | Procesador directo | País soportado/LLC (VE no soporta) | ⏳ Solo modo test (12 ago) |
-| Coinbase | Exchange/billetera | KYC (edad 18 en VE) | ⏳ 18 |
-| Revolut | Cuenta multi-divisa europea | VE no soportado (solo con residencia EU) | ❌ Descartado hasta residencia EU |
+| **NOWPayments** | Pasarela cripto para invoices, tienda y donaciones | Activo en ciszunetworkpage y muzicmania | Fee oficial 1% misma moneda, 1,5% convertido/fixed-rate + red; KYC/KYB opcional con descuentos; payout a wallet propia; off-ramp fiat solo EUR/SEPA vía tercero con KYB (no bolívares) |
+| **MetaMask / Ethereum** | Cobro directo y autocustodia | Cuenta creada; `DONATE_ETH`/`DONATE_USDT_ERC20` activos en ciszunetworkpage | Sin conciliación automática; comisión de red; confirmar red antes de enviar |
+| **Binance** | Recibir USDT, P2P y conversión a VES/USD | Cuenta operativa del usuario; riel principal de conversión | P2P USDT/VES con Pago Móvil/transferencia a BDV, Banesco, Bancamiga y otros; retiro directo VES en despliegue gradual (verificar en la app) |
+| **Payoneer** | Cobros B2B/freelance y retiro | Cuenta operativa; retiro directo a banco sujeto a disponibilidad | Alternativa oficial Payoneer→Airtm disponible en Venezuela para retirar por P2P; no es checkout para clientes finales |
+| **Zinli** | Billetera USD/tarjeta Visa prepagada | Cuenta operativa; no es checkout web ni salida bancaria general | Se gasta con tarjeta, se vende saldo por P2P o se envía a Mercantil por portal (reportado 4%, verificar); límites/KYC en la app |
+| **Tarjetas / PayPal** | Checkout fiat global | Desactivado por flags; PayPal y Creditotal bloqueados temporalmente | Requiere MoR/adquirente aprobado, KYC, facturación y política de reembolsos |
+| **Lemon Squeezy** | MoR tarjetas/PayPal | Stub en `@ciszunetwork/payments`; sin credenciales configuradas | Elegible por edad; verificación/activación pendiente; gestiona impuestos/facturas del MoR |
+| **Stripe** | Procesador directo | No soportado para Venezuela; evaluar con LLC | Requiere entidad soportada, banco corporativo y KYC |
+| **Cuentas bancarias VE** | Recibir bolívares del P2P; cuenta en divisas si el banco la ofrece | Operativas para liquidación local | Retiro de USD en efectivo por taquilla sujeto a disponibilidad y comisión máxima 3%–3,80% (BCV sep 2026) |
+| **Patria / Cashea / Krece** | Billeteras gubernamentales / BNPL | No son rieles de cobro del ecosistema | No sustituyen una pasarela de pago para productos digitales |
 
-## 4. Fases (roadmap por edad)
+## 4. Fases (roadmap de activación)
 
-- **Fase 0 (HOY, crypto)**: wallets propias (MetaMask, Binance) + cuenta NOWPayments + Zinli. Cobrar donaciones y ventas digitales en USDT/BTC/ETH. Contabilidad manual en `archives/legal` (herramienta `tools/legal-ai`).
-- **Fase 1 (18 cumplidos, 11 nov 2026)**: PayPal + Payoneer + Lemon Squeezy (MoR) → cobrar tarjetas/PayPal con facturas e impuestos gestionados. Keygen API para licencias.
-- **Fase 2 (con dominio propio, Fase B Cloudflare)**: Resend para emails transaccionales, verificación de marca, mejor entregabilidad.
-- **Fase 3 (LLC o SAPI — `COMPANY_REGISTRATION_PLAN.md` y `INTERNATIONAL_LLC_PLAN.md`)**: Stripe directo + cuenta bancaria corporativa + distribuidores de música/arte.
+- **Fase 0 (operativa)**: NOWPayments y wallets propias; MuzicMania tienda cripto (fases 1–3 de
+  su economía implementadas); donaciones directas ETH/USDT-ERC20; registro contable manual en
+  carpeta privada (`archives/legal` o vault, fuera del repo público).
+- **Fase 1 (18 años cumplidos, 11 nov 2026)**: RIF persona natural obtenido; Payoneer, Zinli y
+  Binance operativos según el usuario; PayPal/Creditotal bloqueados temporalmente; Lemon
+  Squeezy/Keygen pendientes de verificación; Stripe solo con LLC/entidad soportada.
+- **Fase 2 (dominio propio / entregabilidad)**: Resend y correo transaccional; hoy existe
+  fallback entrante Smailor y saliente desactivado hasta dominio propio.
+- **Fase 3 (SAPI / empresa / LLC)**: marca SAPI, S.R.L./E.I.R.L. o LLC, cuenta bancaria
+  corporativa, Stripe directo y distribuidores; ver `COMPANY_REGISTRATION_PLAN.md` e
+  `INTERNATIONAL_LLC_PLAN.md`.
 
 ## 5. NOWPayments — integración técnica
 
-**Paquete `@ciszunetwork/payments`** (patrón de los demás paquetes compartidos):
+**Paquete `@ciszunetwork/payments`**:
 
 ```
 packages/payments/
   src/types.ts        PaymentProvider (createInvoice / verifyWebhook), PaymentOrder, PaymentResult, PaymentStatus
   src/nowpayments.ts  createNowPaymentsProvider() → POST /v1/invoice (x-api-key) + IPN HMAC-SHA512 (x-nowpayments-sig)
-  src/lemonsqueezy.ts createLemonSqueezyProvider() → POST /v1/checkouts (Bearer) + webhook HMAC-SHA256 (X-Signature) — STUB; elegible desde la mayoría de edad
+  src/lemonsqueezy.ts createLemonSqueezyProvider() → POST /v1/checkouts (Bearer) + webhook HMAC-SHA256 (X-Signature) — STUB
   src/donations.ts    getDonationMethods() → direcciones desde env (nunca hardcodeadas)
   src/index.ts        getPaymentProvider('nowpayments' | 'lemonsqueezy')
-  tests/              8 tests (invoice, HMAC válido/inválido, errores, donaciones por env)
+  tests/              invoice, HMAC válido/inválido, errores, donaciones por env
 ```
 
-### Env vars (vault `services/supabase/.env` — CONFIGURADAS 11 ago 2026)
+### 5.1 Variables de entorno (por nombre)
 
-| Variable | Uso | Estado |
+| Variable | Uso | Estado verificado 16 dic 2026 |
 | --- | --- | --- |
-| `NOWPAYMENTS_API_KEY` | Key API de la cuenta | ✅ En vault + Vercel |
-| `NOWPAYMENTS_IPN_SECRET` | Secret del IPN (Settings → IPN) para firmar/verificar webhooks | ✅ En vault + Vercel |
-| `NOWPAYMENTS_PUBLIC_KEY` | Clave pública (embeds: botón/widget de donación) | ✅ En vault + Vercel |
-| `NOWPAYMENTS_DONATE_URL` | Página de donación: `https://nowpayments.io/donation/ciszunetwork` | ✅ |
-| `NOWPAYMENTS_POS_URL` | POS Terminal: `https://nowpayments.io/pos-terminal/ciszunetwork` | ✅ |
-| `NOWPAYMENTS_API` | (opcional) override de la base URL, p. ej. `https://api-sandbox.nowpayments.io` en pruebas | — |
-| `LEMONSQUEEZY_API_KEY` / `_STORE_ID` / `_PRODUCT_ID` / `_WEBHOOK_SECRET` | A los 18 | — |
-| `DONATE_USDT_TRC20` / `DONATE_USDT_ERC20` / `DONATE_BTC` / `DONATE_ETH` / `DONATE_PAYPAL` / `DONATE_ZINLI` / `DONATE_PAYONEER` | Direcciones públicas de donación (por env) | ⏳ Pendiente (wallets) |
+| `NOWPAYMENTS_API_KEY` | API key de la cuenta | Presente en Vercel producción (`ciszunetworkpage`, `muzicmania`) |
+| `NOWPAYMENTS_IPN_SECRET` | Firma/verificación IPN | Presente en Vercel producción (`ciszunetworkpage`, `muzicmania`) |
+| `NOWPAYMENTS_PUBLIC_KEY` | Embeds/widget | Presente en Vercel producción (`ciszunetworkpage`) |
+| `NOWPAYMENTS_DONATE_URL` / `NOWPAYMENTS_POS_URL` | Página de donación / POS | Presentes en Vercel producción (`ciszunetworkpage`) |
+| `NOWPAYMENTS_API` | Override base URL (sandbox/pruebas) | Opcional |
+| `PAYMENTS_CRYPTO_ENABLED` / `PAYMENTS_CARD_ENABLED` / `PAYMENTS_PAYPAL_ENABLED` | Flags de métodos en MuzicMania | Presentes en Vercel producción (`muzicmania`); cripto activo, tarjeta/PayPal desactivados |
+| `MUZICMANIA_PUBLIC_URL` | URL pública para callbacks | Revisar en entorno de despliegue |
+| `DONATE_USDT_TRC20`, `DONATE_BTC`, `DONATE_PAYPAL`, `DONATE_ZINLI`, `DONATE_PAYONEER` | Direcciones/medios opcionales de donación | Pendientes/opcionales; hoy activos `DONATE_ETH` y `DONATE_USDT_ERC20` en ciszunetworkpage |
+| `LEMONSQUEEZY_API_KEY`, `_STORE_ID`, `_PRODUCT_ID`, `_WEBHOOK_SECRET` | MoR futuro | Sin configurar |
+| Vault local `services/supabase/.env` | Respaldo local de credenciales | Al 16 dic no se detectaron claves `NOWPAYMENTS_*`; si se requiere operar localmente, cargarlas sin exponerlas ni commitearlas |
 
-> ⚠️ Todas las credenciales NOWPayments también se configuraron como **env vars en Vercel** para `ciszunetworkpage` (targets production+preview+development) el 11 ago 2026 vía API.
+> **Comisiones oficiales NOWPayments (2026)**: 1% para pagos en la misma moneda y 1,5% para
+> pagos multi-moneda, fixed-rate o “fee paid by user”, más comisiones de red. KYC/KYB opcional
+> puede reducir el fee (mínimos desde ~0,6% individual / ~0,5% business según el proveedor).
+> El off-ramp fiat de NOWPayments se gestiona con un tercero con KYB y liquida EUR/SEPA, **no
+> bolívares**; para Venezuela la salida práctica es retirar cripto a wallet propia y convertir
+> en Binance P2P u otro riel local.
 
-### Flujo de pago (ACTIVO — rutas desplegadas en ciszunetwork)
+### 5.2 Flujo de pago activo en ciszunetworkpage (donaciones)
 
-1. Front pide `POST /api/payments/invoice` (rate limit 10/min por IP con `createRateLimiter` — ver `CACHING_SYSTEM.md`). Body: `{ amount: number USD, email?: string }`. Valida monto $1–$10k.
-2. Server: `createNowPaymentsProvider().createInvoice({...})` → `POST /v1/invoice` con `x-api-key`. Incluye `ipn_callback_url` = `https://ciszunetwork.vercel.app/api/webhooks/nowpayments`.
-3. Redirige al `checkoutUrl` (hosted invoice de NOWPayments, ej. `https://nowpayments.io/payment/?iid=...`).
-4. NOWPayments llama al webhook `POST /api/webhooks/nowpayments` (rate limit 30/min por IP) con el cuerpo crudo firmado: `verifyWebhook(rawBody, headers)` valida HMAC-SHA512 (timing-safe) y mapea estados.
-5. Solo con estado `confirmed` se registra el pago (log + futuro upsert en `pagos.orders` para entregar producto/beneficio).
-6. Emails de confirmación por `@ciszunetwork/email` (Resend, con dominio — Fase B).
+1. Front pide `POST /api/payments/invoice` (rate limit 10/min por IP). Body: `{ amount, email? }`;
+   valida USD 1–10.000. Rate limits extra por IP en webhook (30/min).
+2. Server llama `createNowPaymentsProvider().createInvoice({...})` → `POST /v1/invoice` con
+   `x-api-key`; incluye `ipn_callback_url` = `https://ciszunetwork.vercel.app/api/webhooks/nowpayments`.
+3. Redirige al `checkoutUrl` (hosted invoice de NOWPayments).
+4. NOWPayments llama a `POST /api/webhooks/nowpayments` con cuerpo crudo firmado; se valida
+   HMAC-SHA512 en tiempo constante antes de parsear y se mapean estados.
+5. Solo con estado confirmado se registra el pago; los emails de confirmación usan
+   `@ciszunetwork/email` cuando el dominio/Resend están configurados.
 
-### Mapeo de estados (IPN de NOWPayments)
+### 5.3 Mapeo de estados IPN
 
 | Estado IPN | Normalizado |
 | --- | --- |
@@ -98,140 +138,171 @@ packages/payments/
 | `partially_paid` | `partially_paid` |
 | `failed`, `refunded`, `expired` | mismo nombre |
 
-### Reglas de seguridad (obligatorias)
+### 5.4 Flujo de la tienda MuzicMania (Beatz)
 
-1. **Todo endpoint que muta lleva rate limit** (regla `SECURITY_PROTOCOLS.md`): invoice 10/min, webhooks de pago 30/min por IP.
-2. **NUNCA confiar en el estado del front**: el webhook firmado es la única fuente de verdad para marcar pagos.
-3. **Verificar la firma ANTES de parsear** el cuerpo (HMAC sobre el body crudo, comparación timing-safe).
-4. **Idempotencia**: `providerOrderId` + estado `confirmed` debe procesarse una sola vez (check `pagos.orders.status`).
-5. Las direcciones de donación van en env (vault), nunca en el código.
+1. Usuario 18+ elige paquete y código de creador opcional; se crea orden `pending` en
+   `pagos.orders` y invoice en NOWPayments (`product_type: 'points_package'`).
+2. El webhook firmado verifica estado, importe, moneda y orden; solo entonces ejecuta
+   `muzicmania.fulfill_points_order(...)` de forma atómica e idempotente.
+3. `pagos.webhook_events` guarda `(provider, event_id)` único con payload/resultado; repetir un
+   webhook no duplica Beatz. Si el importe no coincide, la orden queda `failed`/`review` sin
+   acreditar.
+4. `GET /api/payments/order/[id]` y `/api/payments/orders` permiten consultar órdenes propias;
+   existe además `/api/payments/refund` como base administrativa de reembolsos (definir política).
+5. Tarjetas y PayPal permanecen desactivados hasta proveedor aprobado; la UI muestra
+   “Próximamente”/checkout bloqueado en beta y nunca simula cobro.
+
+### 5.5 Reglas de seguridad (obligatorias)
+
+1. Todo endpoint que muta lleva rate limit (regla `SECURITY_PROTOCOLS.md`): invoice 10/min,
+   webhook 30/min; compras/órdenes con `createRateLimiter`.
+2. **NUNCA confiar en el estado del front**: el webhook firmado es la única fuente de verdad
+   para marcar pagos; el cliente nunca escribe saldo.
+3. Verificar la firma **antes** de parsear el cuerpo (HMAC sobre body crudo, timing-safe).
+4. Idempotencia por `provider_order_id`/`idempotency_key`/`event_id`; entrega solo por
+   `service_role` con funciones SQL atómicas e `SECURITY INVOKER`.
+5. Las direcciones de donación y claves van en env/vault, nunca en código ni docs.
+6. No almacenar datos de tarjeta; si se activa tarjeta/PayPal, usar hosted checkout/MoR.
+7. Tablas de pagos/economía con RLS y lectura propia; revisar advisors de Supabase antes de
+   campañas.
 
 ## 6. Retiros y conversión (flujo del dinero)
 
-1. Los pagos llegan a la wallet de NOWPayments (auto-conversión a USDT si se configura).
-2. Retirar USDT → wallet propia (MetaMask/TrustWallet).
-3. Convertir a $/Bs: Binance P2P (pares USDT/Bs y USDT/$) — el método más usado en VE.
-4. Para gastos online: Zinli (tarjeta virtual) recargada con USDT o vía P2P.
-5. A los 18: PayPal/Payoneer como alternativa para clientes internacionales que no usan crypto.
-6. Contabilidad: registrar cada operación en `archives/legal` (privado, gitignored).
+> Este apartado es un resumen operativo; el detalle de comisiones, rieles y riesgos está en
+> `MONETIZATION_MODELS_SYSTEM.md` §7. Verificar límites y tasas en cada app antes de operar.
 
-## 7. Tareas del usuario (para activar)
+1. **Pago confirmado**: NOWPayments envía el neto a la payout wallet configurada (flujo
+   non-custodial) o al balance Custody. Configurar/verificar la wallet de retiro en
+   Dashboard → Settings → Payouts; sin ella los fondos quedan retenidos en la cuenta.
+2. **Cripto a bolívares**: retirar USDT (preferiblemente TRC20 por comisión de red) a Binance o
+   wallet propia; en Binance P2P vender USDT por VES con Pago Móvil o transferencia a banco
+   venezolano (BDV, Banesco, Bancamiga u otros). Verificar en la app del banco monto exacto y
+   titular antes de liberar el escrow; nunca confiar en capturas. Spreads P2P observados en
+   2026: ~0,5%–2% según mercado/volumen.
+3. **Alternativa Binance Fiat VE**: Binance habilitó de forma gradual retiros directos en
+   bolívares vía Casa de Cambios Insular (comisión reportada 0,3%, tope temporal de 1.000.000
+   Bs por retiro). Verificar disponibilidad en la cuenta; si no aparece, usar P2P.
+4. **Efectivo en bolívares**: los Bs en banco se usan con Pago Móvil, tarjeta de débito,
+   transferencia o retiro en taquilla/cajero según límites y disponibilidad del banco.
+5. **Dólares en efectivo**: no salen directo de NOWPayments. Opciones: (a) cuenta en divisas de
+   banco venezolano con retiro de USD en taquilla, sujeto a disponibilidad; el BCV fija
+   comisión máxima de 3%–3,80% del monto (pagada en Bs); (b) vender USDT por USD efectivo a
+   contraparte P2P/cambista verificada con precaución; (c) Payoneer→Airtm (integración oficial
+   disponible en Venezuela) y retiro por P2P a banco/cripto.
+6. **Zinli**: billetera USD/tarjeta Visa útil para gastos digitales; no es retiro bancario
+   directo general (se puede vender saldo por P2P o usar envío a Mercantil reportado 4%, con
+   límites/KYC). **Payoneer**: retiro directo a banco sujeto a disponibilidad/aprobación; no
+   hay términos públicos específicos de Venezuela, confirmar dentro de la cuenta.
+7. **Contabilidad**: registrar cada venta, fee, tasa, retiro y conversión en carpeta privada
+   (`archives/legal` o vault; nunca en el repo público). NOWPayments no gestiona impuestos
+   locales; la factura fiscal venezolana y la declaración ISLR/IVA/IGTF son responsabilidad
+   del titular.
 
-**⚠️ Decisión 12 ago 2026**: el plan de monetización queda **PENDIENTE de activación** (la edad ya no es bloqueo: 18 desde el 11 nov 2026) por problemas de verificación de identidad y apps móviles que no funcionan (Zinli, TrustWallet). La infraestructura ya está lista; solo falta activarla cuando toque.
+## 7. Premium CiszuBot — planes, activación y facturación (estado 16 dic 2026)
 
-1. ✅ **Cuenta NOWPayments creada** (11 ago 2026, `ciszunetwork`) → API key + IPN secret + public key en vault y Vercel.
-2. ⏳ **Configurar wallet de retiro en NOWPayments** (Settings → Payouts): dirección USDT-TRC20/BTC de la wallet propia — sin esto los pagos quedan retenidos en la cuenta de NOWPayments.
-3. ✅ **MetaMask + Coinbase Wallet creadas** (12 ago 2026) → direcciones en vault (`WALLET_METAMASK_ETH`, `WALLET_COINBASE_ETH`).
-4. ⏳ **Crear cuenta Binance** (KYC básico) → método P2P. Ref en vault (`WALLET_BINANCE_REF`/`_URL`).
-5. ⏳ **Crear cuenta Zinli** (cédula) — **pospuesta** (la web/app no carga en su teléfono).
-6. ⏳ **TrustWallet** (USDT-TRC20/TRON) — **pospuesta** (extensión con errores en su PC).
-7. ⏳ Poner las direcciones públicas en `DONATE_*` del vault y en las webs (sección Apoyar). — **ETH/ERC-20 YA configurados** (12 ago): `DONATE_USDT_ERC20` + `DONATE_ETH` en vault y Vercel, mostrados en `/support`.
-8. ✅ **Dominio verificado en Trustpilot** (11 ago 2026) — ver `REVIEWS_SYSTEM.md`.
-9. Con 18 cumplidos (11 nov 2026): PayPal, Payoneer, Lemon Squeezy, Keygen (con la lista de §3). — **Nota PayPal**: la cuenta antigua fue desactivada permanentemente (ago 2026); abrir una limpia a los 18 con datos reales.
-10. Cuando se quiera vender: crear la migración del schema `pagos` (orders/transactions con RLS — regla `SECURITY_PROTOCOLS.md` #1) y rutas de entrega de producto.
+- **Planes**: Free (0 servidores premium, gratis de por vida), Beta Trial (Dorado temporal, 3
+  servidores, gratis durante la beta), Dorado (3, USD 2,99/mes), Diamante (8, USD 9,99/mes),
+  Platino (20, USD 39,99/mes) y De por vida (20, USD 100 pago único). Anual = mensual ×12.
+- **Rebajas**: Dorado 15%, Diamante 20%, Platino 30%, indefinidas; Free y Lifetime nunca tienen
+  rebaja. El precio final se calcula al comprar y se muestra con el original tachado.
+- **Activación**: el plan debe estar activo en la cuenta y habilitado desde preferencias del
+  bot; luego se activa por servidor. Cada activación tiene UUID único ligado a usuario y
+  servidor; límites 3/8/20 servidores según plan. Liberar un servidor inicia cooldown de 7 días;
+  al caducar/cambiar el plan las activaciones se invalidan y se guarda snapshot para restaurar.
+- **Beta**: `premium_beta` está activo; los botones de pago y la activación real de pago están
+  bloqueados. `premiumLifecycle.ts` expira planes vencidos y limpia activaciones huérfanas al
+  arrancar y cada hora; los comandos de bot redirigen al dashboard.
+- **Implementación**: `premium_accounts`, `premium_guilds.activation_id`, API
+  `/api/premium/account`, `/api/dashboard/[guildId]/premium`; el bot valida cuenta + activación
+  + beta antes de habilitar funciones.
+- **Facturación**: `BillingPanel` en configuración de cuenta de CiszuBot y MuzicMania muestra
+  plan actual, cupos, divisa, métodos, conexiones, historial y datos fiscales; **aún no procesa
+  pagos**. No existe endpoint de checkout/compra de plan; antes de cobrar hay que implementar
+  orden, pago, activación, renovación, facturación y reembolsos.
+- **Reembolsos**: no hay sistema automático; la página Premium/Términos indica que los pagos son
+  definitivos. Revisar esta política antes de habilitar cobros reales y alinear con el proveedor
+  y la normativa aplicable.
 
-## 8. Verificación de la implementación (11-12 ago 2026)
+## 8. Verificación y tareas operativas
 
-- ✅ 9/9 tests pasando (se añadió el de monto validado en la ruta invoice): invoice correcta, HMAC válido/inválido, errores HTTP, Lemon Squeezy bloqueado sin producto, donaciones solo con env.
-- ✅ API key real verificada: `POST /v1/invoice` devolvió invoice `4395972544` con checkout URL (11 ago 2026).
-- ✅ Rutas desplegadas en `ciszunetworkpage` (commit `c51d82f`): `POST /api/payments/invoice` + `POST /api/webhooks/nowpayments`.
-- ✅ Webhook probado con firma HMAC-SHA512 real generada localmente con el IPN secret → respuesta esperada tras deploy.
-- ✅ Env vars en Vercel: `NOWPAYMENTS_*` ×5 (production+preview+development).
-- ✅ **Donación directa (12 ago 2026)**: `DONATE_USDT_ERC20` + `DONATE_ETH` configurados en vault + Vercel; sección "Donación directa" en `/support` muestra las direcciones habilitadas vía `getDonationMethods()` (también `WALLET_BINANCE_URL` en Vercel).
-- El paquete lanza `PaymentNotConfiguredError` claro si faltan keys (no rompe builds).
+### 8.1 Verificado el 16 dic 2026
 
-## Conceptos de pagos (contexto informático)
+- Vercel producción: claves `NOWPAYMENTS_*` y flags de pago presentes en `ciszunetworkpage` y
+  `muzicmania`; GA4/PostHog presentes en las 4 webs; `ciszubot`/`ciszukoantony` sin checkout
+  integrado.
+- Supabase: 6 paquetes activos en `muzicmania.point_packages`; `pagos.orders = 0`;
+  `pagos.webhook_events = 0`; 1 wallet de prueba; `ciszubot.feature_flags.premium_beta = true`.
+- Prueba pública: `GET https://muzicmania.vercel.app/api/shop/packages` → HTTP 200.
+- Documentos de API/pago y tests del paquete `@ciszunetwork/payments` existentes; CI/Repo Guard
+  sin alertas abiertas al cierre de la rutina del 15 dic.
 
-| Término | Definición |
-|---|---|
-| **Pasarela de pago** | Servicio que procesa pagos |
-| **Invoice** | Factura/pago solicitado |
-| **IPN** (Instant Payment Notification) | Webhook de notificación de pago |
-| **HMAC** | Firma del mensaje (integridad) |
-| **MoR** (Merchant of Record) | Factura y asume impuestos |
-| **KYC** | Verificación de identidad |
-| **Wallet auto-custodia** | Billetera que controlas tú |
-| **P2P** | Intercambio persona a persona |
-| **TRC20 / ERC20** | Estándares de token (TRON / Ethereum) |
-| **Idempotencia** | Procesar un pago una sola vez |
+### 8.2 Pendientes de activación / operación
 
-## Resumen de rieles por edad
+- [ ] Confirmar y configurar wallet de retiro en NOWPayments (Settings → Payouts); activar 2FA
+      y whitelist de direcciones/IP.
+- [ ] Guardar copia de credenciales NOWPayments en el vault local si se va a operar desde
+      fuera de Vercel; nunca imprimir valores.
+- [ ] Completar/actualizar cobertura legal de las 4 webs (privacidad, cookies, términos,
+      reembolsos, datos del RIF) antes de promocionar cobros.
+- [ ] Definir facturación digital SENIAT y registro contable de ingresos/fees/retiros; reservar
+      ISLR/IVA/IGTF.
+- [ ] Implementar checkout de CiszuBot Premium para salir de beta (cripto y/o MoR aprobado);
+      definir renovaciones, vencimientos, cancelación y reembolsos.
+- [ ] Evaluar Lemon Squeezy/equivalente para tarjetas/PayPal globales; Stripe solo con LLC o
+      entidad soportada y banco corporativo.
+- [ ] Añadir analítica de embudo de compra y dashboard/export de ingresos; conciliación mensual
+      de `pagos.orders` vs NOWPayments/banco/wallet.
+- [ ] Verificar Security/Performance Advisors de Supabase y revisar RLS de tablas de economía.
 
-| Edad | Rieles OK | Rieles NO |
-|---|---|---|
-| <18 (hoy) | NOWPayments, MetaMask, Binance, Coinbase Wallet | PayPal, Payoneer, Lemon Squeezy, Stripe |
-| 18 | + PayPal, Payoneer, Lemon Squeezy, Keygen | Stripe directo (hasta LLC) |
-| LLC | + Stripe, cuenta bancaria corporativa | — |
-
-## Seguridad en pagos (checklist)
-
-- [ ] Rate limit en todo endpoint mutante (invoice 10/min, webhook 30/min).
-- [ ] Verificar HMAC del IPN antes de parsear (timing-safe).
-- [ ] Idempotencia por `providerOrderId` + estado.
-- [ ] Direcciones de donación por env (nunca hardcodeadas).
-- [ ] Futuro: schema `pagos` con RLS + entrega de producto.
-
-## Env vars de donación
-
-| Variable | Estado |
-|---|---|
-| `DONATE_USDT_ERC20` / `DONATE_ETH` | ✅ Configurados (12 ago) |
-| `DONATE_USDT_TRC20` / `DONATE_BTC` | ⏳ Pendiente wallet |
-| `DONATE_PAYPAL` / `DONATE_ZINLI` / `DONATE_PAYONEER` | ⏳ A los 18 |
-
-## Pendientes de activación
-
-- [ ] Configurar wallet de retiro en NOWPayments (Settings → Payouts).
-- [ ] Crear cuenta Binance (KYC básico) para P2P.
-- [ ] Crear schema `pagos` + entrega de producto cuando se venda.
-- [ ] A los 18: PayPal/Payoneer/Lemon Squeezy/Keygen.
-
-## FAQ de pagos
-
-| Pregunta | Respuesta |
-|---|---|
-| ¿Puedo cobrar hoy? | Donaciones directas (ETH/USDT-ERC20) activadas; invoice NOWPayments desplegado |
-| ¿Por qué no PayPal? | Cuenta desactivada; con 18 cumplidos se puede abrir una nueva con identidad real |
-| ¿Cómo se entrega un producto? | Futuro schema `pagos` con RLS + entrega cuando se venda |
-| ¿Los webhooks son fiables? | Sí: HMAC-SHA512 (timing-safe) verificado ANTES de parsear |
-| ¿Dónde viven las keys? | Vault (`services/supabase/.env`) + Vercel para `ciszunetworkpage` |
-
-## Reglas fiscales y de registro (resumen)
-
-- Sin ingresos reales todavía → sin obligación de facturación inmediata; contabilidad manual en `archives/legal`.
-- A partir de ingresos se aplica el criterio de `TAX_PLAN.md` y `COMPANY_REGISTRATION_PLAN.md`.
-- Toda donación/venta se registra en `archives/legal` (privado, gitignored) para conciliar después.
-- Cuando se active la venta, activar también el schema `pagos` (orders/transactions con RLS).
-
-## Premium CiszuBot — planes, activación y facturación (27 oct 2026)
-
-- **Planes**: Free (0 servidores, gratis de por vida), Beta Trial (Dorado temporal, 3 servidores), Dorado (3, 2,99 USD/mes), Diamante (8, 9,99 USD/mes), Platino (20, 39,99 USD/mes) y Premium de por vida (20, 100 USD pago único). Anual = mensual ×12.
-- **Rebajas**: Dorado 15%, Diamante 20%, Platino 30%; indefinidas. El plan de por vida y Free nunca tienen rebaja. El precio final se calcula al comprar y se muestra con el original tachado.
-- **Activación**: el plan debe estar activo en la cuenta y activado desde preferencias del bot; después se activa por servidor en General. Cada activación tiene un UUID único ligado al usuario y al servidor. Los límites son 3/8/20 servidores según plan; al agotar cupos no se puede activar otro.
-- **Desactivación**: liberar un servidor inicia un cooldown de 7 días. La configuración premium se guarda como snapshot por activación; al reactivar se restaura. Si el plan del usuario caduca o cambia, las activaciones se invalidan y las opciones premium se desactivan.
-- **Beta**: los botones de pago y la activación real están bloqueados hasta que termine la beta. La página Premium ya está disponible con comparativa, divisas, rebajas, confianza, términos y política de reembolsos.
-- **Ciclo de vida**: `premiumLifecycle.ts` expira planes vencidos y desactiva activaciones huérfanas al arrancar y cada hora; `cz!premium activate/deactivate` ya no escribe BD y redirige al dashboard.
-- **Implementación**: `premium_accounts`, `premium_guilds.activation_id`, API `/api/premium/account` y `/api/dashboard/[guildId]/premium`; el bot valida cuenta + activación + beta antes de habilitar funciones.
-- **Facturación**: pantalla de billing en la configuración de cuenta de CiszuBot y Muzicmania con plan actual, cupos, divisa, métodos, conexiones, historial y datos fiscales. Aún no procesa pagos.
-- **Reembolsos**: no existe sistema de reembolsos; los pagos son definitivos. Documentado en la página Premium y en Términos.
-
-## Riesgos y mitigaciones
+## 9. Riesgos y mitigaciones
 
 | Riesgo | Mitigación |
-|---|---|
-| Pagos retenidos sin wallet de retiro | Configurar Payouts en NOWPayments (pendiente) |
-| Replay del webhook | Idempotencia por `providerOrderId` + estado |
-| Claves filtradas | Vault cifrado + rotación; ver `VAULT_SYSTEM.md` |
-| Riel bloqueado por edad | Roadmap por fases (§4) con fechas objetivo |
+| --- | --- |
+| Pagos retenidos sin wallet de retiro | Configurar/verificar Payouts en NOWPayments y probar con monto pequeño |
+| Replay de webhook o doble acreditación | Idempotencia por `provider_order_id`, `idempotency_key` y `event_id`; RPC atómica |
+| Claves filtradas | Vault cifrado + rotación + 2FA; nunca en repo; secret scanning/gitleaks |
+| Riel bloqueado (PayPal/Creditotal/tarjetas) | Roadmap por fases; cripto operativo; MoR cuando esté aprobado; no depender de un solo riel |
+| Estafa en P2P/retiro | Verificar banco/app, no aceptar pagos de terceros, no liberar por capturas; contrapartes con reputación |
+| Incumplimiento fiscal | RIF, facturación digital, registros y reserva; asesoría contable antes de escalar |
+| Restricciones de proveedor | Revisar términos NOWPayments/MoR (jurisdicciones excluidas) antes de cambiar de entidad o residentes |
 
-## Relación con otros sistemas
+## 10. FAQ de pagos
 
-- `COMPANY_REGISTRATION_PLAN.md` / `INTERNATIONAL_LLC_PLAN.md` — fase legal y LLC.
-- `EMAILS_SYSTEM.md` — confirmaciones transaccionales (Resend).
-- `REVIEWS_SYSTEM.md` — dominio verificado en Trustpilot.
-- `SECURITY_PROTOCOLS.md` — rate limit y RLS obligatorios.
-- `STATUS_SYSTEM.md` / `STATISTICS_SYSTEM.md` — estado y cifras de pagos cuando haya ingresos.
+| Pregunta | Respuesta |
+| --- | --- |
+| ¿Puedo cobrar hoy? | Sí, en cripto: NOWPayments está activo para donaciones/invoices y la tienda de Beatz de MuzicMania; CiszuBot Premium aún está en beta gratis sin checkout |
+| ¿Por qué no cobro con tarjeta o PayPal? | Los flags de tarjeta/PayPal están desactivados y PayPal/Creditotal están bloqueados temporalmente; se necesita proveedor MoR/adquirente aprobado y política de reembolsos/facturación |
+| ¿Cómo llega el dinero? | NOWPayments envía a tu payout wallet en cripto; luego se convierte a bolívares vía Binance P2P (o retiro directo VES si está disponible) o se obtiene USD efectivo por cuenta en divisas/cambios verificados |
+| ¿Beatz se puede cambiar por bolívares? | No. Beatz es moneda virtual cerrada sin retiro ni conversión a dinero real |
+| ¿Los webhooks son fiables? | Sí, con HMAC-SHA512 verificada antes de parsear, idempotencia y entrega solo vía `service_role`; el front nunca marca pagos |
+| ¿Dónde viven las keys? | En Vercel producción y, cuando se requiera operación local, en el vault cifrado; nunca en el repo público |
+| ¿Qué falta para suscripciones? | Definir plan/precio/recurrencia, implementar checkout y ciclo de vida, facturación/reembolsos y proveedor fiat o recurrencia cripto; hoy solo hay UI informativa y beta gratis |
 
-_Última revisión: 10 nov 2026._ Relacionado: `COMPANY_REGISTRATION_PLAN.md`,
-`INTERNATIONAL_LLC_PLAN.md`, `EMAILS_SYSTEM.md`, `REVIEWS_SYSTEM.md`,
-`SECURITY_PROTOCOLS.md`.
+## 11. Reglas fiscales y de registro (resumen)
+
+- A partir del primer ingreso real se aplica el criterio de `TAX_PLAN.md` y
+  `COMPANY_REGISTRATION_PLAN.md`: registrar cada operación, emitir factura digital cuando
+  corresponda y declarar ISLR/IVA/IGTF según el régimen aplicable.
+- El RIF de persona natural está obtenido (nov 2026); marca SAPI, empresa local y LLC siguen
+  pendientes según presupuesto/crecimiento.
+- Los pagos cripto no traen factura fiscal venezolana; conservar comprobantes de la pasarela,
+  movimientos on-chain, tasas P2P, extractos bancarios y recibos emitidos al comprador.
+- La exportación de servicios digitales puede tener tratamiento de IVA 0% con soporte de
+  exportación; confirmar con contador venezolano antes de facturar.
+
+## 12. Relación con otros sistemas
+
+- `MONETIZATION_MODELS_SYSTEM.md` — estado ejecutivo, modelos freemium, planes/precios, matriz
+  de métodos, cobro/retiro en Venezuela, analíticas, seguridad y hoja de ruta 2027.
+- `MONETIZATION_PROTOCOLS.md` — protocolos de donaciones, anuncios, compras y suscripciones.
+- `STORE_ECONOMY_PLAN.md` / `STORE_ECONOMY_PHASE1_IMPLEMENTATION_PLAN.md` — economía de
+  MuzicMania (Beatz, tienda, creadores, fase 4 pendiente).
+- `ANALYTICS_SYSTEM.md` — PostHog, GA4/GTM/AdSense y KPIs.
+- `COMPANY_REGISTRATION_PLAN.md`, `RIF_PERSON_PLAN.md`, `TAX_PLAN.md`,
+  `INTERNATIONAL_LLC_PLAN.md` — ruta legal, fiscal y societaria.
+- `SECURITY_PROTOCOLS.md`, `VAULT_SYSTEM.md`, `REVIEWS_SYSTEM.md`, `EMAILS_SYSTEM.md` —
+  seguridad, credenciales, reseñas y correo transaccional.
+
+_Última revisión: 16 dic 2026._ Relacionado: `MONETIZATION_MODELS_SYSTEM.md`,
+`MONETIZATION_PROTOCOLS.md`, `STORE_ECONOMY_PLAN.md`, `ANALYTICS_SYSTEM.md`,
+`COMPANY_REGISTRATION_PLAN.md`, `TAX_PLAN.md`.

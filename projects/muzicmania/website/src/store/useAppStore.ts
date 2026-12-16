@@ -38,6 +38,16 @@ interface AppState {
     role?: string;
   } | null;
   setUser: (user: any | null) => void;
+  premium: {
+    hasPremium: boolean;
+    plan: string;
+    source: string;
+    trialActive?: boolean;
+    trialAvailable?: boolean;
+    paidActive?: boolean;
+    betaActive?: boolean;
+  } | null;
+  setPremium: (premium: any | null) => void;
 
   // Actions
   initializeAudio: () => void;
@@ -71,6 +81,7 @@ export const useAppStore = create<AppState>((set: any, get: any) => ({
   darkMode: true,
   lang: 'es-latam',
   user: null,
+  premium: null,
   audioInstance: null,
   analyser: null,
   audioContext: null,
@@ -87,6 +98,7 @@ export const useAppStore = create<AppState>((set: any, get: any) => ({
   setIsCloudflareVerified: (val: boolean) => set({ isCloudflareVerified: val }),
   setHasAcceptedCookies: (val: boolean) => set({ hasAcceptedCookies: val }),
   setUser: (user: any) => set({ user }),
+  setPremium: (premium: any) => set({ premium }),
   toggleMusic: () => {
     const { isMusicPlaying, playGlobalMusic, pauseGlobalMusic } = get();
     if (isMusicPlaying) pauseGlobalMusic();

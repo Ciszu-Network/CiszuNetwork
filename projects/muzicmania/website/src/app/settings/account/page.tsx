@@ -21,6 +21,7 @@ export default function SettingsPage() {
   const [showPoints, setShowPoints] = useState(false);
   const [dataBusy, setDataBusy] = useState(false);
   const [dataMsg, setDataMsg] = useState('');
+  const [authToken, setAuthToken] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -29,8 +30,18 @@ export default function SettingsPage() {
         if (alive) setPoints(snapshot.wallet.points);
       })
       .catch(() => undefined);
+    supabase.auth
+      .getSession()
+      .then((result: { data: { session?: { access_token?: string | null } | null } }) => {
+        if (alive) setAuthToken(result.data.session?.access_token ?? null);
+      })
+      .catch(() => undefined);
+    const { data: authSub } = supabase.auth.onAuthStateChange((_event: unknown, session: { access_token?: string | null } | null) => {
+      setAuthToken(session?.access_token ?? null);
+    });
     return () => {
       alive = false;
+      authSub.subscription.unsubscribe();
     };
   }, []);
 
@@ -132,8 +143,9 @@ export default function SettingsPage() {
             site="muzicmania"
             siteName="MuzicMania"
             premiumHref="/premium"
-            planName="Free"
-            accountApi={null}
+            accountApi="/api/premium/status"
+            bearerToken={authToken}
+            allowAccountToggle={false}
             showRemaining={false}
             lang={lang.startsWith('en') ? 'en' : 'es'}
           />

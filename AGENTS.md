@@ -134,7 +134,7 @@ Antes de codificar, lee el doc del área que tocas. Mapa por tipo de tarea:
   `VISUAL_BUILDERS_SYSTEM` (editores visuales UI/UX: Puck-first) ·
   `PROJECTS_SYSTEM` · `STATUS_SYSTEM` · `ACTIONS_RUNNERS_SYSTEM` (CI/deploys locales sin GH Actions) ·
   `DEV_CONSOLE_SYSTEM` (TUI/CLI dev local) · `DEBUGGING_SYSTEM` (depuración local) ·
-  `STAFF_SYSTEM` (gestión de empleados: archives/staff + STAFFCON) · `EMPLOYEES_SYSTEM` (modelo organizacional: cargos/rangos/permisos/horarios) · `CUSTOMERS_SYSTEM` (gestión de clientes: archives/customers + CUSTOMERSCON) · `AD_SYSTEM` (anuncios: intrusivos/particulares/recompensa/opcionales + GA4) · `MONETIZATION_PROTOCOLS` (monetización: donaciones, anuncios, compras/suscripciones futuras) · `CHANGELOG_SYSTEM` (registro de cambios: índice/detalle, estado, roadmap, likes)
+  `STAFF_SYSTEM` (gestión de empleados: archives/staff + STAFFCON) · `EMPLOYEES_SYSTEM` (modelo organizacional: cargos/rangos/permisos/horarios) · `CUSTOMERS_SYSTEM` (gestión de clientes: archives/customers + CUSTOMERSCON) · `AD_SYSTEM` (anuncios: intrusivos/particulares/recompensa/opcionales + GA4) · `MONETIZATION_MODELS_SYSTEM` (estado de monetización, planes freemium, métodos de pago, cobro/retiro VE, analíticas y legal) · `PREMIUM_SUBSCRIPTION_SYSTEM` (Beta Trial automático, planes pagados, checkout NOWPayments, cancelación, staff step-up y políticas) · `MONETIZATION_PROTOCOLS` (protocolos de monetización: donaciones, anuncios, tienda Beatz, planes premium) · `CHANGELOG_SYSTEM` (registro de cambios: índice/detalle, estado, roadmap, likes)
 - **Arquitectura por capas**: `FRONTEND_SYSTEM` · `BACKEND_SYSTEM` · `PACKAGES_SYSTEM` ·
   `UI_COMPONENTS_SYSTEM` (Storybook/Chromatic/Figma/Tailwind/React) · `GLOBAL_COMPONENTS_SYSTEM`
   (sistemas globales: disclaimers, toasts, FABs, theme/lang, navbar/footer, zoom/island) · `FRAMEWORKS_SYSTEM` · `STYLES_SYSTEM` · `COLOR_SYSTEM`
@@ -623,7 +623,7 @@ cambia de sesión, y con modelos más potentes el umbral efectivo es mayor. Regl
 
 ---
 
-_Última revisión: 25 nov 2026._ Fuente de verdad: `projects/ciszu/docs/documentation/`.
+_Última revisión: 16 dic 2026._ Fuente de verdad: `projects/ciszu/docs/documentation/`.
 Estándar de docs: `DOCUMENTATION_SYSTEM.md`. Operación diaria: `GLOBAL_SYSTEM.md`.
 Entorno híbrido: `LINUX_SYSTEM.md` y `shared/docs/linux/AGENT_LINUX_SETUP_REPORT.md`.
 

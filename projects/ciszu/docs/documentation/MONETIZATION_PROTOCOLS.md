@@ -1,122 +1,177 @@
 # MONETIZATION_PROTOCOLS — Monetización de Ciszu Network
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: MONETIZATION_PROTOCOLS_V1.0.0_2026_08_26_ciszunetwork
+Versión: 1.1.0
+Actualización: 2026-12-16
+Identificador: MONETIZATION_PROTOCOLS_V1.1.0_2026_12_16_ciszunetwork
 
-> **Definición**: protocolos de monetización de Ciszu Network: donaciones **directas** e
-> **indirectas**, el sistema de **anuncios** (`AD_SYSTEM.md`) y el plan futuro de **compras** y
-> **suscripciones**. Regula qué se cobra, cómo se ofrece, cómo se comunica y cómo se mide.
-> Tarea `TODO.md #5`.
+> **Definición**: protocolos de monetización de Ciszu Network: donaciones directas e
+> indirectas, anuncios, tienda de MuzicMania con Beatz, planes Premium de CiszuBot y reglas de
+> comunicación, medición y rendición. Regula qué se cobra, cómo se ofrece y qué no se promete.
+> Estado operativo y métodos de pago en `MONETIZATION_MODELS_SYSTEM.md` y `PAYMENTS_SYSTEM.md`.
+> **Actualización 16 dic 2026:** las suscripciones Premium ya tienen implementación técnica
+> (Beta Trial automático, checkout NOWPayments, cancelación y staff con step-up) en
+> `PREMIUM_SUBSCRIPTION_SYSTEM.md`.
 
 ---
 
-## 1. Visión general
+## 1. Visión general (estado dic 2026)
 
-Ciszu Network es un ecosistema digital **gratuito** en su núcleo (las 4 webs, el bot y el
-juego). La monetización es **voluntaria y transparente**, sin paywalls que bloqueen el
-contenido. El orden de prioridad:
+Ciszu Network es un ecosistema digital **freemium** en su núcleo: las 4 webs, el bot y el juego
+base siguen siendo gratuitos. La monetización es **voluntaria, transparente y sin pay-to-win**.
+Orden de prioridad actual:
 
-1. **Donaciones directas** (cripto vía NowPayments, Patreon/Ko-fi, en el futuro PayPal).
-2. **Anuncios** propios + futuros de terceros (sistema `AD_SYSTEM.md`), medidos con GA4.
-3. **Donaciones indirectas**: suscripciones de apoyo en Patreon (beneficios simbólicos).
-4. **Futuro**: compras en tienda (MuzicMania: objetos cosméticos) y suscripciones premium.
+1. **Donaciones directas**: NOWPayments invoice y direcciones directas ETH/USDT-ERC20 en
+   CiszuNetwork; enlaces de apoyo/Patreon y widget de donación en CiszuBot/otras webs.
+2. **Anuncios** propios y AdSense (GA4/GTM) — `AD_SYSTEM.md`; nunca bloquean el contenido.
+3. **Tienda de MuzicMania**: paquetes de Beatz con cobro cripto NOWPayments activo y cosméticos
+   pagables con Beatz; economía cerrada y sin retiro a dinero real.
+4. **Suscripciones premium**: planes definidos en CiszuBot y pantallas informativas en
+   CiszuBot/MuzicMania; **beta gratuita, sin checkout ni cobro real todavía**.
+5. **Servicios profesionales/portfolio**: CiszukoAntony como funnel de servicios y apoyo.
 
-Regla de oro: **el usuario nunca se siente obligado a pagar ni a ver anuncios invasivos**;
-todo anuncio es cerrable y toda donación es opcional.
+Regla de oro: **el usuario nunca se siente obligado a pagar ni a ver anuncios invasivos**; todo
+anuncio es cerrable, toda donación es opcional y ninguna compra da ventaja competitiva directa.
 
 ---
 
 ## 2. Donaciones directas
 
-### 2.1 Cripto (NowPayments)
+### 2.1 Cripto (NOWPayments)
 
-- Pasarela ya integrada en la web principal (`api/webhooks/nowpayments` + `api/payments/invoice`).
-- Acepta múltiples criptomonedas; genera invoice bajo demanda.
-- El botón de donación aparece en `/support` de la web principal y en páginas de soporte.
+- Pasarela integrada en la web principal (`POST /api/payments/invoice` y
+  `POST /api/webhooks/nowpayments`), con verificación HMAC-SHA512, rate limits e idempotencia.
+- Acepta múltiples criptomonedas; genera invoice hosted bajo demanda y redirige al checkout.
 - Reglas:
-  - Mostrar siempre el monto en USD equivalente y la cripto exacta a pagar.
-  - Tras un pago confirmado (webhook), mostrar agradecimiento (y en el futuro: recompensa simbólica).
-  - No vincular la donación a cuentas ni privilegios (se agradece, no se premia con ventajas).
+  - Mostrar siempre el monto en USD equivalente y la cripto/red exacta a pagar.
+  - El estado del front no es prueba de pago: solo el webhook firmado confirmado.
+  - No vincular una donación a privilegios ni ventajas de cuenta; se agradece, no se premia.
+  - Las direcciones públicas de donación (`DONATE_*`) salen de variables de entorno/vault; nunca
+    se hardcodean.
+- Estado: `DONATE_ETH` y `DONATE_USDT_ERC20` configurados en `ciszunetworkpage`; otras redes/
+  medios (`DONATE_USDT_TRC20`, `DONATE_BTC`, `DONATE_PAYPAL`, `DONATE_ZINLI`,
+  `DONATE_PAYONEER`) son opcionales y no están activos.
 
-### 2.2 Fiat (Patreon / Ko-fi / BuyMeACoffee)
+### 2.2 Fiat y enlaces de apoyo
 
-- Enlaces de perfil presentes en páginas de soporte (ciszukoantony, ciszubot, muzicmania).
-- Patreon permite **suscripción de apoyo** (mensual) → "donación indirecta" (ver §4).
-- Regla: los enlaces siempre van a la página oficial del creador (nunca a enlaces acortados).
+- Enlaces a Patreon/Ko-fi/páginas oficiales en páginas de soporte/donación de las webs.
+- PayPal, tarjetas y Creditotal no están operativos como cobro del ecosistema (PayPal/Creditotal
+  bloqueados temporalmente; flags de tarjeta/PayPal desactivados en MuzicMania).
+- Regla: los enlaces van siempre a la página oficial del creador, nunca a acortadores ni a
+  terceros no verificados.
 
 ---
 
 ## 3. Donaciones indirectas (anuncios)
 
-Los anuncios son la forma "pasiva" de monetizar sin pedir dinero:
+Los anuncios son una forma pasiva de monetizar sin pedir dinero:
 
-- **Anuncios propios** (promo del ecosistema): sin costo y sin cookies de terceros; mueven
-  usuarios entre las webs (ej. de MuzicMania a la web principal).
-- **Google AdSense** (ACTIVO desde ago 2026): publisher `ca-pub-3471969072198962` en las 4 webs;
-  las unidades de anuncio se sirven al pasar la revisión. Ver `AD_SYSTEM.md` §9.2.
-- **Medición**: GA4 + GTM (impresiones/clics/cierres) — `AD_SYSTEM.md` §6.
-- **Reglas de anuncios**:
-  1. Todo anuncio es **cerrable** (X).
-  2. Los **intrusivos** solo tras una acción real (fin de partida, compra).
-  3. Los **particulares** respetan frecuencia mínima.
-  4. Los de **recompensa** exigen espera y dan la **mitad**.
-  5. Nunca incrustar en el layout (solo flotantes) — `AD_SYSTEM.md` §3.
-  6. Nunca engañar: los CTAs deben llevar a donde dicen.
+- **Anuncios propios** (promo del ecosistema): sin costo ni cookies de terceros; mueven usuarios
+  entre las webs.
+- **Google AdSense** (activo desde ago 2026): publisher en las 4 webs; unidades servidas según
+  revisión; los usuarios premium/VIP del juego pueden tener publicidad desactivada dentro del
+  juego (ej. MuzicMania con `?launcher=1`/VIP).
+- **Medición**: GA4 + GTM (impresiones/clics/cierres); ver `AD_SYSTEM.md` §6.
+- **Reglas**: todo anuncio es cerrable; intrusivos solo tras acción real (fin de partida,
+  compra); particulares con frecuencia mínima; recompensa con espera y mitad de beneficio;
+  nunca incrustar en layout (solo flotantes); nunca engañar con CTAs.
 
 ---
 
-## 4. Suscripciones (futuro)
+## 4. Suscripciones y planes Premium
 
-- **Patreon (hoy)**: suscripción de apoyo con beneficios simbólicos (agradecimientos, acceso
-  anticipado a changelogs, rol en Discord). No afecta la funcionalidad de las webs.
-- **Suscripción premium (plan futuro)**: por definir. Requisitos:
-  - Debe respetar la regla de no-paywall (el contenido base sigue gratis).
-  - Integración de pagos: evaluar Stripe (suscripciones) o seguir con NowPayments (cripto).
-  - Requiere actualizar `PAYMENTS_SYSTEM.md` y las bases legales (ver `TODO.md #6`).
+### 4.1 Estado actual
+
+- **CiszuBot**: planes definidos en producto y UI — Free (USD 0), Beta Trial (Dorado temporal
+  gratis, 3 servidores), Dorado (USD 2,99/mes, 3 servidores), Diamante (USD 9,99/mes, 8),
+  Platino (USD 39,99/mes, 20) y De por vida (USD 100 pago único, 20). Anual = mensual ×12;
+  rebajas Dorado 15%, Diamante 20%, Platino 30% (indefinidas; Free y Lifetime nunca).
+  `premium_beta = true`: todas las funciones premium son gratis durante la beta y **no se
+  realizan cobros**; el checkout está deshabilitado y no existe endpoint de compra de plan.
+- **MuzicMania**: página `/premium`, comparativa de planes, promociones de descuento en UI y
+  `BillingPanel` informativo; el botón de compra muestra “Checkout al salir de beta” y el estado
+  “Ya tienes suscripción” cuando corresponde. No hay motor de suscripción recurrente ni cobro
+  de premium activo.
+
+### 4.2 Reglas para activar cobros de suscripción
+
+1. **No-paywall**: el contenido/funciones base siguen gratis; Premium amplía cupos, comodidad o
+   capacidades, no bloquea el núcleo.
+2. **Precio y ciclo claros**: mostrar precio vigente, ciclo mensual/anual, rebaja aplicada,
+   renovación/cancelación y política de reembolsos antes de confirmar.
+3. **Activación verificable**: el plan se activa solo tras pago confirmado por webhook/estado
+   del proveedor; en CiszuBot se requiere plan activo en cuenta + activación por servidor con
+   UUID único, cupos y cooldown de 7 días al liberar; `premiumLifecycle.ts` expira vencidos.
+4. **Facturación y reembolsos**: definir facturación digital, recibos, cancelación y
+   reembolsos antes de habilitar el primer cobro; no prometer reembolsos inexistentes.
+5. **Proveedor**: cripto (NOWPayments) para fase inicial si se valida el flujo de orden/
+   activación; tarjetas/PayPal solo con MoR/adquirente aprobado. No implementar recurrencia
+   real sin manejar renovaciones, reintentos y cancelaciones.
 
 ---
 
-## 5. Compras en tienda (futuro)
+## 5. Compras en tienda (MuzicMania)
 
-- **MuzicMania**: tienda de cosméticos/objetos virtuales (skins de notas, colores, títulos).
-  - Los objetos no deben dar ventaja competitiva (anti-P2W).
-  - El "intrusivo" tras compra dispara el anuncio de agradecimiento (`placement: shop_checkout`).
-- **Reglas**:
-  - Precios claros en USD (y cripto si aplica).
-  - Política de reembolso documentada en los términos del juego (`/terms`).
-  - Al comprar: modal de confirmación y recibo; disparar anuncio intrusivo de agradecimiento.
+- **Modelo**: moneda virtual cerrada **Beatz** (no retirable ni convertible a dinero) comprada
+  en paquetes con dinero real y usada para cosméticos/inventario; también se gana con login
+  diario, tareas, XP y recompensas; se puede regalar/donar internamente a creadores.
+- **Paquetes activos**: `starter` 200 Beatz/USD 1,99; `popular` 600+30/USD 4,99; `pro`
+  1.300+100/USD 9,99; `elite` 2.800+300/USD 19,99; `legend` 7.500+1.000/USD 49,99; `mythic`
+  16.000+2.500/USD 99,99. Configurables en `muzicmania.point_packages`.
+- **Cobro**: cripto NOWPayments activo; tarjetas/PayPal desactivados por flags hasta proveedor
+  aprobado (fase 4). Verificación 18+ autodeclarada con bloqueo servidor; el cliente nunca
+  escribe saldo; el webhook firmado activa `fulfill_points_order` una sola vez.
+- **Cosméticos**: categorías `arrow_skin`, `particle_skin`, `profile_banner`, `title`, `bundle`;
+  rarezas/precios orientativos; skins premium iniciales `prism`, `ember`, `void`. **Anti-P2W**:
+  los cosméticos no otorgan ventaja competitiva.
+- **Creadores**: código de creador con 5% sobre Beatz base; donaciones/regalos internos en
+  Beatz; los creadores no pueden retirar Beatz como dinero real.
+- **Reglas**: precios claros en USD y cripto mostrada por el proveedor; política de reembolso
+  documentada y alineada con términos antes de escalar; comprobante/recibo al comprador;
+  nunca simular pago ni acreditar sin confirmación firmada.
 
 ---
 
 ## 6. Protocolos de comunicación
 
-1. **Nunca** presionar al usuario para donar ni ver anuncios; el tono es de invitación.
-2. Las páginas de soporte muestran donaciones y anuncios como **opción**, nunca como requisito.
-3. Los toasts/avisos de agradecimiento tras donar usan el sistema de notificaciones (verde = éxito).
-4. Todo ingreso y su origen se documenta (sin secretos): ver `PAYMENTS_SYSTEM.md`.
+1. **Nunca** presionar al usuario para donar/ver anuncios; tono de invitación.
+2. Las páginas de soporte muestran donaciones y anuncios como **opción**, nunca requisito.
+3. Los agradecimientos tras donar/compra usan notificaciones/toasts del sistema (verde = éxito);
+   no prometer entrega instantánea si el webhook aún no confirmó.
+4. En beta gratuita, dejar explícito que **no hay cobros**; no mostrar botones que parezcan
+   cobrar si están bloqueados.
+5. Todo ingreso y su origen se documenta sin secretos ni datos por usuario; ver
+   `PAYMENTS_SYSTEM.md` y `MONETIZATION_MODELS_SYSTEM.md`.
 
 ---
 
 ## 7. Medición y rendición
 
-- GA4 mide el tráfico y el rendimiento de los anuncios (`ad_impression/click/dismiss`).
-- PostHog mide el comportamiento de producto (ej. cuántos llegan al modal de donación).
-- Los ingresos (NowPayments, Patreon) se registran en la documentación de pagos y en las
-  revisiones mensuales (`PROJECTS_SYSTEM.md` / `STATUS_SYSTEM.md`).
-- **Nunca** exponer montos por usuario; solo agregados.
+- **GA4/GTM**: tráfico, anuncios (`ad_impression/click/dismiss`), AdSense.
+- **PostHog**: comportamiento de producto y embudos; **pendiente** instrumentar embudo de
+  tienda/pago (paquete visto → invoice → pago confirmado) y suscripciones.
+- **Supabase**: fuente de verdad de pagos (`pagos.orders`, `pagos.webhook_events`), economía
+  (`muzicmania.*`) y premium (`ciszubot.premium_*`). Al 16 dic 2026: 0 órdenes/webhooks, 6
+  paquetes activos, `premium_beta = true`.
+- **Rendición mensual**: registrar ingresos brutos/netos, fees, conversiones, retiros y reserva
+  fiscal en carpeta privada; reportar solo agregados en `PROJECTS_SYSTEM.md`/`STATUS_SYSTEM.md`.
+- **Nunca** exponer montos o datos por usuario en público ni en logs.
 
 ---
 
 ## 8. Referencias
 
-- `AD_SYSTEM.md` — el sistema de anuncios (tipos, reglas, GA4, investigación).
-- `PAYMENTS_SYSTEM.md` — pasarelas y pagos.
-- `ANALYTICS_SYSTEM.md` — medición (GA4, PostHog, Cloudflare).
-- `GOOGLE_SYSTEM.md` — Google Business/reseñas; GA4/AdSense.
-- `BUSINESS_SYSTEM.md` — marco de negocio.
-- Páginas legales: `#6` (uso de datos para anuncios, geolocalización, cuentas).
+- `MONETIZATION_MODELS_SYSTEM.md` — estado ejecutivo, planes/precios, matriz de métodos, cobro/
+  retiro VE, analíticas, seguridad, legal y hoja de ruta 2027.
+- `PAYMENTS_SYSTEM.md` — integración técnica NOWPayments, flags y verificación.
+- `STORE_ECONOMY_PLAN.md` / `STORE_ECONOMY_PHASE1_IMPLEMENTATION_PLAN.md` — economía de
+  MuzicMania y fase 4 pendiente.
+- `AD_SYSTEM.md` — anuncios, reglas, GA4 y AdSense.
+- `ANALYTICS_SYSTEM.md` — PostHog, GA4/GTM, Cloudflare, Sentry, KPIs.
+- `BUSINESS_SYSTEM.md` — marco de negocio y estrategia.
+- `RIF_PERSON_PLAN.md`, `COMPANY_REGISTRATION_PLAN.md`, `TAX_PLAN.md`,
+  `INTERNATIONAL_LLC_PLAN.md` — legal, fiscal y societario.
+- Páginas legales: términos de `ciszu`, `ciszubot`, `muzicmania`; privacidad de `ciszubot`;
+  completar cobertura por web antes de activar cobros generalizados.
 
----
-
-_Última revisión: 10 nov 2026._ Relacionado: `AD_SYSTEM.md`, `PAYMENTS_SYSTEM.md`, `ANALYTICS_SYSTEM.md`.
+_Última revisión: 16 dic 2026._ Relacionado: `MONETIZATION_MODELS_SYSTEM.md`,
+`PAYMENTS_SYSTEM.md`, `STORE_ECONOMY_PLAN.md`, `AD_SYSTEM.md`, `ANALYTICS_SYSTEM.md`.

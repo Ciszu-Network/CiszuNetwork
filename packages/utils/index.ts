@@ -17,6 +17,7 @@ export * from './src/i18nAudit';
 export * from './src/i18nCoverage';
 export * from './src/anticheat';
 export * from './src/premiumPlans';
+export * from './src/premiumAccess';
 export * from './src/sms';
 export * from './src/telemetry';
 export * from './src/mfaCore';

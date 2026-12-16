@@ -4,13 +4,13 @@ import { z } from 'zod';
 import { getSessionUserId, isGuildAdmin, getGuildsForUser } from '@/lib/auth';
 import { db, ciszubotSchema, eq, and } from '@/lib/db';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
+import { getCiszubotPremiumState } from '@/lib/premium/server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const limiter = createRateLimiter({ windowMs: 60_000, max: 20 });
 const bodySchema = z.object({ action: z.enum(['activate', 'deactivate']) });
-const SERVER_LIMIT: Record<string, number> = { beta: 3, gold: 3, diamond: 8, platinum: 20, lifetime: 20 };
 const COOLDOWN_MS = 7 * 86_400_000;
 
 async function authorize(guildId: string) {
@@ -22,38 +22,36 @@ async function authorize(guildId: string) {
   return { userId };
 }
 
-async function accountFor(userId: string) {
-  const rows = await db
-    .select()
-    .from(ciszubotSchema.premiumAccounts)
-    .where(eq(ciszubotSchema.premiumAccounts.userId, userId))
-    .limit(1);
-  return rows[0] ?? null;
-}
-
 async function stateFor(userId: string, guildId: string) {
-  const account = await accountFor(userId);
-  const rows = await db
-    .select()
-    .from(ciszubotSchema.premiumGuilds)
-    .where(eq(ciszubotSchema.premiumGuilds.guildId, guildId))
-    .limit(1);
-  const row = rows[0] ?? null;
-  const plan = account?.plan ?? 'beta';
-  const limit = SERVER_LIMIT[plan] ?? 3;
-  const active = await db
-    .select({ guildId: ciszubotSchema.premiumGuilds.guildId })
-    .from(ciszubotSchema.premiumGuilds)
-    .where(and(eq(ciszubotSchema.premiumGuilds.userId, userId), eq(ciszubotSchema.premiumGuilds.status, 'active')));
+  const [premium, rowRows, active] = await Promise.all([
+    getCiszubotPremiumState(userId),
+    db
+      .select()
+      .from(ciszubotSchema.premiumGuilds)
+      .where(eq(ciszubotSchema.premiumGuilds.guildId, guildId))
+      .limit(1),
+    db
+      .select({ guildId: ciszubotSchema.premiumGuilds.guildId })
+      .from(ciszubotSchema.premiumGuilds)
+      .where(and(eq(ciszubotSchema.premiumGuilds.userId, userId), eq(ciszubotSchema.premiumGuilds.status, 'active'))),
+  ]);
+  const row = rowRows[0] ?? null;
+  const limit = premium.entitlement.hasPremium ? premium.limit : 0;
   return {
-    account: account
-      ? {
-          plan: account.plan,
-          status: account.status,
-          premiumEnabled: account.premiumEnabled,
-          currentPeriodEnd: account.currentPeriodEnd,
-        }
-      : { plan: 'beta', status: 'active', premiumEnabled: false, currentPeriodEnd: null },
+    account: {
+      plan: premium.entitlement.plan,
+      status: premium.entitlement.hasPremium ? 'active' : 'free',
+      premiumEnabled: premium.premiumEnabled,
+      currentPeriodEnd: premium.paid?.current_period_end ?? null,
+      source: premium.entitlement.source,
+    },
+    premium: {
+      betaActive: premium.betaActive,
+      entitlement: premium.entitlement,
+      trial: premium.trial,
+      paid: premium.paid,
+      staff: premium.staff,
+    },
     limit,
     used: active.length,
     remaining: Math.max(0, limit - active.length),
@@ -73,7 +71,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ gui
   const { guildId } = await params;
   const auth = await authorize(guildId);
   if (auth.error) return auth.error;
-  return NextResponse.json(await stateFor(auth.userId!, guildId), { headers: { 'Cache-Control': 'no-store' } });
+  return NextResponse.json(await stateFor(auth.userId!, guildId), {
+    headers: { 'Cache-Control': 'no-store' },
+  });
 }
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ guildId: string }> }) {
@@ -90,12 +90,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ gui
     return NextResponse.json({ error: 'invalid_body', issue: firstZodMessage(parsed.error) }, { status: 400 });
   }
 
-  const account = await accountFor(userId);
-  if (!account || account.status !== 'active' || !account.premiumEnabled) {
-    return NextResponse.json({ error: 'premium_not_enabled' }, { status: 403 });
+  const premium = await getCiszubotPremiumState(userId);
+  if (premium.entitlement.staffBlocked) {
+    return NextResponse.json({ error: 'premium_blocked' }, { status: 403 });
   }
-  if (account.currentPeriodEnd && account.currentPeriodEnd.getTime() < Date.now()) {
-    return NextResponse.json({ error: 'plan_expired' }, { status: 403 });
+  if (!premium.entitlement.hasPremium || !premium.premiumEnabled) {
+    return NextResponse.json({ error: 'premium_not_enabled' }, { status: 403 });
   }
 
   const guilds = ciszubotSchema.premiumGuilds;
@@ -120,7 +120,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ gui
       })
       .where(eq(guilds.guildId, guildId));
     await db.update(configs).set({ premiumServerEnabled: false, updatedAt: new Date() }).where(eq(configs.guildId, guildId));
-    return NextResponse.json(await stateFor(userId, guildId), { headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json(await stateFor(userId, guildId), {
+      headers: { 'Cache-Control': 'no-store' },
+    });
   }
 
   if (current?.status === 'active') return NextResponse.json({ error: 'already_active' }, { status: 409 });
@@ -130,7 +132,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ gui
       { status: 409 },
     );
   }
-  const limit = SERVER_LIMIT[account.plan] ?? 3;
+  const limit = premium.limit;
   const active = await db
     .select({ guildId: guilds.guildId })
     .from(guilds)
@@ -152,7 +154,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ gui
       guildId,
       userId,
       activationId: randomUUID(),
-      plan: account.plan,
+      plan: premium.entitlement.plan,
       status: 'active',
       configSnapshot: snapshot,
       cooldownUntil: null,
@@ -164,7 +166,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ gui
       set: {
         userId,
         activationId: randomUUID(),
-        plan: account.plan,
+        plan: premium.entitlement.plan,
         status: 'active',
         cooldownUntil: null,
         deactivatedAt: null,
@@ -174,5 +176,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ gui
     });
   await db.update(configs).set({ premiumServerEnabled: true, updatedAt: new Date() }).where(eq(configs.guildId, guildId));
 
-  return NextResponse.json(await stateFor(userId, guildId), { headers: { 'Cache-Control': 'no-store' } });
+  return NextResponse.json(await stateFor(userId, guildId), {
+    headers: { 'Cache-Control': 'no-store' },
+  });
 }

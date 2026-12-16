@@ -24,6 +24,20 @@ async function markOrderReview(admin: any, orderId: string): Promise<string | nu
   return error ? errorMessage(error) : null;
 }
 
+async function markPremiumOrderReview(admin: any, orderId: string): Promise<string | null> {
+  const { error } = await admin.schema('pagos').from('premium_orders')
+    .update({ status: 'review', updated_at: new Date().toISOString() })
+    .eq('id', orderId).neq('status', 'fulfilled');
+  return error ? errorMessage(error) : null;
+}
+
+async function markPremiumProcessed(admin: any, provider: string, eventId: string): Promise<string | null> {
+  const { error } = await admin.schema('pagos').from('webhook_events')
+    .update({ processed_at: new Date().toISOString() })
+    .eq('provider', provider).eq('event_id', eventId);
+  return error ? errorMessage(error) : null;
+}
+
 export async function POST(req: NextRequest) {
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
   if (!limiter.allow(ip).allowed) return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
@@ -59,6 +73,81 @@ export async function POST(req: NextRequest) {
   if (stored.error) {
     logFailure('webhook event upsert failed', { eventId, message: errorMessage(stored.error) });
     return NextResponse.json({ error: 'audit_failed' }, { status: 500 });
+  }
+
+  // Órdenes de suscripción Premium (pagos.premium_orders). Se detectan por id
+  // antes de tocar las órdenes de Beatz; comparten el mismo webhook y auditoría.
+  const premiumLookup = await admin.schema('pagos').from('premium_orders')
+    .select('id,status,website,amount_cents,currency').eq('id', orderId).maybeSingle();
+  if (premiumLookup.error) {
+    logFailure('premium order lookup failed', { eventId, orderId, message: errorMessage(premiumLookup.error) });
+    return NextResponse.json({ error: 'order_lookup_failed' }, { status: 500 });
+  }
+  if (premiumLookup.data) {
+    if (premiumLookup.data.website !== 'muzicmania') {
+      return NextResponse.json({ error: 'order_not_found' }, { status: 404 });
+    }
+    if (event.status !== 'confirmed') {
+      if (TERMINAL_STATUSES.has(event.status)) {
+        const { error: orderError } = await admin.schema('pagos').from('premium_orders')
+          .update({ status: event.status, updated_at: new Date().toISOString() })
+          .eq('id', orderId).neq('status', 'fulfilled');
+        if (orderError) {
+          logFailure('premium terminal update failed', { eventId, orderId, message: errorMessage(orderError) });
+          return NextResponse.json({ error: 'order_update_failed' }, { status: 500 });
+        }
+        const processedError = await markPremiumProcessed(admin, event.provider, eventId);
+        if (processedError) return NextResponse.json({ error: 'audit_failed' }, { status: 500 });
+      } else if (event.status === 'partially_paid') {
+        const reviewError = await markPremiumOrderReview(admin, orderId);
+        if (reviewError) {
+          logFailure('premium partial review failed', { eventId, orderId, message: reviewError });
+          return NextResponse.json({ error: 'order_update_failed' }, { status: 500 });
+        }
+        const processedError = await markPremiumProcessed(admin, event.provider, eventId);
+        if (processedError) return NextResponse.json({ error: 'audit_failed' }, { status: 500 });
+      }
+      return NextResponse.json({ ok: true, status: event.status });
+    }
+
+    const premiumAmount = Number(payload.price_amount);
+    if (!Number.isFinite(premiumAmount)) {
+      logFailure('invalid price_amount', { eventId, orderId });
+      return NextResponse.json({ error: 'invalid_amount' }, { status: 400 });
+    }
+    const payAmount = Number(payload.pay_amount);
+    const actuallyPaid = Number(payload.actually_paid);
+    if (Number.isFinite(payAmount) && Number.isFinite(actuallyPaid) && actuallyPaid < payAmount * 0.995) {
+      const reviewError = await markPremiumOrderReview(admin, orderId);
+      if (reviewError) logFailure('premium underpaid review failed', { eventId, orderId, message: reviewError });
+      logFailure('premium underpaid', { eventId, orderId });
+      return NextResponse.json({ error: 'underpaid' }, { status: 409 });
+    }
+    const premiumPriceCents = Math.round(premiumAmount * 100);
+    const premiumCurrency = String(payload.price_currency ?? 'usd');
+    const { error: premiumError } = await admin.schema('pagos').rpc('fulfill_premium_order', {
+      p_order_id: orderId,
+      p_provider_payment_id: paymentId,
+      p_price_cents: premiumPriceCents,
+      p_currency: premiumCurrency,
+    });
+    if (premiumError) {
+      const message = errorMessage(premiumError);
+      const code = message.includes('amount_mismatch')
+        ? 'amount_mismatch'
+        : message.includes('currency_mismatch')
+          ? 'currency_mismatch'
+          : 'fulfillment_failed';
+      logFailure('premium fulfillment failed', { eventId, orderId, code, message });
+      if (code === 'amount_mismatch' || code === 'currency_mismatch') {
+        const reviewError = await markPremiumOrderReview(admin, orderId);
+        if (reviewError) logFailure('premium mismatch review failed', { eventId, orderId, message: reviewError });
+      }
+      return NextResponse.json({ error: code }, { status: 409 });
+    }
+    const processedError = await markPremiumProcessed(admin, event.provider, eventId);
+    if (processedError) return NextResponse.json({ error: 'audit_failed' }, { status: 500 });
+    return NextResponse.json({ ok: true });
   }
 
   if (event.status !== 'confirmed') {

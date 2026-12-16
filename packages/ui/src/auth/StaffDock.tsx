@@ -26,6 +26,18 @@ export default function StaffDock() {
   const [category, setCategory] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [premiumTarget, setPremiumTarget] = useState('');
+  const [premiumBusy, setPremiumBusy] = useState(false);
+  const [premiumMsg, setPremiumMsg] = useState('');
+  const [premiumData, setPremiumData] = useState<{
+    betaActive?: boolean;
+    entitlement?: { plan?: string; source?: string; hasPremium?: boolean; trialActive?: boolean; trialAvailable?: boolean; staffBlocked?: boolean; trialDisabled?: boolean; grantedPlan?: string | null };
+    // grantedPlan se usa en la UI; el payload de estado incluye entitlement.grantedPlan.
+    trial?: { active?: boolean; available?: boolean; disabled?: boolean };
+    paid?: { active?: boolean; plan_id?: string } | null;
+    staff?: { blocked?: boolean; trialDisabled?: boolean; grantedPlan?: string | null } | null;
+  } | null>(null);
+  const [premiumPlan, setPremiumPlan] = useState('');
   const [mountNode, setMountNode] = useState<HTMLElement | null>(null);
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
@@ -142,6 +154,65 @@ export default function StaffDock() {
       setMessage(error instanceof Error ? error.message : 'Error al cerrar sesiones.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const premiumSite = debug.site === 'muzicmania' || debug.site === 'ciszubot';
+  const premiumPlans = debug.site === 'muzicmania' ? ['vip', 'business'] : ['gold', 'diamond', 'platinum', 'lifetime'];
+  const canToggleBeta = debug.staff.role === 'owner' || debug.staff.role === 'admin';
+
+  const loadPremium = async () => {
+    if (!premiumSite || !premiumTarget.trim() || premiumBusy) return;
+    setPremiumBusy(true);
+    setPremiumMsg('');
+    try {
+      const response = await debug.apiFetch(`/api/staff/premium?userId=${encodeURIComponent(premiumTarget.trim())}`);
+      const data = (await response.json().catch(() => ({}))) as {
+        success?: boolean;
+        payload?: typeof premiumData;
+        error?: string;
+        message?: string;
+      };
+      if (response.status === 401 && data.error === 'step_up_required') {
+        throw new Error('Necesitas una sesión step-up: verifica un código ELEV- en tu configuración.');
+      }
+      if (!response.ok || !data.success || !data.payload) throw new Error(data.error || 'No se pudo consultar el premium.');
+      setPremiumData(data.payload);
+      setPremiumPlan(data.payload.entitlement?.plan && premiumPlans.includes(data.payload.entitlement.plan) ? data.payload.entitlement.plan : premiumPlans[0]);
+      setPremiumMsg('Estado actualizado.');
+    } catch (error) {
+      setPremiumMsg(error instanceof Error ? error.message : 'Error al consultar premium.');
+    } finally {
+      setPremiumBusy(false);
+    }
+  };
+
+  const premiumAction = async (action: string, extra: Record<string, unknown> = {}) => {
+    if (!premiumSite || !premiumTarget.trim() || premiumBusy) return;
+    setPremiumBusy(true);
+    setPremiumMsg('');
+    try {
+      const response = await debug.apiFetch('/api/staff/premium', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: premiumTarget.trim(), action, ...extra }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        success?: boolean;
+        payload?: typeof premiumData;
+        error?: string;
+        message?: string;
+      };
+      if (response.status === 401 && data.error === 'step_up_required') {
+        throw new Error('Necesitas una sesión step-up: verifica un código ELEV- en tu configuración.');
+      }
+      if (!response.ok || !data.success) throw new Error(data.error || 'No se pudo aplicar la acción.');
+      if (data.payload) setPremiumData(data.payload);
+      setPremiumMsg(`Acción aplicada: ${action}.`);
+    } catch (error) {
+      setPremiumMsg(error instanceof Error ? error.message : 'Error al aplicar la acción.');
+    } finally {
+      setPremiumBusy(false);
     }
   };
 
@@ -274,6 +345,123 @@ export default function StaffDock() {
                     </button>
                   </div>
                 </div>
+
+                {premiumSite && (
+                  <div className="rounded-xl border border-fuchsia-400/25 bg-fuchsia-400/[0.04] p-3">
+                    <p className="text-[9px] font-black uppercase tracking-widest text-fuchsia-300">Premium, free trial y planes (step-up)</p>
+                    <p className="mt-1 text-[8px] text-white/40">
+                      {debug.site === 'ciszubot' ? 'Usa el Discord ID del titular del premium.' : 'Usa el UUID de la cuenta (CISZU ID).'}
+                    </p>
+                    <div className="mt-2 flex gap-2">
+                      <input
+                        value={premiumTarget}
+                        onChange={(event) => setPremiumTarget(event.target.value)}
+                        placeholder={debug.site === 'ciszubot' ? 'Discord ID' : '00000000-0000-4000-8000-...'}
+                        className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/50 px-2 py-1.5 text-[10px] text-white outline-none focus:border-fuchsia-400/60"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void loadPremium()}
+                        disabled={premiumBusy || !premiumTarget.trim()}
+                        className="shrink-0 rounded-lg border border-fuchsia-400/40 bg-fuchsia-400/10 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest text-fuchsia-200 disabled:opacity-40"
+                      >
+                        {premiumBusy ? '…' : 'Consultar'}
+                      </button>
+                    </div>
+                    {premiumData && (
+                      <div className="mt-3 space-y-2">
+                        <p className="text-[9px] leading-relaxed text-white/60">
+                          Plan: <strong className="text-white">{premiumData.entitlement?.plan ?? 'free'}</strong> ({premiumData.entitlement?.source ?? 'free'})
+                          {' · '}Beta: <strong className="text-white">{premiumData.betaActive ? 'activa' : 'inactiva'}</strong>
+                          {' · '}Trial: <strong className="text-white">{premiumData.trial?.active ? 'activo' : premiumData.trial?.disabled ? 'desactivado' : 'disponible'}</strong>
+                          {' · '}Pagado: <strong className="text-white">{premiumData.paid?.active ? premiumData.paid.plan_id : 'no'}</strong>
+                          {' · '}Bloqueado: <strong className="text-white">{premiumData.entitlement?.staffBlocked ? 'sí' : 'no'}</strong>
+                          {premiumData.entitlement?.grantedPlan && <> · Grant: <strong className="text-white">{premiumData.entitlement.grantedPlan}</strong></>}
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => void premiumAction('grant_plan', { plan: premiumPlan })}
+                            disabled={premiumBusy}
+                            className="rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-2 py-1.5 text-[8px] font-black uppercase tracking-widest text-emerald-200 disabled:opacity-40"
+                          >
+                            Otorgar plan
+                          </button>
+                          {debug.site === 'muzicmania' && (
+                            <button
+                              type="button"
+                              onClick={() => void premiumAction('grant_plan', { plan: 'business' })}
+                              disabled={premiumBusy}
+                              className="rounded-lg border border-fuchsia-400/40 bg-fuchsia-400/15 px-2 py-1.5 text-[8px] font-black uppercase tracking-widest text-fuchsia-200 disabled:opacity-40"
+                            >
+                              Activar Business
+                            </button>
+                          )}
+                          <select
+                            value={premiumPlan}
+                            onChange={(event) => setPremiumPlan(event.target.value)}
+                            className="rounded-lg border border-white/10 bg-black/50 px-2 py-1.5 text-[9px] text-white outline-none"
+                          >
+                            {premiumPlans.map((plan) => (
+                              <option key={plan} value={plan}>{plan}</option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => void premiumAction('clear_grant')}
+                            disabled={premiumBusy}
+                            className="rounded-lg border border-white/15 bg-white/5 px-2 py-1.5 text-[8px] font-black uppercase tracking-widest text-white/60 disabled:opacity-40"
+                          >
+                            Quitar grant
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void premiumAction('disable_premium')}
+                            disabled={premiumBusy}
+                            className="rounded-lg border border-red-400/40 bg-red-400/10 px-2 py-1.5 text-[8px] font-black uppercase tracking-widest text-red-200 disabled:opacity-40"
+                          >
+                            Desactivar premium
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void premiumAction('enable_premium')}
+                            disabled={premiumBusy}
+                            className="rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-2 py-1.5 text-[8px] font-black uppercase tracking-widest text-emerald-200 disabled:opacity-40"
+                          >
+                            Activar premium
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void premiumAction('disable_trial')}
+                            disabled={premiumBusy}
+                            className="rounded-lg border border-amber-400/40 bg-amber-400/10 px-2 py-1.5 text-[8px] font-black uppercase tracking-widest text-amber-200 disabled:opacity-40"
+                          >
+                            Desactivar free trial
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void premiumAction('enable_trial')}
+                            disabled={premiumBusy}
+                            className="rounded-lg border border-amber-400/30 bg-amber-400/5 px-2 py-1.5 text-[8px] font-black uppercase tracking-widest text-amber-200/80 disabled:opacity-40"
+                          >
+                            Reactivar free trial
+                          </button>
+                          {canToggleBeta && (
+                            <button
+                              type="button"
+                              onClick={() => void premiumAction('set_beta', { enabled: !premiumData.betaActive })}
+                              disabled={premiumBusy}
+                              className="rounded-lg border border-cyan-400/40 bg-cyan-400/10 px-2 py-1.5 text-[8px] font-black uppercase tracking-widest text-cyan-200 disabled:opacity-40"
+                            >
+                              {premiumData.betaActive ? 'Desactivar beta global' : 'Activar beta global'}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                    {premiumMsg && <p className="mt-2 text-[9px] font-bold text-fuchsia-200">{premiumMsg}</p>}
+                  </div>
+                )}
 
                 {message && <p className="text-[10px] font-bold text-emerald-200">{message}</p>}
 

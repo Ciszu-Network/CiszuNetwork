@@ -12,6 +12,7 @@ import { useAppStore } from '@/store/useAppStore';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePageTitle } from '@/lib/usePageTitle';
+import { usePremiumAccess } from '@/lib/premium/client';
 import BadgesSection from '@/components/profile/BadgesSection';
 import InventorySection from '@/components/profile/InventorySection';
 import { nextRankForLevel, rankForLevel } from '@/lib/ranks';
@@ -27,6 +28,7 @@ export default function DynamicProfilePage() {
   const { identifier } = useParams();
   const router = useRouter();
   const { user: currentUser,  setUser } = useAppStore();
+  const { hasPremium: viewerHasPremium } = usePremiumAccess();
   const { toast } = useToast();
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -189,7 +191,7 @@ export default function DynamicProfilePage() {
   // Moderación (vista de staff): requiere rango en esta web + toggle activado.
   const canModerate = !!viewerRank && staffViewOn && !isOwnProfile && !!profile;
   const isStaff = ['owner', 'admin', 'mod', 'staff'].includes(roleKey);
-  const isVip = ['owner', 'admin', 'vip', 'premium'].includes(roleKey);
+  const isVip = ['owner', 'admin', 'vip', 'premium', 'business'].includes(roleKey) || (Boolean(viewerHasPremium) && profile?.id === currentUser?.id);
   const country = countryByCode(profile?.country);
   const languages = Array.isArray(profile?.languages) ? (profile.languages as string[]) : [];
   const languageLabels: Record<string, string> = {

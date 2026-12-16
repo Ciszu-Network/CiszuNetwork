@@ -11,6 +11,8 @@
 **Spec:** `projects/muzicmania/docs/documentation/STORE_ECONOMY_PLAN.md`
 
 > **Estado de ejecución (4 nov 2026):** Fases 1–3 implementadas y desplegadas. Las migraciones 08 (`purchase_credentials`), 09 (`fulfill_points_order` acepta `review`), 10 (`daily_streaks`, `tasks`, `xp_ledger`, likes) y 11 (regalos, donaciones, creadores) se aplicaron. El flag `PAYMENTS_CRYPTO_ENABLED` quedó activo en producción el 7 nov 2026; se validó invoice real e idempotencia. La fase 4 (tarjetas/PayPal) sigue bloqueada por proveedor MoR; la edad ya está cumplida (18 el 11 nov 2026).
+>
+> **Verificación (16 dic 2026):** 6 paquetes activos en `muzicmania.point_packages`; `GET /api/shop/packages` responde HTTP 200 en producción; `pagos.orders = 0` y `pagos.webhook_events = 0` (sin ventas reales aún, 1 wallet de prueba). `PAYMENTS_CRYPTO_ENABLED`, `PAYMENTS_CARD_ENABLED` y `PAYMENTS_PAYPAL_ENABLED` están presentes en Vercel producción; cripto activo y tarjeta/PayPal desactivados. Las suscripciones Premium de MuzicMania siguen sin checkout recurrente (UI informativa). Ver `MONETIZATION_MODELS_SYSTEM.md`.
 
 ## Global Constraints
 

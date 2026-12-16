@@ -39,5 +39,5 @@ export function isPremiumAccount(user?: { role?: string | null } | null): boolea
   const debug = getDebugPremiumPreference();
   if (debug !== null) return debug;
   const role = String(user?.role || '').toLowerCase();
-  return ['vip', 'premium', 'owner', 'admin'].includes(role);
+  return ['vip', 'premium', 'business'].includes(role);
 }

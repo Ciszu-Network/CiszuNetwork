@@ -110,11 +110,19 @@ export async function validateStaffElevation(input: {
 }
 
 /** Payload de sesión que consume Tauri (común al login directo y al MFA). */
-export function buildLauncherPayload(userId: string, profile: LauncherProfile | null, secret: string) {
+export function buildLauncherPayload(
+  userId: string,
+  profile: LauncherProfile | null,
+  secret: string,
+  premiumActive?: boolean,
+) {
   const expiresAt = Date.now() + 30 * 24 * 60 * 60 * 1000;
   const launcherToken = signLauncherToken(userId, expiresAt, secret);
   const role = (profile?.role || '').toLowerCase();
-  const vip = role === 'vip' || STAFF_ROLES.has(role);
+  const vip =
+    typeof premiumActive === 'boolean'
+      ? premiumActive
+      : role === 'vip' || role === 'business' || STAFF_ROLES.has(role);
 
   return {
     session: {

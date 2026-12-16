@@ -14,6 +14,7 @@ import {  usePathname, useRouter } from 'next/navigation';
 import {  useSearchParams } from 'next/navigation';
 import {  useAppStore } from '@/store';
 import { isPremiumAccount } from '@/lib/premiumStatus';
+import { usePremiumAccess } from '@/lib/premium/client';
 import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
 import {  supabase } from '@/config/supabase';
 
@@ -107,7 +108,8 @@ export const NavbarContent = () => {
   const pathname  = usePathname();
   const router    = useRouter();
   const { isMusicPlaying,  toggleMusic,  isNavigating,  setIsNavigating,  isMenuOpen,  setIsMenuOpen,  sidebarView,  setSidebarView,  darkMode,  setDarkMode,  lang,  setLang,  user,  setUser } = useAppStore();
-  const isPremiumUser = isPremiumAccount(user);
+  const { hasPremium: hasDynamicPremium } = usePremiumAccess();
+  const isPremiumUser = isPremiumAccount(user) || Boolean(user && hasDynamicPremium);
   const [profileMeta, setProfileMeta] = useState<{ label_skin?: string | null; label_skin_animated?: boolean | null; profile_frame?: string | null }>({});
   useEffect(() => {
     if (!user?.id) {

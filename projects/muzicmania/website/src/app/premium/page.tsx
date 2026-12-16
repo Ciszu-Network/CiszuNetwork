@@ -1,88 +1,61 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import MainLayout from '@/components/templates/MainLayout';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import { Icon, PaymentTrustBadges } from '@ciszu/ui';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useAppStore } from '@/store';
-import { isPremiumAccount } from '@/lib/premiumStatus';
 import { supabase } from '@/config/supabase';
+import { MUZIC_PLANS, type MuzicPlan } from '@/lib/premium/plans';
 
 type PlanId = 'free' | 'vip' | 'business';
 
-interface MuzicPlan {
-  id: PlanId;
-  name: string;
-  tagline: string;
-  monthly: number | null;
-  annual: number | null;
-  lifetime: number | null;
-  discount: number;
-  popular: boolean;
-  badge: string;
-  colorFrom: string;
-  colorTo: string;
-  features: string[];
+interface PremiumPayload {
+  loggedIn: boolean;
+  userId: string | null;
+  betaActive: boolean;
+  entitlement: {
+    plan: string;
+    source: 'free' | 'paid' | 'beta_trial' | 'staff' | 'legacy';
+    hasPremium: boolean;
+    trialAvailable: boolean;
+    trialActive: boolean;
+    trialPaused: boolean;
+    trialPlan: string;
+    trialPlanName: string;
+    paidActive: boolean;
+    paidPlan: string | null;
+    staffBlocked: boolean;
+    trialDisabled: boolean;
+    grantedPlan: string | null;
+  };
+  trial: {
+    available: boolean;
+    active: boolean;
+    paused: boolean;
+    disabled: boolean;
+    plan: string;
+    planName: string;
+  };
+  paid: {
+    plan_id: string;
+    billing_cycle: string;
+    status: string;
+    current_period_end: string | null;
+    canceled_at: string | null;
+    active: boolean;
+  } | null;
+  staff: {
+    blocked: boolean;
+    trialDisabled: boolean;
+    grantedPlan: string | null;
+  } | null;
+  legacyRole: string | null;
+  canPurchase: boolean;
+  flags: { crypto: boolean; card: boolean; paypal: boolean };
 }
-
-const PLANS: MuzicPlan[] = [
-  {
-    id: 'free',
-    name: 'Free',
-    tagline: 'Juega sin pagar',
-    monthly: 0,
-    annual: 0,
-    lifetime: null,
-    discount: 0,
-    popular: false,
-    badge: 'Para siempre',
-    colorFrom: '#64748b',
-    colorTo: '#94a3b8',
-    features: ['Juego completo', 'Ranking global', 'Perfil público', 'Anuncios no intrusivos'],
-  },
-  {
-    id: 'vip',
-    name: 'VIP',
-    tagline: 'La experiencia completa',
-    monthly: 3.99,
-    annual: 38.3,
-    lifetime: null,
-    discount: 20,
-    popular: true,
-    badge: 'Más popular',
-    colorFrom: '#0891b2',
-    colorTo: '#67e8f9',
-    features: [
-      'Sin anuncios',
-      'Historial ilimitado',
-      'Skins y color de nombre exclusivos',
-      'Acceso anticipado a charts',
-      'Insignia VIP en perfil y juego',
-    ],
-  },
-  {
-    id: 'business',
-    name: 'Empresarial',
-    tagline: 'Para creadores y equipos',
-    monthly: 9.99,
-    annual: 95.9,
-    lifetime: null,
-    discount: 20,
-    popular: false,
-    badge: 'Soporte directo',
-    colorFrom: '#7c3aed',
-    colorTo: '#e879f9',
-    features: [
-      'Todo lo de VIP',
-      'Soporte directo prioritario',
-      'Sin rate limits para subir niveles',
-      'Protección legal y revisión de contenido',
-      'Insignia Empresarial y prioridad en torneos',
-    ],
-  },
-];
 
 const COPY = {
   es: {
@@ -90,7 +63,7 @@ const COPY = {
     title: 'Sube el nivel de tu experiencia',
     subtitle: 'Sin anuncios, más historial, skins exclusivas y acceso anticipado. El juego sigue siendo gratis.',
     beta: 'Beta abierta',
-    betaNote: 'El checkout se habilitará al salir de beta. Mientras tanto puedes revisar los planes y tu facturación.',
+    betaNote: 'El checkout está activo con cripto (NOWPayments).',
     plans: 'Planes',
     monthly: 'Mensual',
     annual: 'Anual',
@@ -99,26 +72,18 @@ const COPY = {
     oneTime: 'pago único',
     off: 'OFF',
     original: 'Antes',
-    checkoutSoon: 'Checkout al salir de beta',
+    checkoutSoon: 'Elegir plan',
     activePlan: 'Plan activo',
     currentPlan: 'Plan actual',
-    alreadyTitle: 'Ya tienes suscripción',
-    alreadyBody: 'Tu cuenta disfruta de los beneficios premium. No necesitas comprar de nuevo.',
-    upgradeTitle: '¿Quieres mejorar tu plan?',
-    upgradeBody: 'Puedes solicitar el cambio a Empresarial y el equipo revisará tu caso.',
-    upgradeCta: 'Solicitar mejora',
-    supportCta: 'Hablar con soporte',
-    maxPlan: 'Tienes el plan máximo disponible. No hay nada más que comprar.',
-    includedPlan: 'Incluido en tu plan',
-    downgrade: 'Ya incluido',
+    alreadyTitle: 'Tu suscripción',
     billing: 'Gestionar facturación',
     popular: 'Popular',
     free: 'Gratis',
     features: 'Incluye',
     trust: 'Pagos y confianza',
-    refundTitle: 'Reembolsos',
-    refundBody: 'No existe un sistema de reembolsos. Los pagos son definitivos.',
-    termsBody: 'Los planes mensuales y anuales se renuevan automáticamente hasta que los canceles. Los precios pueden cambiar con aviso previo.',
+    refundTitle: 'Reembolsos y cancelación',
+    refundBody: 'No existe un sistema de reembolsos. Los pagos son definitivos salvo obligación legal.',
+    termsBody: 'Los planes mensuales y anuales son prepagos por el periodo indicado; el checkout cripto no renueva automáticamente. Puedes renovar cuando quieras y cancelar de inmediato desde tu cuenta.',
     terms: 'Leer términos',
     privacy: 'Privacidad',
     support: 'Soporte',
@@ -133,13 +98,41 @@ const COPY = {
     promoExpired: 'Ese código ya expiró.',
     promoExhausted: 'Ese código agotó sus usos.',
     promoWrongPlan: 'El código no aplica a este ciclo de pago.',
+    // Dinamismo de cuenta / beta / checkout
+    loginCta: 'Iniciar sesión',
+    loginHint: 'Inicia sesión con CISZU ID para contratar o gestionar un plan.',
+    trialActiveTitle: 'Beta Trial activo: VIP',
+    trialActiveBody: 'Mientras la beta esté activa tienes el plan VIP (Beta Trial) de forma automática, sin reclamar nada. Si compras un plan pagado, este reemplaza al free trial mientras esté activo.',
+    trialPausedTitle: 'Free Trial en pausa',
+    trialPausedBody: 'Todavía conservas el free trial de beta (VIP), pero tu suscripción pagada lo reemplaza mientras esté activa. Si quieres volver a usar el free trial, cancela tu suscripción o espera a que venza.',
+    trialDisabled: 'El free trial de beta de tu cuenta fue desactivado por staff. Puedes contratar un plan pagado si lo deseas.',
+    betaEnded: 'La beta terminó: el free trial ya no está disponible. Solo conservas el premium si tienes una suscripción pagada activa.',
+    staffBlocked: 'Un miembro del staff desactivó el premium de esta cuenta. Contacta a soporte si crees que es un error.',
+    staffPlan: 'Plan otorgado por staff',
+    noPremium: 'Ahora mismo no tienes un plan Premium activo.',
+    paidUntil: 'Vigente hasta',
+    switching: 'Redirigiendo al pago…',
+    cancelCta: 'Cancelar suscripción',
+    cancelConfirm: '¿Cancelar tu suscripción pagada? Se aplicará de inmediato y no hay reembolsos. Si la beta sigue activa, recuperarás el free trial.',
+    canceledOk: 'Suscripción cancelada. Si la beta sigue activa, tu free trial vuelve automáticamente.',
+    paymentSuccess: 'Pago recibido. Confirmando con NOWPayments; tu plan se activará en unos segundos.',
+    paymentCancelMsg: 'Pago cancelado. No se realizó ningún cargo.',
+    buyPlan: 'Comprar',
+    switchPlan: 'Cambiar a este plan',
+    switchWarn: 'El nuevo plan reemplaza al actual; el periodo se recalcula desde ahora y no hay reembolsos. ¿Continuar?',
+    payWithCrypto: 'Pago con cripto vía NOWPayments. Tarjetas y PayPal siguen desactivados.',
+    errCrypto: 'El pago cripto no está disponible ahora mismo.',
+    errBlocked: 'Tu premium está deshabilitado por staff.',
+    errLogin: 'Inicia sesión para continuar.',
+    errGeneric: 'No se pudo iniciar el pago.',
+    reload: 'Reintentar',
   },
   en: {
     kicker: 'MuzicMania Premium',
     title: 'Level up your experience',
     subtitle: 'No ads, more history, exclusive skins and early access. The game stays free.',
     beta: 'Open beta',
-    betaNote: 'Checkout will open when the beta ends. Meanwhile you can review the plans and your billing.',
+    betaNote: 'Checkout is live with crypto (NOWPayments).',
     plans: 'Plans',
     monthly: 'Monthly',
     annual: 'Annual',
@@ -148,26 +141,18 @@ const COPY = {
     oneTime: 'one-time',
     off: 'OFF',
     original: 'Was',
-    checkoutSoon: 'Checkout after beta',
+    checkoutSoon: 'Choose plan',
     activePlan: 'Active plan',
     currentPlan: 'Current plan',
-    alreadyTitle: 'You already have a subscription',
-    alreadyBody: 'Your account enjoys premium benefits. You do not need to buy again.',
-    upgradeTitle: 'Do you want to upgrade?',
-    upgradeBody: 'You can request the Business plan and the team will review your case.',
-    upgradeCta: 'Request upgrade',
-    supportCta: 'Talk to support',
-    maxPlan: 'You have the highest available plan. There is nothing else to buy.',
-    includedPlan: 'Included in your plan',
-    downgrade: 'Already included',
+    alreadyTitle: 'Your subscription',
     billing: 'Manage billing',
     popular: 'Popular',
     free: 'Free',
     features: 'Includes',
     trust: 'Payments and trust',
-    refundTitle: 'Refunds',
-    refundBody: 'There is no refund system. Payments are final.',
-    termsBody: 'Monthly and annual plans renew automatically until you cancel. Prices may change with prior notice.',
+    refundTitle: 'Refunds and cancellation',
+    refundBody: 'There is no refund system. Payments are final unless required by law.',
+    termsBody: 'Monthly and annual plans are prepaid for the stated period; crypto checkout does not auto-renew. You can renew anytime and cancel immediately from your account.',
     terms: 'Read terms',
     privacy: 'Privacy',
     support: 'Support',
@@ -182,49 +167,110 @@ const COPY = {
     promoExpired: 'That code has expired.',
     promoExhausted: 'That code is out of uses.',
     promoWrongPlan: 'The code does not apply to this billing cycle.',
+    loginCta: 'Log in',
+    loginHint: 'Log in with CISZU ID to purchase or manage a plan.',
+    trialActiveTitle: 'Beta Trial active: VIP',
+    trialActiveBody: 'While the beta is active you automatically get VIP (Beta Trial) with nothing to claim. If you buy a paid plan it replaces the free trial while active.',
+    trialPausedTitle: 'Free Trial paused',
+    trialPausedBody: 'You still keep the beta free trial (VIP), but your paid subscription replaces it while active. To use the free trial again, cancel your subscription or wait until it expires.',
+    trialDisabled: 'Your beta free trial was disabled by staff. You can still buy a paid plan if you want.',
+    betaEnded: 'The beta ended: the free trial is no longer available. You only keep premium with an active paid subscription.',
+    staffBlocked: 'A staff member disabled premium on this account. Contact support if you think this is a mistake.',
+    staffPlan: 'Plan granted by staff',
+    noPremium: 'You do not have an active Premium plan right now.',
+    paidUntil: 'Active until',
+    switching: 'Redirecting to payment…',
+    cancelCta: 'Cancel subscription',
+    cancelConfirm: 'Cancel your paid subscription? It ends immediately with no refunds. If the beta is still active you will return to the free trial.',
+    canceledOk: 'Subscription canceled. If the beta is still active, your free trial returns automatically.',
+    paymentSuccess: 'Payment received. Confirming with NOWPayments; your plan will activate in a few seconds.',
+    paymentCancelMsg: 'Payment canceled. No charge was made.',
+    buyPlan: 'Buy',
+    switchPlan: 'Switch to this plan',
+    switchWarn: 'The new plan replaces the current one; its period starts now and there are no refunds. Continue?',
+    payWithCrypto: 'Crypto payment via NOWPayments. Cards and PayPal remain disabled.',
+    errCrypto: 'Crypto payment is not available right now.',
+    errBlocked: 'Your premium is disabled by staff.',
+    errLogin: 'Log in to continue.',
+    errGeneric: 'Could not start checkout.',
+    reload: 'Retry',
   },
 } as const;
 
 const usd = (value: number) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: value % 1 === 0 ? 0 : 2 }).format(value);
 
+const PLAN_LABEL: Record<string, { es: string; en: string }> = {
+  free: { es: 'Free', en: 'Free' },
+  vip: { es: 'VIP', en: 'VIP' },
+  business: { es: 'Empresarial', en: 'Business' },
+};
+
 export default function PremiumPage() {
   usePageTitle('PREMIUM');
   const lang = useAppStore((state: { lang: string }) => state.lang);
   const user = useAppStore((state: { user?: { id?: string; role?: string } | null }) => state.user ?? null);
-  const [verifiedRole, setVerifiedRole] = useState<string | null>(null);
   const isEn = lang.startsWith('en');
   const t = COPY[isEn ? 'en' : 'es'];
-  const effectiveRole = verifiedRole || String(user?.role || '');
-  const isPremiumUser = isPremiumAccount({ role: effectiveRole });
-  const role = effectiveRole.toLowerCase();
-  const currentPlan: PlanId | null = isPremiumUser
-    ? (role === 'owner' || role === 'admin' || role === 'business' ? 'business' : 'vip')
-    : null;
-  const planRank: Record<PlanId, number> = { free: 0, vip: 1, business: 2 };
-  const currentPlanLabel = currentPlan === 'business' ? 'Empresarial' : currentPlan === 'vip' ? 'VIP' : 'Free';
-
-  useEffect(() => {
-    const userId = user?.id;
-    if (!userId) { setVerifiedRole(null); return; }
-    let alive = true;
-    void supabase
-      .schema('public')
-      .from('user_roles')
-      .select('role')
-      .eq('user_id', userId)
-      .eq('website', 'muzicmania')
-      .maybeSingle()
-      .then((result: { data: { role?: string | null } | null }) => {
-        if (alive) setVerifiedRole(result.data?.role ?? null);
-      });
-    return () => { alive = false; };
-  }, [user?.id]);
   const [cycle, setCycle] = useState<'monthly' | 'annual'>('annual');
   const [promoCode, setPromoCode] = useState('');
   const [promoBusy, setPromoBusy] = useState(false);
   const [promoError, setPromoError] = useState('');
-  const [promo, setPromo] = useState<{ plan: 'vip' | 'business'; discountPercent: number } | null>(null);
+  const [promo, setPromo] = useState<{ code: string; plan: 'vip' | 'business'; discountPercent: number } | null>(null);
+  const [premium, setPremium] = useState<PremiumPayload | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busyPlan, setBusyPlan] = useState<string | null>(null);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+
+  const loadStatus = useCallback(async () => {
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      const res = await fetch('/api/premium/status', {
+        cache: 'no-store',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
+      if (res.ok) setPremium((await res.json()) as PremiumPayload);
+    } catch {
+      /* conserva último estado */
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    setLoading(true);
+    void loadStatus();
+  }, [loadStatus, user?.id]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const payment = params.get('payment');
+    if (payment === 'cancel') {
+      setMessage(t.paymentCancelMsg);
+    } else if (payment === 'success') {
+      setMessage(t.paymentSuccess);
+      void loadStatus();
+      const t1 = window.setTimeout(() => void loadStatus(), 3000);
+      const t2 = window.setTimeout(() => void loadStatus(), 8000);
+      return () => {
+        window.clearTimeout(t1);
+        window.clearTimeout(t2);
+      };
+    }
+  }, [loadStatus, t.paymentCancelMsg, t.paymentSuccess]);
+
+  const plans = MUZIC_PLANS;
+  const paidPlans = useMemo(() => plans.filter((plan) => plan.id !== 'free'), [plans]);
+  const loggedIn = Boolean(user && premium?.loggedIn);
+  const entity = premium?.entitlement;
+  const blocked = Boolean(entity?.staffBlocked);
+  const paidActive = Boolean(premium?.paid?.active);
+  const paidPlan = paidActive ? premium?.paid?.plan_id ?? null : null;
+  const trialActive = Boolean(entity?.trialActive);
+  const trialAvailable = Boolean(entity?.trialAvailable);
+  const planLabel = (plan: string) => (PLAN_LABEL[plan] ?? { es: plan, en: plan })[isEn ? 'en' : 'es'];
 
   const applyPromo = async () => {
     const code = promoCode.trim();
@@ -240,7 +286,7 @@ export default function PremiumPage() {
         error?: string;
       };
       if (res.ok && data.valid && data.plan && data.discountPercent) {
-        setPromo({ plan: data.plan, discountPercent: data.discountPercent });
+        setPromo({ code: code.toUpperCase(), plan: data.plan, discountPercent: data.discountPercent });
         setPromoError('');
       } else if (data.error === 'expired') {
         setPromo(null);
@@ -260,6 +306,176 @@ export default function PremiumPage() {
     }
   };
 
+  const handleCheckout = async (planId: 'vip' | 'business') => {
+    if (!user || !loggedIn) {
+      setError(t.errLogin);
+      return;
+    }
+    if (blocked) {
+      setError(t.errBlocked);
+      return;
+    }
+    if (!premium?.flags.crypto) {
+      setError(t.errCrypto);
+      return;
+    }
+    if (paidActive && paidPlan !== planId) {
+      if (!window.confirm(t.switchWarn)) return;
+    }
+    setBusyPlan(planId);
+    setError('');
+    setMessage(t.switching);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) throw new Error(t.errLogin);
+      const idempotencyKey =
+        typeof crypto !== 'undefined' && 'randomUUID' in crypto
+          ? crypto.randomUUID()
+          : `mz-${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+      const applicablePromo = promo && promo.plan === planId ? promo.code : undefined;
+      const res = await fetch('/api/premium/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          plan_id: planId,
+          billing_cycle: cycle,
+          idempotency_key: idempotencyKey,
+          promo_code: applicablePromo,
+        }),
+      });
+      const result = (await res.json().catch(() => ({}))) as { checkout_url?: string; error?: string };
+      if (!res.ok || !result.checkout_url) {
+        const code = result.error ?? String(res.status);
+        const friendly =
+          code === 'crypto_disabled'
+            ? t.errCrypto
+            : code === 'premium_blocked'
+              ? t.errBlocked
+              : code === 'promo_invalid' || code === 'promo_expired' || code === 'promo_exhausted' || code === 'promo_wrong_plan'
+                ? t.promoWrongPlan
+                : `${t.errGeneric} (${code})`;
+        throw new Error(friendly);
+      }
+      window.location.assign(result.checkout_url);
+    } catch (err) {
+      setBusyPlan(null);
+      setMessage('');
+      setError(err instanceof Error ? err.message : t.errGeneric);
+    }
+  };
+
+  const cancelSubscription = async () => {
+    if (busyPlan) return;
+    if (!window.confirm(t.cancelConfirm)) return;
+    setBusyPlan('cancel');
+    setError('');
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) throw new Error(t.errLogin);
+      const res = await fetch('/api/premium/cancel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      });
+      const payload = (await res.json().catch(() => ({}))) as Partial<PremiumPayload> & { error?: string };
+      if (!res.ok) throw new Error(payload.error || t.errGeneric);
+      setPremium((prev) => (prev ? ({ ...prev, ...payload } as PremiumPayload) : prev));
+      setMessage(t.canceledOk);
+      void loadStatus();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.errGeneric);
+    } finally {
+      setBusyPlan(null);
+    }
+  };
+
+  const statusCard = (() => {
+    if (!user || (!loggedIn && !loading)) {
+      return (
+        <div className="mx-auto mt-8 max-w-3xl rounded-2xl border border-fuchsia-400/30 bg-fuchsia-400/10 px-5 py-4 text-center">
+          <p className="text-[10px] font-black uppercase tracking-[0.25em] text-fuchsia-300">{t.loginHint}</p>
+          <Link
+            href="/login?next=/premium"
+            className="mt-3 inline-flex rounded-xl bg-fuchsia-500 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-white hover:bg-fuchsia-400"
+          >
+            {t.loginCta}
+          </Link>
+        </div>
+      );
+    }
+    if (!premium) return null;
+    if (blocked) {
+      return (
+        <div className="mx-auto mt-8 max-w-3xl rounded-3xl border border-rose-400/35 bg-rose-400/10 px-6 py-5 text-center">
+          <p className="text-[10px] font-black uppercase tracking-[0.25em] text-rose-300">{t.currentPlan}</p>
+          <p className="mt-2 font-header text-2xl font-black uppercase tracking-tight text-white">Free</p>
+          <p className="mt-2 text-xs text-rose-100/80">{t.staffBlocked}</p>
+        </div>
+      );
+    }
+    if (entity?.hasPremium) {
+      const isTrial = entity.source === 'beta_trial';
+      const isPaid = entity.source === 'paid';
+      const isStaff = entity.source === 'staff';
+      const isLegacy = entity.source === 'legacy';
+      return (
+        <div className="mx-auto mt-8 max-w-4xl space-y-3">
+          <div className={`rounded-3xl border px-6 py-5 ${isTrial ? 'border-amber-400/30 bg-amber-400/10' : 'border-emerald-400/30 bg-emerald-400/10'}`}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="text-left">
+                <p className={`text-[10px] font-black uppercase tracking-[0.25em] ${isTrial ? 'text-amber-300' : 'text-emerald-300'}`}>{t.currentPlan}</p>
+                <p className="mt-2 font-header text-2xl font-black uppercase tracking-tight text-white">
+                  {planLabel(entity.plan)}
+                  {isTrial && <span className="ml-2 rounded-full border border-amber-300/40 bg-amber-400/15 px-2.5 py-0.5 text-[9px] font-black uppercase tracking-widest text-amber-200">Beta Trial</span>}
+                  {isStaff && <span className="ml-2 rounded-full border border-fuchsia-300/40 bg-fuchsia-400/15 px-2.5 py-0.5 text-[9px] font-black uppercase tracking-widest text-fuchsia-200">{t.staffPlan}</span>}
+                </p>
+                <p className="mt-1 text-[12px] font-bold leading-relaxed text-white/75">
+                  {isTrial
+                    ? t.trialActiveBody
+                    : isPaid && premium.paid
+                      ? `${t.paidUntil}: ${premium.paid.current_period_end ? new Date(premium.paid.current_period_end).toLocaleDateString() : t.oneTime}`
+                      : isStaff
+                        ? `${t.staffPlan}: ${planLabel(entity.plan)}`
+                        : isLegacy
+                          ? `${t.currentPlan}: ${planLabel(entity.plan)}`
+                          : ''}
+                </p>
+              </div>
+              {isPaid && (
+                <button
+                  type="button"
+                  onClick={() => void cancelSubscription()}
+                  disabled={busyPlan !== null}
+                  className="rounded-xl border border-rose-400/40 bg-rose-400/10 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-rose-200 disabled:opacity-50"
+                >
+                  {t.cancelCta}
+                </button>
+              )}
+            </div>
+            {isPaid && trialAvailable && (
+              <p className="mt-4 rounded-2xl border border-amber-400/25 bg-amber-400/10 px-4 py-3 text-xs text-amber-100">
+                <strong className="font-black uppercase tracking-widest">{t.trialPausedTitle}.</strong> {t.trialPausedBody}
+              </p>
+            )}
+            {premium.betaActive && Boolean(premium.trial.disabled) && !isPaid && (
+              <p className="mt-3 text-xs text-white/65">{t.trialDisabled}</p>
+            )}
+          </div>
+        </div>
+      );
+    }
+    return (
+      <div className="mx-auto mt-8 max-w-3xl rounded-3xl border border-white/10 bg-black/30 px-6 py-5 text-center">
+        <p className="text-[10px] font-black uppercase tracking-[0.25em] text-white/45">{t.currentPlan}</p>
+        <p className="mt-2 font-header text-2xl font-black uppercase tracking-tight text-white">Free</p>
+        <p className="mt-1 text-xs text-white/55">{t.noPremium}</p>
+        {!premium.betaActive && <p className="mt-2 text-xs text-white/55">{t.betaEnded}</p>}
+        {premium.betaActive && Boolean(premium.trial.disabled) && <p className="mt-2 text-xs text-amber-200/80">{t.trialDisabled}</p>}
+      </div>
+    );
+  })();
+
   return (
     <MainLayout>
       <div className="relative min-h-screen px-4 pb-24 pt-24">
@@ -278,49 +494,28 @@ export default function PremiumPage() {
             <h1 className="mt-3 font-header text-4xl font-black tracking-tight text-white md:text-6xl">{t.title}</h1>
             <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-white/55">{t.subtitle}</p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-              <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-4 py-1.5 text-[10px] font-black uppercase tracking-widest text-amber-300">
-                <Icon name="clock" size={12} /> {t.beta}
-              </span>
+              {premium?.betaActive ? (
+                <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-4 py-1.5 text-[10px] font-black uppercase tracking-widest text-amber-300">
+                  <Icon name="clock" size={12} /> {t.beta} · {t.betaNote}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-[10px] font-black uppercase tracking-widest text-white/55">
+                  <Icon name="clock" size={12} /> {isEn ? 'Beta ended' : 'Beta finalizada'}
+                </span>
+              )}
               <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-4 py-1.5 text-[10px] font-black uppercase tracking-widest text-emerald-300">
                 <Icon name="shield" size={12} /> {t.betaNote}
               </span>
             </div>
           </header>
 
-          {isPremiumUser && (
-            <div className="mx-auto mt-8 max-w-3xl rounded-3xl border border-emerald-400/30 bg-emerald-400/10 px-6 py-5 text-center">
-              <p className="text-[10px] font-black uppercase tracking-[0.25em] text-emerald-300">{t.alreadyTitle}</p>
-              <p className="mt-2 font-header text-2xl font-black uppercase tracking-tight text-white">{t.currentPlan}: {currentPlanLabel}</p>
-              <p className="mt-1 text-[12px] font-bold leading-relaxed text-emerald-100/80">{t.alreadyBody}</p>
-              <p className="mt-3 text-[11px] font-bold leading-relaxed text-white/65">
-                {currentPlan === 'business' ? t.maxPlan : `${t.upgradeTitle} ${t.upgradeBody}`}
-              </p>
-              {currentPlan !== 'business' && (
-                <Link
-                  href="/support?tab=new&subject=Mejorar%20plan%20a%20Empresarial"
-                  className="mt-4 inline-flex rounded-xl border border-emerald-400/40 bg-emerald-400/15 px-5 py-2.5 text-[10px] font-black uppercase tracking-widest text-emerald-100 hover:bg-emerald-400/25"
-                >
-                  {t.upgradeCta}
-                </Link>
-              )}
-              {currentPlan === 'business' && (
-                <Link
-                  href="/support?tab=new&subject=Consulta%20sobre%20mi%20plan"
-                  className="mt-4 inline-flex rounded-xl border border-emerald-400/40 bg-emerald-400/15 px-5 py-2.5 text-[10px] font-black uppercase tracking-widest text-emerald-100 hover:bg-emerald-400/25"
-                >
-                  {t.supportCta}
-                </Link>
-              )}
-            </div>
-          )}
+          {statusCard}
 
-          {!user && (
-            <div className="mx-auto mt-8 max-w-3xl rounded-2xl border border-fuchsia-400/30 bg-fuchsia-400/10 px-5 py-4 text-center">
-              <p className="text-[10px] font-black uppercase tracking-[0.25em] text-fuchsia-300">Accede para premium</p>
-              <Link href="/login?next=/premium" className="mt-2 inline-flex rounded-xl bg-fuchsia-500 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-white hover:bg-fuchsia-400">
-                Iniciar sesión
-              </Link>
-            </div>
+          {message && (
+            <div className="mx-auto mt-4 max-w-3xl rounded-xl border border-cyan-400/25 bg-cyan-400/10 px-4 py-3 text-center text-xs text-cyan-100">{message}</div>
+          )}
+          {error && (
+            <div className="mx-auto mt-4 max-w-3xl rounded-xl border border-rose-400/25 bg-rose-400/10 px-4 py-3 text-center text-xs text-rose-200">{error}</div>
           )}
 
           <div className="mx-auto mt-8 grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-4">
@@ -366,11 +561,28 @@ export default function PremiumPage() {
             )}
           </div>
 
+          {premium?.betaActive && (
+            <section className="mx-auto mt-10 max-w-5xl rounded-3xl border border-amber-400/25 bg-gradient-to-br from-amber-400/10 via-amber-300/5 to-transparent p-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-[0.3em] text-amber-300">Beta Trial</p>
+                  <h2 className="mt-1 font-header text-2xl font-black text-white">{t.trialActiveTitle}</h2>
+                  <p className="mt-2 max-w-3xl text-sm text-white/60">{t.trialActiveBody}</p>
+                  <p className="mt-2 text-xs text-white/45">{t.payWithCrypto}</p>
+                </div>
+                <div className="rounded-2xl border border-amber-400/30 bg-black/20 px-5 py-4 text-center">
+                  <p className="font-header text-2xl font-black text-amber-300">$0</p>
+                  <p className="text-[9px] font-bold uppercase tracking-widest text-white/40">VIP</p>
+                </div>
+              </div>
+            </section>
+          )}
+
           <section className="mt-12">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <h2 className="text-[11px] font-black uppercase tracking-[0.3em] text-neon-cyan">{t.plans}</h2>
-                <p className="mt-1 text-sm text-white/45">{t.betaNote}</p>
+                <p className="mt-1 text-sm text-white/45">{t.payWithCrypto}</p>
               </div>
               <div className="flex rounded-full border border-white/10 bg-black/30 p-1">
                 {(['monthly', 'annual'] as const).map((item) => (
@@ -388,20 +600,35 @@ export default function PremiumPage() {
               </div>
             </div>
 
-            <div className="mt-6 grid gap-5 lg:grid-cols-4">
-              {PLANS.map((plan) => {
-                const isLifetime = false;
-                const isActive = currentPlan === plan.id;
-                const isUpgrade = currentPlan !== null && planRank[plan.id] > planRank[currentPlan];
-                const isIncluded = currentPlan !== null && planRank[plan.id] < planRank[currentPlan];
-                const basePrice = isLifetime ? plan.lifetime : cycle === 'annual' ? plan.annual : plan.monthly;
+            <div className="mt-6 grid gap-5 lg:grid-cols-3">
+              {plans.map((plan: MuzicPlan) => {
+                const isActivePaid = paidActive && paidPlan === plan.id;
+                const isIncludedTrial = trialActive && plan.id === 'vip';
+                const basePrice = cycle === 'annual' ? plan.annual : plan.monthly;
                 const promoApplies = promo !== null && promo.plan === plan.id;
-                const discountedPrice =
-                  promoApplies && basePrice !== null && basePrice > 0
-                    ? basePrice * (1 - promo.discountPercent / 100)
-                    : null;
-                const price = discountedPrice ?? basePrice;
-                const original = !isLifetime && cycle === 'annual' && plan.monthly !== null ? plan.monthly * 12 : null;
+                const discounted = promoApplies && basePrice !== null && basePrice > 0
+                  ? basePrice * (1 - promo.discountPercent / 100)
+                  : null;
+                const price = discounted ?? basePrice;
+                const original = cycle === 'annual' && plan.monthly !== null ? plan.monthly * 12 : null;
+                const disabled =
+                  !loggedIn ||
+                  blocked ||
+                  !premium?.flags.crypto ||
+                  Boolean(busyPlan) ||
+                  isActivePaid ||
+                  plan.id === 'free';
+                const label = !loggedIn
+                  ? t.loginCta
+                  : blocked
+                    ? t.errBlocked
+                    : isActivePaid
+                      ? t.activePlan
+                      : plan.id === 'free'
+                        ? t.currentPlan
+                        : paidActive
+                          ? `${t.switchPlan}: ${planLabel(plan.id)}`
+                          : `${t.buyPlan} ${plan.name}`;
                 return (
                   <article
                     key={plan.id}
@@ -424,13 +651,13 @@ export default function PremiumPage() {
                       <span className="font-header text-4xl font-black text-white">
                         {price === 0 ? t.free : price !== null ? usd(price) : '—'}
                       </span>
-                      {!isLifetime && price !== null && price > 0 && (
+                      {price !== null && price > 0 && (
                         <span className="pb-1 text-[10px] uppercase tracking-widest text-white/40">
                           {cycle === 'annual' ? t.perYear : t.perMonth}
                         </span>
                       )}
                     </div>
-                    {!isLifetime && plan.discount > 0 && original !== null && price !== null && (
+                    {plan.discount > 0 && original !== null && basePrice !== null && (
                       <p className="mt-1 text-xs text-white/35">
                         {t.original}: <span className="line-through">{usd(original)}</span>{' '}
                         <span className="ml-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[9px] font-black text-emerald-300">
@@ -438,7 +665,7 @@ export default function PremiumPage() {
                         </span>
                       </p>
                     )}
-                    {discountedPrice !== null && basePrice !== null && (
+                    {discounted !== null && basePrice !== null && (
                       <p className="mt-1 text-xs text-white/35">
                         {t.original}: <span className="line-through">{usd(basePrice)}</span>{' '}
                         <span className="ml-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[9px] font-black text-emerald-300">
@@ -446,8 +673,16 @@ export default function PremiumPage() {
                         </span>
                       </p>
                     )}
-                    {isLifetime && (
-                      <p className="mt-1 text-[10px] uppercase tracking-widest text-white/40">{t.oneTime}</p>
+                    {plan.id === 'free' && <p className="mt-1 text-[10px] uppercase tracking-widest text-white/40">{t.free}</p>}
+                    {isActivePaid && (
+                      <p className="mt-2 inline-flex rounded-full border border-emerald-400/40 bg-emerald-400/15 px-2.5 py-1 text-[9px] font-black uppercase tracking-widest text-emerald-200">
+                        {t.activePlan}
+                      </p>
+                    )}
+                    {isIncludedTrial && !isActivePaid && (
+                      <p className="mt-2 inline-flex rounded-full border border-amber-300/40 bg-amber-400/15 px-2.5 py-1 text-[9px] font-black uppercase tracking-widest text-amber-200">
+                        Beta Trial
+                      </p>
                     )}
                     <p className="mt-4 text-[10px] font-black uppercase tracking-widest text-white/45">{t.features}</p>
                     <ul className="mt-3 space-y-2 text-sm text-white/65">
@@ -458,36 +693,23 @@ export default function PremiumPage() {
                         </li>
                       ))}
                     </ul>
-                    {isActive ? (
-                      <button
-                        type="button"
-                        disabled
-                        className="mt-6 flex w-full cursor-default items-center justify-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-400/15 px-4 py-3 font-header text-[10px] font-black uppercase tracking-widest text-emerald-200"
-                      >
-                        <Icon name="check" size={14} /> {t.activePlan}
-                      </button>
-                    ) : isUpgrade ? (
+                    {!user ? (
                       <Link
-                        href={`/support?tab=new&subject=${encodeURIComponent(`Mejorar plan a ${plan.name}`)}`}
-                        className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-400/15 px-4 py-3 font-header text-[10px] font-black uppercase tracking-widest text-cyan-100 transition hover:bg-cyan-400/25"
+                        href="/login?next=/premium"
+                        className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border border-fuchsia-400/40 bg-fuchsia-400/15 px-4 py-3 font-header text-[10px] font-black uppercase tracking-widest text-fuchsia-100 transition hover:bg-fuchsia-400/25"
                       >
-                        {t.upgradeCta}
+                        {t.loginCta}
                       </Link>
-                    ) : isIncluded ? (
-                      <button
-                        type="button"
-                        disabled
-                        className="mt-6 w-full cursor-not-allowed rounded-xl border border-white/10 bg-white/5 px-4 py-3 font-header text-[10px] font-black uppercase tracking-widest text-white/40"
-                      >
-                        {plan.id === 'free' ? t.includedPlan : t.downgrade}
-                      </button>
                     ) : (
                       <button
                         type="button"
-                        disabled
-                        className="mt-6 w-full cursor-not-allowed rounded-xl bg-gradient-to-r from-neon-blue via-[#6600ff] to-neon-pink px-4 py-3 font-header text-[10px] font-black uppercase tracking-widest text-white opacity-40"
+                        onClick={() => {
+                          if (plan.id === 'vip' || plan.id === 'business') void handleCheckout(plan.id);
+                        }}
+                        disabled={disabled}
+                        className="mt-6 w-full rounded-xl bg-gradient-to-r from-neon-blue via-[#6600ff] to-neon-pink px-4 py-3 font-header text-[10px] font-black uppercase tracking-widest text-white transition enabled:hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-40"
                       >
-                        {t.checkoutSoon}
+                        {busyPlan === plan.id ? t.switching : label}
                       </button>
                     )}
                   </article>
@@ -510,8 +732,11 @@ export default function PremiumPage() {
                 <Link href="/support" className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60 hover:text-white">
                   {t.support}
                 </Link>
-                <Link href="/settings" className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60 hover:text-white">
+                <Link href="/settings/account#billing" className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60 hover:text-white">
                   {t.billing}
+                </Link>
+                <Link href="/profile/billing" className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60 hover:text-white">
+                  {isEn ? 'Billing history' : 'Historial de facturación'}
                 </Link>
               </div>
             </div>

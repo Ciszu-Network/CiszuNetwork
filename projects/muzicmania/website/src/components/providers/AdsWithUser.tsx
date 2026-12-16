@@ -6,6 +6,7 @@
 
 import { AdsProvider, isLauncherEntry } from '@ciszu/ui';
 import { useAppStore } from '@/store/useAppStore';
+import { usePremiumAccess } from '@/lib/premium/client';
 import { getLauncherVip } from '@/lib/launcherVip';
 
 export default function AdsWithUser({
@@ -17,7 +18,8 @@ export default function AdsWithUser({
 }) {
   const user = useAppStore().user;
   const userId = user?.id ?? null;
-  const premium = user?.role === 'vip' || getLauncherVip();
+  const { hasPremium } = usePremiumAccess();
+  const premium = Boolean(user && hasPremium) || getLauncherVip();
   return (
     <AdsProvider site={site} authenticated={!!user} premium={premium} launcher={isLauncherEntry()} userId={userId}>
       {children}

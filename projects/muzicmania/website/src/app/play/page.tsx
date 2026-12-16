@@ -41,6 +41,7 @@ import { useT } from '@/hooks/useT';
 import { getGuestId, getGuestName } from '@/lib/guest';
 import { isTauri } from '@/lib/isTauri';
 import { setLauncherVip } from '@/lib/launcherVip';
+import { usePremiumAccess } from '@/lib/premium/client';
 import { isTrustedImageUrl } from '@/lib/trustedImageHosts';
 import { fetchEconomy, equipItem } from '@/lib/economy/client';
 import { updatePreferences, isLangAvailable, reloadAfterPrefChange } from '@/lib/preferences';
@@ -411,6 +412,7 @@ function PlayPageContent() {
   })();  const [launcherSession, setLauncherSession] = useState(false);
   const [points, setPoints] = useState<number | null>(null);
   const { user, isHydrated: storeHydrated } = useAppStore();
+  const { hasPremium: hasDynamicPremium } = usePremiumAccess();
   const { toast } = useToast();
   const [profileMeta, setProfileMeta] = useState<{ label_skin?: string | null; label_skin_animated?: boolean | null; profile_frame?: string | null }>({});
   const [launcherRuntime, setLauncherRuntime] = useState(false);
@@ -2642,7 +2644,7 @@ function PlayPageContent() {
                             <div className="text-[10px] font-black text-white truncate flex items-center gap-1.5">
                               <ProfileName name={user.display_name || user.username || ''} skin={profileMeta.label_skin} animated={Boolean(profileMeta.label_skin_animated)} />
                               <div className="w-3 h-3 text-blue-400">{I.verified}</div>
-                              {(user.role === 'vip' || launcherVip) && (
+                              {(user.role === 'vip' || user.role === 'business' || hasDynamicPremium || launcherVip) && (
                                 <span className="shrink-0 rounded-md border border-amber-300/50 bg-amber-300/10 px-1.5 py-0.5 text-[7px] font-black tracking-widest text-amber-300">VIP</span>
                               )}
                             </div>
