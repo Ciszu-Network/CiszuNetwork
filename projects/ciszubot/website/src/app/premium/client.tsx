@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Icon, PaymentTrustBadges } from '@ciszu/ui';
+import { Icon, IconSelect, FlagIcon, currencyFlag, PaymentTrustBadges } from '@ciszu/ui';
 import {
   CURRENCIES,
   PREMIUM_PLANS,
@@ -535,31 +535,34 @@ export default function PremiumClient({ initial, discordLoggedIn, hasBotInServer
               <p className="mt-1 text-[10px] text-white/35">{tx.payWithCrypto}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex rounded-full border border-white/10 bg-black/30 p-1">
-                {(['monthly', 'annual'] as BillingCycle[]).map((item) => (
-                  <button
-                    key={item}
-                    type="button"
-                    onClick={() => setCycle(item)}
-                    className={`rounded-full px-4 py-1.5 text-[10px] font-black uppercase tracking-widest transition ${
-                      cycle === item ? 'bg-white/15 text-white' : 'text-white/40 hover:text-white'
-                    }`}
-                  >
-                    {item === 'monthly' ? c.monthly : c.annual}
-                  </button>
-                ))}
-              </div>
-              <select
+              <IconSelect<BillingCycle>
+                value={cycle}
+                onChange={setCycle}
+                ariaLabel={isEn ? 'Billing period' : 'Periodo de facturación'}
+                options={[
+                  {
+                    value: 'monthly',
+                    label: c.monthly,
+                    icon: <Icon name="clock" size={14} className="text-neon-blue" />,
+                  },
+                  {
+                    value: 'annual',
+                    label: c.annual,
+                    icon: <Icon name="calendar" size={14} className="text-emerald-300" />,
+                  },
+                ]}
+              />
+              <IconSelect<CurrencyCode>
                 value={currency}
-                onChange={(event) => setCurrency(event.target.value as CurrencyCode)}
-                className="rounded-full border border-white/10 bg-black/30 px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-white/70 outline-none"
-              >
-                {CURRENCIES.map((item) => (
-                  <option key={item.code} value={item.code} className="bg-[#0a0a14]">
-                    {item.code}
-                  </option>
-                ))}
-              </select>
+                onChange={setCurrency}
+                ariaLabel={isEn ? 'Currency' : 'Moneda'}
+                options={CURRENCIES.map((item) => ({
+                  value: item.code,
+                  label: item.code,
+                  hint: item.label,
+                  icon: <FlagIcon code={currencyFlag(item.code)} className="w-5 h-3.5" />,
+                }))}
+              />
             </div>
           </div>
           <p className="mt-2 text-[10px] text-white/30">{c.rateNote}</p>

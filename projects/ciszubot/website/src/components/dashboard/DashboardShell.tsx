@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Icon, LanguagesModal, LANGUAGE_OPTIONS, isLangAvailable, LANG_BLOCKED_MESSAGE, useToast } from '@ciszu/ui';
+import AccountPresenceBadge from './AccountPresenceBadge';
 import { updatePreferences } from '@/lib/preferences';
 import InviteLink from './InviteLink';
 import OtherPlatformsPromo from './OtherPlatformsPromo';
@@ -18,6 +19,7 @@ export interface ShellGuild {
 }
 
 export interface ShellMe {
+  id: string;
   username: string | null;
   displayName: string | null;
   avatarUrl: string | null;
@@ -320,13 +322,22 @@ export default function DashboardShell({ guilds, lang, inviteUrl, me, footer, ch
           aria-expanded={accountOpen}
           className={`${itemBase} ${accountOpen ? ACCENTS[0].active : itemIdle} ${ACCENTS[0].hover} gap-3`}
         >
-          {me?.avatarUrl ? (
-            <img src={me.avatarUrl} alt="" width={36} height={36} className="h-9 w-9 shrink-0 rounded-full border border-white/15" />
-          ) : (
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-neon-blue to-neon-purple text-sm font-black text-white">
-              {initials}
-            </span>
-          )}
+          <span className="relative block shrink-0">
+            {me?.avatarUrl ? (
+              <img src={me.avatarUrl} alt="" width={36} height={36} className="h-9 w-9 rounded-full border border-white/15" />
+            ) : (
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-neon-blue to-neon-purple text-sm font-black text-white">
+                {initials}
+              </span>
+            )}
+            {me?.id && (
+              <AccountPresenceBadge
+                fallbackUserId={me.id}
+                size={12}
+                className="pointer-events-none absolute -bottom-0.5 -right-0.5 z-10"
+              />
+            )}
+          </span>
           <span className="min-w-0 flex-1 text-left">
             <span className="block truncate text-sm font-bold text-white">{me?.displayName ?? me?.username ?? t.account}</span>
             <span className="block truncate font-mono text-[10px] normal-case text-white/45">

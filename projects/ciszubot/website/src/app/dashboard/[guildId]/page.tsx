@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 export default async function DashboardGuildPage({ params }: { params: Promise<{ guildId: string }> }) {
   const { guildId } = await params;
   const userId = await getSessionUserId();
-  if (!userId) redirect('/?auth=login');
+  if (!userId) redirect('/?auth=login&next=/dashboard');
 
   const guilds = await getGuildsForUser(userId);
   const guild = guilds.find((g) => g.id === guildId);

@@ -24,6 +24,16 @@ const SettingsIcon = () => (
   </svg>
 );
 
+const PaletteIcon = () => (
+  <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" />
+    <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />
+    <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />
+    <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" />
+    <path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-.9-.5-1.3-.3-.3-.5-.8-.5-1.2 0-1.1.9-2 2-2h2.4A4.1 4.1 0 0 0 22 11.4C22 6.2 17.5 2 12 2z" />
+  </svg>
+);
+
 /**
  * AuthMenu — dropdown de sesión de ciszukoantony (LOGIN_REGISTER_PROTOCOLS §4).
  * Las preferencias locales se abren desde "Preferencias locales" en un modal
@@ -84,17 +94,32 @@ export default function AuthMenu({ onClose }: { onClose: () => void }) {
       {/* Acciones de sesión */}
       <div className="p-3 border-b border-white/10 space-y-2">
         {user ? (
-          <button
-            onClick={handleSignOut}
-            className="w-full flex items-center justify-center gap-2 py-2.5 bg-gradient-to-r from-neon-pink/25 to-neon-pink/10 hover:from-neon-pink/40 border border-neon-pink/30 text-neon-pink hover:text-white rounded-xl font-header font-bold text-sm transition-all active:scale-95"
-          >
-            <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2}>
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-              <polyline points="16 17 21 12 16 7" />
-              <line x1="21" y1="12" x2="9" y2="12" />
-            </svg>
-            {dict.authMenu.signOut}
-          </button>
+          <>
+            <Link
+              href="/settings"
+              onClick={onClose}
+              className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white hover:border-neon-blue/50 hover:text-neon-blue font-header font-bold text-sm transition-all active:scale-95"
+            >
+              <SettingsIcon /> {dict.nav.accountSettings}
+            </Link>
+            <button
+              onClick={() => { setPrefsOpen(true); onClose(); }}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white hover:border-neon-blue/50 hover:text-neon-blue font-header font-bold text-sm transition-all active:scale-95"
+            >
+              <PaletteIcon /> {dict.authMenu.localPrefs}
+            </button>
+            <button
+              onClick={handleSignOut}
+              className="w-full flex items-center justify-center gap-2 py-2.5 bg-gradient-to-r from-neon-pink/25 to-neon-pink/10 hover:from-neon-pink/40 border border-neon-pink/30 text-neon-pink hover:text-white rounded-xl font-header font-bold text-sm transition-all active:scale-95"
+            >
+              <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2}>
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+              {dict.authMenu.signOut}
+            </button>
+          </>
         ) : (
           <>
             <Link
@@ -122,18 +147,14 @@ export default function AuthMenu({ onClose }: { onClose: () => void }) {
               </svg>
               {dict.authMenu.register}
             </Link>
+            <button
+              onClick={() => { setPrefsOpen(true); onClose(); }}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white hover:border-neon-blue/50 hover:text-neon-blue font-header font-bold text-sm transition-all active:scale-95"
+            >
+              <PaletteIcon /> {dict.authMenu.localPrefs}
+            </button>
           </>
         )}
-      </div>
-
-      {/* Botón de preferencias locales -> abre el modal centrado */}
-      <div className="p-3">
-        <button
-          onClick={() => setPrefsOpen(true)}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white hover:border-neon-blue/50 hover:text-neon-blue font-header font-bold text-sm transition-all active:scale-95"
-        >
-          <SettingsIcon /> {dict.authMenu.localPrefs}
-        </button>
       </div>
 
       {/* Modal centrado de preferencias (Radix), con X de cierre */}

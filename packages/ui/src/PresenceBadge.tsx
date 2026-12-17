@@ -121,10 +121,14 @@ export function PresenceBadge({
   const effectiveClient = client ?? (fromLauncher ? 'launcher' : remote?.client ?? 'web');
   const color = STATUS_COLOR[effectiveStatus];
   const label = `${STATUS_LABEL[effectiveStatus]} · ${DEVICE_LABEL[effectiveDevice]}${effectiveClient === 'launcher' ? ' · Launcher' : ''}`;
+  // Si el llamador ya posiciona el badge (absolute/fixed/sticky), no emitir
+  // `relative`: en el CSS de Tailwind `.relative` queda después de `.absolute`
+  // y lo anulaba, haciendo que el badge cayera debajo del avatar/header.
+  const hasOwnPosition = /\b(?:absolute|fixed|sticky)\b/.test(className);
 
   return (
     <span
-      className={`relative inline-flex shrink-0 items-center justify-center rounded-full border border-black/60 ${className}`}
+      className={`${hasOwnPosition ? '' : 'relative '}inline-flex shrink-0 items-center justify-center rounded-full border border-black/60 ${className}`}
       style={{ width: size, height: size, backgroundColor: color, color: '#fff' }}
       title={label}
       aria-label={label}

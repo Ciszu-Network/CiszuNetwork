@@ -47,6 +47,8 @@ import {
   Cloud,
   Hexagon,
   Package,
+  ScrollText,
+  Award,
 } from 'lucide-react';
 
 interface FooterLink { name: string; href: string; icon: React.ReactNode; }
@@ -153,11 +155,11 @@ const FOOTER_SECTIONS = (dict: Record<string, any>): FooterColumn[] => [
     icon: <Scale className="w-4 h-4" />,
     accent: 'yellow',
     links: [
-      { name: 'Guidelines', href: '/guidelines', icon: <FileText className="w-4 h-4" /> },
+      { name: 'Guidelines', href: '/guidelines', icon: <ScrollText className="w-4 h-4" /> },
       { name: 'Rules', href: '/rules', icon: <Shield className="w-4 h-4" /> },
       { name: 'License', href: '/license', icon: <Scale className="w-4 h-4" /> },
       { name: 'Policy', href: '/policy', icon: <Lock className="w-4 h-4" /> },
-      { name: 'Credits', href: '/credits', icon: <Sparkles className="w-4 h-4" /> },
+      { name: 'Credits', href: '/credits', icon: <Award className="w-4 h-4" /> },
     ],
   },
   {

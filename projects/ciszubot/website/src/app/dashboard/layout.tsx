@@ -16,7 +16,7 @@ export const dynamic = 'force-dynamic';
  */
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const userId = await getSessionUserId();
-  if (!userId) redirect('/?auth=login');
+  if (!userId) redirect('/?auth=login&next=/dashboard');
 
   const guilds = await getGuildsForUser(userId);
   const botGuildIds = await getBotGuildIds();
@@ -40,7 +40,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     .where(eq(discordUsers.id, userId))
     .limit(1);
   const me = meRows[0]
-    ? { username: meRows[0].username ?? null, displayName: meRows[0].displayName ?? null, avatarUrl: meRows[0].avatarUrl ?? null }
+    ? { id: userId, username: meRows[0].username ?? null, displayName: meRows[0].displayName ?? null, avatarUrl: meRows[0].avatarUrl ?? null }
     : null;
 
   const store = await cookies();

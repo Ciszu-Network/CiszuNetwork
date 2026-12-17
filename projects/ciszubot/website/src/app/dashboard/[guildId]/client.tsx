@@ -271,12 +271,12 @@ const featSlugOf = (s: SectionKey): string => s.slice('feat:'.length);
  *  Economía, Niveles y Configuración YA NO tienen toggle: sus opciones viven
  *  en las secciones de configuración (siempre activas salvo kill switch global
  *  desde la devcon). */
-const FEATURE_ROWS: { slug: string; icon: string; labelKey: keyof Dict['guildPage']; descKey: keyof Dict['guildPage']; premium?: boolean; colorClass?: string }[] = [
+const FEATURE_ROWS: { slug: string; icon: string; iconClass?: string; labelKey: keyof Dict['guildPage']; descKey: keyof Dict['guildPage']; premium?: boolean; colorClass?: string }[] = [
   { slug: 'music', icon: 'music', labelKey: 'featMusic', descKey: 'featMusicDesc', premium: true, colorClass: 'text-fuchsia-400' },
   { slug: 'search', icon: 'search', labelKey: 'featSearch', descKey: 'featSearchDesc', premium: true, colorClass: 'text-cyan-400' },
   { slug: 'minigames', icon: 'gamepad', labelKey: 'featMinigames', descKey: 'featMinigamesDesc', colorClass: 'text-emerald-400' },
   { slug: 'giveaways', icon: 'trophy', labelKey: 'featGiveaways', descKey: 'featGiveawaysDesc', colorClass: 'text-amber-400' },
-  { slug: 'embeds', icon: 'message-square', labelKey: 'featEmbeds', descKey: 'featEmbedsDesc', premium: true, colorClass: 'text-purple-400' },
+  { slug: 'embeds', icon: 'message-square', iconClass: 'scale-125', labelKey: 'featEmbeds', descKey: 'featEmbedsDesc', premium: true, colorClass: 'text-purple-400' },
   { slug: 'misc', icon: 'box-archive', labelKey: 'featMisc', descKey: 'featMiscDesc', colorClass: 'text-orange-300' },
   { slug: 'utility', icon: 'ri-code-s-slash', labelKey: 'featUtility', descKey: 'featUtilityDesc', colorClass: 'text-teal-300' },
   { slug: 'bump', icon: 'bullhorn', labelKey: 'featBump', descKey: 'featBumpDesc', colorClass: 'text-indigo-300' },
@@ -809,12 +809,13 @@ export default function DashboardGuildClient({ guildId, guildName, guildIcon, us
     }, 200);
     return () => clearTimeout(id);
   }, []);
-  const SUBNAV: ReadonlyArray<{ key: GuildView; icon: string; label: keyof Dict['guildPage']; tag: 'free' | 'premium' | 'mixed' | 'nsfw'; colorClass: string }> = [
+  const SUBNAV: ReadonlyArray<{ key: GuildView; icon: string; iconClass?: string; label: keyof Dict['guildPage']; tag: 'free' | 'premium' | 'mixed' | 'nsfw'; colorClass: string }> = [
     { key: 'general', icon: 'settings', label: 'subnavGeneral', tag: 'free', colorClass: 'text-neon-blue' },
     { key: 'messages', icon: 'message', label: 'subnavMessages', tag: 'free', colorClass: 'text-sky-400' },
     ...FEATURE_ROWS.map((f) => ({
       key: `feat:${f.slug}` as GuildView,
       icon: f.icon,
+      iconClass: f.iconClass,
       label: f.labelKey,
       tag: f.premium ? ('premium' as const) : ('free' as const),
       colorClass: f.colorClass ?? 'text-neon-blue',
@@ -2067,7 +2068,7 @@ export default function DashboardGuildClient({ guildId, guildName, guildIcon, us
                     : 'border-white/10 bg-white/5 text-white/60 hover:border-white/25 hover:text-white'
                 }`}
               >
-                <Icon name={item.icon} size={16} className={item.colorClass} />
+                <Icon name={item.icon} size={16} className={`${item.colorClass} ${item.iconClass ?? ''}`.trim()} />
                 {t[item.label]}
                 <span
                   className={`inline-flex items-center gap-0.5 whitespace-nowrap rounded-full border px-1.5 py-0.5 text-[7px] font-black uppercase tracking-widest ${
@@ -2290,7 +2291,7 @@ export default function DashboardGuildClient({ guildId, guildName, guildIcon, us
           <section className="rounded-2xl border border-white/10 bg-white/5 p-6">
             <div className="mb-4 flex flex-wrap items-center gap-2">
               <h2 className="flex items-center gap-2 font-bold text-white">
-                <Icon name={activeFeature.icon} size={20} className={activeFeature.colorClass ?? 'text-neon-blue'} /> {t[activeFeature.labelKey]}
+                <Icon name={activeFeature.icon} size={20} className={`${activeFeature.colorClass ?? 'text-neon-blue'} ${activeFeature.iconClass ?? ''}`.trim()} /> {t[activeFeature.labelKey]}
               </h2>
               <QuickHelp
                 title={SECTION_HELP[activeFeature.slug]?.title ?? t[activeFeature.labelKey]}
@@ -2315,7 +2316,7 @@ export default function DashboardGuildClient({ guildId, guildName, guildIcon, us
                   activeFeatureEnabled ? 'text-emerald-400' : 'text-white/30'
                 }`}
               >
-                <Icon name={activeFeature.icon} size={20} className={activeFeature.colorClass} />
+                <Icon name={activeFeature.icon} size={20} className={`${activeFeature.colorClass} ${activeFeature.iconClass ?? ''}`.trim()} />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-bold text-white">{t[activeFeature.labelKey]}</p>

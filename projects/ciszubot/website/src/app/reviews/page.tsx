@@ -6,7 +6,7 @@ import Script from 'next/script';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import { useClientI18n } from '@/hooks/useClientI18n';
 import AuthWarningModal from '@/components/shared/AuthWarningModal';
-import { DebugTag, useDebugMode } from '@ciszu/ui';
+import { DebugTag, Icon, useDebugMode } from '@ciszu/ui';
 import { useAppStore } from '@/store';
 import { supabase } from '@/config/supabase';
 import {
@@ -55,14 +55,15 @@ const TRUSTPILOT_BUSINESS_UNIT = '6a7be8beb27b048803166c8f';
 const TRUSTPILOT_TOKEN = '62a9715c-b305-4cb7-a9cf-629a5cc67f63';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const PLATFORMS: { label: string; href: string; accent: string; accentLight: string }[] = [
+const PLATFORMS: { label: string; icon: string; href: string; accent: string; accentLight: string }[] = [
   {
     label: 'Google Reviews',
+    icon: 'google',
     href: `https://www.google.com/search?q=${encodeURIComponent(`${SITE.entity} Ciszuko Antony reseñas`)}`,
     accent: '#4285f4',
     accentLight: '#0d5ad9',
   },
-  { label: 'Discord', href: DISCORD_INVITE, accent: '#5865f2', accentLight: '#1121d5' },
+  { label: 'Discord', icon: 'discord', href: DISCORD_INVITE, accent: '#5865f2', accentLight: '#1121d5' },
 ];
 
 interface ReviewRow {
@@ -1105,12 +1106,13 @@ export default function ReviewsPage() {
                 href={platform.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rounded-2xl border-2 bg-black px-6 py-3 font-header text-sm font-black uppercase tracking-widest transition-transform hover:scale-105"
+                className="inline-flex items-center gap-2 rounded-2xl border-2 bg-black px-6 py-3 font-header text-sm font-black uppercase tracking-widest transition-transform hover:scale-105"
                 style={{
                   borderColor: `${isLight ? platform.accentLight : platform.accent}55`,
                   color: isLight ? platform.accentLight : platform.accent,
                 }}
               >
+                <Icon name={platform.icon} style="brand" size={18} aria-hidden="true" />
                 {platform.label}
               </a>
             ))}

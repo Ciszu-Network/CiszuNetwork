@@ -58,7 +58,7 @@ export function DualLoginCard({ discordUsername }: { discordUsername: string | n
         </span>
       ) : (
         <Link
-          href="/login"
+          href="/login?next=/dashboard"
           className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1 text-amber-400 transition hover:bg-amber-400/20"
         >
           {dict.dashboardPage.dualDiscordOnly} — {dict.dashboardPage.dualConnect}

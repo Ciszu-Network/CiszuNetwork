@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Icon, SmartImage, ScrollNavButton, CiszugamensLogo } from '@ciszu/ui';
-import { Shield, Scale, FileText } from 'lucide-react';
+import { Shield, Scale, ScrollText, Gavel, Award, LockKeyhole, FileCheck2 } from 'lucide-react';
 import { useAppStore } from '@/store';
 import { updatePreferences } from '@/lib/preferences';
 import {
@@ -174,7 +174,7 @@ export default function Footer({ commandCount = 0 }: FooterProps) {
         { href: '/about', label: dict.nav.about, icon: 'info' },
         { href: '/team', label: dict.nav.team, icon: 'people' },
         { href: '/help', label: dict.nav.help, icon: 'help' },
-        { href: '/faq', label: dict.nav.faq, icon: 'comment' },
+        { href: '/faq', label: dict.nav.faq, icon: 'circle-question' },
         { href: '/contact', label: dict.nav.contact, icon: 'mail' },
         { href: '/donate', label: dict.nav.donate, icon: 'heart' },
       ],
@@ -195,14 +195,14 @@ export default function Footer({ commandCount = 0 }: FooterProps) {
     },
   ];
 
-  const LEGAL: { href: string; label: string; Ico: typeof FileText }[] = [
-    { href: '/terms', label: dict.footer.terms, Ico: FileText },
-    { href: '/privacy', label: dict.footer.privacy, Ico: Shield },
-    { href: '/policy', label: dict.nav.policy, Ico: FileText },
-    { href: '/guidelines', label: dict.nav.guidelines, Ico: FileText },
-    { href: '/rules', label: dict.nav.rules, Ico: Shield },
+  const LEGAL: { href: string; label: string; Ico: React.ComponentType<{ className?: string }> }[] = [
+    { href: '/terms', label: dict.footer.terms, Ico: ScrollText },
+    { href: '/privacy', label: dict.footer.privacy, Ico: LockKeyhole },
+    { href: '/policy', label: dict.nav.policy, Ico: FileCheck2 },
+    { href: '/guidelines', label: dict.nav.guidelines, Ico: Award },
+    { href: '/rules', label: dict.nav.rules, Ico: Gavel },
     { href: '/license', label: dict.nav.license, Ico: Scale },
-    { href: '/credits', label: dict.nav.credits, Ico: FileText },
+    { href: '/credits', label: dict.nav.credits, Ico: Shield },
   ];
 
   const BOT_LISTS = [

@@ -59,7 +59,7 @@ export default function SettingsPage() {
               Inicia con tu CISZU ID para gestionarla; con ambas sesiones tendrás control total.
             </p>
             <Link
-              href="/login"
+              href="/login?next=%2Fsettings"
               className="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-neon-blue via-[#6600ff] to-neon-pink px-5 py-2.5 font-header text-xs font-black uppercase tracking-widest text-white"
             >
               {t.loginCta}

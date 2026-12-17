@@ -20,6 +20,7 @@ import {
   RecoveryOneUseNotice,
   TwoFactorGate,
   RememberSessionCheckbox,
+  Icon,
 } from '@ciszu/ui';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import {
@@ -126,6 +127,16 @@ export default function LoginPage() {
   const v3ExecutorRef = useRef<(() => Promise<string | null>) | null>(null);
   // Sesión a medio autenticar: la contraseña ya es válida pero falta la clave 2FA.
   const [twoFactor, setTwoFactor] = useState<{ token: string; email: string; mode?: 'password' | 'oauth' } | null>(null);
+  // Destino interno tras completar el login (p. ej. /login?next=/settings).
+  const [nextPath, setNextPath] = useState('/dashboard');
+  useEffect(() => {
+    try {
+      const raw = new URLSearchParams(window.location.search).get('next') || '';
+      if (raw.startsWith('/') && !raw.startsWith('//')) setNextPath(raw);
+    } catch {
+      // sin URL
+    }
+  }, []);
   useEffect(() => {
     try {
       if (twoFactor) {
@@ -338,7 +349,7 @@ export default function LoginPage() {
       const data = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
       if (!res.ok || data.success !== true) throw new Error(data.error || 'No pudimos recuperar la cuenta.');
       setRecovery(null);
-      router.replace('/dashboard');
+      router.replace(nextPath);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No pudimos recuperar la cuenta.');
       setRecovery(null);
@@ -417,7 +428,7 @@ export default function LoginPage() {
                     setTwoFactor(null);
                     return;
                   }
-                } try { window.localStorage.removeItem('ciszu-auth-pending'); } catch {} router.replace('/dashboard'); }}
+                } try { window.localStorage.removeItem('ciszu-auth-pending'); } catch {} router.replace(nextPath); }}
               onCancel={() => {
                 try { window.localStorage.removeItem('ciszu-auth-pending'); } catch {}
                 setTwoFactor(null);
@@ -497,6 +508,15 @@ export default function LoginPage() {
                 >
                   {dict.dashboardPage.openDashboard}
                 </Link>
+                {!discordConnected && (
+                  <a
+                    href="/api/auth/discord"
+                    className="flex items-center justify-center gap-2 rounded-xl bg-[#5865F2] px-5 py-3 font-header text-xs font-black uppercase tracking-widest text-white transition hover:bg-[#4752c4] active:scale-95"
+                  >
+                    <Icon name="discord" size={15} className="[&>g]:fill-current" />
+                    Conectar Discord OAuth
+                  </a>
+                )}
                 <button
                   type="button"
                   onClick={() => void supabase.auth.signOut()}

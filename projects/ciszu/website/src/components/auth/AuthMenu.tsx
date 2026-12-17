@@ -51,6 +51,16 @@ const SettingsIcon = () => (
   </svg>
 );
 
+const PaletteIcon = () => (
+  <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" />
+    <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />
+    <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />
+    <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" />
+    <path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-.9-.5-1.3-.3-.3-.5-.8-.5-1.2 0-1.1.9-2 2-2h2.4A4.1 4.1 0 0 0 22 11.4C22 6.2 17.5 2 12 2z" />
+  </svg>
+);
+
 /**
  * AuthMenu — Botón AUTH del navbar + dropdown de sesión e invitado.
  * Controlado por el Navbar (open/onClose): cuando se abre search o la
@@ -173,6 +183,14 @@ export default function AuthMenu({ open, onToggle, onClose, lang, dict }: { open
                 <Button
                   variant="outline"
                   size="sm"
+                  onPress={() => { setPrefsOpen(true); onClose(); }}
+                  className="w-full flex items-center justify-center gap-2"
+                >
+                  <PaletteIcon /> {t.prefs.title}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
                   onPress={handleLogout}
                   isDisabled={loggingOut}
                   className="w-full flex items-center justify-center gap-2 bg-red-500/10 border-red-500/30 text-red-400 hover:bg-red-500/20"
@@ -182,35 +200,33 @@ export default function AuthMenu({ open, onToggle, onClose, lang, dict }: { open
                 </Button>
               </div>
             ) : (
-              <div className="pt-1 pb-1 border-b border-white/10 grid grid-cols-2 gap-1.5">
-                <Link
-                  href="/login"
-                  onClick={() => onClose()}
-                  className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-brand-light/10 border border-brand-light/30 text-brand-light text-xs font-bold hover:bg-brand-light hover:text-black transition-all cursor-pointer active:scale-95"
+              <div className="pt-1 pb-1 border-b border-white/10 space-y-1.5">
+                <div className="grid grid-cols-2 gap-1.5">
+                  <Link
+                    href="/login"
+                    onClick={() => onClose()}
+                    className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-brand-light/10 border border-brand-light/30 text-brand-light text-xs font-bold hover:bg-brand-light hover:text-black transition-all cursor-pointer active:scale-95"
+                  >
+                    <LoginIcon /> {t.auth.login}
+                  </Link>
+                  <Link
+                    href="/register"
+                    onClick={() => onClose()}
+                    className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-xs font-bold hover:border-brand-accent/50 hover:text-brand-accent transition-all cursor-pointer active:scale-95"
+                  >
+                    <RegisterIcon /> {t.auth.register}
+                  </Link>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onPress={() => { setPrefsOpen(true); onClose(); }}
+                  className="w-full flex items-center justify-center gap-2"
                 >
-                  <LoginIcon /> {t.auth.login}
-                </Link>
-                <Link
-                  href="/register"
-                  onClick={() => onClose()}
-                  className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-xs font-bold hover:border-brand-accent/50 hover:text-brand-accent transition-all cursor-pointer active:scale-95"
-                >
-                  <RegisterIcon /> {t.auth.register}
-                </Link>
+                  <PaletteIcon /> {t.prefs.title}
+                </Button>
               </div>
             )}
-
-            {/* Botón de preferencias locales -> abre el modal centrado */}
-            <div className="pt-1">
-              <Button
-                variant="outline"
-                size="sm"
-                onPress={() => { setPrefsOpen(true); }}
-                className="w-full flex items-center justify-center gap-2"
-              >
-                <SettingsIcon /> {t.prefs.title}
-              </Button>
-            </div>
           </div>
         </div>
       )}

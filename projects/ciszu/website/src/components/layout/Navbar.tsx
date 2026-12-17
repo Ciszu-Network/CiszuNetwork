@@ -47,6 +47,7 @@ import {
   Scale,
   Lock,
   ScrollText,
+  Award,
 } from 'lucide-react';
 
 const IcoDiscord = () => (
@@ -146,17 +147,17 @@ const NAV_ITEMS: NavEntry[] = [
     keywords: ['about', 'team', 'faq', 'documentation', 'help', 'contact', 'support', 'info', 'about us', 'forum', 'donate', 'policies', 'policy', 'credits', 'guidelines', 'rules', 'license', 'legal'],
     links: [
       { name: 'Information', href: '/information', icon: <Info className="w-4 h-4" /> },
-      { name: 'About', href: '/about', icon: <Info className="w-4 h-4" /> },
+      { name: 'About', href: '/about', icon: <Building className="w-4 h-4" /> },
       { name: 'Team', href: '/team', icon: <Users className="w-4 h-4" /> },
       { name: 'Forum', href: '/forum', icon: <MessageSquare className="w-4 h-4" /> },
       { name: 'Donate', href: '/donate', icon: <Heart className="w-4 h-4" /> },
       { name: 'FAQ', href: '/faq', icon: <HelpCircle className="w-4 h-4" /> },
       { name: 'Documentation', href: '/documentation', icon: <FileText className="w-4 h-4" /> },
-      { name: 'Help', href: '/help', icon: <HelpCircle className="w-4 h-4" /> },
+      { name: 'Help', href: '/help', icon: <GraduationCap className="w-4 h-4" /> },
       { name: 'Contact', href: '/contact', icon: <Mail className="w-4 h-4" /> },
       { name: 'Support', href: '/support', icon: <LifeBuoy className="w-4 h-4" /> },
       // Legal: páginas propias indexadas también en el menú lateral y la búsqueda.
-      { name: 'Credits', href: '/credits', icon: <FileText className="w-4 h-4" /> },
+      { name: 'Credits', href: '/credits', icon: <Award className="w-4 h-4" /> },
       { name: 'Guidelines', href: '/guidelines', icon: <ScrollText className="w-4 h-4" /> },
       { name: 'Rules', href: '/rules', icon: <Shield className="w-4 h-4" /> },
       { name: 'License', href: '/license', icon: <Scale className="w-4 h-4" /> },
@@ -185,11 +186,11 @@ const NAV_HIDE_CLS: string[] = [
 // Massive page catalog for the global search (references the same routes as the nav).
 const ALL_PAGES: { name: string; href: string; icon: React.ReactNode; keywords: string[] }[] = [
   { name: 'Home', href: '/', icon: <Home className="w-4 h-4" />, keywords: ['inicio', 'home', 'index', 'main'] },
-  { name: 'About', href: '/about', icon: <Info className="w-4 h-4" />, keywords: ['about', 'sobre', 'nosotros', 'informacion'] },
+  { name: 'About', href: '/about', icon: <Building className="w-4 h-4" />, keywords: ['about', 'sobre', 'nosotros', 'informacion'] },
   { name: 'Team', href: '/team', icon: <Users className="w-4 h-4" />, keywords: ['equipo', 'team', 'staff', 'miembros'] },
   { name: 'FAQ', href: '/faq', icon: <HelpCircle className="w-4 h-4" />, keywords: ['faq', 'preguntas', 'frecuentes', 'dudas'] },
   { name: 'Documentation', href: '/documentation', icon: <FileText className="w-4 h-4" />, keywords: ['documentacion', 'docs', 'guia', 'desarrollo'] },
-  { name: 'Help', href: '/help', icon: <HelpCircle className="w-4 h-4" />, keywords: ['ayuda', 'help', 'centro', 'guias', 'tutorial'] },
+  { name: 'Help', href: '/help', icon: <GraduationCap className="w-4 h-4" />, keywords: ['ayuda', 'help', 'centro', 'guias', 'tutorial'] },
   { name: 'Contact', href: '/contact', icon: <Mail className="w-4 h-4" />, keywords: ['contacto', 'contact', 'mensaje', 'email'] },
   { name: 'Support', href: '/support', icon: <LifeBuoy className="w-4 h-4" />, keywords: ['soporte', 'ayuda', 'support', 'asistencia'] },
   { name: 'Changelog', href: '/changelog', icon: <History className="w-4 h-4" />, keywords: ['cambios', 'updates', 'actualizaciones', 'historial', 'news'] },
@@ -213,15 +214,8 @@ const ALL_PAGES: { name: string; href: string; icon: React.ReactNode; keywords: 
   { name: 'MuzicMania', href: '/projects/muzicmania', icon: <Music className="w-4 h-4" />, keywords: ['muzicmania', 'musica', 'juego', 'ritmo'] },
   { name: 'Ciszu Network', href: '/projects/ciszunetwork', icon: <Building className="w-4 h-4" />, keywords: ['ciszu', 'network', 'compañia', 'marca'] },
   { name: 'Ciszuko Antony', href: '/projects/ciszukoantony', icon: <User className="w-4 h-4" />, keywords: ['ciszuko', 'antony', 'youtuber', 'streamer'] },
-  { name: 'About', href: '/about', icon: <Info className="w-4 h-4" />, keywords: ['about', 'sobre', 'nosotros', 'informacion'] },
-  { name: 'Team', href: '/team', icon: <Users className="w-4 h-4" />, keywords: ['equipo', 'team', 'staff', 'miembros'] },
-  { name: 'FAQ', href: '/faq', icon: <HelpCircle className="w-4 h-4" />, keywords: ['faq', 'preguntas', 'frecuentes', 'dudas'] },
-  { name: 'Documentation', href: '/documentation', icon: <FileText className="w-4 h-4" />, keywords: ['documentacion', 'docs', 'guia', 'desarrollo'] },
-  { name: 'Help', href: '/help', icon: <HelpCircle className="w-4 h-4" />, keywords: ['ayuda', 'help', 'centro', 'guias', 'tutorial'] },
-  { name: 'Contact', href: '/contact', icon: <Mail className="w-4 h-4" />, keywords: ['contacto', 'contact', 'mensaje', 'email'] },
-  { name: 'Support', href: '/support', icon: <LifeBuoy className="w-4 h-4" />, keywords: ['soporte', 'ayuda', 'support', 'asistencia'] },
   // Legal (páginas propias indexadas en la búsqueda global).
-  { name: 'Credits', href: '/credits', icon: <FileText className="w-4 h-4" />, keywords: ['creditos', 'credits', 'atribuciones', 'tecnologias', 'autores'] },
+  { name: 'Credits', href: '/credits', icon: <Award className="w-4 h-4" />, keywords: ['creditos', 'credits', 'atribuciones', 'tecnologias', 'autores'] },
   { name: 'Guidelines', href: '/guidelines', icon: <ScrollText className="w-4 h-4" />, keywords: ['lineamientos', 'guidelines', 'estandares', 'identidad', 'normas', 'uso'] },
   { name: 'Rules', href: '/rules', icon: <Shield className="w-4 h-4" />, keywords: ['reglas', 'rules', 'conducta', 'convivencia', 'uso aceptable'] },
   { name: 'License', href: '/license', icon: <Scale className="w-4 h-4" />, keywords: ['licencia', 'license', 'mit', 'copyright', 'propiedad intelectual'] },

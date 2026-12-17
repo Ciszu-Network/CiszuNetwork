@@ -1252,7 +1252,9 @@ const STAFF_ROLE_SET = new Set([
 ]);
 
 export function authStaffStatus(site: string) {
-  void site;
+  // Los roles viven en `public.user_roles.website`; la web principal usa
+  // `ciszunetwork` aunque su ticket/política se llame `ciszu`.
+  const website = site === 'ciszu' ? 'ciszunetwork' : site;
   return async function GET(request: Request): Promise<Response> {
     const user = await authenticateBearer(request);
     if (!user) return json({ success: false, error: 'No autorizado.' }, 401);
@@ -1260,7 +1262,7 @@ export function authStaffStatus(site: string) {
       const base = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
       const key = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
       const res = await fetch(
-        `${base}/rest/v1/user_roles?select=role&user_id=eq.${encodeURIComponent(user.userId)}`,
+        `${base}/rest/v1/user_roles?select=role&user_id=eq.${encodeURIComponent(user.userId)}&website=eq.${encodeURIComponent(website)}`,
         {
           headers: {
             apikey: key,

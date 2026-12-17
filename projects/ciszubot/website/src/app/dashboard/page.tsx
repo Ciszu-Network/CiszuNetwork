@@ -11,6 +11,7 @@ import PageAmbience from '@/components/layout/PageAmbience';
 import PageReveal from '@/components/layout/PageReveal';
 import { INFO_THEME as THEME } from '@/components/layout/pageTheme';
 import { DualLoginCard } from '@/components/dashboard/DualLoginCard';
+import AccountPresenceBadge from '@/components/dashboard/AccountPresenceBadge';
 import InviteLink from '@/components/dashboard/InviteLink';
 import ServersGrid from '@/components/dashboard/ServersGrid';
 import RefreshServersButton from '@/components/dashboard/RefreshServersButton';
@@ -51,7 +52,7 @@ export default async function DashboardPage() {
 
   const userId = await getSessionUserId();
   if (!userId) {
-    redirect('/?auth=login');
+    redirect('/?auth=login&next=/dashboard');
   }
 
   const discordUsers = ciszubotSchema.discordUsers;
@@ -109,11 +110,18 @@ export default async function DashboardPage() {
         <PageReveal>
           {/* Cabecera de cuenta: estado de sesión + datos del usuario */}
           <div className={`flex flex-wrap items-center gap-5 rounded-3xl border p-6 ${THEME.border} ${THEME.card}`}>
-            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full border-2 border-[#5865F2]">
-              <img
-                src={me?.avatarUrl ?? `https://cdn.discordapp.com/embed/avatars/${Number(userId) % 5}.png`}
-                alt=""
-                className="h-full w-full object-cover"
+            <div className="relative shrink-0">
+              <div className="h-16 w-16 overflow-hidden rounded-full border-2 border-[#5865F2]">
+                <img
+                  src={me?.avatarUrl ?? `https://cdn.discordapp.com/embed/avatars/${Number(userId) % 5}.png`}
+                  alt=""
+                  className="h-full w-full object-cover"
+                />
+              </div>
+              <AccountPresenceBadge
+                fallbackUserId={userId}
+                size={18}
+                className="pointer-events-none absolute -bottom-0.5 -right-0.5 z-10"
               />
             </div>
             <div className="min-w-0 flex-1">

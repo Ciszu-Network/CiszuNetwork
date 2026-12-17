@@ -7,6 +7,7 @@ import { Icon, LANGUAGE_OPTIONS, Modal, useToast } from '@ciszu/ui';
 import { useClientI18n } from '@/hooks/useClientI18n';
 import { usePageTitle } from '@/lib/usePageTitle';
 import InviteLink from '@/components/dashboard/InviteLink';
+import AccountPresenceBadge from '@/components/dashboard/AccountPresenceBadge';
 import { INVITE_URL } from '@/lib/i18n';
 import { updatePreferences, loadPreferences, savePreferences, syncPreferencesToProfile } from '@/lib/preferences';
 import { GuildPicker, NiceSelect, MultiSelect } from '@/components/dashboard/fields';
@@ -492,13 +493,22 @@ export default function BotPreferencesPage() {
           </h2>
         </div>
         <div className="flex flex-wrap items-center gap-4 rounded-xl border border-white/10 bg-black/20 px-4 py-4">
-          {me?.avatar ? (
-            <img src={me.avatar} alt="" width={44} height={44} className="h-11 w-11 rounded-full border border-white/15" />
-          ) : (
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-neon-blue to-neon-purple text-sm font-black text-white">
-              {(me?.name ?? 'C').charAt(0).toUpperCase()}
-            </span>
-          )}
+          <span className="relative block shrink-0">
+            {me?.avatar ? (
+              <img src={me.avatar} alt="" width={44} height={44} className="h-11 w-11 rounded-full border border-white/15" />
+            ) : (
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-neon-blue to-neon-purple text-sm font-black text-white">
+                {(me?.name ?? 'C').charAt(0).toUpperCase()}
+              </span>
+            )}
+            {me?.id && (
+              <AccountPresenceBadge
+                fallbackUserId={me.id}
+                size={14}
+                className="pointer-events-none absolute -bottom-0.5 -right-0.5 z-10"
+              />
+            )}
+          </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-bold text-white">
               {me?.name ?? t.accountTitle}

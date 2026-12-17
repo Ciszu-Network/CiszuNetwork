@@ -49,37 +49,39 @@ async function searchUsers(query: string): Promise<SearchUserItem[]> {
 // "Information" (un único punto de entrada) para no duplicar enlaces en el
 // header ni desbordar el ancho disponible a zoom 100%.
 // Navegación primaria del header: producto + secciones vivas del sitio.
-// Stats, leaderboard, changelog, reviews, downloads y feedback NO van dentro
-// del desplegable "Information": ese queda para lo institucional (about, team,
-// help, faq, contacto, soporte, documentación y legal).
+// Estadísticas vive dentro de "Information" para aligerar el header; el resto
+// del desplegable queda para lo institucional (about, team, help, faq,
+// contacto, soporte, documentación y legal).
 const NAV_PAGES: { href: string; key: keyof Dict['nav']; icon: string }[] = [
   { href: '/', key: 'home', icon: 'home' },
   { href: '/commands', key: 'commands', icon: 'gamepad' },
   { href: '/explore', key: 'explore', icon: 'globe' },
-  { href: '/stats', key: 'stats', icon: 'chart-bar' },
   { href: '/changelog', key: 'changelog', icon: 'history' },
   { href: '/reviews', key: 'reviews', icon: 'star' },
   { href: '/downloads', key: 'downloads', icon: 'download' },
   { href: '/feedback', key: 'feedback', icon: 'message' },
 ];
 
+// Cada enlace de Information usa un icono descriptivo y distinto entre sí
+// (sin info/info, help/help, file-text/file-text, lock/lock).
 const INFO_PAGES: { href: string; key: keyof Dict['nav']; icon: string }[] = [
   { href: '/information', key: 'information', icon: 'info' },
+  { href: '/stats', key: 'stats', icon: 'chart-bar' },
   { href: '/donate', key: 'donate', icon: 'heart' },
   { href: '/documentation', key: 'documentation', icon: 'file-text' },
   { href: '/help', key: 'help', icon: 'help' },
-  { href: '/faq', key: 'faq', icon: 'help' },
+  { href: '/faq', key: 'faq', icon: 'circle-question' },
   { href: '/support', key: 'support', icon: 'life-ring' },
   { href: '/contact', key: 'contact', icon: 'mail' },
-  { href: '/about', key: 'about', icon: 'info' },
+  { href: '/about', key: 'about', icon: 'flag' },
   { href: '/team', key: 'team', icon: 'users' },
-  { href: '/credits', key: 'credits', icon: 'file-text' },
+  { href: '/credits', key: 'credits', icon: 'medal' },
   { href: '/guidelines', key: 'guidelines', icon: 'policies' },
   { href: '/rules', key: 'rules', icon: 'shield' },
   { href: '/license', key: 'license', icon: 'certificates' },
   { href: '/policy', key: 'policy', icon: 'lock' },
-  { href: '/privacy', key: 'privacidad', icon: 'lock' },
-  { href: '/terms', key: 'terminos', icon: 'external' },
+  { href: '/privacy', key: 'privacidad', icon: 'eye-off' },
+  { href: '/terms', key: 'terminos', icon: 'terms' },
 ];
 
 
@@ -95,8 +97,6 @@ const NAV_HIDE_CLS: string[] = [
   'hidden min-[1060px]:flex',
   'hidden min-[1160px]:flex',
   'hidden min-[1260px]:flex',
-  'hidden min-[1360px]:flex',
-  'hidden min-[1440px]:flex',
 ];
 
 const searchCategoryOf = (href: string): string => {
@@ -112,28 +112,28 @@ const SEARCH_PAGES: { href: string; labelKey: string; icon: string; keywords: st
   { href: '/stats', labelKey: 'stats', icon: 'chart-bar', keywords: ['estadisticas', 'stats', 'uptime', 'online', 'status'] },
   { href: '/changelog', labelKey: 'changelog', icon: 'history', keywords: ['cambios', 'updates', 'actualizaciones', 'historial'] },
   { href: '/reviews', labelKey: 'reviews', icon: 'star', keywords: ['reseñas', 'reviews', 'opiniones', 'feedback'] },
-  { href: '/forum', labelKey: 'forum', icon: 'message', keywords: ['foro', 'forum', 'comunidad', 'community'] },
+  { href: '/forum', labelKey: 'forum', icon: 'comment', keywords: ['foro', 'forum', 'comunidad', 'community'] },
   { href: '/support', labelKey: 'support', icon: 'life-ring', keywords: ['soporte', 'support', 'ayuda', 'help'] },
   { href: '/contact', labelKey: 'contact', icon: 'mail', keywords: ['contacto', 'contact', 'email', 'mensaje'] },
   { href: '/downloads', labelKey: 'downloads', icon: 'download', keywords: ['descargas', 'downloads', 'app', 'exe'] },
   { href: '/feedback', labelKey: 'feedback', icon: 'message', keywords: ['feedback', 'reporte', 'report', 'problema'] },
   { href: '/donate', labelKey: 'donate', icon: 'heart', keywords: ['donar', 'donate', 'apoyo', 'support'] },
   { href: '/information', labelKey: 'information', icon: 'info', keywords: ['informacion', 'information', 'acerca', 'about'] },
-  { href: '/documentation', labelKey: 'documentation', icon: 'file', keywords: ['documentacion', 'docs', 'documentation'] },
-  { href: '/about', labelKey: 'about', icon: 'info', keywords: ['about', 'sobre', 'nosotros'] },
+  { href: '/documentation', labelKey: 'documentation', icon: 'file-text', keywords: ['documentacion', 'docs', 'documentation'] },
+  { href: '/about', labelKey: 'about', icon: 'flag', keywords: ['about', 'sobre', 'nosotros'] },
   { href: '/team', labelKey: 'team', icon: 'users', keywords: ['equipo', 'team', 'staff'] },
   { href: '/help', labelKey: 'help', icon: 'help', keywords: ['ayuda', 'help', 'faq', 'preguntas'] },
-  { href: '/faq', labelKey: 'faq', icon: 'help', keywords: ['faq', 'preguntas', 'frecuentes'] },
+  { href: '/faq', labelKey: 'faq', icon: 'circle-question', keywords: ['faq', 'preguntas', 'frecuentes'] },
   { href: '/dashboard', labelKey: 'dashboard', icon: 'server', keywords: ['panel', 'dashboard', 'config', 'admin'] },
   { href: '/invite', labelKey: 'invite', icon: 'discord', keywords: ['invitar', 'invite', 'añadir', 'add', 'discord', 'bot'] },
   { href: '/explore', labelKey: 'explore', icon: 'globe', keywords: ['explorar', 'explore', 'top.gg', 'topgg', 'disboard', 'listas', 'directorios'] },
-  { href: '/credits', labelKey: 'credits', icon: 'file-text', keywords: ['creditos', 'credits', 'autores', 'tecnologias', 'proyectos'] },
+  { href: '/credits', labelKey: 'credits', icon: 'medal', keywords: ['creditos', 'credits', 'autores', 'tecnologias', 'proyectos'] },
   { href: '/guidelines', labelKey: 'guidelines', icon: 'policies', keywords: ['lineamientos', 'guidelines', 'estandares', 'integracion'] },
   { href: '/rules', labelKey: 'rules', icon: 'shield', keywords: ['reglas', 'rules', 'convivencia', 'normas'] },
   { href: '/license', labelKey: 'license', icon: 'certificates', keywords: ['licencia', 'license', 'mit', 'propiedad'] },
   { href: '/policy', labelKey: 'policy', icon: 'lock', keywords: ['politica', 'policy', 'datos', 'cookies', 'anuncios'] },
-  { href: '/privacy', labelKey: 'privacidad', icon: 'lock', keywords: ['privacidad', 'privacy'] },
-  { href: '/terms', labelKey: 'terminos', icon: 'external', keywords: ['terminos', 'terms', 'legal'] },
+  { href: '/privacy', labelKey: 'privacidad', icon: 'eye-off', keywords: ['privacidad', 'privacy'] },
+  { href: '/terms', labelKey: 'terminos', icon: 'terms', keywords: ['terminos', 'terms', 'legal'] },
 ];
 
 // LANGS: lista canónica compartida (@ciszu/ui). Los 4 idiomas de producción
@@ -475,11 +475,12 @@ export default function Navbar({ account }: NavbarProps) {
             {!isPremiumUser && (
               <Link
                 href={user ? '/premium' : '/login?next=/premium'}
-                className="ml-1 flex flex-shrink-0 items-center gap-1.5 rounded-full border border-fuchsia-300/40 bg-gradient-to-r from-amber-300/15 via-fuchsia-400/15 to-purple-500/15 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-fuchsia-100 shadow-[0_0_18px_-6px_rgba(217,70,239,0.7)] transition hover:border-fuchsia-200/70 hover:bg-fuchsia-400/20"
+                aria-label={user ? 'Obtén premium' : 'Accede para premium'}
+                title={user ? 'Obtén premium' : 'Accede para premium'}
+                className="ml-0.5 flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-fuchsia-300/40 bg-gradient-to-r from-amber-300/15 via-fuchsia-400/15 to-purple-500/15 px-2.5 text-[10px] font-black uppercase tracking-wider text-fuchsia-100 shadow-[0_0_18px_-6px_rgba(217,70,239,0.7)] transition hover:border-fuchsia-200/70 hover:bg-fuchsia-400/20"
               >
-                <span className="flex h-3.5 w-3.5 items-center justify-center">{renderIcon('star', 14)}</span>
-                <span className="hidden xl:inline">{user ? 'Obtén premium' : 'Accede para premium'}</span>
-                <span className="xl:hidden">{user ? 'Premium' : 'Accede'}</span>
+                <span className="flex h-3 w-3 shrink-0 items-center justify-center">{renderIcon('star', 12)}</span>
+                <span>Premium</span>
               </Link>
             )}
             <div
@@ -528,16 +529,16 @@ export default function Navbar({ account }: NavbarProps) {
           </div>
 
           <div className="flex items-center gap-2 ml-auto shrink-0">
-            {/* Invitar — botón con texto: navega a la página /invite (flujo exclusivo) */}
+            {/* Invitar — botón compacto: navega a la página /discord (flujo exclusivo) */}
             <Link
               href="/discord"
               onClick={() => { setAuthOpen(false); setSearchOpen(false); setIsMenuOpen(false); setInviteOpen(false); }}
-              className="hidden lg:flex items-center gap-2 rounded-xl px-3 py-2 transition-all duration-300 cursor-pointer shadow-md border group font-header font-bold text-sm bg-gradient-to-r from-[#5865F2] via-[#5865F2] to-[#4752c4] text-white hover:scale-105 hover:shadow-[0_10px_28px_-8px_rgba(88,101,242,0.8)] active:scale-95"
+              className="hidden lg:flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 font-header text-[11px] font-bold text-white shadow-md transition-all duration-300 cursor-pointer group bg-gradient-to-r from-[#5865F2] via-[#5865F2] to-[#4752c4] hover:scale-105 hover:shadow-[0_10px_28px_-8px_rgba(88,101,242,0.8)] active:scale-95"
               aria-label={dict.nav.invite}
               title={dict.nav.invite}
             >
-              <Icon name="discord" size={16} className="[&>g]:fill-current" />
-              <span>{dict.nav.invite}</span>
+              <Icon name="discord" size={14} className="shrink-0 [&>g]:fill-current" />
+              <span>{lang.startsWith('en') ? 'Invite' : 'Invitar'}</span>
             </Link>
             <Link
               href="/invite/telegram"
@@ -654,13 +655,23 @@ export default function Navbar({ account }: NavbarProps) {
                           <Icon name="server" size={15} /> {dict.nav.dashboardControl}
                         </Link>
                         <Link
-                          href="/settings"
+                          href={activeUser.provider === 'discord' ? '/login?next=%2Fsettings' : '/settings'}
                           prefetch={false}
                           onClick={() => setAuthOpen(false)}
                           className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-ink/85 transition hover:bg-muted/15 hover:text-neon-blue"
                         >
                           <Icon name="settings" size={15} /> {dict.nav.settings}
                         </Link>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPrefsOpen(true);
+                            setAuthOpen(false);
+                          }}
+                          className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-ink/85 transition hover:bg-muted/15 hover:text-neon-blue text-left cursor-pointer"
+                        >
+                          <Icon name="palette" size={15} /> {dict.nav.localPreferences}
+                        </button>
                         <button
                           type="button"
                           onClick={handleSignOut}
@@ -704,18 +715,19 @@ export default function Navbar({ account }: NavbarProps) {
                           <Icon name="discord" size={16} className="[&>g]:fill-current" />
                           {dict.nav.continueDiscord}
                         </a>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPrefsOpen(true);
+                            setAuthOpen(false);
+                          }}
+                          className="mt-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-sm font-bold text-ink/85 border border-border bg-card transition hover:border-neon-blue hover:text-neon-blue cursor-pointer"
+                        >
+                          <Icon name="palette" size={15} /> {dict.nav.localPreferences}
+                        </button>
                       </div>
                     </div>
                   )}
-                  <div className="border-t border-border px-4 py-3">
-                    <button
-                      type="button"
-                      onClick={() => setPrefsOpen(true)}
-                      className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-sm font-bold text-ink/85 border border-border bg-card transition hover:border-neon-blue hover:text-neon-blue cursor-pointer"
-                    >
-                      <Icon name="settings" size={15} /> {dict.nav.localPreferences}
-                    </button>
-                  </div>
                 </div>
               )}
             </div>
