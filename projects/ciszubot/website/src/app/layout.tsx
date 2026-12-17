@@ -11,7 +11,7 @@ import { CookiesBanner } from "@/components/layout/CookiesBanner";
 import { LOGO_ISOTIPO_CIRCLE } from "@/lib/i18n";
 import { COMMANDS } from "@/data/commands";
 import { assetResolver } from "@ciszunetwork/cdn";
-import { PwaRegister, InstallPdwaButton, DebugProvider, CloudflareGuard, AdBlockerGuard, AdStatusNotice, PostHogAnalytics, GoogleAnalytics, GoogleScripts, AdsProvider, AdFloat, AdPill, FabStackProvider, ZoomWarning, DisclaimerProvider, DisclaimerStack, DisclaimerDebug, GlobalDisclaimer, GlobalAdvisor, LocalDevDisclaimer, ToastProvider, RedirectGuard, ActivityGuardProvider, StaffDock, AuthPendingGuard } from "@ciszu/ui";
+import { PwaRegister, InstallPdwaButton, DebugProvider, CloudflareGuard, AdBlockerGuard, AdStatusNotice, PostHogAnalytics, GoogleAnalytics, GoogleScripts, AdsProvider, AdFloat, AdPill, FabStackProvider, ZoomWarning, DisclaimerProvider, DisclaimerStack, DisclaimerDebug, GlobalDisclaimer, GlobalAdvisor, LocalDevDisclaimer, ToastProvider, RedirectGuard, ActivityGuardProvider, StaffDock, AuthPendingGuard, PageFeedback } from "@ciszu/ui";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import QueryProvider from "@/components/layout/QueryProvider";
 import BotOfflineDisclaimer from "@/components/status/BotOfflineDisclaimer";
@@ -128,6 +128,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               <DisclaimerDebug site="ciszubot" />
               <GlobalDisclaimer site="ciszubot" />
               <SiteMain>{children}</SiteMain>
+              <HideOnEdit><PageFeedback website="ciszubot" /></HideOnEdit>
               <HideOnEdit><Footer commandCount={COMMANDS.length} /></HideOnEdit>
               <HideOnEdit><CookiesBanner /></HideOnEdit>
               </DisclaimerProvider>

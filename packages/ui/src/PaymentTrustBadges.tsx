@@ -34,57 +34,43 @@ const PROVIDERS = [
     name: 'Stripe',
     href: 'https://stripe.com/legal',
     color: '#635BFF',
-    mark: <span className="font-header text-[15px] font-black lowercase tracking-[-0.04em]">stripe</span>,
+    mark: <Icon name="stripe" style="brand" size={30} />,
   },
   {
     name: 'PayPal',
     href: 'https://www.paypal.com/legalhub/home',
     color: '#0070E0',
-    mark: (
-      <span className="flex items-center gap-1.5">
-        <Icon name="paypal" style="brand" size={18} />
-        <span className="font-header text-[12px] font-black">PayPal</span>
-      </span>
-    ),
+    mark: <Icon name="paypal" style="brand" size={26} />,
   },
   {
     name: 'Payoneer',
     href: 'https://www.payoneer.com/legal/',
     color: '#FF4800',
-    mark: <span className="font-header text-[13px] font-black tracking-tight">Payoneer</span>,
+    mark: <Icon name="payoneer" style="brand" size={26} />,
   },
   {
     name: 'Mercado Pago',
     href: 'https://www.mercadopago.com/legal',
-    color: '#009EE3',
-    mark: (
-      <span className="font-header text-[12px] font-black tracking-tight">
-        Mercado <span className="text-[#FFE600]">Pago</span>
-      </span>
-    ),
+    color: '#00B1EA',
+    mark: <Icon name="mercadopago" style="brand" size={30} />,
   },
   {
     name: 'NOWPayments',
     href: 'https://nowpayments.io/terms',
     color: '#7C3AED',
-    mark: (
-      <span className="flex items-center gap-1.5">
-        <Icon name="nowpayments" style="brand" size={18} />
-        <span className="font-header text-[11px] font-black">NOWPayments</span>
-      </span>
-    ),
+    mark: <Icon name="nowpayments" style="brand" size={26} />,
   },
   {
     name: 'Visa',
     href: 'https://usa.visa.com/legal.html',
     color: '#1A1F71',
-    mark: <span className="font-header text-[14px] font-black italic tracking-[-0.08em]">VISA</span>,
+    mark: <Icon name="visa" style="brand" size={30} />,
   },
   {
     name: 'Mastercard',
     href: 'https://www.mastercard.com/global/en/legal.html',
     color: '#EB001B',
-    mark: <span className="font-header text-[12px] font-black tracking-tight">Mastercard</span>,
+    mark: <Icon name="mastercard" style="brand" size={28} />,
   },
 ] as const;
 

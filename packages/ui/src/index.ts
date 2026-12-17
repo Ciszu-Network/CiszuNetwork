@@ -105,7 +105,9 @@ export type { ScrollSpyItem } from './ScrollSpy';
 // ScrollNavButton: flechas flotantes ir-arriba/ir-abajo (compartido entre footers)
 export { default as ScrollNavButton } from './ScrollNavButton';
 export type { ScrollNavButtonProps } from './ScrollNavButton';
-export { default as FlagIcon } from './FlagIcon';
+export { default as FlagIcon, CURRENCY_FLAG, currencyFlag } from './FlagIcon';
+export { IconSelect } from './IconSelect';
+export type { IconSelectOption, IconSelectProps } from './IconSelect';
 export { default as SocialIcon, SOCIAL_COLORS, socialInk } from './SocialIcon';
 export type { SocialPlatform } from './SocialIcon';
 export { default as ZoomWarning, useZoomStatus, dismissZoomWarning, isZoomWarningActive } from './ZoomWarning';
@@ -325,6 +327,8 @@ export type { BillingPanelProps } from './BillingPanel';
 
 export { PaymentTrustBadges } from './PaymentTrustBadges';
 export type { PaymentTrustBadgesProps } from './PaymentTrustBadges';
+export { PageFeedback, isPageFeedbackPath, PAGE_FEEDBACK_PREFIXES } from './PageFeedback';
+export type { PageFeedbackProps, PageFeedbackWebsite } from './PageFeedback';
 
 export { PublicProfileView } from './PublicProfileView';
 export type { PublicProfileData, PublicProfileViewProps } from './PublicProfileView';

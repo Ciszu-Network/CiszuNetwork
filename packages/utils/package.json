@@ -40,7 +40,8 @@
     "./auth-tickets": "./src/authTickets.ts",
     "./auth-session": "./src/authSession.ts",
     "./premium-access": "./src/premiumAccess.ts",
-    "./site-status": "./src/siteStatus.ts"
+    "./site-status": "./src/siteStatus.ts",
+    "./page-feedback": "./src/pageFeedback.ts"
   },
   "scripts": {
     "lint": "tsc --noEmit",
