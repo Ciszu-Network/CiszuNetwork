@@ -5,6 +5,12 @@ import { createNowPaymentsProvider } from '@ciszunetwork/payments';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../../auth/2fa/_lib';
 import { adultStatus, readPaymentFlags } from '@/lib/economy/server';
+import { convertFromUsd, currencyRate, formatMoney, normalizeCurrency } from '@ciszunetwork/utils';
+import {
+  consumeDiscountUsage,
+  quoteDiscountTarget,
+  resolveDiscountCandidates,
+} from '@ciszunetwork/utils/discounts-server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,6 +19,7 @@ const schema = z.object({
   package_id: z.string().uuid(),
   idempotency_key: z.string().trim().min(16).max(100),
   creator_code: z.string().trim().max(20).optional(),
+  currency: z.string().trim().max(8).optional(),
 });
 
 function logFailure(stage: string, details: Record<string, string>) {
@@ -89,6 +96,33 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'payments_local_disabled', detail: 'Configura MUZICMANIA_PUBLIC_URL con un túnel público para probar webhooks en local.' }, { status: 503 });
   }
 
+  const discountUser = { userId: user.userId, userRef: user.userId, email: user.email ?? null };
+  const discountTarget = {
+    target_type: 'points_package',
+    target_id: pkg.id,
+    target_slug: pkg.slug,
+    identifiers: [pkg.id, pkg.slug],
+    amount: pkg.price_cents / 100,
+    currency: pkg.currency || 'USD',
+    metadata: {
+      package_id: pkg.id,
+      package_slug: pkg.slug,
+      points_base: pkg.points_base,
+      bonus_points: pkg.bonus_points,
+      website: 'muzicmania',
+    },
+  };
+  const discountCandidates = await resolveDiscountCandidates({ website: 'muzicmania', user: discountUser });
+  const discountQuote = quoteDiscountTarget(discountCandidates, discountTarget);
+  const amountUsdCents = Math.round(discountQuote.final_amount * 100);
+  if (!Number.isFinite(amountUsdCents) || amountUsdCents < 1) {
+    return NextResponse.json({ error: 'invalid_amount', message: 'El importe final del descuento es inválido.' }, { status: 400 });
+  }
+  const chargeCurrency = normalizeCurrency(parsed.data.currency);
+  const chargeRate = currencyRate(chargeCurrency);
+  const localAmount = convertFromUsd(amountUsdCents / 100, chargeCurrency);
+  const amountCents = chargeCurrency === 'USD' ? amountUsdCents : Math.max(1, Math.round(localAmount * 100));
+
   const orderId = randomUUID();
   const { error: insertError } = await admin.schema('pagos').from('orders').insert({
     id: orderId,
@@ -96,13 +130,30 @@ export async function POST(req: NextRequest) {
     provider: 'nowpayments',
     product_type: 'points_package',
     product_id: pkg.id,
-    amount_cents: pkg.price_cents,
-    currency: pkg.currency,
+    amount_cents: amountCents,
+    currency: chargeCurrency,
     points_base: pkg.points_base,
     points_bonus: pkg.bonus_points,
     status: 'pending',
     idempotency_key: idempotencyKey,
     creator_code: creatorCode,
+    metadata: {
+      base_amount_cents: pkg.price_cents,
+      usd_amount_cents: amountUsdCents,
+      base_currency: pkg.currency || 'USD',
+      charge_currency: chargeCurrency,
+      exchange_rate: chargeRate,
+      formatted_usd: formatMoney(amountUsdCents / 100, 'USD'),
+      discount: discountQuote.applied
+        ? {
+            id: discountQuote.applied.id,
+            code: discountQuote.applied.code,
+            percent: discountQuote.applied.percent,
+            state: discountQuote.applied.state,
+            reason: discountQuote.applied.reason,
+          }
+        : null,
+    },
   });
   if (insertError) {
     if (insertError.code === '23505') {
@@ -115,15 +166,30 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'internal_error' }, { status: 500 });
   }
 
+  if (discountQuote.applied) {
+    const consumed = await consumeDiscountUsage({
+      website: 'muzicmania',
+      user: discountUser,
+      target: discountTarget,
+      quote: discountQuote,
+      orderId,
+      metadata: { package_id: pkg.id, package_slug: pkg.slug, creator_code: creatorCode },
+    });
+    if (!consumed.ok) {
+      await admin.schema('pagos').from('orders').update({ status: 'failed', updated_at: new Date().toISOString() }).eq('id', orderId);
+      return NextResponse.json({ error: consumed.error, message: consumed.message }, { status: 409 });
+    }
+  }
+
   const provider = createNowPaymentsProvider();
 
   try {
     const invoice = await provider.createInvoice({
       id: orderId,
       product: `MuzicMania ${pkg.slug} - ${pkg.points_base + pkg.bonus_points} Beatz`,
-      amountUsd: pkg.price_cents / 100,
-      currency: pkg.currency,
-      metadata: { ipnCallbackUrl: `${publicUrl}/api/webhooks/nowpayments` },
+      amountUsd: amountCents / 100,
+      currency: chargeCurrency,
+      metadata: { ipnCallbackUrl: `${publicUrl}/api/webhooks/nowpayments`, discount_code: discountQuote.applied?.code ?? null, display_currency: chargeCurrency },
       successUrl: `${publicUrl}/play?payment=success&order=${orderId}`,
       cancelUrl: `${publicUrl}/play?payment=cancel&order=${orderId}`,
     });

@@ -339,6 +339,8 @@ export { CreatorCodeRequestCard } from './promo/CreatorCodeRequestCard';
 export type { CreatorCodeRequestCardProps } from './promo/CreatorCodeRequestCard';
 export { PromoStaffPanel } from './promo/PromoStaffPanel';
 export type { PromoStaffPanelProps } from './promo/PromoStaffPanel';
+export { DiscountStaffPanel } from './promo/DiscountStaffPanel';
+export type { DiscountStaffPanelProps } from './promo/DiscountStaffPanel';
 
 export { PublicProfileView } from './PublicProfileView';
 export type { PublicProfileData, PublicProfileViewProps } from './PublicProfileView';

@@ -2,23 +2,17 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import {
+  CURRENCIES,
+  formatLocalMoney,
+  formatMoney,
+  getStoredCurrency,
+  normalizeCurrency,
+  setStoredCurrency,
+  type CurrencyCode,
+} from '@ciszunetwork/utils';
 import { Icon } from './Icon';
 import { PaymentTrustBadges } from './PaymentTrustBadges';
-
-const CURRENCIES = [
-  { code: 'USD', label: 'Dólar estadounidense' },
-  { code: 'EUR', label: 'Euro' },
-  { code: 'GBP', label: 'Libra esterlina' },
-  { code: 'VES', label: 'Bolívar venezolano' },
-  { code: 'MXN', label: 'Peso mexicano' },
-  { code: 'COP', label: 'Peso colombiano' },
-  { code: 'ARS', label: 'Peso argentino' },
-  { code: 'BRL', label: 'Real brasileño' },
-] as const;
-type CurrencyCode = (typeof CURRENCIES)[number]['code'];
-
-const formatMoney = (amount: number, currency: CurrencyCode) =>
-  new Intl.NumberFormat('es-ES', { style: 'currency', currency }).format(amount);
 
 export interface BillingPanelProps {
   site: string;
@@ -218,6 +212,47 @@ export function BillingPanel({
   const [orders, setOrders] = useState<OrderShape[]>([]);
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    const applyStored = (code: string) => setCurrency(normalizeCurrency(code));
+    applyStored(getStoredCurrency());
+    const onCurrency = (event: Event) => applyStored(String((event as CustomEvent).detail ?? 'USD'));
+    window.addEventListener('ciszu:currency-changed', onCurrency);
+    return () => window.removeEventListener('ciszu:currency-changed', onCurrency);
+  }, []);
+
+  const changeCurrency = useCallback((next: string) => {
+    const code = normalizeCurrency(next);
+    setCurrency(code);
+    setStoredCurrency(code);
+    let token = bearerToken;
+    if (!token && typeof window !== 'undefined') {
+      for (const storage of [window.localStorage, window.sessionStorage]) {
+        try {
+          for (let index = 0; index < storage.length; index += 1) {
+            const key = storage.key(index) ?? '';
+            if (!key.startsWith('sb-') || !/(^|-)auth-token$/.test(key)) continue;
+            const parsed = JSON.parse(storage.getItem(key) ?? '{}') as {
+              access_token?: string;
+              currentSession?: { access_token?: string };
+            };
+            token = parsed.access_token ?? parsed.currentSession?.access_token ?? null;
+            if (token) break;
+          }
+        } catch {
+          /* almacenamiento no disponible */
+        }
+        if (token) break;
+      }
+    }
+    if (token) {
+      void fetch('/api/auth/account/preferences', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ currency: code }),
+      }).catch(() => undefined);
+    }
+  }, [bearerToken]);
+
   const applyPayload = useCallback((data: unknown) => {
     const payload = data as {
       account?: AccountShape;
@@ -352,7 +387,7 @@ export function BillingPanel({
           <p className="text-[10px] font-black uppercase tracking-widest text-muted">{t.currency}</p>
           <select
             value={currency}
-            onChange={(event) => setCurrency(event.target.value as CurrencyCode)}
+            onChange={(event) => changeCurrency(event.target.value)}
             className="mt-2 w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-ink outline-none"
           >
             {CURRENCIES.map((item) => (
@@ -362,7 +397,12 @@ export function BillingPanel({
             ))}
           </select>
           <p className="mt-3 text-xs text-muted">
-            {formatMoney(0, currency)} · {t.secure}
+            {formatMoney(1, currency)} = $1.00 USD · {t.secure}
+          </p>
+          <p className="mt-1 text-[10px] text-muted">
+            {lang === 'es'
+              ? 'Conversión fija usada en la tienda y el checkout.'
+              : 'Fixed conversion used in the store and checkout.'}
           </p>
         </div>
       </div>
@@ -434,7 +474,7 @@ export function BillingPanel({
                       {planLabel(order.plan_id, lang)} · {order.billing_cycle}
                     </td>
                     <td className="py-3 pr-3 text-ink">
-                      {formatMoney(order.amount_cents / 100, (order.currency as CurrencyCode) || 'USD')}
+                      {formatLocalMoney(order.amount_cents / 100, order.currency || 'USD')}
                     </td>
                     <td className="py-3 uppercase tracking-widest text-muted">{order.status}</td>
                   </tr>

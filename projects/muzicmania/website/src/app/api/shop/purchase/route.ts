@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../../auth/2fa/_lib';
+import {
+  consumeDiscountUsage,
+  quoteDiscountTarget,
+  resolveDiscountCandidates,
+} from '@ciszunetwork/utils/discounts-server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,10 +26,77 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: 'invalid_body', issue: firstZodMessage(parsed.error) }, { status: 400 });
 
   const admin = adminClient() as any;
+  const { data: item, error: itemError } = await admin
+    .schema('muzicmania')
+    .from('shop_items')
+    .select('id,slug,name,category,rarity,price_points')
+    .eq('id', parsed.data.item_id)
+    .eq('enabled', true)
+    .maybeSingle();
+  if (itemError) {
+    logFailure('item lookup failed', { userId: user.userId, message: String(itemError.message ?? '').slice(0, 200) });
+    return NextResponse.json({ error: 'internal_error' }, { status: 500 });
+  }
+  if (!item) return NextResponse.json({ error: 'item_not_found' }, { status: 404 });
+
+  const { data: owned } = await admin
+    .schema('muzicmania')
+    .from('user_inventory')
+    .select('item_id')
+    .eq('user_id', user.userId)
+    .eq('item_id', item.id)
+    .maybeSingle();
+  if (owned) return NextResponse.json({ error: 'already_owned' }, { status: 409 });
+
+  const discountUser = { userId: user.userId, userRef: user.userId, email: user.email ?? null };
+  const discountTarget = {
+    target_type: 'shop_item',
+    target_id: item.id,
+    target_slug: item.slug,
+    identifiers: [item.id, item.slug],
+    amount: Number(item.price_points),
+    currency: 'BEATZ',
+    metadata: {
+      item_id: item.id,
+      item_slug: item.slug,
+      category: item.category,
+      rarity: item.rarity,
+      website: 'muzicmania',
+    },
+  };
+  const candidates = await resolveDiscountCandidates({ website: 'muzicmania', user: discountUser });
+  const quote = quoteDiscountTarget(candidates, discountTarget);
+  const finalPoints = Math.max(0, Math.round(quote.final_amount));
+
+  const { data: wallet } = await admin
+    .schema('muzicmania')
+    .from('wallets')
+    .select('points')
+    .eq('user_id', user.userId)
+    .maybeSingle();
+  if (Number(wallet?.points ?? 0) < finalPoints) {
+    return NextResponse.json({ error: 'insufficient_points' }, { status: 409 });
+  }
+
+  if (quote.applied) {
+    const consumed = await consumeDiscountUsage({
+      website: 'muzicmania',
+      user: discountUser,
+      target: discountTarget,
+      quote,
+      orderId: null,
+      metadata: { item_id: item.id, item_slug: item.slug, idempotency_key: `shop:${user.userId}:${item.id}` },
+    });
+    if (!consumed.ok) {
+      return NextResponse.json({ error: consumed.error, message: consumed.message }, { status: 409 });
+    }
+  }
+
   const { data, error } = await admin.schema('muzicmania').rpc('purchase_item', {
     p_user_id: user.userId,
-    p_item_id: parsed.data.item_id,
-    p_idempotency_key: `shop:${user.userId}:${parsed.data.item_id}`,
+    p_item_id: item.id,
+    p_idempotency_key: `shop:${user.userId}:${item.id}`,
+    p_price_points: quote.applied ? finalPoints : null,
   });
   if (error) {
     const message = typeof error.message === 'string' ? error.message : '';
@@ -34,5 +106,19 @@ export async function POST(req: NextRequest) {
     logFailure('rpc failed', { userId: user.userId, message: message.slice(0, 200) });
     return NextResponse.json({ error: 'internal_error' }, { status: 500 });
   }
-  return NextResponse.json({ points: Number(data ?? 0) });
+  return NextResponse.json({
+    points: Number(data ?? 0),
+    price_points: finalPoints,
+    base_price_points: Number(item.price_points),
+    discount: quote.applied
+      ? {
+          id: quote.applied.id,
+          code: quote.applied.code,
+          percent: quote.applied.percent,
+          reason: quote.applied.reason,
+          state: quote.applied.state,
+          discount_amount: quote.discount_amount,
+        }
+      : null,
+  });
 }

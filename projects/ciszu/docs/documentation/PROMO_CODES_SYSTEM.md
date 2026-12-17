@@ -64,15 +64,22 @@ Management API; carpeta ignorada por Git).
 
 | Aspecto | PROMO Code | CC Code |
 | --- | --- | --- |
-| Uso por cuenta | **1 canje de por vida**; no se reinicia; reutilizarlo devuelve `already_redeemed` | Canje **diario** (reinicio UTC); superar el límite diario devuelve `daily_cooldown` |
-| Límite por cuenta | Fijado en 1 | Configurable (`per_account_limit >= 1`) |
-| Límite simultáneo | No aplica | Configurable (`max_concurrent_accounts`): cuentas únicas en la ventana diaria |
+| Uso por cuenta | **1 canje de por vida**; no se reinicia; reutilizarlo devuelve `already_redeemed` | **Cooldown rodante de 24 h** desde el último canje de la cuenta; reintentar antes devuelve `daily_cooldown` |
+| Dónde se canjea | Configuración de cuenta, páginas Premium y tienda (según alcance) | **Solo en la tienda de MuzicMania** (`context=store`); en otros flujos responde `cc_store_only` y nunca se acepta como PROMO |
+| Límite por cuenta | Fijado en 1 | 1 canje por ventana de 24 h (cooldown) |
+| Límite simultáneo | No aplica | Configurable (`max_concurrent_accounts`): cuentas únicas en las últimas 24 h |
 | Etiqueta requerida | Opcional (filtros generales) | **Siempre exige `cc`** (se añade automáticamente): la cuenta debe estar validada por soporte |
 | Creación web | Admin/owner desde panel staff | Admin/owner desde panel staff (pregunta CC o PROMO) |
 
 La validación de cuenta CC se hace por staff autorizado desde el panel (pestaña Solicitudes /
 etiquetas) o por devcon (`tag` / `request-review`), añadiendo la etiqueta `cc` en
-`public.account_tags`. Sin esa etiqueta el canje de un CC responde `account_filtered`.
+`public.account_tags`. Sin esa etiqueta el canje de un CC responde `account_filtered`. Las cuentas
+con etiqueta `cc` muestran el tag público **Creator Content (CC)** en los perfiles (API
+`/api/profile/tags` en las 4 webs).
+
+**CC ≠ PROMO**: los CC son códigos de Creator Content; los secretos que otorgan se guardan en
+`promo_user_rewards` con `params.source_kind = 'cc'` (misma tabla que los PROMO, pero con su
+origen distinguido). Un CC sí puede tener recompensas de tipo `secret`.
 
 La etiqueta `cc` de la semilla `CISZUKOANTONY` está aplicada a la cuenta del owner para que la
 semilla sea canjeable desde el primer momento; el resto de cuentas debe ser validada por soporte.
@@ -105,10 +112,10 @@ Tipos de recompensa soportados (`rewards[] = { type, channel, params }`):
 
 | Tipo | `params` relevantes | Entrega |
 | --- | --- | --- |
-| `secret` | `variant`, `channel_name`, `message`, `url` | Fila en `promo_user_rewards` + payload en la respuesta del canje; el cliente dispara `ciszu:promo-secret` y `SecretBounceOverlay` rebota el logo por la página. |
+| `secret` | `variant`, `channel_name`, `message`, `url` | Fila en `promo_user_rewards` (con `source_kind` del código: `promo` o `cc`) + payload en la respuesta del canje; el cliente dispara `ciszu:promo-secret` y `SecretBounceOverlay` rebota el logo oficial por la página (SVG de Ciszu Network para `CISZU2027`; logo circular con bordes del canal de Ciszuko Antony para `CISZUKOANTONY`). |
 | `beatz` | `amount` (entero 1..10M) | RPC `muzicmania.wallet_apply` con idempotencia `promo:<redemption>:<i>`; actualiza cartera y `point_ledger`. |
 | `item` | `item_id` UUID o `item_slug`/`slug`/`item` | Busca en `muzicmania.shop_items`, inserta en `muzicmania.user_inventory` si no lo tiene y guarda recompensa. |
-| `discount` | `percent` 1..100, `applies_to` | Fila activa en `promo_user_rewards` tipo `discount`. |
+| `discount` | `discount_code`/`discount_id` (descuento existente) o `percent` inline + `applies_to` | Crea concesión particular en `discount_grants` (`source='promo_code'`) para el sistema de descuentos (si es inline se crea `DISC-<CODE>-<N>`); también guarda fila en `promo_user_rewards`. Ver `DISCOUNTS_SYSTEM.md`. |
 | `plan` | `plan`/`plan_id`, canal `muzicmania` o `ciszubot` | Upsert en `pagos.premium_staff_controls` con `granted_plan` y `granted_by = promo:<code>` + fila de recompensa. |
 | `creator` | `label` | Fila de recompensa + registro de creador diario (si la categoría es `creator`). |
 | `custom` | parámetros libres | Fila genérica en `promo_user_rewards`. |
@@ -130,9 +137,11 @@ Reglas de entrega y duplicados:
 - **Vigencia**: `starts_at`, `expires_at` y `validity_minutes`; el RPC rechaza con `not_started`
   o `expired`. El servidor compone el mensaje relativo de expiración («expiró hace X tiempo»)
   usando `expires_at`/`expired_at`.
-- **Límites**: `max_redemptions` (0 = ilimitado), `per_account_limit` (CC), `daily_reset` (CC) y
-  `max_concurrent_accounts` (CC). Errores: `limit_reached`, `already_redeemed`, `daily_cooldown`,
-  `concurrency_limit`.
+- **Límites**: `max_redemptions` (0 = ilimitado) y `max_concurrent_accounts` (CC, ventana de 24 h).
+  El campo legacy `daily_reset` se mantiene en `true` para CC, pero la semántica real es un
+  **cooldown rodante de 24 h desde el último canje** (`daily_cooldown`); para PROMO rige
+  `already_redeemed`. Los CC exigen `context=store` y web `muzicmania` (`cc_store_only`).
+  Otros errores: `limit_reached`, `concurrency_limit`.
 - **Filtros**: `allowed_countries`, `blocked_countries`,
   `allowed_user_ids`, `blocked_user_ids` y `required_tags`. Todos fallan con `account_filtered`.
 - **Edición cuidada**:
@@ -254,8 +263,8 @@ Insertados por la migración con autoría del owner (`Ciszuko Antony`, rol `owne
 
 | Código | Tipo | Alcance | Límites/filtros | Recompensas |
 | --- | --- | --- | --- | --- |
-| `CISZUKOANTONY` | CC (secreto) | Global (`all`) | Sin expiración ni máximo de canjes; canje diario 1/cuenta; etiqueta `cc` requerida (cuenta CC validada). | Secreto del canal de Ciszuko Antony rebotando en la página + **20 Beatz** vía MuzicMania. |
-| `CISZU2027` | PROMO (secreto) | Global (`all`) | Sin expiración ni máximo de canjes; 1 uso por cuenta no reutilizable; sin filtros de país/etiqueta/IDs. | Secreto con logo de Ciszu Network rebotando en la página + **100 Beatz** vía MuzicMania. |
+| `CISZUKOANTONY` | CC (secreto) | Global (`all`) | Sin expiración ni máximo de canjes; **solo tienda de MuzicMania**; cooldown rodante 24 h por cuenta; etiqueta `cc` requerida (cuenta CC validada). | Secreto del canal de Ciszuko Antony (logo circular oficial con bordes) rebotando en la página + **20 Beatz** vía MuzicMania. |
+| `CISZU2027` | PROMO (secreto) | Global (`all`) | Sin expiración ni máximo de canjes; 1 uso por cuenta no reutilizable; sin filtros de país/etiqueta/IDs. | Secreto con SVG oficial de Ciszu Network rebotando en la página + **100 Beatz** vía MuzicMania. |
 
 Ambos secretos usan el overlay global (`variant=csiszukoantony` / `ciszunetwork`), URL oficial de
 su canal de YouTube y entregan Beatz en la cartera de MuzicMania independientemente de la web
@@ -271,6 +280,10 @@ donde se canjeen (alcance global).
   `SUPABASE_ACCESS_TOKEN` del vault local.
 - Se aplican rate limits (`redeem`, `request`, `staff`) y validaciones de formato/palabras
   prohibidas (filtro de malas palabras + normalización leet) al generar o aceptar códigos.
+- Corrección de registros (migraciones `20261217000002` y `20261217000003`): se retiraron canjes
+  CC de prueba hechos fuera de la tienda de MuzicMania, se marcó el contexto `store` en los
+  canjes CC válidos, se recalcularon contadores y se corrigió la marca temporal del canje
+  semilla de `CISZUKOANTONY` para liberar el cooldown de 24 h.
 - Los registros de uso/auditoría son inmutables y se conservan tras soft-delete; las políticas
   públicas de las 4 webs (policy/policies/terms) explican PROMO/CC, límites, filtros, alcance,
   canales, creadores, secretos, telemetría y derechos de contacto (`ciszunetwork@outlook.com`).

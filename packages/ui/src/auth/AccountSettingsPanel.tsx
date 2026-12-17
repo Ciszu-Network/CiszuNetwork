@@ -87,6 +87,7 @@ import { VideoVoicePanel } from './VideoVoicePanel';
 import { TelemetryPreference } from '../TelemetryTracker';
 import MfaSection from './MfaSection';
 import { PresenceControl } from '../PresenceControl';
+import { CURRENCY_CODES, getStoredCurrency, normalizeCurrency, setStoredCurrency, type CurrencyCode } from '@ciszunetwork/utils';
 import { PromoRedeemCard } from '../promo/PromoRedeemCard';
 
 export default function AccountSettingsPanel({
@@ -129,6 +130,7 @@ export default function AccountSettingsPanel({
   const [savedPhone, setSavedPhone] = useState('');
   const [smsEnabled, setSmsEnabled] = useState(false);
   const [prefsBusy, setPrefsBusy] = useState(false);
+  const [currencyPref, setCurrencyPref] = useState<CurrencyCode>('USD');
   const [debugOpen, setDebugOpen] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [myRole, setMyRole] = useState<string | null>(null);
@@ -229,8 +231,9 @@ export default function AccountSettingsPanel({
                 sponsorship_enabled?: boolean;
                 account_alerts_enabled?: boolean;
                 site_notifications_enabled?: boolean;
-    sms_enabled?: boolean;
+                sms_enabled?: boolean;
                 newsletter_enabled?: boolean;
+                currency?: string;
               };
             };
             const p = prefsJson.preferences;
@@ -240,10 +243,16 @@ export default function AccountSettingsPanel({
               setSiteNotifs(p.site_notifications_enabled !== false);
               setSmsEnabled(p.sms_enabled === true);
               setNewsletter(p.newsletter_enabled === true);
+              if (p.currency) {
+                const stored = setStoredCurrency(p.currency, { silent: true });
+                setCurrencyPref(stored);
+              }
             }
           } catch {
             /* preferencias no disponibles */
           }
+          // Preferencia local de moneda (se sincroniza con la cuenta).
+          setCurrencyPref((prev) => getStoredCurrency(prev));
           // Rol global en ESTA web (tag de perfil / paneles por rango).
           try {
             const publicDb = supabase.schema?.('public');
@@ -417,8 +426,8 @@ export default function AccountSettingsPanel({
     setNotifMsg('Teléfono guardado.');
   };
 
-  /** Guarda una preferencia del ecosistema (patrocinios, avisos, notificaciones, boletín). */
-  const savePreference = async (key: string, value: boolean) => {
+  /** Guarda una preferencia del ecosistema (patrocinios, avisos, notificaciones, boletín, moneda). */
+  const savePreference = async (key: string, value: boolean | string) => {
     setPrefsBusy(true);
     setNotifMsg(null);
     try {
@@ -439,6 +448,13 @@ export default function AccountSettingsPanel({
     } finally {
       setPrefsBusy(false);
     }
+  };
+
+  const saveCurrency = async (next: string) => {
+    const currency = normalizeCurrency(next);
+    setCurrencyPref(currency);
+    setStoredCurrency(currency);
+    await savePreference('currency', currency);
   };
 
   const changeRemember = (value: boolean) => {
@@ -694,6 +710,29 @@ export default function AccountSettingsPanel({
         </div>
       </Section>
 
+      <Section
+        title="Moneda"
+        description="Moneda preferida para mostrar precios y procesar compras (conversión fija del ecosistema). Se guarda en tu cuenta y se aplica en todas las webs."
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          {CURRENCY_CODES.map((code) => (
+            <button
+              key={code}
+              type="button"
+              disabled={prefsBusy}
+              onClick={() => void saveCurrency(code)}
+              className={currencyPref === code ? btnPrimary : btnGhost}
+            >
+              {code}
+            </button>
+          ))}
+        </div>
+        <p className="text-[11px] text-muted">
+          Moneda actual: <strong className="text-ink">{currencyPref}</strong>. Los importes se convierten con tasas fijas y
+          el checkout cobra en esta moneda.
+        </p>
+      </Section>
+
       <Section title="Notificaciones" description="Correos del ecosistema. Los patrocinios son anuncios propios de Ciszu Network (nunca de terceros) que puedes activar o desactivar cuando quieras.">
         <label className="flex items-center gap-3 cursor-pointer">
           <input
@@ -808,8 +847,8 @@ export default function AccountSettingsPanel({
       </Section>
 
       <Section
-        title="Códigos PROMO y CC"
-        description="Canjea códigos PROMO/CC, consulta tus recompensas activas y gestiona tu código de creador diario. El canje reclama la recompensa automáticamente."
+        title="Códigos PROMO"
+        description="Canjea aquí códigos PROMO (un solo uso por cuenta) y consulta tus recompensas activas. Los códigos CC (Creator Content) son distintos de los PROMO: solo se canjean en la tienda de MuzicMania y se renuevan cada 24 horas."
       >
         <PromoRedeemCard bare website={site} getToken={getPresenceToken} showHistory={false} />
       </Section>

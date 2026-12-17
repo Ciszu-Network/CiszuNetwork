@@ -62,6 +62,8 @@ function LibraryContent() {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(1);
+  const [seekHover, setSeekHover] = useState<{ percent: number; time: number } | null>(null);
+  const seekTrackRef = useRef<HTMLDivElement | null>(null);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [likesCount, setLikesCount] = useState<Record<string, number>>({});
@@ -87,6 +89,8 @@ function LibraryContent() {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const volumeRef = useRef(volume);
+  volumeRef.current = volume;
   // Espejo de `isPlaying` para el auto-play al cambiar de candidato/track
   // dentro del efecto de audio (evita depender del valor en el render).
   const isPlayingRef = useRef(false);
@@ -112,21 +116,34 @@ function LibraryContent() {
     // Usa createTrackAudio (fallback robusto CDN .ogg → .opus → public .ogg,
     // timeout 8s, detección canplay/loadeddata/error). Evita duplicar lógica.
     const { audio } = createTrackAudio(selectedTrack.id, {
-      volume,
+      volume: volumeRef.current,
       preload: 'auto',
       timeoutMs: 8000,
     });
     audioRef.current = audio;
 
-    const handleEnded = () => setIsPlaying(false);
-    const handleLoadedMeta = () => {
-      if (audioRef.current && isFinite(audioRef.current.duration) && audioRef.current.duration > 0) {
-        setDuration(audioRef.current.duration);
-      }
+    const handleEnded = () => {
+      setIsPlaying(false);
+      setProgress(0);
+      setCurrentTime(0);
     };
+    const syncTime = () => {
+      const current = audioRef.current;
+      if (!current) return;
+      const dur = current.duration;
+      const safeDuration = Number.isFinite(dur) && dur > 0 ? dur : 0;
+      const position = Number.isFinite(current.currentTime) ? current.currentTime : 0;
+      setCurrentTime(position);
+      setDuration(safeDuration);
+      setProgress(safeDuration > 0 ? Math.min(100, Math.max(0, (position / safeDuration) * 100)) : 0);
+    };
+    const handleLoadedMeta = () => syncTime();
 
     audio.addEventListener('ended', handleEnded);
     audio.addEventListener('loadedmetadata', handleLoadedMeta);
+    audio.addEventListener('durationchange', handleLoadedMeta);
+    audio.addEventListener('timeupdate', syncTime);
+    audio.addEventListener('seeked', syncTime);
 
     // Auto-play si ya se estaba reproduciendo
     if (isPlayingRef.current) {
@@ -143,11 +160,14 @@ function LibraryContent() {
     return () => {
       audio.removeEventListener('ended', handleEnded);
       audio.removeEventListener('loadedmetadata', handleLoadedMeta);
+      audio.removeEventListener('durationchange', handleLoadedMeta);
+      audio.removeEventListener('timeupdate', syncTime);
+      audio.removeEventListener('seeked', syncTime);
       audio.pause();
       audio.src = '';
       audioRef.current = null;
     };
-  }, [selectedTrack, volume]);
+  }, [selectedTrack]);
 
   useEffect(() => {
     if (audioRef.current) {
@@ -347,17 +367,30 @@ function LibraryContent() {
 
   const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = parseFloat(e.target.value);
-    if (audioRef.current && isFinite(audioRef.current.duration)) {
-      audioRef.current.currentTime = (val / 100) * audioRef.current.duration;
+    if (audioRef.current && isFinite(audioRef.current.duration) && audioRef.current.duration > 0) {
+      const nextTime = (val / 100) * audioRef.current.duration;
+      audioRef.current.currentTime = nextTime;
+      setCurrentTime(nextTime);
       setProgress(val);
     }
   };
 
+  const handleSeekHover = (event: React.MouseEvent<HTMLDivElement>) => {
+    const rect = seekTrackRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return;
+    const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+    setSeekHover({ percent: ratio * 100, time: ratio * (duration || 0) });
+  };
+
   const formatTime = (time: number) => {
-    const min = Math.floor(time / 60);
-    const sec = Math.floor(time % 60);
+    const safe = Number.isFinite(time) && time > 0 ? time : 0;
+    const min = Math.floor(safe / 60);
+    const sec = Math.floor(safe % 60);
     return `${min}:${sec.toString().padStart(2, '0')}`;
   };
+
+  const remainingTime = Math.max(0, (duration || 0) - (currentTime || 0));
+  const seekPercentage = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : progress;
 
   const showAlert = (title: string, message: string, type: 'error' | 'info' = 'info') => {
     setAlert({ show: true, title, message, type });
@@ -540,18 +573,109 @@ function LibraryContent() {
 
                  {/* ADVANCED CONTROLS */}
                 <div className="space-y-8">
-                   <div className="space-y-2">
-                      <div className="flex justify-between text-[10px] font-black text-white/40 uppercase font-mono">
-                         <span>{formatTime(currentTime)}</span>
-                         <span>{formatTime(duration)}</span>
+                   <style>{`
+                     .library-slider {
+                       -webkit-appearance: none;
+                       appearance: none;
+                       width: 100%;
+                       height: 8px;
+                       border-radius: 9999px;
+                       outline: none;
+                       cursor: pointer;
+                       background: linear-gradient(90deg, #22d3ee 0%, #6366f1 52%, #ff33cc var(--slider-progress, 0%), rgba(255,255,255,0.08) var(--slider-progress, 0%));
+                       box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08), 0 0 18px -8px rgba(34,211,238,0.65);
+                       transition: box-shadow 0.2s ease, filter 0.2s ease;
+                     }
+                     .library-slider:hover { filter: brightness(1.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12), 0 0 24px -6px rgba(255,51,204,0.75); }
+                     .library-slider::-webkit-slider-thumb {
+                       -webkit-appearance: none;
+                       appearance: none;
+                       width: 18px;
+                       height: 18px;
+                       border-radius: 9999px;
+                       background: radial-gradient(circle at 35% 30%, #ffffff 0%, #dff8ff 42%, #22d3ee 100%);
+                       border: 2px solid rgba(255,255,255,0.9);
+                       box-shadow: 0 0 0 4px rgba(34,211,238,0.16), 0 0 18px rgba(34,211,238,0.8);
+                       cursor: grab;
+                       transition: transform 0.15s ease, box-shadow 0.15s ease;
+                     }
+                     .library-slider::-webkit-slider-thumb:hover { transform: scale(1.18); box-shadow: 0 0 0 5px rgba(255,51,204,0.2), 0 0 22px rgba(255,51,204,0.85); }
+                     .library-slider::-webkit-slider-thumb:active { cursor: grabbing; transform: scale(1.05); }
+                     .library-slider::-moz-range-thumb {
+                       width: 18px;
+                       height: 18px;
+                       border-radius: 9999px;
+                       background: radial-gradient(circle at 35% 30%, #ffffff 0%, #dff8ff 42%, #22d3ee 100%);
+                       border: 2px solid rgba(255,255,255,0.9);
+                       box-shadow: 0 0 0 4px rgba(34,211,238,0.16), 0 0 18px rgba(34,211,238,0.8);
+                       cursor: grab;
+                     }
+                     .library-slider::-moz-range-track { height: 8px; border-radius: 9999px; background: transparent; }
+                     .library-slider::-moz-range-progress { height: 8px; border-radius: 9999px; background: linear-gradient(90deg, #22d3ee, #6366f1, #ff33cc); }
+                   `}</style>
+                   <div className="space-y-3">
+                      <div className="flex items-end justify-between text-[10px] font-black uppercase font-mono tracking-wider">
+                         <div className="flex flex-col items-start">
+                           <span className="text-[7px] tracking-[0.25em] text-white/25">TRANSCURRIDO</span>
+                           <span className="text-neon-cyan tabular-nums">{formatTime(currentTime)}</span>
+                         </div>
+                         <div className="flex flex-col items-center">
+                           <span className="text-[7px] tracking-[0.25em] text-white/20">PROGRESO</span>
+                           <span className="text-white/55 tabular-nums">{seekPercentage.toFixed(1)}%</span>
+                         </div>
+                         <div className="flex flex-col items-end">
+                           <span className="text-[7px] tracking-[0.25em] text-white/25">RESTANTE</span>
+                           <span className="text-neon-pink tabular-nums">-{formatTime(remainingTime)}</span>
+                         </div>
                       </div>
-                      <input type="range" value={progress} onChange={handleSeek} className="w-full h-1.5 bg-white/5 rounded-full appearance-none cursor-pointer accent-neon-blue" />
+                      <div className="relative pt-7" onMouseMove={handleSeekHover} onMouseLeave={() => setSeekHover(null)}>
+                        {seekHover && (
+                          <div
+                            className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-lg border border-neon-cyan/40 bg-[#090914]/95 px-2.5 py-1 text-[9px] font-black tabular-nums text-neon-cyan shadow-[0_0_18px_rgba(34,211,238,0.35)]"
+                            style={{ left: `${seekHover.percent}%` }}
+                          >
+                            {formatTime(seekHover.time)}
+                            <span className="ml-1 text-white/40">({seekHover.percent.toFixed(0)}%)</span>
+                          </div>
+                        )}
+                        <div ref={seekTrackRef}>
+                          <input
+                            type="range"
+                            min="0"
+                            max="100"
+                            step="0.05"
+                            value={seekPercentage}
+                            onChange={handleSeek}
+                            aria-label="Progreso de reproducción"
+                            className="library-slider"
+                            style={{ ['--slider-progress' as string]: `${seekPercentage}%` }}
+                          />
+                        </div>
+                        <div className="mt-2 flex justify-between px-0.5 text-[7px] font-black uppercase tracking-widest text-white/20">
+                          <span>{formatTime(0)}</span>
+                          <span>{formatTime(duration)}</span>
+                        </div>
+                      </div>
                    </div>
 
                    <div className="flex items-center justify-between gap-4">
-                      <div className="flex flex-col items-center gap-2 group/vol">
-                         <div className="w-6 h-6 text-white/20 group-hover/vol:text-neon-blue transition-colors">{I.volume}</div>
-                         <input type="range" min="0" max="1" step="0.01" value={volume} onChange={handleVolumeChange} className="w-20 h-1 bg-white/10 rounded-full appearance-none cursor-pointer accent-neon-blue" />
+                      <div className="flex flex-col items-center gap-2 group/vol min-w-[96px]">
+                         <div className="flex items-center gap-2">
+                           <div className="w-5 h-5 text-white/30 group-hover/vol:text-neon-cyan transition-colors">{I.volume}</div>
+                           <span className="text-[10px] font-black tabular-nums text-neon-cyan">{Math.round(volume * 100)}%</span>
+                         </div>
+                         <input
+                           type="range"
+                           min="0"
+                           max="1"
+                           step="0.01"
+                           value={volume}
+                           onChange={handleVolumeChange}
+                           aria-label={`Volumen ${Math.round(volume * 100)}%`}
+                           className="library-slider !h-1.5 w-24"
+                           style={{ ['--slider-progress' as string]: `${Math.round(volume * 100)}%` }}
+                         />
+                         <span className="text-[6px] font-black uppercase tracking-[0.22em] text-white/25">VOLUMEN</span>
                       </div>
 
                       <button onClick={togglePlay} className={`w-20 h-20 rounded-[2rem] flex items-center justify-center transition-all shadow-2xl ${isPlaying ? 'bg-neon-pink text-white scale-110 shadow-neon-pink/40' : 'bg-white text-black hover:scale-105 active:scale-95'}`}>

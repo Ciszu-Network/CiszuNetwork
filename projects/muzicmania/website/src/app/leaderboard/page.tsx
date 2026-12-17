@@ -10,6 +10,16 @@ import { usePageTitle } from '@/lib/usePageTitle';
 import { DebugTag, Icon, IconSelect, useDebugMode } from '@ciszu/ui';
 import { useT } from '@/hooks/useT';
 import { TRACKS_DATA } from '@/data/tracks';
+import { supabase } from '@/config/supabase';
+
+const LEADERBOARD_TAG_STYLE: Record<string, { cls: string; label: string; icon: string }> = {
+  owner: { cls: 'border-fuchsia-400/50 bg-fuchsia-500/15 text-fuchsia-200', label: 'OWNER', icon: 'crown' },
+  staff: { cls: 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200', label: 'STAFF', icon: 'shield' },
+  premium: { cls: 'border-amber-300/50 bg-amber-400/15 text-amber-200', label: 'PREMIUM', icon: 'star' },
+  bot: { cls: 'border-violet-400/50 bg-violet-500/15 text-violet-200', label: 'BOT', icon: 'robot' },
+  anticheat: { cls: 'border-rose-400/50 bg-rose-500/15 text-rose-200', label: 'ANTICHEAT', icon: 'eye' },
+  test: { cls: 'border-slate-300/40 bg-slate-400/15 text-slate-200', label: 'TEST', icon: 'terminal' },
+};
 
 // --- Local decorative icons (headers only) ---
 const I = {
@@ -38,6 +48,7 @@ interface LeaderboardEntry {
   period_games?: number;
   rankKey: string;
   rankName: string;
+  tags?: string[];
   badges: Array<{ id: string; name: string; icon: string; level: number; style: string }>;
 }
 
@@ -125,7 +136,12 @@ export default function LeaderboardPage() {
       if (scope !== 'global' && scopeValues.length > 0) {
         params.set('values', scopeValues.join(','));
       }
-      const res = await fetch(`/api/leaderboard?${params.toString()}`, { cache: 'no-store' });
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      const res = await fetch(`/api/leaderboard?${params.toString()}`, {
+        cache: 'no-store',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
       if (!res.ok) throw new Error(`Leaderboard ${res.status}`);
       const { data, count } = await res.json();
       if (Array.isArray(data)) setEntries(data as LeaderboardEntry[]);
@@ -242,7 +258,10 @@ export default function LeaderboardPage() {
               }}
               placeholder={t.pages.misc.phFindUser}
               aria-label={t.pages.misc.phFindUser}
-              className="flex-1 bg-transparent border-none outline-none text-white font-header font-bold text-xl uppercase tracking-widest placeholder:text-white/5"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              className="flex-1 bg-transparent border-none outline-none text-white font-header font-bold text-xl normal-case tracking-normal placeholder:text-white/20"
             />
             <button
               type="button"
@@ -256,8 +275,8 @@ export default function LeaderboardPage() {
         </div>
 
         {/* --- FILTER DOCK --- */}
-        <motion.section initial="hidden" animate="visible" variants={sectionVariants} className="bg-doc-dark border border-white/10 p-8 rounded-[3.5rem] shadow-2xl backdrop-blur-3xl relative overflow-hidden group">
-          <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-neon-yellow via-neon-blue to-neon-orange opacity-30" />
+        <motion.section initial="hidden" animate="visible" variants={sectionVariants} className="bg-doc-dark border border-white/10 p-8 rounded-[3.5rem] shadow-2xl backdrop-blur-3xl relative z-30 overflow-visible group">
+          <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-neon-yellow via-neon-blue to-neon-orange opacity-30 rounded-t-[3.5rem]" />
 
           <div className="flex flex-col gap-8">
             <div className="flex flex-col lg:flex-row items-center justify-between gap-6">
@@ -318,7 +337,7 @@ export default function LeaderboardPage() {
                   </button>
 
                   {scopeOpen && (
-                    <div className="absolute right-0 top-full z-50 mt-2 w-80 max-w-[85vw] rounded-2xl border border-white/10 bg-[#0a0a14] p-3 shadow-2xl">
+                    <div className="absolute right-0 top-full z-[100] mt-2 w-80 max-w-[85vw] rounded-2xl border border-white/10 bg-[#0a0a14] p-3 shadow-2xl">
                       <div className="grid grid-cols-3 gap-1.5">
                         {scopeTypeOptions.map((option) => (
                           <button
@@ -445,7 +464,7 @@ export default function LeaderboardPage() {
                   const hours = Math.floor(entry.total_playtime_minutes / 60);
 
                   return (
-                    <Link href={isPlaceholder ? '/leaderboard' : `/user/${entry.username}`} key={entry.id}>
+                    <Link href={isPlaceholder ? '/leaderboard' : `/profile/@${encodeURIComponent(entry.username)}`} key={entry.id}>
                       <motion.div
                         layout
                         initial={{ opacity: 0, x: -20 }}
@@ -477,6 +496,18 @@ export default function LeaderboardPage() {
                             </h4>
                             <p className="text-[10px] text-white/20 font-black uppercase tracking-[0.3em] truncate">@{entry.username}</p>
                             <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                              {(entry.tags || []).map((tag) => {
+                                const style = LEADERBOARD_TAG_STYLE[tag];
+                                if (!style) return null;
+                                return (
+                                  <span
+                                    key={tag}
+                                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${style.cls}`}
+                                  >
+                                    <Icon name={style.icon} size={9} /> {style.label}
+                                  </span>
+                                );
+                              })}
                               <span className="rounded-full border border-white/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-white/40">{entry.rankName || 'Wood'} · LV {entry.level || 1}</span>
                               <span title={t.pages.misc.lbSortCombo} className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-neon-pink/80">
                                 <Icon name="flame" size={10} /> x{entry.max_multiplier}

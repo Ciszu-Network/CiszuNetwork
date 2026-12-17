@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { adminClient } from '../auth/2fa/_lib';
+import { adminClient, authenticate } from '../auth/2fa/_lib';
 import { rankForLevel } from '@/lib/ranks';
 import { TRACKS_DATA } from '@/data/tracks';
 
@@ -28,6 +28,13 @@ const PERIODS_MS: Record<string, number | null> = {
 const MODALITIES = new Set(['easy', 'normal', 'hard', 'expert']);
 const TRACK_IDS = new Set(TRACKS_DATA.map((track) => track.id));
 const ALBUMS = new Set(TRACKS_DATA.map((track) => track.album));
+const STAFF_ROLES = new Set(['owner', 'admin', 'mod', 'staff']);
+const BOT_USERNAMES = new Set(['muzicmania', 'ciszubot', 'ciszunetwork', 'muzicmania_anticheat']);
+const TEST_USERNAME_RE = /^(localtest|e2emx|prodmx|promo\.admin)/i;
+
+function isStaffRole(role: string): boolean {
+  return STAFF_ROLES.has(role.toLowerCase());
+}
 
 function toNumber(value: unknown): number {
   const number = Number(value ?? 0);
@@ -149,11 +156,25 @@ export async function GET(req: NextRequest) {
     const filteredMode = Boolean(interval) || modalityFilter || scoped;
     const includeAll = !filteredMode;
 
-    const profilesReq = admin
+    const viewer = await authenticate(req).catch(() => null);
+    let viewerIsStaff = false;
+    if (viewer?.userId) {
+      const viewerRoleRes = await admin
+        .schema('public')
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', viewer.userId)
+        .eq('website', 'muzicmania')
+        .maybeSingle();
+      const viewerRole = String(viewerRoleRes?.data?.role ?? '').toLowerCase();
+      viewerIsStaff = isStaffRole(viewerRole);
+    }
+
+    const accessibleProfilesReq = admin
       .schema('muzicmania')
       .from('profiles')
       .select(
-        'id, username, display_name, avatar_url, level, created_at, total_playtime_minutes, tracks_created, games_played, xp, wins, losses, highest_score, high_score, accuracy, max_multiplier',
+        'id, username, display_name, avatar_url, level, created_at, total_playtime_minutes, tracks_created, games_played, xp, wins, losses, highest_score, high_score, accuracy, max_multiplier, role, email',
       );
 
     const aggregatesReq = admin.schema('muzicmania').rpc('leaderboard_aggregates', {
@@ -162,7 +183,7 @@ export async function GET(req: NextRequest) {
       p_difficulties: modalityFilter ? [modality] : null,
     });
 
-    const [profilesRes, aggregatesRes] = await Promise.all([profilesReq, aggregatesReq]);
+    const [profilesRes, aggregatesRes] = await Promise.all([accessibleProfilesReq, aggregatesReq]);
     if (profilesRes?.error) {
       return NextResponse.json({ data: [], count: 0 }, { status: 500 });
     }
@@ -187,16 +208,112 @@ export async function GET(req: NextRequest) {
       if (row.user_id) aggregateByUser.set(row.user_id, row);
     }
 
+    const profileRows = (Array.isArray(profilesRes.data) ? profilesRes.data : []) as any[];
+    const profileIds = profileRows.map((profile) => String(profile.id)).filter(Boolean);
+
+    const roleByUser = new Map<string, string>();
+    const tagsByUser = new Map<string, Set<string>>();
+    const premiumByUser = new Set<string>();
+
+    if (profileIds.length > 0) {
+      const [rolesRes, tagsRes, subsRes, controlsRes] = await Promise.all([
+        admin
+          .schema('public')
+          .from('user_roles')
+          .select('user_id, role')
+          .eq('website', 'muzicmania')
+          .in('user_id', profileIds),
+        admin
+          .schema('public')
+          .from('account_tags')
+          .select('user_id, tag')
+          .in('user_id', profileIds),
+        admin
+          .schema('pagos')
+          .from('premium_subscriptions')
+          .select('user_ref, status, current_period_end')
+          .eq('website', 'muzicmania')
+          .in('user_ref', profileIds),
+        admin
+          .schema('pagos')
+          .from('premium_staff_controls')
+          .select('user_ref, granted_plan')
+          .eq('website', 'muzicmania')
+          .in('user_ref', profileIds),
+      ]);
+
+      for (const row of (Array.isArray(rolesRes?.data) ? rolesRes.data : []) as Array<{ user_id?: string; role?: string }>) {
+        if (row.user_id && row.role) roleByUser.set(row.user_id, row.role.toLowerCase());
+      }
+      for (const row of (Array.isArray(tagsRes?.data) ? tagsRes.data : []) as Array<{ user_id?: string; tag?: string }>) {
+        if (!row.user_id || !row.tag) continue;
+        const set = tagsByUser.get(row.user_id) ?? new Set<string>();
+        set.add(row.tag.toLowerCase());
+        tagsByUser.set(row.user_id, set);
+      }
+      const now = Date.now();
+      for (const row of (Array.isArray(subsRes?.data) ? subsRes.data : []) as Array<{ user_ref?: string; status?: string; current_period_end?: string | null }>) {
+        if (!row.user_ref) continue;
+        const activeStatus = ['active', 'paid', 'trialing', 'beta'].includes(String(row.status || '').toLowerCase());
+        const notExpired = !row.current_period_end || Date.parse(row.current_period_end) > now;
+        if (activeStatus && notExpired) premiumByUser.add(String(row.user_ref));
+      }
+      for (const row of (Array.isArray(controlsRes?.data) ? controlsRes.data : []) as Array<{ user_ref?: string; granted_plan?: string | null }>) {
+        if (row.user_ref && row.granted_plan) premiumByUser.add(String(row.user_ref));
+      }
+    }
+
     const searchNeedle = search.toLowerCase();
-    const entries = ((Array.isArray(profilesRes.data) ? profilesRes.data : []) as any[])
-      .filter((profile) => {
+    const entries = profileRows
+      .map((profile) => {
+        const id = String(profile.id);
+        const role = roleByUser.get(id) || String(profile.role ?? '').toLowerCase();
+        const accountTags = tagsByUser.get(id) ?? new Set<string>();
+        const email = String(profile.email ?? '').toLowerCase();
+        const username = String(profile.username ?? '');
+        const isBot =
+          role === 'bot' ||
+          BOT_USERNAMES.has(username.toLowerCase()) ||
+          email.startsWith('bot+') ||
+          accountTags.has('bot');
+        const isAnticheat =
+          username.toLowerCase() === 'muzicmania_anticheat' ||
+          email.includes('anticheat') ||
+          accountTags.has('anticheat');
+        const isTest =
+          accountTags.has('test') ||
+          email.endsWith('@example.com') ||
+          TEST_USERNAME_RE.test(username);
+        const isPremium =
+          premiumByUser.has(id) ||
+          accountTags.has('premium') ||
+          ['owner', 'admin', 'premium', 'vip', 'business'].includes(role);
+        const tags: string[] = [];
+        if (isStaffRole(role)) tags.push('staff');
+        if (role === 'owner') tags.push('owner');
+        if (isPremium) tags.push('premium');
+        if (isBot) tags.push('bot');
+        if (isAnticheat) tags.push('anticheat');
+        if (isTest) tags.push('test');
+        return {
+          profile,
+          id,
+          username,
+          role,
+          tags,
+          hidden: isBot || isAnticheat || isTest,
+        };
+      })
+      .filter((item) => {
+        if (item.hidden && !viewerIsStaff) return false;
         if (!searchNeedle) return true;
-        const username = String(profile.username ?? '').toLowerCase();
-        const displayName = String(profile.display_name ?? '').toLowerCase();
+        const username = item.username.toLowerCase();
+        const displayName = String(item.profile.display_name ?? '').toLowerCase();
         return username.includes(searchNeedle) || displayName.includes(searchNeedle);
       })
-      .flatMap((profile) => {
-        const aggregate = aggregateByUser.get(profile.id);
+      .flatMap((item) => {
+        const { profile, id, tags } = item;
+        const aggregate = aggregateByUser.get(id);
         const periodGames = toNumber(aggregate?.games);
         if (!includeAll && periodGames <= 0) return [];
         const periodWins = toNumber(aggregate?.wins);
@@ -209,8 +326,8 @@ export async function GET(req: NextRequest) {
         const level = toNumber(profile.level) || 1;
 
         const entry = {
-          id: String(profile.id),
-          username: String(profile.username ?? ''),
+          id,
+          username: item.username,
           display_name: String(profile.display_name ?? profile.username ?? ''),
           avatar_url: String(profile.avatar_url ?? ''),
           level,
@@ -236,6 +353,7 @@ export async function GET(req: NextRequest) {
           period_wins: periodWins,
           period_losses: periodLosses,
           badges: [] as any[],
+          tags,
           rankKey: rankForLevel(level).key,
           rankName: rankForLevel(level).name,
         };

@@ -2,16 +2,21 @@ import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createNowPaymentsProvider } from '@ciszunetwork/payments';
-import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
+import { createRateLimiter, parseJsonBody, firstZodMessage, convertFromUsd, currencyRate, normalizeCurrency } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../../auth/2fa/_lib';
 import { readPaymentFlags } from '@/lib/economy/server';
 import {
   getMuzicPlan,
   isMuzicBillingCycle,
   isMuzicPlanId,
-  muzicFinalPriceCents,
+  muzicBasePriceCents,
 } from '@/lib/premium/plans';
 import { getMuzicPremiumState, getMuzicStatusPayload } from '@/lib/premium/server';
+import {
+  consumeDiscountUsage,
+  quoteDiscountTarget,
+  resolveDiscountCandidates,
+} from '@ciszunetwork/utils/discounts-server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,6 +27,7 @@ const schema = z.object({
   billing_cycle: z.string().trim().min(1).max(16),
   idempotency_key: z.string().trim().min(16).max(100),
   promo_code: z.string().trim().max(32).optional().nullable(),
+  currency: z.string().trim().max(8).optional().nullable(),
 });
 
 function logFailure(stage: string, details: Record<string, string>) {
@@ -115,8 +121,8 @@ export async function POST(req: NextRequest) {
     promoPercent = Number(promo.discount_percent) || 0;
   }
 
-  const amountCents = muzicFinalPriceCents(planId, cycle, promoPercent);
-  if (!amountCents || amountCents < 1) {
+  const baseAmountCents = muzicBasePriceCents(planId, cycle);
+  if (!baseAmountCents || baseAmountCents < 1) {
     return NextResponse.json({ error: 'plan_not_found' }, { status: 400 });
   }
 
@@ -130,6 +136,30 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const discountUser = { userId: user.userId, userRef: user.userId, email: user.email ?? null };
+  const discountTarget = {
+    target_type: 'premium_plan',
+    target_id: planId,
+    target_slug: planId,
+    target_key: `${planId}:${cycle}`,
+    identifiers: [planId, `${planId}:${cycle}`],
+    amount: baseAmountCents / 100,
+    currency: 'USD',
+    metadata: { plan_id: planId, billing_cycle: cycle, plan_name: plan.name, website: 'muzicmania' },
+  };
+  const discountCandidates = await resolveDiscountCandidates({ website: 'muzicmania', user: discountUser });
+  const discountQuote = quoteDiscountTarget(discountCandidates, discountTarget);
+  let amountCents = Math.round(discountQuote.final_amount * 100);
+  if (promoPercent > 0) {
+    const safeLegacyPromo = Math.max(0, Math.min(90, promoPercent));
+    amountCents = Math.round(amountCents * (1 - safeLegacyPromo / 100));
+  }
+  if (!amountCents || amountCents < 1) {
+    return NextResponse.json({ error: 'invalid_amount', message: 'El importe final del descuento es inválido.' }, { status: 400 });
+  }
+  const chargeCurrency = normalizeCurrency(parsed.data.currency);
+  const chargeRate = currencyRate(chargeCurrency);
+  const chargeCents = chargeCurrency === 'USD' ? amountCents : Math.max(1, Math.round(convertFromUsd(amountCents / 100, chargeCurrency) * 100));
   const orderId = randomUUID();
   const { error: insertError } = await admin
     .schema('pagos')
@@ -141,13 +171,29 @@ export async function POST(req: NextRequest) {
       user_id: user.userId,
       plan_id: planId,
       billing_cycle: cycle,
-      amount_cents: amountCents,
-      currency: 'USD',
+      amount_cents: chargeCents,
+      currency: chargeCurrency,
       provider: 'nowpayments',
       status: 'pending',
       idempotency_key: idempotencyKey,
       promo_code: promoCode,
-      metadata: { email: user.email || null, promo_percent: promoPercent },
+      metadata: {
+        email: user.email || null,
+        promo_percent: promoPercent,
+        base_amount_cents: baseAmountCents,
+        usd_amount_cents: amountCents,
+        charge_currency: chargeCurrency,
+        exchange_rate: chargeRate,
+        discount: discountQuote.applied
+          ? {
+              id: discountQuote.applied.id,
+              code: discountQuote.applied.code,
+              percent: discountQuote.applied.percent,
+              state: discountQuote.applied.state,
+              reason: discountQuote.applied.reason,
+            }
+          : null,
+      },
     });
   if (insertError) {
     if (insertError.code === '23505') {
@@ -165,13 +211,32 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'internal_error' }, { status: 500 });
   }
 
+  if (discountQuote.applied) {
+    const consumed = await consumeDiscountUsage({
+      website: 'muzicmania',
+      user: discountUser,
+      target: discountTarget,
+      quote: discountQuote,
+      orderId,
+      metadata: { plan_id: planId, billing_cycle: cycle, promo_code: promoCode },
+    });
+    if (!consumed.ok) {
+      await admin
+        .schema('pagos')
+        .from('premium_orders')
+        .update({ status: 'failed', updated_at: new Date().toISOString() })
+        .eq('id', orderId);
+      return NextResponse.json({ error: consumed.error, message: consumed.message }, { status: 409 });
+    }
+  }
+
   try {
     const provider = createNowPaymentsProvider();
     const invoice = await provider.createInvoice({
       id: orderId,
       product: `MuzicMania Premium ${plan.name} (${cycle})`,
-      amountUsd: amountCents / 100,
-      currency: 'USD',
+      amountUsd: chargeCents / 100,
+      currency: chargeCurrency,
       customerEmail: user.email || undefined,
       metadata: {
         ipnCallbackUrl: `${publicUrl}/api/webhooks/nowpayments`,
@@ -179,6 +244,8 @@ export async function POST(req: NextRequest) {
         plan_id: planId,
         billing_cycle: cycle,
         promo_code: promoCode,
+        display_currency: chargeCurrency,
+        discount_code: discountQuote.applied?.code ?? null,
       },
       successUrl: `${publicUrl}/premium?payment=success&order=${orderId}`,
       cancelUrl: `${publicUrl}/premium?payment=cancel&order=${orderId}`,

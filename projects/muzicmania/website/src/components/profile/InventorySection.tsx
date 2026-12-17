@@ -41,10 +41,14 @@ export default function InventorySection({
   userId,
   isOwnProfile,
   onEquipArrow,
+  showPromo = false,
+  embedded = false,
 }: {
   userId: string;
   isOwnProfile: boolean;
   onEquipArrow?: (assetKey: string) => void;
+  showPromo?: boolean;
+  embedded?: boolean;
 }) {
   const { toast } = useToast();
   const [items, setItems] = useState<InventoryItem[]>([]);
@@ -88,7 +92,7 @@ export default function InventorySection({
   const totalValue = items.reduce((sum, entry) => sum + Number(entry.item.price_points ?? 0), 0);
 
   return (
-    <section className="space-y-5 rounded-[2.5rem] border border-white/10 bg-white/5 p-6 md:p-8">
+    <section className={embedded ? 'space-y-5' : 'space-y-5 rounded-[2.5rem] border border-white/10 bg-white/5 p-6 md:p-8'}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 font-header text-2xl font-black uppercase italic tracking-tighter text-yellow-300">
@@ -103,7 +107,7 @@ export default function InventorySection({
         </div>
       </div>
 
-      {isOwnProfile && <PromoRedeemCard website="muzicmania" showHistory={false} />}
+      {isOwnProfile && showPromo && <PromoRedeemCard website="muzicmania" showHistory={false} />}
 
       {loading ? (
         <div className="flex min-h-[160px] items-center justify-center"><span className="h-8 w-8 animate-spin rounded-full border-4 border-yellow-300/20 border-t-yellow-300" /></div>

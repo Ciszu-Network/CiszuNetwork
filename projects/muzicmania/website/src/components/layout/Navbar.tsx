@@ -17,6 +17,10 @@ import { isPremiumAccount } from '@/lib/premiumStatus';
 import { usePremiumAccess } from '@/lib/premium/client';
 import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
 import {  supabase } from '@/config/supabase';
+import { BeatzCounter } from '@/components/economy/BeatzCounter';
+import { MissionsModal } from '@/components/economy/MissionsPanel';
+import { InventoryModal } from '@/components/economy/InventoryModal';
+import { useMissionSummary, useWalletBalance } from '@/lib/economy/useEconomy';
 
 // ── All icons and configs migrated to src/config/navigation.tsx ───────────────────
 import {  I, HEADER_NAV_LINKS as NAV_LINKS, INFO_DROPDOWN_LINKS, COMMUNITY_LINKS, GENERAL_INFO_LINKS, LEGAL_LINKS, ALL_PAGES } from '@/config/navigation';
@@ -27,48 +31,6 @@ import {  fill, getDict, parseLang, readCookieLang } from '@/lib/i18n';
 import PreferencesPanel from '@/components/molecules/PreferencesPanel';
 import SocialHub from '@/components/social/SocialHub';
 import NotificationBell from '@/components/layout/NotificationBell';
-import { fetchEconomy } from '@/lib/economy/client';
-
-function PointsChip({ userId }: { userId?: string }) {
-  const [points, setPoints] = useState<number | null>(null);
-  useEffect(() => {
-    let alive = true;
-    if (!userId) {
-      setPoints(null);
-      return;
-    }
-    fetchEconomy()
-      .then((snapshot) => {
-        if (alive) setPoints(snapshot.wallet.points);
-      })
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [userId]);
-  if (!userId) return null;
-  return (
-    <div className="hidden sm:inline-flex items-center gap-1 rounded-full border border-fuchsia-400/40 bg-gradient-to-r from-blue-500/15 via-purple-500/15 to-fuchsia-500/15 px-2 py-1 text-[10px] font-black uppercase tracking-widest text-fuchsia-100 shadow-[0_0_18px_-8px_rgba(168,85,247,0.8)]">
-      <Link
-        href="/settings/account#billing"
-        prefetch={false}
-        className="inline-flex items-center gap-1.5 rounded-full px-1.5 py-1 transition-all hover:text-white"
-      >
-        <BeatzIcon size={14} />
-        {points === null ? '—' : points.toLocaleString()} Beatz
-      </Link>
-      <Link
-        href="/shop"
-        prefetch={false}
-        aria-label="Comprar Beatz en Twangies"
-        title="Comprar Beatz en Twangies"
-        className="grid h-5 w-5 place-items-center rounded-full border border-fuchsia-300/40 bg-fuchsia-400/20 text-[11px] leading-none text-fuchsia-100 transition hover:bg-fuchsia-400/35"
-      >
-        +
-      </Link>
-    </div>
-  );
-}
 import {  LANGUAGE_OPTIONS, isLangAvailable } from '@ciszu/ui';
 import type { SearchUserItem } from '@ciszu/ui';
 
@@ -110,6 +72,10 @@ export const NavbarContent = () => {
   const { isMusicPlaying,  toggleMusic,  isNavigating,  setIsNavigating,  isMenuOpen,  setIsMenuOpen,  sidebarView,  setSidebarView,  darkMode,  setDarkMode,  lang,  setLang,  user,  setUser } = useAppStore();
   const { hasPremium: hasDynamicPremium } = usePremiumAccess();
   const isPremiumUser = isPremiumAccount(user) || Boolean(user && hasDynamicPremium);
+  const { points: walletPoints } = useWalletBalance(user?.id ?? null);
+  const { pendingCount: pendingMissions } = useMissionSummary(user?.id ?? null);
+  const [isMissionsOpen, setIsMissionsOpen] = useState(false);
+  const [isInventoryOpen, setIsInventoryOpen] = useState(false);
   const [profileMeta, setProfileMeta] = useState<{ label_skin?: string | null; label_skin_animated?: boolean | null; profile_frame?: string | null }>({});
   useEffect(() => {
     if (!user?.id) {
@@ -275,8 +241,8 @@ export const NavbarContent = () => {
     if (isPlay) {
       return `relative group flex items-center gap-0 hover:gap-1.5 px-3 py-1.5 rounded-lg font-header font-bold text-sm transition-all duration-300 cursor-pointer border hover:-translate-y-0.5 active:scale-95 ${
         active
-          ? 'border-green-500 bg-green-500 shadow-[0_0_15px_rgba(34,197,94,0.6)] text-black gap-1.5 -translate-y-0.5 animate-pulse'
-          : 'border-transparent text-white hover:border-green-500 hover:bg-green-500 hover:!text-black hover:shadow-[0_0_20px_rgba(34,197,94,0.5)]'
+          ? 'border-green-500 bg-green-500 shadow-[0_0_15px_rgba(34,197,94,0.6)] text-white gap-1.5 -translate-y-0.5 animate-pulse'
+          : 'border-transparent text-white hover:border-green-500 hover:bg-green-500 hover:!text-white hover:shadow-[0_0_20px_rgba(34,197,94,0.5)]'
       }`;
     }
     
@@ -463,6 +429,33 @@ export const NavbarContent = () => {
             {/* Right actions */}
             <div className="flex items-center gap-2 ml-auto shrink-0 min-w-fit">
               <SocialHub userId={user?.id ?? null} />
+              <button
+                type="button"
+                onClick={() => setIsMissionsOpen(true)}
+                aria-label={pendingMissions > 0 ? `Misiones (${pendingMissions} pendientes)` : 'Misiones'}
+                title="Misiones"
+                className="relative flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-white/5 text-white transition-all hover:border-yellow-300 hover:text-yellow-200 active:scale-95"
+              >
+                <svg viewBox="0 0 24 24" width={19} height={19} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" /><path d="m8.5 12 2.4 2.4 4.6-5" />
+                </svg>
+                {user && pendingMissions > 0 && (
+                  <span className="absolute -right-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full border border-white/30 bg-red-600 px-1 text-[9px] font-black leading-none text-white shadow-[0_0_10px_rgba(220,38,38,0.8)]">
+                    {pendingMissions > 99 ? '99+' : pendingMissions}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsInventoryOpen(true)}
+                aria-label="Inventario"
+                title="Inventario"
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-white/5 text-white transition-all hover:border-yellow-300 hover:text-yellow-200 active:scale-95"
+              >
+                <svg viewBox="0 0 24 24" width={19} height={19} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M4 7h16v13H4z" /><path d="M8 7V4h8v3" /><path d="M9 12h6" />
+                </svg>
+              </button>
               {/* Search icon toggle */}
               <button
                 ref={searchToggleRef}
@@ -487,7 +480,11 @@ export const NavbarContent = () => {
               </button>
 
               {/* Account / User Button + Dropdown */}
-              <PointsChip userId={user?.id} />
+              {user?.id && (
+                <Link href="/settings/account#billing" prefetch={false} className="hidden sm:inline-flex" aria-label="Saldo de Beatz y facturación">
+                  <BeatzCounter points={walletPoints} loading={walletPoints === null} />
+                </Link>
+              )}
               <NotificationBell userId={user?.id ?? null} />
               <div className="relative">
                 {user ? (
@@ -580,6 +577,27 @@ export const NavbarContent = () => {
                             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.4 2.5 3.6 5.5 3.6 9S14.4 18.5 12 21c-2.4-2.5-3.6-5.5-3.6-9S9.6 5.5 12 3Z" /></svg>
                             VibeWave
                           </Link>
+                          <button
+                            type="button"
+                            onClick={() => { setIsAccederOpen(false); setIsMissionsOpen(true); }}
+                            className="w-full flex items-center gap-3 px-4 py-2 text-yellow-300 hover:text-yellow-200 hover:bg-yellow-400/10 rounded-lg transition-all font-header font-bold text-xs"
+                          >
+                            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="m8.5 12 2.4 2.4 4.6-5" /></svg>
+                            Misiones
+                            {pendingMissions > 0 && (
+                              <span className="ml-auto grid min-h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1 text-[9px] font-black leading-none text-white">
+                                {pendingMissions > 99 ? '99+' : pendingMissions}
+                              </span>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => { setIsAccederOpen(false); setIsInventoryOpen(true); }}
+                            className="w-full flex items-center gap-3 px-4 py-2 text-yellow-300 hover:text-yellow-200 hover:bg-yellow-400/10 rounded-lg transition-all font-header font-bold text-xs"
+                          >
+                            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16v13H4z" /><path d="M8 7V4h8v3" /><path d="M9 12h6" /></svg>
+                            Inventario
+                          </button>
                           <Link href="/settings" prefetch={false} className="flex items-center gap-3 px-4 py-2 text-amber-300 hover:text-amber-200 hover:bg-amber-400/10 rounded-lg transition-all font-header font-bold text-xs">
                             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4v-.2a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H2v-4h.2a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L3.4 7 6.2 4.2l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.6V3h4v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4h-.2a1.7 1.7 0 0 0-1.6 1Z" /></svg>
                             {dict.menu.settings}
@@ -759,7 +777,7 @@ export const NavbarContent = () => {
                           <div className="flex items-center gap-4">
                             <span className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${
                               isPlay
-                                ? (active ? 'bg-black/20 text-black' : 'bg-black/40 text-gray-500 group-hover:bg-black/20 group-hover:text-black')
+                                ? (active ? 'bg-black/20 text-white' : 'bg-black/40 text-gray-300 group-hover:bg-black/20 group-hover:text-white')
                                 : (active ? 'bg-neon-cyan/20 text-neon-cyan shadow-[0_0_10px_rgba(0,212,255,0.3)]' : 'bg-black/40 text-gray-500 group-hover:text-neon-cyan group-hover:bg-neon-blue/10')
                             }`}>{link.icon}</span>
                             <span>{link.name}</span>
@@ -794,6 +812,27 @@ export const NavbarContent = () => {
                       <Link href="/settings/profile" onClick={() => setIsMenuOpen(false)} className="flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 py-3 font-header text-xs font-bold text-white/75 hover:bg-white/10">
                         {I.user} {dict.menu.settings}
                       </Link>
+                      <button
+                        type="button"
+                        onClick={() => { setIsMenuOpen(false); setIsMissionsOpen(true); }}
+                        className="relative flex items-center justify-center gap-2 rounded-xl border border-yellow-300/30 bg-yellow-400/10 py-3 font-header text-xs font-bold text-yellow-200 hover:bg-yellow-400/20"
+                      >
+                        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="m8.5 12 2.4 2.4 4.6-5" /></svg>
+                        Misiones
+                        {pendingMissions > 0 && (
+                          <span className="absolute right-2 top-2 grid min-h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1 text-[9px] font-black leading-none text-white">
+                            {pendingMissions > 99 ? '99+' : pendingMissions}
+                          </span>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setIsMenuOpen(false); setIsInventoryOpen(true); }}
+                        className="flex items-center justify-center gap-2 rounded-xl border border-yellow-300/30 bg-yellow-400/10 py-3 font-header text-xs font-bold text-yellow-200 hover:bg-yellow-400/20"
+                      >
+                        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16v13H4z" /><path d="M8 7V4h8v3" /><path d="M9 12h6" /></svg>
+                        Inventario
+                      </button>
                       <button type="button" onClick={() => { setIsMenuOpen(false); void performLogout(supabase); }} className="flex items-center justify-center gap-2 rounded-xl border border-neon-pink/30 bg-neon-pink/10 py-3 font-header text-xs font-bold text-neon-pink hover:bg-neon-pink/20">
                         {I.login} {dict.menu.logout}
                       </button>
@@ -850,6 +889,8 @@ export const NavbarContent = () => {
           </div>
         </div>
       )}
+      <MissionsModal open={isMissionsOpen} onClose={() => setIsMissionsOpen(false)} />
+      <InventoryModal open={isInventoryOpen} onClose={() => setIsInventoryOpen(false)} userId={user?.id ?? null} />
     </>
   );
 };

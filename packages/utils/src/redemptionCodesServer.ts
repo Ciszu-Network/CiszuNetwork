@@ -204,6 +204,7 @@ const RPC_ERROR_CODES = [
   'limit_reached',
   'already_redeemed',
   'daily_cooldown',
+  'cc_store_only',
   'creator_code_active',
   'concurrency_limit',
   'not_approved',
@@ -392,7 +393,24 @@ function normalizeReward(
   if (type === 'discount') {
     const channel = normalizePromoChannel(rec.channel, 'all');
     if (!channel) return { ok: false, error: 'invalid_reward_channel' };
-    const percent = asInt(params.percent ?? params.discount_percent, 0);
+    const rawDiscountCode = asString(params.discount_code ?? params.discountCode ?? params.codigo ?? '', 40).toUpperCase();
+    const rawDiscountId = asString(params.discount_id ?? params.discountId ?? '', 64).trim();
+    const discountCode = rawDiscountCode ? rawDiscountCode.replace(/[^A-Z0-9_-]/g, '') : '';
+    const discountId = isUuid(rawDiscountId) ? rawDiscountId : '';
+    const percentRaw = params.percent ?? params.discount_percent;
+    const percent = percentRaw !== undefined && percentRaw !== '' ? asInt(percentRaw, 0) : 0;
+    if (discountCode && !/^[A-Z0-9_-]{2,40}$/.test(discountCode)) {
+      return { ok: false, error: 'invalid_reward_discount' };
+    }
+    if (discountId || discountCode) {
+      const next: JsonRecord = { ...params, percent: percent > 0 ? percent : null };
+      if (discountCode) next.discount_code = discountCode;
+      if (discountId) next.discount_id = discountId;
+      delete next.discountId;
+      if (params.applies_to !== undefined) next.applies_to = asString(params.applies_to, 80);
+      if (percent < 0 || percent > 100) return { ok: false, error: 'invalid_reward_discount' };
+      return { ok: true, reward: { type, channel, params: next } };
+    }
     if (!Number.isInteger(percent) || percent < 1 || percent > 100) {
       return { ok: false, error: 'invalid_reward_discount' };
     }
@@ -512,6 +530,8 @@ async function buildCodeRow(
     if (!normalized.ok) return { ok: false, status: 400, error: normalized.error };
     rewards.push(normalized.reward);
   }
+  const discountLinkError = await validateRewardDiscountLinks(config, rewards);
+  if (discountLinkError) return { ok: false, status: 400, error: discountLinkError };
 
   // Alcance: la creación web (panel staff) solo puede tener alcance de ESA web.
   let scopeWebsites: string[];
@@ -554,7 +574,7 @@ async function buildCodeRow(
   if (maxRedemptions > 5_000_000) return { ok: false, status: 400, error: 'invalid_max_redemptions' };
 
   const dailyReset = kind === 'cc';
-  const perAccountLimit = kind === 'cc' ? Math.max(1, asInt(body.perAccountLimit ?? body.per_account_limit, 1)) : 1;
+  const perAccountLimit = kind === 'cc' ? 1 : 1;
   const maxConcurrentAccounts =
     kind === 'cc' ? Math.max(0, asInt(body.maxConcurrentAccounts ?? body.max_concurrent_accounts, 0)) : 0;
 
@@ -658,6 +678,149 @@ async function upsertUserReward(
   return res.ok;
 }
 
+async function findDiscountForReward(
+  config: RestConfig,
+  params: JsonRecord,
+  codeRow?: PromoRow,
+  percent = 0,
+): Promise<JsonRecord | null> {
+  const rawId = asString(params.discount_id ?? params.discountId, 64).trim();
+  const rawCode = asString(params.discount_code ?? params.discountCode ?? '', 40).toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+  let row: JsonRecord | null = null;
+  if (isUuid(rawId)) {
+    const byId = await restFetch(config, 'GET', `discounts?select=*&id=eq.${encodeURIComponent(rawId)}&limit=1`);
+    if (byId.ok && Array.isArray(byId.data) && byId.data[0]) row = asRecord(byId.data[0]);
+  }
+  if (!row && rawCode) {
+    const byCode = await restFetch(config, 'GET', `discounts?select=*&code=eq.${encodeURIComponent(rawCode)}&limit=1`);
+    if (byCode.ok && Array.isArray(byCode.data) && byCode.data[0]) row = asRecord(byCode.data[0]);
+  }
+  if (row) return row;
+  if (!codeRow || !rawCode) return null;
+  // Permite enlazar un código de descuento particular que aún no exista:
+  // se crea de forma determinista al entregar la recompensa.
+  const nowIso = new Date().toISOString();
+  const derivedCode = rawCode;
+  const payload = {
+    code: derivedCode,
+    name: `Descuento particular ${derivedCode}`,
+    description: `Descuento particular generado por la recompensa del código ${codeRow.code}.`,
+    state: 'particular',
+    reason: `Descuento particular otorgado por el código de canjeo ${codeRow.code}.`,
+    percent: Math.max(1, Math.min(100, percent || 1)),
+    scope_websites: Array.isArray(codeRow.scope_websites) ? codeRow.scope_websites : ['all'],
+    target_types: ['all'],
+    target_ids: [],
+    conditions: {},
+    starts_at: nowIso,
+    expires_at: null,
+    max_redemptions: 0,
+    per_account_limit: 0,
+    created_by: codeRow.created_by ?? null,
+    created_by_email: codeRow.created_by_email ?? null,
+    created_by_label: `Código ${codeRow.code}`,
+    created_by_role: 'system',
+    created_website: codeRow.created_website || 'global',
+    created_via: 'promo_code',
+    approval_status: 'approved',
+    approved_by: codeRow.created_by ?? null,
+    approved_by_email: codeRow.created_by_email ?? null,
+    approved_at: nowIso,
+    active: true,
+    created_at: nowIso,
+    updated_at: nowIso,
+  };
+  const insert = await restFetch(config, 'POST', 'discounts?on_conflict=code', {
+    prefer: 'resolution=ignore-duplicates,return=representation',
+    body: payload,
+  });
+  if (insert.ok && Array.isArray(insert.data) && insert.data[0]) return asRecord(insert.data[0]);
+  const retry = await restFetch(config, 'GET', `discounts?select=*&code=eq.${encodeURIComponent(rawCode)}&limit=1`);
+  if (retry.ok && Array.isArray(retry.data) && retry.data[0]) return asRecord(retry.data[0]);
+  return null;
+}
+
+async function validateRewardDiscountLinks(config: RestConfig, rewards: NormalizedReward[]): Promise<string | null> {
+  for (const reward of rewards) {
+    if (reward.type !== 'discount') continue;
+    const params = reward.params ?? {};
+    const discountId = asString(params.discount_id, 64).trim();
+    const discountCode = asString(params.discount_code, 40).trim().toUpperCase();
+    if (!discountId && !discountCode) continue;
+    if (discountCode && !/^[A-Z0-9_-]{2,40}$/.test(discountCode)) return 'invalid_reward_discount_link';
+    if (discountId && !isUuid(discountId)) return 'invalid_reward_discount_link';
+    const row = await findDiscountForReward(config, params);
+    if (!row || row.deleted_at) {
+      // Los vínculos explícitos (discount_code/discount_id) deben apuntar a un
+      // descuento existente; el porcentaje inline legacy se convierte aparte en
+      // un descuento particular determinista.
+      return 'invalid_reward_discount_link';
+    }
+  }
+  return null;
+}
+
+function discountTargetTypesFromLegacy(appliesTo: string): string[] {
+  const value = appliesTo.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (!value || value === 'all' || value === 'general' || value === 'todo') return ['all'];
+  if (value.includes('premium') || value.includes('plan') || value.includes('suscrip')) return ['premium_plan'];
+  if (value.includes('beatz') || value.includes('paquete') || value.includes('credito') || value.includes('points')) return ['points_package'];
+  if (value.includes('tienda') || value.includes('item') || value.includes('articulo')) return ['shop_item'];
+  if (value.includes('donacion') || value.includes('donation')) return ['donation'];
+  return ['all'];
+}
+
+async function ensureInlineDiscount(
+  config: RestConfig,
+  codeRow: PromoRow,
+  params: JsonRecord,
+  percent: number,
+  index: number,
+): Promise<JsonRecord | null> {
+  const derivedCode = `DISC-${codeRow.code}-${index + 1}`.toUpperCase().slice(0, 40);
+  const existing = await restFetch(config, 'GET', `discounts?select=*&code=eq.${encodeURIComponent(derivedCode)}&limit=1`);
+  if (existing.ok && Array.isArray(existing.data) && existing.data[0]) return asRecord(existing.data[0]);
+  const appliesTo = asString(params.applies_to, 80);
+  const nowIso = new Date().toISOString();
+  const payload = {
+    code: derivedCode,
+    name: `Descuento particular ${derivedCode}`,
+    description: `Descuento particular por recompensa del código ${codeRow.code}${appliesTo ? ` (${appliesTo})` : ''}.`,
+    state: 'particular',
+    reason: `Descuento particular otorgado por el código de canjeo ${codeRow.code}.`,
+    percent: Math.max(1, Math.min(100, percent)),
+    scope_websites: Array.isArray(codeRow.scope_websites) ? codeRow.scope_websites : ['all'],
+    target_types: discountTargetTypesFromLegacy(appliesTo),
+    target_ids: [],
+    conditions: {},
+    starts_at: nowIso,
+    expires_at: null,
+    max_redemptions: 0,
+    per_account_limit: 0,
+    created_by: codeRow.created_by ?? null,
+    created_by_email: codeRow.created_by_email ?? null,
+    created_by_label: `Código ${codeRow.code}`,
+    created_by_role: 'system',
+    created_website: codeRow.created_website || 'global',
+    created_via: 'promo_code',
+    approval_status: 'approved',
+    approved_by: codeRow.created_by ?? null,
+    approved_by_email: codeRow.created_by_email ?? null,
+    approved_at: nowIso,
+    active: true,
+    created_at: nowIso,
+    updated_at: nowIso,
+  };
+  const insert = await restFetch(config, 'POST', 'discounts?on_conflict=code', {
+    prefer: 'resolution=ignore-duplicates,return=representation',
+    body: payload,
+  });
+  if (insert.ok && Array.isArray(insert.data) && insert.data[0]) return asRecord(insert.data[0]);
+  const retry = await restFetch(config, 'GET', `discounts?select=*&code=eq.${encodeURIComponent(derivedCode)}&limit=1`);
+  if (retry.ok && Array.isArray(retry.data) && retry.data[0]) return asRecord(retry.data[0]);
+  return null;
+}
+
 async function resolveItemByKey(
   config: RestConfig,
   params: JsonRecord,
@@ -719,6 +882,7 @@ async function deliverRewards(
             ...params,
             variant,
             code: codeRow.code,
+            source_kind: codeRow.kind,
             unlocked_at: new Date().toISOString(),
           },
           active: true,
@@ -844,7 +1008,66 @@ async function deliverRewards(
       }
 
       if (type === 'discount') {
-        const percent = Math.max(1, Math.min(100, asInt(params.percent ?? params.discount_percent, 0)));
+        const legacyPercent = asInt(params.percent ?? params.discount_percent, 0);
+        let discount = await findDiscountForReward(config, params, codeRow, legacyPercent);
+        if (!discount && legacyPercent >= 1) {
+          discount = await ensureInlineDiscount(config, codeRow, params, legacyPercent, index);
+        }
+        if (!discount || discount.deleted_at || discount.approval_status !== 'approved' || discount.active !== true) {
+          warnings.push('discount_delivery_failed');
+          await writeAudit(config, {
+            code_id: codeRow.id,
+            code: codeRow.code,
+            action: 'reward_delivery_failed',
+            actor_id: userId,
+            actor_website: codeRow.created_website,
+            details: { type, redemption_id: redemptionId, error: !discount ? 'discount_not_found' : 'discount_unavailable' },
+          });
+          continue;
+        }
+        const discountId = asString(discount.id, 64);
+        const discountCode = asString(discount.code, 40).toUpperCase();
+        const percent = Math.max(1, Math.min(100, Number(discount.percent) || legacyPercent || 1));
+        const discountReason = asString(discount.reason, 500) || `Otorgado por el código ${codeRow.code}`;
+        const discountState = asString(discount.state, 20) || 'particular';
+        let expiresAt: string | null = null;
+        if (typeof discount.expires_at === 'string' && discount.expires_at) expiresAt = discount.expires_at;
+        else if (Number(discount.validity_minutes) > 0) {
+          expiresAt = new Date(Date.now() + Number(discount.validity_minutes) * 60_000).toISOString();
+        }
+        const grant = await restFetch(config, 'POST', 'discount_grants?on_conflict=discount_id,user_ref', {
+          prefer: 'resolution=merge-duplicates,return=minimal',
+          body: {
+            discount_id: discountId,
+            discount_code: discountCode,
+            user_id: userId,
+            user_ref: userId,
+            source: 'promo_code',
+            source_code: codeRow.code,
+            source_redemption_id: redemptionId,
+            active: true,
+            expires_at: expiresAt,
+            granted_by: null,
+            granted_by_label: `promo:${codeRow.code}`,
+            granted_at: new Date().toISOString(),
+            revoked_at: null,
+            revoked_by: null,
+            revoked_by_label: null,
+            note: `Otorgado por el código de canjeo ${codeRow.code}`,
+            metadata: { code_id: codeRow.id, redemption_id: redemptionId },
+          },
+        });
+        if (!grant.ok) {
+          warnings.push('discount_grant_failed');
+          await writeAudit(config, {
+            code_id: codeRow.id,
+            code: codeRow.code,
+            action: 'reward_delivery_failed',
+            actor_id: userId,
+            actor_website: codeRow.created_website,
+            details: { type, redemption_id: redemptionId, error: errorText(grant).slice(0, 200) },
+          });
+        }
         const appliesTo = asString(params.applies_to, 80) || 'general';
         await upsertUserReward(config, {
           user_id: userId,
@@ -852,14 +1075,35 @@ async function deliverRewards(
           redemption_id: redemptionId,
           type: 'discount',
           channel,
-          reward_key: `discount:${codeRow.code}:${percent}:${appliesTo}`,
-          params: { ...params, percent, applies_to: appliesTo, code: codeRow.code },
+          reward_key: `discount:${discountCode}:${codeRow.code}`,
+          params: {
+            ...params,
+            percent,
+            applies_to: appliesTo,
+            discount_id: discountId,
+            discount_code: discountCode,
+            state: discountState,
+            reason: discountReason,
+            expires_at: expiresAt,
+            code: codeRow.code,
+          },
+          active: true,
+          expires_at: expiresAt,
         });
         deliveries.push({
           type: 'discount',
           channel,
-          label: `Descuento ${percent}% (${appliesTo})`,
-          params: { ...params, percent, applies_to: appliesTo },
+          label: `Descuento ${percent}% (${discountCode}) · ${discountReason}`,
+          params: {
+            ...params,
+            percent,
+            applies_to: appliesTo,
+            discount_id: discountId,
+            discount_code: discountCode,
+            state: discountState,
+            reason: discountReason,
+            expires_at: expiresAt,
+          },
         });
         continue;
       }
@@ -1074,6 +1318,8 @@ async function handleRedeem(
       400,
     );
   }
+  const rawContext = asString(rawBody?.context ?? rawBody?.source, 24).toLowerCase();
+  const context = rawContext === 'store' || rawContext === 'tienda' ? 'store' : 'promo';
 
   const profile = await getProfile(config, deps.website, user.userId);
   const username = profile?.username || profile?.display_name || null;
@@ -1094,6 +1340,12 @@ async function handleRedeem(
     if (detectPromoBadWord(code)) {
       return json({ success: false, error: 'invalid_code', message: promoErrorMessage('invalid_code') }, 400);
     }
+    if (preRow.kind === 'cc' && !(deps.website === 'muzicmania' && context === 'store')) {
+      return json(
+        { success: false, error: 'cc_store_only', message: promoErrorMessage('cc_store_only') },
+        403,
+      );
+    }
   }
 
   const rpc = await restFetch(config, 'POST', 'rpc/consume_promo_redemption', {
@@ -1104,6 +1356,7 @@ async function handleRedeem(
       p_country: country,
       p_username: username,
       p_ip_hash: hashIp(request),
+      p_context: context,
     },
   });
 
@@ -1118,13 +1371,15 @@ async function handleRedeem(
     const status =
       codeError === 'unknown'
         ? 500
-        : codeError === 'not_approved' || codeError === 'expired' || codeError === 'limit_reached' ||
-            codeError === 'already_redeemed' || codeError === 'daily_cooldown' || codeError === 'concurrency_limit' ||
-            codeError === 'account_filtered' || codeError === 'creator_code_active' || codeError === 'not_started' ||
-            codeError === 'wrong_scope' || codeError === 'already_has_item' || codeError === 'already_has_discount' ||
-            codeError === 'already_has_plan'
-          ? 409
-          : 400;
+        : codeError === 'cc_store_only'
+          ? 403
+          : codeError === 'not_approved' || codeError === 'expired' || codeError === 'limit_reached' ||
+              codeError === 'already_redeemed' || codeError === 'daily_cooldown' || codeError === 'concurrency_limit' ||
+              codeError === 'account_filtered' || codeError === 'creator_code_active' || codeError === 'not_started' ||
+              codeError === 'wrong_scope' || codeError === 'already_has_item' || codeError === 'already_has_discount' ||
+              codeError === 'already_has_plan'
+            ? 409
+            : 400;
     return json(
       {
         success: false,
@@ -1172,6 +1427,7 @@ async function handleRedeem(
       kind: codeRow.kind ?? null,
       category: codeRow.category ?? null,
       scope_websites: codeRow.scope_websites ?? null,
+      context,
       rewards: rewards.length,
       deliveries: deliveries.length,
       warnings,
@@ -1616,6 +1872,7 @@ function errorMessageForCode(code: string): string {
     invalid_reward_amount: 'Monto de Beatz inválido.',
     invalid_reward_item: 'El artículo requiere item_id o slug.',
     invalid_reward_discount: 'Porcentaje de descuento inválido (1-100).',
+    invalid_reward_discount_link: 'El descuento vinculado no existe o el código de descuento es inválido.',
     invalid_reward_plan: 'Plan inválido.',
     invalid_reward_url: 'URL de recompensa inválida.',
     invalid_scope: 'Alcance de webs inválido.',
@@ -1704,10 +1961,17 @@ async function handleStaffUpdate(ctx: StaffContext, body: JsonRecord): Promise<R
   }
   if ('perAccountLimit' in body || 'per_account_limit' in body) {
     const per = Math.max(1, asInt(body.perAccountLimit ?? body.per_account_limit, existing.per_account_limit));
-    if (existing.kind === 'promo' && per !== 1) {
-      return json({ success: false, error: 'promo_limit_fixed', message: 'Los códigos PROMO solo admiten 1 canje por cuenta.' }, 400);
+    if (per !== 1) {
+      return json(
+        {
+          success: false,
+          error: 'per_account_limit_fixed',
+          message: 'Los códigos PROMO y CC admiten 1 canje por cuenta (los CC se renuevan cada 24 h).',
+        },
+        400,
+      );
     }
-    patch.per_account_limit = per;
+    patch.per_account_limit = 1;
     changes.push('per_account_limit');
   }
   if ('maxConcurrentAccounts' in body || 'max_concurrent_accounts' in body) {
@@ -1768,6 +2032,10 @@ async function handleStaffUpdate(ctx: StaffContext, body: JsonRecord): Promise<R
       );
       if (!normalized.ok) return json({ success: false, error: normalized.error, message: errorMessageForCode(normalized.error) }, 400);
       rewards.push(normalized.reward);
+    }
+    const discountLinkError = await validateRewardDiscountLinks(config, rewards);
+    if (discountLinkError) {
+      return json({ success: false, error: discountLinkError, message: errorMessageForCode(discountLinkError) }, 400);
     }
     patch.rewards = rewards;
     changes.push('rewards');
@@ -2185,10 +2453,13 @@ async function handleStaffAction(ctx: StaffContext, body: JsonRecord): Promise<R
       detail: row.starts_at && Date.parse(row.starts_at) > now ? `Comienza ${new Date(row.starts_at).toLocaleString('es-VE')}.` : 'Ya inició.',
     });
     const scope = Array.isArray(row.scope_websites) ? row.scope_websites : [];
+    const ccStoreOk = row.kind !== 'cc' || (deps.website === 'muzicmania');
     checks.push({
       key: 'scope',
-      ok: scope.includes('all') || scope.includes(deps.website),
-      detail: `Alcance: ${scope.join(', ') || '—'} · web actual: ${deps.website}.`,
+      ok: ccStoreOk && (scope.includes('all') || scope.includes(deps.website)),
+      detail: `Alcance: ${scope.join(', ') || '—'} · web actual: ${deps.website}.${
+        row.kind === 'cc' ? ' Los CC solo se canjean en la tienda de MuzicMania.' : ''
+      }`,
     });
     const userIds = Array.isArray(row.allowed_user_ids) ? row.allowed_user_ids : [];
     const blockedIds = Array.isArray(row.blocked_user_ids) ? row.blocked_user_ids : [];
@@ -2243,11 +2514,14 @@ async function handleStaffAction(ctx: StaffContext, body: JsonRecord): Promise<R
       `promo_code_redemptions?select=id,created_at&code_id=eq.${encodeURIComponent(row.id)}&user_id=eq.${encodeURIComponent(targetUserId)}&order=created_at.desc&limit=50`,
     );
     const userRedemptions = userRedemptionsRes.ok && Array.isArray(userRedemptionsRes.data) ? userRedemptionsRes.data.map(asRecord) : [];
-    const todayStart = Date.parse(startOfUtcDayIso());
-    const usedInWindow = row.daily_reset
-      ? userRedemptions.filter((r) => Date.parse(String(r.created_at)) >= todayStart).length
-      : userRedemptions.length;
-    const perLimit = row.kind === 'promo' ? 1 : row.per_account_limit;
+    const windowStart = now - 24 * 60 * 60 * 1000;
+    const usedInWindow =
+      row.kind === 'cc'
+        ? userRedemptions.some((r) => Date.parse(String(r.created_at)) > windowStart)
+          ? 1
+          : 0
+        : userRedemptions.length;
+    const perLimit = row.kind === 'promo' ? 1 : 1;
     checks.push({
       key: 'per_account',
       ok: usedInWindow < perLimit,
@@ -2256,7 +2530,7 @@ async function handleStaffAction(ctx: StaffContext, body: JsonRecord): Promise<R
           ? usedInWindow > 0
             ? 'La cuenta ya canjeó este PROMO (no reutilizable).'
             : 'La cuenta no lo ha canjeado.'
-          : `Canjes de la cuenta ${row.daily_reset ? 'hoy' : 'en total'}: ${usedInWindow}/${perLimit}.`,
+          : `Canjes de la cuenta en las últimas 24 h: ${usedInWindow}/${perLimit} (cooldown rodante de 24 h).`,
     });
     checks.push({
       key: 'approval_and_site',

@@ -17,6 +17,8 @@ export const I = {
   close:       <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2}><path d="M18 6 6 18m0-12 12 12"/></svg>,
   menu:        <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2}><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>,
   chevron:     (open: boolean) => <svg className={`w-4 h-4 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="m6 9 6 6 6-6"/></svg>,
+  missions:    <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.4 2.4 4.6-5"/></svg>,
+  inventory:   <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16v13H4z"/><path d="M8 7V4h8v3"/><path d="M9 12h6"/></svg>,
   login:       <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2}><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>,
   register:    <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>,
   team:        <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2}><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>,
@@ -111,6 +113,8 @@ export const LEGAL_LINKS = [
 ];
 
 export const GENERAL_INFO_LINKS = [
+  { name: 'Missions',      href: '/missions',      icon: I.missions,   keywords: ['misiones', 'missions', 'tareas', 'diaria', 'recompensas', 'beatz', 'xp'] },
+  { name: 'Inventory',     href: '/inventory',     icon: I.inventory,  keywords: ['inventario', 'inventory', 'objetos', 'skins', 'cosmeticos'] },
   { name: 'About',         href: '/about',         icon: I.about,      keywords: ['sobre', 'about', 'nosotros', 'muzicmania', 'mision', 'vision', 'compania'] },
   { name: 'Documentation', href: '/documentation', icon: I.docs,       keywords: ['documentacion', 'docs', 'guia', 'desarrollo', 'api'] },
   { name: 'Help',          href: '/help',          icon: I.help,       keywords: ['ayuda', 'help', 'centro', 'preguntas', 'guias', 'tutorial'] },

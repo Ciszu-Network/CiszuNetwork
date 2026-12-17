@@ -30,6 +30,8 @@ const I = {
   vercel:      <svg viewBox="0 0 24 24" className="w-full h-full" fill="currentColor"><path d="M24 22.525H0L12 1.736l12 20.789z"/></svg>,
   cloud:       <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2}><path d="M17.5 19c2.5 0 4.5-2 4.5-4.5 0-2.3-1.7-4.1-3.9-4.4-.5-3.1-3.2-5.1-6.1-5.1-2.2 0-4.2 1.2-5.2 3.1-2.9.2-5.3 2.6-5.3 5.5C1.5 16.5 3.7 18.5 6.4 18.5H17.5z"/></svg>,
   play:        <svg viewBox="0 0 24 24" className="w-full h-full" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>,
+  missions:    <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.4 2.4 4.6-5"/></svg>,
+  inventory:   <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16v13H4z"/><path d="M8 7V4h8v3"/><path d="M9 12h6"/></svg>,
   leaderboard: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2}><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg>,
   stats:       <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2}><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>,
   changelog:   <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2}><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/><path d="M16.13 7.07l2.12-2.12" strokeLinecap="round"/><path d="M12 2a10 10 0 1 0 10 10" stroke="currentColor"/><path d="M22 2v5h-5" strokeLinecap="round" strokeLinejoin="round"/></svg>,
@@ -913,6 +915,8 @@ export default function InformationPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {[
               { name: 'Jugar Ahora', href: '/play', icon: I.play, color: 'green' },
+              { name: 'Misiones', href: '/missions', icon: I.missions, color: 'yellow' },
+              { name: 'Inventario', href: '/inventory', icon: I.inventory, color: 'cyan' },
               { name: 'Changelog', href: '/changelog', icon: I.changelog, color: 'blue' },
               { name: 'Soporte', href: '/support', icon: I.support, color: 'pink' },
               { name: 'Sobre Nosotros', href: '/about', icon: I.info, color: 'blue' },

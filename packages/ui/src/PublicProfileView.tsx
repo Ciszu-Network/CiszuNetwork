@@ -23,6 +23,8 @@ export interface PublicProfileData {
   labelSkinAnimated?: boolean | null;
   profileFrame?: string | null;
   socialLinks?: Record<string, string> | null;
+  /** Cuenta validada con código de creador de contenido (etiqueta CC). */
+  creatorContent?: boolean;
 }
 
 export interface PublicProfileViewProps {
@@ -37,6 +39,7 @@ export interface PublicProfileViewProps {
   glowClass?: string;
   isPrivate?: boolean;
   presenceSite?: string;
+  creatorContent?: boolean;
 }
 
 const LANGUAGE_LABELS: Record<string, string> = {
@@ -56,6 +59,7 @@ export function PublicProfileView({
   glowClass = 'bg-neon-blue/10',
   isPrivate = false,
   presenceSite = 'muzicmania',
+  creatorContent = false,
 }: PublicProfileViewProps) {
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -185,6 +189,11 @@ export function PublicProfileView({
                 <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest ${roleStyle}`}>
                   <Icon name={role === 'owner' ? 'crown' : 'shield'} size={10} />
                   {role.toUpperCase()}
+                </span>
+              )}
+              {(profile.creatorContent || creatorContent) && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/50 bg-gradient-to-r from-amber-300/20 via-yellow-300/15 to-purple-400/20 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-amber-100">
+                  <Icon name="star" size={10} /> CREATOR CONTENT (CC)
                 </span>
               )}
               {isStaff && (

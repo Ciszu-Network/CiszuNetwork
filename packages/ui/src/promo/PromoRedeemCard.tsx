@@ -68,6 +68,8 @@ export interface PromoRedeemCardProps {
   bare?: boolean;
   showHistory?: boolean;
   getToken?: () => Promise<string | null>;
+  /** true solo en la tienda de MuzicMania: habilita el canje de códigos CC. */
+  storeMode?: boolean;
 }
 
 function kindLabel(kind: string | undefined | null): string {
@@ -91,7 +93,11 @@ function rewardSummary(row: PromoRewardRow): string {
     return `Secreto: ${String(p.channel_name ?? p.message ?? 'desbloqueado')}`;
   }
   if (row.type === 'beatz') return `+${Number(p.amount ?? 0)} Beatz`;
-  if (row.type === 'discount') return `Descuento ${Number(p.percent ?? 0)}%${p.applies_to ? ` (${String(p.applies_to)})` : ''}`;
+  if (row.type === 'discount') {
+    const code = typeof p.discount_code === 'string' && p.discount_code ? ` [${p.discount_code}]` : '';
+    const reason = typeof p.reason === 'string' && p.reason ? ` · ${p.reason}` : '';
+    return `Descuento ${Number(p.percent ?? 0)}%${code}${p.applies_to ? ` (${String(p.applies_to)})` : ''}${reason}`;
+  }
   if (row.type === 'plan') return `Plan ${String(p.plan ?? 'Premium')}`;
   if (row.type === 'item') return `Artículo ${String(p.name ?? p.item_slug ?? '')}`.trim();
   if (row.type === 'creator') return `Código de creador ${String(p.label ?? '')}`.trim();
@@ -106,6 +112,7 @@ export function PromoRedeemCard({
   bare = false,
   showHistory = true,
   getToken,
+  storeMode = false,
 }: PromoRedeemCardProps) {
   const toastCtx = useToastOptional();
   const resolvedSite = normalizePromoSite(website ?? site);
@@ -192,7 +199,7 @@ export function PromoRedeemCard({
         '/api/promo/redeem',
         {
           method: 'POST',
-          body: JSON.stringify({ code: normalized }),
+          body: JSON.stringify({ code: normalized, context: storeMode ? 'store' : 'promo' }),
         },
         getToken,
       );
@@ -214,6 +221,13 @@ export function PromoRedeemCard({
       }
       const deliveries = Array.isArray(data.deliveries) ? data.deliveries : [];
       setLastDeliveries(deliveries);
+      if (typeof data.balance === 'number' && Number.isFinite(data.balance)) {
+        try {
+          window.dispatchEvent(new CustomEvent('muzic:wallet-updated', { detail: { points: data.balance } }));
+        } catch {
+          /* sin window */
+        }
+      }
       const labels = deliveries.map((d) => d.label).filter(Boolean);
       const okMsg = `${data.message || promoErrorMessage('successful')}${
         labels.length ? ` Recompensas: ${labels.join(' · ')}.` : ''
@@ -286,14 +300,22 @@ export function PromoRedeemCard({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="font-header text-sm font-black uppercase tracking-widest text-ink">
-            {title || 'Canjear código PROMO / CC'}
+            {title || (storeMode ? 'Canjear códigos en la tienda' : 'Canjear código PROMO')}
           </h3>
           <p className="mt-1 text-[11px] leading-relaxed text-muted">
             Canjea aquí tus códigos de {PROMO_WEBSITE_LABELS[resolvedSite]}. El canje reclama la recompensa
-            automáticamente (sin segundo paso) y avisa por notificación. Los PROMO son de un solo uso por cuenta; los CC
-            pueden canjearse cada día si tu cuenta está validada.
+            automáticamente (sin segundo paso) y avisa por notificación. Los <strong>PROMO</strong> son de un solo uso por
+            cuenta.{' '}
+            {storeMode
+              ? 'Los códigos CC (Creator Content) solo se canjean en la tienda de MuzicMania, exigen cuenta validada CC y pueden reutilizarse cada 24 horas.'
+              : 'Los códigos CC (Creator Content) no son PROMO y solo se canjean en la tienda de MuzicMania.'}
           </p>
         </div>
+        {(me?.tags ?? []).some((entry) => String(entry.tag).toLowerCase() === 'cc') && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/50 bg-gradient-to-r from-amber-300/20 via-yellow-300/15 to-purple-400/20 px-2.5 py-1 text-[9px] font-black uppercase tracking-widest text-amber-100">
+            Creator Content (CC)
+          </span>
+        )}
         {telemetry && (
           <span className="rounded-full border border-border px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest text-muted">
             Registrados por ti: {Number(telemetry.registeredCodes ?? 0)}
@@ -320,7 +342,7 @@ export function PromoRedeemCard({
                 if (event.key === 'Enter') void submit();
               }}
               maxLength={20}
-              placeholder="CÓDIGO PROMO O CC"
+              placeholder={storeMode ? 'CÓDIGO PROMO O CC' : 'CÓDIGO PROMO'}
               aria-label="Código de canjeo"
               autoComplete="off"
               spellCheck={false}
@@ -337,6 +359,7 @@ export function PromoRedeemCard({
           </div>
           <p className="text-[10px] text-muted">
             Solo MAYÚSCULAS y números (2–20 caracteres). El código debe corresponder al alcance de esta web.
+            {storeMode ? ' Los CC se renuevan cada 24 h.' : ' ¿Tienes un código CC? Cánjealo en la tienda de MuzicMania.'}
           </p>
           {error && (
             <p className="rounded-xl border border-rose-400/30 bg-rose-400/10 px-3 py-2 text-[11px] font-bold text-rose-300" role="alert">

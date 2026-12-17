@@ -1,3 +1,14 @@
+export interface EconomyDiscountInfo {
+  id: string;
+  code: string;
+  percent: number;
+  reason: string;
+  state: 'global' | 'particular' | string;
+  state_label?: string;
+  discount_amount?: number;
+  discount_amount_cents?: number;
+}
+
 export interface PointPackage {
   id: string;
   slug: string;
@@ -7,6 +18,9 @@ export interface PointPackage {
   price_cents: number;
   currency: string;
   badge: string | null;
+  base_price_cents?: number;
+  effective_price_cents?: number;
+  discount?: EconomyDiscountInfo | null;
 }
 
 export interface ShopItem {
@@ -20,6 +34,9 @@ export interface ShopItem {
   asset_key: string;
   owned: boolean;
   equippedSlot: string | null;
+  base_price_points?: number;
+  effective_price_points?: number;
+  discount?: EconomyDiscountInfo | null;
 }
 
 export interface EconomySnapshot {

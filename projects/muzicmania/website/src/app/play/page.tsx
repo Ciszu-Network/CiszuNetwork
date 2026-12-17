@@ -44,11 +44,15 @@ import { setLauncherVip } from '@/lib/launcherVip';
 import { usePremiumAccess } from '@/lib/premium/client';
 import { isTrustedImageUrl } from '@/lib/trustedImageHosts';
 import { fetchEconomy, equipItem } from '@/lib/economy/client';
+import { requestEconomyRefresh, useMissionSummary, useWalletBalance } from '@/lib/economy/useEconomy';
+import { BeatzCounter } from '@/components/economy/BeatzCounter';
+import { MissionsModal } from '@/components/economy/MissionsPanel';
 import { updatePreferences, isLangAvailable, reloadAfterPrefChange } from '@/lib/preferences';
 import { useToast, useActivityGuard, useDebugMode, LANGUAGE_OPTIONS, PresenceBadge, ProfileFrame, ProfileName, isLauncherRuntime, isInternalMuzicmaniaUrl } from '@ciszu/ui';
 // --- Icons Library ---
 const I = {
   play: <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>,
+  missions: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.4 2.4 4.6-5"/></svg>,
   zap: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>,
   refresh: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>,
   stop: <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>,
@@ -315,6 +319,7 @@ function PlayPageContent() {
   const [isCreditsOpen, setIsCreditsOpen] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
   const [isInventarioOpen, setIsInventarioOpen] = useState(false);
+  const [isMissionsOpen, setIsMissionsOpen] = useState(false);
   const [isChangelogOpen, setIsChangelogOpen] = useState(false);
   const [isOtrosOpen, setIsOtrosOpen] = useState(false);
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
@@ -432,6 +437,8 @@ function PlayPageContent() {
   })();  const [launcherSession, setLauncherSession] = useState(false);
   const [points, setPoints] = useState<number | null>(null);
   const { user, isHydrated: storeHydrated } = useAppStore();
+  const { points: walletPoints, refresh: refreshWallet } = useWalletBalance(user?.id ?? null);
+  const { pendingCount: pendingMissions } = useMissionSummary(user?.id ?? null);
   const { hasPremium: hasDynamicPremium } = usePremiumAccess();
   const { toast } = useToast();
   const [profileMeta, setProfileMeta] = useState<{ label_skin?: string | null; label_skin_animated?: boolean | null; profile_frame?: string | null }>({});
@@ -1555,6 +1562,8 @@ function PlayPageContent() {
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
             body: JSON.stringify({ track_id: selectedTrack.id, reference: `${Date.now()}` }),
           });
+          requestEconomyRefresh();
+          await refreshWallet();
         } catch {
           /* la tarea diaria nunca debe romper la partida */
         }
@@ -2627,6 +2636,7 @@ function PlayPageContent() {
                     {/* Bottom options - Grid */}
                     <div className="grid grid-cols-2 gap-1.5 px-3">
                       {[
+                        { id: 'misiones', label: 'MISIONES', icon: I.missions, color: 'text-yellow-300', bg: 'bg-yellow-400/10', border: 'border-yellow-400/20', hoverBg: 'hover:bg-yellow-400/20', badge: pendingMissions, onClick: () => { setHubSidebarView('main'); setIsMissionsOpen(true); } },
                         { id: 'inventario', label: 'INVENTARIO', icon: I.backpack, color: 'text-yellow-500', bg: 'bg-yellow-500/10', border: 'border-yellow-500/20', hoverBg: 'hover:bg-yellow-500/20', onClick: () => { setHubSidebarView('main'); setIsInventarioOpen(true); } },
                         { id: 'ayuda', label: 'AYUDA', icon: I.help, color: 'text-neon-cyan', bg: 'bg-neon-cyan/10', border: 'border-neon-cyan/20', hoverBg: 'hover:bg-neon-cyan/20', onClick: () => { setHubSidebarView('main'); setIsHelpOpen(true); } },
                         { id: 'info', label: 'INFO', icon: I.about, color: 'text-neon-blue', bg: 'bg-neon-blue/10', border: 'border-neon-blue/20', hoverBg: 'hover:bg-neon-blue/20', onClick: () => { setHubSidebarView('main'); setIsInfoOpen(true); } },
@@ -2642,10 +2652,15 @@ function PlayPageContent() {
                           onMouseEnter={() => { setHubHoveredMode(null); setHubSelectedOption(opt.id); }}
                           onMouseLeave={() => { setHubSelectedOption(null); }}
                           onClick={opt.onClick}
-                          className={`group flex flex-col items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl border transition-all ${opt.bg} ${opt.border} ${opt.hoverBg}`}
+                          className={`group relative flex flex-col items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl border transition-all ${opt.bg} ${opt.border} ${opt.hoverBg}`}
                         >
                           <div className={`w-4 h-4 ${opt.color} group-hover:scale-110 transition-transform`}>{opt.icon}</div>
                           <span className={`text-[7px] font-black uppercase tracking-widest ${opt.color} opacity-80 group-hover:opacity-100 transition-opacity`}>{opt.label}</span>
+                          {'badge' in opt && Number(opt.badge) > 0 && (
+                            <span className="absolute -right-1 -top-1 grid min-h-4 min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[7px] font-black leading-none text-white shadow-[0_0_8px_rgba(220,38,38,0.8)]">
+                              {Number(opt.badge) > 99 ? '99+' : Number(opt.badge)}
+                            </span>
+                          )}
                         </button>
                       ))}
                     </div>
@@ -2720,24 +2735,31 @@ function PlayPageContent() {
                         </div>
                       )}
                       {(user || launcherSession) && (
-                        <div className="flex items-center gap-1 rounded-full border border-fuchsia-400/40 bg-gradient-to-r from-blue-500/15 via-purple-500/15 to-fuchsia-500/15 px-3 py-1.5">
-                          <span className="flex items-center gap-1.5 text-[9px] font-black tracking-widest text-fuchsia-100">
-                            <BeatzIcon size={14} />
-                            {points === null ? '—' : points.toLocaleString()} Beatz
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setHubSidebarView('main');
-                              setPhase('tienda');
-                            }}
-                            title={t.pages.profileSettings.buyMore}
-                            aria-label={t.pages.profileSettings.buyMore}
-                            className="ml-1 flex h-5 w-5 items-center justify-center rounded-full bg-fuchsia-400/30 text-[11px] font-black text-fuchsia-100"
-                          >
-                            +
-                          </button>
-                        </div>
+                        <BeatzCounter
+                          points={walletPoints ?? points}
+                          loading={walletPoints === null && points === null}
+                          showPlus
+                          onPlusClick={() => {
+                            setHubSidebarView('main');
+                            setPhase('tienda');
+                          }}
+                        />
+                      )}
+                      {(user || launcherSession) && (
+                        <button
+                          type="button"
+                          onClick={() => setIsMissionsOpen(true)}
+                          title="Misiones"
+                          aria-label={pendingMissions > 0 ? `Misiones (${pendingMissions} pendientes)` : 'Misiones'}
+                          className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-yellow-200 transition-all hover:border-yellow-300/60 hover:bg-yellow-400/10"
+                        >
+                          <div className="w-4 h-4">{I.missions}</div>
+                          {pendingMissions > 0 && (
+                            <span className="absolute -right-1 -top-1 grid min-h-4 min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[7px] font-black leading-none text-white shadow-[0_0_8px_rgba(220,38,38,0.8)]">
+                              {pendingMissions > 99 ? '99+' : pendingMissions}
+                            </span>
+                          )}
+                        </button>
                       )}
                       {(user || launcherSession) && (
                         <button
@@ -2835,7 +2857,7 @@ function PlayPageContent() {
                         multijugador: {icon:I.radio,title:'MULTIJUGADOR',color:'from-neon-pink via-white to-neon-purple',bg:'from-neon-pink/20 to-neon-purple/20',desc:'Compite en tiempo real contra otros jugadores. Sube en el ranking global y conviértete en leyenda.',stats:[{label:'ESTILO',value:'Competitivo'},{label:'MODOS',value:'1v1 · Duos · Tríos'},{label:'ESTADO',value:'ONLINE'}]},
                         crear: {icon:I.customize,title:'RHYTHMOR',color:'from-emerald-500 via-white to-teal-500',bg:'from-emerald-500/20 to-teal-500/20',desc:'Diseña tus propios Melodevyls con Rhythmor. Comparte tus creaciones con la comunidad.',stats:[{label:'EDITOR',value:'Rhythmor'},{label:'PUBLICAR',value:'Comparte con la comunidad'},{label:'SELECTORES',value:'Aparece en selectores'}]},
                         eventos: {icon:I.trophy,title:'EVENTOS',color:'from-orange-500 via-white to-red-500',bg:'from-orange-500/20 to-red-500/20',desc:'Participa en eventos por tiempo limitado. Consigue recompensas exclusivas y compite por el podio.',stats:[{label:'RECOMPENSAS',value:'Por definir'},{label:'DURACIÓN',value:'Tiempo limitado'},{label:'PODIO',value:'Próximamente'}]},
-                        tienda: {icon:I.store,title:'TWANGIES',color:'from-yellow-500 via-white to-purple-500',bg:'from-yellow-500/20 to-purple-500/20',desc:'La tienda de MuzicMania: Beatz, cosméticos e inventario. Compra más Beatz con monedas y billetes.',stats:[{label:'MONEDA',value:'Beatz'},{label:'BILLETES',value:'Paquetes'},{label:'OFERTAS',value:'Próximamente'}]},
+                        tienda: {icon:I.store,title:'TWANGIES',color:'from-yellow-500 via-white to-purple-500',bg:'from-yellow-500/20 to-purple-500/20',desc:'La tienda de MuzicMania: compra Beatz, cosméticos, regalos y cosméticos con tu moneda preferida.',stats:[{label:'MONEDA',value:'Beatz'},{label:'PAGO',value:'Moneda local'},{label:'OFERTAS',value:'Próximamente'}]},
                       };
                       const p = previews[hubHoveredMode] || previews.solo;
                       return (
@@ -6011,14 +6033,19 @@ function PlayPageContent() {
                   onClick={(e: React.MouseEvent) => e.stopPropagation()}
                 >
                   <div className="shrink-0 p-6 pb-4 border-b border-white/5">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <h3 className="text-xl font-header font-black text-white italic uppercase flex items-center gap-3">
                         <div className="w-5 h-5 text-yellow-500">{I.backpack}</div> Inventario
                       </h3>
-                      <button onClick={() => setIsInventarioOpen(false)}
-                        className="w-8 h-8 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white transition-all">
-                        <div className="w-4 h-4">{I.circleX}</div>
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <Link href="/inventory" onClick={() => setIsInventarioOpen(false)} className="rounded-xl border border-yellow-300/35 bg-yellow-400/10 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-yellow-200 transition hover:bg-yellow-300 hover:text-black">
+                          Página completa
+                        </Link>
+                        <button onClick={() => setIsInventarioOpen(false)}
+                          className="w-8 h-8 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white transition-all">
+                          <div className="w-4 h-4">{I.circleX}</div>
+                        </button>
+                      </div>
                     </div>
                   </div>
                   <div className="p-6 space-y-6">
@@ -6117,6 +6144,8 @@ function PlayPageContent() {
               </div>
             )}
           </AnimatePresence>
+
+          <MissionsModal open={isMissionsOpen} onClose={() => setIsMissionsOpen(false)} />
 
           {/* --- CHANGELOG MODAL --- */}
           <AnimatePresence>

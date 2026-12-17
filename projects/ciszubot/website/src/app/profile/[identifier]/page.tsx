@@ -33,6 +33,7 @@ export default function ProfilePage() {
   const [notFound, setNotFound] = useState(false);
 
   const [isPrivate, setIsPrivate] = useState(false);
+  const [creatorContent, setCreatorContent] = useState(false);
 
   useEffect(() => {
     if (!profile?.id) return;
@@ -84,6 +85,13 @@ export default function ProfilePage() {
         setNotFound(true);
       } else {
         const row = data as ProfileRow;
+        fetch(`/api/profile/tags?userId=${encodeURIComponent(row.id)}`, { cache: 'no-store' })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((payload: unknown) => {
+            const tags = (payload as { tags?: Array<{ tag?: string }> } | null)?.tags;
+            if (alive && Array.isArray(tags)) setCreatorContent(tags.some((entry) => String(entry.tag).toLowerCase() === 'cc'));
+          })
+          .catch(() => undefined);
         setProfile({
           id: row.id,
           username: row.username,
@@ -145,7 +153,7 @@ export default function ProfilePage() {
 
   return (
     <MainLayout>
-      <PublicProfileView profile={profile} siteName="CiszuBot" isPrivate={isPrivate} presenceSite="ciszubot" />
+      <PublicProfileView profile={profile} siteName="CiszuBot" isPrivate={isPrivate} presenceSite="ciszubot"  creatorContent={creatorContent} />
     </MainLayout>
   );
 }

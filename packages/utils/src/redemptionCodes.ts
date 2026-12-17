@@ -1,11 +1,14 @@
 /**
  * Códigos de canjeo PROMO / CC — reglas puras y mensajes compartidos.
  *
- * Un PROMO se canjea una sola vez por cuenta y no se reinicia.
- * Un CC es un PROMO con límites de uso simultáneo y etiqueta de cuenta
- * (por ejemplo `cc`, cuenta validada por soporte); se puede canjear cada día
- * (reinicio diario UTC). Los códigos de categoría `creator` solo permiten un
- * código activo por cuenta y se limpian diariamente.
+ * Un PROMO se canjea una sola vez por cuenta y no se reinicia; puede usarse
+ * como código promocional en los flujos generales.
+ *
+ * Un CC (Creator Content) NO es un PROMO: solo se canjea en la tienda de
+ * MuzicMania, exige la etiqueta de cuenta `cc` y puede reutilizarse cada 24 h
+ * contadas desde el último canje de la cuenta (cooldown rodante). Puede tener
+ * cualquier recompensa válida, incluidos secretos. Los códigos de categoría
+ * `creator` solo permiten un código activo por cuenta y se limpian diariamente.
  */
 
 export type PromoWebsite = 'ciszunetwork' | 'ciszubot' | 'ciszukoantony' | 'muzicmania';
@@ -243,7 +246,8 @@ export const PROMO_ERROR_MESSAGES = {
   already_has_item: 'Ya tienes este artículo exacto en tu inventario; no es necesario canjearlo de nuevo.',
   already_has_discount: 'Ya tienes activo este descuento exacto; no es necesario canjearlo de nuevo.',
   already_has_plan: 'Ya tienes activo este plan exacto; no es necesario canjearlo de nuevo.',
-  daily_cooldown: 'Ya canjeaste este código CC hoy. Se reinicia diariamente: vuelve a intentarlo mañana.',
+  daily_cooldown: 'Ya canjeaste este código CC. Podrás reutilizarlo 24 horas después de tu último canje.',
+  cc_store_only: 'Los códigos CC (Creator Content) solo se canjean en la tienda de MuzicMania; no funcionan como PROMO en otros lugares.',
   creator_code_active:
     'Ya tienes un código de creador activo. Quítalo antes de agregar otro (solo se permite 1 activo por cuenta).',
   concurrency_limit: 'Se alcanzó el límite de cuentas simultáneas de este código CC. Intenta más tarde.',
@@ -292,7 +296,11 @@ export function describePromoReward(reward: PromoReward): string {
   }
   if (type === 'discount') {
     const percent = Number(p.percent ?? p.discount_percent ?? 0);
-    return `Descuento ${percent}%${typeof p.applies_to === 'string' ? ` en ${p.applies_to}` : ''}`;
+    const linkedCode = typeof p.discount_code === 'string' ? p.discount_code : typeof p.discount_id === 'string' && !percent ? p.discount_id : '';
+    if (linkedCode && percent <= 0) {
+      return `Descuento particular vinculado: ${linkedCode}${typeof p.reason === 'string' && p.reason ? ` (${p.reason})` : ''}`;
+    }
+    return `Descuento ${percent}%${linkedCode ? ` [${linkedCode}]` : ''}${typeof p.applies_to === 'string' && p.applies_to ? ` en ${p.applies_to}` : ''}${typeof p.reason === 'string' && p.reason ? ` · ${p.reason}` : ''}`;
   }
   if (type === 'plan') {
     return `Plan ${typeof p.plan === 'string' ? p.plan : 'Premium'} (${channel === 'ciszubot' ? 'CiszuBot' : 'MuzicMania'})`;

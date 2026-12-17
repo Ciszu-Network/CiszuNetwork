@@ -191,6 +191,34 @@ const TAG_LABELS: Record<ReviewTag, string> = {
   negative: 'Sentimiento negativo',
 };
 
+
+function TagIcon({ tag, size = 11 }: { tag: ReviewTag; size?: number }) {
+  if (tag === 'verified') {
+    return (
+      <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 3l7 3v6c0 4.2-2.8 7.7-7 9-4.2-1.3-7-4.8-7-9V6l7-3z" />
+        <path d="m8.5 12 2.4 2.4 4.6-5" />
+      </svg>
+    );
+  }
+  if (tag === 'positive') {
+    return (
+      <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M8 14c1 1.5 2.4 2.2 4 2.2s3-.7 4-2.2" />
+        <path d="M9 9.5h.01M15 9.5h.01" strokeWidth={3} />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8 16c1-1.4 2.4-2 4-2s3 .6 4 2" />
+      <path d="M9 9.5h.01M15 9.5h.01" strokeWidth={3} />
+    </svg>
+  );
+}
+
 /* ------------------------------------------------------------
  * Piezas de UI
  * ---------------------------------------------------------- */
@@ -665,6 +693,9 @@ export default function ReviewsPage() {
           <div className="relative z-10 flex flex-wrap items-center justify-center gap-12 text-center">
             <div className="flex h-36 w-36 items-center justify-center rounded-full border-8 bg-black" style={{ borderColor: `${accent}22` }}>
               <div className="text-center">
+                <div className="mx-auto mb-1 flex h-8 w-8 items-center justify-center rounded-full" style={{ background: `${accent}22`, color: accent }}>
+                  <Star fill={1} color={accent} size={22} />
+                </div>
                 <div className="font-header text-5xl font-black italic" style={{ color: accent }}>
                   {formatRating(averageWithGhost)}
                 </div>
@@ -690,9 +721,13 @@ export default function ReviewsPage() {
               <button
                 type="button"
                 onClick={openComposer}
-                className="rounded-2xl border-2 px-8 py-4 font-header text-sm font-black uppercase tracking-[0.2em] transition-transform hover:scale-105 active:scale-95"
+                className="inline-flex items-center gap-2 rounded-2xl border-2 px-8 py-4 font-header text-sm font-black uppercase tracking-[0.2em] transition-transform hover:scale-105 active:scale-95"
                 style={{ borderColor: `${accent}66`, color: accent, background: tokens.surfaceSolid }}
               >
+                <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M12 20h9" />
+                  <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                </svg>
                 {myReview ? 'Editar mi reseña' : 'Escribir reseña'}
               </button>
             </div>
@@ -702,14 +737,22 @@ export default function ReviewsPage() {
         {/* CONTROLES */}
         <section className="space-y-5 rounded-[2.5rem] border border-white/10 bg-white/[0.02] p-6">
           <div className="flex flex-wrap items-center gap-3">
-            <input
-              type="search"
+            <div className="relative min-w-[240px] flex-1">
+                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/40" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round">
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="m20 20-3.5-3.5" />
+                  </svg>
+                </span>
+                <input
+                  type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={dict.reviews.searchPlaceholder}
               aria-label={dict.reviews.searchLabel}
-              className="h-11 min-w-[240px] flex-1 rounded-2xl border border-white/10 bg-black px-4 text-sm text-white placeholder:text-white/25 focus:border-white/30 focus:outline-none"
+              className="h-11 w-full rounded-2xl border border-white/10 bg-black pl-11 pr-4 text-sm text-white placeholder:text-white/25 focus:border-white/30 focus:outline-none"
             />
+            </div>
             <button
               type="button"
               onClick={() => setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))}
@@ -744,7 +787,10 @@ export default function ReviewsPage() {
             <span className="text-[10px] font-black uppercase tracking-[0.3em] text-white/30">Filtros</span>
             {(Object.keys(TAG_LABELS) as ReviewTag[]).map((tag) => (
               <Chip key={tag} active={tags.includes(tag)} onClick={() => toggleTag(tag)} accent={accent} tokens={tokens}>
-                {TAG_LABELS[tag]}
+                <span className="inline-flex items-center gap-1.5">
+                  <TagIcon tag={tag} size={11} />
+                  {TAG_LABELS[tag]}
+                </span>
               </Chip>
             ))}
             {[
@@ -932,12 +978,13 @@ export default function ReviewsPage() {
                           {reviewTags.map((tag) => (
                             <span
                               key={tag}
-                              className="rounded-full border px-3 py-1 text-[9px] font-black uppercase tracking-widest"
+                              className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[9px] font-black uppercase tracking-widest"
                               style={{
                                 borderColor: `${tagColor(tag, tokens)}66`,
                                 color: tagColor(tag, tokens),
                               }}
                             >
+                              <TagIcon tag={tag} size={11} />
                               {TAG_LABELS[tag]}
                             </span>
                           ))}
@@ -1194,7 +1241,7 @@ export default function ReviewsPage() {
                 placeholder={dict.reviews.experiencePlaceholder}
                 rows={6}
                 className="w-full resize-none rounded-[2rem] border-2 border-white/10 bg-white/[0.02] p-6 text-sm text-white placeholder:text-white/20 focus:border-white/25 focus:outline-none"
-              />
+                />
 
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <button

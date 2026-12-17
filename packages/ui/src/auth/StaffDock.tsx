@@ -15,9 +15,10 @@ import { Icon } from '../Icon';
 import { useDebugMode } from '../debug/DebugProvider';
 import { DebugPanelBody } from '../debug/DebugDock';
 import { PromoStaffPanel } from '../promo/PromoStaffPanel';
+import { DiscountStaffPanel } from '../promo/DiscountStaffPanel';
 import { performLogout } from './logout';
 
-type Tab = 'staff' | 'promo' | 'debug';
+type Tab = 'staff' | 'promo' | 'discounts' | 'debug';
 
 export default function StaffDock() {
   const debug = useDebugMode();
@@ -275,11 +276,11 @@ export default function StaffDock() {
               </button>
             </div>
 
-            <div className="mb-4 grid grid-cols-3 gap-2">
+            <div className="mb-4 grid grid-cols-4 gap-1.5">
               <button
                 type="button"
                 onClick={() => setTab('staff')}
-                className={`rounded-xl border px-3 py-2 text-[9px] font-black uppercase tracking-widest transition ${
+                className={`rounded-xl border px-2 py-2 text-[8px] font-black uppercase tracking-widest transition ${
                   tab === 'staff' ? 'border-emerald-400/60 bg-emerald-400/15 text-emerald-200' : 'border-white/10 bg-white/[0.03] text-white/45'
                 }`}
               >
@@ -288,7 +289,7 @@ export default function StaffDock() {
               <button
                 type="button"
                 onClick={() => setTab('promo')}
-                className={`rounded-xl border px-3 py-2 text-[9px] font-black uppercase tracking-widest transition ${
+                className={`rounded-xl border px-2 py-2 text-[8px] font-black uppercase tracking-widest transition ${
                   tab === 'promo' ? 'border-emerald-400/60 bg-emerald-400/15 text-emerald-200' : 'border-white/10 bg-white/[0.03] text-white/45'
                 }`}
               >
@@ -296,8 +297,17 @@ export default function StaffDock() {
               </button>
               <button
                 type="button"
+                onClick={() => setTab('discounts')}
+                className={`rounded-xl border px-2 py-2 text-[8px] font-black uppercase tracking-widest transition ${
+                  tab === 'discounts' ? 'border-emerald-400/60 bg-emerald-400/15 text-emerald-200' : 'border-white/10 bg-white/[0.03] text-white/45'
+                }`}
+              >
+                Descuentos
+              </button>
+              <button
+                type="button"
                 onClick={() => setTab('debug')}
-                className={`rounded-xl border px-3 py-2 text-[9px] font-black uppercase tracking-widest transition ${
+                className={`rounded-xl border px-2 py-2 text-[8px] font-black uppercase tracking-widest transition ${
                   tab === 'debug' ? 'border-emerald-400/60 bg-emerald-400/15 text-emerald-200' : 'border-white/10 bg-white/[0.03] text-white/45'
                 }`}
               >
@@ -501,6 +511,8 @@ export default function StaffDock() {
               </div>
             ) : tab === 'promo' ? (
               <PromoStaffPanel site={debug.site} apiFetch={debug.apiFetch} />
+            ) : tab === 'discounts' ? (
+              <DiscountStaffPanel site={debug.site} apiFetch={debug.apiFetch} />
             ) : (
               <DebugPanelBody showHeader={false} onClose={() => setOpen(false)} />
             )}

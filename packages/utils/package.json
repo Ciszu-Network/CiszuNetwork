@@ -43,7 +43,10 @@
     "./site-status": "./src/siteStatus.ts",
     "./page-feedback": "./src/pageFeedback.ts",
     "./redemption-codes": "./src/redemptionCodes.ts",
-    "./redemption-codes-server": "./src/redemptionCodesServer.ts"
+    "./redemption-codes-server": "./src/redemptionCodesServer.ts",
+    "./discounts": "./src/discounts.ts",
+    "./discounts-server": "./src/discountsServer.ts",
+    "./currency": "./src/currency.ts"
   },
   "scripts": {
     "lint": "tsc --noEmit",

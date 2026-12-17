@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { resolveAssetPath } from '@ciszunetwork/cdn';
 import {
   normalizePromoSite,
   normalizeSecretFromAny,
@@ -43,17 +44,26 @@ function markSeen(variant: string): void {
   }
 }
 
+const ANTONY_CHANNEL_LOGO = resolveAssetPath(
+  'projects/ciszukoantony/content/logos/images/samples/circle/circle_1_yt.png',
+);
+const CISZU_NETWORK_LOGO = resolveAssetPath(
+  'projects/ciszu/content/logos/images/not-outline/imagotype/vertical/no-tagline/color/ciszu_logo_imagotipo_outline_isotipo_zcolor_ccolor_logotipo_zcolor_ccolor_simple.svg',
+);
+
 function AntonyBrand({ channelName }: { channelName: string }) {
   return (
     <div className="flex flex-col items-center gap-2">
-      <div className="relative grid h-24 w-24 place-items-center rounded-full bg-gradient-to-br from-cyan-400 via-fuchsia-500 to-pink-500 p-[3px] shadow-[0_0_45px_rgba(255,51,204,0.55)]">
-        <div className="grid h-full w-full place-items-center rounded-full bg-black/90">
-          <div className="text-center leading-none">
-            <p className="font-header text-2xl font-black tracking-tighter text-white">CA</p>
-            <p className="mt-0.5 text-[6px] font-black uppercase tracking-[0.22em] text-fuchsia-300">CANAL</p>
-          </div>
+      <div className="relative grid h-28 w-28 place-items-center rounded-full bg-gradient-to-br from-cyan-400 via-fuchsia-500 to-pink-500 p-[4px] shadow-[0_0_45px_rgba(255,51,204,0.55)]">
+        <div className="grid h-full w-full place-items-center overflow-hidden rounded-full border-2 border-white/70 bg-black">
+          <img
+            src={ANTONY_CHANNEL_LOGO}
+            alt={`Logo oficial del canal ${channelName}`}
+            className="h-full w-full rounded-full object-cover"
+            draggable={false}
+          />
         </div>
-        <span className="absolute -bottom-1.5 -right-1.5 grid h-8 w-8 place-items-center rounded-full border border-white/20 bg-rose-600 shadow-lg">
+        <span className="absolute -bottom-1.5 -right-1.5 grid h-8 w-8 place-items-center rounded-full border border-white/30 bg-rose-600 shadow-lg">
           <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 translate-x-[1px] fill-white" aria-hidden="true">
             <path d="M8 5v14l11-7z" />
           </svg>
@@ -73,58 +83,12 @@ function NetworkBrand({ channelName }: { channelName: string }) {
   return (
     <div className="flex flex-col items-center gap-2">
       <div className="relative rounded-2xl border border-cyan-300/50 bg-gradient-to-br from-[#041019] via-[#080818] to-[#16041a] p-3 shadow-[0_0_45px_rgba(0,240,255,0.45)]">
-        <svg viewBox="0 0 120 76" className="h-[66px] w-[116px]" aria-hidden="true">
-          <defs>
-            <linearGradient id="ciszuNetworkGrad" x1="0" x2="1" y1="0" y2="1">
-              <stop offset="0%" stopColor="#22d3ee" />
-              <stop offset="100%" stopColor="#ff33cc" />
-            </linearGradient>
-          </defs>
-          <polygon
-            points="26,10 48,22 48,48 26,60 4,48 4,22"
-            fill="none"
-            stroke="url(#ciszuNetworkGrad)"
-            strokeWidth="2.4"
-          />
-          <path
-            d="M31 27a9 9 0 1 0 0 16M24 35h8M42 35h7"
-            fill="none"
-            stroke="#e2fbff"
-            strokeWidth="2.6"
-            strokeLinecap="round"
-          />
-          <circle cx="26" cy="10" r="2" fill="#22d3ee" />
-          <circle cx="48" cy="22" r="2" fill="#ff33cc" />
-          <circle cx="48" cy="48" r="2" fill="#22d3ee" />
-          <circle cx="26" cy="60" r="2" fill="#ff33cc" />
-          <circle cx="4" cy="48" r="2" fill="#22d3ee" />
-          <circle cx="4" cy="22" r="2" fill="#ff33cc" />
-          <text
-            x="56"
-            y="32"
-            fill="#ffffff"
-            fontSize="12"
-            fontWeight="900"
-            fontFamily="Geomanist, Arial, sans-serif"
-            letterSpacing="1.2"
-          >
-            CISZU
-          </text>
-          <text
-            x="56"
-            y="47"
-            fill="url(#ciszuNetworkGrad)"
-            fontSize="9.5"
-            fontWeight="900"
-            fontFamily="Geomanist, Arial, sans-serif"
-            letterSpacing="1.8"
-          >
-            NETWORK
-          </text>
-          <text x="56" y="58" fill="#94a3b8" fontSize="4.4" letterSpacing="1.4">
-            ECOSISTEMA DIGITAL
-          </text>
-        </svg>
+        <img
+          src={CISZU_NETWORK_LOGO}
+          alt={`Logo oficial de ${channelName}`}
+          className="h-[112px] w-auto max-w-[150px] object-contain drop-shadow-[0_0_18px_rgba(0,240,255,0.45)]"
+          draggable={false}
+        />
         <span className="absolute -bottom-2 -right-2 grid h-8 w-8 place-items-center rounded-full border border-cyan-300/40 bg-black shadow-[0_0_16px_rgba(34,211,238,0.7)]">
           <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 translate-x-[1px] fill-cyan-200" aria-hidden="true">
             <path d="M8 5v14l11-7z" />

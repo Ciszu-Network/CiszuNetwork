@@ -2,10 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createNowPaymentsProvider } from '@ciszunetwork/payments';
-import { ciszubotPlanPriceCents, createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
+import { ciszubotPlanPriceCents, convertFromUsd, createRateLimiter, currencyRate, normalizeCurrency, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
 import { getSessionUserId } from '@/lib/auth';
 import { adminClient, authenticate } from '@/app/api/auth/2fa/_lib';
 import { getCiszubotPremiumState, getCiszubotStatusPayload } from '@/lib/premium/server';
+import {
+  consumeDiscountUsage,
+  quoteDiscountTarget,
+  resolveDiscountCandidates,
+} from '@ciszunetwork/utils/discounts-server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,6 +20,7 @@ const schema = z.object({
   plan_id: z.enum(['gold', 'diamond', 'platinum', 'lifetime']),
   billing_cycle: z.enum(['monthly', 'annual', 'lifetime']),
   idempotency_key: z.string().trim().min(16).max(100),
+  currency: z.string().trim().max(8).optional(),
 });
 
 function logFailure(stage: string, details: Record<string, string>) {
@@ -53,8 +59,8 @@ export async function POST(req: NextRequest) {
   if ((planId === 'lifetime') !== (cycle === 'lifetime')) {
     return NextResponse.json({ error: 'invalid_cycle' }, { status: 400 });
   }
-  const amountCents = ciszubotPlanPriceCents(planId, cycle);
-  if (!amountCents) return NextResponse.json({ error: 'plan_not_found' }, { status: 400 });
+  const baseAmountCents = ciszubotPlanPriceCents(planId, cycle);
+  if (!baseAmountCents) return NextResponse.json({ error: 'plan_not_found' }, { status: 400 });
 
   const state = await getCiszubotPremiumState(discordId);
   if (state.entitlement.staffBlocked) {
@@ -86,6 +92,30 @@ export async function POST(req: NextRequest) {
   }
   if (existing) return existingOrderResponse(existing);
 
+  const discountUser = { userId: ciszUuid, userRef: discordId, email: null };
+  const discountTarget = {
+    target_type: 'premium_plan',
+    target_id: planId,
+    target_slug: planId,
+    target_key: `${planId}:${cycle}`,
+    identifiers: [planId, `${planId}:${cycle}`],
+    amount: baseAmountCents / 100,
+    currency: 'USD',
+    metadata: { plan_id: planId, billing_cycle: cycle, website: 'ciszubot' },
+  };
+  const discountCandidates = await resolveDiscountCandidates({ website: 'ciszubot', user: discountUser });
+  const discountQuote = quoteDiscountTarget(discountCandidates, discountTarget);
+  const amountUsdCents = Math.round(discountQuote.final_amount * 100);
+  if (!amountUsdCents || amountUsdCents < 1) {
+    return NextResponse.json({ error: 'invalid_amount', message: 'El importe final del descuento es inválido.' }, { status: 400 });
+  }
+  const chargeCurrency = normalizeCurrency(parsed.data.currency);
+  const chargeRate = currencyRate(chargeCurrency);
+  const chargeCents =
+    chargeCurrency === 'USD'
+      ? amountUsdCents
+      : Math.max(1, Math.round(convertFromUsd(amountUsdCents / 100, chargeCurrency) * 100));
+
   const publicUrl =
     process.env.CISZUBOT_PUBLIC_URL ||
     process.env.NEXT_PUBLIC_SITE_URL ||
@@ -108,12 +138,27 @@ export async function POST(req: NextRequest) {
       user_id: ciszUuid,
       plan_id: planId,
       billing_cycle: cycle,
-      amount_cents: amountCents,
-      currency: 'USD',
+      amount_cents: chargeCents,
+      currency: chargeCurrency,
       provider: 'nowpayments',
       status: 'pending',
       idempotency_key: idempotencyKey,
-      metadata: { discord_id: discordId },
+      metadata: {
+        discord_id: discordId,
+        base_amount_cents: baseAmountCents,
+        usd_amount_cents: amountUsdCents,
+        charge_currency: chargeCurrency,
+        exchange_rate: chargeRate,
+        discount: discountQuote.applied
+          ? {
+              id: discountQuote.applied.id,
+              code: discountQuote.applied.code,
+              percent: discountQuote.applied.percent,
+              state: discountQuote.applied.state,
+              reason: discountQuote.applied.reason,
+            }
+          : null,
+      },
     });
   if (insertError) {
     if (insertError.code === '23505') {
@@ -131,19 +176,40 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'internal_error' }, { status: 500 });
   }
 
+  if (discountQuote.applied) {
+    const consumed = await consumeDiscountUsage({
+      website: 'ciszubot',
+      user: discountUser,
+      target: discountTarget,
+      quote: discountQuote,
+      orderId,
+      metadata: { plan_id: planId, billing_cycle: cycle, discord_id: discordId },
+    });
+    if (!consumed.ok) {
+      await admin
+        .schema('pagos')
+        .from('premium_orders')
+        .update({ status: 'failed', updated_at: new Date().toISOString() })
+        .eq('id', orderId);
+      return NextResponse.json({ error: consumed.error, message: consumed.message }, { status: 409 });
+    }
+  }
+
   try {
     const provider = createNowPaymentsProvider();
     const invoice = await provider.createInvoice({
       id: orderId,
       product: `CiszuBot Premium ${planId} (${cycle})`,
-      amountUsd: amountCents / 100,
-      currency: 'USD',
+      amountUsd: chargeCents / 100,
+      currency: chargeCurrency,
       metadata: {
         ipnCallbackUrl: `${publicUrl}/api/webhooks/nowpayments`,
         website: 'ciszubot',
         plan_id: planId,
         billing_cycle: cycle,
         discord_user_id: discordId,
+        display_currency: chargeCurrency,
+        discount_code: discountQuote.applied?.code ?? null,
       },
       successUrl: `${publicUrl}/premium?payment=success&order=${orderId}`,
       cancelUrl: `${publicUrl}/premium?payment=cancel&order=${orderId}`,

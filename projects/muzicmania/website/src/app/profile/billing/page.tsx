@@ -7,7 +7,8 @@ import { useAppStore } from '@/store/useAppStore';
 import { supabase } from '@/config/supabase';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useToast } from '@ciszu/ui';
-import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
+import { BeatzCounter } from '@/components/economy/BeatzCounter';
+import { requestEconomyRefresh, useWalletBalance } from '@/lib/economy/useEconomy';
 
 interface Order {
   id: string;
@@ -98,6 +99,7 @@ export default function BillingPage() {
   const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
   const [ledger, setLedger] = useState<LedgerRow[]>([]);
   const [points, setPoints] = useState(0);
+  const { points: walletPoints, refresh: refreshWallet } = useWalletBalance(user?.id ?? null);
   const [loading, setLoading] = useState(true);
   const [premiumState, setPremiumState] = useState<{
     betaActive?: boolean;
@@ -168,6 +170,8 @@ export default function BillingPage() {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error ?? 'promo_failed');
       setPoints(Number(data.balance ?? points));
+      requestEconomyRefresh();
+      await refreshWallet();
       setPromo('');
       setPromoMessage(`Código aplicado: +${data.credited} Beatz.`);
       toast(`Código aplicado: +${data.credited} Beatz`, 'success');
@@ -230,6 +234,8 @@ export default function BillingPage() {
       setWithdrawDestination('');
       setWithdrawMessage('Solicitud de retiro enviada. Queda pendiente de aprobación.');
       toast('Solicitud de retiro enviada.', 'success');
+      requestEconomyRefresh();
+      await refreshWallet();
       await load();
     } catch (error) {
       const message = error instanceof Error ? error.message : 'withdrawal_failed';
@@ -348,7 +354,9 @@ export default function BillingPage() {
         <section className="grid gap-4 md:grid-cols-3">
           <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
             <p className="text-[8px] font-black uppercase tracking-widest text-white/35">Saldo actual</p>
-            <p className="mt-2 flex items-center gap-2 font-header text-3xl font-black text-white"><BeatzIcon size={24} /> {points.toLocaleString()} <span className="text-neon-cyan">Beatz</span></p>
+            <div className="mt-3">
+              <BeatzCounter points={walletPoints ?? points} loading={walletPoints === null} size="lg" />
+            </div>
           </div>
           <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
             <p className="text-[8px] font-black uppercase tracking-widest text-white/35">Compras realizadas</p>

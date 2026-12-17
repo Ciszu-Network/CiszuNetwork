@@ -243,8 +243,10 @@ en CiszuBot.
   - Post-pago: mensaje de confirmación y refresco diferido del estado; cancelación de pago.
 - Checkout: botón por plan con `idempotency_key` (UUID), redirección al `checkout_url` de
   NOWPayments; manejo de errores de flags/bloqueo/promo.
-- MuzicMania mantiene su sistema de promocodes y selector de moneda visual; CiszuBot mantiene
-  conversión visual, comparativa, rebajas y tarjeta Lifetime.
+- MuzicMania mantiene su sistema de promocodes y selector de moneda; CiszuBot mantiene
+  comparativa, rebajas y tarjeta Lifetime. Ambos usan conversión real y fija (`currency.ts`),
+  guardan la preferencia de moneda en la configuración de cuenta y envían `currency` al
+  checkout para procesar el importe convertido en la moneda elegida.
 - MuzicMania `/profile/billing` y `BillingPanel` (`/settings/account` en ambas webs) muestran
   plan/precio efectivo, banners de Beta Trial y trial pausado, historial de órdenes Premium,
   y en `/profile/billing` botón de cancelar suscripción.
@@ -347,7 +349,30 @@ en CiszuBot.
 
 ---
 
-## 10. Referencias
+## 10. Descuentos, beta y gestión desde devcon (17 dic 2026)
+
+- **Descuentos**: las rebajas beta de planes ya no están hardcodeadas; viven en
+  `public.discounts` (ver `DISCOUNTS_SYSTEM.md`) y los checkouts de MuzicMania/CiszuBot las
+  cotizan y registran su uso de forma atómica. Se conservan los mismos precios finales beta
+  (MuzicMania anual 20%; CiszuBot 15/20/30%) con motivo aclaratorio visible.
+- **Registro de suscripciones**: los pedidos se guardan en `pagos.premium_orders`; el webhook
+  NOWPayments confirma y llama a `pagos.fulfill_premium_order`, que crea/actualiza
+  `pagos.premium_subscriptions`. Los grants/controles de staff están en
+  `pagos.premium_staff_controls` y `pagos.premium_staff_audit`; en CiszuBot
+  `ciszubot.premium_accounts` solo guarda `premium_enabled` y `ciszubot.premium_guilds`
+  conserva las activaciones por servidor.
+- **Aclaración de estados**: PAGADO (suscripción real), BETA TRIAL (beneficio automático por
+  `premium_beta` y `trial_disabled`) y GRANT STAFF (`granted_plan`) son componentes
+  independientes; no existe un “estado beta” único por web. `inspect` de devcon los muestra
+  por separado y calcula el plan efectivo.
+- **Devcon** (`scripts/premium-admin.js` + sección **PREMIUM / SUSCRIPCIONES**):
+  `list`, `inspect`, `grant --kind=staff|paid` (acepta varios destinos para otorgar en
+  cadena), `revoke-grant`, `cancel-paid --confirm-paid=true` (protegido, conserva histórico),
+  `block`/`unblock`, `disable-trial`/`enable-trial`. Un grant staff nunca toca una suscripción
+  pagada; `cancel-paid` exige confirmación explícita y avisa si hay pagos reales. El premium
+  por servidor de CiszuBot sigue en **ESTADO DEL BOT → PREMIUM por servidor** (devcon).
+
+## 11. Referencias
 
 - `MONETIZATION_MODELS_SYSTEM.md` — modelos freemium, precios, métodos de pago y retiro VE.
 - `PAYMENTS_SYSTEM.md` — NOWPayments, flags, webhooks y seguridad de pagos.
@@ -358,6 +383,6 @@ en CiszuBot.
 - Términos/premium CiszuBot: `projects/ciszubot/website/src/lib/premiumContent.ts` y
   `projects/ciszubot/website/src/app/terms/page.tsx`.
 
-_Última revisión: 16 dic 2026._ Relacionado: `MONETIZATION_MODELS_SYSTEM.md`,
-`PAYMENTS_SYSTEM.md`, `MONETIZATION_PROTOCOLS.md`, `STORE_ECONOMY_PLAN.md`,
-`SECURITY_PROTOCOLS.md`.
+_Última revisión: 17 dic 2026._ Relacionado: `DISCOUNTS_SYSTEM.md`,
+`MONETIZATION_MODELS_SYSTEM.md`, `PAYMENTS_SYSTEM.md`, `MONETIZATION_PROTOCOLS.md`,
+`STORE_ECONOMY_PLAN.md`, `SECURITY_PROTOCOLS.md`.

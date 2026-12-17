@@ -198,7 +198,7 @@ function defaultRewardDraft(type: string, site: string): RewardDraft {
     return { type, channel: 'muzicmania', params: { slug: '', name: '' } };
   }
   if (type === 'discount') {
-    return { type, channel: 'all', params: { percent: '10', applies_to: '' } };
+    return { type, channel: 'all', params: { percent: '10', discount_code: '', applies_to: '' } };
   }
   if (type === 'plan') {
     const channel = site === 'muzicmania' ? 'muzicmania' : 'ciszubot';
@@ -1147,7 +1147,18 @@ export function PromoStaffPanel({ site, apiFetch }: PromoStaffPanelProps) {
                   {reward.type === 'discount' && (
                     <>
                       <label className={labelCls}>
-                        Porcentaje (1-100)
+                        Código de descuento existente (opcional, lo vincula)
+                        <input
+                          value={reward.params.discount_code ?? ''}
+                          onChange={(event) =>
+                            updateRewardParam(index, 'discount_code', event.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 40))
+                          }
+                          placeholder="BETA-CISZUBOT-GOLD / descuento particular"
+                          className={`${inputCls} mt-1`}
+                        />
+                      </label>
+                      <label className={labelCls}>
+                        Porcentaje si no vincula código (1-100)
                         <input
                           type="number"
                           min={1}
@@ -1158,7 +1169,7 @@ export function PromoStaffPanel({ site, apiFetch }: PromoStaffPanelProps) {
                         />
                       </label>
                       <label className={labelCls}>
-                        Aplica a (opcional)
+                        Aplica a (opcional para porcentaje inline)
                         <input
                           value={reward.params.applies_to ?? ''}
                           onChange={(event) => updateRewardParam(index, 'applies_to', event.target.value)}

@@ -19,6 +19,7 @@ import { nextRankForLevel, rankForLevel } from '@/lib/ranks';
 import { IvoryExpIcon } from '@/components/icons/MuzicBrandIcons';
 import { RankIcon } from '@/components/profile/RankIcon';
 import ProfileCustomizeModal from '@/components/profile/ProfileCustomizeModal';
+import { ExpModal } from '@/components/economy/ExpModal';
 
 
 
@@ -35,6 +36,7 @@ export default function DynamicProfilePage() {
   const [error, setError] = useState(false);
   // Rol global (tags), marca pública de eliminación y ban activo (con autor).
   const [userRole, setUserRole] = useState<string | null>(null);
+  const [accountTags, setAccountTags] = useState<string[]>([]);
   const [accountStatus, setAccountStatus] = useState<string | null>(null);
   const [banInfo, setBanInfo] = useState<{ actor: string } | null>(null);
   // Privacidad del perfil (public | friends | private).
@@ -53,6 +55,7 @@ export default function DynamicProfilePage() {
   const [followState, setFollowState] = useState({ followers: 0, following: 0, isFollowing: false, canMessage: true });
   const [followBusy, setFollowBusy] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [expOpen, setExpOpen] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
 
   useEffect(() => {
@@ -112,6 +115,15 @@ export default function DynamicProfilePage() {
             }
             setUserRole(((roleRes.data as { role?: string } | null)?.role) ?? null);
             setAccountStatus(((statusRes.data as { status?: string } | null)?.status) ?? null);
+            fetch(`/api/profile/tags?userId=${encodeURIComponent(data.id)}`, { cache: 'no-store' })
+              .then((res) => (res.ok ? res.json() : null))
+              .then((payload: unknown) => {
+                const tags = (payload as { tags?: Array<{ tag?: string }> } | null)?.tags;
+                if (Array.isArray(tags)) {
+                  setAccountTags(tags.map((entry) => String(entry.tag ?? '').toLowerCase()).filter(Boolean));
+                }
+              })
+              .catch(() => undefined);
             const bans = (banRes.data as Array<{ expires_at?: string | null }> | null) ?? [];
             const activeBan = bans.find((b) => !b.expires_at || Date.parse(b.expires_at) > Date.now());
             setBanInfo(activeBan ? { actor: 'staff' } : null);
@@ -494,13 +506,23 @@ export default function DynamicProfilePage() {
               </div>
 
               <div className="flex flex-wrap items-center justify-center gap-2 md:justify-start">
-                <span className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[9px] font-black uppercase tracking-widest ${accountRank.border} ${accountRank.color} bg-black/30`}>
+                <button
+                  type="button"
+                  onClick={() => setExpOpen(true)}
+                  title="Ver experiencia y rango"
+                  className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[9px] font-black uppercase tracking-widest transition hover:scale-[1.03] ${accountRank.border} ${accountRank.color} bg-black/30`}
+                >
                   <RankIcon name={accountRank.name} size={14} />
                   {accountRank.name} · LV {profile.level || 1}
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-white/40">
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setExpOpen(true)}
+                  title="Ver experiencia y rango"
+                  className="inline-flex items-center gap-1 rounded-full border border-yellow-300/35 bg-yellow-400/10 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-yellow-200 transition hover:border-yellow-200 hover:bg-yellow-400/20"
+                >
                   <IvoryExpIcon size={12} /> {profile.xp || 0} Ivoryexps{nextAccountRank ? ` · siguiente ${nextAccountRank.name}` : ' · rango máximo'}
-                </span>
+                </button>
               </div>
 
               <div className="flex flex-wrap items-center justify-center gap-2 md:justify-start">
@@ -514,6 +536,12 @@ export default function DynamicProfilePage() {
                   <span className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[9px] font-black uppercase tracking-widest ${roleStyles[roleKey] ?? roleStyles.staff}`}>
                     <Icon name={roleKey === 'owner' ? 'crown' : 'shield'} size={12} />
                     {roleKey.toUpperCase()}
+                  </span>
+                )}
+                {accountTags.includes('cc') && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/50 bg-gradient-to-r from-amber-300/20 via-yellow-300/15 to-purple-400/20 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-amber-100 shadow-[0_0_14px_rgba(251,191,36,0.2)]">
+                    <Icon name="star" size={12} />
+                    CREATOR CONTENT (CC)
                   </span>
                 )}
                 {isStaff && (
@@ -819,6 +847,14 @@ export default function DynamicProfilePage() {
           </div>
         )}
 
+        <ExpModal
+          open={expOpen}
+          onClose={() => setExpOpen(false)}
+          name={profile.display_name}
+          username={profile.username}
+          level={profile.level}
+          xp={profile.xp}
+        />
         <ProfileCustomizeModal
           open={customizeOpen && ownActions}
           profile={profile}

@@ -9,7 +9,6 @@ export interface MuzicPlan {
   monthly: number | null;
   annual: number | null;
   lifetime: number | null;
-  discount: number;
   popular: boolean;
   badge: string;
   colorFrom: string;
@@ -25,7 +24,6 @@ export const MUZIC_PLANS: MuzicPlan[] = [
     monthly: 0,
     annual: 0,
     lifetime: null,
-    discount: 0,
     popular: false,
     badge: 'Para siempre',
     colorFrom: '#64748b',
@@ -37,9 +35,8 @@ export const MUZIC_PLANS: MuzicPlan[] = [
     name: 'VIP',
     tagline: 'La experiencia completa',
     monthly: 3.99,
-    annual: 38.3,
+    annual: 47.88,
     lifetime: null,
-    discount: 20,
     popular: true,
     badge: 'Más popular',
     colorFrom: '#0891b2',
@@ -57,9 +54,8 @@ export const MUZIC_PLANS: MuzicPlan[] = [
     name: 'Empresarial',
     tagline: 'Para creadores y equipos',
     monthly: 9.99,
-    annual: 95.9,
+    annual: 119.88,
     lifetime: null,
-    discount: 20,
     popular: false,
     badge: 'Soporte directo',
     colorFrom: '#7c3aed',
@@ -84,7 +80,7 @@ export function isMuzicBillingCycle(cycle: unknown): cycle is Exclude<BillingCyc
   return cycle === 'monthly' || cycle === 'annual';
 }
 
-/** Precio base en centavos (los anuales ya incluyen el 20% de descuento). */
+/** Precio base de lista en centavos (sin descuentos; los descuentos van por /api/discounts). */
 export function muzicBasePriceCents(planId: string, cycle: 'monthly' | 'annual'): number | null {
   const plan = getMuzicPlan(planId);
   if (!plan || plan.id === 'free') return null;

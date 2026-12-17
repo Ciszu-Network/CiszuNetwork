@@ -210,21 +210,24 @@ export function premiumPlanLabel(site: PremiumSite, plan: string): string {
   return labels[plan] ?? plan;
 }
 
-/** Precio en centavos para los planes de CiszuBot usando las rebajas vigentes. */
+/**
+ * Precio base en centavos para los planes de CiszuBot (sin descuentos).
+ * Los descuentos vigentes los resuelve el sistema de descuentos antes del checkout.
+ */
 export function ciszubotPlanPriceCents(
   planId: string,
   cycle: 'monthly' | 'annual' | 'lifetime',
 ): number | null {
-  const plans: Record<string, { monthly: number | null; annual: number | null; lifetime: number | null; discount: number }> = {
-    gold: { monthly: 2.99, annual: 35.88, lifetime: null, discount: 15 },
-    diamond: { monthly: 9.99, annual: 119.88, lifetime: null, discount: 20 },
-    platinum: { monthly: 39.99, annual: 479.88, lifetime: null, discount: 30 },
-    lifetime: { monthly: null, annual: null, lifetime: 100, discount: 0 },
+  const plans: Record<string, { monthly: number | null; annual: number | null; lifetime: number | null }> = {
+    gold: { monthly: 2.99, annual: 35.88, lifetime: null },
+    diamond: { monthly: 9.99, annual: 119.88, lifetime: null },
+    platinum: { monthly: 39.99, annual: 479.88, lifetime: null },
+    lifetime: { monthly: null, annual: null, lifetime: 100 },
   };
   const plan = plans[planId];
   if (!plan) return null;
   if (cycle === 'lifetime') return plan.lifetime === null ? null : Math.round(plan.lifetime * 100);
   const base = cycle === 'annual' ? plan.annual : plan.monthly;
   if (base === null) return null;
-  return Math.round(base * (1 - plan.discount / 100) * 100);
+  return Math.round(base * 100);
 }

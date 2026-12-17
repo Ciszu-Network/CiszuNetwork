@@ -6,12 +6,15 @@ import { Icon, IconSelect, FlagIcon, currencyFlag, PaymentTrustBadges, PromoRede
 import {
   CURRENCIES,
   PREMIUM_PLANS,
-  discountedPrice,
-  discountActive,
-  formatMoney,
+  convertFromUsd,
+  formatLocalMoney,
+  getStoredCurrency,
   listPrice,
+  normalizeCurrency,
+  setStoredCurrency,
   type BillingCycle,
   type CurrencyCode,
+  type DiscountQuote,
   type PremiumPlan,
   type PremiumPlanId,
 } from '@ciszunetwork/utils';
@@ -187,11 +190,11 @@ export default function PremiumClient({ initial, discordLoggedIn, hasBotInServer
   const [premium, setPremium] = useState<PremiumPayload>(initial);
   const [cycle, setCycle] = useState<BillingCycle>('monthly');
   const [currency, setCurrency] = useState<CurrencyCode>('USD');
-  const [rates, setRates] = useState<Record<string, number>>({});
   const [busyPlan, setBusyPlan] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [ciszuToken, setCiszuToken] = useState<string | null>(null);
+  const [quotes, setQuotes] = useState<Record<string, DiscountQuote>>({});
 
   const refresh = useCallback(async () => {
     try {
@@ -221,15 +224,75 @@ export default function PremiumClient({ initial, discordLoggedIn, hasBotInServer
 
   useEffect(() => {
     let active = true;
-    fetch('https://open.er-api.com/v6/latest/USD')
+    const quotesTargets = (['gold', 'diamond', 'platinum', 'lifetime'] as const)
+      .map((planId) => {
+        const plan = PREMIUM_PLANS.find((item) => item.id === planId);
+        if (!plan) return null;
+        const planCycle = planId === 'lifetime' ? 'lifetime' : cycle;
+        const amount = planId === 'lifetime' ? (plan.lifetimeUsd ?? 100) : cycle === 'annual' ? plan.annualUsd ?? 0 : plan.monthlyUsd ?? 0;
+        return {
+          key: `${planId}:${planCycle}`,
+          target_type: 'premium_plan',
+          target_id: planId,
+          target_slug: planId,
+          identifiers: [planId, `${planId}:${planCycle}`],
+          amount,
+          currency: 'USD',
+          metadata: { plan_id: planId, billing_cycle: planCycle, website: 'ciszubot' },
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
+    fetch('/api/discounts/quote', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(ciszuToken ? { Authorization: `Bearer ${ciszuToken}` } : {}),
+      },
+      body: JSON.stringify({ items: quotesTargets }),
+    })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: unknown) => {
-        const payload = data as { rates?: Record<string, number> } | null;
-        if (active && payload?.rates) setRates(payload.rates);
+        const payload = data as { quotes?: DiscountQuote[] } | null;
+        if (!active || !Array.isArray(payload?.quotes)) return;
+        const next: Record<string, DiscountQuote> = {};
+        for (const quote of payload.quotes) {
+          if (quote.key) next[quote.key] = quote;
+        }
+        setQuotes(next);
       })
       .catch(() => undefined);
     return () => {
       active = false;
+    };
+  }, [cycle, ciszuToken]);
+
+  useEffect(() => {
+    const applyStored = (code: string) => setCurrency(normalizeCurrency(code));
+    applyStored(getStoredCurrency());
+    const onCurrency = (event: Event) => applyStored(String((event as CustomEvent).detail ?? 'USD'));
+    window.addEventListener('ciszu:currency-changed', onCurrency);
+    let active = true;
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        const token = data.session?.access_token;
+        if (!token) return null;
+        return fetch('/api/auth/account/preferences', {
+          cache: 'no-store',
+          headers: { Authorization: `Bearer ${token}` },
+        }).then((res) => (res.ok ? res.json() : null));
+      })
+      .then((payload: unknown) => {
+        const pref = (payload as { preferences?: { currency?: string } } | null)?.preferences?.currency;
+        if (active && pref) {
+          const code = setStoredCurrency(pref, { silent: true });
+          setCurrency(code);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+      window.removeEventListener('ciszu:currency-changed', onCurrency);
     };
   }, []);
 
@@ -250,11 +313,19 @@ export default function PremiumClient({ initial, discordLoggedIn, hasBotInServer
     }
   }, [refresh, tx.paymentCancel, tx.paymentSuccessBody]);
 
-  const rate = rates[currency] ?? CURRENCIES.find((item) => item.code === currency)?.rate ?? 1;
+  const displayMoney = (amountUsd: number) => formatLocalMoney(convertFromUsd(amountUsd, currency), currency);
+  const changeCurrency = (next: string) => {
+    const code = normalizeCurrency(next);
+    setCurrency(code);
+    setStoredCurrency(code);
+  };
   const paidPlans = useMemo(() => PREMIUM_PLANS.filter((plan) => CARD_PLANS.includes(plan.id)), []);
   const lifetime = PREMIUM_PLANS.find((plan) => plan.id === 'lifetime')!;
   const free = PREMIUM_PLANS.find((plan) => plan.id === 'free')!;
   const betaPlan = PREMIUM_PLANS.find((plan) => plan.id === 'beta')!;
+  const lifetimeQuote = quotes['lifetime:lifetime'];
+  const lifetimeBase = lifetime.lifetimeUsd ?? 100;
+  const lifetimeFinal = lifetimeQuote ? lifetimeQuote.final_amount : lifetimeBase;
 
   const loggedIn = Boolean(discordLoggedIn && premium.loggedIn);
   const blocked = premium.entitlement.staffBlocked;
@@ -308,7 +379,7 @@ export default function PremiumClient({ initial, discordLoggedIn, hasBotInServer
           'Content-Type': 'application/json',
           ...(ciszuToken ? { Authorization: `Bearer ${ciszuToken}` } : {}),
         },
-        body: JSON.stringify({ plan_id: planId, billing_cycle: selectedCycle, idempotency_key: idempotencyKey }),
+        body: JSON.stringify({ plan_id: planId, billing_cycle: selectedCycle, idempotency_key: idempotencyKey, currency }),
       });
       const data = (await res.json().catch(() => ({}))) as { checkout_url?: string; error?: string };
       if (!res.ok || !data.checkout_url) {
@@ -558,7 +629,7 @@ export default function PremiumClient({ initial, discordLoggedIn, hasBotInServer
               />
               <IconSelect<CurrencyCode>
                 value={currency}
-                onChange={setCurrency}
+                onChange={changeCurrency}
                 ariaLabel={isEn ? 'Currency' : 'Moneda'}
                 options={CURRENCIES.map((item) => ({
                   value: item.code,
@@ -575,8 +646,10 @@ export default function PremiumClient({ initial, discordLoggedIn, hasBotInServer
             {paidPlans.map((plan) => {
               const copy = planCopy(plan, isEn ? 'en' : 'es');
               const original = listPrice(plan, cycle);
-              const final = discountedPrice(plan, cycle);
-              const activeDiscount = discountActive(plan);
+              const quote = quotes[`${plan.id}:${cycle}`];
+              const final = quote ? quote.final_amount : original;
+              const activeDiscount = Boolean(quote?.applied);
+              const discountPercent = quote?.applied?.percent ?? 0;
               const action = planAction(plan.id);
               const includedByTrial = entity.trialActive && plan.id === 'gold';
               return (
@@ -598,7 +671,7 @@ export default function PremiumClient({ initial, discordLoggedIn, hasBotInServer
                   <div className="mt-5 flex items-end gap-2">
                     {final !== null && (
                       <span className="font-header text-4xl font-black text-white">
-                        {formatMoney(final, currency, rate)}
+                        {displayMoney(final)}
                       </span>
                     )}
                     <span className="pb-1 text-[10px] uppercase tracking-widest text-white/40">
@@ -607,10 +680,15 @@ export default function PremiumClient({ initial, discordLoggedIn, hasBotInServer
                   </div>
                   {activeDiscount && original !== null && final !== null && (
                     <p className="mt-1 text-xs text-white/35">
-                      {c.original}: <span className="line-through">{formatMoney(original, currency, rate)}</span>{' '}
+                      {c.original}: <span className="line-through">{displayMoney(original)}</span>{' '}
                       <span className="ml-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[9px] font-black text-emerald-300">
-                        {c.discountBadge} -{plan.discountPercent}%
+                        {c.discountBadge} -{discountPercent}%
                       </span>
+                    </p>
+                  )}
+                  {activeDiscount && quote?.reason && (
+                    <p className="mt-1 text-[10px] leading-relaxed text-emerald-200/70">
+                      {quote.state_label ? `${quote.state_label}: ` : ''}{quote.reason}
                     </p>
                   )}
                   <p className="mt-3 text-xs font-bold uppercase tracking-widest text-white/50">
@@ -661,7 +739,20 @@ export default function PremiumClient({ initial, discordLoggedIn, hasBotInServer
               </span>
             </div>
             <p className="mt-2 text-sm text-white/50">{c.lifetimePriceNote}</p>
-            <p className="mt-5 font-header text-4xl font-black text-white">{formatMoney(lifetime.lifetimeUsd ?? 100, currency, rate)}</p>
+            <p className="mt-5 font-header text-4xl font-black text-white">{displayMoney(lifetimeFinal)}</p>
+            {lifetimeQuote?.applied && (
+              <p className="mt-1 text-xs text-white/35">
+                {c.original}: <span className="line-through">{displayMoney(lifetimeBase)}</span>{' '}
+                <span className="ml-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[9px] font-black text-emerald-300">
+                  {c.discountBadge} -{lifetimeQuote.applied.percent}%
+                </span>
+              </p>
+            )}
+            {lifetimeQuote?.applied && lifetimeQuote.reason && (
+              <p className="mt-1 text-[10px] leading-relaxed text-emerald-200/70">
+                {lifetimeQuote.state_label ? `${lifetimeQuote.state_label}: ` : ''}{lifetimeQuote.reason}
+              </p>
+            )}
             <p className="text-[10px] uppercase tracking-widest text-white/40">{c.oneTime}</p>
             <ul className="mt-4 space-y-2 text-sm text-white/65">
               {planCopy(lifetime, isEn ? 'en' : 'es').features.map((feature) => (
@@ -769,7 +860,7 @@ export default function PremiumClient({ initial, discordLoggedIn, hasBotInServer
                     <tr key={order.id} className="border-b border-white/5 last:border-0">
                       <td className="p-4 text-white/45">{new Date(order.created_at).toLocaleDateString()}</td>
                       <td className="p-4 font-bold text-white/75">{planLabel(order.plan_id)} · {order.billing_cycle}</td>
-                      <td className="p-4 text-white/65">{formatMoney(order.amount_cents / 100, 'USD')}</td>
+                      <td className="p-4 text-white/65">{formatLocalMoney(order.amount_cents / 100, order.currency || 'USD')}</td>
                       <td className="p-4 uppercase tracking-widest text-white/45">{order.status}</td>
                     </tr>
                   ))}
@@ -783,15 +874,30 @@ export default function PremiumClient({ initial, discordLoggedIn, hasBotInServer
           <div className={`rounded-3xl border p-6 ${THEME.border} ${THEME.card}`}>
             <h2 className={`text-[11px] font-black uppercase tracking-[0.3em] ${THEME.accent}`}>{c.discountHistory}</h2>
             <div className="mt-4 space-y-2">
-              {PREMIUM_PLANS.filter((plan) => plan.discountPercent > 0 && plan.id !== 'beta').map((plan) => (
-                <div key={plan.id} className="flex items-center justify-between rounded-xl border border-white/10 bg-black/20 px-4 py-3">
-                  <div>
-                    <p className="text-sm font-bold text-white">{plan.name}</p>
-                    <p className="text-[10px] uppercase tracking-widest text-white/35">{c.discountExpires}: {c.indefinite}</p>
+              {PREMIUM_PLANS.filter((plan) => Boolean(quotes[`${plan.id}:${plan.id === 'lifetime' ? 'lifetime' : cycle}`]?.applied)).map((plan) => {
+                const planCycle = plan.id === 'lifetime' ? 'lifetime' : cycle;
+                const quote = quotes[`${plan.id}:${planCycle}`];
+                if (!quote?.applied) return null;
+                return (
+                  <div key={plan.id} className="rounded-xl border border-white/10 bg-black/20 px-4 py-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-bold text-white">{plan.name}</p>
+                        <p className="text-[10px] uppercase tracking-widest text-white/35">
+                          {c.discountExpires}: {quote.applied.expires_at ? new Date(quote.applied.expires_at).toLocaleDateString('es-VE') : c.indefinite}
+                        </p>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-emerald-400/15 px-3 py-1 text-[10px] font-black text-emerald-300">-{quote.applied.percent}% {c.active}</span>
+                    </div>
+                    <p className="mt-1.5 text-[10px] leading-relaxed text-white/45">
+                      {quote.applied.state_label}: {quote.applied.reason}
+                    </p>
                   </div>
-                  <span className="rounded-full bg-emerald-400/15 px-3 py-1 text-[10px] font-black text-emerald-300">-{plan.discountPercent}% {c.active}</span>
-                </div>
-              ))}
+                );
+              })}
+              {!PREMIUM_PLANS.some((plan) => Boolean(quotes[`${plan.id}:${plan.id === 'lifetime' ? 'lifetime' : cycle}`]?.applied)) && (
+                <p className="text-xs text-white/35">{isEn ? 'No active discounts for this billing period.' : 'No hay descuentos activos para este periodo.'}</p>
+              )}
               <p className="text-[10px] text-white/30">{c.lifetimeNote} {c.freeNote}</p>
             </div>
           </div>

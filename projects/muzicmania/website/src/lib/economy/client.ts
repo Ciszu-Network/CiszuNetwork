@@ -48,12 +48,17 @@ export async function equipItem(itemId: string) {
   if (!response.ok) throw new Error('equip_failed');
 }
 
-export async function createInvoice(packageId: string, idempotencyKey?: string, creatorCode?: string) {
+export async function createInvoice(packageId: string, idempotencyKey?: string, creatorCode?: string, currency = 'USD') {
   const key = idempotencyKey ?? globalThis.crypto.randomUUID();
   const response = await apiFetch('/api/payments/invoice', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ package_id: packageId, idempotency_key: key, ...(creatorCode ? { creator_code: creatorCode } : {}) }),
+    body: JSON.stringify({
+      package_id: packageId,
+      idempotency_key: key,
+      currency,
+      ...(creatorCode ? { creator_code: creatorCode } : {}),
+    }),
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error ?? 'invoice_failed');

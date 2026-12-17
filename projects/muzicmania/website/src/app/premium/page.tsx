@@ -5,11 +5,20 @@ import Link from 'next/link';
 import MainLayout from '@/components/templates/MainLayout';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import { Icon, IconSelect, FlagIcon, currencyFlag, PaymentTrustBadges, PromoRedeemCard } from '@ciszu/ui';
-import { CURRENCIES, formatMoney, type CurrencyCode } from '@ciszunetwork/utils';
+import {
+  CURRENCIES,
+  convertFromUsd,
+  formatLocalMoney,
+  getStoredCurrency,
+  normalizeCurrency,
+  setStoredCurrency,
+  type CurrencyCode,
+  type DiscountQuote,
+} from '@ciszunetwork/utils';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useAppStore } from '@/store';
 import { supabase } from '@/config/supabase';
-import { MUZIC_PLANS, type MuzicPlan } from '@/lib/premium/plans';
+import { MUZIC_PLANS, getMuzicPlan, type MuzicPlan } from '@/lib/premium/plans';
 
 type PlanId = 'free' | 'vip' | 'business';
 
@@ -212,16 +221,48 @@ export default function PremiumPage() {
   const t = COPY[isEn ? 'en' : 'es'];
   const [cycle, setCycle] = useState<'monthly' | 'annual'>('annual');
   const [currency, setCurrency] = useState<CurrencyCode>('USD');
-  const displayMoney = (value: number) => formatMoney(value, currency);
-  const [promoCode, setPromoCode] = useState('');
-  const [promoBusy, setPromoBusy] = useState(false);
-  const [promoError, setPromoError] = useState('');
-  const [promo, setPromo] = useState<{ code: string; plan: 'vip' | 'business'; discountPercent: number } | null>(null);
+  const displayMoney = (value: number) => formatLocalMoney(convertFromUsd(value, currency), currency);
+  const changeCurrency = (next: string) => {
+    const code = normalizeCurrency(next);
+    setCurrency(code);
+    setStoredCurrency(code);
+  };
+  const [quotes, setQuotes] = useState<Record<string, DiscountQuote>>({});
   const [premium, setPremium] = useState<PremiumPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyPlan, setBusyPlan] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    const applyStored = (code: string) => setCurrency(normalizeCurrency(code));
+    applyStored(getStoredCurrency());
+    const onCurrency = (event: Event) => applyStored(String((event as CustomEvent).detail ?? 'USD'));
+    window.addEventListener('ciszu:currency-changed', onCurrency);
+    let active = true;
+    supabase.auth
+      .getSession()
+      .then((result: { data: { session: { access_token?: string | null } | null } }) => {
+        const token = result.data.session?.access_token;
+        if (!token) return null;
+        return fetch('/api/auth/account/preferences', {
+          cache: 'no-store',
+          headers: { Authorization: `Bearer ${token}` },
+        }).then((res) => (res.ok ? res.json() : null));
+      })
+      .then((payload: unknown) => {
+        const pref = (payload as { preferences?: { currency?: string } } | null)?.preferences?.currency;
+        if (active && pref) {
+          const code = setStoredCurrency(pref, { silent: true });
+          setCurrency(code);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+      window.removeEventListener('ciszu:currency-changed', onCurrency);
+    };
+  }, []);
 
   const loadStatus = useCallback(async () => {
     try {
@@ -243,6 +284,54 @@ export default function PremiumPage() {
     setLoading(true);
     void loadStatus();
   }, [loadStatus, user?.id]);
+
+  useEffect(() => {
+    let active = true;
+    const items = ['vip', 'business'].flatMap((planId) =>
+      (['monthly', 'annual'] as const).map((planCycle) => {
+        const plan = getMuzicPlan(planId);
+        const amount = plan ? (planCycle === 'annual' ? plan.annual ?? 0 : plan.monthly ?? 0) : 0;
+        return {
+          key: `${planId}:${planCycle}`,
+          target_type: 'premium_plan',
+          target_id: planId,
+          target_slug: planId,
+          identifiers: [planId, `${planId}:${planCycle}`],
+          amount,
+          currency: 'USD',
+          metadata: { plan_id: planId, billing_cycle: planCycle, website: 'muzicmania' },
+        };
+      }),
+    );
+    const loadQuotes = async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        const res = await fetch('/api/discounts/quote', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({ items }),
+        });
+        if (!res.ok) return;
+        const payload = (await res.json().catch(() => null)) as { quotes?: DiscountQuote[] } | null;
+        if (!active || !Array.isArray(payload?.quotes)) return;
+        const next: Record<string, DiscountQuote> = {};
+        for (const quote of payload.quotes) {
+          if (quote.key) next[quote.key] = quote;
+        }
+        setQuotes(next);
+      } catch {
+        /* sin cotización: se muestra el precio base */
+      }
+    };
+    void loadQuotes();
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -272,40 +361,6 @@ export default function PremiumPage() {
   const trialAvailable = Boolean(entity?.trialAvailable);
   const planLabel = (plan: string) => (PLAN_LABEL[plan] ?? { es: plan, en: plan })[isEn ? 'en' : 'es'];
 
-  const applyPromo = async () => {
-    const code = promoCode.trim();
-    if (!code || promoBusy) return;
-    setPromoBusy(true);
-    setPromoError('');
-    try {
-      const res = await fetch(`/api/premium/promo?code=${encodeURIComponent(code)}`, { cache: 'no-store' });
-      const data = (await res.json().catch(() => ({}))) as {
-        valid?: boolean;
-        plan?: 'vip' | 'business';
-        discountPercent?: number;
-        error?: string;
-      };
-      if (res.ok && data.valid && data.plan && data.discountPercent) {
-        setPromo({ code: code.toUpperCase(), plan: data.plan, discountPercent: data.discountPercent });
-        setPromoError('');
-      } else if (data.error === 'expired') {
-        setPromo(null);
-        setPromoError(t.promoExpired);
-      } else if (data.error === 'exhausted') {
-        setPromo(null);
-        setPromoError(t.promoExhausted);
-      } else {
-        setPromo(null);
-        setPromoError(t.promoInvalid);
-      }
-    } catch {
-      setPromo(null);
-      setPromoError(t.promoInvalid);
-    } finally {
-      setPromoBusy(false);
-    }
-  };
-
   const handleCheckout = async (planId: 'vip' | 'business') => {
     if (!user || !loggedIn) {
       setError(t.errLogin);
@@ -333,7 +388,6 @@ export default function PremiumPage() {
         typeof crypto !== 'undefined' && 'randomUUID' in crypto
           ? crypto.randomUUID()
           : `mz-${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
-      const applicablePromo = promo && promo.plan === planId ? promo.code : undefined;
       const res = await fetch('/api/premium/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -341,7 +395,7 @@ export default function PremiumPage() {
           plan_id: planId,
           billing_cycle: cycle,
           idempotency_key: idempotencyKey,
-          promo_code: applicablePromo,
+          currency,
         }),
       });
       const result = (await res.json().catch(() => ({}))) as { checkout_url?: string; error?: string };
@@ -579,7 +633,7 @@ export default function PremiumPage() {
                 />
                 <IconSelect<CurrencyCode>
                   value={currency}
-                  onChange={setCurrency}
+                  onChange={changeCurrency}
                   ariaLabel={isEn ? 'Currency' : 'Moneda'}
                   options={CURRENCIES.map((item) => ({
                     value: item.code,
@@ -596,12 +650,9 @@ export default function PremiumPage() {
                 const isActivePaid = paidActive && paidPlan === plan.id;
                 const isIncludedTrial = trialActive && plan.id === 'vip';
                 const basePrice = cycle === 'annual' ? plan.annual : plan.monthly;
-                const promoApplies = promo !== null && promo.plan === plan.id;
-                const discounted = promoApplies && basePrice !== null && basePrice > 0
-                  ? basePrice * (1 - promo.discountPercent / 100)
-                  : null;
-                const price = discounted ?? basePrice;
-                const original = cycle === 'annual' && plan.monthly !== null ? plan.monthly * 12 : null;
+                const quote = quotes[`${plan.id}:${cycle}`];
+                const price = quote ? quote.final_amount : basePrice;
+                const original = quote?.applied && basePrice !== null ? basePrice : null;
                 const disabled =
                   !loggedIn ||
                   blocked ||
@@ -648,20 +699,17 @@ export default function PremiumPage() {
                         </span>
                       )}
                     </div>
-                    {plan.discount > 0 && original !== null && basePrice !== null && (
+                    {quote?.applied && original !== null && (
                       <p className="mt-1 text-xs text-white/35">
                         {t.original}: <span className="line-through">{displayMoney(original)}</span>{' '}
                         <span className="ml-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[9px] font-black text-emerald-300">
-                          -{plan.discount}% {t.off}
+                          -{quote.applied.percent}% {t.off}
                         </span>
                       </p>
                     )}
-                    {discounted !== null && basePrice !== null && (
-                      <p className="mt-1 text-xs text-white/35">
-                        {t.original}: <span className="line-through">{displayMoney(basePrice)}</span>{' '}
-                        <span className="ml-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[9px] font-black text-emerald-300">
-                          {t.promoBadge} -{promo?.discountPercent}%
-                        </span>
+                    {quote?.applied && quote.reason && (
+                      <p className="mt-1 text-[10px] leading-relaxed text-emerald-200/70">
+                        {quote.state_label ? `${quote.state_label}: ` : ''}{quote.reason}
                       </p>
                     )}
                     {plan.id === 'free' && <p className="mt-1 text-[10px] uppercase tracking-widest text-white/40">{t.free}</p>}

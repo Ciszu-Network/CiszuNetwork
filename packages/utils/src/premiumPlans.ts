@@ -63,7 +63,7 @@ export const PREMIUM_PLANS: PremiumPlan[] = [
     monthlyUsd: 2.99,
     annualUsd: 35.88,
     lifetimeUsd: null,
-    discountPercent: 15,
+    discountPercent: 0,
     popular: false,
     enterprise: false,
     colorFrom: '#b45309',
@@ -80,7 +80,7 @@ export const PREMIUM_PLANS: PremiumPlan[] = [
     monthlyUsd: 9.99,
     annualUsd: 119.88,
     lifetimeUsd: null,
-    discountPercent: 20,
+    discountPercent: 0,
     popular: true,
     enterprise: false,
     colorFrom: '#0891b2',
@@ -97,7 +97,7 @@ export const PREMIUM_PLANS: PremiumPlan[] = [
     monthlyUsd: 39.99,
     annualUsd: 479.88,
     lifetimeUsd: null,
-    discountPercent: 30,
+    discountPercent: 0,
     popular: false,
     enterprise: true,
     colorFrom: '#7c3aed',
@@ -120,7 +120,7 @@ export const PREMIUM_PLANS: PremiumPlan[] = [
     colorFrom: '#0f766e',
     colorTo: '#2dd4bf',
     badge: 'Pago único',
-    features: ['20 servidores premium', 'Funciones de Platino', 'Sin renovaciones', 'Sin rebajas'],
+    features: ['20 servidores premium', 'Funciones de Platino', 'Sin renovaciones', 'Pago único'],
   },
 ];
 
@@ -140,33 +140,35 @@ export function listPrice(plan: PremiumPlan, cycle: BillingCycle): number | null
   return plan.lifetimeUsd;
 }
 
+/**
+ * Precio de lista (sin descuentos). Los descuentos vigentes se calculan desde
+ * el sistema global de descuentos (public.discounts + /api/discounts/quote).
+ * Se conservan estas funciones como compatibilidad de precio base.
+ */
 export function discountedPrice(plan: PremiumPlan, cycle: BillingCycle): number | null {
-  const price = listPrice(plan, cycle);
-  if (price === null) return null;
-  if (plan.id === 'lifetime' || plan.id === 'free' || plan.id === 'beta') return price;
-  return Math.round(price * (1 - plan.discountPercent / 100) * 100) / 100;
+  return listPrice(plan, cycle);
 }
 
-export function discountActive(plan: PremiumPlan): boolean {
-  return plan.discountPercent > 0 && plan.id !== 'lifetime' && plan.id !== 'free';
+export function discountActive(_plan: PremiumPlan): boolean {
+  return false;
 }
 
-export const CURRENCIES = [
-  { code: 'USD', symbol: '$', label: 'Dólar estadounidense', rate: 1 },
-  { code: 'EUR', symbol: '€', label: 'Euro', rate: 0.92 },
-  { code: 'GBP', symbol: '£', label: 'Libra esterlina', rate: 0.79 },
-  { code: 'VES', symbol: 'Bs.', label: 'Bolívar venezolano', rate: 36.5 },
-  { code: 'MXN', symbol: '$', label: 'Peso mexicano', rate: 17.1 },
-  { code: 'COP', symbol: '$', label: 'Peso colombiano', rate: 4100 },
-  { code: 'ARS', symbol: '$', label: 'Peso argentino', rate: 900 },
-  { code: 'BRL', symbol: 'R$', label: 'Real brasileño', rate: 5.4 },
-] as const;
-
-export type CurrencyCode = (typeof CURRENCIES)[number]['code'];
-
-export function formatMoney(amountUsd: number, currency: CurrencyCode, rate = 1): string {
-  const item = CURRENCIES.find((c) => c.code === currency) ?? CURRENCIES[0];
-  const value = amountUsd * (rate || item.rate);
-  const digits = currency === 'COP' || currency === 'ARS' || currency === 'VES' ? 0 : 2;
-  return `${item.symbol}${value.toLocaleString('es-ES', { minimumFractionDigits: digits, maximumFractionDigits: digits })} ${currency}`;
-}
+export {
+  CURRENCIES,
+  CURRENCY_CODES,
+  CURRENCY_STORAGE_KEY,
+  CURRENCY_CHANGE_EVENT,
+  normalizeCurrency,
+  currencyInfo,
+  currencyRate,
+  convertFromUsd,
+  convertToUsd,
+  convertCurrency,
+  roundMoney,
+  currencyDecimals,
+  formatLocalMoney,
+  formatMoney,
+  getStoredCurrency,
+  setStoredCurrency,
+  type CurrencyCode,
+} from './currency';

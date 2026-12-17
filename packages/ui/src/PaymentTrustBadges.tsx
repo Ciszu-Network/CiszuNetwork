@@ -18,6 +18,7 @@ const COPY = {
     secure: 'Cifrado TLS',
     pci: 'PCI DSS',
     bank: 'Transferencia bancaria',
+    bankHint: 'Disponible como método manual coordinado con soporte.',
   },
   en: {
     title: 'Payments and trust',
@@ -26,6 +27,7 @@ const COPY = {
     secure: 'TLS encryption',
     pci: 'PCI DSS',
     bank: 'Bank transfer',
+    bankHint: 'Available as a manual method coordinated with support.',
   },
 } as const;
 
@@ -89,11 +91,20 @@ export function PaymentTrustBadges({
       rel="noopener noreferrer"
       title={`${provider.name} — legal`}
       aria-label={`${provider.name} legal`}
-      className="flex min-h-11 items-center justify-center rounded-xl border border-border bg-surface/70 px-3 py-2 text-ink transition hover:border-neon-blue/40 hover:bg-surface"
+      className="group flex min-h-11 flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-surface/70 px-2 py-2 text-center transition hover:-translate-y-0.5 hover:border-white/30 hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon-blue"
       data-provider={provider.name.toLowerCase().replace(/\s+/g, '-')}
-      style={{ color: provider.color }}
     >
-      {provider.mark}
+      <span
+        className="grid h-9 w-11 shrink-0 place-items-center rounded-lg border border-white/25 shadow-sm ring-1 ring-black/20 transition group-hover:scale-105"
+        style={{ backgroundColor: provider.color }}
+      >
+        <span className="grid place-items-center text-white [&_svg]:text-white [&_img]:brightness-0 [&_img]:invert">
+          {provider.mark}
+        </span>
+      </span>
+      <span className="max-w-full truncate text-[8px] font-black uppercase tracking-widest text-ink/70 group-hover:text-ink">
+        {provider.name}
+      </span>
     </a>
   ));
 
@@ -105,19 +116,45 @@ export function PaymentTrustBadges({
           <p className="mt-2 max-w-2xl text-xs leading-relaxed text-muted">{t.subtitle}</p>
         </header>
       )}
-      <div className={`grid gap-2 ${compact ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'}`}>
+      <div className={`grid gap-2 ${compact ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-4'}`}>
         {badges}
         <Link
           href="/terms"
-          className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-surface/70 px-3 py-2 text-xs font-bold text-muted transition hover:border-neon-blue/40 hover:text-ink"
+          className="flex min-h-11 flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-surface/70 px-2 py-2 text-center transition hover:border-emerald-400/50 hover:bg-surface"
         >
-          <Icon name="shield" size={15} className="text-emerald-400" />
-          {t.secure} · {t.pci}
+          <span className="grid h-9 w-11 place-items-center rounded-lg border border-emerald-400/40 bg-emerald-500/15 text-emerald-300">
+            <Icon name="shield" size={17} />
+          </span>
+          <span className="text-[8px] font-black uppercase tracking-widest text-ink/70">
+            {t.secure} · {t.pci}
+          </span>
         </Link>
+        <div
+          className="flex min-h-11 flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-surface/70 px-2 py-2 text-center"
+          data-trust="bank-transfer"
+        >
+          <span className="grid h-9 w-11 place-items-center rounded-lg border border-sky-400/40 bg-sky-500/15 text-sky-300">
+            <Icon name="credit-card" size={17} />
+          </span>
+          <span className="max-w-full truncate text-[8px] font-black uppercase tracking-widest text-ink/70">
+            {t.bank}
+          </span>
+        </div>
+        <div
+          className="flex min-h-11 flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-surface/70 px-2 py-2 text-center"
+          data-trust="local-currency"
+        >
+          <span className="grid h-9 w-11 place-items-center rounded-lg border border-fuchsia-400/40 bg-fuchsia-500/15 text-fuchsia-300">
+            <Icon name="globe" size={17} />
+          </span>
+          <span className="max-w-full truncate text-[8px] font-black uppercase tracking-widest text-ink/70">
+            {lang === 'es' ? 'Moneda local' : 'Local currency'}
+          </span>
+        </div>
       </div>
-      <p className="mt-3 text-[10px] text-muted">
-        <Icon name="credit-card" size={12} className="mr-1 inline-block align-[-2px]" />
-        {t.bank}
+      <p className="mt-3 flex items-center justify-center gap-2 text-center text-[10px] text-muted">
+        <Icon name="credit-card" size={12} className="shrink-0" />
+        <span>{t.bank} · {t.bankHint}</span>
       </p>
     </section>
   );

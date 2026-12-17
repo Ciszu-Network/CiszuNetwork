@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createRateLimiter } from '@ciszunetwork/utils';
+import { createRateLimiter, normalizeCurrency } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../../2fa/_lib';
 
 export const runtime = 'nodejs';
@@ -48,6 +48,7 @@ export async function GET(request: Request) {
       site_notifications_enabled: true,
       newsletter_enabled: false,
       sms_enabled: false,
+      currency: 'USD',
     };
 
     return NextResponse.json({ success: true, preferences: prefs });
@@ -76,10 +77,18 @@ export async function POST(request: Request) {
   try {
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
 
-    const patch: Partial<Record<PreferenceKey, boolean>> = {};
+    const patch: Partial<Record<PreferenceKey, boolean>> & { currency?: string } = {};
     for (const key of KEYS) {
       const value = body[key];
       if (typeof value === 'boolean') patch[key] = value;
+    }
+    if (body.currency !== undefined) {
+      const raw = String(body.currency ?? '').trim().toUpperCase();
+      const currency = normalizeCurrency(raw);
+      if (!raw || currency !== raw) {
+        return NextResponse.json({ success: false, error: 'Moneda inválida.' }, { status: 400 });
+      }
+      patch.currency = currency;
     }
     if (Object.keys(patch).length === 0) {
       return NextResponse.json({ success: false, error: 'Sin campos válidos.' }, { status: 400 });
