@@ -38,6 +38,13 @@ export const I = {
   download:    <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>,
   feedback:    <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="14" y2="13"/></svg>,
   credits:     <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M7 8h10" /><path d="M7 12h6" /><path d="M7 16h8" /></svg>,
+  forum:       <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M14 9a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H9l-4 3V11a2 2 0 0 1 2-2z"/><path d="M18 5h-7a2 2 0 0 0-2 2v2h8a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2"/></svg>,
+  about:       <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2}><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="10" r="2.5"/><path d="M7.5 17c.8-2 2.6-3 4.5-3s3.7 1 4.5 3"/></svg>,
+  network:     <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2}><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-2h12v2"/></svg>,
+  robot:       <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2}><path d="M12 8V4H8"/><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/></svg>,
+  courses:     <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2}><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg>,
+  compass:     <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2}><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>,
+  ecosystem:   <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2}><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M19.07 4.93l-2.83 2.83M7.76 16.24l-2.83 2.83"/></svg>,
 };
 
 // ── Shared Routing Definitions ─────────────────────────────────────────────
@@ -50,7 +57,7 @@ export const MAIN_NAV_LINKS = [
   { name: 'Stats',       href: '/stats',        icon: I.stats,       hideCls: 'hidden min-[500px]:flex', keywords: ['estadisticas', 'stats', 'perfil', 'analisis', 'rendimiento', 'server'] },
   { name: 'Shop',        href: '/shop',         icon: I.shop,        hideCls: 'hidden min-[520px]:flex', keywords: ['tienda', 'shop', 'twangies', 'beatz', 'skins', 'comprar', 'inventario'] },
   { name: 'Glossary',    href: '/glossary',     icon: I.glossary,    hideCls: 'hidden min-[540px]:flex', keywords: ['glosario', 'glossary', 'terminos', 'beatz', 'rangos', 'dificultades'] },
-  { name: 'Forum',       href: '/forum',        icon: I.faq,         hideCls: 'hidden min-[550px]:flex', keywords: ['foro', 'comunidad', 'community', 'discusión', 'discussion', 'posts'] },
+  { name: 'Forum',       href: '/forum',        icon: I.forum,       hideCls: 'hidden min-[550px]:flex', keywords: ['foro', 'comunidad', 'community', 'discusión', 'discussion', 'posts'] },
   { name: 'Changelog',   href: '/changelog',    icon: I.changelog,   hideCls: 'hidden min-[600px]:flex', keywords: ['cambios', 'updates', 'actualizaciones', 'historial', 'news', 'noticias'] },
   { name: 'Reviews',     href: '/reviews',      icon: I.reviews,     hideCls: 'hidden min-[650px]:flex', keywords: ['reseñas', 'criticas', 'opiniones', 'feedback', 'estrellas'] },
   { name: 'Download',    href: '/download',     icon: I.download,    hideCls: 'hidden min-[700px]:flex', keywords: ['descargas', 'download', 'pc', 'windows', 'ejecutable', 'tauri', 'app'] },
@@ -104,7 +111,7 @@ export const LEGAL_LINKS = [
 ];
 
 export const GENERAL_INFO_LINKS = [
-  { name: 'About',         href: '/about',         icon: I.info,       keywords: ['sobre', 'about', 'nosotros', 'muzicmania', 'mision', 'vision', 'compania'] },
+  { name: 'About',         href: '/about',         icon: I.about,      keywords: ['sobre', 'about', 'nosotros', 'muzicmania', 'mision', 'vision', 'compania'] },
   { name: 'Documentation', href: '/documentation', icon: I.docs,       keywords: ['documentacion', 'docs', 'guia', 'desarrollo', 'api'] },
   { name: 'Help',          href: '/help',          icon: I.help,       keywords: ['ayuda', 'help', 'centro', 'preguntas', 'guias', 'tutorial'] },
   { name: 'FAQ',           href: '/faq',           icon: I.faq,        keywords: ['faq', 'preguntas', 'frecuentes', 'respuestas', 'dudas'] },

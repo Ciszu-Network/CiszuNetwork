@@ -1,8 +1,8 @@
 # STATUS_SYSTEM — Estado del Ecosistema CISZU NETWORK
 
-Versión: 2.5.2
-Actualización: 2026-12-15
-Identificador: STATUS_SYSTEM_V2.5.2_2026_12_15_ciszunetwork
+Versión: 2.5.3
+Actualización: 2026-12-16
+Identificador: STATUS_SYSTEM_V2.5.3_2026_12_16_ciszunetwork
 
 > **Definición**: documento operativo de estado del monorepo. Se actualiza al cerrar cada
 > sesión de trabajo. Refleja la foto actual de proyectos, sistemas y scripts.
@@ -25,7 +25,10 @@ Identificador: STATUS_SYSTEM_V2.5.2_2026_12_15_ciszunetwork
 | Sistema | Estado |
 |---|---|
 | Launcher MuzicMania | ✅ 2.6.38 beta publicada e instalada (14 dic 2026): “Jugar online” se abre en un webview hijo de la misma ventana del launcher (titlebar propio, HUB, minimizar, maximizar y cerrar siempre visibles), con puente de sesión CISZU ID, pantalla de carga y retorno al hub; el cierre durante el juego ya no congela la app (diálogo siempre visible, cierre fuera del hilo de la UI), Alt+F4 advierte, Alt+F2 vuelve al HUB y hay atajos Alt+F1–F9 + Ctrl+Shift; el juego abre con `?launcher=1` y la web desactiva anuncios; navegación híbrida con Modo Juego/Modo Web, visor iframe, menú ESC (Shift+ESC en partida), titlebar tipo navegador en Modo Web y visor embebido para páginas internas sin entrar a jugar; titlebar prioritaria sobre el juego, hub con navbar de páginas en iframe (`?embed=1&launcher=1`, sin Descargar, enlaces externos al navegador y fallback offline con reintentar/abrir web), logo y cuenta ocultos en el hub, campana oculta en Modo Web y cambio rápido de estado desde la cuenta; skin, marco y avatar del launcher sincronizados desde las páginas embebidas; modo offline con iframe local; identidad musical completa (Beatz, Twangies, Melodevyls, Albumony, Partitura, Rhythmor, Tempo, Measure, Arrows Scale); temas Chanson Dirge (dark) y Hymn Chant (light) |
-| Suscripciones Premium (MuzicMania + CiszuBot) | ✅ Implementado 16 dic 2026: Beta Trial automático (VIP en MuzicMania, Dorado en CiszuBot), compra de planes pagados con NOWPayments aun teniendo trial, cancelación con retorno automático al trial, panel de staff con step-up (activar/desactivar premium, free trial y Business) y políticas actualizadas; ver `PREMIUM_SUBSCRIPTION_SYSTEM.md` |
+| Suscripciones Premium (MuzicMania + CiszuBot) | ✅ Implementado 16 dic 2026: Beta Trial automático (VIP en MuzicMania, Dorado en CiszuBot), compra de planes pagados con NOWPayments aun teniendo trial, cancelación con retorno automático al trial, panel de staff con step-up (activar/desactivar premium, free trial y Business) y políticas actualizadas; ver `PREMIUM_SUBSCRIPTION_SYSTEM.md`. UI con logos de marcas y selectores de periodo/moneda con iconos (16 dic) |
+| Métricas reales MuzicMania | ✅ 16 dic 2026: likes/plays de library persistentes, likes de changelog compartidos (home/índice/detalle), trending real (track_stats + custom_levels), leaderboard con XP/wins/losses, filtros modalidad/tiempo/alcance y partidas ganadas/perdidas/custom guardadas; APIs tracks/changelogs/leaderboard con auth real — ver `PROJECTS_SYSTEM.md` |
+| Feedback anónimo de páginas (4 webs) | ✅ 16 dic 2026: `PageFeedback` path-aware en `@ciszu/ui` + `public.page_feedback_votes` + `/api/page-feedback` con like, cifra visible, agradecimiento y quitar like sin login obligatorio |
+| Auth dual y step-up | ✅ 16 dic 2026: `authStaffStatus` por website `ciszunetwork`, `staff/elevate` marca `staff_verified_at` en las 4 webs, login CiszuBot con `next` + conexión Discord OAuth y modales diferenciados solo Discord / solo CISZU ID / sin sesión |
 | Perfil personalizable (MuzicMania) | ✅ Marcos de avatar, label skin animado/estático, bio con default, username copiable sin alterar mayúsculas, país completo con bandera, idiomas en fila propia, iconos de rango, OWNER morado, STAFF verde, VIP premium, redes sociales y vista previa como otro usuario; modal de personalización por secciones — 13 dic 2026 |
 | Social del perfil (MuzicMania) | ✅ Amistad (solicitud/aceptar/cancelar), seguir/dejar de seguir con contadores y chat directo; `muzicmania.follows` con RLS, API `/api/follow` y privacidad de MD — 13 dic 2026 |
 | Estados de presencia (4 webs + launcher) | ✅ `public.user_presence` por `(user_id, website, client)`, APIs `/api/presence` y `/api/account/presence`, `PresenceBadge`/`PresenceControl` en `@ciszu/ui`; activo/no molestar/desconectado, dispositivo y variante web (globo) o launcher (M); no molestar silencia notificaciones, desconectado bloquea invitaciones y la cuenta privada fuerza offline — 13 dic 2026 |
@@ -530,5 +533,11 @@ _Última revisión: 14 nov 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `STATISTICS
 - **Staff/debug**: botón STAFF verde con escudo; el DebugDock lee el token `ciszu-staff-elevation:<site>` que guarda el login y no vuelve a pedir el código step-up.
 - **Validación**: `pnpm typecheck`, `cargo test` (firma del manifiesto y ruta del espejo), `node --check` del splash y build NSIS correcto.
 
-ÚLTIMA ACTUALIZACIÓN: 2026-12-15
+## Sesión 16 dic 2026 — feedback, preferencias, iconos y cierre de métricas MuzicMania
+
+- **MuzicMania**: migración `20261216000002_muzicmania_stats_changelog_feedback.sql` aplicada en Supabase (scores `won`/`xp_gained`/`duration_seconds`, profiles `wins`/`losses`, RPC de score/play/leaderboard, `public.changelog_likes`, `public.page_feedback_votes`). APIs `/api/tracks/stats|like|play|trending`, `/api/changelogs/likes`, `/api/leaderboard` y `/api/page-feedback`; library, home, changelog, detalle, play y leaderboard conectados; usuario `localtestsimvd` verificado con 1 victoria y 1 derrota; pruebas reales de like/play/changelog con token y limpieza posterior.
+- **Global**: `PageFeedback` en layouts de las 4 webs; preferencias locales movidas al dropdown de perfil debajo de Configuración con icono paleta en CiszuBot/Ciszu/CiszukoAntony; iconos Google Reviews/Discord en Trust & Verification; deduplicación de iconos en navbars/footers; iconos de marcas de pago y `IconSelect` de periodo/moneda en Premium; `PresenceBadge` + dashboard CiszuBot; botones compactos y Stats en Information de CiszuBot; `authStaffStatus` por website y `staff_verified_at` en las 4 webs; login CiszuBot con `next` y estados de sesión dual en modales.
+- **Validación**: `pnpm typecheck`, `pnpm lint:all` y `pnpm test` (436 tests) en verde. Pendiente: builds de las 4 webs y `test:all` (Storybook) antes de push/deploy; trabajo en commits locales sin push por indicación de Ciszuko Antony.
+
+ÚLTIMA ACTUALIZACIÓN: 2026-12-16
 

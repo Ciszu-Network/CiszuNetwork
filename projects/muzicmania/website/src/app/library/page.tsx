@@ -63,7 +63,6 @@ function LibraryContent() {
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(1);
   const [playbackRate, setPlaybackRate] = useState(1);
-  const [session, setSession] = useState<any>(null);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [likesCount, setLikesCount] = useState<Record<string, number>>({});
   const [showOnlyFavorites, setShowOnlyFavorites] = useState(false);
@@ -96,10 +95,6 @@ function LibraryContent() {
     hidden: { opacity: 0, y: 30 },
     visible: { opacity: 1, y: 0, transition: { duration: 0.7, ease: 'easeOut' } }
   };
-
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }: { data: any }) => setSession(data.session));
-  }, []);
 
   useEffect(() => {
     if (trackId) {
@@ -191,43 +186,119 @@ function LibraryContent() {
   }, [sortBy, sortDir, favorites, showOnlyFavorites, likesCount]);
 
   useEffect(() => {
+    let active = true;
     const fetchStats = async () => {
-      const { data, error } = await supabase
-        .from('track_stats')
-        .select('track_id, play_count, like_count');
-      
-      if (!error && data) {
-        const statsMap: Record<string, { plays: number, likes: number }> = {};
-        const counts: Record<string, number> = {};
-        data.forEach((s: any) => {
-          statsMap[s.track_id] = { plays: s.play_count, likes: s.like_count };
-          counts[s.track_id] = s.like_count;
+      try {
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        const res = await fetch('/api/tracks/stats', {
+          cache: 'no-store',
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         });
+        const json = (await res.json().catch(() => ({}))) as {
+          stats?: Record<string, { plays: number; likes: number }>;
+          liked?: string[];
+        };
+        if (!active || !json.stats) return;
+        const statsMap: Record<string, { plays: number; likes: number }> = {};
+        const counts: Record<string, number> = {};
+        for (const [id, stat] of Object.entries(json.stats)) {
+          statsMap[id] = { plays: Number(stat.plays) || 0, likes: Number(stat.likes) || 0 };
+          counts[id] = Number(stat.likes) || 0;
+        }
         setRealStats(statsMap);
         setLikesCount(counts);
+        setFavorites(Array.isArray(json.liked) ? json.liked : []);
+      } catch {
+        /* mantiene contadores vacíos */
       }
     };
-    fetchStats();
+    void fetchStats();
+    const { data: subscription } = supabase.auth.onAuthStateChange(() => {
+      void fetchStats();
+    });
+    return () => {
+      active = false;
+      subscription.subscription.unsubscribe();
+    };
   }, []);
 
-  const handleLike = (trackId: string) => {
-    if (!session) {
+  const handleLike = async (trackId: string) => {
+    let token: string | undefined;
+    try {
+      const { data } = await supabase.auth.getSession();
+      token = data.session?.access_token;
+    } catch {
+      token = undefined;
+    }
+    if (!token) {
       setIsAuthWarningOpen(true);
       return;
     }
-    
-    setFavorites(prev => {
-      const isFav = prev.includes(trackId);
-      const newFavs = isFav ? prev.filter(id => id !== trackId) : [...prev, trackId];
-      
-      // Simular actualización de likes reales
-      setLikesCount(counts => ({
-        ...counts,
-        [trackId]: isFav ? Math.max(0, counts[trackId] - 1) : counts[trackId] + 1
+    const desired = !favorites.includes(trackId);
+    try {
+      const res = await fetch('/api/tracks/like', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ track_id: trackId, liked: desired }),
+      });
+      if (res.status === 401) {
+        setIsAuthWarningOpen(true);
+        return;
+      }
+      const json = (await res.json().catch(() => ({}))) as {
+        liked?: boolean;
+        likes?: number;
+        plays?: number;
+      };
+      if (!res.ok) {
+        toast('No se pudo guardar el like. Inténtalo de nuevo.', 'error');
+        return;
+      }
+      setFavorites((prev) =>
+        json.liked
+          ? prev.includes(trackId) ? prev : [...prev, trackId]
+          : prev.filter((id) => id !== trackId),
+      );
+      if (typeof json.likes === 'number') {
+        const likes = json.likes;
+        setLikesCount((counts) => ({ ...counts, [trackId]: likes }));
+        setRealStats((prev) => ({
+          ...prev,
+          [trackId]: {
+            plays: typeof json.plays === 'number' ? json.plays : prev[trackId]?.plays ?? 0,
+            likes,
+          },
+        }));
+      }
+    } catch {
+      toast('No se pudo guardar el like. Inténtalo de nuevo.', 'error');
+    }
+  };
+
+  const reportPlay = async (trackId: string) => {
+    try {
+      const res = await fetch('/api/tracks/play', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ track_id: trackId }),
+      });
+      if (!res.ok) return;
+      const json = (await res.json().catch(() => ({}))) as { plays?: number; likes?: number };
+      setRealStats((prev) => ({
+        ...prev,
+        [trackId]: {
+          plays: typeof json.plays === 'number' ? json.plays : prev[trackId]?.plays ?? 0,
+          likes: typeof json.likes === 'number' ? json.likes : prev[trackId]?.likes ?? 0,
+        },
       }));
-      
-      return newFavs;
-    });
+      if (typeof json.likes === 'number') {
+        const likes = json.likes;
+        setLikesCount((counts) => ({ ...counts, [trackId]: likes }));
+      }
+    } catch {
+      /* el contador no debe interrumpir la reproducción */
+    }
   };
 
   const handleDownload = (track: Track) => {
@@ -254,6 +325,7 @@ function LibraryContent() {
       // Detener música de fondo si está sonando
       pauseGlobalMusic();
       audioRef.current.play().catch(e => console.log("Audio play prevented:", e));
+      void reportPlay(selectedTrack.id);
     }
     setIsPlaying(!isPlaying);
   };

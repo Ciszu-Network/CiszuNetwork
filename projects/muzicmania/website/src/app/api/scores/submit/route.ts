@@ -17,6 +17,8 @@ const schema = z.object({
   good: z.number().int().min(0).max(10_000_000),
   miss: z.number().int().min(0).max(10_000_000),
   grade: z.string().trim().max(16).optional(),
+  won: z.boolean().optional(),
+  duration_seconds: z.number().int().min(0).max(86_400).optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -60,6 +62,8 @@ export async function POST(req: NextRequest) {
     p_good: parsed.data.good,
     p_miss: parsed.data.miss,
     p_difficulty: session.difficulty,
+    p_won: parsed.data.won ?? true,
+    p_duration_seconds: parsed.data.duration_seconds ?? 0,
   });
 
   if (error) {

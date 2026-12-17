@@ -130,31 +130,31 @@ export const Footer = () => {
   const GROUPS: FooterGroup[] = [
     {
       title: dict.footer.navigation,
-      icon: I.home,
+      icon: I.glossary,
       accent: 'cyan',
       links: MAIN_NAV_LINKS,
     },
     {
       title: dict.footer.community,
-      icon: I.team,
+      icon: I.forum,
       accent: 'purple',
       links: COMMUNITY_LINKS,
     },
     {
       title: dict.nav.information,
-      icon: I.info,
+      icon: I.compass,
       accent: 'yellow',
       links: GENERAL_INFO_LINKS,
     },
     {
       title: dict.footer.ecosystem,
-      icon: I.handshake,
+      icon: I.ecosystem,
       accent: 'green',
       links: [
-        { name: 'Ciszu Network', href: CISZU_NETWORK_URL, icon: I.team },
+        { name: 'Ciszu Network', href: CISZU_NETWORK_URL, icon: I.network },
         { name: 'Ciszuko Antony', href: CISZUKO_ANTONY_URL, icon: I.user },
-        { name: 'CiszuBot', href: CISZUBOT_URL, icon: I.support },
-        { name: dict.footer.courses, href: `${CISZU_NETWORK_URL}/courses`, icon: I.docs },
+        { name: 'CiszuBot', href: CISZUBOT_URL, icon: I.robot },
+        { name: dict.footer.courses, href: `${CISZU_NETWORK_URL}/courses`, icon: I.courses },
       ],
     },
   ];

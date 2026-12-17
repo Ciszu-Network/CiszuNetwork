@@ -2,15 +2,17 @@
 import { supabase } from '@/config/supabase';
 import { resolveAssetPath } from '@ciszunetwork/cdn';
 import { trackCover, trackDisc } from '@/utils/musicAssets';
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { FloatingSymbols } from '@/components/molecules/FloatingSymbols';
 import { StatsTicker } from '@/components/molecules/StatsTicker';
-import { Icon, SmartImage, useToast, EcosystemSection } from '@ciszu/ui';
+import { Icon, SmartImage, useToast, EcosystemSection, usePublishedChangelogs } from '@ciszu/ui';
+import { mergeChangelogSources } from '@ciszunetwork/utils/changelog';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import Image from "next/image";
 import Link from "next/link";
-import { CHANGELOG_DATA } from '@/data/changelog';
+import { CHANGELOG_DATA as CHANGELOG_STATIC } from '@/data/changelog';
 import { TRACKS_DATA } from '@/data/tracks';
+import { useChangelogLikesApi } from '@/hooks/useChangelogLikesApi';
 import { FlagVE } from '@/components/atoms/FlagVE';
 import { I, TAG_CONFIG } from '@/config/changelogIcons';
 import { useAppStore } from '@/store/useAppStore';
@@ -28,18 +30,151 @@ export default function HomeContent() {
   const router = useRouter();
   const { isMusicPlaying,  playGlobalMusic } = useAppStore();
   const { toast } = useToast();
-  const [realStats, setRealStats] = useState<Record<string, { plays: number, likes: number }>>({});
   const [isDesktopApp, setIsDesktopApp] = useState(false);
   const [isAuthWarningOpen, setIsAuthWarningOpen] = useState(false);
+
+  const published = usePublishedChangelogs('muzicmania');
+  const CHANGELOG_DATA = useMemo(
+    () => mergeChangelogSources(published.entries, CHANGELOG_STATIC),
+    [published.entries],
+  );
+  const changelogLikes = useChangelogLikesApi();
+
+  type TrendingStat = {
+    track_id: string;
+    plays: number;
+    likes: number;
+    custom_levels: number;
+    custom_plays: number;
+    custom_likes: number;
+    trend_score: number;
+  };
+  const emptyTrending = useMemo<TrendingStat[]>(
+    () =>
+      TRACKS_DATA.map((track) => ({
+        track_id: track.id,
+        plays: 0,
+        likes: 0,
+        custom_levels: 0,
+        custom_plays: 0,
+        custom_likes: 0,
+        trend_score: 0,
+      })),
+    [],
+  );
+  const [trendingTracks, setTrendingTracks] = useState<TrendingStat[]>(emptyTrending);
+  const [likedTrackIds, setLikedTrackIds] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
     setIsDesktopApp(isTauri());
   }, []);
 
-  const handleLike = (e: React.MouseEvent) => {
+  useEffect(() => {
+    let active = true;
+    const loadTrending = async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        const res = await fetch('/api/tracks/trending', {
+          cache: 'no-store',
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        });
+        const json = (await res.json().catch(() => ({}))) as {
+          trending?: TrendingStat[];
+          liked_track_ids?: string[];
+        };
+        if (!active) return;
+        if (Array.isArray(json.trending) && json.trending.length > 0) {
+          setTrendingTracks(json.trending);
+        }
+        setLikedTrackIds(new Set(Array.isArray(json.liked_track_ids) ? json.liked_track_ids : []));
+      } catch {
+        /* se mantiene el catálogo base */
+      }
+    };
+    void loadTrending();
+    const { data: subscription } = supabase.auth.onAuthStateChange(() => {
+      void loadTrending();
+    });
+    return () => {
+      active = false;
+      subscription.subscription.unsubscribe();
+    };
+  }, []);
+
+  const trendingWithTrack = useMemo(
+    () =>
+      trendingTracks
+        .map((stat) => ({
+          stat,
+          track: TRACKS_DATA.find((item) => item.id === stat.track_id),
+        }))
+        .filter((entry): entry is { stat: TrendingStat; track: (typeof TRACKS_DATA)[number] } => Boolean(entry.track)),
+    [trendingTracks],
+  );
+
+  const handleChangelogLike = async (e: React.MouseEvent, id: string) => {
     e.preventDefault();
     e.stopPropagation();
-    setIsAuthWarningOpen(true);
+    const result = await changelogLikes.toggleLike(id);
+    if (result === 'auth') setIsAuthWarningOpen(true);
+    else if (result === 'error') toast('No se pudo guardar el like. Inténtalo de nuevo.', 'error');
+  };
+
+  const handleTrackLike = async (e: React.MouseEvent, trackId: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    let token: string | undefined;
+    try {
+      const { data } = await supabase.auth.getSession();
+      token = data.session?.access_token;
+    } catch {
+      token = undefined;
+    }
+    if (!token) {
+      setIsAuthWarningOpen(true);
+      return;
+    }
+    const desired = !likedTrackIds.has(trackId);
+    try {
+      const res = await fetch('/api/tracks/like', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ track_id: trackId, liked: desired }),
+      });
+      if (res.status === 401) {
+        setIsAuthWarningOpen(true);
+        return;
+      }
+      const json = (await res.json().catch(() => ({}))) as {
+        liked?: boolean;
+        likes?: number;
+        plays?: number;
+      };
+      if (!res.ok) {
+        toast('No se pudo guardar el like. Inténtalo de nuevo.', 'error');
+        return;
+      }
+      setLikedTrackIds((prev) => {
+        const next = new Set(prev);
+        if (json.liked) next.add(trackId);
+        else next.delete(trackId);
+        return next;
+      });
+      setTrendingTracks((prev) =>
+        prev.map((item) =>
+          item.track_id === trackId
+            ? {
+                ...item,
+                likes: typeof json.likes === 'number' ? json.likes : item.likes,
+                plays: typeof json.plays === 'number' ? json.plays : item.plays,
+              }
+            : item,
+        ),
+      );
+    } catch {
+      toast('No se pudo guardar el like. Inténtalo de nuevo.', 'error');
+    }
   };
 
   const handleStartMusic = () => {
@@ -47,23 +182,6 @@ export default function HomeContent() {
       playGlobalMusic();
     }
   };
-
-  useEffect(() => {
-    const fetchStats = async () => {
-      const { data, error } = await supabase
-        .from('track_stats')
-        .select('track_id, play_count, like_count');
-      
-      if (!error && data) {
-        const statsMap: Record<string, { plays: number, likes: number }> = {};
-        data.forEach((s: any) => {
-          statsMap[s.track_id] = { plays: s.play_count, likes: s.like_count };
-        });
-        setRealStats(statsMap);
-      }
-    };
-    fetchStats();
-  }, []);
 
   return (
     <div onClick={handleStartMusic} className="cursor-default min-h-screen">
@@ -304,9 +422,14 @@ export default function HomeContent() {
                     )}
                     
                     {/* Like Button */}
-                    <button onClick={handleLike} className="flex flex-col items-center justify-center min-w-[50px] p-3 rounded-2xl bg-black/40 border border-white/5 hover:border-neon-pink/30 hover:bg-neon-pink/5 transition-all group/like z-10 cursor-pointer">
+                    <button
+                      onClick={(e) => void handleChangelogLike(e, item.id)}
+                      aria-pressed={changelogLikes.isLiked(item.id)}
+                      aria-label={`Me gusta ${item.version}`}
+                      className={`flex flex-col items-center justify-center min-w-[50px] p-3 rounded-2xl bg-black/40 border transition-all group/like z-10 cursor-pointer ${changelogLikes.isLiked(item.id) ? 'border-neon-pink/50 bg-neon-pink/10' : 'border-white/5 hover:border-neon-pink/30 hover:bg-neon-pink/5'}`}
+                    >
                       <div className="text-neon-pink mb-1 w-5 h-5 group-hover/like:scale-110 transition-transform">{I.heart}</div>
-                      <span className="text-xs font-black text-white group-hover/like:text-neon-pink transition-colors">{item.likes || 0}</span>
+                      <span className="text-xs font-black text-white group-hover/like:text-neon-pink transition-colors">{changelogLikes.getLikes(item.id, item.likes)}</span>
                     </button>
 
                     <div className="flex-1 min-w-0 space-y-3 w-full">
@@ -359,8 +482,8 @@ export default function HomeContent() {
               {t.pages.homeBody.trendingTracks}
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full">
-              {TRACKS_DATA.slice(0, 4).map((track, i) => (
-                <div key={i} className={`cz-card cz-accent-${track.colorKey} flex items-center gap-4 p-5 rounded-2xl bg-doc-dark border-2 border-white/5 transition-all group active-depth hover-glow-${track.colorKey} border-neon-${track.colorKey}/20 cursor-default`}>
+              {trendingWithTrack.slice(0, 4).map(({ track, stat }) => (
+                <div key={track.id} title={`Trending score: ${stat.trend_score} · ${stat.custom_levels} niveles propios`} className={`cz-card cz-accent-${track.colorKey} flex items-center gap-4 p-5 rounded-2xl bg-doc-dark border-2 border-white/5 transition-all group active-depth hover-glow-${track.colorKey} border-neon-${track.colorKey}/20 cursor-default`}>
                   <Link href={`/library?track=${track.id}`} prefetch={false} className="w-12 h-12 shrink-0 relative block cursor-pointer">
                     <img src={trackDisc(track.id)} alt={`Disco de ${track.name}`}
                       className="absolute inset-0 w-full h-full -translate-y-1.5 z-0 transition-all duration-500 ease-out group-hover:-translate-y-3 group-hover:z-20"
@@ -391,11 +514,16 @@ export default function HomeContent() {
                     <div className="flex items-center gap-3">
                       <div className="flex items-center gap-1">
                         <Icon name="play" size={10} className="text-gray-500 fill-current" />
-                        <span className="text-[8px] font-black text-gray-400 tabular-nums">{(realStats[track.id]?.plays || 0).toLocaleString()}</span>
+                        <span className="text-[8px] font-black text-gray-400 tabular-nums">{stat.plays.toLocaleString()}</span>
                       </div>
-                      <button onClick={handleLike} className="flex items-center gap-1 text-gray-400 hover:text-neon-pink transition-colors cursor-pointer">
+                      <button
+                        onClick={(e) => void handleTrackLike(e, track.id)}
+                        aria-pressed={likedTrackIds.has(track.id)}
+                        aria-label={`Me gusta ${track.name}`}
+                        className={`flex items-center gap-1 transition-colors cursor-pointer ${likedTrackIds.has(track.id) ? 'text-neon-pink' : 'text-gray-400 hover:text-neon-pink'}`}
+                      >
                         <div className="w-2.5 h-2.5">{I.heart}</div>
-                        <span className="text-[8px] font-black tabular-nums">{(realStats[track.id]?.likes ?? track.likes).toLocaleString()}</span>
+                        <span className="text-[8px] font-black tabular-nums">{stat.likes.toLocaleString()}</span>
                       </button>
                     </div>
                   </div>

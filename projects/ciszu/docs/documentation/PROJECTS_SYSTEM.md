@@ -1,8 +1,8 @@
 # PROJECTS_SYSTEM — Sistema de Proyectos del Ecosistema (Ciszu Network)
 
-Versión: 2.3.0
-Actualización: 2026-12-13
-Identificador: PROJECTS_SYSTEM_V2.3.0_2026_12_13_ciszunetwork
+Versión: 2.3.1
+Actualización: 2026-12-16
+Identificador: PROJECTS_SYSTEM_V2.3.1_2026_12_16_ciszunetwork
 
 > **Definición**: documento maestro de los proyectos de Ciszu Network. Fusiona la vista
 > general (Projects), el estado detallado (Project State) y el historial cronológico
@@ -936,3 +936,12 @@ _Última revisión: 12 dic 2026._
 - **UI**: páginas `/premium` dinámicas (sin sesión, beta trial activo, pagado, trial en pausa, bloqueado, trial desactivado, etc.), checkout/cancelación, banners de free trial en pagos y `BillingPanel`/facturación actualizados. Integración MuzicMania en Navbar/Ads/play/perfil/launcher mediante `usePremiumAccess`.
 - **Entorno y verificación**: dependencia `@ciszunetwork/payments` añadida a `ciszubot-website`; entorno de Vercel `ciszubot` configurado con `PAYMENTS_CRYPTO_ENABLED=true`, flags de tarjeta/PayPal en false, `CISZUBOT_PUBLIC_URL` y claves NOWPayments; typecheck de utils/ui/webs/bot, builds de ambas webs y 7 pruebas unitarias de entitlement en verde.
 - **Políticas**: términos de MuzicMania (art. 27–28) y `premiumContent.ts` de CiszuBot actualizados sobre Beta Trial, reemplazo/recuperación del trial, renovación manual, cancelación inmediata sin reembolso salvo ley, impuestos y pagos cripto. Documento `PREMIUM_SUBSCRIPTION_SYSTEM.md` creado e indexado.
+
+## Historial — Sesión 16 dic 2026 (métricas reales, feedback, premium y UI)
+
+- **MuzicMania datos reales**: migración `20261216000002_muzicmania_stats_changelog_feedback.sql` con `scores.won/xp_gained/duration_seconds`, `profiles.wins/losses`, RPC `submit_game_score_as` actualizado (toda partida gana o pierda otorga XP, actualiza wins/losses, high_score/highest_score, max_multiplier y tiempo), RPC `record_track_play`, `leaderboard_aggregates`, tablas `public.changelog_likes` y `public.page_feedback_votes` (RLS). APIs `/api/tracks/stats|like|play|trending`, `/api/changelogs/likes` y `/api/page-feedback`; library, home, changelog/detalle, play, leaderboard y trending conectados a datos persistidos y auth real. Leaderboard con filtros modalidad/tiempo/alcance multi-select (global/álbum/track), orden con iconos, XP/wins/losses y partidas perdidas/custom guardadas; usuario localtestsimvd verificado con 1 win / 1 loss.
+- **Feedback global**: componente compartido `PageFeedback` path-aware en `@ciszu/ui` montado en los 4 layouts para páginas de información/políticas, con like anónimo, cifra real, agradecimiento y opción de quitar like vía API service_role.
+- **Auth y premium**: `staff/elevate` marca `staff_verified_at` en las 4 webs; `authStaffStatus` filtra por website (`ciszu` → `ciszunetwork`); login de CiszuBot respeta `next` y ofrece conectar Discord OAuth; modales de login avisan según sesión dual (solo Discord/solo CISZU ID/ninguna); iconos oficiales de marcas de pago (Stripe, Payoneer, Mercado Pago, Visa, Mastercard, Google) + `IconSelect` con banderas/periodos en Premium de ambas webs.
+- **UI e iconografía**: `PresenceBadge` corregido con posición externa y badge en dashboard; botones Invitar/Premium compactos y Stats en Information (CiszuBot); Preferencias locales dentro del dropdown de perfil debajo de Configuración con icono paleta (CiszuBot/Ciszu/CiszukoAntony); iconos Google Reviews/Discord en Trust & Verification; deduplicación de iconos en navbars/footers/menús de las 4 webs.
+- **Validación**: typecheck de ui + 4 webs, lint de 9 paquetes y 436 tests unitarios en verde; APIs de MuzicMania probadas contra Supabase real con sesión válida y limpieza posterior; scripts/diagnósticos de dev server verificados.
+- **Pendiente**: builds completos de las 4 webs y `test:all` (Storybook) antes de push/deploy; los cambios quedan en commits locales sin push por orden de Ciszuko Antony.

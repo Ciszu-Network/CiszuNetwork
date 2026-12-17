@@ -14,6 +14,7 @@ import { I, TAG_CONFIG } from '@/config/changelogIcons';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { usePublishedChangelogs, useToast } from '@ciszu/ui';
 import { mergeChangelogSources } from '@ciszunetwork/utils/changelog';
+import { useChangelogLikesApi } from '@/hooks/useChangelogLikesApi';
 
 const TypeTag = ({ type, active = false, onClick }: { type: ChangelogType, active?: boolean, onClick?: () => void }) => {
   const config = TAG_CONFIG[type];
@@ -62,8 +63,11 @@ const { toast } = useToast();
     [published.entries],
   );
 
-  const handleLike = (id: string) => {
-    setIsAuthWarningOpen(true);
+  const likeApi = useChangelogLikesApi();
+  const handleLike = async (id: string) => {
+    const result = await likeApi.toggleLike(id);
+    if (result === 'auth') setIsAuthWarningOpen(true);
+    else if (result === 'error') toast('No se pudo guardar el like. Inténtalo de nuevo.', 'error');
   };
 
   const filteredData = CHANGELOG_DATA
@@ -76,8 +80,8 @@ const { toast } = useToast();
       return matchesSearch && matchesType;
     })
     .sort((a, b) => {
-      const valA = sortBy === 'date' ? new Date(a.date).getTime() : (a.likes || 0);
-      const valB = sortBy === 'date' ? new Date(b.date).getTime() : (b.likes || 0);
+      const valA = sortBy === 'date' ? new Date(a.date).getTime() : likeApi.getLikes(a.id, a.likes);
+      const valB = sortBy === 'date' ? new Date(b.date).getTime() : likeApi.getLikes(b.id, b.likes);
       return sortDir === 'asc' ? valA - valB : valB - valA;
     });
 
@@ -471,11 +475,13 @@ const { toast } = useToast();
                              </Link>
                              
                              <button 
-                               onClick={(e) => { e.preventDefault(); handleLike(item.id); }}
-                               className="flex flex-col items-center gap-1 group/like p-2 hover:text-neon-pink transition-colors"
+                               onClick={(e) => { e.preventDefault(); e.stopPropagation(); void handleLike(item.id); }}
+                               aria-pressed={likeApi.isLiked(item.id)}
+                               aria-label={`Me gusta ${item.version}`}
+                               className={`flex flex-col items-center gap-1 group/like p-2 transition-colors ${likeApi.isLiked(item.id) ? 'text-neon-pink' : 'hover:text-neon-pink'}`}
                              >
-                                <div className="w-6 h-6 group-hover/like:scale-125 transition-transform">{I.heart}</div>
-                                <span className="text-[10px] font-mono font-black text-white/30 group-hover/like:text-neon-pink">{item.likes || 0}</span>
+                                <div className={`w-6 h-6 group-hover/like:scale-125 transition-transform ${likeApi.isLiked(item.id) ? 'scale-110' : ''}`}>{I.heart}</div>
+                                <span className={`text-[10px] font-mono font-black ${likeApi.isLiked(item.id) ? 'text-neon-pink' : 'text-white/30 group-hover/like:text-neon-pink'}`}>{likeApi.getLikes(item.id, item.likes)}</span>
                              </button>
                           </div>
                        </div>

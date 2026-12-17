@@ -170,7 +170,7 @@ function PlayPageContent() {
   const gameFinishedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const gameActiveRef = useRef(false);
   const scoreSessionPromiseRef = useRef<Promise<string | null> | null>(null);
-  const customPlayRef = useRef(false);
+  const skipSaveRef = useRef(false);
   const officialOverridesRef = useRef<Record<string, LoadedLevel>>({});
   const multiplayerRoomRef = useRef<string | null>(null);
   const titleTrack = TRACKS_DATA[3]; // Cyber Beat - tema principal del menú
@@ -362,19 +362,39 @@ function PlayPageContent() {
     syncGlobalVolume();
   }, [musicVol, syncGlobalVolume]);
 
-  // Cargar plays reales desde Supabase
+  // Cargar plays/likes reales y favoritos (likes) del usuario desde la API.
   useEffect(() => {
-    const fetchRealPlays = async () => {
-      const { data } = await supabase.from('scores').select('track_id');
-      if (data) {
-        const counts: Record<string, number> = {};
-        data.forEach((row: { track_id: string }) => {
-          counts[row.track_id] = (counts[row.track_id] || 0) + 1;
+    let alive = true;
+    const fetchTrackStats = async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        const res = await fetch('/api/tracks/stats', {
+          cache: 'no-store',
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         });
-        setRealPlays(counts);
+        const json = (await res.json().catch(() => ({}))) as {
+          stats?: Record<string, { plays: number; likes: number }>;
+          liked?: string[];
+        };
+        if (!alive || !json.stats) return;
+        const plays: Record<string, number> = {};
+        const likes: Record<string, number> = {};
+        for (const [id, stat] of Object.entries(json.stats)) {
+          plays[id] = Number(stat.plays) || 0;
+          likes[id] = Number(stat.likes) || 0;
+        }
+        setRealPlays(plays);
+        setRealLikes(likes);
+        setFavorites(Array.isArray(json.liked) ? json.liked : []);
+      } catch {
+        /* mantiene contadores base */
       }
     };
-    fetchRealPlays();
+    void fetchTrackStats();
+    return () => {
+      alive = false;
+    };
   }, []);
 
   // Estados de Filtros y Preferencias
@@ -562,6 +582,7 @@ function PlayPageContent() {
   const [isHydrated, setIsHydrated] = useState(false);
   useEffect(() => { setIsHydrated(true); }, []);
   const [realPlays, setRealPlays] = useState<Record<string, number>>({});
+  const [realLikes, setRealLikes] = useState<Record<string, number>>({});
   const ITEMS_PER_PAGE = 50;
   const MAX_VISIBLE_PAGES = 7;
 
@@ -833,8 +854,6 @@ function PlayPageContent() {
       try { setCustomKeys(JSON.parse(savedCustom)); } catch (e) {}
     }
 
-    const savedFavs = localStorage.getItem('play_favorites');
-    if (savedFavs) setFavorites(JSON.parse(savedFavs));
     const savedRecents = localStorage.getItem('play_recent');
     if (savedRecents) setRecentTracks(JSON.parse(savedRecents));
     
@@ -1050,45 +1069,59 @@ function PlayPageContent() {
     return () => { running = false; cancelAnimationFrame(debugFrameRef.current); };
   }, [showDebug]);
 
-  const toggleFavorite = (id: string) => {
-    if (!user) {
-      setIsAuthWarningOpen(true);
-      return;
-    }
-    const newFavs = favorites.includes(id) ? favorites.filter(f => f !== id) : [...favorites, id];
-    setFavorites(newFavs);
-    localStorage.setItem('play_favorites', JSON.stringify(newFavs));
-  };
-
   const toggleLike = async (e: React.MouseEvent, trackId: string) => {
     e.stopPropagation();
-    if (!user) {
+    let token: string | undefined;
+    try {
+      const { data } = await supabase.auth.getSession();
+      token = data.session?.access_token;
+    } catch {
+      token = undefined;
+    }
+    if (!token) {
       if (document.fullscreenElement) document.exitFullscreen();
       setIsAuthWarningOpen(true);
       return;
     }
-    
-    try {
-      const { data: existing } = await supabase
-        .from('track_likes')
-        .select('*')
-        .eq('user_id', user.id)
-        .eq('track_id', trackId)
-        .maybeSingle();
 
-      if (existing) {
-        await supabase.from('track_likes').delete().eq('id', existing.id);
-        toast('Like eliminado', 'success');
-      } else {
-        await supabase.from('track_likes').insert({ user_id: user.id, track_id: trackId });
-        toast('¡Track calificado positivamente!', 'success');
+    const desired = !favorites.includes(trackId);
+    try {
+      const res = await fetch('/api/tracks/like', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ track_id: trackId, liked: desired }),
+      });
+      if (res.status === 401) {
+        if (document.fullscreenElement) document.exitFullscreen();
+        setIsAuthWarningOpen(true);
+        return;
       }
-      
-      toggleFavorite(trackId);
-    } catch (err) {
-      console.error('Error toggling like:', err);
-      toggleFavorite(trackId);
-      toast('¡Track calificado! (Local)', 'success');
+      const data = (await res.json().catch(() => ({}))) as {
+        liked?: boolean;
+        likes?: number;
+        plays?: number;
+        error?: string;
+      };
+      if (!res.ok) {
+        toast('No se pudo guardar el like. Inténtalo de nuevo.', 'error');
+        return;
+      }
+      setFavorites((prev) =>
+        data.liked
+          ? prev.includes(trackId) ? prev : [...prev, trackId]
+          : prev.filter((id) => id !== trackId),
+      );
+      if (typeof data.likes === 'number') {
+        const likes = data.likes;
+        setRealLikes((prev) => ({ ...prev, [trackId]: likes }));
+      }
+      if (typeof data.plays === 'number') {
+        const plays = data.plays;
+        setRealPlays((prev) => ({ ...prev, [trackId]: plays }));
+      }
+      toast(data.liked ? '¡Track calificado positivamente!' : 'Like eliminado', 'success');
+    } catch {
+      toast('No se pudo guardar el like. Inténtalo de nuevo.', 'error');
     }
   };
 
@@ -1164,7 +1197,7 @@ function PlayPageContent() {
     if (!track) return;
     multiplayerRoomRef.current = null;
     setMultiplayerStandings(null);
-    customPlayRef.current = Boolean(levelOverride);
+    skipSaveRef.current = false;
     
     // Clear any stale timers from previous games
     if (loadingTimeoutRef.current) { clearTimeout(loadingTimeoutRef.current); loadingTimeoutRef.current = null; }
@@ -1187,8 +1220,8 @@ function PlayPageContent() {
     setRetryKey(k => k + 1);
 
     scoreSessionPromiseRef.current = null;
-    if (!levelOverride && user) {
-      const difficulty = (track as { difficulty?: string | null }).difficulty ?? level.config.difficulty ?? null;
+    if (user) {
+      const difficulty = level.config.difficulty ?? (track as { difficulty?: string | null }).difficulty ?? null;
       scoreSessionPromiseRef.current = (async () => {
         try {
           const { data } = await supabase.auth.getSession();
@@ -1412,12 +1445,6 @@ function PlayPageContent() {
         }
       })();
     }
-    if (customPlayRef.current) {
-      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-      endActivity('game');
-      setPhase('results');
-      return;
-    }
     const isFail = activeGameState.life <= 0;
 
     const saveScore = async () => {
@@ -1427,7 +1454,17 @@ function PlayPageContent() {
         localStorage.setItem('play_deaths', JSON.stringify(newDeaths));
       }
 
-      if (user && !isFail) {
+      // Toda partida cuenta (ganada o perdida, oficial o de nivel propio),
+      // salvo el skip de debug que no representa una partida real.
+      if (user && !skipSaveRef.current) {
+        const durationSeconds = Math.max(
+          0,
+          Math.round(
+            activeGameState.trackDuration > 0
+              ? activeGameState.trackDuration - activeGameState.timeRemaining
+              : selectedTrack.duration_sec,
+          ),
+        );
         try {
           const scoreSession = await scoreSessionPromiseRef.current;
           if (scoreSession) {
@@ -1447,6 +1484,8 @@ function PlayPageContent() {
                   good: activeGameState.hits.good,
                   miss: activeGameState.hits.miss,
                   grade: getGrade(activeGameState.accuracy).rank,
+                  won: !isFail,
+                  duration_seconds: durationSeconds,
                 }),
               });
               if (!response.ok) console.error('[scores/submit]', await response.text().catch(() => 'error'));
@@ -1530,7 +1569,7 @@ function PlayPageContent() {
 
   const handleDebugSkip = () => {
     if (phase !== 'game' || !debugMode.features.cheats) return;
-    customPlayRef.current = true;
+    skipSaveRef.current = true;
     handleGameFinished();
   };
 
@@ -1816,7 +1855,7 @@ function PlayPageContent() {
               <span className="text-gray-700 text-[6px]">•</span>
               <span className="flex items-center gap-1 text-[8px] text-neon-pink font-bold">
                 <div className="w-2.5 h-2.5">{I.heart}</div>
-                {track.likes}
+                {realLikes[track.id] ?? track.likes}
               </span>
               <span className="text-gray-700 text-[6px]">•</span>
               <span className="flex items-center gap-1 text-[8px] text-neon-blue font-bold">
@@ -3486,7 +3525,7 @@ function PlayPageContent() {
                          const paginatedAlbumNames = Object.keys(paginatedGrouped).sort((a, b) => a.localeCompare(b));
                          return paginatedAlbumNames.map(album => {
                            const albumTracks = paginatedGrouped[album];
-                           const totalLikes = albumTracks.reduce((sum, t) => sum + t.likes, 0);
+                           const totalLikes = albumTracks.reduce((sum, t) => sum + (realLikes[t.id] ?? t.likes), 0);
                            const totalPlays = albumTracks.reduce((sum, t) => sum + (realPlays[t.id] || 0), 0);
                            const author = albumTracks[0]?.artist || '';
                            return (
@@ -3693,7 +3732,7 @@ function PlayPageContent() {
                               <div className="text-[8px] uppercase tracking-widest text-gray-500 font-black">Valoraciones</div>
                               <div className="text-sm font-header text-white flex items-center gap-1">
                                 <div className="w-3 h-3 text-neon-pink">{I.heart}</div>
-                                {selectedTrack.likes}
+                                {realLikes[selectedTrack.id] ?? selectedTrack.likes}
                               </div>
                             </div>
                           </div>
@@ -4316,7 +4355,7 @@ function PlayPageContent() {
                             <div className="w-3 h-3 text-gray-500">{I.heart}</div>
                             <div>
                               <div className="text-[7px] uppercase tracking-widest text-gray-500 font-black">{t.pages.play.ratingLabel}</div>
-                              <div className="text-[10px] font-header text-white">{selectedTrack.likes}</div>
+                              <div className="text-[10px] font-header text-white">{realLikes[selectedTrack.id] ?? selectedTrack.likes}</div>
                             </div>
                           </div>
                         </div>

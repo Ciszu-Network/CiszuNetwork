@@ -14,6 +14,7 @@ import AuthWarningModal from '@/components/shared/AuthWarningModal';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { usePublishedChangelogs, useToast } from '@ciszu/ui';
 import { mergeChangelogSources } from '@ciszunetwork/utils/changelog';
+import { useChangelogLikesApi } from '@/hooks/useChangelogLikesApi';
  
 
 /** Icono de una entrada: usa el icono publicado (devcon) si existe. */
@@ -33,6 +34,7 @@ const { toast } = useToast();
   const [isAuthWarningOpen, setIsAuthWarningOpen] = useState(false);
   // Entradas publicadas desde el devcon (almacén en vivo) + las del código.
   const published = usePublishedChangelogs('muzicmania');
+  const likeApi = useChangelogLikesApi();
   const CHANGELOG_DATA = useMemo(
     () => mergeChangelogSources(published.entries, CHANGELOG_STATIC),
     [published.entries],
@@ -122,15 +124,19 @@ const { toast } = useToast();
               <div className="flex flex-wrap justify-center items-center gap-6 relative z-10">
                  {/* LIKE BUTTON */}
                   <button 
-                    onClick={(e) => {
+                    onClick={async (e) => {
                       e.preventDefault();
                       e.stopPropagation();
-                      setIsAuthWarningOpen(true);
+                      const result = await likeApi.toggleLike(item.id);
+                      if (result === 'auth') setIsAuthWarningOpen(true);
+                      else if (result === 'error') toast('No se pudo guardar el like. Inténtalo de nuevo.', 'error');
                     }}
-                   className="flex items-center gap-3 px-6 py-3 rounded-2xl bg-white/5 border border-white/10 hover:border-neon-pink hover:bg-neon-pink/10 transition-all group/like"
+                    aria-pressed={likeApi.isLiked(item.id)}
+                    aria-label={`Me gusta ${item.version}`}
+                    className={`flex items-center gap-3 px-6 py-3 rounded-2xl bg-white/5 border transition-all group/like ${likeApi.isLiked(item.id) ? 'border-neon-pink bg-neon-pink/10 text-neon-pink' : 'border-white/10 hover:border-neon-pink hover:bg-neon-pink/10'}`}
                  >
-                    <div className="w-5 h-5 text-white/30 group-hover/like:text-neon-pink group-hover/like:scale-110 transition-all">{I.heart}</div>
-                    <span className="text-[12px] font-mono font-black text-white/50 group-hover/like:text-neon-pink">{item.likes || 0} LIKES</span>
+                    <div className={`w-5 h-5 transition-all group-hover/like:scale-110 ${likeApi.isLiked(item.id) ? 'text-neon-pink' : 'text-white/30 group-hover/like:text-neon-pink'}`}>{I.heart}</div>
+                    <span className={`text-[12px] font-mono font-black ${likeApi.isLiked(item.id) ? 'text-neon-pink' : 'text-white/50 group-hover/like:text-neon-pink'}`}>{likeApi.getLikes(item.id, item.likes)} LIKES</span>
                  </button>
 
                  <div className="h-8 w-px bg-white/10" />

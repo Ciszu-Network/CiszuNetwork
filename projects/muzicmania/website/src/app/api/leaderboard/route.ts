@@ -1,19 +1,33 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { cacheStore } from '@/lib/cacheStore';
-import { db, muzicmaniaSchema, asc, desc, eq, sql, ilike, count, inArray } from '@ciszunetwork/db';
+import { adminClient } from '../auth/2fa/_lib';
 import { rankForLevel } from '@/lib/ranks';
+import { TRACKS_DATA } from '@/data/tracks';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const SORTABLE = ['highest_score', 'accuracy', 'max_multiplier', 'total_playtime_minutes', 'username', 'created_at'];
-const PERIODS: Record<string, string | null> = {
+const SORTABLE = [
+  'highest_score',
+  'accuracy',
+  'max_multiplier',
+  'total_playtime_minutes',
+  'xp',
+  'wins',
+  'losses',
+  'username',
+] as const;
+
+const PERIODS_MS: Record<string, number | null> = {
   all: null,
-  daily: '1 day',
-  weekly: '7 days',
-  monthly: '30 days',
-  yearly: '365 days',
+  daily: 24 * 60 * 60 * 1000,
+  weekly: 7 * 24 * 60 * 60 * 1000,
+  monthly: 30 * 24 * 60 * 60 * 1000,
+  yearly: 365 * 24 * 60 * 60 * 1000,
 };
+
+const MODALITIES = new Set(['easy', 'normal', 'hard', 'expert']);
+const TRACK_IDS = new Set(TRACKS_DATA.map((track) => track.id));
+const ALBUMS = new Set(TRACKS_DATA.map((track) => track.album));
 
 function toNumber(value: unknown): number {
   const number = Number(value ?? 0);
@@ -26,35 +40,59 @@ function badgeStyle(levels: unknown): string {
   return style || 'cyan';
 }
 
-async function enrichBadges(rows: any[]) {
+async function enrichBadges(admin: any, rows: any[]) {
   if (!rows.length) return rows;
   const ids = rows.map((row) => row.id).filter(Boolean);
   if (!ids.length) return rows;
-  const { userBadges, badgeDefinitions } = muzicmaniaSchema;
-  const badges = await db
-    .select({
-      userId: userBadges.userId,
-      badgeId: userBadges.badgeId,
-      level: userBadges.level,
-      name: badgeDefinitions.name,
-      icon: badgeDefinitions.icon,
-      levels: badgeDefinitions.levels,
-    })
-    .from(userBadges)
-    .innerJoin(badgeDefinitions, eq(badgeDefinitions.id, userBadges.badgeId))
-    .where(inArray(userBadges.userId, ids))
-    .orderBy(desc(userBadges.level), desc(userBadges.obtainedAt));
+
+  const { data: userBadges } = await admin
+    .schema('muzicmania')
+    .from('user_badges')
+    .select('user_id, badge_id, level, obtained_at')
+    .in('user_id', ids)
+    .order('level', { ascending: false })
+    .order('obtained_at', { ascending: false });
+
+  const badgeRows = (Array.isArray(userBadges) ? userBadges : []) as Array<{
+    user_id: string;
+    badge_id: string;
+    level: number;
+    obtained_at?: string | null;
+  }>;
+  if (!badgeRows.length) return rows.map((row) => ({ ...row, badges: [] }));
+
+  const badgeIds = Array.from(new Set(badgeRows.map((badge) => badge.badge_id).filter(Boolean)));
+  const { data: definitions } = await admin
+    .schema('muzicmania')
+    .from('badge_definitions')
+    .select('id, name, icon, levels')
+    .in('id', badgeIds);
+
+  const definitionById = new Map<string, { id: string; name: string; icon: string; levels: unknown }>();
+  for (const definition of (Array.isArray(definitions) ? definitions : []) as Array<{
+    id: string;
+    name: string;
+    icon: string;
+    levels: unknown;
+  }>) {
+    definitionById.set(definition.id, definition);
+  }
+
   const byUser = new Map<string, any[]>();
-  for (const badge of badges) {
-    const list = byUser.get(badge.userId) ?? [];
-    if (list.length < 3) list.push({
-      id: badge.badgeId,
-      name: badge.name,
-      icon: badge.icon,
-      level: badge.level,
-      style: badgeStyle(badge.levels),
-    });
-    byUser.set(badge.userId, list);
+  for (const badge of badgeRows) {
+    const definition = definitionById.get(badge.badge_id);
+    if (!definition) continue;
+    const list = byUser.get(badge.user_id) ?? [];
+    if (list.length < 3) {
+      list.push({
+        id: badge.badge_id,
+        name: definition.name,
+        icon: definition.icon,
+        level: badge.level,
+        style: badgeStyle(definition.levels),
+      });
+    }
+    byUser.set(badge.user_id, list);
   }
   return rows.map((row) => ({ ...row, badges: byUser.get(row.id) ?? [] }));
 }
@@ -64,115 +102,167 @@ export async function GET(req: NextRequest) {
   const page = Math.max(1, Number(sp.get('page') ?? '1') || 1);
   const pageSize = Math.min(50, Math.max(1, Number(sp.get('pageSize') ?? '10') || 10));
   const sortByRaw = sp.get('sortBy') ?? 'highest_score';
-  const sortBy = SORTABLE.includes(sortByRaw) ? sortByRaw : 'highest_score';
+  const sortBy = (SORTABLE as readonly string[]).includes(sortByRaw) ? sortByRaw : 'highest_score';
   const sortDir = sp.get('sortDir') === 'asc' ? 'asc' : 'desc';
-  const search = (sp.get('search') ?? '').slice(0, 40).replace(/\s+/g, '');
+  const search = (sp.get('search') ?? '').slice(0, 40).replace(/\s+/g, '').replace(/^@/, '');
   const periodRaw = sp.get('period') ?? 'all';
-  const period = periodRaw in PERIODS ? periodRaw : 'all';
-  const rangeFrom = (page - 1) * pageSize;
-  const rangeTo = page * pageSize - 1;
-  const cacheKey = `leaderboard:v2:${page}:${pageSize}:${sortBy}:${sortDir}:${search}:${period}`;
+  const period = periodRaw in PERIODS_MS ? periodRaw : 'all';
 
-  const loader = async () => {
-    const profiles = muzicmaniaSchema.profiles;
-    let data: any[] = [];
-    let total = 0;
+  // Filtro de modalidad (dificultad del nivel jugado).
+  const modalityRaw = (sp.get('modality') ?? 'all').toLowerCase();
+  const modality = MODALITIES.has(modalityRaw) ? modalityRaw : 'all';
 
-    if (period !== 'all') {
-      const interval = PERIODS[period];
-      const filter = search ? sql`AND lower(p.username) LIKE lower(${`%${search.replace('@', '')}%`})` : sql``;
-      const column =
-        sortBy === 'username'
-          ? 'p.username'
-          : sortBy === 'max_multiplier'
-            ? 'f.max_combo'
-            : sortBy === 'accuracy'
-              ? 'f.accuracy'
-              : sortBy === 'total_playtime_minutes'
-                ? 'p.total_playtime_minutes'
-                : 'f.highest_score';
-      const order = sortDir === 'asc' ? 'ASC' : 'DESC';
-      const rows = await db.execute(sql`
-        WITH filtered AS (
-          SELECT s.user_id,
-                 MAX(s.score)::numeric AS highest_score,
-                 MAX(s.accuracy)::numeric AS accuracy,
-                 MAX(s.max_combo)::int AS max_combo,
-                 COUNT(*)::int AS period_games
-          FROM muzicmania.scores s
-          WHERE s.created_at >= NOW() - ${sql.raw(`INTERVAL '${interval}'`)}
-          GROUP BY s.user_id
-        )
-        SELECT p.id, p.username, p.display_name, p.avatar_url, p.level, p.xp,
-               p.total_playtime_minutes, p.tracks_created, p.max_multiplier,
-               p.highest_score, p.accuracy, p.created_at,
-               f.highest_score AS period_score, f.accuracy AS period_accuracy,
-               f.max_combo, f.period_games
-        FROM muzicmania.profiles p
-        INNER JOIN filtered f ON f.user_id = p.id
-        WHERE TRUE ${filter}
-        ORDER BY ${sql.raw(column)} ${sql.raw(order)}
-        LIMIT ${rangeTo - rangeFrom + 1} OFFSET ${rangeFrom}
-      `);
-      const totalRows = await db.execute(sql`
-        WITH filtered AS (
-          SELECT s.user_id
-          FROM muzicmania.scores s
-          WHERE s.created_at >= NOW() - ${sql.raw(`INTERVAL '${interval}'`)}
-          GROUP BY s.user_id
-        )
-        SELECT COUNT(*)::int AS total
-        FROM muzicmania.profiles p
-        INNER JOIN filtered f ON f.user_id = p.id
-        WHERE TRUE ${filter}
-      `);
-      const rawRows = (rows as any).rows ?? rows;
-      const rawTotal = (totalRows as any).rows?.[0] ?? (totalRows as any)[0];
-      data = (rawRows as any[]).map((row) => ({
-        ...row,
-        highest_score: toNumber(row.period_score ?? row.highest_score),
-        accuracy: toNumber(row.period_accuracy ?? row.accuracy),
-        max_multiplier: toNumber(row.max_combo ?? row.max_multiplier),
-        total_playtime_minutes: toNumber(row.total_playtime_minutes),
-        tracks_created: toNumber(row.tracks_created),
-        level: toNumber(row.level),
-        xp: toNumber(row.xp),
-        period_games: toNumber(row.period_games),
-      }));
-      total = toNumber(rawTotal?.total);
-    } else {
-      const orderBy =
-        sortBy === 'username'
-          ? sortDir === 'asc' ? asc(profiles.username) : desc(profiles.username)
-          : sortDir === 'asc'
-            ? asc(sql`${profiles[sortBy as keyof typeof profiles]}`)
-            : desc(sql`${profiles[sortBy as keyof typeof profiles]}`);
-      const whereClause = search ? ilike(profiles.username, `%${search.replace('@', '')}%`) : undefined;
-      const [rows, countResult] = await Promise.all([
-        db.select().from(profiles).where(whereClause).orderBy(orderBy).limit(rangeTo - rangeFrom + 1).offset(rangeFrom),
-        db.select({ value: count() }).from(profiles).where(whereClause),
-      ]);
-      data = rows;
-      total = countResult[0]?.value ?? 0;
-    }
+  // Filtro de alcance: global (default) / álbum / track, con multi-selección.
+  const scopeRaw = (sp.get('scope') ?? 'global').toLowerCase();
+  const scope = scopeRaw === 'album' || scopeRaw === 'track' ? scopeRaw : 'global';
+  const rawScopeValues = [...sp.getAll('value'), ...(sp.get('values') ?? '').split(',')]
+    .map((value) => value.trim())
+    .filter(Boolean);
+  const uniqueScopeValues = Array.from(new Set(rawScopeValues)).slice(0, 30);
+  const selectedAlbums =
+    scope === 'album' ? uniqueScopeValues.filter((value) => ALBUMS.has(value)) : [];
+  const selectedTracks =
+    scope === 'track' ? uniqueScopeValues.filter((value) => TRACK_IDS.has(value)) : [];
+  const allowedTrackIds =
+    scope === 'album'
+      ? TRACKS_DATA.filter((track) => selectedAlbums.includes(track.album)).map((track) => track.id)
+      : scope === 'track'
+        ? selectedTracks
+        : null;
+  const scopeFilter = scope !== 'global';
+  const scoped = scopeFilter && Boolean(allowedTrackIds) && (allowedTrackIds as string[]).length > 0;
+  const hasNoScopeResults =
+    scopeFilter &&
+    uniqueScopeValues.length > 0 &&
+    allowedTrackIds !== null &&
+    allowedTrackIds.length === 0;
 
-    data = await enrichBadges(data);
-    data = data.map((row) => ({
-      ...row,
-      rankKey: rankForLevel(Number(row.level ?? 1)).key,
-      rankName: rankForLevel(Number(row.level ?? 1)).name,
-    }));
-    return { data, count: total };
-  };
-
-  let result;
-  try {
-    result = await cacheStore.getOrSet(cacheKey, 60_000, loader);
-  } catch {
-    result = await loader();
+  if (hasNoScopeResults) {
+    return NextResponse.json({ data: [], count: 0 });
   }
 
-  return NextResponse.json(result, {
-    headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' },
-  });
+  try {
+    const admin = adminClient() as any;
+    const interval = PERIODS_MS[period];
+    const since = interval ? new Date(Date.now() - interval).toISOString() : null;
+    const modalityFilter = modality !== 'all';
+    const filteredMode = Boolean(interval) || modalityFilter || scoped;
+    const includeAll = !filteredMode;
+
+    const profilesReq = admin
+      .schema('muzicmania')
+      .from('profiles')
+      .select(
+        'id, username, display_name, avatar_url, level, created_at, total_playtime_minutes, tracks_created, games_played, xp, wins, losses, highest_score, high_score, accuracy, max_multiplier',
+      );
+
+    const aggregatesReq = admin.schema('muzicmania').rpc('leaderboard_aggregates', {
+      p_since: since,
+      p_track_ids: scoped ? allowedTrackIds : null,
+      p_difficulties: modalityFilter ? [modality] : null,
+    });
+
+    const [profilesRes, aggregatesRes] = await Promise.all([profilesReq, aggregatesReq]);
+    if (profilesRes?.error) {
+      return NextResponse.json({ data: [], count: 0 }, { status: 500 });
+    }
+    if (aggregatesRes?.error) {
+      return NextResponse.json({ data: [], count: 0 }, { status: 500 });
+    }
+
+    interface AggregateRow {
+      user_id: string;
+      games?: unknown;
+      wins?: unknown;
+      losses?: unknown;
+      xp_gained?: unknown;
+      best_score?: unknown;
+      best_accuracy?: unknown;
+      best_combo?: unknown;
+      duration_seconds?: unknown;
+    }
+
+    const aggregateByUser = new Map<string, AggregateRow>();
+    for (const row of (Array.isArray(aggregatesRes.data) ? aggregatesRes.data : []) as AggregateRow[]) {
+      if (row.user_id) aggregateByUser.set(row.user_id, row);
+    }
+
+    const searchNeedle = search.toLowerCase();
+    const entries = ((Array.isArray(profilesRes.data) ? profilesRes.data : []) as any[])
+      .filter((profile) => {
+        if (!searchNeedle) return true;
+        const username = String(profile.username ?? '').toLowerCase();
+        const displayName = String(profile.display_name ?? '').toLowerCase();
+        return username.includes(searchNeedle) || displayName.includes(searchNeedle);
+      })
+      .flatMap((profile) => {
+        const aggregate = aggregateByUser.get(profile.id);
+        const periodGames = toNumber(aggregate?.games);
+        if (!includeAll && periodGames <= 0) return [];
+        const periodWins = toNumber(aggregate?.wins);
+        const periodLosses = toNumber(aggregate?.losses);
+        const periodXp = toNumber(aggregate?.xp_gained);
+        const periodScore = toNumber(aggregate?.best_score);
+        const periodAccuracy = toNumber(aggregate?.best_accuracy);
+        const periodCombo = toNumber(aggregate?.best_combo);
+        const periodMinutes = Math.round(toNumber(aggregate?.duration_seconds) / 60);
+        const level = toNumber(profile.level) || 1;
+
+        const entry = {
+          id: String(profile.id),
+          username: String(profile.username ?? ''),
+          display_name: String(profile.display_name ?? profile.username ?? ''),
+          avatar_url: String(profile.avatar_url ?? ''),
+          level,
+          highest_score: filteredMode
+            ? periodScore
+            : Math.max(toNumber(profile.highest_score), toNumber(profile.high_score), periodScore),
+          accuracy: filteredMode
+            ? periodAccuracy
+            : Math.max(toNumber(profile.accuracy), periodAccuracy),
+          max_multiplier: filteredMode
+            ? periodCombo
+            : Math.max(toNumber(profile.max_multiplier), periodCombo),
+          total_playtime_minutes: filteredMode
+            ? periodMinutes
+            : Math.max(toNumber(profile.total_playtime_minutes), periodMinutes),
+          tracks_created: toNumber(profile.tracks_created),
+          xp: filteredMode ? periodXp : Math.max(toNumber(profile.xp), periodXp),
+          wins: filteredMode ? periodWins : Math.max(toNumber(profile.wins), periodWins),
+          losses: filteredMode ? periodLosses : Math.max(toNumber(profile.losses), periodLosses),
+          games_played: filteredMode ? periodGames : Math.max(toNumber(profile.games_played), periodGames),
+          period_games: periodGames,
+          period_xp: periodXp,
+          period_wins: periodWins,
+          period_losses: periodLosses,
+          badges: [] as any[],
+          rankKey: rankForLevel(level).key,
+          rankName: rankForLevel(level).name,
+        };
+        return [entry];
+      });
+
+    entries.sort((a, b) => {
+      if (sortBy === 'username') {
+        const cmp = a.username.toLowerCase().localeCompare(b.username.toLowerCase());
+        return sortDir === 'asc' ? cmp : -cmp;
+      }
+      const aRecord = a as Record<string, unknown>;
+      const bRecord = b as Record<string, unknown>;
+      const cmp = toNumber(aRecord[sortBy]) - toNumber(bRecord[sortBy]);
+      if (cmp !== 0) return sortDir === 'asc' ? cmp : -cmp;
+      return a.username.toLowerCase().localeCompare(b.username.toLowerCase());
+    });
+
+    const offset = (page - 1) * pageSize;
+    const pageEntries = entries.slice(offset, offset + pageSize);
+    const data = await enrichBadges(admin, pageEntries);
+
+    return NextResponse.json(
+      { data, count: entries.length },
+      { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' } },
+    );
+  } catch {
+    return NextResponse.json({ data: [], count: 0 }, { status: 500 });
+  }
 }

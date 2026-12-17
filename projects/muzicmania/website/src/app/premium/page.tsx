@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import MainLayout from '@/components/templates/MainLayout';
 import QuickDocks from '@/components/molecules/QuickDocks';
-import { Icon, PaymentTrustBadges } from '@ciszu/ui';
+import { Icon, IconSelect, FlagIcon, currencyFlag, PaymentTrustBadges } from '@ciszu/ui';
+import { CURRENCIES, formatMoney, type CurrencyCode } from '@ciszunetwork/utils';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useAppStore } from '@/store';
 import { supabase } from '@/config/supabase';
@@ -197,9 +198,6 @@ const COPY = {
   },
 } as const;
 
-const usd = (value: number) =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: value % 1 === 0 ? 0 : 2 }).format(value);
-
 const PLAN_LABEL: Record<string, { es: string; en: string }> = {
   free: { es: 'Free', en: 'Free' },
   vip: { es: 'VIP', en: 'VIP' },
@@ -213,6 +211,8 @@ export default function PremiumPage() {
   const isEn = lang.startsWith('en');
   const t = COPY[isEn ? 'en' : 'es'];
   const [cycle, setCycle] = useState<'monthly' | 'annual'>('annual');
+  const [currency, setCurrency] = useState<CurrencyCode>('USD');
+  const displayMoney = (value: number) => formatMoney(value, currency);
   const [promoCode, setPromoCode] = useState('');
   const [promoBusy, setPromoBusy] = useState(false);
   const [promoError, setPromoError] = useState('');
@@ -584,19 +584,35 @@ export default function PremiumPage() {
                 <h2 className="text-[11px] font-black uppercase tracking-[0.3em] text-neon-cyan">{t.plans}</h2>
                 <p className="mt-1 text-sm text-white/45">{t.payWithCrypto}</p>
               </div>
-              <div className="flex rounded-full border border-white/10 bg-black/30 p-1">
-                {(['monthly', 'annual'] as const).map((item) => (
-                  <button
-                    key={item}
-                    type="button"
-                    onClick={() => setCycle(item)}
-                    className={`rounded-full px-4 py-1.5 text-[10px] font-black uppercase tracking-widest transition ${
-                      cycle === item ? 'bg-white/15 text-white' : 'text-white/40 hover:text-white'
-                    }`}
-                  >
-                    {item === 'monthly' ? t.monthly : t.annual}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center gap-2">
+                <IconSelect<'monthly' | 'annual'>
+                  value={cycle}
+                  onChange={setCycle}
+                  ariaLabel={isEn ? 'Billing period' : 'Periodo de facturación'}
+                  options={[
+                    {
+                      value: 'monthly',
+                      label: t.monthly,
+                      icon: <Icon name="clock" size={14} className="text-neon-cyan" />,
+                    },
+                    {
+                      value: 'annual',
+                      label: t.annual,
+                      icon: <Icon name="calendar" size={14} className="text-emerald-300" />,
+                    },
+                  ]}
+                />
+                <IconSelect<CurrencyCode>
+                  value={currency}
+                  onChange={setCurrency}
+                  ariaLabel={isEn ? 'Currency' : 'Moneda'}
+                  options={CURRENCIES.map((item) => ({
+                    value: item.code,
+                    label: item.code,
+                    hint: item.label,
+                    icon: <FlagIcon code={currencyFlag(item.code)} className="w-5 h-3.5" />,
+                  }))}
+                />
               </div>
             </div>
 
@@ -649,7 +665,7 @@ export default function PremiumPage() {
                     <h3 className="mt-4 font-header text-lg font-black text-white">{plan.tagline}</h3>
                     <div className="mt-5 flex items-end gap-2">
                       <span className="font-header text-4xl font-black text-white">
-                        {price === 0 ? t.free : price !== null ? usd(price) : '—'}
+                        {price === 0 ? t.free : price !== null ? displayMoney(price) : '—'}
                       </span>
                       {price !== null && price > 0 && (
                         <span className="pb-1 text-[10px] uppercase tracking-widest text-white/40">
@@ -659,7 +675,7 @@ export default function PremiumPage() {
                     </div>
                     {plan.discount > 0 && original !== null && basePrice !== null && (
                       <p className="mt-1 text-xs text-white/35">
-                        {t.original}: <span className="line-through">{usd(original)}</span>{' '}
+                        {t.original}: <span className="line-through">{displayMoney(original)}</span>{' '}
                         <span className="ml-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[9px] font-black text-emerald-300">
                           -{plan.discount}% {t.off}
                         </span>
@@ -667,7 +683,7 @@ export default function PremiumPage() {
                     )}
                     {discounted !== null && basePrice !== null && (
                       <p className="mt-1 text-xs text-white/35">
-                        {t.original}: <span className="line-through">{usd(basePrice)}</span>{' '}
+                        {t.original}: <span className="line-through">{displayMoney(basePrice)}</span>{' '}
                         <span className="ml-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[9px] font-black text-emerald-300">
                           {t.promoBadge} -{promo?.discountPercent}%
                         </span>
