@@ -87,6 +87,7 @@ import { VideoVoicePanel } from './VideoVoicePanel';
 import { TelemetryPreference } from '../TelemetryTracker';
 import MfaSection from './MfaSection';
 import { PresenceControl } from '../PresenceControl';
+import { PromoRedeemCard } from '../promo/PromoRedeemCard';
 
 export default function AccountSettingsPanel({
   supabase,
@@ -804,6 +805,13 @@ export default function AccountSettingsPanel({
           <p>Correo: <span className="font-bold text-ink">{user.email}</span></p>
           <p>Web: <span className="font-bold text-ink">{siteName} ({site})</span></p>
         </div>
+      </Section>
+
+      <Section
+        title="Códigos PROMO y CC"
+        description="Canjea códigos PROMO/CC, consulta tus recompensas activas y gestiona tu código de creador diario. El canje reclama la recompensa automáticamente."
+      >
+        <PromoRedeemCard bare website={site} getToken={getPresenceToken} showHistory={false} />
       </Section>
 
       <Section

@@ -41,7 +41,9 @@
     "./auth-session": "./src/authSession.ts",
     "./premium-access": "./src/premiumAccess.ts",
     "./site-status": "./src/siteStatus.ts",
-    "./page-feedback": "./src/pageFeedback.ts"
+    "./page-feedback": "./src/pageFeedback.ts",
+    "./redemption-codes": "./src/redemptionCodes.ts",
+    "./redemption-codes-server": "./src/redemptionCodesServer.ts"
   },
   "scripts": {
     "lint": "tsc --noEmit",

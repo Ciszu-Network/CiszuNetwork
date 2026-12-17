@@ -10,7 +10,7 @@ import { useAppStore } from '@/store';
 import Link from 'next/link';
 import { FlagVE } from '@/components/atoms/FlagVE';
 import { usePageTitle } from '@/lib/usePageTitle';
-import { ContactForm, SupportPolicy, useToast } from '@ciszu/ui';
+import { ContactForm, SupportPolicy, useToast, CreatorCodeRequestCard } from '@ciszu/ui';
 
 // --- Shared Icon Library ---
 const I = {
@@ -130,6 +130,7 @@ export default function ContactPage() {
 
         <div className="mx-auto max-w-3xl">
           <ContactForm site="MuzicMania" />
+          <CreatorCodeRequestCard website="muzicmania" className="mt-4" />
           <SupportPolicy mode="contact" siteName="MuzicMania" className="mt-4" />
           <div className="mt-4 rounded-2xl border border-neon-pink/20 bg-neon-pink/5 p-4 text-center">
             <p className="text-[9px] font-bold uppercase tracking-widest text-white/50">

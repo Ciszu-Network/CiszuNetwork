@@ -329,6 +329,16 @@ export { PaymentTrustBadges } from './PaymentTrustBadges';
 export type { PaymentTrustBadgesProps } from './PaymentTrustBadges';
 export { PageFeedback, isPageFeedbackPath, PAGE_FEEDBACK_PREFIXES } from './PageFeedback';
 export type { PageFeedbackProps, PageFeedbackWebsite } from './PageFeedback';
+export { PromoRedeemCard } from './promo/PromoRedeemCard';
+export type { PromoRedeemCardProps } from './promo/PromoRedeemCard';
+export { SecretBounceOverlay } from './promo/SecretBounceOverlay';
+export type { SecretBounceOverlayProps } from './promo/SecretBounceOverlay';
+export { PromoCreatorCodeBox } from './promo/PromoCreatorCodeBox';
+export type { PromoCreatorCodeBoxProps } from './promo/PromoCreatorCodeBox';
+export { CreatorCodeRequestCard } from './promo/CreatorCodeRequestCard';
+export type { CreatorCodeRequestCardProps } from './promo/CreatorCodeRequestCard';
+export { PromoStaffPanel } from './promo/PromoStaffPanel';
+export type { PromoStaffPanelProps } from './promo/PromoStaffPanel';
 
 export { PublicProfileView } from './PublicProfileView';
 export type { PublicProfileData, PublicProfileViewProps } from './PublicProfileView';

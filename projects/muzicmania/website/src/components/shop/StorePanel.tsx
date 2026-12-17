@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { formatMzP } from '@/lib/economy/format';
+import { PromoCreatorCodeBox, PromoRedeemCard } from '@ciszu/ui';
 import { claimDaily, claimTask, createInvoice, equipItem, fetchCreatorCode, fetchDaily, fetchEconomy, fetchOrder, fetchPackages, fetchShopItems, fetchTasks, giftItem, giftPoints, purchaseItem } from '@/lib/economy/client';
 import type { EconomySnapshot, PointPackage, ShopItem } from '@/lib/economy/types';
 import { AgeGateModal } from './AgeGateModal';
@@ -345,18 +346,21 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
         </div>
       )}
       {tab === 'inventory' && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {items.filter((item) => item.owned).map((item) => (
-            <div key={item.id} className="rounded-2xl border border-emerald-300/20 bg-emerald-300/5 p-4">
-              <p className="font-header text-lg font-black text-white">{item.name}</p>
-              <div className="mt-3 flex gap-2">
-                <button type="button" disabled={busy !== null} onClick={() => void equip(item)} className="flex-1 rounded-lg border border-white/10 px-2 py-1.5 text-[8px] font-black uppercase tracking-widest text-white disabled:opacity-50">{item.equippedSlot ? 'Equipado' : 'Equipar'}</button>
-                <button type="button" disabled={busy !== null} onClick={() => { const username = window.prompt('Usuario destino'); if (username) { setBusy(item.id); giftItem(item.id, username).then(() => load()).catch((cause) => setError(cause instanceof Error ? cause.message : 'No se pudo regalar.')).finally(() => setBusy(null)); } }} className="rounded-lg border border-neon-pink/30 px-2 py-1.5 text-[8px] font-black uppercase tracking-widest text-neon-pink disabled:opacity-50">Regalar</button>
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {items.filter((item) => item.owned).map((item) => (
+              <div key={item.id} className="rounded-2xl border border-emerald-300/20 bg-emerald-300/5 p-4">
+                <p className="font-header text-lg font-black text-white">{item.name}</p>
+                <div className="mt-3 flex gap-2">
+                  <button type="button" disabled={busy !== null} onClick={() => void equip(item)} className="flex-1 rounded-lg border border-white/10 px-2 py-1.5 text-[8px] font-black uppercase tracking-widest text-white disabled:opacity-50">{item.equippedSlot ? 'Equipado' : 'Equipar'}</button>
+                  <button type="button" disabled={busy !== null} onClick={() => { const username = window.prompt('Usuario destino'); if (username) { setBusy(item.id); giftItem(item.id, username).then(() => load()).catch((cause) => setError(cause instanceof Error ? cause.message : 'No se pudo regalar.')).finally(() => setBusy(null)); } }} className="rounded-lg border border-neon-pink/30 px-2 py-1.5 text-[8px] font-black uppercase tracking-widest text-neon-pink disabled:opacity-50">Regalar</button>
+                </div>
               </div>
-            </div>
-          ))}
-          {items.every((item) => !item.owned) && <p className="text-[10px] uppercase tracking-widest text-white/30">Sin ítems todavía.</p>}
-        </div>
+            ))}
+            {items.every((item) => !item.owned) && <p className="text-[10px] uppercase tracking-widest text-white/30">Sin ítems todavía.</p>}
+          </div>
+          <PromoRedeemCard website="muzicmania" showHistory={false} className="mt-4" />
+        </>
       )}
       {tab === 'missions' && (
         <div className="space-y-3">
@@ -398,12 +402,15 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
         </div>
       )}
       {tab === 'creator' && (
-        <div className="max-w-xl space-y-3 rounded-2xl border border-neon-purple/25 bg-neon-purple/5 p-4">
-          <p className="text-[8px] font-black uppercase tracking-widest text-neon-purple">Programa de creadores</p>
-          <p className="text-[10px] text-white/40">Publica al menos un nivel para generar tu código. Tus compradores reciben sus Beatz y tú un 5% de los Beatz base.</p>
-          {creatorCode ? <p className="font-header text-3xl font-black tracking-widest text-white">{creatorCode}</p> : <button type="button" disabled={missionBusy !== null} onClick={() => void handleCreatorCode()} className="rounded-xl border border-neon-purple/40 bg-neon-purple/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-neon-purple disabled:opacity-40">Generar mi código</button>}
-          {creatorData && <p className="text-[9px] uppercase tracking-widest text-white/35">Donaciones: {creatorData.totals?.donations ?? 0} Beatz · Código: {creatorData.totals?.codePoints ?? 0} Beatz</p>}
-        </div>
+        <>
+          <div className="max-w-xl space-y-3 rounded-2xl border border-neon-purple/25 bg-neon-purple/5 p-4">
+            <p className="text-[8px] font-black uppercase tracking-widest text-neon-purple">Programa de creadores</p>
+            <p className="text-[10px] text-white/40">Publica al menos un nivel para generar tu código. Tus compradores reciben sus Beatz y tú un 5% de los Beatz base.</p>
+            {creatorCode ? <p className="font-header text-3xl font-black tracking-widest text-white">{creatorCode}</p> : <button type="button" disabled={missionBusy !== null} onClick={() => void handleCreatorCode()} className="rounded-xl border border-neon-purple/40 bg-neon-purple/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-neon-purple disabled:opacity-40">Generar mi código</button>}
+            {creatorData && <p className="text-[9px] uppercase tracking-widest text-white/35">Donaciones: {creatorData.totals?.donations ?? 0} Beatz · Código: {creatorData.totals?.codePoints ?? 0} Beatz</p>}
+          </div>
+          <PromoCreatorCodeBox website="muzicmania" className="mt-3 max-w-xl" onChanged={() => void load()} />
+        </>
       )}
     </div>
   );

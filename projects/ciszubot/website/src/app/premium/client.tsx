@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Icon, IconSelect, FlagIcon, currencyFlag, PaymentTrustBadges } from '@ciszu/ui';
+import { Icon, IconSelect, FlagIcon, currencyFlag, PaymentTrustBadges, PromoRedeemCard } from '@ciszu/ui';
 import {
   CURRENCIES,
   PREMIUM_PLANS,
@@ -495,6 +495,10 @@ export default function PremiumClient({ initial, discordLoggedIn, hasBotInServer
         </div>
 
         {statusBanner}
+
+        <div className="mx-auto mt-6 max-w-2xl">
+          <PromoRedeemCard website="ciszubot" showHistory={false} />
+        </div>
 
         {loggedIn && !hasBotInServer && (
           <div className="mx-auto mt-4 max-w-3xl rounded-2xl border border-amber-400/40 bg-amber-400/10 px-5 py-4 text-sm text-amber-200">

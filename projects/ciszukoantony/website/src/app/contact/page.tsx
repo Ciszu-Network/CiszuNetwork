@@ -6,7 +6,7 @@ import QuickDocks from '@/components/molecules/QuickDocks';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useAppStore } from '@/store';
 import { useDict } from '@/components/providers/I18nProvider';
-import { ContactForm, InfoHero, SupportPolicy, useToast, type InfoTheme } from '@ciszu/ui';
+import { ContactForm, InfoHero, SupportPolicy, useToast, CreatorCodeRequestCard, type InfoTheme } from '@ciszu/ui';
 import Link from 'next/link';
 import PageAmbience from '@/components/layout/PageAmbience';
 import PageReveal from '@/components/layout/PageReveal';
@@ -172,6 +172,7 @@ export default function ContactPage() {
 
         <PageReveal className="relative mx-auto max-w-3xl">
           <ContactForm site="Ciszuko Antony" />
+          <CreatorCodeRequestCard website="ciszukoantony" className="mt-4" />
           <SupportPolicy mode="contact" siteName="Ciszuko Antony" className="mt-4" />
         </PageReveal>
 

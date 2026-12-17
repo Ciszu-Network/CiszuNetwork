@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useToast } from '@ciszu/ui';
+import { useToast, PromoRedeemCard } from '@ciszu/ui';
 import { equipItem } from '@/lib/economy/client';
 
 interface InventoryItem {
@@ -102,6 +102,8 @@ export default function InventorySection({
           <span className="rounded-full border border-yellow-300/20 bg-yellow-300/10 px-3 py-1.5 text-yellow-200">{totalValue.toLocaleString()} Beatz</span>
         </div>
       </div>
+
+      {isOwnProfile && <PromoRedeemCard website="muzicmania" showHistory={false} />}
 
       {loading ? (
         <div className="flex min-h-[160px] items-center justify-center"><span className="h-8 w-8 animate-spin rounded-full border-4 border-yellow-300/20 border-t-yellow-300" /></div>

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import MainLayout from '@/components/templates/MainLayout';
 import QuickDocks from '@/components/molecules/QuickDocks';
-import { Icon, IconSelect, FlagIcon, currencyFlag, PaymentTrustBadges } from '@ciszu/ui';
+import { Icon, IconSelect, FlagIcon, currencyFlag, PaymentTrustBadges, PromoRedeemCard } from '@ciszu/ui';
 import { CURRENCIES, formatMoney, type CurrencyCode } from '@ciszunetwork/utils';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useAppStore } from '@/store';
@@ -532,33 +532,8 @@ export default function PremiumPage() {
             ))}
           </div>
 
-          <div className="mx-auto mt-6 max-w-xl">
-            <p className="text-center text-[10px] font-black uppercase tracking-widest text-white/40">{t.promoTitle}</p>
-            <div className="mt-2 flex gap-2">
-              <input
-                value={promoCode}
-                onChange={(event) => setPromoCode(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') void applyPromo();
-                }}
-                placeholder={t.promoPlaceholder}
-                className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/50 px-4 py-2.5 text-sm uppercase tracking-widest text-white outline-none placeholder:text-white/25 focus:border-emerald-400/60"
-              />
-              <button
-                type="button"
-                onClick={() => void applyPromo()}
-                disabled={promoBusy || !promoCode.trim()}
-                className="rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-emerald-300 disabled:opacity-50"
-              >
-                {promoBusy ? '…' : t.promoApply}
-              </button>
-            </div>
-            {promoError && <p className="mt-1.5 text-center text-[10px] font-bold text-rose-300">{promoError}</p>}
-            {promo && (
-              <p className="mt-1.5 text-center text-[10px] font-bold text-emerald-300">
-                {t.promoApplied} <span className="font-black">{promo.discountPercent}%</span> · {promo.plan === 'vip' ? 'VIP' : 'Empresarial'}
-              </p>
-            )}
+          <div className="mx-auto mt-6 max-w-2xl">
+            <PromoRedeemCard website="muzicmania" showHistory={false} />
           </div>
 
           {premium?.betaActive && (

@@ -14,9 +14,10 @@ import { createPortal } from 'react-dom';
 import { Icon } from '../Icon';
 import { useDebugMode } from '../debug/DebugProvider';
 import { DebugPanelBody } from '../debug/DebugDock';
+import { PromoStaffPanel } from '../promo/PromoStaffPanel';
 import { performLogout } from './logout';
 
-type Tab = 'staff' | 'debug';
+type Tab = 'staff' | 'promo' | 'debug';
 
 export default function StaffDock() {
   const debug = useDebugMode();
@@ -274,7 +275,7 @@ export default function StaffDock() {
               </button>
             </div>
 
-            <div className="mb-4 grid grid-cols-2 gap-2">
+            <div className="mb-4 grid grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={() => setTab('staff')}
@@ -283,6 +284,15 @@ export default function StaffDock() {
                 }`}
               >
                 Staff
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('promo')}
+                className={`rounded-xl border px-3 py-2 text-[9px] font-black uppercase tracking-widest transition ${
+                  tab === 'promo' ? 'border-emerald-400/60 bg-emerald-400/15 text-emerald-200' : 'border-white/10 bg-white/[0.03] text-white/45'
+                }`}
+              >
+                Códigos
               </button>
               <button
                 type="button"
@@ -489,6 +499,8 @@ export default function StaffDock() {
                   Cerrar sesión
                 </button>
               </div>
+            ) : tab === 'promo' ? (
+              <PromoStaffPanel site={debug.site} apiFetch={debug.apiFetch} />
             ) : (
               <DebugPanelBody showHeader={false} onClose={() => setOpen(false)} />
             )}

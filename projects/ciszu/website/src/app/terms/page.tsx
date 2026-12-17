@@ -29,6 +29,12 @@ const ARTICLES: LegalArticle[] = [
   },
 
   {
+    id: 100,
+    title: 'CÓDIGOS DE CANJEO PROMO Y CC',
+    content:
+      'Códigos de canjeo PROMO y CC: el ecosistema permite canjear códigos virtuales PROMO y CC desde la configuración de cuenta, las páginas de planes premium, la tienda/inventario y el panel de creadores. Los códigos tienen un valor único de 2 a 20 caracteres (solo MAYÚSCULAS y números), autoría registrada (quién lo creó, rol, web y fecha) y registros inmutables de creación, uso y auditoría (cuenta, web, país, fecha, recompensa entregada y telemetría) que no se borran aunque el código se elimine lógicamente (soft-delete). Los PROMO son de un solo uso por cuenta y no se pueden reutilizar; los CC son códigos con canje diario (reinicio UTC), pueden tener límites de uso simultáneo y exigen que la cuenta esté validada por soporte con la etiqueta CC correspondiente. Los códigos de categoría creador solo permiten 1 código activo por cuenta, se reinician diariamente y se agregan o quitan manualmente en la tienda; las solicitudes de código de creador o validación de cuenta CC se envían desde la página de contacto. Cada código tiene un alcance de webs donde puede canjearse; un código con alcance restringido falla en otra web aunque su recompensa se entregue por otro canal (por ejemplo, Beatz acreditados en MuzicMania). Al canjear, la recompensa (secretos animados en la página, Beatz, artículos, descuentos, planes, códigos de creador u otros) se reclama automáticamente y se avisa por notificación; si ya tienes el mismo artículo, descuento o plan, el código expiró, alcanzó su límite, fue filtrado por país/etiqueta/cuenta o ya fue canjeado, se muestra un error específico. Los códigos pueden expirar automáticamente o por acción del staff; un código expirado puede reactivarse indicando una nueva fecha, pero uno eliminado lógicamente nunca puede reactivarse. La creación está reservada a staff autorizado con supervisión: el owner tiene control absoluto y los administradores tienen límite de una creación diaria y sus códigos quedan pendientes de aprobación de un superior. Los intentos y canjes están limitados y auditados; el abuso, las multicuentas o el uso fraudulento pueden anular recompensas o suspender la cuenta. El aviso de secretos ya vistos usa almacenamiento local del navegador. Consultas: ciszunetwork@outlook.com.',
+  },
+  {
     id: 1,
     title: 'ACEPTACIÓN DE LOS TÉRMINOS',
     content:
