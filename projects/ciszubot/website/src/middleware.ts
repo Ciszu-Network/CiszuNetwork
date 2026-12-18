@@ -4,6 +4,7 @@ import { createIast } from '@ciszunetwork/utils/iast';
 import { buildCsp } from '@ciszunetwork/utils/csp';
 import { buildSiteStatusScreen, type SiteStatusKey } from '@ciszunetwork/utils/site-status';
 import { edgeGuard } from '@ciszunetwork/utils/edge-guard';
+import { buildHobbyBlockedResponse, createHobbyLoader, hobbyFeatureForPath, isHobbyFeatureBlocked } from '@ciszunetwork/utils/site-hobby';
 import { cookieEqualsToken } from '@/lib/edit-auth';
 
 const iast = createIast('ciszubot');
@@ -15,6 +16,7 @@ const iast = createIast('ciszubot');
 // para no consultar en cada request. Las rutas /api/* quedan libres para no
 // romper integraciones. Ante cualquier fallo: fail-open (la web sigue).
 const SITE = 'ciszubot';
+const getHobby = createHobbyLoader(SITE);
 
 type SiteControl = {
   maintenance: boolean;
@@ -215,6 +217,15 @@ export async function middleware(request: NextRequest) {
     }
     const blocked = matchBlocked(screens.blocked, pathname);
     if (blocked) return unavailableResponse(blocked);
+  }
+
+  // ── Hobby block: funciones comerciales desactivadas por web (modo Hobby).
+  const hobby = await getHobby();
+  if (hobby.enabled) {
+    const feature = hobbyFeatureForPath(pathname);
+    if (feature && isHobbyFeatureBlocked(hobby, feature)) {
+      return buildHobbyBlockedResponse(SITE, feature, pathname.startsWith('/api/') ? 'api' : 'page');
+    }
   }
 
   // ── Protección del editor visual (Puck) ────────────────────────────────────

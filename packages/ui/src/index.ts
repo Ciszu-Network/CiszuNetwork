@@ -344,6 +344,9 @@ export type { PromoStaffPanelProps } from './promo/PromoStaffPanel';
 export { DiscountStaffPanel } from './promo/DiscountStaffPanel';
 export type { DiscountStaffPanelProps } from './promo/DiscountStaffPanel';
 
+export { useHobbyBlock, HobbyGate } from './hobby/HobbyBlock';
+export type { HobbyConfig, HobbyFeature } from './hobby/HobbyBlock';
+
 export { useSmartSave, SmartSaveDock, SmartSaveGuardModal } from './smartSave/SmartSave';
 export type { SmartSaveOptions, SmartSaveState, SmartSaveStatus, SmartSaveDockProps, SmartSaveGuardModalProps } from './smartSave/SmartSave';
 

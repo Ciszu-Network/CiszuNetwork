@@ -42,6 +42,7 @@
     "./premium-access": "./src/premiumAccess.ts",
     "./site-status": "./src/siteStatus.ts",
     "./edge-guard": "./src/edgeGuard.ts",
+    "./site-hobby": "./src/siteHobby.ts",
     "./page-feedback": "./src/pageFeedback.ts",
     "./redemption-codes": "./src/redemptionCodes.ts",
     "./redemption-codes-server": "./src/redemptionCodesServer.ts",

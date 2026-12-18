@@ -20,6 +20,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { isRememberEnabled, setRememberEnabled } from './rememberSession';
 import { performLogout } from './logout';
 import { useSmartSave, SmartSaveDock, SmartSaveGuardModal } from '../smartSave/SmartSave';
+import { useHobbyBlock } from '../hobby/HobbyBlock';
 import { Icon } from '../Icon';
 
 export interface AccountSettingsSupabase {
@@ -116,6 +117,8 @@ export default function AccountSettingsPanel({
   const [user, setUser] = useState<UserInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const hobby = useHobbyBlock();
+  const promoBlocked = hobby.ready && hobby.isBlocked('promo');
   const [pendingNav, setPendingNav] = useState<string | null>(null);
   const getPresenceToken = useCallback(
     async () => (await supabase.auth.getSession()).data.session?.access_token ?? null,
@@ -637,7 +640,7 @@ export default function AccountSettingsPanel({
     { id: 'account-currency', label: 'Moneda' },
     { id: 'account-notifs', label: 'Notificaciones' },
     { id: 'account-privacy', label: 'Privacidad' },
-    { id: 'account-promo', label: 'Códigos PROMO' },
+    ...(promoBlocked ? [] : [{ id: 'account-promo', label: 'Códigos PROMO' }]),
   ];
 
   const scrollToSection = (id: string) => {
@@ -939,13 +942,15 @@ export default function AccountSettingsPanel({
         </div>
       </Section>
 
-      <Section
-        id="account-promo"
-        title="Códigos PROMO"
-        description="Canjea aquí códigos PROMO (un solo uso por cuenta) y consulta tus recompensas activas. Los códigos CC (Creator Content) son distintos de los PROMO: solo se canjean en la tienda de MuzicMania y se renuevan cada 24 horas."
-      >
-        <PromoCodeCard website={site} getToken={getPresenceToken} showHistory={false} />
-      </Section>
+      {!promoBlocked && (
+        <Section
+          id="account-promo"
+          title="Códigos PROMO"
+          description="Canjea aquí códigos PROMO (un solo uso por cuenta) y consulta tus recompensas activas. Los códigos CC (Creator Content) son distintos de los PROMO: solo se canjean en la tienda de MuzicMania y se renuevan cada 24 horas."
+        >
+          <PromoCodeCard website={site} getToken={getPresenceToken} showHistory={false} />
+        </Section>
+      )}
 
       <Section
         title="Vínculos"

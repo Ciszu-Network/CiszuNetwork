@@ -53,6 +53,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { getCookieConsent } from './cookieConsent';
 import { consumeVoluntaryReload } from './appReload';
+import { useHobbyBlock } from './hobby/HobbyBlock';
 
 export interface AdBlockerGuardProps {
   children: ReactNode;
@@ -364,8 +365,10 @@ export function AdBlockerGuard({ children, site, logo, title = 'Ciszu Network', 
   // página de donación de LA MISMA web (nunca a la de ciszunetwork), para que
   // el usuario siga dentro del sitio (se abre en otra pestaña).
   const resolvedDonateHref = donateHref || SITE_DONATE_HREF[site] || 'https://ciszunetwork.vercel.app/donate';
-  // Cookies rechazadas → el usuario ya eligió no ver anuncios: el guard de
-  // adblocker se bypasea por completo (no molesta, no bloquea, sin errores).
+  // Cookies rechazadas / modo Hobby → sin anuncios: el guard de adblocker se
+  // bypasea por completo (no molesta, no bloquea, sin errores).
+  const hobby = useHobbyBlock();
+  const adsBlockedByHobby = !hobby.ready || hobby.isBlocked('ads');
   const [consentTick, setConsentTick] = useState(0);
   useEffect(() => {
     const onChange = () => setConsentTick((t) => t + 1);
@@ -391,6 +394,7 @@ export function AdBlockerGuard({ children, site, logo, title = 'Ciszu Network', 
   //   porque el usuario pudo activar/desactivar su adblocker al recargar.
   // - Navegación normal: se respeta la elección guardada (≤12h).
   useEffect(() => {
+    if (adsBlockedByHobby) return;
     // Bypass de depuración: sesiones de GTM Preview / Tag Assistant añaden
     // ?gtm_preview=… — el modal bloqueante arruinaría la sesión de depuración.
     try {
@@ -437,7 +441,7 @@ export function AdBlockerGuard({ children, site, logo, title = 'Ciszu Network', 
     // Pequeño retraso para que el CSS del navegador ya haya ocultado los baits.
     const t = window.setTimeout(run, 400);
     return () => { cancelled = true; window.clearTimeout(t); };
-  }, []);
+  }, [adsBlockedByHobby]);
 
   // Si el usuario con adblocker (elección "continue") intenta hacer CLIC en un
   // anuncio, las webs emiten 'ciszu:adblock-click' → volver a mostrar el modal.
@@ -513,7 +517,7 @@ export function AdBlockerGuard({ children, site, logo, title = 'Ciszu Network', 
     window.open(resolvedDonateHref, '_blank', 'noopener,noreferrer');
   }, [resolvedDonateHref]);
 
-  if (screen === 'none') return <>{children}</>;
+  if (adsBlockedByHobby || screen === 'none') return <>{children}</>;
 
   const share = { logo, title, accent, accentAlt };
 

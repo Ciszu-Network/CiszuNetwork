@@ -37,6 +37,7 @@ import { createPortal } from 'react-dom';
 import { AssetResolver } from '@ciszunetwork/cdn';
 import { trackEvent } from './GoogleAnalytics';
 import { useCookieConsent } from './cookieConsent';
+import { useHobbyBlock } from './hobby/HobbyBlock';
 
 export type AdType = 'intrusive' | 'particulares' | 'reward' | 'optional';
 export type AdFormat = 'sponsored' | 'image' | 'video' | 'carousel';
@@ -673,7 +674,10 @@ export function AdsProvider({ site, children, catalog = DEFAULT_AD_CATALOG, auth
   const [floatingActive, setFloatingActive] = useState(false);
   // Cookies rechazadas → anuncios (servicio opcional) DESACTIVADOS en vivo.
   const consent = useCookieConsent();
-  const adsRejected = consent === 'rejected';
+  const hobby = useHobbyBlock();
+  // En modo Hobby los anuncios quedan desactivados (el sitio no debe ser comercial).
+  const hobbyAdsBlocked = !hobby.ready || hobby.isBlocked('ads');
+  const adsRejected = consent === 'rejected' || hobbyAdsBlocked;
   const dismissedRef = useRef<Record<string, true>>({});
   const seenRef = useRef<Record<string, number>>({});
   const claimedRef = useRef<Record<string, number>>({});
@@ -777,6 +781,7 @@ const dKey = `ciszu_ads_${site}_dismissed`;
   }
   const globalAdsRef = useRef(false);
   useEffect(() => {
+    if (hobbyAdsBlocked) return;
     const ADS_SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://obwzzmbvkrcscqwptlqo.supabase.co';
     const ADS_SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
     const headers = {
@@ -846,13 +851,12 @@ const dKey = `ciszu_ads_${site}_dismissed`;
     }, 60000);
     return () => window.clearInterval(iv);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [site]);
+  }, [site, hobbyAdsBlocked]);
 
   const effective = useMemo(() => {
-    // Cookies rechazadas → catálogo vacío: show/trigger devuelven null, no se
-    // registran impresiones ni se trackea. (Degradación segura, sin errores.)
-    // Launcher → sin anuncios en ninguna superficie.
-    if (consent === 'rejected' || launcher) return [];
+    // Cookies rechazadas / modo Hobby → catálogo vacío: show/trigger devuelven
+    // null, no se registran impresiones ni se trackea. Launcher → sin anuncios.
+    if (consent === 'rejected' || launcher || hobbyAdsBlocked) return [];
     const accent = SITE_ACCENT[site] || '#22d3ee';
     const host = SITE_URL[site] ? new URL(SITE_URL[site]).host : '';
     const dbg = debugRef.current;
@@ -885,16 +889,16 @@ const dKey = `ciszu_ads_${site}_dismissed`;
             minIntervalSec: (a.minIntervalSec ?? 0) * authedMul,
             content: { ...a.content, accent: a.content.accent || accent },
           });
-  }, [catalog, site, authenticated, premium, launcher, debugTick, consent]);
+  }, [catalog, site, authenticated, premium, launcher, debugTick, consent, hobbyAdsBlocked]);
 
-  // Si el usuario rechaza cookies en vivo (sin recargar), se limpia cualquier
-  // anuncio que esté en pantalla al instante.
+  // Si el usuario rechaza cookies en vivo o se activa el modo Hobby, se limpia
+  // cualquier anuncio que esté en pantalla al instante.
   useEffect(() => {
-    if (consent === 'rejected') {
+    if (consent === 'rejected' || hobbyAdsBlocked) {
       setCurrent(null);
       setFloatingActive(false);
     }
-  }, [consent]);
+  }, [consent, hobbyAdsBlocked]);
 
 useEffect(() => {
     // Al entrar (cada página) se REINICIA el pull de anuncios: `seenRef` no se
@@ -1090,6 +1094,7 @@ const clearCurrent = useCallback(() => {
   // GlobalAds): muestra el anuncio al instante (ignora cooldown/intervalo).
   useEffect(() => {
     const onExternal = (e: Event) => {
+      if (hobbyAdsBlocked) return;
       const detail = (e as CustomEvent<AdConfig | null>).detail;
       if (!detail) return;
       markSeen(detail.id);
@@ -1099,7 +1104,7 @@ const clearCurrent = useCallback(() => {
     window.addEventListener('ciszu:ads:external', onExternal);
     return () => window.removeEventListener('ciszu:ads:external', onExternal);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [markSeen]);
+  }, [markSeen, hobbyAdsBlocked]);
 
   return (
 <AdsContext.Provider value={value}>

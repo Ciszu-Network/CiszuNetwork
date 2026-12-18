@@ -517,14 +517,38 @@ de Cloudflare Workers o para endpoints concretos pesados.
   `page-feedback`/telemetría/`SupportInbox`/`DebugProvider`/`StaffDock`
   compartidos en los 4 proyectos.
 
+### 13.7 Hobby block implementado (18 dic 2026)
+
+Se añadió un kill switch de funciones comerciales por web, reversible y sin
+borrar código/datos:
+
+- Migraciones `20261218000003_site_hobby_blocks.sql` y
+  `20261218000004_site_hobby_services.sql`: `public.site_hobby_blocks`
+  (lectura pública) y `public.site_hobby_history` (solo service_role).
+  Semilla activa en las 4 webs con todas las features bloqueadas.
+- Middleware de las 4 webs bloquea páginas (HTML 403) y APIs (JSON 403) de:
+  `store`, `premium`, `billing`, `promo`, `ads`, `donations`, `services`.
+- Cliente: `useHobbyBlock`/`HobbyGate` en `@ciszu/ui` + `/api/site-hobby` en
+  las 4 webs; desactiva AdsProvider/AdBlockerGuard/AdStatusNotice, oculta
+  BillingPanel y PromoCodeCard cuando corresponde.
+- Devcon: sección **HOBBY BLOCK (funciones comerciales)** (menú principal y
+  dentro de CONTROL DE SITIOS) con resumen, activar/desactivar por web y
+  bloquear/permitir cada función. CLI equivalente:
+  `node scripts/site-control.js hobby-status|hobby-on|hobby-off|hobby-block|hobby-unblock`.
+- Efecto <=60 s (cache del middleware).
+
+Informe completo, simulación de métricas, comparativa de plataformas,
+dominios/multiproveedor y roadmap: **`HOSTING_ROADMAP_PLAN.md`**.
+
 ## 14. Relacionados
 
 - `projects/muzicmania/docs/documentation/STORE_ECONOMY_PLAN.md` — economía y tienda.
 - `projects/muzicmania/docs/documentation/STORE_ECONOMY_PHASE1_IMPLEMENTATION_PLAN.md` — implementación de tienda.
+- `HOSTING_ROADMAP_PLAN.md` — informe, simulación de métricas y roadmap de hosting.
 - `PROJECTS_SYSTEM.md` — estado vivo.
 - `TODO.md` — hoja de ruta de Ciszuko Antony.
 - `MONITORING_SYSTEM.md` — uptime y alertas.
 
 ---
 
-_Última revisión: 17 dic 2026. Segundo bloqueo por Fluid Active CPU (4h58m/4h) el 17 dic 2026; `VERCEL_PAUSED=true` activado; optimizaciones de caché/polling/edgeGuard aplicadas; investigación de fair use, multi-cuenta (prohibido por AUP) y opciones gratis (soporte Vercel, Cloudflare Workers/vinext, Supabase Edge Functions) en §10–§13._
+_Última revisión: 18 dic 2026. Segundo bloqueo por Fluid Active CPU (4h58m/4h); `VERCEL_PAUSED=true`; optimizaciones de caché/polling/edgeGuard y hobby block activo en las 4 webs; ver `HOSTING_ROADMAP_PLAN.md` para simulación de métricas, comparativa de plataformas y roadmap gratis._

@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useToast, PromoCodeCard } from '@ciszu/ui';
+import { useToast, PromoCodeCard, HobbyGate } from '@ciszu/ui';
 import { equipItem, updateStreakAction } from '@/lib/economy/client';
 import { requestEconomyRefresh, useWalletBalance } from '@/lib/economy/useEconomy';
 import { FREE_ARROW_SKINS, getSkinList } from '@/lib/arrowSkins';
@@ -833,7 +833,9 @@ export default function InventorySection({
           <p className="text-[10px] leading-relaxed text-white/40">
             Aquí solo se canjean códigos <strong className="text-white/70">PROMO</strong> (un uso por cuenta).
           </p>
-          <PromoCodeCard website="muzicmania" showHistory={false} />
+          <HobbyGate feature="promo">
+            <PromoCodeCard website="muzicmania" showHistory={false} />
+          </HobbyGate>
         </div>
       ) : (
         <>

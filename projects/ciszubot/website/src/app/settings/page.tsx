@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { AccountSettingsPanel, BillingPanel } from '@ciszu/ui';
+import { AccountSettingsPanel, BillingPanel, HobbyGate } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
 import { useClientI18n } from '@/hooks/useClientI18n';
 
@@ -70,12 +70,14 @@ export default function SettingsPage() {
         {state === 'authed' && (
           <>
             <AccountSettingsPanel supabase={supabase} site="ciszubot" siteName="CiszuBot" />
-            <BillingPanel
-              site="ciszubot"
-              siteName="CiszuBot"
-              lang={lang.startsWith('en') ? 'en' : 'es'}
-              premiumHref="/premium"
-            />
+            <HobbyGate feature="billing">
+              <BillingPanel
+                site="ciszubot"
+                siteName="CiszuBot"
+                lang={lang.startsWith('en') ? 'en' : 'es'}
+                premiumHref="/premium"
+              />
+            </HobbyGate>
           </>
         )}
       </div>

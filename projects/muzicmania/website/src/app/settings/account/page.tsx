@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { AccountSettingsPanel, BillingPanel, Icon } from '@ciszu/ui';
+import { AccountSettingsPanel, BillingPanel, HobbyGate, Icon } from '@ciszu/ui';
 import { useT } from '@/hooks/useT';
 import { supabase } from '@/config/supabase';
 import { useAppStore } from '@/store';
@@ -138,18 +138,20 @@ export default function SettingsPage() {
           {dataMsg && <p className="mt-2 text-[11px] font-bold text-neon-cyan">{dataMsg}</p>}
         </section>
         <AccountSettingsPanel supabase={supabase} site="muzicmania" siteName="MuzicMania" />
-        <div id="billing">
-          <BillingPanel
-            site="muzicmania"
-            siteName="MuzicMania"
-            premiumHref="/premium"
-            accountApi="/api/premium/status"
-            bearerToken={authToken}
-            allowAccountToggle={false}
-            showRemaining={false}
-            lang={lang.startsWith('en') ? 'en' : 'es'}
-          />
-        </div>
+        <HobbyGate feature="billing">
+          <div id="billing">
+            <BillingPanel
+              site="muzicmania"
+              siteName="MuzicMania"
+              premiumHref="/premium"
+              accountApi="/api/premium/status"
+              bearerToken={authToken}
+              allowAccountToggle={false}
+              showRemaining={false}
+              lang={lang.startsWith('en') ? 'en' : 'es'}
+            />
+          </div>
+        </HobbyGate>
       </div>
     </div>
   );
