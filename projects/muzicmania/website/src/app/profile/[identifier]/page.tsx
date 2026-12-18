@@ -37,6 +37,7 @@ export default function DynamicProfilePage() {
   // Rol global (tags), marca pública de eliminación y ban activo (con autor).
   const [userRole, setUserRole] = useState<string | null>(null);
   const [accountTags, setAccountTags] = useState<string[]>([]);
+  const [streakInfo, setStreakInfo] = useState<{ current_days: number; longest_days: number; state: string } | null>(null);
   const [accountStatus, setAccountStatus] = useState<string | null>(null);
   const [banInfo, setBanInfo] = useState<{ actor: string } | null>(null);
   // Privacidad del perfil (public | friends | private).
@@ -115,6 +116,19 @@ export default function DynamicProfilePage() {
             }
             setUserRole(((roleRes.data as { role?: string } | null)?.role) ?? null);
             setAccountStatus(((statusRes.data as { status?: string } | null)?.status) ?? null);
+            fetch(`/api/profile/streak?userId=${encodeURIComponent(data.id)}`, { cache: 'no-store' })
+              .then((res) => (res.ok ? res.json() : null))
+              .then((payload: unknown) => {
+                const streak = (payload as { streak?: { current_days?: number; longest_days?: number; state?: string } } | null)?.streak;
+                if (streak) {
+                  setStreakInfo({
+                    current_days: Number(streak.current_days ?? 0),
+                    longest_days: Number(streak.longest_days ?? 0),
+                    state: String(streak.state ?? 'inactive'),
+                  });
+                }
+              })
+              .catch(() => undefined);
             fetch(`/api/profile/tags?userId=${encodeURIComponent(data.id)}`, { cache: 'no-store' })
               .then((res) => (res.ok ? res.json() : null))
               .then((payload: unknown) => {
@@ -523,6 +537,24 @@ export default function DynamicProfilePage() {
                 >
                   <IvoryExpIcon size={12} /> {profile.xp || 0} Ivoryexps{nextAccountRank ? ` · siguiente ${nextAccountRank.name}` : ' · rango máximo'}
                 </button>
+                {streakInfo && (
+                  <span
+                    title={`Racha de misiones · récord: ${streakInfo.longest_days} día(s)`}
+                    className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[9px] font-black uppercase tracking-widest ${
+                      streakInfo.state === 'active' && streakInfo.current_days > 0
+                        ? 'border-orange-400/40 bg-orange-500/10 text-orange-200'
+                        : streakInfo.state === 'frozen'
+                          ? 'border-sky-400/40 bg-sky-500/10 text-sky-200'
+                          : 'border-white/15 bg-white/5 text-white/45'
+                    }`}
+                  >
+                    <svg viewBox="0 0 24 24" width={12} height={12} fill={streakInfo.state === 'active' && streakInfo.current_days > 0 ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.5 4 6.5 2 2 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+                    </svg>
+                    {streakInfo.current_days} día(s) de racha
+                    {streakInfo.state === 'frozen' ? ' · congelada' : ''}
+                  </span>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center justify-center gap-2 md:justify-start">

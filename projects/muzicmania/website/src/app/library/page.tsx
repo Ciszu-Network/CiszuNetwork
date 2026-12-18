@@ -91,6 +91,8 @@ function LibraryContent() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const volumeRef = useRef(volume);
   volumeRef.current = volume;
+  const playbackRateRef = useRef(playbackRate);
+  playbackRateRef.current = playbackRate;
   // Espejo de `isPlaying` para el auto-play al cambiar de candidato/track
   // dentro del efecto de audio (evita depender del valor en el render).
   const isPlayingRef = useRef(false);
@@ -113,6 +115,15 @@ function LibraryContent() {
 
   useEffect(() => {
     if (!selectedTrack) return;
+    // Reinicio limpio del reproductor al cambiar de track: se descarta el
+    // elemento y la caché anterior y se resetea el estado de reproducción
+    // (tiempo, duración, progreso y hover). La configuración inferior
+    // (volumen/velocidad) se conserva.
+    setProgress(0);
+    setCurrentTime(0);
+    setDuration(0);
+    setSeekHover(null);
+
     // Usa createTrackAudio (fallback robusto CDN .ogg → .opus → public .ogg,
     // timeout 8s, detección canplay/loadeddata/error). Evita duplicar lógica.
     const { audio } = createTrackAudio(selectedTrack.id, {
@@ -121,6 +132,7 @@ function LibraryContent() {
       timeoutMs: 8000,
     });
     audioRef.current = audio;
+    audio.playbackRate = playbackRateRef.current;
 
     const handleEnded = () => {
       setIsPlaying(false);
@@ -138,12 +150,19 @@ function LibraryContent() {
       setProgress(safeDuration > 0 ? Math.min(100, Math.max(0, (position / safeDuration) * 100)) : 0);
     };
     const handleLoadedMeta = () => syncTime();
+    const handleError = () => {
+      setIsPlaying(false);
+      setProgress(0);
+      setCurrentTime(0);
+      setDuration(0);
+    };
 
     audio.addEventListener('ended', handleEnded);
     audio.addEventListener('loadedmetadata', handleLoadedMeta);
     audio.addEventListener('durationchange', handleLoadedMeta);
     audio.addEventListener('timeupdate', syncTime);
     audio.addEventListener('seeked', syncTime);
+    audio.addEventListener('error', handleError);
 
     // Auto-play si ya se estaba reproduciendo
     if (isPlayingRef.current) {
@@ -154,22 +173,22 @@ function LibraryContent() {
       });
     }
 
-    setProgress(0);
-    setCurrentTime(0);
-
     return () => {
       audio.removeEventListener('ended', handleEnded);
       audio.removeEventListener('loadedmetadata', handleLoadedMeta);
       audio.removeEventListener('durationchange', handleLoadedMeta);
       audio.removeEventListener('timeupdate', syncTime);
       audio.removeEventListener('seeked', syncTime);
+      audio.removeEventListener('error', handleError);
       audio.pause();
-      audio.src = '';
-      audioRef.current = null;
+      audio.removeAttribute('src');
+      audio.load();
+      if (audioRef.current === audio) audioRef.current = null;
     };
   }, [selectedTrack]);
 
   useEffect(() => {
+    playbackRateRef.current = playbackRate;
     if (audioRef.current) {
       audioRef.current.playbackRate = playbackRate;
     }
@@ -582,7 +601,10 @@ function LibraryContent() {
                        border-radius: 9999px;
                        outline: none;
                        cursor: pointer;
-                       background: linear-gradient(90deg, #22d3ee 0%, #6366f1 52%, #ff33cc var(--slider-progress, 0%), rgba(255,255,255,0.08) var(--slider-progress, 0%));
+                       background-color: rgba(255,255,255,0.08);
+                       background-image: linear-gradient(90deg, #22d3ee 0%, #6366f1 55%, #ff33cc 100%);
+                       background-repeat: no-repeat;
+                       background-size: var(--slider-progress, 0%) 100%;
                        box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08), 0 0 18px -8px rgba(34,211,238,0.65);
                        transition: box-shadow 0.2s ease, filter 0.2s ease;
                      }
@@ -610,7 +632,7 @@ function LibraryContent() {
                        box-shadow: 0 0 0 4px rgba(34,211,238,0.16), 0 0 18px rgba(34,211,238,0.8);
                        cursor: grab;
                      }
-                     .library-slider::-moz-range-track { height: 8px; border-radius: 9999px; background: transparent; }
+                     .library-slider::-moz-range-track { height: 8px; border-radius: 9999px; background: rgba(255,255,255,0.08); }
                      .library-slider::-moz-range-progress { height: 8px; border-radius: 9999px; background: linear-gradient(90deg, #22d3ee, #6366f1, #ff33cc); }
                    `}</style>
                    <div className="space-y-3">

@@ -45,6 +45,14 @@ interface PromoMePayload {
   secrets?: PromoRewardRow[];
   creatorCode?: { code: string; creator_label?: string | null; active_date?: string } | null;
   previousCreatorCode?: { code: string; active_date?: string } | null;
+  ccAccount?: {
+    validated: boolean;
+    code: string | null;
+    code_id?: string | null;
+    creator_label?: string | null;
+    active_date?: string | null;
+    source?: string | null;
+  } | null;
   redemptions?: PromoRedemptionRow[];
   tags?: Array<{ tag: string; note?: string | null }>;
   telemetry?: { registeredCodes?: number; totalRedemptions?: number };
@@ -72,6 +80,8 @@ export interface PromoRedeemCardProps {
   storeMode?: boolean;
 }
 
+const CC_DISCLAIMER_KEY = 'ciszu_cc_support_notice_dismissed';
+
 function kindLabel(kind: string | undefined | null): string {
   if (!kind) return '';
   return (PROMO_KIND_LABELS as Record<string, string>)[kind] ?? kind.toUpperCase();
@@ -89,9 +99,7 @@ const REWARD_TYPE_LABELS: Record<string, string> = {
 
 function rewardSummary(row: PromoRewardRow): string {
   const p = row.params ?? {};
-  if (row.type === 'secret') {
-    return `Secreto: ${String(p.channel_name ?? p.message ?? 'desbloqueado')}`;
-  }
+  if (row.type === 'secret') return `Secreto: ${String(p.channel_name ?? p.message ?? 'desbloqueado')}`;
   if (row.type === 'beatz') return `+${Number(p.amount ?? 0)} Beatz`;
   if (row.type === 'discount') {
     const code = typeof p.discount_code === 'string' && p.discount_code ? ` [${p.discount_code}]` : '';
@@ -124,6 +132,9 @@ export function PromoRedeemCard({
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [lastDeliveries, setLastDeliveries] = useState<PromoDelivery[]>([]);
+  const [ccEditing, setCcEditing] = useState(false);
+  const [ccInput, setCcInput] = useState('');
+  const [ccNoticeDismissed, setCcNoticeDismissed] = useState(false);
 
   const notify = useCallback(
     (text: string, type: 'info' | 'success' | 'warning' | 'error' = 'info') => {
@@ -131,6 +142,23 @@ export function PromoRedeemCard({
     },
     [toastCtx],
   );
+
+  useEffect(() => {
+    try {
+      setCcNoticeDismissed(window.localStorage.getItem(CC_DISCLAIMER_KEY) === '1');
+    } catch {
+      /* storage no disponible */
+    }
+  }, []);
+
+  const dismissCcNotice = () => {
+    setCcNoticeDismissed(true);
+    try {
+      window.localStorage.setItem(CC_DISCLAIMER_KEY, '1');
+    } catch {
+      /* storage no disponible */
+    }
+  };
 
   const loadMe = useCallback(async () => {
     const currentToken = await resolvePromoToken(getToken);
@@ -160,7 +188,6 @@ export function PromoRedeemCard({
     void loadMe();
   }, [loadMe]);
 
-  // Refresca cuando otro componente canjea (evento custom) o cambia la sesión.
   useEffect(() => {
     const onRedeemed = () => void loadMe();
     const onStorage = () => {
@@ -197,10 +224,7 @@ export function PromoRedeemCard({
     try {
       const res = await promoApiFetch(
         '/api/promo/redeem',
-        {
-          method: 'POST',
-          body: JSON.stringify({ code: normalized, context: storeMode ? 'store' : 'promo' }),
-        },
+        { method: 'POST', body: JSON.stringify({ code: normalized, context: storeMode ? 'store' : 'promo' }) },
         getToken,
       );
       const data = (await res.json().catch(() => ({}))) as {
@@ -228,7 +252,7 @@ export function PromoRedeemCard({
           /* sin window */
         }
       }
-      const labels = deliveries.map((d) => d.label).filter(Boolean);
+      const labels = deliveries.map((delivery) => delivery.label).filter(Boolean);
       const okMsg = `${data.message || promoErrorMessage('successful')}${
         labels.length ? ` Recompensas: ${labels.join(' · ')}.` : ''
       }${data.kind ? ` [${kindLabel(data.kind)}]` : ''}`;
@@ -257,27 +281,30 @@ export function PromoRedeemCard({
     }
   };
 
-  const clearCreatorCode = async () => {
+  const updateCreatorCode = async (action: 'clear' | 'cc_update', nextCode?: string) => {
     if (busy) return;
     setBusy(true);
     setError('');
+    setMessage('');
     try {
       const res = await promoApiFetch(
         '/api/promo/creator-code',
-        { method: 'POST', body: JSON.stringify({ action: 'clear' }) },
+        { method: 'POST', body: JSON.stringify(action === 'clear' ? { action: 'clear' } : { action, code: nextCode }) },
         getToken,
       );
       const data = (await res.json().catch(() => ({}))) as { success?: boolean; message?: string; error?: string };
       if (!res.ok || !data.success) {
-        setError(data.message || 'No se pudo quitar el código de creador.');
+        setError(data.message || 'No se pudo actualizar el código CC.');
         return;
       }
-      setMessage(data.message || 'Código de creador quitado.');
-      notify('Código de creador quitado.', 'success');
+      setMessage(data.message || (action === 'clear' ? 'Código CC removido.' : 'Código CC actualizado.'));
+      notify(action === 'clear' ? 'Código CC removido.' : 'Código CC actualizado.', 'success');
+      setCcEditing(false);
+      setCcInput('');
       await loadMe();
       window.dispatchEvent(new CustomEvent('ciszu:promo-redeemed'));
     } catch {
-      setError('No se pudo quitar el código de creador.');
+      setError('No se pudo actualizar el código CC.');
     } finally {
       setBusy(false);
     }
@@ -290,48 +317,167 @@ export function PromoRedeemCard({
   const secrets = me?.secrets ?? activeRewards.filter((row) => row.type === 'secret');
   const nonSecretRewards = activeRewards.filter((row) => row.type !== 'secret');
   const telemetry = me?.telemetry;
+  const isCcAccount = Boolean(me?.ccAccount?.validated) || (me?.tags ?? []).some((entry) => String(entry.tag).toLowerCase() === 'cc');
+  const currentCcCode = me?.ccAccount?.code || me?.creatorCode?.code || '';
 
   const cardCls = bare
-    ? `space-y-3 ${className}`
-    : `rounded-2xl border border-border bg-card p-5 ${className}`;
+    ? `relative space-y-4 text-white ${className}`
+    : `relative overflow-hidden rounded-3xl border border-fuchsia-400/20 bg-gradient-to-br from-[#170b2f]/95 via-[#090a18]/95 to-[#05060d]/95 p-5 text-white shadow-[0_28px_70px_-32px_rgba(168,85,247,0.55)] backdrop-blur-xl sm:p-6 ${className}`;
 
   return (
-    <div className={cardCls} data-promo-redeem-card data-website={resolvedSite}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h3 className="font-header text-sm font-black uppercase tracking-widest text-ink">
+    <div className={cardCls} data-promo-redeem-card data-website={resolvedSite} data-store-mode={storeMode ? 'true' : 'false'}>
+      {!bare && (
+        <>
+          <div className="pointer-events-none absolute -right-16 -top-20 h-52 w-52 rounded-full bg-fuchsia-500/20 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-24 -left-16 h-52 w-52 rounded-full bg-cyan-500/10 blur-3xl" />
+        </>
+      )}
+      <div className="relative flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 max-w-2xl">
+          <span className="inline-flex items-center gap-2 rounded-full border border-fuchsia-400/30 bg-fuchsia-400/10 px-3 py-1 text-[9px] font-black uppercase tracking-[0.25em] text-fuchsia-200">
+            {storeMode ? 'Canje en tienda · PROMO + CC' : 'PROMO'}
+          </span>
+          <h3 className="mt-3 font-header text-lg font-black uppercase italic tracking-tight text-white">
             {title || (storeMode ? 'Canjear códigos en la tienda' : 'Canjear código PROMO')}
           </h3>
-          <p className="mt-1 text-[11px] leading-relaxed text-muted">
-            Canjea aquí tus códigos de {PROMO_WEBSITE_LABELS[resolvedSite]}. El canje reclama la recompensa
-            automáticamente (sin segundo paso) y avisa por notificación. Los <strong>PROMO</strong> son de un solo uso por
-            cuenta.{' '}
+          <p className="mt-1.5 text-[11px] leading-relaxed text-white/55">
+            Canjea aquí tus códigos de {PROMO_WEBSITE_LABELS[resolvedSite]}. La recompensa se reclama
+            automáticamente y se avisa por notificación. Los <strong className="text-white/80">PROMO</strong> son de un
+            solo uso por cuenta.{' '}
             {storeMode
               ? 'Los códigos CC (Creator Content) solo se canjean en la tienda de MuzicMania, exigen cuenta validada CC y pueden reutilizarse cada 24 horas.'
-              : 'Los códigos CC (Creator Content) no son PROMO y solo se canjean en la tienda de MuzicMania.'}
+              : 'Los códigos CC (Creator Content) solo se canjean en la tienda de MuzicMania.'}
           </p>
         </div>
-        {(me?.tags ?? []).some((entry) => String(entry.tag).toLowerCase() === 'cc') && (
-          <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/50 bg-gradient-to-r from-amber-300/20 via-yellow-300/15 to-purple-400/20 px-2.5 py-1 text-[9px] font-black uppercase tracking-widest text-amber-100">
-            Creator Content (CC)
-          </span>
-        )}
-        {telemetry && (
-          <span className="rounded-full border border-border px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest text-muted">
-            Registrados por ti: {Number(telemetry.registeredCodes ?? 0)}
-          </span>
-        )}
+        <div className="flex flex-col items-end gap-1.5">
+          {isCcAccount && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-gradient-to-r from-amber-300/20 via-yellow-300/10 to-purple-400/20 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-amber-100 shadow-[0_10px_25px_-14px_rgba(251,191,36,0.8)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.9)]" />
+              Creator Content (CC)
+              {currentCcCode && <span className="font-mono normal-case tracking-normal text-amber-200/80">· {currentCcCode}</span>}
+            </span>
+          )}
+          {telemetry && (
+            <span
+              className="rounded-full border border-white/10 bg-black/30 px-3 py-1 text-[9px] font-bold uppercase tracking-widest text-white/45"
+              title="Cantidad de códigos PROMO/CC que esta cuenta registró/creó desde el panel staff (no es la cantidad de códigos que has canjeado; las cuentas sin rol staff suelen ver 0)."
+            >
+              Códigos que creaste (staff): {Number(telemetry.registeredCodes ?? 0)}
+            </span>
+          )}
+        </div>
       </div>
 
+      {storeMode && !ccNoticeDismissed && (
+        <div className="relative flex items-start gap-3 rounded-2xl border border-cyan-400/25 bg-gradient-to-r from-cyan-400/10 via-sky-400/5 to-transparent px-4 py-3 text-[11px] leading-relaxed text-cyan-50/85">
+          <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border border-cyan-300/40 bg-cyan-400/15 text-[10px] font-black text-cyan-200">i</span>
+          <p className="flex-1">
+            ¿Eres creador de contenido (CC)? Puedes solicitar tu validación como cuenta CC y tu código CC al soporte
+            desde <a href="/support" className="font-bold text-cyan-200 underline decoration-cyan-300/40 underline-offset-2">Soporte</a>{' '}
+            o <a href="/contact" className="font-bold text-cyan-200 underline decoration-cyan-300/40 underline-offset-2">Contacto</a>.
+          </p>
+          <button
+            type="button"
+            onClick={dismissCcNotice}
+            aria-label="Ocultar aviso de soporte CC"
+            title="Ocultar este aviso (se guarda en este dispositivo)"
+            className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-white/10 bg-black/25 text-white/45 transition hover:bg-white/10 hover:text-white"
+          >
+            <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+          </button>
+        </div>
+      )}
+
+      {isCcAccount && token && (
+        <div className="relative rounded-2xl border border-amber-300/20 bg-gradient-to-r from-amber-300/[0.07] via-fuchsia-400/[0.04] to-transparent p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[9px] font-black uppercase tracking-[0.25em] text-amber-200/80">Cuenta verificada CC</p>
+              <p className="mt-1 flex flex-wrap items-center gap-2 font-mono text-sm font-black tracking-widest text-white">
+                {ccEditing ? (
+                  <input
+                    value={ccInput}
+                    onChange={(event) => {
+                      setCcInput(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20));
+                      if (error) setError('');
+                    }}
+                    maxLength={20}
+                    placeholder="NUEVO CÓDIGO CC"
+                    aria-label="Editar código CC"
+                    className="w-48 rounded-xl border border-amber-300/40 bg-black/50 px-3 py-2 font-mono text-sm text-amber-100 outline-none focus:border-amber-200"
+                  />
+                ) : (
+                  <>
+                    <span className="rounded-lg border border-white/10 bg-black/35 px-2.5 py-1 text-amber-100">
+                      {currentCcCode || 'SIN CÓDIGO CC'}
+                    </span>
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-white/35">CC actual de la cuenta</span>
+                  </>
+                )}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {ccEditing ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={busy || ccInput.trim().length < 2}
+                    onClick={() => void updateCreatorCode('cc_update', ccInput)}
+                    className="rounded-xl border border-emerald-400/40 bg-emerald-400/15 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-emerald-200 transition hover:bg-emerald-400/25 disabled:opacity-40"
+                  >
+                    {busy ? 'Guardando…' : 'Guardar'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setCcEditing(false);
+                      setCcInput('');
+                    }}
+                    className="rounded-xl border border-white/10 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-white/50 transition hover:text-white"
+                  >
+                    Cancelar
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setCcEditing(true);
+                      setCcInput(currentCcCode);
+                    }}
+                    className="rounded-xl border border-amber-300/35 bg-amber-300/10 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-amber-100 transition hover:bg-amber-300/20 disabled:opacity-40"
+                  >
+                    Editar CC
+                  </button>
+                  {currentCcCode && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void updateCreatorCode('clear')}
+                      className="rounded-xl border border-rose-400/30 bg-rose-400/10 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-rose-200 transition hover:bg-rose-400/20 disabled:opacity-40"
+                    >
+                      Remover
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {loading ? (
-        <p className="text-[11px] font-bold text-muted">Cargando tus recompensas…</p>
+        <p className="relative text-[11px] font-bold text-white/45">Cargando tus recompensas…</p>
       ) : !token ? (
-        <p className="rounded-xl border border-border bg-surface px-3 py-2 text-[11px] font-bold text-muted">
+        <p className="relative rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-[11px] font-bold text-white/50">
           Inicia sesión para canjear códigos y ver tus recompensas activas.
         </p>
       ) : (
         <>
-          <div className="flex flex-wrap gap-2">
+          <div className="relative flex flex-col gap-2 rounded-2xl border border-white/10 bg-black/35 p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] sm:flex-row">
             <input
               value={code}
               onChange={(event) => {
@@ -346,33 +492,33 @@ export function PromoRedeemCard({
               aria-label="Código de canjeo"
               autoComplete="off"
               spellCheck={false}
-              className="min-w-0 flex-1 rounded-xl border border-border bg-surface px-3 py-2.5 text-sm font-bold uppercase tracking-widest text-ink outline-none transition focus:border-neon-blue"
+              className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-sm font-bold uppercase tracking-widest text-white outline-none transition placeholder:text-white/25 focus:border-fuchsia-400/60 focus:bg-black/40"
             />
             <button
               type="button"
               onClick={() => void submit()}
               disabled={busy || code.trim().length < 2}
-              className="rounded-xl bg-gradient-to-r from-neon-blue via-[#6600ff] to-neon-pink px-4 py-2.5 font-header text-[11px] font-black uppercase tracking-widest text-white transition hover:scale-[1.02] active:scale-95 disabled:opacity-50"
+              className="rounded-xl bg-gradient-to-r from-fuchsia-500 via-purple-500 to-cyan-500 px-5 py-2.5 font-header text-[11px] font-black uppercase tracking-widest text-white shadow-[0_12px_30px_-14px_rgba(217,70,239,0.9)] transition hover:scale-[1.02] active:scale-95 disabled:opacity-45"
             >
               {busy ? 'Canjeando…' : 'Canjear'}
             </button>
           </div>
-          <p className="text-[10px] text-muted">
+          <p className="relative text-[10px] leading-relaxed text-white/40">
             Solo MAYÚSCULAS y números (2–20 caracteres). El código debe corresponder al alcance de esta web.
             {storeMode ? ' Los CC se renuevan cada 24 h.' : ' ¿Tienes un código CC? Cánjealo en la tienda de MuzicMania.'}
           </p>
           {error && (
-            <p className="rounded-xl border border-rose-400/30 bg-rose-400/10 px-3 py-2 text-[11px] font-bold text-rose-300" role="alert">
+            <p className="relative rounded-2xl border border-rose-400/30 bg-rose-400/10 px-4 py-2.5 text-[11px] font-bold text-rose-200" role="alert">
               {error}
             </p>
           )}
           {message && (
-            <p className="rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-3 py-2 text-[11px] font-bold text-emerald-300" role="status">
+            <p className="relative rounded-2xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-2.5 text-[11px] font-bold text-emerald-200" role="status">
               {message}
             </p>
           )}
           {lastDeliveries.length > 0 && (
-            <ul className="space-y-1 text-[11px] text-ink">
+            <ul className="relative space-y-1 text-[11px] text-white/85">
               {lastDeliveries.map((delivery, index) => (
                 <li key={`${delivery.type}-${index}`} className="flex flex-wrap items-center gap-2">
                   <span className="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-emerald-300">
@@ -380,7 +526,7 @@ export function PromoRedeemCard({
                   </span>
                   <span>{delivery.label}</span>
                   {typeof delivery.balance === 'number' && (
-                    <span className="text-[10px] text-muted">Saldo actual: {delivery.balance} Beatz</span>
+                    <span className="text-[10px] text-white/45">Saldo actual: {delivery.balance} Beatz</span>
                   )}
                 </li>
               ))}
@@ -390,8 +536,15 @@ export function PromoRedeemCard({
       )}
 
       {me && (secrets.length > 0 || nonSecretRewards.length > 0 || me.creatorCode) && (
-        <div className="space-y-2 rounded-xl border border-border bg-surface/60 p-3">
-          <p className="text-[10px] font-black uppercase tracking-widest text-muted">Tus recompensas activas</p>
+        <div className="relative space-y-3 rounded-2xl border border-white/10 bg-white/[0.035] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[9px] font-black uppercase tracking-[0.25em] text-white/40">Tus recompensas activas</p>
+            {telemetry && (
+              <span className="text-[9px] font-bold uppercase tracking-widest text-white/30">
+                {Number(telemetry.totalRedemptions ?? 0)} canje(s) realizados por esta cuenta
+              </span>
+            )}
+          </div>
           {secrets.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {secrets.map((secret) => {
@@ -402,7 +555,7 @@ export function PromoRedeemCard({
                     key={secret.id}
                     type="button"
                     onClick={() => dispatchPromoSecret(normalized)}
-                    className="rounded-lg border border-fuchsia-400/30 bg-fuchsia-400/10 px-2.5 py-1.5 text-[10px] font-black uppercase tracking-widest text-fuchsia-200 transition hover:bg-fuchsia-400/20"
+                    className="rounded-xl border border-fuchsia-400/30 bg-fuchsia-400/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-fuchsia-200 transition hover:bg-fuchsia-400/20"
                   >
                     Ver secreto: {normalized.channelName}
                   </button>
@@ -411,15 +564,15 @@ export function PromoRedeemCard({
             </div>
           )}
           {nonSecretRewards.length > 0 && (
-            <ul className="space-y-1 text-[11px] text-ink">
+            <ul className="space-y-1.5 text-[11px] text-white/85">
               {nonSecretRewards.map((reward) => (
                 <li key={reward.id} className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full border border-border px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-muted">
+                  <span className="rounded-full border border-white/10 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-white/55">
                     {REWARD_TYPE_LABELS[reward.type] ?? reward.type}
                   </span>
                   <span>{rewardSummary(reward)}</span>
                   {reward.expires_at && (
-                    <span className="text-[10px] text-muted">
+                    <span className="text-[10px] text-white/40">
                       vence {new Date(reward.expires_at).toLocaleDateString('es-VE')}
                     </span>
                   )}
@@ -427,23 +580,23 @@ export function PromoRedeemCard({
               ))}
             </ul>
           )}
-          {me.creatorCode && (
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
-              <span className="text-[10px] font-black uppercase tracking-widest text-muted">Código de creador activo:</span>
-              <span className="font-header text-sm font-black tracking-widest text-ink">{me.creatorCode.code}</span>
-              <span className="text-[10px] text-muted">Se reinicia diariamente (UTC).</span>
+          {me.creatorCode && !isCcAccount && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-neon-purple/25 bg-neon-purple/[0.06] px-3 py-2.5">
+              <span className="text-[9px] font-black uppercase tracking-widest text-white/40">Código de creador activo:</span>
+              <span className="font-mono text-sm font-black tracking-widest text-white">{me.creatorCode.code}</span>
+              <span className="text-[10px] text-white/40">Se reinicia diariamente (UTC).</span>
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => void clearCreatorCode()}
-                className="rounded-lg border border-rose-400/30 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-rose-300 disabled:opacity-50"
+                onClick={() => void updateCreatorCode('clear')}
+                className="ml-auto rounded-lg border border-rose-400/30 bg-rose-400/10 px-2.5 py-1 text-[9px] font-black uppercase tracking-widest text-rose-200 transition hover:bg-rose-400/20 disabled:opacity-50"
               >
                 Quitar
               </button>
             </div>
           )}
-          {me.previousCreatorCode && !me.creatorCode && (
-            <p className="text-[10px] text-muted">
+          {me.previousCreatorCode && me.previousCreatorCode.code && !me.creatorCode && !isCcAccount && (
+            <p className="text-[10px] text-white/40">
               Tu código de creador anterior ({me.previousCreatorCode.code}) se reinició diariamente. Puedes agregar uno nuevo.
             </p>
           )}
@@ -451,15 +604,15 @@ export function PromoRedeemCard({
       )}
 
       {showHistory && me && (me.redemptions?.length ?? 0) > 0 && (
-        <details className="rounded-xl border border-border bg-surface/40 p-3">
-          <summary className="cursor-pointer text-[10px] font-black uppercase tracking-widest text-muted">
+        <details className="relative rounded-2xl border border-white/10 bg-white/[0.025] p-4">
+          <summary className="cursor-pointer text-[10px] font-black uppercase tracking-widest text-white/45">
             Historial de canjes ({me.redemptions?.length ?? 0})
           </summary>
           <ul className="mt-2 space-y-1.5">
             {(me.redemptions ?? []).slice(0, 8).map((row) => (
-              <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-muted">
-                <span className="font-bold text-ink">
-                  {row.code} <span className="text-muted">· {kindLabel(row.kind)}</span>
+              <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-white/45">
+                <span className="font-bold text-white/80">
+                  {row.code} <span className="text-white/35">· {kindLabel(row.kind)}</span>
                 </span>
                 <span>
                   {PROMO_WEBSITE_LABELS[(row.website as keyof typeof PROMO_WEBSITE_LABELS) ?? 'all'] ?? row.website} ·{' '}

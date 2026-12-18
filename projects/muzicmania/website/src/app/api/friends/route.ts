@@ -98,7 +98,7 @@ export async function POST(req: NextRequest) {
         kind: 'friend',
         title: 'Solicitud de amistad',
         body: `@${(sender as { username?: string } | null)?.username || 'un jugador'} quiere ser tu amigo.`,
-        href: '/social',
+        href: '/social?tab=requests',
         metadata: { sender_id: user.userId },
       });
     } catch {
@@ -119,10 +119,29 @@ export async function PATCH(req: NextRequest) {
     .eq('id', parsed.data.id)
     .eq('recipient_id', user.userId)
     .eq('status', 'pending')
-    .select('id,status')
+    .select('id,status,sender_id')
     .maybeSingle();
   if (error) return NextResponse.json({ error: 'friend_update_failed' }, { status: 500 });
   if (!data) return NextResponse.json({ error: 'friend_request_not_found' }, { status: 404 });
+  if (parsed.data.action === 'accept' && (data as { sender_id?: string }).sender_id) {
+    const senderId = String((data as { sender_id?: string }).sender_id);
+    try {
+      if (!(await isUserDnd(admin, senderId, 'muzicmania'))) {
+        const { data: me } = await admin.schema('muzicmania').from('profiles').select('username,display_name').eq('id', user.userId).maybeSingle();
+        const myName = (me as { display_name?: string | null; username?: string | null } | null)?.display_name || (me as { username?: string | null } | null)?.username || 'Un jugador';
+        await admin.schema('muzicmania').from('notifications').insert({
+          user_id: senderId,
+          kind: 'social',
+          title: 'Solicitud aceptada',
+          body: `${myName} aceptó tu solicitud de amistad. ¡Ya pueden chatear!`,
+          href: `/messages?with=${encodeURIComponent(user.userId)}`,
+          metadata: { action: 'friend_accepted', friend_id: user.userId },
+        });
+      }
+    } catch {
+      /* notificación opcional */
+    }
+  }
   return NextResponse.json({ request: data });
 }
 

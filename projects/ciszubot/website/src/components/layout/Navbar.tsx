@@ -479,7 +479,7 @@ export default function Navbar({ account }: NavbarProps) {
                 title={user ? 'Obtén premium' : 'Accede para premium'}
                 className="ml-0.5 flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-fuchsia-300/40 bg-gradient-to-r from-amber-300/15 via-fuchsia-400/15 to-purple-500/15 px-2.5 text-[10px] font-black uppercase tracking-wider text-fuchsia-100 shadow-[0_0_18px_-6px_rgba(217,70,239,0.7)] transition hover:border-fuchsia-200/70 hover:bg-fuchsia-400/20"
               >
-                <span className="flex h-3 w-3 shrink-0 items-center justify-center">{renderIcon('star', 12)}</span>
+                <span className="flex h-3 w-3 shrink-0 items-center justify-center">{renderIcon('sparkles', 12)}</span>
                 <span>Premium</span>
               </Link>
             )}

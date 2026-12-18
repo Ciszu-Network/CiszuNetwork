@@ -180,6 +180,25 @@ function profileHrefOf(review: ReviewRecord): string | null {
   return `${SITE.profileBase}/@${encodeURIComponent(username)}`;
 }
 
+function SortTypeIcon({ sortKey, size = 11 }: { sortKey: ReviewSortKey; size?: number }) {
+  const common = {
+    viewBox: '0 0 24 24',
+    width: size,
+    height: size,
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 2.2,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    'aria-hidden': true,
+  };
+  if (sortKey === 'recent') return <svg {...common}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>;
+  if (sortKey === 'rating') return <svg {...common}><path d="m12 3 2.7 5.5 6 .9-4.4 4.2 1 6-5.3-2.8-5.3 2.8 1-6L3.3 9.4l6-.9L12 3z" /></svg>;
+  if (sortKey === 'likes') return <svg {...common}><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" /></svg>;
+  if (sortKey === 'popularity') return <svg {...common}><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.5 4 6.5 2 2 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" /></svg>;
+  return <svg {...common}><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" /><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" /></svg>;
+}
+
 function formatReviewDate(iso: string): string {
   const ts = Date.parse(iso);
   if (!Number.isFinite(ts)) return '—';
@@ -778,7 +797,10 @@ export default function ReviewsPage() {
             ] as { key: ReviewSortKey; label: string }[]
             ).map((option) => (
               <Chip key={option.key} active={sortKey === option.key} onClick={() => setSortKey(option.key)} accent={accent} tokens={tokens}>
-                {option.label}
+                <span className="inline-flex items-center gap-1.5">
+                  <SortTypeIcon sortKey={option.key} size={12} />
+                  {option.label}
+                </span>
               </Chip>
             ))}
           </div>
@@ -799,26 +821,44 @@ export default function ReviewsPage() {
               { value: 3, label: t.reviewsPage.star3plus },
             ].map((option) => (
               <Chip key={option.value} active={minRating === option.value} onClick={() => toggleStarFilter(option.value)} accent={accent} tokens={tokens}>
-                {option.label}
+                <span className="inline-flex items-center gap-1.5">
+                  <SortTypeIcon sortKey="rating" size={11} />
+                  {option.label}
+                </span>
               </Chip>
             ))}
             <Chip active={maxRating === 2} onClick={() => { setMinRating(null); setMaxRating(maxRating === 2 ? null : 2); }} accent={accent} tokens={tokens}>
-              {t.reviewsPage.star2minus}
+              <span className="inline-flex items-center gap-1.5">
+                <SortTypeIcon sortKey="rating" size={11} />
+                {t.reviewsPage.star2minus}
+              </span>
             </Chip>
             <Chip active={onlyLikes} onClick={() => setOnlyLikes((prev) => !prev)} accent={accent} tokens={tokens}>
-              {t.reviewsPage.withLikes}
+              <span className="inline-flex items-center gap-1.5">
+                <SortTypeIcon sortKey="likes" size={11} />
+                {t.reviewsPage.withLikes}
+              </span>
             </Chip>
             {userId && (
               <Chip active={onlyMine} onClick={() => setOnlyMine((prev) => !prev)} accent={accent} tokens={tokens}>
-                {t.reviewsPage.onlyMine}
+                <span className="inline-flex items-center gap-1.5">
+                  <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                  </svg>
+                  {t.reviewsPage.onlyMine}
+                </span>
               </Chip>
             )}
             {activeFilters > 0 && (
               <button
                 type="button"
                 onClick={clearFilters}
-                className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-white/40 transition-colors hover:text-white"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-white/40 transition-colors hover:text-white"
               >
+                <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" aria-hidden="true">
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
                 {fillTemplate(t.reviewsPage.clearAll, { n: String(activeFilters) })}
               </button>
             )}

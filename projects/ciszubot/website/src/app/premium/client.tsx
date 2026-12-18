@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Icon, IconSelect, FlagIcon, currencyFlag, PaymentTrustBadges, PromoRedeemCard } from '@ciszu/ui';
+import { Icon, IconSelect, FlagIcon, currencyFlag, PaymentTrustBadges, PromoCodeCard } from '@ciszu/ui';
 import {
   CURRENCIES,
   PREMIUM_PLANS,
@@ -568,7 +568,7 @@ export default function PremiumClient({ initial, discordLoggedIn, hasBotInServer
         {statusBanner}
 
         <div className="mx-auto mt-6 max-w-2xl">
-          <PromoRedeemCard website="ciszubot" showHistory={false} />
+          <PromoCodeCard website="ciszubot" showHistory={false} />
         </div>
 
         {loggedIn && !hasBotInServer && (
@@ -906,11 +906,19 @@ export default function PremiumClient({ initial, discordLoggedIn, hasBotInServer
             <h2 className={`text-[11px] font-black uppercase tracking-[0.3em] ${THEME.accent}`}>{c.trust}</h2>
             <p className="mt-2 text-sm text-white/50">{c.trustBody}</p>
             <PaymentTrustBadges lang={isEn ? 'en' : 'es'} showHeader={false} className="mt-4" />
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Link href="/terms" className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60 hover:text-white">{c.viewTerms}</Link>
-              <Link href="/privacy" className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60 hover:text-white">{c.viewPrivacy}</Link>
-              <Link href="/guidelines" className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60 hover:text-white">{c.viewGuidelines}</Link>
-              <Link href="/settings" className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60 hover:text-white">{c.billingCta}</Link>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              <Link href="/terms" className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60 transition hover:border-white/25 hover:text-white">
+                <Icon name="file-text" size={12} /> {c.viewTerms}
+              </Link>
+              <Link href="/privacy" className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60 transition hover:border-white/25 hover:text-white">
+                <Icon name="lock" size={12} /> {c.viewPrivacy}
+              </Link>
+              <Link href="/guidelines" className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60 transition hover:border-white/25 hover:text-white">
+                <Icon name="shield" size={12} /> {c.viewGuidelines}
+              </Link>
+              <Link href="/settings" className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60 transition hover:border-white/25 hover:text-white">
+                <Icon name="credit-card" size={12} /> {c.billingCta}
+              </Link>
             </div>
           </div>
         </section>

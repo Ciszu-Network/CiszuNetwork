@@ -28,11 +28,14 @@ export interface ShopItem {
   slug: string;
   name: string;
   description: string;
-  category: 'arrow_skin' | 'particle_skin' | 'profile_banner' | 'title' | 'bundle';
+  category: 'arrow_skin' | 'particle_skin' | 'character_skin' | 'profile_banner' | 'title' | 'bundle' | 'booster';
   rarity: 'common' | 'rare' | 'epic' | 'legendary';
   price_points: number;
   asset_key: string;
+  metadata?: Record<string, unknown> | null;
   owned: boolean;
+  quantity?: number;
+  autoUse?: boolean;
   equippedSlot: string | null;
   base_price_points?: number;
   effective_price_points?: number;

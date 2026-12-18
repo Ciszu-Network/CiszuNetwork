@@ -13,6 +13,7 @@ const KEYS = [
   'site_notifications_enabled',
   'newsletter_enabled',
   'sms_enabled',
+  'streak_reminders_enabled',
 ] as const;
 
 type PreferenceKey = (typeof KEYS)[number];
@@ -48,6 +49,7 @@ export async function GET(request: Request) {
       site_notifications_enabled: true,
       newsletter_enabled: false,
       sms_enabled: false,
+      streak_reminders_enabled: true,
       currency: 'USD',
     };
 

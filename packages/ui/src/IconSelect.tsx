@@ -20,6 +20,9 @@ export interface IconSelectProps<T extends string = string> {
   menuClassName?: string;
   align?: 'left' | 'right';
   disabled?: boolean;
+  /** Muestra un buscador dentro del desplegable para filtrar opciones. */
+  searchable?: boolean;
+  searchPlaceholder?: string;
 }
 
 /**
@@ -37,10 +40,23 @@ export function IconSelect<T extends string = string>({
   menuClassName = '',
   align = 'right',
   disabled = false,
+  searchable = false,
+  searchPlaceholder = 'Buscar…',
 }: IconSelectProps<T>) {
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
   const rootRef = useRef<HTMLDivElement | null>(null);
   const selected = options.find((option) => option.value === value) ?? options[0];
+  const normalizedQuery = query.trim().toLowerCase();
+  const visibleOptions = searchable && normalizedQuery
+    ? options.filter((option) =>
+        `${option.label} ${option.hint ?? ''} ${option.value}`.toLowerCase().includes(normalizedQuery),
+      )
+    : options;
+
+  useEffect(() => {
+    if (!open) setQuery('');
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -87,7 +103,31 @@ export function IconSelect<T extends string = string>({
           aria-label={ariaLabel}
           className={`absolute z-50 mt-2 min-w-[11rem] overflow-hidden rounded-2xl border border-white/10 bg-[#0a0a14] p-1.5 shadow-2xl ${align === 'right' ? 'right-0' : 'left-0'} ${menuClassName}`}
         >
-          {options.map((option) => {
+          {searchable && (
+            <li className="mb-1.5 px-1 pt-1">
+              <div className="relative">
+                <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-white/35">
+                  <Icon name="search" size={12} />
+                </span>
+                <input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && visibleOptions[0]) {
+                      onChange(visibleOptions[0].value);
+                      setOpen(false);
+                    }
+                    event.stopPropagation();
+                  }}
+                  placeholder={searchPlaceholder}
+                  aria-label={searchPlaceholder}
+                  autoFocus
+                  className="w-full rounded-xl border border-white/10 bg-black/50 py-1.5 pl-8 pr-2 text-[10px] font-bold text-white outline-none placeholder:text-white/25 focus:border-neon-blue/60"
+                />
+              </div>
+            </li>
+          )}
+          {visibleOptions.map((option) => {
             const isSelected = option.value === value;
             return (
               <li key={option.value} role="option" aria-selected={isSelected}>
@@ -115,6 +155,11 @@ export function IconSelect<T extends string = string>({
               </li>
             );
           })}
+          {searchable && visibleOptions.length === 0 && (
+            <li className="px-3 py-2 text-[9px] font-bold uppercase tracking-widest text-white/35">
+              Sin resultados
+            </li>
+          )}
         </ul>
       )}
     </div>

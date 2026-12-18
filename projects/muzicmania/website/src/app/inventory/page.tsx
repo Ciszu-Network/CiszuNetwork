@@ -36,7 +36,7 @@ export default function InventoryPage() {
               Redirigiendo al inicio de sesión…
             </p>
           ) : (
-            <InventorySection userId={user.id} isOwnProfile showPromo={false} />
+            <InventorySection userId={user.id} isOwnProfile />
           )}
         </div>
 

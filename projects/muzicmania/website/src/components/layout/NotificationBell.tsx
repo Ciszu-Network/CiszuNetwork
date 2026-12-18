@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
+import { isUiSoundEnabled, playUiChime } from '@/lib/uiSound';
 
 interface NotificationRow {
   id: string;
@@ -61,11 +62,12 @@ function timeAgo(value: string) {
 }
 
 function iconFor(kind: string) {
-  if (kind === 'achievement') return 'trophy';
-  if (kind === 'friend') return 'users';
-  if (kind === 'security') return 'shield';
-  if (kind === 'commerce') return 'credit-card';
-  if (kind === 'support') return 'message-square';
+  if (kind === 'achievement') return 'star';
+  if (kind === 'friend') return 'people';
+  if (kind === 'social') return 'people';
+  if (kind === 'security') return 'security';
+  if (kind === 'commerce') return 'money';
+  if (kind === 'support') return 'message';
   return 'bell';
 }
 
@@ -79,6 +81,7 @@ export default function NotificationBell({ userId }: { userId: string | null }) 
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const previousUnreadRef = useRef<number | null>(null);
 
   const load = useCallback(async () => {
     if (!userId) return;
@@ -89,8 +92,13 @@ export default function NotificationBell({ userId }: { userId: string | null }) 
       const response = await apiFetch(`/api/notifications?${params}`);
       if (!response.ok) return;
       const data = await response.json();
+      const nextUnread = Number(data.unread ?? 0);
+      if (previousUnreadRef.current !== null && nextUnread > previousUnreadRef.current && isUiSoundEnabled()) {
+        playUiChime('notification');
+      }
+      previousUnreadRef.current = nextUnread;
       setItems(Array.isArray(data.notifications) ? data.notifications : []);
-      setUnread(Number(data.unread ?? 0));
+      setUnread(nextUnread);
       setRequests(Array.isArray(data.friendRequests) ? data.friendRequests : []);
     } finally {
       setLoading(false);
@@ -105,9 +113,16 @@ export default function NotificationBell({ userId }: { userId: string | null }) 
     }, 120_000);
     const onVisible = () => { if (document.visibilityState === 'visible') void load(); };
     document.addEventListener('visibilitychange', onVisible);
+    const channel = supabase
+      .channel(`notifications-${userId}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'muzicmania', table: 'notifications', filter: `user_id=eq.${userId}` }, () => {
+        void load();
+      })
+      .subscribe();
     return () => {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
+      void supabase.removeChannel(channel);
     };
   }, [load, userId]);
 
@@ -204,22 +219,34 @@ export default function NotificationBell({ userId }: { userId: string | null }) 
             ) : items.length === 0 ? (
               <p className="py-10 text-center text-[9px] uppercase tracking-widest text-white/25">Sin notificaciones en este filtro.</p>
             ) : items.map((item) => (
-              <button
+              <div
                 key={item.id}
-                type="button"
-                onClick={() => void openItem(item)}
-                className={`mb-1.5 flex w-full items-start gap-3 rounded-2xl border p-3 text-left transition-colors ${item.read_at ? 'border-white/5 bg-white/[0.02]' : 'border-neon-cyan/25 bg-neon-cyan/[0.06]'}`}
+                className={`mb-1.5 flex w-full items-start gap-2 rounded-2xl border p-3 transition-colors ${item.read_at ? 'border-white/5 bg-white/[0.02]' : 'border-neon-cyan/25 bg-neon-cyan/[0.06]'}`}
               >
-                <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/5 text-white/60"><Icon name={iconFor(item.kind)} size={15} /></span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-black uppercase tracking-wide text-white">{item.title}</span>
-                    <span className="shrink-0 text-[8px] text-white/25">{timeAgo(item.created_at)}</span>
+                <button
+                  type="button"
+                  onClick={() => void openItem(item)}
+                  className="flex min-w-0 flex-1 items-start gap-3 text-left"
+                >
+                  <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/5 text-white/60"><Icon name={iconFor(item.kind)} size={15} /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-black uppercase tracking-wide text-white">{item.title}</span>
+                      <span className="shrink-0 text-[8px] text-white/25">{timeAgo(item.created_at)}</span>
+                    </span>
+                    <span className="mt-1 block text-[10px] leading-relaxed text-white/45">{item.body}</span>
                   </span>
-                  <span className="mt-1 block text-[10px] leading-relaxed text-white/45">{item.body}</span>
-                </span>
-                {!item.read_at && <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-neon-cyan" />}
-              </button>
+                  {!item.read_at && <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-neon-cyan" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void openItem(item)}
+                  className="shrink-0 self-center rounded-lg border border-neon-cyan/35 bg-neon-cyan/10 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-neon-cyan hover:text-black"
+                  title="Ver"
+                >
+                  Ver
+                </button>
+              </div>
             ))}
           </div>
 

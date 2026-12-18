@@ -156,6 +156,8 @@ export function discountActive(_plan: PremiumPlan): boolean {
 export {
   CURRENCIES,
   CURRENCY_CODES,
+  CURRENCY_RATES_UPDATED_AT,
+  CURRENCY_RATES_SOURCE,
   CURRENCY_STORAGE_KEY,
   CURRENCY_CHANGE_EVENT,
   normalizeCurrency,

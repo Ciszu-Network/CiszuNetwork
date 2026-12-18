@@ -23,7 +23,7 @@ import { ExpModal } from '@/components/economy/ExpModal';
 import { BeatzIcon, BeatBillIcon, BeatCoinIcon, IvoryExpIcon } from '@/components/icons/MuzicBrandIcons';
 import { useAppStore } from '@/store/useAppStore';
 
-type Tab = 'cosmetics' | 'packages' | 'gifts';
+type Tab = 'cosmetics' | 'packages' | 'boosters' | 'gifts';
 
 const TERMINAL_ORDER_STATUSES = new Set(['fulfilled', 'failed', 'expired', 'refunded']);
 
@@ -45,6 +45,15 @@ const TAB_CONFIG: Array<{
     id: 'packages',
     label: 'Comprar Beatz',
     icon: <BeatzIcon size={14} />,
+  },
+  {
+    id: 'boosters',
+    label: 'Potenciadores',
+    icon: (
+      <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.5 4 6.5 2 2 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+      </svg>
+    ),
   },
   {
     id: 'gifts',
@@ -289,7 +298,12 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
     try {
       const result = await purchaseItem(item.id);
       dispatchWalletUpdate(result.points);
+      requestEconomyRefresh();
       await load();
+      await refreshWallet();
+      if (item.category === 'booster') {
+        setPaymentStatus(`${item.name} añadido al inventario.`);
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudo comprar.');
     } finally {
@@ -301,8 +315,16 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
     setBusy(item.id);
     try {
       await equipItem(item.id);
-      if (item.category === 'arrow_skin') onEquipArrow(item.asset_key);
+      if (item.category === 'arrow_skin') {
+        try { window.localStorage.setItem('muzic_arrow_skin', item.asset_key); } catch { /* storage no disponible */ }
+        window.dispatchEvent(new CustomEvent('muzic-arrow-skin', { detail: item.asset_key }));
+        onEquipArrow(item.asset_key);
+      } else if (item.category === 'particle_skin') {
+        try { window.localStorage.setItem('muzic_particle_skin', item.asset_key); } catch { /* storage no disponible */ }
+        window.dispatchEvent(new CustomEvent('muzic-particle-skin', { detail: item.asset_key }));
+      }
       await load();
+      requestEconomyRefresh();
     } catch {
       setError('No se pudo equipar.');
     } finally {
@@ -437,7 +459,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
 
       {tab === 'cosmetics' && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((item) => {
+          {items.filter((item) => item.category !== 'booster').map((item) => {
             const basePoints = item.base_price_points ?? item.price_points;
             const effectivePoints = item.effective_price_points ?? item.price_points;
             const hasDiscount = effectivePoints < basePoints && item.discount;
@@ -515,6 +537,76 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
             <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-white/30">PayPal próximamente</span>
           </div>
         </>
+      )}
+
+      {tab === 'boosters' && (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-orange-400/20 bg-gradient-to-r from-orange-500/10 via-black/40 to-fuchsia-500/5 p-4">
+            <p className="flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.25em] text-orange-300">
+              <svg viewBox="0 0 24 24" width={14} height={14} fill="currentColor" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.5 4 6.5 2 2 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" /></svg>
+              Potenciadores de racha
+            </p>
+            <p className="mt-1.5 text-[10px] leading-relaxed text-white/50">
+              Son acumulables e infinitos, se compran con Beatz y se guardan en tu inventario. Desde el inventario
+              puedes usarlos manualmente o activar el autouso para que se gasten solos cuando tu racha lo necesite.
+            </p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {items.filter((item) => item.category === 'booster').map((item) => {
+              const basePoints = item.base_price_points ?? item.price_points;
+              const effectivePoints = item.effective_price_points ?? item.price_points;
+              const hasDiscount = effectivePoints < basePoints && item.discount;
+              const boosterType = String((item.metadata as Record<string, unknown> | null | undefined)?.booster_type ?? '');
+              const isProtector = boosterType === 'protector';
+              return (
+                <div key={item.id} className={`rounded-2xl border p-4 ${isProtector ? 'border-sky-400/25 bg-sky-500/[0.06]' : 'border-orange-400/25 bg-orange-500/[0.06]'}`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border ${isProtector ? 'border-sky-400/40 bg-sky-500/15 text-sky-300' : 'border-orange-400/40 bg-orange-500/15 text-orange-300'}`}>
+                      {isProtector ? (
+                        <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="M12 8v5M9.5 10.5h5" /></svg>
+                      ) : (
+                        <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.5 4 6.5 2 2 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" /><path d="M12 16v3M10.5 17.5h3" /></svg>
+                      )}
+                    </span>
+                    {item.owned && (
+                      <span className="rounded-full border border-emerald-300/30 bg-emerald-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-emerald-300">
+                        En inventario: x{item.quantity ?? 1}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-3 font-header text-lg font-black text-white">{item.name}</p>
+                  <p className="mt-1 text-[10px] leading-relaxed text-white/45">{item.description}</p>
+                  <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-fuchsia-400/35 bg-gradient-to-r from-blue-500/15 via-purple-500/15 to-fuchsia-500/15 px-2.5 py-1 text-[10px] font-black text-fuchsia-100">
+                    {hasDiscount ? (
+                      <>
+                        <span className="mr-1 line-through opacity-50">{formatMzP(basePoints)}</span>
+                        <span className="text-emerald-300">{formatMzP(effectivePoints)}</span>
+                      </>
+                    ) : (
+                      formatMzP(effectivePoints)
+                    )}
+                  </p>
+                  {hasDiscount && item.discount && (
+                    <p className="mt-1 text-[8px] leading-relaxed text-emerald-300/70">
+                      -{item.discount.percent}% · {item.discount.state_label ?? item.discount.state}: {item.discount.reason}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    disabled={busy !== null || walletPoints !== null && walletPoints < effectivePoints}
+                    onClick={() => void buyItem(item)}
+                    className="mt-3 w-full rounded-xl border border-orange-300/30 bg-orange-400/15 py-2 text-[9px] font-black uppercase tracking-widest text-orange-100 transition hover:bg-orange-400/25 disabled:opacity-40"
+                  >
+                    {busy === item.id ? 'Comprando…' : item.owned ? 'Comprar otro (+1)' : 'Comprar'}
+                  </button>
+                </div>
+              );
+            })}
+            {items.filter((item) => item.category === 'booster').length === 0 && (
+              <p className="text-[10px] font-bold uppercase tracking-widest text-white/35">No hay potenciadores disponibles.</p>
+            )}
+          </div>
+        </div>
       )}
 
       {tab === 'gifts' && (

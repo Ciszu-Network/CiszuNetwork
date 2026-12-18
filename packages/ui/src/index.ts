@@ -331,6 +331,8 @@ export { PageFeedback, isPageFeedbackPath, PAGE_FEEDBACK_PREFIXES } from './Page
 export type { PageFeedbackProps, PageFeedbackWebsite } from './PageFeedback';
 export { PromoRedeemCard } from './promo/PromoRedeemCard';
 export type { PromoRedeemCardProps } from './promo/PromoRedeemCard';
+export { PromoCodeCard } from './promo/PromoCodeCard';
+export type { PromoCodeCardProps } from './promo/PromoCodeCard';
 export { SecretBounceOverlay } from './promo/SecretBounceOverlay';
 export type { SecretBounceOverlayProps } from './promo/SecretBounceOverlay';
 export { PromoCreatorCodeBox } from './promo/PromoCreatorCodeBox';
@@ -341,6 +343,9 @@ export { PromoStaffPanel } from './promo/PromoStaffPanel';
 export type { PromoStaffPanelProps } from './promo/PromoStaffPanel';
 export { DiscountStaffPanel } from './promo/DiscountStaffPanel';
 export type { DiscountStaffPanelProps } from './promo/DiscountStaffPanel';
+
+export { useSmartSave, SmartSaveDock, SmartSaveGuardModal } from './smartSave/SmartSave';
+export type { SmartSaveOptions, SmartSaveState, SmartSaveStatus, SmartSaveDockProps, SmartSaveGuardModalProps } from './smartSave/SmartSave';
 
 export { PublicProfileView } from './PublicProfileView';
 export type { PublicProfileData, PublicProfileViewProps } from './PublicProfileView';

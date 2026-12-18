@@ -24,7 +24,7 @@ export function InventoryModal({
       onClick={onClose}
     >
       <div
-        className="relative flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-[2rem] border border-white/10 bg-[#07070d] shadow-2xl"
+        className="relative flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-[2rem] border border-white/10 bg-[#07070d] shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-white/5 px-5 py-4">
@@ -54,7 +54,7 @@ export function InventoryModal({
         </div>
         <div className="overflow-y-auto p-5 custom-scrollbar">
           {userId ? (
-            <InventorySection userId={userId} isOwnProfile onEquipArrow={onEquipArrow} showPromo={false} embedded />
+            <InventorySection userId={userId} isOwnProfile onEquipArrow={onEquipArrow} embedded />
           ) : (
             <div className="rounded-2xl border border-white/10 bg-black/40 p-6 text-center">
               <p className="text-[10px] font-black uppercase tracking-widest text-white/45">Inicia sesión para ver tu inventario.</p>

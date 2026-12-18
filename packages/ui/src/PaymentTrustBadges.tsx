@@ -91,12 +91,17 @@ export function PaymentTrustBadges({
       rel="noopener noreferrer"
       title={`${provider.name} — legal`}
       aria-label={`${provider.name} legal`}
-      className="group flex min-h-11 flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-surface/70 px-2 py-2 text-center transition hover:-translate-y-0.5 hover:border-white/30 hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon-blue"
+      className="group flex min-h-11 flex-col items-center justify-center gap-1.5 rounded-xl border-2 bg-surface/70 px-2 py-2 text-center transition hover:-translate-y-0.5 hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon-blue"
+      style={{
+        borderColor: `${provider.color}cc`,
+        backgroundColor: `${provider.color}14`,
+        boxShadow: `inset 0 1px 0 ${provider.color}33, 0 10px 24px -18px ${provider.color}`,
+      }}
       data-provider={provider.name.toLowerCase().replace(/\s+/g, '-')}
     >
       <span
-        className="grid h-9 w-11 shrink-0 place-items-center rounded-lg border border-white/25 shadow-sm ring-1 ring-black/20 transition group-hover:scale-105"
-        style={{ backgroundColor: provider.color }}
+        className="grid h-9 w-11 shrink-0 place-items-center rounded-lg border shadow-sm ring-1 ring-black/20 transition group-hover:scale-105"
+        style={{ backgroundColor: provider.color, borderColor: `${provider.color}` }}
       >
         <span className="grid place-items-center text-white [&_svg]:text-white [&_img]:brightness-0 [&_img]:invert">
           {provider.mark}
@@ -120,32 +125,32 @@ export function PaymentTrustBadges({
         {badges}
         <Link
           href="/terms"
-          className="flex min-h-11 flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-surface/70 px-2 py-2 text-center transition hover:border-emerald-400/50 hover:bg-surface"
+          className="flex min-h-11 flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-emerald-400/70 bg-emerald-500/10 px-2 py-2 text-center transition hover:bg-emerald-500/15"
         >
-          <span className="grid h-9 w-11 place-items-center rounded-lg border border-emerald-400/40 bg-emerald-500/15 text-emerald-300">
-            <Icon name="shield" size={17} />
+          <span className="grid h-9 w-11 place-items-center rounded-lg border border-emerald-400/60 bg-emerald-500 text-emerald-50 shadow-sm ring-1 ring-black/20">
+            <Icon name="shield" size={17} className="text-white" />
           </span>
           <span className="text-[8px] font-black uppercase tracking-widest text-ink/70">
             {t.secure} · {t.pci}
           </span>
         </Link>
         <div
-          className="flex min-h-11 flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-surface/70 px-2 py-2 text-center"
+          className="flex min-h-11 flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-sky-400/70 bg-sky-500/10 px-2 py-2 text-center"
           data-trust="bank-transfer"
         >
-          <span className="grid h-9 w-11 place-items-center rounded-lg border border-sky-400/40 bg-sky-500/15 text-sky-300">
-            <Icon name="credit-card" size={17} />
+          <span className="grid h-9 w-11 place-items-center rounded-lg border border-sky-400/60 bg-sky-500 text-sky-50 shadow-sm ring-1 ring-black/20">
+            <Icon name="credit-card" size={17} className="text-white" />
           </span>
           <span className="max-w-full truncate text-[8px] font-black uppercase tracking-widest text-ink/70">
             {t.bank}
           </span>
         </div>
         <div
-          className="flex min-h-11 flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-surface/70 px-2 py-2 text-center"
+          className="flex min-h-11 flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-fuchsia-400/70 bg-fuchsia-500/10 px-2 py-2 text-center"
           data-trust="local-currency"
         >
-          <span className="grid h-9 w-11 place-items-center rounded-lg border border-fuchsia-400/40 bg-fuchsia-500/15 text-fuchsia-300">
-            <Icon name="globe" size={17} />
+          <span className="grid h-9 w-11 place-items-center rounded-lg border border-fuchsia-400/60 bg-fuchsia-500 text-fuchsia-50 shadow-sm ring-1 ring-black/20">
+            <Icon name="globe" size={17} className="text-white" />
           </span>
           <span className="max-w-full truncate text-[8px] font-black uppercase tracking-widest text-ink/70">
             {lang === 'es' ? 'Moneda local' : 'Local currency'}

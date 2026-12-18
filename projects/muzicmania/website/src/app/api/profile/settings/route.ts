@@ -60,6 +60,8 @@ const schema = z.object({
   profile_frame: z.enum(PROFILE_FRAMES).optional(),
   social_links: socialLinks,
   dm_privacy: z.enum(['everyone', 'friends', 'nobody']).optional(),
+  show_online_status: z.boolean().optional(),
+  show_last_seen: z.boolean().optional(),
 });
 
 function normalizeUrl(value: string | null | undefined): string | null {
@@ -71,7 +73,7 @@ export async function GET(req: NextRequest) {
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   const admin = adminClient() as any;
   const { data, error } = await admin.schema('muzicmania').from('profiles')
-    .select('display_name,bio,banner_url,avatar_url,country,languages,role,created_at,email_verified,label_skin,label_skin_animated,profile_frame,social_links,dm_privacy')
+    .select('display_name,bio,banner_url,avatar_url,country,languages,role,created_at,email_verified,label_skin,label_skin_animated,profile_frame,social_links,dm_privacy,show_online_status,show_last_seen')
     .eq('id', user.userId).maybeSingle();
   if (error) return NextResponse.json({ error: 'profile_load_failed' }, { status: 500 });
   if (!data) return NextResponse.json({ error: 'not_found' }, { status: 404 });
@@ -97,6 +99,8 @@ export async function PATCH(req: NextRequest) {
   if (parsed.data.label_skin_animated !== undefined) update.label_skin_animated = parsed.data.label_skin_animated;
   if (parsed.data.profile_frame !== undefined) update.profile_frame = parsed.data.profile_frame;
   if (parsed.data.dm_privacy !== undefined) update.dm_privacy = parsed.data.dm_privacy;
+  if (parsed.data.show_online_status !== undefined) update.show_online_status = parsed.data.show_online_status;
+  if (parsed.data.show_last_seen !== undefined) update.show_last_seen = parsed.data.show_last_seen;
   if (parsed.data.social_links !== undefined) {
     const clean = Object.fromEntries(
       Object.entries(parsed.data.social_links).filter(([, value]) => typeof value === 'string' && value.length > 0),
@@ -108,7 +112,7 @@ export async function PATCH(req: NextRequest) {
   const admin = adminClient() as any;
   const { data, error } = await admin.schema('muzicmania').from('profiles')
     .update(update).eq('id', user.userId)
-    .select('display_name,bio,banner_url,avatar_url,country,languages,role,created_at,email_verified,label_skin,label_skin_animated,profile_frame,social_links,dm_privacy')
+    .select('display_name,bio,banner_url,avatar_url,country,languages,role,created_at,email_verified,label_skin,label_skin_animated,profile_frame,social_links,dm_privacy,show_online_status,show_last_seen')
     .maybeSingle();
   if (error) return NextResponse.json({ error: 'profile_update_failed' }, { status: 500 });
   return NextResponse.json({ profile: data });

@@ -1,15 +1,22 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useToast, PromoRedeemCard } from '@ciszu/ui';
-import { equipItem } from '@/lib/economy/client';
+import { useToast, PromoCodeCard } from '@ciszu/ui';
+import { equipItem, updateStreakAction } from '@/lib/economy/client';
+import { requestEconomyRefresh, useWalletBalance } from '@/lib/economy/useEconomy';
+import { FREE_ARROW_SKINS, getSkinList } from '@/lib/arrowSkins';
+import { getParticleSkinList } from '@/lib/particleSkins';
+import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
 
 interface InventoryItem {
   item_id: string;
   equipped_slot: string | null;
   acquired_via: string;
   acquired_at: string;
+  quantity?: number;
+  auto_use?: boolean;
+  synthetic?: boolean;
   item: {
     id: string;
     slug: string;
@@ -19,41 +26,429 @@ interface InventoryItem {
     rarity: string;
     price_points: number;
     asset_key: string;
+    metadata?: Record<string, unknown> | null;
   };
 }
 
-const CATEGORY_LABEL: Record<string, string> = {
-  arrow_skin: 'Arrow skin',
-  particle_skin: 'Particula',
-  profile_banner: 'Banner',
-  title: 'Titulo',
-  bundle: 'Bundle',
+const CATEGORY_ORDER = ['arrow_skin', 'particle_skin', 'character_skin', 'profile_banner', 'title', 'bundle', 'booster'] as const;
+
+const CATEGORY_META: Record<string, { label: string; color: string }> = {
+  arrow_skin: { label: 'Arrow Skins', color: '#22d3ee' },
+  particle_skin: { label: 'Partículas', color: '#a855f7' },
+  character_skin: { label: 'Personajes', color: '#f472b6' },
+  profile_banner: { label: 'Banners', color: '#60a5fa' },
+  title: { label: 'Títulos', color: '#facc15' },
+  bundle: { label: 'Bundles', color: '#34d399' },
+  booster: { label: 'Potenciadores', color: '#fb923c' },
 };
 
-const RARITY_STYLE: Record<string, string> = {
-  common: 'border-white/10 text-white/50',
-  rare: 'border-neon-blue/30 text-neon-blue',
-  epic: 'border-neon-purple/30 text-neon-purple',
-  legendary: 'border-amber-300/40 text-amber-300',
+const RARITY_META: Record<string, { label: string; weight: number; color: string }> = {
+  common: { label: 'Común', weight: 1, color: '#94a3b8' },
+  rare: { label: 'Raro', weight: 2, color: '#38bdf8' },
+  epic: { label: 'Épico', weight: 3, color: '#c084fc' },
+  legendary: { label: 'Legendario', weight: 4, color: '#fbbf24' },
 };
+
+const CATEGORY_FALLBACK_COLORS: Record<string, string[]> = {
+  arrow_skin: ['#22d3ee', '#6366f1', '#ff33cc'],
+  particle_skin: ['#a855f7', '#22d3ee', '#ff33cc'],
+  character_skin: ['#ff33cc', '#22d3ee'],
+  profile_banner: ['#60a5fa', '#a855f7'],
+  title: ['#facc15', '#f97316'],
+  bundle: ['#34d399', '#22d3ee'],
+  booster: ['#fb923c', '#f43f5e'],
+};
+
+const ARROW_COLORS: Record<string, string[]> = {
+  default: ['#22d3ee', '#a855f7', '#ff33cc'],
+  shiny: ['#fef08a', '#fde047', '#facc15'],
+  minimal: ['#e2e8f0', '#94a3b8', '#64748b'],
+  prism: ['#67e8f9', '#f0abfc', '#a855f7'],
+  ember: ['#fb923c', '#ef4444', '#f97316'],
+  void: ['#4c1d95', '#a855f7', '#1e1b4b'],
+};
+
+function CategoryIcon({ category, size = 13 }: { category: string; size?: number }) {
+  const common = {
+    viewBox: '0 0 24 24',
+    width: size,
+    height: size,
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 2,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    'aria-hidden': true,
+  };
+  if (category === 'arrow_skin') return <svg {...common}><path d="M12 3l7 8h-4v10H9V11H5l7-8z" /></svg>;
+  if (category === 'particle_skin') return <svg {...common}><path d="M12 2l1.7 5.3L19 9l-5.3 1.7L12 16l-1.7-5.3L5 9l5.3-1.7L12 2z" /><circle cx="19" cy="17" r="1.5" /><circle cx="5" cy="18" r="1" /></svg>;
+  if (category === 'character_skin') return <svg {...common}><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" /></svg>;
+  if (category === 'profile_banner') return <svg {...common}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 15l5-4 4 3 4-5 5 6" /></svg>;
+  if (category === 'title') return <svg {...common}><path d="M4 7h16M12 7v11M8 18h8" /></svg>;
+  if (category === 'booster') return <svg {...common}><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4.1 2-6 .5 2.5 2 4.5 4 6.5 2 2 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z" /></svg>;
+  return <svg {...common}><rect x="3" y="8" width="18" height="13" rx="2" /><path d="M12 8v13M3 12h18" /></svg>;
+}
+
+function ItemVisual({ entry }: { entry: InventoryItem }) {
+  const { category, asset_key, metadata } = entry.item;
+  const metaColors = Array.isArray(metadata?.colors) ? (metadata?.colors as string[]).filter((c) => typeof c === 'string') : [];
+  const colors = category === 'arrow_skin'
+    ? ARROW_COLORS[asset_key] ?? CATEGORY_FALLBACK_COLORS.arrow_skin
+    : metaColors.length > 0
+      ? metaColors
+      : CATEGORY_FALLBACK_COLORS[category] ?? CATEGORY_FALLBACK_COLORS.bundle;
+  const [c1, c2 = c1, c3 = c1] = colors;
+
+  if (category === 'arrow_skin') {
+    return (
+      <svg viewBox="0 0 120 80" className="h-full w-full" aria-hidden="true">
+        <defs>
+          <linearGradient id={`inv-arrow-${entry.item_id}`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor={c1} />
+            <stop offset="55%" stopColor={c2} />
+            <stop offset="100%" stopColor={c3} />
+          </linearGradient>
+        </defs>
+        {[
+          { x: 42, y: 24, rotate: -90 },
+          { x: 42, y: 58, rotate: 90 },
+          { x: 22, y: 42, rotate: 180 },
+          { x: 62, y: 42, rotate: 0 },
+        ].map((arrow, index) => (
+          <g key={index} transform={`translate(${arrow.x} ${arrow.y}) rotate(${arrow.rotate})`}>
+            <path d="M0 -12 L11 6 L4 6 L4 14 L-4 14 L-4 6 L-11 6 Z" fill={`url(#inv-arrow-${entry.item_id})`} stroke="#fff" strokeOpacity=".28" strokeWidth="1" />
+          </g>
+        ))}
+      </svg>
+    );
+  }
+  if (category === 'particle_skin') {
+    const dots = [
+      { x: 32, y: 28, r: 5, c: c1 },
+      { x: 60, y: 20, r: 3.5, c: c2 },
+      { x: 82, y: 36, r: 6, c: c3 },
+      { x: 48, y: 52, r: 4, c: c2 },
+      { x: 74, y: 60, r: 4.5, c: c1 },
+      { x: 26, y: 58, r: 3, c: c3 },
+      { x: 94, y: 56, r: 2.5, c: c2 },
+      { x: 58, y: 36, r: 2, c: '#fff' },
+    ];
+    return (
+      <svg viewBox="0 0 120 80" className="h-full w-full" aria-hidden="true">
+        {dots.map((dot, index) => (
+          <circle key={index} cx={dot.x} cy={dot.y} r={dot.r} fill={dot.c} opacity={0.85 - index * 0.05} />
+        ))}
+        <path d="M60 34l5 10 10 5-10 5-5 10-5-10-10-5 10-5 5-10z" fill="none" stroke={c1} strokeWidth="1.5" opacity=".8" />
+      </svg>
+    );
+  }
+  if (category === 'character_skin') {
+    return (
+      <svg viewBox="0 0 120 80" className="h-full w-full" aria-hidden="true">
+        <defs>
+          <linearGradient id={`inv-char-${entry.item_id}`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor={c1} />
+            <stop offset="100%" stopColor={c2} />
+          </linearGradient>
+        </defs>
+        <circle cx="60" cy="28" r="14" fill={`url(#inv-char-${entry.item_id})`} stroke="#fff" strokeOpacity=".35" />
+        <path d="M30 74c0-18 13-30 30-30s30 12 30 30" fill={`url(#inv-char-${entry.item_id})`} opacity=".85" stroke="#fff" strokeOpacity=".2" />
+        <path d="M48 26h24" stroke="#fff" strokeOpacity=".7" strokeWidth="3" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (category === 'profile_banner') {
+    return (
+      <div className="flex h-full w-full items-center justify-center p-3" aria-hidden="true">
+        <div className="relative h-full w-full overflow-hidden rounded-lg border border-white/15" style={{ background: `linear-gradient(120deg, ${c1}, ${c2})` }}>
+          <div className="absolute inset-0 opacity-30" style={{ backgroundImage: 'radial-gradient(circle at 20% 30%, #fff 0, transparent 35%), radial-gradient(circle at 80% 70%, #fff 0, transparent 30%)' }} />
+          <span className="absolute left-2 top-2 h-2 w-10 rounded-full bg-white/60" />
+          <span className="absolute bottom-2 left-2 h-1.5 w-16 rounded-full bg-black/30" />
+        </div>
+      </div>
+    );
+  }
+  if (category === 'title') {
+    return (
+      <div className="flex h-full w-full items-center justify-center" aria-hidden="true">
+        <span
+          className="rounded-xl border px-4 py-1.5 font-header text-2xl font-black italic tracking-tight"
+          style={{ color: c1, borderColor: `${c2}66`, background: `linear-gradient(120deg, ${c1}18, ${c2}10)` }}
+        >
+          Aa
+        </span>
+      </div>
+    );
+  }
+  if (category === 'booster') {
+    const isProtector = String(metadata?.booster_type ?? '') === 'protector' || asset_key === 'streak_protector';
+    return (
+      <div className="flex h-full w-full items-center justify-center" aria-hidden="true">
+        <div
+          className="grid h-16 w-16 place-items-center rounded-2xl border"
+          style={{ borderColor: `${c1}88`, background: `linear-gradient(145deg, ${c1}33, ${c2}18)`, color: c1, boxShadow: `0 0 28px -10px ${c1}` }}
+        >
+          {isProtector ? (
+            <svg viewBox="0 0 24 24" width={34} height={34} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              <path d="M12 8v6M9.5 11h5" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 24 24" width={34} height={34} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+              <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.5 4 6.5 2 2 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+              <path d="M12 16v3M10.5 17.5h3" />
+            </svg>
+          )}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="flex h-full w-full items-center justify-center" aria-hidden="true">
+      <div className="grid h-16 w-16 place-items-center rounded-2xl border border-white/15" style={{ background: `linear-gradient(145deg, ${c1}33, ${c2}18)`, color: c1 }}>
+        <svg viewBox="0 0 24 24" width={32} height={32} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3" y="8" width="18" height="13" rx="2" />
+          <path d="M12 8v13M3 12h18M12 8c-2.2 0-4-1.2-4-2.8S9.6 2 12 4.6C14.4 2 16 3.6 16 5.2S14.2 8 12 8z" />
+        </svg>
+      </div>
+    </div>
+  );
+}
+
+function buildFreeItems(): InventoryItem[] {
+  const entries: InventoryItem[] = [];
+  for (const skin of getSkinList()) {
+    if (!FREE_ARROW_SKINS.has(skin.id)) continue;
+    entries.push({
+      item_id: `free-arrow-${skin.id}`,
+      equipped_slot: null,
+      acquired_via: 'free',
+      acquired_at: '',
+      synthetic: true,
+      item: {
+        id: `free-arrow-${skin.id}`,
+        slug: `free_arrow_${skin.id}`,
+        name: skin.name,
+        description: skin.description,
+        category: 'arrow_skin',
+        rarity: 'common',
+        price_points: 0,
+        asset_key: skin.id,
+        metadata: { free: true },
+      },
+    });
+  }
+  for (const skin of getParticleSkinList()) {
+    entries.push({
+      item_id: `free-particle-${skin.id}`,
+      equipped_slot: null,
+      acquired_via: 'free',
+      acquired_at: '',
+      synthetic: true,
+      item: {
+        id: `free-particle-${skin.id}`,
+        slug: `free_particle_${skin.id}`,
+        name: `Partículas ${skin.name}`,
+        description: skin.description,
+        category: 'particle_skin',
+        rarity: 'common',
+        price_points: 0,
+        asset_key: skin.id,
+        metadata: { free: true },
+      },
+    });
+  }
+  return entries;
+}
+
+function MultiFilterDropdown({
+  label,
+  options,
+  value,
+  onChange,
+  allLabel,
+}: {
+  label: string;
+  options: Array<{ id: string; label: string; color?: string }>;
+  value: string[];
+  onChange: (next: string[]) => void;
+  allLabel: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const handler = (event: MouseEvent) => {
+      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
+    };
+    const keyHandler = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    document.addEventListener('keydown', keyHandler);
+    return () => {
+      document.removeEventListener('mousedown', handler);
+      document.removeEventListener('keydown', keyHandler);
+    };
+  }, [open]);
+
+  const activeLabel = value.length === 0 ? allLabel : `${value.length} seleccionado(s)`;
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((prev) => !prev)}
+        className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-black/45 px-3 py-2.5 text-[10px] font-black uppercase tracking-widest text-white/70 transition hover:border-white/25 hover:text-white"
+      >
+        <span className="text-white/35">{label}:</span>
+        {activeLabel}
+        <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="currentColor" strokeWidth={2.5} className={`transition-transform ${open ? 'rotate-180' : ''}`}><path d="m6 9 6 6 6-6" /></svg>
+      </button>
+      {open && (
+        <div role="listbox" aria-label={label} className="absolute left-0 top-full z-40 mt-2 w-64 rounded-2xl border border-white/10 bg-[#0a0a14] p-2 shadow-2xl">
+          <button
+            type="button"
+            onClick={() => onChange([])}
+            className={`flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-[10px] font-bold uppercase tracking-wider transition ${value.length === 0 ? 'bg-white/10 text-white' : 'text-white/45 hover:bg-white/5 hover:text-white'}`}
+          >
+            <span className="h-2 w-2 rounded-full bg-white/40" />
+            {allLabel}
+          </button>
+          {options.map((option) => {
+            const active = value.includes(option.id);
+            return (
+              <button
+                key={option.id}
+                type="button"
+                onClick={() => onChange(active ? value.filter((item) => item !== option.id) : [...value, option.id])}
+                className={`flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-[10px] font-bold uppercase tracking-wider transition ${active ? 'bg-white/10 text-white' : 'text-white/45 hover:bg-white/5 hover:text-white'}`}
+              >
+                <span
+                  className="grid h-4 w-4 shrink-0 place-items-center rounded border"
+                  style={active ? { borderColor: option.color ?? '#22d3ee', backgroundColor: option.color ?? '#22d3ee' } : { borderColor: 'rgba(255,255,255,0.25)' }}
+                >
+                  {active && (
+                    <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="#fff" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+                  )}
+                </span>
+                <span className="truncate">{option.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SortDropdown({ value, onChange }: { value: string; onChange: (next: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement | null>(null);
+  const options = [
+    { id: 'category', label: 'Categoría y orden' },
+    { id: 'name-asc', label: 'Nombre A → Z' },
+    { id: 'name-desc', label: 'Nombre Z → A' },
+    { id: 'rarity-desc', label: 'Rareza (mayor primero)' },
+    { id: 'rarity-asc', label: 'Rareza (menor primero)' },
+    { id: 'price-desc', label: 'Valor (mayor primero)' },
+    { id: 'price-asc', label: 'Valor (menor primero)' },
+    { id: 'acquired-desc', label: 'Adquirido (más reciente)' },
+  ];
+  useEffect(() => {
+    if (!open) return;
+    const handler = (event: MouseEvent) => {
+      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [open]);
+  const active = options.find((option) => option.id === value) ?? options[0];
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-black/45 px-3 py-2.5 text-[10px] font-black uppercase tracking-widest text-white/70 transition hover:border-white/25 hover:text-white"
+      >
+        <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round"><path d="M3 6h18M6 12h12M9 18h6" /></svg>
+        {active.label}
+        <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="currentColor" strokeWidth={2.5} className={`transition-transform ${open ? 'rotate-180' : ''}`}><path d="m6 9 6 6 6-6" /></svg>
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full z-40 mt-2 w-64 rounded-2xl border border-white/10 bg-[#0a0a14] p-2 shadow-2xl">
+          {options.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              onClick={() => {
+                onChange(option.id);
+                setOpen(false);
+              }}
+              className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-[10px] font-bold uppercase tracking-wider transition ${value === option.id ? 'bg-white/10 text-white' : 'text-white/45 hover:bg-white/5 hover:text-white'}`}
+            >
+              {option.label}
+              {value === option.id && (
+                <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" className="text-emerald-300"><path d="M20 6 9 17l-5-5" /></svg>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function InventorySection({
   userId,
   isOwnProfile,
   onEquipArrow,
-  showPromo = false,
   embedded = false,
 }: {
   userId: string;
   isOwnProfile: boolean;
   onEquipArrow?: (assetKey: string) => void;
+  /** Compatibilidad: el tab PROMO se muestra siempre en el inventario propio. */
   showPromo?: boolean;
   embedded?: boolean;
 }) {
   const { toast } = useToast();
+  const { points: walletPoints } = useWalletBalance(isOwnProfile ? userId : null);
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'items' | 'promo'>('items');
+  const [query, setQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
+  const [rarityFilter, setRarityFilter] = useState<string[]>([]);
+  const [sortBy, setSortBy] = useState('category');
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [localArrowSkin, setLocalArrowSkin] = useState('default');
+  const [localParticleSkin, setLocalParticleSkin] = useState('default');
+
+  useEffect(() => {
+    try {
+      setLocalArrowSkin(window.localStorage.getItem('muzic_arrow_skin') || 'default');
+      setLocalParticleSkin(window.localStorage.getItem('muzic_particle_skin') || 'default');
+    } catch {
+      /* storage no disponible */
+    }
+    const onArrow = (event: Event) => {
+      const key = (event as CustomEvent<string>).detail;
+      if (typeof key === 'string' && key) setLocalArrowSkin(key);
+    };
+    const onParticle = (event: Event) => {
+      const key = (event as CustomEvent<string>).detail;
+      if (typeof key === 'string' && key) setLocalParticleSkin(key);
+    };
+    window.addEventListener('muzic-arrow-skin', onArrow as EventListener);
+    window.addEventListener('muzic-particle-skin', onParticle as EventListener);
+    return () => {
+      window.removeEventListener('muzic-arrow-skin', onArrow as EventListener);
+      window.removeEventListener('muzic-particle-skin', onParticle as EventListener);
+    };
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -69,19 +464,129 @@ export default function InventorySection({
     }
   }, [userId, toast]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const freeItems = useMemo(() => buildFreeItems(), []);
+
+  const entries = useMemo(() => {
+    const taken = new Set(
+      items
+        .filter((entry) => !entry.synthetic)
+        .map((entry) => `${entry.item.category}:${entry.item.asset_key}`),
+    );
+    const synths = freeItems.filter((entry) => !taken.has(`${entry.item.category}:${entry.item.asset_key}`));
+    return [...items, ...synths];
+  }, [items, freeItems]);
+
+  const isEquipped = useCallback((entry: InventoryItem) => {
+    if (entry.synthetic) {
+      if (entry.item.category === 'arrow_skin') {
+        if (isOwnProfile) return localArrowSkin === entry.item.asset_key;
+        const hasRealEquipped = items.some((row) => row.item.category === 'arrow_skin' && Boolean(row.equipped_slot));
+        return !hasRealEquipped && entry.item.asset_key === 'default';
+      }
+      if (entry.item.category === 'particle_skin') {
+        if (isOwnProfile) return localParticleSkin === entry.item.asset_key;
+        const hasRealEquipped = items.some((row) => row.item.category === 'particle_skin' && Boolean(row.equipped_slot));
+        return !hasRealEquipped && entry.item.asset_key === 'default';
+      }
+      return false;
+    }
+    return Boolean(entry.equipped_slot);
+  }, [isOwnProfile, items, localArrowSkin, localParticleSkin]);
+
+  const inventoryValue = useMemo(
+    () =>
+      items
+        .filter((entry) => !entry.synthetic)
+        .reduce((sum, entry) => sum + Number(entry.item.price_points ?? 0), 0),
+    [items],
+  );
+
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    const list = entries.filter((entry) => {
+      if (categoryFilter.length > 0 && !categoryFilter.includes(entry.item.category)) return false;
+      if (rarityFilter.length > 0 && !rarityFilter.includes(entry.item.rarity)) return false;
+      if (!needle) return true;
+      const haystack = [
+        entry.item.name,
+        entry.item.description,
+        entry.item.slug,
+        entry.item.asset_key,
+        entry.item.category,
+        CATEGORY_META[entry.item.category]?.label ?? '',
+        RARITY_META[entry.item.rarity]?.label ?? '',
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(needle);
+    });
+    const byCategory = (a: InventoryItem, b: InventoryItem) =>
+      CATEGORY_ORDER.indexOf(a.item.category as (typeof CATEGORY_ORDER)[number]) -
+      CATEGORY_ORDER.indexOf(b.item.category as (typeof CATEGORY_ORDER)[number]);
+    return [...list].sort((a, b) => {
+      if (sortBy === 'name-asc') return a.item.name.localeCompare(b.item.name);
+      if (sortBy === 'name-desc') return b.item.name.localeCompare(a.item.name);
+      if (sortBy === 'rarity-desc' || sortBy === 'rarity-asc') {
+        const diff = (RARITY_META[a.item.rarity]?.weight ?? 0) - (RARITY_META[b.item.rarity]?.weight ?? 0);
+        return sortBy === 'rarity-desc' ? -diff || a.item.name.localeCompare(b.item.name) : diff || a.item.name.localeCompare(b.item.name);
+      }
+      if (sortBy === 'price-desc') return b.item.price_points - a.item.price_points || a.item.name.localeCompare(b.item.name);
+      if (sortBy === 'price-asc') return a.item.price_points - b.item.price_points || a.item.name.localeCompare(b.item.name);
+      if (sortBy === 'acquired-desc') return (Date.parse(b.acquired_at) || 0) - (Date.parse(a.acquired_at) || 0);
+      return byCategory(a, b) || a.item.name.localeCompare(b.item.name);
+    });
+  }, [entries, query, categoryFilter, rarityFilter, sortBy]);
+
+  const grouped = useMemo(() => {
+    if (query.trim() || categoryFilter.length > 0 || rarityFilter.length > 0 || sortBy !== 'category') return null;
+    const map = new Map<string, InventoryItem[]>();
+    for (const entry of filtered) {
+      const list = map.get(entry.item.category) ?? [];
+      list.push(entry);
+      map.set(entry.item.category, list);
+    }
+    return CATEGORY_ORDER.map((category) => ({ category, items: map.get(category) ?? [] })).filter((group) => group.items.length > 0);
+  }, [categoryFilter, filtered, query, rarityFilter, sortBy]);
+
+  const hasActiveFilters = Boolean(query.trim()) || categoryFilter.length > 0 || rarityFilter.length > 0 || sortBy !== 'category';
+  const clearFilters = () => {
+    setQuery('');
+    setCategoryFilter([]);
+    setRarityFilter([]);
+    setSortBy('category');
+  };
 
   const equip = async (entry: InventoryItem) => {
+    if (!isOwnProfile) return;
     setBusy(entry.item_id);
     try {
-      await equipItem(entry.item_id);
+      if (!entry.synthetic) {
+        await equipItem(entry.item_id);
+      }
       if (entry.item.category === 'arrow_skin') {
-        try { window.localStorage.setItem('muzic_arrow_skin', entry.item.asset_key); } catch {}
+        try {
+          window.localStorage.setItem('muzic_arrow_skin', entry.item.asset_key);
+        } catch {
+          /* storage no disponible */
+        }
+        setLocalArrowSkin(entry.item.asset_key);
         window.dispatchEvent(new CustomEvent('muzic-arrow-skin', { detail: entry.item.asset_key }));
         onEquipArrow?.(entry.item.asset_key);
+      } else if (entry.item.category === 'particle_skin') {
+        try {
+          window.localStorage.setItem('muzic_particle_skin', entry.item.asset_key);
+        } catch {
+          /* storage no disponible */
+        }
+        setLocalParticleSkin(entry.item.asset_key);
+        window.dispatchEvent(new CustomEvent('muzic-particle-skin', { detail: entry.item.asset_key }));
       }
       toast(`${entry.item.name} equipado.`, 'success');
-      await load();
+      if (!entry.synthetic) await load();
     } catch (error) {
       toast(error instanceof Error ? error.message : 'No se pudo equipar.', 'error');
     } finally {
@@ -89,62 +594,391 @@ export default function InventorySection({
     }
   };
 
-  const totalValue = items.reduce((sum, entry) => sum + Number(entry.item.price_points ?? 0), 0);
+  const consumeBooster = async (entry: InventoryItem) => {
+    setBusy(entry.item_id);
+    try {
+      await updateStreakAction({ action: 'use_booster', slug: entry.item.slug });
+      toast(`${entry.item.name} usado.`, 'success');
+      requestEconomyRefresh();
+      await load();
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'No se pudo usar el potenciador.', 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const toggleAuto = async (entry: InventoryItem) => {
+    const next = !entry.auto_use;
+    setBusy(entry.item_id);
+    try {
+      await updateStreakAction({ action: 'set_auto_use', slug: entry.item.slug, enabled: next });
+      toast(`${entry.item.name}: autouso ${next ? 'activado' : 'desactivado'}.`, 'success');
+      requestEconomyRefresh();
+      await load();
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'No se pudo cambiar el autouso.', 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const toggleSelect = (id: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const selectedEntries = entries.filter((entry) => selected.has(entry.item_id));
+  const selectedBoosters = selectedEntries.filter((entry) => entry.item.category === 'booster');
+
+  const bulkAutoUse = async (enabled: boolean) => {
+    if (selectedBoosters.length === 0) return;
+    setBusy('bulk-auto');
+    try {
+      for (const entry of selectedBoosters) {
+        await updateStreakAction({ action: 'set_auto_use', slug: entry.item.slug, enabled });
+      }
+      toast(`Autouso ${enabled ? 'activado' : 'desactivado'} en ${selectedBoosters.length} potenciador(es).`, 'success');
+      requestEconomyRefresh();
+      await load();
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'No se pudo actualizar el autouso.', 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const renderCard = (entry: InventoryItem, index: number) => {
+    const equipped = isEquipped(entry);
+    const categoryMeta = CATEGORY_META[entry.item.category] ?? { label: entry.item.category, color: '#94a3b8' };
+    const rarityMeta = RARITY_META[entry.item.rarity] ?? RARITY_META.common;
+    const checked = selected.has(entry.item_id);
+    const isBooster = entry.item.category === 'booster';
+    const isSynthetic = Boolean(entry.synthetic);
+    return (
+      <article
+        key={entry.item_id}
+        className={`relative flex flex-col overflow-hidden rounded-2xl border bg-black/35 transition ${
+          equipped
+            ? 'border-yellow-300/45 shadow-[0_0_34px_-18px_rgba(253,224,71,0.8)]'
+            : checked
+              ? 'border-neon-cyan/50 shadow-[0_0_30px_-18px_rgba(34,211,238,0.8)]'
+              : 'border-white/10 hover:border-white/25'
+        }`}
+        style={{ animation: `inventoryCardIn .35s ease-out ${Math.min(index * 0.025, 0.3)}s both` }}
+      >
+        <div className="relative h-28 overflow-hidden border-b border-white/5 bg-gradient-to-br from-white/[0.05] via-transparent to-white/[0.02]">
+          <div className="absolute inset-0 opacity-60" style={{ background: `radial-gradient(circle at 70% 20%, ${categoryMeta.color}22, transparent 55%)` }} />
+          <div className="relative h-full p-2">
+            <ItemVisual entry={entry} />
+          </div>
+          <span
+            className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest backdrop-blur-md"
+            style={{ color: categoryMeta.color, borderColor: `${categoryMeta.color}66`, backgroundColor: `${categoryMeta.color}1a` }}
+          >
+            <CategoryIcon category={entry.item.category} size={10} />
+            {categoryMeta.label}
+          </span>
+          {isOwnProfile && (
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={checked}
+              aria-label={`Seleccionar ${entry.item.name}`}
+              onClick={() => toggleSelect(entry.item_id)}
+              className={`absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-md border transition ${
+                checked ? 'border-neon-cyan bg-neon-cyan text-black' : 'border-white/25 bg-black/45 text-transparent hover:border-white/50'
+              }`}
+            >
+              <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+            </button>
+          )}
+          {isBooster && (
+            <span className="absolute bottom-2 right-2 rounded-full border border-orange-300/35 bg-black/70 px-2 py-0.5 text-[8px] font-black uppercase tracking-widest text-orange-200 backdrop-blur-md">
+              x{entry.quantity ?? 1}
+            </span>
+          )}
+        </div>
+        <div className="flex flex-1 flex-col p-3">
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="font-header text-[13px] font-black uppercase italic leading-tight tracking-tight text-white">{entry.item.name}</h3>
+            <span className="shrink-0 rounded-md border px-1.5 py-0.5 text-[7px] font-black uppercase tracking-widest" style={{ color: rarityMeta.color, borderColor: `${rarityMeta.color}55`, backgroundColor: `${rarityMeta.color}14` }}>
+              {rarityMeta.label}
+            </span>
+          </div>
+          <p className="mt-1 line-clamp-2 text-[9px] leading-relaxed text-white/45">{entry.item.description || 'Objeto del inventario de MuzicMania.'}</p>
+          <div className="mt-2 text-[8px] font-black uppercase tracking-widest text-white/35">
+            {isSynthetic ? 'Incluido gratis' : `Valor del objeto: ${Number(entry.item.price_points ?? 0).toLocaleString('es-VE')} Beatz`}
+          </div>
+          {isBooster && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <span className={`rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${entry.auto_use ? 'border-emerald-300/40 bg-emerald-400/10 text-emerald-300' : 'border-white/10 bg-white/5 text-white/40'}`}>
+                Autouso: {entry.auto_use ? 'Activo' : 'Inactivo'}
+              </span>
+              <span className="text-[7px] font-bold uppercase tracking-widest text-white/30">Cantidad: {entry.quantity ?? 1}</span>
+            </div>
+          )}
+          <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
+            {equipped ? (
+              <span className="rounded-lg border border-yellow-300/35 bg-yellow-300/15 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-yellow-200">Equipado</span>
+            ) : isSynthetic ? (
+              <span className="text-[8px] font-black uppercase tracking-widest text-white/30">Incluido</span>
+            ) : null}
+            {isOwnProfile && isBooster && (
+              <div className="flex flex-1 flex-wrap items-center justify-end gap-1.5">
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => void consumeBooster(entry)}
+                  className="rounded-lg border border-orange-300/35 bg-orange-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-orange-200 transition hover:bg-orange-400/20 disabled:opacity-40"
+                >
+                  {busy === entry.item_id ? '…' : 'Usar'}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => void toggleAuto(entry)}
+                  className={`rounded-lg border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest transition disabled:opacity-40 ${
+                    entry.auto_use
+                      ? 'border-emerald-300/40 bg-emerald-400/15 text-emerald-200 hover:bg-emerald-400/25'
+                      : 'border-white/10 bg-white/5 text-white/55 hover:border-orange-300/40 hover:text-orange-200'
+                  }`}
+                >
+                  {entry.auto_use ? 'Autouso ON' : 'Autouso OFF'}
+                </button>
+              </div>
+            )}
+            {isOwnProfile && !isBooster && !equipped && (
+              <button
+                type="button"
+                disabled={busy !== null}
+                onClick={() => void equip(entry)}
+                className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-white/70 transition hover:border-yellow-300/40 hover:text-yellow-200 disabled:opacity-40"
+              >
+                {busy === entry.item_id ? 'Equipando…' : 'Equipar'}
+              </button>
+            )}
+          </div>
+        </div>
+      </article>
+    );
+  };
 
   return (
-    <section className={embedded ? 'space-y-5' : 'space-y-5 rounded-[2.5rem] border border-white/10 bg-white/5 p-6 md:p-8'}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className={embedded ? 'space-y-4' : 'space-y-5 rounded-[2.5rem] border border-white/10 bg-white/[0.03] p-5 md:p-7'}>
+      <style>{`
+        @keyframes inventoryCardIn {
+          from { opacity: 0; transform: translateY(10px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+      `}</style>
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 font-header text-2xl font-black uppercase italic tracking-tighter text-yellow-300">
-            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2}><path d="M4 7h16v13H4z"/><path d="M8 7V4h8v3"/><path d="M9 12h6"/></svg>
+            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2}><path d="M4 7h16v13H4z" /><path d="M8 7V4h8v3" /><path d="M9 12h6" /></svg>
             Inventario
           </h2>
-          <p className="mt-1 text-[9px] font-bold uppercase tracking-widest text-gray-500">El mismo inventario del juego y Twangies.</p>
+          <p className="mt-1 text-[9px] font-bold uppercase tracking-widest text-gray-500">El mismo inventario del juego, el perfil y Twangies · por categorías.</p>
         </div>
-        <div className="flex items-center gap-2 text-[9px] font-black uppercase tracking-widest text-white/50">
-          <span className="rounded-full border border-white/10 bg-black/30 px-3 py-1.5">{items.length} objetos</span>
-          <span className="rounded-full border border-yellow-300/20 bg-yellow-300/10 px-3 py-1.5 text-yellow-200">{totalValue.toLocaleString()} Beatz</span>
+        <div className="flex flex-wrap items-center gap-2 text-[9px] font-black uppercase tracking-widest">
+          <span className="rounded-full border border-white/10 bg-black/30 px-3 py-1.5 text-white/50">{entries.length} objetos</span>
+          <span
+            className="inline-flex items-center gap-1.5 rounded-full border border-yellow-300/20 bg-yellow-300/10 px-3 py-1.5 text-yellow-200"
+            title="Suma del valor de los objetos de este inventario (no es tu saldo disponible)."
+          >
+            <BeatzIcon size={12} /> Valor del inventario: {inventoryValue.toLocaleString('es-VE')} Beatz
+          </span>
+          {isOwnProfile && (
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-400/35 bg-gradient-to-r from-blue-500/15 via-purple-500/15 to-fuchsia-500/15 px-3 py-1.5 text-fuchsia-100"
+              title="Beatz disponibles ahora en tu cuenta."
+            >
+              <BeatzIcon size={12} /> Saldo actual: {walletPoints === null ? '…' : walletPoints.toLocaleString('es-VE')} Beatz
+            </span>
+          )}
         </div>
       </div>
 
-      {isOwnProfile && showPromo && <PromoRedeemCard website="muzicmania" showHistory={false} />}
+      {isOwnProfile && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-white/5 pb-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab('items')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[9px] font-black uppercase tracking-widest transition ${
+              activeTab === 'items' ? 'border border-yellow-300/35 bg-yellow-300/15 text-yellow-200' : 'border border-transparent text-white/40 hover:bg-white/5 hover:text-white/70'
+            }`}
+          >
+            <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke="currentColor" strokeWidth={2}><path d="M4 7h16v13H4z" /><path d="M8 7V4h8v3" /></svg>
+            Objetos
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('promo')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[9px] font-black uppercase tracking-widest transition ${
+              activeTab === 'promo' ? 'border border-fuchsia-300/35 bg-fuchsia-400/15 text-fuchsia-200' : 'border border-transparent text-white/40 hover:bg-white/5 hover:text-white/70'
+            }`}
+          >
+            <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke="currentColor" strokeWidth={2}><path d="M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-7" /><path d="M2 7h20v5H2zM12 7v13M12 7H8.5A2.5 2.5 0 1 1 11 4.5L12 7zM12 7h3.5A2.5 2.5 0 1 0 13 4.5L12 7z" /></svg>
+            Canjear código PROMO
+          </button>
+        </div>
+      )}
 
-      {loading ? (
-        <div className="flex min-h-[160px] items-center justify-center"><span className="h-8 w-8 animate-spin rounded-full border-4 border-yellow-300/20 border-t-yellow-300" /></div>
-      ) : items.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-white/10 py-12 text-center">
-          <p className="text-[10px] font-black uppercase tracking-widest text-white/50">Sin objetos todavia</p>
-          <p className="mt-1 text-[8px] font-bold uppercase tracking-widest text-gray-600">Compra en Twangies o gana recompensas para llenar el inventario.</p>
-          {isOwnProfile && <Link href="/shop" className="mt-4 inline-block rounded-xl bg-yellow-300/15 px-5 py-2 text-[9px] font-black uppercase tracking-widest text-yellow-200">Ir a Twangies</Link>}
+      {isOwnProfile && activeTab === 'promo' ? (
+        <div className="space-y-3">
+          <p className="text-[10px] leading-relaxed text-white/40">
+            Aquí solo se canjean códigos <strong className="text-white/70">PROMO</strong> (un uso por cuenta).
+          </p>
+          <PromoCodeCard website="muzicmania" showHistory={false} />
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {items.map((entry) => {
-            const equipped = Boolean(entry.equipped_slot);
-            return (
-              <article key={entry.item_id} className={`flex flex-col gap-3 rounded-2xl border bg-black/30 p-4 ${equipped ? 'border-yellow-300/40 shadow-[0_0_30px_-15px_rgba(253,224,71,0.6)]' : RARITY_STYLE[entry.item.rarity] ?? RARITY_STYLE.common}`}>
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-[8px] font-black uppercase tracking-widest text-gray-500">{CATEGORY_LABEL[entry.item.category] ?? entry.item.category}</p>
-                    <h3 className="mt-1 text-sm font-black uppercase italic tracking-tight text-white">{entry.item.name}</h3>
-                  </div>
-                  <span className={`rounded-lg border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${RARITY_STYLE[entry.item.rarity] ?? RARITY_STYLE.common}`}>{entry.item.rarity}</span>
-                </div>
-                <p className="line-clamp-2 text-[9px] font-medium text-white/45">{entry.item.description}</p>
-                <div className="mt-auto flex items-center justify-between gap-2">
-                  <span className="text-[9px] font-black uppercase tracking-widest text-yellow-200/70">{entry.item.price_points.toLocaleString()} Beatz</span>
-                  {equipped ? (
-                    <span className="rounded-lg bg-yellow-300/15 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-yellow-200">Equipado</span>
-                  ) : isOwnProfile ? (
-                    <button type="button" disabled={busy === entry.item_id} onClick={() => void equip(entry)} className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-white/70 hover:border-yellow-300/40 hover:text-yellow-200 disabled:opacity-40">
-                      {busy === entry.item_id ? 'Equipando...' : 'Equipar'}
+        <>
+          <div className="space-y-3 rounded-2xl border border-white/10 bg-black/25 p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-[220px] flex-1">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/35">
+                  <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+                </span>
+                <input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Buscar objeto, categoría, rareza o slug…"
+                  aria-label="Buscar en el inventario"
+                  className="h-10 w-full rounded-xl border border-white/10 bg-black/45 pl-9 pr-3 text-[11px] font-bold text-white outline-none placeholder:text-white/25 focus:border-neon-cyan/60"
+                />
+              </div>
+              <MultiFilterDropdown
+                label="Categoría"
+                allLabel="Todas"
+                value={categoryFilter}
+                onChange={setCategoryFilter}
+                options={CATEGORY_ORDER.map((category) => ({ id: category, label: CATEGORY_META[category].label, color: CATEGORY_META[category].color }))}
+              />
+              <MultiFilterDropdown
+                label="Rareza"
+                allLabel="Todas"
+                value={rarityFilter}
+                onChange={setRarityFilter}
+                options={Object.entries(RARITY_META).map(([id, meta]) => ({ id, label: meta.label, color: meta.color }))}
+              />
+              <SortDropdown value={sortBy} onChange={setSortBy} />
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/30 bg-rose-400/10 px-3 py-2.5 text-[9px] font-black uppercase tracking-widest text-rose-200 transition hover:bg-rose-400/20"
+                >
+                  <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+                  Limpiar filtros
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[9px] font-black uppercase tracking-widest text-white/35">
+              <span>Mostrando {filtered.length} de {entries.length} · {grouped ? 'agrupado por categoría' : 'resultados filtrados'}</span>
+              {isOwnProfile && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" onClick={() => setSelected(new Set(filtered.map((entry) => entry.item_id)))} className="text-white/50 underline decoration-white/20 underline-offset-2 hover:text-white">
+                    Seleccionar visibles
+                  </button>
+                  {selected.size > 0 && (
+                    <button type="button" onClick={() => setSelected(new Set())} className="text-white/50 underline decoration-white/20 underline-offset-2 hover:text-white">
+                      Quitar selección
                     </button>
-                  ) : null}
+                  )}
                 </div>
-              </article>
-            );
-          })}
-        </div>
+              )}
+            </div>
+          </div>
+
+          {isOwnProfile && selected.size > 0 && (
+            <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-neon-cyan/25 bg-neon-cyan/[0.06] px-3 py-2.5">
+              <span className="text-[10px] font-black uppercase tracking-widest text-neon-cyan">{selected.size} seleccionado(s)</span>
+              {selectedEntries.length === 1 && selectedEntries[0].item.category !== 'booster' && !isEquipped(selectedEntries[0]) && (
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => void equip(selectedEntries[0])}
+                  className="rounded-lg border border-neon-cyan/40 bg-neon-cyan/15 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-neon-cyan/25 disabled:opacity-40"
+                >
+                  Equipar seleccionado
+                </button>
+              )}
+              {selectedBoosters.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => void bulkAutoUse(true)}
+                    className="rounded-lg border border-emerald-300/35 bg-emerald-400/10 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-emerald-200 transition hover:bg-emerald-400/20 disabled:opacity-40"
+                  >
+                    Activar autouso ({selectedBoosters.length})
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => void bulkAutoUse(false)}
+                    className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-white/55 transition hover:text-white disabled:opacity-40"
+                  >
+                    Desactivar autouso ({selectedBoosters.length})
+                  </button>
+                </>
+              )}
+              {selectedEntries.length > 1 && selectedBoosters.length === 0 && (
+                <span className="text-[8px] font-bold uppercase tracking-widest text-white/35">Selecciona 1 objeto para equiparlo.</span>
+              )}
+            </div>
+          )}
+
+          {loading ? (
+            <div className="flex min-h-[180px] items-center justify-center">
+              <span className="h-8 w-8 animate-spin rounded-full border-4 border-yellow-300/20 border-t-yellow-300" />
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-white/10 py-12 text-center">
+              <p className="text-[10px] font-black uppercase tracking-widest text-white/50">
+                {entries.length === 0 ? 'Sin objetos todavía' : 'Ningún objeto coincide con los filtros'}
+              </p>
+              <p className="mt-1 text-[8px] font-bold uppercase tracking-widest text-gray-600">
+                {entries.length === 0 ? 'Compra en Twangies o gana recompensas para llenar el inventario.' : 'Prueba a limpiar los filtros o cambiar la búsqueda.'}
+              </p>
+              {isOwnProfile && hasActiveFilters ? (
+                <button type="button" onClick={clearFilters} className="mt-4 rounded-xl border border-white/15 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-white">
+                  Limpiar filtros
+                </button>
+              ) : isOwnProfile ? (
+                <Link href="/shop" className="mt-4 inline-block rounded-xl bg-yellow-300/15 px-5 py-2 text-[9px] font-black uppercase tracking-widest text-yellow-200">
+                  Ir a Twangies
+                </Link>
+              ) : null}
+            </div>
+          ) : grouped ? (
+            <div className="space-y-6">
+              {grouped.map((group) => {
+                const meta = CATEGORY_META[group.category] ?? { label: group.category, color: '#94a3b8' };
+                return (
+                  <section key={group.category}>
+                    <div className="mb-2.5 flex items-center gap-2" style={{ color: meta.color }}>
+                      <CategoryIcon category={group.category} size={15} />
+                      <h3 className="font-header text-xs font-black uppercase tracking-[0.22em]">{meta.label}</h3>
+                      <span className="text-[9px] font-bold uppercase tracking-widest text-white/30">({group.items.length})</span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                      {group.items.map((entry, index) => renderCard(entry, index))}
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {filtered.map((entry, index) => renderCard(entry, index))}
+            </div>
+          )}
+        </>
       )}
     </section>
   );

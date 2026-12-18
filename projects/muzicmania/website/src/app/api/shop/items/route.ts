@@ -9,15 +9,24 @@ export async function GET(req: NextRequest) {
   const user = await authenticate(req);
   const admin = adminClient() as any;
   const { data: items, error } = await admin.schema('muzicmania').from('shop_items')
-    .select('id,slug,name,description,category,rarity,price_points,asset_key')
+    .select('id,slug,name,description,category,rarity,price_points,asset_key,metadata')
     .eq('enabled', true).order('sort_order');
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  let owned = new Map<string, string | null>();
+  let owned = new Map<string, { equippedSlot: string | null; quantity: number; autoUse: boolean }>();
   if (user) {
     const { data: inventory } = await admin.schema('muzicmania').from('user_inventory')
-      .select('item_id,equipped_slot').eq('user_id', user.userId);
-    owned = new Map((inventory ?? []).map((row: any) => [row.item_id, row.equipped_slot]));
+      .select('item_id,equipped_slot,quantity,auto_use').eq('user_id', user.userId);
+    owned = new Map(
+      (inventory ?? []).map((row: any) => [
+        row.item_id,
+        {
+          equippedSlot: row.equipped_slot,
+          quantity: Number(row.quantity ?? 1),
+          autoUse: Boolean(row.auto_use),
+        },
+      ]),
+    );
   }
 
   const discountUser = user ? { userId: user.userId, userRef: user.userId, email: user.email ?? null } : null;
@@ -50,7 +59,9 @@ export async function GET(req: NextRequest) {
             }
           : null,
         owned: owned.has(item.id),
-        equippedSlot: owned.get(item.id) ?? null,
+        quantity: owned.get(item.id)?.quantity ?? 0,
+        autoUse: owned.get(item.id)?.autoUse ?? false,
+        equippedSlot: owned.get(item.id)?.equippedSlot ?? null,
       };
     }),
   }, { headers: { 'Cache-Control': user ? 'private, no-store' : 'public, s-maxage=120, stale-while-revalidate=600' } });

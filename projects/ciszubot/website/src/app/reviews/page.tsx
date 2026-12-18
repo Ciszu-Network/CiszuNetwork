@@ -179,18 +179,61 @@ function profileHrefOf(review: ReviewRecord): string | null {
   return `${SITE.profileBase}/@${encodeURIComponent(username)}`;
 }
 
+
+function SortTypeIcon({ sortKey, size = 11 }: { sortKey: ReviewSortKey; size?: number }) {
+  const common = {
+    viewBox: '0 0 24 24',
+    width: size,
+    height: size,
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 2.2,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    'aria-hidden': true,
+  };
+  if (sortKey === 'recent') {
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
+      </svg>
+    );
+  }
+  if (sortKey === 'rating') {
+    return (
+      <svg {...common}>
+        <path d="m12 3 2.7 5.5 6 .9-4.4 4.2 1 6-5.3-2.8-5.3 2.8 1-6L3.3 9.4l6-.9L12 3z" />
+      </svg>
+    );
+  }
+  if (sortKey === 'likes') {
+    return (
+      <svg {...common}>
+        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+      </svg>
+    );
+  }
+  if (sortKey === 'popularity') {
+    return (
+      <svg {...common}>
+        <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.5 4 6.5 2 2 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common}>
+      <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
+      <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" />
+    </svg>
+  );
+}
+
 function formatReviewDate(iso: string): string {
   const ts = Date.parse(iso);
   if (!Number.isFinite(ts)) return '—';
   return new Date(ts).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
 }
-
-const TAG_LABELS: Record<ReviewTag, string> = {
-  verified: 'Verificada',
-  positive: 'Sentimiento positivo',
-  negative: 'Sentimiento negativo',
-};
-
 
 function TagIcon({ tag, size = 11 }: { tag: ReviewTag; size?: number }) {
   if (tag === 'verified') {
@@ -357,6 +400,12 @@ function Shell({ children }: { children: React.ReactNode }) {
 export default function ReviewsPage() {
   const { dict } = useClientI18n();
   const t = dict.reviewsPage;
+  const tr = t;
+  const tagLabels: Record<ReviewTag, string> = {
+    verified: t.tagVerified,
+    positive: t.tagPositive,
+    negative: t.tagNegative,
+  };
   const debug = useDebugMode();
   const storeUser = useAppStore((state: { user?: unknown }) => state.user) as unknown as SessionUser;
   const userId = storeUser?.id && UUID_RE.test(storeUser.id) ? storeUser.id : null;
@@ -711,8 +760,8 @@ export default function ReviewsPage() {
               </div>
               <p className="text-[11px] font-black uppercase tracking-[0.3em] text-white/45">
                 {hasRealReviews
-                  ? `Baseline 5.0 + ${totalReviews} ${totalReviews === 1 ? 'reseña real' : 'reseñas reales'}`
-                  : 'Sin reseñas todavía · Baseline 5.0'}
+                  ? tr.baselineReal.replace('{n}', String(totalReviews)).replace('{label}', totalReviews === 1 ? tr.resReal1 : tr.resRealN)
+                  : tr.baselineNone}
               </p>
               <p className="mx-auto max-w-md text-xs text-white/35">
                 {t.realOnlyDesc}
@@ -729,7 +778,7 @@ export default function ReviewsPage() {
                   <path d="M12 20h9" />
                   <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
                 </svg>
-                {myReview ? 'Editar mi reseña' : 'Escribir reseña'}
+                {myReview ? t.writeEdit : t.writeNew}
               </button>
             </div>
           </div>
@@ -739,88 +788,110 @@ export default function ReviewsPage() {
         <section className="space-y-5 rounded-[2.5rem] border border-white/10 bg-white/[0.02] p-6">
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative min-w-[240px] flex-1">
-                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/40" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round">
-                    <circle cx="11" cy="11" r="7" />
-                    <path d="m20 20-3.5-3.5" />
-                  </svg>
-                </span>
-                <input
-                  type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t.phSearch}
-              aria-label={t.searchAria}
-              className="h-11 w-full rounded-2xl border border-white/10 bg-black pl-11 pr-4 text-sm text-white placeholder:text-white/25 focus:border-white/30 focus:outline-none"
-            />
+              <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/40" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round">
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-3.5-3.5" />
+                </svg>
+              </span>
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t.phSearch}
+                aria-label={t.searchAria}
+                className="h-11 w-full rounded-2xl border border-white/10 bg-black pl-11 pr-4 text-sm text-white placeholder:text-white/25 focus:border-white/30 focus:outline-none"
+              />
             </div>
             <button
               type="button"
               onClick={() => setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))}
               className="flex h-11 items-center gap-2 rounded-2xl border border-white/10 bg-black px-4 text-[11px] font-black uppercase tracking-widest text-white/60 transition-colors hover:text-white"
-              title={sortOrder === 'asc' ? 'Orden ascendente' : 'Orden descendente'}
+              title={sortOrder === 'asc' ? tr.sortAscTitle : tr.sortDescTitle}
             >
               <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" className={sortOrder === 'desc' ? '' : 'rotate-180'}>
                 <path d="M12 5v14" />
                 <path d="m19 12-7 7-7-7" />
               </svg>
-              {sortOrder === 'asc' ? 'Ascendente' : 'Descendente'}
+              {sortOrder === 'asc' ? tr.ascLabel : tr.descLabel}
             </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[10px] font-black uppercase tracking-[0.3em] text-white/30">Orden</span>
-            {(  [
-              { key: 'relevance', label: 'Relevancia' },
-              { key: 'recent', label: 'Recientes' },
-              { key: 'rating', label: 'Estrellas' },
-              { key: 'likes', label: 'Likes' },
-              { key: 'popularity', label: 'Popularidad' },
-            ] as { key: ReviewSortKey; label: string }[]
+            <span className="text-[10px] font-black uppercase tracking-[0.3em] text-white/30">{tr.sortLabel}</span>
+            {(
+              [
+                { key: 'relevance', label: tr.optRelevance },
+                { key: 'recent', label: tr.optRecent },
+                { key: 'rating', label: tr.optRating },
+                { key: 'likes', label: tr.optLikes },
+                { key: 'popularity', label: tr.optPopularity },
+              ] as { key: ReviewSortKey; label: string }[]
             ).map((option) => (
               <Chip key={option.key} active={sortKey === option.key} onClick={() => setSortKey(option.key)} accent={accent} tokens={tokens}>
-                {option.label}
+                <span className="inline-flex items-center gap-1.5">
+                  <SortTypeIcon sortKey={option.key} size={12} />
+                  {option.label}
+                </span>
               </Chip>
             ))}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[10px] font-black uppercase tracking-[0.3em] text-white/30">Filtros</span>
-            {(Object.keys(TAG_LABELS) as ReviewTag[]).map((tag) => (
+            <span className="text-[10px] font-black uppercase tracking-[0.3em] text-white/30">{tr.filtersLabel}</span>
+            {(['verified', 'positive', 'negative'] as ReviewTag[]).map((tag) => (
               <Chip key={tag} active={tags.includes(tag)} onClick={() => toggleTag(tag)} accent={accent} tokens={tokens}>
                 <span className="inline-flex items-center gap-1.5">
                   <TagIcon tag={tag} size={11} />
-                  {TAG_LABELS[tag]}
+                  {tagLabels[tag]}
                 </span>
               </Chip>
             ))}
             {[
               { value: 5, label: '5★' },
-              { value: 4, label: '4★ o más' },
-              { value: 3, label: '3★ o más' },
+              { value: 4, label: tr.star4plus },
+              { value: 3, label: tr.star3plus },
             ].map((option) => (
               <Chip key={option.value} active={minRating === option.value} onClick={() => toggleStarFilter(option.value)} accent={accent} tokens={tokens}>
-                {option.label}
+                <span className="inline-flex items-center gap-1.5">
+                  <SortTypeIcon sortKey="rating" size={11} />
+                  {option.label}
+                </span>
               </Chip>
             ))}
             <Chip active={maxRating === 2} onClick={() => { setMinRating(null); setMaxRating(maxRating === 2 ? null : 2); }} accent={accent} tokens={tokens}>
-              {t.filterLowStars}
+              <span className="inline-flex items-center gap-1.5">
+                <SortTypeIcon sortKey="rating" size={11} />
+                {t.filterLowStars}
+              </span>
             </Chip>
             <Chip active={onlyLikes} onClick={() => setOnlyLikes((prev) => !prev)} accent={accent} tokens={tokens}>
-              {t.filterWithLikes}
+              <span className="inline-flex items-center gap-1.5">
+                <SortTypeIcon sortKey="likes" size={11} />
+                {t.filterWithLikes}
+              </span>
             </Chip>
             {userId && (
               <Chip active={onlyMine} onClick={() => setOnlyMine((prev) => !prev)} accent={accent} tokens={tokens}>
-                {t.filterMine}
+                <span className="inline-flex items-center gap-1.5">
+                  <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                  </svg>
+                  {t.filterMine}
+                </span>
               </Chip>
             )}
             {activeFilters > 0 && (
               <button
                 type="button"
                 onClick={clearFilters}
-                className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-white/40 transition-colors hover:text-white"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-white/40 transition-colors hover:text-white"
               >
-                Limpiar todo ({activeFilters})
+                <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" aria-hidden="true">
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+                {tr.clearAll.replace('{n}', String(activeFilters))}
               </button>
             )}
           </div>
@@ -828,13 +899,16 @@ export default function ReviewsPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/5 pt-4">
             <p className="text-[10px] font-black uppercase tracking-[0.3em] text-white/35">
               {loading
-                ? 'Cargando reseñas…'
+                ? tr.loadingList
                 : sorted.length === 0
-                  ? 'Sin resultados'
-                  : `Mostrando ${paged.from}–${paged.to} de ${paged.totalItems}`}
+                  ? tr.noResults
+                  : tr.showing
+                      .replace('{from}', String(paged.from))
+                      .replace('{to}', String(paged.to))
+                      .replace('{total}', String(paged.totalItems))}
             </p>
             <p className="text-[10px] font-black uppercase tracking-[0.3em] text-white/25">
-              {paged.totalPages} {paged.totalPages === 1 ? 'página' : 'páginas'} · 10 por página
+              {paged.totalPages} {paged.totalPages === 1 ? tr.pageOne : tr.pageMany}{tr.perPage}
             </p>
           </div>
         </section>
@@ -865,7 +939,7 @@ export default function ReviewsPage() {
                 className="mt-6 rounded-2xl border-2 px-6 py-3 text-xs font-black uppercase tracking-widest"
                 style={{ borderColor: `${accent}66`, color: accent }}
               >
-                Reintentar
+                {tr.retry}
               </button>
             </div>
           ) :
@@ -875,12 +949,10 @@ export default function ReviewsPage() {
                 <Star fill={1} color={`${accent}80`} size={56} />
               </div>
               <h2 className="font-header text-2xl font-black uppercase tracking-tight text-white">
-                {totalReviews === 0 ? 'Ninguna reseña subida aún' : 'Ninguna reseña coincide con los filtros'}
+                {totalReviews === 0 ? tr.emptyNone : tr.emptyFilter}
               </h2>
               <p className="mx-auto mt-3 max-w-lg text-sm text-white/45">
-                {totalReviews === 0
-                  ? `Sé el primero en reseñar ${SITE.entity}.`
-                  : 'Prueba a limpiar los filtros o cambiar la búsqueda.'}
+                {totalReviews === 0 ? tr.firstToReview.replace('{site}', SITE.entity) : tr.emptyHint}
               </p>
               <div className="mt-6 flex flex-wrap justify-center gap-3">
                 <button
@@ -889,7 +961,7 @@ export default function ReviewsPage() {
                   className="rounded-2xl px-6 py-3 text-xs font-black uppercase tracking-widest"
                   style={{ background: accent, color: tokens.onAccent }}
                 >
-                  {totalReviews === 0 ? 'Escribir la primera reseña' : 'Escribir reseña'}
+                  {totalReviews === 0 ? t.writeFirst : t.writeNew}
                 </button>
                 {activeFilters > 0 && (
                   <button
@@ -940,7 +1012,7 @@ export default function ReviewsPage() {
                   <div className="flex flex-col gap-6 md:flex-row">
                     <div className="flex shrink-0 flex-col items-center gap-3 md:w-44">
                       {href ? (
-                        <Link href={href} className="transition-transform hover:scale-105" aria-label={`Ver perfil de ${name}`}>
+                        <Link href={href} className="transition-transform hover:scale-105" aria-label={tr.viewProfile.replace('{name}', name)}>
                           {avatar}
                         </Link>
                       ) : (
@@ -986,12 +1058,12 @@ export default function ReviewsPage() {
                               }}
                             >
                               <TagIcon tag={tag} size={11} />
-                              {TAG_LABELS[tag]}
+                              {tagLabels[tag]}
                             </span>
                           ))}
                           {review.is_edited && (
                             <span className="rounded-full border border-white/10 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-white/35">
-                              Editada
+                              {tr.edited}
                             </span>
                           )}
                         </div>
@@ -1016,7 +1088,7 @@ export default function ReviewsPage() {
                           <svg viewBox="0 0 24 24" width={14} height={14} fill={liked ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                             <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
                           </svg>
-                          {review.likes_count ?? 0} likes
+                          {tr.likes.replace('{n}', String(review.likes_count ?? 0))}
                         </button>
 
                         {canDelete(review) &&
@@ -1027,14 +1099,14 @@ export default function ReviewsPage() {
                                 onClick={() => void handleDelete(review.id)}
                                 className="rounded-2xl border border-red-500/50 bg-red-500/15 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-red-300"
                               >
-                                Confirmar
+                                {tr.confirm}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteId(null)}
                                 className="rounded-2xl border border-white/10 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-white/40"
                               >
-                                Cancelar
+                                {tr.cancel}
                               </button>
                             </span>
                           ) : (
@@ -1043,7 +1115,7 @@ export default function ReviewsPage() {
                               onClick={() => setConfirmDeleteId(review.id)}
                               className="rounded-2xl border border-white/10 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-white/35 transition-colors hover:border-red-500/40 hover:text-red-300"
                             >
-                              {isAdmin && review.user_id !== userId ? 'Eliminar (admin)' : 'Eliminar'}
+                              {isAdmin && review.user_id !== userId ? tr.deleteAdmin : tr.delete}
                             </button>
                           ))}
                       </div>

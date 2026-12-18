@@ -17,8 +17,7 @@ import { usePhaserGameEngine } from '@/hooks/usePhaserGameEngine';
 import { useAppStore } from '@/store/useAppStore';
 import { getLevel, LoadedLevel } from '@/data/levels';
 import { TRACKS_DATA, Track } from '@/data/tracks';
-import { getSkinList, isArrowSkinOwned, ArrowSkinColorType } from '@/lib/arrowSkins';
-import { getParticleSkinList, ParticleSkinColorType, getParticleSkin } from '@/lib/particleSkins';
+import { isArrowSkinOwned, ArrowSkinColorType } from '@/lib/arrowSkins';
 import { getGrade, GradeRank } from '@/lib/grades';
 import { ArrowSkinId, ChartNote, LevelConfig, LevelDifficulty, LevelEvent } from '@/types/level';
 import MainLayout from '@/components/templates/MainLayout';
@@ -43,7 +42,7 @@ import { isTauri } from '@/lib/isTauri';
 import { setLauncherVip } from '@/lib/launcherVip';
 import { usePremiumAccess } from '@/lib/premium/client';
 import { isTrustedImageUrl } from '@/lib/trustedImageHosts';
-import { fetchEconomy, equipItem } from '@/lib/economy/client';
+import { fetchEconomy } from '@/lib/economy/client';
 import { requestEconomyRefresh, useMissionSummary, useWalletBalance } from '@/lib/economy/useEconomy';
 import { BeatzCounter } from '@/components/economy/BeatzCounter';
 import { MissionsModal } from '@/components/economy/MissionsPanel';
@@ -597,7 +596,6 @@ function PlayPageContent() {
   const [currentArrowSkin, setCurrentArrowSkin] = useState<ArrowSkinId>('default');
   const [currentParticleSkin, setCurrentParticleSkin] = useState<string>('default');
   const [ownedSkinKeys, setOwnedSkinKeys] = useState<string[]>([]);
-  const [ownedSkinItemIds, setOwnedSkinItemIds] = useState<Record<string, string>>({});
   const [debugAllSkins, setDebugAllSkins] = useState(false);
   const [economyLoaded, setEconomyLoaded] = useState(false);
   const [scrollSpeed, activeSetScrollSpeedState] = useState(() => {
@@ -685,13 +683,7 @@ function PlayPageContent() {
         const keys = rows
           .map((row) => row.shop_items?.category === 'arrow_skin' ? row.shop_items?.asset_key : null)
           .filter((key): key is string => typeof key === 'string');
-        const itemIds = Object.fromEntries(
-          rows
-            .filter((row) => row.shop_items?.category === 'arrow_skin' && typeof row.shop_items?.asset_key === 'string' && typeof row.item_id === 'string')
-            .map((row) => [row.shop_items!.asset_key as string, row.item_id as string]),
-        );
         setOwnedSkinKeys(keys);
-        setOwnedSkinItemIds(itemIds);
         const equipped = rows.find((row) => Boolean(row.equipped_slot) && row.shop_items?.category === 'arrow_skin');
         const equippedKey = equipped?.shop_items?.asset_key;
         if (typeof equippedKey === 'string' && equippedKey.length > 0) {
@@ -721,10 +713,8 @@ function PlayPageContent() {
     }
   }, [activeSetArrowSkin, currentArrowSkin, economyLoaded, ownedSkinKeys]);
 
-  const visibleSkins = getSkinList().filter((skin) => (user ? (debugAllSkins || isArrowSkinOwned(skin.id, ownedSkinKeys)) : skin.id === 'default'));
-
-  // La tienda web y el inventario del perfil emiten este evento al equipar una
-  // skin; el juego la aplica al instante sin recargar.
+  // La tienda web y el inventario del perfil emiten estos eventos al equipar
+  // una skin; el juego la aplica al instante sin recargar.
   useEffect(() => {
     const handler = (event: Event) => {
       const key = (event as CustomEvent<string>).detail;
@@ -734,9 +724,20 @@ function PlayPageContent() {
         activeSetArrowSkin(key);
       }
     };
+    const particleHandler = (event: Event) => {
+      const key = (event as CustomEvent<string>).detail;
+      if (typeof key === 'string' && key.length > 0) {
+        setCurrentParticleSkin(key);
+        activeSetParticleSkin(key);
+      }
+    };
     window.addEventListener('muzic-arrow-skin', handler as EventListener);
-    return () => window.removeEventListener('muzic-arrow-skin', handler as EventListener);
-  }, [activeSetArrowSkin]);
+    window.addEventListener('muzic-particle-skin', particleHandler as EventListener);
+    return () => {
+      window.removeEventListener('muzic-arrow-skin', handler as EventListener);
+      window.removeEventListener('muzic-particle-skin', particleHandler as EventListener);
+    };
+  }, [activeSetArrowSkin, activeSetParticleSkin]);
 
   // Guard de actividad no recuperable: jugando un nivel no se puede navegar
   // sin aviso (ActivityGuard rojo). begin al empezar partida, end al terminar.
@@ -6029,106 +6030,43 @@ function PlayPageContent() {
                 onClick={() => setIsInventarioOpen(false)}
               >
                 <motion.div initial={{ y: 50 }} animate={{ y: 0 }} exit={{ y: 50 }}
-                  className="bg-black border border-white/10 rounded-[2rem] max-w-2xl w-full max-h-[85vh] overflow-y-auto custom-scrollbar shadow-2xl relative"
+                  className="bg-black border border-white/10 rounded-[2rem] max-w-5xl w-full max-h-[88vh] overflow-y-auto custom-scrollbar shadow-2xl relative"
                   onClick={(e: React.MouseEvent) => e.stopPropagation()}
                 >
-                  <div className="shrink-0 p-6 pb-4 border-b border-white/5">
+                  <div className="shrink-0 p-6 pb-4 border-b border-white/5 sticky top-0 z-10 bg-black/95 backdrop-blur-md">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-xl font-header font-black text-white italic uppercase flex items-center gap-3">
-                        <div className="w-5 h-5 text-yellow-500">{I.backpack}</div> Inventario
-                      </h3>
+                      <div>
+                        <p className="text-[8px] font-black uppercase tracking-[0.3em] text-yellow-300">Inventario centralizado</p>
+                        <h3 className="text-xl font-header font-black text-white italic uppercase flex items-center gap-3">
+                          <div className="w-5 h-5 text-yellow-500">{I.backpack}</div> Inventario
+                        </h3>
+                      </div>
                       <div className="flex items-center gap-2">
                         <Link href="/inventory" onClick={() => setIsInventarioOpen(false)} className="rounded-xl border border-yellow-300/35 bg-yellow-400/10 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-yellow-200 transition hover:bg-yellow-300 hover:text-black">
                           Página completa
                         </Link>
                         <button onClick={() => setIsInventarioOpen(false)}
+                          aria-label="Cerrar inventario"
                           className="w-8 h-8 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white transition-all">
                           <div className="w-4 h-4">{I.circleX}</div>
                         </button>
                       </div>
                     </div>
                   </div>
-                  <div className="p-6 space-y-6">
-                    {/* Arrow Skins */}
-                    <div>
-                      <div className="flex items-center gap-2 text-[10px] text-gray-500 uppercase font-black tracking-widest mb-3">
-                        <div className="w-4 h-4">{I.chevronUp}</div>
-                        <span>{t.pages.play.arrowSkin}</span>
-                      </div>
-                      <div className="grid grid-cols-3 gap-2">
-                        {visibleSkins.map(skin => (
-                          <button key={skin.id}
-                            onClick={() => {
-                              setCurrentArrowSkin(skin.id);
-                              activeSetArrowSkin(skin.id);
-                              try { window.localStorage.setItem('muzic_arrow_skin', skin.id); } catch {}
-                              const itemId = ownedSkinItemIds[skin.id];
-                              if (itemId && user) {
-                                void equipItem(itemId).catch(() => {
-                                  toast('No se pudo guardar la skin equipada en el servidor.', 'error');
-                                });
-                              }
-                            }}
-                            className={`py-3 text-xs font-bold uppercase rounded-xl border transition-all ${
-                              currentArrowSkin === skin.id
-                                ? 'bg-neon-cyan/20 border-neon-cyan text-neon-cyan shadow-neon-cyan/20'
-                                : 'bg-white/5 border-transparent text-gray-400 hover:bg-white/10'
-                            }`}
-                          >
-                            {skin.name}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    {/* Particle Skins */}
-                    <div>
-                      <div className="flex items-center gap-2 text-[10px] text-gray-500 uppercase font-black tracking-widest mb-3">
-                        <div className="w-4 h-4">{I.sparkles}</div>
-                        <span>{t.pages.play.particleSkin}</span>
-                      </div>
-                      <div className="grid grid-cols-3 gap-2">
-                        {(user ? getParticleSkinList() : getParticleSkinList().filter(s => s.id === 'default')).map(skin => (
-                          <button key={skin.id}
-                            onClick={() => { setCurrentParticleSkin(skin.id); activeSetParticleSkin(skin.id); }}
-                            className={`py-3 text-xs font-bold uppercase rounded-xl border transition-all ${
-                              currentParticleSkin === skin.id
-                                ? 'bg-neon-purple/20 border-neon-purple text-neon-purple shadow-neon-purple/20'
-                                : 'bg-white/5 border-transparent text-gray-400 hover:bg-white/10'
-                            }`}
-                          >
-                            {skin.name}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    {/* Inventario unificado (mismo que perfil y Twangies) */}
-                    {user && (
+                  <div className="p-5">
+                    {user ? (
                       <InventorySection
                         userId={user.id}
                         isOwnProfile
+                        embedded
                         onEquipArrow={(assetKey) => {
                           setCurrentArrowSkin(assetKey);
                           setOwnedSkinKeys((keys) => (keys.includes(assetKey) ? keys : [...keys, assetKey]));
                           activeSetArrowSkin(assetKey);
                         }}
                       />
-                    )}
-                    {/* Character Skins */}
-                    <div>
-                      <div className="flex items-center gap-2 text-[10px] text-gray-500 uppercase font-black tracking-widest mb-3">
-                        <div className="w-4 h-4">{I.user}</div>
-                        <span>{t.pages.play.charSkin}</span>
-                      </div>
-                      <div className="bg-white/5 rounded-xl p-6 text-center text-[10px] text-gray-600 font-bold uppercase tracking-widest">
-                        {t.pages.play.charSkinSoon}
-                      </div>
-                    </div>
-                    {user ? (
-                      <Link href="/profile"
-                        className="block w-full text-center px-6 py-3 bg-white/5 border border-white/10 rounded-2xl text-[10px] font-black uppercase tracking-widest text-white hover:bg-white/10 hover:border-white/20 transition-all"
-                      >{t.pages.play.goInventory}</Link>
                     ) : (
-                      <>
+                      <div className="space-y-3">
                         <div className="px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-center">
                           <p className="text-[9px] text-red-400 font-black uppercase tracking-widest">{t.pages.play.guestSkinNote}</p>
                           <p className="text-[8px] text-gray-500 font-bold mt-1">{t.pages.play.guestSkinDesc}</p>
@@ -6137,7 +6075,7 @@ function PlayPageContent() {
                           <Link href="/login" className="flex-1 px-5 py-3 bg-gradient-to-r from-neon-cyan/30 to-neon-blue/30 border border-neon-cyan/40 rounded-2xl text-[9px] font-black uppercase tracking-widest text-neon-cyan hover:from-neon-cyan/50 hover:to-neon-blue/50 transition-all text-center">{t.pages.play.loginBtn}</Link>
                           <Link href="/register" className="flex-1 px-5 py-3 bg-white/10 border border-white/20 rounded-2xl text-[9px] font-black uppercase tracking-widest text-white hover:bg-white/15 transition-all text-center">REGISTRARSE</Link>
                         </div>
-                      </>
+                      </div>
                     )}
                   </div>
                 </motion.div>

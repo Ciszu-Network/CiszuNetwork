@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createRateLimiter, parseJsonBody } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../../auth/2fa/_lib';
 import { taskPeriod } from '@/lib/economy/tasks';
+import { maybeNotifyStreakReminder, type StreakStatusShape } from '@/lib/economy/streakReminder';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,12 +14,17 @@ export async function GET(req: NextRequest) {
   const user = await authenticate(req);
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   const admin = adminClient() as any;
-  const [tasksResult, progressResult, profileResult] = await Promise.all([
+  const [tasksResult, progressResult, profileResult, streakResult] = await Promise.all([
     admin.schema('muzicmania').from('tasks').select('key,title,description,cadence,metric,target,points,xp,sort_order').eq('enabled', true).order('sort_order'),
     admin.schema('muzicmania').from('task_progress').select('task_key,period_key,progress,claimed_at').eq('user_id', user.userId),
     admin.schema('muzicmania').from('profiles').select('xp,level').eq('id', user.userId).maybeSingle(),
+    admin.schema('muzicmania').rpc('streak_status', { p_user_id: user.userId }),
   ]);
   if (tasksResult.error || progressResult.error) return NextResponse.json({ error: 'tasks_load_failed' }, { status: 500 });
+
+  const streak = ((streakResult?.data ?? {}) as StreakStatusShape) || null;
+  const multiplier = Math.max(1, Number(streak?.multiplier ?? 1));
+  await maybeNotifyStreakReminder(admin, user.userId, streak);
 
   const progress = new Map<string, any>((progressResult.data ?? []).map((row: any) => [`${row.task_key}:${row.period_key}`, row]));
   const tasks = (tasksResult.data ?? []).map((task: any) => {
@@ -27,6 +33,10 @@ export async function GET(req: NextRequest) {
     return {
       ...task,
       period,
+      points: Number(task.points),
+      xp: Number(task.xp),
+      effective_points: Number(task.points) * multiplier,
+      effective_xp: Number(task.xp) * multiplier,
       progress: Number(row?.progress ?? 0),
       claimed: Boolean(row?.claimed_at),
       complete: Number(row?.progress ?? 0) >= Number(task.target),
@@ -37,6 +47,8 @@ export async function GET(req: NextRequest) {
     tasks,
     profile: profileResult.data ?? { xp: 0, level: 1 },
     daily: null,
+    streak,
+    multiplier,
   }, { headers: { 'Cache-Control': 'no-store' } });
 }
 

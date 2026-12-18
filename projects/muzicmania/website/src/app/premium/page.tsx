@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import MainLayout from '@/components/templates/MainLayout';
 import QuickDocks from '@/components/molecules/QuickDocks';
-import { Icon, IconSelect, FlagIcon, currencyFlag, PaymentTrustBadges, PromoRedeemCard } from '@ciszu/ui';
+import { Icon, IconSelect, FlagIcon, currencyFlag, PaymentTrustBadges, PromoCodeCard } from '@ciszu/ui';
 import {
   CURRENCIES,
   convertFromUsd,
@@ -587,7 +587,7 @@ export default function PremiumPage() {
           </div>
 
           <div className="mx-auto mt-6 max-w-2xl">
-            <PromoRedeemCard website="muzicmania" showHistory={false} />
+            <PromoCodeCard website="muzicmania" showHistory={false} />
           </div>
 
           {premium?.betaActive && (
@@ -644,6 +644,11 @@ export default function PremiumPage() {
                 />
               </div>
             </div>
+            <p className="mt-2 text-[10px] text-white/30">
+              {isEn
+                ? 'Reference rates updated on 2026-12-17 (open.er-api.com). Checkout charges the shown amount in the selected currency.'
+                : 'Tasas de referencia actualizadas el 17 dic 2026 (open.er-api.com). El cobro se procesa en la moneda seleccionada por el importe mostrado.'}
+            </p>
 
             <div className="mt-6 grid gap-5 lg:grid-cols-3">
               {plans.map((plan: MuzicPlan) => {
@@ -761,21 +766,21 @@ export default function PremiumPage() {
             <div className="rounded-3xl border border-white/10 bg-black/30 p-6">
               <h2 className="text-[11px] font-black uppercase tracking-[0.3em] text-neon-cyan">{t.trust}</h2>
               <PaymentTrustBadges lang={isEn ? 'en' : 'es'} showHeader={false} className="mt-4" />
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Link href="/terms" className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60 hover:text-white">
-                  {t.terms}
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                <Link href="/terms" className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60 transition hover:border-white/25 hover:text-white">
+                  <Icon name="file-text" size={12} /> {t.terms}
                 </Link>
-                <Link href="/policy" className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60 hover:text-white">
-                  {t.privacy}
+                <Link href="/policy" className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60 transition hover:border-white/25 hover:text-white">
+                  <Icon name="lock" size={12} /> {t.privacy}
                 </Link>
-                <Link href="/support" className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60 hover:text-white">
-                  {t.support}
+                <Link href="/support" className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60 transition hover:border-white/25 hover:text-white">
+                  <Icon name="life-ring" size={12} /> {t.support}
                 </Link>
-                <Link href="/settings/account#billing" className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60 hover:text-white">
-                  {t.billing}
+                <Link href="/settings/account#billing" className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60 transition hover:border-white/25 hover:text-white">
+                  <Icon name="credit-card" size={12} /> {t.billing}
                 </Link>
-                <Link href="/profile/billing" className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60 hover:text-white">
-                  {isEn ? 'Billing history' : 'Historial de facturación'}
+                <Link href="/profile/billing" className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60 transition hover:border-white/25 hover:text-white">
+                  <Icon name="history" size={12} /> {isEn ? 'Billing history' : 'Historial de facturación'}
                 </Link>
               </div>
             </div>

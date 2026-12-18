@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { fetchDaily, fetchEconomy, fetchTasks } from './client';
+import { fetchDaily, fetchEconomy, fetchStreak, fetchTasks, updateStreakAction, type StreakSnapshot } from './client';
 
 export const WALLET_UPDATED_EVENT = 'muzic:wallet-updated';
 export const ECONOMY_UPDATED_EVENT = 'muzic:economy-updated';
@@ -93,6 +93,8 @@ export interface EconomyTask {
   target: number;
   points: number;
   xp: number;
+  effective_points?: number;
+  effective_xp?: number;
   progress: number;
   claimed: boolean;
   complete: boolean;
@@ -156,4 +158,52 @@ export function useMissionSummary(userId: string | null | undefined) {
   const pendingCount = tasks.filter((task) => !task.claimed).length + (daily?.can_claim ? 1 : 0);
 
   return { tasks, daily, profile, loading, remaining, pendingCount, refresh };
+}
+
+/** Racha de misiones + acciones (meta, doble o nada, potenciadores). */
+export function useStreak(userId: string | null | undefined) {
+  const [streak, setStreak] = useState<StreakSnapshot | null>(null);
+  const [loading, setLoading] = useState(false);
+  const aliveRef = useRef(true);
+
+  const refresh = useCallback(async () => {
+    if (!userId) {
+      setStreak(null);
+      return;
+    }
+    setLoading(true);
+    try {
+      const data = await fetchStreak();
+      if (aliveRef.current) setStreak(data.streak ?? null);
+    } catch {
+      /* conserva el último estado conocido */
+    } finally {
+      if (aliveRef.current) setLoading(false);
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    aliveRef.current = true;
+    void refresh();
+    const onRefresh = () => void refresh();
+    const onWallet = () => void refresh();
+    window.addEventListener(ECONOMY_UPDATED_EVENT, onRefresh);
+    window.addEventListener(WALLET_UPDATED_EVENT, onWallet);
+    window.addEventListener('focus', onRefresh);
+    return () => {
+      aliveRef.current = false;
+      window.removeEventListener(ECONOMY_UPDATED_EVENT, onRefresh);
+      window.removeEventListener(WALLET_UPDATED_EVENT, onWallet);
+      window.removeEventListener('focus', onRefresh);
+    };
+  }, [refresh]);
+
+  const act = useCallback(async (body: Record<string, unknown>) => {
+    const data = await updateStreakAction(body);
+    if (aliveRef.current) setStreak(data.streak ?? null);
+    requestEconomyRefresh();
+    return data.streak;
+  }, []);
+
+  return { streak, loading, refresh, act };
 }

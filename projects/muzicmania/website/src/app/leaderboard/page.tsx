@@ -15,7 +15,7 @@ import { supabase } from '@/config/supabase';
 const LEADERBOARD_TAG_STYLE: Record<string, { cls: string; label: string; icon: string }> = {
   owner: { cls: 'border-fuchsia-400/50 bg-fuchsia-500/15 text-fuchsia-200', label: 'OWNER', icon: 'crown' },
   staff: { cls: 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200', label: 'STAFF', icon: 'shield' },
-  premium: { cls: 'border-amber-300/50 bg-amber-400/15 text-amber-200', label: 'PREMIUM', icon: 'star' },
+  premium: { cls: 'border-amber-300/50 bg-amber-400/15 text-amber-200', label: 'PREMIUM', icon: 'sparkles' },
   bot: { cls: 'border-violet-400/50 bg-violet-500/15 text-violet-200', label: 'BOT', icon: 'robot' },
   anticheat: { cls: 'border-rose-400/50 bg-rose-500/15 text-rose-200', label: 'ANTICHEAT', icon: 'eye' },
   test: { cls: 'border-slate-300/40 bg-slate-400/15 text-slate-200', label: 'TEST', icon: 'terminal' },
@@ -76,9 +76,14 @@ export default function LeaderboardPage() {
   const [scope, setScope] = useState<ScopeType>('global');
   const [scopeValues, setScopeValues] = useState<string[]>([]);
   const [scopeOpen, setScopeOpen] = useState(false);
+  const [scopeQuery, setScopeQuery] = useState('');
   const scopeRef = useRef<HTMLDivElement | null>(null);
 
   const pageSize = 10;
+
+  useEffect(() => {
+    if (!scopeOpen) setScopeQuery('');
+  }, [scopeOpen]);
 
   useEffect(() => {
     if (!scopeOpen) return;
@@ -222,6 +227,11 @@ export default function LeaderboardPage() {
     return track ? track.name : value;
   };
 
+  const scopeNeedle = scopeQuery.trim().toLowerCase();
+  const filteredScopeOptions = scopeNeedle
+    ? scopeOptions.filter((value) => `${scopeValueLabel(value)} ${value}`.toLowerCase().includes(scopeNeedle))
+    : scopeOptions;
+
   const sectionVariants = {
     hidden: { opacity: 0, y: 20 },
     visible: { opacity: 1, y: 0, transition: { duration: 0.6 } },
@@ -300,6 +310,8 @@ export default function LeaderboardPage() {
                     }}
                     ariaLabel={t.pages.misc.lbModality}
                     options={modalityOptions}
+                    searchable
+                    searchPlaceholder={t.nav.search}
                   />
                 </div>
 
@@ -314,6 +326,8 @@ export default function LeaderboardPage() {
                     }}
                     ariaLabel={t.pages.misc.lbTime}
                     options={periodOptions}
+                    searchable
+                    searchPlaceholder={t.nav.search}
                   />
                 </div>
 
@@ -360,8 +374,20 @@ export default function LeaderboardPage() {
                         <p className="mt-3 text-center text-[9px] font-bold uppercase tracking-widest text-white/35">{t.pages.misc.lbScopeHint}</p>
                       ) : (
                         <>
-                          <div className="mt-3 max-h-56 space-y-1 overflow-y-auto pr-1">
-                            {scopeOptions.map((value) => {
+                          <div className="relative mt-3">
+                            <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-white/35">
+                              <Icon name="search" size={12} />
+                            </span>
+                            <input
+                              value={scopeQuery}
+                              onChange={(event) => setScopeQuery(event.target.value)}
+                              placeholder={t.nav.search}
+                              aria-label={t.nav.search}
+                              className="w-full rounded-xl border border-white/10 bg-black/50 py-1.5 pl-8 pr-2 text-[10px] font-bold text-white outline-none placeholder:text-white/25 focus:border-neon-cyan/60"
+                            />
+                          </div>
+                          <div className="mt-2 max-h-56 space-y-1 overflow-y-auto pr-1">
+                            {filteredScopeOptions.map((value) => {
                               const checked = scopeValues.includes(value);
                               return (
                                 <button
@@ -382,6 +408,11 @@ export default function LeaderboardPage() {
                                 </button>
                               );
                             })}
+                            {filteredScopeOptions.length === 0 && (
+                              <p className="rounded-lg border border-white/5 px-2.5 py-2 text-[9px] font-bold uppercase tracking-widest text-white/35">
+                                {t.pages.misc.lbNoResults}
+                              </p>
+                            )}
                           </div>
                           {scopeValues.length > 0 && (
                             <button
@@ -413,6 +444,8 @@ export default function LeaderboardPage() {
                       }}
                       ariaLabel={t.pages.misc.lbSortBy}
                       options={sortOptions}
+                      searchable
+                      searchPlaceholder={t.nav.search}
                     />
                     <button
                       type="button"

@@ -11,7 +11,10 @@ import {
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 const limiter = createRateLimiter({ windowMs: 60_000, max: 30 });
-const schema = z.object({ item_id: z.string().uuid() });
+const schema = z.object({
+  item_id: z.string().uuid(),
+  idempotency_key: z.string().trim().min(8).max(160).optional(),
+});
 
 function logFailure(stage: string, details: Record<string, string>) {
   console.error(`[shop/purchase] ${stage}`, details);
@@ -39,14 +42,16 @@ export async function POST(req: NextRequest) {
   }
   if (!item) return NextResponse.json({ error: 'item_not_found' }, { status: 404 });
 
-  const { data: owned } = await admin
-    .schema('muzicmania')
-    .from('user_inventory')
-    .select('item_id')
-    .eq('user_id', user.userId)
-    .eq('item_id', item.id)
-    .maybeSingle();
-  if (owned) return NextResponse.json({ error: 'already_owned' }, { status: 409 });
+  if (item.category !== 'booster') {
+    const { data: owned } = await admin
+      .schema('muzicmania')
+      .from('user_inventory')
+      .select('item_id')
+      .eq('user_id', user.userId)
+      .eq('item_id', item.id)
+      .maybeSingle();
+    if (owned) return NextResponse.json({ error: 'already_owned' }, { status: 409 });
+  }
 
   const discountUser = { userId: user.userId, userRef: user.userId, email: user.email ?? null };
   const discountTarget = {
@@ -67,6 +72,13 @@ export async function POST(req: NextRequest) {
   const candidates = await resolveDiscountCandidates({ website: 'muzicmania', user: discountUser });
   const quote = quoteDiscountTarget(candidates, discountTarget);
   const finalPoints = Math.max(0, Math.round(quote.final_amount));
+  // Los potenciadores son acumulables: cada compra necesita una clave de
+  // idempotencia propia para que el ledger no la trate como repetida.
+  const purchaseKey =
+    parsed.data.idempotency_key ||
+    (item.category === 'booster'
+      ? `shop:${user.userId}:${item.id}:${globalThis.crypto.randomUUID()}`
+      : `shop:${user.userId}:${item.id}`);
 
   const { data: wallet } = await admin
     .schema('muzicmania')
@@ -85,7 +97,7 @@ export async function POST(req: NextRequest) {
       target: discountTarget,
       quote,
       orderId: null,
-      metadata: { item_id: item.id, item_slug: item.slug, idempotency_key: `shop:${user.userId}:${item.id}` },
+      metadata: { item_id: item.id, item_slug: item.slug, idempotency_key: purchaseKey },
     });
     if (!consumed.ok) {
       return NextResponse.json({ error: consumed.error, message: consumed.message }, { status: 409 });
@@ -95,7 +107,7 @@ export async function POST(req: NextRequest) {
   const { data, error } = await admin.schema('muzicmania').rpc('purchase_item', {
     p_user_id: user.userId,
     p_item_id: item.id,
-    p_idempotency_key: `shop:${user.userId}:${item.id}`,
+    p_idempotency_key: purchaseKey,
     p_price_points: quote.applied ? finalPoints : null,
   });
   if (error) {

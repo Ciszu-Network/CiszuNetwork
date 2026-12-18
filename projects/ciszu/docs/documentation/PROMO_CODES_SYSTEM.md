@@ -23,7 +23,7 @@ compartida montada en las 4 webs:
 ```text
 packages/utils/src/redemptionCodes.ts          reglas puras, mensajes y helpers de UI
 packages/utils/src/redemptionCodesServer.ts    backend REST/RPC + dispatcher de endpoints
-packages/ui/src/promo/                         componentes visuales compartidos
+packages/ui/src/promo/                         PromoRedeemCard (tienda/CC), PromoCodeCard (solo PROMO), PromoStaffPanel, overlays
 app/api/promo/[...path]/route.ts               wrapper por web (deps: website + auth)
 ```
 
@@ -76,6 +76,8 @@ etiquetas) o por devcon (`tag` / `request-review`), añadiendo la etiqueta `cc` 
 `public.account_tags`. Sin esa etiqueta el canje de un CC responde `account_filtered`. Las cuentas
 con etiqueta `cc` muestran el tag público **Creator Content (CC)** en los perfiles (API
 `/api/profile/tags` en las 4 webs).
+
+**Componentes**: `PromoRedeemCard` se usa en la tienda de MuzicMania (modo `storeMode`, habilita CC, disclaimer de soporte descartable en localStorage y panel CC actual editable/removible); `PromoCodeCard` es el componente solo-PROMO usado en Premium de MuzicMania/CiszuBot, configuración de cuenta e inventario (nunca ofrece CC). El endpoint `POST /api/promo/creator-code` admite `action: cc_update` para cuentas con tag `cc`, guardando el código CC actual en `user_creator_codes`.
 
 **CC ≠ PROMO**: los CC son códigos de Creator Content; los secretos que otorgan se guardan en
 `promo_user_rewards` con `params.source_kind = 'cc'` (misma tabla que los PROMO, pero con su

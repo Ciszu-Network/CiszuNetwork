@@ -13,7 +13,7 @@
  *   POST staff { action }  → crear/editar/expirar/reactivar/eliminar/aprobar/probar/etiquetar
  */
 
-import { createHash, randomBytes } from 'crypto';
+import { createHash, randomInt } from 'crypto';
 import { createRateLimiter } from './rateLimit';
 import {
   detectPromoBadWord,
@@ -466,9 +466,9 @@ function parseDateInput(value: unknown): { ok: boolean; value: string | null } {
 
 function generateRandomCode(): string {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const bytes = randomBytes(8);
   let out = '';
-  for (let i = 0; i < bytes.length; i += 1) out += alphabet[bytes[i] % alphabet.length];
+  // randomInt usa CSPRNG con muestreo por rechazo (sin sesgo de módulo).
+  for (let i = 0; i < 8; i += 1) out += alphabet[randomInt(0, alphabet.length)];
   return out;
 }
 
@@ -1270,6 +1270,7 @@ async function handleMe(
   const tags = (tagsRes.ok && Array.isArray(tagsRes.data) ? tagsRes.data : [])
     .map((raw) => asRecord(raw))
     .map((row) => ({ tag: row.tag, note: row.note ?? null, created_at: row.created_at }));
+  const ccValidated = tags.some((entry) => String(entry.tag).toLowerCase() === 'cc');
 
   return json({
     success: true,
@@ -1286,9 +1287,19 @@ async function handleMe(
         }
       : null,
     previousCreatorCode:
-      creatorRaw && creatorRaw.active_date !== today
-        ? { code: creatorRaw.code, active_date: creatorRaw.active_date }
+      creatorRaw && creatorRaw.active_date !== today && asString(creatorRaw.code, 20)
+        ? { code: asString(creatorRaw.code, 20), active_date: creatorRaw.active_date }
         : null,
+    ccAccount: ccValidated
+      ? {
+          validated: true,
+          code: asString(creatorRaw?.code, 20) || null,
+          code_id: creatorRaw?.code_id ?? null,
+          creator_label: creatorRaw?.creator_label ?? null,
+          active_date: creatorRaw?.active_date ?? null,
+          source: creatorRaw?.source ?? null,
+        }
+      : null,
     redemptions,
     tags,
     telemetry: {
@@ -1465,6 +1476,71 @@ async function handleCreatorCodeClear(
   return json({ success: true, message: 'Código de creador eliminado. Ya puedes agregar otro.' });
 }
 
+async function handleCcCodeUpdate(
+  config: RestConfig,
+  user: PromoAuthUser,
+  body: JsonRecord | null,
+): Promise<Response> {
+  const tagRes = await restFetch(
+    config,
+    'GET',
+    `account_tags?select=tag&user_id=eq.${encodeURIComponent(user.userId)}&tag=eq.cc`,
+  );
+  const validated = tagRes.ok && Array.isArray(tagRes.data) && tagRes.data.length > 0;
+  if (!validated) {
+    return json(
+      { success: false, error: 'cc_required', message: 'Solo las cuentas validadas CC pueden editar su código CC.' },
+      403,
+    );
+  }
+  const code = isValidPromoCode(body?.code);
+  if (!code) {
+    return json(
+      {
+        success: false,
+        error: 'invalid_code',
+        message: 'Escribe un código CC válido (2–20 caracteres, MAYÚSCULAS y números).',
+      },
+      400,
+    );
+  }
+  const inUseRes = await restFetch(
+    config,
+    'GET',
+    `user_creator_codes?select=user_id&code=eq.${encodeURIComponent(code)}&user_id=neq.${encodeURIComponent(user.userId)}&limit=1`,
+  );
+  if (inUseRes.ok && Array.isArray(inUseRes.data) && inUseRes.data.length > 0) {
+    return json({ success: false, error: 'code_in_use', message: 'Ese código CC ya está en uso por otra cuenta.' }, 409);
+  }
+  const upsert = await restFetch(config, 'POST', 'user_creator_codes?on_conflict=user_id', {
+    prefer: 'resolution=merge-duplicates,return=minimal',
+    body: {
+      user_id: user.userId,
+      code,
+      code_id: null,
+      source: 'cc_account',
+      creator_label: asString(body?.creator_label ?? body?.creatorLabel, 80) || null,
+      active_date: todayUtcDate(),
+      updated_at: new Date().toISOString(),
+    },
+  });
+  if (!upsert.ok) {
+    return json({ success: false, error: 'update_failed', message: 'No se pudo guardar tu código CC.' }, 500);
+  }
+  await writeAudit(config, {
+    code_id: null,
+    code,
+    action: 'cc_code_updated',
+    actor_id: user.userId,
+    actor_email: user.email ?? null,
+    actor_label: user.email || user.userId,
+    actor_role: 'user',
+    actor_website: 'global',
+    details: { source: 'cc_account' },
+  });
+  return json({ success: true, code, message: 'Código CC actualizado.' });
+}
+
 async function handleCreatorCodeSet(
   config: RestConfig,
   deps: PromoRouteDeps,
@@ -1474,6 +1550,7 @@ async function handleCreatorCodeSet(
   const body = (await request.json().catch(() => null)) as JsonRecord | null;
   const action = asString(body?.action, 20).toLowerCase();
   if (action === 'clear') return handleCreatorCodeClear(config, user);
+  if (action === 'cc_update' || action === 'update_cc') return handleCcCodeUpdate(config, user, body);
   const code = isValidPromoCode(body?.code);
   if (!code) {
     return json(

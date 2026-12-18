@@ -1,12 +1,15 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Icon,
   PROFILE_FRAMES,
   PresenceControl,
   ProfileFrame,
   ProfileName,
+  SmartSaveDock,
+  SmartSaveGuardModal,
+  useSmartSave,
   useToast,
 } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
@@ -31,8 +34,18 @@ const SOCIAL_FIELDS = [
 
 const inputCls =
   'w-full rounded-xl border border-white/10 bg-black/60 px-4 py-2.5 text-sm font-bold text-white outline-none transition focus:border-neon-cyan/60';
-const saveBtn =
-  'rounded-xl border border-neon-cyan/30 bg-neon-cyan/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-neon-cyan hover:text-black disabled:opacity-50';
+
+interface ProfileDraft {
+  displayName: string;
+  bio: string;
+  labelSkin: string;
+  labelAnimated: boolean;
+  profileFrame: string;
+  dmPrivacy: string;
+  showOnline: boolean;
+  showLastSeen: boolean;
+  socials: Record<string, string>;
+}
 
 export default function ProfileCustomizeModal({
   open,
@@ -41,124 +54,152 @@ export default function ProfileCustomizeModal({
   onSaved,
 }: ProfileCustomizeModalProps) {
   const { toast } = useToast();
-  const [displayName, setDisplayName] = useState('');
-  const [bio, setBio] = useState('');
-  const [labelSkin, setLabelSkin] = useState('');
-  const [labelAnimated, setLabelAnimated] = useState(false);
-  const [profileFrame, setProfileFrame] = useState('muzicmania');
-  const [dmPrivacy, setDmPrivacy] = useState('everyone');
-  const [socials, setSocials] = useState<Record<string, string>>({});
-  const [saving, setSaving] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
+  const [bannerOpen, setBannerOpen] = useState(false);
+  const [confirmClose, setConfirmClose] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [bannerUrl, setBannerUrl] = useState<string | null>(null);
+
+  const initialDraft = useMemo<ProfileDraft>(
+    () => ({
+      displayName: profile?.display_name || '',
+      bio: profile?.bio || '',
+      labelSkin: profile?.label_skin || '',
+      labelAnimated: Boolean(profile?.label_skin_animated),
+      profileFrame: profile?.profile_frame || 'muzicmania',
+      dmPrivacy: profile?.dm_privacy || 'everyone',
+      showOnline: profile?.show_online_status !== false,
+      showLastSeen: profile?.show_last_seen !== false,
+      socials:
+        profile?.social_links && typeof profile.social_links === 'object'
+          ? Object.fromEntries(Object.entries(profile.social_links).map(([key, value]) => [key, String(value ?? '')]))
+          : {},
+    }),
+    [profile],
+  );
 
   useEffect(() => {
     if (!open || !profile) return;
-    setDisplayName(profile.display_name || '');
-    setBio(profile.bio || '');
-    setLabelSkin(profile.label_skin || '');
-    setLabelAnimated(Boolean(profile.label_skin_animated));
-    setProfileFrame(profile.profile_frame || 'muzicmania');
-    setDmPrivacy(profile.dm_privacy || 'everyone');
-    setSocials(
-      profile.social_links && typeof profile.social_links === 'object'
-        ? Object.fromEntries(Object.entries(profile.social_links).map(([key, value]) => [key, String(value ?? '')]))
-        : {},
-    );
+    setAvatarUrl(null);
+    setBannerUrl(null);
+    setConfirmClose(false);
   }, [open, profile]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || window.parent === window) return;
-    const dirty = Boolean(profile) && (
-      displayName !== (profile.display_name || '') ||
-      bio !== (profile.bio || '') ||
-      labelSkin !== (profile.label_skin || '') ||
-      labelAnimated !== Boolean(profile.label_skin_animated) ||
-      profileFrame !== (profile.profile_frame || 'muzicmania') ||
-      dmPrivacy !== (profile.dm_privacy || 'everyone') ||
-      JSON.stringify(socials) !== JSON.stringify(profile.social_links || {})
-    );
-    window.parent.postMessage({ type: 'muzic-dirty', dirty }, window.location.origin);
-  }, [bio, displayName, dmPrivacy, labelAnimated, labelSkin, profile, profileFrame, socials]);
 
   const getToken = useMemo(
     () => async () => (await supabase.auth.getSession()).data.session?.access_token ?? null,
     [],
   );
 
-  const save = async (key: string, patch: Record<string, unknown>, message: string) => {
-    setSaving(key);
-    try {
+  const smartSave = useSmartSave<ProfileDraft>({
+    initial: initialDraft,
+    resetToken: `${open ? '1' : '0'}:${profile?.id ?? ''}:${profile?.updated_at ?? ''}`,
+    storageKey: 'muzic-profile-customize',
+    autoSaveDefault: true,
+    save: async (draft) => {
+      if (draft.displayName.trim().length < 2) throw new Error('El nombre display debe tener al menos 2 caracteres.');
       const token = await getToken();
       if (!token) throw new Error('Inicia sesión para guardar tu perfil.');
       const response = await fetch('/api/profile/settings', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify(patch),
+        body: JSON.stringify({
+          display_name: draft.displayName.trim(),
+          bio: draft.bio,
+          label_skin: draft.labelSkin || null,
+          label_skin_animated: draft.labelAnimated,
+          profile_frame: draft.profileFrame,
+          dm_privacy: draft.dmPrivacy,
+          show_online_status: draft.showOnline,
+          show_last_seen: draft.showLastSeen,
+          social_links: draft.socials,
+        }),
       });
       const data = (await response.json().catch(() => ({}))) as { profile?: Record<string, unknown>; issue?: string; error?: string };
       if (!response.ok) throw new Error(data.issue || data.error || 'No se pudo guardar.');
-      onSaved(data.profile ?? patch);
-      toast(message, 'success');
-    } catch (cause) {
-      toast(cause instanceof Error ? cause.message : 'No se pudo guardar.', 'error');
-    } finally {
-      setSaving(null);
+      onSaved(data.profile ?? (draft as unknown as Record<string, unknown>));
+    },
+    onSaved: async () => {
+      toast('Perfil actualizado.', 'success');
+    },
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || window.parent === window) return;
+    window.parent.postMessage({ type: 'muzic-dirty', dirty: open && smartSave.dirty }, window.location.origin);
+  }, [open, smartSave.dirty]);
+
+  const requestClose = useCallback(() => {
+    if (smartSave.dirty) {
+      setConfirmClose(true);
+      return;
     }
-  };
+    onClose();
+  }, [onClose, smartSave.dirty]);
 
   if (!open) return null;
 
+  const draft = smartSave.value;
+  const currentAvatar = avatarUrl || (profile.avatar_url as string | null);
+  const currentBanner = bannerUrl || (profile.banner_url as string | null);
+
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 p-4 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Modificar perfil">
-      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-[2rem] border border-white/10 bg-[#080b12] p-6 shadow-2xl md:p-8">
+      <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-[2rem] border border-white/10 bg-[#080b12] p-6 pb-24 shadow-2xl md:p-8 custom-scrollbar">
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-[9px] font-black uppercase tracking-[0.3em] text-neon-cyan">Personalización</p>
             <h2 className="mt-1 font-header text-2xl font-black uppercase italic tracking-tight text-white">Modificar perfil</h2>
-            <p className="mt-1 text-[10px] font-bold uppercase tracking-widest text-white/35">Los cambios se guardan por sección.</p>
+            <p className="mt-1 text-[10px] font-bold uppercase tracking-widest text-white/35">Los cambios se confirman con la barra de guardado inteligente.</p>
           </div>
-          <button type="button" onClick={onClose} className="rounded-full border border-white/10 p-2 text-white/50 hover:text-white" aria-label="Cerrar">
+          <button type="button" onClick={requestClose} className="rounded-full border border-white/10 p-2 text-white/50 hover:text-white" aria-label="Cerrar">
             <Icon name="close" size={18} />
           </button>
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-          <ProfileFrame frame={profileFrame} padding={3}>
-            <span className="relative flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-black">
-              {profile.avatar_url ? (
-                 
-                <img src={profile.avatar_url} alt={displayName || 'Avatar'} className="h-full w-full object-cover" />
-              ) : (
-                <span className="text-2xl font-black text-neon-cyan">{(displayName || '?').charAt(0).toUpperCase()}</span>
-              )}
-            </span>
-          </ProfileFrame>
-          <div className="min-w-0 flex-1">
-            <ProfileName name={displayName || 'Tu nombre'} skin={labelSkin} animated={labelAnimated} className="block truncate font-header text-xl font-black italic text-white" />
-            <p className="mt-1 text-[10px] font-bold uppercase tracking-widest text-white/35">@{profile.username}</p>
+        <div className="mt-6 space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+          {currentBanner && (
+            <div className="relative h-24 overflow-hidden rounded-xl border border-white/10 bg-black">
+              <img src={currentBanner} alt="Banner" className="h-full w-full object-cover" />
+              <button type="button" onClick={() => setBannerOpen(true)} className="absolute bottom-2 right-2 rounded-lg border border-white/20 bg-black/70 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-white/80 backdrop-blur-md hover:text-white">
+                Editar banner
+              </button>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-4">
+            <ProfileFrame frame={draft.profileFrame} padding={3}>
+              <span className="relative flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-black">
+                {currentAvatar ? (
+                  <img src={currentAvatar} alt={draft.displayName || 'Avatar'} className="h-full w-full object-cover" />
+                ) : (
+                  <span className="text-2xl font-black text-neon-cyan">{(draft.displayName || '?').charAt(0).toUpperCase()}</span>
+                )}
+              </span>
+            </ProfileFrame>
+            <div className="min-w-0 flex-1">
+              <ProfileName name={draft.displayName || 'Tu nombre'} skin={draft.labelSkin} animated={draft.labelAnimated} className="block truncate font-header text-xl font-black italic text-white" />
+              <p className="mt-1 text-[10px] font-bold uppercase tracking-widest text-white/35">@{profile.username}</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => setAvatarOpen(true)} className="rounded-xl border border-neon-cyan/30 bg-neon-cyan/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-neon-200 hover:text-black">
+                Editar foto
+              </button>
+              <button type="button" onClick={() => setBannerOpen(true)} className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-white/65 transition hover:text-white">
+                {currentBanner ? 'Editar banner' : 'Añadir banner'}
+              </button>
+            </div>
           </div>
-          <button type="button" onClick={() => setAvatarOpen(true)} className={saveBtn}>Cambiar foto</button>
         </div>
 
         <section className="mt-6 space-y-2">
           <label className="text-[9px] font-black uppercase tracking-widest text-white/50">Nombre display</label>
-          <div className="flex gap-2">
-            <input className={inputCls} value={displayName} maxLength={40} onChange={(event) => setDisplayName(event.target.value)} />
-            <button type="button" disabled={saving === 'name' || !displayName.trim()} onClick={() => void save('name', { display_name: displayName.trim() }, 'Nombre actualizado.')} className={saveBtn}>
-              {saving === 'name' ? 'Guardando…' : 'Guardar'}
-            </button>
-          </div>
+          <input className={inputCls} value={draft.displayName} maxLength={40} onChange={(event) => smartSave.update({ displayName: event.target.value })} />
         </section>
 
         <section className="mt-5 space-y-2">
           <label className="text-[9px] font-black uppercase tracking-widest text-white/50">Biografía</label>
-          <textarea className={`${inputCls} min-h-24 resize-y`} value={bio} maxLength={160} onChange={(event) => setBio(event.target.value)} placeholder="I'm using MuzicMania" />
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[9px] font-bold text-white/30">{bio.length}/160</span>
-            <button type="button" disabled={saving === 'bio'} onClick={() => void save('bio', { bio }, 'Biografía actualizada.')} className={saveBtn}>
-              {saving === 'bio' ? 'Guardando…' : 'Guardar biografía'}
-            </button>
-          </div>
+          <textarea className={`${inputCls} min-h-24 resize-y`} value={draft.bio} maxLength={160} onChange={(event) => smartSave.update({ bio: event.target.value })} placeholder="I'm using MuzicMania" />
+          <div className="text-right text-[9px] font-bold text-white/30">{draft.bio.length}/160</div>
         </section>
 
         <section className="mt-5 space-y-2">
@@ -171,27 +212,24 @@ export default function ProfileCustomizeModal({
           <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
             <select
               className={inputCls}
-              value={labelSkin.startsWith('#') ? 'custom' : labelSkin}
-              onChange={(event) => setLabelSkin(event.target.value === 'custom' ? '#22d3ee' : event.target.value)}
+              value={draft.labelSkin.startsWith('#') ? 'custom' : draft.labelSkin}
+              onChange={(event) => smartSave.update({ labelSkin: event.target.value === 'custom' ? '#22d3ee' : event.target.value })}
             >
               <option value="">Desactivado</option>
               <option value="rainbow">Rainbow (owner)</option>
               <option value="custom">Color personalizado</option>
             </select>
-            {labelSkin.startsWith('#') && (
-              <input type="color" value={labelSkin} onChange={(event) => setLabelSkin(event.target.value)} className="h-11 w-16 cursor-pointer rounded-xl border border-white/10 bg-black/60" />
+            {draft.labelSkin.startsWith('#') && (
+              <input type="color" value={draft.labelSkin} onChange={(event) => smartSave.update({ labelSkin: event.target.value })} className="h-11 w-16 cursor-pointer rounded-xl border border-white/10 bg-black/60" />
             )}
           </div>
           <label className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-white/55">
-            <input type="checkbox" checked={labelAnimated} onChange={(event) => setLabelAnimated(event.target.checked)} className="h-4 w-4 accent-cyan-400" />
+            <input type="checkbox" checked={draft.labelAnimated} onChange={(event) => smartSave.update({ labelAnimated: event.target.checked })} className="h-4 w-4 accent-cyan-400" />
             Animado
           </label>
           <div className="rounded-xl border border-white/10 bg-black/40 p-3">
-            <ProfileName name={displayName || 'Tu nombre'} skin={labelSkin} animated={labelAnimated} className="font-header text-xl font-black italic" />
+            <ProfileName name={draft.displayName || 'Tu nombre'} skin={draft.labelSkin} animated={draft.labelAnimated} className="font-header text-xl font-black italic" />
           </div>
-          <button type="button" disabled={saving === 'label'} onClick={() => void save('label', { label_skin: labelSkin || null, label_skin_animated: labelAnimated }, 'Label skin actualizado.')} className={saveBtn}>
-            {saving === 'label' ? 'Guardando…' : 'Guardar label skin'}
-          </button>
         </section>
 
         <section className="mt-5 space-y-3">
@@ -201,8 +239,8 @@ export default function ProfileCustomizeModal({
               <button
                 key={frame.id}
                 type="button"
-                onClick={() => setProfileFrame(frame.id)}
-                className={`flex flex-col items-center gap-1 rounded-xl border p-2 text-[7px] font-black uppercase tracking-widest transition ${profileFrame === frame.id ? 'border-neon-cyan/60 bg-neon-cyan/10 text-neon-cyan' : 'border-white/10 text-white/40 hover:border-white/25'}`}
+                onClick={() => smartSave.update({ profileFrame: frame.id })}
+                className={`flex flex-col items-center gap-1 rounded-xl border p-2 text-[7px] font-black uppercase tracking-widest transition ${draft.profileFrame === frame.id ? 'border-neon-cyan/60 bg-neon-cyan/10 text-neon-cyan' : 'border-white/10 text-white/40 hover:border-white/25'}`}
                 title={frame.label}
               >
                 <ProfileFrame frame={frame.id} padding={2}>
@@ -212,9 +250,6 @@ export default function ProfileCustomizeModal({
               </button>
             ))}
           </div>
-          <button type="button" disabled={saving === 'frame'} onClick={() => void save('frame', { profile_frame: profileFrame }, 'Marco actualizado.')} className={saveBtn}>
-            {saving === 'frame' ? 'Guardando…' : 'Guardar marco'}
-          </button>
         </section>
 
         <section className="mt-5 space-y-3">
@@ -224,44 +259,80 @@ export default function ProfileCustomizeModal({
               <input
                 key={field.key}
                 className={inputCls}
-                value={socials[field.key] ?? ''}
-                onChange={(event) => setSocials((current) => ({ ...current, [field.key]: event.target.value }))}
+                value={draft.socials[field.key] ?? ''}
+                onChange={(event) => smartSave.update({ socials: { ...draft.socials, [field.key]: event.target.value } })}
                 placeholder={field.placeholder}
                 aria-label={field.label}
               />
             ))}
           </div>
-          <button type="button" disabled={saving === 'socials'} onClick={() => void save('socials', { social_links: socials }, 'Redes actualizadas.')} className={saveBtn}>
-            {saving === 'socials' ? 'Guardando…' : 'Guardar redes'}
-          </button>
         </section>
 
-        <section className="mt-5 space-y-2">
-          <label className="text-[9px] font-black uppercase tracking-widest text-white/50">Mensajes directos</label>
-          <select className={inputCls} value={dmPrivacy} onChange={(event) => setDmPrivacy(event.target.value)}>
-            <option value="everyone">Todos pueden escribirme</option>
-            <option value="friends">Solo amigos</option>
-            <option value="nobody">Nadie</option>
+        <section className="mt-5 space-y-3">
+          <label className="text-[9px] font-black uppercase tracking-widest text-white/50">Privacidad de mensajería y conexión</label>
+          <select className={inputCls} value={draft.dmPrivacy} onChange={(event) => smartSave.update({ dmPrivacy: event.target.value })}>
+            <option value="everyone">Mensajes directos: todos pueden escribirme</option>
+            <option value="friends">Mensajes directos: solo amigos</option>
+            <option value="nobody">Mensajes directos: nadie</option>
           </select>
-          <button type="button" disabled={saving === 'dm'} onClick={() => void save('dm', { dm_privacy: dmPrivacy }, 'Privacidad de mensajes actualizada.')} className={saveBtn}>
-            {saving === 'dm' ? 'Guardando…' : 'Guardar privacidad'}
-          </button>
+          <label className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/30 px-4 py-3 text-[10px] font-bold text-white/70">
+            Mostrar estado de conexión (en línea / no molestar)
+            <input type="checkbox" checked={draft.showOnline} onChange={(event) => smartSave.update({ showOnline: event.target.checked })} className="h-4 w-4 accent-cyan-400" />
+          </label>
+          <label className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/30 px-4 py-3 text-[10px] font-bold text-white/70">
+            Mostrar última conexión
+            <input type="checkbox" checked={draft.showLastSeen} onChange={(event) => smartSave.update({ showLastSeen: event.target.checked })} className="h-4 w-4 accent-cyan-400" />
+          </label>
         </section>
 
         <div className="mt-6 flex justify-end">
-          <button type="button" onClick={onClose} className="rounded-xl border border-white/15 px-5 py-2.5 text-[9px] font-black uppercase tracking-widest text-white/70 hover:border-white/30 hover:text-white">
+          <button type="button" onClick={requestClose} className="rounded-xl border border-white/15 px-5 py-2.5 text-[9px] font-black uppercase tracking-widest text-white/70 hover:border-white/30 hover:text-white">
             Cerrar
           </button>
         </div>
       </div>
 
+      <SmartSaveDock state={smartSave} label="Perfil" />
+
+      <SmartSaveGuardModal
+        open={confirmClose || (smartSave.dirty && false)}
+        title="Cambios sin guardar en tu perfil"
+        description="Tienes cambios pendientes en tu perfil. ¿Quieres guardarlos antes de cerrar?"
+        onStay={() => setConfirmClose(false)}
+        onDiscard={() => {
+          smartSave.discard();
+          setConfirmClose(false);
+          onClose();
+        }}
+        onSave={() => {
+          void smartSave.saveNow().then((ok) => {
+            if (ok) {
+              setConfirmClose(false);
+              onClose();
+            }
+          });
+        }}
+        saving={smartSave.status === 'saving'}
+      />
+
       <AvatarUploadModal
         isOpen={avatarOpen}
         onClose={() => setAvatarOpen(false)}
         userId={profile.id}
+        variant="avatar"
         onUploadSuccess={(url) => {
+          setAvatarUrl(url);
           onSaved({ avatar_url: url });
-          setAvatarOpen(false);
+        }}
+      />
+      <AvatarUploadModal
+        isOpen={bannerOpen}
+        onClose={() => setBannerOpen(false)}
+        userId={profile.id}
+        variant="banner"
+        onUploadSuccess={(url) => {
+          setBannerUrl(url);
+          onSaved({ banner_url: url });
         }}
       />
     </div>

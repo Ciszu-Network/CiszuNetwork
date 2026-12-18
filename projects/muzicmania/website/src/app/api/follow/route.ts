@@ -83,6 +83,20 @@ export async function POST(request: NextRequest) {
     { onConflict: 'follower_id,following_id', ignoreDuplicates: true },
   );
   if (error) return NextResponse.json({ error: 'follow_failed' }, { status: 500 });
+  try {
+    const { data: follower } = await admin.schema('muzicmania').from('profiles').select('username').eq('id', viewer.userId).maybeSingle();
+    const username = (follower as { username?: string | null } | null)?.username || 'usuario';
+    await admin.schema('muzicmania').from('notifications').insert({
+      user_id: parsed.data.userId,
+      kind: 'social',
+      title: 'Nuevo seguidor',
+      body: `@${username} empezó a seguirte.`,
+      href: `/profile/@${encodeURIComponent(username)}`,
+      metadata: { action: 'follow', follower_id: viewer.userId },
+    });
+  } catch {
+    /* notificación opcional */
+  }
   return NextResponse.json({ following: true });
 }
 

@@ -27,5 +27,7 @@ export async function POST(req: NextRequest) {
     p_reference_id: `${parsed.data.track_id}:${parsed.data.reference}`,
   });
   if (error) return NextResponse.json({ error: 'play_record_failed' }, { status: 500 });
-  return NextResponse.json({ ok: true });
+  // Al jugar se activa/continúa la racha de misiones (idempotente por día).
+  const { data: streak } = await admin.schema('muzicmania').rpc('streak_record_play', { p_user_id: user.userId });
+  return NextResponse.json({ ok: true, streak: streak ?? null });
 }

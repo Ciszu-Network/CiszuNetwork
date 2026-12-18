@@ -1,23 +1,26 @@
 /**
  * Monedas y conversión fija del ecosistema.
  *
- * Las tasas son FIJAS (constantes versionadas en código): no se consultan APIs
- * de tipo de cambio en tiempo real. La misma tasa se usa en la interfaz, en la
- * preferencia de cuenta y en los backends de checkout para que el importe
- * mostrado y el cobrado coincidan exactamente.
+ * Las tasas son FIJAS (constantes versionadas en código) y se actualizan a
+ * partir de la referencia de mercado de open.er-api.com. La misma tasa se usa
+ * en la interfaz, en la preferencia de cuenta y en los backends de checkout
+ * para que el importe mostrado y el cobrado coincidan exactamente.
  *
  * Base: USD. `rate` = unidades de la moneda local por 1 USD.
  */
 
+export const CURRENCY_RATES_UPDATED_AT = '2026-12-17';
+export const CURRENCY_RATES_SOURCE = 'open.er-api.com';
+
 export const CURRENCIES = [
   { code: 'USD', symbol: '$', label: 'Dólar estadounidense', rate: 1 },
-  { code: 'EUR', symbol: '€', label: 'Euro', rate: 0.92 },
-  { code: 'GBP', symbol: '£', label: 'Libra esterlina', rate: 0.79 },
-  { code: 'VES', symbol: 'Bs.', label: 'Bolívar venezolano', rate: 36.5 },
-  { code: 'MXN', symbol: '$', label: 'Peso mexicano', rate: 17.1 },
-  { code: 'COP', symbol: '$', label: 'Peso colombiano', rate: 4100 },
-  { code: 'ARS', symbol: '$', label: 'Peso argentino', rate: 900 },
-  { code: 'BRL', symbol: 'R$', label: 'Real brasileño', rate: 5.4 },
+  { code: 'EUR', symbol: '€', label: 'Euro', rate: 0.9353 },
+  { code: 'GBP', symbol: '£', label: 'Libra esterlina', rate: 0.7834 },
+  { code: 'VES', symbol: 'Bs.', label: 'Bolívar venezolano', rate: 939.92 },
+  { code: 'MXN', symbol: '$', label: 'Peso mexicano', rate: 19.9577 },
+  { code: 'COP', symbol: '$', label: 'Peso colombiano', rate: 3510.14 },
+  { code: 'ARS', symbol: '$', label: 'Peso argentino', rate: 1620.61 },
+  { code: 'BRL', symbol: 'R$', label: 'Real brasileño', rate: 5.7658 },
 ] as const;
 
 export type CurrencyCode = (typeof CURRENCIES)[number]['code'];

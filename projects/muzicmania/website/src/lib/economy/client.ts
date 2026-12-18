@@ -28,11 +28,14 @@ export async function fetchPackages(): Promise<{ packages: PointPackage[]; flags
   return response.json();
 }
 
-export async function purchaseItem(itemId: string) {
+export async function purchaseItem(itemId: string, idempotencyKey?: string) {
   const response = await apiFetch('/api/shop/purchase', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ item_id: itemId }),
+    body: JSON.stringify({
+      item_id: itemId,
+      idempotency_key: idempotencyKey ?? globalThis.crypto.randomUUID(),
+    }),
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error ?? 'purchase_failed');
@@ -154,4 +157,53 @@ export async function claimTask(taskKey: string) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error ?? 'task_claim_failed');
   return data;
+}
+
+export async function fetchStreak() {
+  const response = await apiFetch('/api/economy/streak', { cache: 'no-store' });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error ?? 'streak_load_failed');
+  return data as { success?: boolean; streak: StreakSnapshot };
+}
+
+export async function updateStreakAction(body: Record<string, unknown>) {
+  const response = await apiFetch('/api/economy/streak', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message ?? data.error ?? 'streak_action_failed');
+  return data as { success?: boolean; streak: StreakSnapshot };
+}
+
+export interface StreakBooster {
+  item_id: string;
+  slug: string;
+  name: string;
+  description: string;
+  type: string;
+  quantity: number;
+  auto_use: boolean;
+  asset_key: string;
+  rarity: string;
+}
+
+export interface StreakSnapshot {
+  current_days: number;
+  longest_days: number;
+  last_played_date: string | null;
+  state: 'inactive' | 'active' | 'frozen';
+  frozen_since: string | null;
+  freeze_until: string | null;
+  goal_days: number | null;
+  goal_step: number | null;
+  double_or_nothing: boolean;
+  pending_double_or_nothing: boolean;
+  tier_index: number;
+  next_tier_days: number;
+  multiplier: number;
+  today?: string;
+  at_risk?: boolean;
+  boosters?: StreakBooster[];
 }

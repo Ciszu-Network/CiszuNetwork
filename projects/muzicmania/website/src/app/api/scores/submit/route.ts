@@ -69,5 +69,10 @@ export async function POST(req: NextRequest) {
   if (error) {
     return NextResponse.json({ error: 'score_save_failed' }, { status: 500 });
   }
+  try {
+    await admin.schema('muzicmania').rpc('streak_record_play', { p_user_id: user.userId });
+  } catch {
+    /* la racha nunca debe romper el guardado de la partida */
+  }
   return NextResponse.json({ ok: true });
 }

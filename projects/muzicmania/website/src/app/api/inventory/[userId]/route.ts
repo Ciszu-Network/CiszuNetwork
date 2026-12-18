@@ -16,7 +16,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ user
   const { data: inventory, error } = await admin
     .schema('muzicmania')
     .from('user_inventory')
-    .select('item_id,acquired_via,equipped_slot,acquired_at')
+    .select('item_id,acquired_via,equipped_slot,acquired_at,quantity,auto_use')
     .eq('user_id', userId)
     .order('acquired_at', { ascending: false });
 
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ user
     const { data } = await admin
       .schema('muzicmania')
       .from('shop_items')
-      .select('id,slug,name,description,category,rarity,price_points,asset_key,enabled')
+      .select('id,slug,name,description,category,rarity,price_points,asset_key,metadata,enabled')
       .in('id', itemIds);
     items = (data ?? []) as Array<Record<string, any>>;
   }
@@ -36,7 +36,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ user
 
   return NextResponse.json({
     inventory: rows
-      .map((row) => ({ ...row, item: itemMap.get(String(row.item_id)) ?? null }))
-      .filter((row) => row.item),
-  }, { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' } });
+      .map((row) => ({ ...row, quantity: Number(row.quantity ?? 1), auto_use: Boolean(row.auto_use), item: itemMap.get(String(row.item_id)) ?? null }))
+      .filter((row) => row.item && (row.item.category !== 'booster' || row.quantity > 0)),
+  }, { headers: { 'Cache-Control': 'private, no-store' } });
 }

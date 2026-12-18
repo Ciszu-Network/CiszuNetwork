@@ -29,9 +29,26 @@ export const PAGE_FEEDBACK_PREFIXES = [
   '/terms',
 ] as const;
 
+/**
+ * Normaliza un pathname sin regex polinómicas: corta en el primer `?` o `#` y
+ * elimina barras finales con un recorrido lineal.
+ */
+export function normalizeFeedbackPath(pathname: string | null | undefined): string {
+  const raw = String(pathname ?? '');
+  let cut = raw.length;
+  const query = raw.indexOf('?');
+  const hash = raw.indexOf('#');
+  if (query !== -1 && query < cut) cut = query;
+  if (hash !== -1 && hash < cut) cut = hash;
+  let end = cut;
+  while (end > 0 && raw.charCodeAt(end - 1) === 47) end -= 1;
+  const clean = raw.slice(0, end);
+  return clean || '/';
+}
+
 export function isPageFeedbackPath(pathname: string | null | undefined): boolean {
   if (!pathname) return false;
-  const clean = pathname.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
+  const clean = normalizeFeedbackPath(pathname);
   if (clean.startsWith('/edit') || clean.startsWith('/youareanidiot')) return false;
   return PAGE_FEEDBACK_PREFIXES.some((prefix) => clean === prefix || clean.startsWith(`${prefix}/`));
 }
@@ -99,7 +116,7 @@ export interface PageFeedbackProps {
 export function PageFeedback({ website, apiPath = '/api/page-feedback', className = '' }: PageFeedbackProps) {
   const pathname = usePathname();
   const eligible = isPageFeedbackPath(pathname);
-  const cleanPath = (pathname || '/').split(/[?#]/)[0].replace(/\/+$/, '') || '/';
+  const cleanPath = normalizeFeedbackPath(pathname || '/');
 
   const [lang, setLang] = useState<'es' | 'en'>('es');
   const [voterKey, setVoterKey] = useState('');

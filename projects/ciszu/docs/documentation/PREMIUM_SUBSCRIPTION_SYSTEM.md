@@ -244,9 +244,12 @@ en CiszuBot.
 - Checkout: botón por plan con `idempotency_key` (UUID), redirección al `checkout_url` de
   NOWPayments; manejo de errores de flags/bloqueo/promo.
 - MuzicMania mantiene su sistema de promocodes y selector de moneda; CiszuBot mantiene
-  comparativa, rebajas y tarjeta Lifetime. Ambos usan conversión real y fija (`currency.ts`),
+  comparativa, rebajas y tarjeta Lifetime. Ambos usan conversión real y fija (`currency.ts`,
+  tasas de referencia actualizadas al 17 dic 2026 desde open.er-api.com: VES 939,92 / USD),
   guardan la preferencia de moneda en la configuración de cuenta y envían `currency` al
-  checkout para procesar el importe convertido en la moneda elegida.
+  checkout para procesar el importe convertido en la moneda elegida. Las tarjetas de pago y
+  confianza usan el borde del color real de cada marca y los enlaces legales inferiores están
+  centrados con icono; el canje de códigos en Premium usa `PromoCodeCard` (solo PROMO).
 - MuzicMania `/profile/billing` y `BillingPanel` (`/settings/account` en ambas webs) muestran
   plan/precio efectivo, banners de Beta Trial y trial pausado, historial de órdenes Premium,
   y en `/profile/billing` botón de cancelar suscripción.

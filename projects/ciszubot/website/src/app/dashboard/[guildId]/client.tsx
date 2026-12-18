@@ -276,7 +276,7 @@ const FEATURE_ROWS: { slug: string; icon: string; iconClass?: string; labelKey: 
   { slug: 'search', icon: 'search', labelKey: 'featSearch', descKey: 'featSearchDesc', premium: true, colorClass: 'text-cyan-400' },
   { slug: 'minigames', icon: 'gamepad', labelKey: 'featMinigames', descKey: 'featMinigamesDesc', colorClass: 'text-emerald-400' },
   { slug: 'giveaways', icon: 'trophy', labelKey: 'featGiveaways', descKey: 'featGiveawaysDesc', colorClass: 'text-amber-400' },
-  { slug: 'embeds', icon: 'message-square', iconClass: 'scale-125', labelKey: 'featEmbeds', descKey: 'featEmbedsDesc', premium: true, colorClass: 'text-purple-400' },
+  { slug: 'embeds', icon: 'message', labelKey: 'featEmbeds', descKey: 'featEmbedsDesc', premium: true, colorClass: 'text-purple-400' },
   { slug: 'misc', icon: 'box-archive', labelKey: 'featMisc', descKey: 'featMiscDesc', colorClass: 'text-orange-300' },
   { slug: 'utility', icon: 'ri-code-s-slash', labelKey: 'featUtility', descKey: 'featUtilityDesc', colorClass: 'text-teal-300' },
   { slug: 'bump', icon: 'bullhorn', labelKey: 'featBump', descKey: 'featBumpDesc', colorClass: 'text-indigo-300' },

@@ -144,7 +144,7 @@ export default function PreQuickDocks() {
             href="/premium"
             className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-neon-blue via-[#6600ff] to-neon-pink px-5 py-3 text-sm font-bold text-white transition hover:scale-[1.02] active:scale-95"
           >
-            <Icon name="star" size={16} />
+            <Icon name="sparkles" size={16} />
             {dict.premiumPromo.cta}
           </Link>
         </div>

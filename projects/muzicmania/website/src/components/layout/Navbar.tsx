@@ -20,6 +20,7 @@ import {  supabase } from '@/config/supabase';
 import { BeatzCounter } from '@/components/economy/BeatzCounter';
 import { MissionsModal } from '@/components/economy/MissionsPanel';
 import { InventoryModal } from '@/components/economy/InventoryModal';
+import { StreakDoubleModal } from '@/components/economy/StreakDoubleModal';
 import { useMissionSummary, useWalletBalance } from '@/lib/economy/useEconomy';
 
 // ── All icons and configs migrated to src/config/navigation.tsx ───────────────────
@@ -426,37 +427,15 @@ export const NavbarContent = () => {
               </div>
             </div>
 
-            {/* Right actions */}
+            {/* Right actions: Beatz → Búsqueda → Mensajería → Notificaciones → Menú → Perfil */}
             <div className="flex items-center gap-2 ml-auto shrink-0 min-w-fit">
-              <SocialHub userId={user?.id ?? null} />
-              <button
-                type="button"
-                onClick={() => setIsMissionsOpen(true)}
-                aria-label={pendingMissions > 0 ? `Misiones (${pendingMissions} pendientes)` : 'Misiones'}
-                title="Misiones"
-                className="relative flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-white/5 text-white transition-all hover:border-yellow-300 hover:text-yellow-200 active:scale-95"
-              >
-                <svg viewBox="0 0 24 24" width={19} height={19} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <circle cx="12" cy="12" r="9" /><path d="m8.5 12 2.4 2.4 4.6-5" />
-                </svg>
-                {user && pendingMissions > 0 && (
-                  <span className="absolute -right-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full border border-white/30 bg-red-600 px-1 text-[9px] font-black leading-none text-white shadow-[0_0_10px_rgba(220,38,38,0.8)]">
-                    {pendingMissions > 99 ? '99+' : pendingMissions}
-                  </span>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsInventoryOpen(true)}
-                aria-label="Inventario"
-                title="Inventario"
-                className="flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-white/5 text-white transition-all hover:border-yellow-300 hover:text-yellow-200 active:scale-95"
-              >
-                <svg viewBox="0 0 24 24" width={19} height={19} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M4 7h16v13H4z" /><path d="M8 7V4h8v3" /><path d="M9 12h6" />
-                </svg>
-              </button>
-              {/* Search icon toggle */}
+              {/* Saldo de Beatz (antes de la búsqueda) */}
+              {user?.id && (
+                <Link href="/settings/account#billing" prefetch={false} className="hidden sm:inline-flex" aria-label="Saldo de Beatz y facturación">
+                  <BeatzCounter points={walletPoints} loading={walletPoints === null} />
+                </Link>
+              )}
+              {/* Search icon toggle (antes de Mensajería) */}
               <button
                 ref={searchToggleRef}
                 onClick={toggleSearch}
@@ -468,7 +447,11 @@ export const NavbarContent = () => {
                 {isSearchOpen ? I.close : I.search}
               </button>
 
-              {/* Hamburger contextual toggle (ALWAYS VISIBLE NEXT TO SEARCH) */}
+              <SocialHub userId={user?.id ?? null} />
+
+              <NotificationBell userId={user?.id ?? null} />
+
+              {/* Hamburger contextual toggle */}
               <button
                 className={`flex h-11 w-11 items-center justify-center rounded-full border transition-all cursor-pointer shadow-sm active:scale-95 hover:shadow-[0_0_10px_rgba(0,212,255,0.2)] ${
                   isMenuOpen ? 'bg-neon-blue border-neon-blue text-black' : 'bg-white/5 border-white/20 text-white hover:border-neon-blue'
@@ -480,12 +463,6 @@ export const NavbarContent = () => {
               </button>
 
               {/* Account / User Button + Dropdown */}
-              {user?.id && (
-                <Link href="/settings/account#billing" prefetch={false} className="hidden sm:inline-flex" aria-label="Saldo de Beatz y facturación">
-                  <BeatzCounter points={walletPoints} loading={walletPoints === null} />
-                </Link>
-              )}
-              <NotificationBell userId={user?.id ?? null} />
               <div className="relative">
                 {user ? (
                   <>
@@ -580,10 +557,10 @@ export const NavbarContent = () => {
                           <button
                             type="button"
                             onClick={() => { setIsAccederOpen(false); setIsMissionsOpen(true); }}
-                            className="w-full flex items-center gap-3 px-4 py-2 text-yellow-300 hover:text-yellow-200 hover:bg-yellow-400/10 rounded-lg transition-all font-header font-bold text-xs"
+                            className="w-full flex items-center gap-3 px-4 py-2 text-emerald-300 hover:text-emerald-200 hover:bg-emerald-400/10 rounded-lg transition-all font-header font-bold text-xs"
                           >
                             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="m8.5 12 2.4 2.4 4.6-5" /></svg>
-                            Misiones
+                            {dict.menu.missions}
                             {pendingMissions > 0 && (
                               <span className="ml-auto grid min-h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1 text-[9px] font-black leading-none text-white">
                                 {pendingMissions > 99 ? '99+' : pendingMissions}
@@ -593,12 +570,12 @@ export const NavbarContent = () => {
                           <button
                             type="button"
                             onClick={() => { setIsAccederOpen(false); setIsInventoryOpen(true); }}
-                            className="w-full flex items-center gap-3 px-4 py-2 text-yellow-300 hover:text-yellow-200 hover:bg-yellow-400/10 rounded-lg transition-all font-header font-bold text-xs"
+                            className="w-full flex items-center gap-3 px-4 py-2 text-violet-300 hover:text-violet-200 hover:bg-violet-400/10 rounded-lg transition-all font-header font-bold text-xs"
                           >
                             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16v13H4z" /><path d="M8 7V4h8v3" /><path d="M9 12h6" /></svg>
-                            Inventario
+                            {dict.menu.inventory}
                           </button>
-                          <Link href="/settings" prefetch={false} className="flex items-center gap-3 px-4 py-2 text-amber-300 hover:text-amber-200 hover:bg-amber-400/10 rounded-lg transition-all font-header font-bold text-xs">
+                          <Link href="/settings" prefetch={false} className="flex items-center gap-3 px-4 py-2 text-sky-300 hover:text-sky-200 hover:bg-sky-400/10 rounded-lg transition-all font-header font-bold text-xs">
                             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4v-.2a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H2v-4h.2a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L3.4 7 6.2 4.2l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.6V3h4v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4h-.2a1.7 1.7 0 0 0-1.6 1Z" /></svg>
                             {dict.menu.settings}
                           </Link>
@@ -812,27 +789,6 @@ export const NavbarContent = () => {
                       <Link href="/settings/profile" onClick={() => setIsMenuOpen(false)} className="flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 py-3 font-header text-xs font-bold text-white/75 hover:bg-white/10">
                         {I.user} {dict.menu.settings}
                       </Link>
-                      <button
-                        type="button"
-                        onClick={() => { setIsMenuOpen(false); setIsMissionsOpen(true); }}
-                        className="relative flex items-center justify-center gap-2 rounded-xl border border-yellow-300/30 bg-yellow-400/10 py-3 font-header text-xs font-bold text-yellow-200 hover:bg-yellow-400/20"
-                      >
-                        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="m8.5 12 2.4 2.4 4.6-5" /></svg>
-                        Misiones
-                        {pendingMissions > 0 && (
-                          <span className="absolute right-2 top-2 grid min-h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1 text-[9px] font-black leading-none text-white">
-                            {pendingMissions > 99 ? '99+' : pendingMissions}
-                          </span>
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => { setIsMenuOpen(false); setIsInventoryOpen(true); }}
-                        className="flex items-center justify-center gap-2 rounded-xl border border-yellow-300/30 bg-yellow-400/10 py-3 font-header text-xs font-bold text-yellow-200 hover:bg-yellow-400/20"
-                      >
-                        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16v13H4z" /><path d="M8 7V4h8v3" /><path d="M9 12h6" /></svg>
-                        Inventario
-                      </button>
                       <button type="button" onClick={() => { setIsMenuOpen(false); void performLogout(supabase); }} className="flex items-center justify-center gap-2 rounded-xl border border-neon-pink/30 bg-neon-pink/10 py-3 font-header text-xs font-bold text-neon-pink hover:bg-neon-pink/20">
                         {I.login} {dict.menu.logout}
                       </button>
@@ -891,6 +847,7 @@ export const NavbarContent = () => {
       )}
       <MissionsModal open={isMissionsOpen} onClose={() => setIsMissionsOpen(false)} />
       <InventoryModal open={isInventoryOpen} onClose={() => setIsInventoryOpen(false)} userId={user?.id ?? null} />
+      <StreakDoubleModal userId={user?.id ?? null} />
     </>
   );
 };

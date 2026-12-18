@@ -41,11 +41,11 @@ export default function ProfileSettingsPage() {
   const [showUUID, setShowUUID] = useState(false);
   const [profileData, setProfileData] = useState<any>(null);
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
+  const [isBannerModalOpen, setIsBannerModalOpen] = useState(false);
   const [bio, setBio] = useState('');
   const [isSavingBio, setIsSavingBio] = useState(false);
   const [displayName, setDisplayName] = useState('');
   const [bannerUrl, setBannerUrl] = useState('');
-  const [bannerBusy, setBannerBusy] = useState(false);
   const [labelSkin, setLabelSkin] = useState('');
   const [labelAnimated, setLabelAnimated] = useState(false);
   const [profileFrame, setProfileFrame] = useState('muzicmania');
@@ -84,7 +84,7 @@ export default function ProfileSettingsPage() {
       if (user?.id) {
         const { data, error } = await supabase
           .from('profiles')
-          .select('id, username, display_name, avatar_url, banner_url, bio, country, languages, role, created_at, updated_at, email_verified, level, xp, high_score, games_played, accuracy, rank, birth_privacy, label_skin, label_skin_animated, profile_frame, social_links, dm_privacy')
+          .select('id, username, display_name, avatar_url, banner_url, bio, country, languages, role, created_at, updated_at, email_verified, level, xp, high_score, games_played, accuracy, rank, birth_privacy, label_skin, label_skin_animated, profile_frame, social_links, dm_privacy, show_online_status, show_last_seen')
           .eq('id', user.id)
           .maybeSingle();
         if (error) {
@@ -182,43 +182,6 @@ export default function ProfileSettingsPage() {
     }
   };
 
-  const uploadBanner = async (file: File) => {
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      toast(t.pages.profileSettings.toastBadFormat, 'error');
-      return;
-    }
-    if (file.size > 8 * 1024 * 1024) {
-      toast(t.pages.profileSettings.toastBannerTooBig, 'error');
-      return;
-    }
-    setBannerBusy(true);
-    try {
-      const bitmap = await createImageBitmap(file);
-      if (bitmap.width < 1200 || bitmap.height < 400) {
-        throw new Error(t.pages.profileSettings.toastBannerSmall);
-      }
-      const { data: session } = await supabase.auth.getSession();
-      const token = session.session?.access_token;
-      if (!token) throw new Error(t.pages.profileSettings.toastNoSession);
-      const form = new FormData();
-      form.append('file', file);
-      const response = await fetch('/api/profile/banner', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-        body: form,
-      });
-      const data = (await response.json().catch(() => ({}))) as { banner_url?: string; error?: string };
-      if (!response.ok || !data.banner_url) throw new Error(data.error || t.pages.profileSettings.toastBannerFailed);
-      setBannerUrl(data.banner_url);
-      setProfileData((current: any) => ({ ...current, banner_url: data.banner_url }));
-      toast(t.pages.profileSettings.toastBannerSaved, 'success');
-    } catch (cause) {
-      toast(cause instanceof Error ? cause.message : t.pages.profileSettings.toastBannerFailed, 'error');
-    } finally {
-      setBannerBusy(false);
-    }
-  };
-
   const handleLogout = async () => {
     await performLogout(supabase);
   };
@@ -257,9 +220,14 @@ export default function ProfileSettingsPage() {
                     <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest max-w-xs">
                       {t.pages.profileSettings.uploadHint}
                     </p>
-                    <button onClick={() => setIsAvatarModalOpen(true)} className="px-4 py-2 bg-white/10 text-white font-bold text-xs uppercase rounded-lg border border-white/20 hover:bg-white/20 transition-all">
-                      {t.pages.profileSettings.changePhoto}
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                      <button onClick={() => setIsAvatarModalOpen(true)} className="px-4 py-2 bg-white/10 text-white font-bold text-xs uppercase rounded-lg border border-white/20 hover:bg-white/20 transition-all">
+                        {t.pages.profileSettings.changePhoto}
+                      </button>
+                      <button onClick={() => setIsAvatarModalOpen(true)} className="inline-flex items-center gap-1.5 px-4 py-2 bg-neon-cyan/10 text-neon-cyan font-bold text-xs uppercase rounded-lg border border-neon-cyan/30 hover:bg-neon-cyan hover:text-black transition-all">
+                        <Icon name="edit" size={13} /> Editar foto
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -324,19 +292,14 @@ export default function ProfileSettingsPage() {
                   {t.pages.profileSettings.banner}
                   <div className="mt-1 flex flex-col gap-2 sm:flex-row">
                     <input value={bannerUrl} onChange={(event) => setBannerUrl(event.target.value)} maxLength={500} placeholder="https://..." className="flex-1 bg-black/80 border border-white/10 rounded-xl px-4 py-3 text-white font-bold" />
-                    <label className="inline-flex cursor-pointer items-center justify-center rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-[9px] font-black uppercase tracking-widest text-white/70 hover:border-neon-cyan/50 hover:text-white">
-                      {bannerBusy ? t.pages.profileSettings.bannerUploading : t.pages.profileSettings.bannerUpload}
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        className="hidden"
-                        onChange={(event) => {
-                          const file = event.target.files?.[0];
-                          if (file) void uploadBanner(file);
-                          event.currentTarget.value = '';
-                        }}
-                      />
-                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setIsBannerModalOpen(true)}
+                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-neon-cyan/30 bg-neon-cyan/10 px-4 py-3 text-[9px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-neon-cyan hover:text-black"
+                    >
+                      <Icon name="camera" size={14} />
+                      {safeBannerUrl ? 'Editar banner' : t.pages.profileSettings.bannerUpload}
+                    </button>
                   </div>
                   <p className="mt-1 text-[9px] font-bold normal-case tracking-normal text-gray-500">
                     {t.pages.profileSettings.bannerHint}
@@ -431,10 +394,22 @@ export default function ProfileSettingsPage() {
               isOpen={isAvatarModalOpen}
               onClose={() => setIsAvatarModalOpen(false)}
               userId={user.id}
+              variant="avatar"
               onUploadSuccess={(url) => {
                 setProfileData({ ...profileData, avatar_url: url });
                 setUser({ ...user, avatar_url: url });
                 toast(t.pages.profileSettings.toastAvatarUpdated, 'success');
+              }}
+            />
+            <AvatarUploadModal
+              isOpen={isBannerModalOpen}
+              onClose={() => setIsBannerModalOpen(false)}
+              userId={user.id}
+              variant="banner"
+              onUploadSuccess={(url) => {
+                setBannerUrl(url);
+                setProfileData({ ...profileData, banner_url: url });
+                toast(t.pages.profileSettings.toastBannerSaved, 'success');
               }}
             />
           </div>
@@ -561,6 +536,35 @@ export default function ProfileSettingsPage() {
                     <option value="friends">{t.pages.profileSettings.friendsOnly}</option>
                     <option value="private">{t.pages.profileSettings.noOne}</option>
                   </select>
+                </div>
+              </div>
+
+              <div className="bg-white/5 p-6 rounded-2xl border border-white/10 space-y-4">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <h3 className="font-header font-black uppercase text-sm text-white mb-1">Mostrar estado de conexión</h3>
+                    <p className="text-[10px] text-gray-500 font-bold">Tus amigos y seguidores podrán ver si estás en línea o en «No molestar».</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={profileData.show_online_status !== false}
+                    onChange={(e) => void saveProfile({ show_online_status: e.target.checked }, 'Privacidad de conexión actualizada.')}
+                    className="h-5 w-5 accent-neon-purple"
+                    aria-label="Mostrar estado de conexión"
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <h3 className="font-header font-black uppercase text-sm text-white mb-1">Mostrar última conexión</h3>
+                    <p className="text-[10px] text-gray-500 font-bold">Muestra la hora de tu última actividad en las listas y dentro del chat.</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={profileData.show_last_seen !== false}
+                    onChange={(e) => void saveProfile({ show_last_seen: e.target.checked }, 'Privacidad de conexión actualizada.')}
+                    className="h-5 w-5 accent-neon-purple"
+                    aria-label="Mostrar última conexión"
+                  />
                 </div>
               </div>
             </div>

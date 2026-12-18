@@ -16,9 +16,11 @@
  * cada web. La eliminación de cuenta (Danger Zone) es de otra fase.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { isRememberEnabled, setRememberEnabled } from './rememberSession';
 import { performLogout } from './logout';
+import { useSmartSave, SmartSaveDock, SmartSaveGuardModal } from '../smartSave/SmartSave';
+import { Icon } from '../Icon';
 
 export interface AccountSettingsSupabase {
   /** Acceso al schema public para roles/estado (opcional; el cliente real lo trae). */
@@ -55,9 +57,9 @@ type UserInfo = {
   identities: { provider: string }[];
 };
 
-function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+function Section({ title, description, children, id }: { title: string; description?: string; children: React.ReactNode; id?: string }) {
   return (
-    <section className="rounded-2xl border border-border bg-card p-5">
+    <section id={id} className="scroll-mt-24 rounded-2xl border border-border bg-card p-5">
       <h3 className="font-header text-sm font-black uppercase tracking-widest text-ink">{title}</h3>
       {description && <p className="mt-1 text-xs text-muted leading-relaxed">{description}</p>}
       <div className="mt-4 space-y-3">{children}</div>
@@ -87,8 +89,23 @@ import { VideoVoicePanel } from './VideoVoicePanel';
 import { TelemetryPreference } from '../TelemetryTracker';
 import MfaSection from './MfaSection';
 import { PresenceControl } from '../PresenceControl';
-import { CURRENCY_CODES, getStoredCurrency, normalizeCurrency, setStoredCurrency, type CurrencyCode } from '@ciszunetwork/utils';
-import { PromoRedeemCard } from '../promo/PromoRedeemCard';
+import { CURRENCY_CODES, getStoredCurrency, setStoredCurrency, type CurrencyCode } from '@ciszunetwork/utils';
+import { PromoCodeCard } from '../promo/PromoCodeCard';
+
+interface AccountDraft {
+  displayName: string;
+  emailNotif: boolean;
+  otpReminder: boolean;
+  sponsorship: boolean;
+  accountAlerts: boolean;
+  siteNotifs: boolean;
+  newsletter: boolean;
+  smsEnabled: boolean;
+  streakReminders: boolean;
+  phone: string;
+  currency: CurrencyCode;
+  visibility: 'public' | 'friends' | 'private';
+}
 
 export default function AccountSettingsPanel({
   supabase,
@@ -98,6 +115,8 @@ export default function AccountSettingsPanel({
 }: AccountSettingsPanelProps) {
   const [user, setUser] = useState<UserInfo | null>(null);
   const [loading, setLoading] = useState(true);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [pendingNav, setPendingNav] = useState<string | null>(null);
   const getPresenceToken = useCallback(
     async () => (await supabase.auth.getSession()).data.session?.access_token ?? null,
     [supabase],
@@ -127,9 +146,8 @@ export default function AccountSettingsPanel({
   const [siteNotifs, setSiteNotifs] = useState(true);
   const [newsletter, setNewsletter] = useState(false);
   const [phone, setPhone] = useState('');
-  const [savedPhone, setSavedPhone] = useState('');
   const [smsEnabled, setSmsEnabled] = useState(false);
-  const [prefsBusy, setPrefsBusy] = useState(false);
+  const [streakReminders, setStreakReminders] = useState(true);
   const [currencyPref, setCurrencyPref] = useState<CurrencyCode>('USD');
   const [debugOpen, setDebugOpen] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -212,7 +230,6 @@ export default function AccountSettingsPanel({
           }
           setDisplayName(typeof metadata.display_name === 'string' ? metadata.display_name : '');
           setPhone(typeof metadata.phone === 'string' ? metadata.phone : '');
-          setSavedPhone(typeof metadata.phone === 'string' ? metadata.phone : '');
           setEmailNotif(metadata.email_notifications !== false);
           setOtpReminder(metadata.otp_reminder !== false);
           // Preferencias de notificación/patrocinio del ecosistema (tabla RLS).
@@ -232,6 +249,7 @@ export default function AccountSettingsPanel({
                 account_alerts_enabled?: boolean;
                 site_notifications_enabled?: boolean;
                 sms_enabled?: boolean;
+                streak_reminders_enabled?: boolean;
                 newsletter_enabled?: boolean;
                 currency?: string;
               };
@@ -242,6 +260,7 @@ export default function AccountSettingsPanel({
               setAccountAlerts(p.account_alerts_enabled !== false);
               setSiteNotifs(p.site_notifications_enabled !== false);
               setSmsEnabled(p.sms_enabled === true);
+              setStreakReminders(p.streak_reminders_enabled !== false);
               setNewsletter(p.newsletter_enabled === true);
               if (p.currency) {
                 const stored = setStoredCurrency(p.currency, { silent: true });
@@ -288,7 +307,10 @@ export default function AccountSettingsPanel({
       } catch {
         /* sesión no disponible */
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          setSettingsLoaded(true);
+        }
       }
       if (!cancelled) {
         setRemember(isRememberEnabled(site));
@@ -299,17 +321,6 @@ export default function AccountSettingsPanel({
       cancelled = true;
     };
   }, [supabase, site, loadStatus]);
-
-  const saveProfile = async () => {
-    setProfileMsg(null);
-    const value = displayName.trim();
-    if (value.length < 2) {
-      setProfileMsg('El nombre debe tener al menos 2 caracteres.');
-      return;
-    }
-    const { error } = await supabase.auth.updateUser({ data: { display_name: value } });
-    setProfileMsg(error ? error.message : 'Nombre actualizado.');
-  };
 
   const savePassword = async () => {
     setPwMsg(null);
@@ -407,54 +418,6 @@ export default function AccountSettingsPanel({
     } finally {
       setOtpBusy(false);
     }
-  };
-
-  const saveNotifs = async (patch: { email_notifications?: boolean; otp_reminder?: boolean }) => {
-    setNotifMsg(null);
-    const { error } = await supabase.auth.updateUser({ data: patch });
-    setNotifMsg(error ? error.message : 'Preferencias guardadas.');
-  };
-
-  const savePhone = async (value: string) => {
-    setNotifMsg(null);
-    const { error } = await supabase.auth.updateUser({ data: { phone: value } });
-    if (error) {
-      setNotifMsg(error.message);
-      return;
-    }
-    setSavedPhone(value);
-    setNotifMsg('Teléfono guardado.');
-  };
-
-  /** Guarda una preferencia del ecosistema (patrocinios, avisos, notificaciones, boletín, moneda). */
-  const savePreference = async (key: string, value: boolean | string) => {
-    setPrefsBusy(true);
-    setNotifMsg(null);
-    try {
-      const prefsBase = apiBase.replace(/\/2fa$/, '');
-      const session = await supabase.auth.getSession();
-      const res = await fetch(`${prefsBase}/account/preferences`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${session.data.session?.access_token ?? ''}`,
-        },
-        body: JSON.stringify({ [key]: value }),
-      });
-      const json = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
-      setNotifMsg(json.success ? 'Preferencia guardada.' : (json.error ?? 'No se pudo guardar.'));
-    } catch {
-      setNotifMsg('No se pudo guardar la preferencia.');
-    } finally {
-      setPrefsBusy(false);
-    }
-  };
-
-  const saveCurrency = async (next: string) => {
-    const currency = normalizeCurrency(next);
-    setCurrencyPref(currency);
-    setStoredCurrency(currency);
-    await savePreference('currency', currency);
   };
 
   const changeRemember = (value: boolean) => {
@@ -577,29 +540,136 @@ export default function AccountSettingsPanel({
     }
   };
 
-  /** Guarda la privacidad del perfil (aplicada especialmente en muzicmania). */
-  const saveVisibility = async (value: 'public' | 'friends' | 'private') => {
-    setVisibility(value);
-    setVisibilityMsg(null);
-    try {
-      const accountBase = apiBase.replace(/\/2fa$/, '/account');
-      const { data } = await supabase.auth.getSession();
-      const token = data.session?.access_token;
-      const res = await fetch(`${accountBase}/privacy`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  const initialDraft = useMemo<AccountDraft>(
+    () => ({
+      displayName,
+      emailNotif,
+      otpReminder,
+      sponsorship,
+      accountAlerts,
+      siteNotifs,
+      newsletter,
+      smsEnabled,
+      streakReminders,
+      phone,
+      currency: currencyPref,
+      visibility,
+    }),
+    [accountAlerts, currencyPref, displayName, emailNotif, newsletter, otpReminder, phone, siteNotifs, smsEnabled, sponsorship, streakReminders, visibility],
+  );
+
+  const smartSave = useSmartSave<AccountDraft>({
+    initial: initialDraft,
+    resetToken: `${user?.id ?? ''}:${settingsLoaded ? '1' : '0'}`,
+    storageKey: `ciszu-account-save:${site}`,
+    autoSaveDefault: true,
+    save: async (draft) => {
+      const cleanName = draft.displayName.trim();
+      if (cleanName.length < 2) throw new Error('El nombre display debe tener al menos 2 caracteres.');
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error('Sesión no disponible. Vuelve a iniciar sesión.');
+      const { error: authError } = await supabase.auth.updateUser({
+        data: {
+          display_name: cleanName,
+          phone: draft.phone.trim(),
+          email_notifications: draft.emailNotif,
+          otp_reminder: draft.otpReminder,
         },
-        body: JSON.stringify({ visibility: value }),
       });
-      const result = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
-      setVisibilityMsg(
-        result.success === true ? 'Privacidad actualizada.' : (result.error ?? 'No pudimos guardarla.'),
-      );
-    } catch {
-      setVisibilityMsg('No pudimos guardar la privacidad.');
+      if (authError) throw new Error(authError.message);
+      const prefsBase = apiBase.replace(/\/2fa$/, '');
+      const prefsRes = await fetch(`${prefsBase}/account/preferences`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          sponsorship_enabled: draft.sponsorship,
+          account_alerts_enabled: draft.accountAlerts,
+          site_notifications_enabled: draft.siteNotifs,
+          newsletter_enabled: draft.newsletter,
+          sms_enabled: draft.smsEnabled,
+          streak_reminders_enabled: draft.streakReminders,
+          currency: draft.currency,
+        }),
+      });
+      if (!prefsRes.ok) {
+        const body = (await prefsRes.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error || 'No se pudieron guardar las preferencias.');
+      }
+      const accountBase = apiBase.replace(/\/2fa$/, '/account');
+      const privacyRes = await fetch(`${accountBase}/privacy`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ visibility: draft.visibility }),
+      });
+      if (!privacyRes.ok) {
+        const body = (await privacyRes.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error || 'No se pudo guardar la privacidad.');
+      }
+      setStoredCurrency(draft.currency);
+    },
+    onSaved: async (draft) => {
+      setDisplayName(draft.displayName.trim());
+      setPhone(draft.phone.trim());
+      setEmailNotif(draft.emailNotif);
+      setOtpReminder(draft.otpReminder);
+      setSponsorship(draft.sponsorship);
+      setAccountAlerts(draft.accountAlerts);
+      setSiteNotifs(draft.siteNotifs);
+      setNewsletter(draft.newsletter);
+      setSmsEnabled(draft.smsEnabled);
+      setStreakReminders(draft.streakReminders);
+      setCurrencyPref(draft.currency);
+      setVisibility(draft.visibility);
+      setProfileMsg('Cambios guardados.');
+      setNotifMsg('Cambios guardados.');
+      setVisibilityMsg('Cambios guardados.');
+      if (user) setUser({ ...user, metadata: { ...user.metadata, display_name: draft.displayName.trim(), phone: draft.phone.trim() } });
+    },
+  });
+
+  const accountNav: Array<{ id: string; label: string }> = [
+    { id: 'account-profile', label: 'Perfil' },
+    { id: 'account-smart', label: 'Guardado inteligente' },
+    { id: 'account-appearance', label: 'Apariencia' },
+    { id: 'account-security', label: 'Seguridad' },
+    { id: 'account-session', label: 'Sesión' },
+    { id: 'account-currency', label: 'Moneda' },
+    { id: 'account-notifs', label: 'Notificaciones' },
+    { id: 'account-privacy', label: 'Privacidad' },
+    { id: 'account-promo', label: 'Códigos PROMO' },
+  ];
+
+  const scrollToSection = (id: string) => {
+    window.requestAnimationFrame(() => {
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
+  const requestSection = (id: string) => {
+    if (smartSave.dirty) {
+      setPendingNav(id);
+      return;
     }
+    scrollToSection(id);
+  };
+
+  const resolvePendingNav = async (action: 'stay' | 'discard' | 'save') => {
+    const target = pendingNav;
+    if (action === 'stay' || !target) {
+      setPendingNav(null);
+      return;
+    }
+    if (action === 'discard') {
+      smartSave.discard();
+      setPendingNav(null);
+      scrollToSection(target);
+      return;
+    }
+    const ok = await smartSave.saveNow();
+    if (!ok) return;
+    setPendingNav(null);
+    scrollToSection(target);
   };
 
   if (loading) {
@@ -622,23 +692,60 @@ export default function AccountSettingsPanel({
     <div className="space-y-4" data-testid="account-settings">
       {msg && <p className="text-xs font-bold text-brand-300">{msg}</p>}
 
-      <Section title="Perfil" description="Cómo se muestra tu nombre dentro de la web.">
-        <Field label="Nombre display">
-          <input className={inputCls} value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={40} />
-        </Field>
-        <div className="flex items-center gap-3">
-          <button type="button" className={btnPrimary} onClick={saveProfile}>
-            Guardar
+      <nav className="sticky top-2 z-30 flex flex-wrap gap-1.5 rounded-2xl border border-border bg-card/95 p-2 backdrop-blur-xl" aria-label="Secciones de configuración de cuenta">
+        {accountNav.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => requestSection(item.id)}
+            className="rounded-full border border-border px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-muted transition hover:border-neon-blue/50 hover:text-ink"
+          >
+            {item.label}
           </button>
-          {profileMsg && <span className="text-[11px] font-bold text-muted">{profileMsg}</span>}
+        ))}
+      </nav>
+
+      <Section id="account-profile" title="Perfil" description="Cómo se muestra tu nombre dentro de la web. Usa la barra de guardado inteligente para confirmar los cambios.">
+        <Field label="Nombre display">
+          <input className={inputCls} value={smartSave.value.displayName} onChange={(e) => smartSave.update({ displayName: e.target.value })} maxLength={40} />
+        </Field>
+        <p className="text-[10px] font-bold text-muted">Los cambios de esta sección se confirman con el guardado inteligente.</p>
+      </Section>
+
+      <Section id="account-smart" title="Guardado inteligente" description="Autoguardado con barra de seguimiento, historial y acciones. Si desactivas el autoguardado, los cambios quedan pendientes hasta pulsar Guardar cambios.">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface/60 p-3">
+          <div className="flex items-center gap-2.5">
+            <span className="grid h-9 w-9 place-items-center rounded-xl border border-neon-blue/35 bg-neon-blue/10 text-neon-blue">
+              <Icon name="history" size={17} />
+            </span>
+            <div>
+              <p className="text-xs font-bold text-ink">Autoguardado de configuración</p>
+              <p className="text-[10px] text-muted">Se guarda automáticamente tras un pequeño retraso y avisa al cambiar de sección.</p>
+            </div>
+          </div>
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-border px-3 py-1.5">
+            <input
+              type="checkbox"
+              checked={smartSave.autoSave}
+              onChange={(event) => smartSave.setAutoSave(event.target.checked)}
+              className="h-4 w-4 accent-[#22d3ee]"
+            />
+            <span className="text-[10px] font-black uppercase tracking-widest text-ink">{smartSave.autoSave ? 'Activado' : 'Desactivado'}</span>
+          </label>
+        </div>
+        <div className="flex flex-wrap gap-2 text-[10px] font-bold text-muted">
+          <span className="rounded-full border border-border px-2.5 py-1">Guardados en sesión: {smartSave.savesSession}</span>
+          <span className="rounded-full border border-border px-2.5 py-1">Guardados totales: {smartSave.savesTotal}</span>
+          <span className="rounded-full border border-border px-2.5 py-1">Historial: {smartSave.history.length} paso(s)</span>
+          {smartSave.lastSavedAt && <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-emerald-300">Último guardado: {new Date(smartSave.lastSavedAt).toLocaleTimeString()}</span>}
         </div>
       </Section>
 
-      <Section title="Apariencia y estado" description="Activo, no molestar o desconectado; se muestra junto a tu avatar en toda la web.">
+      <Section id="account-appearance" title="Apariencia y estado" description="Activo, no molestar o desconectado; se muestra junto a tu avatar en toda la web.">
         <PresenceControl getToken={getPresenceToken} website={site} />
       </Section>
 
-      <Section title="Seguridad" description="Contraseña y verificación en dos pasos por email (C-XXX XXX).">
+      <Section id="account-security" title="Seguridad" description="Contraseña y verificación en dos pasos por email (C-XXX XXX).">
         <Field label="Contraseña actual">
           <input type="password" className={inputCls} value={curPw} onChange={(e) => setCurPw(e.target.value)} autoComplete="current-password" />
         </Field>
@@ -690,7 +797,7 @@ export default function AccountSettingsPanel({
 
       <MfaSection supabase={supabase} siteName={siteName} />
 
-      <Section title="Sesión" description={`Las sesiones expiran por seguridad; puedes mantenerla recordada en este dispositivo.`}>
+      <Section id="account-session" title="Sesión" description={`Las sesiones expiran por seguridad; puedes mantenerla recordada en este dispositivo.`}>
         <label className="flex items-center gap-3 cursor-pointer">
           <input
             type="checkbox"
@@ -711,6 +818,7 @@ export default function AccountSettingsPanel({
       </Section>
 
       <Section
+        id="account-currency"
         title="Moneda"
         description="Moneda preferida para mostrar precios y procesar compras (conversión fija del ecosistema). Se guarda en tu cuenta y se aplica en todas las webs."
       >
@@ -719,30 +827,26 @@ export default function AccountSettingsPanel({
             <button
               key={code}
               type="button"
-              disabled={prefsBusy}
-              onClick={() => void saveCurrency(code)}
-              className={currencyPref === code ? btnPrimary : btnGhost}
+              disabled={smartSave.status === 'saving'}
+              onClick={() => smartSave.update({ currency: code })}
+              className={smartSave.value.currency === code ? btnPrimary : btnGhost}
             >
               {code}
             </button>
           ))}
         </div>
         <p className="text-[11px] text-muted">
-          Moneda actual: <strong className="text-ink">{currencyPref}</strong>. Los importes se convierten con tasas fijas y
+          Moneda actual: <strong className="text-ink">{smartSave.value.currency}</strong>. Los importes se convierten con tasas de referencia actualizadas (17 dic 2026) y
           el checkout cobra en esta moneda.
         </p>
       </Section>
 
-      <Section title="Notificaciones" description="Correos del ecosistema. Los patrocinios son anuncios propios de Ciszu Network (nunca de terceros) que puedes activar o desactivar cuando quieras.">
+      <Section id="account-notifs" title="Notificaciones" description="Correos del ecosistema. Los patrocinios son anuncios propios de Ciszu Network (nunca de terceros) que puedes activar o desactivar cuando quieras.">
         <label className="flex items-center gap-3 cursor-pointer">
           <input
             type="checkbox"
-            checked={sponsorship}
-            onChange={(e) => {
-              setSponsorship(e.target.checked);
-              void savePreference('sponsorship_enabled', e.target.checked);
-            }}
-            disabled={prefsBusy}
+            checked={smartSave.value.sponsorship}
+            onChange={(e) => smartSave.update({ sponsorship: e.target.checked })}
             className="h-4 w-4 accent-[#ff33cc]"
           />
           <span className="text-xs font-bold text-ink">Patrocinios y anuncios del ecosistema</span>
@@ -750,12 +854,8 @@ export default function AccountSettingsPanel({
         <label className="flex items-center gap-3 cursor-pointer">
           <input
             type="checkbox"
-            checked={accountAlerts}
-            onChange={(e) => {
-              setAccountAlerts(e.target.checked);
-              void savePreference('account_alerts_enabled', e.target.checked);
-            }}
-            disabled={prefsBusy}
+            checked={smartSave.value.accountAlerts}
+            onChange={(e) => smartSave.update({ accountAlerts: e.target.checked })}
             className="h-4 w-4 accent-[#22d3ee]"
           />
           <span className="text-xs font-bold text-ink">Avisos de seguridad de la cuenta</span>
@@ -763,12 +863,8 @@ export default function AccountSettingsPanel({
         <label className="flex items-center gap-3 cursor-pointer">
           <input
             type="checkbox"
-            checked={siteNotifs}
-            onChange={(e) => {
-              setSiteNotifs(e.target.checked);
-              void savePreference('site_notifications_enabled', e.target.checked);
-            }}
-            disabled={prefsBusy}
+            checked={smartSave.value.siteNotifs}
+            onChange={(e) => smartSave.update({ siteNotifs: e.target.checked })}
             className="h-4 w-4 accent-[#22d3ee]"
           />
           <span className="text-xs font-bold text-ink">Notificaciones de {siteName}</span>
@@ -776,12 +872,20 @@ export default function AccountSettingsPanel({
         <label className="flex items-center gap-3 cursor-pointer">
           <input
             type="checkbox"
-            checked={newsletter}
-            onChange={(e) => {
-              setNewsletter(e.target.checked);
-              void savePreference('newsletter_enabled', e.target.checked);
-            }}
-            disabled={prefsBusy}
+            checked={smartSave.value.streakReminders}
+            onChange={(e) => smartSave.update({ streakReminders: e.target.checked })}
+            className="h-4 w-4 accent-orange-400"
+          />
+          <div>
+            <span className="text-xs font-bold text-ink">Recordatorio de racha a punto de perderse</span>
+            <p className="text-[10px] text-muted">Avisa cuando estás a tiempo de jugar para no perder tu racha de misiones.</p>
+          </div>
+        </label>
+        <label className="flex items-center gap-3 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={smartSave.value.newsletter}
+            onChange={(e) => smartSave.update({ newsletter: e.target.checked })}
             className="h-4 w-4 accent-[#22d3ee]"
           />
           <span className="text-xs font-bold text-ink">Novedades y boletín del ecosistema</span>
@@ -789,11 +893,8 @@ export default function AccountSettingsPanel({
         <label className="flex items-center gap-3 cursor-pointer">
           <input
             type="checkbox"
-            checked={emailNotif}
-            onChange={(e) => {
-              setEmailNotif(e.target.checked);
-              void saveNotifs({ email_notifications: e.target.checked });
-            }}
+            checked={smartSave.value.emailNotif}
+            onChange={(e) => smartSave.update({ emailNotif: e.target.checked })}
             className="h-4 w-4 accent-[#22d3ee]"
           />
           <span className="text-xs font-bold text-ink">Recibir emails de la cuenta</span>
@@ -801,11 +902,8 @@ export default function AccountSettingsPanel({
         <label className="flex items-center gap-3 cursor-pointer">
           <input
             type="checkbox"
-            checked={otpReminder}
-            onChange={(e) => {
-              setOtpReminder(e.target.checked);
-              void saveNotifs({ otp_reminder: e.target.checked });
-            }}
+            checked={smartSave.value.otpReminder}
+            onChange={(e) => smartSave.update({ otpReminder: e.target.checked })}
             className="h-4 w-4 accent-[#22d3ee]"
           />
           <span className="text-xs font-bold text-ink">Recordatorio de verificación OTP</span>
@@ -815,21 +913,16 @@ export default function AccountSettingsPanel({
           <p className="text-[11px] text-muted">Guardamos tu número en la cuenta; el envío usa el proveedor SMS configurado del ecosistema (el plan gratuito actual es limitado).</p>
           <input
             type="tel"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            onBlur={(e) => { const v = e.target.value.trim(); if (v !== savedPhone) void savePhone(v); }}
+            value={smartSave.value.phone}
+            onChange={(e) => smartSave.update({ phone: e.target.value })}
             placeholder="+58 412 000 0000"
             className="w-full rounded-xl border border-border bg-transparent px-3 py-2 text-xs text-ink outline-none"
           />
           <label className="flex items-center gap-3 cursor-pointer">
             <input
               type="checkbox"
-              checked={smsEnabled}
-              onChange={(e) => {
-                setSmsEnabled(e.target.checked);
-                void savePreference('sms_enabled', e.target.checked);
-              }}
-              disabled={prefsBusy}
+              checked={smartSave.value.smsEnabled}
+              onChange={(e) => smartSave.update({ smsEnabled: e.target.checked })}
               className="h-4 w-4 accent-[#22d3ee]"
             />
             <span className="text-xs font-bold text-ink">Recibir avisos por SMS en este número</span>
@@ -847,10 +940,11 @@ export default function AccountSettingsPanel({
       </Section>
 
       <Section
+        id="account-promo"
         title="Códigos PROMO"
         description="Canjea aquí códigos PROMO (un solo uso por cuenta) y consulta tus recompensas activas. Los códigos CC (Creator Content) son distintos de los PROMO: solo se canjean en la tienda de MuzicMania y se renuevan cada 24 horas."
       >
-        <PromoRedeemCard bare website={site} getToken={getPresenceToken} showHistory={false} />
+        <PromoCodeCard website={site} getToken={getPresenceToken} showHistory={false} />
       </Section>
 
       <Section
@@ -994,17 +1088,18 @@ build: ${typeof window !== 'undefined' ? window.location.host : ''}`}
       </Section>
 
       <Section
+        id="account-privacy"
         title="Privacidad del perfil"
         description="Público: todo visible. Amigos: los datos detallados (records, historial, logros, amistades y comentarios) solo los ven tus amigos (cuando exista el sistema de amistades) — por ahora solo tú. Privado: solo tú. El nombre, la foto y la bio siguen visibles en todos los niveles. Se aplica especialmente en el perfil público de muzicmania."
       >
-        {visibilityMsg && <p className="text-[11px] font-bold text-muted">{visibilityMsg}</p>}
         <div className="flex flex-wrap gap-2">
           {(['public', 'friends', 'private'] as const).map((level) => (
             <button
               key={level}
               type="button"
-              onClick={() => void saveVisibility(level)}
-              className={visibility === level ? btnPrimary : btnGhost}
+              disabled={smartSave.status === 'saving'}
+              onClick={() => smartSave.update({ visibility: level })}
+              className={smartSave.value.visibility === level ? btnPrimary : btnGhost}
             >
               {level === 'public' ? 'Público' : level === 'friends' ? 'Amigos' : 'Privado'}
             </button>
@@ -1066,6 +1161,17 @@ build: ${typeof window !== 'undefined' ? window.location.host : ''}`}
           </button>
         )}
       </Section>
+      <div className="h-20" aria-hidden />
+      <SmartSaveDock state={smartSave} label={`Configuración de cuenta · ${siteName}`} />
+      <SmartSaveGuardModal
+        open={pendingNav !== null}
+        title="Cambios sin guardar en la configuración"
+        description="Vas a cambiar de opción de configuración de la cuenta con cambios pendientes. Puedes guardarlos, descartarlos o quedarte en esta sección."
+        onStay={() => setPendingNav(null)}
+        onDiscard={() => void resolvePendingNav('discard')}
+        onSave={() => void resolvePendingNav('save')}
+        saving={smartSave.status === 'saving'}
+      />
     </div>
   );
 }

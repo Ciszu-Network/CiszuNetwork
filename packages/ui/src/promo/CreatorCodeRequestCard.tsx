@@ -49,7 +49,20 @@ export function CreatorCodeRequestCard({
     if (busy) return;
     setError('');
     setMessage('');
-    if (!name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    const cleanEmail = email.trim();
+    const atIndex = cleanEmail.indexOf('@');
+    const localPart = atIndex > 0 ? cleanEmail.slice(0, atIndex) : '';
+    const domainPart = atIndex > 0 ? cleanEmail.slice(atIndex + 1) : '';
+    const dotIndex = domainPart.lastIndexOf('.');
+    const validEmail =
+      cleanEmail.length <= 180 &&
+      atIndex === cleanEmail.lastIndexOf('@') &&
+      localPart.length > 0 &&
+      domainPart.length >= 3 &&
+      dotIndex > 0 &&
+      dotIndex < domainPart.length - 1 &&
+      !/\s/.test(cleanEmail);
+    if (!name.trim() || !validEmail) {
       setError('Indica tu nombre y un correo electrónico válido.');
       return;
     }
@@ -57,7 +70,8 @@ export function CreatorCodeRequestCard({
       setError('Explica brevemente tu solicitud (mínimo 10 caracteres).');
       return;
     }
-    if (creatorUrl.trim() && !/^https?:\/\//i.test(creatorUrl.trim())) {
+    const rawUrl = creatorUrl.trim().toLowerCase();
+    if (creatorUrl.trim() && !rawUrl.startsWith('http://') && !rawUrl.startsWith('https://')) {
       setError('El enlace debe iniciar con http(s)://.');
       return;
     }
