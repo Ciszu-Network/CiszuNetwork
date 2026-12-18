@@ -37,13 +37,13 @@ export interface Announcement {
 
 export interface GlobalAdvisorProps {
   site: 'ciszu' | 'ciszukoantony' | 'muzicmania' | 'ciszubot';
-  /** Intervalo de polling en ms (default 20000). */
+  /** Intervalo de polling en ms (default 60000). */
   pollInterval?: number;
   /** Desactiva el polling (p.ej. modo edición). */
   disabled?: boolean;
 }
 
-const POLL_INTERVAL = 20000;
+const POLL_INTERVAL = 60000;
 const TOAST_DURATION = 8000;
 const SEEN_MAX = 200;
 
@@ -203,8 +203,10 @@ export default function GlobalAdvisor({ site, pollInterval = POLL_INTERVAL, disa
   }, [site, disabled, dismiss, confirmDelivery]);
 
   useEffect(() => {
-    poll();
-    const interval = setInterval(poll, pollInterval);
+    void poll();
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') void poll();
+    }, pollInterval);
     return () => clearInterval(interval);
   }, [poll, pollInterval]);
 

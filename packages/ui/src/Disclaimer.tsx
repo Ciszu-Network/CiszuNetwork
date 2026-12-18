@@ -554,7 +554,7 @@ export function DisclaimerStack({ headerHeight = 64, zoomShift = 32 }: Disclaime
       }
     };
     checkExpired();
-    const exp = window.setInterval(checkExpired, 2000);
+    const exp = window.setInterval(checkExpired, 15000);
     return () => { window.clearInterval(iv); window.clearInterval(exp); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, remove]);
@@ -773,7 +773,7 @@ export interface GlobalDisclaimerProps {
   disabled?: boolean;
 }
 
-const GD_POLL_INTERVAL = 20000;
+const GD_POLL_INTERVAL = 60000;
 const GD_POLL_INTERVAL_DEV = 3000; // 3s en desarrollo para respuesta inmediata
 const GD_SEEN_MAX = 100;
 
@@ -927,7 +927,7 @@ function resolveMessage(row: GlobalDisclaimerRow, langOverride?: string): string
 
 export function GlobalDisclaimer({ site, pollInterval, disabled = false }: GlobalDisclaimerProps) {
   // En desarrollo: polling rápido (3s). En producción: 20s.
-  const effectiveInterval = pollInterval ?? (process.env.NODE_ENV === 'development' ? 3000 : 20000);
+  const effectiveInterval = pollInterval ?? (process.env.NODE_ENV === 'development' ? 3000 : GD_POLL_INTERVAL);
   const { push, remove } = useDisclaimer();
   const seenRef = useRef<Set<number>>(new Set());
   const [rows, setRows] = useState<GlobalDisclaimerRow[]>([]);
@@ -982,8 +982,10 @@ export function GlobalDisclaimer({ site, pollInterval, disabled = false }: Globa
       }
     };
 
-    poll();
-    const iv = window.setInterval(poll, effectiveInterval);
+    void poll();
+    const iv = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void poll();
+    }, effectiveInterval);
     return () => { cancelled = true; window.clearInterval(iv); };
   }, [site, effectiveInterval]);
 

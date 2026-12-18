@@ -4,7 +4,7 @@
  * usePublishedChangelogs — changelogs GLOBALES publicados desde el devcon.
  *
  * Réplica del patrón de GLOBAL_ADVISOR / GLOBAL_DISCLAIMER (`useGlobalAdvisor`,
- * `GlobalDisclaimer`): hace polling a `ciszunetwork.global_changelogs` cada ~20s
+ * `GlobalDisclaimer`): hace polling a `ciszunetwork.global_changelogs` cada ~60s
  * (3s en desarrollo), respeta el kill switch (`global_changelog_settings`) y
  * confirma la entrega por sitio (`global_changelog_deliveries`) para que el
  * devcon pueda esperar con `--wait`.
@@ -127,9 +127,9 @@ export function usePublishedChangelogs(
   options: { pollInterval?: number; disabled?: boolean } = {},
 ): UsePublishedChangelogsResult {
   const { pollInterval, disabled = false } = options;
-  // En desarrollo: polling rápido (3s). En producción: 20s.
+  // En desarrollo: polling rápido (3s). En producción: 60s.
   const effectiveInterval =
-    pollInterval ?? (process.env.NODE_ENV === 'development' ? 3000 : 20000);
+    pollInterval ?? (process.env.NODE_ENV === 'development' ? 3000 : 60000);
   const isDev = process.env.NODE_ENV !== 'production';
 
   const [globalRows, setGlobalRows] = useState<PublishedChangelogRow[]>([]);
@@ -210,8 +210,10 @@ export function usePublishedChangelogs(
       }
     };
 
-    poll();
-    const iv = window.setInterval(poll, effectiveInterval);
+    void poll();
+    const iv = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void poll();
+    }, effectiveInterval);
     return () => {
       cancelled = true;
       window.clearInterval(iv);

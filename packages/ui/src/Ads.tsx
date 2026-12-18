@@ -841,7 +841,9 @@ const dKey = `ciszu_ads_${site}_dismissed`;
     };
 
     pollGlobal();
-    const iv = window.setInterval(pollGlobal, 20000);
+    const iv = window.setInterval(() => {
+      if (document.visibilityState === 'visible') pollGlobal();
+    }, 60000);
     return () => window.clearInterval(iv);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [site]);

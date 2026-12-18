@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server';
 import { createIast } from '@ciszunetwork/utils/iast';
 import { buildCsp } from '@ciszunetwork/utils/csp';
 import { buildSiteStatusScreen, type SiteStatusKey } from '@ciszunetwork/utils/site-status';
+import { edgeGuard } from '@ciszunetwork/utils/edge-guard';
 import { cookieEqualsToken } from '@/lib/edit-auth';
 
 const iast = createIast('ciszubot');
@@ -199,6 +200,10 @@ const CSP = buildCsp({
  */
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // Guardia temprana: bots agresivos y escaneos de exploits no invocan Next.js.
+  const guarded = edgeGuard(request, pathname);
+  if (guarded) return guarded;
 
   // ── Kill switch: mantenimiento total o pagina bloqueada -> 503 con pantalla.
   //    (Las rutas /api/* se excluyen para no romper integraciones.)

@@ -14,10 +14,10 @@ function supabaseConfig(): { url: string; key: string } | null {
   return { url, key };
 }
 
-function json(body: Record<string, unknown>, status = 200): Response {
+function json(body: Record<string, unknown>, status = 200, cache = 'no-store'): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': cache },
   });
 }
 
@@ -67,6 +67,51 @@ async function listVotes(
   }
 }
 
+/**
+ * Cuenta votos con `Prefer: count=exact` (sin descargar todos los voter_key) y
+ * comprueba el voto propio con una consulta filtrada de 1 fila.
+ */
+async function voteSummary(
+  config: { url: string; key: string },
+  website: string,
+  path: string,
+  voter: string | null,
+): Promise<{ count: number; liked: boolean } | null> {
+  const base = `${config.url}/rest/v1/page_feedback_votes`;
+  const headers = {
+    apikey: config.key,
+    Authorization: `Bearer ${config.key}`,
+    'Accept-Profile': 'public',
+  };
+  const scope = `website=eq.${encodeURIComponent(website)}&page_path=eq.${encodeURIComponent(path)}`;
+  try {
+    const countRes = await fetch(`${base}?select=voter_key&${scope}&limit=1`, {
+      headers: { ...headers, Prefer: 'count=exact' },
+      cache: 'no-store',
+    });
+    if (!countRes.ok) return null;
+    const total = Number((countRes.headers.get('content-range') || '').split('/')[1]);
+    let liked = false;
+    if (voter) {
+      const mineRes = await fetch(
+        `${base}?select=voter_key&${scope}&voter_key=eq.${encodeURIComponent(voter)}&limit=1`,
+        { headers, cache: 'no-store' },
+      );
+      if (mineRes.ok) {
+        const rows = (await mineRes.json().catch(() => [])) as VoteRow[];
+        liked = Array.isArray(rows) && rows.length > 0;
+      }
+    }
+    if (Number.isFinite(total)) return { count: total, liked };
+    // Fallback por si PostgREST no devuelve Content-Range.
+    const rows = await listVotes(config, website, path);
+    if (!rows) return null;
+    return { count: rows.length, liked: voter ? rows.some((row) => row.voter_key === voter) : false };
+  } catch {
+    return null;
+  }
+}
+
 /** GET /api/page-feedback?path=/about&voter=<voter_key> */
 export function pageFeedbackGet(website: string) {
   if (!WEBSITES.has(website)) throw new Error(`website inválido: ${website}`);
@@ -78,14 +123,11 @@ export function pageFeedbackGet(website: string) {
 
     const config = supabaseConfig();
     if (!config) return json({ success: true, count: 0, liked: false });
+    const cache = voter ? 'private, no-store' : 'public, s-maxage=60, stale-while-revalidate=300';
 
-    const rows = await listVotes(config, website, path);
-    if (!rows) return json({ success: true, count: 0, liked: false });
-    return json({
-      success: true,
-      count: rows.length,
-      liked: voter ? rows.some((row) => row.voter_key === voter) : false,
-    });
+    const summary = await voteSummary(config, website, path, voter);
+    if (!summary) return json({ success: true, count: 0, liked: false }, 200, cache);
+    return json({ success: true, count: summary.count, liked: summary.liked }, 200, cache);
   };
 }
 
@@ -138,9 +180,9 @@ export function pageFeedbackPost(website: string) {
         );
       }
 
-      const rows = await listVotes(config, website, path);
-      const count = rows ? rows.length : 0;
-      const liked = rows ? rows.some((row) => row.voter_key === voter) : like;
+      const summary = await voteSummary(config, website, path, voter);
+      const count = summary?.count ?? 0;
+      const liked = summary ? summary.liked : like;
       return json({ success: true, count, liked });
     } catch {
       return json({ success: false, error: 'feedback_unavailable' }, 500);

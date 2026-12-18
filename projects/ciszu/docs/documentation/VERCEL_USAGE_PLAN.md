@@ -388,7 +388,136 @@ correcto es: Pro ahora (si se puede pagar) + optimizaciones ya aplicadas +
 migración a un hosting alternativo con dominio propio para independencia
 total.
 
-## 13. Relacionados
+## 13. Opciones sin gastar dinero (investigación dic 2026)
+
+### 13.1 Por qué NO se pueden crear cuentas/equipos Hobby por proyecto
+
+Evidencia oficial de Vercel (consultada 17 dic 2026):
+
+- **Acceptable Use Policy §2** prohíbe literalmente *"Circumvent Vercel's Fair
+  Use Guidelines, rate limits, or security measures, including by using
+  automation to interact with Vercel's website, create multiple accounts,
+  extract data, submit requests or queries, or search requests"*. Crear
+  cuentas nuevas para repartir proyectos es una violación material (AUP §5:
+  Vercel puede restringir, suspender o terminar el acceso inmediatamente).
+- **Terms of Service §4 (Hobby):** *"You shall only use the Services under a
+  Hobby plan for your personal or non-commercial use."* El ecosistema tiene
+  Beatz, Premium, anuncios y pagos; Vercel puede deshabilitar proyectos Hobby
+  a discreción, con o sin aviso.
+- **Docs de Pro/Hobby:** cada cuenta está limitada a **un solo team Hobby**.
+  No se pueden tener varios teams Hobby con la misma cuenta; crear cuentas
+  adicionales con otros correos para rodear el límite es justo la evasión que
+  prohíbe la AUP. Varios teams Pro sí existen, pero cada uno cuesta $20/mes.
+
+Conclusión: no crear cuentas/equipos adicionales. El riesgo es perder todas
+las cuentas/proyectos y no resuelve la causa (CPU por visita).
+
+### 13.2 Camino gratis #1 — pedir unpause manual a Vercel Support (inmediato, temporal)
+
+Vercel no reanuda automáticamente el Hobby pausado. Desde el correo del owner
+(`fplayersoffcial@gmail.com`) abrir `https://vercel.com/help` y pedir revisión
+manual indicando:
+
+- Team ID: `team_5jgNxUepGOS2xUXzYAO4e77z` (`ciszunetwork`).
+- Motivo: bloqueo `FAIR_USE_LIMITS_EXCEEDED` por `fluidCpuDuration` (4h58m/4h).
+- Correcciones aplicadas: caché CDN en APIs públicas, reducción de polling,
+  eliminación de RPC en GET de badges, guardia de bots/scanners, redirección
+  de descargas a GitHub, etc.
+- Solicitar unpause de 30 días / reset de uso para desplegar y medir con las
+  optimizaciones ya aplicadas.
+
+No es garantizado, puede tardar, y Hobby sigue siendo solo personal/no
+comercial; sirve como puente mientras se migra.
+
+### 13.3 Camino gratis #2 — Cloudflare Workers/Pages Free (recomendado a medio plazo)
+
+Cloudflare no cobra por el plan Free y no pide tarjeta para crear cuenta. El
+camino oficial actual para Next.js en Workers es **vinext** (o OpenNext).
+
+Límites gratuitos relevantes (docs dic 2026):
+
+| Recurso | Cloudflare Workers Free |
+|---|---:|
+| Peticiones a Workers | 100,000/día (~3M/mes) |
+| CPU por invocación | 10 ms |
+| Memoria | 128 MB |
+| Subrequests por invocación | 50 |
+| Static Assets | 20,000 archivos por versión; los assets estáticos se sirven por CDN (no consumen CPU de Worker) |
+| Subdominio | `*.workers.dev` gratis (sin dominio propio) |
+| Coste | $0 |
+
+Se ejecutó `npx vinext check` en las 4 webs (solo lectura, sin cambios):
+
+| Web | Compatibilidad | Observación |
+|---|---:|---|
+| CiszuNetwork | 91% | único issue: `__dirname` en `eslint.config.mjs` |
+| MuzicMania | 90% | único issue: `__dirname` en scripts/dev; parcial: imágenes, webpack alias, Sentry build |
+| Ciszubot | 90% | único issue: `__dirname` en `eslint.config.mjs` y `sync-commands.mjs` |
+| CiszukoAntony | 90% | único issue: `__dirname` en scripts de build/upload |
+
+Pasos de migración cuando el usuario cree la cuenta gratuita y entregue un
+API token (o autorice `wrangler login`):
+
+1. `vinext init` por web (no destructivo; `next dev` sigue funcionando) o
+   configurar OpenNext si vinext falla en alguna ruta.
+2. Ajustar `__dirname` en scripts, alias de webpack→Vite y aceptar que Sentry
+   no suba sourcemaps en build (el runtime de Sentry sigue).
+3. Hacer configurables las URLs `*.vercel.app` (metadata, emails, CORS, OAuth,
+   Supabase redirect URLs, Turnstile) para apuntar a `*.workers.dev` o dominio.
+4. Desplegar una web primero (empezar por CiszukoAntony/CiszuNetwork), validar
+   y seguir con las demás.
+5. Si alguna API/SSR supera los 10 ms de CPU en Free, mover esa función a
+   Supabase Edge Functions (500K invocaciones/mes gratis) o Hono en Workers;
+   no hace falta cambiar de lenguaje: TypeScript/Deno es suficiente.
+
+### 13.4 Camino gratis #3 — Supabase Edge Functions + frontend estático
+
+Supabase Free ya se usa para DB/Auth/Storage/Realtime e incluye **500,000
+invocaciones de Edge Functions/mes** (Deno/TypeScript). Se puede servir el
+frontend estático en Cloudflare Pages/Workers Static Assets (gratis) y migrar
+los endpoints server-side que excedan el CPU de Workers a Supabase Edge
+Functions. Es más trabajo (los endpoints usan service_role y hay que
+reimplementarlos con RLS/Edge Functions), pero da un stack 100% gratuito y sin
+límite de CPU de 10 ms en las funciones de Supabase. Recomendado como plan B
+de Cloudflare Workers o para endpoints concretos pesados.
+
+### 13.5 Otras alternativas
+
+- **Netlify Free:** nuevo plan por créditos (~300 créditos/mes; deploy de
+  producción 15, bandwidth 20/GB, requests 2/10k); puede quedar corto para 4
+  webs y no resuelve el límite de CPU de funciones; útil solo como respaldo.
+- **VPS gratis (Oracle Always Free):** requiere tarjeta para verificar y hay
+  lista de espera de capacidad; no es inmediato ni garantizado sin tarjeta.
+- **PC propio + Cloudflare Tunnel:** `cloudflared tunnel --url http://localhost:3000`
+  da URL temporal `*.trycloudflare.com` gratis; solo como emergencia mientras
+  se migra, porque depende de que el PC esté encendido.
+- **Lenguaje:** no cambiar Next.js/TypeScript por otro lenguaje en el frontend;
+  el cuello es hosting/CPU, no el lenguaje. Si se reescriben APIs para
+  Workers/Edge Functions, TypeScript + Hono/Deno es el camino más rápido y
+  reutiliza todo lo existente; Go/Rust solo se justificaría con cómputo muy
+  intensivo (no es el caso con 1 usuario).
+
+### 13.6 Segunda tanda de optimizaciones aplicada (misma sesión)
+
+- `packages/utils/src/edgeGuard.ts` + middleware de las 4 webs: bloqueo
+  temprano de crawlers SEO/IA agresivos, escaneos de exploits (`.env`, `.git`,
+  `wp-admin`, `phpmyadmin`, `.php`, path traversal) antes de invocar Next.js.
+- `pageFeedbackGet`: cuenta con `Prefer: count=exact` (sin descargar todos los
+  `voter_key`) y consulta filtrada de 1 fila para el voto propio; caché pública
+  de 60 s cuando no hay `voter`.
+- Telemetría: heartbeat máximo cada 15 min (antes 60 s/300 s) y solo con la
+  pestaña visible; el flush por lotes sigue cada 5 min.
+- `vinext check` ejecutado en las 4 webs para medir viabilidad de Cloudflare.
+- Aplicado a **las 4 webs** (no solo MuzicMania): `edgeGuard` compartido en
+  middleware bloquea bots agresivos, escaneos de exploits, endpoints debug en
+  producción y APIs que exigen Bearer sin cabecera; reducción de polling global
+  en `GlobalAdvisor`/`GlobalDisclaimer`/`usePublishedChangelogs`/`Ads` (60 s +
+  pausa con pestaña oculta), `DisclaimerStack` (expiración cada 15 s), páginas
+  `/stats` de CiszuNetwork/CiszuBot/CiszukoAntony (120 s + visibilidad), y
+  `page-feedback`/telemetría/`SupportInbox`/`DebugProvider`/`StaffDock`
+  compartidos en los 4 proyectos.
+
+## 14. Relacionados
 
 - `projects/muzicmania/docs/documentation/STORE_ECONOMY_PLAN.md` — economía y tienda.
 - `projects/muzicmania/docs/documentation/STORE_ECONOMY_PHASE1_IMPLEMENTATION_PLAN.md` — implementación de tienda.
@@ -398,4 +527,4 @@ total.
 
 ---
 
-_Última revisión: 17 dic 2026. Segundo bloqueo por Fluid Active CPU (4h58m/4h) el 17 dic 2026; `VERCEL_PAUSED=true` activado; optimizaciones de caché/polling aplicadas; plan de recuperación con Pro/migración y presupuesto mensual en §10–§12._
+_Última revisión: 17 dic 2026. Segundo bloqueo por Fluid Active CPU (4h58m/4h) el 17 dic 2026; `VERCEL_PAUSED=true` activado; optimizaciones de caché/polling/edgeGuard aplicadas; investigación de fair use, multi-cuenta (prohibido por AUP) y opciones gratis (soporte Vercel, Cloudflare Workers/vinext, Supabase Edge Functions) en §10–§13._

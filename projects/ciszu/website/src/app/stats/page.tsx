@@ -144,7 +144,9 @@ export default function StatsPage() {
 
   useEffect(() => {
     runChecks();
-    const iv = window.setInterval(runChecks, 30000);
+    const iv = window.setInterval(() => {
+      if (document.visibilityState === 'visible') runChecks();
+    }, 120000);
     return () => window.clearInterval(iv);
   }, [runChecks]);
 
