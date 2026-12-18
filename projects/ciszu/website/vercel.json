@@ -52,6 +52,10 @@
                 {
                     "key": "Access-Control-Allow-Headers",
                     "value": "*"
+                },
+                {
+                    "key": "X-Robots-Tag",
+                    "value": "noindex, nofollow"
                 }
             ]
         }

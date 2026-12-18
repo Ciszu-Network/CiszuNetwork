@@ -35,7 +35,7 @@ export default function SocialPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [tabFromQuery, setTabFromQuery] = useState(false);
-  const { data, loading, error, refresh } = useSocialData(Boolean(user));
+  const { data, loading, error, refresh } = useSocialData(Boolean(user), 180_000);
 
   useEffect(() => {
     if (tabFromQuery || typeof window === 'undefined') return;

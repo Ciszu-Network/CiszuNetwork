@@ -120,16 +120,19 @@ export default function MultiplayerLobby({
   useEffect(() => {
     if (!userId) { setLoading(false); return; }
     void loadRooms();
-    const timer = window.setInterval(() => void loadRooms(), 10000);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void loadRooms();
+    }, 30000);
     return () => window.clearInterval(timer);
   }, [userId, loadRooms]);
 
   useEffect(() => {
     if (!room) return;
     const timer = window.setInterval(async () => {
+      if (document.visibilityState !== 'visible') return;
       const next = await loadRoom(room.id);
       if (next) setRoom(next);
-    }, 5000);
+    }, 15000);
     return () => window.clearInterval(timer);
   }, [room?.id, loadRoom]);
 
@@ -182,10 +185,22 @@ export default function MultiplayerLobby({
 
   useEffect(() => {
     if (chatTab !== 'global') return;
-    const load = () => apiFetch('/api/chat?scope=global', { cache: 'no-store' }).then((response) => (response.ok ? response.json() : { messages: [] })).then((data: { messages?: ChatMessage[] }) => setGlobalMessages(data.messages ?? [])).catch(() => undefined);
+    let alive = true;
+    const load = () => apiFetch('/api/chat?scope=global', { cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : { messages: [] }))
+      .then((data: { messages?: ChatMessage[] }) => { if (alive) setGlobalMessages(data.messages ?? []); })
+      .catch(() => undefined);
     void load();
-    const timer = window.setInterval(load, 15000);
-    return () => window.clearInterval(timer);
+    const channel = supabase
+      .channel('lobby-global-chat')
+      .on('postgres_changes', { event: 'INSERT', schema: 'muzicmania', table: 'chat_messages' }, (payload: { new: { scope?: string } }) => {
+        if (payload.new?.scope === 'global') void load();
+      })
+      .subscribe();
+    return () => {
+      alive = false;
+      void supabase.removeChannel(channel);
+    };
   }, [chatTab]);
 
   useEffect(() => {

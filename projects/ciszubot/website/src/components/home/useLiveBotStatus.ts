@@ -45,7 +45,9 @@ export default function useLiveBotStatus(initial: BotStatus | null): BotStatus |
     };
 
     load();
-    const interval = window.setInterval(load, 60000);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void load();
+    }, 300000);
     return () => {
       cancelled = true;
       window.clearInterval(interval);

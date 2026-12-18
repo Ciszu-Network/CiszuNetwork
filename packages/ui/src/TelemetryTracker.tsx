@@ -120,13 +120,20 @@ export function TelemetryTracker({ app }: { app: string }) {
     const tick = (type: string, extra: Record<string, unknown> = {}) => {
       if (!stopped && isWebTelemetryEnabled()) void trackWebEvent(app, type, { activity: document.visibilityState, ...extra });
     };
-    const heartbeat = () => { if (document.visibilityState === 'visible') tick('heartbeat'); };
+    let lastHeartbeat = Date.now();
+    const heartbeat = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastHeartbeat < 300_000) return;
+      lastHeartbeat = Date.now();
+      tick('heartbeat');
+    };
     const online = () => tick('connectivity', { online: true });
     const offline = () => tick('connectivity', { online: false });
     const preference = () => { if (!isWebTelemetryEnabled()) stopped = true; };
     const api = { track: (type: string, properties: Record<string, unknown> = {}) => trackWebEvent(app, type, properties), app };
     (window as unknown as { ciszuTelemetry?: typeof api }).ciszuTelemetry = api;
     tick('session_start'); tick('page_view');
+    // Un heartbeat cada 5 min como máximo (antes 60 s + evento visibilitychange por cada cambio de pestaña).
     const timer = setInterval(heartbeat, 60_000);
     const flushHidden = () => { if (document.visibilityState === 'hidden') void flushQueue(); };
     const flushPage = () => { void flushQueue(); };

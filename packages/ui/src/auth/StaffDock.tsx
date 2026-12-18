@@ -96,11 +96,11 @@ export default function StaffDock() {
   }, []);
 
   useEffect(() => {
+    // El estado se refresca una vez al montar (DebugProvider gestiona foco e intervalo largo).
+    // Antes se hacía polling cada 10 s para usuarios no-staff: hasta 8.640 invocaciones/día por pestaña.
     void debug.refresh();
-    if (debug.staff) return;
-    const timer = window.setInterval(() => void debug.refresh(), 10_000);
-    return () => window.clearInterval(timer);
-  }, [debug.refresh, debug.staff]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (!debug.staff || !mountNode) return null;
 

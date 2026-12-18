@@ -95,7 +95,9 @@ export async function GET(request: NextRequest) {
     });
 
     let likedTrackIds: string[] = [];
-    const user = await authenticate(request);
+    // Sin sesión no se valida el token ni se consultan likes: respuesta pública cacheable en CDN.
+    const hasAuth = Boolean(request.headers.get('authorization'));
+    const user = hasAuth ? await authenticate(request).catch(() => null) : null;
     if (user) {
       const { data: likeRows } = await admin
         .schema('muzicmania')
@@ -109,7 +111,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(
       { success: true, trending, liked_track_ids: likedTrackIds },
-      { headers: { 'Cache-Control': 'no-store' } },
+      { headers: { 'Cache-Control': user ? 'private, no-store' : 'public, s-maxage=300, stale-while-revalidate=1800' } },
     );
   } catch {
     return NextResponse.json(
@@ -126,7 +128,7 @@ export async function GET(request: NextRequest) {
         })),
         liked_track_ids: [],
       },
-      { headers: { 'Cache-Control': 'no-store' } },
+      { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' } },
     );
   }
 }

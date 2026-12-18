@@ -5,6 +5,7 @@ export default function robots() {
       { userAgent: 'Googlebot', allow: '/', disallow: ['/api/'] },
       { userAgent: 'bingbot', allow: '/', disallow: ['/api/'] },
       { userAgent: 'GPTBot', allow: ['/about', '/library', '/play', '/documentation', '/faq'] },
+      { userAgent: ['AhrefsBot', 'SemrushBot', 'MJ12bot', 'DotBot', 'Bytespider', 'PetalBot', 'CCBot', 'Amazonbot', 'Applebot-Extended', 'meta-externalagent', 'ClaudeBot', 'cohere-ai', 'ImagesiftBot', 'DataForSeoBot'], disallow: '/' },
     ],
     sitemap: 'https://muzicmania.vercel.app/sitemap.xml',
     host: 'https://muzicmania.vercel.app',

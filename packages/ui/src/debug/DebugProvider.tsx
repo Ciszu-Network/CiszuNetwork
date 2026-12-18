@@ -122,7 +122,9 @@ export function DebugProvider({ site, children }: { site: DebugSite; children: R
   const elevationRef = useRef(elevation);
   elevationRef.current = elevation;
 
+  const lastRefreshRef = useRef(0);
   const refresh = useCallback(async () => {
+    lastRefreshRef.current = Date.now();
     const currentElevation = readElevation(site, elevationRef.current);
     if (currentElevation !== elevationRef.current) {
       elevationRef.current = currentElevation;
@@ -157,8 +159,12 @@ export function DebugProvider({ site, children }: { site: DebugSite; children: R
 
   useEffect(() => {
     void refresh();
-    const onFocus = () => void refresh();
-    const onStorage = () => void refresh();
+    // Evita una invocación a /api/debug/status en cada cambio de pestaña/ventana.
+    const maybeRefresh = () => {
+      if (Date.now() - lastRefreshRef.current > 60_000) void refresh();
+    };
+    const onFocus = () => maybeRefresh();
+    const onStorage = () => maybeRefresh();
     window.addEventListener('focus', onFocus);
     window.addEventListener('storage', onStorage);
     return () => {
@@ -169,7 +175,7 @@ export function DebugProvider({ site, children }: { site: DebugSite; children: R
 
   useEffect(() => {
     if (!status?.authorized) return;
-    const timer = window.setInterval(() => void refresh(), 300_000);
+    const timer = window.setInterval(() => void refresh(), 600_000);
     return () => window.clearInterval(timer);
   }, [refresh, status?.authorized]);
 

@@ -13,7 +13,8 @@ export async function GET(req: NextRequest) {
     .eq('enabled', true).order('sort_order');
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  const user = await authenticate(req).catch(() => null);
+  const hasAuth = Boolean(req.headers.get('authorization'));
+  const user = hasAuth ? await authenticate(req).catch(() => null) : null;
   const discountUser = user ? { userId: user.userId, userRef: user.userId, email: user.email ?? null } : null;
   const candidates = await resolveDiscountCandidates({ website: 'muzicmania', user: discountUser });
 
@@ -52,5 +53,5 @@ export async function GET(req: NextRequest) {
       };
     }),
     flags: readPaymentFlags(),
-  }, { headers: { 'Cache-Control': 'no-store' } });
+  }, { headers: { 'Cache-Control': user ? 'private, no-store' : 'public, s-maxage=300, stale-while-revalidate=1800' } });
 }

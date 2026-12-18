@@ -197,19 +197,25 @@ export function createIast(app: string, options?: { enabled?: boolean }): IastCo
     return obs;
   };
 
+  // Prefiltro barato: evita ejecutar 7 regex por cada request normal (la mayoría del tráfico).
+  const SUSPICIOUS = /[%<>'"`;()$\\]|\.\.|\s|union|select|script|passwd|system32|wp-admin|\.env|\.git|phpinfo|etc\/|api[_-]?key|secret|token|password|authorization/i;
+
   return {
     observe(method, path, params) {
       const findings: IastFinding[] = [];
       // Path en crudo (decodificado simple)
-      const pathFindings = scanValue(path);
-      findings.push(
-        ...pathFindings.map((f) => ({ ...f, source: 'path' as const }))
-      );
+      if (SUSPICIOUS.test(path)) {
+        const pathFindings = scanValue(path);
+        findings.push(
+          ...pathFindings.map((f) => ({ ...f, source: 'path' as const }))
+        );
+      }
       // Parámetros de query
       if (params) {
         for (const [k, v] of Object.entries(params)) {
           if (v === undefined || v === null) continue;
           const val = String(v);
+          if (!SUSPICIOUS.test(k) && !SUSPICIOUS.test(val)) continue;
           // El nombre del parámetro también puede tener payload (p.ej. ?<script>=1)
           const keyFindings = scanValue(k).map((f) => ({ ...f, source: 'query' as const }));
           const valFindings = scanValue(val);

@@ -34,7 +34,7 @@ type Screens = { control: SiteControl | null; blocked: BlockedPath[] };
 let screensCache: { at: number; value: Screens } | null = null;
 
 async function getScreens(): Promise<Screens> {
-  if (screensCache && Date.now() - screensCache.at < 60_000) return screensCache.value;
+  if (screensCache && Date.now() - screensCache.at < 300_000) return screensCache.value;
   const empty: Screens = { control: null, blocked: [] };
   try {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

@@ -6,6 +6,7 @@ const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
   'Access-Control-Allow-Headers': '*',
+  'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
 };
 
 export async function OPTIONS() {

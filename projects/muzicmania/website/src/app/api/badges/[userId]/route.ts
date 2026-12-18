@@ -22,12 +22,8 @@ type Row = Record<string, any>;
 
 async function fetchBadgeData(userId: string) {
   const sb = adminClient() as any;
-  try {
-    await sb.schema('muzicmania').rpc('refresh_user_badges', { p_user: userId });
-  } catch {
-    /* el trigger también actualiza; si RPC no está expuesto seguimos */
-  }
-
+  // Los triggers de la DB mantienen user_badges al día. No ejecutar el RPC de
+  // refresco en cada GET: era una mutación + 5 consultas por visita al perfil.
   const [defsRes, mineRes, favRes, totalRes, ownersRes] = await Promise.all([
     sb.schema('muzicmania').from('badge_definitions').select('*'),
     sb.schema('muzicmania').from('user_badges').select('*').eq('user_id', userId),
@@ -94,7 +90,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ use
     return NextResponse.json({ error: 'invalid_user' }, { status: 400 });
   }
   try {
-    return NextResponse.json(await fetchBadgeData(userId), { headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json(await fetchBadgeData(userId), { headers: { 'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=600' } });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'badges_error' }, { status: 500 });
   }

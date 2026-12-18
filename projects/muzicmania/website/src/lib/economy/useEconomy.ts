@@ -69,7 +69,13 @@ export function useWalletBalance(userId: string | null | undefined, initial: num
       }
     };
     const onRefresh = () => void refresh();
-    const onFocus = () => void refresh();
+    let lastFocusRefresh = 0;
+    const onFocus = () => {
+      const now = Date.now();
+      if (now - lastFocusRefresh < 30_000) return;
+      lastFocusRefresh = now;
+      void refresh();
+    };
     window.addEventListener(WALLET_UPDATED_EVENT, onWallet);
     window.addEventListener(ECONOMY_UPDATED_EVENT, onRefresh);
     window.addEventListener('focus', onFocus);
@@ -141,12 +147,19 @@ export function useMissionSummary(userId: string | null | undefined) {
     aliveRef.current = true;
     void refresh();
     const onRefresh = () => void refresh();
+    let lastFocusRefresh = 0;
+    const onFocus = () => {
+      const now = Date.now();
+      if (now - lastFocusRefresh < 30_000) return;
+      lastFocusRefresh = now;
+      void refresh();
+    };
     window.addEventListener(ECONOMY_UPDATED_EVENT, onRefresh);
-    window.addEventListener('focus', onRefresh);
+    window.addEventListener('focus', onFocus);
     return () => {
       aliveRef.current = false;
       window.removeEventListener(ECONOMY_UPDATED_EVENT, onRefresh);
-      window.removeEventListener('focus', onRefresh);
+      window.removeEventListener('focus', onFocus);
     };
   }, [refresh]);
 
@@ -187,14 +200,21 @@ export function useStreak(userId: string | null | undefined) {
     void refresh();
     const onRefresh = () => void refresh();
     const onWallet = () => void refresh();
+    let lastFocusRefresh = 0;
+    const onFocus = () => {
+      const now = Date.now();
+      if (now - lastFocusRefresh < 30_000) return;
+      lastFocusRefresh = now;
+      void refresh();
+    };
     window.addEventListener(ECONOMY_UPDATED_EVENT, onRefresh);
     window.addEventListener(WALLET_UPDATED_EVENT, onWallet);
-    window.addEventListener('focus', onRefresh);
+    window.addEventListener('focus', onFocus);
     return () => {
       aliveRef.current = false;
       window.removeEventListener(ECONOMY_UPDATED_EVENT, onRefresh);
       window.removeEventListener(WALLET_UPDATED_EVENT, onWallet);
-      window.removeEventListener('focus', onRefresh);
+      window.removeEventListener('focus', onFocus);
     };
   }, [refresh]);
 

@@ -7,6 +7,7 @@ export default function robots(): MetadataRoute.Robots {
       { userAgent: 'Googlebot', allow: '/', disallow: ['/api/', '/dashboard'] },
       { userAgent: 'bingbot', allow: '/', disallow: ['/api/', '/dashboard'] },
       { userAgent: 'GPTBot', allow: ['/commands', '/downloads', '/about', '/faq', '/documentation'] },
+      { userAgent: ['AhrefsBot', 'SemrushBot', 'MJ12bot', 'DotBot', 'Bytespider', 'PetalBot', 'CCBot', 'Amazonbot', 'Applebot-Extended', 'meta-externalagent', 'ClaudeBot', 'cohere-ai', 'ImagesiftBot', 'DataForSeoBot'], disallow: '/' },
     ],
     sitemap: 'https://ciszubot.vercel.app/sitemap.xml',
     host: 'https://ciszubot.vercel.app',

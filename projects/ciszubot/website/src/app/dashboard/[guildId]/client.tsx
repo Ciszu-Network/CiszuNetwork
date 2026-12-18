@@ -908,7 +908,9 @@ export default function DashboardGuildClient({ guildId, guildName, guildIcon, us
   useEffect(() => {
     if (view !== 'feat:giveaways') return;
     void gwRefresh();
-    const timer = setInterval(() => void gwRefresh(), 10_000);
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') void gwRefresh();
+    }, 30_000);
     return () => clearInterval(timer);
   }, [view, gwRefresh]);
 
@@ -1069,7 +1071,9 @@ export default function DashboardGuildClient({ guildId, guildName, guildIcon, us
   useEffect(() => {
     if (view !== 'polls') return;
     void pollRefresh();
-    const timer = setInterval(() => void pollRefresh(), 15_000);
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') void pollRefresh();
+    }, 60_000);
     return () => clearInterval(timer);
   }, [view, pollRefresh]);
 

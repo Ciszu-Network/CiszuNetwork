@@ -12,12 +12,15 @@ const updateSchema = z.object({
   client: z.enum(['web', 'launcher']).optional().default('web'),
 });
 
-function json(body: unknown, status = 200): Response {
+function json(body: unknown, status = 200, cache = 'no-store'): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': cache },
   });
 }
+
+/** Presencia pública: cache corto en el CDN para no invocar la función en cada avatar. */
+const PUBLIC_PRESENCE_CACHE = 'public, s-maxage=20, stale-while-revalidate=40';
 
 function ipOf(request: Request): string {
   return request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
@@ -60,10 +63,10 @@ export async function readPresence(request: Request): Promise<Response> {
     if (user) {
       const rows = await presenceForUser(admin, user, website);
       const presence = pickClient(rows, client);
-      return json({ presence, private: presence.private });
+      return json({ presence, private: presence.private }, 200, PUBLIC_PRESENCE_CACHE);
     }
     if (users.length > 0) {
-      return json({ presences: await presenceBatch(admin, users, website) });
+      return json({ presences: await presenceBatch(admin, users, website) }, 200, PUBLIC_PRESENCE_CACHE);
     }
     return json({ error: 'user_required' }, 400);
   } catch (error) {

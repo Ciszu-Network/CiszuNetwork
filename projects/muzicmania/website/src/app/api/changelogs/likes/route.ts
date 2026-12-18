@@ -34,7 +34,8 @@ export async function GET(request: NextRequest) {
     }
 
     let liked: string[] = [];
-    const user = await authenticate(request);
+    const hasAuth = Boolean(request.headers.get('authorization'));
+    const user = hasAuth ? await authenticate(request).catch(() => null) : null;
     if (user) {
       const { data: mine } = await admin
         .schema('public')
@@ -49,7 +50,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(
       { success: true, counts, liked },
-      { headers: { 'Cache-Control': 'no-store' } },
+      { headers: { 'Cache-Control': user ? 'private, no-store' : 'public, s-maxage=120, stale-while-revalidate=600' } },
     );
   } catch {
     return NextResponse.json({ success: false, counts: {}, liked: [] }, { status: 200 });

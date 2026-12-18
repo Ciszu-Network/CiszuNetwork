@@ -110,7 +110,7 @@ export default function NotificationBell({ userId }: { userId: string | null }) 
     void load();
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') void load();
-    }, 120_000);
+    }, 300_000);
     const onVisible = () => { if (document.visibilityState === 'visible') void load(); };
     document.addEventListener('visibilitychange', onVisible);
     const channel = supabase

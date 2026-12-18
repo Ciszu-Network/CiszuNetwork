@@ -172,7 +172,7 @@ export function canMessagePerson(person: SocialPerson): boolean {
   return true;
 }
 
-export function useSocialData(enabled = true) {
+export function useSocialData(enabled = true, pollMs = 0) {
   const [data, setData] = useState<SocialData>(EMPTY_SOCIAL);
   const [groups, setGroups] = useState<GroupInfo[]>([]);
   const [loading, setLoading] = useState(true);
@@ -208,12 +208,12 @@ export function useSocialData(enabled = true) {
 
   useEffect(() => {
     void refresh();
-    if (!enabled) return;
+    if (!enabled || pollMs <= 0) return;
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') void refresh();
-    }, 45_000);
+    }, pollMs);
     return () => clearInterval(timer);
-  }, [enabled, refresh]);
+  }, [enabled, pollMs, refresh]);
 
   return { data, groups, setGroups, loading, error, refresh };
 }

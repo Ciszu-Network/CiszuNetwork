@@ -102,7 +102,9 @@ export default function TicketThread({
   useEffect(() => {
     aliveRef.current = true;
     void load(false);
-    const timer = window.setInterval(() => void load(true), 15_000);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void load(true);
+    }, 60_000);
     return () => {
       aliveRef.current = false;
       window.clearInterval(timer);

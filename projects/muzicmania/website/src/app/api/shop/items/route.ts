@@ -64,5 +64,5 @@ export async function GET(req: NextRequest) {
         equippedSlot: owned.get(item.id)?.equippedSlot ?? null,
       };
     }),
-  }, { headers: { 'Cache-Control': user ? 'private, no-store' : 'public, s-maxage=120, stale-while-revalidate=600' } });
+  }, { headers: { 'Cache-Control': user ? 'private, no-store' : 'public, s-maxage=300, stale-while-revalidate=1800' } });
 }

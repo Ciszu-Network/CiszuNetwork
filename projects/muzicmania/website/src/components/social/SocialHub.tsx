@@ -124,7 +124,7 @@ export default function SocialHub({ userId, fullPage = false }: { userId: string
   const dataRef = useRef<SocialPerson[]>([]);
   const groupsRef = useRef<GroupInfo[]>([]);
 
-  const { data, groups, setGroups, refresh } = useSocialData(Boolean(userId));
+  const { data, groups, setGroups, refresh } = useSocialData(Boolean(userId), open ? 180_000 : 0);
   const loadRef = useRef<() => void>(() => undefined);
   const refreshRef = useRef(refresh);
   openRef.current = open;

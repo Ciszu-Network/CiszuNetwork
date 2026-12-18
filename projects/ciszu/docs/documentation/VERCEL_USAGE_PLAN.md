@@ -1,7 +1,7 @@
 # VERCEL_USAGE_PLAN — Límites, pausa y prevención de consumo
 
-**Versión:** 1.1
-**Actualización:** 2026-11-13
+**Versión:** 1.2
+**Actualización:** 2026-12-17
 **Identificador:** VERCEL_USAGE_PLAN
 **Definición:** diagnóstico y plan operativo para la pausa por fair use de Vercel, causas del consumo, recuperación y reglas para no volver a exceder los límites del plan Hobby.
 
@@ -205,7 +205,190 @@ Si se supera el 60% de cualquier métrica, revisar antes de hacer más cambios.
 - **Deploy**: `.vercelignore` excluye descargas locales y binarios; `ensure-deploys` limita a 3 intentos por SHA.
 - **Runbook y escenarios**: `ECOSYSTEM_MAINTENANCE_REPORT.md`.
 
-## 10. Relacionados
+## 10. Incidente 17 dic 2026 — segundo bloqueo por Fluid Active CPU
+
+### 10.1 Estado y diagnóstico
+
+- **Team:** `Ciszu Network` (`ciszunetwork`), plan **Hobby**.
+- **Bloqueo:** `softBlock` con `reason=FAIR_USE_LIMITS_EXCEEDED` y
+  `blockedDueToOverageType=fluidCpuDuration`.
+- **Inicio:** 17 dic 2026, 9:35 p. m. (Caracas) / 18 dic 01:35 UTC.
+- **Fin mostrado:** 16 ene 2027, 9:35 p. m. (Caracas). Vercel **no reanuda
+  automáticamente** un Hobby team pausado al cumplirse el periodo: hay que
+  contactar soporte o transferir los proyectos a un team Pro.
+- **Deploys:** los 4 workflows fallaron a las 01:36–01:37 UTC con
+  `Your Team exceeded our fair use limits and has been blocked`.
+- **Producción:** las 4 URLs responden `402 DEPLOYMENT_DISABLED`; los últimos
+  deployments READY son del commit `10e9f48a` (17 dic, ~6:35–6:45 p. m.
+  Caracas) y quedaron deshabilitados por el bloqueo del team.
+- **Último bloqueo:** 7 nov–7 dic 2026. Del 7 al 17 dic solo hubo **10 días**
+  de operación; en ese lapso se consumió casi todo el cupo mensual.
+
+Métricas del periodo (dashboard de Vercel):
+
+| Métrica | Consumo | Límite Hobby | % | Estado |
+|---|---:|---:|---:|---|
+| **Fluid Active CPU** | **4h 58m** | **4h** | **124%** | **Excedido (causa del bloqueo)** |
+| Function Invocations | 693K | 1M | 69% | Alto |
+| Fast Origin Transfer | 6.46 GB | 10 GB | 65% | Alto |
+| CDN Requests | 419K | 1M | 42% | Medio |
+| ISR Reads | 114K | 1M | 11% | OK |
+| Fluid Provisioned Memory | 26.4 GB-h | 360 GB-h | 7% | OK |
+| Fast Data Transfer | 4.21 GB | 100 GB | 4% | OK |
+| CDN Request CPU Duration | 2m 13s | 1h | 4% | OK |
+| Deployment Storage | 3.74 GB | 10 GB | 37% | OK |
+| Functions Storage | 1.63 GB | 10 GB | 16% | OK |
+
+Con 10 días de operación, el ritmo equivalía a **~14.9 h de CPU/mes** y
+**~2.08 M invocaciones/mes**, es decir, se volvería a bloquear en ~8 días cada
+mes. Para un mes completo con margen se necesita reducir **≥75%** el consumo
+(objetivo interno: **<1.5 h CPU/mes**, **<250K invocaciones**, **<3 GB FOT**).
+
+### 10.2 Causas raíz encontradas en el código
+
+1. **357 de 410 API routes** tienen `force-dynamic`; solo ~15 tienen caché
+   pública. Cada request a una API dinámica invoca una función Fluid.
+2. **Caché ausente en endpoints públicos muy repetidos**: `/api/presence`
+   (cada `PresenceBadge`), `/api/tracks/trending`, `/api/shop/packages`,
+   `/api/shop/items`, `/api/changelogs/likes`, `/api/badges/[userId]`,
+   `/api/profile/tags`, `/api/ping`, `/api/download/*`.
+3. **`/api/badges/[userId]` ejecutaba `refresh_user_badges` (RPC de escritura)
+   + 5 consultas en cada GET**, sin caché.
+4. **Polling excesivo en el cliente**, presente en todas las webs:
+   - `StaffDock` hacía `GET /api/debug/status` cada **10 s** cuando el usuario
+     no era staff (hasta 8.640 invocaciones/día por pestaña).
+   - `DebugProvider` refrescaba en cada `focus`/`storage` de la ventana.
+   - `TelemetryTracker` enviaba heartbeat cada **60 s** y en cada
+     `visibilitychange` (todas las webs apuntan al ingest de MuzicMania).
+   - `NotificationBell` cada 120 s; `SocialHub` (código nuevo) cada 45 s aun
+     con el panel cerrado; `MultiplayerLobby` 10 s/5 s/15 s; `TicketThread` y
+     `SupportInbox` 15 s; dashboard de CiszuBot 10 s/15 s.
+   - Hooks de economía/premium duplicaban fetches en cada foco/montaje.
+5. **Bots y escáneres** llegando a rutas dinámicas/API (middleware + 404s +
+   endpoints sin caché), con `robots.txt` permisivo para crawlers agresivos.
+6. **Middleware en cada request no-asset**: IAST ejecutaba 7 regex por request
+   y `getScreens()` consultaba Supabase cada 60 s por isolate.
+7. **Descargas de instaladores** podían servirse desde la función Fluid
+   (`readFileSync`) en lugar de redirigir al CDN de GitHub Releases.
+
+### 10.3 Optimizaciones aplicadas en esta sesión
+
+- `VERCEL_PAUSED=true` en GitHub para detener deploys/reintentos inútiles.
+- **Caché CDN** en endpoints públicos: presencia (20 s), tracks trending
+  anónimo (300 s), shop packages/items anónimo (300 s), changelogs likes
+  anónimo (120 s), badges (120 s), profile tags (300 s), ping/build-status
+  (300 s), registry de descargas (1 h), redirecciones de descargas a GitHub.
+- **Badges**: eliminado el RPC de escritura en GET y añadida caché.
+- **Polling reducido**: StaffDock sin intervalo de 10 s; DebugProvider con
+  throttle de foco (60 s) e intervalo de 10 min; heartbeat de telemetría
+  máximo cada 5 min; NotificationBell 300 s; SocialHub solo refresca con el
+  panel abierto cada 180 s; Multiplayer 30 s/15 s y chat global por Realtime;
+  tickets/soporte 60 s; dashboard CiszuBot 30 s/60 s; live bot 5 min; hooks de
+  economía con throttle de foco (30 s); `usePremiumAccess` deduplicado 60 s.
+- **Middleware**: caché de `getScreens()` 60 s → 300 s; prefiltro barato en
+  IAST para no ejecutar 7 regex en requests normales.
+- **Bots**: `robots.ts` bloquea crawlers agresivos/IA no autorizados y
+  `X-Robots-Tag: noindex, nofollow` en `/api/*` vía `vercel.json`.
+
+## 11. Plan para no volver a caer (y aguantar ≥1 mes)
+
+### Fase 0 — Recuperar servicio YA (decisión humana, <1 h)
+
+La pausa no se levanta con código. Opciones reales:
+
+1. **Vercel Pro (recomendado si hay tarjeta):** crear team Pro ($20/mes; 1
+   seat + $20 de crédito mensual; 6.000 deploys/día; sin pausa Hobby) y
+   transferir los 4 proyectos. El consumo actual estimado (CPU ~5 h ×
+   $0.128 ≈ $0.64; invocaciones ~693K × $0.60/M ≈ $0.42; memoria ~$0.28; FOT
+   ~$1–2) debería quedar dentro del crédito de $20. Configurar Spend
+   Management con límite duro ($25–$30) y alertas al 50/75/90%.
+2. **Soporte de Vercel:** escribir desde el email del owner explicando las
+   optimizaciones aplicadas y pedir revisión manual/unpause. No es inmediato
+   ni garantizado; el Hobby pausado no se reanuda solo.
+3. **Migrar de hosting:** Cloudflare Workers/Pages (OpenNext) o VPS con
+   Docker/Coolify + Supabase; requiere dominio propio (los `*.vercel.app` no
+   se pueden reapuntar) y 1–2 semanas de trabajo. Es la única forma de no
+   depender nunca más de Vercel.
+
+### Fase 1 — Primeras 72 h tras recuperar (medir antes de optimizar a ciegas)
+
+1. En Vercel → Observability → Functions, ordenar por **Active CPU** e
+   **Invocaciones** (lookback Hobby: 12 h; con Pro: 1 día) y anotar top 10
+   rutas por proyecto.
+2. Comparar CPU/invocación por ruta; si una ruta domina, atacarla primero.
+3. Verificar `x-vercel-cache: HIT` en APIs públicas y páginas estáticas.
+4. Revisar consumo cada 12 h durante 3 días y luego cada lunes.
+
+### Fase 2 — Optimización profunda (si el consumo no baja de 1.5 h/mes)
+
+- **Middleware → configuración**: mover CSP/cabeceras de seguridad a
+  `next.config.ts`/`vercel.json` y dejar middleware solo para `/api`, `/edit`
+  y kill switch; o reducir su matcher. Medir si `vercel.function_invocation`
+  incluye middleware antes de tocarlo.
+- **APIs**: convertir a caché CDN todas las GET públicas; unificar endpoints
+  de carga inicial (p. ej. `/api/social` + `/api/groups`); usar Supabase
+  Realtime en lugar de polling; evitar `force-dynamic` cuando no hay
+  cookies/headers.
+- **Páginas**: revisar layouts que fuerzan SSR; mantener ISR ≥1 h o 24 h;
+  reducir `prefetch` de enlaces dinámicos; evitar RSC prefetch masivo.
+- **Bot traffic**: reglas WAF (Hobby permite 3 custom rules / 10 IPs) para
+  limitar `/api/*` y crawlers; `robots.txt` + `X-Robots-Tag` ya aplicados;
+  valorar Cloudflare delante del dominio para cachear y filtrar bots.
+- **Deploys**: mantener filtros `paths`, no desplegar las 4 webs por cambios
+  compartidos si no es necesario, revisar cuota diaria de 100 deploys Hobby.
+
+### Fase 3 — Independencia de Vercel (recomendada a medio plazo)
+
+- Comprar dominio propio (~$11/año) en Cloudflare/Porkbun y montar:
+  - **Opción A:** Cloudflare Workers/Pages con OpenNext para las 4 webs +
+    Supabase como backend; CDN y DDoS incluidos; plan gratis/Workers Paid $5.
+  - **Opción B:** VPS (~$4–6/mes Hetzner u Oracle Free) con Docker,
+    `output: 'standalone'`, Caddy/Nginx y GitHub Actions; Supabase sigue
+    remoto. Sin límites de fair use de Vercel.
+- Mantener Vercel Pro como opción secundaria o retirarlo cuando la migración
+  esté validada. Con dominio propio se puede hacer failover de DNS.
+
+### Presupuesto mensual objetivo (cualquier proveedor)
+
+| Métrica | Límite Hobby | Objetivo interno | Alerta |
+|---|---:|---:|---:|
+| Fluid Active CPU | 4 h | **<1.5 h** | 1.2 h |
+| Function Invocations | 1M | **<250K** | 400K |
+| Fast Origin Transfer | 10 GB | **<3 GB** | 5 GB |
+| CDN Requests | 1M | <500K | 750K |
+| ISR Reads | 1M | <100K | 300K |
+
+## 12. Investigación: ¿subdividir planes gratuitos en equipos/cuentas?
+
+**No es viable ni recomendable dentro de Vercel:**
+
+- **Un solo team Hobby por cuenta:** la documentación de Vercel limita cada
+  cuenta a **un team en Hobby**; no se pueden crear varios teams Hobby con la
+  misma cuenta.
+- **Crear cuentas nuevas para repartir proyectos = evasión de límites:** las
+  Fair Use Guidelines dicen literalmente que *"Circumventing or otherwise
+  misusing Vercel's limits or usage guidelines is a violation"*; el plan
+  Hobby es solo para uso personal/no comercial (Terms §4) y Vercel puede
+  deshabilitar proyectos o terminar cuentas a discreción. Este ecosistema es
+  comercial (pagos, Beats, Premium, anuncios), así que fragmentarlo en
+  cuentas gratuitas añade riesgo de perder todas las cuentas.
+- **Mover proyectos entre teams cada vez que uno se bloquea** es la misma
+  evasión y además los proyectos transferidos siguen sujetos al estado del
+  team/uso; no es una solución técnica legítima.
+- **Separar en varios teams Pro** sí es posible pero cada team Pro cuesta
+  $20/mes + seats; no es "gratis" y no hace falta: un solo team Pro agrupa
+  los 4 proyectos con $20 de crédito y sin pausas Hobby.
+- **Alternativa legítima para repartir carga:** usar otros proveedores con
+  sus propios términos (Cloudflare/VPS) para proyectos concretos, o un
+  dominio + caché CDN delante del origin. Eso sí reduce el riesgo de una
+  caída única.
+
+Conclusión: **no crear cuentas/equipos Hobby adicionales**. El cambio
+correcto es: Pro ahora (si se puede pagar) + optimizaciones ya aplicadas +
+migración a un hosting alternativo con dominio propio para independencia
+total.
+
+## 13. Relacionados
 
 - `projects/muzicmania/docs/documentation/STORE_ECONOMY_PLAN.md` — economía y tienda.
 - `projects/muzicmania/docs/documentation/STORE_ECONOMY_PHASE1_IMPLEMENTATION_PLAN.md` — implementación de tienda.
@@ -215,4 +398,4 @@ Si se supera el 60% de cualquier métrica, revisar antes de hacer más cambios.
 
 ---
 
-_Última revisión: 6 dic 2026. Pausa activa hasta el 7 de diciembre; `VERCEL_PAUSED=true` evita reintentos. El runbook de relanzamiento está en `ECOSYSTEM_MAINTENANCE_REPORT.md`._
+_Última revisión: 17 dic 2026. Segundo bloqueo por Fluid Active CPU (4h58m/4h) el 17 dic 2026; `VERCEL_PAUSED=true` activado; optimizaciones de caché/polling aplicadas; plan de recuperación con Pro/migración y presupuesto mensual en §10–§12._

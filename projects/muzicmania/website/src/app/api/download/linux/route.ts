@@ -64,6 +64,15 @@ export async function GET(request: Request) {
       }, { status: 404 });
     }
 
+    // Redirigir al CDN de GitHub Releases antes de tocar el disco: evita que la
+    // función Fluid sirva el instalador (CPU + Fast Origin Transfer).
+    if (entry.releaseTag) {
+      const releaseUrl = `https://github.com/Ciszu-Network/CiszuNetwork/releases/download/${encodeURIComponent(entry.releaseTag)}/${encodeURIComponent(entry.remoteFileName || entry.fileName)}`;
+      const redirect = NextResponse.redirect(releaseUrl, 307);
+      redirect.headers.set('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+      return redirect;
+    }
+
     const publicPath = path.join(process.cwd(), 'public', 'downloads', entry.path);
     if (fs.existsSync(publicPath)) {
       const fileBuffer = fs.readFileSync(publicPath);
@@ -71,14 +80,9 @@ export async function GET(request: Request) {
         headers: {
           'Content-Disposition': `attachment; filename="${entry.fileName}"`,
           'Content-Type': 'application/octet-stream',
-          'Cache-Control': 'public, max-age=3600',
+          'Cache-Control': 'public, s-maxage=3600',
         },
       });
-    }
-
-    if (entry.releaseTag) {
-      const releaseUrl = `https://github.com/Ciszu-Network/CiszuNetwork/releases/download/${encodeURIComponent(entry.releaseTag)}/${encodeURIComponent(entry.remoteFileName || entry.fileName)}`;
-      return NextResponse.redirect(releaseUrl, 307);
     }
 
     return NextResponse.json({ error: 'El instalador Linux no está disponible.' }, { status: 404 });
