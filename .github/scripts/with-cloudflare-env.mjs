@@ -26,10 +26,19 @@ if (!raw && !envFile) {
 }
 
 let envMap;
+const rawText = raw || fs.readFileSync(path.resolve(envFile), 'utf8');
+// Los secretos pegados desde Windows/PowerShell suelen traer BOM UTF-8 y
+// espacios/saltos al inicio; normalizarlos antes de parsear (nunca se imprimen).
+let jsonText = String(rawText ?? '').replace(/^\uFEFF+/, '').trim();
 try {
-  envMap = JSON.parse(raw || fs.readFileSync(path.resolve(envFile), 'utf8'));
-} catch (err) {
-  console.error('Cloudflare env JSON is not valid JSON:', err.message);
+  envMap = JSON.parse(jsonText);
+  // Tolerar un JSON serializado dos veces (string que contiene el objeto).
+  if (typeof envMap === 'string') {
+    jsonText = envMap.replace(/^\uFEFF+/, '').trim();
+    envMap = JSON.parse(jsonText);
+  }
+} catch {
+  console.error(`Cloudflare env JSON is not valid JSON (length=${jsonText.length}, firstCharCode=${jsonText.length ? jsonText.charCodeAt(0) : 0})`);
   process.exit(1);
 }
 
