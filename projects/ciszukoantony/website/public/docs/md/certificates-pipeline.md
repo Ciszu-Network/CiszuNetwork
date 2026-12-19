@@ -7,7 +7,7 @@ Cómo funcionan los previews, cómo regenerarlos, subirlos al CDN y verificarlos
 ```
 shared/docs/certificados/            ← fuente (PDFs/JPG, git-tracked)
 shared/docs/certificados/previews/   ← previews generadas (JPG, git-tracked)
-website/scripts/sync-certificates.js ← rasteriza PDFs → JPG + escribe el manifiesto
+website/scripts/sync-certificates.cjs ← rasteriza PDFs → JPG + escribe el manifiesto
 website/scripts/upload-previews.js   ← sube previews al bucket Supabase `ciszu-cdn`
 website/src/data/certificates.previews.ts ← manifiesto AUTO-GENERADO (no editar a mano)
 website/src/data/certificates.ts     ← metadatos de cada certificado (cards/modal)
@@ -20,7 +20,7 @@ muestra el estado "no preview" (nunca una imagen rota).
 
 ## Reglas importantes
 
-1. **Previews SIEMPRE en JPG** con nombre ASCII-safe: `sync-certificates.js` normaliza
+1. **Previews SIEMPRE en JPG** con nombre ASCII-safe: `sync-certificates.cjs` normaliza
    acentos (`ó→o`, `ñ→n`) porque **Supabase Storage rechaza claves con caracteres
    no-ASCII** (HTTP 400 `InvalidKey`). Los archivos fuente conservan su nombre original.
 2. **Texto visible**: el render usa `standardFontDataUrl` + `cMapUrl` de `pdfjs-dist`.
@@ -36,7 +36,7 @@ muestra el estado "no preview" (nunca una imagen rota).
 # 1) Regenerar previews (solo faltantes) + manifiesto
 pnpm --filter ciszukoantony-website sync:certificates
 #    ...o regenerar TODO desde cero:
-node website/scripts/sync-certificates.js --force
+node website/scripts/sync-certificates.cjs --force
 
 # 2) Subir previews al CDN (solo las que faltan; --force re-sube todo)
 node website/scripts/upload-previews.js

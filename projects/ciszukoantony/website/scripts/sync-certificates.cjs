@@ -329,7 +329,7 @@ const writePreviewManifest = (files) => {
   };
 
   const lines = [
-    '// AUTO-GENERADO por scripts/sync-certificates.js — NO editar a mano.',
+    '// AUTO-GENERADO por scripts/sync-certificates.cjs — NO editar a mano.',
     '// Mapea cada archivo de shared/docs/certificados a su preview real (si existe).',
     '// Re-ejecutar con: pnpm sync:certificates',
     'export const PREVIEWS_BY_FILE: Record<string, string> = {',

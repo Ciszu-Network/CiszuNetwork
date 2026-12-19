@@ -22,7 +22,7 @@ try {
   console.log('📋 Staged changes detected in shared/docs/certificados/');
   console.log('🔄 Running certificates sync...');
 
-  const script = path.join(MONOREPO_ROOT, 'projects/ciszukoantony/website/scripts/sync-certificates.js');
+  const script = path.join(MONOREPO_ROOT, 'projects/ciszukoantony/website/scripts/sync-certificates.cjs');
   execSync(`node "${script}"`, { encoding: 'utf8', stdio: 'inherit' });
 
   const dataFile = path.join(MONOREPO_ROOT, 'src/data/certificates.ts');

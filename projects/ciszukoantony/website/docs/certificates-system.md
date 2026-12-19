@@ -60,7 +60,7 @@ agrupa el catálogo por emisor y año.
 
 ## Previews
 
-`scripts/sync-certificates.js` rasteriza la página 1 de cada PDF **con las
+`scripts/sync-certificates.cjs` rasteriza la página 1 de cada PDF **con las
 fuentes estándar y los cMaps de `pdfjs-dist`** (`standardFontDataUrl`, `cMapUrl`);
 sin ellos, los PDFs con fuentes estándar renderizaban sin texto. Genera el JPG
 ASCII-seguro en `shared/docs/certificados/previews/<nombre>-preview.jpg` y
