@@ -3040,7 +3040,7 @@ function PlayPageContent() {
                     <div className="text-center">
                       <p className="text-white text-[9px] sm:text-[10px] font-bold uppercase tracking-widest leading-loose">
                         {t.pages.play.copyrightShort} <span className="hover:text-neon-cyan transition-colors cursor-pointer uppercase font-black">{t.pages.play.ciszuNetworkUpper}</span> {t.pages.play.andMuzicmania}
-                        <br className="hidden sm:block" />                         {t.pages.play.madeWithBy} <button onClick={() => handleExternalLink('https://ciszukoantony.vercel.app')} className="text-neon-cyan font-black transition-colors hover:drop-shadow-[0_0_10px_rgba(0,240,255,0.8)] cursor-pointer">{t.pages.play.ciszukoUpper}</button>.
+                        <br className="hidden sm:block" />                         {t.pages.play.madeWithBy} <button onClick={() => handleExternalLink('https://ciszukoantony.ciszuko-antony.workers.dev')} className="text-neon-cyan font-black transition-colors hover:drop-shadow-[0_0_10px_rgba(0,240,255,0.8)] cursor-pointer">{t.pages.play.ciszukoUpper}</button>.
                       </p>
                     </div>
                     <div className="flex items-center gap-2">

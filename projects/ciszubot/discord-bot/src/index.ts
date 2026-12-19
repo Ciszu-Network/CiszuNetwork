@@ -29,6 +29,7 @@ import { startNewsLoop } from './services/news';
 import { startSocialFeedsLoop } from './services/socialFeeds';
 import { startPremiumLifecycleLoop } from './services/premiumLifecycle';
 import { trackBotEvent } from './services/telemetry';
+import { ensureSiteRoutingFresh, startSiteRoutingRefreshLoop } from './services/siteLinks';
 
 initErrorTracking();
 
@@ -56,6 +57,7 @@ registerListeners(client);
 client.once(Events.ClientReady, async (readyClient) => {
   logger.info(`${readyClient.user.tag} está en línea!`);
   logger.info(`El bot está sirviendo a ${readyClient.guilds.cache.size} servidor(es)`);
+  startSiteRoutingRefreshLoop();
   readyClient.user.setActivity(config.activity.name, { type: config.activity.type as never });
   void trackBotEvent('bot_ready', { guilds: readyClient.guilds.cache.size, users: readyClient.users.cache.size });
 
@@ -207,6 +209,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       });
       if (!allowed) return;
 
+      await ensureSiteRoutingFresh().catch(() => undefined);
       await command.execute(simulatedMessage as never, args, interaction.commandName);
       void trackBotEvent('command_used', { command: interaction.commandName, guild_id: interaction.guildId || null, channel_type: interaction.channel?.type || null, prefix: false });
       incrementCommands();
@@ -426,6 +429,7 @@ client.on('messageCreate', async (message) => {
         send: (content) => message.reply(content as never),
       });
       if (!allowed) return;
+      await ensureSiteRoutingFresh().catch(() => undefined);
       await command.execute(message as never, args, commandName);
       incrementCommands();
       logCommand(message.guild?.id ?? 'DM', message.author.id, commandName, args);

@@ -1,9 +1,11 @@
 # HOSTING_ROADMAP_PLAN — Informe, roadmap y simulación de métricas
 
-**Versión:** 1.0
+**Versión:** 1.2
 **Actualización:** 2026-12-18
 **Identificador:** HOSTING_ROADMAP_PLAN
-**Definición:** informe estratégico del bloqueo de Vercel Hobby en las 4 webs de Ciszu Network, simulación de métricas con los datos reales del panel, comparativa de plataformas gratuitas/de pago, estrategia de dominios/multiproveedor, hobby block legal y roadmap de recuperación sin gastar dinero.
+**Definición:** informe estratégico del bloqueo de Vercel Hobby en las 4 webs de Ciszu Network, simulación de métricas con los datos reales del panel, verificación de free tiers y requisitos de tarjeta (dic 2026), comparativa de plataformas, cobertura estimada por servicio, estrategia de dominios/multiproveedor, hobby block legal, decisión y roadmap de recuperación sin gastar dinero.
+
+> **Estado actual (18 dic 2026):** el plan se ejecutó parcialmente y la arquitectura ya es multi-PaaS: **Cloudflare Workers + `vinext`** (piloto CiszukoAntony desplegado), **Cloudflare Pages `ciszu-facade`** como fachada gratuita **FreeDomain.one/DNSExit** (`ciszu.run.place`, `ciszu.work.gd`, `ciszu.linkpc.net` + CNAME pendientes), **`ciszu.com`/`network.ciszu.com`** planificados y **Vercel pausado como respaldo** (`VERCEL_PAUSED=true`). El sistema de routing dinámico/manual vive en `SITE_ROUTING_SYSTEM.md`; las métricas de este informe corresponden al periodo Vercel previo a la migración.
 
 ---
 
@@ -24,15 +26,35 @@
    devcon) que bloquea tienda, premium, facturación, promos, publicidad,
    donaciones y servicios/comisiones sin borrar código ni datos. Arranca
    activo en las 4 webs y es reversible por devcon en <=60 s.
-5. **Sin gastar dinero**, las opciones viables son:
-   - pedir un unpause manual a Soporte de Vercel (gratis, no garantizado);
-   - migrar a **Cloudflare Workers/Pages Free** con `vinext` (compatibilidad
-     medida 90–91% en las 4 webs; 100K req/día, 10 ms CPU/invocación, sin
-     tarjeta), apoyándose en Supabase Edge Functions Free (500K inv/mes) para
-     endpoints pesados;
-   - evitar Netlify Free como principal (créditos insuficientes para 4 webs) y
-     VPS/Coolify/Dokploy/Oracle Free mientras no haya presupuesto/tarjeta.
-6. La decisión de mayor impacto a futuro es dejar de depender de `*.vercel.app`:
+5. **Verificación de free tiers (18 dic 2026):** varias plataformas son
+   realmente gratis sin tarjeta, pero **casi ninguna sirve como principal para
+   las 4 webs a la vez**:
+   - **Cloudflare Workers/Pages Free:** gratis, sin tarjeta para Workers/Pages
+     (R2, Workers Paid y Zero Trust sí piden método de pago); assets estáticos
+     gratis/ilimitados, 100K req/día, 10 ms CPU/invocación. Único candidato
+     serio como hosting principal $0.
+   - **AWS Amplify Basic:** $0 con registro social sin tarjeta, pero la cuenta
+     AWS Free expira a los 6 meses y el plan da solo 5 vCPU-h/mes (incluye
+     builds); sirve como puente temporal para 1 web, no para las 4.
+   - **Railway Free:** $0 sin tarjeta ($5 crédito/mes), pero 1 proyecto con
+     hasta 3 servicios y los contenedores duermen; no encaja con 4 webs.
+   - **Render Free:** $0 sin tarjeta, pero solo 5 GB/mes de bandwidth en el
+     workspace Hobby y los servicios duermen 15 min; insuficiente para el
+     tráfico actual (~12.6 GB/mes).
+   - **Netlify Free:** $0 sin tarjeta, 300 créditos/mes con límite duro;
+     insuficiente para las 4 webs (solo tráfico ya consume ~504 créditos).
+   - **Upsun:** solo 15 días de trial sin tarjeta; después exige método de pago
+     y no tiene plan gratuito permanente.
+   - **Vercel Hobby:** $0 sin tarjeta, pero personal/no comercial, bloqueado
+     por fair use y sin auto-resume.
+6. **Decisión:** migrar las 4 webs a **Cloudflare Workers Free + Static Assets**
+   con `vinext` (piloto CiszukoAntony; fallback OpenNext Cloudflare si algún
+   gap bloquea), manteniendo **Supabase** como backend de datos/auth/storage y
+   moviendo solo las APIs pesadas a **Supabase Edge Functions Free**
+   (500K inv/mes). No crear cuentas ni equipos adicionales para evadir límites.
+   AWS Amplify Basic queda como puente de 6 meses solo si Cloudflare vuelve a
+   exigir tarjeta y no se puede resolver con soporte; no como destino final.
+7. La decisión de mayor impacto a futuro es dejar de depender de `*.vercel.app`:
    sin dominio propio no se puede mover el dominio ni hacer failover real; un
    dominio `.com` cuesta ~$11–12/año y habilita Cloudflare/CDN/failover. Con
    cero presupuesto hoy, la salida es un subdominio gratuito (`*.workers.dev`)
@@ -172,47 +194,140 @@ sabe tras desplegar y medir**; si el escenario real queda en “Objetivo” o
 
 ### 4.3 Capacidad estimada de plataformas gratuitas con el tráfico actual
 
-| Plataforma | Cuota gratis | Tráfico actual proyectado 30d | ¿Cabe? / observación |
-|---|---|---|---|
-| Vercel Hobby | 4 h CPU, 1M inv, 10 GB FOT, 1M CDN | 14.9 h, 2.08M, 19.38 GB, 1.257M | **No** sin recorte ≥73% CPU |
-| Cloudflare Workers Free | 100K req/día (~3M/mes), 10 ms CPU/invocación, assets estáticos por CDN | 69.3K inv/día (69% de 100K/día), CPU media 25.8 ms/inv | Requests diarios caben; **CPU por invocación excede 10 ms** en rutas pesadas; assets estáticos no cuentan. Requiere optimizar/partir APIs a Supabase Edge Functions. |
-| Supabase Edge Functions Free | 500K inv/mes | 2.08M inv/mes totales | No para todo; sí para endpoints pesados concretos si el resto se cachea/estático. |
-| Netlify Free (créditos) | ~300 créditos/mes: deploy 15, bandwidth 20/GB, requests 2/10K | 12.63 GB → ~253 créditos; 1.257M requests → ~251 créditos | **No** como principal para 4 webs; solo respaldo puntual. |
-| Fly.io / Render / Railway | No son gratis reales (crédito limitado o pago por uso) | Cualquiera | Descartados sin presupuesto; útiles si más adelante hay $5–20/mes. |
-| Coolify/Dokploy en VPS | VPS ~$4–6/mes (Oracle Free requiere tarjeta/cupo) | Cualquiera | Mejor control y coste fijo, pero no es $0 inmediato. |
-| PC propio + Cloudflare Tunnel | $0 | Variable | Solo emergencia; depende de que el PC esté encendido. |
+Datos oficiales verificados el 18 dic 2026 (ver §5.1 para fuentes y letra
+pequeña):
+
+| Plataforma | Cuota gratis real | Tarjeta | Cálculo con tráfico proyectado 30d | Veredicto |
+|---|---|---|---|---|
+| **Vercel Hobby** | 4 h CPU, 1M inv, 10 GB FOT, 1M CDN | No | 14.9 h, 2.08M, 19.38 GB, 1.257M | **No** sin recorte ≥73% CPU; además bloqueado y solo no comercial |
+| **Cloudflare Workers Free** | 100K req/día (~3M/mes) compartidas, 10 ms CPU/inv, assets estáticos gratis/ilimitados; KV/D1/Hyperdrive con límites diarios | No para Workers/Pages; sí para R2, Workers Paid y Zero Trust | 69.3K inv/día (69% de 100K/día); CPU media actual 25.8 ms/inv | **Sí para requests** (con margen justo); **CPU 10 ms es el límite crítico**. Assets estáticos no cuentan. Requiere estáticos por workers assets, caché/ISR y APIs pesadas en Supabase Edge Functions. |
+| **Supabase Free (actual) + Edge Functions** | 500K Edge inv/mes; DB 500 MB; 2 proyectos activos; 5 GB egress + 5 GB cached egress; 50K MAU; pausa tras 1 semana de inactividad | No | 2.08M inv/mes totales; 500K = 24% del total | **Backend de datos/auth/storage para las 4 webs** (API requests ilimitadas vía PostgREST/Auth/Storage); Edge Functions solo para endpoints pesados, no para todo. |
+| **AWS Amplify Basic** | $0/mes: 5 vCPU-h compute (incluye builds), 400 GB-h RAM, 1M CDN req, 100 GB data transfer, 25 apps, 2 envs/app, 2 backends, 1 GB DB/backend | No con registro social; cuenta AWS Free expira a 6 meses | 14.9 h CPU actual vs 5 vCPU-h; con recorte agresivo (~85%) quedaría ~2.2 h, pero compite con builds de 4 webs | **No para las 4**; posible puente de 6 meses para 1 web ligera (CiszukoAntony). |
+| **Netlify Free (créditos)** | 300 créditos/mes hard limit: deploy 15, bandwidth 20/GB, requests 2/10K, server compute 3/GB-h, functions 10/GB-h | No (solo Personal/Pro exigen método de pago) | 12.63 GB → 253 créditos; 1.257M req → 251 créditos = **504 créditos** antes de compute/deploys | **No como principal**; solo respaldo para 1 web si se recorta mucho. |
+| **Render Free** | 750 instance-h/mes, 0.1 CPU/512 MB, sleep 15 min (despierta ~1 min), 5 GB bandwidth/mes en Hobby; Postgres free expira a 30 días | No | 12.63 GB/mes > 5 GB; sin método de pago suspende todos los servicios free el resto del mes | **No viable** para las 4; cold start ~1 min y suspensión por bandwidth. |
+| **Railway Free** | $0/mes con $5 crédito/mes; 1 proyecto con hasta 3 servicios (1 vCPU/0.5 GB c/u); contenedores duermen 5–10 min; static websites gratis/ilimitados; sin dominio propio en contenedores | No | $5/mes alcanza ~0.25 vCPU o ~0.5 GB RAM 24/7; 1 proyecto/3 servicios no cubre 4 apps Next.js | **No para las 4 webs**; útil a lo sumo para 1 bot/API pequeño. |
+| **Upsun** | Solo trial 15 días; 1 proyecto, 2 entornos; luego First Project Incentive $19/mes cubre project fee + user license, pero recursos se cobran aparte | No en trial; sí después | 15 días y luego suspensión sin método de pago | **No** como opción $0 permanente; solo prueba/staging temporal. |
+| **Fly.io** | $1 crédito único sin tarjeta (expira en 7 días) y machines se apagan a los 5 min; $5/mes solo con tarjeta | Sí para el plan mensual | Sin tarjeta no hay uso continuo | **Descartado** sin tarjeta. |
 
 **Nota sobre Cloudflare Workers Free y CPU:** los 100K req/día son suficientes
 para el volumen proyectado, pero el límite de **10 ms de CPU por invocación**
 es el punto crítico: el runtime Next.js/vinext y las routes con Supabase pueden
-superarlo. El plan es servir estáticos por assets CDN y mover las rutas
-dinámicas más pesadas a Supabase Edge Functions (Deno/TS, 500K/mes) o
-reducirlas; si en la práctica se supera, Cloudflare Workers Paid cuesta $5/mes
-(no disponible ahora).
+superarlo. El plan es servir estáticos por assets CDN (gratis/ilimitados) y
+mover las rutas dinámicas más pesadas a Supabase Edge Functions (Deno/TS,
+500K/mes) o reducirlas; si en la práctica se supera, Cloudflare Workers Paid
+cuesta $5/mes (no disponible ahora).
 
 ---
 
-## 5. Comparativa de plataformas
+## 5. Comparativa de plataformas, tarjeta y uso real
 
-| Plataforma | Coste mínimo real | Tarjeta | Fortalezas | Debilidades para este caso | Veredicto |
-|---|---|---|---|---|---|
-| **Vercel Hobby** | $0 | No | DX, Next.js nativo, CDN | Pausa fair use 30 días, CPU 4 h, solo personal/no comercial, 1 team Hobby/cuenta | Solo con hobby block + CPU <1.5 h + unpause; frágil |
-| **Vercel Pro** | $20/mes + uso | Sí | Sin pausa Hobby, $20 crédito, 6000 deploys/día | Cuesta dinero; el usuario no puede pagar | Descartado por presupuesto |
-| **Cloudflare Workers/Pages Free + vinext** | $0 | No | 100K req/día, assets CDN, sin pausa por 30 días, `*.workers.dev`; `vinext check` 90–91% en las 4 webs | 10 ms CPU/invocación; vinext beta; adaptar `__dirname`, alias webpack, URLs hardcodeadas | **Principal recomendado a medio plazo** |
-| **Supabase Edge Functions Free** | $0 (ya se usa Supabase) | No | 500K inv/mes, Deno/TS, cerca de DB/Auth/Realtime | Límite 500K, requiere reescribir endpoints pesados | Complemento ideal de Cloudflare |
-| **Netlify Free** | $0 | No | Next.js, CDN | ~300 créditos/mes (deploy/bandwidth/requests); justo para 4 webs | Respaldo, no principal |
-| **AWS Amplify** | Free tier limitado; luego paga | Sí | Ecosistema AWS | Curva y coste impredecible; free tier temporal; no es $0 sostenible | No prioritario |
-| **Fly.io** | crédito/uso; sin tarjeta no | Sí | Contenedores persistentes, sin CPU por invocación | Egress y coste; no $0 real | Si hay presupuesto futuro |
-| **Render** | Free con suspensión; pago para 24/7 | Sí | Workers/contenedores | Free duerme; pago | No ahora |
-| **Railway** | pago por uso (~$5) | Sí | Muy fácil, contenedores | Coste variable, no gratis | No ahora |
-| **Upsun** | Enterprise | Sí | Multi-servicio | Coste alto | Descartado |
-| **Coolify / Dokploy en VPS** | ~$4–6/mes (Oracle Free requiere tarjeta) | Normalmente sí | Control total, coste fijo, sin fair use | Administración, backups, seguridad; no $0 inmediato | Opción futura si hay $5/mes |
+La columna **Cobertura potencial** es una estimación de qué porcentaje del
+workload de las 4 webs cabría en el plan gratuito con el tráfico proyectado de
+§2.2; **Uso previsto** es lo que asignaría el plan final. No son mediciones
+post-despliegue y las alternativas no se suman entre sí.
+
+| Plataforma | Coste real | ¿Tarjeta? | Límite/catch principal | Cobertura potencial | Uso previsto | Veredicto |
+|---|---|---|---|---|---|---|
+| **Vercel Hobby** | $0 | No | 4 h CPU, 1M inv, 10 GB FOT; pausa fair use; solo personal/no comercial; 1 team Hobby/cuenta; sin auto-resume | 0% hoy (bloqueado); 10–25% si se despausa y solo queda 1 web no comercial | 0% | **No primario**; fallback solo si soporte despausa y se mantiene hobby block |
+| **Vercel Pro** | $20/mes + uso | Sí | Cuesta dinero | 100% | 0% | Descartado por presupuesto; opción futura |
+| **Cloudflare Workers/Pages Free + vinext** | $0 | No para Workers/Pages; sí R2/Workers Paid/Zero Trust | 100K req/día compartidas; 10 ms CPU/invocación; assets estáticos gratis/ilimitados; `vinext` en beta, check 90–91% en las 4 webs | **75–85%** (estáticos + SSR/API ligera); 100% solo si todas las rutas dinámicas caben en 10 ms CPU | **75–85%** del workload web | **Primario**; usar Workers + Static Assets (no Pages para SSR nuevo) |
+| **Supabase Free (ya en uso) + Edge Functions** | $0 | No | 500K Edge inv/mes; 500 MB DB; 5 GB egress (+5 GB cached); pausa tras 1 semana de inactividad | 100% de datos/auth/storage; 15–25% del cómputo dinámico (500K/2.08M inv) | **Backend 100% + 15–25% APIs pesadas** | **Complemento obligatorio** de Cloudflare |
+| **AWS Amplify Basic** | $0/mes en Basic | No con registro social; después tarjeta para cuenta Paid | 5 vCPU-h/mes (incluye builds), 400 GB-h RAM, 1M CDN req, 100 GB transfer; cuenta AWS Free expira a 6 meses; uso de evaluación, no datos sensibles | 10–25% (1 web ligera) por 6 meses; 0% permanente sin tarjeta | 0% (fallback de 6 meses) | **Puente temporal**, no destino |
+| **Netlify Free** | $0/mes | No (solo Personal/Pro exigen pago) | 300 créditos/mes hard limit; 20/GB, 2/10K req, 15/deploy, 3–10/GB-h compute; todo el team se pausa al agotar | 10–20% (1 web pequeña) si se recorta mucho; hoy solo tráfico ya son ~504 créditos | 0% | **Respaldo puntual**, no principal |
+| **Railway Free** | $0/mes ($5 crédito/mes) | No | 1 proyecto/3 servicios; 1 vCPU/0.5 GB; contenedores duermen 5–10 min; sin dominio custom en contenedores; sin cron/región en Free | 5–15% (1 bot/API pequeña o static website) | 0% | **No sirve para las 4 webs** |
+| **Render Free** | $0/mes | No | 750 instance-h/mes; 0.1 CPU/512 MB; sleep 15 min y despierta ~1 min; 5 GB bandwidth/mes; sin pago suspende todo el free el resto del mes | 0–10% (1 static/staging muy ligero) | 0% | **No viable** para las 4 |
+| **Upsun** | Trial 15 días; luego pago | No en trial; sí después | 1 proyecto/2 entornos; sin plan gratuito permanente; First Project Incentive ($19/mes) cubre project fee + user license, recursos aparte | 0% permanente; <10% temporal (15 días) | 0% | **No viable** como $0 sostenible |
+| **Fly.io** | $1 único sin tarjeta; luego $5/mes con tarjeta | Sí para uso mensual | Sin tarjeta: $1 expira en 7 días y las machines se apagan a los 5 min; con tarjeta $5/mes | 0% sin tarjeta | 0% | **Descartado** |
+| **Coolify / Dokploy en VPS** | ~$4–6/mes (Oracle Free requiere tarjeta/cupo) | Normalmente sí | Administración, backups, seguridad; coste fijo | 100% si se paga | 0% | Opción futura si hay $5/mes |
+| **PC propio + Cloudflare Tunnel** | $0 | No | Depende de que el PC esté encendido y con red | Solo emergencia | 0% | Último recurso |
 
 **Lenguaje:** no cambiar Next.js/TypeScript en el frontend. Para las APIs que
 se muevan a Workers/Edge Functions, TypeScript + Hono (Workers) o Deno
 (Supabase Edge Functions) reutiliza el código y evita reescrituras costosas.
 Go/Rust solo se justificarían si un endpoint concreto fuese CPU-bound extremo,
 que no es el caso con 1 usuario.
+
+### 5.1 Verificación de tarjeta y letra pequeña (18 dic 2026)
+
+- **Cloudflare:** la documentación y la página de producto de Workers/Pages
+  dicen *“no credit card required”* para el plan Free; el límite de Workers
+  Free es 100K req/día, 10 ms CPU/inv y assets estáticos gratis/ilimitados
+  ([pricing](https://developers.cloudflare.com/workers/platform/pricing/),
+  [limits](https://developers.cloudflare.com/workers/platform/limits/),
+  [Pages](https://www.cloudflare.com/products/pages/)). **R2** sí requiere
+  completar checkout de suscripción con método de pago aunque tenga 10 GB
+  gratis ([R2 get started](https://developers.cloudflare.com/r2/get-started/)),
+  **Workers Paid** cuesta $5/mes y **Zero Trust Free** puede pedir método de
+  pago en el checkout. Si el formulario pide tarjeta al crear Pages/Workers,
+  revisar que no se haya activado R2/Workers Paid/Zero Trust; si persiste, es
+  una verificación antifraude de la cuenta, no un requisito documentado del
+  plan Free. No usar tarjeta prestada ni crear cuentas adicionales; escalar a
+  soporte o usar el fallback de 6 meses.
+- **Cloudflare y uso comercial:** los términos no tienen cláusula de uso no
+  comercial para Free, pero prohíben *“process or collect personal or business
+  credit card information on any web property that is receiving Free Services”*
+  ([Terms §2.2.1(h)](https://www.cloudflare.com/terms/)). Con el hobby block
+  activo no hay cobro/card data en las webs; si algún día se reactiva
+  facturación con tarjeta, evaluar Workers Paid o mover pagos a otro dominio.
+- **AWS Amplify:** el anuncio oficial del 30 nov 2026 confirma Basic $0/mes,
+  hasta 25 apps/2 backends y registro con cuenta social **sin tarjeta**
+  ([What's New](https://aws.amazon.com/about-aws/whats-new/2026/11/reintroducing-aws-amplify-for-web-apps/),
+  [pricing](https://aws.amazon.com/amplify/pricing/)). Límites: 5 vCPU-h/mes
+  incluyendo builds, 400 GB-h RAM, 1M CDN requests, 100 GB transfer; al
+  exceder, el recurso se pausa y no cobra. **Letra pequeña:** la cuenta nueva
+  de AWS está en *Free Plan* y expira a los 6 meses o al agotar créditos; para
+  seguir hay que pasar a *Paid Plan* (tarjeta) en 90 días o AWS borra recursos
+  ([AWS Free Tier Terms](https://aws.amazon.com/free/terms/)). Además, los
+  términos dicen que Free Plan es para evaluación y no para datos sensibles.
+- **Railway:** [Free plan](https://docs.railway.com/pricing/free-plan): $0/mes,
+  $5 de uso mensual, sin tarjeta; 1 proyecto con hasta 3 servicios (1 vCPU,
+  0.5 GB RAM cada uno); los contenedores duermen a los 5–10 min sin tráfico
+  saliente; sitios estáticos gratis/ilimitados; el trial de 30 días da $5
+  únicos y luego se pasa a Free o Hobby ($5/mes).
+- **Render:** [Free](https://render.com/docs/free): sin tarjeta; 750
+  instance-h/mes por workspace; web services duermen a los 15 min y tardan
+  ~1 min en despertar; 5 GB/mes de bandwidth en Hobby; si se excede sin método
+  de pago, Render suspende todos los servicios free hasta el siguiente mes.
+- **Netlify:** [Free](https://www.netlify.com/pricing/): $0, 300 créditos/mes
+  con límite duro; deploy 15, bandwidth 20/GB, requests 2/10K, server compute
+  3/GB-h, functions 10/GB-h; si se agotan, todos los proyectos del team se
+  pausan. La FAQ de pagos solo exige método de pago a Personal/Pro, no a Free.
+- **Upsun:** [trial](https://developer.upsun.com/docs/glossary): 15 días sin
+  tarjeta, 1 proyecto y 2 entornos; al terminar sin método de pago se suspende
+  y los proyectos con código se borran a los 5 días; el First Project
+  Incentive ($19/mes) cubre project fee + user license, no los recursos.
+- **Vercel:** [Hobby](https://vercel.com/docs/plans/hobby) es $0 sin tarjeta;
+  [Terms §4](https://vercel.com/legal/terms#hobby-plan) limita a uso personal
+  o no comercial; [AUP §2](https://vercel.com/legal/acceptable-use-policy)
+  prohíbe crear múltiples cuentas para evadir fair use; un Hobby pausado no se
+  reanuda solo al terminar el plazo.
+- **Supabase:** [Free](https://supabase.com/pricing): 500K Edge Function
+  invocaciones/mes, API requests ilimitadas, 500 MB DB, 5 GB egress + 5 GB
+  cached egress, 50K MAU, 2 proyectos activos; los proyectos free se pausan
+  tras 1 semana de inactividad.
+
+### 5.2 Cómo se combinarían y porcentaje real de uso
+
+- **Combinación principal (100% del proyecto):**
+  - **Cloudflare Workers Free + Static Assets (75–85%):** frontend de las 4
+    webs, assets estáticos, SSR ligero, middleware/hobby block y APIs ligeras
+    cacheadas. Piloto: CiszukoAntony; luego CiszuNetwork, CiszuBot y MuzicMania.
+  - **Supabase (100% backend + 15–25% del cómputo dinámico):** Postgres,
+    Auth, Storage, Realtime y Edge Functions Free (500K inv/mes) para las APIs
+    que superen los 10 ms CPU de Workers o que sean más baratas de ejecutar
+    cerca de la base de datos.
+  - **Hobby block:** se mantiene activo hasta validar hosting y decisión
+    comercial; Cloudflare Free permite uso comercial, pero no procesar datos de
+    tarjeta en propiedades Free.
+- **No se combinarían en el plan final:** AWS Amplify Basic (solo puente),
+  Netlify Free (respaldo de 1 web), Railway Free (bot/API suelto), Render Free
+  (descartado), Upsun (trial), Vercel Hobby (solo fallback) y Fly.io.
+- **Si Cloudflare vuelve a pedir tarjeta y soporte no lo resuelve:** el puente
+  realista es **AWS Amplify Basic** con **solo CiszukoAntony** durante los 6
+  meses de cuenta Free, manteniendo Supabase y el hobby block; las otras 3
+  webs quedan sin host $0 equivalente hasta resolver Cloudflare (Netlify/Railway
+  no aguantan las 4). Esto refuerza que la prioridad es resolver el signup
+  Free de Cloudflare, no repartir las webs entre 4 proveedores.
 
 ---
 
@@ -259,9 +374,9 @@ Para migrar sin romper enlaces/SEO/OAuth hace falta:
 - **Reparto recomendado si hay que decidir por proyecto:**
   | Web | Ruta recomendada sin dinero | Motivo |
   |---|---|---|
-  | CiszukoAntony | Cloudflare Workers/Pages | Mayormente estático/portfolio; bajo riesgo |
-  | CiszuNetwork | Cloudflare Workers/Pages | Landing/docs/foro; APIs ligeras |
-  | CiszuBot | Cloudflare Workers/Pages | Landing/dashboard; puede usar Supabase para datos |
+  | CiszukoAntony | Cloudflare Workers + Static Assets | Mayormente estático/portfolio; bajo riesgo |
+  | CiszuNetwork | Cloudflare Workers + Static Assets | Landing/docs/foro; APIs ligeras |
+  | CiszuBot | Cloudflare Workers + Static Assets | Landing/dashboard; puede usar Supabase para datos |
   | MuzicMania | Cloudflare Workers + Supabase Edge Functions | Más rutas dinámicas; aislar APIs pesadas |
 
 ---
@@ -349,27 +464,40 @@ borrar código ni datos:
 
 ### Fase 1 — Preparación Cloudflare (1–3 días, $0)
 
-1. Crear cuenta gratuita en Cloudflare (email; sin tarjeta).
-2. Crear API token de Workers/Pages con permisos de edición de cuenta.
-3. Ejecutar `npx vinext check` (ya hecho: 90–91% en las 4).
-4. Hacer `vinext init` en una web piloto (CiszukoAntony), corregir
-   `__dirname` de scripts (usar `import.meta.url`/`fileURLToPath`), alias de
-   webpack → Vite y validar build local.
-5. Configurar `wrangler`/`vinext` y desplegar a `*.workers.dev`; validar rutas
-   estáticas, auth Supabase, APIs y hobby block.
+1. Crear cuenta gratuita en Cloudflare desde el flujo **Workers & Pages**
+   (email/GitHub; sin tarjeta) y verificar que no se active R2, Workers Paid ni
+   Zero Trust. Si el flujo pide tarjeta, no ingresarla: probar en una sesión
+   limpia, revisar suscripciones activas y escalar a soporte; si no se
+   resuelve, activar el fallback de §5.2 (AWS Amplify Basic, solo
+   CiszukoAntony, 6 meses).
+2. Crear API token con plantilla **Edit Cloudflare Workers** (o `wrangler
+   login`) y guardar account ID en `.env.local` (nunca en el repo).
+3. Ejecutar `npx vinext check` (ya hecho: 90–91% en las 4) y revisar los
+   issues reales (`__dirname` en configs/scripts, alias webpack, imágenes,
+   sourcemaps Sentry).
+4. Hacer `vinext init --platform=cloudflare` en una web piloto
+   (CiszukoAntony). Si un gap de `vinext` bloquea el build o una ruta crítica,
+   usar **OpenNext Cloudflare** como fallback para esa web (más maduro para
+   Next.js 15; el límite de 10 ms CPU de Workers Free se mantiene).
+5. Configurar `cloudflare.config.ts`/`wrangler`, desplegar a `*.workers.dev` y
+   validar estáticos, auth Supabase, APIs, middleware/hobby block y headers de
+   seguridad. Medir CPU/requests diarios desde el dashboard de Workers.
 6. Centralizar URLs por variable de entorno (`NEXT_PUBLIC_SITE_URL`) en lugar
    de `*.vercel.app` antes de desplegar las demás.
 
 ### Fase 2 — Migración progresiva de las 4 webs (1–2 semanas, $0)
 
 1. Orden recomendado: CiszukoAntony → CiszuNetwork → CiszuBot → MuzicMania.
-2. Por cada web: build vinext, desplegar preview, smoke test de home, login,
-   settings, perfil, rutas bloqueadas por hobby block y APIs críticas.
+2. Por cada web: build vinext (u OpenNext si aplica), desplegar preview,
+   smoke test de home, login, settings, perfil, rutas bloqueadas por hobby
+   block y APIs críticas.
 3. En MuzicMania vigilar el límite de 10 ms CPU/invocación de Workers Free:
-   - cachear APIs públicas en Cloudflare Cache API/CDN;
+   - cachear APIs públicas en Cloudflare Cache API/CDN y usar ISR/caché de
+     Workers;
    - mover endpoints pesados (leaderboard, economía, chat/auth, badges) a
-     Supabase Edge Functions Free si exceden CPU;
-   - mantener assets estáticos en Workers Static Assets/Pages.
+     Supabase Edge Functions Free si exceden CPU o si conviene ejecutarlos
+     cerca de Postgres;
+   - mantener assets estáticos en Workers Static Assets (gratis/ilimitados).
 4. Actualizar enlaces internos, Supabase Auth redirect URLs, OAuth, Turnstile,
    CORS y telemetría a los nuevos subdominios (o al dominio propio si ya se
    compró).
@@ -391,17 +519,51 @@ borrar código ni datos:
 
 ---
 
-## 9. Decisiones pendientes de Ciszuko Antony
+## 9. Decisión recomendada y decisiones pendientes de Ciszuko Antony
+
+### 9.1 Decisión
+
+1. **Hosting principal:** Cloudflare Workers Free + Static Assets para las 4
+   webs, con `vinext` como primera opción (piloto CiszukoAntony) y OpenNext
+   Cloudflare como fallback por web si `vinext` falla. Es el único plan $0
+   sin tarjeta con capacidad real para las 4 webs; el riesgo principal es el
+   límite de 10 ms CPU/invocación, que se gestiona con assets estáticos,
+   caché/ISR y Supabase Edge Functions.
+2. **Backend:** mantener Supabase Free para Postgres/Auth/Storage/Realtime y
+   usar Supabase Edge Functions Free (500K inv/mes) solo para APIs pesadas o
+   cercanas a la base de datos.
+3. **Legalidad:** no crear cuentas/equipos adicionales en Vercel, Cloudflare
+   ni otros para evadir límites. Mantener el hobby block activo hasta que el
+   hosting esté validado; Cloudflare Free permite uso comercial, pero no
+   procesar datos de tarjeta en propiedades Free.
+4. **Fallback sin tarjeta:** si Cloudflare sigue pidiendo tarjeta y soporte no
+   lo resuelve, usar **AWS Amplify Basic** (registro social sin tarjeta) solo
+   para CiszukoAntony durante los 6 meses de cuenta Free, y seguir intentando
+   resolver Cloudflare. No intentar las 4 webs en Amplify Basic, Netlify Free,
+   Render Free, Railway Free ni Upsun: sus límites no alcanzan.
+5. **Dominio:** mientras no haya presupuesto, aceptar `*.workers.dev`
+   temporalmente y centralizar las URLs; cuando se pueda (~$12/año), comprar
+   dominio propio y apuntarlo a Cloudflare para recuperar independencia y
+   habilitar failover/SEO.
+6. **Vercel:** no es el plan; solo se envía la solicitud de unpause a soporte
+   como gesto gratuito por si recupera las URLs actuales. Si Vercel despausa,
+   no volver a poner las 4 webs comerciales en Hobby: mantener hobby block y
+   usar solo como respaldo/preview.
+
+### 9.2 Pendientes que dependen de Ciszuko Antony
 
 1. **¿Se intenta primero unpause con Soporte de Vercel?** (gratis, incierto;
    permite recuperar las URLs actuales mientras se prepara Cloudflare).
 2. **¿Se crea cuenta gratuita de Cloudflare y se entrega token para migrar?**
    Sin cuenta/token no se puede desplegar; el código y el hobby block están
-   listos.
+   listos. Si el signup pide tarjeta, confirmar en qué paso ocurre (Workers &
+   Pages, R2, Zero Trust, billing profile) para diagnosticar sin ingresar
+   datos de pago.
 3. **¿Se compra dominio propio cuando se pueda (~$12/año) o se aceptan
    subdominios gratuitos `*.workers.dev` temporalmente?**
 4. **¿Se mantiene el hobby block activo en las 4 webs?** Recomendado mientras
-   se use Vercel Hobby; reversible por devcon en cualquier momento.
+   se use un hosting gratuito con cláusula no comercial o no se haya validado
+   el nuevo; reversible por devcon en cualquier momento.
 
 ---
 
@@ -415,4 +577,4 @@ borrar código ni datos:
 
 ---
 
-_Última revisión: 18 dic 2026. Simulación basada en métricas reales del panel de Vercel del 17 dic 2026 (10 días de operación); no constituye medición post-despliegue. Hobby block activo en las 4 webs; `VERCEL_PAUSED=true`._
+_Última revisión: 18 dic 2026 (v1.1). Simulación basada en métricas reales del panel de Vercel del 17 dic 2026 (10 días de operación); no constituye medición post-despliegue. Free tiers, tarjeta y límites verificados contra documentación oficial el 18 dic 2026; los porcentajes de cobertura son estimaciones de workload, no mediciones. Hobby block activo en las 4 webs; `VERCEL_PAUSED=true`._

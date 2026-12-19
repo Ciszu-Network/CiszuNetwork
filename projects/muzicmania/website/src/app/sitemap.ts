@@ -1,7 +1,7 @@
 
 export const dynamic = 'force-static';
 
-const BASE = 'https://muzicmania.vercel.app';
+const BASE = 'https://muzicmania.ciszuko-antony.workers.dev';
 
 const ROUTES = [
   '',

@@ -1,11 +1,25 @@
 ﻿/**
  * Telemetría web compartida (Ciszu Network).
  * No usa cookies de terceros: un ID anónimo de dispositivo en localStorage,
- * una sesión por pestaña y el endpoint central del ecosistema.
+ * una sesión por pestaña y el endpoint central resuelto dinámicamente.
  */
+import { resolveActiveSiteOrigin } from './siteOriginClient';
+
+const FALLBACK_TELEMETRY_ENDPOINT = 'https://muzicmania.ciszuko-antony.workers.dev/api/telemetry/ingest';
+let resolvedEndpoint: { at: number; value: string } | null = null;
+
 export const TELEMETRY_ENDPOINT =
-  (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_TELEMETRY_ENDPOINT) ||
-  'https://muzicmania.vercel.app/api/telemetry/ingest';
+  (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_TELEMETRY_ENDPOINT) || FALLBACK_TELEMETRY_ENDPOINT;
+
+async function resolveTelemetryEndpoint(): Promise<string> {
+  const configured = typeof process !== 'undefined' && process.env.NEXT_PUBLIC_TELEMETRY_ENDPOINT;
+  if (configured) return configured;
+  if (resolvedEndpoint && Date.now() - resolvedEndpoint.at < 60_000) return resolvedEndpoint.value;
+  const origin = await resolveActiveSiteOrigin('muzicmania');
+  const value = origin ? `${origin}/api/telemetry/ingest` : FALLBACK_TELEMETRY_ENDPOINT;
+  resolvedEndpoint = { at: Date.now(), value };
+  return value;
+}
 
 const DEVICE_KEY = 'ciszu-telemetry-device';
 const SESSION_KEY = 'ciszu-telemetry-session';
@@ -141,11 +155,12 @@ async function send(events: unknown[]): Promise<boolean> {
       events.forEach(enqueue);
       return false;
     }
+    const endpoint = await resolveTelemetryEndpoint();
     if ('sendBeacon' in navigator) {
-      const sent = navigator.sendBeacon(TELEMETRY_ENDPOINT, new Blob([body], { type: 'application/json' }));
+      const sent = navigator.sendBeacon(endpoint, new Blob([body], { type: 'application/json' }));
       if (sent) return true;
     }
-    const response = await fetch(TELEMETRY_ENDPOINT, {
+    const response = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body,

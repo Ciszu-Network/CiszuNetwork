@@ -30,21 +30,21 @@ export const CISZUKO_ANTONY = {
     discord: 'https://discord.com/invite/W3kMtMMj6E',
     discordTag: '@ciszukoantony',
   },
-  portfolio: 'https://ciszukoantony.vercel.app/',
+  portfolio: 'https://ciszukoantony.ciszuko-antony.workers.dev/',
 };
 
 export const EXTERNAL_LINKS = {
-  muzicmania: 'https://muzicmania.vercel.app/',
-  ciszunetwork: 'https://ciszunetwork.vercel.app/',
-  ciszukoantony: 'https://ciszukoantony.vercel.app/',
-  ciszubot: 'https://ciszubot.vercel.app/',
+  muzicmania: 'https://muzicmania.ciszuko-antony.workers.dev/',
+  ciszunetwork: 'https://ciszunetwork.ciszuko-antony.workers.dev/',
+  ciszukoantony: 'https://ciszukoantony.ciszuko-antony.workers.dev/',
+  ciszubot: 'https://ciszubot.ciszuko-antony.workers.dev/',
 };
 
 /** Repositorio público principal del ecosistema (monorepo). */
 export const GITHUB_REPO = 'https://github.com/Ciszu-Network/CiszuNetwork';
 
 export const CISZUBOT_LINKS = {
-  website: 'https://ciszubot.vercel.app/',
+  website: 'https://ciszubot.ciszuko-antony.workers.dev/',
   invite: 'https://discord.com/oauth2/authorize?client_id=1395532235872141312&permissions=8&scope=bot%20applications.commands',
   discordServer: 'https://discord.gg/W3kMtMMj6E',
   topggBot: 'https://top.gg/bot/1395532235872141312',

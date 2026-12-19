@@ -5,7 +5,6 @@ import { IBM_Plex_Sans, IBM_Plex_Sans_Condensed } from "next/font/google";
 import { assetResolver } from "@ciszunetwork/cdn";
 import { buildSeoMetadata, seoJsonLdString } from "@ciszunetwork/utils/seo";
 import { PwaRegister, InstallPdwaButton, DebugProvider, CloudflareGuard, AdBlockerGuard, AdStatusNotice, PostHogAnalytics, GoogleAnalytics, GoogleScripts, AdsProvider, AdFloat, AdPill, FabStackProvider, ZoomWarning, DisclaimerProvider, DisclaimerStack, DisclaimerDebug, GlobalDisclaimer, GlobalAdvisor, LocalDevDisclaimer, ToastProvider, RedirectGuard, ActivityGuardProvider, StaffDock, AuthPendingGuard, PageFeedback, SecretBounceOverlay } from "@ciszu/ui";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 import Navbar from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { CookiesBanner } from "@/components/layout/CookiesBanner";
@@ -41,10 +40,10 @@ export const metadata: Metadata = {
   ...buildSeoMetadata({
     title: "Ciszu Network — Innovación Digital",
     description: "Ciszu Network desarrolla soluciones digitales de alto rendimiento. Liderados por Ciszuko Antony, CEO. Proyectos: MuzicMania, Minecraft, Discord, WhatsApp, Telegram y más.",
-    url: "https://ciszunetwork.vercel.app/",
+    url: "https://ciszunetwork.ciszuko-antony.workers.dev/",
     siteName: CISZU_NETWORK.name,
     keywords: ["Ciszu Network", "Ciszuko Antony", "MuzicMania", "desarrollo web", "Next.js", "Venezuela", "innovación digital"],
-    image: "https://ciszunetwork.vercel.app/pwa/icon-512.png",
+    image: "https://ciszunetwork.ciszuko-antony.workers.dev/pwa/icon-512.png",
   }),
   icons: {
     icon: ICON_SVG,
@@ -88,9 +87,9 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
           dangerouslySetInnerHTML={{
             __html: seoJsonLdString(
               'Ciszu Network',
-              'https://ciszunetwork.vercel.app/',
+              'https://ciszunetwork.ciszuko-antony.workers.dev/',
               'Ciszu Network desarrolla soluciones digitales de alto rendimiento, lideradas por Ciszuko Antony.',
-              'https://ciszunetwork.vercel.app/pwa/icon-512.png',
+              'https://ciszunetwork.ciszuko-antony.workers.dev/pwa/icon-512.png',
             ),
           }}
         />
@@ -117,8 +116,8 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
             <RedirectGuard debug={true} />
             <DisclaimerProvider>
               <CloudflareGuard siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY} logo={ICON_SVG} title={SITE_NAME} subtitle="Ciszu Network Security • Cloudflare" accent="#22d3ee" storageKey="cf_verified_ciszu">
-                <AdStatusNotice donateHref="https://ciszunetwork.vercel.app/donate" />
-             <AdBlockerGuard site="ciszu" logo={ICON_SVG} title={SITE_NAME} accent="#22d3ee" accentAlt="#f472b6" donateHref="https://ciszunetwork.vercel.app/donate">
+                <AdStatusNotice donateHref="https://ciszunetwork.ciszuko-antony.workers.dev/donate" />
+             <AdBlockerGuard site="ciszu" logo={ICON_SVG} title={SITE_NAME} accent="#22d3ee" accentAlt="#f472b6" donateHref="https://ciszunetwork.ciszuko-antony.workers.dev/donate">
                 <HideOnEdit><ZoomWarning /></HideOnEdit>
                 <HideOnEdit><Navbar /></HideOnEdit>
                 <HideOnEdit><DisclaimerStack headerHeight={64} /></HideOnEdit>
@@ -137,7 +136,6 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
           <GlobalAdvisor site="ciszu" />
         </AuthProvider>
         </BareGate>
-        <SpeedInsights />
         <PwaRegister />
         <FabStackProvider>
           <HideOnEdit><InstallPdwaButton site="Ciszu Network" accent="#22d3ee" accentAlt="#f472b6" /></HideOnEdit>

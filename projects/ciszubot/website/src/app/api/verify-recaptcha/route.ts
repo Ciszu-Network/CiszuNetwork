@@ -20,7 +20,7 @@ const handler = createRecaptchaHandler({
   windowMs: 60_000,
   max: 30,
   allowedHostnames: allowedHostnamesFromSiteUrl(
-    process.env.NEXT_PUBLIC_SITE_URL ?? 'https://ciszubot.vercel.app',
+    process.env.NEXT_PUBLIC_SITE_URL ?? 'https://ciszubot.ciszuko-antony.workers.dev',
     (process.env.RECAPTCHA_ALLOWED_HOSTNAMES ?? '')
       .split(',')
       .map((h) => h.trim())

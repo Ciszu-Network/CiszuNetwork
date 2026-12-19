@@ -238,7 +238,7 @@ const CARDS: InfoHelpCard[] = [
       'Firefox no instala aplicaciones web. Opera permite un acceso directo con el flag --app para abrir la web como ventana independiente. También puedes instalar la PDWA con Edge, incluido en Windows.',
     steps: [
       'En Opera: Menú > Guardar y compartir > Crear acceso directo.',
-      'Edita el acceso directo y añade --app="https://ciszunetwork.vercel.app".',
+      'Edita el acceso directo y añade --app="https://ciszunetwork.ciszuko-antony.workers.dev".',
       'En Firefox: instala con Edge o Chrome y usa el icono de la barra de direcciones.',
     ],
     tags: 'opera firefox navegador compatibilidad app ventana acceso directo',

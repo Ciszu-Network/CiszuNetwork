@@ -85,8 +85,10 @@ Todos los workflows corren en `push: [main, master]` (+ PR y cron diario 06:00 U
 - **CI** (`ci.yml`) — lint, unit tests (Vitest), semgrep (SAST), `pnpm audit --prod` (SCA), gitleaks (secret scanning del diff), security-e2e (Playwright DAST contra las 4 webs en prod).
 - **CodeQL** (`codeql.yml`) — SAST js + rust en cada push.
 - **DAST semanal** (`dast.yml`) — lunes 06:30 UTC, OWASP ZAP baseline sobre las 4 webs.
-- **Deploy ×4** — cada web despliega sola a Vercel desde la raíz del repo (`vercel --prod --yes --archive=tgz`), disparado por cambios en `projects/<name>/**` + `packages/**`.
+- **Deploy Cloudflare ×4** — cada web tiene workflow `deploy-cloudflare-<web>.yml` con `vinext`/`cf deploy --prebuilt --secrets-file` (gate por web: solo CiszukoAntony listo; las demás requieren `CLOUDFLARE_DEPLOY_<WEB>=true`).
+- **Deploy Vercel ×4** — respaldo pausado (`VERCEL_PAUSED=true`): cada web despliega sola a Vercel desde la raíz (`vercel --prod --yes --archive=tgz`) cuando se reactive.
 - **Uptime watch** (`uptime-watch.yml`) — cada 5 min consulta UptimeRobot y notifica cambios por ntfy.
+- **Fachada FreeDomain** — `ciszu-facade` en Cloudflare Pages + pool `site_route_facade_urls`; renovación mensual recordada por `freedomain-renewal-reminder.yml` (ver `SITE_ROUTING_SYSTEM.md`).
 
 ## Cierre de tarea
 
@@ -225,15 +227,17 @@ Los paquetes compartidos afectan a las 4 webs (los deploys escuchan `packages/**
 | `ci.yml` | push/PR/diario 06:00 UTC | lint, tests, semgrep, audit, gitleaks, security-e2e |
 | `codeql.yml` | cada push | análisis estático js + rust |
 | `dast.yml` | semanal (lun 06:30 UTC) | ZAP baseline ×4 webs |
-| Deploys ×4 | push a `main` con cambio en el path | `vercel --prod --archive=tgz` |
+| Deploys Cloudflare ×4 | push a `main` con cambio en el path | `cf deploy --prebuilt --secrets-file .env.cloudflare-secrets` (gate por web) |
+| Deploys Vercel ×4 | pausados (`VERCEL_PAUSED=true`) | `vercel --prod --archive=tgz` al reactivar |
 | `uptime-watch.yml` | cada 5 min | UptimeRobot → ntfy |
+| `freedomain-renewal-reminder.yml` | días 1 y 15, 12:00 UTC | Recordatorio mensual dominios FreeDomain → ntfy |
 
 ## Flujo de verificación rápida (antes de cerrar tarea)
 
 ```bash
 pnpm lint && pnpm test && pnpm build   # local
 dbvr sql -ds=supabase "SELECT 1"       # comprueba conexión BD
-curl -sI https://ciszunetwork.vercel.app | Select-String -Pattern "200"  # prod
+curl -sI https://ciszukoantony.ciszuko-antony.workers.dev | Select-String -Pattern "200"  # prod Cloudflare (piloto)
 ```
 
 - Si algo de esto falla, NO cerrar la tarea como "lista".
@@ -246,7 +250,7 @@ curl -sI https://ciszunetwork.vercel.app | Select-String -Pattern "200"  # prod
 | ¿Siempre `pnpm test` completo? | Sí si tocaste código; en docs basta con revisar refs |
 | ¿Puedo usar `--no-verify`? | Solo con falso positivo justificado y aviso |
 | ¿Quién hace push? | El usuario manualmente (DNS) |
-| ¿Qué hago si un deploy falla? | Revisar logs de Vercel, build y el path tocado |
+| ¿Qué hago si un deploy falla? | Revisar logs de Cloudflare (`wrangler`/`cf`) o Vercel (respaldo), build y el path tocado |
 
 ## Entorno híbrido (Windows + Fedora)
 

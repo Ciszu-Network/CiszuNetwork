@@ -7,6 +7,7 @@ import { motion } from 'framer-motion';
 import { assetResolver } from '@ciszunetwork/cdn';
 import { supabase } from '@/config/supabase';
 import { oauthErrorMessage } from '@ciszunetwork/utils/oauth-messages';
+import { oauthStartUrl } from '@ciszunetwork/utils/site-origin-client';
 import { useAppStore } from '@/store';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useDict } from '@/components/providers/I18nProvider';
@@ -145,16 +146,17 @@ export default function LoginPage() {
   const [recovery, setRecovery] = useState<{ token: string; email: string } | null>(null);
   const { toast } = useToast();
 
-  // OAuth: Google pasa por nuestro callback (dominio propio) y GitHub por Supabase.
-  const handleOAuth = (provider: string) => {
+  // OAuth: Google y GitHub pasan por el proxy propio (CISZU ID) en el host activo.
+  const handleOAuth = async (provider: string) => {
     endActivity('auth-form');
     const normalized = provider.toLowerCase();
-    if (normalized.includes('google')) {
-      window.location.href = `https://ciszunetwork.vercel.app/api/auth/oauth/google/start?site=ciszukoantony&origin=${encodeURIComponent(window.location.origin)}`;
-      return;
-    }
-    if (normalized.includes('github')) {
-      window.location.href = `https://ciszunetwork.vercel.app/api/auth/oauth/github/start?site=ciszukoantony&origin=${encodeURIComponent(window.location.origin)}`;
+    const oauthProvider = normalized.includes('google')
+      ? 'google'
+      : normalized.includes('github')
+        ? 'github'
+        : null;
+    if (oauthProvider) {
+      window.location.href = await oauthStartUrl({ site: 'ciszukoantony', provider: oauthProvider });
       return;
     }
     toast(`OAuth de ${provider} disponible en futura versión beta`, 'warning');
@@ -383,7 +385,7 @@ export default function LoginPage() {
           appIsotype={
             <Image src={ANTONY_ISOTYPE} alt={dict.auth.appName} width={40} height={40} className="w-9 h-9" />
           }
-          ciszuHref="https://ciszunetwork.vercel.app"
+          ciszuHref="https://ciszunetwork.ciszuko-antony.workers.dev"
           appHref="/"
           title={dict.auth.brandIdUpper}
           subtitle={dict.auth.loginSubtitleFull}

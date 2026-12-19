@@ -4,7 +4,6 @@ import { Exo_2, Rajdhani } from "next/font/google";
 import { assetResolver } from "@ciszunetwork/cdn";
 import { buildSeoMetadata, seoJsonLdString } from "@ciszunetwork/utils/seo";
 import { PwaRegister, InstallPdwaButton, DebugProvider, CloudflareGuard, AdBlockerGuard, AdStatusNotice, PostHogAnalytics, GoogleAnalytics, GoogleScripts, AdsProvider, AdFloat, AdPill, FabStackProvider, ZoomWarning, DisclaimerProvider, DisclaimerStack, DisclaimerDebug, GlobalDisclaimer, GlobalAdvisor, LocalDevDisclaimer, ToastProvider, RedirectGuard, ActivityGuardProvider, StaffDock, AuthPendingGuard, PageFeedback, SecretBounceOverlay } from "@ciszu/ui";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import FeedbackFab from "@/components/layout/FeedbackFab";
@@ -50,13 +49,13 @@ export const metadata: Metadata = {
     title: "Ciszuko Antony | Portfolio",
     description:
       "Official portfolio of Ciszuko Antony (Francisco Antonio García Menolascina) — CEO & Founder of Ciszu Network. Innovation, development, design and technology.",
-    url: "https://ciszukoantony.vercel.app/",
+    url: "https://ciszukoantony.ciszuko-antony.workers.dev/",
     siteName: "Ciszuko Antony",
     keywords: ["Ciszuko Antony", "Ciszu Network", "portfolio", "developer", "Venezuela", "CEO", "technology"],
     image: OG_IMAGE,
     author: "Ciszuko Antony",
   }),
-  metadataBase: new URL("https://ciszukoantony.vercel.app"),
+  metadataBase: new URL("https://ciszukoantony.ciszuko-antony.workers.dev"),
   icons: {
     icon: PROFILE_PIC,
     shortcut: PROFILE_PIC,
@@ -67,7 +66,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Ciszuko Antony",
     description: "Official portfolio of Ciszuko Antony (Francisco García Menolascina) — CEO & Founder of Ciszu Network.",
-    url: "https://ciszukoantony.vercel.app",
+    url: "https://ciszukoantony.ciszuko-antony.workers.dev",
     siteName: "Ciszuko Antony",
     images: [{ url: OG_IMAGE, width: 1200, height: 630 }],
     locale: "es_ES",
@@ -102,9 +101,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           dangerouslySetInnerHTML={{
             __html: seoJsonLdString(
               'Ciszuko Antony',
-              'https://ciszukoantony.vercel.app/',
+              'https://ciszukoantony.ciszuko-antony.workers.dev/',
               'Portfolio oficial de Ciszuko Antony (Francisco Antonio García Menolascina) — CEO y fundador de Ciszu Network.',
-              'https://ciszukoantony.vercel.app/pwa/icon-512.png',
+              'https://ciszukoantony.ciszuko-antony.workers.dev/pwa/icon-512.png',
             ),
           }}
         />
@@ -122,8 +121,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <AdPill placement="body" />
             <RedirectGuard debug={true} />
             <CloudflareGuard siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY} logo={PROFILE_PIC} title={SITE_NAME} subtitle="Ciszuko Antony Security • Cloudflare" accent="#a78bfa" storageKey="cf_verified_ciszukoantony">
-              <AdStatusNotice donateHref="https://ciszukoantony.vercel.app/donate" />
-             <AdBlockerGuard site="ciszukoantony" logo={PROFILE_PIC} title={SITE_NAME} accent="#a78bfa" accentAlt="#ff33cc" donateHref="https://ciszukoantony.vercel.app/donate">
+              <AdStatusNotice donateHref="https://ciszukoantony.ciszuko-antony.workers.dev/donate" />
+             <AdBlockerGuard site="ciszukoantony" logo={PROFILE_PIC} title={SITE_NAME} accent="#a78bfa" accentAlt="#ff33cc" donateHref="https://ciszukoantony.ciszuko-antony.workers.dev/donate">
               {/* BetaDisclaimer removido: ahora usa el sistema de push global (GlobalDisclaimer) */}
               <HideOnEdit><Navbar /></HideOnEdit>
               <HideOnEdit><ZoomWarning /></HideOnEdit>
@@ -142,7 +141,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           </DisclaimerProvider>
         </AuthProvider>
         <GlobalAdvisor site="ciszukoantony" />
-        <SpeedInsights />
         <PwaRegister />
         <FabStackProvider>
           <HideOnEdit><InstallPdwaButton site="Ciszuko Antony" accent="#a78bfa" accentAlt="#22d3ee" /></HideOnEdit>

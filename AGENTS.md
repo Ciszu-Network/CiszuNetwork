@@ -54,15 +54,17 @@ el data dir de OpenCode de Windows (`E:\Ciszu Network\.opencode\data`) vive dent
 
 Monorepo pnpm con 4 webs Next.js, un bot de Discord, un juego de música y paquetes compartidos.
 
-| Proyecto          | URL (Vercel)               | Carpeta                   | Descripción                                                           |
-| ----------------- | -------------------------- | ------------------------- | --------------------------------------------------------------------- |
-| **CiszuNetwork**  | `ciszunetwork.vercel.app`  | `projects/ciszu/`         | Web principal — marca, redes, ecosistema.**Centro de documentación**. |
-| **CiszukoAntony** | `ciszukoantony.vercel.app` | `projects/ciszukoantony/` | Portfolio personal (logos, medios, música)                            |
-| **MuzicMania**    | `muzicmania.vercel.app`    | `projects/muzicmania/`    | Juego de ritmo — scores en schema`muzicmania`, auth, app Tauri + NSIS |
-| **CiszuBot**      | `ciszubot.vercel.app`      | `projects/ciszubot/`      | Landing del bot + estado en vivo (`ciszubot.bot_status`)              |
-| **CiszuAI**       | (no Vercel)                | `projects/ciszuai/`       | Capa de IA: permisos de modelos Gemini para los agentes. Proyecto GCP `gen-lang-client-0885445248` |
-| **CiszuGamens**   | (solo Discord)             | `projects/ciszugamens/`   | Comunidad gaming: reglas, guías y assets del servidor                 |
-| **CiszuPy**       | (PyPI)                     | `projects/ciszupy/`       | CLI + librería Python (`pipx install ciszupy`)                        |
+| Proyecto          | URL principal (Cloudflare / futuro dominio) | Carpeta                   | Descripción                                                           |
+| ----------------- | ------------------------------------------- | ------------------------- | --------------------------------------------------------------------- |
+| **CiszuNetwork**  | `ciszunetwork.ciszuko-antony.workers.dev` · `www.ciszu.run.place` etc. · futuro `ciszu.com` (+ `network.ciszu.com`) | `projects/ciszu/`         | Web principal — marca, redes, ecosistema.**Centro de documentación**. |
+| **CiszukoAntony** | `ciszukoantony.ciszuko-antony.workers.dev` (piloto activo) · `antony.ciszu.*` · futuro `antony.ciszu.com` | `projects/ciszukoantony/` | Portfolio personal (logos, medios, música)                            |
+| **MuzicMania**    | `muzicmania.ciszuko-antony.workers.dev` · `muzicmania.ciszu.*` · futuro `muzicmania.ciszu.com` | `projects/muzicmania/`    | Juego de ritmo — scores en schema`muzicmania`, auth, app Tauri + NSIS |
+| **CiszuBot**      | `ciszubot.ciszuko-antony.workers.dev` · `bot.ciszu.*` · futuro `bot.ciszu.com` | `projects/ciszubot/`      | Landing del bot + estado en vivo (`ciszubot.bot_status`)              |
+| **CiszuAI**       | (no website)                                | `projects/ciszuai/`       | Capa de IA: permisos de modelos Gemini para los agentes. Proyecto GCP `gen-lang-client-0885445248` |
+| **CiszuGamens**   | (solo Discord)                              | `projects/ciszugamens/`   | Comunidad gaming: reglas, guías y assets del servidor                 |
+| **CiszuPy**       | (PyPI)                                      | `projects/ciszupy/`       | CLI + librería Python (`pipx install ciszupy`)                        |
+
+> **Multi-PaaS (18 dic 2026):** Cloudflare Workers + `vinext` es el hosting primario (piloto CiszukoAntony activo); la fachada gratuita FreeDomain.one/DNSExit (`ciszu.run.place`, `ciszu.work.gd`, `ciszu.linkpc.net`) se sirve con Cloudflare Pages `ciszu-facade` vía CNAME (raíz `www` + URL Forwarding); Vercel (`*.vercel.app`) queda como respaldo pausado (`VERCEL_PAUSED=true`). Rutas completas, detalle de CNAME y modo `dynamic`/manual en `README.md` y `SITE_ROUTING_SYSTEM.md`.
 
 > **Nota de nombre**: la carpeta del portfolio se transcribe mal desde la terminal (nombre
 > ambiguo). Resuélvela SIEMPRE en runtime: `ls projects | grep -i antony` (zsh) o
@@ -141,6 +143,7 @@ Antes de codificar, lee el doc del área que tocas. Mapa por tipo de tarea:
 - **Planes**: `COMPANY_REGISTRATION_PLAN` (+ `RIF_PERSON_PLAN` · `TRADEMARK_PLAN` ·
   `COMMERCIAL_REGISTRATION_PLAN` · `TAX_PLAN` · `INTERNATIONAL_LLC_PLAN`) ·
   `ORGANIZATIONAL_SCALABILITY_PLAN` · `RAG_VECTORS_PLAN` · `AI_ART_PLAN` · `BRAND_PLAN` · `VPS_PLAN` ·
+  `SITE_ROUTING_SYSTEM` (routing multi-PaaS/dominio/fachada y pasos FreeDomain) ·
   `SEO_PLAN` (pipeline automatizado: Screaming Frog CLI + scripts `seo-*`, carpetas `website/seo/`)
   `TOOLS_EVALUATION_PLAN` (investigación de servicios/herramientas candidatas) ·
   `STORE_ECONOMY_PLAN` + `STORE_ECONOMY_PHASE1_IMPLEMENTATION_PLAN` (en `projects/muzicmania/docs/documentation/`: MuziPoints, tienda, pagos cripto, edad 18+; fases 2–4 pendientes) ·

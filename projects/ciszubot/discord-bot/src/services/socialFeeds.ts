@@ -7,7 +7,7 @@ import { tr } from './i18n';
 import { logger } from './logger';
 import { parseRssFeed, type NewsItem } from './news';
 
-const USER_AGENT = 'CiszuBot/3.4 (+https://ciszubot.vercel.app)';
+const USER_AGENT = 'CiszuBot/3.4 (+https://ciszubot.ciszuko-antony.workers.dev)';
 const CACHE_TTL_MS = 120_000;
 const MAX_ITEMS_PER_FEED = 5;
 const MAX_SEEN_PER_FEED = 60;

@@ -378,7 +378,7 @@ export default function RegisterPage() {
         <CiszuIdBrand
           ciszuIsotype={<SmartImage src={CISZU_ISOTYPE} alt={t.brandId} width={40} height={40} className="w-9 h-9" />}
           appIsotype={<SmartImage src={BOT_ISOTYPE} alt="CiszuBot" width={40} height={40} className="w-9 h-9 rounded-full" />}
-          ciszuHref="https://ciszunetwork.vercel.app"
+          ciszuHref="https://ciszunetwork.ciszuko-antony.workers.dev"
           appHref="/"
           title={t.brandIdUpper}
           subtitle="Crea tu cuenta en CiszuBot con CISZU ID"

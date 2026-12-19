@@ -107,7 +107,7 @@ export const PROJECTS: Project[] = [
       { icon: 'certificates', title: 'Portfolio y CV', desc: 'Portfolio visual, currículums en PDF y certificados verificables.' },
     ],
     links: [
-      { label: 'Web oficial', href: 'https://ciszukoantony.vercel.app/', icon: 'globe', external: true },
+      { label: 'Web oficial', href: 'https://ciszukoantony.ciszuko-antony.workers.dev/', icon: 'globe', external: true },
       { label: 'YouTube', href: 'https://www.youtube.com/@CiszukoAntony', icon: 'play', external: true },
       { label: 'Twitch', href: 'https://www.twitch.tv/ciszukoantony_', icon: 'tv', external: true },
       { label: 'GitHub', href: 'https://github.com/CiszukoAntony', icon: 'external', external: true },
@@ -126,7 +126,7 @@ export const PROJECTS: Project[] = [
       { icon: 'share', label: 'TikTok' },
     ],
     actions: [
-      { label: 'Web oficial', href: 'https://ciszukoantony.vercel.app/', icon: 'globe', external: true },
+      { label: 'Web oficial', href: 'https://ciszukoantony.ciszuko-antony.workers.dev/', icon: 'globe', external: true },
       { label: 'Portfolio', href: '/portfolio', icon: 'portfolio' },
       { label: 'Certificados', href: '/certificates', icon: 'certificates' },
     ],
@@ -185,7 +185,7 @@ export const PROJECTS: Project[] = [
     actions: [
       { label: 'Abrir Musicboard', href: '/musicboard', icon: 'music' },
       { label: 'SoundCloud', href: 'https://soundcloud.com/ciszukoantony', icon: 'music', external: true },
-      { label: 'Biblioteca MuzicMania', href: 'https://muzicmania.vercel.app/library', icon: 'gamepad', external: true },
+      { label: 'Biblioteca MuzicMania', href: 'https://muzicmania.ciszuko-antony.workers.dev/library', icon: 'gamepad', external: true },
     ],
     keywords: ['musica', 'musicboard', 'album', 'fl studio', 'genesis neon', 'soundcloud', 'spotify', 'canciones'],
     status: 'Activo',
@@ -280,7 +280,7 @@ export const PROJECTS: Project[] = [
       { icon: 'server', title: 'Infraestructura', desc: 'Cloud, base de datos, CDN y despliegues automatizados.' },
     ],
     links: [
-      { label: 'Web principal', href: 'https://ciszunetwork.vercel.app/', icon: 'globe', external: true },
+      { label: 'Web principal', href: 'https://ciszunetwork.ciszuko-antony.workers.dev/', icon: 'globe', external: true },
       { label: 'Comisiones', href: '/commissions', icon: 'money' },
       { label: 'Contacto', href: '/contact', icon: 'mail' },
       { label: 'GitHub', href: 'https://github.com/Ciszu-Network', icon: 'external', external: true },
@@ -298,9 +298,9 @@ export const PROJECTS: Project[] = [
       { icon: 'gamepad', label: 'MuzicMania' },
     ],
     actions: [
-      { label: 'Web de la empresa', href: 'https://ciszunetwork.vercel.app/', icon: 'globe', external: true },
+      { label: 'Web de la empresa', href: 'https://ciszunetwork.ciszuko-antony.workers.dev/', icon: 'globe', external: true },
       { label: 'Comisiones', href: '/commissions', icon: 'money' },
-      { label: 'Ver proyectos', href: 'https://ciszunetwork.vercel.app/projects', icon: 'rocket', external: true },
+      { label: 'Ver proyectos', href: 'https://ciszunetwork.ciszuko-antony.workers.dev/projects', icon: 'rocket', external: true },
     ],
     keywords: ['empresa', 'compania', 'ciszu', 'network', 'servicios', 'desarrollo', 'negocio', 'fundador'],
     status: 'Activo',

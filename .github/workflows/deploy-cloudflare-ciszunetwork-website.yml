@@ -1,0 +1,51 @@
+name: Deploy Cloudflare CiszuNetwork Website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'projects/ciszu/website/**'
+      - 'packages/**'
+      - 'shared/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+      - 'turbo.json'
+      - '.github/scripts/with-cloudflare-env.mjs'
+      - '.github/workflows/deploy-cloudflare-ciszunetwork-website.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: cloudflare-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    # El piloto CiszukoAntony es la unica web lista para Cloudflare; las demas
+    # esperan a estar migradas y a que su variable CLOUDFLARE_DEPLOY_<WEB>=true.
+    if: vars.CLOUDFLARE_DEPLOY_ENABLED != 'false' && vars.CLOUDFLARE_DEPLOY_CISZUNETWORK == 'true'
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          dest: ~/setup-pnpm-${{ runner.name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install Cloudflare CLI
+        run: npm install -g cf@latest
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build with Cloudflare env
+        env:
+          CLOUDFLARE_ENV_JSON: ${{ secrets.CLOUDFLARE_ENV_CISZUNETWORK }}
+        run: node .github/scripts/with-cloudflare-env.mjs projects/ciszu/website pnpm --filter ciszunetwork-website run build:vinext
+      - name: Deploy to Cloudflare Workers
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm --filter ciszunetwork-website run deploy:vinext

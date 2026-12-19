@@ -1,8 +1,8 @@
 ﻿# ERRORS_SYSTEM — Manejo de errores con Sentry
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: ERRORS_SYSTEM_V2.0.0_2026_08_13_ciszunetwork
+Versión: 2.0.1
+Actualización: 2026-12-19
+Identificador: ERRORS_SYSTEM_V2.0.1_2026_12_19_ciszunetwork
 
 > **Definición**: sistema de manejo de errores del ecosistema con Sentry: integración en las
 > 4 webs + bot, configs (tracing, replays, feedback), env vars, uso en código y mejora futura.
@@ -17,13 +17,13 @@ Identificador: ERRORS_SYSTEM_V2.0.0_2026_08_13_ciszunetwork
 | 5 proyectos Sentry            | ✅`ciszunetwork`, `ciszukoantony`, `muzicmania`, `ciszubot`, `ciszubot-bot` (team `ciszu-network`)                                                      |
 | DSNs en`.env.local` ×4        | ✅`SENTRY_DSN` + `NEXT_PUBLIC_SENTRY_DSN`                                                                                                               |
 | DSN bot                       | ✅`projects/ciszubot/discord-bot/.env` → `SENTRY_DSN`                                                                                                   |
-| Vault`services/supabase/.env` | ✅`SENTRY_ORG`, `SENTRY_ORG_TOKEN`, `SENTRY_PERSONAL_TOKEN`, `SENTRY_DSN_*` (cifrado con age)                                                           |
+| Vault`services/supabase/.env` | ⚠️ Verificado 19 dic 2026: `SENTRY_ORG`, `SENTRY_ORG_TOKEN`, `SENTRY_PERSONAL_TOKEN` y `SENTRY_DSN_*` **no están** en `.env`/`.env.age` ni en `security/vault.env.age` (DSNs sí están en `.env.local` de las webs); Bitwarden CLI `locked` |
 | Vercel ×4                     | ✅`SENTRY_DSN`+`NEXT_PUBLIC_SENTRY_DSN` (production+preview+development) + `SENTRY_AUTH_TOKEN` (solo production)                                        |
 | Source maps                   | ✅ habilitados (`sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN }`) — se suben en los builds de Vercel production                                |
 | SDK configs                   | ✅ client: tracing 1.0 + replays (0.1 / onerror 1.0) +`feedbackIntegration` (widget "Reportar un problema"); server/edge: tracing 1.0; bot: tracing 0.1 |
 | Builds                        | ✅ 5/5 OK (4 webs + bot) con todo activo                                                                                                                |
 
-**Tokens** (solo en vault cifrado, nunca en git): `SENTRY_ORG_TOKEN` (`sntrys_…`, se usa como `SENTRY_AUTH_TOKEN` en Vercel) y `SENTRY_PERSONAL_TOKEN` (`sntryu_…`, gestión vía API `/api/0/`).
+**Tokens** (solo en vault cifrado, nunca en git): `SENTRY_ORG_TOKEN` (`sntrys_…`, se usa como `SENTRY_AUTH_TOKEN` en Vercel) y `SENTRY_PERSONAL_TOKEN` (`sntryu_…`, gestión vía API `/api/0/`). **Estado 19 dic 2026:** no están en los vaults locales; para gestión vía API desbloquear Bitwarden o pasar `SENTRY_AUTH_TOKEN`/`SENTRY_PERSONAL_TOKEN` por `SECRET_TEMP.env`.
 
 **Para verificar en vivo**: forzar un error (`Sentry.captureException`) en una ruta de prueba → debe aparecer en `sentry.io/organizations/ciszu-network/`. Source maps cargados → stack traces legibles.
 

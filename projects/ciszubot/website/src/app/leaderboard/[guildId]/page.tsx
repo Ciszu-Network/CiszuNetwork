@@ -71,7 +71,7 @@ export default async function ServerLeaderboardPage({ params }: { params: Promis
           <h1 className="font-header text-2xl font-black text-white">{t.privateTitle}</h1>
           <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-white/60">{t.privateBody}</p>
           <a
-            href="https://ciszubot.vercel.app"
+            href="https://ciszubot.ciszuko-antony.workers.dev"
             className="mt-6 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-neon-blue via-[#6600ff] to-neon-pink px-5 py-2.5 text-sm font-bold text-white transition hover:scale-[1.02] active:scale-95"
           >
             <Icon name="globe" size={15} />

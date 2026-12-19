@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { SmartImage } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
 import { oauthErrorMessage } from '@ciszunetwork/utils/oauth-messages';
+import { oauthStartUrl } from '@ciszunetwork/utils/site-origin-client';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useClientI18n } from '@/hooks/useClientI18n';
 import {
@@ -161,16 +162,17 @@ export default function LoginPage() {
   const [recovery, setRecovery] = useState<{ token: string; email: string } | null>(null);
   const { toast } = useToast();
 
-  // OAuth: Google pasa por nuestro callback (dominio propio) y GitHub por Supabase.
-  const handleOAuth = (provider: string) => {
+  // OAuth: Google y GitHub pasan por el proxy propio (CISZU ID) en el host activo.
+  const handleOAuth = async (provider: string) => {
     endActivity('auth-form');
     const normalized = provider.toLowerCase();
-    if (normalized.includes('google')) {
-      window.location.href = `https://ciszunetwork.vercel.app/api/auth/oauth/google/start?site=ciszubot&origin=${encodeURIComponent(window.location.origin)}`;
-      return;
-    }
-    if (normalized.includes('github')) {
-      window.location.href = `https://ciszunetwork.vercel.app/api/auth/oauth/github/start?site=ciszubot&origin=${encodeURIComponent(window.location.origin)}`;
+    const oauthProvider = normalized.includes('google')
+      ? 'google'
+      : normalized.includes('github')
+        ? 'github'
+        : null;
+    if (oauthProvider) {
+      window.location.href = await oauthStartUrl({ site: 'ciszubot', provider: oauthProvider });
       return;
     }
     toast(`${provider} estará disponible en la beta soon. Usa Discord o CISZU ID por ahora.`, 'warning');
@@ -451,7 +453,7 @@ export default function LoginPage() {
         <CiszuIdBrand
           ciszuIsotype={<SmartImage src={CISZU_ISOTYPE} alt={t.brandId} width={40} height={40} className="w-9 h-9" />}
           appIsotype={<SmartImage src={BOT_ISOTYPE} alt="CiszuBot" width={40} height={40} className="w-9 h-9 rounded-full" />}
-          ciszuHref="https://ciszunetwork.vercel.app"
+          ciszuHref="https://ciszunetwork.ciszuko-antony.workers.dev"
           appHref="/"
           title={t.brandIdUpper}
           subtitle="Inicia sesión en CiszuBot con CISZU ID"

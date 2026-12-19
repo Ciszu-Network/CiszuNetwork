@@ -149,7 +149,7 @@ export default async function ServiceDetailPage({
     provider: {
       '@type': 'Organization',
       name: CISZU_NETWORK.name,
-      url: 'https://ciszunetwork.vercel.app',
+      url: 'https://ciszunetwork.ciszuko-antony.workers.dev',
       telephone: CISZU_NETWORK.phone,
     },
     areaServed: 'Worldwide',

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { checkBotId } from 'botid/server';
+import { isBotRequest } from '@/lib/botId';
 import { adminClient, authenticate, verifyStaffElevation } from '../../auth/2fa/_lib';
 
 export const runtime = 'nodejs';
@@ -17,8 +17,7 @@ const ACTIONS = ['ban', 'mute', 'unban', 'unmute', 'delete_review', 'edit_bio', 
  * `edit_bio` y (a nivel operativo) los cambios de perfil requieren admin+.
  */
 export async function POST(request: Request) {
-  const verification = await checkBotId();
-  if (verification.isBot) {
+  if (await isBotRequest()) {
     return NextResponse.json({ error: 'Access denied' }, { status: 403 });
   }
 

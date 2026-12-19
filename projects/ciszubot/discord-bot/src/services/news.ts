@@ -68,7 +68,7 @@ const CATEGORY_LABEL: Record<PublishNewsCategory, [string, string]> = {
   rss: ['RSS personalizada', 'Custom RSS'],
 };
 
-const USER_AGENT = 'CiszuBot/3.4 (+https://ciszubot.vercel.app)';
+const USER_AGENT = 'CiszuBot/3.4 (+https://ciszubot.ciszuko-antony.workers.dev)';
 const CACHE_TTL_MS = 120_000;
 const MAX_ITEMS_PER_CYCLE = 5;
 const MAX_SEEN_PER_CATEGORY = 80;

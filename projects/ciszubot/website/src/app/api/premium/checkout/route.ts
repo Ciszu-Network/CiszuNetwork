@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createNowPaymentsProvider } from '@ciszunetwork/payments';
 import { ciszubotPlanPriceCents, convertFromUsd, createRateLimiter, currencyRate, normalizeCurrency, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
+import { resolveActiveSiteOriginServer } from '@ciszunetwork/utils/site-routing';
 import { getSessionUserId } from '@/lib/auth';
 import { adminClient, authenticate } from '@/app/api/auth/2fa/_lib';
 import { getCiszubotPremiumState, getCiszubotStatusPayload } from '@/lib/premium/server';
@@ -117,9 +118,9 @@ export async function POST(req: NextRequest) {
       : Math.max(1, Math.round(convertFromUsd(amountUsdCents / 100, chargeCurrency) * 100));
 
   const publicUrl =
-    process.env.CISZUBOT_PUBLIC_URL ||
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    (process.env.NODE_ENV === 'production' ? 'https://ciszubot.vercel.app' : '');
+    process.env.NODE_ENV === 'production'
+      ? await resolveActiveSiteOriginServer('ciszubot')
+      : process.env.CISZUBOT_PUBLIC_URL || process.env.NEXT_PUBLIC_SITE_URL || '';
   if (!publicUrl) {
     return NextResponse.json(
       { error: 'payments_local_disabled', detail: 'Configura CISZUBOT_PUBLIC_URL con una URL pública.' },

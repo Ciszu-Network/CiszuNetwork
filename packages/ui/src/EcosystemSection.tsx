@@ -30,7 +30,7 @@ export interface EcosystemSectionProps {
 export function EcosystemSection({
   title,
   description,
-  visitHref = 'https://ciszunetwork.vercel.app',
+  visitHref = 'https://ciszunetwork.ciszuko-antony.workers.dev',
   projectsHref = '/projects',
   visitLabel,
   projectsLabel,

@@ -11,6 +11,60 @@
   var AUDIO_STORE = 'audio';
   var MAX_NOTES = 10000;
   var MAX_AUDIO_BYTES = 50 * 1024 * 1024;
+  var SITE_ORIGINS = {
+    ciszubot: 'https://ciszubot.ciszuko-antony.workers.dev',
+    ciszunetwork: 'https://ciszunetwork.ciszuko-antony.workers.dev',
+    ciszukoantony: 'https://ciszukoantony.ciszuko-antony.workers.dev',
+    muzicmania: 'https://muzicmania.ciszuko-antony.workers.dev'
+  };
+  var SITE_ALIASES = {
+    ciszubot: ['https://ciszubot.ciszuko-antony.workers.dev', 'https://ciszubot.vercel.app', 'https://bot.ciszu.run.place', 'https://bot.ciszu.work.gd', 'https://bot.ciszu.linkpc.net', 'https://bot.ciszu.com'],
+    ciszunetwork: ['https://ciszunetwork.ciszuko-antony.workers.dev', 'https://ciszunetwork.vercel.app', 'https://www.ciszu.run.place', 'https://www.ciszu.work.gd', 'https://www.ciszu.linkpc.net', 'https://ciszu.run.place', 'https://ciszu.work.gd', 'https://ciszu.linkpc.net', 'https://www.ciszu.com', 'https://ciszu.com'],
+    ciszukoantony: ['https://ciszukoantony.ciszuko-antony.workers.dev', 'https://ciszukoantony.vercel.app', 'https://antony.ciszu.run.place', 'https://antony.ciszu.work.gd', 'https://antony.ciszu.linkpc.net', 'https://antony.ciszu.com'],
+    muzicmania: ['https://muzicmania.ciszuko-antony.workers.dev', 'https://muzicmania.vercel.app', 'https://muzicmania.ciszu.run.place', 'https://muzicmania.ciszu.work.gd', 'https://muzicmania.ciszu.linkpc.net', 'https://muzicmania.ciszu.com']
+  };
+  function resolveSiteUrl(url) {
+    if (!url) return url;
+    try {
+      var parsed = new URL(url, SITE_ORIGINS.muzicmania);
+      var sites = Object.keys(SITE_ORIGINS);
+      for (var i = 0; i < sites.length; i++) {
+        var site = sites[i];
+        var current = String(SITE_ORIGINS[site] || '').replace(/\/+$/, '');
+        if (current && parsed.origin === current) return parsed.toString();
+        if ((SITE_ALIASES[site] || []).indexOf(parsed.origin) !== -1) {
+          return current + parsed.pathname + parsed.search + parsed.hash;
+        }
+      }
+      return parsed.toString();
+    } catch (e) { return url; }
+  }
+  function siteUrl(path) {
+    if (/^https?:\/\//i.test(String(path || ''))) return resolveSiteUrl(path);
+    var base = String(SITE_ORIGINS.muzicmania || '').replace(/\/+$/, '');
+    if (!path) return base;
+    return base + (String(path).charAt(0) === '/' ? path : '/' + path);
+  }
+  window.muzicSiteUrl = siteUrl;
+  function refreshLocalSiteOrigins() {
+    try {
+      var internals = window.__TAURI_INTERNALS__;
+      if (!internals || !internals.invoke) return;
+      internals.invoke('launcher_site_routes').then(function (data) {
+        if (!data || typeof data !== 'object') return;
+        if (data.origins && typeof data.origins === 'object') {
+          Object.keys(SITE_ORIGINS).forEach(function (site) {
+            if (typeof data.origins[site] === 'string' && data.origins[site]) {
+              SITE_ORIGINS[site] = data.origins[site].replace(/\/+$/, '');
+            }
+          });
+        }
+        window.__MUZIC_SITE_ORIGINS__ = SITE_ORIGINS;
+        window.__MUZIC_API_BASE__ = data.apiBase || SITE_ORIGINS.muzicmania;
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  refreshLocalSiteOrigins();
 
   var LOCAL_LANGUAGES = [
     { code: '1034', label: 'Español', short: 'ES', flag: 'es.svg' },
@@ -430,7 +484,7 @@
   }
 
   function openExternalUrl(url) {
-    var safe = safeHttpsUrl(url, false);
+    var safe = safeHttpsUrl(resolveSiteUrl(url), false);
     if (!safe) return;
     try {
       if (window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke) {
@@ -489,17 +543,17 @@
         + '<li>Tema claro por defecto y tema oscuro desde Opciones.</li>'
         + '<li>Notificaciones y logs del launcher con búsqueda, filtros y actualizaciones.</li></ul>'
         + '<p>El historial completo está en la web oficial.</p>'
-        + '<button class="modal-link" data-external="https://muzicmania.vercel.app/changelog">Abrir changelog <span>Web</span></button>';
+        + '<button class="modal-link" data-external="https://muzicmania.ciszuko-antony.workers.dev/changelog">Abrir changelog <span>Web</span></button>';
     }
     if (panel === 'leaderboard') {
       return '<div class="kicker">RANKING</div><h2>Ranking online</h2>'
         + '<p>El ranking global requiere conexión y una cuenta CISZU ID. En modo local solo existen récords guardados en este equipo.</p>'
-        + '<button class="modal-link" data-external="https://muzicmania.vercel.app/leaderboard">Abrir ranking online <span>Requiere red</span></button>';
+        + '<button class="modal-link" data-external="https://muzicmania.ciszuko-antony.workers.dev/leaderboard">Abrir ranking online <span>Requiere red</span></button>';
     }
     if (panel === 'forum') {
       return '<div class="kicker">FORO</div><h2>Foro de la comunidad</h2>'
         + '<p>El foro es una función online. Puedes abrirlo en la web cuando tengas conexión.</p>'
-        + '<button class="modal-link" data-external="https://muzicmania.vercel.app/forum">Abrir foro <span>Requiere red</span></button>';
+        + '<button class="modal-link" data-external="https://muzicmania.ciszuko-antony.workers.dev/forum">Abrir foro <span>Requiere red</span></button>';
     }
     if (panel === 'otros') {
       return '<div class="kicker">OTROS</div><h2>Ajustes rápidos</h2>'
@@ -595,7 +649,7 @@
       link.type = 'button';
       link.className = 'modal-link';
       link.textContent = 'Abrir changelog completo en la web';
-      link.addEventListener('click', function () { openExternalUrl('https://muzicmania.vercel.app/changelog'); });
+      link.addEventListener('click', function () { openExternalUrl('https://muzicmania.ciszuko-antony.workers.dev/changelog'); });
       body.append(empty, link);
       return;
     }
@@ -639,7 +693,7 @@
         open.type = 'button';
         open.className = 'modal-link';
         open.textContent = 'Ver entrada completa';
-        open.addEventListener('click', function () { openExternalUrl('https://muzicmania.vercel.app' + item.href); });
+        open.addEventListener('click', function () { openExternalUrl('https://muzicmania.ciszuko-antony.workers.dev' + item.href); });
         article.appendChild(open);
       }
       body.appendChild(article);
@@ -954,7 +1008,7 @@
   }
 
   function reconnectFromLocal() {
-    var api = 'https://muzicmania.vercel.app';
+    var api = siteUrl('');
     try {
       var internals = window.__TAURI_INTERNALS__;
       if (internals && internals.invoke) {

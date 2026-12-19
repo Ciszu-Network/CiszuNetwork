@@ -15,6 +15,7 @@ import {
 } from '@ciszunetwork/utils';
 import { supabase } from '@/config/supabase';
 import { oauthErrorMessage } from '@ciszunetwork/utils/oauth-messages';
+import { oauthStartUrl } from '@ciszunetwork/utils/site-origin-client';
 import { useAppStore } from '@/store/useAppStore';
 import { useRouter } from 'next/navigation';
 import AuthFeedback from '@/components/molecules/AuthFeedback';
@@ -234,14 +235,10 @@ export default function LoginPage() {
       }
     } catch {}
     const normalized = String(provider).toLowerCase();
-    // Google pasa por nuestro callback (dominio propio, sin supabase.co en el
-    // consentimiento). GitHub usa el proveedor de Supabase.
-    if (normalized.includes('google')) {
-      window.location.href = `https://ciszunetwork.vercel.app/api/auth/oauth/google/start?site=muzicmania&origin=${encodeURIComponent(window.location.origin)}`;
-      return;
-    }
-    if (normalized.includes('github')) {
-      window.location.href = `https://ciszunetwork.vercel.app/api/auth/oauth/github/start?site=muzicmania&origin=${encodeURIComponent(window.location.origin)}`;
+    // Google y GitHub pasan por el proxy propio (CISZU ID) del host activo.
+    if (normalized.includes('google') || normalized.includes('github')) {
+      const oauthProvider = normalized.includes('google') ? 'google' : 'github';
+      window.location.href = await oauthStartUrl({ site: 'muzicmania', provider: oauthProvider });
       return;
     }
     const providerId = normalized.includes('microsoft')
@@ -727,7 +724,7 @@ export default function LoginPage() {
             <CiszuIdBrand
               ciszuIsotype={<img src={resolveAssetPath('projects/ciszu/content/logos/images/outline/isotype/color/ciszu_logo_isotipo_outline_zwhite_ccolor.svg')} alt={t.pages.login.brandId} width={36} height={36} />}
               appIsotype={<img src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg')} alt="MuzicMania" width={36} height={36} />}
-              ciszuHref="https://ciszunetwork.vercel.app"
+              ciszuHref="https://ciszunetwork.ciszuko-antony.workers.dev"
               appHref="/"
               title={t.pages.login.brandIdUpper}
               subtitle="Inicia sesión en MuzicMania con CISZU ID"

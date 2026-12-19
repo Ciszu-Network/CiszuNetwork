@@ -2,13 +2,40 @@ import 'server-only';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { db, ciszubotSchema, eq } from '@ciszunetwork/db';
+import { isAllowedSiteOrigin } from '@ciszunetwork/utils/site-routing';
 
 export { db, ciszubotSchema };
 
 export const DISCORD_CLIENT_ID = process.env.DISCORD_CLIENT_ID ?? '1395532235872141312';
 const DISCORD_CLIENT_SECRET = process.env.DISCORD_CLIENT_SECRET ?? '';
 const SESSION_SECRET = process.env.SESSION_SECRET ?? (process.env.NODE_ENV !== 'production' ? randomBytes(32).toString('hex') : '');
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3002';
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3002').replace(/\/+$/, '');
+
+/**
+ * Origen público real de la petición (fachada, Worker o local). La fachada
+ * reenvía el host original en `x-forwarded-host`; solo se confía en ese host
+ * si la petición llega con `x-ciszu-facade-proxy: 1` y el origen resultante
+ * pertenece a la allowlist del ecosistema.
+ */
+export function publicOriginFromRequest(request: Request): string {
+  try {
+    const url = new URL(request.url);
+    const proxy = request.headers.get('x-ciszu-facade-proxy') === '1';
+    const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+    const host = (proxy && forwardedHost) || request.headers.get('host') || forwardedHost || url.host;
+    const forwardedProto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
+    const local = /^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(host);
+    const proto = local ? 'http' : (forwardedProto === 'http' || forwardedProto === 'https' ? forwardedProto : 'https');
+    const origin = new URL(`${proto}://${host}`).origin;
+    return isAllowedSiteOrigin(origin) ? origin : SITE_URL;
+  } catch {
+    return SITE_URL;
+  }
+}
+
+export function discordRedirectUri(request: Request): string {
+  return `${publicOriginFromRequest(request)}/api/auth/discord/callback`;
+}
 
 // ─── Auth local de desarrollo (nunca en producción) ───
 export const LOCAL_DEV_SESSION_ID = process.env.LOCAL_DEV_SESSION_ID ?? '';
@@ -118,10 +145,10 @@ export interface DiscordGuild {
   permissions: string;
 }
 
-export function oauthUrl(state: string): string {
+export function oauthUrl(state: string, redirectUri: string = REDIRECT_URI): string {
   const params = new URLSearchParams({
     client_id: DISCORD_CLIENT_ID,
-    redirect_uri: REDIRECT_URI,
+    redirect_uri: redirectUri,
     response_type: 'code',
     scope: 'identify email guilds',
     state,
@@ -129,14 +156,17 @@ export function oauthUrl(state: string): string {
   return `${OAUTH_AUTHORIZE_URL}?${params.toString()}`;
 }
 
-export async function exchangeCode(code: string): Promise<{ access_token: string; refresh_token: string; expires_in: number } | null> {
+export async function exchangeCode(
+  code: string,
+  redirectUri: string = REDIRECT_URI,
+): Promise<{ access_token: string; refresh_token: string; expires_in: number } | null> {
   try {
     const body = new URLSearchParams({
       client_id: DISCORD_CLIENT_ID,
       client_secret: DISCORD_CLIENT_SECRET,
       grant_type: 'authorization_code',
       code,
-      redirect_uri: REDIRECT_URI,
+      redirect_uri: redirectUri,
     });
     const res = await fetch(OAUTH_TOKEN_URL, {
       method: 'POST',

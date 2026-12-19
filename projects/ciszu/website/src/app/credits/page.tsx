@@ -51,10 +51,10 @@ const SECTIONS: CreditSection[] = [
   {
     title: 'Proyectos del Ecosistema',
     credits: [
-      { role: 'Bot multisocial', name: 'CiszuBot', link: 'https://ciszubot.vercel.app' },
-      { role: 'Juego de Ritmo', name: 'MuzicMania', link: 'https://muzicmania.vercel.app' },
+      { role: 'Bot multisocial', name: 'CiszuBot', link: 'https://ciszubot.ciszuko-antony.workers.dev' },
+      { role: 'Juego de Ritmo', name: 'MuzicMania', link: 'https://muzicmania.ciszuko-antony.workers.dev' },
       { role: 'Comunidad Gamer', name: 'CiszuGamens', link: 'https://discord.com/invite/W3kMtMMj6E' },
-      { role: 'Portfolio del Fundador', name: 'Ciszuko Antony', link: 'https://ciszukoantony.vercel.app' },
+      { role: 'Portfolio del Fundador', name: 'Ciszuko Antony', link: 'https://ciszukoantony.ciszuko-antony.workers.dev' },
     ],
   },
 ];

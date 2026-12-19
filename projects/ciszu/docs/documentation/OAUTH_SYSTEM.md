@@ -1,8 +1,8 @@
 # OAUTH_SYSTEM — Acceso externo (Google/GitHub) del ecosistema
 
-Versión: 1.1.0
-Actualización: 2026-12-11
-Identificador: OAUTH_SYSTEM_V1.1.0_2026_12_11_ciszunetwork
+Versión: 1.2.0
+Actualización: 2026-12-18
+Identificador: OAUTH_SYSTEM_V1.2.0_2026_12_18_ciszunetwork
 
 > **Definición**: reglas y arquitectura del acceso con proveedores externos (OAuth) en las
 > webs de Ciszu Network. El OAuth **autentica** cuentas ya registradas; nunca crea cuentas
@@ -14,13 +14,22 @@ Identificador: OAUTH_SYSTEM_V1.1.0_2026_12_11_ciszunetwork
 
 | Proveedor | Modo | Callback | Estado |
 | --- | --- | --- | --- |
-| Google | Proxy propio (no usa el provider de Supabase) | `https://ciszunetwork.vercel.app/api/auth/oauth/google/callback` | ✅ Activo |
-| GitHub | Proxy propio | `https://ciszunetwork.vercel.app/api/auth/oauth/github/callback` | ✅ Activo |
+| Google | Proxy propio (no usa el provider de Supabase) | `https://ciszunetwork.ciszuko-antony.workers.dev/api/auth/oauth/google/callback` | ✅ Activo (callback registrado en Google) |
+| GitHub | Proxy propio | `https://ciszunetwork.ciszuko-antony.workers.dev/api/auth/oauth/github/callback` | ✅ Código activo; ⚠️ actualizar el callback en GitHub OAuth App (solo UI web, la API de GitHub no permite editarlo) |
 | Microsoft (Azure) | Provider de Supabase | — | ⏸️ Bloqueado: requiere tenant Entra (sin plan gratuito viable) |
 | Discord | Provider de Supabase (solo ciszubot) | — | ✅ Flujo existente |
 
 El proxy propio existe para (a) exigir registro previo, (b) no mostrar el dominio de
 Supabase en el consentimiento y (c) controlar qué datos se copian al perfil.
+
+**Routing (18 dic 2026):** el inicio de sesión resuelve en cliente el origen activo de
+Ciszunetwork con `/api/site-routing?site=ciszunetwork` (`oauthStartUrl` en
+`@ciszunetwork/utils/site-origin-client`) y navega a
+`<origen-activo>/api/auth/oauth/<provider>/start?site=<web>&origin=<web>`. El callback
+del proveedor es fijo al Worker de Ciszunetwork (registrado en Google) para no depender de
+que todos los hosts de fachada estén en la consola del proveedor. `state.origin` acepta
+cualquier origen conocido del ecosistema (`isAllowedSiteOrigin`: dominios propios,
+fachadas FreeDomain, Workers, Pages, Vercel y localhost).
 
 ---
 
@@ -53,18 +62,19 @@ Supabase en el consentimiento y (c) controlar qué datos se copian al perfil.
    `token_exchange_failed`, `session_failed`) a mensajes accionables. Nunca se muestra un
    error genérico sin explicar qué hacer.
 8. **Marca visible.** El consentimiento debe mostrar "Ciszu Network" (nombre de la app en
-   Google/GitHub) y, en Google, el dominio `ciszunetwork.vercel.app` como app domain. El
-   proxy evita que aparezca `obwzzmbvkrcscqwptlqo.supabase.co`.
+   Google/GitHub) y, en Google, el dominio `ciszunetwork.ciszuko-antony.workers.dev` o el
+   host canónico activo. El proxy evita que aparezca `obwzzmbvkrcscqwptlqo.supabase.co`.
 
 ---
 
 ## 3. Flujo técnico (proxy propio)
 
 ```
-web (login) ──▶ /api/auth/oauth/<provider>/start?site=<web>&origin=<web>
+web (login) ──▶ resuelve origen activo de ciszunetwork (site-routing) y abre
+                /api/auth/oauth/<provider>/start?site=<web>&origin=<web>
                  │  firma state (HMAC-SHA256, 10 min) y redirige al proveedor
                  ▼
-proveedor ──▶ /api/auth/oauth/<provider>/callback
+proveedor ──▶ https://ciszunetwork.ciszuko-antony.workers.dev/api/auth/oauth/<provider>/callback
                  │  1. verifica state
                  │  2. intercambia el código en el servidor (client secret)
                  │  3. exige correo verificado
@@ -77,7 +87,8 @@ web /login?oauth_token_hash=… ──▶ supabase.auth.verifyOtp() ──▶ se
 ```
 
 - `state` incluye `origin`, `site`, `provider`, `exp` y `nonce`; el callback solo acepta
-  orígenes de la allowlist (4 webs + localhost de desarrollo).
+  orígenes conocidos del ecosistema (`isAllowedSiteOrigin`: Workers, fachadas FreeDomain,
+  Pages, dominio propio, Vercel y localhost de desarrollo).
 - La sesión se emite con `admin.generateLink({ type: 'magiclink' })` y se canjea en el
   cliente; el token no sirve dos veces y caduca.
 - El launcher abre el **navegador del sistema** con `provider`, `launcher_callback` y
@@ -109,7 +120,7 @@ Un proveedor futuro (redes sociales) seguirá la misma tabla: se añade a
 ## 5. Añadir un proveedor nuevo
 
 1. Crear la app OAuth en el proveedor con callback
-   `https://ciszunetwork.vercel.app/api/auth/oauth/<provider>/callback`.
+   `https://ciszunetwork.ciszuko-antony.workers.dev/api/auth/oauth/<provider>/callback`.
 2. Guardar `X_OAUTH_CLIENT_ID`/`X_OAUTH_CLIENT_SECRET` en el vault cifrado y en Vercel.
 3. Añadir `start`/`callback` en `projects/ciszu/website/src/app/api/auth/oauth/<provider>/`.
 4. Añadir el botón en `OAuthProviders` (flag `NEXT_PUBLIC_<X>_OAUTH_ENABLED`) y el mapeo
@@ -205,5 +216,8 @@ terminar el MFA; la interfaz ya no lo permite (escape = cierre de sesión).
 
 ---
 
-_Última revisión: 2026-12-09 — Relacionados: `LOGIN_REGISTER_PROTOCOLS.md`,
-`AUTH_SYSTEM.md`, `SECURITY_PROTOCOLS.md`, `ACCOUNT_SYSTEM.md`._
+_Última revisión: 2026-12-18 (v1.2.0) — Callback OAuth fijado al Worker de Ciszunetwork y
+origen de inicio resuelto con el routing dinámico; callback de GitHub OAuth App pendiente de
+actualización manual (la API de GitHub no expone edición de OAuth Apps). Relacionados:
+`LOGIN_REGISTER_PROTOCOLS.md`, `AUTH_SYSTEM.md`, `SITE_ROUTING_SYSTEM.md`,
+`SECURITY_PROTOCOLS.md`, `ACCOUNT_SYSTEM.md`._

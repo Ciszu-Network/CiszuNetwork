@@ -2,7 +2,29 @@
 
 import { useEffect, useState } from 'react';
 
-const ENDPOINT = (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_TELEMETRY_ENDPOINT) || 'https://muzicmania.vercel.app/api/telemetry/ingest';
+const FALLBACK_ENDPOINT = 'https://muzicmania.ciszuko-antony.workers.dev/api/telemetry/ingest';
+const ENDPOINT = (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_TELEMETRY_ENDPOINT) || FALLBACK_ENDPOINT;
+let resolvedEndpoint: { at: number; value: string } | null = null;
+
+async function resolveEndpoint(): Promise<string> {
+  const configured = typeof process !== 'undefined' && process.env.NEXT_PUBLIC_TELEMETRY_ENDPOINT;
+  if (configured) return configured;
+  if (resolvedEndpoint && Date.now() - resolvedEndpoint.at < 60_000) return resolvedEndpoint.value;
+  try {
+    const res = await fetch('/api/site-routing?site=muzicmania', { cache: 'no-store' });
+    if (res.ok) {
+      const data = (await res.json().catch(() => null)) as { resolved?: { activeUrl?: string | null } } | null;
+      const active = data?.resolved?.activeUrl;
+      if (active) {
+        const value = `${new URL(active).origin}/api/telemetry/ingest`;
+        resolvedEndpoint = { at: Date.now(), value };
+        return value;
+      }
+    }
+  } catch { /* fallback */ }
+  resolvedEndpoint = { at: Date.now(), value: ENDPOINT };
+  return ENDPOINT;
+}
 const DEVICE_KEY = 'ciszu-telemetry-device';
 const SESSION_KEY = 'ciszu-telemetry-session';
 const ENABLED_KEY = 'ciszu-telemetry-enabled';
@@ -73,7 +95,8 @@ let flushing = false;
 
 async function send(events: unknown[]): Promise<boolean> {
   try {
-    const response = await fetch(ENDPOINT, {
+    const endpoint = await resolveEndpoint();
+    const response = await fetch(endpoint, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ events }), keepalive: true,
     });

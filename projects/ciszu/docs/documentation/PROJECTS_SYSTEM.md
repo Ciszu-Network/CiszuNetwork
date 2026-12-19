@@ -1,8 +1,8 @@
 # PROJECTS_SYSTEM — Sistema de Proyectos del Ecosistema (Ciszu Network)
 
-Versión: 2.3.1
-Actualización: 2026-12-16
-Identificador: PROJECTS_SYSTEM_V2.3.1_2026_12_16_ciszunetwork
+Versión: 2.5.0
+Actualización: 2026-12-19
+Identificador: PROJECTS_SYSTEM_V2.5.0_2026_12_19_ciszunetwork
 
 > **Definición**: documento maestro de los proyectos de Ciszu Network. Fusiona la vista
 > general (Projects), el estado detallado (Project State) y el historial cronológico
@@ -13,13 +13,27 @@ Identificador: PROJECTS_SYSTEM_V2.3.1_2026_12_16_ciszunetwork
 
 ## 1. Proyectos del ecosistema
 
-| Proyecto | Ubicación | Tipo | URL (Vercel) | Filter pnpm |
+| Proyecto | Ubicación | Tipo | URL Vercel (respaldo pausado) | Filter pnpm |
 |---|---|---|---|---|
 | **CiszuNetwork Page** | `projects/ciszu/website` | Web principal Next.js 15 | ciszunetwork.vercel.app | `ciszunetwork-website` |
 | **Ciszuko Antony Portfolio** | `projects/ciszukoantony/website` | Portfolio personal Next.js 15 | ciszukoantony.vercel.app | `ciszukoantony-website` |
 | **MuzicMania** | `projects/muzicmania` | Juego de ritmo: web + Tauri desktop + mobile (placeholder) | muzicmania.vercel.app | `muzicmania-website` |
 | **CiszuBot** | `projects/ciszubot` | Bot Discord.js + landing Next.js 15 | ciszubot.vercel.app | `ciszubot-website`, `ciszubot` |
 | **CiszuGamens** | `projects/ciszugamens` | Comunidad gaming + Discord server + Landing Next.js 15 | ciszugamens.vercel.app (por crear) | `ciszugamens-website` |
+
+### 1.1 Rutas multi-PaaS (18 dic 2026)
+
+Cada web tiene rutas por proveedor; el routing `dynamic` (default) o manual por owner está en
+`SITE_ROUTING_SYSTEM.md` (prioridad `domain > facade > cf > vercel`). `network.ciszu.com` es alias
+de `ciszu.com`; la raíz de cada dominio FreeDomain redirige a `www.*`.
+
+| Web | Dominio propio (planificado) | Cloudflare Workers | FreeDomain (fachada) | Vercel (respaldo pausado) |
+|---|---|---|---|---|
+| **Ciszu Network** | `ciszu.com` · `network.ciszu.com` | `ciszunetwork.ciszuko-antony.workers.dev` | `www.ciszu.run.place` · `www.ciszu.work.gd` · `www.ciszu.linkpc.net` | `ciszunetwork.vercel.app` |
+| **Ciszuko Antony** | `antony.ciszu.com` | `ciszukoantony.ciszuko-antony.workers.dev` (activo) | `antony.ciszu.run.place` · `antony.ciszu.work.gd` · `antony.ciszu.linkpc.net` | `ciszukoantony.vercel.app` |
+| **CiszuBot** | `bot.ciszu.com` | `ciszubot.ciszuko-antony.workers.dev` | `bot.ciszu.run.place` · `bot.ciszu.work.gd` · `bot.ciszu.linkpc.net` | `ciszubot.vercel.app` |
+| **MuzicMania** | `muzicmania.ciszu.com` | `muzicmania.ciszuko-antony.workers.dev` | `muzicmania.ciszu.run.place` · `muzicmania.ciszu.work.gd` · `muzicmania.ciszu.linkpc.net` | `muzicmania.vercel.app` |
+| **Fachada Pages** | — | — | `ciszu-facade.pages.dev` (origen de CNAMEs; 15/15 custom domains activos) | — |
 | **CiszuPy** | `projects/ciszupy` | CLI + librería Python (Typer/Rich) publicada en PyPI | — | — |
 | **CiszuAI** | `projects/ciszuai` | Capa de IA: permisos de modelos Gemini para los agentes (GCP `gen-lang-client-0885445248`) | — | — |
 | **Ciszuko Antony (brand)** | `projects/ciszukoantony/` | Identidad personal / content creator (Twitch, YouTube) | — | — |
@@ -1000,3 +1014,29 @@ _Última revisión: 12 dic 2026._
 - **Pendiente:** decisión de Ciszuko Antony entre Pro (inmediato) o migración (requiere dominio/cuenta), desplegar las optimizaciones cuando se recupere el servicio y medir top rutas por CPU en las primeras 72 h.
 - **Sin coste (17 dic):** investigadas alternativas gratuitas; AUP prohíbe múltiples cuentas para evadir fair use y Hobby es solo no comercial. Se evaluó Cloudflare Workers Free con `vinext` (90–91% compatible en las 4 webs), Supabase Edge Functions Free (500K invocaciones/mes) y solicitud de unpause manual a soporte. Segunda tanda aplicada: `edgeGuard` (bloqueo temprano de bots/scanners), optimización de `page-feedback` y telemetría cada 15 min. Detalle en `VERCEL_USAGE_PLAN.md` §13.
 - **Hobby block + informe (18 dic):** implementado kill switch de funciones comerciales por web (tablas `site_hobby_blocks`/`site_hobby_history`, middleware 403 HTML/JSON en las 4 webs, `/api/site-hobby`, `useHobbyBlock`/`HobbyGate`, desactivación de ads/BillingPanel/PromoCodeCard y sección HOBBY BLOCK en Devcon con resumen/on-off/por función). Creado `HOSTING_ROADMAP_PLAN.md` con informe, simulación de métricas reales (14.9 h CPU/mes proyectadas; reducciones mínimas -73.2% CPU, -51.9% invocaciones, -48.4% FOT para Hobby), comparativa de plataformas, dominios/multiproveedor y roadmap gratis. Semilla: las 4 webs en HOBBY ON con todas las features comerciales bloqueadas.
+- **Routing multi-PaaS + guía de dominio (18 dic):** sistema `site_routes`/`site_route_providers`/`site_route_history` (migración `20261218000005`), prioridad `domain > facade > cf > vercel`, `dynamic` por defecto, proveedores habilitables/deshabilitables (incluye `pages` opcional), health check CLI, redirección 308 en middleware, `/api/site-routing` en las 4 webs, hook `useSiteRouting`, y acciones owner-only en devcon/CLI. Documento de operación y pasos manuales en `SITE_ROUTING_SYSTEM.md` (instalación en Cloudflare Dashboard/API token, comprar `ciszu.com`, configurar Workers custom domains, y fachada FreeDomain por Cloudflare Pages + CNAME en DNSExit —no por zona Cloudflare, rechazada en Free con error 1116—). Dominios FreeDomain.one/DNSExit ya registrados: `ciszu.run.place`, `ciszu.work.gd`, `ciszu.linkpc.net` (NS DNSExit, SSL 90 días archivado en `archives/SSL/` ignorado; ver `DOMAINS_SYSTEM.md` §1.1). Workflows Cloudflare con gate por web: solo CiszukoAntony listo; las otras 3 requieren `CLOUDFLARE_DEPLOY_<WEB>=true`.
+- **Piloto Cloudflare + fachada Pages subdinámica (18 dic):** Worker `ciszukoantony` desplegado y sano en `https://ciszukoantony.ciszuko-antony.workers.dev`; token de Cloudflare en vault/GitHub Secrets; deploy con `cf deploy --prebuilt --secrets-file .env.cloudflare-secrets` (helper filtra bindings). Proyecto Pages `ciszu-facade` con `_worker.js` (router/proxy de los 3 dominios gratis y subdominios) y 12 custom domains (www/antony/bot/muzicmania; la raíz usa URL Forwarding de DNSExit) pendientes de CNAME; migración `20261218000006_site_route_facade_pool.sql` (`site_route_facade_urls` con 3 URLs por web, health/latencia, selección de la mejor); CLI `route-facades`/`route-facade` y toggle owner en devcon; workflow `freedomain-renewal-reminder.yml` (ntfy días 1 y 15 por renovación mensual de dominios); Turnstile por web. Pendiente: CNAMEs en DNSExit y habilitar `facade`; `ciszu.com` diferido pero ya modelado en `domain`.
+- **Docs/README/info pages + rutas (18 dic):** actualizados `README.md` raíz, READMEs de cada web/proyecto, documentación global (`ARCHITECTURE`, `FULL_STACK_SYSTEM`, `FRONTEND_SYSTEM`, `GLOBAL_SYSTEM`, `HOSTING_ROADMAP_PLAN`, `VERCEL_USAGE_PLAN`, `DOMAINS_SYSTEM`, `SITE_ROUTING_SYSTEM`, `NTFY_SYSTEM`, `STATUS_SYSTEM`, `PROJECTS_SYSTEM`) y las páginas `/information` de las 4 webs con el stack **Cloudflare Workers + Cloudflare Pages + FreeDomain/DNSExit** y Vercel como respaldo pausado. Añadidas las rutas enlazadas por proyecto (dominio propio `ciszu.com`/`network.ciszu.com` y subdominios, Cloudflare Workers, FreeDomain y Vercel). Además: `facade` activado para `ciszukoantony` (`dynamic` elige la mejor fachada; `workers.dev` redirige 308 a `https://antony.ciszu.run.place`), reCAPTCHA Enterprise `allowedDomains` actualizado en los 4 proyectos GCP vía API y Supabase Auth `site_url`/redirect URLs actualizados vía Management API.
+
+## Historial — Sesión 18-19 dic 2026 (4 Workers, fachada activa, auth/WebAuthn dinámicos, reCAPTCHA y URLs)
+
+- **Multi-PaaS completo:** `cloudflare.config.ts`/`vite.config.ts`/scripts `dev:vinext`/`build:vinext`/`deploy:vinext` y `cf` en las 4 webs; 4 Workers desplegados y sanos (`ciszunetwork`, `ciszukoantony`, `ciszubot`, `muzicmania`); secrets `CLOUDFLARE_ENV_*` actualizados y gates `CLOUDFLARE_DEPLOY_CISZUNETWORK`/`CISZUBOT`/`MUZICMANIA` en `true`. MuzicMania se desplegó sin `public/downloads/` (1,38 GB ignorados por Git; descargas por API/GitHub Releases).
+- **Routing:** `route-check` OK en `cf` y las 3 fachadas por web (pool 3/3 sano); `facade` habilitado en las 4; `dynamic` resuelve como activo `www.ciszu.work.gd`, `antony.ciszu.work.gd`, `bot.ciszu.work.gd` y `muzicmania.ciszu.work.gd`; `*.workers.dev` redirige 308 al host activo; `network.ciszu.*` redirige al canónico; 15/15 custom domains de `ciszu-facade` activos; Vercel DOWN 402.
+- **Auth y passkeys:** OAuth proxy con callbacks fijados al Worker de Ciszunetwork y origen de inicio resuelto por `/api/site-routing?site=ciszunetwork`; `state.origin` acepta todos los orígenes conocidos (`isAllowedSiteOrigin`); WebAuthn deriva origen/RP ID por petición (Workers/fachadas/dominio/localhost) con env solo como fallback; login pages de las 4 webs usan `oauthStartUrl` dinámico.
+- **reCAPTCHA/URLs/docs:** `allowedDomains` actualizado por API GCP en las claves Enterprise+v2+v3 de ciszunetwork, ciszubot y muzicmania; pendientes claves clásicas v2/v3 de ciszukoantony (manual). URLs `*.vercel.app` reemplazadas en código/paquetes/bot/scripts/templates/launcher/datos por Workers/fachada + resolución dinámica; manifiesto de MuzicMania regenerado y firmado; Supabase Auth `site_url`/43 patrones actualizados; docs/READMEs/info pages actualizados.
+- **Validación:** `pnpm typecheck` verde, `pnpm test` (44 archivos / 440 tests) verde, rutas y fachadas 200, OAuth 307/400, reCAPTCHA rutas con secretos cargados; `git status` sin commit/push.
+- **Pendientes manuales:** URL Forwarding raíz en DNSExit (3 dominios), callback de GitHub OAuth App + flag, dominios de claves clásicas reCAPTCHA de Ciszukoantony, compra `ciszu.com`, callback Discord OAuth si aplica.
+
+## Historial — Sesión 19 dic 2026 (continuación: routing inteligente, clientes dinámicos y fixes Cloudflare)
+
+- **Routing:** `resolveSiteRoute`/fachada con fallback automático de manual caído a dynamic; `pickBestFacadeUrl` estable por prioridad; `getSiteRouteCandidates`; failover multi-backend en `_worker.js`; `route-health-watch.yml` cada 10 min; `resolve-url` y parseo de flags en `site-control.js`; activo estable `*.ciszu.run.place` en las 4.
+- **Clientes:** bot `siteLinks.ts` + comandos dinámicos (dist reconstruido y desplegado en Bot-Hosting; vault `BOTHOSTING_DEPLOYMENT_ID` corregido y disco del deploy limpio); launcher MuzicMania `site_route.rs` + JS/CSP dinámicos; devcon `Get-ActiveSiteHref`; docs `SITE_ROUTING_SYSTEM.md` v1.3.
+- **Cloudflare:** BotID condicional a Vercel + `isBotRequest()` (sin 500 en Workers); `<SpeedInsights />` retirado; CDN productivo forzado; GitHub OAuth flag activo; 4 webs rebuild/deploy en Workers y fachada Pages redeployada.
+- **Validación:** typecheck verde, tests 45/448 verdes, smoke tests de consolas OK; sin commit/push. Google, GitHub y Discord OAuth verificados OK (sin `redirect_uri_mismatch`); único pendiente manual: DNSExit URL Forwarding de las 3 raíces cuando el usuario cargue el teléfono.
+
+## Historial — Sesión 19 dic 2026 (release launcher 2.6.39, Sentry y DNSExit)
+
+- **Launcher 2.6.39:** versión bumpeada en `build.config.json`/`tauri.conf.json`/`Cargo.toml`/`build-info.js` y changelog 2.6.39 añadido; build Windows NSIS x64 (Windows 10/11) firmado con la política del vault, manifiesto verificado y `release-manifest*.sig` sincronizados; publicados GitHub release `launcher-v2.6.39-beta` y mirror CDN Supabase (HTTP 200, SHA256 `7707FD98…5A01`); registro/latest de descargas actualizados y Worker `muzicmania` redeployado (sin `public/downloads/` en assets; 25,84 s) sirviendo manifiesto/changelog 2.6.39. Linux/macOS pendientes de build en Linux/CI.
+- **Sentry:** sin token API en vaults locales ni envs (solo DSN); Bitwarden CLI `locked`; error BotID corresponde al build anterior y queda evitado por `isBotRequest()`. Gestión API pendiente de desbloquear Bitwarden o recibir token por `SECRET_TEMP.env`.
+- **Decisiones y pendientes:** reCAPTCHA listo (confirmado por Ciszuko Antony); AdSense y `ciszu.com` ignorados/diferidos. DNSExit URL Forwarding verificado activo en los 3 dominios (raíces 302 → `https://www.<dominio>` → 308/200 en host activo; `redirects=1` en run.place y `2` en work.gd/linkpc.net; público resuelve a `69.30.249.131`). Nota: DNS de filtrado `1.1.1.2`/`1.0.0.2` bloquea `ciszu.work.gd` (`0.0.0.0`) y Quad9 da `NXDOMAIN`; el panel muestra `Trial Expires after 12/26/2026`, `Paid: No`, `Auto Renew: Off` (revisar/pagar antes del 26 dic). Verificación: bot v3.20.4 `running` heartbeat fresco, `route-check muzicmania` OK en `cf`/fachadas y activo `*.ciszu.run.place`; sin commit/push.
+- **Prueba completa:** typecheck, lint:all (sin `@ts-nocheck` en `cloudflare.config.ts` ×4), 448 tests unitarios, 34 tests Storybook, shell:check, builds Next ×4 y `cargo check` del launcher en verde; bot typecheck OK; DNSExit 302→www→200 en las 3 raíces; se eliminaron temporales de Playwright y artefactos temporales de build/env.

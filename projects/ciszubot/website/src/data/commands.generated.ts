@@ -1492,13 +1492,13 @@ export const COMMANDS: CommandInfo[] = [
   },
   {
     name: 'vercel',
-    description: 'Webs desplegadas del ecosistema (deploys)',
+    description: 'Webs del ecosistema y su enrutado activo',
     aliases: ["deploys","despliegues"],
     usage: 'cz!vercel',
     category: 'General',
     icon: 'help',
     premium: false,
-    tags: ["general","vercel","webs","desplegadas","ecosistema","deploys"],
+    tags: ["general","vercel","webs","ecosistema","enrutado","activo"],
   },
   {
     name: 'webpages',

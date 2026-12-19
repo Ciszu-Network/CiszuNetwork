@@ -346,6 +346,9 @@ export type { DiscountStaffPanelProps } from './promo/DiscountStaffPanel';
 
 export { useHobbyBlock, HobbyGate } from './hobby/HobbyBlock';
 export type { HobbyConfig, HobbyFeature } from './hobby/HobbyBlock';
+// Site routing: proveedor activo multi-PaaS y enlaces dinámicos
+export { useSiteRouting } from './routing/SiteRouting';
+export type { SiteRoutingResponse } from './routing/SiteRouting';
 
 export { useSmartSave, SmartSaveDock, SmartSaveGuardModal } from './smartSave/SmartSave';
 export type { SmartSaveOptions, SmartSaveState, SmartSaveStatus, SmartSaveDockProps, SmartSaveGuardModalProps } from './smartSave/SmartSave';

@@ -1,10 +1,20 @@
+import { getSiteHostLabel, getSiteUrl } from '../services/siteLinks';
+
+/**
+ * Enlaces oficiales. Las URLs de las webs del ecosistema se resuelven en
+ * tiempo real desde el routing multi-PaaS (`siteLinks`): respetan el modo
+ * manual/dynamic, proveedores habilitados y salud, y cambian de host sin
+ * tocar el código (p. ej. Vercel 402 -> Cloudflare/fachada).
+ */
 export const LINKS = {
-  website: 'https://ciszubot.vercel.app',
-  websiteLabel: 'ciszubot.vercel.app',
-  network: 'https://ciszunetwork.vercel.app',
-  networkLabel: 'ciszunetwork.vercel.app',
-  antony: 'https://ciszukoantony.vercel.app',
-  antonyLabel: 'ciszukoantony.vercel.app',
+  get website() { return getSiteUrl('ciszubot'); },
+  get websiteLabel() { return getSiteHostLabel('ciszubot'); },
+  get network() { return getSiteUrl('ciszunetwork'); },
+  get networkLabel() { return getSiteHostLabel('ciszunetwork'); },
+  get antony() { return getSiteUrl('ciszukoantony'); },
+  get antonyLabel() { return getSiteHostLabel('ciszukoantony'); },
+  get muzicmania() { return getSiteUrl('muzicmania'); },
+  get muzicmaniaLabel() { return getSiteHostLabel('muzicmania'); },
   invite: 'https://discord.com/oauth2/authorize?client_id=1395532235872141312&permissions=8&scope=bot%20applications.commands',
   discordServer: 'https://discord.gg/W3kMtMMj6E',
   discordServerLabel: 'discord.gg/W3kMtMMj6E',
@@ -18,8 +28,8 @@ export const LINKS = {
   linkedin: 'https://linkedin.com/in/ciszukoantony',
   spotify: 'https://open.spotify.com/user/317nxlvcrrlwfxjogyirixsqjmfi',
   soundcloud: 'https://soundcloud.com/ciszukoantony',
-  portfolio: 'https://ciszukoantony.vercel.app',
-  curriculum: 'https://ciszukoantony.vercel.app/curriculum',
+  get portfolio() { return getSiteUrl('ciszukoantony'); },
+  get curriculum() { return getSiteUrl('ciszukoantony', '/curriculum'); },
   topggBot: 'https://top.gg/bot/1395532235872141312',
   topggBotVote: 'https://top.gg/bot/1395532235872141312/vote',
   topggServer: 'https://top.gg/es/discord/servers/871620279188504576',
@@ -39,7 +49,7 @@ export const BOT_COLORS = {
 } as const;
 
 export const BOT_FOOTER = (tag: string, iconURL?: string | null) => ({
-  text: `CiszuBot • ${tag} • ${LINKS.websiteLabel}`,
+  text: `CiszuBot • ${tag} • ${getSiteHostLabel('ciszubot')}`,
   iconURL: iconURL ?? undefined,
 });
 

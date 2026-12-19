@@ -168,7 +168,7 @@ export const PROJECTS: Project[] = [
     launched: '2024',
     owner: 'Ciszu Network',
     community: 'https://discord.gg/W3kMtMMj6E',
-    official: 'https://ciszubot.vercel.app/',
+    official: 'https://ciszubot.ciszuko-antony.workers.dev/',
     accent: {
       hex: '#5865F2',
       hex2: '#8b93f8',
@@ -223,7 +223,7 @@ export const PROJECTS: Project[] = [
         icon: 'robot',
         external: true,
       },
-      { label: 'Sitio web oficial', href: 'https://ciszubot.vercel.app/', icon: 'globe', external: true },
+      { label: 'Sitio web oficial', href: 'https://ciszubot.ciszuko-antony.workers.dev/', icon: 'globe', external: true },
       { label: 'Votar en Top.gg', href: 'https://top.gg/bot/1395532235872141312/vote', icon: 'trophy', external: true },
     ],
     keywords: ['bot', 'discord', 'comandos', 'moderacion', 'musica', 'economia', 'topgg', 'automatizacion'],
@@ -243,7 +243,7 @@ export const PROJECTS: Project[] = [
     status: 'Activo',
     launched: '2025',
     owner: 'Ciszu Network',
-    official: 'https://muzicmania.vercel.app/',
+    official: 'https://muzicmania.ciszuko-antony.workers.dev/',
     accent: {
       hex: '#ff33cc',
       hex2: '#68cfff',
@@ -292,9 +292,9 @@ export const PROJECTS: Project[] = [
     ],
     stack: ['Next.js', 'React', 'TypeScript', 'Tailwind CSS', 'Web Audio', 'Supabase', 'Tauri'],
     actions: [
-      { label: 'Jugar ahora', href: 'https://muzicmania.vercel.app/', icon: 'play', external: true },
-      { label: 'Ver la biblioteca', href: 'https://muzicmania.vercel.app/library', icon: 'music', external: true },
-      { label: 'Descargar app', href: 'https://muzicmania.vercel.app/download', icon: 'download', external: true },
+      { label: 'Jugar ahora', href: 'https://muzicmania.ciszuko-antony.workers.dev/', icon: 'play', external: true },
+      { label: 'Ver la biblioteca', href: 'https://muzicmania.ciszuko-antony.workers.dev/library', icon: 'music', external: true },
+      { label: 'Descargar app', href: 'https://muzicmania.ciszuko-antony.workers.dev/download', icon: 'download', external: true },
     ],
     keywords: ['juego', 'ritmo', 'musica', 'genesis neon', 'biblioteca', 'leaderboard', 'tauri', 'audio'],
   },
@@ -314,7 +314,7 @@ export const PROJECTS: Project[] = [
     status: 'Activo',
     launched: '2022',
     owner: 'Ciszuko Antony',
-    official: 'https://ciszunetwork.vercel.app/',
+    official: 'https://ciszunetwork.ciszuko-antony.workers.dev/',
     accent: {
       hex: '#3a6bf0',
       hex2: '#68cfff',
@@ -363,7 +363,7 @@ export const PROJECTS: Project[] = [
     ],
     stack: ['Next.js 15', 'React 19', 'TypeScript', 'Tailwind CSS 4', 'Supabase', 'Vercel', 'pnpm', 'Turborepo', 'GitHub Actions'],
     actions: [
-      { label: 'Web principal', href: 'https://ciszunetwork.vercel.app/', icon: 'globe', external: true },
+      { label: 'Web principal', href: 'https://ciszunetwork.ciszuko-antony.workers.dev/', icon: 'globe', external: true },
       { label: 'Servicios', href: '/services', icon: 'palette' },
       { label: 'GitHub del monorepo', href: 'https://github.com/Ciszu-Network/CiszuNetwork', icon: 'external', external: true },
     ],
@@ -385,7 +385,7 @@ export const PROJECTS: Project[] = [
     status: 'Activo',
     launched: '2022',
     owner: 'Ciszu Antony',
-    official: 'https://ciszukoantony.vercel.app/',
+    official: 'https://ciszukoantony.ciszuko-antony.workers.dev/',
     community: 'https://www.youtube.com/@CiszukoAntony',
     accent: {
       hex: '#4a7dff',
@@ -436,9 +436,9 @@ export const PROJECTS: Project[] = [
     ],
     stack: ['YouTube', 'Twitch', 'TikTok', 'Instagram', 'Spotify', 'SoundCloud'],
     actions: [
-      { label: 'Web oficial', href: 'https://ciszukoantony.vercel.app/', icon: 'globe', external: true },
+      { label: 'Web oficial', href: 'https://ciszukoantony.ciszuko-antony.workers.dev/', icon: 'globe', external: true },
       { label: 'YouTube', href: 'https://www.youtube.com/@CiszukoAntony', icon: 'play', external: true },
-      { label: 'Portfolio', href: 'https://ciszukoantony.vercel.app/portfolio', icon: 'camera', external: true },
+      { label: 'Portfolio', href: 'https://ciszukoantony.ciszuko-antony.workers.dev/portfolio', icon: 'camera', external: true },
     ],
     keywords: ['youtuber', 'streamer', 'contenido', 'gaming', 'musica', 'portfolio', 'curriculum', 'ciszuko', 'antony'],
   },

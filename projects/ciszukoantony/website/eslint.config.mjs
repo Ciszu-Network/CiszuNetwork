@@ -12,7 +12,7 @@ const compat = new FlatCompat({
 const eslintConfig = [
   {
     ignores: [
-      "node_modules/**", ".next/**", ".vercel/**", "out/**", "build/**", "next-env.d.ts",
+      "node_modules/**", ".next/**", ".vercel/**", ".cloudflare/**", ".vinext/**", "dist/**", "out/**", "build/**", "next-env.d.ts",
       "postcss.config.mjs", "tailwind.config.mjs"
     ]
   },

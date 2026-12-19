@@ -11,6 +11,7 @@ use tauri::webview::WebviewBuilder;
 #[cfg(feature = "local-db")]
 mod db;
 mod policy;
+mod site_route;
 
 const LAUNCHER_VERSION: &str = env!("MUZIC_LAUNCHER_VERSION");
 const GAME_VERSION: &str = env!("MUZIC_GAME_VERSION");
@@ -33,7 +34,7 @@ const GAME_SHORTCUT_SCRIPT: &str = r#"
     if (!action) return;
     event.preventDefault();
     event.stopPropagation();
-    window.location.href = 'https://muzicmania.vercel.app/launcher/action/' + action;
+    window.location.href = '/launcher/action/' + action;
   }, true);
 })();
 "#;
@@ -657,12 +658,9 @@ fn curl_json(
 #[tauri::command]
 async fn launcher_changelog(limit: Option<usize>) -> Result<serde_json::Value, String> {
     let max = limit.unwrap_or(3).clamp(1, 12);
-    let api_url = format!(
-        "https://muzicmania.vercel.app/api/changelogs?limit={}",
-        max
-    );
+    let api_path = format!("/api/changelogs?limit={}", max);
     for attempt in 0..2 {
-        if let Ok(value) = curl_json(&api_url, "GET", "", None) {
+        if let Ok(value) = site_route::curl_json_site(&api_path, "GET", "", None) {
             if value
                 .get("items")
                 .and_then(|items| items.as_array())
@@ -714,8 +712,8 @@ async fn launcher_notifications(
             "localOnly": true
         }));
     }
-    curl_json(
-        "https://muzicmania.vercel.app/api/launcher/notifications?limit=50",
+    site_route::curl_json_site(
+        "/api/launcher/notifications?limit=50",
         "GET",
         &token,
         None,
@@ -739,8 +737,8 @@ async fn launcher_notifications_read(
         return Ok(serde_json::json!({ "ok": false, "unauthorized": true }));
     }
     let body = serde_json::json!({ "ids": ids, "all": all }).to_string();
-    curl_json(
-        "https://muzicmania.vercel.app/api/launcher/notifications",
+    site_route::curl_json_site(
+        "/api/launcher/notifications",
         "PATCH",
         &token,
         Some(&body),
@@ -833,8 +831,8 @@ fn launcher_web_session(token: &str) -> Option<serde_json::Value> {
     if token.is_empty() {
         return None;
     }
-    let value = curl_json(
-        "https://muzicmania.vercel.app/api/launcher/web-session",
+    let value = site_route::curl_json_site(
+        "/api/launcher/web-session",
         "POST",
         token,
         Some("{}"),
@@ -849,7 +847,7 @@ fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) -> Result<()
         let _ = app.emit("launcher-blocked", ());
         return Ok(());
     }
-    let mut play_url = "https://muzicmania.vercel.app/play".to_string();
+    let mut play_url = site_route::site_url("/play");
     let mut params: Vec<String> = Vec::new();
     let mut launcher_token = String::new();
     if let Some(session) = app.state::<LauncherState>().0.lock().unwrap().clone() {
@@ -1324,8 +1322,8 @@ fn launcher_set_presence(app: tauri::AppHandle, status: String) -> Result<(), St
         "device": "desktop",
     })
     .to_string();
-    let _ = curl_json(
-        "https://muzicmania.vercel.app/api/account/presence",
+    let _ = site_route::curl_json_site(
+        "/api/account/presence",
         "PUT",
         access,
         Some(&body),
@@ -1386,6 +1384,18 @@ fn launcher_web_url(app: tauri::AppHandle) -> String {
         .and_then(|webview| webview.url().ok())
         .map(|url| url.to_string())
         .unwrap_or_default()
+}
+
+#[tauri::command]
+async fn launcher_site_routes() -> serde_json::Value {
+    site_route::routes_snapshot()
+}
+
+#[tauri::command]
+async fn launcher_site_url(site: Option<String>, path: Option<String>) -> String {
+    let key = site.unwrap_or_else(|| "muzicmania".to_string());
+    let clean_path = path.unwrap_or_default();
+    site_route::site_url_for(&key, &clean_path)
 }
 
 #[tauri::command]
@@ -2050,8 +2060,6 @@ fn launcher_show_small(app: tauri::AppHandle) {
     }
 }
 
-const LAUNCHER_AUTH_URL: &str = "https://muzicmania.vercel.app/login?launcher=1";
-
 fn oauth_callback_html(valid: bool) -> String {
     let (title, message, accent) = if valid {
         (
@@ -2130,8 +2138,8 @@ fn launcher_login(
     staff_code: Option<String>,
     remember: Option<bool>,
 ) -> Result<serde_json::Value, String> {
-    let value = post_launcher_json(
-        "https://muzicmania.vercel.app/api/launcher/login",
+    let value = site_route::post_json_site(
+        "/api/launcher/login",
         &serde_json::json!({
             "email": email,
             "password": password,
@@ -2170,12 +2178,12 @@ fn launcher_login(
 /// Envía el código de la capa 2 (email o SMS) para el ticket de login.
 #[tauri::command]
 fn launcher_mfa_start(ticket: String, method: String) -> Result<serde_json::Value, String> {
-    let url = match method.as_str() {
-        "email" => "https://muzicmania.vercel.app/api/launcher/mfa/email/start",
-        "sms" => "https://muzicmania.vercel.app/api/launcher/mfa/sms/login/start",
+    let path = match method.as_str() {
+        "email" => "/api/launcher/mfa/email/start",
+        "sms" => "/api/launcher/mfa/sms/login/start",
         _ => return Ok(serde_json::json!({ "status": "ready" })),
     };
-    let value = post_launcher_json(url, &serde_json::json!({ "ticket": ticket }))?;
+    let value = site_route::post_json_site(path, &serde_json::json!({ "ticket": ticket }))?;
     if let Some(error) = value.get("error").and_then(|item| item.as_str()) {
         return Err(error.to_string());
     }
@@ -2212,7 +2220,7 @@ fn launcher_mfa_verify(
             payload["challengeId"] = serde_json::json!(challenge);
         }
     }
-    let value = post_launcher_json("https://muzicmania.vercel.app/api/launcher/mfa", &payload)?;
+    let value = site_route::post_json_site("/api/launcher/mfa", &payload)?;
     if value.get("success").and_then(|item| item.as_bool()) != Some(true) {
         return Err(value
             .get("error")
@@ -2227,8 +2235,8 @@ fn launcher_mfa_verify(
         .ok_or_else(|| "mfa_no_session".to_string())?
         .to_string();
 
-    let complete = post_launcher_json(
-        "https://muzicmania.vercel.app/api/launcher/complete",
+    let complete = site_route::post_json_site(
+        "/api/launcher/complete",
         &serde_json::json!({
             "accessToken": access_token,
             "staffCode": staff_code.unwrap_or_default()
@@ -2266,8 +2274,8 @@ fn launcher_complete(
     staff_code: Option<String>,
     remember: Option<bool>,
 ) -> Result<serde_json::Value, String> {
-    let complete = post_launcher_json(
-        "https://muzicmania.vercel.app/api/launcher/complete",
+    let complete = site_route::post_json_site(
+        "/api/launcher/complete",
         &serde_json::json!({
             "accessToken": access_token,
             "staffCode": staff_code.unwrap_or_default()
@@ -2482,8 +2490,9 @@ fn launcher_open_login(app: tauri::AppHandle, provider: Option<String>, remember
     let callback = format!("http://127.0.0.1:{port}/auth");
     let encoded_callback = url::form_urlencoded::byte_serialize(callback.as_bytes()).collect::<String>();
     let remember_flag = if remember.unwrap_or(true) { "1" } else { "0" };
+    let auth_base = site_route::site_url_for("muzicmania", "/login?launcher=1");
     let auth_url = format!(
-        "{LAUNCHER_AUTH_URL}&provider={provider}&launcher_callback={encoded_callback}&launcher_state={state}&launcher_remember={remember_flag}"
+        "{auth_base}&provider={provider}&launcher_callback={encoded_callback}&launcher_state={state}&launcher_remember={remember_flag}"
     );
     open_default_browser(&auth_url)?;
     Ok(())
@@ -3317,9 +3326,13 @@ fn installer_finish(app: tauri::AppHandle, run: bool, desktop: bool, taskbar: bo
     }
 
     if changelog {
-        let ps = "$ErrorActionPreference = 'SilentlyContinue'; Start-Process 'https://muzicmania.vercel.app/changelog'";
+        let changelog_url = site_route::site_url("/changelog");
+        let ps = format!(
+            "$ErrorActionPreference = 'SilentlyContinue'; Start-Process '{}'",
+            ps_quote(&changelog_url)
+        );
         let _ = hidden_command("powershell")
-            .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps])
+            .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", &ps])
             .output();
     }
 
@@ -3879,9 +3892,9 @@ fn main() {
     // Prueba de humo del boton Jugar online: abre la misma URL que usa el
     // hub y deja el resultado en launcher.log. Se ejecuta sin levantar la UI.
     if std::env::args().any(|arg| arg == "--test-play") {
-        let url = "https://muzicmania.vercel.app/play?from=launcher-selftest";
+        let url = site_route::site_url("/play?from=launcher-selftest");
         append_launcher_log("info", "test_play_start", "rust");
-        match open_default_browser(url) {
+        match open_default_browser(&url) {
             Ok(()) => append_launcher_log("info", "test_play_ok", "rust"),
             Err(error) => {
                 append_launcher_log("error", &format!("test_play_failed: {error}"), "rust")
@@ -3896,6 +3909,12 @@ fn main() {
             let is_installer = args.iter().any(|arg| arg == "--installer");
             let pin_taskbar = args.iter().any(|arg| arg == "--pin-taskbar");
             let pin_only = args.iter().any(|arg| arg == "--pin-only");
+
+            // Precalienta el routing multi-PaaS en segundo plano (sin bloquear
+            // la apertura del launcher).
+            std::thread::spawn(|| {
+                let _ = site_route::routes_snapshot();
+            });
 
             std::thread::spawn(|| loop {
                 std::thread::sleep(Duration::from_secs(15));
@@ -4083,7 +4102,7 @@ fn main() {
   });
   function addLauncherBack() {
     try {
-      if (location.hostname !== 'muzicmania.vercel.app') return;
+      if (!/(^|\\.)ciszuko-antony\\.workers\\.dev$|(^|\\.)ciszu\\.(run\\.place|work\\.gd|linkpc\\.net|com)$/.test(location.hostname)) return;
       if (document.getElementById('cz-launcher-back')) return;
       var a = document.createElement('a');
       a.id = 'cz-launcher-back';
@@ -4275,6 +4294,8 @@ fn main() {
             launcher_web_copy_url,
             launcher_web_open_external,
             launcher_web_url,
+            launcher_site_routes,
+            launcher_site_url,
             launcher_offline_game,
             offline_game_close,
             offline_back_to_hub,

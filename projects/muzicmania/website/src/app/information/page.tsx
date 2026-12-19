@@ -882,7 +882,10 @@ export default function InformationPage() {
                  { name: 'Tailwind 4', icon: I.tailwind, color: 'cyan', link: 'https://tailwindcss.com/', use: 'Estilizado atómico y animaciones neon fluidas.', tech: 'JIT Engine • CSS Variables' },
                  { name: 'Supabase', icon: I.supabase, color: 'green', link: 'https://supabase.com/', use: 'Infraestructura de datos y autenticación global.', tech: 'PostgreSQL • Real-time • RLS' },
                  { name: 'React 19', icon: I.react, color: 'cyan', link: 'https://react.dev/', use: 'Gestión reactiva de la interfaz y estados del motor.', tech: 'Concurrent Mode • Hooks • Actions' },
-                 { name: 'Vercel', icon: I.vercel, color: 'white', link: 'https://vercel.com/', use: 'Despliegue en el Edge y optimización de tráfico.', tech: 'Edge Runtime • CI/CD • Analytics' }
+                 { name: 'Cloudflare Workers + Pages', icon: I.cloud, color: 'pink', link: 'https://workers.cloudflare.com/', use: 'Deploy primario con vinext y fachada FreeDomain sobre Cloudflare Pages (ciszu-facade).', tech: 'Workers Free • Static Assets • Edge Cache' },
+                 { name: 'FreeDomain.one / DNSExit', icon: I.global, color: 'purple', link: 'https://freedomain.one/', use: 'Dominios gratuitos muzicmania.ciszu.run.place, .work.gd y .linkpc.net; renovación mensual.', tech: 'CNAME • URL Forwarding • Fachada' },
+                 { name: 'Supabase', icon: I.supabase, color: 'green', link: 'https://supabase.com/', use: 'Infraestructura de datos y autenticación global.', tech: 'PostgreSQL • Real-time • RLS' },
+                 { name: 'Vercel (respaldo)', icon: I.vercel, color: 'white', link: 'https://vercel.com/', use: 'Respaldo pausado por fair use (VERCEL_PAUSED=true); no es el hosting principal.', tech: 'Fallback • CI/CD • Analytics' }
                ].map(tech => (
                  <Link key={tech.name} href={tech.link} target="_blank" className={`group p-8 bg-doc-dark border border-white/5 rounded-[2rem] hover:bg-white/5 hover:border-neon-${tech.color} hover:shadow-[0_0_30px_rgba(var(--neon-${tech.color}-rgb,0,0,0),0.1)] transition-all duration-500 flex flex-col items-start gap-6 cursor-pointer`}>
                     <div className={`w-12 h-12 text-neon-${tech.color} group-hover:scale-110 transition-transform duration-500 drop-shadow-[0_0_4px_currentColor]`}>{tech.icon}</div>
@@ -935,6 +938,30 @@ export default function InformationPage() {
                 <div className="w-6 h-6 text-white opacity-0 transform translate-x-4 group-hover:translate-x-0 group-hover:opacity-100 transition-all italic">{I.arrow}</div>
               </Link>
             ))}
+          </div>
+          <div className="mt-8 space-y-3">
+            <h4 className="text-center text-[10px] font-black uppercase tracking-[0.4em] text-neon-cyan/70">Rutas oficiales / Official routes</h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {[
+                { name: 'Dominio propio · muzicmania.ciszu.com', href: 'https://muzicmania.ciszu.com' },
+                { name: 'Cloudflare Workers', href: 'https://muzicmania.ciszuko-antony.workers.dev' },
+                { name: 'FreeDomain · run.place', href: 'https://muzicmania.ciszu.run.place' },
+                { name: 'FreeDomain · work.gd', href: 'https://muzicmania.ciszu.work.gd' },
+                { name: 'FreeDomain · linkpc.net', href: 'https://muzicmania.ciszu.linkpc.net' },
+                { name: 'Vercel (respaldo pausado)', href: 'https://muzicmania.ciszuko-antony.workers.dev' },
+              ].map((route) => (
+                <a
+                  key={route.href}
+                  href={route.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-doc-dark p-4 transition-all hover:border-neon-cyan/40 hover:bg-white/5"
+                >
+                  <span className="text-xs font-black uppercase italic text-white">{route.name}</span>
+                  <span className="h-4 w-4 text-neon-cyan transition-transform group-hover:translate-x-1">{I.arrow}</span>
+                </a>
+              ))}
+            </div>
           </div>
         </motion.section>
 

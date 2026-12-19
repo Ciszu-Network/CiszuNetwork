@@ -1,7 +1,7 @@
 import { markAuthTicket } from '@ciszunetwork/utils/auth-tickets';
+import { isBotRequest } from '@/lib/botId';
 import { NextResponse } from 'next/server';
 import { verifyStaffCode } from '@ciszunetwork/utils/staff-codes';
-import { checkBotId } from 'botid/server';
 import { adminClient, authenticate, signStaffElevation } from '../../auth/2fa/_lib';
 
 export const runtime = 'nodejs';
@@ -35,8 +35,7 @@ async function sessionMinutes(admin: ReturnType<typeof adminClient>): Promise<nu
  * (HMAC, sin estado) que habilita las acciones de moderación durante 45 min.
  */
 export async function POST(request: Request) {
-  const verification = await checkBotId();
-  if (verification.isBot) {
+  if (await isBotRequest()) {
     return NextResponse.json({ error: 'Access denied' }, { status: 403 });
   }
 

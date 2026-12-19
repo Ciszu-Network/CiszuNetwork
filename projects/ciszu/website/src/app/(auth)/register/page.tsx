@@ -344,7 +344,7 @@ export default function RegisterPage() {
             appIsotype={
               <SmartImage src={CISZU_ISOTYPE} alt={t.brandTerms.ciszuNetwork} width={72} height={72} className="w-full h-full" />
             }
-            ciszuHref="https://ciszunetwork.vercel.app"
+            ciszuHref="https://ciszunetwork.ciszuko-antony.workers.dev"
             appHref="/"
             title={t.brandTerms.ciszuId}
             subtitle={t.registerPage.subtitle}
@@ -518,7 +518,7 @@ export default function RegisterPage() {
                   </p>
                   <p className="text-center text-[10px] text-gray-500 font-bold mt-1">
                     {t.registerPage.createWith}
-                    <a href="https://ciszunetwork.vercel.app/register" className="text-neon-cyan hover:underline">{t.brandTerms.ciszuId}</a>.
+                    <a href="https://ciszunetwork.ciszuko-antony.workers.dev/register" className="text-neon-cyan hover:underline">{t.brandTerms.ciszuId}</a>.
                   </p>
                 </div>
 

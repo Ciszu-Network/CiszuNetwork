@@ -10,7 +10,7 @@ import QuickDocks from '@/components/molecules/QuickDocks';
 import PageAmbience from '@/components/layout/PageAmbience';
 import PageReveal from '@/components/layout/PageReveal';
 
-const NETWORK_LINK: RichPart = { link: 'Ciszu Network', href: 'https://ciszunetwork.vercel.app' };
+const NETWORK_LINK: RichPart = { link: 'Ciszu Network', href: 'https://ciszunetwork.ciszuko-antony.workers.dev' };
 
 const THEME: InfoTheme = {
   accent: 'text-neon-blue',

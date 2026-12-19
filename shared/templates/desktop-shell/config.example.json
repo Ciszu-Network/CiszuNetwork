@@ -8,11 +8,11 @@
   },
   "brand": {
     "owner": "Ciszu Network",
-    "websiteUrl": "https://ciszunetwork.vercel.app"
+    "websiteUrl": "https://ciszunetwork.ciszuko-antony.workers.dev"
   },
   "urls": {
-    "productUrl": "https://ciszubot.vercel.app",
-    "supportUrl": "https://ciszubot.vercel.app/support",
+    "productUrl": "https://ciszubot.ciszuko-antony.workers.dev",
+    "supportUrl": "https://ciszubot.ciszuko-antony.workers.dev/support",
     "githubRepo": "https://github.com/Ciszu-Network/CiszuNetwork",
     "whatsapp": "https://wa.me/584126858111"
   },

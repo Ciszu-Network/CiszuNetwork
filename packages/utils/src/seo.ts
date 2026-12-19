@@ -16,6 +16,8 @@
  *   export const metadata: Metadata = buildSeoMetadata({ ... });
  */
 
+import { siteWorkerOrigin } from './siteRouting';
+
 export interface SeoImage {
   url: string;
   width?: number;
@@ -89,7 +91,13 @@ export interface SeoInput {
 }
 
 /** JSON-LD de WebSite + Organization (como string) para inyectar en el layout. */
-export function buildJsonLd(siteName: string, url: string, description: string, logoUrl?: string): string {
+export function buildJsonLd(
+  siteName: string,
+  url: string,
+  description: string,
+  logoUrl?: string,
+  publisherUrl?: string,
+): string {
   return JSON.stringify({
     '@context': 'https://schema.org',
     '@graph': [
@@ -99,7 +107,7 @@ export function buildJsonLd(siteName: string, url: string, description: string, 
         url,
         description,
         inLanguage: 'es',
-        publisher: { '@type': 'Organization', name: 'Ciszu Network', url: 'https://ciszunetwork.vercel.app' },
+        publisher: { '@type': 'Organization', name: 'Ciszu Network', url: publisherUrl || siteWorkerOrigin('ciszunetwork') },
       },
       logoUrl
         ? {
@@ -161,6 +169,12 @@ export function buildSeoMetadata(input: SeoInput): SeoMetadata {
 }
 
 /** Alias descriptivo de `buildSeoMetadata` para el JSON-LD string. */
-export function seoJsonLdString(siteName: string, url: string, description: string, logoUrl?: string): string {
-  return buildJsonLd(siteName, url, description, logoUrl);
+export function seoJsonLdString(
+  siteName: string,
+  url: string,
+  description: string,
+  logoUrl?: string,
+  publisherUrl?: string,
+): string {
+  return buildJsonLd(siteName, url, description, logoUrl, publisherUrl);
 }

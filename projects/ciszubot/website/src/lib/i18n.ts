@@ -13,8 +13,8 @@ export const FACEBOOK = 'https://www.facebook.com/profile.php?id=61572023767657'
 export const INSTAGRAM = 'https://www.instagram.com/ciszunetwork/';
 export const X_SOCIAL = 'https://x.com/CiszukoAntony';
 export const TIKTOK = 'https://www.tiktok.com/@ciszunetwork';
-export const CISZU_NETWORK = 'https://ciszunetwork.vercel.app';
-export const CISZUKO_ANTONY = 'https://ciszukoantony.vercel.app';
+export const CISZU_NETWORK = 'https://ciszunetwork.ciszuko-antony.workers.dev';
+export const CISZUKO_ANTONY = 'https://ciszukoantony.ciszuko-antony.workers.dev';
 
 export const BOT_PREFIX = 'cz!';
 export const BOT_VERSION = 'v3.2.0';
@@ -23,7 +23,7 @@ export const BOT_VERSION = 'v3.2.0';
 export const FEEDBACK_EMAIL = 'ciszunetwork@gmail.com';
 
 // === URLs oficiales (listas de bots, servidores, donaciones) ===
-export const WEBSITE = 'https://ciszubot.vercel.app';
+export const WEBSITE = 'https://ciszubot.ciszuko-antony.workers.dev';
 export const TOP_GG_BOT = 'https://top.gg/bot/1395532235872141312';
 export const TOP_GG_BOT_VOTE = 'https://top.gg/bot/1395532235872141312/vote';
 export const TOP_GG_SERVER = 'https://top.gg/es/discord/servers/871620279188504576';
@@ -598,7 +598,7 @@ const es = {
       },
       {
         h: '4. Uso de los datos',
-        p: 'Los datos agregados (nº de servidores, comandos ejecutados) se muestran públicamente en ciszubot.vercel.app como estadísticas del bot.',
+        p: 'Los datos agregados (nº de servidores, comandos ejecutados) se muestran públicamente en la web oficial de CiszuBot como estadísticas del bot.',
       },
       {
         h: '5. Terceros',
@@ -2541,7 +2541,7 @@ const en = {
       },
       {
         h: '4. Use of data',
-        p: 'Aggregated data (server count, executed commands) is publicly displayed on ciszubot.vercel.app as bot statistics.',
+        p: 'Aggregated data (server count, executed commands) is publicly displayed on the official CiszuBot website as bot statistics.',
       },
       {
         h: '5. Third parties',

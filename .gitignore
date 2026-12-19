@@ -31,6 +31,12 @@ test-backup-debug.sh
 # Vercel
 .vercel
 
+# Cloudflare / vinext (local build output and dev secrets)
+.cloudflare/
+.vinext/
+.dev.vars
+.dev.vars.*
+
 # TypeScript
 tsconfig.tsbuildinfo
 
@@ -97,6 +103,12 @@ Thumbs.db
 
 # Vercel
 .vercel
+
+# Cloudflare / vinext (local build output and dev secrets)
+.cloudflare/
+.vinext/
+.dev.vars
+.dev.vars.*
 !.vercel/project.json
 
 # TypeScript

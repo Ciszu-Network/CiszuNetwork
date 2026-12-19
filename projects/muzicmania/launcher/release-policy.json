@@ -15,13 +15,13 @@
       "to": "2.6.12",
       "fixedIn": "2.6.13",
       "message": "Las versiones 2.6.10–2.6.12 cerraban el hub del instalador. Actualiza directamente a 2.6.13.",
-      "detailsUrl": "https://muzicmania.vercel.app/changelog/launcher-v2.6.13-beta"
+      "detailsUrl": "https://muzicmania.ciszuko-antony.workers.dev/changelog/launcher-v2.6.13-beta"
     }
   ],
   "support": {
-    "downloadsUrl": "https://muzicmania.vercel.app/download",
-    "supportUrl": "https://muzicmania.vercel.app/support",
-    "changelogUrl": "https://muzicmania.vercel.app/changelog"
+    "downloadsUrl": "https://muzicmania.ciszuko-antony.workers.dev/download",
+    "supportUrl": "https://muzicmania.ciszuko-antony.workers.dev/support",
+    "changelogUrl": "https://muzicmania.ciszuko-antony.workers.dev/changelog"
   }
 }
 

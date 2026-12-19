@@ -43,6 +43,8 @@
     "./site-status": "./src/siteStatus.ts",
     "./edge-guard": "./src/edgeGuard.ts",
     "./site-hobby": "./src/siteHobby.ts",
+    "./site-routing": "./src/siteRouting.ts",
+    "./site-origin-client": "./src/siteOriginClient.ts",
     "./page-feedback": "./src/pageFeedback.ts",
     "./redemption-codes": "./src/redemptionCodes.ts",
     "./redemption-codes-server": "./src/redemptionCodesServer.ts",

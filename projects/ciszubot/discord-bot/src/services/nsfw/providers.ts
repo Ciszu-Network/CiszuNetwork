@@ -22,7 +22,7 @@ interface RedGif {
   };
 }
 
-const USER_AGENT = 'CiszuBot/3.4 (+https://ciszubot.vercel.app)';
+const USER_AGENT = 'CiszuBot/3.4 (+https://ciszubot.ciszuko-antony.workers.dev)';
 const TIMEOUT_MS = 8_000;
 const DENIED_TAGS = [
   'loli',

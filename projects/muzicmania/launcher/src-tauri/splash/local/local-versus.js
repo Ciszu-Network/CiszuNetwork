@@ -343,7 +343,7 @@
               return;
             }
           } catch (e) {}
-          window.open('https://muzicmania.vercel.app/play', '_blank');
+          window.open((window.muzicSiteUrl ? window.muzicSiteUrl('/play') : 'https://muzicmania.ciszuko-antony.workers.dev/play'), '_blank');
           return;
         }
         document.querySelectorAll('.vs-mode').forEach(function (item) { item.classList.toggle('active', item === button); });

@@ -131,11 +131,11 @@ const SITE_ACCENT: Record<string, string> = {
   ciszugamens: '#22d3ee',
 };
 const SITE_URL: Record<string, string> = {
-  ciszunetwork: 'https://ciszunetwork.vercel.app',
-  ciszu: 'https://ciszunetwork.vercel.app',
-  ciszukoantony: 'https://ciszukoantony.vercel.app',
-  ciszubot: 'https://ciszubot.vercel.app',
-  muzicmania: 'https://muzicmania.vercel.app',
+  ciszunetwork: 'https://ciszunetwork.ciszuko-antony.workers.dev',
+  ciszu: 'https://ciszunetwork.ciszuko-antony.workers.dev',
+  ciszukoantony: 'https://ciszukoantony.ciszuko-antony.workers.dev',
+  ciszubot: 'https://ciszubot.ciszuko-antony.workers.dev',
+  muzicmania: 'https://muzicmania.ciszuko-antony.workers.dev',
   ciszugamens: 'https://discord.gg/W3kMtMMj6E',
 };
 const SITE_TERMS: Record<string, string> = {
@@ -199,19 +199,19 @@ export const DEFAULT_AD_CATALOG: AdConfig[] = [
   // --- Esquina (particulares): patrocinados + huecos reales ---
   {
     id: 'ciszu_account', type: 'particulares', placement: 'corner', minIntervalSec: 420,
-    content: { title: 'Crea tu cuenta CISZU ID', description: 'Un solo perfil para todo el ecosistema.', cta: 'Crear cuenta', href: 'https://ciszunetwork.vercel.app/register', accent: '#3b82f6', format: 'sponsored', source: 'ciszunetwork', image: ISOTIPO.ciszunetwork },
+    content: { title: 'Crea tu cuenta CISZU ID', description: 'Un solo perfil para todo el ecosistema.', cta: 'Crear cuenta', href: 'https://ciszunetwork.ciszuko-antony.workers.dev/register', accent: '#3b82f6', format: 'sponsored', source: 'ciszunetwork', image: ISOTIPO.ciszunetwork },
   },
   {
     id: 'muzicmania_play', type: 'particulares', placement: 'corner', minIntervalSec: 420,
-    content: { title: 'MuzicMania', description: 'Juego de ritmo: compite por la tabla de líderes.', cta: 'Jugar', href: 'https://muzicmania.vercel.app/play', accent: '#c026d3', format: 'sponsored', source: 'muzicmania', image: ISOTIPO.muzicmania },
+    content: { title: 'MuzicMania', description: 'Juego de ritmo: compite por la tabla de líderes.', cta: 'Jugar', href: 'https://muzicmania.ciszuko-antony.workers.dev/play', accent: '#c026d3', format: 'sponsored', source: 'muzicmania', image: ISOTIPO.muzicmania },
   },
   {
     id: 'ciszubot_bot', type: 'particulares', placement: 'corner', minIntervalSec: 420,
-    content: { title: 'CiszuBot', description: 'El bot oficial de Discord del ecosistema.', cta: 'Probar', href: 'https://ciszubot.vercel.app', accent: '#38bdf8', format: 'sponsored', source: 'ciszubot', image: ISOTIPO.ciszubot },
+    content: { title: 'CiszuBot', description: 'El bot oficial de Discord del ecosistema.', cta: 'Probar', href: 'https://ciszubot.ciszuko-antony.workers.dev', accent: '#38bdf8', format: 'sponsored', source: 'ciszubot', image: ISOTIPO.ciszubot },
   },
   {
     id: 'antony_portfolio', type: 'particulares', placement: 'corner', minIntervalSec: 420,
-    content: { title: 'Ciszuko Antony', description: 'Conoce mi portfolio: logos, medios y música.', cta: 'Ver', href: 'https://ciszukoantony.vercel.app', accent: '#a855f7', format: 'sponsored', source: 'ciszukoantony', image: ISOTIPO.ciszukoantony },
+    content: { title: 'Ciszuko Antony', description: 'Conoce mi portfolio: logos, medios y música.', cta: 'Ver', href: 'https://ciszukoantony.ciszuko-antony.workers.dev', accent: '#a855f7', format: 'sponsored', source: 'ciszukoantony', image: ISOTIPO.ciszukoantony },
   },
   {
     id: 'ciszugamens_server', type: 'particulares', placement: 'corner', minIntervalSec: 420,
@@ -250,15 +250,15 @@ export const DEFAULT_AD_CATALOG: AdConfig[] = [
   // mantiene en los que sí los ven).
   {
     id: 'game_end_ciszu_account', type: 'intrusive', placement: 'game_end',
-    content: { title: 'Crea tu cuenta CISZU ID', description: 'Un solo perfil para todo el ecosistema.', cta: 'Crear cuenta', href: 'https://ciszunetwork.vercel.app/register', accent: '#3b82f6', format: 'sponsored', source: 'ciszunetwork', image: ISOTIPO.ciszunetwork },
+    content: { title: 'Crea tu cuenta CISZU ID', description: 'Un solo perfil para todo el ecosistema.', cta: 'Crear cuenta', href: 'https://ciszunetwork.ciszuko-antony.workers.dev/register', accent: '#3b82f6', format: 'sponsored', source: 'ciszunetwork', image: ISOTIPO.ciszunetwork },
   },
   {
     id: 'game_end_ciszubot', type: 'intrusive', placement: 'game_end',
-    content: { title: 'CiszuBot', description: 'El bot oficial de Discord del ecosistema.', cta: 'Probar', href: 'https://ciszubot.vercel.app', accent: '#38bdf8', format: 'sponsored', source: 'ciszubot', image: ISOTIPO.ciszubot },
+    content: { title: 'CiszuBot', description: 'El bot oficial de Discord del ecosistema.', cta: 'Probar', href: 'https://ciszubot.ciszuko-antony.workers.dev', accent: '#38bdf8', format: 'sponsored', source: 'ciszubot', image: ISOTIPO.ciszubot },
   },
   {
     id: 'game_end_antony', type: 'intrusive', placement: 'game_end',
-    content: { title: 'Ciszuko Antony', description: 'Conoce mi portfolio: logos, medios y música.', cta: 'Ver', href: 'https://ciszukoantony.vercel.app', accent: '#a855f7', format: 'sponsored', source: 'ciszukoantony', image: ISOTIPO.ciszukoantony },
+    content: { title: 'Ciszuko Antony', description: 'Conoce mi portfolio: logos, medios y música.', cta: 'Ver', href: 'https://ciszukoantony.ciszuko-antony.workers.dev', accent: '#a855f7', format: 'sponsored', source: 'ciszukoantony', image: ISOTIPO.ciszukoantony },
   },
   {
     id: 'game_end_ciszugamens', type: 'intrusive', placement: 'game_end',
@@ -299,7 +299,7 @@ export const DEFAULT_AD_CATALOG: AdConfig[] = [
   },
   {
     id: 'ciszu_account_pill', type: 'optional', placement: 'body', minIntervalSec: 420,
-    content: { title: 'Crea tu cuenta CISZU ID', description: 'Un solo perfil para todo el ecosistema.', cta: 'Crear cuenta', href: 'https://ciszunetwork.vercel.app/register', accent: '#3b82f6', format: 'sponsored', source: 'ciszunetwork', image: ISOTIPO.ciszunetwork },
+    content: { title: 'Crea tu cuenta CISZU ID', description: 'Un solo perfil para todo el ecosistema.', cta: 'Crear cuenta', href: 'https://ciszunetwork.ciszuko-antony.workers.dev/register', accent: '#3b82f6', format: 'sponsored', source: 'ciszunetwork', image: ISOTIPO.ciszunetwork },
   },
   {
     id: 'ciszugamens_pill', type: 'optional', placement: 'body', minIntervalSec: 420,
@@ -405,7 +405,7 @@ function AdTerms({ site, authenticated = false }: { site: string; authenticated?
       {/* CTA llamativo: regístrate para ver menos anuncios (oculto si ya está registrado) */}
       {!authenticated && (
         <a
-          href="https://ciszunetwork.vercel.app/register"
+          href="https://ciszunetwork.ciszuko-antony.workers.dev/register"
           target="_blank"
           rel="noopener noreferrer"
           className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#22d3ee] to-[#f472b6] px-4 py-2.5 text-xs font-black uppercase tracking-widest text-black transition-all hover:brightness-110 hover:scale-[1.02] active:scale-[0.98] shadow-[0_0_18px_rgba(58,107,240,0.35)]"

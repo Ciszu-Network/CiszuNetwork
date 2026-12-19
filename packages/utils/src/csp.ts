@@ -15,6 +15,8 @@
  * Por app se añade lo extra (p.ej. cdn.discordapp.com en ciszubot para los
  * avatares del dashboard, wss:// para realtime de muzicmania).
  */
+import { getSiteAllowedOrigins } from './siteRouting';
+
 export interface CspOptions {
   /** Fuentes extra de script (dominios por app). */
   scriptSrc?: string[];
@@ -79,8 +81,10 @@ const GOOGLE_ADSENSE_WILDCARD = 'https://*.googlesyndication.com';
 const GOOGLE_ANALYTICS_STATS_ORIGIN = 'https://stats.g.doubleclick.net';
 
 // API central de impresiones ADS: Ads.tsx de @ciszu/ui registra cada impresión
-// en ciszunetwork.vercel.app desde CUALQUIERA de las 4 webs (fetch cross-site).
-const ADS_API_ORIGIN = 'https://ciszunetwork.vercel.app';
+// en el host activo de Ciszunetwork desde CUALQUIERA de las 4 webs (fetch
+// cross-site). Se permiten todos los orígenes del sitio (Worker, fachadas,
+// Vercel y dominio propio) para que el routing dinámico no quede bloqueado.
+const ADS_API_ORIGINS = getSiteAllowedOrigins('ciszunetwork');
 
 // CDN local del ecosistema (scripts/serve-cdn.js) solo en desarrollo.
 const LOCAL_CDN_ORIGINS = ['http://localhost:8788', 'http://127.0.0.1:8788'];
@@ -175,7 +179,7 @@ function buildCspUncached(opts: CspOptions, dev: boolean): string {
     // eventos por beacon a www.google-analytics.com, *.google-analytics.com
     // (region1/2) y analytics.google.com. El noscript de GTM abre un iframe de
     // ns.html en googletagmanager.com (frame-src más abajo).
-    ['connect-src', ["'self'", SUPABASE_ORIGIN, 'https://us.i.posthog.com', 'https://us-assets.i.posthog.com', 'https://static.cloudflareinsights.com', 'https://cloudflareinsights.com', 'https://challenges.cloudflare.com', 'https://va.vercel-scripts.com', 'https://www.google.com', 'https://*.ingest.us.sentry.io', GOOGLE_TAG_MANAGER_ORIGIN, GOOGLE_ADSENSE_ORIGIN, GOOGLE_ADSENSE_WILDCARD, ADS_API_ORIGIN, 'https://www.google-analytics.com', 'https://*.google-analytics.com', 'https://analytics.google.com', GOOGLE_DOUBLECLICK_ORIGIN, GOOGLE_AD_DOUBLECLICK_ORIGIN, GOOGLE_AD_SERVICES_ORIGIN, GOOGLE_ADTRAFFIC_ORIGIN, GOOGLE_ADTRAFFIC_ORIGIN_2, GOOGLE_ANALYTICS_STATS_ORIGIN, GOOGLE_G_DOUBLECLICK_WILDCARD, GOOGLE_COM_WILDCARD, ...local, ...(opts.connectSrc ?? [])]],
+    ['connect-src', ["'self'", SUPABASE_ORIGIN, 'https://us.i.posthog.com', 'https://us-assets.i.posthog.com', 'https://static.cloudflareinsights.com', 'https://cloudflareinsights.com', 'https://challenges.cloudflare.com', 'https://va.vercel-scripts.com', 'https://www.google.com', 'https://*.ingest.us.sentry.io', GOOGLE_TAG_MANAGER_ORIGIN, GOOGLE_ADSENSE_ORIGIN, GOOGLE_ADSENSE_WILDCARD, ...ADS_API_ORIGINS, 'https://www.google-analytics.com', 'https://*.google-analytics.com', 'https://analytics.google.com', GOOGLE_DOUBLECLICK_ORIGIN, GOOGLE_AD_DOUBLECLICK_ORIGIN, GOOGLE_AD_SERVICES_ORIGIN, GOOGLE_ADTRAFFIC_ORIGIN, GOOGLE_ADTRAFFIC_ORIGIN_2, GOOGLE_ANALYTICS_STATS_ORIGIN, GOOGLE_G_DOUBLECLICK_WILDCARD, GOOGLE_COM_WILDCARD, ...local, ...(opts.connectSrc ?? [])]],
     // frame-src: AdSense abre iframes de verificación de tráfico en
     // ep1/ep2.adtrafficquality.google (antes solo estaban en script/connect-src,
     // así que el marco se bloqueaba con "Framing ... violates frame-src").

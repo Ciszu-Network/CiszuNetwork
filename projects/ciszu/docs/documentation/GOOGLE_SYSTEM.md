@@ -1,8 +1,8 @@
 # GOOGLE_SYSTEM — Negocio de Google y reseñas de Google de Ciszu Network
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: GOOGLE_SYSTEM_V1.0.0_2026_08_17_ciszunetwork
+Versión: 1.1.0
+Actualización: 2026-12-18
+Identificador: GOOGLE_SYSTEM_V1.1.0_2026_12_18_ciszunetwork
 
 > **Definición**: perfil de negocio de Google (Google Business Profile) de Ciszu Network,
 > sus identificadores, el enlace público de reseñas de Google y la integración de ambos en la
@@ -220,6 +220,25 @@ Actualmente no se usa API; todo es manual/CSV. Ver `VAULT_SYSTEM.md`.
   - Cliente: `RecaptchaGate` carga `enterprise.js` + `grecaptcha.enterprise.execute`.
   - Servidor: `@ciszunetwork/utils/recaptcha` → `verifyEnterpriseAssessment`.
   - Claves Enterprise y API keys creadas por API (ver `AUTH_HARDENING_SYSTEM.md` §3).
+  - **Actualización 18 dic 2026 (multi-PaaS):** se actualizaron por API de
+    reCAPTCHA Enterprise los `allowedDomains` de **todas las claves de los proyectos**
+    `ciszunetwork` (Enterprise + v2 + v3), `ciszubot` (Enterprise + v2 + v3) y
+    `muzicmania-1779157973357` (Enterprise + v2 + v3): se añadieron `*.workers.dev`,
+    `ciszu.com`/subdominios y los 3 dominios FreeDomain con sus subdominios (más `localhost`).
+    Los formularios actuales de las 4 webs usan modo clásico v2+v3, así que ambos pares de
+    claves deben conservar los dominios.
+  - **Pendiente manual (solo Ciszukoantony):** las claves clásicas v2/v3
+    `6LchEbAtAAAAAEVIokNOBZpCq3RFRoB_Lvabi6Aa` y
+    `6LcLErAtAAAAADfePpxJ9bGvEUC8o76LAee7Zs7Y` no aparecen en el proyecto GCP
+    `ciszukoantony` accesible por ADC (solo está la Enterprise `6LcegNot...`, ya actualizada).
+    Añadir sus dominios en `https://www.google.com/recaptcha/admin`:
+    `ciszukoantony.ciszuko-antony.workers.dev`, `ciszukoantony.vercel.app`,
+    `antony.ciszu.com`, `antony.ciszu.run.place`, `antony.ciszu.work.gd`,
+    `antony.ciszu.linkpc.net` y `localhost`.
+  - **OAuth (Google):** el callback del proxy propio quedó fijado en
+    `https://ciszunetwork.ciszuko-antony.workers.dev/api/auth/oauth/google/callback`
+    (registrado en el cliente OAuth); el inicio resuelve el host activo de Ciszunetwork.
+    Los orígenes JavaScript del cliente no son necesarios para este flujo de servidor.
 - **Sin facturación activa**: todo en tier gratuito (objetivo coste 0).
 - **Estado de lo evaluado** (reporte previo: `report/google_cloud_report-2026-10-01.md`):
   1. Cloud Monitoring (uptime checks): **requiere billing** → pendiente de decisión

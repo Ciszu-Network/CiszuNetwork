@@ -228,7 +228,7 @@ function sbwatch { pnpm --filter @ciszu/ui exec vitest --config vitest.config.mt
 function sbbuild { pnpm --filter @ciszu/ui build-storybook @args }
 function sbchrom { pnpm --filter @ciszu/ui chromatic @args }
 function pwopen { pnpm exec playwright show-report test/website/e2e/reports/playwright @args }
-function pwcode { pnpm exec playwright codegen --browser chromium $(if ($args) { "http://$args" } else { 'https://ciszunetwork.vercel.app' }) }
+function pwcode { pnpm exec playwright codegen --browser chromium $(if ($args) { "http://$args" } else { 'https://ciszunetwork.ciszuko-antony.workers.dev' }) }
 function pwinst { pnpm exec playwright install --with-deps chromium @args }
 
 $DEV_CONSOLE = Join-Path $script:CiszuRepo 'tools\consoles\devcon.ps1'

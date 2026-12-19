@@ -14,8 +14,6 @@ import { getGuildConfig, isNsfwUnlocked } from '../services/configService';
  *  · función premium sin beta y sin suscripción del servidor → bloquea con CTA
  */
 
-export const PREMIUM_URL = `${LINKS.website}/premium`;
-
 /** Último uso por usuario/servidor/comando (rate limit en memoria). */
 const cooldownTracker = new Map<string, number>();
 /** Último comando de cada usuario (rate limit global anti-spam, por ID). */
@@ -51,7 +49,7 @@ function premiumEmbed(tag: string, iconURL?: string | null): EmbedBuilder {
     .setTitle('⭐ Función Premium')
     .setDescription(
       'Esta función forma parte de **CiszuBot Premium**.\n' +
-        `Pide a la administración de este servidor que active Premium: ${PREMIUM_URL}`,
+        `Pide a la administración de este servidor que active Premium: ${LINKS.website}/premium`,
     )
     .setFooter(BOT_FOOTER(tag, iconURL))
     .setTimestamp();
@@ -88,7 +86,7 @@ function premiumBlockedEmbed(tag: string, iconURL?: string | null): EmbedBuilder
     .setTitle('⭐ Función Premium')
     .setDescription(
       'Esta función es **Premium** y no está activa en este servidor.\n' +
-        `Pide a la administración que active CiszuBot Premium: ${PREMIUM_URL}`,
+        `Pide a la administración que active CiszuBot Premium: ${LINKS.website}/premium`,
     )
     .setFooter(BOT_FOOTER(tag, iconURL))
     .setTimestamp();

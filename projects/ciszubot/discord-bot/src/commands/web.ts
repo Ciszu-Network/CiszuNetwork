@@ -1,7 +1,8 @@
 import { EmbedBuilder, SlashCommandBuilder } from 'discord.js';
 import type { BotCommand } from '../types/command';
-import { BOT_COLORS, BOT_FOOTER, LINKS } from '../config/links';
+import { BOT_COLORS, BOT_FOOTER } from '../config/links';
 import { langOf, tr } from '../services/i18n';
+import { ensureSiteRoutingFresh, getSiteUrl } from '../services/siteLinks';
 
 /**
  * Un comando por página clave de la web (la autenticación incluida).
@@ -63,17 +64,19 @@ const command: BotCommand = {
     ),
 
   async execute(message, args) {
+    await ensureSiteRoutingFresh().catch(() => undefined);
     const L = await langOf(message);
     const key = (args[0] ?? '').toLowerCase();
     const resolved = ALIASES[key] ?? key;
     const page = PAGES[resolved];
 
     if (key && page) {
+      const targetUrl = getSiteUrl('ciszubot', page.path);
       const embed = new EmbedBuilder()
         .setColor(BOT_COLORS.primary)
         .setTitle(`🌐 ${page.label}`)
-        .setDescription(`${page.description}\n\n${LINKS.website}${page.path}`)
-        .setURL(`${LINKS.website}${page.path}`)
+        .setDescription(`${page.description}\n\n${targetUrl}`)
+        .setURL(targetUrl)
         .setFooter(BOT_FOOTER(message.author.tag, message.client.user?.displayAvatarURL()))
         .setTimestamp();
       await message.reply({ embeds: [embed] });

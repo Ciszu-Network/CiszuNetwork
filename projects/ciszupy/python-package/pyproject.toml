@@ -19,7 +19,7 @@ dependencies = ["typer>=0.27.2", "rich>=10.0.0", "keyboard>=0.13.5"]
 ciszupy = "ciszupy.main:app"
 
 [project.urls]
-Homepage = "https://ciszunetwork.vercel.app/projects/ciszupy"
+Homepage = "https://ciszunetwork.ciszuko-antony.workers.dev/projects/ciszupy"
 Repository = "https://github.com/Ciszu-Network/CiszuNetwork/tree/main/projects/ciszupy"
 Issues = "https://github.com/Ciszu-Network/CiszuNetwork/issues"
 

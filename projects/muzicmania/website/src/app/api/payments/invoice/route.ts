@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createNowPaymentsProvider } from '@ciszunetwork/payments';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
+import { resolveActiveSiteOriginServer } from '@ciszunetwork/utils/site-routing';
 import { adminClient, authenticate } from '../../auth/2fa/_lib';
 import { adultStatus, readPaymentFlags } from '@/lib/economy/server';
 import { convertFromUsd, currencyRate, formatMoney, normalizeCurrency } from '@ciszunetwork/utils';
@@ -91,7 +92,10 @@ export async function POST(req: NextRequest) {
     creatorCode = codeRow.code;
   }
 
-  const publicUrl = process.env.MUZICMANIA_PUBLIC_URL || (process.env.NODE_ENV === 'production' ? 'https://muzicmania.vercel.app' : '');
+  const publicUrl =
+    process.env.NODE_ENV === 'production'
+      ? await resolveActiveSiteOriginServer('muzicmania')
+      : process.env.MUZICMANIA_PUBLIC_URL || process.env.NEXT_PUBLIC_SITE_URL || '';
   if (!publicUrl) {
     return NextResponse.json({ error: 'payments_local_disabled', detail: 'Configura MUZICMANIA_PUBLIC_URL con un túnel público para probar webhooks en local.' }, { status: 503 });
   }

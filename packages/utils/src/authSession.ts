@@ -8,6 +8,7 @@ import {
 import { availableFactorTypes, emailTwoFactorEnabled } from './mfaServer';
 import { verifyRecaptchaToken } from './recaptcha';
 import { allowedHostnamesFromSiteUrl } from './recaptchaRoute';
+import { siteWorkerOrigin } from './siteRouting';
 
 const CAPTCHA_V2_SECRETS: Record<string, string | undefined> = {
   muzicmania: process.env.RECAPTCHA_SECRET_KEY_V2_MUZIC,
@@ -17,10 +18,10 @@ const CAPTCHA_V2_SECRETS: Record<string, string | undefined> = {
 };
 
 const SITE_URLS: Record<string, string> = {
-  muzicmania: 'https://muzicmania.vercel.app',
-  ciszunetwork: 'https://ciszunetwork.vercel.app',
-  ciszubot: 'https://ciszubot.vercel.app',
-  ciszukoantony: 'https://ciszukoantony.vercel.app',
+  muzicmania: siteWorkerOrigin('muzicmania'),
+  ciszunetwork: siteWorkerOrigin('ciszunetwork'),
+  ciszubot: siteWorkerOrigin('ciszubot'),
+  ciszukoantony: siteWorkerOrigin('ciszukoantony'),
 };
 
 /** Rutas compartidas del ticket de sesión (previas al MFA). */

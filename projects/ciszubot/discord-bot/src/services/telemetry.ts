@@ -1,8 +1,9 @@
-﻿const ENDPOINT = process.env.TELEMETRY_ENDPOINT || 'https://muzicmania.vercel.app/api/telemetry/ingest';
+﻿import { getSiteUrl } from './siteLinks';
 
 export async function trackBotEvent(eventType: string, properties: Record<string, unknown> = {}): Promise<boolean> {
   try {
-    const response = await fetch(ENDPOINT, {
+    const endpoint = process.env.TELEMETRY_ENDPOINT || getSiteUrl('muzicmania', '/api/telemetry/ingest');
+    const response = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

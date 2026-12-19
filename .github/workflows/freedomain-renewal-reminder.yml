@@ -1,0 +1,34 @@
+# Recordatorio de renovación mensual de los dominios gratuitos FreeDomain.one / DNSExit.
+#
+# Los dominios gratuitos (ciszu.run.place, ciszu.work.gd, ciszu.linkpc.net) se
+# deben renovar cada mes desde el panel de FreeDomain/DNSExit. Este workflow
+# manda un push por ntfy (mismo canal que uptime-watch/bot-renewal-reminder)
+# los días 1 y 15 a las 12:00 UTC (~08:00 VE) para que Ciszuko entre y los
+# renueve. Si no se renuevan, se pierden los dominios y la fachada.
+#
+# Renovación manual: https://freedomain.one/users/login/
+#                    https://dnsexit.com/Direct.sv?cmd=renew
+
+name: FreeDomain renewal reminder
+
+permissions:
+  contents: read
+
+on:
+  schedule:
+    - cron: '0 12 1,15 * *'
+  workflow_dispatch:
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enviar recordatorio por ntfy
+        env:
+          NOTIFY_TOPIC: ${{ secrets.NOTIFY_TOPIC }}
+        run: |
+          curl -sS -m 20 -X POST "https://ntfy.sh/${NOTIFY_TOPIC}" \
+            -H "Title: Ciszu: renovar dominios FreeDomain (mensual)" \
+            -H "Priority: high" \
+            -H "Tags: alarm_clock" \
+            -d "Renueva los 3 dominios gratis en https://freedomain.one/users/login/ o https://dnsexit.com/Direct.sv?cmd=renew : ciszu.run.place, ciszu.work.gd y ciszu.linkpc.net. Si no se renuevan cada mes se pierden (y con ellos la fachada)."

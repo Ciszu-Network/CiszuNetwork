@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { exchangeCode, fetchDiscordUser, setSession } from '@/lib/auth';
+import { discordRedirectUri, exchangeCode, fetchDiscordUser, publicOriginFromRequest, setSession } from '@/lib/auth';
 import { db, ciszubotSchema } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { createRateLimiter } from '@ciszunetwork/utils';
@@ -10,9 +10,10 @@ const limiter = createRateLimiter({ windowMs: 60_000, max: 20 });
 
 export async function GET(req: NextRequest) {
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+  const publicOrigin = publicOriginFromRequest(req);
   const rl = limiter.allow(ip);
   if (!rl.allowed) {
-    return NextResponse.redirect(new URL('/?auth=rate_limited', req.url));
+    return NextResponse.redirect(new URL('/?auth=rate_limited', publicOrigin));
   }
   const url = new URL(req.url);
   const code = url.searchParams.get('code');
@@ -22,24 +23,24 @@ export async function GET(req: NextRequest) {
 
   if (!state || !expectedState || state !== expectedState) {
     await logAudit({ event: 'login_failed', ip, detail: { reason: 'state_mismatch' } });
-    return NextResponse.redirect(new URL('/?auth=error', req.url));
+    return NextResponse.redirect(new URL('/?auth=error', publicOrigin));
   }
 
   if (error || !code) {
     await logAudit({ event: 'login_failed', ip, detail: { reason: error ?? 'missing_code' } });
-    return NextResponse.redirect(new URL('/?auth=error', req.url));
+    return NextResponse.redirect(new URL('/?auth=error', publicOrigin));
   }
 
-  const tokens = await exchangeCode(code);
+  const tokens = await exchangeCode(code, discordRedirectUri(req));
   if (!tokens) {
     await logAudit({ event: 'login_failed', ip, detail: { reason: 'exchange_code_failed' } });
-    return NextResponse.redirect(new URL('/?auth=error', req.url));
+    return NextResponse.redirect(new URL('/?auth=error', publicOrigin));
   }
 
   const user = await fetchDiscordUser(tokens.access_token);
   if (!user) {
     await logAudit({ event: 'login_failed', ip, detail: { reason: 'fetch_user_failed' } });
-    return NextResponse.redirect(new URL('/?auth=error', req.url));
+    return NextResponse.redirect(new URL('/?auth=error', publicOrigin));
   }
 
   const avatarUrl = user.avatar ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png` : null;
@@ -78,5 +79,5 @@ export async function GET(req: NextRequest) {
     actorName: user.global_name ?? user.username,
     ip,
   });
-  return NextResponse.redirect(new URL('/dashboard', req.url));
+  return NextResponse.redirect(new URL('/dashboard', publicOrigin));
 }

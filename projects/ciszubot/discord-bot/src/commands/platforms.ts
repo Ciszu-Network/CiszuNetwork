@@ -1,6 +1,7 @@
 import { EmbedBuilder, SlashCommandBuilder } from 'discord.js';
 import type { BotCommand } from '../types/command';
 import { langOf, tr } from '../services/i18n';
+import { getSiteUrl } from '../services/siteLinks';
 
 /**
  * CiszuBot no es solo Discord: esta ficha recuerda las otras redes y enlaza
@@ -28,9 +29,9 @@ const command: BotCommand = {
         ),
       )
       .addFields(
-        { name: 'Discord', value: '[Invitarme](https://ciszubot.vercel.app/discord)', inline: true },
-        { name: 'Telegram', value: '[Ver estado](https://ciszubot.vercel.app/invite/telegram)', inline: true },
-        { name: 'WhatsApp', value: '[Ver estado](https://ciszubot.vercel.app/invite/whatsapp)', inline: true },
+        { name: 'Discord', value: `[Invitarme](${getSiteUrl('ciszubot', '/discord')})`, inline: true },
+        { name: 'Telegram', value: `[Ver estado](${getSiteUrl('ciszubot', '/invite/telegram')})`, inline: true },
+        { name: 'WhatsApp', value: `[Ver estado](${getSiteUrl('ciszubot', '/invite/whatsapp')})`, inline: true },
       )
       .setFooter({
         text: tr(

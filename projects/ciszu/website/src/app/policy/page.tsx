@@ -132,7 +132,7 @@ export default async function PolicyPage() {
           docLabel={`Política Oficial de ${CISZU_NETWORK.name}`}
           articles={ARTICLES}
           signOff={{ title: 'Compromiso de Privacidad', subtitle: 'Actualizado el 6 de diciembre de 2026 · v2026.12 — Ciszu Network' }}
-          officialLink={{ label: 'Ver versión oficial', href: 'https://ciszunetwork.vercel.app/policy' }}
+          officialLink={{ label: 'Ver versión oficial', href: 'https://ciszunetwork.ciszuko-antony.workers.dev/policy' }}
           theme={THEME}
         />
       </PageReveal>

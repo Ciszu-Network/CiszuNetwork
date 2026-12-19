@@ -5,6 +5,7 @@ import { isStaff, STAFF_ERROR } from '../utils/permissions';
 import { isPremiumGuild } from '../services/featureFlags';
 import { FREE_DROP_LIMIT } from '../services/drops';
 import { langOf, tr } from '../services/i18n';
+import { getSiteUrl } from '../services/siteLinks';
 
 const DEFAULT_ENTRY = (id: string, name: string): DropEntry => ({
   id,
@@ -102,7 +103,7 @@ const command: BotCommand = {
       }
       if (list.length >= limit) {
         await message.reply(
-          `❌ El plan Free permite hasta **${FREE_DROP_LIMIT}** drops. Con **Premium** son ilimitados: ${'https://ciszubot.vercel.app/premium'}`,
+          `❌ El plan Free permite hasta **${FREE_DROP_LIMIT}** drops. Con **Premium** son ilimitados: ${getSiteUrl('ciszubot', '/premium')}`,
         );
         return;
       }

@@ -1,8 +1,12 @@
 ﻿(function () {
-  const ENDPOINT = 'https://muzicmania.vercel.app/api/telemetry/ingest';
   const DEVICE_KEY = 'ciszu-telemetry-device';
   const SESSION_KEY = 'ciszu-telemetry-session';
   const QUEUE_KEY = 'ciszu-telemetry-queue';
+  const DEFAULT_ORIGIN = 'https://muzicmania.ciszuko-antony.workers.dev';
+  function endpoint() {
+    const base = (window.__MUZIC_API_BASE__ || (window.__MUZIC_SITE_ORIGINS__ && window.__MUZIC_SITE_ORIGINS__.muzicmania) || DEFAULT_ORIGIN).replace(/\/+$/, '');
+    return base + '/api/telemetry/ingest';
+  }
   const cfg = { app: 'muzicmania', source: 'launcher', version: '', channel: 'beta', enabled: () => true, userId: () => null, activity: 'launcher' };
   let started = false;
   let timer = null;
@@ -63,7 +67,7 @@
     if (!events.length || !cfg.enabled()) return false;
     try {
       if (navigator.onLine === false) { enqueue(events); return false; }
-      const response = await fetch(ENDPOINT, {
+      const response = await fetch(endpoint(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ events: events }),

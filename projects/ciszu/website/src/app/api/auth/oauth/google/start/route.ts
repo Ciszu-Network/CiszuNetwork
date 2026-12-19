@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { OAUTH_ALLOWED_ORIGINS, OAUTH_CALLBACKS, OAUTH_SITE_SCHEMA, signState } from '../../_lib';
+import { OAUTH_CALLBACKS, OAUTH_SITE_SCHEMA, isAllowedOAuthOrigin, signState } from '../../_lib';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -8,9 +8,9 @@ const CLIENT_ID = process.env.GOOGLE_LOGIN_CLIENT_ID;
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const origin = (url.searchParams.get('origin') || '').replace(/\/$/, '');
+  const origin = (url.searchParams.get('origin') || '').replace(/\/+$/, '');
   const site = (url.searchParams.get('site') || 'ciszunetwork').slice(0, 40);
-  if (!OAUTH_ALLOWED_ORIGINS.has(origin) || !OAUTH_SITE_SCHEMA[site]) {
+  if (!isAllowedOAuthOrigin(origin) || !OAUTH_SITE_SCHEMA[site]) {
     return NextResponse.json({ error: 'origin_not_allowed' }, { status: 400 });
   }
   if (!CLIENT_ID) {

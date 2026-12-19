@@ -1,25 +1,18 @@
 ﻿import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { createRateLimiter } from '@ciszunetwork/utils';
+import { isAllowedSiteOrigin, siteWorkerOrigin } from '@ciszunetwork/utils/site-routing';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const SOURCES = new Set(['launcher', 'installer', 'uninstaller', 'web', 'bot', 'game']);
 const APPS = new Set(['muzicmania', 'ciszunetwork', 'ciszukoantony', 'ciszubot', 'ciszugamens']);
-const ORIGINS = new Set([
-  'https://ciszunetwork.vercel.app',
-  'https://muzicmania.vercel.app',
-  'https://ciszukoantony.vercel.app',
-  'https://ciszubot.vercel.app',
-  'http://localhost:3000',
-  'http://localhost:3001',
-  'http://localhost:3002',
-  'http://localhost:3003',
-  'tauri://localhost',
-  'http://tauri.localhost',
-  'https://tauri.localhost',
-]);
+const TAURI_ORIGINS = new Set(['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost']);
+
+function allowedOrigin(origin: string): boolean {
+  return isAllowedSiteOrigin(origin) || TAURI_ORIGINS.has(origin);
+}
 const limiter = createRateLimiter({ windowMs: 60_000, max: 180 });
 
 type Incoming = {
@@ -46,9 +39,9 @@ type Incoming = {
 
 function cors(request: Request) {
   const origin = request.headers.get('origin') || '';
-  const allowed = ORIGINS.has(origin);
+  const allowed = allowedOrigin(origin);
   return {
-    'Access-Control-Allow-Origin': allowed ? origin : 'https://ciszunetwork.vercel.app',
+    'Access-Control-Allow-Origin': allowed ? origin : siteWorkerOrigin('ciszunetwork'),
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, X-Telemetry-Client',
     'Access-Control-Max-Age': '86400',
@@ -93,7 +86,7 @@ export async function OPTIONS(request: Request) {
 export async function POST(request: Request) {
   const headers = cors(request);
   const origin = request.headers.get('origin') || '';
-  if (origin && !ORIGINS.has(origin)) {
+  if (origin && !allowedOrigin(origin)) {
     return NextResponse.json({ ok: false, error: 'origin_not_allowed' }, { status: 403, headers });
   }
   const requestIp = ip(request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || '');

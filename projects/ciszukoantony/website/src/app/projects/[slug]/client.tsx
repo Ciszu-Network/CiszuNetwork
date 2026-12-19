@@ -20,9 +20,9 @@ import { SOCIAL_ENTRIES } from '@/data/socials';
 const SELFIE = 'shared/images/francisco_selfie/IMG_20251207_001627@869886661.jpg';
 
 const ECOSYSTEM = [
-  { name: 'Ciszu Network', href: 'https://ciszunetwork.vercel.app/', desc: 'El ecosistema completo' },
-  { name: 'CiszuBot', href: 'https://ciszubot.vercel.app/', desc: 'El bot multisocial' },
-  { name: 'MuzicMania', href: 'https://muzicmania.vercel.app/', desc: 'El juego de ritmo' },
+  { name: 'Ciszu Network', href: 'https://ciszunetwork.ciszuko-antony.workers.dev/', desc: 'El ecosistema completo' },
+  { name: 'CiszuBot', href: 'https://ciszubot.ciszuko-antony.workers.dev/', desc: 'El bot multisocial' },
+  { name: 'MuzicMania', href: 'https://muzicmania.ciszuko-antony.workers.dev/', desc: 'El juego de ritmo' },
   { name: 'Ciszuko Antony', href: '/', desc: 'Esta misma web' },
 ];
 

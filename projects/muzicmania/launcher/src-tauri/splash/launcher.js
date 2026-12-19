@@ -1,6 +1,50 @@
 const $ = (id) => document.getElementById(id);
+let siteOrigins = {
+  ciszubot: 'https://ciszubot.ciszuko-antony.workers.dev',
+  ciszunetwork: 'https://ciszunetwork.ciszuko-antony.workers.dev',
+  ciszukoantony: 'https://ciszukoantony.ciszuko-antony.workers.dev',
+  muzicmania: 'https://muzicmania.ciszuko-antony.workers.dev',
+};
+const SITE_ALIASES = {
+  ciszubot: [
+    'https://ciszubot.ciszuko-antony.workers.dev',
+    'https://ciszubot.vercel.app',
+    'https://bot.ciszu.run.place',
+    'https://bot.ciszu.work.gd',
+    'https://bot.ciszu.linkpc.net',
+    'https://bot.ciszu.com',
+  ],
+  ciszunetwork: [
+    'https://ciszunetwork.ciszuko-antony.workers.dev',
+    'https://ciszunetwork.vercel.app',
+    'https://www.ciszu.run.place',
+    'https://www.ciszu.work.gd',
+    'https://www.ciszu.linkpc.net',
+    'https://ciszu.run.place',
+    'https://ciszu.work.gd',
+    'https://ciszu.linkpc.net',
+    'https://www.ciszu.com',
+    'https://ciszu.com',
+  ],
+  ciszukoantony: [
+    'https://ciszukoantony.ciszuko-antony.workers.dev',
+    'https://ciszukoantony.vercel.app',
+    'https://antony.ciszu.run.place',
+    'https://antony.ciszu.work.gd',
+    'https://antony.ciszu.linkpc.net',
+    'https://antony.ciszu.com',
+  ],
+  muzicmania: [
+    'https://muzicmania.ciszuko-antony.workers.dev',
+    'https://muzicmania.vercel.app',
+    'https://muzicmania.ciszu.run.place',
+    'https://muzicmania.ciszu.work.gd',
+    'https://muzicmania.ciszu.linkpc.net',
+    'https://muzicmania.ciszu.com',
+  ],
+};
+let API_BASE = siteOrigins.muzicmania;
 const BUILD = window.MUZIC_BUILD || { launcherVersion: '2.3.2', gameVersion: '2.1.1', channel: 'beta', buildDate: 'unknown', changelogUrl: '' };
-const API_BASE = 'https://muzicmania.vercel.app';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const state = {
@@ -492,6 +536,75 @@ function invoke(command, args = {}) {
   return internals.invoke(command, args);
 }
 
+function apiHostLabel() {
+  try {
+    return new URL(API_BASE).host;
+  } catch {
+    return 'muzicmania.ciszuko-antony.workers.dev';
+  }
+}
+
+function resolveSiteUrl(url) {
+  if (!url) return url;
+  try {
+    const parsed = new URL(url, API_BASE);
+    for (const site of Object.keys(siteOrigins)) {
+      const current = String(siteOrigins[site] || '').replace(/\/+$/, '');
+      if (current && parsed.origin === current) return parsed.toString();
+      if ((SITE_ALIASES[site] || []).includes(parsed.origin)) {
+        return current + parsed.pathname + parsed.search + parsed.hash;
+      }
+    }
+    return parsed.toString();
+  } catch {
+    return url;
+  }
+}
+
+function updateSiteLinks() {
+  document.querySelectorAll('[data-url][href], [data-external]').forEach((element) => {
+    const attr = element.hasAttribute('data-external') && !element.hasAttribute('data-url') ? 'data-external' : 'href';
+    const value = element.getAttribute(attr);
+    if (!value || !/^https?:\/\//i.test(value)) return;
+    const resolved = resolveSiteUrl(value);
+    if (resolved && resolved !== value) element.setAttribute(attr, resolved);
+  });
+}
+
+let siteRoutingRefresh = null;
+function refreshSiteRouting() {
+  if (!window.__TAURI_INTERNALS__ || typeof window.__TAURI_INTERNALS__.invoke !== 'function') {
+    return Promise.resolve();
+  }
+  if (siteRoutingRefresh) return siteRoutingRefresh;
+  siteRoutingRefresh = invoke('launcher_site_routes')
+    .then((data) => {
+      if (!data || typeof data !== 'object') return;
+      if (data.origins && typeof data.origins === 'object') {
+        for (const site of Object.keys(siteOrigins)) {
+          if (typeof data.origins[site] === 'string' && data.origins[site]) {
+            siteOrigins[site] = data.origins[site].replace(/\/+$/, '');
+          }
+        }
+      }
+      API_BASE = (data.apiBase || siteOrigins.muzicmania || API_BASE).replace(/\/+$/, '');
+      window.__MUZIC_SITE_ORIGINS__ = siteOrigins;
+      window.__MUZIC_API_BASE__ = API_BASE;
+      updateSiteLinks();
+      const current = $('titlebar-url');
+      if (current && (!current.textContent || current.textContent.includes('vercel.app') || current.textContent.includes('workers.dev'))) {
+        setText('titlebar-url', apiHostLabel());
+      }
+    })
+    .catch(() => undefined)
+    .finally(() => {
+      siteRoutingRefresh = null;
+    });
+  return siteRoutingRefresh;
+}
+window.muzicResolveSiteUrl = resolveSiteUrl;
+window.muzicApiBase = () => API_BASE;
+
 function show(id) {
   document.querySelectorAll('.view').forEach((view) => view.classList.remove('active'));
   const target = $(id);
@@ -545,6 +658,7 @@ async function showHub() {
   window.setLauncherMode('game');
   hideOnlineLoading();
   window.CiszuTelemetry?.setActivity('hub');
+  void refreshSiteRouting();
   if (state.policy?.mandatory) return;
   if (!state.boot?.tutorial_done) return;
   if (state.online && !state.forcedOffline && !state.session) return;
@@ -593,7 +707,7 @@ function closeHubEmbed() {
   window.setLauncherMode('game');
   document.documentElement.dataset.launcherView = 'hub';
   delete document.documentElement.dataset.launcherEmbed;
-  window.setLauncherUrl('muzicmania.vercel.app');
+  window.setLauncherUrl(apiHostLabel());
 }
 
 function activeHubEmbedUrl() {
@@ -1569,6 +1683,7 @@ async function logout() {
 }
 
 function openExternal(url) {
+  url = resolveSiteUrl(url);
   if (state.settings?.link_confirm === false) {
     invoke('open_url', { url }).catch(() => {});
     return;
@@ -1624,9 +1739,10 @@ window.setLauncherMode = function (mode) {
 
 window.setLauncherUrl = function (url) {
   const clean = String(url || '').replace(/#.*$/, '');
-  setText('titlebar-url', clean || 'muzicmania.vercel.app');
+  const fallback = apiHostLabel();
+  setText('titlebar-url', clean || fallback);
   const element = $('titlebar-url');
-  if (element) element.title = clean || '';
+  if (element) element.title = clean || fallback;
 };
 
 window.launcherToast = toast;
@@ -3182,6 +3298,9 @@ function bind() {
 }
 
 bind();
+void refreshSiteRouting();
+setInterval(() => { void refreshSiteRouting(); }, 60000);
+window.addEventListener('focus', () => { void refreshSiteRouting(); });
 boot();
 
 

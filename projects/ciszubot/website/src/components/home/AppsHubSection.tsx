@@ -13,7 +13,7 @@ import {
 import Reveal from './Reveal';
 import { track } from './track';
 
-const MUZICMANIA = 'https://muzicmania.vercel.app';
+const MUZICMANIA = 'https://muzicmania.ciszuko-antony.workers.dev';
 const CISZUPY = 'https://pypi.org/project/ciszupy/';
 
 interface AppsHubSectionProps {

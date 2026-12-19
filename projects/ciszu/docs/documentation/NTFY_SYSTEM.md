@@ -59,6 +59,8 @@ automáticamente en ntfy:
 | **Status report** | lunes 12:10 UTC | `status-report.yml` · `.github/scripts/status-report.js` | Estado de sistemas, bot y fallos de GitHub Actions de los últimos 7 días. |
 | **Workflow failure** | al completar | `workflow-failure-notify.yml` | Fallo/timeout de CI, CodeQL, DAST, Lighthouse, Limpieza, backups y automatizaciones. |
 | **Deploy status** | al completar | `deploy-status-notify.yml` | Deploy completado o fallido de cada web. |
+| **Bot renewal** | días 1, 5, 9, … | `bot-renewal-reminder.yml` | Renovar deployment del bot en Bot-Hosting (ciclo de 4 días). |
+| **FreeDomain renewal** | días 1 y 15, 12:00 UTC | `freedomain-renewal-reminder.yml` | Renovar los 3 dominios gratis (`ciszu.run.place`, `ciszu.work.gd`, `ciszu.linkpc.net`) cada mes. |
 
 Reglas:
 

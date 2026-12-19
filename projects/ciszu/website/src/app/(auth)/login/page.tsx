@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { assetResolver } from '@ciszunetwork/cdn';
 import { supabase } from '@/config/supabase';
 import { oauthErrorMessage } from '@ciszunetwork/utils/oauth-messages';
+import { oauthStartUrl } from '@ciszunetwork/utils/site-origin-client';
 import { useAppStore } from '@/store';
 import { syncPreferencesToProfile, loadPreferences } from '@/lib/preferences';
 import { usePageTitle } from '@/lib/usePageTitle';
@@ -138,16 +139,17 @@ export default function LoginPage() {
   // Cuenta en suspensión de eliminación: se bloquea hasta aceptar (o rechazar y salir).
   const [recovery, setRecovery] = useState<{ token: string; email: string } | null>(null);
 
-  // OAuth: Google pasa por nuestro callback (dominio propio) y GitHub por Supabase.
-  const handleOAuth = (provider: string) => {
+  // OAuth: Google y GitHub pasan por el proxy propio (CISZU ID) en el host activo.
+  const handleOAuth = async (provider: string) => {
     endActivity('auth-form');
     const normalized = provider.toLowerCase();
-    if (normalized.includes('google')) {
-      window.location.href = `https://ciszunetwork.vercel.app/api/auth/oauth/google/start?site=ciszunetwork&origin=${encodeURIComponent(window.location.origin)}`;
-      return;
-    }
-    if (normalized.includes('github')) {
-      window.location.href = `https://ciszunetwork.vercel.app/api/auth/oauth/github/start?site=ciszunetwork&origin=${encodeURIComponent(window.location.origin)}`;
+    const oauthProvider = normalized.includes('google')
+      ? 'google'
+      : normalized.includes('github')
+        ? 'github'
+        : null;
+    if (oauthProvider) {
+      window.location.href = await oauthStartUrl({ site: 'ciszunetwork', provider: oauthProvider });
       return;
     }
     toast(`${provider} estará disponible en la beta soon. Usa CISZU ID por ahora.`, 'warning');
@@ -386,7 +388,7 @@ export default function LoginPage() {
             appIsotype={
               <SmartImage src={CISZU_ISOTYPE} alt={t.brandTerms.ciszuNetwork} width={72} height={72} className="w-full h-full" />
             }
-            ciszuHref="https://ciszunetwork.vercel.app"
+            ciszuHref="https://ciszunetwork.ciszuko-antony.workers.dev"
             appHref="/"
             title={t.brandTerms.ciszuId}
             subtitle={t.loginPage.brand.subtitle}

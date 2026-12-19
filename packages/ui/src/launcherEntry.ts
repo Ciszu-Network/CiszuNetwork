@@ -32,7 +32,14 @@ export function isInternalMuzicmaniaUrl(url: string): boolean {
   if (typeof window === 'undefined') return false;
   try {
     const parsed = new URL(url, window.location.origin);
-    return parsed.host === window.location.host || parsed.hostname === 'muzicmania.vercel.app';
+    if (parsed.host === window.location.host) return true;
+    const host = parsed.hostname.toLowerCase();
+    return (
+      host === 'muzicmania.ciszuko-antony.workers.dev' ||
+      host === 'muzicmania.vercel.app' ||
+      host === 'muzicmania.ciszu.com' ||
+      /^muzicmania\.ciszu\.(run\.place|work\.gd|linkpc\.net)$/.test(host)
+    );
   } catch {
     return false;
   }

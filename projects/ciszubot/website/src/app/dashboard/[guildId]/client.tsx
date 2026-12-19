@@ -1828,8 +1828,9 @@ export default function DashboardGuildClient({ guildId, guildName, guildIcon, us
 
   const copyLeaderboardUrl = useCallback(() => {
     const slugOrId = config?.leaderboard_slug || guildId;
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://ciszubot.ciszuko-antony.workers.dev';
     void navigator.clipboard
-      .writeText(`https://ciszubot.vercel.app/leaderboard/${slugOrId}`)
+      .writeText(`${origin}/leaderboard/${slugOrId}`)
       .then(() => toast(t.lbCopied, 'success'));
   }, [config?.leaderboard_slug, guildId, toast, t.lbCopied]);
 
@@ -3058,7 +3059,7 @@ export default function DashboardGuildClient({ guildId, guildName, guildIcon, us
 
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <code className="rounded-lg border border-white/10 bg-black/30 px-3 py-1.5 text-[11px] text-neon-blue">
-                  ciszubot.vercel.app/leaderboard/{config.leaderboard_slug || guildId}
+                  /leaderboard/{config.leaderboard_slug || guildId}
                 </code>
                 <button
                   type="button"

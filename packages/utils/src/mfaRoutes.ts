@@ -1,4 +1,5 @@
 import { getAuthTicket, isPrivilegedUser, markAuthTicket } from './authTickets';
+import { isAllowedSiteOrigin } from './siteRouting';
 /**
  * Handlers HTTP de autenticación por capas (CISZU ID).
  *
@@ -86,17 +87,57 @@ function ipOf(request: Request): string {
   return request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
 }
 
+function normalizeOriginCandidate(raw: string | null | undefined): string | null {
+  const value = (raw || '').trim();
+  if (!value) return null;
+  const candidate =
+    /^https?:\/\//i.test(value)
+      ? value
+      : /^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(value)
+        ? `http://${value}`
+        : `https://${value}`;
+  try {
+    const url = new URL(candidate);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Origen real del navegador para WebAuthn: primero el `Origin` enviado por el
+ * navegador, luego el host publico (directo o reenviado por la fachada) y por
+ * ultimo `WEBAUTHN_ORIGIN`. Solo se aceptan origenes conocidos del ecosistema
+ * para que las passkeys funcionen en workers.dev, fachadas y dominio propio.
+ */
 function originOf(request: Request): string {
-  const configured = process.env.WEBAUTHN_ORIGIN;
-  if (configured) return configured.replace(/\/$/, '');
-  const origin = request.headers.get('origin');
-  if (origin) return origin.replace(/\/$/, '');
-  const host = request.headers.get('host') || 'localhost:3000';
-  return host.startsWith('localhost') || host.startsWith('127.') ? `http://${host}` : `https://${host}`;
+  const candidates: Array<string | null> = [normalizeOriginCandidate(request.headers.get('origin'))];
+  const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+  const forwardedProto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
+  const hostCandidates = [forwardedHost, request.headers.get('host')].filter(Boolean) as string[];
+  try {
+    const requestUrl = new URL(request.url);
+    hostCandidates.push(requestUrl.host);
+  } catch {
+    /* sin URL utilizable */
+  }
+  for (const host of hostCandidates) {
+    const isLocal = /^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(host);
+    const scheme = forwardedProto && /^https?$/i.test(forwardedProto) && !isLocal ? forwardedProto : isLocal ? 'http' : 'https';
+    candidates.push(normalizeOriginCandidate(`${scheme}://${host}`));
+  }
+  candidates.push(normalizeOriginCandidate(process.env.WEBAUTHN_ORIGIN));
+  for (const candidate of candidates) {
+    if (candidate && isAllowedSiteOrigin(candidate)) return candidate;
+  }
+  return 'http://localhost:3000';
 }
 
 function rpIdOf(request: Request): string {
-  return process.env.WEBAUTHN_RP_ID || new URL(originOf(request)).hostname;
+  const host = new URL(originOf(request)).hostname.toLowerCase();
+  const configured = (process.env.WEBAUTHN_RP_ID || '').trim().toLowerCase();
+  if (configured && (host === configured || host.endsWith(`.${configured}`))) return configured;
+  return host;
 }
 
 function limited(request: Request, limiter = sensitiveLimiter): Response | null {

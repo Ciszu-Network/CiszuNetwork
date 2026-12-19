@@ -74,7 +74,7 @@ export default function AboutPage() {
               <h2 className="text-2xl font-header font-bold text-white mb-3">{PROFILE.name} ({PROFILE.shortName})</h2>
               <p className="text-gray-300 leading-relaxed mb-4">
                 {PROFILE.role} de{' '}
-                <a href="https://ciszunetwork.vercel.app" target="_blank" rel="noopener noreferrer" className="text-brand font-bold hover:text-brand-200 transition-colors">{dict.about.network}</a>
+                <a href="https://ciszunetwork.ciszuko-antony.workers.dev" target="_blank" rel="noopener noreferrer" className="text-brand font-bold hover:text-brand-200 transition-colors">{dict.about.network}</a>
                 . {PROFILE.summary}
               </p>
               <p className="text-gray-400 leading-relaxed">

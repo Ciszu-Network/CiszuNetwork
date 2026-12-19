@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
 import { createNowPaymentsProvider, PaymentError } from '@ciszunetwork/payments';
+import { resolveActiveSiteOriginServer } from '@ciszunetwork/utils/site-routing';
 
 /**
  * POST /api/payments/invoice
@@ -40,7 +41,9 @@ export async function POST(request: NextRequest) {
     }
     const { amount, email } = parsed.data;
 
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://ciszunetwork.vercel.app';
+    const siteUrl = process.env.NODE_ENV === 'production'
+      ? await resolveActiveSiteOriginServer('ciszunetwork')
+      : process.env.NEXT_PUBLIC_SITE_URL ?? 'https://ciszunetwork.ciszuko-antony.workers.dev';
     const provider = createNowPaymentsProvider();
     const result = await provider.createInvoice({
       id: `donacion-${Date.now()}`,

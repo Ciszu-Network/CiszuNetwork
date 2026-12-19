@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isBotRequest } from '@/lib/botId';
 import { createRateLimiter } from '@ciszunetwork/utils';
-import { checkBotId } from 'botid/server';
 import { adminClient } from '../../auth/2fa/_lib';
 
 export const runtime = 'nodejs';
@@ -15,8 +15,7 @@ const limiter = createRateLimiter({ windowMs: 60_000, max: 20 });
  */
 export async function GET(request: NextRequest) {
   try {
-    const verification = await checkBotId();
-    if (verification.isBot) {
+    if (await isBotRequest()) {
       return NextResponse.json({ valid: false, error: 'bot_detected' }, { status: 403 });
     }
   } catch {

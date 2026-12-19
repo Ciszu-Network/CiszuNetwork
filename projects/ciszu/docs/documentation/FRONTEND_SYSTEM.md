@@ -24,15 +24,16 @@ Identificador: FRONTEND_SYSTEM_V1.0.1_2026_11_13_ciszunetwork
 
 ## 2. Las 4 webs
 
-| Web | Paquete (pnpm) | URL (Vercel) | Rol |
-|---|---|---|---|
-| **CiszuNetwork** | `ciszunetwork-website` | `ciszunetwork.vercel.app` | Marca y ecosistema |
-| **CiszukoAntony** | `ciszukoantony-website` | `ciszukoantony.vercel.app` | Portfolio personal |
-| **MuzicMania** | `muzicmania-website` | `muzicmania.vercel.app` | Juego de ritmo |
-| **CiszuBot** | `ciszubot-website` | `ciszubot.vercel.app` | Landing del bot |
+| Web | Paquete (pnpm) | Cloudflare Workers | FreeDomain (fachada) | Vercel (respaldo) | Rol |
+|---|---|---|---|---|---|
+| **CiszuNetwork** | `ciszunetwork-website` | `ciszunetwork.ciszuko-antony.workers.dev` | `www.ciszu.run.place` · `www.ciszu.work.gd` · `www.ciszu.linkpc.net` | `ciszunetwork.vercel.app` | Marca y ecosistema (+ `ciszu.com` / `network.ciszu.com` planificados) |
+| **CiszukoAntony** | `ciszukoantony-website` | `ciszukoantony.ciszuko-antony.workers.dev` (piloto activo) | `antony.ciszu.run.place` · `antony.ciszu.work.gd` · `antony.ciszu.linkpc.net` | `ciszukoantony.vercel.app` | Portfolio personal (+ `antony.ciszu.com` planificado) |
+| **MuzicMania** | `muzicmania-website` | `muzicmania.ciszuko-antony.workers.dev` | `muzicmania.ciszu.run.place` · `muzicmania.ciszu.work.gd` · `muzicmania.ciszu.linkpc.net` | `muzicmania.vercel.app` | Juego de ritmo (+ `muzicmania.ciszu.com` planificado) |
+| **CiszuBot** | `ciszubot-website` | `ciszubot.ciszuko-antony.workers.dev` | `bot.ciszu.run.place` · `bot.ciszu.work.gd` · `bot.ciszu.linkpc.net` | `ciszubot.vercel.app` | Landing del bot (+ `bot.ciszu.com` planificado) |
 
 - Las 4 usan **el mismo stack** (Next 15 + Tailwind 4 + App Router) y **el mismo layout
   maestro** (logo, nav, hamburguesa, buscador, zona de cuentas, footer).
+- **Hosting multi-PaaS:** Cloudflare Workers + `vinext` (primario), fachada gratuita FreeDomain/DNSExit sobre Cloudflare Pages (`ciszu-facade`, routing subdinámico) y Vercel como respaldo pausado (`VERCEL_PAUSED=true`).
 - Los assets se sirven vía **resolver/CDN** (`@ciszunetwork/cdn`); `public/` solo para
   docs/pwa/sw.js.
 
@@ -145,7 +146,7 @@ export const useAppStore = create<AppState>((set) => ({
 ### 7.2 Middleware de Next.js (capa de seguridad Edge)
 
 - **Las 4 webs** tienen `src/middleware.ts` implementando la capa de seguridad de borde.
-- Se ejecuta antes de cada request (según `matcher`) en el runtime Edge de Vercel.
+- Se ejecuta antes de cada request (según `matcher`) en el runtime Edge de Cloudflare Workers (o Vercel como respaldo).
 - Funciones del paquete `@ciszunetwork/utils`: `buildCsp()` genera CSP por web con
   fuentes extra; `createIast('<nombre-web>')` crea el sensor IAST runtime.
 
@@ -177,7 +178,7 @@ export const config = {
 ```
 
 - **Qué hace**: cabeceras de seguridad HTTP (nosniff, referrer, HSTS, CSP) + sensor IAST
-  (detecta payloads maliciosos en query, solo observa — emite `[IAST]` a logs Vercel con
+  (detecta payloads maliciosos en query, solo observa — emite `[IAST]` a logs de Cloudflare Workers/Vercel con
   dedupe 5 min, ver `SECURITY_PROTOCOLS.md`).
 - `matcher` excluye `_next`, static assets y fuentes para no parchear respuestas de assets.
 - CSP debe listar las fuentes externas que usa cada web (widgets Trustpilot, NOWPayments,
@@ -316,7 +317,8 @@ export const config = {
 
 | Fuente | Qué vigilar |
 |---|---|
-| Vercel | Builds, deploys, funciones edge |
+| Cloudflare Workers + Pages | Builds, deploys, funciones edge y fachada `ciszu-facade` |
+| Vercel (respaldo pausado) | Builds, deploys y funciones edge si se reactiva |
 | UptimeRobot | Disponibilidad de las 4 webs |
 | Sentry | Errores en runtime (front/edge) |
 | PostHog | Eventos de producto y métricas de uso |
@@ -332,7 +334,7 @@ export const config = {
 - Seguridad: XSS cero, Turnstile + rate limit, CSP/IAST en middleware.
 - Toda página nueva pasa por el checklist de calidad y verificación externa.
 
-_Última revisión: 13 nov 2026._ Relacionado: `BACKEND_SYSTEM.md`, `FRAMEWORKS_SYSTEM.md`,
+_Última revisión: 18 dic 2026._ Relacionado: `BACKEND_SYSTEM.md`, `FRAMEWORKS_SYSTEM.md`,
 `STYLES_SYSTEM.md`, `COLOR_SYSTEM.md`, `ICON_SYSTEM.md`, `PACKAGES_SYSTEM.md` (crear),
-`INSTALLERS_SYSTEM.md`, `FULL_STACK_SYSTEM.md`, `SECURITY_PROTOCOLS.md`.
+`INSTALLERS_SYSTEM.md`, `FULL_STACK_SYSTEM.md`, `SITE_ROUTING_SYSTEM.md`, `SECURITY_PROTOCOLS.md`.
 

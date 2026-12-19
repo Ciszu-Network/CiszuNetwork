@@ -340,6 +340,20 @@ const techStackOf = (t: Dict): Array<{
     title: 'Sentry + PostHog',
     body: t.informationPage.techBodies[7],
   },
+  {
+    icon: 'cloudflare',
+    role: t.informationPage.techRoles[8],
+    accent: 'brand',
+    title: 'Cloudflare Workers + Pages',
+    body: t.informationPage.techBodies[8],
+  },
+  {
+    icon: 'globe',
+    role: t.informationPage.techRoles[9],
+    accent: 'cyan',
+    title: 'FreeDomain / DNSExit',
+    body: t.informationPage.techBodies[9],
+  },
 ];
 
 const groupsOf = (t: Dict): InfoLinkGroup[] => {
@@ -350,6 +364,18 @@ const groupsOf = (t: Dict): InfoLinkGroup[] => {
     [{ href: '/help', icon: 'help' }, { href: '/faq', icon: 'faq' }, { href: '/support', icon: 'support' }, { href: '/contact', icon: 'mail' }],
     [{ href: '/about', icon: 'info' }, { href: '/team', icon: 'team' }, { href: '/credits', icon: 'file-text' }, { href: '/donate', icon: 'heart' }],
     [{ href: '/guidelines', icon: 'policies' }, { href: '/rules', icon: 'shield' }, { href: '/license', icon: 'certificates' }, { href: '/policy', icon: 'lock' }],
+    [
+      { href: 'https://ciszu.com', icon: 'globe' },
+      { href: 'https://network.ciszu.com', icon: 'globe' },
+      { href: 'https://ciszunetwork.ciszuko-antony.workers.dev', icon: 'server' },
+      { href: 'https://www.ciszu.run.place', icon: 'star' },
+      { href: 'https://www.ciszu.work.gd', icon: 'rocket' },
+      { href: 'https://www.ciszu.linkpc.net', icon: 'shield' },
+      { href: 'https://network.ciszu.run.place', icon: 'star' },
+      { href: 'https://network.ciszu.work.gd', icon: 'rocket' },
+      { href: 'https://network.ciszu.linkpc.net', icon: 'shield' },
+      { href: 'https://ciszunetwork.ciszuko-antony.workers.dev', icon: 'signal' },
+    ],
   ];
   return t.informationPage.groupNames.map((name, gi) => ({
     title: name,

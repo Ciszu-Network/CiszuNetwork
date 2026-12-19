@@ -10,7 +10,11 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "verify": "pnpm run lint && next build"
+    "verify": "pnpm run lint && next build",
+    "dev:vinext": "vite dev --port 3000",
+    "build:vinext": "vite build",
+    "start:vinext": "vite preview",
+    "deploy:vinext": "cf deploy --prebuilt --secrets-file .env.cloudflare-secrets"
   },
   "dependencies": {
     "@ciszu/ui": "workspace:*",
@@ -27,6 +31,7 @@
     "@sentry/nextjs": "^10.75.2",
     "@supabase/supabase-js": "^2.119.0",
     "@vercel/speed-insights": "^2.0.0",
+    "@vinext/cloudflare": "^1.5.1",
     "botid": "^1.5.13",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -39,6 +44,7 @@
     "react-dom": "^19.3.1",
     "react-google-recaptcha": "^3.1.0",
     "react-intersection-observer": "^11.0.1",
+    "react-server-dom-webpack": "^19.3.1",
     "recharts": "^3.10.1",
     "tailwind-merge": "^3.7.0",
     "tailwindcss-animate": "^1.0.7",
@@ -46,20 +52,27 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.2.0",
     "@eslint/eslintrc": "^3.3.7",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^25.9.5",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
     "@types/react-google-recaptcha": "^2.1.9",
+    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-rsc": "^0.5.41",
     "autoprefixer": "^10.5.5",
+    "cf": "^1.2.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^15.5.29",
     "postcss": "8.5.32",
     "sharp": "0.35.5",
     "tailwindcss": "^4.3.5",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vinext": "^1.4.9",
+    "vite": "^8.3.7"
   },
+  "type": "module",
   "overrides": {
     "@tiptap/core": "^3.31.3",
     "fast-uri": "^4.1.4"

@@ -3,7 +3,7 @@ User-agent: *
 Allow: /
 
 # Host
-Host: https://muzicmania.vercel.app
+Host: https://muzicmania.ciszuko-antony.workers.dev
 
 # Sitemaps
-Sitemap: https://muzicmania.vercel.app/sitemap.xml
+Sitemap: https://muzicmania.ciszuko-antony.workers.dev/sitemap.xml

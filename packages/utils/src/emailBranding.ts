@@ -34,15 +34,18 @@ import {
 } from './emailSites.generated';
 import { isGmailDailyLimit } from './emailErrors';
 import { sendSmailorOutbound } from './smailor';
+import { siteWorkerOrigin } from './siteRouting';
 
 export const EMAIL_BRAND_NAME = 'Ciszu Network';
 export const EMAIL_BRAND_EMAIL = 'ciszunetwork@gmail.com';
 
+const CISZU_ORIGIN = siteWorkerOrigin('ciszunetwork');
+
 export const EMAIL_LEGAL_LINKS = {
-  terms: 'https://ciszunetwork.vercel.app/terms',
-  privacy: 'https://ciszunetwork.vercel.app/privacy',
-  support: 'https://ciszunetwork.vercel.app/support',
-  home: 'https://ciszunetwork.vercel.app',
+  terms: `${CISZU_ORIGIN}/terms`,
+  privacy: `${CISZU_ORIGIN}/privacy`,
+  support: `${CISZU_ORIGIN}/support`,
+  home: CISZU_ORIGIN,
 } as const;
 
 export interface EmailSiteConfig {
@@ -69,7 +72,7 @@ export const EMAIL_SITES: Record<string, EmailSiteConfig> = {
   ciszu: {
     key: 'ciszu',
     name: 'Ciszu Network',
-    url: 'https://ciszunetwork.vercel.app',
+    url: siteWorkerOrigin('ciszunetwork'),
     accent: '#233f92',
     accent2: '#4800ff',
     textAccent: '#68cfff',
@@ -77,7 +80,7 @@ export const EMAIL_SITES: Record<string, EmailSiteConfig> = {
     cardBg: '#0a0a1c',
     buttonFrom: '#3a6bf0',
     buttonTo: '#ff33cc',
-    settingsUrl: 'https://ciszunetwork.vercel.app/settings',
+    settingsUrl: `${siteWorkerOrigin('ciszunetwork')}/settings`,
     social: [
       { platform: 'youtube', url: 'https://www.youtube.com/@CiszuNetwork' },
       { platform: 'instagram', url: 'https://www.instagram.com/ciszunetwork/' },
@@ -92,7 +95,7 @@ export const EMAIL_SITES: Record<string, EmailSiteConfig> = {
   ciszukoantony: {
     key: 'ciszukoantony',
     name: 'Ciszuko Antony',
-    url: 'https://ciszukoantony.vercel.app',
+    url: siteWorkerOrigin('ciszukoantony'),
     accent: '#1a2f6e',
     accent2: '#ff33cc',
     textAccent: '#5a82e8',
@@ -100,7 +103,7 @@ export const EMAIL_SITES: Record<string, EmailSiteConfig> = {
     cardBg: '#150d22',
     buttonFrom: '#3d6adf',
     buttonTo: '#ff33cc',
-    settingsUrl: 'https://ciszukoantony.vercel.app/settings',
+    settingsUrl: `${siteWorkerOrigin('ciszukoantony')}/settings`,
     social: [
       { platform: 'youtube', url: 'https://www.youtube.com/@CiszukoAntony' },
       { platform: 'instagram', url: 'https://www.instagram.com/itz.ciszukoant0nyz/' },
@@ -115,7 +118,7 @@ export const EMAIL_SITES: Record<string, EmailSiteConfig> = {
   muzicmania: {
     key: 'muzicmania',
     name: 'MuzicMania',
-    url: 'https://muzicmania.vercel.app',
+    url: siteWorkerOrigin('muzicmania'),
     accent: '#293eff',
     accent2: '#a900df',
     textAccent: '#57eeff',
@@ -123,7 +126,7 @@ export const EMAIL_SITES: Record<string, EmailSiteConfig> = {
     cardBg: '#0e0a20',
     buttonFrom: '#293eff',
     buttonTo: '#a900df',
-    settingsUrl: 'https://muzicmania.vercel.app/settings',
+    settingsUrl: `${siteWorkerOrigin('muzicmania')}/settings`,
     social: [
       { platform: 'youtube', url: 'https://www.youtube.com/@CiszuNetwork' },
       { platform: 'discord', url: 'https://discord.com/invite/W3kMtMMj6E' },
@@ -137,7 +140,7 @@ export const EMAIL_SITES: Record<string, EmailSiteConfig> = {
   ciszubot: {
     key: 'ciszubot',
     name: 'CiszuBot',
-    url: 'https://ciszubot.vercel.app',
+    url: siteWorkerOrigin('ciszubot'),
     accent: '#3f6fd6',
     accent2: '#a855f7',
     textAccent: '#22d3ee',
@@ -145,7 +148,7 @@ export const EMAIL_SITES: Record<string, EmailSiteConfig> = {
     cardBg: '#0d1224',
     buttonFrom: '#3f6fd6',
     buttonTo: '#a855f7',
-    settingsUrl: 'https://ciszubot.vercel.app/settings',
+    settingsUrl: `${siteWorkerOrigin('ciszubot')}/settings`,
     social: [
       { platform: 'discord', url: 'https://discord.com/invite/W3kMtMMj6E' },
       { platform: 'x', url: 'https://x.com/CiszukoAntony' },

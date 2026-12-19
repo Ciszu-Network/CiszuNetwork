@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { checkBotId } from 'botid/server';
+import { isBotRequest } from '@/lib/botId';
 import { getSessionUserId, isGuildAdmin, getGuildsForUser } from '@/lib/auth';
 import { db, ciszubotSchema, eq } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
@@ -14,8 +14,7 @@ const limiter = createRateLimiter({ windowMs: 60_000, max: 5 });
  * Sub-opción Premium (gratis durante la beta). Solo admins del servidor.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ guildId: string }> }) {
-  const verification = await checkBotId();
-  if (verification.isBot) {
+  if (await isBotRequest()) {
     return NextResponse.json({ error: 'Access denied' }, { status: 403 });
   }
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';

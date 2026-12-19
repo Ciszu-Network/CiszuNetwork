@@ -23,7 +23,7 @@ const eslintConfig = [
   },
   {
     ignores: [
-      "node_modules/**", ".next/**", "out/**", "build/**", "next-env.d.ts",
+      "node_modules/**", ".next/**", ".vercel/**", ".cloudflare/**", ".vinext/**", "dist/**", "out/**", "build/**", "next-env.d.ts",
       "src-tauri/target/**", "src-tauri/target/release/**",
       "supabase/backups/**", "supabase/debug/**",
       "postcss.config.mjs", "tailwind.config.mjs"

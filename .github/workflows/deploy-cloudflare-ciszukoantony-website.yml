@@ -1,0 +1,54 @@
+name: Deploy Cloudflare Ciszuko Antony Website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'projects/ciszukoantony/website/**'
+      - 'packages/**'
+      - 'shared/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+      - 'turbo.json'
+      - '.github/scripts/with-cloudflare-env.mjs'
+      - '.github/workflows/deploy-cloudflare-ciszukoantony-website.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: cloudflare-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    # Piloto Cloudflare. Las otras 3 webs requieren ademas su variable
+    # CLOUDFLARE_DEPLOY_<WEB>=true cuando terminen su migracion.
+    if: vars.CLOUDFLARE_DEPLOY_ENABLED != 'false'
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          dest: ~/setup-pnpm-${{ runner.name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install Cloudflare CLI
+        run: npm install -g cf@latest
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Sync certificates
+        run: pnpm sync:certificates
+        working-directory: ./projects/ciszukoantony/website
+      - name: Build with Cloudflare env
+        env:
+          CLOUDFLARE_ENV_JSON: ${{ secrets.CLOUDFLARE_ENV_CISZUKOANTONY }}
+        run: node .github/scripts/with-cloudflare-env.mjs projects/ciszukoantony/website pnpm --filter ciszukoantony-website run build:vinext
+      - name: Deploy to Cloudflare Workers
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm --filter ciszukoantony-website run deploy:vinext

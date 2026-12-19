@@ -112,7 +112,7 @@ export default function RulesPage() {
           docLabel="Reglamento Oficial de Ciszu Network"
           articles={ARTICLES}
           signOff={{ title: 'Jurisdicción de la Red Ciszu', subtitle: 'Actualizado 2026 — Ciszu Network' }}
-          officialLink={{ label: 'Ver versión oficial', href: 'https://ciszunetwork.vercel.app/rules' }}
+          officialLink={{ label: 'Ver versión oficial', href: 'https://ciszunetwork.ciszuko-antony.workers.dev/rules' }}
           theme={THEME}
         />
       </PageReveal>

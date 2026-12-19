@@ -622,14 +622,14 @@ export default function DashboardShell({ guilds, lang, inviteUrl, me, footer, ch
           {t.stats}
         </Link>
         <a
-          href="https://ciszunetwork.vercel.app"
+          href="https://ciszunetwork.ciszuko-antony.workers.dev"
           target="_blank"
           rel="noopener noreferrer"
           className={`${itemBase} ${itemIdle} ${ACCENTS[4].hover}`}
           onClick={(e) => {
             if (dashboardGuard.isDirty()) {
               e.preventDefault();
-              dashboardGuard.requestNav('https://ciszunetwork.vercel.app');
+              dashboardGuard.requestNav('https://ciszunetwork.ciszuko-antony.workers.dev');
             }
           }}
         >

@@ -279,10 +279,26 @@ const TECH_STACK: Array<{
     href: 'https://orm.drizzle.team',
   },
   {
-    name: 'Vercel',
+    name: 'Cloudflare Workers + Pages',
+    icon: 'cloudflare',
+    brand: 'cloudflare',
+    brandStyle: 'filled',
+    tech: 'Workers · Pages · Turnstile',
+    use: 'Despliegue primario con vinext, fachada gratuita ciszu-facade y protección Turnstile por widget.',
+    href: 'https://workers.cloudflare.com',
+  },
+  {
+    name: 'FreeDomain.one / DNSExit',
+    icon: 'globe',
+    tech: 'Fachada · CNAME · Renovación mensual',
+    use: 'Dominios gratuitos antony.ciszu.run.place, antony.ciszu.work.gd y antony.ciszu.linkpc.net; raíz con URL Forwarding a www.',
+    href: 'https://freedomain.one',
+  },
+  {
+    name: 'Vercel (respaldo)',
     icon: 'signal',
-    tech: 'Edge · CI/CD',
-    use: 'Despliegue continuo desde GitHub hacia producción.',
+    tech: 'Respaldo · pausado',
+    use: 'Conservado como proveedor de respaldo (VERCEL_PAUSED=true) mientras Cloudflare es el primario.',
     href: 'https://vercel.com',
   },
   {
@@ -361,6 +377,17 @@ const GROUPS: InfoLinkGroup[] = [
       { name: 'Policy', href: '/policy', icon: 'lock', desc: 'Privacidad, datos, cookies y anuncios' },
     ],
   },
+  {
+    title: 'Rutas oficiales',
+    items: [
+      { name: 'Dominio propio (antony.ciszu.com)', href: 'https://antony.ciszu.com', icon: 'globe', desc: 'Planificado; pendiente de compra/configuración de ciszu.com' },
+      { name: 'Cloudflare Workers', href: 'https://ciszukoantony.ciszuko-antony.workers.dev', icon: 'cloudflare', desc: 'Piloto activo en Cloudflare Workers (vinext)' },
+      { name: 'FreeDomain · run.place', href: 'https://antony.ciszu.run.place', icon: 'globe', desc: 'Fachada gratuita (CNAME a ciszu-facade.pages.dev)' },
+      { name: 'FreeDomain · work.gd', href: 'https://antony.ciszu.work.gd', icon: 'globe', desc: 'Fachada gratuita (CNAME a ciszu-facade.pages.dev)' },
+      { name: 'FreeDomain · linkpc.net', href: 'https://antony.ciszu.linkpc.net', icon: 'globe', desc: 'Fachada gratuita (CNAME a ciszu-facade.pages.dev)' },
+      { name: 'Vercel (respaldo)', href: 'https://ciszukoantony.ciszuko-antony.workers.dev', icon: 'signal', desc: 'Respaldo pausado por fair use (VERCEL_PAUSED=true)' },
+    ],
+  },
 ];
 
 const ORIGIN_STEPS = [
@@ -370,7 +397,7 @@ const ORIGIN_STEPS = [
   },
   {
     title: 'Construcción',
-    body: 'El portfolio se levantó sobre Next.js 15, React 19 y Tailwind CSS 4, con cada asset servido desde el CDN propio del ecosistema.',
+    body: 'El portfolio se levantó sobre Next.js 15, React 19 y Tailwind CSS 4, servido desde Cloudflare Workers con fachada gratuita FreeDomain.one/DNSExit y Vercel como respaldo.',
   },
   {
     title: 'Datos',

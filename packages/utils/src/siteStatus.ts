@@ -3,6 +3,7 @@
  * páginas bloqueadas). Sin dependencias ni assets externos: se sirve desde el
  * middleware edge y funciona aunque el CDN o la web estén caídos.
  */
+import { siteWorkerOrigin } from './siteRouting';
 
 export type SiteStatusKey = 'ciszunetwork' | 'ciszukoantony' | 'ciszubot' | 'muzicmania';
 
@@ -21,7 +22,7 @@ const BRANDS: Record<SiteStatusKey, SiteStatusBrand> = {
     accent: '#22d3ee',
     accent2: '#3b82f6',
     logo: 'CZ',
-    home: 'https://ciszunetwork.vercel.app',
+    home: '/',
     tone: 'red principal',
   },
   ciszukoantony: {
@@ -29,7 +30,7 @@ const BRANDS: Record<SiteStatusKey, SiteStatusBrand> = {
     accent: '#ff33cc',
     accent2: '#a855f7',
     logo: 'CA',
-    home: 'https://ciszukoantony.vercel.app',
+    home: '/',
     tone: 'portfolio',
   },
   ciszubot: {
@@ -37,7 +38,7 @@ const BRANDS: Record<SiteStatusKey, SiteStatusBrand> = {
     accent: '#8b5cf6',
     accent2: '#22d3ee',
     logo: 'CB',
-    home: 'https://ciszubot.vercel.app',
+    home: '/',
     tone: 'bot',
   },
   muzicmania: {
@@ -45,7 +46,7 @@ const BRANDS: Record<SiteStatusKey, SiteStatusBrand> = {
     accent: '#d946ef',
     accent2: '#22d3ee',
     logo: '♪',
-    home: 'https://muzicmania.vercel.app',
+    home: '/',
     tone: 'juego',
   },
 };
@@ -57,6 +58,8 @@ export interface SiteStatusScreenInput {
   reason?: string | null;
   until?: string | null;
   fallback: string;
+  /** Origen activo de Ciszu Network (para el enlace del ecosistema). */
+  networkUrl?: string;
 }
 
 const esc = (value: string) =>
@@ -77,6 +80,7 @@ export function buildSiteStatusScreen(input: SiteStatusScreenInput): string {
   const until = input.until ? String(input.until) : '';
   const untilJson = JSON.stringify(until).replace(/</g, '\\u003c');
   const siteName = esc(brand.name);
+  const networkUrl = esc(input.networkUrl || siteWorkerOrigin('ciszunetwork'));
 
   return `<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -143,7 +147,7 @@ footer a:hover{color:var(--accent);border-color:var(--accent)}
   <p class="hint">Si el problema continua, actualiza la pagina o descarga la ultima version disponible. El equipo tecnico ya fue notificado.</p>
   <footer>
     <a href="${esc(brand.home)}">${siteName}</a><span class="sep">·</span>
-    <a href="https://ciszunetwork.vercel.app">Ciszu Network</a><span class="sep">·</span>
+    <a href="${networkUrl}">Ciszu Network</a><span class="sep">·</span>
     <a href="mailto:ciszunetwork@outlook.com">Email</a><span class="sep">·</span>
     <a href="https://discord.gg/W3kMtMMj6E">Discord</a><span class="sep">·</span>
     <a href="https://x.com/CiszuNetwork">X</a>

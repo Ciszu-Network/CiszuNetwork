@@ -272,7 +272,7 @@ export default function ContactPage() {
                      <CopyField label={dict.contact.whatsappPersonal} value="+58 412 6858111" subValue="Venezuela" icon={I.phone} theme="green" showWhatsApp={true} />
                   </div>
                   <div className="flex flex-col sm:flex-row gap-5 pt-6">
-                    <button onClick={() => window.open('https://ciszukoantony.vercel.app', '_blank')} className="px-8 py-4 bg-white text-black font-black uppercase text-xs tracking-[0.2em] rounded-3xl hover:bg-neon-purple hover:text-black hover:scale-105 transition-all shadow-xl flex items-center justify-center gap-4">
+                    <button onClick={() => window.open('https://ciszukoantony.ciszuko-antony.workers.dev', '_blank')} className="px-8 py-4 bg-white text-black font-black uppercase text-xs tracking-[0.2em] rounded-3xl hover:bg-neon-purple hover:text-black hover:scale-105 transition-all shadow-xl flex items-center justify-center gap-4">
                       <div className="w-4 h-4">{I.globe}</div> {dict.contact.personalPortfolio}
                     </button>
                     <Link href="/team#ceo" className="px-8 py-4 bg-transparent border-2 border-brand-200 text-brand-200 font-black uppercase text-xs tracking-[0.2em] rounded-3xl hover:bg-brand-200 hover:text-black hover:scale-105 transition-all shadow-xl flex items-center justify-center gap-4 group">

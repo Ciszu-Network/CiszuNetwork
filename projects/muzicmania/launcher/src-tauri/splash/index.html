@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://muzicmania.vercel.app;">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://*.ciszuko-antony.workers.dev https://*.vercel.app https://*.ciszu.run.place https://*.ciszu.work.gd https://*.ciszu.linkpc.net https://*.ciszu.com https://ciszu.com https://*.supabase.co; frame-src 'self' https://*.ciszuko-antony.workers.dev https://*.vercel.app https://*.ciszu.run.place https://*.ciszu.work.gd https://*.ciszu.linkpc.net https://*.ciszu.com https://ciszu.com;">
 <title>MuzicMania — Launcher</title>
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('muzic_launcher_theme')==='dark'?'dark':'light';}catch(e){}</script>
@@ -53,7 +53,7 @@
   <div class="titlebar-browser hidden" id="titlebar-browser">
     <button id="titlebar-web-back" class="titlebar-btn" type="button" title="Atrás" aria-label="Atrás"><svg class="icon"><use href="#i-back"></use></svg></button>
     <button id="titlebar-web-refresh" class="titlebar-btn" type="button" title="Refrescar" aria-label="Refrescar"><svg class="icon"><use href="#i-refresh"></use></svg></button>
-    <span class="titlebar-url" id="titlebar-url" title="URL actual">muzicmania.vercel.app/play</span>
+    <span class="titlebar-url" id="titlebar-url" title="URL actual">muzicmania.ciszuko-antony.workers.dev/play</span>
     <button id="titlebar-web-copy" class="titlebar-btn" type="button" title="Copiar URL" aria-label="Copiar URL"><svg class="icon"><use href="#i-file"></use></svg></button>
     <button id="titlebar-web-open" class="titlebar-btn" type="button" title="Abrir en el navegador" aria-label="Abrir en el navegador"><svg class="icon"><use href="#i-globe"></use></svg></button>
   </div>
@@ -136,7 +136,7 @@
         <div class="bar splash-bar-blink"><i id="splash-bar"></i></div>
         <div class="pct" id="splash-pct">0%</div>
         <p class="note" id="splash-note">Preparando el launcher y comprobando el estado del servicio.</p>
-        <p class="splash-support hidden" id="splash-support"><span>Soporte por tardanza</span> · <a data-url href="https://muzicmania.vercel.app/support">Abrir soporte</a></p>
+        <p class="splash-support hidden" id="splash-support"><span>Soporte por tardanza</span> · <a data-url href="https://muzicmania.ciszuko-antony.workers.dev/support">Abrir soporte</a></p>
       </div>
     </div>
   </section>
@@ -272,7 +272,7 @@
             Recordarme en este equipo durante 30 días
           </label>
           <p class="note" id="login-status" style="margin-top:8px">Inicia sesión con tu cuenta CISZU ID.</p>
-          <p class="note" style="margin-top:6px"><a id="login-support" href="https://muzicmania.vercel.app/support" data-url><svg class="icon"><use href="#i-help"></use></svg>Soporte</a> · <a id="login-whatsapp" href="https://wa.me/584126858111" data-url><svg class="icon"><use href="#i-whatsapp"></use></svg>WhatsApp</a></p>
+          <p class="note" style="margin-top:6px"><a id="login-support" href="https://muzicmania.ciszuko-antony.workers.dev/support" data-url><svg class="icon"><use href="#i-help"></use></svg>Soporte</a> · <a id="login-whatsapp" href="https://wa.me/584126858111" data-url><svg class="icon"><use href="#i-whatsapp"></use></svg>WhatsApp</a></p>
         </div>
       </div>
     </div>
@@ -340,7 +340,7 @@
           <div class="card changelog-card">
             <h3><svg class="icon"><use href="#i-clock"></use></svg> Últimos cambios</h3>
             <div class="changelog-list" id="hub-changelog-list"></div>
-            <a class="link changelog-link" data-url href="https://muzicmania.vercel.app/changelog"><svg class="icon"><use href="#i-refresh"></use></svg><span>Ver changelog completo</span></a>
+            <a class="link changelog-link" data-url href="https://muzicmania.ciszuko-antony.workers.dev/changelog"><svg class="icon"><use href="#i-refresh"></use></svg><span>Ver changelog completo</span></a>
           </div>
         </aside>
       </div>
@@ -395,17 +395,17 @@
         <article class="card">
           <h3><svg class="icon"><use href="#i-help"></use></svg> <span data-i18n="helpPages">Ayuda y páginas</span></h3>
           <div class="links">
-            <a class="link" data-url href="https://muzicmania.vercel.app/support"><svg class="icon"><use href="#i-help"></use></svg><span data-i18n="support">Soporte</span></a>
-            <a class="link" data-url href="https://muzicmania.vercel.app/changelog"><svg class="icon"><use href="#i-refresh"></use></svg><span>Changelog</span></a>
+            <a class="link" data-url href="https://muzicmania.ciszuko-antony.workers.dev/support"><svg class="icon"><use href="#i-help"></use></svg><span data-i18n="support">Soporte</span></a>
+            <a class="link" data-url href="https://muzicmania.ciszuko-antony.workers.dev/changelog"><svg class="icon"><use href="#i-refresh"></use></svg><span>Changelog</span></a>
             <a class="link social whatsapp" data-url href="https://wa.me/584126858111"><svg class="icon"><use href="#i-whatsapp"></use></svg><span>WhatsApp</span></a>
-            <a class="link" data-url href="https://ciszunetwork.vercel.app"><svg class="icon"><use href="#i-globe"></use></svg><span data-i18n="ciszuNetwork">Ciszu Network</span></a>
+            <a class="link" data-url href="https://ciszunetwork.ciszuko-antony.workers.dev"><svg class="icon"><use href="#i-globe"></use></svg><span data-i18n="ciszuNetwork">Ciszu Network</span></a>
           </div>
         </article>
       </div>
 
       <footer class="hub-footer">
-        <span class="footer-brand"><svg class="footer-isotipo" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="isotipoGradient" x1="0" x2="1"><stop offset="0" stop-color="#0f9eff"/><stop offset="1" stop-color="#b026ff"/></linearGradient></defs><path d="M7 24V8h4l5 7 5-7h4v16h-4v-9l-5 7-5-7v9H7Z" fill="url(#isotipoGradient)"/></svg> © 2026 <a data-url href="https://ciszunetwork.vercel.app">Ciszu Network</a> · <span data-i18n="madeBy">Hecho por</span> <a data-url href="https://ciszukoantony.vercel.app">Ciszuko Antony</a></span>
-        <span><a data-url href="https://muzicmania.vercel.app">MuzicMania</a> · <span data-i18n="rights">Todos los derechos reservados</span></span>
+        <span class="footer-brand"><svg class="footer-isotipo" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="isotipoGradient" x1="0" x2="1"><stop offset="0" stop-color="#0f9eff"/><stop offset="1" stop-color="#b026ff"/></linearGradient></defs><path d="M7 24V8h4l5 7 5-7h4v16h-4v-9l-5 7-5-7v9H7Z" fill="url(#isotipoGradient)"/></svg> © 2026 <a data-url href="https://ciszunetwork.ciszuko-antony.workers.dev">Ciszu Network</a> · <span data-i18n="madeBy">Hecho por</span> <a data-url href="https://ciszukoantony.ciszuko-antony.workers.dev">Ciszuko Antony</a></span>
+        <span><a data-url href="https://muzicmania.ciszuko-antony.workers.dev">MuzicMania</a> · <span data-i18n="rights">Todos los derechos reservados</span></span>
       </footer>
     </div>
   </section>
@@ -561,7 +561,7 @@
       <button id="settings-info" class="btn ghost"><svg class="icon"><use href="#i-info"></use></svg> <span data-i18n="installInfo">Información de instalación</span></button>
       <button id="settings-pin" class="btn"><svg class="icon"><use href="#i-pin"></use></svg> <span data-i18n="pinTaskbar">Anclar al menú de aplicaciones</span></button>
       <button id="settings-restart" class="btn"><svg class="icon"><use href="#i-power"></use></svg> <span data-i18n="restartLauncher">Reiniciar launcher</span></button>
-      <a class="btn ghost" data-url href="https://muzicmania.vercel.app/support"><svg class="icon"><use href="#i-help"></use></svg> <span data-i18n="help">Ayuda</span></a>
+      <a class="btn ghost" data-url href="https://muzicmania.ciszuko-antony.workers.dev/support"><svg class="icon"><use href="#i-help"></use></svg> <span data-i18n="help">Ayuda</span></a>
     </div>
     <div class="settings-subtitle" data-i18n="installInfo">Información de instalación</div>
     <div class="install-info" id="settings-info-section">

@@ -41,6 +41,7 @@
     "legacy_backup",
     "supabase",
     "scratch*.ts",
+    ".next",
     "seo"
   ]
 }

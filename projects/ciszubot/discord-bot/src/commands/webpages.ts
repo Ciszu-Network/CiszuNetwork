@@ -2,21 +2,25 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from 'disc
 import type { BotCommand } from '../types/command';
 import { BOT_COLORS, BOT_FOOTER, LINKS } from '../config/links';
 
+import { ensureSiteRoutingFresh, getSiteUrl } from '../services/siteLinks';
+
 /**
  * Un comando por página/recurso clave del ecosistema (atajos rápidos):
  * cz!reviews · cz!faq · cz!youtube · cz!github · cz!vercel · cz!disboard ·
  * cz!topgg · cz!techstack · cz!plang.
  */
 
+type LazyText = string | (() => string);
+
 type Simple = {
   name: string;
   description: string;
   aliases: string[];
   title: string;
-  body: string;
-  url: string;
+  body: LazyText;
+  url: LazyText;
   urlLabel: string;
-  extra?: { label: string; url: string };
+  extra?: { label: string; url: LazyText };
 };
 
 const SIMPLE_COMMANDS: Simple[] = [
@@ -26,9 +30,9 @@ const SIMPLE_COMMANDS: Simple[] = [
     aliases: ['resenas', 'reseñas'],
     title: '⭐ Reseñas',
     body: 'Lee las reseñas de la comunidad y deja la tuya sobre CiszuBot.',
-    url: `${LINKS.website}/reviews`,
+    url: () => getSiteUrl('ciszubot', '/reviews'),
     urlLabel: 'Ver reseñas',
-    extra: { label: 'Dejar reseña', url: `${LINKS.website}/reviews` },
+    extra: { label: 'Dejar reseña', url: () => getSiteUrl('ciszubot', '/reviews') },
   },
   {
     name: 'faq',
@@ -36,7 +40,7 @@ const SIMPLE_COMMANDS: Simple[] = [
     aliases: ['preguntas', 'preguntasfrecuentes'],
     title: '❓ Preguntas frecuentes',
     body: 'Las dudas más comunes sobre el bot: configuración, premium, permisos y más.',
-    url: `${LINKS.website}/faq`,
+    url: () => getSiteUrl('ciszubot', '/faq'),
     urlLabel: 'Ver FAQ',
   },
   {
@@ -74,23 +78,23 @@ const SIMPLE_COMMANDS: Simple[] = [
     aliases: ['botweb'],
     title: '🤖 Web de CiszuBot',
     body: 'Estado en vivo, catálogo de comandos, dashboard, soporte, votaciones y donaciones del bot.',
-    url: LINKS.website,
+    url: () => getSiteUrl('ciszubot'),
     urlLabel: 'Abrir CiszuBot',
-    extra: { label: 'Dashboard', url: `${LINKS.website}/dashboard` },
+    extra: { label: 'Dashboard', url: () => getSiteUrl('ciszubot', '/dashboard') },
   },
   {
     name: 'webpages',
     description: 'Todas las webs del ecosistema',
     aliases: ['webs', 'sitios', 'sites'],
     title: '🌐 Webs del ecosistema',
-    body: [
-      `• **CiszuBot** — ${LINKS.websiteLabel}`,
-      `• **Ciszu Network** — ${LINKS.networkLabel}`,
-      `• **Ciszuko Antony** — ${LINKS.antonyLabel}`,
-      '• **MuzicMania** — muzicmania.vercel.app',
-      '• **CiszuGamens** — ciszugamens.vercel.app',
+    body: () => [
+      `• **CiszuBot** — ${getSiteUrl('ciszubot')}`,
+      `• **Ciszu Network** — ${getSiteUrl('ciszunetwork')}`,
+      `• **Ciszuko Antony** — ${getSiteUrl('ciszukoantony')}`,
+      `• **MuzicMania** — ${getSiteUrl('muzicmania')}`,
+      '• **CiszuGamens** — comunidad en Discord',
     ].join('\n'),
-    url: LINKS.network,
+    url: () => getSiteUrl('ciszunetwork'),
     urlLabel: 'Ciszu Network',
   },
   {
@@ -99,7 +103,7 @@ const SIMPLE_COMMANDS: Simple[] = [
     aliases: ['ecosistema', 'proyectos'],
     title: '🌍 Ecosistema Ciszu Network',
     body: 'Descubre todos los proyectos, servicios y productos que forman parte del ecosistema digital de Ciszuko Antony.',
-    url: `${LINKS.network}/projects`,
+    url: () => getSiteUrl('ciszunetwork', '/projects'),
     urlLabel: 'Ver proyectos',
   },
   {
@@ -108,7 +112,7 @@ const SIMPLE_COMMANDS: Simple[] = [
     aliases: ['ciszunetwork'],
     title: '🌍 Ciszu Network',
     body: 'La web principal de la organización: identidad, proyectos, servicios, documentación y contacto.',
-    url: LINKS.network,
+    url: () => getSiteUrl('ciszunetwork'),
     urlLabel: 'Abrir Ciszu Network',
   },
   {
@@ -117,7 +121,7 @@ const SIMPLE_COMMANDS: Simple[] = [
     aliases: ['portafolio'],
     title: '🎨 Ciszuko Antony',
     body: 'Portfolio personal del creador: proyectos, logos, medios, música y trayectoria.',
-    url: LINKS.portfolio,
+    url: () => getSiteUrl('ciszukoantony'),
     urlLabel: 'Abrir portfolio',
   },
   {
@@ -126,16 +130,23 @@ const SIMPLE_COMMANDS: Simple[] = [
     aliases: ['cv', 'curriculo'],
     title: '📄 Currículum',
     body: 'Currículums en PDF con previsualización completa, experiencia, formación, habilidades y certificados verificables.',
-    url: LINKS.curriculum,
+    url: () => getSiteUrl('ciszukoantony', '/curriculum'),
     urlLabel: 'Ver currículum',
   },
   {
     name: 'vercel',
-    description: 'Webs desplegadas del ecosistema (deploys)',
+    description: 'Webs del ecosistema y su enrutado activo',
     aliases: ['deploys', 'despliegues'],
-    title: '▲ Webs desplegadas',
-    body: `Todas las webs del ecosistema corren en Vercel:\n\n• **CiszuBot** — ${LINKS.websiteLabel}\n• **Ciszu Network** — ${LINKS.networkLabel}\n• **Ciszuko Antony** — ${LINKS.antonyLabel}\n• **MuzicMania** — muzicmania.vercel.app`,
-    url: LINKS.network,
+    title: '🌐 Webs del ecosistema',
+    body: () => [
+      'Las webs del ecosistema usan routing multi-PaaS dinámico (dominio propio, fachada, Cloudflare o Vercel según salud):',
+      '',
+      `• **CiszuBot** — ${LINKS.websiteLabel}`,
+      `• **Ciszu Network** — ${LINKS.networkLabel}`,
+      `• **Ciszuko Antony** — ${LINKS.antonyLabel}`,
+      `• **MuzicMania** — ${LINKS.muzicmaniaLabel}`,
+    ].join('\n'),
+    url: () => getSiteUrl('ciszunetwork'),
     urlLabel: 'Ciszu Network',
   },
   {
@@ -170,7 +181,7 @@ const SIMPLE_COMMANDS: Simple[] = [
       '• **Calidad** — Vitest, Playwright, CodeQL, ZAP, Sentry, PostHog',
       '• **Monorepo** — pnpm workspaces + Turborepo',
     ].join('\n'),
-    url: `${LINKS.network}/information`,
+    url: () => getSiteUrl('ciszunetwork', '/information'),
     urlLabel: 'Más información',
   },
   {
@@ -195,7 +206,7 @@ const SIMPLE_COMMANDS: Simple[] = [
     aliases: ['donate', 'donacion', 'apoyar'],
     title: '💜 Donaciones',
     body: 'Apoya a Ciszu Network para mantener el bot y las webs en línea. ¡Cada aporte ayuda!',
-    url: `${LINKS.website}/donate`,
+    url: () => getSiteUrl('ciszubot', '/donate'),
     urlLabel: 'Donar',
     extra: { label: 'Ko-fi', url: LINKS.koFi },
   },
@@ -214,7 +225,7 @@ const SIMPLE_COMMANDS: Simple[] = [
     aliases: ['informacion', 'about'],
     title: 'ℹ️ Información',
     body: 'Conoce la organización, sus proyectos y su misión en la web principal.',
-    url: `${LINKS.network}/information`,
+    url: () => getSiteUrl('ciszunetwork', '/information'),
     urlLabel: 'Más información',
   },
   {
@@ -223,9 +234,9 @@ const SIMPLE_COMMANDS: Simple[] = [
     aliases: ['login', 'cuenta', 'registro'],
     title: '🔐 Cuenta CISZU ID',
     body: 'Inicia sesión o crea tu cuenta CISZU ID para usar el dashboard y las funciones con cuenta.',
-    url: `${LINKS.website}/login`,
+    url: () => getSiteUrl('ciszubot', '/login'),
     urlLabel: 'Iniciar sesión',
-    extra: { label: 'Crear cuenta', url: `${LINKS.website}/register` },
+    extra: { label: 'Crear cuenta', url: () => getSiteUrl('ciszubot', '/register') },
   },
   {
     name: 'x',
@@ -390,19 +401,25 @@ function buildCommand(def: Simple): BotCommand {
     usage: `cz!${def.name}`,
     category: 'Información',
     async execute(message) {
+      await ensureSiteRoutingFresh().catch(() => undefined);
+      const resolve = (value: LazyText) => (typeof value === 'function' ? value() : value);
+      const body = resolve(def.body);
+      const url = resolve(def.url);
       const embed = new EmbedBuilder()
         .setColor(BOT_COLORS.primary)
         .setTitle(def.title)
-        .setDescription(`${def.body}\n\n${def.url}`)
-        .setURL(def.url)
+        .setDescription(`${body}\n\n${url}`)
+        .setURL(url)
         .setFooter(BOT_FOOTER(message.author.tag, message.client.user?.displayAvatarURL()))
         .setTimestamp();
 
       const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-        new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(def.urlLabel).setURL(def.url),
+        new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(def.urlLabel).setURL(url),
       );
       if (def.extra) {
-        row.addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(def.extra.label).setURL(def.extra.url));
+        row.addComponents(
+          new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(def.extra.label).setURL(resolve(def.extra.url)),
+        );
       }
 
       await message.reply({ embeds: [embed], components: [row] });

@@ -80,13 +80,14 @@ Inventario actual (ago 2026) de lenguajes, frameworks, sistemas operativos, herr
 - **Auth & DB:** Supabase (PostgreSQL, un solo proyecto `obwzzmbvkrcscqwptlqo`)
 - **Storage:** Supabase Storage (bucket CDN `ciszu-cdn`, `avatars` para perfiles)
 - **Client:** `@supabase/supabase-js`
-- **Hosting:** Vercel (4 proyectos) + GitHub Actions (deploys y CI)
+- **Hosting:** Cloudflare Workers + `vinext` (primario), Cloudflare Pages (`ciszu-facade`) como fachada gratuita **FreeDomain.one/DNSExit**, Vercel como respaldo pausado (`VERCEL_PAUSED=true`) + GitHub Actions (deploys y CI)
+- **Dominios:** FreeDomain.one/DNSExit (`ciszu.run.place`, `ciszu.work.gd`, `ciszu.linkpc.net`) y dominio propio planificado `ciszu.com` (+ alias `network.ciszu.com`)
 - **CDN:** Supabase Storage (`ciszu-cdn`) con edge resolver Cloudflare
 
 ## CI/CD y Seguridad (DevSecOps)
 
-- **Platform:** GitHub Actions (workflows CI + 4 deploys + DAST semanal + uptime-watch)
-- **Deployment:** Vercel (todas las webs)
+- **Platform:** GitHub Actions (workflows CI + 4 deploys Cloudflare + 4 deploys Vercel pausados + DAST semanal + uptime-watch)
+- **Deployment:** Cloudflare Workers (`vinext`/`cf deploy`) primario; Vercel como respaldo/manual pausado (`VERCEL_PAUSED=true`); `SITE_ROUTING_SYSTEM.md`
 - **SAST:** semgrep `p/security-audit`, CodeQL (js + rust en cada push)
 - **DAST:** OWASP ZAP 2.17.0 (baseline semanal sobre las 4 webs)
 - **Secrets:** gitleaks 8.30.1 (pre-commit + diff CI), secretlint 13.0.4 (pre-commit)
@@ -113,10 +114,10 @@ Inventario actual (ago 2026) de lenguajes, frameworks, sistemas operativos, herr
 
 | Proyecto | Stack |
 |---|---|
-| ciszunetwork-website | Next 15 + Tailwind 4 + Zustand + Supabase + Sentry + Turnstile |
-| ciszukoantony-website | Next 15 + Tailwind 4 + Supabase + Sentry + Turnstile |
-| muzicmania-website | Next 15 + Tailwind 4 + Zustand + Supabase + Sentry + Tauri 2 + PWA |
-| ciszubot-website | Next 15 + Tailwind 4 + Supabase + Sentry + Turnstile + TanStack Query |
+| ciszunetwork-website | Next 15 + Tailwind 4 + Zustand + Supabase + Sentry + Turnstile + Cloudflare Workers/Pages (`vinext`) + FreeDomain/DNSExit |
+| ciszukoantony-website | Next 15 + Tailwind 4 + Supabase + Sentry + Turnstile + Cloudflare Workers/Pages (`vinext`) + FreeDomain/DNSExit |
+| muzicmania-website | Next 15 + Tailwind 4 + Zustand + Supabase + Sentry + Tauri 2 + PWA + Cloudflare Workers/Pages (`vinext`) + FreeDomain/DNSExit |
+| ciszubot-website | Next 15 + Tailwind 4 + Supabase + Sentry + Turnstile + TanStack Query + Cloudflare Workers/Pages (`vinext`) + FreeDomain/DNSExit |
 | ciszugamens-website | Next 15 + Tailwind 4 + Supabase (CDN) + Sentry + Turnstile |
 | ciszubot (bot) | Node 24 + Discord.js 14 + NestJS + Fastify (stats microservice, F2) + Drizzle + Docker |
 | packages/* | TS + Vitest (ui, cdn, utils, email, payments, config) |
@@ -160,7 +161,7 @@ Inventario actual (ago 2026) de lenguajes, frameworks, sistemas operativos, herr
 
 | Decisión | Alternativa descartada | Por qué esta |
 |---|---|---|
-| Next.js 15 + App Router | Pages Router / Vite SSR | RSC, layouts, deploys optimizados en Vercel |
+| Next.js 15 + App Router | Pages Router / Vite SSR | RSC, layouts, deploy optimizado en Cloudflare Workers (`vinext`) y Vercel de respaldo |
 | React 19 | React 18 | Versión por defecto de Next 15 |
 | Zustand | Context API / Redux | Estado global ligero, selectores minimizan renders |
 | Tailwind 4 | Sass/SCSS, CSS Modules | Utilities `@theme`, sin usar `tailwind.config.ts` |
@@ -178,11 +179,11 @@ Evaluación con criterio AGENTS: **mantener Node.js en todo el ecosistema.** Nad
 | **Soporte Next.js 15 en Vercel** | Oficial (Node 24) | Beta (`bunVersion` en vercel.json) | No recomendado |
 | **LTS / ciclo** | Node 24 "Krypton" (LTS hasta abr 2028), type-stripping estable desde 24.12 | Sin LTS formal | 2.8/2.9, compat objetivo Node 26 |
 | **Compatibilidad npm** | 100 % | ~95-98 %; addons `.node` no funcionan | `npm:` imports, pnpm workspaces desde 2.9 |
-| **Motores webs (Vercel)** | Node runtime de Vercel | JavaScriptCore (V8 distinto) | V8 |
+| **Motores webs (Cloudflare Workers / Vercel)** | V8/workerd (vinext) y Node runtime de Vercel (respaldo) | JavaScriptCore (V8 distinto) | V8 |
 | **Windows** | Soportado | Estable desde 1.3 | Soportado |
 | **Agrega valor aquí** | — | Posible en scripts/tooling local (no requerido) | Posible en scripts (no requerido) |
 
-**Decisión**: Node 24 queda como runtime único (local, bot Docker `node:24-alpine`, webs Vercel).
+**Decisión**: Node 24 queda como runtime local/tooling y del bot (Docker `node:24-alpine`); las webs se construyen con Node 24 pero corren en Cloudflare Workers (`vinext`/workerd) con Vercel como respaldo.
 Bun/Deno descartados para producción (soporte Next/Vercel inmaduro). No se introducen nuevos
 runtimes salvo que un problema real lo exija (YAGNI). Gotcha conocido: el binario Bun de opencode
 no importa CJS desde plugins TUI → usar ESM puro (ver `OPENCODE_SYSTEM.md`).
@@ -223,8 +224,8 @@ global por defecto. Ver también `TOOLS_SYSTEM.md`.
 | Entorno | Variables | Señal |
 |---|---|---|
 | Development | `.env.local` local | `NODE_ENV=development` |
-| Preview | Vercel preview | env vars por proyecto (target preview) |
-| Production | Vercel production + vault | env vars (target production) |
+| Preview | Cloudflare Workers/Vercel preview | env/secrets por web (`CLOUDFLARE_ENV_*`, Vercel env) |
+| Production | Cloudflare Workers + vault/GitHub Secrets | `CLOUDFLARE_ENV_*` + Worker secrets (`cf deploy --secrets-file`); Vercel env en respaldo |
 
 - Secretos solo `process.env.X` server-side; `NEXT_PUBLIC_` solo para URLs y datos públicos por diseño
   (ver `SECURITY_PROTOCOLS.md`).
@@ -234,11 +235,11 @@ global por defecto. Ver también `TOOLS_SYSTEM.md`.
 
 | Pregunta | Respuesta |
 |---|---|
-| ¿Node 24 local afecta a las webs? | No: las webs corren en Vercel con Node ≥20; el 24 local es tooling |
+| ¿Node 24 local afecta a las webs? | Las webs se construyen con Node 24 y corren en Cloudflare Workers (`vinext`) o Vercel de respaldo; el runtime local es tooling |
 | ¿Por qué PostgreSQL 18 local y 17 remoto? | Tooling (dbvr) más nuevo; Supabase Free usa 17.6 |
 | ¿Puedo usar otra librería CSS? | No: Tailwind 4 es el estándar; CSS modules puntual si hace falta |
 | ¿Cuándo usar `@ciszu/ui` vs un paquete lógico? | UI compartida → `@ciszu/ui`; lógica/negocio → el paquete que toque |
-| ¿Dónde ver errores en runtime? | Sentry (org `ciszu-network`), logs de Vercel filtrando `[IAST]` |
+| ¿Dónde ver errores en runtime? | Sentry (org `ciszu-network`), logs de Cloudflare Workers (wrangler/cf tail) y Vercel si está activo; IAST en middleware |
 
 ## Checklist para introducir tecnología nueva
 
@@ -268,9 +269,9 @@ global por defecto. Ver también `TOOLS_SYSTEM.md`.
 | Caché | Memoria → Upstash KV → Postgres `ciszu.cache` |
 | Autenticación | Supabase Auth (ver `AUTH_SYSTEM.md`) |
 | Errores / analítica | Sentry, PostHog, Cloudflare Web Analytics |
-| Entrega | Vercel + GitHub Actions + Docker (bot) |
+| Entrega | Cloudflare Workers + Cloudflare Pages (fachada FreeDomain) + GitHub Actions + Docker (bot); Vercel de respaldo |
 
-_Última revisión: 10 nov 2026._ Relacionados: `BACKEND_SYSTEM.md` · `FRONTEND_SYSTEM.md` ·
+_Última revisión: 18 dic 2026._ Relacionados: `BACKEND_SYSTEM.md` · `FRONTEND_SYSTEM.md` ·
 `PACKAGES_SYSTEM.md` · `ORM_SYSTEM.md` · `VAULT_SYSTEM.md` · `TOOLS_SYSTEM.md` ·
 `ONLINE_SERVICES_SYSTEM.md` · `MODELS_LLM_SYSTEM.md` · `UI_COMPONENTS_SYSTEM.md` ·
-`FEATURE_FLAGS_SYSTEM.md` (subsistema +18).
+`FEATURE_FLAGS_SYSTEM.md` (subsistema +18) · `SITE_ROUTING_SYSTEM.md` · `DOMAINS_SYSTEM.md`.

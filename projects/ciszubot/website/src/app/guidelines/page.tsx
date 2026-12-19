@@ -22,7 +22,7 @@ const ARTICLES: LegalArticle[] = [
     id: 2,
     title: 'INVITACIÓN Y PERMISOS',
     content:
-      'CiszuBot debe añadirse únicamente mediante el enlace de invitación oficial publicado en ciszubot.vercel.app. Quien invita al bot declara contar con el permiso «Gestionar servidor» y con autorización de la administración del servidor. Se prohíbe reinvitar, clonar o redistribuir el bot con credenciales ajenas.',
+      'CiszuBot debe añadirse únicamente mediante el enlace de invitación oficial publicado en la web oficial de CiszuBot. Quien invita al bot declara contar con el permiso «Gestionar servidor» y con autorización de la administración del servidor. Se prohíbe reinvitar, clonar o redistribuir el bot con credenciales ajenas.',
   },
   {
     id: 3,

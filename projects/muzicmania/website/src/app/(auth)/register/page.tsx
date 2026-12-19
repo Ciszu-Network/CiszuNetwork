@@ -489,7 +489,7 @@ export default function RegisterPage() {
             <CiszuIdBrand
               ciszuIsotype={<img src={resolveAssetPath('projects/ciszu/content/logos/images/outline/isotype/color/ciszu_logo_isotipo_outline_zwhite_ccolor.svg')} alt={t.pages.register.brandId} width={36} height={36} />}
               appIsotype={<img src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg')} alt="MuzicMania" width={36} height={36} />}
-              ciszuHref="https://ciszunetwork.vercel.app"
+              ciszuHref="https://ciszunetwork.ciszuko-antony.workers.dev"
               appHref="/"
               title={t.pages.register.brandIdUpper}
               subtitle="Crea tu cuenta en MuzicMania con CISZU ID"

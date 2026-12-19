@@ -1,6 +1,7 @@
 import tls from 'node:tls';
 import { once } from 'node:events';
 import { sendSmailorInbox, sendSmailorOutbound } from './smailor';
+import { resolveActiveSiteOriginServer, siteWorkerOrigin } from './siteRouting';
 
 export type ContactSource = 'contact' | 'support';
 export type SupportSiteKey = 'ciszunetwork' | 'ciszubot' | 'ciszukoantony' | 'muzicmania';
@@ -17,7 +18,7 @@ export const SUPPORT_SITES: Record<
     profileSchema: 'ciszunetwork',
     prefix: 'CZN',
     recipients: ['ciszunetwork@outlook.com', 'ciszunetwork@gmail.com'],
-    url: 'https://ciszunetwork.vercel.app',
+    url: siteWorkerOrigin('ciszunetwork'),
   },
   ciszubot: {
     name: 'CiszuBot',
@@ -27,7 +28,7 @@ export const SUPPORT_SITES: Record<
     profileSchema: 'ciszubot',
     prefix: 'CZB',
     recipients: ['ciszunetwork@outlook.com', 'ciszunetwork@gmail.com'],
-    url: 'https://ciszubot.vercel.app',
+    url: siteWorkerOrigin('ciszubot'),
   },
   ciszukoantony: {
     name: 'Ciszuko Antony',
@@ -37,7 +38,7 @@ export const SUPPORT_SITES: Record<
     profileSchema: 'ciszukoantony',
     prefix: 'CZA',
     recipients: ['fplayersoffcial@gmail.com'],
-    url: 'https://ciszukoantony.vercel.app',
+    url: siteWorkerOrigin('ciszukoantony'),
   },
   muzicmania: {
     name: 'MuzicMania',
@@ -47,7 +48,7 @@ export const SUPPORT_SITES: Record<
     profileSchema: 'muzicmania',
     prefix: 'MZM',
     recipients: ['ciszunetwork@outlook.com', 'ciszunetwork@gmail.com'],
-    url: 'https://muzicmania.vercel.app',
+    url: siteWorkerOrigin('muzicmania'),
   },
 };
 
@@ -120,7 +121,7 @@ function internalHtml(payload: ContactSupportPayload): string {
   `;
 }
 
-function receiptHtml(payload: ContactSupportPayload): string {
+function receiptHtml(payload: ContactSupportPayload, siteUrl: string): string {
   const site = SUPPORT_SITES[payload.site];
   return `
     <div style="font-family:system-ui,sans-serif;line-height:1.6;color:#0f172a;max-width:680px;margin:0 auto">
@@ -138,7 +139,7 @@ function receiptHtml(payload: ContactSupportPayload): string {
       <p style="margin:18px 0 8px;font-size:12px;color:#64748b">Tu mensaje</p>
       <p style="margin:0 0 18px;white-space:pre-wrap">${escapeHtml(payload.message)}</p>
       <p style="margin:0 0 18px;font-size:12px;color:#64748b">Responderemos a este correo. Guarda esta referencia para dar seguimiento.</p>
-      <a href="${escapeHtml(site.url)}" style="display:inline-block;padding:12px 18px;border-radius:12px;background:#06b6d4;color:#fff;text-decoration:none;font-weight:700">Abrir ${escapeHtml(site.name)}</a>
+      <a href="${escapeHtml(siteUrl)}" style="display:inline-block;padding:12px 18px;border-radius:12px;background:#06b6d4;color:#fff;text-decoration:none;font-weight:700">Abrir ${escapeHtml(site.name)}</a>
     </div>
   `;
 }
@@ -338,7 +339,7 @@ export async function sendContactSupportEmails(
   const receipt = await send(
     [payload.email],
     `[${site.name}] ${payload.ticketId ? `Recibimos tu ticket ${payload.ticketId}` : 'Recibimos tu mensaje'}`,
-    receiptHtml(payload),
+    receiptHtml(payload, await resolveActiveSiteOriginServer(payload.site)),
   );
   return { internal, receipt, smailorInbox };
 }

@@ -156,6 +156,17 @@ export default function InformationPage() {
       desc: item.body,
     })),
   }));
+  groups.push({
+    title: 'Rutas oficiales',
+    items: [
+      { name: 'Dominio propio (bot.ciszu.com)', href: 'https://bot.ciszu.com', icon: 'globe', desc: 'Planificado; pendiente de compra/configuración de ciszu.com' },
+      { name: 'Cloudflare Workers', href: 'https://ciszubot.ciszuko-antony.workers.dev', icon: 'globe', desc: 'Deploy primario en Cloudflare Workers (vinext)' },
+      { name: 'FreeDomain · run.place', href: 'https://bot.ciszu.run.place', icon: 'globe', desc: 'Fachada gratuita (CNAME a ciszu-facade.pages.dev)' },
+      { name: 'FreeDomain · work.gd', href: 'https://bot.ciszu.work.gd', icon: 'globe', desc: 'Fachada gratuita (CNAME a ciszu-facade.pages.dev)' },
+      { name: 'FreeDomain · linkpc.net', href: 'https://bot.ciszu.linkpc.net', icon: 'globe', desc: 'Fachada gratuita (CNAME a ciszu-facade.pages.dev)' },
+      { name: 'Vercel (respaldo)', href: 'https://ciszubot.ciszuko-antony.workers.dev', icon: 'rocket', desc: 'Respaldo pausado por fair use (VERCEL_PAUSED=true)' },
+    ],
+  });
 
   const originsCards: InfoCardItem[] = ORIGINS.cards.map((card) => ({
     icon: card.icon,

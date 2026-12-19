@@ -1,19 +1,18 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createAuthTicket } from '@ciszunetwork/utils/auth-tickets';
+import { isAllowedSiteOrigin } from '@ciszunetwork/utils/site-routing';
 import { adminClient } from '../2fa/_lib';
 
 /** Núcleo compartido del OAuth propio (Google y GitHub) del ecosistema. */
 
-export const OAUTH_ALLOWED_ORIGINS = new Set([
-  'https://ciszunetwork.vercel.app',
-  'https://muzicmania.vercel.app',
-  'https://ciszubot.vercel.app',
-  'https://ciszukoantony.vercel.app',
-  'http://localhost:3000',
-  'http://localhost:3001',
-  'http://localhost:3002',
-  'http://localhost:3003',
-]);
+/** Origen fijo del proxy OAuth (Worker siempre disponible y registrado en Google/GitHub). */
+export const OAUTH_CALLBACK_ORIGIN = (
+  process.env.OAUTH_CALLBACK_ORIGIN || 'https://ciszunetwork.ciszuko-antony.workers.dev'
+).replace(/\/+$/, '');
+
+export function isAllowedOAuthOrigin(origin: unknown): origin is string {
+  return typeof origin === 'string' && isAllowedSiteOrigin(origin);
+}
 
 export const OAUTH_SITE_SCHEMA: Record<string, string> = {
   ciszunetwork: 'ciszunetwork',
@@ -23,8 +22,8 @@ export const OAUTH_SITE_SCHEMA: Record<string, string> = {
 };
 
 export const OAUTH_CALLBACKS = {
-  google: 'https://ciszunetwork.vercel.app/api/auth/oauth/google/callback',
-  github: 'https://ciszunetwork.vercel.app/api/auth/oauth/github/callback',
+  google: `${OAUTH_CALLBACK_ORIGIN}/api/auth/oauth/google/callback`,
+  github: `${OAUTH_CALLBACK_ORIGIN}/api/auth/oauth/github/callback`,
 };
 
 export function oauthSecret(): string {
@@ -62,7 +61,7 @@ export function parseState(raw: string): OAuthState | null {
   try {
     const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as OAuthState;
     if (!parsed.exp || parsed.exp < Date.now()) return null;
-    if (!OAUTH_ALLOWED_ORIGINS.has(parsed.origin)) return null;
+    if (!isAllowedOAuthOrigin(parsed.origin)) return null;
     if (!OAUTH_SITE_SCHEMA[parsed.site]) return null;
     return parsed;
   } catch {
@@ -71,7 +70,7 @@ export function parseState(raw: string): OAuthState | null {
 }
 
 export function oauthFail(origin: string | null, reason: string) {
-  const target = origin && OAUTH_ALLOWED_ORIGINS.has(origin) ? origin : 'https://ciszunetwork.vercel.app';
+  const target = isAllowedOAuthOrigin(origin) ? origin : OAUTH_CALLBACK_ORIGIN;
   return Response.redirect(`${target}/login?oauth_error=${encodeURIComponent(reason)}`, 302);
 }
 

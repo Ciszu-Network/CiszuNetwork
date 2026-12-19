@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { checkBotId } from 'botid/server';
+import { isBotRequest } from '@/lib/botId';
 import { createRateLimiter } from '@ciszunetwork/utils';
 import { adminClient } from '../../auth/2fa/_lib';
 import { buildLauncherPayload, launcherSecret, validateStaffElevation, type LauncherProfile } from '../_lib';
@@ -19,13 +19,8 @@ const limiter = createRateLimiter({ windowMs: 60_000, max: 15 });
  * el `launcher_token`.
  */
 export async function POST(request: Request) {
-  try {
-    const verification = await checkBotId();
-    if (verification.isBot) {
-      return NextResponse.json({ error: 'bot_detected' }, { status: 403 });
-    }
-  } catch {
-    // Rate limit como segunda barrera.
+  if (await isBotRequest()) {
+    return NextResponse.json({ error: 'bot_detected' }, { status: 403 });
   }
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
   const rl = limiter.allow(ip);

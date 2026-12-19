@@ -3,7 +3,7 @@ import { SERVICE_SLUGS } from '@/data/services';
 
 export const dynamic = 'force-static';
 
-const BASE = 'https://ciszunetwork.vercel.app';
+const BASE = 'https://ciszunetwork.ciszuko-antony.workers.dev';
 
 const ROUTES = [
   '',

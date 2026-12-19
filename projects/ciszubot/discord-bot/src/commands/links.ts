@@ -2,6 +2,7 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, SlashComman
 import type { BotCommand } from '../types/command';
 import { BOT_COLORS, BOT_FOOTER, LINKS, BOT_ASSETS } from '../config/links';
 import { langOf, tr } from '../services/i18n';
+import { ensureSiteRoutingFresh } from '../services/siteLinks';
 
 const command: BotCommand = {
   name: 'links',
@@ -15,6 +16,7 @@ const command: BotCommand = {
     .setDescription('Muestra todos los enlaces oficiales del ecosistema'),
 
   async execute(message) {
+    await ensureSiteRoutingFresh().catch(() => undefined);
     const L = await langOf(message);
     const embed = new EmbedBuilder()
       .setColor(BOT_COLORS.primary)
@@ -61,6 +63,7 @@ const socials: BotCommand = {
     .setDescription('Redes sociales oficiales de Ciszu Network'),
 
   async execute(message) {
+    await ensureSiteRoutingFresh().catch(() => undefined);
     const L = await langOf(message);
     const embed = new EmbedBuilder()
       .setColor(BOT_COLORS.primary)

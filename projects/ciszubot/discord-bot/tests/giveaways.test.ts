@@ -283,7 +283,7 @@ describe('startGiveaway', () => {
 
     expect(result.ok).toBe(false);
     expect(result.message).toContain('Límite de 10 sorteos activos');
-    expect(result.message).toContain('https://ciszubot.vercel.app/premium');
+    expect(result.message).toContain('https://ciszubot.ciszuko-antony.workers.dev/premium');
     expect(rawChannel.send).not.toHaveBeenCalled();
     expect(db.insert).not.toHaveBeenCalled();
   });

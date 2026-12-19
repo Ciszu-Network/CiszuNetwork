@@ -44,7 +44,7 @@ const SECTIONS: CreditSection[] = [
   {
     title: 'Proyectos del Ecosistema',
     credits: [
-      { role: 'Juego de Ritmo', name: 'MuzicMania', link: 'https://muzicmania.vercel.app' },
+      { role: 'Juego de Ritmo', name: 'MuzicMania', link: 'https://muzicmania.ciszuko-antony.workers.dev' },
       { role: 'Comunidad Gamer', name: 'CiszuGamens', link: DISCORD_SERVER },
       { role: 'Compañía de Innovación Digital', name: 'Ciszu Network', link: CISZU_NETWORK },
       { role: 'Portfolio del Fundador', name: 'Ciszuko Antony', link: CISZUKO_ANTONY },

@@ -5,6 +5,7 @@ export * from './src/csp';
 export * from './src/validation';
 export * from './src/turnstile';
 export * from './src/duration';
+export * from './src/siteRouting';
 export * from './src/authCodes';
 export * from './src/authRecovery';
 export * from './src/recaptcha';

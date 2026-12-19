@@ -19,8 +19,8 @@ export interface LegalCiszuLinkProps {
 
 export function LegalCiszuLink({
   label = 'Ciszu Network',
-  url = 'https://ciszunetwork.vercel.app/policies',
-  supportUrl = 'https://ciszunetwork.vercel.app/support',
+  url = 'https://ciszunetwork.ciszuko-antony.workers.dev/policies',
+  supportUrl = 'https://ciszunetwork.ciszuko-antony.workers.dev/support',
 }: LegalCiszuLinkProps) {
   return (
     <div className="my-10">

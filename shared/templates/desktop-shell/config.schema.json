@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://ciszunetwork.vercel.app/schemas/desktop-shell-config.json",
+  "$id": "https://ciszunetwork.ciszuko-antony.workers.dev/schemas/desktop-shell-config.json",
   "title": "Ciszu Desktop Shell configuration",
   "type": "object",
   "required": ["product", "urls"],

@@ -9,7 +9,7 @@ export default function robots(): MetadataRoute.Robots {
       { userAgent: 'GPTBot', allow: ['/commands', '/downloads', '/about', '/faq', '/documentation'] },
       { userAgent: ['AhrefsBot', 'SemrushBot', 'MJ12bot', 'DotBot', 'Bytespider', 'PetalBot', 'CCBot', 'Amazonbot', 'Applebot-Extended', 'meta-externalagent', 'ClaudeBot', 'cohere-ai', 'ImagesiftBot', 'DataForSeoBot'], disallow: '/' },
     ],
-    sitemap: 'https://ciszubot.vercel.app/sitemap.xml',
-    host: 'https://ciszubot.vercel.app',
+    sitemap: 'https://ciszubot.ciszuko-antony.workers.dev/sitemap.xml',
+    host: 'https://ciszubot.ciszuko-antony.workers.dev',
   };
 }

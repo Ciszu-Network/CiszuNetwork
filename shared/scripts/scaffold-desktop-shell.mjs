@@ -85,7 +85,7 @@ function normalizeConfig(raw) {
     },
     brand: {
       owner: raw.brand?.owner || "Ciszu Network",
-      websiteUrl: raw.brand?.websiteUrl || "https://ciszunetwork.vercel.app",
+      websiteUrl: raw.brand?.websiteUrl || "https://ciszunetwork.ciszuko-antony.workers.dev",
     },
     socials: raw.socials || {},
     shell: {
@@ -142,7 +142,7 @@ function replacementPairs(config) {
   const add = (from, to) => {
     if (from && to && from !== to) pairs.push([from, to]);
   };
-  add("https://muzicmania.vercel.app", config.urls.productUrl);
+  add("https://muzicmania.ciszuko-antony.workers.dev", config.urls.productUrl);
   add("https://github.com/Ciszu-Network/CiszuNetwork", config.urls.githubRepo);
   add("https://wa.me/584126858111", config.urls.whatsapp);
   add("https://discord.gg/W3kMtMMj6E", config.socials.discord);

@@ -114,7 +114,7 @@ function priorityIcon(priority: string): 'flame' | 'bolt' | 'clock' | 'arrow-bac
 }
 
 function defaultProfileHref(username: string) {
-  return `https://muzicmania.vercel.app/profile/@${encodeURIComponent(username)}`;
+  return `https://muzicmania.ciszuko-antony.workers.dev/profile/@${encodeURIComponent(username)}`;
 }
 
 async function apiRequest<T>(url: string, token: string | null, init: RequestInit = {}): Promise<T> {

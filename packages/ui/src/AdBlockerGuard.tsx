@@ -73,11 +73,11 @@ declare global {
 }
 
 const SITE_DONATE_HREF: Record<string, string> = {
-  ciszu: 'https://ciszunetwork.vercel.app/donate',
-  ciszunetwork: 'https://ciszunetwork.vercel.app/donate',
-  ciszubot: 'https://ciszubot.vercel.app/donate',
-  ciszukoantony: 'https://ciszukoantony.vercel.app/donate',
-  muzicmania: 'https://muzicmania.vercel.app/donate',
+  ciszu: 'https://ciszunetwork.ciszuko-antony.workers.dev/donate',
+  ciszunetwork: 'https://ciszunetwork.ciszuko-antony.workers.dev/donate',
+  ciszubot: 'https://ciszubot.ciszuko-antony.workers.dev/donate',
+  ciszukoantony: 'https://ciszukoantony.ciszuko-antony.workers.dev/donate',
+  muzicmania: 'https://muzicmania.ciszuko-antony.workers.dev/donate',
 };
 
 type Screen = 'none' | 'block' | 'disable' | 'continue';
@@ -364,7 +364,7 @@ export function AdBlockerGuard({ children, site, logo, title = 'Ciszu Network', 
   // Botón DONAR del estado "seguir usando bloqueador": SIEMPRE lleva a la
   // página de donación de LA MISMA web (nunca a la de ciszunetwork), para que
   // el usuario siga dentro del sitio (se abre en otra pestaña).
-  const resolvedDonateHref = donateHref || SITE_DONATE_HREF[site] || 'https://ciszunetwork.vercel.app/donate';
+  const resolvedDonateHref = donateHref || SITE_DONATE_HREF[site] || 'https://ciszunetwork.ciszuko-antony.workers.dev/donate';
   // Cookies rechazadas / modo Hobby → sin anuncios: el guard de adblocker se
   // bypasea por completo (no molesta, no bloquea, sin errores).
   const hobby = useHobbyBlock();

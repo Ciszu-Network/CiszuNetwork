@@ -5,6 +5,7 @@ import { buildCsp } from '@ciszunetwork/utils/csp';
 import { buildSiteStatusScreen, type SiteStatusKey } from '@ciszunetwork/utils/site-status';
 import { edgeGuard } from '@ciszunetwork/utils/edge-guard';
 import { buildHobbyBlockedResponse, createHobbyLoader, hobbyFeatureForPath, isHobbyFeatureBlocked } from '@ciszunetwork/utils/site-hobby';
+import { createRoutingLoader, routingRedirectTarget } from '@ciszunetwork/utils/site-routing';
 import { cookieEqualsToken } from '@/lib/edit-auth';
 
 const iast = createIast('ciszukoantony');
@@ -17,6 +18,7 @@ const iast = createIast('ciszukoantony');
 // romper integraciones. Ante cualquier fallo: fail-open (la web sigue).
 const SITE = 'ciszukoantony';
 const getHobby = createHobbyLoader(SITE);
+const getRouting = createRoutingLoader(SITE);
 
 type SiteControl = {
   maintenance: boolean;
@@ -194,6 +196,21 @@ export async function middleware(request: NextRequest) {
   const guarded = edgeGuard(request, pathname);
   if (guarded) return guarded;
 
+  // ── Routing multi-PaaS: host de proveedor no activo -> 308 a la URL activa.
+  //    ?__route_direct=1 (o cookie site_routing_direct=1, 30 min) permite
+  //    probar directamente un host no activo sin redirección.
+  const routingDirect = request.nextUrl.searchParams.get('__route_direct');
+  const routingProxy = request.headers.get('x-ciszu-facade-proxy') === '1';
+  const routingBypass = routingProxy || routingDirect === '1' || request.cookies.get('site_routing_direct')?.value === '1';
+  if (!routingBypass && (request.method === 'GET' || request.method === 'HEAD') && !pathname.startsWith('/api/')) {
+    const routing = await getRouting();
+    const search = new URLSearchParams(request.nextUrl.searchParams);
+    search.delete('__route_direct');
+    const qs = search.toString();
+    const target = routingRedirectTarget(routing, request.nextUrl.hostname, pathname, qs ? `?${qs}` : '');
+    if (target) return NextResponse.redirect(target, 308);
+  }
+
   // ── Kill switch: mantenimiento total o pagina bloqueada -> 503 con pantalla.
   //    (Las rutas /api/* se excluyen para no romper integraciones.)
   if (!pathname.startsWith('/api/')) {
@@ -248,6 +265,11 @@ export async function middleware(request: NextRequest) {
   }
 
   const response = NextResponse.next();
+  if (routingDirect === '1') {
+    response.cookies.set('site_routing_direct', '1', { path: '/', maxAge: 1800, sameSite: 'lax' });
+  } else if (routingDirect === '0') {
+    response.cookies.delete('site_routing_direct');
+  }
   response.headers.set('X-Content-Type-Options', 'nosniff');
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');

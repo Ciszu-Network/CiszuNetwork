@@ -106,7 +106,7 @@ export default function GuidelinesPage() {
           docLabel="Guía Oficial de Ciszu Network"
           articles={ARTICLES}
           signOff={{ title: 'Estándares de la Red Ciszu', subtitle: 'Actualizado 2026 — Ciszu Network' }}
-          officialLink={{ label: 'Ver versión oficial', href: 'https://ciszunetwork.vercel.app/guidelines' }}
+          officialLink={{ label: 'Ver versión oficial', href: 'https://ciszunetwork.ciszuko-antony.workers.dev/guidelines' }}
           theme={THEME}
         />
       </PageReveal>

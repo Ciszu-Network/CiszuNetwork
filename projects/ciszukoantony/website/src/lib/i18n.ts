@@ -2,8 +2,8 @@ import { applyDialect } from '@ciszunetwork/utils/i18n-audit';
 
 export type Lang = 'es-latam' | 'es-es' | 'en-us' | 'en-uk';
 
-export const CISZU_NETWORK = 'https://ciszunetwork.vercel.app';
-export const CISZUKO_ANTONY = 'https://ciszukoantony.vercel.app';
+export const CISZU_NETWORK = 'https://ciszunetwork.ciszuko-antony.workers.dev';
+export const CISZUKO_ANTONY = 'https://ciszukoantony.ciszuko-antony.workers.dev';
 export const GITHUB_REPO = 'https://github.com/Ciszu-Network/CiszuNetwork';
 
 /**
@@ -680,7 +680,7 @@ const es = {
       'La instalación PDWA es nativa en Chrome/Chromium y Microsoft Edge. Pulsa el botón «Instalar PDWA» de abajo y confirma el diálogo del navegador. La app quedará en Inicio/Escritorio.',
     step2Title: 'Opera',
     step2Body:
-      'Opera no instala PDWA de forma nativa. Método alternativo (no PDWA): Menú (logo rojo) → «Guardar y compartir» → «Crear acceso directo» → clic derecho al acceso → Propiedades → añade al final de la ruta: --app="https://ciszukoantony.vercel.app". Se abre como ventana de app independiente, igual que una PDWA.',
+      'Opera no instala PDWA de forma nativa. Método alternativo (no PDWA): Menú (logo rojo) → «Guardar y compartir» → «Crear acceso directo» → clic derecho al acceso → Propiedades → añade al final de la ruta: --app="https://ciszukoantony.ciszuko-antony.workers.dev". Se abre como ventana de app independiente, igual que una PDWA.',
     step3Title: 'Firefox',
     step3Body:
       'Firefox no instala apps. Instala la PDWA con Microsoft Edge (ya incluido en Windows) o Chrome: usa el icono de la barra de direcciones.',
@@ -1663,7 +1663,7 @@ const en: typeof es = {
       'PDWA installation is native in Chrome/Chromium and Microsoft Edge. Press the “Install PDWA” button below and confirm the browser dialog. The app will be in Start/Desktop.',
     step2Title: 'Opera',
     step2Body:
-      'Opera does not install PDWA natively. Alternative method (non-PDWA): Menu (red logo) → “Save and Share” → “Create shortcut” → right-click the shortcut → Properties → add to the end of the path: --app="https://ciszukoantony.vercel.app". It opens as an independent app window, just like a PDWA.',
+      'Opera does not install PDWA natively. Alternative method (non-PDWA): Menu (red logo) → “Save and Share” → “Create shortcut” → right-click the shortcut → Properties → add to the end of the path: --app="https://ciszukoantony.ciszuko-antony.workers.dev". It opens as an independent app window, just like a PDWA.',
     step3Title: 'Firefox',
     step3Body:
       'Firefox does not install apps. Install the PDWA with Microsoft Edge (already included in Windows) or Chrome: use the address bar icon.',

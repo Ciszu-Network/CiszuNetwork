@@ -111,7 +111,9 @@ export const PROFILE_ASPIRATIONS = [
 ];
 
 export const PROFILE_PLATFORMS: ProfileBrand[] = [
-  { icon: 'vercel', name: 'Vercel', level: 80, gradient: 'from-zinc-700 via-zinc-500 to-zinc-300', tags: ['Deploy'] },
+  { icon: 'vercel', name: 'Vercel', level: 65, gradient: 'from-zinc-700 via-zinc-500 to-zinc-300', tags: ['Fallback pausado'] },
+  { icon: 'cloudflare', name: 'Cloudflare', level: 85, gradient: 'from-orange-500 via-amber-400 to-yellow-300', tags: ['Workers', 'Pages', 'Turnstile'] },
+  { icon: 'globe', name: 'FreeDomain / DNSExit', level: 75, gradient: 'from-cyan-500 via-teal-400 to-emerald-300', tags: ['Fachada gratuita', 'CNAME'] },
   { icon: 'supabase', name: 'Supabase', level: 75, gradient: 'from-emerald-700 via-green-500 to-teal-400', tags: ['Backend', 'DB'] },
   { icon: 'github', name: 'GitHub Pages', level: 70, gradient: 'from-gray-700 via-gray-500 to-gray-300', tags: ['Static', 'Deploy'] },
   { icon: 'cloudflare', name: 'Cloudflare', level: 65, gradient: 'from-orange-700 via-amber-500 to-yellow-400', tags: ['CDN', 'Turnstile'] },

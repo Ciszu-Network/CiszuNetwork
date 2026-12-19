@@ -26,6 +26,23 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'launcher-v2.6.39-beta',
+    version: 'LAUNCHER V2.6.39 BETA',
+    code: 'L-2639-BETA',
+    title: 'URLs dinámicas multi-PaaS y failover',
+    description: 'El launcher resuelve en tiempo real el host activo de MuzicMania y del ecosistema desde el routing multi-PaaS, con reintentos entre proveedores sanos y sin URLs fijas a Vercel.',
+    date: '2026-12-19',
+    author: 'CiszukoAntony',
+    types: ['fix', 'add'],
+    likes: 0,
+    details: [
+      { text: 'API, login, MFA y descargas usan el host activo resuelto en runtime con candidatos de respaldo (fachada, Workers, dominio).', type: 'fix' },
+      { text: 'Manifiesto firmado y política se leen desde el proveedor activo con fallbacks; nunca más un host fijo caído.', type: 'fix' },
+      { text: 'La UI del launcher, el modo local y la telemetría actualizan sus orígenes cada 60 s y al enfocar la ventana.', type: 'fix' },
+      { text: 'CSP ampliado para Workers, fachadas FreeDomain, Vercel y futuro dominio propio; enlaces reescritos al host activo.', type: 'sec' },
+    ],
+  },
+  {
     id: 'launcher-v2.6.38-beta',
     version: 'LAUNCHER V2.6.38 BETA',
     code: 'L-2638-BETA',

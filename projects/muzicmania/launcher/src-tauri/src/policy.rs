@@ -1,4 +1,4 @@
-﻿use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use serde::{Deserialize, Serialize};
@@ -7,11 +7,22 @@ use std::path::PathBuf;
 
 const PUBLIC_KEY: &str = include_str!("../../release-policy.pub");
 const EMBEDDED_POLICY: &str = include_str!("../../release-policy.json");
-const MANIFEST_URLS: [&str; 2] = [
-    "https://raw.githubusercontent.com/Ciszu-Network/CiszuNetwork/main/projects/muzicmania/launcher/release-manifest.json",
-    "https://muzicmania.vercel.app/releases-manifest.json",
-];
+const RAW_MANIFEST_URL: &str =
+    "https://raw.githubusercontent.com/Ciszu-Network/CiszuNetwork/main/projects/muzicmania/launcher/release-manifest.json";
+const FALLBACK_MANIFEST_URL: &str =
+    "https://muzicmania.ciszuko-antony.workers.dev/releases-manifest.json";
 const CACHE_DIR: &str = "MuzicMania\\policy-cache";
+
+fn manifest_urls() -> Vec<String> {
+    let mut urls = vec![
+        super::site_route::site_url("/releases-manifest.json"),
+        FALLBACK_MANIFEST_URL.to_string(),
+        RAW_MANIFEST_URL.to_string(),
+    ];
+    let mut seen = std::collections::HashSet::new();
+    urls.retain(|url| seen.insert(url.clone()));
+    urls
+}
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -220,8 +231,8 @@ fn verify_signature(payload: &[u8], signature_text: &str) -> Result<(), String> 
     let signature_bytes = BASE64
         .decode(signature_text.trim())
         .map_err(|_| "policy_signature_invalid".to_string())?;
-    let signature = Signature::from_slice(&signature_bytes)
-        .map_err(|_| "policy_signature_size".to_string())?;
+    let signature =
+        Signature::from_slice(&signature_bytes).map_err(|_| "policy_signature_size".to_string())?;
     verifier
         .verify(payload, &signature)
         .map_err(|_| "policy_signature_invalid".to_string())
@@ -294,8 +305,12 @@ fn embedded_manifest() -> Result<PolicyManifest, String> {
 
 fn load_manifest(allow_network: bool) -> LoadedManifest {
     let mut network_error = String::new();
-    let urls: Vec<&str> = if allow_network { MANIFEST_URLS.to_vec() } else { Vec::new() };
-    for url in urls {
+    let urls: Vec<String> = if allow_network {
+        manifest_urls()
+    } else {
+        Vec::new()
+    };
+    for url in &urls {
         let payload = match fetch(url) {
             Ok(payload) => payload,
             Err(error) => {
@@ -412,7 +427,9 @@ fn latest_for<'a>(manifest: &'a PolicyManifest, channel: &str) -> Option<&'a Rel
     manifest
         .releases
         .iter()
-        .filter(|release| release.channel == channel && !release_blocked(manifest, release, channel))
+        .filter(|release| {
+            release.channel == channel && !release_blocked(manifest, release, channel)
+        })
         .max_by(|left, right| compare_versions(&left.launcher_version, &right.launcher_version))
 }
 
@@ -420,7 +437,7 @@ fn to_option(release: &ReleaseRecord) -> PolicyOption {
     let download_page_url = if release.download_url.is_empty() {
         String::new()
     } else {
-        "https://muzicmania.vercel.app/download".to_string()
+        super::site_route::site_url("/download")
     };
     // Espejo propio (mismo binario servido por la web): sirve cuando GitHub
     // Releases está bloqueado, limitado o devuelve un error transitorio.
@@ -430,11 +447,7 @@ fn to_option(release: &ReleaseRecord) -> PolicyOption {
         // `path` ya contiene la ruta real del objeto en el CDN
         // (`windows/x64/...`); usar `os` producía `windows10/x64/...` y 400.
         let mirror_path = if release.path.trim().is_empty() {
-            let file = release
-                .download_url
-                .rsplit('/')
-                .next()
-                .unwrap_or_default();
+            let file = release.download_url.rsplit('/').next().unwrap_or_default();
             format!(
                 "{}/{}/{}/{}/{}",
                 release.os, release.arch, release.launcher_version, release.channel, file
@@ -496,8 +509,7 @@ pub fn check(
         .unwrap_or_default();
     let release_newer = !release_version.is_empty()
         && (beta_version.is_empty()
-            || compare_versions(&release_version, &beta_version)
-                == std::cmp::Ordering::Greater);
+            || compare_versions(&release_version, &beta_version) == std::cmp::Ordering::Greater);
     let mut channel = preferred.to_string();
     if preferred == "beta" && auto_switch_release && release_newer {
         channel = "release".to_string();
@@ -505,8 +517,7 @@ pub fn check(
 
     let current_floor = minimum_for(&manifest, build_channel);
     let current_block = block_for(&manifest, current);
-    let support_block = compare_versions(current, &current_floor)
-        == std::cmp::Ordering::Less;
+    let support_block = compare_versions(current, &current_floor) == std::cmp::Ordering::Less;
     let mandatory = current_block.is_some() || support_block;
 
     let mut min_safe = minimum_for(&manifest, &channel);
@@ -514,8 +525,7 @@ pub fn check(
         min_safe = current_floor.clone();
         if let Some(block) = current_block {
             if !block.fixed_in.is_empty()
-                && compare_versions(&block.fixed_in, &min_safe)
-                    == std::cmp::Ordering::Greater
+                && compare_versions(&block.fixed_in, &min_safe) == std::cmp::Ordering::Greater
             {
                 min_safe = block.fixed_in.clone();
             }
@@ -558,8 +568,7 @@ pub fn check(
         .filter(|release| release.os == os && release.arch == arch)
         .filter(matches_format)
         .filter(|release| {
-            compare_versions(&release.launcher_version, current)
-                == std::cmp::Ordering::Greater
+            compare_versions(&release.launcher_version, current) == std::cmp::Ordering::Greater
         })
         .filter(|release| {
             if mandatory {
@@ -567,20 +576,18 @@ pub fn check(
                     && compare_versions(&release.launcher_version, &min_safe)
                         != std::cmp::Ordering::Less
             } else {
-                release.channel == channel
-                    && !release_blocked(&manifest, release, &channel)
+                release.channel == channel && !release_blocked(&manifest, release, &channel)
             }
         })
         .map(to_option)
         .collect();
 
     options.sort_by(|left, right| {
-        compare_versions(&left.version, &right.version)
-            .then_with(|| {
-                let left_preferred = left.channel == channel;
-                let right_preferred = right.channel == channel;
-                right_preferred.cmp(&left_preferred)
-            })
+        compare_versions(&left.version, &right.version).then_with(|| {
+            let left_preferred = left.channel == channel;
+            let right_preferred = right.channel == channel;
+            right_preferred.cmp(&left_preferred)
+        })
     });
 
     let range_total = options.len();
@@ -599,7 +606,13 @@ pub fn check(
         .unwrap_or_else(|| current.to_string());
     let reason = current_block
         .map(|block| block.reason.clone())
-        .unwrap_or_else(|| if support_block { "support".to_string() } else { String::new() });
+        .unwrap_or_else(|| {
+            if support_block {
+                "support".to_string()
+            } else {
+                String::new()
+            }
+        });
     let message = current_block
         .map(|block| block.message.clone())
         .unwrap_or_else(|| {
@@ -614,11 +627,15 @@ pub fn check(
         });
     let block_id = current_block
         .map(|block| block.id.clone())
-        .unwrap_or_else(|| if support_block { "support-floor".to_string() } else { String::new() });
+        .unwrap_or_else(|| {
+            if support_block {
+                "support-floor".to_string()
+            } else {
+                String::new()
+            }
+        });
 
-    let requires_channel_switch = options
-        .iter()
-        .any(|option| option.channel != build_channel);
+    let requires_channel_switch = options.iter().any(|option| option.channel != build_channel);
     let release_available = preferred == "beta" && release_newer && !auto_switch_release;
     let available = !options.is_empty() || mandatory;
 
@@ -701,5 +718,3 @@ mod tests {
             .ends_with("/downloads/windows/x64/2.6.12/beta/setup.exe"));
     }
 }
-
-

@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: SocialPageProps): Promise<Met
   return {
     title: `${social.name} | Ciszuko Antony`,
     description: `${social.name} (${social.handle}) — ${social.tagline}. ${social.about}`,
-    alternates: { canonical: `https://ciszukoantony.vercel.app/socials/${social.id}` },
+    alternates: { canonical: `https://ciszukoantony.ciszuko-antony.workers.dev/socials/${social.id}` },
   };
 }
 

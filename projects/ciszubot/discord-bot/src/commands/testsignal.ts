@@ -3,6 +3,7 @@ import type { BotCommand } from '../types/command';
 import { db, sql } from '../services/supabase';
 import { logger } from '../services/logger';
 import { config } from '../config';
+import { getSiteUrl } from '../services/siteLinks';
 
 /**
  * Señal de prueba bot→dashboard (solo admins): publica un advisor en la web
@@ -65,7 +66,7 @@ const command: BotCommand = {
       .setColor('#22c55e')
       .setTitle('🛰️ Señal enviada al dashboard')
       .setDescription(
-        `El advisor debería aparecer en **ciszubot.vercel.app/dashboard** durante los próximos **5 minutos**.\n\n` +
+        `El advisor debería aparecer en **${getSiteUrl('ciszubot', '/dashboard').replace(/^https?:\/\//, '')}** durante los próximos **5 minutos**.\n\n` +
           `**Servidor:** ${guildName}\n**Usuario:** ${message.author.tag}\n**ID de Discord:** \`${message.author.id}\`\n**Versión:** v${config.version}`,
       )
       .setFooter({ text: `CiszuBot • ${message.author.tag}`, iconURL: message.author.displayAvatarURL() })

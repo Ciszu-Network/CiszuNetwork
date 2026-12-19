@@ -2,7 +2,7 @@ import { CHANGELOG_DATA } from '@/data/changelog';
 
 export const dynamic = 'force-static';
 
-const BASE = 'https://ciszubot.vercel.app';
+const BASE = 'https://ciszubot.ciszuko-antony.workers.dev';
 
 const ROUTES = [
   '',

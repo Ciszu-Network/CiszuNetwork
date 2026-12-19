@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
+import { isBotRequest } from '@/lib/botId';
 import { createClient } from '@supabase/supabase-js';
-import { checkBotId } from 'botid/server';
 import { createRateLimiter } from '@ciszunetwork/utils';
 import { createLoginTicket, secondFactorState } from '@ciszunetwork/utils/mfa-server';
 import { factorLabel } from '@ciszunetwork/utils/mfa-core';
@@ -23,13 +23,8 @@ const limiter = createRateLimiter({ windowMs: 60_000, max: 10 });
  * Guard de staff: después de la capa 2, una clave `ELEV-` de un solo uso.
  */
 export async function POST(request: Request) {
-  try {
-    const verification = await checkBotId();
-    if (verification.isBot) {
-      return NextResponse.json({ error: 'bot_detected' }, { status: 403 });
-    }
-  } catch {
-    // Sin BotID disponible se mantiene el rate limit como segunda barrera.
+  if (await isBotRequest()) {
+    return NextResponse.json({ error: 'bot_detected' }, { status: 403 });
   }
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
   const rl = limiter.allow(ip);

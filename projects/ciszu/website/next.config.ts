@@ -34,14 +34,15 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default withBotId(
-  withSentryConfig(nextConfig, {
-    org: 'ciszu-network',
-    project: 'ciszunetwork',
-    silent: true,
-    sourcemaps: {
-      disable: !process.env.SENTRY_AUTH_TOKEN,
-      filesToDeleteAfterUpload: ['.next/static/**/*.map'],
-    },
-  })
-);
+const sentryConfig = withSentryConfig(nextConfig, {
+  org: 'ciszu-network',
+  project: 'ciszunetwork',
+  silent: true,
+  sourcemaps: {
+    disable: !process.env.SENTRY_AUTH_TOKEN,
+    filesToDeleteAfterUpload: ['.next/static/**/*.map'],
+  },
+});
+
+// BotID solo aplica en Vercel (su API/challenge no existe en Cloudflare).
+export default process.env.VERCEL === '1' ? withBotId(sentryConfig) : sentryConfig;

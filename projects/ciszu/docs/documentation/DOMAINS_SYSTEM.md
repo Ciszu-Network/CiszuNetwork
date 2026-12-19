@@ -1,8 +1,8 @@
 # DOMAINS_SYSTEM — Sistema de Dominios de Ciszu Network
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: DOMAINS_SYSTEM_V2.0.0_2026_08_13_ciszunetwork
+Versión: 2.2.0
+Actualización: 2026-12-18
+Identificador: DOMAINS_SYSTEM_V2.2.0_2026_12_18_ciszunetwork
 
 > **Definición**: plan maestro de dominios del ecosistema: estado actual (vercel.app gratis),
 > conceptos (registrar/DNS/hosting), comparativa de registradores, precios, recomendación y
@@ -33,16 +33,48 @@ Hoy **no pagamos nada**: los subdominios `*.vercel.app` son gratis, incluyen SSL
 renovación. El problema: no somos **dueños** del nombre (lo es Vercel) y la URL es larga/fea
 para la marca.
 
+### 1.1 Dominios gratuitos activos (FreeDomain.one / DNSExit — 18 dic 2026)
+
+| Dominio | Rol previsto | Registro | Expira dominio | Nameservers actuales | SSL (Let's Encrypt) |
+| --- | --- | --- | --- | --- | --- |
+| `ciszu.run.place` | Fachada principal (`SITE_ROUTING_SYSTEM`) | 2026-12-18 | 2027-12-18 | `ns10.dnsexit.com` … `ns13.dnsexit.com` | 2026-12-18 → 2027-03-18 (apex + `www`) |
+| `ciszu.work.gd` | Fachada alternativa / respaldo | 2026-12-18 | 2027-12-18 | `ns10.dnsexit.com` … `ns13.dnsexit.com` | 2026-12-18 → 2027-03-18 (apex + `www`) |
+| `ciszu.linkpc.net` | Fachada alternativa / respaldo | 2026-12-18 | 2027-12-18 | `ns10.dnsexit.com` … `ns13.dnsexit.com` | 2026-12-18 → 2027-03-18 (apex + `www`) |
+
+- Cuenta FreeDomain.one/DNSExit con DNS estático (no dinámico), estado **Active**.
+- **Renovación mensual obligatoria:** los 3 dominios gratuitos deben renovarse cada mes desde
+  `https://freedomain.one/users/login/` o `https://dnsexit.com/Direct.sv?cmd=renew`. El workflow
+  `.github/workflows/freedomain-renewal-reminder.yml` avisa por ntfy los días 1 y 15 a las 12:00
+  UTC (~08:00 VE). Si un dominio no se renueva, se pierde.
+- Certificados y claves privadas archivados **fuera de Git** en `archives/SSL/` (carpeta
+  ignorada; ver `archives/SSL/README.md`). No copiar claves privadas a docs ni al repo.
+- Los certificados DNSExit vencen a los 90 días (renovables dentro de los 30 días previos). Al
+  servir la fachada con **Cloudflare Pages** (`ciszu-facade.pages.dev`), Cloudflare/Pages emite y
+  renueva sus propios certificados edge; los de `archives/SSL/` quedan como respaldo.
+- **Fachada real:** Cloudflare rechaza `*.run.place`, `*.work.gd` y `*.linkpc.net` como zonas
+  propias en plan Free (error 1116; son subdominios de terceros). Por eso la fachada usa el
+  proyecto Cloudflare Pages `ciszu-facade` con **15 custom domains externos activos**: en DNSExit
+  los CNAME de los subdominios (`www`, `network`, `antony`, `bot`, `muzicmania` en los 3 dominios)
+  apuntan a `ciszu-facade.pages.dev` (verificado por DNS y estado `active` en Pages el 18 dic 2026).
+  La raíz (`@`) no admite CNAME en DNSExit: debe configurarse **URL Forwarding** en DNSExit
+  `https://<dominio>` → `https://www.<dominio>` (pendiente manual en los 3 dominios). El Worker de fachada
+  (`projects/ciszu/facade/_worker.js`) hace de reverse proxy hacia el mejor backend y el pool
+  `site_route_facade_urls` elige la mejor URL (para `ciszunetwork` las URLs canónicas son `www.*`).
+  Detalle en `SITE_ROUTING_SYSTEM.md` §4 y §6.3.
+
+- **Dominio propio (planificado):** `ciszu.com` + alias `network.ciszu.com` (`www.ciszu.com` y `network.ciszu.com` redirigen al apex/canónico; pendiente de compra; una sola zona Cloudflare con `ciszu.com`, `antony.ciszu.com`, `bot.ciszu.com` y `muzicmania.ciszu.com`).
+
 ## 2. Conceptos clave (3 cosas distintas)
 
 | Concepto   | Qué es                                             | Quién lo da                              |
 | ---------- | -------------------------------------------------- | ---------------------------------------- |
-| **Registrar** | Vende el derecho de uso del nombre (anual)       | Vercel Domains, Namecheap, Cloudflare, Porkbun |
-| **DNS**    | Resuelve `dominio.com` → IP de tu servidor          | Vercel, Cloudflare, el propio registrar |
-| **Hosting**| Sirve el contenido de la web                        | Vercel (gratis, Hobby)                   |
+| **Registrar** | Vende el derecho de uso del nombre (anual)       | Vercel Domains, Namecheap, Cloudflare, Porkbun, FreeDomain/DNSExit |
+| **DNS**    | Resuelve `dominio.com` → IP de tu servidor          | Vercel, Cloudflare, DNSExit, el propio registrar |
+| **Hosting**| Sirve el contenido de la web                        | Cloudflare Workers + Pages (primario), Vercel (respaldo pausado), FreeDomain (fachada) |
 
 Un dominio se compra en el registrar y se **apunta** (nameservers o records) al hosting
-(Vercel). Hoy el hosting es gratis y suficiente: comprar dominio NO obliga a pagar Vercel Pro.
+(Cloudflare Workers/Pages o Vercel de respaldo). Hoy el hosting gratuito de Cloudflare cubre las webs;
+comprar dominio NO obliga a pagar Vercel Pro.
 
 Costes fijos adicionales del `.com`: **ICANN fee** (~$0.20/año, lo cobran todos los registrars).
 La **privacidad WHOIS** (ocultar tus datos personales en el registro público) es **gratis** en
@@ -201,5 +233,5 @@ Comprar dominio (registrar) → Configurar DNS (Vercel/CF) → Añadir a proyect
 - **Sin tarjeta (PayPal)** → Porkbun ($11.08/.com estable, WHOIS + email forwarding gratis).
 - **Evitar**: Namecheap (renovación +64% → $18.48), GoDaddy/IONOS (upsells), Vercel Domains (sin email).
 
-_Última revisión: 10 nov 2026._ Relacionado: `CLOUDFLARE_SYSTEM.md`, `EMAILS_SYSTEM.md`,
-`ONLINE_SERVICES_SYSTEM.md`, `ARCHITECTURE.md`.
+_Última revisión: 18 dic 2026._ Relacionado: `CLOUDFLARE_SYSTEM.md`, `EMAILS_SYSTEM.md`,
+`ONLINE_SERVICES_SYSTEM.md`, `ARCHITECTURE.md`, `SITE_ROUTING_SYSTEM.md`.

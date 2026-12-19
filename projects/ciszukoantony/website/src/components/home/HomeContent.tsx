@@ -240,7 +240,7 @@ export default function HomeContent() {
 <p className="text-xl md:text-2xl text-gray-300 mb-2">
             {dict.home.role}{' '}
             <a
-              href="https://ciszunetwork.vercel.app"
+              href="https://ciszunetwork.ciszuko-antony.workers.dev"
               target="_blank"
               rel="noopener noreferrer"
               className="text-neon-blue font-bold hover:text-white transition-colors"
@@ -365,7 +365,7 @@ export default function HomeContent() {
                 <p className="text-gray-300 leading-relaxed mb-4">
                   {dict.home.aboutBefore} <span className="text-neon-blue font-bold">{dict.home.creator}</span>, {dict.home.aboutRole}{' '}
                   <a
-                    href="https://ciszunetwork.vercel.app"
+                    href="https://ciszunetwork.ciszuko-antony.workers.dev"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-neon-blue font-bold hover:text-white transition-colors"
@@ -1047,7 +1047,7 @@ export default function HomeContent() {
       <EcosystemSection
         title={dict.home.ecosystemTitle}
         description={dict.home.ecosystemBody}
-        visitHref="https://ciszunetwork.vercel.app"
+        visitHref="https://ciszunetwork.ciszuko-antony.workers.dev"
         projectsHref="/projects"
       />
     </div>

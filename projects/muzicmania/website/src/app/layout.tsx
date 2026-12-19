@@ -8,7 +8,6 @@ import "./globals.scss";
 import "@ciszu/ui/motion.css";
 import AuthProvider from "@/components/providers/AuthProvider";
 import AdsWithUser from "@/components/providers/AdsWithUser";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 import { assetResolver } from "@ciszunetwork/cdn";
 import { PwaRegister, InstallPdwaButton, DebugProvider, AdBlockerGuard, AdStatusNotice, PostHogAnalytics, GoogleAnalytics, GoogleScripts, AdsProvider, AdFloat, AdPill, FabStackProvider, ZoomWarning, DisclaimerProvider, DisclaimerStack, DisclaimerDebug, GlobalDisclaimer, GlobalAdvisor, LocalDevDisclaimer, ToastProvider, RedirectGuard, ActivityGuardProvider, StaffDock, AuthPendingGuard, PageFeedback, SecretBounceOverlay } from "@ciszu/ui";
 import HideOnEdit from "@/components/layout/HideOnEdit";
@@ -46,10 +45,10 @@ export const metadata: Metadata = {
     title: 'MuzicMania | El Juego de Ritmo Definitivo en la Web',
     description:
       'El Juego de Ritmo Definitivo en la Web. Domina el beat en una dimensión online con estética futurista y la banda sonora Genesis Neon de Ciszuko Antony.',
-    url: 'https://muzicmania.vercel.app/',
+    url: 'https://muzicmania.ciszuko-antony.workers.dev/',
     siteName: 'MuzicMania',
     keywords: ['muzicmania', 'juego ritmo', 'rhythm game', 'genesis neon', 'ciszu network', 'música'],
-    image: 'https://muzicmania.vercel.app/pwa/icon-512.png',
+    image: 'https://muzicmania.ciszuko-antony.workers.dev/pwa/icon-512.png',
   }),
   appleWebApp: { capable: true, title: "MuzicMania", statusBarStyle: "black-translucent" },
   manifest: "/manifest.webmanifest",
@@ -97,9 +96,9 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             __html: seoJsonLdString(
               'MuzicMania',
-              'https://muzicmania.vercel.app/',
+              'https://muzicmania.ciszuko-antony.workers.dev/',
               'El Juego de Ritmo Definitivo en la Web con la banda sonora Genesis Neon.',
-              'https://muzicmania.vercel.app/pwa/icon-512.png',
+              'https://muzicmania.ciszuko-antony.workers.dev/pwa/icon-512.png',
             ),
           }}
         />
@@ -118,8 +117,8 @@ export default function RootLayout({
            <RedirectGuard debug={true} />
           <DisclaimerProvider>
             <CloudflareGuard>
-              <AdStatusNotice donateHref="https://muzicmania.vercel.app/donate" />
-             <AdBlockerGuard site="muzicmania" logo={assetResolver.resolve('projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg')} title="MuzicMania" accent="#c026d3" accentAlt="#ff33cc" donateHref="https://muzicmania.vercel.app/donate">
+              <AdStatusNotice donateHref="https://muzicmania.ciszuko-antony.workers.dev/donate" />
+             <AdBlockerGuard site="muzicmania" logo={assetResolver.resolve('projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg')} title="MuzicMania" accent="#c026d3" accentAlt="#ff33cc" donateHref="https://muzicmania.ciszuko-antony.workers.dev/donate">
               {/* BetaDisclaimer removido: ahora usa el sistema de push global (GlobalDisclaimer) */}
               <HideOnEdit><Navbar /></HideOnEdit>
               <HideOnEdit><ZoomWarning /></HideOnEdit>
@@ -143,7 +142,6 @@ export default function RootLayout({
           </ToastProvider>
         </AuthProvider>
         <GlobalAdvisor site="muzicmania" />
-        <SpeedInsights />
         <PwaRegister />
         <FabStackProvider>
           <HideOnEdit><InstallPdwaButton site="MuzicMania" accent="#00f0ff" accentAlt="#ff33cc" desktopAppHref="/download" /></HideOnEdit>

@@ -253,7 +253,7 @@ export default function PreQuickDocks() {
             Discord
           </a>
           <a
-            href="https://ciszunetwork.vercel.app"
+            href="https://ciszunetwork.ciszuko-antony.workers.dev"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 rounded-xl border border-neon-blue/50 bg-neon-blue/10 px-5 py-3 text-sm font-bold text-neon-blue transition hover:scale-[1.02] hover:bg-neon-blue/20 active:scale-95"

@@ -14,7 +14,7 @@
     </ul>
   </description>
   <launchable type="desktop-id">network.ciszu.muzicmania.desktop</launchable>
-  <url type="homepage">https://muzicmania.vercel.app</url>
+  <url type="homepage">https://muzicmania.ciszuko-antony.workers.dev</url>
   <url type="bugtracker">https://github.com/Ciszu-Network/CiszuNetwork/issues</url>
   <developer id="network.ciszu">
     <name>Ciszu Network</name>

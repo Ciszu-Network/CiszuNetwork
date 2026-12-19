@@ -12,7 +12,6 @@ import { LOGO_ISOTIPO_CIRCLE } from "@/lib/i18n";
 import { COMMANDS } from "@/data/commands";
 import { assetResolver } from "@ciszunetwork/cdn";
 import { PwaRegister, InstallPdwaButton, DebugProvider, CloudflareGuard, AdBlockerGuard, AdStatusNotice, PostHogAnalytics, GoogleAnalytics, GoogleScripts, AdsProvider, AdFloat, AdPill, FabStackProvider, ZoomWarning, DisclaimerProvider, DisclaimerStack, DisclaimerDebug, GlobalDisclaimer, GlobalAdvisor, LocalDevDisclaimer, ToastProvider, RedirectGuard, ActivityGuardProvider, StaffDock, AuthPendingGuard, PageFeedback, SecretBounceOverlay } from "@ciszu/ui";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 import QueryProvider from "@/components/layout/QueryProvider";
 import BotOfflineDisclaimer from "@/components/status/BotOfflineDisclaimer";
 import AuthProvider from "@/components/providers/AuthProvider";
@@ -51,10 +50,10 @@ export const metadata: Metadata = {
     title: 'CiszuBot | Bot multisocial de Ciszu Network',
     description:
       'CiszuBot funciona en Discord y prepara su llegada a Telegram y WhatsApp. Comandos divertidos, de información y utilidad con prefijo cz! y slash commands.',
-    url: 'https://ciszubot.vercel.app/',
+    url: 'https://ciszubot.ciszuko-antony.workers.dev/',
     siteName: 'CiszuBot',
     keywords: ['ciszubot', 'bot multisocial', 'discord bot', 'telegram bot', 'whatsapp bot', 'ciszu network', 'comandos'],
-    image: 'https://ciszubot.vercel.app/pwa/icon-512.png',
+    image: 'https://ciszubot.ciszuko-antony.workers.dev/pwa/icon-512.png',
   }),
   appleWebApp: { capable: true, title: "CiszuBot", statusBarStyle: "black-translucent" },
   manifest: "/manifest.webmanifest",
@@ -90,9 +89,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           dangerouslySetInnerHTML={{
             __html: seoJsonLdString(
               'CiszuBot',
-              'https://ciszubot.vercel.app/',
+              'https://ciszubot.ciszuko-antony.workers.dev/',
               'CiszuBot funciona en Discord y prepara su llegada a Telegram y WhatsApp. Comandos divertidos, de información y utilidad con prefijo cz! y slash commands.',
-              'https://ciszubot.vercel.app/pwa/icon-512.png',
+              'https://ciszubot.ciszuko-antony.workers.dev/pwa/icon-512.png',
             ),
           }}
         />
@@ -110,8 +109,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                Muzicmania ya opera así; el resto de la seguridad sigue activa
                (BotID en rutas sensibles + reCAPTCHA en formularios). */}
            <CloudflareGuard logo={GUARD_LOGO} title="CiszuBot" subtitle="CiszuBot Security • Cloudflare" accent="#a78bfa" storageKey="cf_verified_ciszubot">
-             <AdStatusNotice donateHref="https://ciszubot.vercel.app/donate" />
-             <AdBlockerGuard site="ciszubot" logo={GUARD_LOGO} title="CiszuBot" accent="#38bdf8" accentAlt="#ff33cc" donateHref="https://ciszubot.vercel.app/donate">
+             <AdStatusNotice donateHref="https://ciszubot.ciszuko-antony.workers.dev/donate" />
+             <AdBlockerGuard site="ciszubot" logo={GUARD_LOGO} title="CiszuBot" accent="#38bdf8" accentAlt="#ff33cc" donateHref="https://ciszubot.ciszuko-antony.workers.dev/donate">
             <AuthProvider>
               <ToastProvider>
               <ActivityGuardProvider>
@@ -139,7 +138,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             </AdBlockerGuard>
           </CloudflareGuard>
           <GlobalAdvisor site="ciszubot" />
-          <SpeedInsights />
           <PwaRegister />
           <FabStackProvider>
             <HideOnEdit><InstallPdwaButton site="CiszuBot" accent="#22d3ee" accentAlt="#a78bfa" /></HideOnEdit>

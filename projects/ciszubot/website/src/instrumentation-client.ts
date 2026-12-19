@@ -43,13 +43,15 @@ Sentry.init({
 // OAuth, reCAPTCHA, 2FA y cuenta) queda FUERA a propósito: el challenge de
 // BotID ahí resulta molesto (aparecía al pulsar los botones OAuth) y ese flujo
 // ya está protegido por reCAPTCHA + rate limits server-side.
-initBotId({
-  protect: [
-    { path: '/api/moderation/action', method: 'POST' },
-    { path: '/api/staff/elevate', method: 'POST' },
-    { path: '/api/dashboard/*', method: 'POST' },
-  ],
-});
+if (process.env.NEXT_PUBLIC_VERCEL_ENV) {
+  initBotId({
+    protect: [
+      { path: '/api/moderation/action', method: 'POST' },
+      { path: '/api/staff/elevate', method: 'POST' },
+      { path: '/api/dashboard/*', method: 'POST' },
+    ],
+  });
+}
 
 // Instrumenta las navegaciones del App Router en Sentry (transacciones de cliente).
 export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;

@@ -2,6 +2,7 @@ import { EmbedBuilder, Guild, GuildMember, TextChannel } from 'discord.js';
 import { db, ciszubotSchema, eq, and, inArray, sql } from '@ciszunetwork/db';
 import { logger } from './logger';
 import { isPremiumGuild } from './featureFlags';
+import { getSiteUrl } from './siteLinks';
 
 /**
  * Sistema de sorteos (giveaways) con manager:
@@ -305,7 +306,9 @@ export async function endGiveaway(guild: Guild, data: { id: string }): Promise<v
 
 /** Límite de sorteos ACTIVOS simultáneos (free: 10 · premium: ilimitados). */
 export const GIVEAWAY_FREE_LIMIT = 10;
-export const GIVEAWAY_PREMIUM_URL = 'https://ciszubot.vercel.app/premium';
+export function giveawayPremiumUrl(): string {
+  return getSiteUrl('ciszubot', '/premium');
+}
 
 /** Cupo libre más bajo: 1..10 en free; desde 1 sin tope en premium. */
 function pickFreeSlot(used: number[], premium: boolean): number | null {
@@ -426,7 +429,7 @@ export async function startGiveaway(
     ok: res.ok,
     slot: res.slot,
     message: res.limitReached
-      ? `Límite de ${GIVEAWAY_FREE_LIMIT} sorteos activos (#1–#${GIVEAWAY_FREE_LIMIT}) alcanzado en el plan free. Libera un cupo o compra premium: ${GIVEAWAY_PREMIUM_URL}`
+      ? `Límite de ${GIVEAWAY_FREE_LIMIT} sorteos activos (#1–#${GIVEAWAY_FREE_LIMIT}) alcanzado en el plan free. Libera un cupo o compra premium: ${giveawayPremiumUrl()}`
       : res.ok
         ? undefined
         : `No se pudo crear el sorteo (${res.error ?? 'error'}). Inténtalo de nuevo.`,

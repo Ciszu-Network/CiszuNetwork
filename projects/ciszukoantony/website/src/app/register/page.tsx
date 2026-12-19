@@ -329,7 +329,7 @@ export default function RegisterPage() {
             <CiszuIdBrand
               ciszuIsotype={<Image src={CISZU_ISOTYPE} alt={dict.auth.brandId} width={40} height={40} className="w-9 h-9" />}
               appIsotype={<Image src={ANTONY_ISOTYPE} alt={dict.auth.appName} width={40} height={40} className="w-9 h-9" />}
-              ciszuHref="https://ciszunetwork.vercel.app"
+              ciszuHref="https://ciszunetwork.ciszuko-antony.workers.dev"
               appHref="/"
               title={dict.auth.accountCreated}
               subtitle="Ciszuko Antony · CISZU ID"
@@ -359,7 +359,7 @@ export default function RegisterPage() {
           appIsotype={
             <Image src={ANTONY_ISOTYPE} alt={dict.auth.appName} width={40} height={40} className="w-9 h-9" />
           }
-          ciszuHref="https://ciszunetwork.vercel.app"
+          ciszuHref="https://ciszunetwork.ciszuko-antony.workers.dev"
           appHref="/"
           title={dict.auth.brandIdUpper}
           subtitle={dict.auth.registerSubtitleFull}

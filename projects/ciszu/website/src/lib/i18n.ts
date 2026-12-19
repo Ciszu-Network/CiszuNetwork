@@ -2,10 +2,10 @@ import { applyDialect } from '@ciszunetwork/utils/i18n-audit';
 
 export type Lang = 'es-latam' | 'es-es' | 'en-us' | 'en-uk';
 
-export const CISZU_NETWORK = 'https://ciszunetwork.vercel.app';
-export const CISZUKO_ANTONY = 'https://ciszukoantony.vercel.app';
-export const MUZICMANIA = 'https://muzicmania.vercel.app';
-export const CISZUBOT = 'https://ciszubot.vercel.app';
+export const CISZU_NETWORK = 'https://ciszunetwork.ciszuko-antony.workers.dev';
+export const CISZUKO_ANTONY = 'https://ciszukoantony.ciszuko-antony.workers.dev';
+export const MUZICMANIA = 'https://muzicmania.ciszuko-antony.workers.dev';
+export const CISZUBOT = 'https://ciszubot.ciszuko-antony.workers.dev';
 export const GITHUB_REPO = 'https://github.com/Ciszu-Network/CiszuNetwork';
 
 const es = {
@@ -107,7 +107,7 @@ const es = {
       'Aplicaciones web modernas con Next.js, React y TypeScript. Rendimiento, escalabilidad y diseño de alto nivel.',
     serviceInfraTitle: 'Infraestructura Digital',
     serviceInfraDesc:
-      'Infraestructura sobre Vercel, Supabase y Cloudflare: despliegue continuo y seguridad en cada capa.',
+      'Infraestructura sobre Cloudflare Workers, Cloudflare Pages (fachada FreeDomain/DNSExit), Supabase y Vercel de respaldo: despliegue continuo y seguridad en cada capa.',
     serviceUxTitle: 'Experiencia de Usuario',
     serviceUxDesc:
       'Interfaces intuitivas con estética cuidada. Animaciones fluidas y diseño responsivo.',
@@ -116,7 +116,7 @@ const es = {
       'CiszuBot sobre Discord.js: moderación, música, economía y automatización, con web de estado en vivo.',
     serviceDataTitle: 'Datos e Infraestructura',
     serviceDataDesc:
-      'Supabase (Postgres, Auth y CDN), Drizzle ORM, RLS en cada tabla y despliegue continuo en Vercel.',
+      'Supabase (Postgres, Auth y CDN), Drizzle ORM, RLS en cada tabla y despliegue en Cloudflare Workers con Vercel como respaldo.',
     serviceDesignTitle: 'UI/UX y Sistema de Diseño',
     serviceDesignDesc:
       'Librería compartida @ciszu/ui con Storybook, temas claro/oscuro, 4 idiomas e iconos propios.',
@@ -971,7 +971,7 @@ const es = {
       { title: 'Dirección', body: 'Define la hoja de ruta del ecosistema, la identidad de marca y aprueba cada publicación y despliegue.' },
       { title: 'Desarrollo', body: 'Webs, APIs, bots y automatizaciones. Todo el código vive en el GitHub de Ciszu Network.' },
       { title: 'Diseño', body: 'Logos, iconografía SVG, paletas y el sistema de UI compartido por las cuatro webs del ecosistema.' },
-      { title: 'Infraestructura', body: 'Despliegues en Vercel, base de datos Supabase, CDN de assets y monitorización de uptime.' },
+      { title: 'Infraestructura', body: 'Despliegues en Cloudflare Workers, fachada FreeDomain sobre Cloudflare Pages, base de datos Supabase, CDN de assets, Vercel como respaldo y monitorización de uptime.' },
     ],
     steps: [
       { title: 'Únete a la comunidad', body: 'El punto de entrada es el servidor de Discord y la comunidad de CiszuGamens, donde se anuncian las vacantes y colaboraciones.' },
@@ -988,7 +988,7 @@ const es = {
     subtitle: 'Manual visual y mapa completo de {site}: quiénes somos, cómo se ve la marca y dónde vive cada sección del ecosistema.',
     colorRoles: ['Color principal del logo y la marca', 'Hover, enlaces y estados activos', 'Acentos de interfaz y realces', 'Fondos, gradientes y profundidad', 'Bordes, glows y enlaces vivos', 'Glow cyan y gradientes', 'Acento creativo y highlights', 'Violeta de profundidad'],
     stats: [
-      { label: 'Webs Next.js', sub: 'Deploys en Vercel' },
+      { label: 'Webs Next.js', sub: 'Deploys en Cloudflare Workers + Vercel fallback' },
       { label: 'Paquetes', sub: 'Compartidos en el monorepo' },
       { label: 'Documentos', sub: 'Fuente de verdad técnica' },
       { label: 'Open source', sub: 'Repositorio público' },
@@ -1011,7 +1011,7 @@ const es = {
     specificGoals: [
       { title: 'Monorepo sin duplicación', body: 'Un solo repositorio pnpm con paquetes compartidos (@ciszu/ui, @ciszunetwork/db, utils, cdn, email, payments y config) que se propagan a todo el ecosistema.' },
       { title: 'Datos seguros por defecto', body: 'Postgres con Row Level Security en toda tabla nueva, autenticación CISZU ID compartida y Storage CDN para los assets.' },
-      { title: 'CI/CD verificable', body: 'Deploys desde GitHub Actions hacia Vercel con lint, tests, SAST/DAST, CodeQL y auditoría de dependencias en cada cambio.' },
+      { title: 'CI/CD verificable', body: 'Deploys desde GitHub Actions hacia Cloudflare Workers (vinext) y Vercel de respaldo con lint, tests, SAST/DAST, CodeQL y auditoría de dependencias en cada cambio.' },
       { title: 'Rendimiento y monitoreo', body: 'Webs optimizadas en el edge, con errores en Sentry, analítica en PostHog y disponibilidad vigilada por UptimeRobot.' },
     ],
     ideology: [
@@ -1027,18 +1027,20 @@ const es = {
       { q: '¿Cómo se mide el éxito?', a: 'Con señales reales: métricas de rendimiento, disponibilidad, errores en producción y el feedback que la comunidad deja en reviews, stats y feedback.' },
     ],
     iconLabels: ['Inicio', 'Búsqueda', 'Ajustes', 'Menú', 'Usuario', 'Equipo', 'Favorito', 'Destacado', 'Verificado', 'Descarga', 'Calendario', 'Tiempo', 'Información', 'Ayuda', 'Correo', 'Global', 'Candado', 'Copiar', 'Mensaje', 'Soporte', 'Lineamientos', 'Documento', 'Historial', 'Métricas', 'Certificado', 'Música', 'Lanzamiento', 'Escudo'],
-    techRoles: ['Framework', 'UI Library', 'Type System', 'Styling', 'Backend', 'Deploy', 'State', 'Observability'],
+    techRoles: ['Framework', 'UI Library', 'Type System', 'Styling', 'Backend', 'Deploy', 'State', 'Observability', 'Edge & Hosting', 'Dominios'],
     techBodies: [
       'Framework de las 4 webs: App Router, server components y renderizado optimizado para SEO.',
       'Base de la interfaz: componentes reutilizables, hooks y el modelo de interacción de todo el ecosistema.',
       'Tipado estricto de punta a punta para evitar errores en producción y sostener el código a escala.',
       'Sistema de estilos atómico con tokens propios de marca: brand, neones, superficies y tipografía.',
       'Postgres con Row Level Security, autenticación CISZU ID, Storage y el CDN que sirve los assets.',
-      'Edge network y despliegues continuos de cada web desde el repositorio de GitHub.',
+      'Red edge y despliegues continuos: Cloudflare Workers (vinext) como primario y Vercel como respaldo pausado.',
       'Estado global ligero del cliente: preferencias, tema, idioma y UI compartida entre páginas.',
       'Observabilidad y analítica: errores en tiempo real y métricas de uso para decidir con datos.',
+      'Cloudflare Workers + Cloudflare Pages (proyecto ciszu-facade) con Turnstile, Web Analytics y caché edge.',
+      'FreeDomain.one / DNSExit: dominios gratuitos run.place, work.gd y linkpc.net como fachada subdinámica (renovación mensual) y ciszu.com como dominio propio planificado.',
     ],
-    groupNames: ['Producto', 'Proyectos', 'Contenido', 'Soporte', 'Institucional', 'Legal'],
+    groupNames: ['Producto', 'Proyectos', 'Contenido', 'Soporte', 'Institucional', 'Legal', 'Rutas oficiales'],
     groups: [
       { items: [
         { name: 'Inicio', desc: 'Portada, ecosistema y proyectos destacados' },
@@ -1081,12 +1083,24 @@ const es = {
         { name: 'Licencia', desc: 'MIT y propiedad intelectual' },
         { name: 'Política', desc: 'Privacidad, datos y cookies' },
       ] },
+      { items: [
+        { name: 'Dominio propio — ciszu.com', desc: 'Planificado; network.ciszu.com será alias del apex' },
+        { name: 'network.ciszu.com', desc: 'Alias del dominio propio (mismo destino que ciszu.com)' },
+        { name: 'Cloudflare Workers', desc: 'ciszunetwork.ciszuko-antony.workers.dev (vinext)' },
+        { name: 'FreeDomain · run.place', desc: 'www.ciszu.run.place (fachada gratuita)' },
+        { name: 'FreeDomain · work.gd', desc: 'www.ciszu.work.gd (fachada gratuita)' },
+        { name: 'FreeDomain · linkpc.net', desc: 'www.ciszu.linkpc.net (fachada gratuita)' },
+        { name: 'network.ciszu.run.place', desc: 'Alias de Ciszunetwork (redirige al host canónico)' },
+        { name: 'network.ciszu.work.gd', desc: 'Alias de Ciszunetwork (redirige al host canónico)' },
+        { name: 'network.ciszu.linkpc.net', desc: 'Alias de Ciszunetwork (redirige al host canónico)' },
+        { name: 'Vercel (respaldo)', desc: 'ciszunetwork.vercel.app — pausado por fair use' },
+      ] },
     ],
     steps: [
       { title: 'Monorepo pnpm', body: 'Un único repositorio reúne las 4 webs Next.js, el bot multisocial, el juego y los paquetes; turbo orquesta dev, build, lint y tests.' },
       { title: 'Paquetes compartidos', body: '@ciszu/ui (componentes), @ciszunetwork/db (esquemas Drizzle), utils, cdn, email, payments y config: un cambio se propaga a todo el ecosistema sin duplicar código.' },
       { title: 'Datos y autenticación', body: 'Supabase centraliza Postgres con RLS, el auth CISZU ID compartido y el Storage CDN que sirve logos, iconos y multimedia.' },
-      { title: 'Despliegue continuo', body: 'GitHub Actions ejecuta CI (lint, tests, SAST, DAST, CodeQL) y publica cada web en Vercel; UptimeRobot y Sentry vigilan la producción.' },
+      { title: 'Despliegue continuo', body: 'GitHub Actions ejecuta CI (lint, tests, SAST, DAST, CodeQL) y publica cada web en Cloudflare Workers (vinext), con fachada FreeDomain sobre Cloudflare Pages y Vercel como respaldo; UptimeRobot y Sentry vigilan la producción.' },
     ],
     navSections: ['Inicio', 'Identidad', 'Colorología', 'Formatos', 'Misión', 'Objetivos', 'Ideología', 'Filosofía', 'Iconos', 'Tecnologías', 'Explora', 'Orígenes'],
     headings: {
@@ -1533,7 +1547,7 @@ const en = {
       'Modern web applications with Next.js, React and TypeScript. Performance, scalability and top-tier design.',
     serviceInfraTitle: 'Digital Infrastructure',
     serviceInfraDesc:
-      'Infrastructure on Vercel, Supabase and Cloudflare: continuous deployment and security at every layer.',
+      'Infrastructure on Cloudflare Workers, Cloudflare Pages (FreeDomain/DNSExit facade), Supabase and Vercel as fallback: continuous deployment and security at every layer.',
     serviceUxTitle: 'User Experience',
     serviceUxDesc:
       'Intuitive interfaces with careful aesthetics. Fluid animations and responsive design.',
@@ -1542,7 +1556,7 @@ const en = {
       'CiszuBot on Discord.js: moderation, music, economy and automation, with a live-status site.',
     serviceDataTitle: 'Data & Infrastructure',
     serviceDataDesc:
-      'Supabase (Postgres, Auth and CDN), Drizzle ORM, RLS on every table and continuous deployment on Vercel.',
+      'Supabase (Postgres, Auth and CDN), Drizzle ORM, RLS on every table and Cloudflare Workers deployment with Vercel as fallback.',
     serviceDesignTitle: 'UI/UX & Design System',
     serviceDesignDesc:
       'Shared @ciszu/ui library with Storybook, light/dark themes, 4 languages and custom icons.',
@@ -2396,7 +2410,7 @@ const en = {
       { title: 'Direction', body: 'Defines the ecosystem roadmap and brand identity, and approves every publication and deployment.' },
       { title: 'Development', body: 'Websites, APIs, bots and automations. All the code lives in the Ciszu Network GitHub.' },
       { title: 'Design', body: 'Logos, SVG iconography, palettes and the shared UI system used by the four websites of the ecosystem.' },
-      { title: 'Infrastructure', body: 'Vercel deployments, Supabase database, asset CDN and uptime monitoring.' },
+      { title: 'Infrastructure', body: 'Cloudflare Workers deployments, FreeDomain facade on Cloudflare Pages, Supabase database, asset CDN, Vercel fallback and uptime monitoring.' },
     ],
     steps: [
       { title: 'Join the community', body: 'The entry point is the Discord server and the CiszuGamens community, where openings and collaborations are announced.' },
@@ -2413,7 +2427,7 @@ const en = {
     subtitle: 'Visual manual and complete map of {site}: who we are, what the brand looks like and where every section of the ecosystem lives.',
     colorRoles: ['Logo and brand primary colour', 'Hover, links and active states', 'Interface accents and highlights', 'Backgrounds, gradients and depth', 'Borders, glows and vivid links', 'Cyan glow and gradients', 'Creative accent and highlights', 'Depth violet'],
     stats: [
-      { label: 'Next.js websites', sub: 'Vercel deployments' },
+      { label: 'Next.js websites', sub: 'Cloudflare Workers + Vercel fallback' },
       { label: 'Packages', sub: 'Shared across the monorepo' },
       { label: 'Documents', sub: 'Technical source of truth' },
       { label: 'Open source', sub: 'Public repository' },
@@ -2436,7 +2450,7 @@ const en = {
     specificGoals: [
       { title: 'Monorepo without duplication', body: 'A single pnpm repository with shared packages (@ciszu/ui, @ciszunetwork/db, utils, cdn, email, payments and config) that propagate to the whole ecosystem.' },
       { title: 'Secure data by default', body: 'Postgres with Row Level Security on every new table, shared CISZU ID auth and Storage CDN for assets.' },
-      { title: 'Verifiable CI/CD', body: 'Deploys from GitHub Actions to Vercel with lint, tests, SAST/DAST, CodeQL and dependency audit on every change.' },
+      { title: 'Verifiable CI/CD', body: 'Deploys from GitHub Actions to Cloudflare Workers (vinext) and Vercel fallback with lint, tests, SAST/DAST, CodeQL and dependency audit on every change.' },
       { title: 'Performance and monitoring', body: 'Websites optimised at the edge, with errors in Sentry, analytics in PostHog and uptime monitored by UptimeRobot.' },
     ],
     ideology: [
@@ -2452,18 +2466,20 @@ const en = {
       { q: 'How is success measured?', a: 'With real signals: performance metrics, availability, production errors and the feedback the community leaves in reviews, stats and feedback.' },
     ],
     iconLabels: ['Home', 'Search', 'Settings', 'Menu', 'User', 'Team', 'Favourite', 'Featured', 'Verified', 'Download', 'Calendar', 'Time', 'Information', 'Help', 'Mail', 'Global', 'Lock', 'Copy', 'Message', 'Support', 'Guidelines', 'Document', 'History', 'Metrics', 'Certificate', 'Music', 'Launch', 'Shield'],
-    techRoles: ['Framework', 'UI Library', 'Type System', 'Styling', 'Backend', 'Deploy', 'State', 'Observability'],
+    techRoles: ['Framework', 'UI Library', 'Type System', 'Styling', 'Backend', 'Deploy', 'State', 'Observability', 'Edge & Hosting', 'Domains'],
     techBodies: [
       'Framework of the 4 websites: App Router, server components and rendering optimised for SEO.',
       'Interface foundation: reusable components, hooks and the interaction model of the whole ecosystem.',
       'Strict end-to-end typing to prevent production errors and sustain the code at scale.',
       'Atomic styling system with brand tokens: brand, neons, surfaces and typography.',
       'Postgres with Row Level Security, CISZU ID auth, Storage and the CDN that serves the assets.',
-      'Edge network and continuous deployments of every website from the GitHub repository.',
+      'Edge network and continuous deployments: Cloudflare Workers (vinext) primary and Vercel paused fallback.',
       'Lightweight client global state: preferences, theme, language and shared UI across pages.',
       'Observability and analytics: real-time errors and usage metrics to decide with data.',
+      'Cloudflare Workers + Cloudflare Pages (ciszu-facade project) with Turnstile, Web Analytics and edge cache.',
+      'FreeDomain.one / DNSExit: free run.place, work.gd and linkpc.net domains as a subdynamic facade (monthly renewal) plus planned ciszu.com own domain.',
     ],
-    groupNames: ['Product', 'Projects', 'Content', 'Support', 'Institutional', 'Legal'],
+    groupNames: ['Product', 'Projects', 'Content', 'Support', 'Institutional', 'Legal', 'Official routes'],
     groups: [
       { items: [
         { name: 'Home', desc: 'Landing, ecosystem and featured projects' },
@@ -2506,12 +2522,24 @@ const en = {
         { name: 'License', desc: 'MIT and intellectual property' },
         { name: 'Policy', desc: 'Privacy, data and cookies' },
       ] },
+      { items: [
+        { name: 'Own domain — ciszu.com', desc: 'Planned; network.ciszu.com will be an apex alias' },
+        { name: 'network.ciszu.com', desc: 'Own-domain alias (same destination as ciszu.com)' },
+        { name: 'Cloudflare Workers', desc: 'ciszunetwork.ciszuko-antony.workers.dev (vinext)' },
+        { name: 'FreeDomain · run.place', desc: 'www.ciszu.run.place (free facade)' },
+        { name: 'FreeDomain · work.gd', desc: 'www.ciszu.work.gd (free facade)' },
+        { name: 'FreeDomain · linkpc.net', desc: 'www.ciszu.linkpc.net (free facade)' },
+        { name: 'network.ciszu.run.place', desc: 'Ciszunetwork alias (redirects to canonical host)' },
+        { name: 'network.ciszu.work.gd', desc: 'Ciszunetwork alias (redirects to canonical host)' },
+        { name: 'network.ciszu.linkpc.net', desc: 'Ciszunetwork alias (redirects to canonical host)' },
+        { name: 'Vercel (fallback)', desc: 'ciszunetwork.vercel.app — paused due to fair use' },
+      ] },
     ],
     steps: [
       { title: 'pnpm monorepo', body: 'A single repository gathers the 4 Next.js websites, the multisocial bot, the game and the packages; turbo orchestrates dev, build, lint and tests.' },
       { title: 'Shared packages', body: '@ciszu/ui (components), @ciszunetwork/db (Drizzle schemas), utils, cdn, email, payments and config: one change propagates to the whole ecosystem without duplicating code.' },
       { title: 'Data and authentication', body: 'Supabase centralises Postgres with RLS, the shared CISZU ID auth and the Storage CDN that serves logos, icons and media.' },
-      { title: 'Continuous deployment', body: 'GitHub Actions runs CI (lint, tests, SAST, DAST, CodeQL) and publishes every website to Vercel; UptimeRobot and Sentry watch production.' },
+      { title: 'Continuous deployment', body: 'GitHub Actions runs CI (lint, tests, SAST, DAST, CodeQL) and publishes every website to Cloudflare Workers (vinext), with FreeDomain facade on Cloudflare Pages and Vercel as fallback; UptimeRobot and Sentry watch production.' },
     ],
     navSections: ['Home', 'Identity', 'Colors', 'Formats', 'Mission', 'Goals', 'Ideology', 'Philosophy', 'Icons', 'Technologies', 'Explore', 'Origins'],
     headings: {

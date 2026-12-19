@@ -1,7 +1,7 @@
 import { markAuthTicket } from '@ciszunetwork/utils/auth-tickets';
+import { isBotRequest } from '@/lib/botId';
 import { NextResponse } from 'next/server';
 import { verifyStaffCode } from '@ciszunetwork/utils/staff-codes';
-import { checkBotId } from 'botid/server';
 import { adminClient, authenticate, signStaffElevation } from '../../auth/2fa/_lib';
 
 export const runtime = 'nodejs';
@@ -16,14 +16,7 @@ const SESSION_MINUTES = 45;
  * (HMAC, sin estado) que habilita las acciones de moderación durante 45 min.
  */
 export async function POST(request: Request) {
-  let verification: { isBot?: boolean } = {};
-  try {
-    verification = await checkBotId();
-  } catch {
-    // Si BotID falla, no bloqueamos el step-up: la sesión ya está autenticada.
-    verification = { isBot: false };
-  }
-  if (verification.isBot) {
+  if (await isBotRequest()) {
     return NextResponse.json({ success: false, error: 'Access denied' }, { status: 403 });
   }
 

@@ -61,15 +61,16 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default withBotId(
-  withSentryConfig(nextConfig, {
-    org: 'ciszu-network',
-    project: 'muzicmania',
-    silent: true,
-    // Source maps: se suben en build cuando exista SENTRY_AUTH_TOKEN (production).
-    sourcemaps: {
-      disable: !process.env.SENTRY_AUTH_TOKEN,
-      filesToDeleteAfterUpload: ['.next/static/**/*.map'],
-    },
-  })
-);
+const sentryConfig = withSentryConfig(nextConfig, {
+  org: 'ciszu-network',
+  project: 'muzicmania',
+  silent: true,
+  // Source maps: se suben en build cuando exista SENTRY_AUTH_TOKEN (production).
+  sourcemaps: {
+    disable: !process.env.SENTRY_AUTH_TOKEN,
+    filesToDeleteAfterUpload: ['.next/static/**/*.map'],
+  },
+});
+
+// BotID solo aplica en Vercel (su API/challenge no existe en Cloudflare).
+export default process.env.VERCEL === '1' ? withBotId(sentryConfig) : sentryConfig;

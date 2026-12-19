@@ -1,9 +1,11 @@
 # VERCEL_USAGE_PLAN — Límites, pausa y prevención de consumo
 
-**Versión:** 1.2
-**Actualización:** 2026-12-17
+**Versión:** 1.3
+**Actualización:** 2026-12-18
 **Identificador:** VERCEL_USAGE_PLAN
 **Definición:** diagnóstico y plan operativo para la pausa por fair use de Vercel, causas del consumo, recuperación y reglas para no volver a exceder los límites del plan Hobby.
+
+> **Estado actual (18 dic 2026):** Vercel pasa a **respaldo pausado** (`VERCEL_PAUSED=true`); el hosting primario es **Cloudflare Workers + `vinext`** (piloto CiszukoAntony activo), con fachada gratuita **FreeDomain.one/DNSExit sobre Cloudflare Pages (`ciszu-facade`)** y routing `domain > facade > cf > vercel` en `SITE_ROUTING_SYSTEM.md`. Se conservan `vercel.json` y workflows para un posible retorno manual.
 
 ---
 
@@ -431,8 +433,11 @@ comercial; sirve como puente mientras se migra.
 
 ### 13.3 Camino gratis #2 — Cloudflare Workers/Pages Free (recomendado a medio plazo)
 
-Cloudflare no cobra por el plan Free y no pide tarjeta para crear cuenta. El
-camino oficial actual para Next.js en Workers es **vinext** (o OpenNext).
+Cloudflare no cobra por el plan Free y, según su documentación, no pide
+tarjeta para Workers/Pages (R2, Workers Paid y Zero Trust sí pueden pedir
+método de pago). Ver verificación y letra pequeña en `HOSTING_ROADMAP_PLAN.md`
+§5.1. El camino oficial actual para Next.js en Workers es **vinext** (o
+OpenNext como fallback más maduro).
 
 Límites gratuitos relevantes (docs dic 2026):
 
@@ -483,9 +488,19 @@ de Cloudflare Workers o para endpoints concretos pesados.
 
 ### 13.5 Otras alternativas
 
-- **Netlify Free:** nuevo plan por créditos (~300 créditos/mes; deploy de
-  producción 15, bandwidth 20/GB, requests 2/10k); puede quedar corto para 4
-  webs y no resuelve el límite de CPU de funciones; útil solo como respaldo.
+> Verificación completa de free tiers, tarjeta, límites y cobertura estimada
+> por servicio: `HOSTING_ROADMAP_PLAN.md` §5 y §5.1 (18 dic 2026).
+
+- **Netlify Free:** nuevo plan por créditos (300 créditos/mes; deploy de
+  producción 15, bandwidth 20/GB, requests 2/10k, cómputo 3–10/GB-h); solo el
+  tráfico proyectado ya consume ~504 créditos; útil solo como respaldo de 1 web.
+- **AWS Amplify Basic:** $0/mes con registro social sin tarjeta, pero 5 vCPU-h
+  incluyendo builds y cuenta AWS Free limitada a 6 meses; solo puente temporal
+  para 1 web.
+- **Railway Free / Render Free:** gratis sin tarjeta, pero Railway limita a
+  1 proyecto/3 servicios y Render a 5 GB/mes de bandwidth con cold start de
+  ~1 min; no aguantan las 4 webs.
+- **Upsun:** solo trial de 15 días; después exige método de pago.
 - **VPS gratis (Oracle Always Free):** requiere tarjeta para verificar y hay
   lista de espera de capacidad; no es inmediato ni garantizado sin tarjeta.
 - **PC propio + Cloudflare Tunnel:** `cloudflared tunnel --url http://localhost:3000`

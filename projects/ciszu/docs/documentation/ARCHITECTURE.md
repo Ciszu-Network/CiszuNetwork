@@ -49,9 +49,11 @@ ciszu-network/                        # Monorepo pnpm + Turbo
 ## Decisiones de diseño clave
 
 - **pnpm workspaces + Turbo** para gestión de dependencias y builds.
-- **Next.js 15 (App Router) + Tailwind 4 + PostCSS** en las 4 webs; `images.unoptimized` por el límite Hobby de Vercel.
+- **Next.js 15 (App Router) + Tailwind 4 + PostCSS** en las 4 webs; build multi-PaaS con **vinext + Cloudflare Workers** (piloto CiszukoAntony activo) y **Vercel** como respaldo pausado (`VERCEL_PAUSED=true`; `images.unoptimized` por límite Hobby).
 - **Supabase** como backend único (auth, Postgres con RLS, Storage CDN).
-- **Vercel** para deploy de las 4 webs (GitHub Actions), **Docker** para el bot.
+- **Cloudflare** como capa principal de entrega: **Workers** (`vinext`), **Pages** (`ciszu-facade`) como fachada gratuita con **FreeDomain.one/DNSExit** (`run.place`, `work.gd`, `linkpc.net`), Turnstile, Web Analytics y DNS futuro de `ciszu.com`; **Docker** para el bot.
+- **Dominio propio planificado:** `ciszu.com` (con alias `network.ciszu.com`); no comprado aún. La fachada gratuita usa 3 dominios de DNSExit con routing subdinámico (`SITE_ROUTING_SYSTEM.md`).
+- **Vercel** queda como respaldo/manual (workflows pausados, se conserva `vercel.json`); no es el único proveedor.
 - **Assets vía CDN** (`packages/cdn` resolver) — el bucket `ciszu-cdn` espeja las rutas del repo; `public/` solo docs/pwa/sw.
 - **Sistema de iconos inline-first** (registry generado) + CDN fallback.
 - **Modelo de negocio de un solo fundador**: 4 productos, infra compartida, free tiers.
@@ -128,13 +130,15 @@ Detalle operativo y de seguridad: `FEATURE_FLAGS_SYSTEM.md` §3.1.
 ## Diagrama de flujo de datos (resumen)
 
 ```
-Navegador ──► Vercel (Next.js web) ──► API routes (turnstile, leaderboard)
-   │                │
+Navegador ──► Cloudflare Workers (Next.js/vinext) ──► API routes (turnstile, leaderboard)
+   │                │        ▲
+   │                │        └── Cloudflare Pages (ciszu-facade) ← CNAME FreeDomain (subdinámico)
    │                ├──► Supabase (Postgres + RLS)
    │                ├──► KV (caché edge) / ciszu.cache
    │                └──► CDN ciszu-cdn (imágenes, skins, audio)
    │
    └──► CDN (assets optimizados vía resolver)
+   └──► Vercel (*.vercel.app) como respaldo pausado/manual
 
 Bot ──► Discord API ──► Node (Discord.js) ──► Supabase (bot_status, counters)
 ```
@@ -143,11 +147,14 @@ Bot ──► Discord API ──► Node (Discord.js) ──► Supabase (bot_st
 
 | Servicio | Rol en la arquitectura |
 |---|---|
-| Vercel | Hosting + Functions de las 4 webs |
+| Cloudflare Workers + `vinext` | Hosting Edge primario de las 4 webs (piloto CiszukoAntony desplegado) |
+| Cloudflare Pages (`ciszu-facade`) + FreeDomain/DNSExit | Fachada gratuita (`www.ciszu.*` y subdominios) con CNAME, proxy y routing subdinámico |
+| Vercel | Respaldo pausado (`VERCEL_PAUSED=true`); conserva `vercel.json` y workflows |
+| Cloudflare Registrar (futuro) | Dominio propio `ciszu.com` + alias `network.ciszu.com` |
 | Supabase | BD, auth, storage, CDN |
 | Upstash KV | Caché edge (multi-tienda) |
 | GitHub Actions | CI/CD + cron (DAST, uptime) |
-| Cloudflare | Turnstile, Web Analytics, futura capa CDN/DNS |
+| Cloudflare | Turnstile, Web Analytics, DNS/edge |
 | PostHog | Analytics de producto |
 | Sentry | Errores runtime |
 | UptimeRobot + ntfy | Monitorización con push |
@@ -158,10 +165,16 @@ Bot ──► Discord API ──► Node (Discord.js) ──► Supabase (bot_st
 ```
 GitHub (main) ──► GitHub Actions (ci + codeql + secretlint)
     │
-    ├──► Vercel ciszunetwork    ciszunetwork.vercel.app
-    ├──► Vercel ciszukoantony    ciszukoantony.vercel.app
-    ├──► Vercel muzicmania      muzicmania.vercel.app
-    └──► Vercel ciszubot        ciszubot.vercel.app
+    ├──► Cloudflare Workers + vinext
+    │       ciszukoantony.ciszuko-antony.workers.dev (activo)
+    │       ciszunetwork / ciszubot / muzicmania .ciszuko-antony.workers.dev (previstas)
+    ├──► Cloudflare Pages ciszu-facade  ← CNAME FreeDomain/DNSExit
+    │       www.ciszu.run.place · www.ciszu.work.gd · www.ciszu.linkpc.net
+    │       antony/bot/muzicmania . ciszu.run.place|work.gd|linkpc.net
+    ├──► Dominio propio planificado: ciszu.com (+ network.ciszu.com alias)
+    └──► Vercel (respaldo pausado VERCEL_PAUSED=true)
+            ciszunetwork.vercel.app · ciszukoantony.vercel.app
+            muzicmania.vercel.app · ciszubot.vercel.app
 
 Bot: Docker (node:24-alpine) ──► Discord ──► Supabase
 ```
@@ -174,11 +187,11 @@ Bot: Docker (node:24-alpine) ──► Discord ──► Supabase
 | **Aplicación** | Rutas API, middleware, `@ciszu/ui`, resolvers | Lógica de producto y servidor |
 | **Soporte compartido** | `packages/*` (cdn, ui, utils, config, email, payments) | Funcionalidad reutilizada |
 | **Backend como servicio** | Supabase (Postgres + Auth + Storage) | Datos, identidad, CDN |
-| **Plataforma** | Vercel, GitHub Actions, Docker, Cloudflare | Deploy, CI/CD, entrega, protección |
+| **Plataforma** | Cloudflare Workers/Pages, FreeDomain/DNSExit, Vercel (respaldo), GitHub Actions, Docker | Deploy, CI/CD, entrega, protección |
 
 ## Cadena de una petición HTTP (ejemplo típico)
 
-1. El navegador pide una página a Vercel; Next.js la renderiza según la estrategia de `CACHING_SYSTEM.md`.
+1. El navegador pide una página a Cloudflare Workers (o a la fachada Pages `ciszu-facade`, que hace proxy al backend sano); Next.js/vinext la renderiza según `CACHING_SYSTEM.md`.
 2. El middleware aplica cabeceras de seguridad + CSP (`buildCsp()`) y enciende el sensor IAST (`createIast()`).
 3. Los datos se leen de Supabase (RLS activo) o de la caché multi-tienda (memoria → KV → Postgres).
 4. Los assets se resuelven con `@ciszunetwork/cdn`: inline-first para iconos o URL de `ciszu-cdn` para el resto.
@@ -198,7 +211,8 @@ Bot: Docker (node:24-alpine) ──► Discord ──► Supabase
 | Pregunta | Respuesta |
 |---|---|
 | ¿Por qué un solo monorepo? | Comparte paquetes, configs y CI; cada web despliega sola desde `main` |
-| ¿Por qué `images.unoptimized` y CDN? | Límite Hobby de Vercel; `ciszu-cdn` espeja las rutas del repo |
+| ¿Por qué `images.unoptimized` y CDN? | Límite Hobby de Vercel (respaldo); `ciszu-cdn` espeja las rutas del repo |
+| ¿Cloudflare o Vercel? | Cloudflare Workers + Pages es el primario; Vercel queda pausado como respaldo (`SITE_ROUTING_SYSTEM.md`) |
 | ¿Cuándo separo un package? | Cuando 2+ webs necesitan el mismo código |
 | ¿SSG, SSR o client? | Contenido estático → SSG; datos por usuario → SSR/client (App Router por ruta) |
 | ¿Qué pasa si el DNS de GitHub falla? | Push manual del usuario; CI/DAST siguen en GitHub Actions |
@@ -208,7 +222,7 @@ Bot: Docker (node:24-alpine) ──► Discord ──► Supabase
 - **Una fuente de verdad por sistema**: un solo doc `*_SYSTEM.md` describe cada dominio; los demás referencian.
 - **Assets por resolver, no por path duro**: todas las webs usan `@ciszunetwork/cdn`; `public/` solo docs, pwa y sw.
 - **Seguridad shift-left**: pre-commit (gitleaks/secretlint) → CI (semgrep/CodeQL/audit) → DAST semanal (ZAP) → IAST en prod.
-- **Deploy desde la raíz**: cada deploy de Vercel sube el repo completo con `--archive=tgz` y se activa solo su proyecto.
+- **Deploy desde la raíz**: CI/CD multi-PaaS con workflows por web hacia Cloudflare Workers (`vinext`/`cf deploy`) y Vercel conservado como respaldo pausado; detalle en `SITE_ROUTING_SYSTEM.md` y `GLOBAL_SYSTEM.md`.
 - **Cierre de sesión obligatorio**: estado + historial + estadísticas se actualizan antes de terminar (ver `GLOBAL_SYSTEM.md`).
 - **Evitar servidores propios**: si Supabase o un servicio gestionado lo cubre, no montar infraestructura propia.
 
