@@ -9,16 +9,16 @@ describe('claves de staff (PBKDF2)', () => {
     expect(stored).not.toContain('ELEV-ABC123');
   });
 
-  it('verifica el código correcto sin importar mayúsculas ni espacios', () => {
+  it('verifica el código correcto sin importar mayúsculas ni espacios', async () => {
     const stored = hashStaffCode('ELEV-ABC123');
-    expect(verifyStaffCode(' elev-abc123 ', stored)).toBe(true);
+    expect(await verifyStaffCode(' elev-abc123 ', stored)).toBe(true);
   });
 
-  it('rechaza códigos incorrectos y formatos inválidos', () => {
+  it('rechaza códigos incorrectos y formatos inválidos', async () => {
     const stored = hashStaffCode('ELEV-ABC123');
-    expect(verifyStaffCode('ELEV-OTRO', stored)).toBe(false);
-    expect(verifyStaffCode('ELEV-ABC123', 'abc123')).toBe(false);
-    expect(verifyStaffCode('ELEV-ABC123', 'scrypt$$')).toBe(false);
+    expect(await verifyStaffCode('ELEV-OTRO', stored)).toBe(false);
+    expect(await verifyStaffCode('ELEV-ABC123', 'abc123')).toBe(false);
+    expect(await verifyStaffCode('ELEV-ABC123', 'scrypt$$')).toBe(false);
   });
 
   it('usa un salt distinto por cada hash', () => {

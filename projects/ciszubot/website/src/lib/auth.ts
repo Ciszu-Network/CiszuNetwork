@@ -1,4 +1,5 @@
 import 'server-only';
+import { Buffer } from 'node:buffer';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { db, ciszubotSchema, eq } from '@ciszunetwork/db';
@@ -9,7 +10,10 @@ export { db, ciszubotSchema };
 export const DISCORD_CLIENT_ID = process.env.DISCORD_CLIENT_ID ?? '1395532235872141312';
 const DISCORD_CLIENT_SECRET = process.env.DISCORD_CLIENT_SECRET ?? '';
 const SESSION_SECRET = process.env.SESSION_SECRET ?? (process.env.NODE_ENV !== 'production' ? randomBytes(32).toString('hex') : '');
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3002').replace(/\/+$/, '');
+const SITE_URL = (
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  (process.env.NODE_ENV === 'production' ? 'https://bot.ciszu.run.place' : 'http://localhost:3002')
+).replace(/\/+$/, '');
 
 /**
  * Origen público real de la petición (fachada, Worker o local). La fachada

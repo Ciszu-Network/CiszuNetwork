@@ -45,9 +45,9 @@ const SECTIONS: CreditSection[] = [
   {
     title: 'Proyectos y Presencia',
     credits: [
-      { role: 'Ecosistema Digital', name: 'Ciszu Network', link: 'https://ciszunetwork.ciszuko-antony.workers.dev' },
-      { role: 'Juego de Ritmo', name: 'MuzicMania', link: 'https://muzicmania.ciszuko-antony.workers.dev' },
-      { role: 'Bot multisocial', name: 'CiszuBot', link: 'https://ciszubot.ciszuko-antony.workers.dev' },
+      { role: 'Ecosistema Digital', name: 'Ciszu Network', link: 'https://www.ciszu.run.place' },
+      { role: 'Juego de Ritmo', name: 'MuzicMania', link: 'https://muzicmania.ciszu.run.place' },
+      { role: 'Bot multisocial', name: 'CiszuBot', link: 'https://bot.ciszu.run.place' },
       { role: 'Comunidad Gamer', name: 'CiszuGamens', link: 'https://discord.com/invite/W3kMtMMj6E' },
     ],
   },

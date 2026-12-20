@@ -267,11 +267,11 @@ export default function Footer() {
           {/* Copyright */}
           <p className="text-white text-xs text-center leading-relaxed">
             <span className="text-neon-blue">&copy;</span> 2024-{new Date().getFullYear()}{' '}
-            <a href="https://ciszunetwork.ciszuko-antony.workers.dev" target="_blank" rel="noopener noreferrer" className="text-neon-blue hover:text-neon-cyan transition-colors">{dict.footer.org}</a> &amp; Ciszuko Antony. {dict.footer.rights}
+            <a href="https://www.ciszu.run.place" target="_blank" rel="noopener noreferrer" className="text-neon-blue hover:text-neon-cyan transition-colors">{dict.footer.org}</a> &amp; Ciszuko Antony. {dict.footer.rights}
             <br />
             {dict.footer.madeBy}{' '}
             <Link href="/" className="text-neon-blue hover:text-neon-cyan transition-colors">{dict.footer.brand}</Link> · {dict.footer.backedBy}{' '}
-            <a href="https://ciszunetwork.ciszuko-antony.workers.dev" target="_blank" rel="noopener noreferrer" className="text-neon-blue hover:text-neon-cyan transition-colors">{dict.footer.org}</a>.
+            <a href="https://www.ciszu.run.place" target="_blank" rel="noopener noreferrer" className="text-neon-blue hover:text-neon-cyan transition-colors">{dict.footer.org}</a>.
             <br />
             {dict.footer.trademark}
           </p>

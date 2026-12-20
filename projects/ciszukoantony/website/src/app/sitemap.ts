@@ -4,7 +4,7 @@ import { SOCIAL_IDS } from '@/data/socials';
 
 export const dynamic = 'force-static';
 
-const BASE = 'https://ciszukoantony.ciszuko-antony.workers.dev';
+const BASE = 'https://antony.ciszu.run.place';
 
 const ROUTES = [
   '',

@@ -28,8 +28,22 @@ const DEFAULT_PRIORITY = ['domain', 'facade', 'cf', 'vercel'];
 const CACHE_MS = 60_000;
 const FACADE_PROXY_HEADER = 'x-ciszu-facade-proxy';
 const DIRECT_COOKIE = 'site_routing_direct';
+// Inyectado por scripts/deploy-facade.mjs para invalidar la caché de páginas
+// en cada despliegue de la fachada (mismo build que sus assets espejados).
+const FACADE_BUILD = '__FACADE_BUILD_ID__';
+
+// Guardia temprana (mismo criterio que packages/utils/src/edgeGuard.ts):
+// evita que escaneos y crawlers abusivos consuman una invocación del backend.
+const BLOCKED_BOT_UA =
+  /(ahrefsbot|semrushbot|mj12bot|dotbot|bytespider|petalbot|ccbot|amazonbot|applebot-extended|meta-externalagent|claudebot|cohere-ai|imagesiftbot|dataforseobot|barkrowler|blexbot|seznambot|serpstatbot|linkpadbot|megaindex|exabot|sogou)/i;
+const SCANNER_PATH =
+  /(?:^|\/)(?:\.env(?:\.|$)|\.git(?:\/|$)|\.aws(?:\/|$)|\.ssh(?:\/|$)|\.htaccess|wp-admin|wp-login|wp-content|wp-includes|xmlrpc\.php|phpmyadmin|phpinfo|admin\.php|config\.json|docker-compose|web\.config|vendor\/|cgi-bin\/|actuator|server-status|\.DS_Store)|\/[^?#]*\.(?:php|asp|aspx|jsp|cgi|sql|bak|old|swp)(?:$|\?)|\/\.\.(?:\/|$)|\/%2e%2e|%00/i;
 
 const configCache = new Map();
+
+function isBlockedPath(pathname) {
+  return SCANNER_PATH.test(pathname || '/') || pathname.includes('..') || pathname.includes('\0');
+}
 
 function normalizeHost(value) {
   return String(value || '').trim().toLowerCase().replace(/\.$/, '');
@@ -130,9 +144,111 @@ function normalizeConfig(site, routeRow, providerRows, facadeRows) {
   return { site, mode, priority, providers, facades };
 }
 
-async function loadRoutingConfig(env, site, force = false) {
+function edgeCache() {
+  try {
+    return typeof caches !== 'undefined' ? caches.default ?? null : null;
+  } catch {
+    return null;
+  }
+}
+
+function publicHtmlCacheKey(request, url) {
+  if (request.method !== 'GET') return null;
+  if (url.search) return null;
+  const path = url.pathname || '/';
+  if (path.startsWith('/api/') || path.startsWith('/_next/') || path.startsWith('/_vinext/')) return null;
+  if (path.includes('..') || path.includes('\0')) return null;
+  const headers = request.headers;
+  for (const name of [
+    'authorization',
+    'rsc',
+    'next-router-prefetch',
+    'next-router-state-tree',
+    'next-action',
+    'next-url',
+    'purpose',
+  ]) {
+    if (headers.get(name)) return null;
+  }
+  const accept = headers.get('accept') || '';
+  if (accept && !accept.toLowerCase().includes('text/html') && !accept.includes('*/*')) return null;
+  return new Request(new URL(`/__ciszu_facade_cache/page/${FACADE_BUILD}${path}`, url.origin));
+}
+
+function htmlCacheTtl(response) {
+  if (!response || response.status !== 200) return 0;
+  const contentType = (response.headers.get('content-type') || '').toLowerCase();
+  if (!contentType.includes('text/html')) return 0;
+  if (response.headers.has('set-cookie')) return 0;
+  const cacheControl = response.headers.get('cache-control') || '';
+  const lower = cacheControl.toLowerCase();
+  if (!lower || lower.includes('no-store') || lower.includes('private')) return 0;
+  const sMaxAge = /s-maxage=(\d+)/i.exec(cacheControl);
+  const maxAge = /(?:^|[,\s])max-age=(\d+)/i.exec(cacheControl);
+  const seconds = Number(sMaxAge ? sMaxAge[1] : maxAge ? maxAge[1] : 0);
+  if (!Number.isFinite(seconds) || seconds < 30) return 0;
+  // Tope de seguridad: la invalidación fuerte es por FACADE_BUILD en cada deploy.
+  return Math.min(seconds, 300);
+}
+
+async function readCachedHtml(cache, cacheKey) {
+  if (!cache || !cacheKey) return null;
+  try {
+    const hit = await cache.match(cacheKey);
+    if (hit && hit.ok) {
+      const headers = new Headers(hit.headers);
+      headers.set('x-ciszu-facade-cache', 'HIT');
+      return new Response(hit.body, { status: hit.status, statusText: hit.statusText, headers });
+    }
+  } catch {
+    /* caché compartida no disponible */
+  }
+  return null;
+}
+
+function storeCachedHtml(cache, cacheKey, response, ttl, waitUntil) {
+  if (!cache || !cacheKey || ttl <= 0) return;
+  try {
+    const headers = new Headers(response.headers);
+    headers.delete('set-cookie');
+    headers.set('Cache-Control', `public, max-age=0, s-maxage=${ttl}, stale-while-revalidate=${ttl}`);
+    const copy = new Response(response.clone().body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+    const put = cache.put(cacheKey, copy).catch(() => {});
+    if (typeof waitUntil === 'function') waitUntil(put);
+    else void put;
+  } catch {
+    /* almacenamiento best-effort */
+  }
+}
+
+function routingCacheKey(origin, site) {
+  return new Request(new URL(`/__ciszu_facade_cache/routing/${encodeURIComponent(site)}`, origin));
+}
+
+async function loadRoutingConfig(env, site, force = false, origin = 'https://ciszu-facade.pages.dev', waitUntil = null) {
   const cached = configCache.get(site);
   if (!force && cached && Date.now() - cached.at < CACHE_MS) return cached.config;
+
+  const cache = edgeCache();
+  const cacheKey = cache ? routingCacheKey(origin, site) : null;
+  if (!force && cache && cacheKey) {
+    try {
+      const hit = await cache.match(cacheKey);
+      if (hit && hit.ok) {
+        const config = await hit.json();
+        if (config && typeof config === 'object' && config.site === site) {
+          configCache.set(site, { at: Date.now(), config });
+          return config;
+        }
+      }
+    } catch {
+      /* Cache API no disponible en este hostname: continuar sin caché compartida */
+    }
+  }
 
   const supabaseUrl = (env.SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/^\uFEFF+/, '').trim().replace(/\/+$/, '');
   const supabaseKey = (env.SUPABASE_ANON_KEY || env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').replace(/^\uFEFF+/, '').trim();
@@ -173,6 +289,20 @@ async function loadRoutingConfig(env, site, force = false) {
     facadeRows,
   );
   configCache.set(site, { at: Date.now(), config });
+  if (cache && cacheKey) {
+    try {
+      const stored = new Response(JSON.stringify(config), {
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'public, max-age=60',
+        },
+      });
+      if (typeof waitUntil === 'function') waitUntil(cache.put(cacheKey, stored));
+      else await cache.put(cacheKey, stored);
+    } catch {
+      /* caché compartida best-effort */
+    }
+  }
   return config;
 }
 
@@ -244,7 +374,10 @@ function resolveBackends(config) {
 }
 
 function shouldFailover(status) {
-  return status === 402 || status === 403 || status === 407 || status === 408 || status >= 500;
+  // 402 Vercel pausado, 403/429 límites o bloqueo (incluye cuota diaria de
+  // Workers), 407 proxy, 408 timeout y 5xx del backend. El proxy pasa al
+  // siguiente proveedor sano sin cambiar la URL pública de la fachada.
+  return status === 402 || status === 403 || status === 407 || status === 408 || status === 429 || status >= 500;
 }
 
 function hasDirectCookie(request) {
@@ -344,16 +477,19 @@ async function proxyToBackends(request, url, backends, directCookie, body) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const hostInfo = resolveSiteFromHost(url.hostname);
     if (!hostInfo) {
       return simpleResponse(404, `Ciszu Facade: host no configurado (${url.hostname}).`);
     }
+    if (isBlockedPath(url.pathname)) return simpleResponse(404, 'Not Found');
+    const ua = request.headers.get('user-agent') || '';
+    if (ua && BLOCKED_BOT_UA.test(ua)) return simpleResponse(403, 'Forbidden');
 
     let config;
     try {
-      config = await loadRoutingConfig(env, hostInfo.site);
+      config = await loadRoutingConfig(env, hostInfo.site, false, url.origin, ctx?.waitUntil ? ctx.waitUntil.bind(ctx) : null);
     } catch (err) {
       const msg = err && err.message ? err.message : String(err);
       return simpleResponse(503, `Facade routing no disponible: ${msg}`);
@@ -398,17 +534,36 @@ export default {
       return simpleResponse(503, 'Facade sin backend sano (cf/pages/vercel/domain).');
     }
 
+    const cache = edgeCache();
+    const htmlCacheKey = publicHtmlCacheKey(request, cleanUrl);
+    if (htmlCacheKey) {
+      const cached = await readCachedHtml(cache, htmlCacheKey);
+      if (cached) return cached;
+    }
+
     let attempt = await proxyToBackends(request, cleanUrl, backends, cookieHeader, body);
     if (!attempt.ok && backends.length > 1) {
       // La config cacheada puede estar desactualizada: recarga una vez y
       // reintenta con el backend sano actual (p. ej. Vercel 402 -> Workers).
       try {
-        const fresh = await loadRoutingConfig(env, hostInfo.site, true);
+        const fresh = await loadRoutingConfig(env, hostInfo.site, true, url.origin, ctx?.waitUntil ? ctx.waitUntil.bind(ctx) : null);
         const freshBackends = resolveBackends(fresh);
         const retry = await proxyToBackends(request, cleanUrl, freshBackends, cookieHeader, body);
         if (retry.ok || freshBackends.length !== backends.length) attempt = retry;
       } catch {
         /* conservar el intento original */
+      }
+    }
+    if (attempt.ok && htmlCacheKey) {
+      const ttl = htmlCacheTtl(attempt.response);
+      if (ttl > 0) {
+        storeCachedHtml(
+          cache,
+          htmlCacheKey,
+          attempt.response,
+          ttl,
+          ctx?.waitUntil ? ctx.waitUntil.bind(ctx) : null,
+        );
       }
     }
     return attempt.response;

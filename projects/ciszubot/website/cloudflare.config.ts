@@ -9,10 +9,11 @@ export default defineConfig({
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",
-      runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*"],
+      runWorkerFirst: ["/_vinext/static-cache/*"],
     },
     env: {
       ASSETS: bindings.assets(),
+      HYPERDRIVE: bindings.hyperdrive({ id: "1588d7ef946646a5811650ff1174ec34" }),
       CISZUBOT_PUBLIC_URL: bindings.secret(),
       DATABASE_URL: bindings.secret(),
       DISCORD_BOT_TOKEN: bindings.secret(),

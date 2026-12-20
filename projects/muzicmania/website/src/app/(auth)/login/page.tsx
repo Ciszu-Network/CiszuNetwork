@@ -539,6 +539,8 @@ export default function LoginPage() {
         title: 'Fallo de Autenticación', 
         message: err.message || 'Error desconocido al iniciar sesión' 
       });
+      setCaptchaResetKey((k) => k + 1);
+      setCaptchaV2(null);
     } finally {
       setLoading(false);
     }
@@ -724,7 +726,7 @@ export default function LoginPage() {
             <CiszuIdBrand
               ciszuIsotype={<img src={resolveAssetPath('projects/ciszu/content/logos/images/outline/isotype/color/ciszu_logo_isotipo_outline_zwhite_ccolor.svg')} alt={t.pages.login.brandId} width={36} height={36} />}
               appIsotype={<img src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg')} alt="MuzicMania" width={36} height={36} />}
-              ciszuHref="https://ciszunetwork.ciszuko-antony.workers.dev"
+              ciszuHref="https://www.ciszu.run.place"
               appHref="/"
               title={t.pages.login.brandIdUpper}
               subtitle="Inicia sesión en MuzicMania con CISZU ID"

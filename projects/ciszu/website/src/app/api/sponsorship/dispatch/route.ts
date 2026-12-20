@@ -70,10 +70,10 @@ export async function POST(request: Request) {
 
     // Rotación simple de proyectos: cambia según el día (0..n).
     const projects = [
-      { key: 'muzicmania', project: 'MuzicMania', headline: '¿Listo para el ritmo?', intro: 'El juego de ritmo del ecosistema: mecánicas adictivas y estética futurista.', ctaLabel: 'Jugar MuzicMania', ctaUrl: 'https://muzicmania.ciszuko-antony.workers.dev' },
-      { key: 'ciszubot', project: 'CiszuBot', headline: 'Conoce a CiszuBot', intro: 'El bot multisocial del ecosistema (Discord, Telegram y WhatsApp): moderación, música, niveles y más.', ctaLabel: 'Invitar a CiszuBot', ctaUrl: 'https://ciszubot.ciszuko-antony.workers.dev' },
-      { key: 'ciszukoantony', project: 'Ciszuko Antony', headline: 'Contenido de Ciszuko Antony', intro: 'Gaming, tech y música: el lado creativo del fundador del ecosistema.', ctaLabel: 'Ver el portfolio', ctaUrl: 'https://ciszukoantony.ciszuko-antony.workers.dev' },
-      { key: 'ciszu', project: 'Ciszu Network', headline: 'El ecosistema sigue creciendo', intro: 'Descubre la web principal, el centro de documentación y todos los proyectos.', ctaLabel: 'Visitar Ciszu Network', ctaUrl: 'https://ciszunetwork.ciszuko-antony.workers.dev' },
+      { key: 'muzicmania', project: 'MuzicMania', headline: '¿Listo para el ritmo?', intro: 'El juego de ritmo del ecosistema: mecánicas adictivas y estética futurista.', ctaLabel: 'Jugar MuzicMania', ctaUrl: 'https://muzicmania.ciszu.run.place' },
+      { key: 'ciszubot', project: 'CiszuBot', headline: 'Conoce a CiszuBot', intro: 'El bot multisocial del ecosistema (Discord, Telegram y WhatsApp): moderación, música, niveles y más.', ctaLabel: 'Invitar a CiszuBot', ctaUrl: 'https://bot.ciszu.run.place' },
+      { key: 'ciszukoantony', project: 'Ciszuko Antony', headline: 'Contenido de Ciszuko Antony', intro: 'Gaming, tech y música: el lado creativo del fundador del ecosistema.', ctaLabel: 'Ver el portfolio', ctaUrl: 'https://antony.ciszu.run.place' },
+      { key: 'ciszu', project: 'Ciszu Network', headline: 'El ecosistema sigue creciendo', intro: 'Descubre la web principal, el centro de documentación y todos los proyectos.', ctaLabel: 'Visitar Ciszu Network', ctaUrl: 'https://www.ciszu.run.place' },
     ];
     const day = Math.floor(Date.now() / 86400000) % projects.length;
     const project = projects[day];

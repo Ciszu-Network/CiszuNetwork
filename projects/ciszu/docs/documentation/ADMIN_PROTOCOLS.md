@@ -1,8 +1,8 @@
 # ADMIN_PROTOCOLS — Normas de administración, jerarquía y accesos del staff
 
-**Versión:** 1.0.0
-**Actualización:** 2026-11-10
-**Identificador:** ADMIN_PROTOCOLS_V1.0.0_2026_10_09_ciszunetwork
+**Versión:** 1.0.1
+**Actualización:** 2026-12-19
+**Identificador:** ADMIN_PROTOCOLS_V1.0.1_2026_12_19_ciszunetwork
 **Definición:** protocolo obligatorio para el personal con mando (owner, dirección, gerencia,
 administración): jerarquía de rangos, accesos a las consolas, matriz de permisos, subcargos
 por proyecto, step-up, deberes y prohibiciones. Aplica a las consolas y a las acciones con
@@ -68,9 +68,14 @@ sesión de 60 min + internet obligatorio.
 ## 5. Step-up (elevación temporal)
 
 - Las acciones sensibles (bans, borrados, control de sitios, cambios de roles) exigen una
-  **sesión de elevación** generada en la devcon (`staff_elevations`) y firmada con
-  `STAFF_ELEVATION_SECRET`; dura **45 min** y queda auditada.
+  **sesión de elevación** generada en la devcon (`staff_elevations`), firmada con HMAC-SHA256
+  sobre `STAFF_ELEVATION_SECRET`; dura **45 min** (configurable en `internal.staff_settings`)
+  y queda auditada. Las claves nuevas usan PBKDF2-SHA512 a 100 000 iteraciones con fallback
+  legacy vía RPC de Postgres.
 - Sin step-up vigente, la acción se rechaza aunque el rango la permita.
+- **Revocar una clave exacta:** `scripts/staff-elevate.js expire <uuid> --actor=<id>` o la
+  opción «Expirar una clave exacta» del menú STEP-UP de la devcon (lista claves con `id=`,
+  valida UUID, marca `expires_at=now()`, audita en `moderation_actions` y notifica por ntfy).
 
 ## 6. Deberes del staff con mando
 

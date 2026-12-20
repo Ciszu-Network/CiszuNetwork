@@ -4,10 +4,10 @@
       "numberOfRuns": 1,
       "staticDistDir": null,
       "url": [
-        "https://ciszunetwork.vercel.app/",
-        "https://ciszukoantony.vercel.app/",
-        "https://muzicmania.vercel.app/",
-        "https://ciszubot.vercel.app/"
+        "https://www.ciszu.run.place/",
+        "https://antony.ciszu.run.place/",
+        "https://muzicmania.ciszu.run.place/",
+        "https://bot.ciszu.run.place/"
       ]
     },
     "assert": {

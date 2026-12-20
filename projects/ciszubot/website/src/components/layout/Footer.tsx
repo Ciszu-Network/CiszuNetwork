@@ -28,8 +28,8 @@ import {
 import { useClientI18n } from '@/hooks/useClientI18n';
 
 /** Enlaces del ecosistema (webs reales desplegadas). */
-const MUZICMANIA = 'https://muzicmania.ciszuko-antony.workers.dev';
-const COURSES = 'https://ciszunetwork.ciszuko-antony.workers.dev/courses';
+const MUZICMANIA = 'https://muzicmania.ciszu.run.place';
+const COURSES = 'https://www.ciszu.run.place/courses';
 
 const IcoDiscord = () => (
   <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor">

@@ -161,6 +161,30 @@ describe('verifyRecaptchaPair', () => {
     expect(res.details.v3?.reason).toBe('low-score');
   });
 
+  it('no bloquea si el v2 fue válido y el v3 llega inválido o caducado', async () => {
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      const body = init.body as FormData;
+      const secret = body.get('secret');
+      return {
+        json: async () =>
+          secret === 's3'
+            ? { success: false, 'error-codes': ['timeout-or-duplicate'] }
+            : { success: true, hostname: 'ciszunetwork.com' },
+      };
+    }) as unknown as typeof fetch;
+
+    const res = await verifyRecaptchaPair({
+      v2Token: 'good',
+      v2Secret: 's2',
+      v3Token: 'tok3',
+      v3Secret: 's3',
+      fetchImpl,
+    });
+    expect(res.success).toBe(true);
+    expect(res.checked).toEqual(['v2', 'v3']);
+    expect(res.details.v3?.reason).toBe('expired');
+  });
+
   it('rechaza si v3 falla y no hay v2', async () => {
     const fetchImpl = (async () => ({
       json: async () => ({ success: true, score: 0.1 }),

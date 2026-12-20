@@ -6,7 +6,7 @@ import { useAppStore } from '@/store';
 import { getGuestName, getGuestUsername } from '@/lib/guest';
 import { supabase } from '@/config/supabase';
 import PreferencesPanel from '@/components/auth/PreferencesPanel';
-import { PreferencesModal } from '@ciszu/ui';
+import { PreferencesModal, ProfileAvatar } from '@ciszu/ui';
 import { useDict } from '@/components/providers/I18nProvider';
 
 export const GuestIcon = ({ className = 'w-5 h-5' }: { className?: string }) => (
@@ -61,10 +61,11 @@ export default function AuthMenu({ onClose }: { onClose: () => void }) {
         {user ? (
           <>
             {user.avatar_url ? (
-              <img
+              <ProfileAvatar
                 src={user.avatar_url}
                 alt={user.display_name}
-                className="w-10 h-10 rounded-full object-cover ring-2 ring-neon-blue/60 shrink-0"
+                className="w-10 h-10 rounded-full object-cover ring-2 ring-neon-blue/60 shrink-0 text-neon-blue"
+                fallback={<GuestIcon className="w-6 h-6" />}
               />
             ) : (
               <div className="w-10 h-10 rounded-full bg-gradient-to-br from-neon-blue to-neon-pink flex items-center justify-center text-white shadow-[0_0_15px_rgba(61,106,223,0.5)] shrink-0">

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
 import { Icon } from '@ciszu/ui';
 import { useClientI18n } from '@/hooks/useClientI18n';
 import { supabase } from '@/config/supabase';
@@ -18,13 +17,13 @@ type DualSession = 'none' | 'discord' | 'ciszu' | 'both';
  */
 export default function AuthRequiredModal() {
   const { dict } = useClientI18n();
-  const params = useSearchParams();
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<'login' | 'rate_limited'>('login');
   const [session, setSession] = useState<DualSession>('none');
   const [nextPath, setNextPath] = useState('/dashboard');
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
     const auth = params.get('auth');
     if (auth !== 'login' && auth !== 'rate_limited') return;
     setMode(auth);
@@ -67,7 +66,7 @@ export default function AuthRequiredModal() {
     return () => {
       active = false;
     };
-  }, [params]);
+  }, []);
 
   if (!open) return null;
   const t = dict.authRequired;

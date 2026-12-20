@@ -1,4 +1,10 @@
-import { assetUrl, encodePath } from './src/cdn-client';
+import {
+  assetUrl,
+  encodePath,
+  cdnBaseForRuntime,
+  DEFAULT_CDN_PUBLIC_BASE,
+  getCdnBase,
+} from './src/cdn-client';
 
 export type AssetType = 'logos' | 'icons' | 'fonts' | 'images' | 'docs' | 'banners' | 'thumbnails' | 'flyers';
 export type IconStyle = 'outline' | 'filled' | 'flag' | 'brand';
@@ -34,13 +40,13 @@ export function resolveIcon(
   format: IconFormat = 'svg',
   opts?: ResolveOptions
 ): string {
-  const cdnUrl = process.env.NEXT_PUBLIC_CDN_URL;
+  const cdnUrl = cdnBaseForRuntime();
   const useLocal = opts?.forceLocal || !cdnUrl;
 
   const dir = style === 'flag' ? 'flags' : style === 'brand' ? 'brands' : style;
   const path = `shared/icons/${format}/${dir}/${name}.${format}`;
 
-  if (useLocal) {
+  if (useLocal || !cdnUrl) {
     return `/${encodePath(path)}`;
   }
 
@@ -52,22 +58,16 @@ export function resolveIcon(
  * Usa la misma estrategia híbrida que resolveIcon.
  */
 export class AssetResolver {
-  private cdnUrl: string | undefined;
-
-  constructor() {
-    this.cdnUrl = process.env.NEXT_PUBLIC_CDN_URL;
-  }
-
   resolve(path: string, opts?: ResolveOptions): string {
     if (isAbsoluteUrl(path)) return path;
     const clean = path.replace(/^\//, '');
-    const useLocal = opts?.forceLocal || !this.cdnUrl;
+    const cdnUrl = cdnBaseForRuntime();
 
-    if (useLocal) {
+    if (opts?.forceLocal || !cdnUrl) {
       return `/${encodePath(clean)}`;
     }
 
-    return `${this.cdnUrl}/${encodePath(clean)}`;
+    return `${cdnUrl}/${encodePath(clean)}`;
   }
 }
 
@@ -82,7 +82,7 @@ export function resolveAssetPath(path: string, opts?: ResolveOptions): string {
   return assetResolver.resolve(path, opts);
 }
 
-export { assetUrl, getContentType } from './src/cdn-client';
+export { assetUrl, getCdnBase, getContentType } from './src/cdn-client';
 
 /** True si la ruta ya es una URL absoluta (http/https) — no re-resolverla. */
 export function isAbsoluteUrl(p: string): boolean {
@@ -127,7 +127,7 @@ export function resolveDelivery(path: string, opts?: ResolveOptions): string[] {
 }
 
 export const CDN_CONFIG = {
-  baseUrl: process.env.NEXT_PUBLIC_CDN_URL || 'https://obwzzmbvkrcscqwptlqo.supabase.co/storage/v1/object/public',
+  baseUrl: cdnBaseForRuntime() ?? DEFAULT_CDN_PUBLIC_BASE,
   bucket: 'ciszu-cdn',
   projectRef: 'obwzzmbvkrcscqwptlqo',
 };

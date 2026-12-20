@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { encodePath, assetUrl, getContentType } from '../src/cdn-client';
+import { encodePath, assetUrl, getCdnBase, getContentType } from '../src/cdn-client';
 import { resolveIcon, assetResolver, cdnUrl, resolveAssetPath } from '../index';
 
 // Entorno LOCAL (por defecto en dev/test): NODE_ENV === 'test' → sin CDN.
@@ -106,6 +106,33 @@ describe('AssetResolver / resolveAssetPath (modo local/dev)', () => {
 
   it('quita la barra inicial', () => {
     expect(resolveAssetPath('/con/slash.png')).toBe('/con/slash.png');
+  });
+});
+
+describe('CDN local en builds de producción', () => {
+  it('ignora NEXT_PUBLIC_CDN_URL localhost y usa el CDN canónico', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('NEXT_PUBLIC_CDN_URL', 'http://localhost:8788');
+    expect(getCdnBase()).toBe(
+      'https://obwzzmbvkrcscqwptlqo.supabase.co/storage/v1/object/public/ciszu-cdn'
+    );
+    expect(resolveIcon('home')).toBe(
+      'https://obwzzmbvkrcscqwptlqo.supabase.co/storage/v1/object/public/ciszu-cdn/shared/icons/svg/outline/home.svg'
+    );
+    expect(assetResolver.resolve('projects/ciszu/content/banner.png')).toBe(
+      'https://obwzzmbvkrcscqwptlqo.supabase.co/storage/v1/object/public/ciszu-cdn/projects/ciszu/content/banner.png'
+    );
+    expect(assetUrl('logos/a.svg')).toBe(
+      'https://obwzzmbvkrcscqwptlqo.supabase.co/storage/v1/object/public/ciszu-cdn/logos/a.svg'
+    );
+  });
+
+  it('en producción sin URL configurada también resuelve contra el CDN', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('NEXT_PUBLIC_CDN_URL', '');
+    expect(resolveIcon('home')).toBe(
+      'https://obwzzmbvkrcscqwptlqo.supabase.co/storage/v1/object/public/ciszu-cdn/shared/icons/svg/outline/home.svg'
+    );
   });
 });
 

@@ -47,6 +47,31 @@ if (!envMap || typeof envMap !== 'object' || Array.isArray(envMap)) {
   process.exit(1);
 }
 
+// Overrides opcionales por sitio (p. ej. claves reCAPTCHA rotadas) sin tener
+// que reescribir el JSON completo de CLOUDFLARE_ENV_*. Se fusionan encima.
+const overridesRaw = process.env.CLOUDFLARE_ENV_OVERRIDES_JSON;
+if (overridesRaw && overridesRaw.trim()) {
+  let overrides;
+  let text = overridesRaw.replace(/^\uFEFF+/, '').trim();
+  try {
+    overrides = JSON.parse(text);
+    if (typeof overrides === 'string') {
+      text = overrides.replace(/^\uFEFF+/, '').trim();
+      overrides = JSON.parse(text);
+    }
+  } catch {
+    console.error('CLOUDFLARE_ENV_OVERRIDES_JSON is not valid JSON');
+    process.exit(1);
+  }
+  if (!overrides || typeof overrides !== 'object' || Array.isArray(overrides)) {
+    console.error('CLOUDFLARE_ENV_OVERRIDES_JSON must be a JSON object');
+    process.exit(1);
+  }
+  for (const [key, value] of Object.entries(overrides)) {
+    if (/^[A-Z0-9_]+$/.test(key)) envMap[key] = value;
+  }
+}
+
 const envPath = path.resolve(websiteDir, '.env.production.local');
 const quote = (value) => {
   const s = String(value ?? '');

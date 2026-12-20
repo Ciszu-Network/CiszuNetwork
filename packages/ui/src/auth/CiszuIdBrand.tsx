@@ -1,7 +1,7 @@
 'use client';
 
 // Cabecera de marca de auth (LOGIN_REGISTER_PROTOCOLS §1.1): [CISZU isotipo] X
-// [isotipo de la web]. Click en CISZU -> ciszunetwork.vercel.app; click en el
+// [isotipo de la web]. Click en CISZU -> www.ciszu.run.place; click en el
 // isotipo de la web -> home de la web. Los isotipos llegan como ReactNode (enlaces
 // opcionales) para no acoplar el paquete a Next Link ni al resolver de cada web.
 export interface CiszuIdBrandProps {

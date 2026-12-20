@@ -7,9 +7,8 @@ import { motion } from 'framer-motion';
 import { supabase } from '@/config/supabase';
 import MainLayout from '@/components/templates/MainLayout';
 import QuickDocks from '@/components/molecules/QuickDocks';
-import { Icon, PresenceBadge, ProfileFrame, ProfileName, countryByCode, notifyLauncherProfile, useToast } from '@ciszu/ui';
+import { Icon, PresenceBadge, ProfileAvatar, ProfileFrame, ProfileName, countryByCode, notifyLauncherProfile, useToast } from '@ciszu/ui';
 import { useAppStore } from '@/store/useAppStore';
-import Image from 'next/image';
 import Link from 'next/link';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { usePremiumAccess } from '@/lib/premium/client';
@@ -476,7 +475,7 @@ export default function DynamicProfilePage() {
               <ProfileFrame frame={profile.profile_frame} padding={5} className="shadow-2xl">
                 <div className="relative w-40 h-40 md:w-44 md:h-44 rounded-full bg-black flex items-center justify-center overflow-hidden shadow-inner">
                   {!accountStatus && profile.avatar_url ? (
-                    <Image src={profile.avatar_url} alt={profile.display_name} fill className="object-cover transition-transform group-hover:scale-110 duration-500" />
+                    <ProfileAvatar src={profile.avatar_url} alt={profile.display_name} className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-110 duration-500 text-neon-cyan" />
                   ) : (
                     <div className="w-full h-full bg-gradient-to-tr from-neon-blue/20 to-neon-purple/20 flex items-center justify-center text-7xl font-header font-black text-neon-cyan drop-shadow-neon-blue">
                       {accountStatus ? '?' : profile.display_name?.charAt(0).toUpperCase()}

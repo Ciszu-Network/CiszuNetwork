@@ -12,6 +12,7 @@ import { useDict } from '@/components/providers/I18nProvider';
 import {
   AuthField,
   AuthSecondaryActions,
+  CiszuCheckbox,
   CiszuIdBrand,
   OAuthProviders,
   PasswordStrengthBar,
@@ -329,7 +330,7 @@ export default function RegisterPage() {
             <CiszuIdBrand
               ciszuIsotype={<Image src={CISZU_ISOTYPE} alt={dict.auth.brandId} width={40} height={40} className="w-9 h-9" />}
               appIsotype={<Image src={ANTONY_ISOTYPE} alt={dict.auth.appName} width={40} height={40} className="w-9 h-9" />}
-              ciszuHref="https://ciszunetwork.ciszuko-antony.workers.dev"
+              ciszuHref="https://www.ciszu.run.place"
               appHref="/"
               title={dict.auth.accountCreated}
               subtitle="Ciszuko Antony · CISZU ID"
@@ -359,7 +360,7 @@ export default function RegisterPage() {
           appIsotype={
             <Image src={ANTONY_ISOTYPE} alt={dict.auth.appName} width={40} height={40} className="w-9 h-9" />
           }
-          ciszuHref="https://ciszunetwork.ciszuko-antony.workers.dev"
+          ciszuHref="https://www.ciszu.run.place"
           appHref="/"
           title={dict.auth.brandIdUpper}
           subtitle={dict.auth.registerSubtitleFull}
@@ -428,37 +429,35 @@ export default function RegisterPage() {
               {localError && <p className="text-red-400 text-[11px] font-bold">{localError}</p>}
 
               <div className="space-y-3">
-              <div className="flex items-start gap-3">
-                <div className="relative flex items-center justify-center shrink-0 w-5 h-5 mt-0.5">
-                  <input
-                    type="checkbox"
-                    checked={acceptedTerms}
-                    onChange={(e) => setAcceptedTerms(e.target.checked)}
-                    className="peer appearance-none w-full h-full border-2 border-white/20 rounded bg-black/50 checked:bg-neon-blue checked:border-neon-blue transition-all"
-                  />
-                  <svg viewBox="0 0 24 24" className="absolute w-3.5 h-3.5 text-white pointer-events-none opacity-0 peer-checked:opacity-100 transition-opacity" fill="none" stroke="currentColor" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                </div>
-                <p className="text-[11px] text-gray-400 font-bold leading-relaxed">
-                  {dict.auth.termsAccept} <a href="/terms" className="text-neon-cyan hover:underline">{dict.auth.termsOfService}</a> {dict.auth.and} <a href="/policies" className="text-neon-cyan hover:underline">{dict.auth.privacyPolicy}</a>.
-                </p>
-              </div>
+              <CiszuCheckbox
+                site="ciszukoantony"
+                align="start"
+                checked={acceptedTerms}
+                onChange={(e) => setAcceptedTerms(e.target.checked)}
+                className="w-full"
+                labelClassName="text-[11px] text-gray-400 font-bold leading-relaxed"
+                label={
+                  <>
+                    {dict.auth.termsAccept} <a href="/terms" className="text-neon-cyan hover:underline">{dict.auth.termsOfService}</a> {dict.auth.and} <a href="/policies" className="text-neon-cyan hover:underline">{dict.auth.privacyPolicy}</a>.
+                  </>
+                }
+              />
               {errors.terms && <p className="text-red-400 text-[11px] font-bold">{errors.terms}</p>}
 
-              <div className="flex items-start gap-3">
-                <div className="relative flex items-center justify-center shrink-0 w-5 h-5 mt-0.5">
-                  <input
-                    type="checkbox"
-                    checked={acceptedMarketing}
-                    onChange={(e) => setAcceptedMarketing(e.target.checked)}
-                    className="peer appearance-none w-full h-full border-2 border-white/20 rounded bg-black/50 checked:bg-neon-blue checked:border-neon-blue transition-all"
-                  />
-                  <svg viewBox="0 0 24 24" className="absolute w-3.5 h-3.5 text-white pointer-events-none opacity-0 peer-checked:opacity-100 transition-opacity" fill="none" stroke="currentColor" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                </div>
-                <p className="text-[11px] text-gray-400 font-bold leading-relaxed">
-                  {dict.auth.marketingAccept} <a href="/terms" className="text-neon-cyan hover:underline">{dict.auth.appName}</a> {dict.auth.marketingBody}{' '}
-                  <strong className="text-neon-pink">{dict.auth.marketingStrong}</strong>
-                </p>
-              </div>
+              <CiszuCheckbox
+                site="ciszukoantony"
+                align="start"
+                checked={acceptedMarketing}
+                onChange={(e) => setAcceptedMarketing(e.target.checked)}
+                className="w-full"
+                labelClassName="text-[11px] text-gray-400 font-bold leading-relaxed"
+                label={
+                  <>
+                    {dict.auth.marketingAccept} <a href="/terms" className="text-neon-cyan hover:underline">{dict.auth.appName}</a> {dict.auth.marketingBody}{' '}
+                    <strong className="text-neon-pink">{dict.auth.marketingStrong}</strong>
+                  </>
+                }
+              />
               {errors.marketing && <p className="text-red-400 text-[11px] font-bold">{errors.marketing}</p>}
               {(errors.terms || errors.captcha || errors.marketing) && (
                 <p className="text-red-400 text-[11px] font-bold">{errors.terms || errors.captcha || errors.marketing}</p>

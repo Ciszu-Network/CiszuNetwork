@@ -1,8 +1,9 @@
+import { withPageOpenGraph } from '@ciszunetwork/utils/seo';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
-import { Icon } from '@ciszu/ui';
+import { Icon, ProfileAvatar } from '@ciszu/ui';
 import { getSessionUserId, getGuildsForUser, getBotGuildIds, isGuildAdmin, DISCORD_CLIENT_ID, type DiscordGuild } from '@/lib/auth';
 import { db, ciszubotSchema, eq, inArray } from '@/lib/db';
 import { fetchGuildSummary, type GuildSummary } from '@/lib/discordGuild';
@@ -17,10 +18,11 @@ import ServersGrid from '@/components/dashboard/ServersGrid';
 import RefreshServersButton from '@/components/dashboard/RefreshServersButton';
 import { BOT_STATUS_SELECT, resolveBotStatus, type BotStatus } from '@/lib/botStatus';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withPageOpenGraph({
+  alternates: { canonical: '/dashboard' },
   title: 'CiszuBot | DASHBOARD',
   description: 'Panel de control de CiszuBot: configura el bot en tus servidores de Discord.',
-};
+}, { site: 'ciszubot', siteName: 'CiszuBot' });
 
 export const dynamic = 'force-dynamic';
 
@@ -112,8 +114,11 @@ export default async function DashboardPage() {
           <div className={`flex flex-wrap items-center gap-5 rounded-3xl border p-6 ${THEME.border} ${THEME.card}`}>
             <div className="relative shrink-0">
               <div className="h-16 w-16 overflow-hidden rounded-full border-2 border-[#5865F2]">
-                <img
-                  src={me?.avatarUrl ?? `https://cdn.discordapp.com/embed/avatars/${Number(userId) % 5}.png`}
+                <ProfileAvatar
+                  src={
+                    me?.avatarUrl ||
+                    `https://cdn.discordapp.com/embed/avatars/${Number.isFinite(Number(userId)) ? Math.abs(Number(userId)) % 5 : 0}.png`
+                  }
                   alt=""
                   className="h-full w-full object-cover"
                 />

@@ -43,6 +43,7 @@ jobs:
       - name: Build with Cloudflare env
         env:
           CLOUDFLARE_ENV_JSON: ${{ secrets.CLOUDFLARE_ENV_CISZUBOT }}
+          CLOUDFLARE_ENV_OVERRIDES_JSON: ${{ secrets.CLOUDFLARE_ENV_OVERRIDES_CISZUBOT }}
         run: node .github/scripts/with-cloudflare-env.mjs projects/ciszubot/website pnpm --filter ciszubot-website run build:vinext
       - name: Deploy to Cloudflare Workers
         env:

@@ -5,6 +5,7 @@ import { Icon } from './Icon';
 import { PresenceBadge } from './PresenceBadge';
 import { ProfileFrame } from './ProfileFrame';
 import { ProfileName } from './ProfileName';
+import { GuestAvatarIcon } from './ProfileAvatar';
 import { countryByCode } from './countries';
 
 export interface PublicProfileData {
@@ -150,6 +151,10 @@ export function PublicProfileView({
                     referrerPolicy="no-referrer"
                     onError={() => setAvatarFailed(true)}
                   />
+                ) : avatarFailed ? (
+                  <span className={'flex h-full w-full items-center justify-center ' + accentTextClass}>
+                    <GuestAvatarIcon className="h-14 w-14" />
+                  </span>
                 ) : (
                   <span className={'flex h-full w-full items-center justify-center text-4xl font-black ' + accentTextClass}>
                     {initial}

@@ -138,7 +138,7 @@ export const ECOSYSTEM_PROJECTS: EcosystemProject[] = [
   {
     id: 'muzicmania',
     name: 'MuzicMania',
-    href: 'https://muzicmania.ciszuko-antony.workers.dev/',
+    href: 'https://muzicmania.ciszu.run.place/',
     external: true,
     logo: assetResolver.resolve(
       'projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg',
@@ -167,7 +167,7 @@ export const ECOSYSTEM_PROJECTS: EcosystemProject[] = [
   {
     id: 'ciszukoantony',
     name: 'Ciszuko Antony',
-    href: 'https://ciszukoantony.ciszuko-antony.workers.dev/',
+    href: 'https://antony.ciszu.run.place/',
     external: true,
     logo: assetResolver.resolve(
       'projects/ciszukoantony/content/logos/images/outline/isotype/gradient/color/ciszuko_logo_isotipo_outline_degradado_zwhite_ccolor.png',
@@ -304,7 +304,7 @@ export const FEATURED_PROJECTS: FeaturedProject[] = [
   {
     id: 'muzicmania',
     name: 'MuzicMania',
-    href: 'https://muzicmania.ciszuko-antony.workers.dev/',
+    href: 'https://muzicmania.ciszu.run.place/',
     external: true,
     image: assetResolver.resolve('projects/muzicmania/content/music/albums/genesis_neon/cyber_beat/cover.png'),
     imageAlt: 'Arte del álbum Genesis Neon de MuzicMania',
@@ -347,7 +347,7 @@ export const FEATURED_PROJECTS: FeaturedProject[] = [
   {
     id: 'ciszukoantony',
     name: 'Ciszuko Antony',
-    href: 'https://ciszukoantony.ciszuko-antony.workers.dev/',
+    href: 'https://antony.ciszu.run.place/',
     external: true,
     image: assetResolver.resolve('projects/ciszukoantony/content/thumbnails/images/thumbnail.png'),
     imageAlt: 'Arte oficial del canal de Ciszuko Antony',

@@ -240,7 +240,7 @@ export default function HomeContent() {
 <p className="text-xl md:text-2xl text-gray-300 mb-2">
             {dict.home.role}{' '}
             <a
-              href="https://ciszunetwork.ciszuko-antony.workers.dev"
+              href="https://www.ciszu.run.place"
               target="_blank"
               rel="noopener noreferrer"
               className="text-neon-blue font-bold hover:text-white transition-colors"
@@ -365,7 +365,7 @@ export default function HomeContent() {
                 <p className="text-gray-300 leading-relaxed mb-4">
                   {dict.home.aboutBefore} <span className="text-neon-blue font-bold">{dict.home.creator}</span>, {dict.home.aboutRole}{' '}
                   <a
-                    href="https://ciszunetwork.ciszuko-antony.workers.dev"
+                    href="https://www.ciszu.run.place"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-neon-blue font-bold hover:text-white transition-colors"
@@ -896,7 +896,7 @@ export default function HomeContent() {
                   {PROFILE_TOOLS.map((t, i) => (
                     <Reveal key={t.name} delay={i * 40}>
                       <div className="flex items-center gap-2 p-3 rounded-xl bg-white/5 border border-white/10 hover:border-white/30 transition-colors">
-                        <Icon name={t.icon} size={16} className="text-neon-cyan shrink-0" />
+                        <Icon name={t.icon} style="brand" size={16} className="text-neon-cyan shrink-0" />
                         <div className="min-w-0">
                           <p className="text-xs text-gray-200 font-medium truncate">{t.name}</p>
                         </div>
@@ -1047,7 +1047,7 @@ export default function HomeContent() {
       <EcosystemSection
         title={dict.home.ecosystemTitle}
         description={dict.home.ecosystemBody}
-        visitHref="https://ciszunetwork.ciszuko-antony.workers.dev"
+        visitHref="https://www.ciszu.run.place"
         projectsHref="/projects"
       />
     </div>

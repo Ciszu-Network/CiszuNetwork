@@ -11,6 +11,7 @@ import {
   AuthField,
   AuthSecondaryActions,
   AuthBenefitsPanel,
+  CiszuCheckbox,
   CiszuIdBrand,
   OAuthProviders,
   PasswordStrengthBar,
@@ -378,7 +379,7 @@ export default function RegisterPage() {
         <CiszuIdBrand
           ciszuIsotype={<SmartImage src={CISZU_ISOTYPE} alt={t.brandId} width={40} height={40} className="w-9 h-9" />}
           appIsotype={<SmartImage src={BOT_ISOTYPE} alt="CiszuBot" width={40} height={40} className="w-9 h-9 rounded-full" />}
-          ciszuHref="https://ciszunetwork.ciszuko-antony.workers.dev"
+          ciszuHref="https://www.ciszu.run.place"
           appHref="/"
           title={t.brandIdUpper}
           subtitle="Crea tu cuenta en CiszuBot con CISZU ID"
@@ -560,36 +561,34 @@ export default function RegisterPage() {
               {error && <p className="text-red-400 text-[11px] font-bold px-1">{error}</p>}
               {info && <p className="text-emerald-400 text-[11px] font-bold px-1">{info}</p>}
 
-              <div className="flex items-start gap-3">
-                <div className="relative flex items-center justify-center shrink-0 w-5 h-5 mt-0.5">
-                  <input
-                    type="checkbox"
-                    checked={acceptedTerms}
-                    onChange={(e) => setAcceptedTerms(e.target.checked)}
-                    className="peer appearance-none w-full h-full border-2 border-white/20 rounded bg-black/50 checked:bg-neon-purple checked:border-neon-purple transition-all"
-                  />
-                  <svg viewBox="0 0 24 24" className="absolute w-3.5 h-3.5 text-white pointer-events-none opacity-0 peer-checked:opacity-100 transition-opacity" fill="none" stroke="currentColor" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                </div>
-                <p className="text-[11px] text-gray-400 font-bold leading-relaxed">
-                  {t.acceptTermsA} <a href="/terms" className="text-neon-blue hover:underline">{t.termsService}</a> {t.andThe} <a href="/privacy" className="text-neon-blue hover:underline">{t.privacyPolicy}</a>.
-                </p>
-              </div>
+              <CiszuCheckbox
+                site="ciszubot"
+                align="start"
+                checked={acceptedTerms}
+                onChange={(e) => setAcceptedTerms(e.target.checked)}
+                className="w-full"
+                labelClassName="text-[11px] text-gray-400 font-bold leading-relaxed"
+                label={
+                  <>
+                    {t.acceptTermsA} <a href="/terms" className="text-neon-blue hover:underline">{t.termsService}</a> {t.andThe} <a href="/privacy" className="text-neon-blue hover:underline">{t.privacyPolicy}</a>.
+                  </>
+                }
+              />
               {errors.terms && <p className="text-red-400 text-[11px] font-bold px-1">{errors.terms}</p>}
 
-              <div className="flex items-start gap-3">
-                <div className="relative flex items-center justify-center shrink-0 w-5 h-5 mt-0.5">
-                  <input
-                    type="checkbox"
-                    checked={acceptedMarketing}
-                    onChange={(e) => setAcceptedMarketing(e.target.checked)}
-                    className="peer appearance-none w-full h-full border-2 border-white/20 rounded bg-black/50 checked:bg-neon-purple checked:border-neon-purple transition-all"
-                  />
-                  <svg viewBox="0 0 24 24" className="absolute w-3.5 h-3.5 text-white pointer-events-none opacity-0 peer-checked:opacity-100 transition-opacity" fill="none" stroke="currentColor" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                </div>
-                <p className="text-[11px] text-gray-400 font-bold leading-relaxed">
-                  {t.acceptCommsA} <a href="/terms" className="text-neon-blue hover:underline">CiszuBot</a> {t.acceptCommsB} <strong className="text-neon-pink">{t.acceptCommsC}</strong>
-                </p>
-              </div>
+              <CiszuCheckbox
+                site="ciszubot"
+                align="start"
+                checked={acceptedMarketing}
+                onChange={(e) => setAcceptedMarketing(e.target.checked)}
+                className="w-full"
+                labelClassName="text-[11px] text-gray-400 font-bold leading-relaxed"
+                label={
+                  <>
+                    {t.acceptCommsA} <a href="/terms" className="text-neon-blue hover:underline">CiszuBot</a> {t.acceptCommsB} <strong className="text-neon-pink">{t.acceptCommsC}</strong>
+                  </>
+                }
+              />
               {errors.marketing && <p className="text-red-400 text-[11px] font-bold px-1">{errors.marketing}</p>}
 
               <RecaptchaGate

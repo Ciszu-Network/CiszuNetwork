@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
 
     const siteUrl = process.env.NODE_ENV === 'production'
       ? await resolveActiveSiteOriginServer('ciszunetwork')
-      : process.env.NEXT_PUBLIC_SITE_URL ?? 'https://ciszunetwork.ciszuko-antony.workers.dev';
+      : process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.ciszu.run.place';
     const provider = createNowPaymentsProvider();
     const result = await provider.createInvoice({
       id: `donacion-${Date.now()}`,

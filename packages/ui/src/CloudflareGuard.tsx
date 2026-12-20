@@ -111,11 +111,11 @@ export interface CloudflareGuardProps {
 type GuardState = 'loading' | 'verifying' | 'error';
 
 /** Backoff entre reintentos automáticos del widget (ms).
- *  Cubre ~6 min: la ventana de rate limit del plan free de Turnstile
- *  ("ratelimited: global" por IP) dura MINUTOS y se dispara tras los deploys
- *  (bots + varias webs desde la misma IP). Con delays cortos (31s) el guard
- *  se rendía antes de que la ventana pasara y el usuario veía el error. */
-const RETRY_DELAYS = [3000, 8000, 20000, 45000, 90000, 180000];
+ *  Antes acumulaba ~6 min de reintentos silenciosos y el iframe de error de
+ *  Turnstile quedaba visible (sensación de guard colgado / mensaje de esperar
+ *  5 s y recargar). Ahora hay 2 reintentos rápidos y, si persiste, se muestra
+ *  el botón REINTENTAR de inmediato sin dejar iframes de error colgados. */
+const RETRY_DELAYS = [1500, 3000];
 /** Si api.js no ha inicializado window.turnstile en este tiempo, pasar a error
  *  (antes: bucle infinito de sondeo con hueco vacío para el usuario). */
 export const SCRIPT_LOAD_TIMEOUT_MS = 6_000;
@@ -329,6 +329,9 @@ export default function CloudflareGuard({
     // Dedupe: Turnstile dispara error-callback varias veces por el mismo fallo
     // (docs oficiales). Si ya hay un reintento programado, ignorar la ráfaga.
     if (retryPendingRef.current) return;
+    // Limpiar YA el iframe de error de Turnstile (p. ej. el aviso de "espera
+    // 5 segundos y recarga") antes de cualquier espera o reintento.
+    removeWidget();
     const attempt = retryCountRef.current;
     if (attempt < retryDelays.length) {
       retryCountRef.current = attempt + 1;
@@ -336,14 +339,12 @@ export default function CloudflareGuard({
       setStatusText(`Reintentando verificación… (${attempt + 1}/${retryDelays.length})`);
       timeoutRef.current = setTimeout(() => {
         retryPendingRef.current = false;
-        removeWidget();
         setRegen((n) => n + 1);
       }, retryDelays[attempt]);
     } else {
       retryPendingRef.current = false;
-      removeWidget();
       setState('error');
-      setStatusText('El desafío falló varias veces. Revisa tu red y reintenta');
+      setStatusText('El desafío falló. Revisa tu red y pulsa REINTENTAR');
     }
   }, [removeWidget, retryDelays]);
 

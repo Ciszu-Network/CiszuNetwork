@@ -1,3 +1,4 @@
+import { withPageOpenGraph } from '@ciszunetwork/utils/seo';
 ﻿import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { getDict, parseLang } from '@/lib/i18n';
@@ -7,11 +8,12 @@ import PageAmbience from '@/components/layout/PageAmbience';
 import PageReveal from '@/components/layout/PageReveal';
 import { INFO_THEME as THEME } from '@/components/layout/pageTheme';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withPageOpenGraph({
+  alternates: { canonical: '/policy' },
   title: 'CiszuBot | POLICY',
   description:
     'Políticas de privacidad, uso de datos, cookies, anuncios y propiedad intelectual de CiszuBot y Ciszu Network.',
-};
+}, { site: 'ciszubot', siteName: 'CiszuBot' });
 
 const ARTICLES: LegalArticle[] = [
   {

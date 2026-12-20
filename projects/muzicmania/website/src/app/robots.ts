@@ -7,7 +7,7 @@ export default function robots() {
       { userAgent: 'GPTBot', allow: ['/about', '/library', '/play', '/documentation', '/faq'] },
       { userAgent: ['AhrefsBot', 'SemrushBot', 'MJ12bot', 'DotBot', 'Bytespider', 'PetalBot', 'CCBot', 'Amazonbot', 'Applebot-Extended', 'meta-externalagent', 'ClaudeBot', 'cohere-ai', 'ImagesiftBot', 'DataForSeoBot'], disallow: '/' },
     ],
-    sitemap: 'https://muzicmania.ciszuko-antony.workers.dev/sitemap.xml',
-    host: 'https://muzicmania.ciszuko-antony.workers.dev',
+    sitemap: 'https://muzicmania.ciszu.run.place/sitemap.xml',
+    host: 'https://muzicmania.ciszu.run.place',
   };
 }

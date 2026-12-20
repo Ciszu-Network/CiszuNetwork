@@ -1,3 +1,4 @@
+import { withPageOpenGraph } from '@ciszunetwork/utils/seo';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import {
@@ -16,10 +17,11 @@ import PageAmbience from '@/components/layout/PageAmbience';
 import PageReveal from '@/components/layout/PageReveal';
 import { getDict, parseLang } from '@/lib/i18n';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withPageOpenGraph({
+  alternates: { canonical: '/faq' },
   title: 'Ciszu Network | FAQ',
   description: 'Preguntas frecuentes sobre Ciszu Network, sus servicios y proyectos.',
-};
+}, { site: 'ciszunetwork', siteName: 'Ciszu Network' });
 
 const THEME: InfoTheme = {
   accent: 'text-brand-light',
@@ -150,7 +152,7 @@ const FAQS: InfoFaqItem[] = [
   {
     category: 'proyectos',
     q: '¿MuzicMania es parte de Ciszu Network?',
-    a: 'Sí, MuzicMania es el juego de ritmo desarrollado por Ciszu Network. Puedes probarlo en muzicmania.vercel.app y seguir sus cambios desde su changelog.',
+    a: 'Sí, MuzicMania es el juego de ritmo desarrollado por Ciszu Network. Puedes probarlo en muzicmania.ciszu.run.place y seguir sus cambios desde su changelog.',
     tags: 'muzicmania juego ritmo musica proyecto',
   },
   {

@@ -944,11 +944,11 @@ export default function InformationPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {[
                 { name: 'Dominio propio · muzicmania.ciszu.com', href: 'https://muzicmania.ciszu.com' },
-                { name: 'Cloudflare Workers', href: 'https://muzicmania.ciszuko-antony.workers.dev' },
+                { name: 'Cloudflare Workers', href: 'https://muzicmania.ciszu.run.place' },
                 { name: 'FreeDomain · run.place', href: 'https://muzicmania.ciszu.run.place' },
                 { name: 'FreeDomain · work.gd', href: 'https://muzicmania.ciszu.work.gd' },
                 { name: 'FreeDomain · linkpc.net', href: 'https://muzicmania.ciszu.linkpc.net' },
-                { name: 'Vercel (respaldo pausado)', href: 'https://muzicmania.ciszuko-antony.workers.dev' },
+                { name: 'Vercel (respaldo pausado)', href: 'https://muzicmania.ciszu.run.place' },
               ].map((route) => (
                 <a
                   key={route.href}

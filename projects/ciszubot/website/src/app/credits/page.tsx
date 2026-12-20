@@ -1,3 +1,4 @@
+import { withPageOpenGraph } from '@ciszunetwork/utils/seo';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { getDict, parseLang } from '@/lib/i18n';
@@ -8,11 +9,12 @@ import PageReveal from '@/components/layout/PageReveal';
 import { INFO_THEME as THEME } from '@/components/layout/pageTheme';
 import { CISZUKO_ANTONY, CISZU_NETWORK, DISCORD_SERVER } from '@/lib/i18n';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withPageOpenGraph({
+  alternates: { canonical: '/credits' },
   title: 'CiszuBot | CREDITS',
   description:
     'Créditos y contribuciones de CiszuBot: dirección, tecnologías base y proyectos del ecosistema Ciszu Network.',
-};
+}, { site: 'ciszubot', siteName: 'CiszuBot' });
 
 const SECTIONS: CreditSection[] = [
   {
@@ -44,7 +46,7 @@ const SECTIONS: CreditSection[] = [
   {
     title: 'Proyectos del Ecosistema',
     credits: [
-      { role: 'Juego de Ritmo', name: 'MuzicMania', link: 'https://muzicmania.ciszuko-antony.workers.dev' },
+      { role: 'Juego de Ritmo', name: 'MuzicMania', link: 'https://muzicmania.ciszu.run.place' },
       { role: 'Comunidad Gamer', name: 'CiszuGamens', link: DISCORD_SERVER },
       { role: 'Compañía de Innovación Digital', name: 'Ciszu Network', link: CISZU_NETWORK },
       { role: 'Portfolio del Fundador', name: 'Ciszuko Antony', link: CISZUKO_ANTONY },

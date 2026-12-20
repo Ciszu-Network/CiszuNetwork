@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Icon, useToast } from '@ciszu/ui';
+import { Icon, ProfileAvatar, useToast } from '@ciszu/ui';
 import { countryLabel } from '@/lib/countries';
 import { deleteTicket, fetchTicket, sendTicketMessage, updateTicket, type SupportMessage, type SupportTicket } from '@/lib/supportApi';
 import { inputClass } from './SupportField';
@@ -324,7 +324,7 @@ export default function TicketThread({
               {authorUsername ? (
                 <Link href={`/profile/@${encodeURIComponent(authorUsername)}`} className="mt-1 h-8 w-8 shrink-0 overflow-hidden rounded-full border border-white/10 bg-white/5 transition-transform hover:scale-105" title={`Ver perfil de ${authorLabel}`}>
                   {avatar ? (
-                    <img src={avatar} alt="" className="h-full w-full object-cover" loading="lazy" />
+                    <ProfileAvatar src={avatar} alt={authorLabel} className="h-full w-full object-cover text-white/60" loading="lazy" />
                   ) : (
                     <span className="flex h-full w-full items-center justify-center text-[11px] font-black text-white/60">{authorLabel.slice(0, 1).toUpperCase()}</span>
                   )}
@@ -332,7 +332,7 @@ export default function TicketThread({
               ) : (
                 <div className="mt-1 h-8 w-8 shrink-0 overflow-hidden rounded-full border border-white/10 bg-white/5">
                   {avatar ? (
-                    <img src={avatar} alt="" className="h-full w-full object-cover" loading="lazy" />
+                    <ProfileAvatar src={avatar} alt={authorLabel} className="h-full w-full object-cover text-white/60" loading="lazy" />
                   ) : (
                     <span className="flex h-full w-full items-center justify-center text-[11px] font-black text-white/60">{authorLabel.slice(0, 1).toUpperCase()}</span>
                   )}

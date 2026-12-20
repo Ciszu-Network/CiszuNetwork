@@ -699,7 +699,7 @@ export default function HomeContent() {
       <EcosystemSection
         title={t.pages.homeBody.attrProvided}
         description={t.pages.homeBody.attrPartOf}
-        visitHref="https://ciszunetwork.ciszuko-antony.workers.dev"
+        visitHref="https://www.ciszu.run.place"
         projectsHref="/help"
         variant="help"
       />

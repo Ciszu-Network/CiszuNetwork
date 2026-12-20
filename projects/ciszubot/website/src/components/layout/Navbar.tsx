@@ -12,7 +12,7 @@ import { supabase } from '@/config/supabase';
 import { getGuestName, getGuestId } from '@/lib/guest';
 import { syncPreferencesToProfile, updatePreferences, loadPreferences } from '@/lib/preferences';
 import PreferencesPanel from '@/components/layout/PreferencesPanel';
-import { PreferencesModal, SanctionNotice, PresenceBadge } from '@ciszu/ui';
+import { PreferencesModal, SanctionNotice, PresenceBadge, ProfileAvatar } from '@ciszu/ui';
 import { LOGO_ISOTIPO_CIRCLE, LOGO_LOGOTIPO, type Dict, type Lang } from '@/lib/i18n';
 import { useClientI18n } from '@/hooks/useClientI18n';
 import { SiteSearch } from '@ciszu/ui';
@@ -140,12 +140,64 @@ const SEARCH_PAGES: { href: string; labelKey: string; icon: string; keywords: st
 // (es-latam, es-es, en-us, en-uk) son INDIVIDUALES entre sí; el resto está
 // bloqueado (atenuado + toast de error al hacer click).
 
-const IcoUser = () => (
-  <svg viewBox="0 0 24 24" className="w-[20px] h-[20px]" fill="none" stroke="currentColor" strokeWidth={2}>
+const IcoUser = ({ className = 'w-[20px] h-[20px]' }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={2}>
     <circle cx="12" cy="8" r="4" />
     <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
   </svg>
 );
+
+function cleanHandle(value?: string | null): string {
+  return (value ?? '').trim().replace(/^@+/, '');
+}
+
+function combineIdentityName(display?: string | null, username?: string | null): string {
+  const name = (display ?? '').trim();
+  const handle = cleanHandle(username);
+  if (name && handle && name.toLowerCase() !== handle.toLowerCase()) return `${name} (@${handle})`;
+  if (name) return name;
+  return handle ? `@${handle}` : 'Cuenta';
+}
+
+/** Identidad visible del header: prioriza Discord (display + username) y nunca muestra el email. */
+function identityFor(user: AppUser): { primary: string; secondary: string } {
+  const discord = user.discord;
+  if (discord) {
+    const primary = combineIdentityName(discord.display_name || discord.name, discord.username);
+    if (user.provider === 'ciszu') {
+      const ciszuHandle = cleanHandle(user.username);
+      const ciszuName = (user.display_name ?? '').trim();
+      const ciszuLabel = ciszuHandle ? `@${ciszuHandle}` : (ciszuName || 'CISZU ID');
+      return { primary, secondary: `Discord · CISZU ID: ${ciszuLabel}` };
+    }
+    return { primary, secondary: 'Discord' };
+  }
+  if (user.provider === 'discord') {
+    return {
+      primary: combineIdentityName(user.display_name || user.name, user.username),
+      secondary: 'Discord',
+    };
+  }
+  const handle = cleanHandle(user.username);
+  const display = (user.display_name ?? '').trim();
+  return {
+    primary: display || (handle ? `@${handle}` : 'Cuenta'),
+    secondary: handle ? `CISZU ID: @${handle}` : 'CISZU ID',
+  };
+}
+
+function discordDefaultAvatar(id: string): string {
+  const numeric = Number(id);
+  const index = Number.isFinite(numeric) ? Math.abs(Math.trunc(numeric)) % 5 : 0;
+  return `https://cdn.discordapp.com/embed/avatars/${index}.png`;
+}
+
+function avatarFor(user: AppUser): string | null {
+  if (user.avatar && /^https?:\/\//i.test(user.avatar)) return user.avatar;
+  if (user.discord?.avatar && /^https?:\/\//i.test(user.discord.avatar)) return user.discord.avatar;
+  if (user.provider === 'discord') return discordDefaultAvatar(user.discord?.id ?? user.id);
+  return null;
+}
 
 const IconChart = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} className="w-4 h-4">
@@ -200,12 +252,10 @@ export default function Navbar({ account }: NavbarProps) {
   // Usuario activo: prioridad al store sincronizado (CISZU ID o Discord vía
   // AuthProvider); antes de la hidratación fallback a la sesión Discord SSR.
   const activeUser: AppUser | null =
-    user ?? (isHydrated ? null : account ? { ...account, username: account.username ?? undefined, email: null, provider: 'discord' as const } : null);
+    user ?? (isHydrated ? null : account ? { ...account, username: account.username ?? undefined, display_name: account.username ?? undefined, email: null, provider: 'discord' as const } : null);
   const activeUserId = activeUser?.id ?? null;
-
-  // Fallback de avatar para cuentas Discord sin avatar propio
-  const accountAvatar = (userId: string, avatar: string | null) =>
-    avatar ?? `https://cdn.discordapp.com/embed/avatars/${Number(userId) % 5}.png`;
+  const activeIdentity = activeUser ? identityFor(activeUser) : null;
+  const activeAvatar = activeUser ? avatarFor(activeUser) : null;
 
   const suggestions = query.trim().length > 0
     ? SEARCH_PAGES.filter(
@@ -596,15 +646,16 @@ export default function Navbar({ account }: NavbarProps) {
                   aria-expanded={authOpen}
                 >
                   <span className="relative shrink-0">
-                    <img
-                      src={accountAvatar(activeUser.id, activeUser.avatar)}
+                    <ProfileAvatar
+                      src={activeAvatar}
                       alt=""
                       className="h-7 w-7 rounded-full object-cover"
+                      fallback={<IcoUser className="h-4 w-4 text-faint" />}
                     />
                     <PresenceBadge userId={activeUser.id} website="ciszubot" size={11} className="absolute -bottom-0.5 -left-0.5" />
                   </span>
-                  <span className="hidden lg:block max-w-[90px] truncate text-xs font-bold text-ink/85">
-                    {activeUser.name ?? 'Cuenta'}
+                  <span className="hidden lg:block max-w-[150px] truncate text-xs font-bold text-ink/85">
+                    {activeIdentity?.primary ?? 'Cuenta'}
                   </span>
                   <Icon name="arrow-right" size={12} className={`text-muted transition-transform ${authOpen ? 'rotate-90' : '-rotate-90'}`} />
                 </button>
@@ -635,14 +686,15 @@ export default function Navbar({ account }: NavbarProps) {
                   {activeUser ? (
                     <div className="border-b border-border px-4 py-3">
                       <div className="flex items-center gap-3">
-                        <img
-                          src={accountAvatar(activeUser.id, activeUser.avatar)}
+                        <ProfileAvatar
+                          src={activeAvatar}
                           alt=""
                           className="h-10 w-10 rounded-full object-cover"
+                          fallback={<IcoUser className="h-5 w-5 text-faint" />}
                         />
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-bold text-ink">{activeUser.name ?? 'Cuenta'}</p>
-                          <p className="truncate text-[11px] text-muted">{activeUser.email ?? (activeUser.username ? `@${activeUser.username}` : (activeUser.name ?? ''))}</p>
+                          <p className="truncate text-sm font-bold text-ink">{activeIdentity?.primary ?? 'Cuenta'}</p>
+                          <p className="truncate text-[11px] text-muted">{activeIdentity?.secondary ?? ''}</p>
                         </div>
                       </div>
                       <div className="mt-3 flex flex-col gap-1">

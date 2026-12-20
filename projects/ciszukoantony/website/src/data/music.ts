@@ -85,7 +85,7 @@ export const MUSIC_PLATFORMS = {
     'https://music.youtube.com/playlist?list=RDATjuUCvVoTzHHb5NaV4dl4tg7L9w&playnext=1&si=4u1ED93YWxQjNJfB',
   ytmusicPractice: 'https://music.youtube.com/playlist?list=PL2AoILA-50-onfuMVtItXataVPnmeliZb',
   spotify: 'https://open.spotify.com/user/317nxlvcrrlwfxjogyirixsqjmfi?si=50c43b75eb6e47db',
-  muzicmania: 'https://muzicmania.ciszuko-antony.workers.dev/library',
+  muzicmania: 'https://muzicmania.ciszu.run.place/library',
 } as const;
 
 const SOUNDCLOUD_LINK: MusicLink = {

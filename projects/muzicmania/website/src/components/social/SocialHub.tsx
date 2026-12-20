@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { Icon, PresenceControl } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
@@ -1423,7 +1424,7 @@ export default function SocialHub({ userId, fullPage = false }: { userId: string
 
   if (fullPage) {
     return (
-      <div className="relative flex h-[calc(100vh-9.5rem)] min-h-[34rem] w-full flex-col overflow-hidden rounded-3xl border border-white/12 bg-[#07070d]/95 text-white shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)]">
+      <div className="relative z-[1600] flex h-[calc(100vh-9.5rem)] min-h-[34rem] w-full flex-col overflow-hidden rounded-3xl border border-white/12 bg-[#07070d]/95 text-white shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)]">
         <style>{panelStyles}</style>
         {panelBody}
         {modals}
@@ -1454,18 +1455,23 @@ export default function SocialHub({ userId, fullPage = false }: { userId: string
         )}
       </button>
 
-      {open && (
-        <div
-          ref={panelRef}
-          role="dialog"
-          aria-label="Mensajería"
-          className={`fixed z-[1400] flex h-[min(88vh,46rem)] w-[min(96vw,58rem)] flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#07070d]/98 text-white shadow-[0_40px_120px_-24px_rgba(0,0,0,0.95)] backdrop-blur-2xl ${pos ? '' : 'right-3 top-[72px] sm:right-4'}`}
-          style={pos ? { left: pos.x, top: pos.y } : undefined}
-        >
-          {panelBody}
-          {modals}
-        </div>
-      )}
+      {open && (() => {
+        const panel = (
+          <div
+            ref={panelRef}
+            role="dialog"
+            aria-label="Mensajería"
+            className={`fixed z-[1600] flex h-[min(88vh,46rem)] w-[min(96vw,58rem)] flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#07070d]/98 text-white shadow-[0_40px_120px_-24px_rgba(0,0,0,0.95)] backdrop-blur-2xl ${pos ? '' : 'right-3 top-[72px] sm:right-4'}`}
+            style={pos ? { left: pos.x, top: pos.y } : undefined}
+          >
+            {panelBody}
+            {modals}
+          </div>
+        );
+        // Portal al body: escapa del stacking context del navbar y queda por
+        // encima de anuncios, banners, "próximo anuncio" y avisos globales.
+        return typeof document !== 'undefined' ? createPortal(panel, document.body) : panel;
+      })()}
     </>
   );
 }

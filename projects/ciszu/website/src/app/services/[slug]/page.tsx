@@ -30,6 +30,7 @@ import {
 } from '@/data/services';
 import { CISZU_NETWORK } from '@/config/site';
 import { getDict, parseLang } from '@/lib/i18n';
+import { withPageOpenGraph } from '@ciszunetwork/utils/seo';
 
 export const dynamicParams = false;
 
@@ -48,23 +49,27 @@ export async function generateMetadata({
   if (!service) {
     return { title: 'Servicio no encontrado | Ciszu Network' };
   }
-  return {
-    title: `${service.name} | Servicios | Ciszu Network`,
-    description: service.description,
-    openGraph: {
+  return withPageOpenGraph(
+    {
       title: `${service.name} | Servicios | Ciszu Network`,
       description: service.description,
-      type: 'website',
-      images: [
-        {
-          url: service.flyer,
-          width: FLYER_WIDTH,
-          height: FLYER_HEIGHT,
-          alt: service.flyerAlt,
-        },
-      ],
+      alternates: { canonical: `/services/${slug}` },
+      openGraph: {
+        title: `${service.name} | Servicios | Ciszu Network`,
+        description: service.description,
+        type: 'website',
+        images: [
+          {
+            url: service.flyer,
+            width: FLYER_WIDTH,
+            height: FLYER_HEIGHT,
+            alt: service.flyerAlt,
+          },
+        ],
+      },
     },
-  };
+    { site: 'ciszunetwork', siteName: 'Ciszu Network' },
+  );
 }
 
 const THEME: InfoTheme = {
@@ -149,7 +154,7 @@ export default async function ServiceDetailPage({
     provider: {
       '@type': 'Organization',
       name: CISZU_NETWORK.name,
-      url: 'https://ciszunetwork.ciszuko-antony.workers.dev',
+      url: 'https://www.ciszu.run.place',
       telephone: CISZU_NETWORK.phone,
     },
     areaServed: 'Worldwide',

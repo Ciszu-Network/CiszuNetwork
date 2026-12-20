@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import CiszuCheckbox from './CiszuCheckbox';
 
 /**
  * Apelación de sanciones (Soporte). Sirve para sanciones del anticheat Y manuales
@@ -109,38 +110,41 @@ export function SanctionAppeal({
             {sanctions.map((s) => {
               const value = `${s.source}:${s.id}`;
               return (
-                <label key={value} className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-surface p-3">
-                  <input
-                    type="radio"
-                    name="sanction"
-                    className="mt-1 h-4 w-4 accent-[#22d3ee]"
-                    checked={selected === value}
-                    onChange={() => setSelected(value)}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-xs font-bold text-ink">
-                      {s.type.toUpperCase()} · {s.source === 'anticheat' ? 'Ciszu Anti-Cheat' : 'Moderación'}
-                    </span>
-                    <span className="mt-0.5 block text-[11px] leading-relaxed text-muted">{s.reason}</span>
-                    {s.expiresAt && (
-                      <span className="mt-0.5 block text-[10px] text-muted">Hasta {new Date(s.expiresAt).toLocaleString()}</span>
-                    )}
-                  </span>
-                </label>
+                <CiszuCheckbox
+                  key={value}
+                  type="radio"
+                  site={site}
+                  name="sanction"
+                  align="start"
+                  className="w-full rounded-xl border border-border bg-surface p-3"
+                  checked={selected === value}
+                  onChange={() => setSelected(value)}
+                  label={
+                    <>
+                      <span className="block text-xs font-bold text-ink">
+                        {s.type.toUpperCase()} · {s.source === 'anticheat' ? 'Ciszu Anti-Cheat' : 'Moderación'}
+                      </span>
+                      <span className="mt-0.5 block text-[11px] leading-relaxed text-muted">{s.reason}</span>
+                      {s.expiresAt && (
+                        <span className="mt-0.5 block text-[10px] text-muted">Hasta {new Date(s.expiresAt).toLocaleString()}</span>
+                      )}
+                    </>
+                  }
+                />
               );
             })}
           </div>
         )}
-        <label className="mt-2 flex cursor-pointer items-center gap-3 rounded-xl border border-border bg-surface p-3">
-          <input
-            type="radio"
-            name="sanction"
-            className="h-4 w-4 accent-[#22d3ee]"
-            checked={selected === 'other'}
-            onChange={() => setSelected('other')}
-          />
-          <span className="text-xs font-bold text-ink">Otra consulta / sanción no listada</span>
-        </label>
+        <CiszuCheckbox
+          type="radio"
+          site={site}
+          name="sanction"
+          className="mt-2 w-full rounded-xl border border-border bg-surface p-3"
+          checked={selected === 'other'}
+          onChange={() => setSelected('other')}
+          label="Otra consulta / sanción no listada"
+          labelClassName="text-xs font-bold text-ink"
+        />
       </div>
 
       <label className="block">

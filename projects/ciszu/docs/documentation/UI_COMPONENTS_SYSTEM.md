@@ -1,8 +1,8 @@
 # UI_COMPONENTS_SYSTEM — Sistema de Componentes UI de los Proyectos (Ciszu Network)
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: UI_COMPONENTS_SYSTEM_V1.0.0_2026_08_14_ciszunetwork
+Versión: 1.0.1
+Actualización: 2026-12-19
+Identificador: UI_COMPONENTS_SYSTEM_V1.0.1_2026_12_19_ciszunetwork
 
 > **Definición**: sistema que documenta el **ecosistema de componentes de UI** del monorepo:
 > cómo se diseñan, se implementan, se documentan, se testean y se publican los componentes
@@ -32,10 +32,12 @@ Identificador: UI_COMPONENTS_SYSTEM_V1.0.0_2026_08_14_ciszunetwork
 - Consume `@ciszunetwork/cdn` (resolución de assets) y `storybook` (dev-only).
 - **Peer deps**: `react`/`react-dom` ≥17 (el bundler de la app resuelve). Sin bundle propio.
 - Componentes actuales: `Icon`, `IconButton`, `SmartImage`, `Button`, `RichText`, `VinylDisc`,
-  `ScrollSpy`, `FlagIcon`, `SocialIcon` (con `SOCIAL_COLORS`), `ZoomWarning` (+ utilidades de
-  PWA/analytics en `src/`). Los atoms `Button`, `RichText`, `VinylDisc`, `ScrollSpy`, `FlagIcon`,
-  `SocialIcon` y `ZoomWarning` fueron **portados desde los proyectos** (ciszu/muzicmania/
-  ciszukoantony) a `@ciszu/ui` sin dependencias nuevas. Detalle: `PACKAGES_SYSTEM.md` §2.
+  `ScrollSpy`, `FlagIcon`, `SocialIcon` (con `SOCIAL_COLORS`), `ZoomWarning`, `CiszuCheckbox`
+  (checkbox/radio accesible con acento por `data-site`, usado en auth, registro, ajustes,
+  apelaciones y telemetría) (+ utilidades de PWA/analytics en `src/`). Los atoms `Button`,
+  `RichText`, `VinylDisc`, `ScrollSpy`, `FlagIcon`, `SocialIcon` y `ZoomWarning` fueron
+  **portados desde los proyectos** (ciszu/muzicmania/ciszukoantony) a `@ciszu/ui` sin
+  dependencias nuevas. Detalle: `PACKAGES_SYSTEM.md` §2.
 
 ## 3. Storybook — el entorno de desarrollo de componentes
 

@@ -92,17 +92,17 @@ const networkFor = (dict: Dict) => [
   {
     name: 'Ciszu Network',
     desc: dict.team.networkCiszuDesc,
-    href: 'https://ciszunetwork.ciszuko-antony.workers.dev',
+    href: 'https://www.ciszu.run.place',
   },
   {
     name: 'CiszuBot',
     desc: dict.team.networkCiszuBotDesc,
-    href: 'https://ciszubot.ciszuko-antony.workers.dev',
+    href: 'https://bot.ciszu.run.place',
   },
   {
     name: 'MuzicMania',
     desc: dict.team.networkMuzicManiaDesc,
-    href: 'https://muzicmania.ciszuko-antony.workers.dev',
+    href: 'https://muzicmania.ciszu.run.place',
   },
   {
     name: 'CiszuGamens',

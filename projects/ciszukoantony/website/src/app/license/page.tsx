@@ -1,14 +1,16 @@
+import { withPageOpenGraph } from '@ciszunetwork/utils/seo';
 import type { Metadata } from 'next';
 import { LegalDocument, type LegalArticle, type InfoTheme } from '@ciszu/ui';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import PageAmbience from '@/components/layout/PageAmbience';
 import PageReveal from '@/components/layout/PageReveal';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withPageOpenGraph({
+  alternates: { canonical: '/license' },
   title: 'Ciszuko Antony | LICENSE',
   description:
     'Licencia de uso, propiedad intelectual del portfolio y los certificados, y términos de redistribución del software de Ciszuko Antony.',
-};
+}, { site: 'ciszukoantony', siteName: 'Ciszuko Antony' });
 
 const THEME: InfoTheme = {
   accent: 'text-neon-blue',

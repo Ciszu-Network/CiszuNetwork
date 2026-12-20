@@ -1,8 +1,8 @@
 # SEO_PLAN — Plan de Estrategia y Herramientas SEO (Ciszu Network)
 
-Versión: 1.3.0
-Actualización: 2026-11-10
-Identificador: SEO_PLAN_V1.3.0_2026_08_24_ciszunetwork
+Versión: 1.5.1
+Actualización: 2026-12-19
+Identificador: SEO_PLAN_V1.5.1_2026_12_19_ciszunetwork
 
 > **Definición**: plan estratégico de SEO para el ecosistema Ciszu Network: auditoría técnica, investigación de keywords, optimización on-page y Core Web Vitals en 4 aplicaciones Next.js 15. Implementación activa con herramientas instaladas.
 
@@ -115,10 +115,10 @@ La versión FREE (sin registro) cubre todo el flujo actual del plan:
 
 - Accede a https://search.google.com/searchconsole/
 - Agrega propiedad para cada uno de los 4 dominios:
-    1. ciszunetwork.vercel.app
-    2. ciszukoantony.vercel.app
-    3. muzicmania.vercel.app
-    4. ciszubot.vercel.app
+    1. www.ciszu.run.place
+    2. antony.ciszu.run.place
+    3. muzicmania.ciszu.run.place
+    4. bot.ciszu.run.place
 - Verifica la propiedad usando método **HTML tag** (copiar meta tag en next.config.ts o \_document.tsx)
 - Sitemap automático: `https://tusitio.vercel.app/sitemap.xml` - asegurar que Google lo detecte
 
@@ -138,7 +138,7 @@ La versión FREE (sin registro) cubre todo el flujo actual del plan:
 - Abre Screaming Frog SEO Spider (versión FREE: límite 500 URLs, suficiente para las 4 webs)
 - Introduce cada una de las 4 URLs de inicio
 - **Elegir el alcance del crawl (START)**: al pulsar _Start_, SF pregunta cómo abarcar el sitio. Elegir **`Subdomain`** (subdominio), que es el mejor para las 4 webs:
-    - `ciszunetwork.vercel.app`, `ciszukoantony.vercel.app`, `muzicmania.vercel.app`, `ciszubot.vercel.app` son subdominios de `vercel.app`, y cada sitio vive íntegro en su subdominio.
+    - `www.ciszu.run.place`, `antony.ciszu.run.place`, `muzicmania.ciszu.run.place`, `bot.ciszu.run.place` son subdominios de `vercel.app`, y cada sitio vive íntegro en su subdominio.
     - `Subdomain` rastrea el subdominio completo (todas las páginas internas de esa web) **sin salirse** a `vercel.app` ni a otros sitios.
     - Las alternativas NO convienen: `Exact URL` solo rastrea la home (no descubre el sitio); `All subdomains` se iría a todo `*.vercel.app` (basura de terceros); `Subfolder` no aplica (no hay subcarpetas por sitio).
 - Espera a que termine el rastreo (depende tamaño del sitio, típicamente 1-5 min cada una)
@@ -311,7 +311,7 @@ ACCIONES PRIORITARIAS:
 4. [INFO] Extender titles/metas cortos de ciszu y ciszubot
 ```
 
-> **Corrección de dominio (24 ago 2026)**: el portfolio usa `ciszukoantony.vercel.app` (con "s").
+> **Corrección de dominio (24 ago 2026)**: el portfolio usa `antony.ciszu.run.place` (con "s").
 > Los scripts/docs usaban el typo `cizukoantony.vercel.app` (sin "s"), lo que hacía que el crawl
 > devolviera 404 y rompía el sitemap. Se corrigió en scripts, configs y docs.
 
@@ -450,10 +450,10 @@ comandos ya automatizados (ver §14) y se revisan en cada ciclo.
 
 > **Recordatorio**: Las 4 webs a trabajar son:
 >
-> 1. Ciszu Network (ciszunetwork.vercel.app)
-> 2. Ciszuko Antony (ciszukoantony.vercel.app)
-> 3. MuzicMania (muzicmania.vercel.app)
-> 4. CiszuBot (ciszubot.vercel.app)
+> 1. Ciszu Network (www.ciszu.run.place)
+> 2. Ciszuko Antony (antony.ciszu.run.place)
+> 3. MuzicMania (muzicmania.ciszu.run.place)
+> 4. CiszuBot (bot.ciszu.run.place)
 
 ---
 
@@ -469,10 +469,10 @@ module.exports = {
     ci: {
         collect: {
             urls: [
-                'https://ciszunetwork.vercel.app',
-                'https://ciszukoantony.vercel.app',
-                'https://muzicmania.vercel.app',
-                'https://ciszubot.vercel.app',
+                'https://www.ciszu.run.place',
+                'https://antony.ciszu.run.place',
+                'https://muzicmania.ciszu.run.place',
+                'https://bot.ciszu.run.place',
             ],
             numberOfRuns: 1,
             settings: {
@@ -621,8 +621,8 @@ export function getOrganizationSchema() {
         '@context': 'https://schema.org',
         '@type': 'Organization',
         name: 'Ciszu Network',
-        url: 'https://ciszunetwork.vercel.app',
-        logo: 'https://ciszunetwork.vercel.app/logo.png',
+        url: 'https://www.ciszu.run.place',
+        logo: 'https://www.ciszu.run.place/logo.png',
         sameAs: ['https://github.com/Ciszu-Network', 'https://x.com/CiszukoAntony'],
         founder: {
             '@type': 'Person',
@@ -704,7 +704,7 @@ export const metadata = {
 
 ```bash
 # Script de reporte rápido
-pnpm lhci:collect --url=https://ciszunetwork.vercel.app --url=https://ciszukoantony.vercel.app --url=https://muzicmania.vercel.app --url=https://ciszubot.vercel.app
+pnpm lhci:collect --url=https://www.ciszu.run.place --url=https://antony.ciszu.run.place --url=https://muzicmania.ciszu.run.place --url=https://bot.ciszu.run.place
 ```
 
 #### Alertas configurables (via GitHub Actions + LHCI)
@@ -830,5 +830,25 @@ pnpm seo:audit:full <fecha>                    # Pipeline: SF + fixes dry-run de
 
 ---
 
-_Última actualización: 2026-10-23. Estado: implementación inicial COMPLETADA — modo mantenimiento
-recurrente (§5.1). Semrush/Ahrefs pendientes a futuro (§4c). Mantener este documento vivo._
+## 16. Cambio de URL canónica y migración SEO (19 dic 2026)
+
+- **Cambiar de backend (CF ↔ Vercel ↔ Pages) manteniendo `*.ciszu.run.place`:** no es un cambio de URL y **no requiere rehacer SEO**; el host canónico, rutas, sitemap y canonical no cambian. Solo cambia quién responde detrás de la fachada.
+- **Cambiar de host canónico (ej. `*.ciszu.run.place` → dominio propio o `ciszubot.*`):** sí es una **migración SEO**. Hay que repetir la parte técnica/de migración y usar Search Console **Change of Address**; no hace falta rehacer la investigación de keywords ni el contenido on-page desde cero (se reutiliza).
+- **Estado actual (19 dic 2026) — APLICADO Y VERIFICADO:**
+  - `canonical`, `og:url`, JSON-LD, `sitemap.xml` y `robots.txt` de las 4 webs emiten los hosts de fachada `www.ciszu.run.place`, `antony.ciszu.run.place`, `bot.ciszu.run.place`, `muzicmania.ciszu.run.place`; canonical y `og:url` autorreferentes por ruta (layouts por segmento, `metadataForPath`, `changelog/[id]` dinámico y helper `withPageOpenGraph` en `@ciszunetwork/utils/seo`), `metadataBase` canónico y `og:image` canónico. Los antiguos `public/robots.txt` estáticos (que tapaban `app/robots.ts`) fueron eliminados.
+  - Enlaces públicos, anuncios, i18n, manifiestos/registro de descargas, `scripts/seo-crawl.js`, `.lighthouserc.json` y `.github/workflows/lighthouse.yml` apuntan a los hosts canónicos; las rutas alias con redirección salieron del sitemap de CiszuNetwork.
+  - **Auditoría viva:** 188/188 URLs de los 4 sitemaps (59+61+40+28) responden HTTP 200 con canonical y `og:url` iguales a la URL; `robots.txt` responde con `Host` y `Sitemap` canónicos; `/musicboard` de CiszukoAntony vuelve a 200 tras acotar el espejo de fachada a `musicboard/covers/*`.
+  - **Pendiente fuera de código:** verificar la propiedad de `ciszu.run.place` en GSC/Bing (meta `google-site-verification` ya está en los 4 layouts), enviar los sitemaps y, si aplica, Change of Address desde las propiedades `*.vercel.app`; las carpetas `projects/*/website/seo/` siguen ignoradas por Git y deben restaurarse/recrearse para el post-proceso automático (`scripts/seo-crawl.js` ya exporta los CSV y avisa sin fallar si falta `process-sf-csv.ts`; Screaming Frog CLI y `lhci` instalados).
+- **Checklist de migración cuando se cambie el host canónico (dominio propio):**
+  1. **Un solo host canónico** por web; mismo path en todas las rutas; redirects permanentes 301/308 desde todos los hosts viejos (fachada vieja, workers.dev, vercel.app si se desbloquea, dominios de respaldo) sin cadenas ni bucles; no dejar dos hosts indexables con contenido duplicado.
+  2. **Código/config:** actualizar `NEXT_PUBLIC_SITE_URL` productivo y `vite.config.ts` de las 4 webs, `metadataBase`/`alternates.canonical`/`og:url`/JSON-LD, `sitemap.ts`, `robots.ts` (sitemap + host), `site_routing` (seeds, pool de fachadas y DB), allowlists OAuth/CORS/Turnstile/reCAPTCHA/Supabase, bot/launcher/manifiestos/top.gg/ads; rebuild y redeploy de las 4 webs + fachada.
+  3. **Herramientas:** actualizar `scripts/seo-crawl.js`, `.lighthouserc.json`, `.github/workflows/lighthouse.yml` y URLs del plan; restaurar/crear `projects/*/website/seo/scripts/` antes de correr `pnpm seo:crawl:all`; hacer crawl al host nuevo.
+  4. **Search Console/Bing:** verificar propiedad nueva, enviar `sitemap.xml` de cada host, usar Change of Address desde las propiedades viejas, mantener las viejas monitorizadas ≥6 meses y no borrar los redirects.
+  5. **Post-migración:** Screaming Frog al host nuevo (0 cadenas/loops/404, canonical autorreferente, indexabilidad), Lighthouse, comparar cobertura/errores en GSC, actualizar backlinks externos (top.gg, perfiles, reseñas, anuncios, firmas) y mantener redirects permanentes.
+- **Recomendación inmediata:** la base técnica en `*.ciszu.run.place` ya está aplicada y desplegada; completar la verificación de propiedades y sitemaps en GSC/Bing, restaurar `projects/*/website/seo/` si se quiere el pipeline automático y, cuando llegue el dominio propio, ejecutar el checklist de migración anterior con Change of Address.
+
+---
+
+_Última actualización: 2026-12-19 (v1.5.1). Implementación inicial COMPLETADA — modo mantenimiento
+recurrente (§5.1); migración SEO a `*.ciszu.run.place` aplicada y verificada (§16).
+Semrush/Ahrefs pendientes a futuro (§2.3/§4c). Mantener este documento vivo._

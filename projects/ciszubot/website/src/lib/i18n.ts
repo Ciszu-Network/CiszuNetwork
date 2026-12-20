@@ -13,8 +13,8 @@ export const FACEBOOK = 'https://www.facebook.com/profile.php?id=61572023767657'
 export const INSTAGRAM = 'https://www.instagram.com/ciszunetwork/';
 export const X_SOCIAL = 'https://x.com/CiszukoAntony';
 export const TIKTOK = 'https://www.tiktok.com/@ciszunetwork';
-export const CISZU_NETWORK = 'https://ciszunetwork.ciszuko-antony.workers.dev';
-export const CISZUKO_ANTONY = 'https://ciszukoantony.ciszuko-antony.workers.dev';
+export const CISZU_NETWORK = 'https://www.ciszu.run.place';
+export const CISZUKO_ANTONY = 'https://antony.ciszu.run.place';
 
 export const BOT_PREFIX = 'cz!';
 export const BOT_VERSION = 'v3.2.0';
@@ -23,7 +23,7 @@ export const BOT_VERSION = 'v3.2.0';
 export const FEEDBACK_EMAIL = 'ciszunetwork@gmail.com';
 
 // === URLs oficiales (listas de bots, servidores, donaciones) ===
-export const WEBSITE = 'https://ciszubot.ciszuko-antony.workers.dev';
+export const WEBSITE = 'https://bot.ciszu.run.place';
 export const TOP_GG_BOT = 'https://top.gg/bot/1395532235872141312';
 export const TOP_GG_BOT_VOTE = 'https://top.gg/bot/1395532235872141312/vote';
 export const TOP_GG_SERVER = 'https://top.gg/es/discord/servers/871620279188504576';

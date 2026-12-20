@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/config/supabase';
+import { ProfileAvatar } from '@ciszu/ui';
 
 export interface SocialPerson {
   id: string;
@@ -289,7 +290,7 @@ export function Avatar({
   return (
     <span className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
       {person.avatar_url ? (
-        <img src={person.avatar_url} alt="" className="h-full w-full rounded-full object-cover" />
+        <ProfileAvatar src={person.avatar_url} alt={name} className="h-full w-full rounded-full object-cover text-neon-cyan" />
       ) : (
         <span
           className="grid h-full w-full place-items-center rounded-full bg-gradient-to-br from-cyan-400/25 to-fuchsia-500/25 font-header font-black text-neon-cyan"

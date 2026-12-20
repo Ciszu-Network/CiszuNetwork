@@ -50,10 +50,11 @@ export const metadata: Metadata = {
     title: 'CiszuBot | Bot multisocial de Ciszu Network',
     description:
       'CiszuBot funciona en Discord y prepara su llegada a Telegram y WhatsApp. Comandos divertidos, de información y utilidad con prefijo cz! y slash commands.',
-    url: 'https://ciszubot.ciszuko-antony.workers.dev/',
+    url: 'https://bot.ciszu.run.place/',
     siteName: 'CiszuBot',
     keywords: ['ciszubot', 'bot multisocial', 'discord bot', 'telegram bot', 'whatsapp bot', 'ciszu network', 'comandos'],
-    image: 'https://ciszubot.ciszuko-antony.workers.dev/pwa/icon-512.png',
+    image: 'https://bot.ciszu.run.place/pwa/icon-512.png',
+    includeCanonical: false,
   }),
   appleWebApp: { capable: true, title: "CiszuBot", statusBarStyle: "black-translucent" },
   manifest: "/manifest.webmanifest",
@@ -89,9 +90,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           dangerouslySetInnerHTML={{
             __html: seoJsonLdString(
               'CiszuBot',
-              'https://ciszubot.ciszuko-antony.workers.dev/',
+              'https://bot.ciszu.run.place/',
               'CiszuBot funciona en Discord y prepara su llegada a Telegram y WhatsApp. Comandos divertidos, de información y utilidad con prefijo cz! y slash commands.',
-              'https://ciszubot.ciszuko-antony.workers.dev/pwa/icon-512.png',
+              'https://bot.ciszu.run.place/pwa/icon-512.png',
             ),
           }}
         />
@@ -109,8 +110,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                Muzicmania ya opera así; el resto de la seguridad sigue activa
                (BotID en rutas sensibles + reCAPTCHA en formularios). */}
            <CloudflareGuard logo={GUARD_LOGO} title="CiszuBot" subtitle="CiszuBot Security • Cloudflare" accent="#a78bfa" storageKey="cf_verified_ciszubot">
-             <AdStatusNotice donateHref="https://ciszubot.ciszuko-antony.workers.dev/donate" />
-             <AdBlockerGuard site="ciszubot" logo={GUARD_LOGO} title="CiszuBot" accent="#38bdf8" accentAlt="#ff33cc" donateHref="https://ciszubot.ciszuko-antony.workers.dev/donate">
+             <AdStatusNotice donateHref="https://bot.ciszu.run.place/donate" />
+             <AdBlockerGuard site="ciszubot" logo={GUARD_LOGO} title="CiszuBot" accent="#38bdf8" accentAlt="#ff33cc" donateHref="https://bot.ciszu.run.place/donate">
             <AuthProvider>
               <ToastProvider>
               <ActivityGuardProvider>

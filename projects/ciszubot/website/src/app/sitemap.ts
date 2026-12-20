@@ -2,7 +2,7 @@ import { CHANGELOG_DATA } from '@/data/changelog';
 
 export const dynamic = 'force-static';
 
-const BASE = 'https://ciszubot.ciszuko-antony.workers.dev';
+const BASE = 'https://bot.ciszu.run.place';
 
 const ROUTES = [
   '',

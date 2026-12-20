@@ -49,13 +49,13 @@ export const metadata: Metadata = {
     title: "Ciszuko Antony | Portfolio",
     description:
       "Official portfolio of Ciszuko Antony (Francisco Antonio García Menolascina) — CEO & Founder of Ciszu Network. Innovation, development, design and technology.",
-    url: "https://ciszukoantony.ciszuko-antony.workers.dev/",
+    url: "https://antony.ciszu.run.place/",
     siteName: "Ciszuko Antony",
     keywords: ["Ciszuko Antony", "Ciszu Network", "portfolio", "developer", "Venezuela", "CEO", "technology"],
     image: OG_IMAGE,
     author: "Ciszuko Antony",
+    includeCanonical: false,
   }),
-  metadataBase: new URL("https://ciszukoantony.ciszuko-antony.workers.dev"),
   icons: {
     icon: PROFILE_PIC,
     shortcut: PROFILE_PIC,
@@ -63,15 +63,6 @@ export const metadata: Metadata = {
   },
   appleWebApp: { capable: true, title: "Ciszuko Antony", statusBarStyle: "black-translucent" },
   manifest: "/manifest.webmanifest",
-  openGraph: {
-    title: "Ciszuko Antony",
-    description: "Official portfolio of Ciszuko Antony (Francisco García Menolascina) — CEO & Founder of Ciszu Network.",
-    url: "https://ciszukoantony.ciszuko-antony.workers.dev",
-    siteName: "Ciszuko Antony",
-    images: [{ url: OG_IMAGE, width: 1200, height: 630 }],
-    locale: "es_ES",
-    type: "website",
-  },
   verification: {
     google: "9jc8qVjHjC3ZpZ7gpgbIpHrloar3kaeNIEy0EnR2uc0",
   },
@@ -101,9 +92,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           dangerouslySetInnerHTML={{
             __html: seoJsonLdString(
               'Ciszuko Antony',
-              'https://ciszukoantony.ciszuko-antony.workers.dev/',
+              'https://antony.ciszu.run.place/',
               'Portfolio oficial de Ciszuko Antony (Francisco Antonio García Menolascina) — CEO y fundador de Ciszu Network.',
-              'https://ciszukoantony.ciszuko-antony.workers.dev/pwa/icon-512.png',
+              'https://antony.ciszu.run.place/pwa/icon-512.png',
             ),
           }}
         />
@@ -121,8 +112,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <AdPill placement="body" />
             <RedirectGuard debug={true} />
             <CloudflareGuard siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY} logo={PROFILE_PIC} title={SITE_NAME} subtitle="Ciszuko Antony Security • Cloudflare" accent="#a78bfa" storageKey="cf_verified_ciszukoantony">
-              <AdStatusNotice donateHref="https://ciszukoantony.ciszuko-antony.workers.dev/donate" />
-             <AdBlockerGuard site="ciszukoantony" logo={PROFILE_PIC} title={SITE_NAME} accent="#a78bfa" accentAlt="#ff33cc" donateHref="https://ciszukoantony.ciszuko-antony.workers.dev/donate">
+              <AdStatusNotice donateHref="https://antony.ciszu.run.place/donate" />
+             <AdBlockerGuard site="ciszukoantony" logo={PROFILE_PIC} title={SITE_NAME} accent="#a78bfa" accentAlt="#ff33cc" donateHref="https://antony.ciszu.run.place/donate">
               {/* BetaDisclaimer removido: ahora usa el sistema de push global (GlobalDisclaimer) */}
               <HideOnEdit><Navbar /></HideOnEdit>
               <HideOnEdit><ZoomWarning /></HideOnEdit>

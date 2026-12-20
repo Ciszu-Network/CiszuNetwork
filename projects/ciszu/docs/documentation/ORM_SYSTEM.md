@@ -76,7 +76,13 @@ En `src/client.ts`:
 - **Proxy `db`**: singleton de broker (`buildProxy`) que resuelve `buildDb()` en el primer
   acceso de propiedad. Seguro para imports en cualquier entorno.
 - **`endPool()`**: cierre del pool (tests y scripts de corta vida).
-- La connection string sale de `DATABASE_URL` (pooler transaccional de Supabase, puerto 6543).
+- La connection string sale de `DATABASE_URL` (pooler transaccional de Supabase, puerto 6543)
+  en Node/Vercel/bot. En **Cloudflare Workers** usa el binding `HYPERDRIVE` (`ciszu-supabase-direct`,
+  Postgres directo de Supabase `db.<ref>.supabase.co:5432` vía `cloudflare:workers`): `cloudflare:sockets`
+  no puede validar la CA privada de Supabase pooler. El rol de aplicación `ciszubot_app`
+  (BYPASSRLS) tiene DML en `ciszubot`, `muzicmania`, `ciszunetwork` y `ciszu`.
+- En Workers, `HyperdrivePool` abre un `Client` por operación (Hyperdrive mantiene el pool al origen)
+  y no reutiliza sockets globales entre requests.
 
 Ejemplo:
 

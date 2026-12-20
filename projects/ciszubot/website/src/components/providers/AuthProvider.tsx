@@ -4,14 +4,61 @@ import { useEffect, useRef } from 'react';
 import type { Session, AuthChangeEvent } from '@supabase/supabase-js';
 import { setGaUserId } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
-import { useAppStore, type AppUser } from '@/store';
+import { useAppStore, type AppUser, type DiscordIdentity } from '@/store';
 
 interface DiscordSessionPayload {
   id: string;
   name: string | null;
+  display_name?: string | null;
   avatar: string | null;
   provider: 'discord';
   username?: string | null;
+}
+
+function toDiscordIdentity(session: DiscordSessionPayload): DiscordIdentity {
+  return {
+    id: session.id,
+    username: session.username ?? null,
+    display_name: session.display_name ?? session.name ?? session.username ?? null,
+    name: session.name ?? session.display_name ?? null,
+    avatar: session.avatar ?? null,
+  };
+}
+
+async function fetchDiscordSession(): Promise<DiscordSessionPayload | null> {
+  try {
+    const res = await fetch('/api/auth/session', { cache: 'no-store' });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { session?: DiscordSessionPayload | null };
+    return data.session ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function syncDiscordAvatar(accessToken: string, discord: DiscordIdentity): Promise<void> {
+  const cacheKey = 'ciszubot_discord_avatar_sync_v1';
+  const signature = `${discord.id}:${discord.avatar ?? ''}`;
+  try {
+    if (window.sessionStorage.getItem(cacheKey) === signature) return;
+  } catch {
+    /* storage no disponible */
+  }
+  try {
+    const res = await fetch('/api/auth/discord/sync-avatar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+    });
+    if (res.ok) {
+      try {
+        window.sessionStorage.setItem(cacheKey, signature);
+      } catch {
+        /* storage no disponible */
+      }
+    }
+  } catch {
+    /* best-effort */
+  }
 }
 
 /**
@@ -21,12 +68,16 @@ interface DiscordSessionPayload {
  *  - Sesión de Discord (cookie HMAC httpOnly) vía `/api/auth/session`.
  * Prioridad: CISZU ID > Discord. Hidrata el store global (Zustand) en cada
  * montaje y escucha cambios futuros de auth para mantenerlo al día.
+ *
+ * Dual login: si coexisten CISZU ID y Discord, guarda la foto de Discord en
+ * `ciszubot.profiles.avatar_url` (persiste al cerrar Discord y se actualiza en
+ * cada dual login) y conserva ambas identidades en el store para que el header
+ * muestre los datos de Discord priorizados (nunca el email).
  */
 export default function AuthProvider({ children }: { children: React.ReactNode }) {
   const { setUser, setIsHydrated } = useAppStore();
   const active = useRef(true);
 
-  
   // Escape del gate de seguridad (login a medias): se cierra la sesión para
   // que el usuario no pueda seguir navegando sin completar 2FA/staff/OTP.
   useEffect(() => {
@@ -37,8 +88,20 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
     return () => window.removeEventListener('ciszu-auth-escape', handler);
   }, []);
 
-useEffect(() => {
+  useEffect(() => {
     active.current = true;
+
+    const hydrateCiszuUser = async (session: Session) => {
+      setGaUserId(session.user.id);
+      const discordSession = await fetchDiscordSession();
+      const discordIdentity = discordSession ? toDiscordIdentity(discordSession) : null;
+      if (discordIdentity && session.access_token) {
+        // Importante: sincronizar antes de leer el perfil para mostrar ya la
+        // foto de Discord guardada en la cuenta CISZU ID.
+        await syncDiscordAvatar(session.access_token, discordIdentity);
+      }
+      await syncSupabaseUser(session.user.id, session.user.email ?? '', discordIdentity);
+    };
 
     const loadSession = async () => {
       try {
@@ -46,22 +109,22 @@ useEffect(() => {
         if (!active.current) return;
 
         if (session?.user) {
-          setGaUserId(session.user.id);
-          await syncSupabaseUser(session.user.id, session.user.email ?? '');
+          await hydrateCiszuUser(session);
         } else {
-          const res = await fetch('/api/auth/session', { cache: 'no-store' });
-          const data = (await res.json()) as { session: DiscordSessionPayload | null };
+          const discordSession = await fetchDiscordSession();
           if (!active.current) return;
-          if (data.session) {
-            setGaUserId(data.session.id);
+          if (discordSession) {
+            setGaUserId(discordSession.id);
+            const discordIdentity = toDiscordIdentity(discordSession);
             setUser({
-              id: data.session.id,
-              name: data.session.name,
-              avatar: data.session.avatar,
+              id: discordSession.id,
+              name: discordSession.name,
+              avatar: discordSession.avatar,
               email: null,
-              username: data.session.username ?? data.session.name ?? undefined,
-              display_name: data.session.name ?? undefined,
+              username: discordSession.username ?? discordSession.name ?? undefined,
+              display_name: discordSession.display_name ?? discordSession.name ?? undefined,
               provider: 'discord',
+              discord: discordIdentity,
             });
           } else {
             setGaUserId(null);
@@ -74,14 +137,13 @@ useEffect(() => {
       }
     };
 
-    loadSession();
+    void loadSession();
     // La detección de sesión en la URL puede terminar después del montaje.
     const retry = window.setInterval(async () => {
       const { data } = await supabase.auth.getSession();
       if (data.session?.user) {
         window.clearInterval(retry);
-        setGaUserId(data.session.user.id);
-        await syncSupabaseUser(data.session.user.id, data.session.user.email ?? '');
+        await hydrateCiszuUser(data.session);
       }
     }, 1000);
     const stopRetry = window.setTimeout(() => window.clearInterval(retry), 12000);
@@ -90,13 +152,12 @@ useEffect(() => {
       async (event: AuthChangeEvent, session: Session | null) => {
         if (!active.current) return;
         if ((event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED') && session?.user) {
-          setGaUserId(session.user.id);
-          await syncSupabaseUser(session.user.id, session.user.email ?? '');
+          await hydrateCiszuUser(session);
         } else if (event === 'SIGNED_OUT') {
           setGaUserId(null);
           setUser(null);
         }
-      }
+      },
     );
 
     return () => {
@@ -107,7 +168,11 @@ useEffect(() => {
     };
   }, [setUser, setIsHydrated]);
 
-  async function syncSupabaseUser(userId: string, email: string) {
+  async function syncSupabaseUser(
+    userId: string,
+    email: string,
+    discord: DiscordIdentity | null,
+  ) {
     try {
       const { data: profile, error } = await supabase
         .from('profiles')
@@ -127,14 +192,18 @@ useEffect(() => {
       const rawDisplay = (profile?.display_name ?? '').trim();
       const displayName = rawDisplay && !rawDisplay.includes('@') ? rawDisplay : username;
       const avatarUrl = (profile?.avatar_url ?? '').trim();
+      const profileAvatar = /^https?:\/\//.test(avatarUrl) ? avatarUrl : null;
       const user: AppUser = {
         id: userId,
         name: displayName,
-        avatar: /^https?:\/\//.test(avatarUrl) ? avatarUrl : null,
-        email: email,
+        // En dual login, si el guardado en perfil aún no está disponible,
+        // usa la foto de Discord mientras tanto (nunca un host roto).
+        avatar: profileAvatar ?? discord?.avatar ?? null,
+        email,
         username,
         display_name: displayName,
         provider: 'ciszu',
+        discord,
       };
       setUser(user);
     } catch (err) {

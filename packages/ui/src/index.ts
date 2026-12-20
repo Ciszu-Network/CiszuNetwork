@@ -42,6 +42,9 @@ export { default as AdStatusNotice } from './AdStatusNotice';
 // Sistema de Formatos: imagen Capa 4 -> Capa 3 con fallback en cadena
 export { default as SmartImage } from './SmartImage';
 export type { SmartImageProps } from './SmartImage';
+// Avatar de perfil con fallback al icono de usuario invitado si la imagen falla
+export { default as ProfileAvatar, GuestAvatarIcon } from './ProfileAvatar';
+export type { ProfileAvatarProps } from './ProfileAvatar';
 // Analíticas: PostHog (product analytics compartido; NO pisa Cloudflare Web Analytics)
 export { default as PostHogAnalytics, captureEvent } from './PostHogAnalytics';
 // Analíticas: Google Analytics 4 (GA4, gtag.js) + eventos de anuncios
@@ -239,6 +242,8 @@ export type { MfaGateProps } from './auth/MfaGate';
 export { default as MfaSection } from './auth/MfaSection';
 export type { MfaSectionProps } from './auth/MfaSection';
 export { createRememberStorage, isRememberEnabled, setRememberEnabled, getRememberPreference } from './auth/rememberSession';
+export { default as CiszuCheckbox, SITE_CHECKBOX_THEMES } from './auth/CiszuCheckbox';
+export type { CiszuCheckboxProps } from './auth/CiszuCheckbox';
 export { default as RememberSessionCheckbox } from './auth/RememberSessionCheckbox';
 export type { RememberSessionCheckboxProps } from './auth/RememberSessionCheckbox';
 // Aviso de sanciones activas (ban/mute) para la cuenta afectada

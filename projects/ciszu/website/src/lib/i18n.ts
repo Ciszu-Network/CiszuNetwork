@@ -2,10 +2,10 @@ import { applyDialect } from '@ciszunetwork/utils/i18n-audit';
 
 export type Lang = 'es-latam' | 'es-es' | 'en-us' | 'en-uk';
 
-export const CISZU_NETWORK = 'https://ciszunetwork.ciszuko-antony.workers.dev';
-export const CISZUKO_ANTONY = 'https://ciszukoantony.ciszuko-antony.workers.dev';
-export const MUZICMANIA = 'https://muzicmania.ciszuko-antony.workers.dev';
-export const CISZUBOT = 'https://ciszubot.ciszuko-antony.workers.dev';
+export const CISZU_NETWORK = 'https://www.ciszu.run.place';
+export const CISZUKO_ANTONY = 'https://antony.ciszu.run.place';
+export const MUZICMANIA = 'https://muzicmania.ciszu.run.place';
+export const CISZUBOT = 'https://bot.ciszu.run.place';
 export const GITHUB_REPO = 'https://github.com/Ciszu-Network/CiszuNetwork';
 
 const es = {
@@ -1086,14 +1086,14 @@ const es = {
       { items: [
         { name: 'Dominio propio — ciszu.com', desc: 'Planificado; network.ciszu.com será alias del apex' },
         { name: 'network.ciszu.com', desc: 'Alias del dominio propio (mismo destino que ciszu.com)' },
-        { name: 'Cloudflare Workers', desc: 'ciszunetwork.ciszuko-antony.workers.dev (vinext)' },
+        { name: 'Cloudflare Workers', desc: 'www.ciszu.run.place (vinext)' },
         { name: 'FreeDomain · run.place', desc: 'www.ciszu.run.place (fachada gratuita)' },
         { name: 'FreeDomain · work.gd', desc: 'www.ciszu.work.gd (fachada gratuita)' },
         { name: 'FreeDomain · linkpc.net', desc: 'www.ciszu.linkpc.net (fachada gratuita)' },
         { name: 'network.ciszu.run.place', desc: 'Alias de Ciszunetwork (redirige al host canónico)' },
         { name: 'network.ciszu.work.gd', desc: 'Alias de Ciszunetwork (redirige al host canónico)' },
         { name: 'network.ciszu.linkpc.net', desc: 'Alias de Ciszunetwork (redirige al host canónico)' },
-        { name: 'Vercel (respaldo)', desc: 'ciszunetwork.vercel.app — pausado por fair use' },
+        { name: 'Vercel (respaldo)', desc: 'www.ciszu.run.place — pausado por fair use' },
       ] },
     ],
     steps: [
@@ -2525,14 +2525,14 @@ const en = {
       { items: [
         { name: 'Own domain — ciszu.com', desc: 'Planned; network.ciszu.com will be an apex alias' },
         { name: 'network.ciszu.com', desc: 'Own-domain alias (same destination as ciszu.com)' },
-        { name: 'Cloudflare Workers', desc: 'ciszunetwork.ciszuko-antony.workers.dev (vinext)' },
+        { name: 'Cloudflare Workers', desc: 'www.ciszu.run.place (vinext)' },
         { name: 'FreeDomain · run.place', desc: 'www.ciszu.run.place (free facade)' },
         { name: 'FreeDomain · work.gd', desc: 'www.ciszu.work.gd (free facade)' },
         { name: 'FreeDomain · linkpc.net', desc: 'www.ciszu.linkpc.net (free facade)' },
         { name: 'network.ciszu.run.place', desc: 'Ciszunetwork alias (redirects to canonical host)' },
         { name: 'network.ciszu.work.gd', desc: 'Ciszunetwork alias (redirects to canonical host)' },
         { name: 'network.ciszu.linkpc.net', desc: 'Ciszunetwork alias (redirects to canonical host)' },
-        { name: 'Vercel (fallback)', desc: 'ciszunetwork.vercel.app — paused due to fair use' },
+        { name: 'Vercel (fallback)', desc: 'www.ciszu.run.place — paused due to fair use' },
       ] },
     ],
     steps: [

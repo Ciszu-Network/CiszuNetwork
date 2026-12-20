@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import tls from 'node:tls';
 import { once } from 'node:events';
 import { sendSmailorInbox, sendSmailorOutbound } from './smailor';

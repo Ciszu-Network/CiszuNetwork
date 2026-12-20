@@ -20,7 +20,7 @@ jobs:
     steps:
       - name: Enviar patrocinios del día
         env:
-          DISPATCH_URL: https://ciszunetwork.vercel.app/api/sponsorship/dispatch
+          DISPATCH_URL: https://www.ciszu.run.place/api/sponsorship/dispatch
           SPONSORSHIP_CRON_SECRET: ${{ secrets.SPONSORSHIP_CRON_SECRET }}
         run: |
           curl -sS -X POST "$DISPATCH_URL" \

@@ -1,9 +1,10 @@
 /**
  * Auth dinámico por servicio (CISZU ID).
  *
- * Cada web tiene su propia contraseña (PBKDF2-HMAC-SHA512, 210k iteraciones)
- * asociada al email con el que el usuario se registró EN ESA WEB. El email es
- * el único identificador compartido; ciszunetwork es la base.
+ * Cada web tiene su propia contraseña (PBKDF2-HMAC-SHA512, 100k iteraciones,
+ * verificando hashes legacy de 210k vía fallback Postgres) asociada al email
+ * con el que el usuario se registró EN ESA WEB. El email es el único
+ * identificador compartido; ciszunetwork es la base.
  *
  * Prioridad de login:
  *   1. credencial del sitio  → 2. credencial de ciszunetwork (y se replica al
@@ -13,11 +14,8 @@
  * Server-only: recibe el cliente admin y nunca devuelve hashes.
  */
 
-import { pbkdf2Sync, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createAuthTicket } from './authTickets';
-
-const ITERATIONS = 210_000;
-const KEY_LEN = 32;
+import { hashPbkdf2, needsPbkdf2Upgrade, verifyPbkdf2 } from './pbkdf2';
 
 const SITE_SCHEMA: Record<string, string> = {
   ciszunetwork: 'ciszunetwork',
@@ -27,23 +25,11 @@ const SITE_SCHEMA: Record<string, string> = {
 };
 
 export function hashServicePassword(password: string): string {
-  const salt = randomBytes(16);
-  const derived = pbkdf2Sync(password, salt, ITERATIONS, KEY_LEN, 'sha512');
-  return `pbkdf2$sha512$${ITERATIONS}$${salt.toString('base64url')}$${derived.toString('base64url')}`;
+  return hashPbkdf2(password);
 }
 
-export function verifyServicePassword(password: string, stored: string): boolean {
-  const [scheme, digest, iterationsPart, saltPart, hashPart] = stored.split('$');
-  if (scheme !== 'pbkdf2' || digest !== 'sha512' || !iterationsPart || !saltPart || !hashPart) return false;
-  const iterations = Number(iterationsPart);
-  if (!Number.isInteger(iterations) || iterations < 100_000) return false;
-  try {
-    const expected = Buffer.from(hashPart, 'base64url');
-    const actual = pbkdf2Sync(password, Buffer.from(saltPart, 'base64url'), iterations, expected.length, 'sha512');
-    return actual.length === expected.length && timingSafeEqual(actual, expected);
-  } catch {
-    return false;
-  }
+export async function verifyServicePassword(password: string, stored: string): Promise<boolean> {
+  return verifyPbkdf2(password, stored);
 }
 
 interface CredentialRow {
@@ -158,11 +144,20 @@ export async function serviceLogin(
 
   const siteCredential = await findCredential(admin, site, email);
   if (siteCredential) {
-    if (!verifyServicePassword(input.password, siteCredential.password_hash)) {
+    if (!(await verifyServicePassword(input.password, siteCredential.password_hash))) {
       return { status: 401, body: { error: 'invalid_credentials' } };
     }
     if (!(await emailConfirmed(admin, siteCredential.user_id))) {
       return { status: 403, body: { error: 'email_not_verified' } };
+    }
+    if (needsPbkdf2Upgrade(siteCredential.password_hash)) {
+      await upsertCredential(admin, {
+        userId: siteCredential.user_id,
+        site,
+        email,
+        hash: hashServicePassword(input.password),
+        update: true,
+      });
     }
     const ticket = await createAuthTicket({ userId: siteCredential.user_id, site, email, provider: 'password' });
     return ticket ? { status: 200, body: { ticket } } : { status: 500, body: { error: 'session_failed' } };
@@ -170,17 +165,29 @@ export async function serviceLogin(
 
   const baseCredential = await findCredential(admin, 'ciszunetwork', email);
   if (baseCredential) {
-    if (!verifyServicePassword(input.password, baseCredential.password_hash)) {
+    if (!(await verifyServicePassword(input.password, baseCredential.password_hash))) {
       return { status: 401, body: { error: 'invalid_credentials' } };
     }
     if (!(await emailConfirmed(admin, baseCredential.user_id))) {
       return { status: 403, body: { error: 'email_not_verified' } };
     }
+    const hash = needsPbkdf2Upgrade(baseCredential.password_hash)
+      ? hashServicePassword(input.password)
+      : baseCredential.password_hash;
+    if (hash !== baseCredential.password_hash) {
+      await upsertCredential(admin, {
+        userId: baseCredential.user_id,
+        site: 'ciszunetwork',
+        email,
+        hash,
+        update: true,
+      });
+    }
     await upsertCredential(admin, {
       userId: baseCredential.user_id,
       site,
       email,
-      hash: baseCredential.password_hash,
+      hash,
     });
     const ticket = await createAuthTicket({ userId: baseCredential.user_id, site, email, provider: 'password' });
     return ticket ? { status: 200, body: { ticket } } : { status: 500, body: { error: 'session_failed' } };
@@ -257,7 +264,10 @@ export async function serviceChangePassword(
   const credential = await findCredential(admin, site, email);
   if (!credential) return { status: 404, body: { error: 'no_service_password' } };
   if (credential.user_id !== input.userId) return { status: 403, body: { error: 'forbidden' } };
-  if (input.currentPassword && !verifyServicePassword(input.currentPassword, credential.password_hash)) {
+  if (
+    input.currentPassword &&
+    !(await verifyServicePassword(input.currentPassword, credential.password_hash))
+  ) {
     return { status: 400, body: { error: 'invalid_password' } };
   }
   const hash = hashServicePassword(input.newPassword);

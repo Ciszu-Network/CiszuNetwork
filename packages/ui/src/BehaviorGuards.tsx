@@ -80,9 +80,9 @@ export function RedirectGuard({ disabled = false, debug = false }: { disabled?: 
             const currentHost = location.hostname.toLowerCase();
 
             // Determinar si es el mismo dominio (incluye subdominios del mismo dominio raíz)
-            // Ej: "ciszunetwork.vercel.app" vs "ciszunetwork.vercel.app" (mismo)
-            // Ej: "app.ciszunetwork.vercel.app" vs "ciszunetwork.vercel.app" (subdominio)
-            // Ej: "ciszukoantony.vercel.app" vs "ciszunetwork.vercel.app" (diferente)
+            // Ej: "www.ciszu.run.place" vs "www.ciszu.run.place" (mismo)
+            // Ej: "app.www.ciszu.run.place" vs "www.ciszu.run.place" (subdominio)
+            // Ej: "antony.ciszu.run.place" vs "www.ciszu.run.place" (diferente)
             const isSameDomain =
                 targetHost === currentHost ||
                 targetHost.endsWith('.' + currentHost) ||

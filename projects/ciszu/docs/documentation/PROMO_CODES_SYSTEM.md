@@ -77,7 +77,7 @@ etiquetas) o por devcon (`tag` / `request-review`), añadiendo la etiqueta `cc` 
 con etiqueta `cc` muestran el tag público **Creator Content (CC)** en los perfiles (API
 `/api/profile/tags` en las 4 webs).
 
-**Componentes**: `PromoRedeemCard` se usa en la tienda de MuzicMania (modo `storeMode`, habilita CC, disclaimer de soporte descartable en localStorage y panel CC actual editable/removible); `PromoCodeCard` es el componente solo-PROMO usado en Premium de MuzicMania/CiszuBot, configuración de cuenta e inventario (nunca ofrece CC). El endpoint `POST /api/promo/creator-code` admite `action: cc_update` para cuentas con tag `cc`, guardando el código CC actual en `user_creator_codes`.
+**Componentes**: `PromoRedeemCard` se usa en la tienda de MuzicMania (modo `storeMode`, habilita CC, disclaimer de soporte descartable en localStorage y panel CC actual editable/removible); `PromoCodeCard` es el componente solo-PROMO usado en Premium de MuzicMania/CiszuBot, configuración de cuenta e inventario (nunca ofrece CC). El endpoint `POST /api/promo/creator-code` admite `action: cc_update` para cuentas con tag `cc`, guardando el código CC actual en `user_creator_codes`. Además, todo canje `kind='cc'` en la tienda actualiza automáticamente `user_creator_codes` con el código canjeado (un único código actual por cuenta, sin importar la categoría del código); la migración `20261219000005_cc_redemption_current_code.sql` aplica esa regla en `consume_promo_redemption` y backfillea el último CC canjeado de cada cuenta.
 
 **CC ≠ PROMO**: los CC son códigos de Creator Content; los secretos que otorgan se guardan en
 `promo_user_rewards` con `params.source_kind = 'cc'` (misma tabla que los PROMO, pero con su

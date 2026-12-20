@@ -1,14 +1,16 @@
+import { withPageOpenGraph } from '@ciszunetwork/utils/seo';
 import type { Metadata } from 'next';
 import { LegalDocument, type LegalArticle, type InfoTheme } from '@ciszu/ui';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import PageAmbience from '@/components/layout/PageAmbience';
 import PageReveal from '@/components/layout/PageReveal';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withPageOpenGraph({
+  alternates: { canonical: '/rules' },
   title: 'Ciszu Network | RULES',
   description:
     'Reglas de convivencia, fair play y uso aceptable de los servicios y comunidades de Ciszu Network.',
-};
+}, { site: 'ciszunetwork', siteName: 'Ciszu Network' });
 
 const THEME: InfoTheme = {
   accent: 'text-neon-pink',
@@ -112,7 +114,7 @@ export default function RulesPage() {
           docLabel="Reglamento Oficial de Ciszu Network"
           articles={ARTICLES}
           signOff={{ title: 'Jurisdicción de la Red Ciszu', subtitle: 'Actualizado 2026 — Ciszu Network' }}
-          officialLink={{ label: 'Ver versión oficial', href: 'https://ciszunetwork.ciszuko-antony.workers.dev/rules' }}
+          officialLink={{ label: 'Ver versión oficial', href: 'https://www.ciszu.run.place/rules' }}
           theme={THEME}
         />
       </PageReveal>

@@ -381,11 +381,11 @@ const GROUPS: InfoLinkGroup[] = [
     title: 'Rutas oficiales',
     items: [
       { name: 'Dominio propio (antony.ciszu.com)', href: 'https://antony.ciszu.com', icon: 'globe', desc: 'Planificado; pendiente de compra/configuración de ciszu.com' },
-      { name: 'Cloudflare Workers', href: 'https://ciszukoantony.ciszuko-antony.workers.dev', icon: 'cloudflare', desc: 'Piloto activo en Cloudflare Workers (vinext)' },
+      { name: 'Cloudflare Workers', href: 'https://antony.ciszu.run.place', icon: 'cloudflare', desc: 'Piloto activo en Cloudflare Workers (vinext)' },
       { name: 'FreeDomain · run.place', href: 'https://antony.ciszu.run.place', icon: 'globe', desc: 'Fachada gratuita (CNAME a ciszu-facade.pages.dev)' },
       { name: 'FreeDomain · work.gd', href: 'https://antony.ciszu.work.gd', icon: 'globe', desc: 'Fachada gratuita (CNAME a ciszu-facade.pages.dev)' },
       { name: 'FreeDomain · linkpc.net', href: 'https://antony.ciszu.linkpc.net', icon: 'globe', desc: 'Fachada gratuita (CNAME a ciszu-facade.pages.dev)' },
-      { name: 'Vercel (respaldo)', href: 'https://ciszukoantony.ciszuko-antony.workers.dev', icon: 'signal', desc: 'Respaldo pausado por fair use (VERCEL_PAUSED=true)' },
+      { name: 'Vercel (respaldo)', href: 'https://antony.ciszu.run.place', icon: 'signal', desc: 'Respaldo pausado por fair use (VERCEL_PAUSED=true)' },
     ],
   },
 ];

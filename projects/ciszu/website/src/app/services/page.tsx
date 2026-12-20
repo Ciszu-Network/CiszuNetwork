@@ -1,3 +1,4 @@
+import { withPageOpenGraph } from '@ciszunetwork/utils/seo';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import Image from 'next/image';
@@ -30,7 +31,8 @@ import { ACCENT_STYLES } from '@/data/ecosystem';
 import { CISZU_NETWORK } from '@/config/site';
 import { getDict, parseLang, type Dict } from '@/lib/i18n';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withPageOpenGraph({
+  alternates: { canonical: '/services' },
   title: 'Ciszu Network | SERVICIOS',
   description:
     'Catálogo de servicios de Ciszu Network: branding, ciberseguridad, currículums, Discord, diseño gráfico, eventos y torneos, full testing, ilustración, Minecraft, ofimática, edición de imagen y video, y social media. Precios negociables.',
@@ -40,7 +42,7 @@ export const metadata: Metadata = {
       'Diseño, seguridad, contenido y tecnología para tu negocio. Catálogo completo con flyers y precios negociables.',
     type: 'website',
   },
-};
+}, { site: 'ciszunetwork', siteName: 'Ciszu Network' });
 
 const THEME: InfoTheme = {
   accent: 'text-brand-light',

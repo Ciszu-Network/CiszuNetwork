@@ -1,14 +1,16 @@
+import { withPageOpenGraph } from '@ciszunetwork/utils/seo';
 import type { Metadata } from 'next';
 import { LegalDocument, type LegalArticle, type InfoTheme } from '@ciszu/ui';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import PageAmbience from '@/components/layout/PageAmbience';
 import PageReveal from '@/components/layout/PageReveal';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withPageOpenGraph({
+  alternates: { canonical: '/rules' },
   title: 'Ciszuko Antony | RULES',
   description:
     'Reglas de conducta y uso aceptable de la comunidad de Ciszuko Antony y Ciszugamens: respeto, moderación, reportes y apelaciones.',
-};
+}, { site: 'ciszukoantony', siteName: 'Ciszuko Antony' });
 
 const THEME: InfoTheme = {
   accent: 'text-neon-blue',

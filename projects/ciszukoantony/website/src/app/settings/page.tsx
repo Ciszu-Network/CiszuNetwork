@@ -16,7 +16,7 @@ export default function SettingsPage() {
       <div className="max-w-2xl mx-auto space-y-6">
         <nav className="flex flex-wrap items-center justify-center gap-2 text-[10px] font-black uppercase tracking-widest">
           <span className="rounded-full border border-neon-blue/40 bg-neon-blue/10 px-3 py-1.5 text-neon-blue">Cuenta</span>
-          <a href="https://ciszunetwork.ciszuko-antony.workers.dev/settings" className="rounded-full border border-border px-3 py-1.5 text-muted transition hover:text-ink">Cuenta CISZU ID</a>
+          <a href="https://www.ciszu.run.place/settings" className="rounded-full border border-border px-3 py-1.5 text-muted transition hover:text-ink">Cuenta CISZU ID</a>
         </nav>
         <p className="text-center text-[10px] font-bold uppercase tracking-widest text-muted">Los datos globales de CISZU ID se gestionan en Ciszu Network.</p>
 

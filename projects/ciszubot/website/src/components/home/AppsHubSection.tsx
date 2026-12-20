@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { Icon, SmartImage } from '@ciszu/ui';
+import { assetUrl } from '@ciszunetwork/cdn';
 import {
   CISZU_NETWORK,
   CISZUKO_ANTONY,
@@ -13,7 +14,7 @@ import {
 import Reveal from './Reveal';
 import { track } from './track';
 
-const MUZICMANIA = 'https://muzicmania.ciszuko-antony.workers.dev';
+const MUZICMANIA = 'https://muzicmania.ciszu.run.place';
 const CISZUPY = 'https://pypi.org/project/ciszupy/';
 
 interface AppsHubSectionProps {
@@ -32,6 +33,8 @@ export default function AppsHubSection({ dict }: AppsHubSectionProps) {
     href: string;
     icon?: string;
     logo?: string;
+    /** Variantes explícitas (p. ej. PNG original sin derivado WebP en CDN). */
+    logoVariants?: string[];
     style?: 'brand';
     accent: string;
     bg: string;
@@ -40,9 +43,9 @@ export default function AppsHubSection({ dict }: AppsHubSectionProps) {
   };
   const apps: AppItem[] = [
     { name: dict.appsHub.apps[0].name, desc: dict.appsHub.apps[0].desc, href: CISZU_NETWORK, logo: 'projects/ciszu/content/logos/images/not-outline/isotype/color/ciszu_logo_isotipo_outline_zwhite_ccolor.svg', accent: 'text-neon-blue', bg: 'bg-neon-blue/10', border: 'hover:border-neon-blue/60' },
-    { name: dict.appsHub.apps[1].name, desc: dict.appsHub.apps[1].desc, href: CISZUKO_ANTONY, logo: 'projects/ciszukoantony/content/logos/images/not-outline/isotype/color/ciszuko_logo_isotipo_outline_zwhite_ccolor.svg', accent: 'text-neon-purple', bg: 'bg-neon-purple/10', border: 'hover:border-neon-purple/60' },
+    { name: dict.appsHub.apps[1].name, desc: dict.appsHub.apps[1].desc, href: CISZUKO_ANTONY, logo: 'projects/ciszukoantony/content/logos/images/not-outline/isotype/color/ciszuko_logo_isotipo_outline_zwhite_ccolor.ai.svg', accent: 'text-neon-purple', bg: 'bg-neon-purple/10', border: 'hover:border-neon-purple/60' },
     { name: dict.appsHub.apps[2].name, desc: dict.appsHub.apps[2].desc, href: MUZICMANIA, logo: 'projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg', accent: 'text-neon-cyan', bg: 'bg-neon-cyan/10', border: 'hover:border-neon-cyan/60' },
-    { name: dict.appsHub.apps[3].name, desc: dict.appsHub.apps[3].desc, href: '/invite', logo: LOGO_ISOTIPO, accent: 'text-[#5865F2]', bg: 'bg-[#5865F2]/10', border: 'hover:border-[#5865F2]/60', internal: true },
+    { name: dict.appsHub.apps[3].name, desc: dict.appsHub.apps[3].desc, href: '/invite', logo: LOGO_ISOTIPO, logoVariants: [assetUrl(LOGO_ISOTIPO)], accent: 'text-[#5865F2]', bg: 'bg-[#5865F2]/10', border: 'hover:border-[#5865F2]/60', internal: true },
     { name: dict.appsHub.apps[4].name, desc: dict.appsHub.apps[4].desc, href: DISCORD_SERVER, logo: 'projects/ciszugamens/content/logos/images/not-outline/isotype/color/ciszugamens_logo_isotipo_notoutline_color_cpurple_zblack.webp', accent: 'text-neon-pink', bg: 'bg-neon-pink/10', border: 'hover:border-neon-pink/60' },
     { name: dict.appsHub.apps[5].name, desc: dict.appsHub.apps[5].desc, href: CISZUPY, icon: 'python', style: 'brand', accent: 'text-yellow-400', bg: 'bg-yellow-400/10', border: 'hover:border-yellow-400/60' },
   ];
@@ -113,7 +116,7 @@ export default function AppsHubSection({ dict }: AppsHubSectionProps) {
               <article className={`cz-card group flex h-full items-start gap-4 rounded-2xl border border-border bg-card p-5 transition-all duration-300 hover:-translate-y-1 ${app.border}`}>
                 <span className={`inline-flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl ${app.bg} ${app.accent} transition-transform duration-300 group-hover:scale-110`}>
                   {app.logo ? (
-                    <SmartImage src={app.logo} alt={app.name} width={44} height={44} className="h-9 w-9 object-contain" />
+                    <SmartImage src={app.logo} variants={app.logoVariants} alt={app.name} width={44} height={44} className="h-9 w-9 object-contain" />
                   ) : (
                     <Icon name={app.icon ?? 'globe'} style={app.style ?? 'outline'} size={22} />
                   )}

@@ -10,7 +10,7 @@
  * - obwzzmbvkrcscqwptlqo.supabase.co (CDN de assets + PostgREST/auth)
  * - www.googletagmanager.com         (GTM + gtag.js de Google Analytics 4)
  * - pagead2.googlesyndication.com    (adsbygoogle.js de AdSense)
- * - ciszunetwork.vercel.app          (API central de impresiones ADS)
+ * - www.ciszu.run.place          (API central de impresiones ADS)
  *
  * Por app se añade lo extra (p.ej. cdn.discordapp.com en ciszubot para los
  * avatares del dashboard, wss:// para realtime de muzicmania).

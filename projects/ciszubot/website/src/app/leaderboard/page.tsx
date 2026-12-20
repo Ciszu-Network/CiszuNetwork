@@ -2,7 +2,6 @@
 
 import React, { useMemo, useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import Image from 'next/image';
 import { InfoHero } from '@ciszu/ui';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import PageAmbience from '@/components/layout/PageAmbience';
@@ -10,7 +9,7 @@ import PageReveal from '@/components/layout/PageReveal';
 import { INFO_THEME as THEME } from '@/components/layout/pageTheme';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useClientI18n } from '@/hooks/useClientI18n';
-import { DebugTag, useDebugMode } from '@ciszu/ui';
+import { DebugTag, ProfileAvatar, useDebugMode } from '@ciszu/ui';
 
 interface LeaderboardEntry {
   userId: string;
@@ -208,7 +207,7 @@ export default function LeaderboardPage() {
                     <div className="col-span-5 flex items-center gap-4">
                       <div className={`w-12 h-12 rounded-xl p-1 bg-black border-2 ${isTop3 ? `border-${rankColor(globalIndex).replace('text-', '')}` : 'border-white/10'}`}>
                         {entry.avatarUrl ? (
-                          <Image src={entry.avatarUrl} alt={entry.displayName || entry.username} width={48} height={48} className="rounded-lg object-cover" />
+                          <ProfileAvatar src={entry.avatarUrl} alt={entry.displayName || entry.username} width={48} height={48} className="h-full w-full rounded-lg object-cover text-neon-cyan" />
                         ) : (
                           <div className="w-full h-full rounded-lg bg-white/5 flex items-center justify-center text-white/20">
                             <LIFEbuoyIcon />

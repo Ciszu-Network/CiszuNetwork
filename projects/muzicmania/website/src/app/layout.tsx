@@ -45,10 +45,11 @@ export const metadata: Metadata = {
     title: 'MuzicMania | El Juego de Ritmo Definitivo en la Web',
     description:
       'El Juego de Ritmo Definitivo en la Web. Domina el beat en una dimensión online con estética futurista y la banda sonora Genesis Neon de Ciszuko Antony.',
-    url: 'https://muzicmania.ciszuko-antony.workers.dev/',
+    url: 'https://muzicmania.ciszu.run.place/',
     siteName: 'MuzicMania',
     keywords: ['muzicmania', 'juego ritmo', 'rhythm game', 'genesis neon', 'ciszu network', 'música'],
-    image: 'https://muzicmania.ciszuko-antony.workers.dev/pwa/icon-512.png',
+    image: 'https://muzicmania.ciszu.run.place/pwa/icon-512.png',
+    includeCanonical: false,
   }),
   appleWebApp: { capable: true, title: "MuzicMania", statusBarStyle: "black-translucent" },
   manifest: "/manifest.webmanifest",
@@ -96,9 +97,9 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             __html: seoJsonLdString(
               'MuzicMania',
-              'https://muzicmania.ciszuko-antony.workers.dev/',
+              'https://muzicmania.ciszu.run.place/',
               'El Juego de Ritmo Definitivo en la Web con la banda sonora Genesis Neon.',
-              'https://muzicmania.ciszuko-antony.workers.dev/pwa/icon-512.png',
+              'https://muzicmania.ciszu.run.place/pwa/icon-512.png',
             ),
           }}
         />
@@ -117,8 +118,8 @@ export default function RootLayout({
            <RedirectGuard debug={true} />
           <DisclaimerProvider>
             <CloudflareGuard>
-              <AdStatusNotice donateHref="https://muzicmania.ciszuko-antony.workers.dev/donate" />
-             <AdBlockerGuard site="muzicmania" logo={assetResolver.resolve('projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg')} title="MuzicMania" accent="#c026d3" accentAlt="#ff33cc" donateHref="https://muzicmania.ciszuko-antony.workers.dev/donate">
+              <AdStatusNotice donateHref="https://muzicmania.ciszu.run.place/donate" />
+             <AdBlockerGuard site="muzicmania" logo={assetResolver.resolve('projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg')} title="MuzicMania" accent="#c026d3" accentAlt="#ff33cc" donateHref="https://muzicmania.ciszu.run.place/donate">
               {/* BetaDisclaimer removido: ahora usa el sistema de push global (GlobalDisclaimer) */}
               <HideOnEdit><Navbar /></HideOnEdit>
               <HideOnEdit><ZoomWarning /></HideOnEdit>

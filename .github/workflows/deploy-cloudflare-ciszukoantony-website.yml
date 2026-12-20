@@ -46,6 +46,7 @@ jobs:
       - name: Build with Cloudflare env
         env:
           CLOUDFLARE_ENV_JSON: ${{ secrets.CLOUDFLARE_ENV_CISZUKOANTONY }}
+          CLOUDFLARE_ENV_OVERRIDES_JSON: ${{ secrets.CLOUDFLARE_ENV_OVERRIDES_CISZUKOANTONY }}
         run: node .github/scripts/with-cloudflare-env.mjs projects/ciszukoantony/website pnpm --filter ciszukoantony-website run build:vinext
       - name: Deploy to Cloudflare Workers
         env:

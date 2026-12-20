@@ -16,7 +16,19 @@
  *   export const metadata: Metadata = buildSeoMetadata({ ... });
  */
 
-import { siteWorkerOrigin } from './siteRouting';
+/** Hosts públicos canónicos de las 4 webs (fachada FreeDomain/DNSExit activa). */
+export const SITE_CANONICAL_ORIGINS = {
+  ciszunetwork: 'https://www.ciszu.run.place',
+  ciszukoantony: 'https://antony.ciszu.run.place',
+  ciszubot: 'https://bot.ciszu.run.place',
+  muzicmania: 'https://muzicmania.ciszu.run.place',
+} as const;
+
+export type CanonicalSiteKey = keyof typeof SITE_CANONICAL_ORIGINS;
+
+export function siteCanonicalOrigin(site: CanonicalSiteKey): string {
+  return SITE_CANONICAL_ORIGINS[site];
+}
 
 export interface SeoImage {
   url: string;
@@ -88,6 +100,11 @@ export interface SeoInput {
   author?: string;
   /** Fecha de publicación (para article). */
   publishedTime?: string;
+  /**
+   * En el layout raíz se desactiva para que `alternates.canonical` y
+   * `openGraph.url` no se hereden como la home en todas las rutas hijas.
+   */
+  includeCanonical?: boolean;
 }
 
 /** JSON-LD de WebSite + Organization (como string) para inyectar en el layout. */
@@ -107,7 +124,7 @@ export function buildJsonLd(
         url,
         description,
         inLanguage: 'es',
-        publisher: { '@type': 'Organization', name: 'Ciszu Network', url: publisherUrl || siteWorkerOrigin('ciszunetwork') },
+        publisher: { '@type': 'Organization', name: 'Ciszu Network', url: publisherUrl || SITE_CANONICAL_ORIGINS.ciszunetwork },
       },
       logoUrl
         ? {
@@ -133,6 +150,7 @@ export function buildSeoMetadata(input: SeoInput): SeoMetadata {
     type = 'website',
     author,
     publishedTime,
+    includeCanonical = true,
   } = input;
 
   const canonical = url.split('#')[0].split('?')[0];
@@ -141,7 +159,7 @@ export function buildSeoMetadata(input: SeoInput): SeoMetadata {
     title,
     description,
     metadataBase: new URL(new URL(url).origin),
-    alternates: { canonical },
+    ...(includeCanonical ? { alternates: { canonical } } : {}),
     keywords: [...new Set(['ciszu network', 'ciszuko antony', siteName, ...keywords])],
     robots: {
       index: !noIndex,
@@ -152,7 +170,7 @@ export function buildSeoMetadata(input: SeoInput): SeoMetadata {
       type,
       title,
       description,
-      url: canonical,
+      ...(includeCanonical ? { url: canonical } : {}),
       siteName,
       ...(image ? { images: [{ url: image, width: 1200, height: 630, alt: title }] } : {}),
       ...(author ? { authors: [author] } : {}),
@@ -166,6 +184,82 @@ export function buildSeoMetadata(input: SeoInput): SeoMetadata {
       ...(image ? { images: [image] } : {}),
     },
   };
+}
+
+type LooseMetadata = {
+  title?: unknown;
+  description?: unknown;
+  alternates?: { canonical?: unknown } & Record<string, unknown>;
+  openGraph?: Record<string, unknown>;
+};
+
+function metadataText(value: unknown): string | undefined {
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const text = metadataText(item);
+      if (text) return text;
+    }
+    return undefined;
+  }
+  if (value && typeof value === 'object') {
+    const obj = value as Record<string, unknown>;
+    if (typeof obj.absolute === 'string') return obj.absolute;
+    if ('default' in obj) return metadataText(obj.default);
+  }
+  return undefined;
+}
+
+export interface PageOpenGraphOptions {
+  site: CanonicalSiteKey;
+  siteName: string;
+  /** Imagen OG por defecto (si la metadata no define `openGraph.images`). */
+  image?: string;
+  type?: SeoOpenGraph['type'];
+  locale?: string;
+}
+
+/**
+ * Completa `openGraph` (url canónica, title, description, siteName, imágenes)
+ * en metadata de ruta sin depender de Next. Usa `alternates.canonical` para
+ * resolver `og:url` absoluto contra el host canónico del sitio. Si la metadata
+ * ya trae `openGraph` (p. ej. imagen propia de servicios), conserva sus campos
+ * y solo rellena los ausentes; el `url` siempre se recalcula desde canonical.
+ */
+export function withPageOpenGraph<T extends object>(metadata: T, opts: PageOpenGraphOptions): T {
+  const meta = metadata as LooseMetadata;
+  const origin = siteCanonicalOrigin(opts.site);
+  const canonical = metadataText(meta.alternates?.canonical);
+  const url = canonical
+    ? /^https?:\/\//i.test(canonical)
+      ? canonical
+      : `${origin}${canonical.startsWith('/') ? '' : '/'}${canonical}`
+    : `${origin}/`;
+  const existing = (
+    meta.openGraph && typeof meta.openGraph === 'object' ? meta.openGraph : {}
+  ) as Record<string, unknown>;
+  const title = metadataText(existing.title) ?? metadataText(meta.title);
+  const description = metadataText(existing.description) ?? metadataText(meta.description);
+  const image = opts.image ?? `${origin}/pwa/icon-512.png`;
+  const existingImages = existing.images;
+  const images =
+    Array.isArray(existingImages) && existingImages.length > 0
+      ? existingImages
+      : [{ url: image, width: 1200, height: 630, alt: title ?? opts.siteName }];
+
+  return {
+    ...metadata,
+    openGraph: {
+      type: opts.type ?? 'website',
+      locale: opts.locale ?? 'es_ES',
+      ...existing,
+      ...(title ? { title } : {}),
+      ...(description ? { description } : {}),
+      url,
+      siteName: existing.siteName ?? opts.siteName,
+      images,
+    },
+  } as T;
 }
 
 /** Alias descriptivo de `buildSeoMetadata` para el JSON-LD string. */

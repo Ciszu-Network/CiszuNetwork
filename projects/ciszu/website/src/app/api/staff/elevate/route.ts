@@ -44,9 +44,14 @@ export async function POST(request: Request) {
     const now = Date.now();
     const list =
       (rows as Array<{ id: string; code_hash: string; expires_at: string; used_at: string | null }> | null) ?? [];
-    const match = list.find(
-      (r) => !r.used_at && Date.parse(r.expires_at) > now && verifyStaffCode(code, r.code_hash),
-    );
+    let match: (typeof list)[number] | null = null;
+    for (const r of list) {
+      if (r.used_at || !(Date.parse(r.expires_at) > now)) continue;
+      if (await verifyStaffCode(code, r.code_hash)) {
+        match = r;
+        break;
+      }
+    }
     if (!match) {
       return NextResponse.json(
         { success: false, error: 'Código step-up inválido, expirado o ya usado.' },

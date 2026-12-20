@@ -8,15 +8,16 @@
  * por HTTP, así que sirve igual en las 4 webs y en el launcher.
  */
 
+import { Buffer } from 'node:buffer';
 import {
   createCipheriv,
   createDecipheriv,
   createHmac,
-  pbkdf2Sync,
   randomBytes,
   randomInt,
   timingSafeEqual,
 } from 'node:crypto';
+import { hashPbkdf2, verifyPbkdf2 } from './pbkdf2';
 import * as OTPAuth from 'otpauth';
 import QRCode from 'qrcode';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
@@ -155,17 +156,17 @@ export function generateRecoveryCodes(count = RECOVERY_CODE_COUNT): string[] {
   return codes;
 }
 
-/** Firma el ticket que pasa de la capa 1 a la capa 2 (MAC lento, no hash de contraseña). */
+/** Firma el ticket que pasa de la capa 1 a la capa 2 (HMAC-SHA256). */
 export function signMfaTicket(payload: MfaTicketPayload): string {
   const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
-  const sig = pbkdf2Sync(body, env('MFA_TICKET_SECRET'), 210_000, 32, 'sha512').toString('base64url');
+  const sig = createHmac('sha256', env('MFA_TICKET_SECRET')).update(body).digest('base64url');
   return `${body}.${sig}`;
 }
 
 export function verifyMfaTicket(token: string, site: string): MfaTicketPayload | null {
   const [body, sig] = token.split('.');
   if (!body || !sig) return null;
-  const expected = pbkdf2Sync(body, env('MFA_TICKET_SECRET'), 210_000, 32, 'sha512');
+  const expected = createHmac('sha256', env('MFA_TICKET_SECRET')).update(body).digest();
   const given = Buffer.from(sig, 'base64url');
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
   try {
@@ -178,28 +179,13 @@ export function verifyMfaTicket(token: string, site: string): MfaTicketPayload |
   }
 }
 
-/** Digest lento (PBKDF2-SHA512 210k) de un OTP de SMS; nunca un hash rápido. */
+/** Digest lento (PBKDF2-SHA512 100k) de un OTP de SMS; nunca un hash rápido. */
 export function hashOtp(code: string, salt: string): string {
-  const input = `${salt}:${code}`.toUpperCase();
-  const saltBytes = randomBytes(16);
-  const hash = pbkdf2Sync(input, saltBytes, 210_000, 32, 'sha512');
-  return `pbkdf2$sha512$210000$${saltBytes.toString('base64url')}$${hash.toString('base64url')}`;
+  return hashPbkdf2(`${salt}:${code}`.toUpperCase());
 }
 
-export function verifyOtp(code: string, salt: string, stored: string): boolean {
-  const [scheme, digest, iterationsPart, saltPart, hashPart] = stored.split('$');
-  if (scheme !== 'pbkdf2' || digest !== 'sha512' || !iterationsPart || !saltPart || !hashPart) return false;
-  const iterations = Number(iterationsPart);
-  if (!Number.isInteger(iterations) || iterations < 100_000) return false;
-  const expected = Buffer.from(hashPart, 'base64url');
-  const actual = pbkdf2Sync(
-    `${salt}:${code}`.toUpperCase(),
-    Buffer.from(saltPart, 'base64url'),
-    iterations,
-    expected.length,
-    'sha512',
-  );
-  return actual.length === expected.length && timingSafeEqual(actual, expected);
+export async function verifyOtp(code: string, salt: string, stored: string): Promise<boolean> {
+  return verifyPbkdf2(`${salt}:${code}`.toUpperCase(), stored);
 }
 
 export function randomOtp(): string {

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { withPageOpenGraph } from '@ciszunetwork/utils/seo';
 
 /**
  * Metadata SSR por ruta (MuzicMania).
@@ -39,6 +40,14 @@ const META: Record<string, { title: string; description: string }> = {
   '/download': {
     title: `Descargar MuzicMania | ${SITE_NAME}`,
     description: 'Descarga MuzicMania: juego de ritmo en la web y app para tu dispositivo.',
+  },
+  '/donate': {
+    title: `Donar | ${SITE_NAME}`,
+    description: 'Apoya MuzicMania y el ecosistema Ciszu Network con una donación.',
+  },
+  '/premium': {
+    title: `Premium | ${SITE_NAME}`,
+    description: 'Suscripción y ventajas premium de MuzicMania.',
   },
   '/changelog': {
     title: `Changelog | ${SITE_NAME}`,
@@ -133,12 +142,21 @@ const FALLBACK: { title: string; description: string } = {
 
 /** Busca metadata por ruta exacta o prefix (/changelog/xxx → /changelog). */
 export function metadataForPath(pathname: string): Metadata {
-  if (META[pathname]) return META[pathname];
+  const canonical = pathname === '/' ? '/' : pathname.replace(/\/+$/, '') || '/';
+  const withCanonical = (meta: { title: string; description: string }): Metadata =>
+    withPageOpenGraph(
+      {
+        ...meta,
+        alternates: { canonical },
+      },
+      { site: 'muzicmania', siteName: SITE_NAME },
+    );
+  if (META[pathname]) return withCanonical(META[pathname]);
   // Rutas anidadas: /changelog/patch-x → /changelog
   const parts = pathname.split('/');
   for (let i = parts.length - 1; i > 0; i--) {
     const prefix = parts.slice(0, i).join('/') || '/';
-    if (META[prefix]) return META[prefix];
+    if (META[prefix]) return withCanonical(META[prefix]);
   }
-  return FALLBACK;
+  return withCanonical(FALLBACK);
 }

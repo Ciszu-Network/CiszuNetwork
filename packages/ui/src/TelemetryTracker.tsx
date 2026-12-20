@@ -1,6 +1,7 @@
 ﻿'use client';
 
 import { useEffect, useState } from 'react';
+import CiszuCheckbox from './auth/CiszuCheckbox';
 
 const FALLBACK_ENDPOINT = 'https://muzicmania.ciszuko-antony.workers.dev/api/telemetry/ingest';
 const ENDPOINT = (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_TELEMETRY_ENDPOINT) || FALLBACK_ENDPOINT;
@@ -181,7 +182,7 @@ export function TelemetryTracker({ app }: { app: string }) {
   return null;
 }
 
-export function TelemetryPreference() {
+export function TelemetryPreference({ site }: { site?: string }) {
   const [enabled, setEnabled] = useState(true);
   useEffect(() => { setEnabled(isWebTelemetryEnabled()); }, []);
   return (
@@ -190,15 +191,14 @@ export function TelemetryPreference() {
       <p className="mt-1 text-xs text-muted leading-relaxed">
         La telemetría web nos ayuda a detectar fallos, medir uso y mejorar el servicio. Puedes desactivarla en este dispositivo.
       </p>
-      <label className="mt-4 flex items-center justify-between gap-3 text-xs font-bold text-ink">
-        <span>Enviar telemetría web</span>
-        <input
-          type="checkbox"
-          checked={enabled}
-          onChange={(event) => { setEnabled(event.target.checked); setWebTelemetryEnabled(event.target.checked); }}
-          className="h-4 w-4 accent-neon-cyan"
-        />
-      </label>
+      <CiszuCheckbox
+        site={site}
+        className="mt-4"
+        checked={enabled}
+        onChange={(event) => { setEnabled(event.target.checked); setWebTelemetryEnabled(event.target.checked); }}
+        label="Enviar telemetría web"
+        labelClassName="text-xs font-bold text-ink"
+      />
     </section>
   );
 }

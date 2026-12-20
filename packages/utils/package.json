@@ -34,6 +34,7 @@
     "./mfa-server": "./src/mfaServer.ts",
     "./mfa-routes": "./src/mfaRoutes.ts",
     "./staff-codes": "./src/staffCodes.ts",
+    "./pbkdf2": "./src/pbkdf2.ts",
     "./account-links": "./src/accountLinks.ts",
     "./oauth-messages": "./src/oauthMessages.ts",
     "./service-auth": "./src/serviceAuth.ts",

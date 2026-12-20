@@ -1,3 +1,4 @@
+import { withPageOpenGraph } from '@ciszunetwork/utils/seo';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import {
@@ -16,11 +17,12 @@ import PageReveal from '@/components/layout/PageReveal';
 import { INFO_THEME as THEME } from '@/components/layout/pageTheme';
 import { INVITE_URL, getDict, parseLang } from '@/lib/i18n';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withPageOpenGraph({
+  alternates: { canonical: '/faq' },
   title: 'CiszuBot | FAQ',
   description:
     'Preguntas frecuentes sobre CiszuBot: invitación, prefijo, comandos, dashboard, leaderboard, idiomas, privacidad y soporte.',
-};
+}, { site: 'ciszubot', siteName: 'CiszuBot' });
 
 const CATEGORIES: InfoFaqCategory[] = [
   {

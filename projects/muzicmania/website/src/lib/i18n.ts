@@ -2,8 +2,8 @@ import { applyDialect } from '@ciszunetwork/utils/i18n-audit';
 
 export type Lang = 'es-latam' | 'es-es' | 'en-us' | 'en-uk';
 
-export const MUZICMANIA = 'https://muzicmania.ciszuko-antony.workers.dev';
-export const CISZU_NETWORK = 'https://ciszunetwork.ciszuko-antony.workers.dev';
+export const MUZICMANIA = 'https://muzicmania.ciszu.run.place';
+export const CISZU_NETWORK = 'https://www.ciszu.run.place';
 export const GITHUB_REPO = 'https://github.com/Ciszu-Network/CiszuNetwork';
 
 /**

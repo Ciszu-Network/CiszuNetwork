@@ -96,7 +96,7 @@ const FAQS: InfoFaqItem[] = [
   {
     category: 'perfil',
     q: '¿Qué es Ciszu Network?',
-    a: 'Ciszu Network es el ecosistema digital fundado por Ciszuko Antony: agrupa las webs del ecosistema, el juego MuzicMania, el bot CiszuBot, la comunidad Ciszugamens y la infraestructura que los conecta. Toda la información está en ciszunetwork.vercel.app.',
+    a: 'Ciszu Network es el ecosistema digital fundado por Ciszuko Antony: agrupa las webs del ecosistema, el juego MuzicMania, el bot CiszuBot, la comunidad Ciszugamens y la infraestructura que los conecta. Toda la información está en www.ciszu.run.place.',
     tags: 'ciszu network ecosistema empresa proyectos',
   },
   {

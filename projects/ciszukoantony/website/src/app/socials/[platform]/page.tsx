@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { withPageOpenGraph } from '@ciszunetwork/utils/seo';
 import SocialProfile from '@/components/socials/SocialProfile';
 import { getSocial, SOCIAL_IDS } from '@/data/socials';
 
@@ -14,11 +15,14 @@ export async function generateMetadata({ params }: SocialPageProps): Promise<Met
   const { platform } = await params;
   const social = getSocial(platform);
   if (!social) return { title: 'Socials | Ciszuko Antony' };
-  return {
-    title: `${social.name} | Ciszuko Antony`,
-    description: `${social.name} (${social.handle}) — ${social.tagline}. ${social.about}`,
-    alternates: { canonical: `https://ciszukoantony.ciszuko-antony.workers.dev/socials/${social.id}` },
-  };
+  return withPageOpenGraph(
+    {
+      title: `${social.name} | Ciszuko Antony`,
+      description: `${social.name} (${social.handle}) — ${social.tagline}. ${social.about}`,
+      alternates: { canonical: `https://antony.ciszu.run.place/socials/${social.id}` },
+    },
+    { site: 'ciszukoantony', siteName: 'Ciszuko Antony' },
+  );
 }
 
 /**

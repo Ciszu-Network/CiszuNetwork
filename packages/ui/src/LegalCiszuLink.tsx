@@ -19,8 +19,8 @@ export interface LegalCiszuLinkProps {
 
 export function LegalCiszuLink({
   label = 'Ciszu Network',
-  url = 'https://ciszunetwork.ciszuko-antony.workers.dev/policies',
-  supportUrl = 'https://ciszunetwork.ciszuko-antony.workers.dev/support',
+  url = 'https://www.ciszu.run.place/policies',
+  supportUrl = 'https://www.ciszu.run.place/support',
 }: LegalCiszuLinkProps) {
   return (
     <div className="my-10">

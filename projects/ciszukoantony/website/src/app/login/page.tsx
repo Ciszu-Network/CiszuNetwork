@@ -385,7 +385,7 @@ export default function LoginPage() {
           appIsotype={
             <Image src={ANTONY_ISOTYPE} alt={dict.auth.appName} width={40} height={40} className="w-9 h-9" />
           }
-          ciszuHref="https://ciszunetwork.ciszuko-antony.workers.dev"
+          ciszuHref="https://www.ciszu.run.place"
           appHref="/"
           title={dict.auth.brandIdUpper}
           subtitle={dict.auth.loginSubtitleFull}

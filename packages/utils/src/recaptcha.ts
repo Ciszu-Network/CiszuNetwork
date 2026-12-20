@@ -360,9 +360,11 @@ export async function verifyRecaptchaPair(
     }
     details.v3 = v3;
     if (!v3.success) {
-      // Un score bajo en v3 no basta para frenar al usuario si ya resolvió el
-      // v2; en ese caso se deja pasar y se registra la señal.
-      if (v3.reason !== 'low-score' || !v2?.success) {
+      // El reto visible v2 es el requisito duro: si el usuario ya lo superó,
+      // una señal v3 ausente o rechazada (token caducado/duplicado, red, score
+      // bajo) no debe bloquear el envío. Solo se exige v3 cuando no hay un v2
+      // válido (p. ej. flujos que envían únicamente el token invisible).
+      if (!v2?.success) {
         return { ...v3, checked, details };
       }
     }

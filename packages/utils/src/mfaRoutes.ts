@@ -12,6 +12,7 @@ import { isAllowedSiteOrigin } from './siteRouting';
  */
 
 import { createRateLimiter } from './rateLimit';
+import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
 import {
   MFA_EMAIL_TTL_MS,
@@ -775,7 +776,7 @@ export function mfaSmsConfirm(site: string) {
     if (!challenge) return json({ success: false, error: 'El código caducó. Pide otro.' }, 400);
     const phone = String(challenge.payload.phone ?? '');
     const salt = String(challenge.payload.salt ?? '');
-    if (!verifyOtp(code, salt, challenge.challenge ?? '')) {
+    if (!(await verifyOtp(code, salt, challenge.challenge ?? ''))) {
       await failChallenge(challenge.id, challenge.attempts);
       return json({ success: false, error: 'Código incorrecto.' }, 400);
     }
@@ -1041,7 +1042,7 @@ export async function verifyMfaFactor(
     const challenge = await getChallenge(challengeId, userId, site, 'sms-login');
     if (!challenge) return { ok: false, error: 'El código SMS caducó. Pide otro.' };
     const salt = String(challenge.payload.salt ?? '');
-    if (!verifyOtp(code.replace(/\D/g, ''), salt, challenge.challenge ?? '')) {
+    if (!(await verifyOtp(code.replace(/\D/g, ''), salt, challenge.challenge ?? ''))) {
       await failChallenge(challenge.id, challenge.attempts);
       return { ok: false, error: 'Código SMS incorrecto.' };
     }

@@ -26,7 +26,7 @@ export interface LegalArticle {
 export interface LegalOfficialLink {
   /** Texto del botón que enlaza a la versión oficial del documento. */
   label: string;
-  /** URL absoluta de la página legal oficial (p. ej. ciszunetwork.vercel.app/policy). */
+  /** URL absoluta de la página legal oficial (p. ej. www.ciszu.run.place/policy). */
   href: string;
 }
 

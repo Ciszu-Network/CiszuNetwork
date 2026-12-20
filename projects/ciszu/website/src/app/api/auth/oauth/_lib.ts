@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createAuthTicket } from '@ciszunetwork/utils/auth-tickets';
 import { isAllowedSiteOrigin } from '@ciszunetwork/utils/site-routing';
@@ -77,30 +78,106 @@ export function oauthFail(origin: string | null, reason: string) {
 export interface RegisteredProfile {
   id: string;
   email?: string | null;
+  username?: string | null;
   avatar_url?: string | null;
   display_name?: string | null;
   country?: string | null;
   phone?: string | null;
 }
 
+/** Columnas reales de `profiles` por schema: solo MuzicMania tiene `phone`. */
+const PROFILE_HAS_PHONE = new Set(['muzicmania']);
+const OAUTH_PROFILE_ORDER = ['ciszunetwork', 'muzicmania', 'ciszubot', 'ciszukoantony'];
+const UUID_FALLBACK = 'user_';
+
+function profileSelect(schema: string): string {
+  return [
+    'id',
+    'email',
+    'username',
+    'avatar_url',
+    'display_name',
+    'country',
+    ...(PROFILE_HAS_PHONE.has(schema) ? ['phone'] : []),
+  ].join(', ');
+}
+
+async function profileByEmail(schema: string, email: string): Promise<RegisteredProfile | null> {
+  const admin = adminClient() as any;
+  const { data, error } = await admin
+    .schema(schema)
+    .from('profiles')
+    .select(profileSelect(schema))
+    .ilike('email', email)
+    .maybeSingle();
+  if (error) return null;
+  return (data as RegisteredProfile | null) ?? null;
+}
+
+function fallbackUsername(profile: RegisteredProfile, email: string): string {
+  const raw = String(profile.username || email.split('@')[0] || 'user')
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, '')
+    .slice(0, 24);
+  return raw.length >= 3 ? raw : `${UUID_FALLBACK}${profile.id.slice(0, 8)}`;
+}
+
+/**
+ * Asegura que la cuenta global CISZU ID tenga perfil en la web donde inicia
+ * sesión. Si el perfil solo existe en otro schema (cuenta creada antes del
+ * trigger global o en una migración parcial), se crea el perfil mínimo aquí.
+ */
+async function ensureSiteProfile(
+  targetSchema: string,
+  source: RegisteredProfile,
+  email: string,
+): Promise<RegisteredProfile | null> {
+  const admin = adminClient() as any;
+  const username = fallbackUsername(source, email);
+  const row: Record<string, unknown> = {
+    id: source.id,
+    username,
+    display_name: source.display_name || source.username || email.split('@')[0] || username,
+    email: source.email || email,
+    avatar_url: source.avatar_url ?? null,
+    country: source.country ?? null,
+  };
+  if (PROFILE_HAS_PHONE.has(targetSchema) && source.phone) row.phone = source.phone;
+
+  const first = await admin.schema(targetSchema).from('profiles').insert(row);
+  if (!first.error) return { ...source, ...row } as RegisteredProfile;
+
+  // Colisión de username en la web de destino: sufijo estable por user id.
+  const retryRow = { ...row, username: `${username.slice(0, 20)}_${source.id.slice(0, 6)}` };
+  const retry = await admin.schema(targetSchema).from('profiles').insert(retryRow);
+  if (!retry.error) return { ...source, ...retryRow } as RegisteredProfile;
+  return null;
+}
+
 /**
  * Regla del ecosistema: el OAuth NO crea cuentas. Solo entra si el correo ya
- * está registrado (profile creado en el registro normal de cualquiera de las
- * webs). Devuelve el perfil existente de la web de origen.
+ * está registrado en alguna web (cuenta global CISZU ID). Primero busca en la
+ * web de origen y, si falta el perfil local, recurre a los demás schemas y lo
+ * asegura en la web de origen.
  */
 export async function findRegisteredProfile(
   site: string,
   email: string,
 ): Promise<RegisteredProfile | null> {
-  const admin = adminClient() as any;
-  const schema = OAUTH_SITE_SCHEMA[site] ?? 'ciszunetwork';
-  const { data } = await admin
-    .schema(schema)
-    .from('profiles')
-    .select('id, email, avatar_url, display_name, country, phone')
-    .ilike('email', email)
-    .maybeSingle();
-  return (data as RegisteredProfile | null) ?? null;
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return null;
+  const origin = OAUTH_SITE_SCHEMA[site] ?? 'ciszunetwork';
+  const order = [origin, ...OAUTH_PROFILE_ORDER].filter(
+    (schema, index, list) => list.indexOf(schema) === index,
+  );
+  for (const schema of order) {
+    const found = await profileByEmail(schema, normalized);
+    if (!found) continue;
+    if (schema === origin) return found;
+    const ensured = await ensureSiteProfile(origin, found, normalized);
+    return ensured ?? found;
+  }
+  return null;
 }
 
 /** Vincula el proveedor al usuario en su web y en el resto (sin sobrescribir). */
@@ -160,18 +237,19 @@ export async function fillEmptyProfileFields(
   try {
     const admin = adminClient() as any;
     const schema = OAUTH_SITE_SCHEMA[site] ?? 'ciszunetwork';
-    const { data: row } = await admin
+    const hasPhone = PROFILE_HAS_PHONE.has(schema);
+    const { data: row, error } = await admin
       .schema(schema)
       .from('profiles')
-      .select('avatar_url, display_name, phone')
+      .select(`avatar_url, display_name${hasPhone ? ', phone' : ''}`)
       .eq('id', userId)
       .maybeSingle();
-    if (!row) return;
+    if (error || !row) return;
     const patch: Record<string, string> = {};
     const empty = (value: unknown) => value === null || value === undefined || String(value).trim() === '';
     if (empty(row.avatar_url) && data.avatar_url) patch.avatar_url = data.avatar_url;
     if (empty(row.display_name) && data.display_name) patch.display_name = data.display_name;
-    if (empty(row.phone) && data.phone) patch.phone = data.phone;
+    if (hasPhone && empty(row.phone) && data.phone) patch.phone = data.phone;
     if (Object.keys(patch).length > 0) {
       await admin.schema(schema).from('profiles').update(patch).eq('id', userId);
     }

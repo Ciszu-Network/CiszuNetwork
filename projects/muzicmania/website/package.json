@@ -12,7 +12,7 @@
     "lint": "eslint .",
     "verify": "pnpm run lint && next build",
     "dev:vinext": "vite dev --port 3003",
-    "build:vinext": "vite build",
+    "build:vinext": "vite build && node scripts/prune-cloudflare-assets.mjs",
     "start:vinext": "vite preview",
     "deploy:vinext": "cf deploy --prebuilt --secrets-file .env.cloudflare-secrets",
     "console": "npx tsx supabase/debug/console/dev-debug-console.tsx",

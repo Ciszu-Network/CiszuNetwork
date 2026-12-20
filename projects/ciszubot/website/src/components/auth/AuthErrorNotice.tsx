@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
 import { useClientI18n } from '@/hooks/useClientI18n';
 
 /**
@@ -13,16 +12,16 @@ import { useClientI18n } from '@/hooks/useClientI18n';
  */
 export default function AuthErrorNotice() {
   const { dict } = useClientI18n();
-  const params = useSearchParams();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
     if (params.get('auth') !== 'error') return;
     setOpen(true);
     const url = new URL(window.location.href);
     url.searchParams.delete('auth');
     window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
-  }, [params]);
+  }, []);
 
   if (!open) return null;
 

@@ -1,3 +1,4 @@
+import { withPageOpenGraph } from '@ciszunetwork/utils/seo';
 ﻿import type { Metadata } from 'next';
 import { LegalDocument, type LegalArticle, type InfoTheme } from '@ciszu/ui';
 import QuickDocks from '@/components/molecules/QuickDocks';
@@ -7,10 +8,11 @@ import { CISZU_NETWORK } from '@/config/site';
 import { cookies } from 'next/headers';
 import { getDict, parseLang } from '@/lib/i18n';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withPageOpenGraph({
+  alternates: { canonical: '/policy' },
   title: 'Ciszu Network | POLICY',
   description: 'Políticas de privacidad, uso de datos, cookies, anuncios y propiedad intelectual de Ciszu Network.',
-};
+}, { site: 'ciszunetwork', siteName: 'Ciszu Network' });
 
 const THEME: InfoTheme = {
   accent: 'text-neon-purple',
@@ -132,7 +134,7 @@ export default async function PolicyPage() {
           docLabel={`Política Oficial de ${CISZU_NETWORK.name}`}
           articles={ARTICLES}
           signOff={{ title: 'Compromiso de Privacidad', subtitle: 'Actualizado el 6 de diciembre de 2026 · v2026.12 — Ciszu Network' }}
-          officialLink={{ label: 'Ver versión oficial', href: 'https://ciszunetwork.ciszuko-antony.workers.dev/policy' }}
+          officialLink={{ label: 'Ver versión oficial', href: 'https://www.ciszu.run.place/policy' }}
           theme={THEME}
         />
       </PageReveal>

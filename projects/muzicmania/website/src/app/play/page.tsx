@@ -47,7 +47,7 @@ import { requestEconomyRefresh, useMissionSummary, useWalletBalance } from '@/li
 import { BeatzCounter } from '@/components/economy/BeatzCounter';
 import { MissionsModal } from '@/components/economy/MissionsPanel';
 import { updatePreferences, isLangAvailable, reloadAfterPrefChange } from '@/lib/preferences';
-import { useToast, useActivityGuard, useDebugMode, LANGUAGE_OPTIONS, PresenceBadge, ProfileFrame, ProfileName, isLauncherRuntime, isInternalMuzicmaniaUrl } from '@ciszu/ui';
+import { useToast, useActivityGuard, useDebugMode, LANGUAGE_OPTIONS, PresenceBadge, ProfileAvatar, ProfileFrame, ProfileName, isLauncherRuntime, isInternalMuzicmaniaUrl } from '@ciszu/ui';
 // --- Icons Library ---
 const I = {
   play: <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>,
@@ -2685,7 +2685,7 @@ function PlayPageContent() {
                             <ProfileFrame frame={profileMeta.profile_frame} padding={2} className="group-hover/account:scale-110 transition-transform">
                               <div className="w-10 h-10 overflow-hidden rounded-full border border-neon-cyan/30 shadow-lg shadow-neon-cyan/20">
                                 {user.avatar_url ? (
-                                  <img src={user.avatar_url} alt={user.display_name || user.username || ''} className="h-full w-full object-cover" />
+                                  <ProfileAvatar src={user.avatar_url} alt={user.display_name || user.username || ''} className="h-full w-full object-cover text-neon-cyan" />
                                 ) : (
                                   <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-neon-cyan via-neon-blue to-neon-purple text-black font-black text-sm">
                                     {(user.display_name || user.username || '?').charAt(0).toUpperCase()}
@@ -2710,7 +2710,7 @@ function PlayPageContent() {
                         <div className="flex items-center gap-3 bg-gradient-to-r from-white/[0.08] to-white/[0.03] rounded-2xl px-5 py-2.5 border border-white/[0.08] hover:border-neon-cyan/30 transition-all group/account">
                           <div className="w-10 h-10 overflow-hidden rounded-full bg-gradient-to-br from-neon-cyan/20 to-neon-purple/20 border border-neon-cyan/30 flex items-center justify-center font-black text-lg shadow-lg shadow-neon-cyan/10 group-hover/account:scale-110 transition-transform">
                             {safeLauncherAvatar ? (
-                              <img src={safeLauncherAvatar} alt={guestName} className="h-full w-full object-cover" />
+                              <ProfileAvatar src={safeLauncherAvatar} alt={guestName} className="h-full w-full object-cover text-neon-cyan" />
                             ) : (
                               <span className="text-transparent bg-clip-text bg-gradient-to-br from-neon-cyan to-neon-purple">{guestName.charAt(0).toUpperCase() || '?'}</span>
                             )}
@@ -3040,7 +3040,7 @@ function PlayPageContent() {
                     <div className="text-center">
                       <p className="text-white text-[9px] sm:text-[10px] font-bold uppercase tracking-widest leading-loose">
                         {t.pages.play.copyrightShort} <span className="hover:text-neon-cyan transition-colors cursor-pointer uppercase font-black">{t.pages.play.ciszuNetworkUpper}</span> {t.pages.play.andMuzicmania}
-                        <br className="hidden sm:block" />                         {t.pages.play.madeWithBy} <button onClick={() => handleExternalLink('https://ciszukoantony.ciszuko-antony.workers.dev')} className="text-neon-cyan font-black transition-colors hover:drop-shadow-[0_0_10px_rgba(0,240,255,0.8)] cursor-pointer">{t.pages.play.ciszukoUpper}</button>.
+                        <br className="hidden sm:block" />                         {t.pages.play.madeWithBy} <button onClick={() => handleExternalLink('https://antony.ciszu.run.place')} className="text-neon-cyan font-black transition-colors hover:drop-shadow-[0_0_10px_rgba(0,240,255,0.8)] cursor-pointer">{t.pages.play.ciszukoUpper}</button>.
                       </p>
                     </div>
                     <div className="flex items-center gap-2">

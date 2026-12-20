@@ -18,13 +18,13 @@ jobs:
       matrix:
         include:
           - site: ciszunetwork
-            url: https://ciszunetwork.vercel.app
+            url: https://www.ciszu.run.place
           - site: ciszukoantony
-            url: https://ciszukoantony.vercel.app
+            url: https://antony.ciszu.run.place
           - site: ciszubot
-            url: https://ciszubot.vercel.app
+            url: https://bot.ciszu.run.place
           - site: muzicmania
-            url: https://muzicmania.vercel.app
+            url: https://muzicmania.ciszu.run.place
     steps:
       - name: Escaneo ZAP baseline
         id: zap

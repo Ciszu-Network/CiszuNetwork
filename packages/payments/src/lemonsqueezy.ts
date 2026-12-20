@@ -9,6 +9,7 @@
  *  - Crear checkout:  POST /v1/checkouts  (Authorization: Bearer {apiKey}, contenido JSON)
  */
 
+import { Buffer } from 'node:buffer';
 import {
   PaymentError,
   PaymentNotConfiguredError,

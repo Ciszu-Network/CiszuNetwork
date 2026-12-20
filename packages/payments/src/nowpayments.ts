@@ -13,6 +13,7 @@
  *        failed/refunded/expired => su propio estado.
  */
 
+import { Buffer } from 'node:buffer';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import {
   PaymentError,

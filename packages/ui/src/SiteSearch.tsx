@@ -11,6 +11,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Icon } from './Icon';
+import ProfileAvatar from './ProfileAvatar';
 
 type SearchMode = 'pages' | 'users';
 
@@ -258,8 +259,7 @@ export function SiteSearch({
               {users.map((u) => (
                 <div key={u.id} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 p-2">
                   {u.avatar ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={u.avatar} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
+                    <ProfileAvatar src={u.avatar} alt={u.displayName} className="h-9 w-9 shrink-0 rounded-full object-cover text-white/50" />
                   ) : (
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white/50">
                       <Icon name="person" size={16} />

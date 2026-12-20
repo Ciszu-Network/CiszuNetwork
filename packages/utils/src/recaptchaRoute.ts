@@ -161,8 +161,14 @@ export function createRecaptchaHandler(opts: RecaptchaHandlerOptions) {
         success: true,
         score: result.score,
         checked: result.checked,
-        // Señal registrable: v2 válido + v3 con score bajo.
-        risk: result.details.v3?.reason === 'low-score' ? 'low-score' : 'ok',
+        // Señal registrable: v2 válido + v3 ausente/rechazado o con score bajo.
+        risk: result.details.v3?.success
+          ? 'ok'
+          : result.details.v3
+            ? result.details.v3.reason === 'low-score'
+              ? 'low-score'
+              : 'v3-failed'
+            : 'ok',
       },
     };
   };

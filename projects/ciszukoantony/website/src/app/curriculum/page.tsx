@@ -1,12 +1,14 @@
+import { withPageOpenGraph } from '@ciszunetwork/utils/seo';
 ﻿import type { Metadata } from 'next';
 import CurriculumContent from '@/components/curriculum/CurriculumContent';
 import { loadCurriculum } from '@/lib/curriculum-source';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withPageOpenGraph({
+  alternates: { canonical: '/curriculum' },
   title: 'Curriculum | Ciszuko Antony',
   description:
     'Currículum de Ciszuko Antony (Francisco García): los 2 versiones del CV (Custom y LinkedIn) en PDF con previsualización en pantalla, experiencia, formación, habilidades, idiomas y certificaciones verificables.',
-};
+}, { site: 'ciszukoantony', siteName: 'Ciszuko Antony' });
 
 /**
  * `/curriculum` — página independiente del portfolio, centrada en los

@@ -68,7 +68,7 @@ const AC3_CHALLENGES = [
 const AC3_DOGFOODING = {
   title: 'Caso de éxito: Dogfooding AC3',
   desc: 'Construye un proyecto real dentro de CiszuNetwork usando AC3. Por ejemplo: un juego en Godot, una app web con Next.js, o un bot de Discord. Documenta el proceso en un diario de abordo o serie de artículos: "Cómo construí X en 30 días usando AC3". Ver para creer.',
-  href: 'https://ciszukoantony.ciszuko-antony.workers.dev',
+  href: 'https://antony.ciszu.run.place',
   label: 'Ver caso de estudio',
 };
 
@@ -221,7 +221,7 @@ export function Ac3Section({ title = 'Educación', subtitle = 'Metodología AC3 
             <BookOpen className="w-4 h-4" /> Leer más sobre AC3
           </button>
           <a
-            href="https://ciszukoantony.ciszuko-antony.workers.dev"
+            href="https://antony.ciszu.run.place"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 px-8 py-3.5 bg-white/5 border border-white/20 text-white font-header font-bold uppercase tracking-widest text-sm rounded-xl hover:bg-white/10 hover:scale-105 active:scale-95 transition-all"

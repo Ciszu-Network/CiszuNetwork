@@ -21,6 +21,7 @@
  * devuelve `sent: false` con el motivo en vez de fingir éxito.
  */
 
+import { Buffer } from 'node:buffer';
 import {
   EMAIL_SITE_ISOTYPES,
   EMAIL_CISZU_WORDMARK,

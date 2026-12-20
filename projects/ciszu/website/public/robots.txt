@@ -1,9 +1,0 @@
-# *
-User-agent: *
-Allow: /
-
-# Host
-Host: https://ciszunetwork.ciszuko-antony.workers.dev
-
-# Sitemaps
-Sitemap: https://ciszunetwork.ciszuko-antony.workers.dev/sitemap.xml

@@ -9,6 +9,7 @@ import {
   AuthBenefitsPanel,
   AuthField,
   AuthSecondaryActions,
+  CiszuCheckbox,
   CiszuIdBrand,
   OAuthProviders,
   PasswordStrengthBar,
@@ -344,7 +345,7 @@ export default function RegisterPage() {
             appIsotype={
               <SmartImage src={CISZU_ISOTYPE} alt={t.brandTerms.ciszuNetwork} width={72} height={72} className="w-full h-full" />
             }
-            ciszuHref="https://ciszunetwork.ciszuko-antony.workers.dev"
+            ciszuHref="https://www.ciszu.run.place"
             appHref="/"
             title={t.brandTerms.ciszuId}
             subtitle={t.registerPage.subtitle}
@@ -452,36 +453,34 @@ export default function RegisterPage() {
                     />
                   </div>
 
-<div className="flex items-start gap-3">
-                      <div className="relative flex items-center justify-center shrink-0 w-5 h-5 mt-0.5">
-                        <input
-                          type="checkbox"
-                          checked={acceptedTerms}
-                          onChange={(e) => setAcceptedTerms(e.target.checked)}
-                          className="peer appearance-none w-full h-full border-2 border-white/20 rounded bg-black/50 checked:bg-neon-pink checked:border-neon-purple transition-all"
-                        />
-                        <svg viewBox="0 0 24 24" className="absolute w-3.5 h-3.5 text-white pointer-events-none opacity-0 peer-checked:opacity-100 transition-opacity" fill="none" stroke="currentColor" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                      </div>
-                      <p className="text-[11px] text-gray-400 font-bold leading-relaxed">
-                        {t.registerPage.termsA}<a href="/terms" className="text-neon-cyan hover:underline">{t.registerPage.termsLink}</a>{t.registerPage.termsB}<a href="/privacy" className="text-neon-cyan hover:underline">{t.registerPage.privacyLink}</a>{t.registerPage.termsC}
-                      </p>
-                    </div>
+<CiszuCheckbox
+                      site="ciszunetwork"
+                      align="start"
+                      checked={acceptedTerms}
+                      onChange={(e) => setAcceptedTerms(e.target.checked)}
+                      className="w-full"
+                      labelClassName="text-[11px] text-gray-400 font-bold leading-relaxed"
+                      label={
+                        <>
+                          {t.registerPage.termsA}<a href="/terms" className="text-neon-cyan hover:underline">{t.registerPage.termsLink}</a>{t.registerPage.termsB}<a href="/privacy" className="text-neon-cyan hover:underline">{t.registerPage.privacyLink}</a>{t.registerPage.termsC}
+                        </>
+                      }
+                    />
                     {errors.terms && <p className="text-red-400 text-[11px] font-bold">{errors.terms}</p>}
 
-                    <div className="flex items-start gap-3">
-                      <div className="relative flex items-center justify-center shrink-0 w-5 h-5 mt-0.5">
-                        <input
-                          type="checkbox"
-                          checked={acceptedMarketing}
-                          onChange={(e) => setAcceptedMarketing(e.target.checked)}
-                          className="peer appearance-none w-full h-full border-2 border-white/20 rounded bg-black/50 checked:bg-neon-pink checked:border-neon-purple transition-all"
-                        />
-                        <svg viewBox="0 0 24 24" className="absolute w-3.5 h-3.5 text-white pointer-events-none opacity-0 peer-checked:opacity-100 transition-opacity" fill="none" stroke="currentColor" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                      </div>
-                      <p className="text-[11px] text-gray-400 font-bold leading-relaxed">
-                        {t.registerPage.marketingA}<a href="/terms" className="text-neon-cyan hover:underline">{t.brandTerms.ciszuNetwork}</a>{t.registerPage.marketingB}<strong className="text-neon-pink">{t.registerPage.marketingStrong}</strong>
-                      </p>
-                    </div>
+                    <CiszuCheckbox
+                      site="ciszunetwork"
+                      align="start"
+                      checked={acceptedMarketing}
+                      onChange={(e) => setAcceptedMarketing(e.target.checked)}
+                      className="w-full"
+                      labelClassName="text-[11px] text-gray-400 font-bold leading-relaxed"
+                      label={
+                        <>
+                          {t.registerPage.marketingA}<a href="/terms" className="text-neon-cyan hover:underline">{t.brandTerms.ciszuNetwork}</a>{t.registerPage.marketingB}<strong className="text-neon-pink">{t.registerPage.marketingStrong}</strong>
+                        </>
+                      }
+                    />
                     {errors.marketing && <p className="text-red-400 text-[11px] font-bold">{errors.marketing}</p>}
 
                     <RecaptchaGate
@@ -518,7 +517,7 @@ export default function RegisterPage() {
                   </p>
                   <p className="text-center text-[10px] text-gray-500 font-bold mt-1">
                     {t.registerPage.createWith}
-                    <a href="https://ciszunetwork.ciszuko-antony.workers.dev/register" className="text-neon-cyan hover:underline">{t.brandTerms.ciszuId}</a>.
+                    <a href="https://www.ciszu.run.place/register" className="text-neon-cyan hover:underline">{t.brandTerms.ciszuId}</a>.
                   </p>
                 </div>
 

@@ -8,7 +8,7 @@ type TimeoutRef = React.MutableRefObject<ReturnType<typeof setTimeout> | null>;
 import Link from 'next/link';
 import Image from 'next/image';
 import {  resolveAssetPath } from '@ciszunetwork/cdn';
-import {  useZoomStatus, publishHeaderMode, useToast, performLogout, ProfileFrame, ProfileName } from '@ciszu/ui';
+import {  useZoomStatus, publishHeaderMode, useToast, performLogout, ProfileFrame, ProfileName, ProfileAvatar } from '@ciszu/ui';
 import {  PreferencesModal, SanctionNotice, PresenceBadge } from '@ciszu/ui';
 import {  usePathname, useRouter } from 'next/navigation';
 import {  useSearchParams } from 'next/navigation';
@@ -473,7 +473,11 @@ export const NavbarContent = () => {
                       title={user.display_name}
                     >
                       {user.avatar_url ? (
-                        <Image src={user.avatar_url} alt={user.display_name} fill className="object-cover" />
+                        <ProfileAvatar
+                          src={user.avatar_url}
+                          alt={user.display_name}
+                          className="absolute inset-0 h-full w-full object-cover text-neon-cyan"
+                        />
                       ) : (
                         <div className="w-full h-full bg-gradient-to-br from-neon-blue to-neon-purple flex items-center justify-center text-white font-black text-xs">
                           {user.display_name.charAt(0).toUpperCase()}
@@ -513,7 +517,11 @@ export const NavbarContent = () => {
                           <ProfileFrame frame={profileMeta.profile_frame} padding={2} className="shrink-0">
                             <div className="relative w-10 h-10 rounded-full overflow-hidden">
                               {user.avatar_url ? (
-                                <Image src={user.avatar_url} alt={user.display_name} fill className="object-cover" />
+                                <ProfileAvatar
+                                  src={user.avatar_url}
+                                  alt={user.display_name}
+                                  className="absolute inset-0 h-full w-full object-cover text-neon-cyan"
+                                />
                               ) : (
                                 <div className="w-full h-full bg-gradient-to-br from-neon-blue to-neon-purple flex items-center justify-center text-white font-black text-xs">
                                   {user.display_name.charAt(0).toUpperCase()}

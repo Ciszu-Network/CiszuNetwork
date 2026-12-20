@@ -18,6 +18,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { isRememberEnabled, setRememberEnabled } from './rememberSession';
+import CiszuCheckbox from './CiszuCheckbox';
 import { performLogout } from './logout';
 import { useSmartSave, SmartSaveDock, SmartSaveGuardModal } from '../smartSave/SmartSave';
 import { useHobbyBlock } from '../hobby/HobbyBlock';
@@ -726,15 +727,14 @@ export default function AccountSettingsPanel({
               <p className="text-[10px] text-muted">Se guarda automáticamente tras un pequeño retraso y avisa al cambiar de sección.</p>
             </div>
           </div>
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-border px-3 py-1.5">
-            <input
-              type="checkbox"
-              checked={smartSave.autoSave}
-              onChange={(event) => smartSave.setAutoSave(event.target.checked)}
-              className="h-4 w-4 accent-[#22d3ee]"
-            />
-            <span className="text-[10px] font-black uppercase tracking-widest text-ink">{smartSave.autoSave ? 'Activado' : 'Desactivado'}</span>
-          </label>
+          <CiszuCheckbox
+            site={site}
+            className="rounded-full border border-border px-3 py-1.5"
+            checked={smartSave.autoSave}
+            onChange={(event) => smartSave.setAutoSave(event.target.checked)}
+            label={smartSave.autoSave ? 'Activado' : 'Desactivado'}
+            labelClassName="text-[10px] font-black uppercase tracking-widest text-ink"
+          />
         </div>
         <div className="flex flex-wrap gap-2 text-[10px] font-bold text-muted">
           <span className="rounded-full border border-border px-2.5 py-1">Guardados en sesión: {smartSave.savesSession}</span>
@@ -801,15 +801,13 @@ export default function AccountSettingsPanel({
       <MfaSection supabase={supabase} siteName={siteName} />
 
       <Section id="account-session" title="Sesión" description={`Las sesiones expiran por seguridad; puedes mantenerla recordada en este dispositivo.`}>
-        <label className="flex items-center gap-3 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={remember}
-            onChange={(e) => changeRemember(e.target.checked)}
-            className="h-4 w-4 accent-[#22d3ee]"
-          />
-          <span className="text-xs font-bold text-ink">Recordar sesión en este dispositivo</span>
-        </label>
+        <CiszuCheckbox
+          site={site}
+          checked={remember}
+          onChange={(e) => changeRemember(e.target.checked)}
+          label="Recordar sesión en este dispositivo"
+          labelClassName="text-xs font-bold text-ink"
+        />
         <div className="flex flex-wrap gap-2 pt-1">
           <button type="button" className={btnGhost} onClick={logout}>
             Cerrar sesión
@@ -845,72 +843,57 @@ export default function AccountSettingsPanel({
       </Section>
 
       <Section id="account-notifs" title="Notificaciones" description="Correos del ecosistema. Los patrocinios son anuncios propios de Ciszu Network (nunca de terceros) que puedes activar o desactivar cuando quieras.">
-        <label className="flex items-center gap-3 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={smartSave.value.sponsorship}
-            onChange={(e) => smartSave.update({ sponsorship: e.target.checked })}
-            className="h-4 w-4 accent-[#ff33cc]"
-          />
-          <span className="text-xs font-bold text-ink">Patrocinios y anuncios del ecosistema</span>
-        </label>
-        <label className="flex items-center gap-3 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={smartSave.value.accountAlerts}
-            onChange={(e) => smartSave.update({ accountAlerts: e.target.checked })}
-            className="h-4 w-4 accent-[#22d3ee]"
-          />
-          <span className="text-xs font-bold text-ink">Avisos de seguridad de la cuenta</span>
-        </label>
-        <label className="flex items-center gap-3 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={smartSave.value.siteNotifs}
-            onChange={(e) => smartSave.update({ siteNotifs: e.target.checked })}
-            className="h-4 w-4 accent-[#22d3ee]"
-          />
-          <span className="text-xs font-bold text-ink">Notificaciones de {siteName}</span>
-        </label>
-        <label className="flex items-center gap-3 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={smartSave.value.streakReminders}
-            onChange={(e) => smartSave.update({ streakReminders: e.target.checked })}
-            className="h-4 w-4 accent-orange-400"
-          />
-          <div>
-            <span className="text-xs font-bold text-ink">Recordatorio de racha a punto de perderse</span>
-            <p className="text-[10px] text-muted">Avisa cuando estás a tiempo de jugar para no perder tu racha de misiones.</p>
-          </div>
-        </label>
-        <label className="flex items-center gap-3 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={smartSave.value.newsletter}
-            onChange={(e) => smartSave.update({ newsletter: e.target.checked })}
-            className="h-4 w-4 accent-[#22d3ee]"
-          />
-          <span className="text-xs font-bold text-ink">Novedades y boletín del ecosistema</span>
-        </label>
-        <label className="flex items-center gap-3 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={smartSave.value.emailNotif}
-            onChange={(e) => smartSave.update({ emailNotif: e.target.checked })}
-            className="h-4 w-4 accent-[#22d3ee]"
-          />
-          <span className="text-xs font-bold text-ink">Recibir emails de la cuenta</span>
-        </label>
-        <label className="flex items-center gap-3 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={smartSave.value.otpReminder}
-            onChange={(e) => smartSave.update({ otpReminder: e.target.checked })}
-            className="h-4 w-4 accent-[#22d3ee]"
-          />
-          <span className="text-xs font-bold text-ink">Recordatorio de verificación OTP</span>
-        </label>
+        <CiszuCheckbox
+          site={site}
+          checked={smartSave.value.sponsorship}
+          onChange={(e) => smartSave.update({ sponsorship: e.target.checked })}
+          label="Patrocinios y anuncios del ecosistema"
+          labelClassName="text-xs font-bold text-ink"
+        />
+        <CiszuCheckbox
+          site={site}
+          checked={smartSave.value.accountAlerts}
+          onChange={(e) => smartSave.update({ accountAlerts: e.target.checked })}
+          label="Avisos de seguridad de la cuenta"
+          labelClassName="text-xs font-bold text-ink"
+        />
+        <CiszuCheckbox
+          site={site}
+          checked={smartSave.value.siteNotifs}
+          onChange={(e) => smartSave.update({ siteNotifs: e.target.checked })}
+          label={`Notificaciones de ${siteName}`}
+          labelClassName="text-xs font-bold text-ink"
+        />
+        <CiszuCheckbox
+          site={site}
+          align="start"
+          checked={smartSave.value.streakReminders}
+          onChange={(e) => smartSave.update({ streakReminders: e.target.checked })}
+          label="Recordatorio de racha a punto de perderse"
+          description="Avisa cuando estás a tiempo de jugar para no perder tu racha de misiones."
+          labelClassName="text-xs font-bold text-ink"
+        />
+        <CiszuCheckbox
+          site={site}
+          checked={smartSave.value.newsletter}
+          onChange={(e) => smartSave.update({ newsletter: e.target.checked })}
+          label="Novedades y boletín del ecosistema"
+          labelClassName="text-xs font-bold text-ink"
+        />
+        <CiszuCheckbox
+          site={site}
+          checked={smartSave.value.emailNotif}
+          onChange={(e) => smartSave.update({ emailNotif: e.target.checked })}
+          label="Recibir emails de la cuenta"
+          labelClassName="text-xs font-bold text-ink"
+        />
+        <CiszuCheckbox
+          site={site}
+          checked={smartSave.value.otpReminder}
+          onChange={(e) => smartSave.update({ otpReminder: e.target.checked })}
+          label="Recordatorio de verificación OTP"
+          labelClassName="text-xs font-bold text-ink"
+        />
         <div className="space-y-2 rounded-xl border border-border p-3">
           <p className="text-xs font-bold text-ink">Avisos por teléfono (SMS)</p>
           <p className="text-[11px] text-muted">Guardamos tu número en la cuenta; el envío usa el proveedor SMS configurado del ecosistema (el plan gratuito actual es limitado).</p>
@@ -921,15 +904,13 @@ export default function AccountSettingsPanel({
             placeholder="+58 412 000 0000"
             className="w-full rounded-xl border border-border bg-transparent px-3 py-2 text-xs text-ink outline-none"
           />
-          <label className="flex items-center gap-3 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={smartSave.value.smsEnabled}
-              onChange={(e) => smartSave.update({ smsEnabled: e.target.checked })}
-              className="h-4 w-4 accent-[#22d3ee]"
-            />
-            <span className="text-xs font-bold text-ink">Recibir avisos por SMS en este número</span>
-          </label>
+          <CiszuCheckbox
+            site={site}
+            checked={smartSave.value.smsEnabled}
+            onChange={(e) => smartSave.update({ smsEnabled: e.target.checked })}
+            label="Recibir avisos por SMS en este número"
+            labelClassName="text-xs font-bold text-ink"
+          />
         </div>
         {notifMsg && <p className="text-[11px] font-bold text-muted">{notifMsg}</p>}
       </Section>
@@ -1024,7 +1005,7 @@ export default function AccountSettingsPanel({
         <AccountStatusPanel supabase={supabase} apiBase={apiBase} site={site} />
       </Section>
 
-      <TelemetryPreference />
+      <TelemetryPreference site={site} />
       <Section title="Debug" description="Información técnica de tu cuenta (útil para soporte).">
         <button type="button" className={btnGhost} onClick={() => setDebugOpen((v) => !v)}>
           {debugOpen ? 'Ocultar' : 'Mostrar'} detalles
@@ -1042,27 +1023,24 @@ build: ${typeof window !== 'undefined' ? window.location.host : ''}`}
         )}
 
         {myRole && ['owner', 'admin', 'mod', 'bot'].includes(myRole) && (
-          <label className="flex items-center gap-3 cursor-pointer pt-2">
-            <input
-              type="checkbox"
-              checked={staffView}
-              onChange={(e) => {
-                setStaffView(e.target.checked);
-                try {
-                  window.localStorage.setItem(
-                    `ciszu-staff-view:${site}:${user?.id ?? ''}`,
-                    e.target.checked ? 'on' : 'off',
-                  );
-                } catch {
-                  /* almacenamiento no disponible */
-                }
-              }}
-              className="h-4 w-4 accent-[#ff33cc]"
-            />
-            <span className="text-xs font-bold text-ink">
-              Vista de staff en perfiles ({staffView ? 'activada' : 'desactivada'})
-            </span>
-          </label>
+          <CiszuCheckbox
+            site={site}
+            className="pt-2"
+            checked={staffView}
+            onChange={(e) => {
+              setStaffView(e.target.checked);
+              try {
+                window.localStorage.setItem(
+                  `ciszu-staff-view:${site}:${user?.id ?? ''}`,
+                  e.target.checked ? 'on' : 'off',
+                );
+              } catch {
+                /* almacenamiento no disponible */
+              }
+            }}
+            label={`Vista de staff en perfiles (${staffView ? 'activada' : 'desactivada'})`}
+            labelClassName="text-xs font-bold text-ink"
+          />
         )}
         {myRole && ['owner', 'admin', 'mod', 'bot'].includes(myRole) && (
           <p className="text-[10px] font-bold text-muted">

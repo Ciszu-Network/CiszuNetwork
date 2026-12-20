@@ -212,7 +212,7 @@ export default function TeamPage() {
                        </div>
                        
                        <div className="flex flex-col sm:flex-row gap-5 w-full justify-center pt-8">
-                        <a href="https://ciszukoantony.ciszuko-antony.workers.dev" target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-3 px-10 py-5 rounded-3xl bg-white text-black font-black uppercase text-xs tracking-[0.2em] hover:bg-neon-cyan hover:shadow-[0_0_30px_rgba(0,240,255,0.6)] hover:scale-105 transition-all shadow-xl">
+                        <a href="https://antony.ciszu.run.place" target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-3 px-10 py-5 rounded-3xl bg-white text-black font-black uppercase text-xs tracking-[0.2em] hover:bg-neon-cyan hover:shadow-[0_0_30px_rgba(0,240,255,0.6)] hover:scale-105 transition-all shadow-xl">
                            <div className="w-5 h-5">{I.link}</div>
                            {t.pages.team.officialPortal}
                         </a>
@@ -279,7 +279,7 @@ export default function TeamPage() {
                   </a>
                 </div>
               </div>
-               <a href="https://ciszunetwork.ciszuko-antony.workers.dev" target="_blank" rel="noopener noreferrer" className="shrink-0 px-10 py-5 bg-white/5 border border-white/20 rounded-3xl text-sm font-black uppercase tracking-[0.2em] text-white hover:bg-neon-purple/20 hover:border-neon-purple hover:shadow-[0_0_30px_rgba(180,0,255,0.3)] transition-all z-10 whitespace-nowrap flex items-center justify-center gap-3 shadow-xl">
+               <a href="https://www.ciszu.run.place" target="_blank" rel="noopener noreferrer" className="shrink-0 px-10 py-5 bg-white/5 border border-white/20 rounded-3xl text-sm font-black uppercase tracking-[0.2em] text-white hover:bg-neon-purple/20 hover:border-neon-purple hover:shadow-[0_0_30px_rgba(180,0,255,0.3)] transition-all z-10 whitespace-nowrap flex items-center justify-center gap-3 shadow-xl">
                    <div className="w-5 h-5">{I.link}</div>
                     {t.pages.team.officialWeb}
                 </a>

@@ -2,13 +2,13 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { useAppStore } from '@/store';
 import { useDict } from '@/lib/useDict';
 import { supabase } from '@/config/supabase';
 import { getGuestName, getGuestUsername } from '@/lib/guest';
 import PreferencesPanel from '@/components/auth/PreferencesPanel';
-import { PreferencesModal, useToast, PresenceBadge } from '@ciszu/ui';
+import { PreferencesModal, useToast, PresenceBadge, ProfileAvatar } from '@ciszu/ui';
 import { Button } from '@heroui/react';
 
 const GuestIcon = () => (
@@ -72,6 +72,7 @@ export default function AuthMenu({ open, onToggle, onClose, lang, dict }: { open
   const t = useDict();
   const { user, isHydrated, setUser } = useAppStore();
   const { toast } = useToast();
+  const router = useRouter();
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [guestName, setGuestName] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -122,12 +123,13 @@ export default function AuthMenu({ open, onToggle, onClose, lang, dict }: { open
       >
         <span className={`relative w-7 h-7 rounded-full flex items-center justify-center ${open ? 'bg-black/30' : 'bg-black/40 border border-brand-light/30'}`}>
           {user?.avatar_url ? (
-            <Image
+            <ProfileAvatar
               src={user.avatar_url}
               alt={displayName}
               width={28}
               height={28}
-              className="rounded-full object-cover w-7 h-7"
+              className="rounded-full object-cover w-7 h-7 text-brand-light"
+              fallback={<GuestIcon />}
             />
           ) : (
             <span className="text-brand-light"><GuestIcon /></span>
@@ -145,12 +147,13 @@ export default function AuthMenu({ open, onToggle, onClose, lang, dict }: { open
             {/* Cabecera del dropdown */}
             <div className="flex items-center gap-3 pb-3 mb-1 border-b border-white/10">
               {user?.avatar_url ? (
-                <Image
+                <ProfileAvatar
                   src={user.avatar_url}
                   alt={displayName}
                   width={40}
                   height={40}
-                  className="rounded-full object-cover w-10 h-10 border border-brand-light/40 shadow-[0_0_10px_rgba(58,107,240,0.3)]"
+                  className="rounded-full object-cover w-10 h-10 border border-brand-light/40 shadow-[0_0_10px_rgba(58,107,240,0.3)] text-brand-light"
+                  fallback={<GuestIcon />}
                 />
               ) : (
                 <span className="w-10 h-10 rounded-full bg-black/50 border border-brand-light/30 text-brand-light flex items-center justify-center">
@@ -184,7 +187,7 @@ export default function AuthMenu({ open, onToggle, onClose, lang, dict }: { open
                   variant="outline"
                   size="sm"
                   onPress={() => { setPrefsOpen(true); onClose(); }}
-                  className="w-full flex items-center justify-center gap-2"
+                  className="w-full flex items-center justify-center gap-2 font-header font-bold tracking-wide text-xs"
                 >
                   <PaletteIcon /> {t.prefs.title}
                 </Button>
@@ -193,7 +196,7 @@ export default function AuthMenu({ open, onToggle, onClose, lang, dict }: { open
                   size="sm"
                   onPress={handleLogout}
                   isDisabled={loggingOut}
-                  className="w-full flex items-center justify-center gap-2 bg-red-500/10 border-red-500/30 text-red-400 hover:bg-red-500/20"
+                  className="w-full flex items-center justify-center gap-2 font-header font-bold tracking-wide text-xs bg-red-500/10 border-red-500/30 text-red-400 hover:bg-red-500/20"
                 >
                   <LogoutIcon />
                   {loggingOut ? t.auth.loggingOut : t.auth.logout}
@@ -202,26 +205,28 @@ export default function AuthMenu({ open, onToggle, onClose, lang, dict }: { open
             ) : (
               <div className="pt-1 pb-1 border-b border-white/10 space-y-1.5">
                 <div className="grid grid-cols-2 gap-1.5">
-                  <Link
-                    href="/login"
-                    onClick={() => onClose()}
-                    className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-brand-light/10 border border-brand-light/30 text-brand-light text-xs font-bold hover:bg-brand-light hover:text-black transition-all cursor-pointer active:scale-95"
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onPress={() => { onClose(); router.push('/login'); }}
+                    className="w-full flex items-center justify-center gap-1.5 font-header font-bold tracking-wide text-xs"
                   >
                     <LoginIcon /> {t.auth.login}
-                  </Link>
-                  <Link
-                    href="/register"
-                    onClick={() => onClose()}
-                    className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-xs font-bold hover:border-brand-accent/50 hover:text-brand-accent transition-all cursor-pointer active:scale-95"
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onPress={() => { onClose(); router.push('/register'); }}
+                    className="w-full flex items-center justify-center gap-1.5 font-header font-bold tracking-wide text-xs"
                   >
                     <RegisterIcon /> {t.auth.register}
-                  </Link>
+                  </Button>
                 </div>
                 <Button
                   variant="outline"
                   size="sm"
                   onPress={() => { setPrefsOpen(true); onClose(); }}
-                  className="w-full flex items-center justify-center gap-2"
+                  className="w-full flex items-center justify-center gap-2 font-header font-bold tracking-wide text-xs"
                 >
                   <PaletteIcon /> {t.prefs.title}
                 </Button>

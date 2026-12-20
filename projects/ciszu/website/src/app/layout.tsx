@@ -40,10 +40,11 @@ export const metadata: Metadata = {
   ...buildSeoMetadata({
     title: "Ciszu Network — Innovación Digital",
     description: "Ciszu Network desarrolla soluciones digitales de alto rendimiento. Liderados por Ciszuko Antony, CEO. Proyectos: MuzicMania, Minecraft, Discord, WhatsApp, Telegram y más.",
-    url: "https://ciszunetwork.ciszuko-antony.workers.dev/",
+    url: "https://www.ciszu.run.place/",
     siteName: CISZU_NETWORK.name,
     keywords: ["Ciszu Network", "Ciszuko Antony", "MuzicMania", "desarrollo web", "Next.js", "Venezuela", "innovación digital"],
-    image: "https://ciszunetwork.ciszuko-antony.workers.dev/pwa/icon-512.png",
+    image: "https://www.ciszu.run.place/pwa/icon-512.png",
+    includeCanonical: false,
   }),
   icons: {
     icon: ICON_SVG,
@@ -87,9 +88,9 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
           dangerouslySetInnerHTML={{
             __html: seoJsonLdString(
               'Ciszu Network',
-              'https://ciszunetwork.ciszuko-antony.workers.dev/',
+              'https://www.ciszu.run.place/',
               'Ciszu Network desarrolla soluciones digitales de alto rendimiento, lideradas por Ciszuko Antony.',
-              'https://ciszunetwork.ciszuko-antony.workers.dev/pwa/icon-512.png',
+              'https://www.ciszu.run.place/pwa/icon-512.png',
             ),
           }}
         />
@@ -116,8 +117,8 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
             <RedirectGuard debug={true} />
             <DisclaimerProvider>
               <CloudflareGuard siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY} logo={ICON_SVG} title={SITE_NAME} subtitle="Ciszu Network Security • Cloudflare" accent="#22d3ee" storageKey="cf_verified_ciszu">
-                <AdStatusNotice donateHref="https://ciszunetwork.ciszuko-antony.workers.dev/donate" />
-             <AdBlockerGuard site="ciszu" logo={ICON_SVG} title={SITE_NAME} accent="#22d3ee" accentAlt="#f472b6" donateHref="https://ciszunetwork.ciszuko-antony.workers.dev/donate">
+                <AdStatusNotice donateHref="https://www.ciszu.run.place/donate" />
+             <AdBlockerGuard site="ciszu" logo={ICON_SVG} title={SITE_NAME} accent="#22d3ee" accentAlt="#f472b6" donateHref="https://www.ciszu.run.place/donate">
                 <HideOnEdit><ZoomWarning /></HideOnEdit>
                 <HideOnEdit><Navbar /></HideOnEdit>
                 <HideOnEdit><DisclaimerStack headerHeight={64} /></HideOnEdit>

@@ -1,3 +1,4 @@
+import { withPageOpenGraph } from '@ciszunetwork/utils/seo';
 ﻿import type { Metadata } from 'next';
 import { LegalDocument, SupportPolicy, type LegalArticle, type InfoTheme } from '@ciszu/ui';
 import QuickDocks from '@/components/molecules/QuickDocks';
@@ -7,10 +8,11 @@ import { CISZU_NETWORK } from '@/config/site';
 import { cookies } from 'next/headers';
 import { getDict, parseLang } from '@/lib/i18n';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withPageOpenGraph({
+  alternates: { canonical: '/terms' },
   title: 'Ciszu Network | TERMS',
   description: 'Términos y condiciones de uso de los servicios de Ciszu Network y sus webs.',
-};
+}, { site: 'ciszunetwork', siteName: 'Ciszu Network' });
 
 const THEME: InfoTheme = {
   accent: 'text-neon-cyan',
@@ -114,7 +116,7 @@ export default async function TermsPage() {
           docLabel={`Términos y Condiciones de ${CISZU_NETWORK.name}`}
           articles={ARTICLES}
           signOff={{ title: 'Compromiso de Transparencia', subtitle: 'Actualizado el 6 de diciembre de 2026 · v2026.12 — Ciszu Network' }}
-          officialLink={{ label: 'Ver versión oficial', href: 'https://ciszunetwork.ciszuko-antony.workers.dev/terms' }}
+          officialLink={{ label: 'Ver versión oficial', href: 'https://www.ciszu.run.place/terms' }}
           theme={THEME}
         />
       </PageReveal>

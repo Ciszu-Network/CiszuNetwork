@@ -5,7 +5,7 @@ import { useT } from '@/hooks/useT';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import MainLayout from '@/components/templates/MainLayout';
-import { Button, useToast, useActivityGuard, AuthBenefitsPanel, AuthSecondaryActions, CiszuIdBrand, OAuthProviders as SharedOAuthProviders, setCookieConsent, RecaptchaGate, TwoFactorGate } from '@ciszu/ui';
+import { Button, useToast, useActivityGuard, AuthBenefitsPanel, AuthSecondaryActions, CiszuCheckbox, CiszuIdBrand, OAuthProviders as SharedOAuthProviders, setCookieConsent, RecaptchaGate, TwoFactorGate } from '@ciszu/ui';
 import CountrySelect from '@/components/atoms/CountrySelect';
 import DateSelect from '@/components/atoms/DateSelect';
 import { useAppStore } from '@/store/useAppStore';
@@ -489,7 +489,7 @@ export default function RegisterPage() {
             <CiszuIdBrand
               ciszuIsotype={<img src={resolveAssetPath('projects/ciszu/content/logos/images/outline/isotype/color/ciszu_logo_isotipo_outline_zwhite_ccolor.svg')} alt={t.pages.register.brandId} width={36} height={36} />}
               appIsotype={<img src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg')} alt="MuzicMania" width={36} height={36} />}
-              ciszuHref="https://ciszunetwork.ciszuko-antony.workers.dev"
+              ciszuHref="https://www.ciszu.run.place"
               appHref="/"
               title={t.pages.register.brandIdUpper}
               subtitle="Crea tu cuenta en MuzicMania con CISZU ID"
@@ -578,40 +578,38 @@ export default function RegisterPage() {
               </AnimatePresence>
 
               <div className="pt-4 space-y-3">
-                <label className="flex items-start gap-3 cursor-pointer group/chk">
-                  <div className="relative flex items-center justify-center shrink-0 w-5 h-5 mt-0.5">
-                    <input 
-                      type="checkbox" 
-                      name="acceptedTerms"
-                      checked={form.acceptedTerms}
-                      onChange={handleChange}
-                      required
-                      className="peer appearance-none w-full h-full border-2 border-white/20 rounded bg-black/50 checked:bg-neon-purple checked:border-neon-purple transition-all"
-                    />
-                    <svg viewBox="0 0 24 24" className="absolute w-3.5 h-3.5 text-white pointer-events-none opacity-0 peer-checked:opacity-100 transition-opacity" fill="none" stroke="currentColor" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                  </div>
-                  <p className="text-[11px] text-gray-400 font-bold leading-relaxed">
-                    {t.pages.register.acceptTermsA} <Link href="/terms" className="text-neon-cyan hover:underline">{t.pages.register.termsService}</Link>{t.pages.register.acceptTermsB} <span className="text-white">Cookies</span> {t.pages.register.mandatoryCookies}
-                  </p>
-                </label>
+                <CiszuCheckbox
+                  site="muzicmania"
+                  align="start"
+                  name="acceptedTerms"
+                  checked={form.acceptedTerms}
+                  onChange={handleChange}
+                  required
+                  className="w-full"
+                  labelClassName="text-[11px] text-gray-400 font-bold leading-relaxed"
+                  label={
+                    <>
+                      {t.pages.register.acceptTermsA} <Link href="/terms" className="text-neon-cyan hover:underline">{t.pages.register.termsService}</Link>{t.pages.register.acceptTermsB} <span className="text-white">Cookies</span> {t.pages.register.mandatoryCookies}
+                    </>
+                  }
+                />
                 {errors.acceptedTerms && <span className="text-red-500 text-[10px] font-bold ml-8">{errors.acceptedTerms}</span>}
 
-                <label className="flex items-start gap-3 cursor-pointer group/chk">
-                  <div className="relative flex items-center justify-center shrink-0 w-5 h-5 mt-0.5">
-                    <input 
-                      type="checkbox" 
-                      name="acceptedMarketing"
-                      checked={form.acceptedMarketing}
-                      onChange={handleChange}
-                      required
-                      className="peer appearance-none w-full h-full border-2 border-white/20 rounded bg-black/50 checked:bg-neon-purple checked:border-neon-purple transition-all"
-                    />
-                    <svg viewBox="0 0 24 24" className="absolute w-3.5 h-3.5 text-white pointer-events-none opacity-0 peer-checked:opacity-100 transition-opacity" fill="none" stroke="currentColor" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                  </div>
-                  <p className="text-[11px] text-gray-400 font-bold leading-relaxed">
-                    {t.pages.register.acceptCommsA} <Link href="/terms" className="text-neon-cyan hover:underline">MuzicMania</Link> {t.pages.register.acceptCommsB} <strong className="text-neon-pink">{t.pages.register.acceptCommsC}</strong>
-                  </p>
-                </label>
+                <CiszuCheckbox
+                  site="muzicmania"
+                  align="start"
+                  name="acceptedMarketing"
+                  checked={form.acceptedMarketing}
+                  onChange={handleChange}
+                  required
+                  className="w-full"
+                  labelClassName="text-[11px] text-gray-400 font-bold leading-relaxed"
+                  label={
+                    <>
+                      {t.pages.register.acceptCommsA} <Link href="/terms" className="text-neon-cyan hover:underline">MuzicMania</Link> {t.pages.register.acceptCommsB} <strong className="text-neon-pink">{t.pages.register.acceptCommsC}</strong>
+                    </>
+                  }
+                />
                 {errors.acceptedMarketing && <span className="text-red-500 text-[10px] font-bold ml-8">{errors.acceptedMarketing}</span>}
 
                 <div className="pt-2 flex flex-col items-center gap-2">

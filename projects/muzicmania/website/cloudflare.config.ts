@@ -9,10 +9,11 @@ export default defineConfig({
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",
-      runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*"],
+      runWorkerFirst: ["/_vinext/static-cache/*"],
     },
     env: {
       ASSETS: bindings.assets(),
+      HYPERDRIVE: bindings.hyperdrive({ id: "1588d7ef946646a5811650ff1174ec34" }),
       BITBUCKET_URL: bindings.secret(),
       GA4_MEASUREMENT_PROTOCOL_SECRET_MUZICMANIA: bindings.secret(),
       GITHUB_OAUTH_CLIENT_ID: bindings.secret(),

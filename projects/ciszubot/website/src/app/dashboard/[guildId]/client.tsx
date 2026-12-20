@@ -1828,7 +1828,7 @@ export default function DashboardGuildClient({ guildId, guildName, guildIcon, us
 
   const copyLeaderboardUrl = useCallback(() => {
     const slugOrId = config?.leaderboard_slug || guildId;
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://ciszubot.ciszuko-antony.workers.dev';
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://bot.ciszu.run.place';
     void navigator.clipboard
       .writeText(`${origin}/leaderboard/${slugOrId}`)
       .then(() => toast(t.lbCopied, 'success'));

@@ -1,4 +1,6 @@
-import { createHmac, pbkdf2Sync, timingSafeEqual } from 'crypto';
+import { Buffer } from 'node:buffer';
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { verifyStaffCode } from '@ciszunetwork/utils/staff-codes';
 import { adminClient } from '../auth/2fa/_lib';
 
 /**
@@ -42,33 +44,6 @@ export interface LauncherProfile {
 type Admin = ReturnType<typeof adminClient>;
 
 /**
- * Verifica una clave `ELEV-` con PBKDF2-HMAC-SHA512 (210k iteraciones).
- *
- * La implementación vive aquí (además de en `@ciszunetwork/utils`) para que el
- * análisis estático reconozca la KDF en el mismo archivo y no la confunda con
- * un hash rápido.
- */
-function verifyElevationCode(code: string, stored: string): boolean {
-  const [scheme, digest, iterationsPart, saltPart, hashPart] = stored.split('$');
-  if (scheme !== 'pbkdf2' || digest !== 'sha512' || !iterationsPart || !saltPart || !hashPart) return false;
-  const iterations = Number(iterationsPart);
-  if (!Number.isInteger(iterations) || iterations < 100_000) return false;
-  try {
-    const expected = Buffer.from(hashPart, 'base64url');
-    const actual = pbkdf2Sync(
-      code.trim().toUpperCase(),
-      Buffer.from(saltPart, 'base64url'),
-      iterations,
-      expected.length,
-      'sha512',
-    );
-    return actual.length === expected.length && timingSafeEqual(actual, expected);
-  } catch {
-    return false;
-  }
-}
-
-/**
  * Guard de staff del launcher: exige una clave `ELEV-` de un solo uso.
  * Devuelve `null` si la cuenta no es staff o si la clave es válida.
  */
@@ -93,12 +68,14 @@ export async function validateStaffElevation(input: {
   const now = Date.now();
   const list =
     (rows as Array<{ id: string; code_hash: string; expires_at: string; used_at: string | null }> | null) ?? [];
-  const match = list.find(
-    (row) =>
-      !row.used_at &&
-      Date.parse(row.expires_at) > now &&
-      verifyElevationCode(input.staffCode as string, row.code_hash),
-  );
+  let match: (typeof list)[number] | null = null;
+  for (const row of list) {
+    if (row.used_at || !(Date.parse(row.expires_at) > now)) continue;
+    if (await verifyStaffCode(input.staffCode as string, row.code_hash)) {
+      match = row;
+      break;
+    }
+  }
   if (!match) return { error: 'invalid_staff_code', status: 401 };
 
   await input.admin
@@ -142,21 +119,19 @@ export function buildLauncherPayload(
   };
 }
 
-const LAUNCHER_TOKEN_ITERATIONS = 210_000;
 const LAUNCHER_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+function launcherMac(payload: string, secret: string): string {
+  return createHmac('sha256', secret).update(payload).digest('base64url');
+}
+
 /**
- * Token de notificaciones del launcher. Usa PBKDF2-HMAC-SHA512 como MAC lento
- * (no es una contraseña: el token solo permite leer/marcar notificaciones).
+ * Token de notificaciones del launcher. HMAC-SHA256 (el token no es una
+ * contraseña: solo permite leer/marcar notificaciones y no debe agotar la CPU
+ * del Worker).
  */
 export function signLauncherToken(userId: string, expiresAt: number, secret: string): string {
-  const mac = pbkdf2Sync(
-    `launcher-notifications:${userId}:${expiresAt}`,
-    secret,
-    LAUNCHER_TOKEN_ITERATIONS,
-    32,
-    'sha512',
-  ).toString('base64url');
+  const mac = launcherMac(`launcher-notifications:${userId}:${expiresAt}`, secret);
   return `${userId}.${expiresAt}.${mac}`;
 }
 
@@ -167,13 +142,7 @@ export function verifyLauncherToken(token: string, secret: string): string | nul
   if (!LAUNCHER_UUID.test(userId)) return null;
   const exp = Number(expText);
   if (!Number.isFinite(exp) || exp < Date.now()) return null;
-  const expected = pbkdf2Sync(
-    `launcher-notifications:${userId}:${exp}`,
-    secret,
-    LAUNCHER_TOKEN_ITERATIONS,
-    32,
-    'sha512',
-  );
+  const expected = Buffer.from(launcherMac(`launcher-notifications:${userId}:${exp}`, secret), 'base64url');
   const given = Buffer.from(signature, 'base64url');
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
   return userId;

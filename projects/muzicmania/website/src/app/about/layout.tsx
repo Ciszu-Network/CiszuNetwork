@@ -6,6 +6,8 @@ import { metadataForPath } from '@/lib/page-metadata';
  * pagina es un client component y no puede exportar `metadata`; el layout
  * del segmento la aporta sin leer headers.
  */
+export const dynamic = 'force-static';
+
 export const metadata: Metadata = metadataForPath('/about');
 
 export default function AboutLayout({ children }: { children: React.ReactNode }) {

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './Icon';
 import { useToast } from './Toast';
+import ProfileAvatar from './ProfileAvatar';
 
 export interface SupportProfile {
   id: string;
@@ -114,7 +115,7 @@ function priorityIcon(priority: string): 'flame' | 'bolt' | 'clock' | 'arrow-bac
 }
 
 function defaultProfileHref(username: string) {
-  return `https://muzicmania.ciszuko-antony.workers.dev/profile/@${encodeURIComponent(username)}`;
+  return `https://muzicmania.ciszu.run.place/profile/@${encodeURIComponent(username)}`;
 }
 
 async function apiRequest<T>(url: string, token: string | null, init: RequestInit = {}): Promise<T> {
@@ -625,7 +626,7 @@ function SupportThread({
           const avatar = message.author?.avatar_url || null;
           const authorLabel = message.author?.display_name || message.author_name || (staff ? 'Staff' : 'Usuario');
           const avatarNode = avatar ? (
-            <img src={avatar} alt="" className="h-full w-full object-cover" loading="lazy" />
+            <ProfileAvatar src={avatar} alt={authorLabel} className="h-full w-full object-cover text-white/60" loading="lazy" />
           ) : (
             <span className="flex h-full w-full items-center justify-center text-[11px] font-black text-white/60">{authorLabel.slice(0, 1).toUpperCase()}</span>
           );

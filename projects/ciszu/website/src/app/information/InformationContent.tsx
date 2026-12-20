@@ -367,14 +367,14 @@ const groupsOf = (t: Dict): InfoLinkGroup[] => {
     [
       { href: 'https://ciszu.com', icon: 'globe' },
       { href: 'https://network.ciszu.com', icon: 'globe' },
-      { href: 'https://ciszunetwork.ciszuko-antony.workers.dev', icon: 'server' },
+      { href: 'https://www.ciszu.run.place', icon: 'server' },
       { href: 'https://www.ciszu.run.place', icon: 'star' },
       { href: 'https://www.ciszu.work.gd', icon: 'rocket' },
       { href: 'https://www.ciszu.linkpc.net', icon: 'shield' },
       { href: 'https://network.ciszu.run.place', icon: 'star' },
       { href: 'https://network.ciszu.work.gd', icon: 'rocket' },
       { href: 'https://network.ciszu.linkpc.net', icon: 'shield' },
-      { href: 'https://ciszunetwork.ciszuko-antony.workers.dev', icon: 'signal' },
+      { href: 'https://www.ciszu.run.place', icon: 'signal' },
     ],
   ];
   return t.informationPage.groupNames.map((name, gi) => ({

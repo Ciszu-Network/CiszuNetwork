@@ -32,7 +32,7 @@ import PageAmbience from '@/components/layout/PageAmbience';
 import PageReveal from '@/components/layout/PageReveal';
 import { INFO_THEME as THEME } from '@/components/layout/pageTheme';
 
-const MUZICMANIA = 'https://muzicmania.ciszuko-antony.workers.dev';
+const MUZICMANIA = 'https://muzicmania.ciszu.run.place';
 
 const COPY = {
   founder: 'Ciszuko Antony',

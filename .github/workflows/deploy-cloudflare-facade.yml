@@ -1,0 +1,65 @@
+name: Deploy Cloudflare Facade Assets
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'projects/*/website/**'
+      - 'packages/**'
+      - 'shared/**'
+      - 'projects/ciszu/facade/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+      - 'turbo.json'
+      - '.github/scripts/with-cloudflare-env.mjs'
+      - '.github/scripts/deploy-facade.mjs'
+      - '.github/workflows/deploy-cloudflare-facade.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: cloudflare-facade-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  facade:
+    if: vars.CLOUDFLARE_DEPLOY_ENABLED != 'false'
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          dest: ~/setup-pnpm-${{ runner.name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build Ciszunetwork with Cloudflare env
+        env:
+          CLOUDFLARE_ENV_JSON: ${{ secrets.CLOUDFLARE_ENV_CISZUNETWORK }}
+          CLOUDFLARE_ENV_OVERRIDES_JSON: ${{ secrets.CLOUDFLARE_ENV_OVERRIDES_CISZUNETWORK }}
+        run: node .github/scripts/with-cloudflare-env.mjs projects/ciszu/website pnpm --filter ciszunetwork-website run build:vinext
+      - name: Build CiszukoAntony with Cloudflare env
+        env:
+          CLOUDFLARE_ENV_JSON: ${{ secrets.CLOUDFLARE_ENV_CISZUKOANTONY }}
+          CLOUDFLARE_ENV_OVERRIDES_JSON: ${{ secrets.CLOUDFLARE_ENV_OVERRIDES_CISZUKOANTONY }}
+        run: node .github/scripts/with-cloudflare-env.mjs projects/ciszukoantony/website pnpm --filter ciszukoantony-website run build:vinext
+      - name: Build CiszuBot with Cloudflare env
+        env:
+          CLOUDFLARE_ENV_JSON: ${{ secrets.CLOUDFLARE_ENV_CISZUBOT }}
+          CLOUDFLARE_ENV_OVERRIDES_JSON: ${{ secrets.CLOUDFLARE_ENV_OVERRIDES_CISZUBOT }}
+        run: node .github/scripts/with-cloudflare-env.mjs projects/ciszubot/website pnpm --filter ciszubot-website run build:vinext
+      - name: Build MuzicMania with Cloudflare env
+        env:
+          CLOUDFLARE_ENV_JSON: ${{ secrets.CLOUDFLARE_ENV_MUZICMANIA }}
+          CLOUDFLARE_ENV_OVERRIDES_JSON: ${{ secrets.CLOUDFLARE_ENV_OVERRIDES_MUZICMANIA }}
+        run: node .github/scripts/with-cloudflare-env.mjs projects/muzicmania/website pnpm --filter muzicmania-website run build:vinext
+      - name: Deploy facade static assets and worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: node .github/scripts/deploy-facade.mjs --deploy

@@ -2,6 +2,15 @@ import { create } from 'zustand';
 
 export type SidebarView = 'main' | 'lang';
 
+/** Identidad de Discord asociada (sesión Discord sola o dual login con CISZU ID). */
+export interface DiscordIdentity {
+  id: string;
+  username?: string | null;
+  display_name?: string | null;
+  name?: string | null;
+  avatar?: string | null;
+}
+
 /** Usuario activo. `provider` distingue el origen: Discord (cookie/HMAC) o CISZU ID (Supabase). */
 export interface AppUser {
   id: string;
@@ -11,6 +20,8 @@ export interface AppUser {
   username?: string;
   display_name?: string;
   provider: 'discord' | 'ciszu';
+  /** Presente cuando hay sesión de Discord activa (dual login o solo Discord). */
+  discord?: DiscordIdentity | null;
 }
 
 interface AppState {

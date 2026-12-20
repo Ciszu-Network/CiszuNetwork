@@ -4,10 +4,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion';
 import MainLayout from '@/components/templates/MainLayout';
 import QuickDocks from '@/components/molecules/QuickDocks';
-import Image from 'next/image';
 import Link from 'next/link';
 import { usePageTitle } from '@/lib/usePageTitle';
-import { DebugTag, Icon, IconSelect, useDebugMode } from '@ciszu/ui';
+import { DebugTag, Icon, IconSelect, ProfileAvatar, useDebugMode } from '@ciszu/ui';
 import { useT } from '@/hooks/useT';
 import { TRACKS_DATA } from '@/data/tracks';
 import { supabase } from '@/config/supabase';
@@ -515,7 +514,7 @@ export default function LeaderboardPage() {
                         <div className="col-span-10 md:col-span-4 flex items-center gap-4 min-w-0">
                           <div className={`relative w-12 h-12 md:w-16 md:h-16 shrink-0 rounded-2xl p-1 bg-black border-2 transition-all group-hover:rotate-6 ${isTop3 ? `border-${rankColor}` : 'border-white/10'}`}>
                             {entry.avatar_url ? (
-                              <Image src={entry.avatar_url} alt={`Avatar de ${entry.display_name}`} width={64} height={64} className="rounded-xl object-cover w-full h-full" />
+                              <ProfileAvatar src={entry.avatar_url} alt={`Avatar de ${entry.display_name}`} width={64} height={64} className="rounded-xl object-cover w-full h-full text-neon-cyan" />
                             ) : (
                               <div className={`w-full h-full rounded-xl flex items-center justify-center font-header font-black text-2xl ${isTop3 ? `text-${rankColor}` : 'text-white/20'}`}>
                                 {entry.display_name.charAt(0)}

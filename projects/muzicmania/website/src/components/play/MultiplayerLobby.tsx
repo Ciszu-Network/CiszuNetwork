@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Icon, useDebugMode } from '@ciszu/ui';
+import { Icon, ProfileAvatar, useDebugMode } from '@ciszu/ui';
 import RoomBadgeLineup from './RoomBadgeLineup';
 import { supabase } from '@/config/supabase';
 import { TRACKS_DATA } from '@/data/tracks';
@@ -446,7 +446,7 @@ export default function MultiplayerLobby({
               const username = message.sender?.username || null;
               const author = message.sender?.display_name || message.sender?.username || 'Jugador';
               const avatar = message.sender?.avatar_url ? (
-                <img src={message.sender.avatar_url} alt="" className="h-6 w-6 rounded-full object-cover" />
+                <ProfileAvatar src={message.sender.avatar_url} alt={author} className="h-6 w-6 rounded-full object-cover text-white/60" />
               ) : (
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/10 text-[9px] font-black text-white/60">{author.charAt(0).toUpperCase()}</span>
               );

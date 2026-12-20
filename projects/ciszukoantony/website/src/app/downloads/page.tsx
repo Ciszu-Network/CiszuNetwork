@@ -62,8 +62,8 @@ export default function DownloadsPage() {
           </h2>
           <p className="text-gray-400 text-sm leading-relaxed mb-6">
             {dict.downloads.pdwaBefore}<strong className="text-white">{dict.downloads.pdwaFull}</strong>{dict.downloads.pdwaAfter}{' '}
-            <a href="https://ciszukoantony.ciszuko-antony.workers.dev" target="_blank" rel="noopener noreferrer" className="text-brand font-bold hover:text-brand-200 transition-colors">
-              {"ciszukoantony.vercel.app"}
+            <a href="https://antony.ciszu.run.place" target="_blank" rel="noopener noreferrer" className="text-brand font-bold hover:text-brand-200 transition-colors">
+              {"antony.ciszu.run.place"}
             </a>
             .
           </p>

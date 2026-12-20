@@ -300,6 +300,8 @@ export default function LoginPage() {
           ? err.message
           : 'No se pudo iniciar sesión. Intenta de nuevo.'
       );
+      setCaptchaResetKey((k) => k + 1);
+      setCaptchaV2(null);
     } finally {
       setLoading(false);
     }
@@ -453,7 +455,7 @@ export default function LoginPage() {
         <CiszuIdBrand
           ciszuIsotype={<SmartImage src={CISZU_ISOTYPE} alt={t.brandId} width={40} height={40} className="w-9 h-9" />}
           appIsotype={<SmartImage src={BOT_ISOTYPE} alt="CiszuBot" width={40} height={40} className="w-9 h-9 rounded-full" />}
-          ciszuHref="https://ciszunetwork.ciszuko-antony.workers.dev"
+          ciszuHref="https://www.ciszu.run.place"
           appHref="/"
           title={t.brandIdUpper}
           subtitle="Inicia sesión en CiszuBot con CISZU ID"

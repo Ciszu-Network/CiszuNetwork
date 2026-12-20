@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { Icon, LANGUAGE_OPTIONS, Modal, useToast } from '@ciszu/ui';
+import { Icon, LANGUAGE_OPTIONS, Modal, ProfileAvatar, useToast } from '@ciszu/ui';
 import { useClientI18n } from '@/hooks/useClientI18n';
 import { usePageTitle } from '@/lib/usePageTitle';
 import InviteLink from '@/components/dashboard/InviteLink';
@@ -495,7 +495,7 @@ export default function BotPreferencesPage() {
         <div className="flex flex-wrap items-center gap-4 rounded-xl border border-white/10 bg-black/20 px-4 py-4">
           <span className="relative block shrink-0">
             {me?.avatar ? (
-              <img src={me.avatar} alt="" width={44} height={44} className="h-11 w-11 rounded-full border border-white/15" />
+              <ProfileAvatar src={me.avatar} alt="" width={44} height={44} className="h-11 w-11 rounded-full border border-white/15 object-cover" />
             ) : (
               <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-neon-blue to-neon-purple text-sm font-black text-white">
                 {(me?.name ?? 'C').charAt(0).toUpperCase()}

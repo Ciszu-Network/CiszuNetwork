@@ -1,7 +1,7 @@
 // Comisiones personales de Ciszuko Antony.
 //
 // El catálogo se apoya en los servicios REALES de Ciszu Network (los mismos
-// flyers oficiales que se publican en ciszunetwork.vercel.app/services), pero
+// flyers oficiales que se publican en www.ciszu.run.place/services), pero
 // está planteado en primera persona: trabajo directamente contigo y la empresa
 // Ciszu Network es el canal con el que se propagan y facturan los servicios.
 //
@@ -48,7 +48,7 @@ export const COMMISSIONS_CONTACT = {
   phone: '+58 412 6858111',
   whatsapp: 'https://wa.me/584126858111',
   /** Catálogo oficial de la empresa por la que se propagan los servicios. */
-  companyCatalog: 'https://ciszunetwork.ciszuko-antony.workers.dev/services',
+  companyCatalog: 'https://www.ciszu.run.place/services',
   companyName: 'Ciszu Network',
 } as const;
 

@@ -45,16 +45,15 @@ export function DualLoginCard({ discordUsername }: { discordUsername: string | n
 
   const discord = discordUsername ? `@${discordUsername}` : '@discord';
   const ciszu = ciszuUsername ? `@${ciszuUsername}` : '@ciszu-id';
-  const username = hasCiszuId ? ciszu : discord;
 
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px] font-black uppercase tracking-widest">
       <span className="inline-flex items-center gap-1.5 rounded-full border border-[#5865F2]/40 bg-[#5865F2]/10 px-3 py-1 text-[#8ea1ff]">
-        Discord {hasCiszuId ? '✓' : discord}
+        Discord {discordUsername ? discord : '✓'}
       </span>
       {hasCiszuId ? (
         <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1 text-emerald-400">
-          {dict.dashboardPage.dualLinked}: {username} · {dict.dashboardPage.dualControl}
+          CISZU ID {ciszu} · {dict.dashboardPage.dualLinked} · {dict.dashboardPage.dualControl}
         </span>
       ) : (
         <Link

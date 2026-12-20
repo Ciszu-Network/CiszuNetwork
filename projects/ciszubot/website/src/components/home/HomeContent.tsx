@@ -54,7 +54,7 @@ export default function HomeContent({ status, serverNow }: HomeContentProps) {
         <EcosystemSection
           title={dict.ecosystem.providedTitle}
           description={dict.ecosystem.providedDesc}
-          visitHref="https://ciszunetwork.ciszuko-antony.workers.dev"
+          visitHref="https://www.ciszu.run.place"
           projectsHref="/help"
           variant="help"
         />

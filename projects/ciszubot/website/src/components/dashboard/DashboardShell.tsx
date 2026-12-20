@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { Icon, LanguagesModal, LANGUAGE_OPTIONS, isLangAvailable, LANG_BLOCKED_MESSAGE, useToast } from '@ciszu/ui';
+import { Icon, LanguagesModal, LANGUAGE_OPTIONS, isLangAvailable, LANG_BLOCKED_MESSAGE, useToast, ProfileAvatar } from '@ciszu/ui';
 import AccountPresenceBadge from './AccountPresenceBadge';
 import { updatePreferences } from '@/lib/preferences';
 import InviteLink from './InviteLink';
@@ -324,7 +324,7 @@ export default function DashboardShell({ guilds, lang, inviteUrl, me, footer, ch
         >
           <span className="relative block shrink-0">
             {me?.avatarUrl ? (
-              <img src={me.avatarUrl} alt="" width={36} height={36} className="h-9 w-9 rounded-full border border-white/15" />
+              <ProfileAvatar src={me.avatarUrl} alt="" width={36} height={36} className="h-9 w-9 rounded-full border border-white/15 object-cover" />
             ) : (
               <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-neon-blue to-neon-purple text-sm font-black text-white">
                 {initials}
@@ -622,14 +622,14 @@ export default function DashboardShell({ guilds, lang, inviteUrl, me, footer, ch
           {t.stats}
         </Link>
         <a
-          href="https://ciszunetwork.ciszuko-antony.workers.dev"
+          href="https://www.ciszu.run.place"
           target="_blank"
           rel="noopener noreferrer"
           className={`${itemBase} ${itemIdle} ${ACCENTS[4].hover}`}
           onClick={(e) => {
             if (dashboardGuard.isDirty()) {
               e.preventDefault();
-              dashboardGuard.requestNav('https://ciszunetwork.ciszuko-antony.workers.dev');
+              dashboardGuard.requestNav('https://www.ciszu.run.place');
             }
           }}
         >

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState, useEffect } from 'react';
+import { getCdnBase } from '@ciszunetwork/cdn';
 import { useDict } from '@/components/providers/I18nProvider';
 import { motion, AnimatePresence } from 'framer-motion';
 import { InfoHero, type InfoTheme, useToast } from '@ciszu/ui';
@@ -30,9 +31,7 @@ const THEME: InfoTheme = {
   gradient: 'from-brand-dark to-brand',
 };
 
-const CDN_BASE =
-  process.env.NEXT_PUBLIC_CDN_URL ||
-  'https://obwzzmbvkrcscqwptlqo.supabase.co/storage/v1/object/public/ciszu-cdn';
+const CDN_BASE = getCdnBase();
 
 // Logos de marca oficiales (simple-icons) servidos desde el CDN. No son
 // aproximaciones dibujadas a mano: son los SVG oficiales de cada marca.

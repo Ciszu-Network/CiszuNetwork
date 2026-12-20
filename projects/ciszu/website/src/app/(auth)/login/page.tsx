@@ -388,7 +388,7 @@ export default function LoginPage() {
             appIsotype={
               <SmartImage src={CISZU_ISOTYPE} alt={t.brandTerms.ciszuNetwork} width={72} height={72} className="w-full h-full" />
             }
-            ciszuHref="https://ciszunetwork.ciszuko-antony.workers.dev"
+            ciszuHref="https://www.ciszu.run.place"
             appHref="/"
             title={t.brandTerms.ciszuId}
             subtitle={t.loginPage.brand.subtitle}

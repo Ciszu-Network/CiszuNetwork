@@ -4,7 +4,7 @@
     "gameVersion":  "2.1.1",
     "channel":  "beta",
     "buildDate":  "2026-12-19",
-    "changelogUrl":  "https://muzicmania.ciszuko-antony.workers.dev/changelog/launcher-v2.6.39-beta",
+    "changelogUrl":  "https://muzicmania.ciszu.run.place/changelog/launcher-v2.6.39-beta",
     "releaseTag":  "launcher-v2.6.39-beta",
     "files":  {
                   "windows11":  {
@@ -20,7 +20,7 @@
                                     "size":  12152547,
                                     "sha256":  "7707FD983C03A19919C6564E5918F1D644FA9A9009DD29A558D9B6DAF5515A01",
                                     "buildDate":  "2026-12-19",
-                                    "changelogUrl":  "https://muzicmania.ciszuko-antony.workers.dev/changelog/launcher-v2.6.39-beta",
+                                    "changelogUrl":  "https://muzicmania.ciszu.run.place/changelog/launcher-v2.6.39-beta",
                                     "releaseTag":  "launcher-v2.6.39-beta"
                                 },
                   "windows10":  {
@@ -36,7 +36,7 @@
                                     "size":  12152547,
                                     "sha256":  "7707FD983C03A19919C6564E5918F1D644FA9A9009DD29A558D9B6DAF5515A01",
                                     "buildDate":  "2026-12-19",
-                                    "changelogUrl":  "https://muzicmania.ciszuko-antony.workers.dev/changelog/launcher-v2.6.39-beta",
+                                    "changelogUrl":  "https://muzicmania.ciszu.run.place/changelog/launcher-v2.6.39-beta",
                                     "releaseTag":  "launcher-v2.6.39-beta"
                                 }
               },
@@ -56,7 +56,7 @@
                  "size":  12152547,
                  "sha256":  "7707FD983C03A19919C6564E5918F1D644FA9A9009DD29A558D9B6DAF5515A01",
                  "buildDate":  "2026-12-19",
-                 "changelogUrl":  "https://muzicmania.ciszuko-antony.workers.dev/changelog/launcher-v2.6.39-beta",
+                 "changelogUrl":  "https://muzicmania.ciszu.run.place/changelog/launcher-v2.6.39-beta",
                  "releaseTag":  "launcher-v2.6.39-beta"
              }
 }

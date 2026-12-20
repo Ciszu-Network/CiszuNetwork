@@ -1,8 +1,8 @@
 # DOMAINS_SYSTEM — Sistema de Dominios de Ciszu Network
 
-Versión: 2.2.0
-Actualización: 2026-12-18
-Identificador: DOMAINS_SYSTEM_V2.2.0_2026_12_18_ciszunetwork
+Versión: 2.3.1
+Actualización: 2026-12-19
+Identificador: DOMAINS_SYSTEM_V2.3.1_2026_12_19_ciszunetwork
 
 > **Definición**: plan maestro de dominios del ecosistema: estado actual (vercel.app gratis),
 > conceptos (registrar/DNS/hosting), comparativa de registradores, precios, recomendación y
@@ -63,6 +63,24 @@ para la marca.
   Detalle en `SITE_ROUTING_SYSTEM.md` §4 y §6.3.
 
 - **Dominio propio (planificado):** `ciszu.com` + alias `network.ciszu.com` (`www.ciszu.com` y `network.ciszu.com` redirigen al apex/canónico; pendiente de compra; una sola zona Cloudflare con `ciszu.com`, `antony.ciszu.com`, `bot.ciszu.com` y `muzicmania.ciszu.com`).
+
+### 1.2 Investigación de dominios gratuitos alternativos (19 dic 2026)
+
+Objetivo: conseguir una URL más descriptiva que `*.ciszu.run.place` sin pagar dominio propio, valorando poder usar un subdominio de un solo nivel para cada web (ej. `ciszubot.DOMINIO` en lugar de `bot.ciszu.run.place`). Comprobaciones de disponibilidad hechas el 19 dic 2026 (checker de FreeDomain y API de GitHub), sin registrar nada.
+
+| Opción | Estructura / ejemplos | Coste y cuota | Ventajas | Limitaciones | Veredicto |
+| --- | --- | --- | --- | --- | --- |
+| **FreeDomain.one / DNSExit (actual)** | Bases gratuitas: `publicvm.com`, `jo3.org`, `run.place`, `2bd.net`, `linkpc.net`, `work.gd` | **Máximo 3 dominios gratis por cuenta**; la cuenta ya tiene **3/3** (`ciszu.run.place`, `ciszu.work.gd`, `ciszu.linkpc.net`). Nombres extra: términos anuales pagos. Renovación gratuita anual en ventana (avisos actuales de renovación mensual/trial del panel) | Registrador DNS real, DNS estático completo, CNAME/URL Forwarding disponibles ya probados con `ciszu-facade` | El apex (`@`) no admite CNAME en DNSExit: se usa URL Forwarding `@` → `www`; pool de 3 dominios completo | Mantener `run.place` como canónica hasta dominio propio; no hay cupo gratis para añadir otro nombre sin retirar uno |
+| **FreeDomain.one otras bases** | `ciszu.jo3.org`, `ciszu.2bd.net`, `ciszu.publicvm.com`, `ciszubot.jo3.org`, `ciszubot.2bd.net`, `ciszubot.publicvm.com` — **disponibles** (también `ciszubot.run.place`, `work.gd`, `linkpc.net`) | Misma cuota 3/3 (ocuparía el cupo de una fachada de respaldo existente o plan pago) | `.org` / `.net` / `.com` resultan más tradicionales que `.run.place` | Bases `jo3`, `2bd`, `publicvm` poco descriptivas; misma limitación de CNAME en raíz (probable `www.` o forwarding); perder un dominio de respaldo del pool | No es claramente mejor que `run.place`; solo si se prioriza la extensión sobre el nombre |
+| **is-a.dev / is-a.bot (GitHub PR)** | `ciszu.is-a.dev`, `ciszukoantony.is-a.dev`, `muzicmania.is-a.dev`, `ciszubot.is-a.dev`, `ciszu.is-a.bot`, `ciszubot.is-a.bot`, `antony.is-a.bot` — **disponibles**; `antony.is-a.dev` **ocupado** | Gratis; sin cuota de 3 dominios; se registra con un PR a `is-a-dev/register` o `free-domains/is-a.bot` | CNAME directo en la etiqueta (`ciszubot.is-a.bot` → `ciszu-facade.pages.dev`), URL limpia sin `www`, TLS vía Pages/Cloudflare; `ciszubot.is-a.bot` encaja semánticamente con el bot | Revisión manual por voluntarios (tiempo variable); ToS: subdominios raíz para portfolios de desarrollo y proyectos **no comerciales** (is-a.bot orientado a webs de bots); sitios comerciales/ads/premium pueden ser rechazados o cerrados; sin SLA de registrador | **Mejor opción gratuita para un host limpio de un solo nivel** si el proyecto cumple ToS; probar con PR antes de migrar enlaces (p. ej. `ciszubot.is-a.bot`, `ciszukoantony.is-a.dev`) |
+| **js.org** | `ciszu.js.org`, `ciszubot.js.org` | Gratis | Prestigio en proyectos JavaScript | Exige GitHub Pages con contenido JS y CNAME en repo + PR; no encaja con fachada multi-PaaS que apunta a Cloudflare Pages | Solo si algún día se publica documentación o demo estática en GitHub Pages |
+| **pp.ua / eu.org** | `ciszubot.pp.ua`, `ciszu.eu.org` | Gratis | Extensiones conocidas | `pp.ua` exige registrador acreditado en Ucrania + activación por SMS; `eu.org` es aprobación manual lenta y delegación NS; menos prácticos para la fachada actual | Baja prioridad |
+| **Freenom (.tk/.ml/.ga/.cf/.gq)** | — | Históricamente gratis | — | Servicio discontinuo/inestable y con mala reputación; no usar | Descartado |
+| **TLDs reales .bot / .network / .website** | `ciszu.bot`, `ciszu.network`, `ciszu.website` | **Pago** (no gratis; registro/renovación anual) | Nombre corto y de marca; `ciszu.bot` ideal para Ciszubot | No existe versión gratuita estilo FreeDomain; `.go` no es un TLD público general | Comprar solo con dominio propio / presupuesto; no ahora |
+
+- **`ciszubot.run.place` es un dominio aparte, no un subdominio de `ciszu.run.place`:** está disponible en FreeDomain, pero requeriría reclamarlo como cuarto nombre (la cuenta está en 3/3) o retirar `ciszu.work.gd`/`ciszu.linkpc.net`, con el riesgo de perder un dominio de respaldo del pool. Además, si DNSExit tampoco permite CNAME plano en su raíz, la URL limpia podría terminar en `www.ciszubot.run.place` (verificar en el panel antes de migrar). Para la fachada actual, la vía limpia sin `www` sería un CNAME en un servicio como `ciszubot.is-a.bot` (sujeto a ToS/revisión) o esperar al dominio propio (`bot.ciszu.com`/`ciszubot.ciszu.com`).
+- **Recomendación (19 dic 2026):** no migrar aún las URLs públicas de `*.ciszu.run.place`; son estables y ya funcionan con el routing multi-PaaS. Si se quiere mejorar el branding antes de comprar `ciszu.com`: (1) mantener `run.place` como canónico; (2) opcionalmente solicitar `ciszubot.is-a.bot` o `ciszukoantony.is-a.dev` mientras se cumpla su ToS no comercial (mantener `bot.ciszu.run.place` redirigiendo al nuevo host); (3) si se insiste en `ciszubot.run.place`, decidir qué dominio de respaldo se sacrifica y probar primero el comportamiento del apex en DNSExit; (4) no pagar TLDs `.bot`/`.network`/`.website` sueltos antes de tener el dominio principal `ciszu.com`.
+- **Decisión (19 dic 2026):** Ciszuko Antony decide **quedarse con `*.ciszu.run.place`** hasta comprar el dominio propio; no se migra a `jo3.org`/`2bd.net`/`publicvm.com` ni se solicitan `is-a.dev`/`is-a.bot` por ahora.
 
 ## 2. Conceptos clave (3 cosas distintas)
 

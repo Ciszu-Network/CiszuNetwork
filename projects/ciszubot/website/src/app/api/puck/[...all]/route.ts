@@ -7,7 +7,7 @@ const handleRequest = (request: Request) => {
   return puckHandler(request, {
     ai: {
       context:
-        "CiszuBot es el bot multipropósito de Discord del ecosistema Ciszu Network (ciszubot.vercel.app), creado por Ciszuko Antony. Ofrece moderación, música, juegos y comandos para servidores de Discord, con dashboard propio. Identidad visual estilo Discord: azules y morados pastel (#233f92, #007bc0), dark mode por defecto, fuente Inter y Exo 2. Crea landing pages y secciones de calidad que respeten esa identidad.",
+        "CiszuBot es el bot multipropósito de Discord del ecosistema Ciszu Network (bot.ciszu.run.place), creado por Ciszuko Antony. Ofrece moderación, música, juegos y comandos para servidores de Discord, con dashboard propio. Identidad visual estilo Discord: azules y morados pastel (#233f92, #007bc0), dark mode por defecto, fuente Inter y Exo 2. Crea landing pages y secciones de calidad que respeten esa identidad.",
     },
   });
 };

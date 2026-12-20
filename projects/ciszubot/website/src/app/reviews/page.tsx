@@ -6,7 +6,7 @@ import Script from 'next/script';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import { useClientI18n } from '@/hooks/useClientI18n';
 import AuthWarningModal from '@/components/shared/AuthWarningModal';
-import { DebugTag, Icon, useDebugMode } from '@ciszu/ui';
+import { DebugTag, Icon, ProfileAvatar, useDebugMode } from '@ciszu/ui';
 import { useAppStore } from '@/store';
 import { supabase } from '@/config/supabase';
 import {
@@ -34,7 +34,7 @@ import {
 const SITE = {
   entity: 'CiszuBot',
   subtitle: 'Reseñas y opiniones de la comunidad',
-  domain: 'ciszubot.vercel.app',
+  domain: 'bot.ciszu.run.place',
   /** Ruta base del perfil público ('' = esta web no tiene perfiles). */
   profileBase: '/profile',
   /** Color de acento propio de la web. */
@@ -990,12 +990,12 @@ export default function ReviewsPage() {
                   style={{ borderColor: `${color}55`, color }}
                 >
                   {!anonymous && review.user_profile?.avatar_url ? (
-                    <img
+                    <ProfileAvatar
                       src={review.user_profile.avatar_url}
                       alt={name}
                       width={64}
                       height={64}
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-cover text-neon-cyan"
                       loading="lazy"
                     />
                   ) : (

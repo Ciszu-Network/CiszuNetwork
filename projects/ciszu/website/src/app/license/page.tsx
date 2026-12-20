@@ -1,14 +1,16 @@
+import { withPageOpenGraph } from '@ciszunetwork/utils/seo';
 import type { Metadata } from 'next';
 import { LegalDocument, type LegalArticle, type InfoTheme } from '@ciszu/ui';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import PageAmbience from '@/components/layout/PageAmbience';
 import PageReveal from '@/components/layout/PageReveal';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withPageOpenGraph({
+  alternates: { canonical: '/license' },
   title: 'Ciszu Network | LICENSE',
   description:
     'Licencia de uso, propiedad intelectual y términos de redistribución del software de Ciszu Network.',
-};
+}, { site: 'ciszunetwork', siteName: 'Ciszu Network' });
 
 const THEME: InfoTheme = {
   accent: 'text-neon-cyan',
@@ -89,7 +91,7 @@ export default function LicensePage() {
           docLabel="Documento de Validez Tecnográfica"
           articles={ARTICLES}
           signOff={{ title: 'Declaración de Libertad de Software', subtitle: 'Red Ciszu — Ciszu Network · Actualizado el 6 de diciembre de 2026 · v2026.12' }}
-          officialLink={{ label: 'Ver versión oficial', href: 'https://ciszunetwork.ciszuko-antony.workers.dev/license' }}
+          officialLink={{ label: 'Ver versión oficial', href: 'https://www.ciszu.run.place/license' }}
           theme={THEME}
         />
       </PageReveal>

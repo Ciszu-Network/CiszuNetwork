@@ -1,8 +1,8 @@
 # OAUTH_SYSTEM — Acceso externo (Google/GitHub) del ecosistema
 
-Versión: 1.2.0
-Actualización: 2026-12-18
-Identificador: OAUTH_SYSTEM_V1.2.0_2026_12_18_ciszunetwork
+Versión: 1.3.0
+Actualización: 2026-12-19
+Identificador: OAUTH_SYSTEM_V1.3.0_2026_12_19_ciszunetwork
 
 > **Definición**: reglas y arquitectura del acceso con proveedores externos (OAuth) en las
 > webs de Ciszu Network. El OAuth **autentica** cuentas ya registradas; nunca crea cuentas
@@ -35,13 +35,19 @@ fachadas FreeDomain, Workers, Pages, Vercel y localhost).
 
 ## 2. Reglas obligatorias (no negociables)
 
-1. **Sin registro previo no hay OAuth.** El correo que devuelve el proveedor debe existir
-   ya en `profiles` de la web de origen (creado por el registro normal). Si no existe, el
-   proxy responde `oauth_error=not_registered` y la web pide registrarse primero. El OAuth
-   **nunca** crea usuarios.
+1. **Sin registro previo no hay OAuth; la cuenta es global CISZU ID.** El correo que
+   devuelve el proveedor debe existir ya en `profiles` de cualquiera de las webs (cuenta
+   global CISZU ID creada por el registro normal). El proxy busca primero en la web de
+   origen y, si falta el perfil local, en los demás schemas; si la cuenta existe en otra
+   web, crea el perfil mínimo en la web de origen (mismo `id` de `auth.users`). Si el
+   correo no existe en ningún schema, responde `oauth_error=not_registered` y la web pide
+   registrarse primero. El OAuth **nunca** crea usuarios de Auth.
 2. **El OAuth alimenta la cuenta global CISZU ID.** Al entrar, el proxy registra el
-   identificador (`internal.account_identifiers`, `kind=google|github`) y asegura los
-   vínculos (`internal.account_links`) de las cuatro webs.
+   identificador (`internal.account_identifiers`, `kind=google|github`; CHECK y grants
+   ampliados en migración `20261219000001_oauth_identifiers_kind.sql`) y asegura los
+   vínculos (`internal.account_links`) de las cuatro webs. La consulta de perfiles es
+   schema-aware: `phone` solo se selecciona/actualiza en MuzicMania (único schema que
+   tiene esa columna).
 3. **Vinculación por correo.** Si el correo del proveedor coincide con una cuenta
    registrada, se inicia sesión y se vincula automáticamente. Si el correo es distinto,
    se devuelve `not_registered`: el usuario debe entrar con su cuenta y vincular el
@@ -216,8 +222,10 @@ terminar el MFA; la interfaz ya no lo permite (escape = cierre de sesión).
 
 ---
 
-_Última revisión: 2026-12-18 (v1.2.0) — Callback OAuth fijado al Worker de Ciszunetwork y
-origen de inicio resuelto con el routing dinámico; callback de GitHub OAuth App pendiente de
-actualización manual (la API de GitHub no expone edición de OAuth Apps). Relacionados:
+_Última revisión: 2026-12-19 (v1.3.0) — Búsqueda global CISZU ID entre schemas, perfil
+mínimo automático en la web de origen, `findRegisteredProfile`/`fillEmptyProfileFields`
+schema-aware y `account_identifiers` con `kind=google|github`. Callback OAuth fijado al
+Worker de Ciszunetwork y origen de inicio dinámico; callback de GitHub OAuth App pendiente
+de actualización manual (la API de GitHub no expone edición de OAuth Apps). Relacionados:
 `LOGIN_REGISTER_PROTOCOLS.md`, `AUTH_SYSTEM.md`, `SITE_ROUTING_SYSTEM.md`,
 `SECURITY_PROTOCOLS.md`, `ACCOUNT_SYSTEM.md`._

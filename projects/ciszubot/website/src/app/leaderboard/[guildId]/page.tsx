@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import { db, ciszubotSchema, eq, desc, or, sql } from '@ciszunetwork/db';
 import { getBotGuilds } from '@/lib/auth';
 import { fetchGuildInfo } from '@/lib/discordGuild';
-import { Icon } from '@ciszu/ui';
+import { Icon, ProfileAvatar } from '@ciszu/ui';
 import { getDict, parseLang } from '@/lib/i18n';
 import QuickDocks from '@/components/molecules/QuickDocks';
 
@@ -71,7 +71,7 @@ export default async function ServerLeaderboardPage({ params }: { params: Promis
           <h1 className="font-header text-2xl font-black text-white">{t.privateTitle}</h1>
           <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-white/60">{t.privateBody}</p>
           <a
-            href="https://ciszubot.ciszuko-antony.workers.dev"
+            href="https://bot.ciszu.run.place"
             className="mt-6 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-neon-blue via-[#6600ff] to-neon-pink px-5 py-2.5 text-sm font-bold text-white transition hover:scale-[1.02] active:scale-95"
           >
             <Icon name="globe" size={15} />
@@ -169,7 +169,7 @@ export default async function ServerLeaderboardPage({ params }: { params: Promis
                   >
                     {i + 1}
                   </span>
-                  <img src={e.avatar} alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-full border border-white/15" />
+                  <ProfileAvatar src={e.avatar} alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-full border border-white/15 object-cover" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold text-white">{e.name}</p>
                     <div className="mt-1.5 h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-white/10">

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Script from 'next/script';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import AuthWarningModal from '@/components/shared/AuthWarningModal';
-import { DebugTag, Icon, useDebugMode } from '@ciszu/ui';
+import { DebugTag, Icon, ProfileAvatar, useDebugMode } from '@ciszu/ui';
 import { useAppStore } from '@/store';
 import { supabase } from '@/config/supabase';
 import { useDict } from '@/lib/useDict';
@@ -35,7 +35,7 @@ import {
 const SITE = {
   entity: 'Ciszunetwork',
   subtitle: 'Calibrando la experiencia global',
-  domain: 'ciszunetwork.vercel.app',
+  domain: 'www.ciszu.run.place',
   /** Ruta base del perfil público ('' = esta web no tiene perfiles). */
   profileBase: '/profile',
   /** Color de acento propio de la web. */
@@ -957,12 +957,12 @@ export default function ReviewsPage() {
                   style={{ borderColor: `${color}55`, color }}
                 >
                   {!anonymous && review.user_profile?.avatar_url ? (
-                    <img
+                    <ProfileAvatar
                       src={review.user_profile.avatar_url}
                       alt={name}
                       width={64}
                       height={64}
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-cover text-neon-cyan"
                       loading="lazy"
                     />
                   ) : (
