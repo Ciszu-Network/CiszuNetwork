@@ -192,6 +192,13 @@ const ROUTING_FACADE_SEEDS: Record<SiteRoutingSite, Array<{ label: string; prior
   ],
 };
 
+/** Quita '/' finales en O(n) sin regex (evita ReDoS con entrada no confiable). */
+function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) end--;
+  return end === value.length ? value : value.slice(0, end);
+}
+
 function normalizeOrigin(value: string): string | null {
   try {
     return new URL(value).origin;
@@ -226,7 +233,7 @@ const SITE_ORIGIN_ALLOWLIST: Set<string> = (() => {
 /** True si `value` es un origen (esquema+host+puerto) conocido de las webs. */
 export function isAllowedSiteOrigin(value: unknown): boolean {
   if (typeof value !== 'string' || !value.trim()) return false;
-  const origin = normalizeOrigin(value.trim().replace(/\/+$/, ''));
+  const origin = normalizeOrigin(stripTrailingSlashes(value.trim()));
   return origin !== null && SITE_ORIGIN_ALLOWLIST.has(origin);
 }
 
@@ -429,7 +436,7 @@ export function pickBestFacadeUrl(facades: FacadeUrlState[]): FacadeUrlState | n
 function normalizeCandidateUrl(value: string): string | null {
   try {
     const parsed = new URL(value);
-    return `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`;
+    return `${parsed.origin}${stripTrailingSlashes(parsed.pathname)}`;
   } catch {
     return null;
   }

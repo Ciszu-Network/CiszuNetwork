@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   defaultSiteRouting,
   getSiteRouteCandidates,
+  isAllowedSiteOrigin,
   pickBestFacadeUrl,
   resolveSiteRoute,
   routingRedirectTarget,
@@ -177,6 +178,21 @@ describe('getSiteRouteCandidates', () => {
     expect(urls).not.toContain('https://ciszubot.vercel.app');
     expect(urls).not.toContain('https://bot.ciszu.com');
     expect(new Set(urls).size).toBe(urls.length);
+  });
+});
+
+describe('isAllowedSiteOrigin', () => {
+  it('acepta orígenes permitidos con barras finales y rechaza hosts ajenos', () => {
+    expect(isAllowedSiteOrigin('https://www.ciszu.run.place')).toBe(true);
+    expect(isAllowedSiteOrigin('https://www.ciszu.run.place///')).toBe(true);
+    expect(isAllowedSiteOrigin('  https://antony.ciszu.run.place/  ')).toBe(true);
+    expect(isAllowedSiteOrigin('https://evil.example')).toBe(false);
+    expect(isAllowedSiteOrigin('')).toBe(false);
+  });
+
+  it('procesa una gran cantidad de barras finales sin retroceso polinómico', () => {
+    const origin = 'https://www.ciszu.run.place/' + '/'.repeat(50_000);
+    expect(isAllowedSiteOrigin(origin)).toBe(true);
   });
 });
 
