@@ -57,7 +57,8 @@ export async function POST(request: Request) {
   const supabase = createClient(url, anon, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
-  const { data: auth, error } = await supabase.auth.signInWithPassword({ email, password });
+  const signIn = supabase.auth.signInWithPassword.bind(supabase.auth);
+  const { data: auth, error } = await signIn({ email, password });
   if (error || !auth.user || !auth.session) {
     return NextResponse.json({ error: 'invalid_credentials' }, { status: 401 });
   }
