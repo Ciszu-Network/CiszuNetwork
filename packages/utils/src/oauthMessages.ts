@@ -2,7 +2,9 @@
 
 const MESSAGES: Record<string, string> = {
   not_registered:
-    'Ese correo todavía no está registrado. Crea tu cuenta primero y luego vincula el acceso con Google o GitHub.',
+    'Ese correo todavía no está registrado. Inténtalo de nuevo para crear tu cuenta con Google o GitHub.',
+  account_failed:
+    'No pudimos crear ni encontrar tu cuenta con ese proveedor. Inténtalo de nuevo o regístrate con correo y contraseña.',
   email_not_verified: 'Tu correo de Google no está verificado; verifícalo antes de usarlo para entrar.',
   email_not_available:
     'No pudimos leer un correo verificado de tu cuenta de GitHub. Añade uno en GitHub y vuelve a intentarlo.',

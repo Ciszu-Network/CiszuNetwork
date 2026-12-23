@@ -1,12 +1,14 @@
 # OAUTH_SYSTEM — Acceso externo (Google/GitHub) del ecosistema
 
-Versión: 1.3.0
-Actualización: 2026-12-19
-Identificador: OAUTH_SYSTEM_V1.3.0_2026_12_19_ciszunetwork
+Versión: 1.4.0
+Actualización: 2026-12-20
+Identificador: OAUTH_SYSTEM_V1.4.0_2026_12_20_ciszunetwork
 
 > **Definición**: reglas y arquitectura del acceso con proveedores externos (OAuth) en las
-> webs de Ciszu Network. El OAuth **autentica** cuentas ya registradas; nunca crea cuentas
-> ni reemplaza datos. Este documento es la referencia para añadir nuevos proveedores.
+> webs de Ciszu Network. El OAuth **autentica** cuentas existentes y **registra** cuentas
+> nuevas cuando el correo verificado del proveedor no tiene perfil (habilitado en todas las
+> webs y el launcher); nunca reemplaza datos configurados. Este documento es la referencia
+> para añadir nuevos proveedores.
 
 ---
 
@@ -19,8 +21,9 @@ Identificador: OAUTH_SYSTEM_V1.3.0_2026_12_19_ciszunetwork
 | Microsoft (Azure) | Provider de Supabase | — | ⏸️ Bloqueado: requiere tenant Entra (sin plan gratuito viable) |
 | Discord | Provider de Supabase (solo ciszubot) | — | ✅ Flujo existente |
 
-El proxy propio existe para (a) exigir registro previo, (b) no mostrar el dominio de
-Supabase en el consentimiento y (c) controlar qué datos se copian al perfil.
+El proxy propio existe para (a) controlar el alta OAuth (crear la cuenta global si el
+correo es nuevo o entrar si ya existe), (b) no mostrar el dominio de Supabase en el
+consentimiento y (c) controlar qué datos se copian al perfil.
 
 **Routing (18 dic 2026):** el inicio de sesión resuelve en cliente el origen activo de
 Ciszunetwork con `/api/site-routing?site=ciszunetwork` (`oauthStartUrl` en
@@ -35,23 +38,27 @@ fachadas FreeDomain, Workers, Pages, Vercel y localhost).
 
 ## 2. Reglas obligatorias (no negociables)
 
-1. **Sin registro previo no hay OAuth; la cuenta es global CISZU ID.** El correo que
-   devuelve el proveedor debe existir ya en `profiles` de cualquiera de las webs (cuenta
-   global CISZU ID creada por el registro normal). El proxy busca primero en la web de
-   origen y, si falta el perfil local, en los demás schemas; si la cuenta existe en otra
-   web, crea el perfil mínimo en la web de origen (mismo `id` de `auth.users`). Si el
-   correo no existe en ningún schema, responde `oauth_error=not_registered` y la web pide
-   registrarse primero. El OAuth **nunca** crea usuarios de Auth.
-2. **El OAuth alimenta la cuenta global CISZU ID.** Al entrar, el proxy registra el
-   identificador (`internal.account_identifiers`, `kind=google|github`; CHECK y grants
-   ampliados en migración `20261219000001_oauth_identifiers_kind.sql`) y asegura los
-   vínculos (`internal.account_links`) de las cuatro webs. La consulta de perfiles es
+1. **El registro con OAuth está habilitado en todas las webs y el launcher.** El correo
+   verificado del proveedor es la identidad global CISZU ID. `ensureOAuthAccount` busca
+   primero el perfil en la web de origen y, si falta, en los demás schemas; si existe en
+   otra web crea el perfil mínimo en la de origen (mismo `id` de `auth.users`). Si el
+   correo no existe en ningún schema, **crea la cuenta**: usuario de Auth confirmado
+   (`email_confirm: true`), username único derivado del correo, nombre visible y avatar
+   del proveedor, perfiles por trigger en las cuatro webs (con `ensureSiteProfile` como
+   respaldo) y vínculos (`ensureAccountLinks`). Una carrera con otro registro simultáneo
+   reutiliza el perfil ya creado. No hay bloqueo beta ni código `not_registered` en el
+   flujo actual (se conserva traducido por compatibilidad).
+2. **El OAuth alimenta la cuenta global CISZU ID.** Al entrar o registrarse, el proxy
+   registra el identificador (`internal.account_identifiers`, `kind=google|github`; CHECK
+   y grants ampliados en migración `20261219000001_oauth_identifiers_kind.sql`) y asegura
+   los vínculos (`internal.account_links`) de las cuatro webs. La consulta de perfiles es
    schema-aware: `phone` solo se selecciona/actualiza en MuzicMania (único schema que
    tiene esa columna).
-3. **Vinculación por correo.** Si el correo del proveedor coincide con una cuenta
-   registrada, se inicia sesión y se vincula automáticamente. Si el correo es distinto,
-   se devuelve `not_registered`: el usuario debe entrar con su cuenta y vincular el
-   proveedor desde **Cuenta → Vínculos**.
+3. **Vinculación por correo verificado.** Si el correo del proveedor coincide con una
+   cuenta registrada, se inicia sesión en esa cuenta y se vincula automáticamente. Si no
+   coincide con ninguna, se crea una cuenta nueva: nunca se vincula silenciosamente a una
+   cuenta con otro correo. Para vincular un proveedor cuyo correo es distinto, el usuario
+   debe iniciar sesión con su cuenta y vincularlo desde **Cuenta → Vínculos**.
 4. **Nunca reemplazar datos.** Solo se completan campos **vacíos** del perfil con lo que
    aporte el proveedor (avatar, nombre visible, teléfono). País, idioma, biografía, banner
    y cualquier dato ya configurado se respetan siempre. La regla es *sumar, no sustituir*.
@@ -64,9 +71,9 @@ fachadas FreeDomain, Workers, Pages, Vercel y localhost).
    Esa vía usa el provider de Supabase y sirve para crear la identidad real del usuario;
    el login diario usa el proxy propio.
 7. **Errores claros.** El login traduce los códigos del proxy
-   (`not_registered`, `email_not_verified`, `email_not_available`, `invalid_state`,
-   `token_exchange_failed`, `session_failed`) a mensajes accionables. Nunca se muestra un
-   error genérico sin explicar qué hacer.
+   (`account_failed`, `email_not_verified`, `email_not_available`, `invalid_state`,
+   `token_exchange_failed`, `session_failed`, `oauth_not_configured`) a mensajes
+   accionables. Nunca se muestra un error genérico sin explicar qué hacer.
 8. **Marca visible.** El consentimiento debe mostrar "Ciszu Network" (nombre de la app en
    Google/GitHub) y, en Google, el dominio `ciszunetwork.ciszuko-antony.workers.dev` o el
    host canónico activo. El proxy evita que aparezca `obwzzmbvkrcscqwptlqo.supabase.co`.
@@ -84,10 +91,11 @@ proveedor ──▶ https://ciszunetwork.ciszuko-antony.workers.dev/api/auth/oau
                  │  1. verifica state
                  │  2. intercambia el código en el servidor (client secret)
                  │  3. exige correo verificado
-                 │  4. busca el perfil registrado (si no: not_registered)
+                 │  4. busca cuenta global; si no existe la crea (auth user confirmado
+                 │     + perfiles + vínculos) con ensureOAuthAccount
                  │  5. completa solo campos vacíos
                  │  6. registra identificador + vínculos de las 4 webs
-                 │  7. emite magiclink de un solo uso (hashed_token)
+                 │  7. crea ticket de un solo uso (captcha + MFA/staff antes de sesión)
                  ▼
 web /login?oauth_token_hash=… ──▶ supabase.auth.verifyOtp() ──▶ sesión
 ```
@@ -101,6 +109,9 @@ web /login?oauth_token_hash=… ──▶ supabase.auth.verifyOtp() ──▶ se
   `launcher_state`; la web guarda esos datos en `sessionStorage` (sobreviven al salto al
   proveedor) y, tras el MFA, devuelve la sesión a un **loopback** `http://127.0.0.1:<puerto>/auth`.
   `/launcher-auth` queda solo como fallback del webview antiguo. No hay tokens OAuth en Rust.
+  La página de vuelta del loopback (`oauth_callback_html`) ya no navega a `about:blank`:
+  intenta cerrar la pestaña tras unos segundos y, si el navegador lo bloquea, muestra el
+  mensaje de cierre manual con el acceso ya entregado al launcher.
 - **Tickets**: `internal.auth_tickets` necesita `GRANT SELECT/INSERT/UPDATE` para
   `service_role` (migración `20261211000001_auth_tickets_grants.sql`). Sin esos permisos
   `createAuthTicket` devuelve `null` y el login responde `session_failed` o "servicio con
@@ -141,7 +152,9 @@ Un proveedor futuro (redes sociales) seguirá la misma tabla: se añade a
 - El client secret nunca llega al cliente; el intercambio de código es server-side.
 - El `state` va firmado con HMAC y caduca a los 10 minutos.
 - Solo se aceptan correos verificados; GitHub exige además email primario verificado.
-- No se crean usuarios desde OAuth: se elimina el vector de cuentas fantasma.
+- Las cuentas nuevas por OAuth se crean con el correo ya confirmado por el proveedor y
+  siguen el mismo gate que el login (ticket + captcha + MFA/staff antes de emitir sesión),
+  por lo que no se puede saltar la seguridad ni crear cuentas sin correo verificado.
 - Los errores no exponen tokens ni detalles internos; se registran códigos estables.
 - Rate limit: los endpoints de login ya están cubiertos por el rate limit general de auth.
 
@@ -222,10 +235,9 @@ terminar el MFA; la interfaz ya no lo permite (escape = cierre de sesión).
 
 ---
 
-_Última revisión: 2026-12-19 (v1.3.0) — Búsqueda global CISZU ID entre schemas, perfil
-mínimo automático en la web de origen, `findRegisteredProfile`/`fillEmptyProfileFields`
-schema-aware y `account_identifiers` con `kind=google|github`. Callback OAuth fijado al
-Worker de Ciszunetwork y origen de inicio dinámico; callback de GitHub OAuth App pendiente
-de actualización manual (la API de GitHub no expone edición de OAuth Apps). Relacionados:
-`LOGIN_REGISTER_PROTOCOLS.md`, `AUTH_SYSTEM.md`, `SITE_ROUTING_SYSTEM.md`,
+_Última revisión: 2026-12-20 (v1.4.0) — Registro con OAuth habilitado en las 4 webs y el
+launcher (`ensureOAuthAccount`: cuenta confirmada + perfiles + vínculos si el correo es
+nuevo, sin bloqueo beta), callback del launcher sin `about:blank` (cierre seguro con
+mensaje manual), GitHub sin `allow_signup=false` y correo verificado prioritario.
+Relacionados: `LOGIN_REGISTER_PROTOCOLS.md`, `AUTH_SYSTEM.md`, `SITE_ROUTING_SYSTEM.md`,
 `SECURITY_PROTOCOLS.md`, `ACCOUNT_SYSTEM.md`._

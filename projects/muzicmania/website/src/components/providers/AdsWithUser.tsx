@@ -4,7 +4,7 @@
 // para que el sistema ADS registre en ads_impressions cuántos anuncios ha
 // visto cada usuario registrado (punto 4 del sistema de anuncios).
 
-import { AdsProvider, isLauncherEntry } from '@ciszu/ui';
+import { AdsProvider, isLauncherEntry, isLauncherRuntime } from '@ciszu/ui';
 import { useAppStore } from '@/store/useAppStore';
 import { usePremiumAccess } from '@/lib/premium/client';
 import { getLauncherVip } from '@/lib/launcherVip';
@@ -21,7 +21,13 @@ export default function AdsWithUser({
   const { hasPremium } = usePremiumAccess();
   const premium = Boolean(user && hasPremium) || getLauncherVip();
   return (
-    <AdsProvider site={site} authenticated={!!user} premium={premium} launcher={isLauncherEntry()} userId={userId}>
+    <AdsProvider
+      site={site}
+      authenticated={!!user}
+      premium={premium}
+      launcher={isLauncherEntry() || isLauncherRuntime()}
+      userId={userId}
+    >
       {children}
     </AdsProvider>
   );

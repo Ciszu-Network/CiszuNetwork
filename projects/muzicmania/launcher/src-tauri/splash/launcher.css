@@ -43,6 +43,82 @@ body {
   position: relative;
   z-index: 30;
 }
+.game-paused {
+  position: fixed;
+  top: 40px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 20% 15%, rgba(15, 158, 255, 0.16), transparent 36%),
+    radial-gradient(circle at 82% 84%, rgba(176, 38, 255, 0.14), transparent 40%),
+    #07080d;
+  color: #fff;
+}
+.game-paused.hidden { display: none; }
+.game-paused-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 420px;
+  padding: 28px 26px;
+  border: 1px solid rgba(15, 158, 255, 0.28);
+  border-radius: 22px;
+  background: rgba(10, 13, 22, 0.92);
+  text-align: center;
+  box-shadow: 0 30px 80px -30px rgba(15, 158, 255, 0.45);
+}
+.game-paused-badge {
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #22d3ee, #b026ff);
+  color: #05050a;
+  font-weight: 900;
+  font-size: 22px;
+}
+.game-paused-eyebrow {
+  margin: 0;
+  color: #67e8f9;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+}
+.game-paused-card h2 {
+  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.game-paused-card p#game-paused-note {
+  margin: 0;
+  color: #9aa4b8;
+  font-size: 12px;
+  line-height: 1.6;
+}
+#game-paused-resume {
+  margin-top: 8px;
+  padding: 10px 18px;
+  border: 1px solid rgba(103, 232, 249, 0.4);
+  border-radius: 12px;
+  background: rgba(34, 211, 238, 0.12);
+  color: #67e8f9;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+#game-paused-resume:hover { background: #22d3ee; color: #05050a; }
 .online-loading {
   position: fixed;
   top: 40px;

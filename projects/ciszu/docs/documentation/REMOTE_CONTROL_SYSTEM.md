@@ -20,6 +20,8 @@ Móvil: Tailscale + OpenCode App
       └── enlace de emparejamiento /auth/connect/... (un solo uso, 5 min)
 ```
 
+- `ciszu-ai` comprueba e instala actualizaciones de OpenCode antes de arrancar y
+  mantiene el servidor siempre en `0.0.0.0:7777` (remoto).
 - El servidor OpenCode es el mismo que usa la TUI del PC: misma sesión, mismo historial y
   mismos agentes.
 - El móvil no ejecuta una terminal SSH. La OpenCode App se conecta al servidor por

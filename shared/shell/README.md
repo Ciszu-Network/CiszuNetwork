@@ -84,9 +84,12 @@ start|stop|restart|status|log` está siempre disponible en el `PATH`
 ## Ciszu-AI (OpenCode)
 
 `ciszu-ai` es el lanzador oficial del servidor OpenCode V2 compartido
-(`127.0.0.1:7777`), espejo de `tools/ciszu-ai/ciszu-ai.cmd` en Windows. **Solo
-existe dentro del perfil corporativo**; no se enlaza en `~/.local/bin` ni se
-define en el perfil personal.
+(`0.0.0.0:7777`, accesible en LAN/Tailscale/telefono con contrasena), espejo de
+`tools/ciszu-ai/ciszu-ai.cmd` en Windows. Antes de arrancar/conectar comprueba e
+instala la ultima version de OpenCode (`opencode upgrade`), reinicia el servidor
+si la version no coincide y usa la DB compartida de Windows
+(`.opencode/data/opencode.db` en NTFS). **Solo existe dentro del perfil
+corporativo**; no se enlaza en `~/.local/bin` ni se define en el perfil personal.
 
 ```bash
 ciszu              # perfil corporativo
@@ -101,8 +104,12 @@ ciszu-ai pair      # abrir en 0.0.0.0 y generar enlaces para el movil
 - La contrasena se toma de `OPENCODE_PASSWORD` o de
   `~/.config/ciszu-ai/password` (0600, generada la primera vez).
 - Logs: `.opencode/temp/opencode-server{,-err}.log`.
-- Bind persistido: `~/.local/state/ciszu-ai/server-hostname.txt`.
-- Misma sesion e historial para TUI, app de escritorio y movil (misma DB local).
+- Bind: siempre `0.0.0.0` (remoto); `CISZU_AI_HOST` permite override puntual.
+- Misma sesion e historial en Windows y Linux (DB canonica de Windows en NTFS;
+  un solo SO arrancado a la vez) y para TUI, app de escritorio y movil. Linux
+  usa solo la DB compartida (`OPENCODE_DB`); la DB local y sus sesiones se
+  eliminaron. Al arrancar, `ciszu-ai` reubica automaticamente la sesion raiz
+  entre `E:/Ciszu Network` y `/mnt/CiscoData2/Ciszu Network` (con subagentes).
 - La config global de OpenCode se sincroniza desde el repo con
   `bash shared/opencode/install.sh` (skills, `cli.json`, `opencode.json`).
 

@@ -57,7 +57,11 @@ para la marca.
   los CNAME de los subdominios (`www`, `network`, `antony`, `bot`, `muzicmania` en los 3 dominios)
   apuntan a `ciszu-facade.pages.dev` (verificado por DNS y estado `active` en Pages el 18 dic 2026).
   La raíz (`@`) no admite CNAME en DNSExit: debe configurarse **URL Forwarding** en DNSExit
-  `https://<dominio>` → `https://www.<dominio>` (pendiente manual en los 3 dominios). El Worker de fachada
+  `https://<dominio>` → `https://www.<dominio>` (pendiente manual en los 3 dominios). Ojo: en
+  FreeDomain.one el URL Forwarding de la raíz es **trial de 7 días** y luego **$7.99/año por
+  dominio** (gratis solo para dominios de pago registrados por DNSExit); el trial de las 3 raíces
+  vence el **2026-12-26**. Los dominios expiran 2027-12-18 y los CNAME de subdominios son gratis;
+  ver corrección detallada en `SITE_ROUTING_SYSTEM.md` §6.3. El Worker de fachada
   (`projects/ciszu/facade/_worker.js`) hace de reverse proxy hacia el mejor backend y el pool
   `site_route_facade_urls` elige la mejor URL (para `ciszunetwork` las URLs canónicas son `www.*`).
   Detalle en `SITE_ROUTING_SYSTEM.md` §4 y §6.3.

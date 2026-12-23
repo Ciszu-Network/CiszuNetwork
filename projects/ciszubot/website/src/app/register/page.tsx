@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { SmartImage } from '@ciszu/ui';
+import { oauthStartUrl } from '@ciszunetwork/utils/site-origin-client';
 import { supabase } from '@/config/supabase';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useClientI18n } from '@/hooks/useClientI18n';
@@ -181,6 +182,25 @@ export default function RegisterPage() {
   const [acceptedMarketing, setAcceptedMarketing] = useState(false);
   const { toast } = useToast();
 
+  const handleOAuth = async (provider: string) => {
+    endActivity('auth-form');
+    const normalized = provider.toLowerCase();
+    const oauthProvider = normalized.includes('google')
+      ? 'google'
+      : normalized.includes('github')
+        ? 'github'
+        : null;
+    if (!oauthProvider) {
+      toast(`OAuth de ${provider} disponible próximamente. Usa Discord o CISZU ID por ahora.`, 'warning');
+      return;
+    }
+    try {
+      window.location.href = await oauthStartUrl({ site: 'ciszubot', provider: oauthProvider });
+    } catch {
+      toast(`No se pudo iniciar el acceso con ${provider}. Inténtalo de nuevo.`, 'error');
+    }
+  };
+
   // Solo redirige al dashboard si HAY sesión de Discord (el dashboard la exige);
   // con solo CISZU ID se muestra el panel de sesión en vez del formulario.
   useEffect(() => {
@@ -245,7 +265,7 @@ export default function RegisterPage() {
         email: form.email,
         password: form.password,
         options: {
-          emailRedirectTo: `${window.location.origin}/login`,
+          emailRedirectTo: `${window.location.origin}/login?verified=1`,
           data: {
             username: form.username.trim().toLowerCase(),
             display_name: form.display_name.trim() || form.username.trim(),
@@ -470,7 +490,7 @@ export default function RegisterPage() {
                 )
                 )
               }
-              onSelect={(p) => toast(`${p} estará disponible en la beta soon. Usa Discord o CISZU ID por ahora.`, 'warning')}
+              onSelect={handleOAuth}
             />
 
             <div className="flex items-center gap-3">
@@ -481,6 +501,12 @@ export default function RegisterPage() {
 
                           {pending && (
                 <div className="space-y-4" data-testid="register-verification">
+                  <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-center">
+                    <p className="text-sm font-black uppercase tracking-widest text-emerald-400">Cuenta creada · revisa tu correo</p>
+                    <p className="mt-1.5 text-[11px] font-bold leading-relaxed text-gray-300">
+                      Enviamos tu código de verificación a <strong className="text-white">{pending.email}</strong>. Revisa tu bandeja de entrada y la carpeta de spam, e ingrésalo aquí abajo para activar tu cuenta.
+                    </p>
+                  </div>
                   <TwoFactorGate
                     accessToken={pending.token}
                     email={pending.email}
@@ -616,9 +642,7 @@ export default function RegisterPage() {
               </p>
             </form>
 
-            <OAuthProviders
-              onSelect={(p) => toast(`${p} estará disponible en la beta soon. Usa Discord o CISZU ID por ahora.`, 'warning')}
-            />
+            <OAuthProviders onSelect={handleOAuth} />
 
             <AuthSecondaryActions
               mode="register"

@@ -69,6 +69,12 @@ export function notifyLauncherProfile(patch: {
 
 export function isLauncherEntry(): boolean {
   if (typeof window === 'undefined') return false;
+  // Dentro del launcher real (webview Tauri) siempre es entrada de launcher,
+  // aunque la URL haya perdido el parámetro por una navegación interna.
+  if (isLauncherRuntime()) {
+    try { sessionStorage.setItem(KEY, '1'); } catch { /* sin storage */ }
+    return true;
+  }
   try {
     const query = new URLSearchParams(window.location.search).get('launcher');
     if (query === '1') {

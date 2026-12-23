@@ -143,6 +143,24 @@ const I = {
 
 type PlayPhase = 'loading' | 'welcome' | 'disclaimer' | 'intro' | 'hub' | 'local' | 'solo' | 'multijugador' | 'crear' | 'tienda' | 'eventos' | 'historia' | 'config' | 'inventario' | 'game' | 'results' | 'gameover';
 
+/**
+ * Acciones del launcher desde el webview del juego. El script inyectado por
+ * Tauri expone __muzicLauncherAction y escribe la acción en el hash; el
+ * watcher del launcher la ejecuta sin navegar (evita páginas de error HTTP).
+ */
+function sendLauncherAction(kind: string, arg?: string): boolean {
+  if (typeof window === 'undefined') return false;
+  const bridge = (window as unknown as {
+    __muzicLauncherAction?: (actionKind: string, actionArg?: string) => boolean;
+  }).__muzicLauncherAction;
+  if (typeof bridge !== 'function') return false;
+  try {
+    return bridge(kind, arg) === true;
+  } catch {
+    return false;
+  }
+}
+
 type InventoryRow = {
   item_id?: string | null;
   equipped_slot?: string | null;
@@ -467,6 +485,7 @@ function PlayPageContent() {
 
   const openExternalUrl = useCallback((url: string) => {
     if (launcherRuntime) {
+      if (sendLauncherAction('open', url)) return;
       window.location.assign(`${window.location.origin}/launcher/open?url=${encodeURIComponent(url)}`);
       return;
     }
@@ -567,6 +586,27 @@ function PlayPageContent() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [launcherRuntime, phase]);
+
+  // Si se cierra la pestaña/app durante una partida multijugador, abandonar la
+  // sala con keepalive para no dejarla abierta hasta el timeout del servidor.
+  useEffect(() => {
+    const leaveOnHide = () => {
+      const roomId = multiplayerRoomRef.current;
+      if (!roomId) return;
+      void supabase.auth.getSession().then(({ data }: { data: { session?: { access_token?: string } | null } }) => {
+        const token = data.session?.access_token;
+        if (!token) return;
+        void fetch(`/api/multiplayer/rooms/${roomId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ action: 'leave' }),
+          keepalive: true,
+        }).catch(() => undefined);
+      }).catch(() => undefined);
+    };
+    window.addEventListener('pagehide', leaveOnHide);
+    return () => window.removeEventListener('pagehide', leaveOnHide);
+  }, []);
 
   useEffect(() => {
     if (!launcherRuntime || phase !== 'game') return;
@@ -1390,6 +1430,26 @@ function PlayPageContent() {
     if (loadingTimeoutRef.current) { clearTimeout(loadingTimeoutRef.current); loadingTimeoutRef.current = null; }
     if (countdownIntervalRef.current) { clearInterval(countdownIntervalRef.current); countdownIntervalRef.current = null; }
     if (gameFinishedTimeoutRef.current) { clearTimeout(gameFinishedTimeoutRef.current); gameFinishedTimeoutRef.current = null; }
+    const multiplayerRoomId = multiplayerRoomRef.current;
+    if (multiplayerRoomId) {
+      multiplayerRoomRef.current = null;
+      setMultiplayerStandings(null);
+      void (async () => {
+        try {
+          const { data } = await supabase.auth.getSession();
+          const token = data.session?.access_token;
+          if (!token) return;
+          await fetch(`/api/multiplayer/rooms/${multiplayerRoomId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ action: 'leave' }),
+            keepalive: true,
+          });
+        } catch {
+          /* el timeout de limpieza del servidor cierra la sala igualmente */
+        }
+      })();
+    }
     activeStopGame();
     playGlobalMusic();
     setPhase('solo');
@@ -1570,9 +1630,12 @@ function PlayPageContent() {
         }
       })();
     }
-    // Salir de pantalla completa al terminar la partida: el anuncio tras-acción
-    // (modal intrusivo) no debe molestar dentro del fullscreen.
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    // Salir de pantalla completa al terminar la partida: los resultados deben
+    // quedar visibles y con un botón explícito para salir si el navegador o
+    // WebView2 rechazan exitFullscreen sin gesto.
+    if (document.fullscreenElement) {
+      try { void document.exitFullscreen().catch(() => {}); } catch { /* noop */ }
+    }
     endActivity('game');
     setPhase('results');
   };
@@ -3187,8 +3250,34 @@ function PlayPageContent() {
                           animate={{ opacity: 1, scale: 1, y: 0 }}
                           exit={{ opacity: 0, scale: 0.95, y: -10 }}
                           transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-                          className="absolute left-0 top-full mt-2 w-48 bg-black border border-white/10 rounded-2xl shadow-2xl py-2 z-50"
+                          className="absolute left-0 top-full mt-2 w-56 max-h-[75vh] overflow-y-auto custom-scrollbar bg-black border border-white/10 rounded-2xl shadow-2xl py-2 z-50"
                         >
+                          <button onClick={() => { setIsMissionsOpen(true); setIsMenuOpen(false); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-yellow-200 hover:bg-white/5 transition-all">
+                            <div className="w-4 h-4 text-yellow-300">{I.missions}</div>
+                            <span className="flex-1 text-left">MISIONES</span>
+                            {pendingMissions > 0 && (
+                              <span className="grid min-h-4 min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[7px] font-black leading-none text-white">
+                                {pendingMissions > 99 ? '99+' : pendingMissions}
+                              </span>
+                            )}
+                          </button>
+                          <button onClick={() => { setPhase('tienda'); setIsMenuOpen(false); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-yellow-300 hover:bg-white/5 transition-all">
+                            <div className="w-4 h-4 text-yellow-500">{I.store}</div>
+                            TWANGIES
+                          </button>
+                          <button onClick={() => { setPhase('crear'); setIsMenuOpen(false); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-emerald-300 hover:bg-white/5 transition-all">
+                            <div className="w-4 h-4 text-emerald-500">{I.customize}</div>
+                            RHYTHMOR
+                          </button>
+                          <button onClick={() => { setPhase('eventos'); setIsMenuOpen(false); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-orange-300 hover:bg-white/5 transition-all">
+                            <div className="w-4 h-4 text-orange-500">{I.trophy}</div>
+                            EVENTOS
+                          </button>
+                          <button onClick={() => { setPhase('historia'); setIsMenuOpen(false); }} className="w-full flex items-center gap-3 px-3 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-white hover:bg-white/5 transition-all">
+                            <div className="w-4 h-4 text-gray-400">{I.book}</div>
+                            HISTORIA
+                          </button>
+                          <div className="h-px bg-white/5 mx-4 my-1" />
                           <button onClick={() => { setIsInventarioOpen(true); setIsMenuOpen(false); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-white hover:bg-white/5 transition-all">
                             <div className="w-4 h-4 text-yellow-500">{I.backpack}</div>
                             INVENTARIO
@@ -3224,6 +3313,10 @@ function PlayPageContent() {
                             CHANGELOG
                           </button>
                           <div className="h-px bg-white/5 mx-4 my-1" />
+                          <button onClick={() => { navigateApp('/profile', 'Perfil'); setIsMenuOpen(false); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-white hover:bg-white/5 transition-all">
+                            <div className="w-4 h-4 text-neon-cyan">{I.user}</div>
+                            PERFIL
+                          </button>
                           <button onClick={() => { setIsOtrosOpen(true); setIsMenuOpen(false); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-white hover:bg-white/5 transition-all">
                             <div className="w-4 h-4 text-neon-purple">{I.sliders}</div>
                             OTROS
@@ -4648,7 +4741,18 @@ function PlayPageContent() {
                    </div>
 
                    {/* Buttons */}
-                   <div className="flex gap-2 shrink-0 w-full md:w-auto">
+                   <div className="flex flex-wrap gap-2 shrink-0 w-full md:w-auto">
+                     {isFullscreen && (
+                       <Button
+                         onClick={() => { try { void document.exitFullscreen().catch(() => {}); } catch { /* noop */ } }}
+                         variant="outline"
+                         size="lg"
+                         className="border-neon-cyan/40 text-neon-cyan font-black px-4 py-3 text-xs hover:bg-neon-cyan/10 transition-all flex items-center gap-2 flex-1 md:flex-initial"
+                       >
+                         <div className="w-4 h-4">{I.minimize}</div>
+                         SALIR DE PANTALLA COMPLETA
+                       </Button>
+                     )}
                      <Button onClick={() => handleStartGame(selectedTrack)} variant="outline" size="lg" className="border-white/20 text-white font-black px-4 py-3 text-xs hover:bg-white/5 transition-all flex items-center gap-2 flex-1 md:flex-initial">
                        <div className="w-4 h-4">{I.refresh}</div>
                        REINTENTAR
@@ -6419,7 +6523,12 @@ function PlayPageContent() {
                 <button type="button" onClick={() => { setLauncherMenuOpen(false); applyPresentation('web'); }} className="rounded-xl border border-neon-cyan/35 bg-neon-cyan/10 px-4 py-3 text-left text-[10px] font-black uppercase tracking-widest text-neon-cyan hover:bg-neon-cyan hover:text-black">
                   Cambiar a Modo Web
                 </button>
-                <button type="button" onClick={() => { setLauncherMenuOpen(false); window.location.assign(`${window.location.origin}/launcher/close`); }} className="rounded-xl border border-red-400/30 bg-red-400/10 px-4 py-3 text-left text-[10px] font-black uppercase tracking-widest text-red-300 hover:bg-red-400 hover:text-black">
+                <button type="button" onClick={() => {
+                  setLauncherMenuOpen(false);
+                  if (!sendLauncherAction('close')) {
+                    window.location.assign(`${window.location.origin}/launcher/close`);
+                  }
+                }} className="rounded-xl border border-red-400/30 bg-red-400/10 px-4 py-3 text-left text-[10px] font-black uppercase tracking-widest text-red-300 hover:bg-red-400 hover:text-black">
                   Salir de MuzicMania
                 </button>
                 <button type="button" onClick={() => setLauncherMenuOpen(false)} className="rounded-xl border border-white/10 px-4 py-3 text-left text-[10px] font-black uppercase tracking-widest text-white/55 hover:text-white">

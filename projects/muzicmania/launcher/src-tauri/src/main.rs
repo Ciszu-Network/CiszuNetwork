@@ -20,12 +20,27 @@ const BUILD_DATE: &str = env!("MUZIC_BUILD_DATE");
 const CHANGELOG_URL: &str = env!("MUZIC_CHANGELOG_URL");
 
 /// Atajos dentro del webview del juego. El webview remoto no puede invocar
-/// comandos Tauri directamente, así que navega a una ruta interceptada por
-/// `on_navigation` y el launcher ejecuta la acción.
+/// comandos Tauri directamente; en lugar de navegar (lo que podía dejar una
+/// página de error del servidor), escribe la acción en el fragmento de la URL
+/// y el watcher del launcher la lee y ejecuta sin recargar ni hacer peticiones.
 const GAME_SHORTCUT_SCRIPT: &str = r#"
 (() => {
   const altMap = { F1: 'minimize', F2: 'hub', F3: 'maximize', F4: 'close', F7: 'profile', F8: 'downloads' };
   const ctrlMap = { H: 'hub', Q: 'close', M: 'minimize', X: 'maximize' };
+  window.__muzicLauncherAction = function (kind, arg) {
+    try {
+      const url = new URL(window.location.href);
+      const params = new URLSearchParams(url.hash.replace(/^#/, ''));
+      params.set('launcher_kind', String(kind || ''));
+      params.set('launcher_action', String(kind || '') + '@' + Date.now());
+      if (arg) params.set('launcher_arg', String(arg)); else params.delete('launcher_arg');
+      url.hash = params.toString();
+      window.history.replaceState(null, '', url.toString());
+      return true;
+    } catch (e) {
+      return false;
+    }
+  };
   window.addEventListener('keydown', (event) => {
     let action = '';
     if (event.altKey && altMap[event.key]) action = altMap[event.key];
@@ -34,10 +49,116 @@ const GAME_SHORTCUT_SCRIPT: &str = r#"
     if (!action) return;
     event.preventDefault();
     event.stopPropagation();
-    window.location.href = '/launcher/action/' + action;
+    window.__muzicLauncherAction(action);
   }, true);
 })();
 "#;
+
+fn launcher_fragment_parts(fragment: Option<&str>) -> (String, String, String, String) {
+    let mut mode = String::new();
+    let mut token = String::new();
+    let mut kind = String::new();
+    let mut arg = String::new();
+    if let Some(fragment) = fragment {
+        for (key, value) in url::form_urlencoded::parse(fragment.as_bytes()) {
+            match key.as_ref() {
+                "muzic" => mode = value.into_owned(),
+                "launcher_action" => token = value.into_owned(),
+                "launcher_kind" => kind = value.into_owned(),
+                "launcher_arg" => arg = value.into_owned(),
+                _ => {}
+            }
+        }
+    }
+    (mode, token, kind, arg)
+}
+
+fn spawn_game_bridge_watcher(app: tauri::AppHandle, require_online_flag: bool) {
+    std::thread::spawn(move || {
+        let mut last_mode = String::new();
+        let mut last_url = String::new();
+        let mut last_action = String::new();
+        loop {
+            if require_online_flag {
+                if !GAME_ONLINE_ACTIVE.load(Ordering::SeqCst) {
+                    break;
+                }
+            } else {
+                if app.get_webview("game").is_none() {
+                    break;
+                }
+            }
+            if let Some(webview) = app.get_webview("game") {
+                if let Ok(url) = webview.url() {
+                    let full = url.to_string();
+                    let (raw_mode, action_token, action_kind, action_arg) =
+                        launcher_fragment_parts(url.fragment());
+                    let mode = if raw_mode == "web" || raw_mode == "game" {
+                        raw_mode
+                    } else {
+                        "game".to_string()
+                    };
+                    if let Some(win) = app.get_webview_window("launcher") {
+                        if mode != last_mode {
+                            last_mode = mode.clone();
+                            let _ = win.eval(&format!(
+                                "window.setLauncherMode && window.setLauncherMode('{}');",
+                                mode
+                            ));
+                        }
+                        if full != last_url {
+                            last_url = full.clone();
+                            let json = serde_json::to_string(&full).unwrap_or_else(|_| "\"\"".to_string());
+                            let _ = win.eval(&format!(
+                                "window.setLauncherUrl && window.setLauncherUrl({json});"
+                            ));
+                        }
+                        if !action_token.is_empty()
+                            && action_token != last_action
+                            && !action_kind.is_empty()
+                        {
+                            last_action = action_token;
+                            match action_kind.as_str() {
+                                "open" => {
+                                    if action_arg.starts_with("https://")
+                                        || action_arg.starts_with("http://")
+                                    {
+                                        let _ = open_default_browser(&action_arg);
+                                    }
+                                }
+                                "close" => {
+                                    let _ = win.eval(
+                                        "window.showCloseDialog && window.showCloseDialog(true);",
+                                    );
+                                }
+                                kind if [
+                                    "hub",
+                                    "minimize",
+                                    "maximize",
+                                    "notifications",
+                                    "refresh",
+                                    "profile",
+                                    "downloads",
+                                    "theme",
+                                    "menu",
+                                ]
+                                .contains(&kind) =>
+                                {
+                                    let _ = win.eval(&format!(
+                                        "window.launcherShortcut && window.launcherShortcut('{}');",
+                                        kind
+                                    ));
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+                }
+            }
+            std::thread::sleep(Duration::from_millis(220));
+        }
+    });
+}
 
 static FORCE_CLOSE: AtomicBool = AtomicBool::new(false);
 static LAUNCHER_FORCE_CLOSE: AtomicBool = AtomicBool::new(false);
@@ -1039,47 +1160,10 @@ fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) -> Result<()
                 *GAME_WEBVIEW.lock().unwrap() = Some(webview);
                 append_launcher_log("info", "play_online_child_created", "rust");
 
-                // La web expone el modo en el fragmento (`#muzic=web|game`).
-                // Un watcher ligero mantiene la titlebar sincronizada con la
-                // URL y el modo sin bloquear el hilo de la UI.
-                let watch_app = app_handle.clone();
-                std::thread::spawn(move || {
-                    let mut last_mode = String::new();
-                    let mut last_url = String::new();
-                    while GAME_ONLINE_ACTIVE.load(Ordering::SeqCst) {
-                        if let Some(webview) = watch_app.get_webview("game") {
-                            if let Ok(url) = webview.url() {
-                                let full = url.to_string();
-                                let mode = url
-                                    .fragment()
-                                    .and_then(|fragment| {
-                                        fragment
-                                            .split('&')
-                                            .find_map(|part| part.strip_prefix("muzic="))
-                                    })
-                                    .unwrap_or("game")
-                                    .to_string();
-                                if let Some(win) = watch_app.get_webview_window("launcher") {
-                                    if mode != last_mode {
-                                        last_mode = mode.clone();
-                                        let _ = win.eval(&format!(
-                                            "window.setLauncherMode && window.setLauncherMode('{}');",
-                                            mode
-                                        ));
-                                    }
-                                    if full != last_url {
-                                        last_url = full.clone();
-                                        let json = serde_json::to_string(&full).unwrap_or_else(|_| "\"\"".to_string());
-                                        let _ = win.eval(&format!(
-                                            "window.setLauncherUrl && window.setLauncherUrl({json});"
-                                        ));
-                                    }
-                                }
-                            }
-                        }
-                        std::thread::sleep(Duration::from_millis(450));
-                    }
-                });
+                // La web expone el modo y las acciones del launcher en el
+                // fragmento (`#muzic=web|game&launcher_kind=...`). El watcher
+                // mantiene titlebar, URL y acciones sin navegación HTTP.
+                spawn_game_bridge_watcher(app_handle.clone(), true);
             }
             Err(error) => {
                 append_launcher_log(
@@ -1231,6 +1315,7 @@ fn launcher_open_embed(app: tauri::AppHandle, url: String) -> Result<(), String>
                 });
                 *GAME_WEBVIEW.lock().unwrap() = Some(webview);
                 append_launcher_log("info", "launcher_embed_created", "rust");
+                spawn_game_bridge_watcher(app_handle.clone(), false);
             }
             Err(error) => {
                 append_launcher_log("error", &format!("launcher_embed_failed: {error}"), "rust");
@@ -2064,13 +2149,13 @@ fn oauth_callback_html(valid: bool) -> String {
     let (title, message, accent) = if valid {
         (
             "Sesión recibida",
-            "El launcher ya inició sesión. Esta pestaña se cerrará automáticamente.",
+            "El launcher ya inició sesión. Puedes cerrar esta pestaña y volver a MuzicMania.",
             "#34d399",
         )
     } else {
         (
             "No se pudo completar la sesión",
-            "Vuelve al launcher e inténtalo de nuevo. Esta pestaña se cerrará automáticamente.",
+            "Vuelve al launcher e inténtalo de nuevo. Puedes cerrar esta pestaña.",
             "#fb7185",
         )
     };
@@ -2088,22 +2173,27 @@ button{{appearance:none;border:0;cursor:pointer;margin-top:14px;border-radius:12
 <div class="iso">M</div>
 <h1>{title}</h1>
 <p>{message}</p>
-<div class="count" id="count">6</div>
-<p>Cerrando pestaña en <strong id="seconds">6</strong> s</p>
-<button type="button" id="close">Cerrar ahora</button>
+<div class="count" id="count">4</div>
+<p id="close-note">Intentando cerrar la pestaña en <strong id="seconds">4</strong> s</p>
+<button type="button" id="close">Cerrar pestaña</button>
 <div class="tag">CISZU ID · LAUNCHER</div>
 </main>
 <script>
 (function(){{
-  var n=6, count=document.getElementById('count'), seconds=document.getElementById('seconds');
+  var n=4, count=document.getElementById('count'), seconds=document.getElementById('seconds'), note=document.getElementById('close-note');
+  function markManual(){{
+    if (count) count.textContent='✓';
+    if (note) note.innerHTML='El acceso ya se envió al launcher. Si la pestaña no se cierra sola, ciérrala manualmente.';
+  }}
   function closeTab(){{
     try{{ window.open('', '_self'); }}catch(e){{}}
     try{{ window.close(); }}catch(e){{}}
-    setTimeout(function(){{ try{{ window.location.replace('about:blank'); }}catch(e){{}} }}, 700);
+    setTimeout(function(){{ if (!window.closed) markManual(); }}, 500);
   }}
   document.getElementById('close').addEventListener('click', closeTab);
   function tick(){{
-    count.textContent=String(n); seconds.textContent=String(n);
+    if (count) count.textContent=String(n);
+    if (seconds) seconds.textContent=String(n);
     if(n<=0){{ closeTab(); return; }}
     n--; setTimeout(tick,1000);
   }}

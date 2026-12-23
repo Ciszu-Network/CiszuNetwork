@@ -104,6 +104,8 @@ interface AdsContextValue {
   current: AdConfig | null;
   /** true si el usuario está autenticado (CISZU ID): menos anuncios y sin CTA de registro. */
   authenticated: boolean;
+  /** true si la página corre en el launcher: ningún anuncio ni aviso debe mostrarse. */
+  launcher: boolean;
   show: (id: string) => AdConfig | null;
   trigger: (type: AdType, placement: string) => AdConfig | null;
   dismiss: () => void;
@@ -738,6 +740,7 @@ const dKey = `ciszu_ads_${site}_dismissed`;
   // antiguos y el anuncio se re-mostraba en bucle.
   const pushShownRef = useRef<Set<string>>(new Set());
   const applyPush = (push: AdsPushConfig | null) => {
+    if (launcher) return;
     if (!push || !push.enabled) return;
     if (push.sites?.length && !push.sites.includes(site)) return;
     if (push.disabledSites?.includes(site)) return;
@@ -752,7 +755,7 @@ const dKey = `ciszu_ads_${site}_dismissed`;
     // responde enabled:false. Sondearlo cada 1.5s provocaba una invocación de
     // función por sondeo en Vercel: se omite fuera de desarrollo. Los pushes
     // globales llegan por el efecto de Supabase de más abajo.
-    if (process.env.NODE_ENV !== 'development') return;
+    if (launcher || process.env.NODE_ENV !== 'development') return;
     const poll = () => {
       fetch('/api/ads/push', { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : null))
@@ -781,7 +784,7 @@ const dKey = `ciszu_ads_${site}_dismissed`;
   }
   const globalAdsRef = useRef(false);
   useEffect(() => {
-    if (hobbyAdsBlocked) return;
+    if (hobbyAdsBlocked || launcher) return;
     const ADS_SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://obwzzmbvkrcscqwptlqo.supabase.co';
     const ADS_SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
     const headers = {
@@ -891,14 +894,14 @@ const dKey = `ciszu_ads_${site}_dismissed`;
           });
   }, [catalog, site, authenticated, premium, launcher, debugTick, consent, hobbyAdsBlocked]);
 
-  // Si el usuario rechaza cookies en vivo o se activa el modo Hobby, se limpia
-  // cualquier anuncio que esté en pantalla al instante.
+  // Si el usuario rechaza cookies en vivo, se activa el modo Hobby o la página
+  // corre en el launcher, se limpia cualquier anuncio que esté en pantalla.
   useEffect(() => {
-    if (consent === 'rejected' || hobbyAdsBlocked) {
+    if (consent === 'rejected' || hobbyAdsBlocked || launcher) {
       setCurrent(null);
       setFloatingActive(false);
     }
-  }, [consent, hobbyAdsBlocked]);
+  }, [consent, hobbyAdsBlocked, launcher]);
 
 useEffect(() => {
     // Al entrar (cada página) se REINICIA el pull de anuncios: `seenRef` no se
@@ -913,7 +916,12 @@ useEffect(() => {
     // El hint "Próximo anuncio en Xs" refleja este tiempo; así no se bombardea
     // al usuario con un anuncio inmediato al cargar.
     const dbg = debugRef.current;
-    if (!(dbg && dbg.enabled)) {
+    if (launcher) {
+      // Launcher: sin anuncios ni aviso "Próximo anuncio".
+      cooldownUntilRef.current = {};
+      setCurrent(null);
+      setFloatingActive(false);
+    } else if (!(dbg && dbg.enabled)) {
       // Autenticados: cooldown inicial el DOBLE (40s esquina, 90s banner).
       const mul = authenticated && !premium ? 2 : 1;
       cooldownUntilRef.current = { corner: Date.now() + 20000 * mul, body: Date.now() + 45000 * mul };
@@ -970,6 +978,7 @@ const markSeen = useCallback((id: string) => {
   }, [sKey, effective, site, userId]);
 
 const show = useCallback((id: string): AdConfig | null => {
+    if (launcher) return null;
     // Periodo de gracia 10s: se ignora si el debug local (devcon) está activo
     // para este site (los anuncios forzados desde la devcon salen al instante).
     const dbg = debugRef.current;
@@ -1053,6 +1062,7 @@ const rewardStatus = useCallback((ad: AdConfig): RewardStatus => {
   }, [rewardStatus, cKey, site]);
 
 const getNextPeriodicAdIn = useCallback((): number => {
+    if (launcher) return 0;
     const now = Date.now();
     let min = Infinity;
     // Cooldown por superficie: si alguno está en cooldown, devolver el menor.
@@ -1070,7 +1080,7 @@ const getNextPeriodicAdIn = useCallback((): number => {
       if (due > now) min = Math.min(min, due - now);
     }
     return Number.isFinite(min) ? min : 0;
-  }, [effective]);
+  }, [effective, launcher]);
 
 const clearCurrent = useCallback(() => {
     setCurrent(null);
@@ -1086,15 +1096,15 @@ const clearCurrent = useCallback(() => {
   }, [clearCurrent]);
 
   const value = useMemo<AdsContextValue>(
-    () => ({ site, catalog: effective, current, authenticated, show, trigger, dismiss, rewardStatus, claimReward, floatingActive, setFloatingActive, getNextPeriodicAdIn, isInactive, clearCurrent }),
-    [site, effective, current, authenticated, show, trigger, dismiss, rewardStatus, claimReward, floatingActive, getNextPeriodicAdIn, isInactive, clearCurrent]
+    () => ({ site, catalog: effective, current, authenticated, launcher, show, trigger, dismiss, rewardStatus, claimReward, floatingActive, setFloatingActive, getNextPeriodicAdIn, isInactive, clearCurrent }),
+    [site, effective, current, authenticated, launcher, show, trigger, dismiss, rewardStatus, claimReward, floatingActive, getNextPeriodicAdIn, isInactive, clearCurrent]
   );
 
   // Escucha el evento 'ciszu:ads:external' (ads GLOBALES desde la BD vía
   // GlobalAds): muestra el anuncio al instante (ignora cooldown/intervalo).
   useEffect(() => {
     const onExternal = (e: Event) => {
-      if (hobbyAdsBlocked) return;
+      if (hobbyAdsBlocked || launcher) return;
       const detail = (e as CustomEvent<AdConfig | null>).detail;
       if (!detail) return;
       markSeen(detail.id);
@@ -1134,7 +1144,7 @@ const ADS_CSS = `
 
 // ---------- Modal central (SOLO tras acción específica) ----------
 function AdModalInner() {
-  const { current, dismiss, rewardStatus, claimReward, site, authenticated } = useAds();
+  const { current, dismiss, rewardStatus, claimReward, site, authenticated, launcher } = useAds();
   const [confirmLoss, setConfirmLoss] = useState(false);
 
   // useAutoClose no puede ser condicional; usamos un AdConfig vacío como guard.
@@ -1142,7 +1152,7 @@ function AdModalInner() {
 
   useEffect(() => { setConfirmLoss(false); }, [current?.id]);
 
-  if (!current) return null;
+  if (launcher || !current) return null;
   // SOLO centro para los que nacen de una acción (intrusivo/recompensa).
   // Los pasivos (particulares/optional) se muestran en esquina/banner, NUNCA al centro.
   if (current.type !== 'intrusive' && current.type !== 'reward') return null;
@@ -1241,7 +1251,7 @@ function AdModalInner() {
 
 // ---------- Floating corner ad ----------
 function AdFloating() {
-  const { current, dismiss, site, authenticated, floatingActive, setFloatingActive, getNextPeriodicAdIn, isInactive } = useAds();
+  const { current, dismiss, site, authenticated, floatingActive, setFloatingActive, getNextPeriodicAdIn, isInactive, launcher } = useAds();
   const [showHint, setShowHint] = useState(false);
   const [hintIn, setHintIn] = useState(0);
 
@@ -1257,6 +1267,8 @@ function AdFloating() {
     setShowHint(false);
     setHintIn(0);
   }, [current?.id, floatingActive, site]);
+
+  if (launcher) return null;
 
   if (current && current.placement === 'corner' && current.type === 'particulares') {
     return (
@@ -1298,8 +1310,9 @@ function AdFloating() {
 
 // ---------- Píldora inferior (optional) ----------
 function AdPillInner() {
-  const { current, dismiss, site, authenticated } = useAds();
+  const { current, dismiss, site, authenticated, launcher } = useAds();
 
+  if (launcher) return null;
   if (current && current.placement === 'body' && current.type === 'optional') {
     return (
       <div className="fixed left-1/2 -translate-x-1/2 bottom-4 z-30 w-[90%] max-w-xl animate-ciszu-ad-rise pointer-events-none">
@@ -1603,7 +1616,7 @@ export function AdFloat({ placement = 'corner', side = 'bottom-right', className
     return () => window.clearInterval(iv);
   }, []);
 
-  if (!ads) return null;
+  if (!ads || ads.launcher) return null;
 
   // Soporte a push de la devcon: si hay un anuncio forzado (ads.current) de tipo
   // esquina (particulares), se muestra AQUÍ aunque AdFloat no lo haya disparado.
@@ -1667,7 +1680,7 @@ export function AdPill({ placement = 'body', side = 'bottom-center', className }
     return () => window.clearInterval(iv);
   }, []);
 
-  if (!ads) return null;
+  if (!ads || ads.launcher) return null;
 
   // Soporte a push de la devcon: si hay un anuncio forzado (ads.current) de tipo
   // banner inferior (optional), se muestra AQUÍ aunque AdPill no lo haya disparado.

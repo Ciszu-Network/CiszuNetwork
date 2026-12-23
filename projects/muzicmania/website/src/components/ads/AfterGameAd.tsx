@@ -26,41 +26,26 @@ import { useEffect, useRef } from 'react';
 import { useAds } from '@ciszu/ui';
 
 export default function AfterGameAd() {
-  const { trigger, authenticated, catalog } = useAds();
+  const { trigger, authenticated, launcher } = useAds();
   const shownRef = useRef(false);
 
   useEffect(() => {
-    // Registrados: política AD_SYSTEM, sin anuncios tras la partida.
-    if (authenticated) {
-      console.log('[AfterGameAd] User authenticated, skipping ad');
-      return;
-    }
-    console.log('[AfterGameAd] Starting retry loop for game_end ad');
+    // Registrados o launcher: sin anuncios tras la partida.
+    if (authenticated || launcher) return;
     const attempts = window.setInterval(() => {
-      if (shownRef.current) { 
-        console.log('[AfterGameAd] Already shown, clearing interval');
-        window.clearInterval(attempts); 
-        return; 
+      if (shownRef.current) {
+        window.clearInterval(attempts);
+        return;
       }
       const ad = trigger('intrusive', 'game_end');
-      console.log('[AfterGameAd] trigger result:', ad ? 'AD SHOWN' : 'null (no ad/cooldown)');
       if (ad) {
         shownRef.current = true;
         window.clearInterval(attempts);
       }
     }, 700);
-    const stop = window.setTimeout(() => {
-      console.log('[AfterGameAd] Timeout reached, stopping retries');
-      window.clearInterval(attempts); 
-    }, 15000);
+    const stop = window.setTimeout(() => window.clearInterval(attempts), 15000);
     return () => { window.clearInterval(attempts); window.clearTimeout(stop); };
-  }, [trigger, authenticated]);
-
-  // Debug: log catalog ads for game_end
-  useEffect(() => {
-    const gameEndAds = catalog.filter(a => a.type === 'intrusive' && a.placement === 'game_end');
-    console.log('[AfterGameAd] Available game_end ads in catalog:', gameEndAds.map(a => ({ id: a.id, type: a.type, placement: a.placement, source: a.content.source })));
-  }, [catalog]);
+  }, [trigger, authenticated, launcher]);
 
   return null;
 }

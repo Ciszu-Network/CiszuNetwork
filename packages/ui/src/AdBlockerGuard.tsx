@@ -54,6 +54,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { getCookieConsent } from './cookieConsent';
 import { consumeVoluntaryReload } from './appReload';
 import { useHobbyBlock } from './hobby/HobbyBlock';
+import { isLauncherEntry } from './launcherEntry';
 
 export interface AdBlockerGuardProps {
   children: ReactNode;
@@ -379,9 +380,9 @@ export function AdBlockerGuard({ children, site, logo, title = 'Ciszu Network', 
   const [disableCount, setDisableCount] = useState(15);
   const [continueCount, setContinueCount] = useState(5);
 
-  // Cookies rechazadas → adblocker guard desactivado (bypass completo).
+  // Cookies rechazadas o launcher → adblocker guard desactivado (bypass completo).
   useEffect(() => {
-    if (getCookieConsent() === 'rejected') {
+    if (getCookieConsent() === 'rejected' || isLauncherEntry()) {
       setScreen('none');
     }
   }, [consentTick]);
@@ -394,7 +395,7 @@ export function AdBlockerGuard({ children, site, logo, title = 'Ciszu Network', 
   //   porque el usuario pudo activar/desactivar su adblocker al recargar.
   // - Navegación normal: se respeta la elección guardada (≤12h).
   useEffect(() => {
-    if (adsBlockedByHobby) return;
+    if (adsBlockedByHobby || isLauncherEntry()) return;
     // Bypass de depuración: sesiones de GTM Preview / Tag Assistant añaden
     // ?gtm_preview=… — el modal bloqueante arruinaría la sesión de depuración.
     try {

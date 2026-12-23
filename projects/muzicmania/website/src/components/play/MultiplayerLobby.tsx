@@ -8,10 +8,27 @@ import { supabase } from '@/config/supabase';
 import { TRACKS_DATA } from '@/data/tracks';
 import type { CustomLevelDetail, CustomLevelSummary } from './LevelStudio';
 
+let lastAccessToken = '';
+
 async function apiFetch(input: string, init: RequestInit = {}) {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
+  if (token) lastAccessToken = token;
   return globalThis.fetch(input, { ...init, headers: { ...(init.headers ?? {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
+}
+
+function leaveRoomKeepalive(roomId: string) {
+  if (!lastAccessToken) return;
+  try {
+    void fetch(`/api/multiplayer/rooms/${roomId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${lastAccessToken}` },
+      body: JSON.stringify({ action: 'leave' }),
+      keepalive: true,
+    }).catch(() => undefined);
+  } catch {
+    /* sin red: el timeout del servidor limpia la sala */
+  }
 }
 
 type Mode = '1v1' | 'duo' | 'trio';
@@ -87,6 +104,9 @@ export default function MultiplayerLobby({
   const [chatTab, setChatTab] = useState<'match' | 'global'>('match');
   const [globalMessages, setGlobalMessages] = useState<ChatMessage[]>([]);
   const startedRef = useRef<string | null>(null);
+  const roomRef = useRef<Room | null>(null);
+  roomRef.current = room;
+  const prevUserIdRef = useRef(userId);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const debug = useDebugMode();
   const placeholderMessages = useMemo<ChatMessage[]>(() => {
@@ -112,9 +132,9 @@ export default function MultiplayerLobby({
 
   const loadRoom = useCallback(async (id: string) => {
     const response = await apiFetch(`/api/multiplayer/rooms/${id}`, { cache: 'no-store' });
-    if (!response.ok) return null;
-    const data = (await response.json()) as { room?: Room };
-    return data.room ?? null;
+    if (!response.ok) return { ok: false, status: response.status, room: null as Room | null };
+    const data = (await response.json().catch(() => ({}))) as { room?: Room };
+    return { ok: true, status: response.status, room: data.room ?? null };
   }, []);
 
   useEffect(() => {
@@ -127,14 +147,73 @@ export default function MultiplayerLobby({
   }, [userId, loadRooms]);
 
   useEffect(() => {
-    if (!room) return;
+    const roomId = room?.id;
+    if (!roomId) return;
+    let cancelled = false;
+    // Polling = heartbeat: el servidor actualiza last_seen y limpia salas
+    // abandonadas. Si la sala desaparece o nos sacan, volvemos a la lista.
     const timer = window.setInterval(async () => {
       if (document.visibilityState !== 'visible') return;
-      const next = await loadRoom(room.id);
-      if (next) setRoom(next);
-    }, 15000);
-    return () => window.clearInterval(timer);
-  }, [room?.id, loadRoom]);
+      try {
+        const result = await loadRoom(roomId);
+        if (cancelled) return;
+        if (!result.ok) {
+          if (result.status === 404 || result.status === 403 || result.status === 409) {
+            setRoom(null);
+            setError('La sala se cerró o ya no estás en ella.');
+            await loadRooms();
+          }
+          return;
+        }
+        const next = result.room;
+        if (!next) return;
+        if (next.status !== 'finished' && next.players.length > 0 && userId && !next.players.some((player) => player.user_id === userId)) {
+          setRoom(null);
+          setError('Ya no estás en la sala (se cerró por inactividad).');
+          await loadRooms();
+          return;
+        }
+        setRoom(next);
+      } catch {
+        /* siguiente tick */
+      }
+    }, 10000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [room?.id, userId, loadRoom, loadRooms]);
+
+  // Al salir de la página/desloguear: abandonar la sala si no estamos jugando.
+  useEffect(() => {
+    const leaveIfNotPlaying = () => {
+      const current = roomRef.current;
+      if (current && startedRef.current !== current.id) {
+        roomRef.current = null;
+        leaveRoomKeepalive(current.id);
+      }
+    };
+    window.addEventListener('pagehide', leaveIfNotPlaying);
+    return () => {
+      window.removeEventListener('pagehide', leaveIfNotPlaying);
+      leaveIfNotPlaying();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (prevUserIdRef.current && !userId) {
+      const current = roomRef.current;
+      if (current) {
+        roomRef.current = null;
+        leaveRoomKeepalive(current.id);
+      }
+      setRoom(null);
+      setRooms([]);
+      setMessages([]);
+      setLoading(false);
+    }
+    prevUserIdRef.current = userId;
+  }, [userId]);
 
   useEffect(() => {
     if (!userId) return;
@@ -238,7 +317,7 @@ export default function MultiplayerLobby({
       });
       const data = (await response.json().catch(() => ({}))) as { room?: Room; error?: string; room_id?: string };
       if (!response.ok) {
-        if (data.room_id) { const next = await loadRoom(data.room_id); if (next) setRoom(next); return; }
+        if (data.room_id) { const { room: next } = await loadRoom(data.room_id); if (next) setRoom(next); return; }
         throw new Error(data.error ?? 'No se pudo crear la sala.');
       }
       if (data.room) setRoom(data.room);
@@ -259,9 +338,17 @@ export default function MultiplayerLobby({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
-      const data = (await response.json().catch(() => ({}))) as { room?: Room; error?: string; closed?: boolean };
-      if (!response.ok) throw new Error(data.error ?? 'No se pudo actualizar la sala.');
-      if (data.closed) { setRoom(null); await loadRooms(); return; }
+      const data = (await response.json().catch(() => ({}))) as { room?: Room; error?: string; closed?: boolean; left?: boolean };
+      if (!response.ok) {
+        if (response.status === 404 || data.error === 'not_in_room' || data.error === 'not_found') {
+          setRoom(null);
+          setError('La sala se cerró o ya no estás en ella.');
+          await loadRooms();
+          return;
+        }
+        throw new Error(data.error ?? 'No se pudo actualizar la sala.');
+      }
+      if (data.closed || data.left) { setRoom(null); await loadRooms(); return; }
       if (data.room) setRoom(data.room);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Error de sala.');

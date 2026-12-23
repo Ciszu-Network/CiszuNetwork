@@ -1,8 +1,8 @@
 # LINUX_SYSTEM — Ecosistema híbrido Windows + Fedora
 
-Versión: 1.1.0
-Actualización: 2026-11-25
-Identificador: LINUX_SYSTEM_V1.1.0_2026_11_25_ciszunetwork
+Versión: 1.2.0
+Actualización: 2026-12-20
+Identificador: LINUX_SYSTEM_V1.2.0_2026_12_20_ciszunetwork
 
 > **Definición**: estrategia y estado del soporte de Linux (Fedora 45 KDE) en
 > Ciszu Network: arranque dual, shell híbrido PowerShell/zsh, toolchain,
@@ -175,15 +175,37 @@ Rutas y servidor:
 
 ```bash
 opencode debug paths        # config, data, db, log
+opencode --version          # ambos SO en 2.6.6+ (auto-update en ciszu-ai)
 opencode --server http://127.0.0.1:7777
 opencode service status
 ```
 
-Sesiones: por defecto cada SO usa su DB local
-(`~/.local/share/opencode/opencode.db`). Para compartirlas entre Windows y Linux,
-montar E: y apuntar `OPENCODE_DB` al `.db` de Windows (o symlinkear el data dir);
-riesgo de SQLite sobre NTFS, hacer backup y no usar ambos SO a la vez. El server
-de Windows se alcanza por Tailscale (`http://<ip-tailscale>:7777`).
+Sesiones: DB unica compartida en el NTFS de Windows
+(`/mnt/CiscoData2/Ciszu Network/.opencode/data/opencode.db`), exportada por
+`shared/shell/env.sh` como `OPENCODE_DB` y usada tambien por `ciszu-ai`. La DB
+local de Linux (`~/.local/share/opencode/opencode.db`) y sus 3 sesiones se
+eliminaron el 20 dic 2026 (respaldo en
+`.opencode/data/backups/2026-12-20-local-linux-sessions/`); en la DB compartida
+solo queda la sesion activa `ses_0304f3cd7ffe4sxVNBlqqul13D` (root + 222
+subagentes), con backup previo a la fusion en
+`.opencode/data/backups/2026-12-20-pre-fusion/`. Como el PC es arranque dual,
+solo hay un SO escribiendo a la vez; no abrir OpenCode en ambos SO a la vez.
+`ciszu-ai` comprueba/instala actualizaciones de OpenCode antes de arrancar y
+siempre levanta el servidor en `0.0.0.0:7777` (remoto; `CISZU_AI_HOST` permite
+override). El servidor de Windows se alcanza por Tailscale (`http://<ip-tailscale>:7777`).
+
+Rutas por sesion (automatico al arrancar `ciszu-ai`):
+- En Windows, `ensure-server.ps1` reubica las sesiones con
+  `directory=/mnt/CiscoData2/Ciszu Network` a `E:/Ciszu Network` mediante
+  `POST /api/session/<id>/move` (mueve tambien subagentes) y crea el junction
+  `E:\mnt\CiscoData2\Ciszu Network -> E:\Ciszu Network` (y `C:\mnt\...` si hay
+  permisos) como alias de respaldo de la ruta POSIX.
+- En Linux, `sync_session_locations` en `ciszu-ai.sh` reubica las sesiones con
+  `directory=E:/Ciszu Network` a `/mnt/CiscoData2/Ciszu Network` antes de
+  conectar la TUI.
+- Windows usa `@opencode/cli` 2.6.6 (misma version y esquema que Linux); el
+  junction `C:\Users\fplay\.local\share\opencode` sigue apuntando a
+  `E:\Ciszu Network\.opencode\data`.
 
 Sincronizacion reproducible desde el repo:
 
@@ -209,8 +231,8 @@ Notas:
   absolutas de Windows se sustituyen por la del repo en Linux.
 - El servidor headless (`opencode serve`) funciona igual; Tailscale permite
   entrar desde Windows.
-- La DB de sesiones sigue siendo local por SO (`~/.local/share/opencode/opencode.db`).
-  Migrar la DB de Windows (6,4 GB) queda como decision manual.
+- La DB de sesiones es la compartida de Windows (migrada a 2.6.6 y fusionada con
+  las sesiones Linux); ver §5. `ciszu-ai` ya no usa la DB local de Linux.
 
 ## 6. Fase 4 — MuzicMania en Linux
 
@@ -314,7 +336,7 @@ afectar C:. El ESP y WinRE no se modifican.
 
 ---
 
-_Última revisión: 25 nov 2026. Relacionados: `GLOBAL_SYSTEM.md`,
+_Última revisión: 20 dic 2026 (v1.2.0). Relacionados: `GLOBAL_SYSTEM.md`,
 `TOOLS_SYSTEM.md`, `APP_ALTERNATIVES_PLAN.md`, `INSTALLERS_SYSTEM.md`,
 `REMOTE_CONTROL_SYSTEM.md`, `INSTALLERS_SYSTEM.md`,
 `shared/docs/linux/AGENT_LINUX_SETUP_REPORT.md`._

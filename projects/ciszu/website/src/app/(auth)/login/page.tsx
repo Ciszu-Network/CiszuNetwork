@@ -25,7 +25,7 @@ import {
   TwoFactorGate,
   RememberSessionCheckbox,
 } from '@ciszu/ui';
-import { Button } from '@heroui/react';
+import { Button } from '@/components/ui/AppButton';
 import {
   describeDuration,
   evaluateRecoveryRequest,
@@ -136,6 +136,7 @@ export default function LoginPage() {
     };
   }, [twoFactor]);
   const [oauthProvider, setOauthProvider] = useState('google');
+  const [authNotice, setAuthNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   // Cuenta en suspensión de eliminación: se bloquea hasta aceptar (o rechazar y salir).
   const [recovery, setRecovery] = useState<{ token: string; email: string } | null>(null);
 
@@ -155,12 +156,44 @@ export default function LoginPage() {
     toast(`${provider} estará disponible en la beta soon. Usa CISZU ID por ahora.`, 'warning');
   };
 
-  // Vuelta del proxy OAuth: verifica el token de un solo uso y deja la sesión.
+  // Vuelta del proxy OAuth y del enlace de verificación de correo.
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
     const oauthError = params.get('oauth_error');
     if (oauthError) toast(oauthErrorMessage(oauthError), 'error');
+    const authErrorCode = params.get('error_code') || params.get('error') || hashParams.get('error_code') || hashParams.get('error');
+    if (authErrorCode) {
+      const expired = authErrorCode === 'otp_expired' || authErrorCode === 'access_denied';
+      const message = expired
+        ? 'El enlace de verificación caducó o ya fue utilizado. Si tu cuenta ya está verificada, inicia sesión; si no, solicita un nuevo código en el registro.'
+        : (params.get('error_description') || hashParams.get('error_description') || 'No se pudo verificar el correo. Inténtalo de nuevo.');
+      toast(message, 'error');
+      setAuthNotice({ type: 'error', text: message });
+    }
+    const registered = params.get('registered') === '1';
+    if (registered) {
+      const message = 'Cuenta creada y verificada. Revisa tu correo: te enviamos la confirmación de tu cuenta. Ya puedes iniciar sesión.';
+      toast(message, 'success');
+      setAuthNotice({ type: 'success', text: message });
+    }
+    const verified = !authErrorCode && (params.get('verified') === '1' || hashParams.get('type') === 'signup');
+    if (verified) {
+      const message = 'Correo verificado correctamente. Ya puedes iniciar sesión.';
+      toast(message, 'success');
+      setAuthNotice({ type: 'success', text: message });
+      void supabase.auth.signOut().catch(() => {});
+    }
+    if (authErrorCode || registered || verified || hashParams.has('access_token') || hashParams.has('error')) {
+      params.delete('error');
+      params.delete('error_code');
+      params.delete('error_description');
+      params.delete('verified');
+      params.delete('registered');
+      params.delete('code');
+      window.history.replaceState({}, '', `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`);
+    }
     const oauthTicket = params.get('oauth_ticket');
     if (!oauthTicket) return;
     setOauthProvider((params.get('oauth_provider') || 'google').toLowerCase());
@@ -400,6 +433,15 @@ export default function LoginPage() {
           <div className="relative group">
             <div className="absolute -inset-1 bg-gradient-to-r from-brand-light to-neon-pink rounded-[2.5rem] blur opacity-20 transition duration-500" />
             <div className="relative bg-[#070710]/95 border border-white/10 rounded-[2.5rem] p-8 md:p-10 space-y-6 backdrop-blur-2xl shadow-2xl">
+              {authNotice && (
+                <div
+                  role="status"
+                  className={`flex items-start gap-3 rounded-2xl border p-4 text-[11px] font-bold leading-relaxed ${authNotice.type === 'error' ? 'border-red-500/30 bg-red-500/10 text-red-300' : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'}`}
+                >
+                  <span className="flex-1">{authNotice.text}</span>
+                  <button type="button" onClick={() => setAuthNotice(null)} aria-label="Cerrar aviso" className="shrink-0 text-white/50 hover:text-white">✕</button>
+                </div>
+              )}
               {forgot ? (
                 <form onSubmit={handleForgotSubmit} className="space-y-5">
                   <div className="text-center space-y-2">

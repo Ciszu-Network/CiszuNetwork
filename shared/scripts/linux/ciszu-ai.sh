@@ -2,8 +2,10 @@
 # CISZU Network - lanzador oficial de sesiones Ciszu-AI en Linux.
 #
 # Espejo POSIX de tools/ciszu-ai/ciszu-ai.cmd (Windows). Mantiene un unico
-# servidor OpenCode V2 en 127.0.0.1:7777 para que TUI, escritorio y movil
-# compartan la misma sesion e historial.
+# servidor OpenCode V2 en 0.0.0.0:7777 para que TUI, escritorio y movil
+# compartan la misma sesion e historial. Usa la DB compartida con Windows
+# (.opencode/data/opencode.db en NTFS) y comprueba/instala actualizaciones de
+# OpenCode antes de arrancar o conectar.
 #
 # Solo esta disponible dentro del perfil corporativo:
 #
@@ -18,7 +20,7 @@
 # Reglas:
 #   - No imprimir OPENCODE_PASSWORD.
 #   - No usar puertos distintos de 7777 salvo CISZU_AI_PORT explicito.
-#   - El bind se persiste en ~/.local/state/ciszu-ai/server-hostname.txt.
+#   - El servidor escucha siempre en 0.0.0.0 (remoto); CISZU_AI_HOST permite override.
 
 set -euo pipefail
 
@@ -52,6 +54,15 @@ die() { echo "[ciszu-ai] $*" >&2; exit 1; }
 [ -n "$OPENCODE_BIN" ] || die "No se encontro opencode en PATH. Instala OpenCode V2."
 [ -d "$REPO" ] || die "No existe el repo: $REPO (define CISZU_REPO)."
 mkdir -p "$CONFIG_DIR" "$STATE_DIR" "$LOG_DIR"
+
+# --- DB compartida con Windows ---------------------------------------------
+# La DB canonica vive en el NTFS compartido (E:\Ciszu Network\.opencode\data).
+# Solo hay un SO arrancado a la vez (dual boot), asi que no hay escritores
+# concurrentes. OPENCODE_DB explicito permite apuntar a otra DB si hace falta.
+SHARED_DB="$REPO/.opencode/data/opencode.db"
+if [ -z "${OPENCODE_DB:-}" ] && [ -f "$SHARED_DB" ]; then
+  export OPENCODE_DB="$SHARED_DB"
+fi
 
 # --- Contrasena -------------------------------------------------------------
 # Prioridad: entorno (vault/sesion) > archivo local 0600 > generacion segura.
@@ -95,6 +106,68 @@ listener_addr() {
 
 health() {
   curl -fsS --max-time 3 -u "opencode:$OPENCODE_PASSWORD" "$URL/api/info" >/dev/null 2>&1
+}
+
+opencode_version() {
+  "$OPENCODE_BIN" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || true
+}
+
+server_version() {
+  curl -fsS --max-time 3 -u "opencode:$OPENCODE_PASSWORD" "$URL/api/info" 2>/dev/null \
+    | sed -n 's/.*"version":"\([^"]*\)".*/\1/p' | head -n 1 || true
+}
+
+# Las sesiones creadas en Windows guardan directory=E:/Ciszu Network. Al
+# arrancar en Linux se reubican en la ruta nativa del repo (y sus subagentes)
+# para que la misma sesion siga disponible en ambos SO.
+sync_session_locations() {
+  command -v python3 >/dev/null 2>&1 || return 0
+  CISZU_SYNC_URL="$URL" CISZU_SYNC_PASSWORD="$OPENCODE_PASSWORD" CISZU_SYNC_TARGET="$REPO" python3 - <<'PY' || true
+import base64, json, os, sys, urllib.request
+base = os.environ["CISZU_SYNC_URL"].rstrip("/")
+auth = "Basic " + base64.b64encode(("opencode:" + os.environ["CISZU_SYNC_PASSWORD"]).encode()).decode()
+target = os.environ["CISZU_SYNC_TARGET"].rstrip("/")
+def call(path, method="GET", body=None):
+    headers = {"Authorization": auth, "Accept": "application/json"}
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode()
+        headers["Content-Type"] = "application/json"
+    request = urllib.request.Request(base + path, data=data, method=method, headers=headers)
+    with urllib.request.urlopen(request, timeout=10) as response:
+        raw = response.read()
+        return json.loads(raw.decode()) if raw else None
+try:
+    listed = call("/api/session?parentID=null&limit=100")
+    items = listed.get("data", listed) if isinstance(listed, dict) else listed
+    for session in items or []:
+        location = session.get("location") or {}
+        directory = str(location.get("directory") or session.get("directory") or "")
+        normalized = directory.replace("\\", "/").rstrip("/").lower()
+        if normalized != "e:/ciszu network" or not session.get("id"):
+            continue
+        call(f"/api/session/{session['id']}/move", "POST", {"directory": target})
+        print(f"[ciszu-ai] Sesion {session['id']} reubicada a {target}")
+except Exception as error:
+    print(f"[ciszu-ai] Aviso: no se pudo sincronizar la ubicacion de sesiones ({error}).", file=sys.stderr)
+PY
+}
+
+update_opencode() {
+  local before after resolved
+  before="$(opencode_version)"
+  echo "[ciszu-ai] Comprobando actualizaciones de OpenCode..."
+  if ! timeout 120 "$OPENCODE_BIN" upgrade; then
+    echo "[ciszu-ai] Aviso: no se pudo comprobar/instalar la actualizacion; se usara la version actual${before:+ ($before)}." >&2
+  fi
+  resolved="$(command -v opencode || true)"
+  if [ -n "$resolved" ]; then
+    OPENCODE_BIN="$resolved"
+  fi
+  after="$(opencode_version)"
+  if [ -n "$before" ] && [ -n "$after" ] && [ "$before" != "$after" ]; then
+    echo "[ciszu-ai] OpenCode actualizado: $before -> $after."
+  fi
 }
 
 stop_server() {
@@ -145,28 +218,39 @@ start_server() {
 }
 
 ensure_server() {
-  local host="${1:-127.0.0.1}" addr
+  local host="${1:-0.0.0.0}" addr srv_ver bin_ver
   if health; then
-    addr="$(listener_addr)"
-    if [ "$host" = "0.0.0.0" ] && [ "$addr" != "0.0.0.0" ] && [ "$addr" != "::" ]; then
-      echo "[ciszu-ai] El servidor escucha en $addr y se pidio $host; reiniciando..."
+    srv_ver="$(server_version)"
+    bin_ver="$(opencode_version)"
+    if [ -n "$srv_ver" ] && [ -n "$bin_ver" ] && [ "$srv_ver" != "$bin_ver" ]; then
+      echo "[ciszu-ai] Servidor OpenCode $srv_ver y binario $bin_ver; reiniciando para aplicar la version nueva..."
       stop_server
     else
-      echo "[ciszu-ai] Servidor ya corriendo en $URL (host ${addr:-?})."
-      return 0
+      addr="$(listener_addr)"
+      if [ "$host" = "0.0.0.0" ] && [ "$addr" != "0.0.0.0" ] && [ "$addr" != "::" ]; then
+        echo "[ciszu-ai] El servidor escucha en $addr y se pidio $host; reiniciando..."
+        stop_server
+      else
+        echo "[ciszu-ai] Servidor ya corriendo en $URL (host ${addr:-?}${srv_ver:+, OpenCode $srv_ver})."
+        sync_session_locations
+        return 0
+      fi
     fi
   elif [ -n "$(listener_pid)" ]; then
     echo "[ciszu-ai] El puerto $PORT esta ocupado pero no responde sano; reiniciando..."
     stop_server
   fi
   start_server "$host"
+  sync_session_locations
 }
 
 saved_host() {
-  if [ -f "$HOST_FILE" ]; then
-    tr -d '[:space:]' <"$HOST_FILE"
+  # Siempre servidor remoto (Telefono/LAN/Tailscale). El archivo legado se
+  # ignora salvo que se pida otro bind con CISZU_AI_HOST.
+  if [ -n "${CISZU_AI_HOST:-}" ]; then
+    printf '%s' "$CISZU_AI_HOST"
   else
-    echo "127.0.0.1"
+    printf '0.0.0.0'
   fi
 }
 
@@ -262,6 +346,8 @@ status_server() {
     echo "  salud     : sin respuesta"
   fi
   echo "  password  : $([ -f "$PASSWORD_FILE" ] && echo "archivo $PASSWORD_FILE" || echo "entorno")"
+  echo "  db        : ${OPENCODE_DB:-$HOME/.local/share/opencode/opencode.db}"
+  echo "  version   : $(opencode_version)"
   echo "  logs      : $LOG_FILE"
 }
 
@@ -272,19 +358,22 @@ usage() {
 action="${1:-attach}"
 case "$action" in
   attach|"")
-    ensure_server "127.0.0.1"
+    update_opencode
+    ensure_server "$(saved_host)"
     cd "$REPO"
     echo "[ciszu-ai] Conectando al servidor compartido $URL..."
     exec "$OPENCODE_BIN" --server "$URL"
     ;;
   reset)
+    update_opencode
     stop_server
-    ensure_server "127.0.0.1"
+    ensure_server "$(saved_host)"
     cd "$REPO"
     echo "[ciszu-ai] Conectando al servidor compartido $URL..."
     exec "$OPENCODE_BIN" --server "$URL"
     ;;
   server|start)
+    update_opencode
     ensure_server "$(saved_host)"
     ;;
   stop)
@@ -294,6 +383,7 @@ case "$action" in
     status_server
     ;;
   pair)
+    update_opencode
     pair_phone
     ;;
   help|-h|--help)

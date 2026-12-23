@@ -627,8 +627,22 @@ function updateTitlebarState() {
 
 let onlineGameActive = false;
 
+function showGamePausedScreen() {
+  const el = $('game-paused');
+  if (el) el.classList.remove('hidden');
+  const loading = $('online-loading');
+  if (loading) loading.classList.add('hidden');
+}
+
+function hideGamePausedScreen() {
+  const el = $('game-paused');
+  if (el) el.classList.add('hidden');
+}
+
 function showOnlineLoading() {
   onlineGameActive = true;
+  gameHiddenForOverlay = false;
+  hideGamePausedScreen();
   window.setLauncherMode('game');
   const el = $('online-loading');
   if (el) el.classList.remove('hidden');
@@ -643,6 +657,8 @@ function hideOnlineLoading() {
 
 function showOnlineError() {
   onlineGameActive = false;
+  gameHiddenForOverlay = false;
+  hideGamePausedScreen();
   hideOnlineLoading();
   toast('No se pudo abrir el juego online. Revisa tu conexión e inténtalo de nuevo.', 'error');
 }
@@ -655,6 +671,8 @@ async function showHub() {
   closeHubEmbed();
   invoke('launcher_online_close').catch(() => {});
   onlineGameActive = false;
+  gameHiddenForOverlay = false;
+  hideGamePausedScreen();
   window.setLauncherMode('game');
   hideOnlineLoading();
   window.CiszuTelemetry?.setActivity('hub');
@@ -758,18 +776,47 @@ function webOpenExternal() {
 
 let gameHiddenForOverlay = false;
 
+function hasOpenLauncherOverlay() {
+  return [
+    'notifications-menu',
+    'settings-modal',
+    'account-menu',
+    'launcher-menu',
+    'close-dialog',
+    'link-dialog',
+    'offline-embed-dialog',
+  ].some((id) => {
+    const el = $(id);
+    return Boolean(el && !el.classList.contains('hidden'));
+  });
+}
+
 /** La webview del juego queda encima del HTML del launcher; al abrir un panel
- *  de la titlebar hay que ocultarla para que el panel reciba el foco y los clics. */
+ *  de la titlebar hay que ocultarla para que el panel reciba el foco y los
+ *  clics. Mientras está oculta se muestra la pantalla "Web en pausa", nunca el
+ *  login ni el estado de carga de la web. */
 function hideGameForOverlay() {
-  if (!onlineGameActive || gameHiddenForOverlay) return;
+  if (!onlineGameActive) return;
+  showGamePausedScreen();
+  if (gameHiddenForOverlay) return;
   gameHiddenForOverlay = true;
   invoke('launcher_hide_game').catch(() => {});
 }
 
 function restoreGameAfterOverlay() {
   if (!gameHiddenForOverlay) return;
+  if (hasOpenLauncherOverlay()) return;
   gameHiddenForOverlay = false;
+  hideGamePausedScreen();
   if (onlineGameActive) invoke('launcher_show_game').catch(() => {});
+}
+
+function resumeOnlineGameFromPaused() {
+  ['notifications-menu', 'account-menu', 'launcher-menu', 'settings-modal', 'link-dialog', 'offline-embed-dialog'].forEach((id) => {
+    $(id)?.classList.add('hidden');
+  });
+  if (typeof state !== 'undefined' && state) state.notifOpen = false;
+  restoreGameAfterOverlay();
 }
 
 function stopOfflineGame() {
@@ -1702,7 +1749,7 @@ window.showCloseDialog = function (forceAsk = false) {
   if (forceAsk) {
     // Alt+F4 / cierre del sistema: ocultar el juego para que el diálogo de la
     // webview primaria no quede tapado y mostrar SIEMPRE la advertencia.
-    invoke('launcher_hide_game').catch(() => {});
+    hideGameForOverlay();
     const remember = $('close-remember');
     if (remember) remember.checked = false;
     $('close-dialog')?.classList.remove('hidden');
@@ -1719,7 +1766,7 @@ window.showCloseDialog = function (forceAsk = false) {
   }
   const remember = $('close-remember');
   if (remember) remember.checked = false;
-  invoke('launcher_hide_game').catch(() => {});
+  hideGameForOverlay();
   $('close-dialog')?.classList.remove('hidden');
 };
 
@@ -3221,16 +3268,18 @@ function bind() {
     if (url) invoke('open_url', { url }).catch(() => {});
   });
 
+  $('game-paused-resume')?.addEventListener('click', resumeOnlineGameFromPaused);
   $('close-cancel')?.addEventListener('click', () => {
     $('close-dialog')?.classList.add('hidden');
     invoke('launcher_cancel_close').catch(() => {});
+    restoreGameAfterOverlay();
   });
   $('close-background')?.addEventListener('click', async () => {
     if ($('close-remember')?.checked) {
       await persistSettings({ close_action: 'background', close_confirm: false });
     }
     $('close-dialog')?.classList.add('hidden');
-    invoke('launcher_show_game').catch(() => {});
+    restoreGameAfterOverlay();
     invoke('launcher_hide').catch(() => {});
   });
   $('close-confirm')?.addEventListener('click', async () => {
@@ -3293,6 +3342,7 @@ function bind() {
       telemetry_enabled: $('modal-telemetry')?.checked !== false,
     });
     $('settings-modal')?.classList.add('hidden');
+    restoreGameAfterOverlay();
     renderHub();
   });
 }

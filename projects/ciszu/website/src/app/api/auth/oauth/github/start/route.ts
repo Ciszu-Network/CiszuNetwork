@@ -22,7 +22,6 @@ export async function GET(request: Request) {
     redirect_uri: OAUTH_CALLBACKS.github,
     scope: 'read:user user:email',
     state: signState({ origin, site, provider: 'github' }),
-    allow_signup: 'false',
   });
   return NextResponse.redirect(`https://github.com/login/oauth/authorize?${params.toString()}`);
 }

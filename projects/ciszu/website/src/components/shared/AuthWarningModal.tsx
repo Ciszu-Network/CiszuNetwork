@@ -1,7 +1,7 @@
 'use client';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
-import { Button } from '@heroui/react';
+import { Button } from '@/components/ui/AppButton';
 import { useDict } from '@/lib/useDict';
 
 interface AuthWarningModalProps {

@@ -2,8 +2,8 @@ import { Buffer } from 'node:buffer';
 import { NextResponse } from 'next/server';
 import {
   OAUTH_CALLBACKS,
+  ensureOAuthAccount,
   fillEmptyProfileFields,
-  findRegisteredProfile,
   linkOAuthIdentity,
   createOAuthTicket,
   oauthFail,
@@ -32,9 +32,9 @@ function decodeIdToken(idToken: string): {
 
 /**
  * Vuelta de Google. Reglas del ecosistema:
- * - El correo DEBE estar registrado antes (el OAuth no crea cuentas).
- * - Se vincula el proveedor al usuario existente.
- * - Solo se rellenan campos vacíos (nunca se sobrescribe lo configurado).
+ * - Si el correo ya existe, entra en la cuenta global CISZU ID.
+ * - Si no existe, crea la cuenta (registro OAuth habilitado en todas las webs).
+ * - Se vincula el proveedor al usuario y solo se rellenan campos vacíos.
  */
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -62,8 +62,15 @@ export async function GET(request: Request) {
     const email = googleProfile?.email?.toLowerCase();
     if (!email || !googleProfile?.email_verified) return oauthFail(state.origin, 'email_not_verified');
 
-    const registered = await findRegisteredProfile(state.site, email);
-    if (!registered) return oauthFail(state.origin, 'not_registered');
+    const account = await ensureOAuthAccount({
+      site: state.site,
+      email,
+      provider: 'google',
+      displayName: googleProfile.name ?? null,
+      avatarUrl: googleProfile.picture ?? null,
+    });
+    if (!account) return oauthFail(state.origin, 'account_failed');
+    const registered = account.profile;
 
     await fillEmptyProfileFields(state.site, registered.id, {
       avatar_url: googleProfile.picture ?? null,

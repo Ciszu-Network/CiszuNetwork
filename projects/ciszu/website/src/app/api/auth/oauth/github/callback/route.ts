@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import {
   OAUTH_CALLBACKS,
+  ensureOAuthAccount,
   fillEmptyProfileFields,
-  findRegisteredProfile,
   linkOAuthIdentity,
   createOAuthTicket,
   oauthFail,
@@ -17,8 +17,9 @@ const CLIENT_ID = process.env.GITHUB_OAUTH_CLIENT_ID;
 const CLIENT_SECRET = process.env.GITHUB_OAUTH_CLIENT_SECRET;
 
 /**
- * Vuelta de GitHub. Mismas reglas que Google: solo entra un correo ya
- * registrado, se vincula el proveedor y nunca se sobrescriben datos.
+ * Vuelta de GitHub. Mismas reglas que Google: entra si el correo ya existe o
+ * crea la cuenta global si es nuevo; vincula el proveedor y nunca sobrescribe
+ * datos configurados.
  */
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -63,12 +64,20 @@ export async function GET(request: Request) {
     }>;
     const primary = Array.isArray(emails)
       ? emails.find((entry) => entry.primary && entry.verified)?.email
+        || emails.find((entry) => entry.verified)?.email
       : null;
     const email = (primary || ghUser.email || '').toLowerCase();
     if (!email) return oauthFail(state.origin, 'email_not_available');
 
-    const registered = await findRegisteredProfile(state.site, email);
-    if (!registered) return oauthFail(state.origin, 'not_registered');
+    const account = await ensureOAuthAccount({
+      site: state.site,
+      email,
+      provider: 'github',
+      displayName: ghUser.name ?? ghUser.login ?? null,
+      avatarUrl: ghUser.avatar_url ?? null,
+    });
+    if (!account) return oauthFail(state.origin, 'account_failed');
+    const registered = account.profile;
 
     await fillEmptyProfileFields(state.site, registered.id, {
       avatar_url: ghUser.avatar_url ?? null,

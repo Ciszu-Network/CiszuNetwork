@@ -6,7 +6,7 @@ import { useAppStore } from '@/store';
 import { useDict } from '@/lib/useDict';
 import { fillTemplate } from '@/lib/i18n';
 import { LanguagesModal, useToast, LANGUAGE_OPTIONS, isLangAvailable, getLangLabel, LANG_BLOCKED_MESSAGE, setCookieConsent, clearCookieConsent, useCookieConsent, markVoluntaryReload } from '@ciszu/ui';
-import { Button } from '@heroui/react';
+import { Button } from '@/components/ui/AppButton';
 import {
   loadPreferences,
   updatePreferences,

@@ -26,6 +26,25 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'launcher-v2.6.40-beta',
+    version: 'LAUNCHER V2.6.40 BETA',
+    code: 'L-2640-BETA',
+    title: 'OAuth estable, sin anuncios y salida segura',
+    description: 'Corrige los fallos reportados del launcher y de la experiencia de juego: el acceso con Google o GitHub vuelve al launcher sin terminar en about:blank, el launcher queda libre de anuncios y avisos, la web se pausa sin perderse al usar la barra de ventana y las acciones de salida o ESC dejan de devolver errores Forbidden.',
+    date: '2026-12-20',
+    author: 'CiszukoAntony',
+    types: ['fix', 'ux'],
+    likes: 0,
+    details: [
+      { text: 'OAuth con Google/GitHub vuelve al launcher mediante cierre seguro de la pestaña (sin navegar a about:blank) y permite registrar cuentas nuevas en cualquier web.', type: 'fix' },
+      { text: 'Anuncios, flotantes, guardas y aviso “Próximo anuncio” desactivados por completo cuando se juega desde el launcher.', type: 'fix' },
+      { text: 'Al usar la barra de ventana o abrir ajustes/notificaciones la web muestra “Web en pausa” con botón “Volver al juego” sin perder la carga.', type: 'fix' },
+      { text: 'Salir, ESC y los atajos de ventana usan un fragmento interno de la URL en lugar de navegaciones HTTP, eliminando los errores Forbidden/404.', type: 'fix' },
+      { text: 'En resultados se puede salir de pantalla completa mediante botón dedicado; el menú del play incluye Misiones, Twangies, Rhythmor, Eventos, Historia y Perfil.', type: 'ux' },
+      { text: 'Multijugador: salas vacías u obsoletas se cierran automáticamente, el polling mantiene la sala activa y la salida es segura e idempotente.', type: 'fix' },
+    ],
+  },
+  {
     id: 'launcher-v2.6.39-beta',
     version: 'LAUNCHER V2.6.39 BETA',
     code: 'L-2639-BETA',

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../../auth/2fa/_lib';
+import { cleanupStaleRooms } from '../_lib';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -28,7 +29,7 @@ async function profilesFor(admin: any, ids: string[]) {
   return new Map<string, Row>(((data ?? []) as Row[]).map((row) => [row.id, row]));
 }
 
-async function shapeRoom(admin: any, room: Row) {
+async function shapeRoom(admin: any, room: Row): Promise<Row> {
   const { data: players } = await admin
     .schema('muzicmania')
     .from('multiplayer_room_players')
@@ -48,6 +49,7 @@ export async function GET(req: NextRequest) {
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   try {
     const admin = adminClient() as any;
+    await cleanupStaleRooms(admin);
     const { data, error } = await admin
       .schema('muzicmania')
       .from('multiplayer_rooms')
@@ -56,7 +58,9 @@ export async function GET(req: NextRequest) {
       .order('created_at', { ascending: false })
       .limit(30);
     if (error) throw new Error(error.message);
-    const rooms = await Promise.all(((data ?? []) as Row[]).map((room) => shapeRoom(admin, room)));
+    const rooms = (await Promise.all(((data ?? []) as Row[]).map((room) => shapeRoom(admin, room))))
+      // Nunca exponer salas vacías o sin su host (restos de una sala bugeada).
+      .filter((room: Row) => room.players.length > 0 && room.players.some((player: Row) => player.user_id === room.host_id));
     return NextResponse.json({ rooms }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'rooms_error' }, { status: 500 });
@@ -74,12 +78,14 @@ export async function POST(req: NextRequest) {
 
   try {
     const admin = adminClient() as any;
+    await cleanupStaleRooms(admin);
     const { data: existing } = await admin
       .schema('muzicmania')
       .from('multiplayer_room_players')
       .select('room_id, multiplayer_rooms!inner(status)')
       .eq('user_id', user.userId)
       .in('multiplayer_rooms.status', ['waiting', 'playing'])
+      .limit(1)
       .maybeSingle();
     if (existing?.room_id) return NextResponse.json({ error: 'already_in_room', room_id: existing.room_id }, { status: 409 });
 
@@ -105,13 +111,18 @@ export async function POST(req: NextRequest) {
     }
     if (!room) throw new Error('no_code_available');
 
-    await admin.schema('muzicmania').from('multiplayer_room_players').insert({
+    const { error: joinError } = await admin.schema('muzicmania').from('multiplayer_room_players').insert({
       room_id: room.id,
       user_id: user.userId,
       slot: 0,
       team: 0,
       ready: false,
+      last_seen: new Date().toISOString(),
     });
+    if (joinError) {
+      await admin.schema('muzicmania').from('multiplayer_rooms').delete().eq('id', room.id);
+      throw new Error(joinError.message);
+    }
     return NextResponse.json({ room: await shapeRoom(admin, room) }, { status: 201 });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'create_room_error' }, { status: 500 });

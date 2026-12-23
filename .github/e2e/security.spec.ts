@@ -33,10 +33,12 @@ function stripFlightData(html: string): string {
 }
 
 const SITES = {
-  ciszunetwork: 'https://ciszunetwork.vercel.app',
-  ciszukoantony: 'https://ciszukoantony.vercel.app',
-  ciszubot: 'https://ciszubot.vercel.app',
-  muzicmania: 'https://muzicmania.vercel.app',
+  // Hosts canónicos de producción (fachada Cloudflare). Los *.vercel.app
+  // están pausados (402 DEPLOYMENT_DISABLED) y no deben usarse para el DAST.
+  ciszunetwork: 'https://www.ciszu.run.place',
+  ciszukoantony: 'https://antony.ciszu.run.place',
+  ciszubot: 'https://bot.ciszu.run.place',
+  muzicmania: 'https://muzicmania.ciszu.run.place',
 } as const;
 
 const REQUIRED_HEADERS: Record<string, string> = {
@@ -50,10 +52,10 @@ test('cabeceras de seguridad HTTP presentes en las 4 webs', async ({ request }) 
   // El middleware se despliega con el push; en CI puede tardar hasta 180s.
   test.setTimeout(240_000);
   for (const [name, url] of Object.entries(SITES)) {
-    // El edge de Vercel responde 403/429 transitorios con ráfagas de requests:
+    // El edge de Cloudflare puede responder 403/429 transitorios con ráfagas de requests:
     // reintentar con backoff creciente antes de declarar fallo.
     let res = await request.get(url);
-    for (let i = 0; i < 5 && res.status() === 403; i++) {
+    for (let i = 0; i < 5 && (res.status() === 403 || res.status() === 429); i++) {
       await new Promise((r) => setTimeout(r, 2000 * (i + 1)));
       res = await request.get(url);
     }
@@ -61,7 +63,7 @@ test('cabeceras de seguridad HTTP presentes en las 4 webs', async ({ request }) 
     for (const [header, expected] of Object.entries(REQUIRED_HEADERS)) {
       const value = res.headers()[header] ?? '';
       // El middleware se despliega con el push. En CI, esperar hasta que el
-      // deploy de Vercel termine (máx 180s); en local fallar rápido.
+      // deploy de Cloudflare termine (máx 180s); en local fallar rápido.
       if (!value.toLowerCase().includes(expected) && process.env.CI) {
         let ok = false;
         for (let i = 0; i < 18 && !ok; i++) {

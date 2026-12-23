@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useAppStore } from '@/store';
 import { useDict } from '@/lib/useDict';
 import { getCookieConsent, setCookieConsent, useToast } from '@ciszu/ui';
-import { Button } from '@heroui/react';
+import { Button } from '@/components/ui/AppButton';
 
 export function CookiesBanner() {
   const [show, setShow] = useState(false);

@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { assetResolver } from '@ciszunetwork/cdn';
+import { oauthStartUrl } from '@ciszunetwork/utils/site-origin-client';
 import { supabase } from '@/config/supabase';
 import { useAppStore } from '@/store';
 import { usePageTitle } from '@/lib/usePageTitle';
@@ -134,6 +135,25 @@ export default function RegisterPage() {
   const [acceptedMarketing, setAcceptedMarketing] = useState(false);
   const { toast } = useToast();
 
+  const handleOAuth = async (provider: string) => {
+    endActivity('auth-form');
+    const normalized = provider.toLowerCase();
+    const oauthProvider = normalized.includes('google')
+      ? 'google'
+      : normalized.includes('github')
+        ? 'github'
+        : null;
+    if (!oauthProvider) {
+      toast(`OAuth de ${provider} disponible próximamente.`, 'warning');
+      return;
+    }
+    try {
+      window.location.href = await oauthStartUrl({ site: 'ciszukoantony', provider: oauthProvider });
+    } catch {
+      toast(`No se pudo iniciar el acceso con ${provider}. Inténtalo de nuevo.`, 'error');
+    }
+  };
+
   React.useEffect(() => {
     // El registro no inicia sesión: tras verificar el correo se manda al login.
     if (!user) return;
@@ -206,7 +226,7 @@ export default function RegisterPage() {
         email: form.email.trim(),
         password: form.password,
         options: {
-          emailRedirectTo: `${window.location.origin}/login`,
+          emailRedirectTo: `${window.location.origin}/login?verified=1`,
           data: {
             username,
             display_name: username,
@@ -337,6 +357,12 @@ export default function RegisterPage() {
             />
           </div>
           <div className="rounded-3xl border border-white/10 bg-[#070710]/95 p-6 shadow-2xl" data-testid="register-verification">
+            <div className="mb-5 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-center">
+              <p className="text-sm font-black uppercase tracking-widest text-emerald-400">Cuenta creada · revisa tu correo</p>
+              <p className="mt-1.5 text-[11px] font-bold leading-relaxed text-gray-300">
+                Enviamos tu código de verificación a <strong className="text-white">{pending.email}</strong>. Revisa tu bandeja de entrada y la carpeta de spam, e ingrésalo aquí abajo para activar tu cuenta.
+              </p>
+            </div>
             <TwoFactorGate
               accessToken={pending.token}
               email={pending.email}
@@ -484,9 +510,7 @@ export default function RegisterPage() {
               </motion.button>
             </form>
 
-            <OAuthProviders
-              onSelect={(p) => toast(`OAuth de ${p} disponible en futura versión beta`, 'warning')}
-            />
+            <OAuthProviders onSelect={handleOAuth} />
 
             <AuthSecondaryActions
               mode="register"

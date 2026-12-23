@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { assetResolver } from '@ciszunetwork/cdn';
+import { oauthStartUrl } from '@ciszunetwork/utils/site-origin-client';
 import { supabase } from '@/config/supabase';
 import { usePageTitle } from '@/lib/usePageTitle';
 import {
@@ -20,9 +21,8 @@ import {
   RecaptchaGate,
   TwoFactorGate,
 } from '@ciszu/ui';
-import { Button } from '@heroui/react';
+import { Button } from '@/components/ui/AppButton';
 import { useDict } from '@/lib/useDict';
-import { fillTemplate } from '@/lib/i18n';
 
 const IconUser = () => (
   <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
@@ -128,6 +128,25 @@ export default function RegisterPage() {
 
   // Guard de acciones no recuperables: formulario de registro con contenido.
   const { begin: beginActivity, end: endActivity } = useActivityGuard();
+
+  const handleOAuth = async (provider: string) => {
+    endActivity('auth-form');
+    const normalized = provider.toLowerCase();
+    const oauthProvider = normalized.includes('google')
+      ? 'google'
+      : normalized.includes('github')
+        ? 'github'
+        : null;
+    if (!oauthProvider) {
+      toast(`OAuth de ${provider} disponible próximamente.`, 'warning');
+      return;
+    }
+    try {
+      window.location.href = await oauthStartUrl({ site: 'ciszunetwork', provider: oauthProvider });
+    } catch {
+      toast(`No se pudo iniciar el acceso con ${provider}. Inténtalo de nuevo.`, 'error');
+    }
+  };
   useEffect(() => {
     const hasInput = Object.values(form).some((v) => String(v).trim().length > 0);
     if (hasInput) beginActivity('auth-form');
@@ -206,7 +225,7 @@ export default function RegisterPage() {
         email: form.email.trim(),
         password: form.password,
         options: {
-          emailRedirectTo: `${window.location.origin}/login`,
+          emailRedirectTo: `${window.location.origin}/login?verified=1`,
           data: {
             username: form.username.trim().toLowerCase(),
             display_name: form.displayName.trim() || form.username.trim(),
@@ -359,6 +378,12 @@ export default function RegisterPage() {
             <div className="relative bg-[#070710]/95 border border-white/10 rounded-[2.5rem] p-8 md:p-10 space-y-6 backdrop-blur-2xl shadow-2xl">
             {pending ? (
               <div className="space-y-4" data-testid="register-verification">
+                <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-center">
+                  <p className="text-sm font-black uppercase tracking-widest text-emerald-400">Cuenta creada · revisa tu correo</p>
+                  <p className="mt-1.5 text-[11px] font-bold leading-relaxed text-gray-300">
+                    Enviamos tu código de verificación a <strong className="text-white">{pending.email}</strong>. Revisa tu bandeja de entrada y la carpeta de spam, e ingrésalo aquí abajo para activar tu cuenta.
+                  </p>
+                </div>
                 <TwoFactorGate
                   accessToken={pending.token}
                   email={pending.email}
@@ -507,9 +532,7 @@ export default function RegisterPage() {
                   </Button>
                 </form>
 
-                <OAuthProviders
-                  onSelect={(p) => toast(fillTemplate(t.registerPage.oauthSoon, { provider: p }), 'warning')}
-                />
+                <OAuthProviders onSelect={handleOAuth} />
 
                 <div className="pt-3">
                   <p className="text-center text-[9px] text-white/30 font-bold uppercase tracking-[0.25em]">

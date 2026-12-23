@@ -60,6 +60,19 @@ unset _ed
 export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=4096}"
 export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 
+# --- OpenCode: DB compartida Windows/Linux (NTFS) ---------------------------
+# La base canonica es la de Windows (E:\Ciszu Network\.opencode\data).
+# Solo hay un SO arrancado a la vez (dual boot); no usar ambos con OpenCode
+# abierto simultaneamente sobre la misma SQLite.
+if [ -z "${OPENCODE_DB:-}" ] && [ -f "$CISZU_REPO/.opencode/data/opencode.db" ]; then
+  export OPENCODE_DB="$CISZU_REPO/.opencode/data/opencode.db"
+fi
+
+# --- Docker Desktop: no heredar el socket de Podman -------------------------
+# El contexto `desktop-linux` de ~/.docker/config.json apunta a Docker Desktop;
+# un DOCKER_HOST heredado de la sesion (Podman) lo pisaria en las terminales.
+unset DOCKER_HOST
+
 # --- Secretos locales (nunca en el repo) ------------------------------------
 # Sincronizados desde el vault/Windows en ~/.config/ciszu/secrets.env (0600).
 if [ -f "$HOME/.config/ciszu/secrets.env" ]; then

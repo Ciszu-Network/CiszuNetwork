@@ -158,6 +158,7 @@ export default function LoginPage() {
     };
   }, [twoFactor]);
   const [oauthProvider, setOauthProvider] = useState('google');
+  const [authNotice, setAuthNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   // Cuenta en suspensión de eliminación: se bloquea hasta aceptar (o rechazar y salir).
   const [recovery, setRecovery] = useState<{ token: string; email: string } | null>(null);
   const { toast } = useToast();
@@ -178,12 +179,44 @@ export default function LoginPage() {
     toast(`${provider} estará disponible en la beta soon. Usa Discord o CISZU ID por ahora.`, 'warning');
   };
 
-  // Vuelta del proxy OAuth: verifica el token de un solo uso y deja la sesión.
+  // Vuelta del proxy OAuth y del enlace de verificación de correo.
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
     const oauthError = params.get('oauth_error');
     if (oauthError) toast(oauthErrorMessage(oauthError), 'error');
+    const authErrorCode = params.get('error_code') || params.get('error') || hashParams.get('error_code') || hashParams.get('error');
+    if (authErrorCode) {
+      const expired = authErrorCode === 'otp_expired' || authErrorCode === 'access_denied';
+      const message = expired
+        ? 'El enlace de verificación caducó o ya fue utilizado. Si tu cuenta ya está verificada, inicia sesión; si no, solicita un nuevo código en el registro.'
+        : (params.get('error_description') || hashParams.get('error_description') || 'No se pudo verificar el correo. Inténtalo de nuevo.');
+      toast(message, 'error');
+      setAuthNotice({ type: 'error', text: message });
+    }
+    const registered = params.get('registered') === '1';
+    if (registered) {
+      const message = 'Cuenta creada y verificada. Revisa tu correo: te enviamos la confirmación de tu cuenta. Ya puedes iniciar sesión.';
+      toast(message, 'success');
+      setAuthNotice({ type: 'success', text: message });
+    }
+    const verified = !authErrorCode && (params.get('verified') === '1' || hashParams.get('type') === 'signup');
+    if (verified) {
+      const message = 'Correo verificado correctamente. Ya puedes iniciar sesión.';
+      toast(message, 'success');
+      setAuthNotice({ type: 'success', text: message });
+      void supabase.auth.signOut().catch(() => {});
+    }
+    if (authErrorCode || registered || verified || hashParams.has('access_token') || hashParams.has('error')) {
+      params.delete('error');
+      params.delete('error_code');
+      params.delete('error_description');
+      params.delete('verified');
+      params.delete('registered');
+      params.delete('code');
+      window.history.replaceState({}, '', `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`);
+    }
     const oauthTicket = params.get('oauth_ticket');
     if (!oauthTicket) return;
     setOauthProvider((params.get('oauth_provider') || 'google').toLowerCase());
@@ -466,6 +499,15 @@ export default function LoginPage() {
         <div className="relative group">
           <div className="absolute -inset-1 bg-gradient-to-r from-[#5865F2] to-neon-blue rounded-[2rem] blur opacity-20 transition duration-500" />
           <div className="relative p-6 md:p-8 bg-surface border border-border rounded-[2rem] shadow-2xl space-y-6 backdrop-blur-3xl">
+            {authNotice && (
+              <div
+                role="status"
+                className={`flex items-start gap-3 rounded-2xl border p-4 text-[11px] font-bold leading-relaxed ${authNotice.type === 'error' ? 'border-red-500/30 bg-red-500/10 text-red-300' : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'}`}
+              >
+                <span className="flex-1">{authNotice.text}</span>
+                <button type="button" onClick={() => setAuthNotice(null)} aria-label="Cerrar aviso" className="shrink-0 text-white/50 hover:text-white">✕</button>
+              </div>
+            )}
             {/* Paneles de sesión duales (estado real de cada una) */}
             <div className="mb-1 grid gap-2 sm:grid-cols-2">
               <div

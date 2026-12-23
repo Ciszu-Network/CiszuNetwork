@@ -10,7 +10,7 @@ import {
   normalizeCurrency,
   setStoredCurrency,
   type CurrencyCode,
-} from '@ciszunetwork/utils';
+} from '@ciszunetwork/utils/currency';
 import { Icon } from './Icon';
 import { PaymentTrustBadges } from './PaymentTrustBadges';
 

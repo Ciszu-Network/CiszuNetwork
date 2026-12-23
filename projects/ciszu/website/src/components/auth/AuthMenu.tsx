@@ -9,7 +9,7 @@ import { supabase } from '@/config/supabase';
 import { getGuestName, getGuestUsername } from '@/lib/guest';
 import PreferencesPanel from '@/components/auth/PreferencesPanel';
 import { PreferencesModal, useToast, PresenceBadge, ProfileAvatar } from '@ciszu/ui';
-import { Button } from '@heroui/react';
+import { Button } from '@/components/ui/AppButton';
 
 const GuestIcon = () => (
   <svg viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">

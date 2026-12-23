@@ -91,7 +91,7 @@ import { VideoVoicePanel } from './VideoVoicePanel';
 import { TelemetryPreference } from '../TelemetryTracker';
 import MfaSection from './MfaSection';
 import { PresenceControl } from '../PresenceControl';
-import { CURRENCY_CODES, getStoredCurrency, setStoredCurrency, type CurrencyCode } from '@ciszunetwork/utils';
+import { CURRENCY_CODES, getStoredCurrency, setStoredCurrency, type CurrencyCode } from '@ciszunetwork/utils/currency';
 import { PromoCodeCard } from '../promo/PromoCodeCard';
 
 interface AccountDraft {

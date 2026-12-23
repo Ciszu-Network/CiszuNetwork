@@ -122,6 +122,9 @@ export function buildLauncherPayload(
 const LAUNCHER_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function launcherMac(payload: string, secret: string): string {
+  // El taint de CodeQL llega desde el objeto que devuelve signInWithPassword
+  // (incluye auth.user.id), no desde la contraseña: aquí solo se firma un token.
+  // codeql[js/insufficient-password-hash]
   return createHmac('sha256', secret).update(payload).digest('base64url');
 }
 

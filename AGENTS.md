@@ -40,9 +40,11 @@ el data dir de OpenCode de Windows (`E:\Ciszu Network\.opencode\data`) vive dent
 
 - Toolchain Fedora ya instalada: Node 24 (fnm), pnpm 12.16.1, Rust, pwsh 7, Podman, gh y
   Tailscale. Los `node_modules`, `target` y artefactos viven en NTFS porque `/` está ajustado.
-- OpenCode: cada SO mantiene su data dir y su DB (Windows lo resuelve con `opencode debug paths`;
-  históricamente un junction a `.opencode/data/`). Linux usa `~/.local/share/opencode/opencode.db`.
-  No compartir la SQLite entre sistemas.
+- OpenCode: la DB de sesiones es unica y compartida en NTFS (`$CISZU_REPO/.opencode/data/opencode.db`).
+  Windows la usa vía junction `C:\Users\fplay\.local\share\opencode -> .opencode/data`; Linux la
+  exporta como `OPENCODE_DB` desde `shared/shell/env.sh` y `ciszu-ai.sh`. Un solo SO encendido a la
+  vez: no abrir OpenCode en ambos sobre la misma SQLite. La ruta de cada sesion se sincroniza al
+  arrancar `ciszu-ai` (`E:/Ciszu Network` ↔ `/mnt/CiscoData2/Ciszu Network`).
 - Detalle durable: `LINUX_SYSTEM.md`. Runbook y resultado real de la puesta en marcha:
   `shared/docs/linux/AGENT_LINUX_SETUP_REPORT.md` y `..._RESULT.md`.
 - Regla: todo comando de proyecto se implementa en ambos shells o se marca **Windows-only**
@@ -387,10 +389,12 @@ Pipeline de documentación: `node scripts/txt2md.js` (txt→md) · `node scripts
   (`*.mp4`, `*.mp3`, `*.gif`, `content/`, `archives/`); un `git clean` los borra y git no
   puede restaurarlos. Limpiar solo rutas concretas y verificadas. El backup cloud usa
   `rclone copy` (aditivo): no borra en MEGA; `--mirror` solo de forma explícita.
-- **OpenCode data dir**: cada SO mantiene su DB local; en Fedora es
-  `~/.local/share/opencode/opencode.db` (ver `opencode debug paths`). En Windows el junction
-  `C:\Users\fplay\.local\share\opencode` apunta a `E:\Ciszu Network\.opencode\data` (dentro del
-  repo); no moverlo sin recrear el junction. No usar los dos SO con la misma SQLite a la vez.
+- **OpenCode data dir**: la DB de sesiones es compartida en `$CISZU_REPO/.opencode/data/opencode.db`
+  (Windows vía junction `C:\Users\fplay\.local\share\opencode -> E:\Ciszu Network\.opencode\data`;
+  Linux con `OPENCODE_DB` exportado por `shared/shell/env.sh` y `ciszu-ai.sh`). No mover el junction
+  sin recrearlo. No usar los dos SO con la misma SQLite a la vez. Los logs/auth locales de Linux
+  siguen en `~/.local/share/opencode` (sin DB local de sesiones). `ciszu-ai` reubica las sesiones
+  entre rutas nativas al arrancar y en Windows hay junction de respaldo para la ruta POSIX.
 - **Clones de repositorios externos**: todo repo de terceros vive en `$CISZU_REPO/clones/<nombre>/`,
   **gitignored**. Se conservó el `clones/` original en Linux; crear ahí los nuevos. Uno por
   carpeta, nunca en `tools/`. Protocolo y estado: `TOOLS_SYSTEM.md` §6.6.

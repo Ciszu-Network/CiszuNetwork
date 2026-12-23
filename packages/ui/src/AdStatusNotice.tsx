@@ -22,6 +22,7 @@
 import { useEffect, useState } from 'react';
 import { getCookieConsent } from './cookieConsent';
 import { useHobbyBlock } from './hobby/HobbyBlock';
+import { isLauncherEntry } from './launcherEntry';
 
 const DISMISS_KEY = 'ciszu_adstatus_dismissed_v1';
 const FIRST_CHECK_MS = 8_000;
@@ -53,7 +54,7 @@ export default function AdStatusNotice({ donateHref, accent = '#22d3ee' }: AdSta
   const adsBlockedByHobby = !hobby.ready || hobby.isBlocked('ads');
 
   useEffect(() => {
-    if (adsBlockedByHobby) return;
+    if (adsBlockedByHobby || isLauncherEntry()) return;
     try {
       const d = Number(localStorage.getItem(DISMISS_KEY) ?? '0');
       if (d && Date.now() - d < 24 * 3600_000) return; // cerrado hace menos de 24h
@@ -105,7 +106,7 @@ export default function AdStatusNotice({ donateHref, accent = '#22d3ee' }: AdSta
     };
   }, [adsBlockedByHobby]);
 
-  if (adsBlockedByHobby || !visible || state === 'hidden' || state === 'blocked' || state === 'checking') return null;
+  if (adsBlockedByHobby || isLauncherEntry() || !visible || state === 'hidden' || state === 'blocked' || state === 'checking') return null;
 
   const dismiss = () => {
     try {

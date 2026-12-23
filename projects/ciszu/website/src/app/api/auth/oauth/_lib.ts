@@ -1,6 +1,7 @@
 import { Buffer } from 'node:buffer';
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createAuthTicket } from '@ciszunetwork/utils/auth-tickets';
+import { ensureAccountLinks } from '@ciszunetwork/utils/account-links';
 import { isAllowedSiteOrigin } from '@ciszunetwork/utils/site-routing';
 import { adminClient } from '../2fa/_lib';
 
@@ -155,10 +156,9 @@ async function ensureSiteProfile(
 }
 
 /**
- * Regla del ecosistema: el OAuth NO crea cuentas. Solo entra si el correo ya
- * está registrado en alguna web (cuenta global CISZU ID). Primero busca en la
- * web de origen y, si falta el perfil local, recurre a los demás schemas y lo
- * asegura en la web de origen.
+ * Busca la cuenta global CISZU ID por correo. Primero en la web de origen y,
+ * si falta el perfil local, recurre a los demás schemas y lo asegura en la web
+ * de origen.
  */
 export async function findRegisteredProfile(
   site: string,
@@ -178,6 +178,105 @@ export async function findRegisteredProfile(
     return ensured ?? found;
   }
   return null;
+}
+
+async function usernameTaken(admin: any, username: string): Promise<boolean> {
+  for (const schema of OAUTH_PROFILE_ORDER) {
+    const { data, error } = await admin
+      .schema(schema)
+      .from('profiles')
+      .select('id')
+      .ilike('username', username)
+      .limit(1);
+    if (!error && Array.isArray(data) && data.length > 0) return true;
+  }
+  return false;
+}
+
+async function uniqueOAuthUsername(admin: any, email: string): Promise<string> {
+  const local = email.split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20);
+  const stem = local.length >= 3 ? local : `user_${(local || 'ciszu').slice(0, 12)}`;
+  let candidate = stem;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    if (!(await usernameTaken(admin, candidate))) return candidate;
+    candidate = `${stem.slice(0, 16)}_${Math.random().toString(36).slice(2, 6)}`;
+  }
+  return `${stem.slice(0, 14)}_${Date.now().toString(36).slice(-5)}`;
+}
+
+async function profileById(schema: string, id: string): Promise<RegisteredProfile | null> {
+  const admin = adminClient() as any;
+  const { data, error } = await admin
+    .schema(schema)
+    .from('profiles')
+    .select(profileSelect(schema))
+    .eq('id', id)
+    .maybeSingle();
+  if (error) return null;
+  return (data as RegisteredProfile | null) ?? null;
+}
+
+/**
+ * Resuelve la cuenta OAuth: si el correo ya existe entra en la cuenta global;
+ * si no existe, crea la cuenta CISZU ID (auth user confirmado + perfiles por
+ * trigger) en cualquier web. El alta sigue el mismo orden de seguridad que el
+ * login (ticket + captcha + MFA/staff antes de emitir sesión).
+ */
+export async function ensureOAuthAccount(input: {
+  site: string;
+  email: string;
+  provider: 'google' | 'github';
+  displayName?: string | null;
+  avatarUrl?: string | null;
+}): Promise<{ profile: RegisteredProfile; created: boolean } | null> {
+  const normalized = input.email.trim().toLowerCase();
+  if (!normalized.includes('@')) return null;
+  const existing = await findRegisteredProfile(input.site, normalized);
+  if (existing) return { profile: existing, created: false };
+
+  const admin = adminClient() as any;
+  const username = await uniqueOAuthUsername(admin, normalized);
+  const displayName =
+    String(input.displayName || '').trim().slice(0, 30) ||
+    username ||
+    normalized.split('@')[0];
+  const avatarUrl = input.avatarUrl ? String(input.avatarUrl).trim() : null;
+  const { data, error } = await admin.auth.admin.createUser({
+    email: normalized,
+    email_confirm: true,
+    user_metadata: {
+      username,
+      display_name: displayName,
+      ...(avatarUrl ? { avatar_url: avatarUrl } : {}),
+    },
+    app_metadata: { provider: input.provider, providers: [input.provider] },
+  });
+  if (error || !data?.user?.id) {
+    // Carrera con otro inicio de sesión/registro simultáneo: reutilizar si ya existe.
+    const raced = await findRegisteredProfile(input.site, normalized);
+    if (raced) return { profile: raced, created: false };
+    return null;
+  }
+
+  const userId = String(data.user.id);
+  const target = OAUTH_SITE_SCHEMA[input.site] ?? 'ciszunetwork';
+  let profile = (await profileById(target, userId)) ?? (await findRegisteredProfile(input.site, normalized));
+  if (!profile) {
+    profile = await ensureSiteProfile(
+      target,
+      {
+        id: userId,
+        email: normalized,
+        username,
+        display_name: displayName,
+        avatar_url: avatarUrl,
+      },
+      normalized,
+    );
+  }
+  if (!profile) return null;
+  await ensureAccountLinks(admin, { site: input.site, userId, email: normalized });
+  return { profile, created: true };
 }
 
 /** Vincula el proveedor al usuario en su web y en el resto (sin sobrescribir). */
