@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer';
-import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createAuthTicket } from '@ciszunetwork/utils/auth-tickets';
 import { ensureAccountLinks } from '@ciszunetwork/utils/account-links';
 import { isAllowedSiteOrigin } from '@ciszunetwork/utils/site-routing';
@@ -199,7 +199,7 @@ async function uniqueOAuthUsername(admin: any, email: string): Promise<string> {
   let candidate = stem;
   for (let attempt = 0; attempt < 8; attempt += 1) {
     if (!(await usernameTaken(admin, candidate))) return candidate;
-    candidate = `${stem.slice(0, 16)}_${Math.random().toString(36).slice(2, 6)}`;
+    candidate = `${stem.slice(0, 16)}_${randomBytes(4).toString('hex').slice(0, 6)}`;
   }
   return `${stem.slice(0, 14)}_${Date.now().toString(36).slice(-5)}`;
 }
