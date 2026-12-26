@@ -22,6 +22,7 @@ interface Sanction {
   source: 'anticheat' | 'manual';
   createdAt: string;
   expiresAt: string | null;
+  actor?: string;
   appealable: boolean;
 }
 
@@ -162,7 +163,7 @@ export function AccountStatusPanel({
             <div key={`${s.source}-${s.id}`} className="rounded-xl border border-red-500/30 bg-red-500/5 p-3">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-bold text-ink">
-                  {s.type.toUpperCase()} · {s.source === 'anticheat' ? 'Ciszu Anti-Cheat' : 'Moderación'}
+                  {s.type.toUpperCase()} · {s.actor?.includes('automod') ? 'Automod' : s.source === 'anticheat' ? 'Ciszu Anti-Cheat' : 'Moderación'}
                 </p>
                 {s.appealable ? (
                   <a href="/appeal" className="rounded-lg border border-red-500/40 px-2.5 py-1 text-[10px] font-bold text-red-300 transition hover:bg-red-500/10">
@@ -173,6 +174,7 @@ export function AccountStatusPanel({
                 )}
               </div>
               <p className="mt-1 text-[11px] leading-relaxed text-muted">{s.reason}</p>
+              {s.actor && <p className="mt-1 text-[10px] text-muted">Por: {s.actor.includes('automod') ? 'Automod' : s.actor}</p>}
               {s.expiresAt && (
                 <p className="mt-1 text-[10px] text-muted">Hasta {new Date(s.expiresAt).toLocaleString()}</p>
               )}

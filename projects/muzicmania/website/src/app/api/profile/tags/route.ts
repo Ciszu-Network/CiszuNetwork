@@ -14,6 +14,18 @@ const PUBLIC_TAGS: Record<string, { label: string; description: string }> = {
     label: 'Creator Content (CC)',
     description: 'Cuenta validada con código de creador de contenido (CC).',
   },
+  official: {
+    label: 'Cuenta oficial',
+    description: 'Cuenta oficial verificada del ecosistema Ciszu Network.',
+  },
+  anticheat: {
+    label: 'Anticheat',
+    description: 'Cuenta bot del sistema anticheat.',
+  },
+  automod: {
+    label: 'Automod',
+    description: 'Cuenta bot de moderación automática.',
+  },
 };
 
 export async function GET(req: NextRequest) {

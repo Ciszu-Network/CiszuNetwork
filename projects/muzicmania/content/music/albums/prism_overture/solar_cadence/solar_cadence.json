@@ -1,0 +1,46 @@
+{
+  "title": "Solar Cadence",
+  "artist": "CiszukoAntony",
+  "album": "Prism Overture",
+  "genre": "Bright",
+  "year": 2026,
+  "track": 2,
+  "slug": "solar_cadence",
+  "role": "Modo Solo · selección de niveles",
+  "bpm": 126,
+  "bars": 32,
+  "duration": 60.952,
+  "duration_sec": 61,
+  "difficulty": "Normal",
+  "difficultyRating": 6,
+  "complexities": [
+    "easy",
+    "normal",
+    "hard"
+  ],
+  "colors": {
+    "primary": "#ffd166",
+    "secondary": "#ff7b00",
+    "accent": "#ff2bd6",
+    "background": "#1a0b04"
+  },
+  "provider": "ciszu-music-engine",
+  "engine": "tools/music-ai/generate-prism-overture.js",
+  "description": "Cadencia solar enérgica para elegir tu siguiente Melodevyl en solitario.",
+  "files": [
+    "solar_cadence.mp3",
+    "solar_cadence.ogg",
+    "solar_cadence.opus",
+    "cover.png",
+    "cover.webp",
+    "banner.png",
+    "banner.webp",
+    "disc.svg",
+    "about_readme.md",
+    "about_readme.txt",
+    "license.md",
+    "license.txt",
+    "solar_cadence.json"
+  ],
+  "created_at": "2026-12-26T08:35:00.000Z"
+}

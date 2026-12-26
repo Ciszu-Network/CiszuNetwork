@@ -1,8 +1,8 @@
 # LINUX_SYSTEM — Ecosistema híbrido Windows + Fedora
 
-Versión: 1.2.0
-Actualización: 2026-12-20
-Identificador: LINUX_SYSTEM_V1.2.0_2026_12_20_ciszunetwork
+Versión: 1.3.0
+Actualización: 2026-12-26
+Identificador: LINUX_SYSTEM_V1.3.0_2026_12_26_ciszunetwork
 
 > **Definición**: estrategia y estado del soporte de Linux (Fedora 45 KDE) en
 > Ciszu Network: arranque dual, shell híbrido PowerShell/zsh, toolchain,
@@ -164,7 +164,7 @@ Configuración: OpenCode usa `~/.config/opencode/` en Linux (equivalente a
 copiar secretos:
 
 ```bash
-bash shared/opencode/install.sh   # skills (symlink), opencode.json y cli.json
+bash shared/opencode/install.sh   # 35 skills, 29 comandos, opencode.json y cli.json
 ```
 
 Los secretos viven en el vault (`services/supabase/.env`) o en
@@ -213,10 +213,10 @@ Sincronizacion reproducible desde el repo:
 bash shared/opencode/install.sh
 ```
 
-Instala las 34 skills como symlink (`~/.config/opencode/skills` y
-`~/.agents/skills`), el `opencode.json` global y genera `cli.json` con la ruta
-Linux del plugin de voz. La autenticacion de proveedores no se copia: usar
-`opencode auth login` (o el `auth.json` del vault, nunca el repo).
+Enlaza las 35 skills (`~/.config/opencode/skills` y `~/.agents/skills`), los 29 comandos
+(`~/.config/opencode/commands`), el `opencode.json` global (con los 12 MCP) y genera
+`cli.json` con la ruta Linux del plugin de voz. La autenticacion de proveedores no se
+copia: usar `opencode auth login` (o el `auth.json` del vault, nunca el repo).
 
 **Ciszu-AI en Linux**: `ciszu-ai` solo existe dentro del perfil `ciszu`
 (`shared/shell/ciszu.zsh`). Garantiza el servidor V2 en `127.0.0.1:7777` y
@@ -225,8 +225,20 @@ lanzadores de Windows. La contrasena vive en `OPENCODE_PASSWORD` o en
 `~/.config/ciszu-ai/password` (0600).
 
 Notas:
-- El plugin de voz es Node y funciona en Linux; requiere `whisper-cpp`, `piper`
-  y `sox` en el PATH, mas los modelos locales. Sin ellos la TUI arranca igual.
+- El plugin de voz es Node y funciona en Linux; runtime instalado (26 dic 2026): `sox`,
+  `ffmpeg`, `whisper-cli` compilado + modelo `ggml-large-v3-turbo-q5_0.bin`, `piper-tts`
+  (uv Python 3.12) + 5 voces en `~/.local/share/piper-voices/`; `GEMINI_API_KEY` se lee de
+  `~/.config/ciszu/secrets.env`. Sin ellos la TUI arranca igual.
+- MCP (26 dic 2026): 12 servidores en `shared/opencode/opencode.json` (6 locales conectados:
+  markitdown, playwright, chrome-devtools, next-devtools, mongodb y github oficial v2.4.2 vía
+  wrapper `github-mcp-opencode` con token en `~/.config/ciszu/secrets.env`; `cloudflare`
+  conectado en `https://mcp.cloudflare.com/mcp` con OAuth opcional via
+  `opencode mcp auth cloudflare`; y 5 remotos con OAuth: supabase, figma, notion en
+  `https://mcp.notion.com/mcp`, huggingface, stripe). Dependencias en
+  `~/.local/share/ciszu-mcp/` + `~/.local/bin/`; `markitdown-mcp` con uv Python 3.12.
+- LSP: OpenCode V2 no ejecuta LSP; servidores standalone en `~/.local/share/ciszu-lsp/` y
+  `~/.local/bin/` (TS, ESLint, JSON, CSS, HTML, YAML, Bash, Tailwind, Pyright, Dockerfile,
+  Lua, Rust, `clangd` del sistema y `ruff server`). VS Code conserva sus 218 extensiones.
 - `cli.json` con `session.permissions=autoaccept` se reutiliza; las rutas
   absolutas de Windows se sustituyen por la del repo en Linux.
 - El servidor headless (`opencode serve`) funciona igual; Tailscale permite
@@ -328,15 +340,18 @@ afectar C:. El ESP y WinRE no se modifican.
 - Codecs propietarios (H.264/AAC) en WebKitGTK: instalar `gstreamer1-plugins-bad-freeworld`
   (RPM Fusion) si el juego usa vídeo.
 - `dbvr` no está instalado en Fedora: usar `psql`/DBeaver (o Java 25 + dbvr si se necesita).
-- El plugin de voz de OpenCode funciona en Linux (Node); para STT/TTS faltan
-  `whisper-cpp`, `piper`, `sox` y los modelos locales. Sin ellos la TUI arranca igual.
+- Plugin de voz Linux operativo (26 dic 2026): `sox`, `ffmpeg`, `whisper-cli` compilado
+  con modelo local, `piper-tts` + voces y `GEMINI_API_KEY` desde `~/.config/ciszu/secrets.env`.
+- MCP remotos con OAuth interactivo (`opencode mcp auth <nombre>` para supabase, figma,
+  notion, huggingface y stripe; Cloudflare `opencode mcp auth cloudflare` si pide permisos).
+  GitHub MCP es local con token en `~/.config/ciszu/secrets.env` (su OAuth remoto no soporta DCR).
 - Publicar releases Linux en el manifiesto (`release-manifest.json`) para que el
   auto-update funcione también fuera de Windows.
 - Firmar RPM/AppImage y documentar checksums en la página de descargas.
 
 ---
 
-_Última revisión: 20 dic 2026 (v1.2.0). Relacionados: `GLOBAL_SYSTEM.md`,
+_Última revisión: 26 dic 2026 (v1.3.0). Relacionados: `GLOBAL_SYSTEM.md`,
 `TOOLS_SYSTEM.md`, `APP_ALTERNATIVES_PLAN.md`, `INSTALLERS_SYSTEM.md`,
 `REMOTE_CONTROL_SYSTEM.md`, `INSTALLERS_SYSTEM.md`,
 `shared/docs/linux/AGENT_LINUX_SETUP_REPORT.md`._

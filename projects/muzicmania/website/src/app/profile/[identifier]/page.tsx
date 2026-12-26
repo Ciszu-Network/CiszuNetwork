@@ -46,6 +46,7 @@ export default function DynamicProfilePage() {
   const [staffViewOn, setStaffViewOn] = useState(false);
   const [modReason, setModReason] = useState('');
   const [modHours, setModHours] = useState('24');
+  const [modScope, setModScope] = useState('global');
   const [modMsg, setModMsg] = useState<string | null>(null);
   const [modBusy, setModBusy] = useState(false);
   const [friendBusy, setFriendBusy] = useState(false);
@@ -57,6 +58,7 @@ export default function DynamicProfilePage() {
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [expOpen, setExpOpen] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
+  const [isBotAccount, setIsBotAccount] = useState(false);
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -90,7 +92,7 @@ export default function DynamicProfilePage() {
           try {
             const publicDb = supabase.schema('public');
             const [roleRes, statusRes, banRes, privacyRes] = await Promise.all([
-              publicDb.from('user_roles').select('role').eq('user_id', data.id).eq('website', 'muzicmania').maybeSingle(),
+              publicDb.from('user_roles').select('role,website').eq('user_id', data.id),
               publicDb.from('account_public_status').select('status').eq('user_id', data.id).maybeSingle(),
               publicDb.from('sanctions').select('type, expires_at').eq('user_id', data.id).eq('type', 'ban'),
               publicDb.from('account_privacy').select('visibility').eq('user_id', data.id).maybeSingle(),
@@ -113,7 +115,11 @@ export default function DynamicProfilePage() {
                 window.localStorage.getItem(`ciszu-staff-view:muzicmania:${currentUser.id}`) === 'on',
               );
             }
-            setUserRole(((roleRes.data as { role?: string } | null)?.role) ?? null);
+            const roleRows = ((roleRes.data ?? []) as Array<{ role?: string; website?: string }>);
+            const siteRole = roleRows.find((entry) => entry.website === 'muzicmania')?.role ?? null;
+            const anyBotRole = roleRows.some((entry) => String(entry.role ?? '').toLowerCase() === 'bot');
+            setUserRole(siteRole ?? (anyBotRole ? 'bot' : null));
+            setIsBotAccount(anyBotRole || String(siteRole ?? '').toLowerCase() === 'bot');
             setAccountStatus(((statusRes.data as { status?: string } | null)?.status) ?? null);
             fetch(`/api/profile/streak?userId=${encodeURIComponent(data.id)}`, { cache: 'no-store' })
               .then((res) => (res.ok ? res.json() : null))
@@ -155,7 +161,12 @@ export default function DynamicProfilePage() {
   }, [identifier, currentUser?.id]);
 
   useEffect(() => {
-    if (!profile?.id) return;
+    if (!profile?.id || isBotAccount) {
+      setFollowState({ followers: 0, following: 0, isFollowing: false, canMessage: false });
+      setFriendRelation('none');
+      setFriendRequestId(null);
+      return;
+    }
     let alive = true;
     const loadSocial = async () => {
       const { data: sessionData } = await supabase.auth.getSession();
@@ -192,13 +203,20 @@ export default function DynamicProfilePage() {
     return () => {
       alive = false;
     };
-  }, [profile?.id, currentUser?.id]);
+  }, [profile?.id, currentUser?.id, isBotAccount]);
 
   const isOwnProfile = currentUser?.id === profile?.id;
   const accountRank = rankForLevel(profile?.level);
   const nextAccountRank = nextRankForLevel(profile?.level);
   const isNewAccount = Boolean(profile?.created_at) && Date.now() - Date.parse(profile.created_at) < 3 * 24 * 60 * 60 * 1000;
   const roleKey = (userRole || profile?.role || '').toLowerCase();
+  const isBot = isBotAccount || roleKey === 'bot';
+  const publicTagStyles: Record<string, { label: string; className: string }> = {
+    official: { label: 'OFICIAL', className: 'border-sky-400/40 bg-sky-400/10 text-sky-200' },
+    anticheat: { label: 'ANTICHEAT', className: 'border-orange-400/40 bg-orange-500/10 text-orange-200' },
+    automod: { label: 'AUTOMOD', className: 'border-violet-400/45 bg-violet-500/15 text-violet-200' },
+  };
+  const publicTagKeys = Array.from(new Set(accountTags)).filter((tag) => Boolean(publicTagStyles[tag]));
   const roleStyles: Record<string, string> = {
     owner: 'border-purple-400/50 bg-purple-500/15 text-purple-200',
     admin: 'border-fuchsia-400/50 bg-fuchsia-400/10 text-fuchsia-200',
@@ -223,13 +241,13 @@ export default function DynamicProfilePage() {
     es: 'Español', en: 'English', pt: 'Português', fr: 'Français', de: 'Deutsch', it: 'Italiano',
     ja: '日本語', ko: '한국어', zh: '中文', ru: 'Русский', ar: 'العربية', hi: 'हिन्दी',
   };
-  const labelAnimated = Boolean(profile?.label_skin_animated) || (profile?.label_skin === 'rainbow' && roleKey === 'owner');
+  const labelAnimated = !isBot && (Boolean(profile?.label_skin_animated) || (profile?.label_skin === 'rainbow' && roleKey === 'owner'));
   const socialLinks = (profile?.social_links && typeof profile.social_links === 'object'
     ? Object.entries(profile.social_links as Record<string, unknown>).filter(([, value]) => typeof value === 'string' && value.length > 0)
     : []) as Array<[string, string]>;
-  const ownActions = isOwnProfile && !previewMode;
-  const visitorActions = !isOwnProfile || previewMode;
-  const bioText = profile?.bio?.trim() || "I'm using MuzicMania";
+  const ownActions = isOwnProfile && !previewMode && !isBot;
+  const visitorActions = (!isOwnProfile || previewMode) && !isBot;
+  const bioText = profile?.bio?.trim() || (isBot ? 'Cuenta bot oficial.' : "I'm using MuzicMania");
 
   if (profile && !isOwnProfile && visibility === 'private') {
     return (
@@ -457,7 +475,7 @@ export default function DynamicProfilePage() {
         
         {/* Profile Header Card */}
         <section className="relative p-8 md:p-12 rounded-[3.5rem] border border-white/10 bg-white/5 overflow-hidden backdrop-blur-xl mb-12 shadow-2xl">
-          {profile.banner_url && <img src={profile.banner_url} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" />}
+          {profile.banner_url && !isBot && <img src={profile.banner_url} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" />}
           <div className="absolute top-0 right-0 w-96 h-96 bg-neon-blue/10 blur-[120px] rounded-full -translate-y-1/2 translate-x-1/2" />
           <div className="absolute bottom-0 left-0 w-96 h-96 bg-neon-purple/10 blur-[120px] rounded-full translate-y-1/2 -translate-x-1/2" />
 
@@ -472,7 +490,7 @@ export default function DynamicProfilePage() {
 
           <div className="relative flex flex-col md:flex-row items-center gap-10 text-center md:text-left">
             <div className="relative group">
-              <ProfileFrame frame={profile.profile_frame} padding={5} className="shadow-2xl">
+              <ProfileFrame frame={isBot ? 'muzicmania' : profile.profile_frame} padding={5} className="shadow-2xl">
                 <div className="relative w-40 h-40 md:w-44 md:h-44 rounded-full bg-black flex items-center justify-center overflow-hidden shadow-inner">
                   {!accountStatus && profile.avatar_url ? (
                     <ProfileAvatar src={profile.avatar_url} alt={profile.display_name} className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-110 duration-500 text-neon-cyan" />
@@ -483,20 +501,22 @@ export default function DynamicProfilePage() {
                   )}
                 </div>
               </ProfileFrame>
-              <PresenceBadge
-                userId={profile.id}
-                website="muzicmania"
-                size={26}
-                className="pointer-events-none absolute bottom-0 right-0 z-20"
-              />
+              {!isBot && (
+                <PresenceBadge
+                  userId={profile.id}
+                  website="muzicmania"
+                  size={26}
+                  className="pointer-events-none absolute bottom-0 right-0 z-20"
+                />
+              )}
             </div>
 
             <div className="flex-1 space-y-4">
               <div className="space-y-1">
                 <ProfileName
                   name={profile.display_name}
-                  skin={profile.label_skin}
-                  animated={labelAnimated}
+                  skin={isBot ? null : profile.label_skin}
+                  animated={!isBot && labelAnimated}
                   as="h2"
                   className="text-5xl md:text-6xl font-header font-black tracking-tighter italic drop-shadow-sm"
                 />
@@ -518,6 +538,7 @@ export default function DynamicProfilePage() {
                 </div>
               </div>
 
+              {!isBot && (
               <div className="flex flex-wrap items-center justify-center gap-2 md:justify-start">
                 <button
                   type="button"
@@ -555,6 +576,7 @@ export default function DynamicProfilePage() {
                   </span>
                 )}
               </div>
+              )}
 
               <div className="flex flex-wrap items-center justify-center gap-2 md:justify-start">
                 {accountStatus && (
@@ -569,12 +591,18 @@ export default function DynamicProfilePage() {
                     {roleKey.toUpperCase()}
                   </span>
                 )}
-                {accountTags.includes('cc') && (
+                {!isBot && accountTags.includes('cc') && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/50 bg-gradient-to-r from-amber-300/20 via-yellow-300/15 to-purple-400/20 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-amber-100 shadow-[0_0_14px_rgba(251,191,36,0.2)]">
                     <Icon name="star" size={12} />
                     CREATOR CONTENT (CC)
                   </span>
                 )}
+                {publicTagKeys.map((key) => (
+                  <span key={key} className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[9px] font-black uppercase tracking-widest ${publicTagStyles[key].className}`}>
+                    <Icon name={key === 'official' ? 'verified' : 'shield'} size={12} />
+                    {publicTagStyles[key].label}
+                  </span>
+                ))}
                 {isStaff && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/45 bg-emerald-400/10 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-emerald-300">
                     <Icon name="shield-check" size={12} />
@@ -587,13 +615,13 @@ export default function DynamicProfilePage() {
                     VIP ACCESS
                   </span>
                 )}
-                {profile.email_verified && (
+                {!isBot && profile.email_verified && (
                   <span className="rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-emerald-300">VERIFICADO</span>
                 )}
-                {isNewAccount && (
+                {!isBot && isNewAccount && (
                   <span className="rounded-full border border-lime-400/40 bg-lime-400/10 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-lime-300">NUEVO</span>
                 )}
-                {country && (
+                {!isBot && country && (
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-white/60">
                     <img src={`/flags/${country.code}.png`} alt="" width={16} height={11} className="h-3 w-4 rounded-[2px] object-cover" />
                     {country.name}
@@ -601,7 +629,7 @@ export default function DynamicProfilePage() {
                 )}
               </div>
 
-              {languages.length > 0 && (
+              {!isBot && languages.length > 0 && (
                 <div className="flex flex-wrap items-center justify-center gap-1.5 md:justify-start">
                   <span className="inline-flex items-center gap-1 text-[8px] font-black uppercase tracking-widest text-sky-300/70">
                     <Icon name="globe" size={11} /> IDIOMAS
@@ -618,33 +646,46 @@ export default function DynamicProfilePage() {
                 {accountStatus ? t.pages.profile.accountDeletedDesc : bioText}
               </p>
 
-              <div className="flex flex-wrap items-center justify-center gap-3 text-[9px] font-bold uppercase tracking-widest text-gray-400 md:justify-start">
-                <div className="flex items-center gap-2 rounded-full border border-white/5 bg-white/5 px-4 py-2">
-                  <Icon name="calendar" size={14} className="text-neon-blue" />
-                  Miembro desde {profile.created_at ? new Date(profile.created_at).getFullYear() : '-'}
-                </div>
-                <div className="flex items-center gap-2 rounded-full border border-white/5 bg-white/5 px-4 py-2">
-                  <Icon name="users" size={14} className="text-neon-cyan" />
-                  {followState.followers} seguidores · {followState.following} siguiendo
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-white/10 bg-black/20 p-3">
-                <p className="mb-2 text-[8px] font-black uppercase tracking-[0.25em] text-white/30">Redes sociales</p>
-                {socialLinks.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    {socialLinks.map(([key, url]) => (
-                      <a key={key} href={url} target="_blank" rel="noreferrer noopener" className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-white/60 transition hover:border-neon-cyan/40 hover:text-neon-cyan">
-                        {key === 'website' ? 'Web' : key}
-                      </a>
-                    ))}
+              {isBot ? (
+                <p className="max-w-lg rounded-xl border border-violet-400/30 bg-violet-500/10 p-4 text-[9px] font-black uppercase tracking-widest leading-relaxed text-violet-200">
+                  Cuenta bot oficial · perfil básico sin seguidores, logros, récords ni denuncias
+                </p>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center justify-center gap-3 text-[9px] font-bold uppercase tracking-widest text-gray-400 md:justify-start">
+                    <div className="flex items-center gap-2 rounded-full border border-white/5 bg-white/5 px-4 py-2">
+                      <Icon name="calendar" size={14} className="text-neon-blue" />
+                      Miembro desde {profile.created_at ? new Date(profile.created_at).getFullYear() : '-'}
+                    </div>
+                    <div className="flex items-center gap-2 rounded-full border border-white/5 bg-white/5 px-4 py-2">
+                      <Icon name="users" size={14} className="text-neon-cyan" />
+                      {followState.followers} seguidores · {followState.following} siguiendo
+                    </div>
                   </div>
-                ) : (
-                  <p className="text-[9px] font-bold uppercase tracking-widest text-white/25">Sin redes vinculadas.</p>
-                )}
-              </div>
+
+                  <div className="rounded-2xl border border-white/10 bg-black/20 p-3">
+                    <p className="mb-2 text-[8px] font-black uppercase tracking-[0.25em] text-white/30">Redes sociales</p>
+                    {socialLinks.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {socialLinks.map(([key, url]) => (
+                          <a key={key} href={url} target="_blank" rel="noreferrer noopener" className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-white/60 transition hover:border-neon-cyan/40 hover:text-neon-cyan">
+                            {key === 'website' ? 'Web' : key}
+                          </a>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-[9px] font-bold uppercase tracking-widest text-white/25">Sin redes vinculadas.</p>
+                    )}
+                  </div>
+                </>
+              )}
 
               <div className="flex flex-wrap gap-3 pt-1">
+                {isBot && (
+                  <p className="rounded-2xl border border-violet-400/30 bg-violet-500/10 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-violet-200">
+                    Cuenta bot oficial · no se puede seguir, denunciar ni interactuar con esta cuenta
+                  </p>
+                )}
                 {ownActions && (
                   <>
                     <button
@@ -749,6 +790,19 @@ export default function DynamicProfilePage() {
                 <option value="720">{t.pages.profile.dur30d}</option>
                 <option value="">Permanente</option>
               </select>
+              <select
+                value={modScope}
+                onChange={(e) => setModScope(e.target.value)}
+                className="rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white outline-none"
+                title="Chat para mute_chat"
+              >
+                <option value="global">Chat global</option>
+                <option value="blog">Blog</option>
+                <option value="room">Salas</option>
+                <option value="group">Grupos</option>
+                <option value="dm">Mensajes directos</option>
+                <option value="all">Todos los chats</option>
+              </select>
             </div>
             <div className="flex flex-wrap gap-2">
               <button type="button" disabled={modBusy} onClick={() => void runModeration('ban')} className="rounded-xl bg-red-500/90 px-4 py-2 font-header text-[11px] font-black uppercase tracking-widest text-white hover:bg-red-500 disabled:opacity-50">
@@ -756,6 +810,15 @@ export default function DynamicProfilePage() {
               </button>
               <button type="button" disabled={modBusy} onClick={() => void runModeration('mute')} className="rounded-xl bg-orange-500/90 px-4 py-2 font-header text-[11px] font-black uppercase tracking-widest text-white hover:bg-orange-500 disabled:opacity-50">
                 Mutear
+              </button>
+              <button type="button" disabled={modBusy} onClick={() => void runModeration('warn')} className="rounded-xl border border-amber-400/40 px-4 py-2 font-header text-[11px] font-black uppercase tracking-widest text-amber-300 hover:text-amber-200 disabled:opacity-50">
+                Aviso
+              </button>
+              <button type="button" disabled={modBusy} onClick={() => void runModeration('mute_chat', { scope: modScope })} className="rounded-xl border border-orange-400/40 px-4 py-2 font-header text-[11px] font-black uppercase tracking-widest text-orange-300 hover:text-orange-200 disabled:opacity-50">
+                Mutear chat
+              </button>
+              <button type="button" disabled={modBusy} onClick={() => void runModeration('room_kick')} className="rounded-xl border border-neon-pink/40 px-4 py-2 font-header text-[11px] font-black uppercase tracking-widest text-neon-pink hover:text-white disabled:opacity-50">
+                Expulsar de sala
               </button>
               <button type="button" disabled={modBusy} onClick={() => void runModeration('unban')} className="rounded-xl border border-white/15 px-4 py-2 font-header text-[11px] font-black uppercase tracking-widest text-white/80 hover:text-white disabled:opacity-50">
                 {t.pages.profile.liftBan}
@@ -805,7 +868,7 @@ export default function DynamicProfilePage() {
           </section>
         )}
 
-        {!restricted ? (
+        {!restricted && !isBot ? (
           <>
         {/* Stats Grid */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-12">
@@ -865,6 +928,15 @@ export default function DynamicProfilePage() {
           </aside>
         </div>
           </>
+        ) : isBot ? (
+          <div className="rounded-[3rem] border border-violet-400/30 bg-violet-500/5 p-12 text-center space-y-3">
+            <p className="text-violet-200 font-header font-black uppercase tracking-widest text-xs">
+              Cuenta bot oficial
+            </p>
+            <p className="text-gray-500 text-xs font-bold uppercase tracking-widest leading-relaxed">
+              Los bots oficiales no tienen logros, récords, inventario, seguidores, amistades ni denuncias.
+            </p>
+          </div>
         ) : (
           <div className="rounded-[3rem] border border-white/10 bg-white/5 p-12 text-center space-y-3">
             <p className="text-neon-cyan font-header font-black uppercase tracking-widest text-xs">

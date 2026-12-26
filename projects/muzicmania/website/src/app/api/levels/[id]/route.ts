@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
 import { buildDebugStatus } from '@ciszu/ui/server';
 import { adminClient, authenticate, verifyStaffElevation } from '../../auth/2fa/_lib';
+import { checkContentGuard, moderateContentForContext } from '@/lib/automodServer';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -152,6 +153,30 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       }
       if (needsOfficialAccess && !adminEditor) {
         return NextResponse.json({ error: 'forbidden_official_editor' }, { status: 403 });
+      }
+    }
+
+    if (!adminEditor) {
+      const guard = await checkContentGuard(sb, user.userId);
+      if (!guard.ok) {
+        return NextResponse.json({ error: 'automod_restricted', message: guard.message, sanction: guard.sanction ?? null }, { status: 403 });
+      }
+    }
+    const effectiveTitle = parsed.data.title ?? current.title;
+    const effectiveDescription = parsed.data.description ?? current.description;
+    if (parsed.data.title !== undefined || parsed.data.description !== undefined || parsed.data.status === 'published' || parsed.data.chart !== undefined || parsed.data.chart_offset !== undefined) {
+      const textChecks: Array<{ field: string; content: string; context: 'level_title' | 'level_description' }> = [
+        { field: 'title', content: String(effectiveTitle ?? ''), context: 'level_title' },
+      ];
+      if (effectiveDescription) textChecks.push({ field: 'description', content: String(effectiveDescription), context: 'level_description' });
+      for (const check of textChecks) {
+        const result = await moderateContentForContext(sb, { userId: user.userId, content: check.content, context: check.context });
+        if (!result.ok) {
+          return NextResponse.json(
+            { error: 'automod_blocked', field: check.field, issue: result.message, message: result.message, categories: result.categories ?? [], moderation: result.moderation ?? null },
+            { status: 422 },
+          );
+        }
       }
     }
 

@@ -1,0 +1,46 @@
+{
+  "title": "Rival Frequency",
+  "artist": "CiszukoAntony",
+  "album": "Prism Overture",
+  "genre": "Battle",
+  "year": 2026,
+  "track": 4,
+  "slug": "rival_frequency",
+  "role": "Multijugador · salas y selección",
+  "bpm": 138,
+  "bars": 40,
+  "duration": 69.565,
+  "duration_sec": 70,
+  "difficulty": "Hard",
+  "difficultyRating": 12,
+  "complexities": [
+    "easy",
+    "normal",
+    "hard"
+  ],
+  "colors": {
+    "primary": "#ff2e88",
+    "secondary": "#8b5cf6",
+    "accent": "#ff7a18",
+    "background": "#1a0414"
+  },
+  "provider": "ciszu-music-engine",
+  "engine": "tools/music-ai/generate-prism-overture.js",
+  "description": "Frecuencia rival: pulso competitivo para salas 1v1, dúos y tríos.",
+  "files": [
+    "rival_frequency.mp3",
+    "rival_frequency.ogg",
+    "rival_frequency.opus",
+    "cover.png",
+    "cover.webp",
+    "banner.png",
+    "banner.webp",
+    "disc.svg",
+    "about_readme.md",
+    "about_readme.txt",
+    "license.md",
+    "license.txt",
+    "rival_frequency.json"
+  ],
+  "created_at": "2026-12-26T08:35:00.000Z"
+}

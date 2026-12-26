@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
 import { isUserDnd } from '@ciszunetwork/utils/presence';
 import { adminClient, authenticate } from '../../auth/2fa/_lib';
+import { isBotAccount } from '@/lib/botAccounts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -64,6 +65,11 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
     const myName = (myProfile as Row | null)?.display_name || (myProfile as Row | null)?.username || 'Alguien';
     const myUsername = (myProfile as Row | null)?.username || 'usuario';
+    if (action !== 'clear_chat' && action !== 'delete_chat') {
+      if (await isBotAccount(admin, me) || await isBotAccount(admin, targetId)) {
+        return NextResponse.json({ error: 'bot_account_restricted', message: 'Las cuentas bot oficiales no admiten interacciones.' }, { status: 403 });
+      }
+    }
 
     switch (action) {
       case 'nickname': {

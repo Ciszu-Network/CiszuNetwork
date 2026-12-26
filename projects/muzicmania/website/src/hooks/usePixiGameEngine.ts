@@ -326,7 +326,7 @@ export const usePixiGameEngine = (
   useEffect(() => {
     if (!levelConfig || typeof window === 'undefined') return;
     const trackId = levelConfig.id || (levelConfig.files.audio.split('/').pop() || '').replace(/\.(ogg|mp3|opus)$/, '');
-    const { audio } = createTrackAudio(trackId, { volume: audioVolume, preload: 'auto' });
+    const { audio } = createTrackAudio(trackId, { volume: audioVolume, preload: 'auto', audioUrl: levelConfig.files.audio });
     audio.addEventListener('loadedmetadata', () => {
       if (audio.duration && isFinite(audio.duration)) {
         audioDurationRef.current = audio.duration;

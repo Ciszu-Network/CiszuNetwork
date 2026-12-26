@@ -242,3 +242,12 @@ projects/muzicmania/launcher/src-tauri/target/release/bundle/appimage/MuzicMania
 - **Docs**: `STATUS_SYSTEM`/`PROJECTS_SYSTEM` actualizados; referencias
   `WORKFLOW_SYSTEM`/`PROJECT_STATE`/`PROJECT_HISTORY` corregidas a
   `GLOBAL_SYSTEM`/`PROJECTS_SYSTEM`.
+
+
+## 12. Actualización 2026-12-26 — paridad W11 en Linux
+
+- **Skills/comandos:** 35 skills enlazadas (`~/.config/opencode/skills` y `~/.agents/skills`) y 29 comandos enlazados en `~/.config/opencode/commands`.
+- **MCP:** 12 servidores configurados en `shared/opencode/opencode.json` (6 locales conectados: markitdown, playwright, chrome-devtools, next-devtools, mongodb y github oficial v2.4.2 vía wrapper `github-mcp-opencode` con `GITHUB_PERSONAL_ACCESS_TOKEN` en `~/.config/ciszu/secrets.env`, ya que el OAuth remoto de GitHub no soporta DCR; `cloudflare` conectado en `https://mcp.cloudflare.com/mcp` con OAuth opcional `opencode mcp auth cloudflare`; 5 remotos con OAuth: supabase, figma, notion en `https://mcp.notion.com/mcp`, huggingface, stripe). Paquetes en `~/.local/share/ciszu-mcp/`; markitdown con Python 3.12; Chromium del sistema instalado.
+- **LSP:** servidores standalone instalados en `~/.local/share/ciszu-lsp/` y `~/.local/bin/` (TS, ESLint, JSON, CSS, HTML, YAML, Bash, Tailwind, Pyright, Dockerfile, Lua, Rust, C/C++ `clangd`, Ruff); OpenCode V2 sigue sin consumir LSP; VS Code conserva 218 extensiones.
+- **Voz:** `sox`, `ffmpeg`, `play`; `whisper-cli` compilado (whisper.cpp 1.9.6) + modelo `ggml-large-v3-turbo-q5_0.bin`; `piper-tts 1.9.2` (uv Python 3.12) + 5 voces (sharvard, amy, ryan, bryce, davefx); `GEMINI_API_KEY` leído de `~/.config/ciszu/secrets.env`. Probadas síntesis Piper y transcripción Whisper.
+- **Nota:** `whisper-cpp` de Fedora instaló dependencias ROCm grandes; el CLI usado es el compilado en `~/.local/share/ciszu-tools/whisper.cpp/`.

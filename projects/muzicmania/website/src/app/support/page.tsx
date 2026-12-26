@@ -16,6 +16,7 @@ import TicketForm from '@/components/support/TicketForm';
 import TicketThread from '@/components/support/TicketThread';
 import ReportsPanel from '@/components/support/ReportsPanel';
 import ReportModal from '@/components/support/ReportModal';
+import ModerationPanel from '@/components/support/ModerationPanel';
 
 type Tab = 'new' | 'list' | 'reports' | 'appeals' | 'staff';
 
@@ -462,6 +463,7 @@ export default function SupportPage() {
                           ))}
                         </div>
                       )}
+                      <ModerationPanel />
                     </>
                   )}
                 </motion.div>

@@ -1,0 +1,46 @@
+{
+  "title": "Starfall Stage",
+  "artist": "CiszukoAntony",
+  "album": "Prism Overture",
+  "genre": "Epic",
+  "year": 2026,
+  "track": 7,
+  "slug": "starfall_stage",
+  "role": "Eventos · escenario",
+  "bpm": 134,
+  "bars": 36,
+  "duration": 64.478,
+  "duration_sec": 64,
+  "difficulty": "Hard",
+  "difficultyRating": 11,
+  "complexities": [
+    "easy",
+    "normal",
+    "hard"
+  ],
+  "colors": {
+    "primary": "#fb923c",
+    "secondary": "#ef4444",
+    "accent": "#f472b6",
+    "background": "#1a0808"
+  },
+  "provider": "ciszu-music-engine",
+  "engine": "tools/music-ai/generate-prism-overture.js",
+  "description": "Lluvia de estrellas y tambores épicos para los eventos de temporada.",
+  "files": [
+    "starfall_stage.mp3",
+    "starfall_stage.ogg",
+    "starfall_stage.opus",
+    "cover.png",
+    "cover.webp",
+    "banner.png",
+    "banner.webp",
+    "disc.svg",
+    "about_readme.md",
+    "about_readme.txt",
+    "license.md",
+    "license.txt",
+    "starfall_stage.json"
+  ],
+  "created_at": "2026-12-26T08:35:00.000Z"
+}

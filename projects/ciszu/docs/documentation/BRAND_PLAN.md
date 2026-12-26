@@ -1,8 +1,8 @@
 # BRAND_PLAN — Plan de Marca Visual del Ecosistema (Ciszu Network)
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: BRAND_PLAN_V1.0.0_2026_08_14_ciszunetwork
+Versión: 1.0.1
+Actualización: 2026-12-26
+Identificador: BRAND_PLAN_V1.0.1_2026_12_26_ciszunetwork
 
 > **Definición**: plan de marca **visual** del ecosistema Ciszu Network: diseño de logos
 > (isologos, isotipos, logotipos, imagotipos), paleta, tipografía, multimedia (banners,
@@ -77,8 +77,8 @@ Reglas del nombre:
 |---|---|---|
 | Ciszu Network | Isotipo + logotipo (outline/not-outline, color/gradient/monocromo) | `ciszu_logo_isotipo_outline_zcolor_ccolor.svg` |
 | Ciszuko Antony | Isotipo, logotipo (full/simple), muestras de fondo | `ciszuko_logotipo_outline_color_full.psd` |
-| MuzicMania | Logos de juego, arrowskins, backgrounds | `content/arrowskins/*`, `content/logos/*` |
-| CiszuBot | Isotipo, logotipo (color/gradient/monocromo), imagotipo | `ciszubot_logotipo_outline_color.svg` |
+| MuzicMania | Logos de juego, arrowskins, backgrounds; variantes invertido/monocromo/color + samples (26 dic 2026); álbumes Genesis Neon y Prism Overture | `content/logos/images/...`, `content/music/albums/prism_overture/...`, ver `projects/muzicmania/docs/documentation/BRAND_PLAN.md` |
+| CiszuBot | Isotipo, logotipo (color/gradient/monocromo), imagotipo; variantes + personajes IA (26 dic 2026) | `ciszubot_logotipo_outline_color.svg`, ver `projects/ciszubot/docs/documentation/BRAND_PLAN.md` |
 | CiszuGamens | Imagotipo horizontal, isotipo en combinaciones | `ciszugamens_logo_imagotipo_not_outline_isotipo_zblue_cpurple_logotipo_color.png` |
 
 ### 3.4 Reglas del diseño de logos
@@ -238,5 +238,5 @@ detalla en su propio `BRAND_PLAN.md`.
   Inter/Exo_2 (bot).
 - Multimedia centralizado en `content/` de cada proyecto y servido vía `@ciszunetwork/cdn`.
 
-_Última revisión: 10 nov 2026._ Relacionado: `COLOR_SYSTEM.md`, `STYLES_SYSTEM.md`,
+_Última revisión: 26 dic 2026._ Relacionado: `COLOR_SYSTEM.md`, `STYLES_SYSTEM.md`,
 `ICON_SYSTEM.md`, `ART_PROTOCOLS.md`, `ARCHITECTURE.md`, `README.md`.

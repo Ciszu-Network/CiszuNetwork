@@ -5,7 +5,7 @@
   Album   : Genesis Neon
   Year    : 2026
   Genre   : Atmospheric Synthwave
-  Duration : 5:01 (301s)
+  Duration : 3:33 (213s)
   BPM     : 110
   Track # : 1
 ------------------------------------------------

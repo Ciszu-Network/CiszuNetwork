@@ -1,8 +1,8 @@
 # BRAND_PLAN — Plan de Marca Visual de MuzicMania
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: BRAND_PLAN_V1.0.0_2026_08_14_ciszunetwork
+Versión: 1.0.2
+Actualización: 2026-12-26
+Identificador: BRAND_PLAN_V1.0.2_2026_12_26_muzicmania
 
 > **Definición**: plan de marca **visual** del juego de ritmo **MuzicMania**: diseño y
 > variantes de logos, paleta neon del juego, tipografía, arrowskins, particleskins, portadas
@@ -44,31 +44,43 @@ Alcance: identidad visual del juego en todas sus superficies.
 
 | Pieza | Descripción | Ubicación |
 |---|---|---|
-| **Isotipo** | Símbolo del juego (variantes color/degradado) | `content/logos/images/not-outline/isotype/` |
-| **Logotipo** | Texto "muzicmania" (degradado color) | `content/logos/images/not-outline/logotype/` |
+| **Isotipo** | Símbolo del juego (degradado, invertido, monocromo y combinaciones z/c) | `content/logos/images/not-outline/isotype/` |
+| **Logotipo** | Texto "MuzicMania" (degradado, invertido, monocromo y combinaciones z/c) | `content/logos/images/not-outline/logotype/` |
 
 ### 3.2 Nomenclatura de archivos
 
 ```
-muzicmania_logo_isotipo_notoutline_degradado_color.{ai|png|svg}
-muzicmania_logotipo_degradado_color.{ai|png|svg}
+muzicmania_logo_isotipo_notoutline_{degradado_color|degradado_invertido_color|monocromo_z*_c*|color_z*_c*}.{ai|png|svg|webp}
+muzicmania_logotipo_{degradado_color|degradado_invertido_color|monocromo_z*_c*|color_z*_c*}.{ai|png|svg|webp}
+muzicmania_logo_isotipo_notoutline_*_background.{svg|png|webp}
+muzicmania_logotipo_*_background.{svg|png|webp}
 ```
 
 - `notoutline` = sin trazo (sobre fondos oscuros).
-- Familia visual: `gradient` (degradado) con color.
-- Formatos fuente: `.ai` (vector); entrega web: `.svg`/`.png`.
+- Familias: `gradient` (degradado), `monochrome` (monocromo) y `color` (color sólido/combinaciones).
+- `z` = color de fondo/zone; `c` = color del contenido (p. ej. `zwhite_cpurple`, `zblack_cblue`).
+- `invertido` = intercambio de azul por morado y morado por azul conservando luminancia/saturación.
+- Formatos: `.ai` (PDF vectorial Illustrator-compatible), `.svg`, `.png` y `.webp`; las muestras de perfil van en `samples/background/{isotype|logotype}/...`.
 
 ### 3.3 Variantes disponibles
 
-| Pieza | Archivo |
+| Pieza | Familia / archivo |
 |---|---|
-| Isotipo degradado color | `muzicmania_logo_isotipo_notoutline_degradado_color.svg` |
-| Logotipo degradado color | `muzicmania_logotipo_degradado_color.svg` |
+| Isotipo degradado color (original) | `gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.{ai,svg,png}` |
+| Isotipo degradado invertido | `gradient/color/muzicmania_logo_isotipo_notoutline_degradado_invertido_color.{ai,svg,png,webp}` |
+| Isotipo monocromo | `monochrome/muzicmania_logo_isotipo_notoutline_monocromo_z{black|white}_c{black|white}.{ai,svg,png,webp}` |
+| Isotipo color combinado | `color/muzicmania_logo_isotipo_notoutline_color_zwhite_cpurple`, `..._zblack_cblue`, `..._zwhite_cblue`, `..._zblack_cpurple`, `..._zpurple_cwhite`, `..._zblue_cblack` |
+| Logotipo degradado color (original) | `gradient/color/muzicmania_logotipo_degradado_color.{ai,svg,png}` |
+| Logotipo degradado invertido | `gradient/color/muzicmania_logotipo_degradado_invertido_color.{ai,svg,png,webp}` |
+| Logotipo monocromo/color | `monochrome/muzicmania_logotipo_monocromo_z*_c*`, `color/muzicmania_logotipo_color_z*_c*` (mismas 10 combinaciones) |
+| Muestras con fondo | `samples/background/isotype/..._background.{svg,png,webp}` y `samples/background/logotype/..._background.{svg,png,webp}` (1024×1024; isotipo con margen 16 %, logotipo 12 %) |
 
 ### 3.4 Reglas del diseño del logo
 
 - El logo sin trazo se usa sobre fondos oscuros del juego.
 - Degradado reservado a piezas destacadas; en web preferir `.svg`.
+- **Origen de variantes:** se derivan de los SVG oficiales existentes; no se regeneran con IA ni se alteran los archivos originales. Paleta usada: morado `#a900df`, azul `#293eff`, blanco `#ffffff`, negro `#000000`.
+- **Uso en perfiles:** la foto de perfil de las cuentas oficiales usa una muestra con fondo (`_background.png`); `@muzicmania` = degradado color, `@muzicmania_anticheat` = degradado invertido, `@automod` = `zwhite_cpurple`.
 - **Prohibido**: deformar, rotar, cambiar colores arbitrariamente o recomponer el símbolo.
 
 ## 4. Paleta de marca
@@ -134,10 +146,13 @@ amarillo=estrellas).
 | Álbum | Pistas | Ubicación |
 |---|---|---|
 | **Genesis Neon** | `cyber_beat`, `digital_soul`, `neon_dreams`, `oled_darkness` | `content/music/albums/genesis_neon/` |
+| **Prism Overture** | `prism_overture`, `solar_cadence`, `echo_chamber`, `rival_frequency`, `forge_of_beats`, `bazaar_pulse`, `starfall_stage`, `story_lantern`, `glass_pause`, `tuning_lantern`, `victory_horizon`, `silent_combo` | `content/music/albums/prism_overture/` |
 
-- Cada pista tiene `cover.png`/`cover.webp`, `banner.png`/`banner.webp`, `disc.svg`,
-  `playlist.md/txt`, `license.md/txt` y el audio en `.mp3`/`.ogg`/`.opus`.
+- Cada pista tiene `cover.png`/`cover.webp` (1024×1024), `banner.png`/`banner.webp` (1200×400), `disc.svg`, `about_readme.md/txt`, `license.md/txt`, `<slug>.json` y el audio en `.mp3` (192k con portada) / `.ogg` (Vorbis q5) / `.opus` (96k).
+- El álbum tiene `cover.png`/`cover.webp`, `about_readme.md/txt`, `playlist.md/txt` y `license.md/txt`.
 - La portada de cada álbum mantiene la paleta neon del juego.
+- **Prism Overture** (26 dic 2026) es el segundo Albumony: doce temas temáticos para los stages de selección de niveles y overlays. Cada pista oficial tiene tres charts JSON (`easy`, `normal`, `hard`) en `website/src/data/levels/charts/<slug>/`, con holds y notas alineadas a los onsets reales del audio.
+- **Temas de stage:** `website/src/lib/stageThemes.ts` define para cada modo su gradiente de logotipo (colores + dirección), fondo (degradado + patrón + orbes) y pista; `StageBackdrop`/`GradientLogo` los aplican en `/play`.
 
 ### 6.4 Reglas de maquetación
 
@@ -191,8 +206,7 @@ y holds) con estados de presión/fallo; cada skin tiene su `skin.json`.
 
 **¿Dónde está la paleta completa?** En `COLOR_SYSTEM.md` §2.1 (paleta extendida MuzicMania).
 
-**¿Dónde están las pistas?** En `content/music/albums/genesis_neon/` con portadas, banners,
-`disc.svg`, playlists y licencias por pista.
+**¿Dónde están las pistas?** En `content/music/albums/genesis_neon/` y `content/music/albums/prism_overture/` con portadas, banners, `disc.svg`, playlists, licencias y JSON por pista. Los charts jugables por complejidad viven en `website/src/data/levels/charts/<slug>/{easy,normal,hard}.json`.
 
 ## 11. Resumen ejecutivo
 
@@ -201,5 +215,5 @@ y holds) con estados de presión/fallo; cada skin tiene su `skin.json`.
 - Multimedia: arrowskins y particleskins configurables, portadas de álbumes musicales.
 - Contenido servido vía `@ciszunetwork/cdn`.
 
-_Última revisión: 10 nov 2026._ Relacionado: `TAURI_SYSTEM.md`, `ICON_SYSTEM.md`,
+_Última revisión: 26 dic 2026._ Relacionado: `TAURI_SYSTEM.md`, `ICON_SYSTEM.md`,
 `DOC_EXPORT_PROTOCOLS.md`, `README.md`.

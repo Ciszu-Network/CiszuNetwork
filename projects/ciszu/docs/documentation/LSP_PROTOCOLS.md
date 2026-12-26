@@ -1,8 +1,8 @@
 # LSP_PROTOCOLS — LSP en editores y verificación (OpenCode V2)
 
-Versión: 2.0.0
-Actualización: 2026-11-22
-Identificador: LSP_PROTOCOLS_V2.0.0_2026_11_22_ciszunetwork
+Versión: 2.1.0
+Actualización: 2026-12-26
+Identificador: LSP_PROTOCOLS_V2.1.0_2026_12_26_ciszunetwork
 
 > **Definición**: estado del Language Server Protocol (LSP) en el ecosistema tras migrar a
 > OpenCode V2, catálogo de servidores LSP que siguen activos en los editores y reglas de
@@ -45,6 +45,19 @@ En OpenCode V1 se activó `"lsp": true` con los servers built-in y `permission.l
 las tools experimentales. Esa configuración se retiró al migrar a V2. El historial se conserva
 en `STATUS_SYSTEM.md` y en el historial de commits; no debe reintroducirse en la configuración
 actual.
+
+### 2.2 Servidores LSP standalone en Linux (26 dic 2026)
+
+Aunque OpenCode V2 no consume LSP, se instalaron servidores para editores/CLI en
+`~/.local/share/ciszu-lsp/` con symlinks en `~/.local/bin/`:
+`typescript-language-server`, `tsc`, `vscode-json-language-server`, `vscode-eslint-language-server`,
+`vscode-css-language-server`, `vscode-html-language-server`, `yaml-language-server`,
+`bash-language-server`, `tailwindcss-language-server`, `pyright`, `pyright-langserver`,
+`docker-langserver`, `lua-language-server` (sherpa del extension sumneko.lua de VS Code),
+`rust-analyzer` (componente rustup), `clangd` (`/usr/bin/clangd`, `clang-tools-extra`) y
+`ruff server` (`/usr/bin/ruff`). VS Code conserva sus
+218 extensiones LSP (TS, ESLint, Python/Pylance, Rust, Lua, YAML, Tailwind, Docker, clangd,
+Go, PHP, SQL...). Siguen siendo ayuda del editor: la verificación del agente es por comando.
 
 ## 3. Estado actual del repositorio
 
@@ -205,6 +218,7 @@ El comando debe devolver solo referencias históricas/documentales, nunca config
 | --- | --- |
 | 2026-08-19 | LSP del agente activado en OpenCode V1 (`lsp: true`, `permission.lsp`, `OPENCODE_EXPERIMENTAL_LSP_TOOL`). |
 | 2026-11-22 | Migración a OpenCode V2: LSP retirado del agente; se conserva el LSP de los editores y la verificación por comando. Configuración V1 eliminada de `opencode.json`. |
+| 2026-12-26 | Linux: servidores LSP standalone instalados y enlazados en `~/.local/bin` (TS/ESLint/JSON/CSS/HTML/YAML/Bash/Tailwind/Python/Rust/Lua/Dockerfile/C-C++ `clangd`/Ruff); OpenCode V2 sigue sin LSP. |
 
-_Última revisión: 22 nov 2026._ Relacionado: `OPENCODE_SYSTEM.md`, `AGENTS.md`,
+_Última revisión: 26 dic 2026 (v2.1.0)._ Relacionado: `OPENCODE_SYSTEM.md`, `AGENTS.md`,
 `FRAMEWORKS_SYSTEM.md`, `TESTING_SYSTEM.md`, `LOCAL_TESTING_PROTOCOLS.md`, `MCP_PROTOCOLS.md`.

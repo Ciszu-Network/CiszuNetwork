@@ -343,7 +343,7 @@ export const useGameEngine = (
     // Así la música SIEMPRE se reproduce aunque el CDN de assets esté caído o
     // el servidor local (8788) no esté activo.
     const trackId = levelConfig.id || (levelConfig.files.audio.split('/').pop() || '').replace(/\.(ogg|mp3|opus)$/, '');
-    const { audio } = createTrackAudio(trackId, { volume: audioVolume, preload: 'auto' });
+    const { audio } = createTrackAudio(trackId, { volume: audioVolume, preload: 'auto', audioUrl: levelConfig.files.audio });
     audio.addEventListener('loadedmetadata', () => {
       if (audio.duration && isFinite(audio.duration)) {
         audioDurationRef.current = audio.duration;

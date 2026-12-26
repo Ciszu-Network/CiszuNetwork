@@ -1,0 +1,46 @@
+{
+  "title": "Victory Horizon",
+  "artist": "CiszukoAntony",
+  "album": "Prism Overture",
+  "genre": "Victory",
+  "year": 2026,
+  "track": 11,
+  "slug": "victory_horizon",
+  "role": "Resultados · victoria",
+  "bpm": 130,
+  "bars": 32,
+  "duration": 59.077,
+  "duration_sec": 59,
+  "difficulty": "Hard",
+  "difficultyRating": 10,
+  "complexities": [
+    "easy",
+    "normal",
+    "hard"
+  ],
+  "colors": {
+    "primary": "#fde047",
+    "secondary": "#fb7185",
+    "accent": "#a855f7",
+    "background": "#170a04"
+  },
+  "provider": "ciszu-music-engine",
+  "engine": "tools/music-ai/generate-prism-overture.js",
+  "description": "Horizonte de victoria: fanfarria synthwave para la pantalla de resultados.",
+  "files": [
+    "victory_horizon.mp3",
+    "victory_horizon.ogg",
+    "victory_horizon.opus",
+    "cover.png",
+    "cover.webp",
+    "banner.png",
+    "banner.webp",
+    "disc.svg",
+    "about_readme.md",
+    "about_readme.txt",
+    "license.md",
+    "license.txt",
+    "victory_horizon.json"
+  ],
+  "created_at": "2026-12-26T08:35:00.000Z"
+}

@@ -13,10 +13,10 @@ través de una metrópolis digital iluminada por neón.
 
 | # | Track | Duration | BPM | Genre |
 |---|-------|----------|-----|-------|
-| 1 | **OLED Darkness** | 5:01 | 110 | Atmospheric Synthwave |
-| 2 | **Neon Dreams** | 3:45 | 124 | Synthwave |
-| 3 | **Digital Soul** | 4:12 | 128 | Melodic Electronic |
-| 4 | **Cyber Beat** | 3:28 | 140 | Cyberpunk Electronic |
+| 1 | **OLED Darkness** | 3:33 | 110 | Atmospheric Synthwave |
+| 2 | **Neon Dreams** | 4:30 | 124 | Synthwave |
+| 3 | **Digital Soul** | 2:35 | 128 | Melodic Electronic |
+| 4 | **Cyber Beat** | 2:19 | 140 | Cyberpunk Electronic |
 
 ---
 

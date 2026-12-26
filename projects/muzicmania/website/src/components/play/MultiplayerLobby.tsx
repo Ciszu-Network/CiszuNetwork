@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Icon, ProfileAvatar, useDebugMode } from '@ciszu/ui';
+import { Icon, ProfileAvatar, useDebugMode, useToast } from '@ciszu/ui';
 import RoomBadgeLineup from './RoomBadgeLineup';
 import { supabase } from '@/config/supabase';
 import { TRACKS_DATA } from '@/data/tracks';
@@ -60,8 +60,10 @@ interface Room {
 
 interface ChatMessage {
   id: number | string;
-  sender_id: string;
+  sender_id: string | null;
   content: string;
+  message_type?: 'user' | 'system' | string | null;
+  metadata?: Record<string, unknown> | null;
   created_at: string;
   sender?: { username: string | null; display_name: string | null; avatar_url?: string | null; role?: string | null; is_staff?: boolean } | null;
   placeholder?: boolean;
@@ -101,6 +103,7 @@ export default function MultiplayerLobby({
   const [error, setError] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
+  const { toast } = useToast();
   const [chatTab, setChatTab] = useState<'match' | 'global'>('match');
   const [globalMessages, setGlobalMessages] = useState<ChatMessage[]>([]);
   const startedRef = useRef<string | null>(null);
@@ -372,10 +375,17 @@ export default function MultiplayerLobby({
       body: JSON.stringify({ scope: scope === 'global' ? 'global' : 'room', content, ...(scope === 'global' ? {} : { room_id: room.id }) }),
     });
     if (!response.ok) {
-      const data = (await response.json().catch(() => ({}))) as { error?: string };
-      setError(data.error ?? 'No se pudo enviar.');
+      const data = (await response.json().catch(() => ({}))) as { error?: string; message?: string };
+      const reason = data.message ?? data.error ?? 'No se pudo enviar.';
+      setError(reason);
+      toast(reason, 'error');
       setDraft(content);
       return;
+    }
+    const sent = (await response.json().catch(() => ({}))) as { moderation?: { censored?: boolean; action?: string; message?: string } | null };
+    if (sent.moderation?.censored) toast('Automod censuró palabras ofensivas de tu mensaje.', 'info');
+    if (sent.moderation?.action && sent.moderation.action !== 'none') {
+      toast(sent.moderation.message || `Automod aplicó una sanción: ${sent.moderation.action}.`, 'error');
     }
     const load = scope === 'global'
       ? apiFetch('/api/chat?scope=global', { cache: 'no-store' }).then((r) => r.json()).then((data: { messages?: ChatMessage[] }) => setGlobalMessages(data.messages ?? []))
@@ -521,52 +531,135 @@ export default function MultiplayerLobby({
           {error && <p className="mt-2 text-[10px] text-red-300">{error}</p>}
         </div>
 
-        <div className="flex min-h-[24rem] flex-col overflow-hidden rounded-2xl border border-white/10 bg-black/40">
-          <div className="flex gap-1 border-b border-white/10 p-2">
-            <button type="button" onClick={() => setChatTab('match')} className={`rounded-lg px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest ${chatTab === 'match' ? 'bg-neon-cyan/15 text-neon-cyan' : 'text-white/35'}`}>Partida</button>
-            <button type="button" onClick={() => setChatTab('global')} className={`rounded-lg px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest ${chatTab === 'global' ? 'bg-neon-cyan/15 text-neon-cyan' : 'text-white/35'}`}>Global</button>
+        <div className="flex min-h-[26rem] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#080b12]/95 shadow-[0_0_40px_-24px_rgba(103,232,249,0.4)]">
+          <div className="border-b border-white/10 bg-white/[0.02] p-3">
+            <div className="flex items-center gap-2.5">
+              <div className="flex -space-x-2">
+                {room.players.slice(0, 4).map((player) => {
+                  const p = player.profile;
+                  const label = p?.display_name || p?.username || '?';
+                  return p?.avatar_url ? (
+                    <ProfileAvatar key={player.user_id} src={p.avatar_url} alt={label} className="h-7 w-7 rounded-full border-2 border-[#080b12] object-cover" />
+                  ) : (
+                    <span key={player.user_id} className="grid h-7 w-7 place-items-center rounded-full border-2 border-[#080b12] bg-white/10 text-[9px] font-black text-white/70">{label.charAt(0).toUpperCase()}</span>
+                  );
+                })}
+                {Array.from({ length: Math.max(0, room.max_players - room.players.length) }).slice(0, 4).map((_, index) => (
+                  <span key={`ghost-${index}`} className="grid h-7 w-7 place-items-center rounded-full border-2 border-dashed border-white/15 bg-[#080b12] text-[10px] font-black text-white/25">+</span>
+                ))}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[11px] font-black text-white">
+                  {chatTab === 'global' ? 'Chat global' : `Sala ${room.code}`}
+                </p>
+                <p className="truncate text-[8px] font-bold uppercase tracking-widest text-white/35">
+                  {chatTab === 'global'
+                    ? 'Canal público del ecosistema'
+                    : `Grupo de ${room.players.length}/${room.max_players} jugadores · chat temporal`}
+                </p>
+              </div>
+              <div className="flex gap-1 rounded-lg border border-white/10 bg-black/40 p-0.5">
+                <button type="button" onClick={() => setChatTab('match')} className={`rounded-md px-2 py-1.5 text-[7px] font-black uppercase tracking-widest ${chatTab === 'match' ? 'bg-neon-cyan/15 text-neon-cyan' : 'text-white/35 hover:text-white/60'}`}>Sala</button>
+                <button type="button" onClick={() => setChatTab('global')} className={`rounded-md px-2 py-1.5 text-[7px] font-black uppercase tracking-widest ${chatTab === 'global' ? 'bg-neon-cyan/15 text-neon-cyan' : 'text-white/35 hover:text-white/60'}`}>Global</button>
+              </div>
+            </div>
+            {chatTab === 'match' && (
+              <p className="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[0.05] px-2 py-1.5 text-[7px] font-bold uppercase tracking-widest text-amber-200/60">
+                Chat temporal de la sala · se elimina al cerrar la sala · Automod supervisa y archiva mensajes para moderación
+              </p>
+            )}
           </div>
-          <div className="flex-1 space-y-2 overflow-y-auto p-2.5">
-            {[...placeholderMessages, ...(chatTab === 'match' ? messages : globalMessages ?? [])].map((message) => {
-              const mine = message.sender_id === userId;
+
+          <div className="flex-1 space-y-1.5 overflow-y-auto p-3">
+            {[...placeholderMessages, ...(chatTab === 'match' ? messages : globalMessages ?? [])].map((message, index, list) => {
+              const mine = Boolean(userId && message.sender_id === userId);
+              const isSystem = message.message_type === 'system' || !message.sender_id;
+              const previous = list[index - 1];
+              const previousTs = previous ? Date.parse(previous.created_at) : 0;
+              const currentTs = Date.parse(message.created_at);
+              const showDay = !previous || new Date(previous.created_at).toDateString() !== new Date(message.created_at).toDateString();
+              const dayText = new Date(message.created_at).toLocaleDateString('es-VE', { day: '2-digit', month: 'short' });
+              const timeText = new Date(message.created_at).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
+              const showTimeGap = Boolean(previous) && !showDay && Number.isFinite(currentTs) && Number.isFinite(previousTs) && currentTs - previousTs > 10 * 60_000;
               const staff = Boolean(message.sender?.is_staff);
               const username = message.sender?.username || null;
-              const author = message.sender?.display_name || message.sender?.username || 'Jugador';
+              const author = message.sender?.display_name || message.sender?.username || (isSystem ? 'Sistema' : 'Jugador');
               const avatar = message.sender?.avatar_url ? (
-                <ProfileAvatar src={message.sender.avatar_url} alt={author} className="h-6 w-6 rounded-full object-cover text-white/60" />
+                <ProfileAvatar src={message.sender.avatar_url} alt={author} className="h-7 w-7 rounded-full object-cover text-white/60" />
               ) : (
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/10 text-[9px] font-black text-white/60">{author.charAt(0).toUpperCase()}</span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-[9px] font-black text-white/60">{author.charAt(0).toUpperCase()}</span>
               );
               return (
-                <div key={message.id} className={`flex items-end gap-1.5 ${mine ? 'justify-end' : 'justify-start'}`}>
-                  {!mine && (username ? (
-                    <Link href={`/profile/@${encodeURIComponent(username)}`} className="shrink-0" title={`Ver perfil de ${author}`}>{avatar}</Link>
-                  ) : avatar)}
-                  <div
-                    className={`max-w-[88%] rounded-xl px-2.5 py-1.5 text-[10px] ${staff ? '' : mine ? 'bg-neon-cyan/15 text-white' : 'bg-white/[0.06] text-white/80'}`}
-                    style={staff ? { background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.35)' } : undefined}
-                  >
-                    {!mine && (
-                      <p className="mb-0.5 flex items-center gap-1 text-[7px] font-black uppercase tracking-widest">
-                        {username ? (
-                          <Link href={`/profile/@${encodeURIComponent(username)}`} className="hover:underline" style={{ color: staff ? '#34d399' : '#67e8f9' }}>{author}</Link>
-                        ) : (
-                          <span style={{ color: staff ? '#34d399' : '#67e8f9' }}>{author}</span>
+                <div key={`${message.id}-${index}`}>
+                  {showDay && (
+                    <div className="flex items-center gap-2 py-1.5">
+                      <span className="h-px flex-1 bg-white/[0.07]" />
+                      <span className="rounded-full border border-white/10 bg-white/[0.03] px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-white/35">{dayText}</span>
+                      <span className="h-px flex-1 bg-white/[0.07]" />
+                    </div>
+                  )}
+                  {showTimeGap && (
+                    <div className="flex items-center gap-2 py-1">
+                      <span className="h-px flex-1 bg-white/[0.05]" />
+                      <span className="text-[7px] font-bold uppercase tracking-widest text-white/20">{timeText}</span>
+                      <span className="h-px flex-1 bg-white/[0.05]" />
+                    </div>
+                  )}
+                  {isSystem ? (
+                    <div className="my-1 flex justify-center px-2">
+                      <span className="max-w-[92%] rounded-full border border-orange-400/25 bg-orange-400/[0.07] px-3 py-1 text-center text-[8px] font-bold uppercase tracking-widest text-orange-200/80">
+                        {message.content}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className={`flex items-end gap-1.5 ${mine ? 'justify-end' : 'justify-start'}`}>
+                      {!mine && (username ? (
+                        <Link href={`/profile/@${encodeURIComponent(username)}`} className="shrink-0" title={`Ver perfil de ${author}`}>{avatar}</Link>
+                      ) : <span className="shrink-0">{avatar}</span>)}
+                      <div
+                        className={`max-w-[86%] rounded-2xl px-3 py-2 text-[10px] leading-relaxed ${staff ? '' : mine ? 'bg-neon-cyan/[0.14] text-white' : 'bg-white/[0.06] text-white/85'}`}
+                        style={staff ? { background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.35)' } : undefined}
+                      >
+                        {!mine && (
+                          <p className="mb-0.5 flex items-center gap-1 text-[7px] font-black uppercase tracking-widest">
+                            {username ? (
+                              <Link href={`/profile/@${encodeURIComponent(username)}`} className="hover:underline" style={{ color: staff ? '#34d399' : '#67e8f9' }}>{author}</Link>
+                            ) : (
+                              <span style={{ color: staff ? '#34d399' : '#67e8f9' }}>{author}</span>
+                            )}
+                            {staff && <span className="inline-flex items-center gap-0.5 rounded border border-emerald-400/40 bg-emerald-400/10 px-1 text-[6px] text-emerald-300"><Icon name="security" size={6} /> STAFF</span>}
+                            {message.placeholder && <span className="text-[6px] text-amber-300">BOT</span>}
+                          </p>
                         )}
-                        {staff && <span className="inline-flex items-center gap-0.5 rounded border border-emerald-400/40 bg-emerald-400/10 px-1 text-[6px] text-emerald-300"><Icon name="security" size={6} /> STAFF</span>}
-                        {message.placeholder && <span className="text-[6px] text-amber-300">BOT</span>}
-                      </p>
-                    )}
-                    <p className="break-words">{message.content}</p>
-                  </div>
+                        <p className="whitespace-pre-wrap break-words">{message.content}</p>
+                        <div className="mt-0.5 flex items-center justify-end gap-1 text-[6px] font-bold uppercase tracking-widest text-white/25">
+                          <span>{timeText}</span>
+                          {mine && <span>· Tú</span>}
+                        </div>
+                      </div>
+                      {mine && <span className="shrink-0" title="Tú">{avatar}</span>}
+                    </div>
+                  )}
                 </div>
               );
             })}
             <div ref={chatEndRef} />
           </div>
-          <div className="flex gap-1.5 border-t border-white/10 p-2">
-            <input value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void sendChat(); } }} maxLength={1000} placeholder="Mensaje…" className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/50 px-2.5 py-2 text-[10px] text-white outline-none placeholder:text-white/25" />
-            <button type="button" onClick={() => void sendChat()} disabled={!draft.trim()} className="inline-flex items-center gap-1 rounded-lg bg-neon-cyan px-2.5 py-2 text-[8px] font-black uppercase tracking-widest text-black disabled:opacity-40"><Icon name="paper-plane" size={10} /> Enviar</button>
+
+          <div className="border-t border-white/10 p-2">
+            <div className="flex items-end gap-1.5">
+              <textarea
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void sendChat(); } }}
+                rows={1}
+                maxLength={1000}
+                placeholder={chatTab === 'global' ? 'Mensaje para el chat global…' : `Mensaje para el grupo (${room.players.length}/${room.max_players})…`}
+                className="min-h-[2.25rem] min-w-0 flex-1 resize-none rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-[10px] text-white outline-none placeholder:text-white/25 focus:border-neon-cyan/50"
+              />
+              <button type="button" onClick={() => void sendChat()} disabled={!draft.trim()} className="inline-flex items-center gap-1 rounded-xl bg-neon-cyan px-3 py-2.5 text-[8px] font-black uppercase tracking-widest text-black disabled:opacity-40"><Icon name="paper-plane" size={10} /> Enviar</button>
+            </div>
+            {chatTab === 'match' && <p className="mt-1.5 px-1 text-[7px] font-bold uppercase tracking-widest text-white/20">Mensajes temporales · se archivan para moderación al cerrarse la sala</p>}
           </div>
         </div>
       </div>

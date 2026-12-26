@@ -15,7 +15,9 @@ import { useGameEngine, GAME_CONFIG, getComboColor, getKpsColor, getMistakesColo
 import { usePixiGameEngine } from '@/hooks/usePixiGameEngine';
 import { usePhaserGameEngine } from '@/hooks/usePhaserGameEngine';
 import { useAppStore } from '@/store/useAppStore';
-import { getLevel, LoadedLevel } from '@/data/levels';
+import { getLevel, getChartSummary, CHART_COMPLEXITIES, LoadedLevel, type ChartComplexity } from '@/data/levels';
+import { themeForPhase, themeForMode, PAUSE_THEME, OPTIONS_THEME } from '@/lib/stageThemes';
+import { StageBackdrop, StageBrand, GradientLogo } from '@/components/play/StageBackdrop';
 import { TRACKS_DATA, Track } from '@/data/tracks';
 import { isArrowSkinOwned, ArrowSkinColorType } from '@/lib/arrowSkins';
 import { getGrade, GradeRank } from '@/lib/grades';
@@ -23,6 +25,7 @@ import { ArrowSkinId, ChartNote, LevelConfig, LevelDifficulty, LevelEvent } from
 import MainLayout from '@/components/templates/MainLayout';
 import AuthWarningModal from '@/components/shared/AuthWarningModal';
 import MultiplayerLobby from '@/components/play/MultiplayerLobby';
+import MultiplayerGameChat from '@/components/play/MultiplayerGameChat';
 import MultiplayerModeSelect from '@/components/play/MultiplayerModeSelect';
 import LevelStudio, { type CustomLevelDetail } from '@/components/play/LevelStudio';
 import StorePanel from '@/components/shop/StorePanel';
@@ -194,11 +197,12 @@ function PlayPageContent() {
   const skipSaveRef = useRef(false);
   const officialOverridesRef = useRef<Record<string, LoadedLevel>>({});
   const multiplayerRoomRef = useRef<string | null>(null);
-  const titleTrack = TRACKS_DATA[3]; // Cyber Beat - tema principal del menú
+  const titleTrack = TRACKS_DATA.find((track) => track.id === 'prism_overture') ?? TRACKS_DATA[3]; // Prism Overture - tema principal del menú
   const [hubHoveredMode, setHubHoveredMode] = useState<string | null>(null);
   const [hubError, setHubError] = useState<{title:string,desc:string} | null>(null);
   const [hubSidebarView, setHubSidebarView] = useState<'main' | 'lang'>('main');
   const [multiplayerView, setMultiplayerView] = useState<'select' | 'lobby'>('select');
+  const [multiplayerChatRoom, setMultiplayerChatRoom] = useState<string | null>(null);
   const [showRightPanel, setShowRightPanel] = useState(false);
   const [hubSelectedOption, setHubSelectedOption] = useState<string | null>(null);
   const [phase, setPhase] = useState<PlayPhase>('welcome');
@@ -226,6 +230,7 @@ function PlayPageContent() {
   }, []);
   const { 
     isMusicPlaying, 
+    currentTrack,
     playGlobalMusic, 
     pauseGlobalMusic, 
     audioInfo,
@@ -238,6 +243,9 @@ function PlayPageContent() {
   const t = useT();
   const debugMode = useDebugMode();
   const [selectedTrack, setSelectedTrack] = useState<Track | null>(null);
+  const [selectedComplexity, setSelectedComplexity] = useState<ChartComplexity>('normal');
+  const hubTheme = themeForMode(hubHoveredMode);
+  const selectedChartSummary = selectedTrack ? getChartSummary(selectedTrack.id, selectedComplexity) : null;
   const [multiplayerStandings, setMultiplayerStandings] = useState<{ status: string; players: { user_id: string; score: number; finished: boolean; profile?: { username: string | null; display_name: string | null } | null }[] } | null>(null);
   const [accentColors, setAccentColors] = useState<Record<string, string>>({});
   const [countdown, setCountdown] = useState<number | null>(null);
@@ -1052,21 +1060,29 @@ function PlayPageContent() {
     if (params.get('order') && params.get('payment')) setPhase('tienda');
   }, [isBooting]);
 
-  // --- AUDIO INTRO (GLOBAL SYNC) ---
+  // --- MÚSICA DE STAGE (Prism Overture) + overlays de pausa/opciones ---
+  const optionsOverlayOpen = isConfigOpen || isOtrosOpen || isHelpOpen || isInfoOpen || isCreditsOpen
+    || isRedesOpen || isMissionsOpen || isInventarioOpen || isAuthWarningOpen || isLeaderboardOpen || isPlaylistModalOpen;
+  const desiredStageTrack = optionsOverlayOpen
+    ? OPTIONS_THEME.trackId
+    : phase === 'game'
+      ? (activeGameState.isPaused ? PAUSE_THEME.trackId : null)
+      : themeForPhase(phase).trackId;
+
   useEffect(() => {
     if (!isMounted) return;
     if (isBooting) {
       if (isMusicPlaying) pauseGlobalMusic();
       return;
     }
-
-    const introPhases = ['welcome', 'disclaimer', 'intro', 'hub', 'local', 'solo', 'multijugador', 'crear', 'tienda', 'eventos', 'historia', 'config', 'inventario'];
-    if (!introPhases.includes(phase)) {
+    if (desiredStageTrack === null) {
       if (isMusicPlaying) pauseGlobalMusic();
-    } else {
-      if (!isMusicPlaying) playGlobalMusic();
+      return;
     }
-  }, [phase, isMounted, isBooting, isMusicPlaying, pauseGlobalMusic, playGlobalMusic]);
+    if (!isMusicPlaying || currentTrack !== desiredStageTrack) {
+      playGlobalMusic(desiredStageTrack);
+    }
+  }, [phase, isMounted, isBooting, isMusicPlaying, currentTrack, activeGameState.isPaused, optionsOverlayOpen, desiredStageTrack, pauseGlobalMusic, playGlobalMusic]);
 
   // Reset hub sidebar when leaving hub
   useEffect(() => {
@@ -1256,7 +1272,7 @@ function PlayPageContent() {
     gameActiveRef.current = true;
     setSelectedTrack(track);
     setLoadError(null);
-    const baseLevel = getLevel(track.id);
+    const baseLevel = getLevel(track.id, selectedComplexity);
     const level = levelOverride ?? (baseLevel ? officialOverridesRef.current[track.id] : null) ?? baseLevel;
     if (!level) {
       setLoadError('No se pudo cargar el nivel. Es posible que los archivos de datos estén corruptos o faltantes.');
@@ -1308,6 +1324,7 @@ function PlayPageContent() {
       time: n.time,
       lane: n.lane,
       type: n.type,
+      endTime: n.endTime,
       id: `n_${i}`,
     }));
     pendingGameDataRef.current = { notes, level };
@@ -1328,11 +1345,12 @@ function PlayPageContent() {
       if (track) handleStartGame(track);
     }
     multiplayerRoomRef.current = payload.roomId;
+    setMultiplayerChatRoom(payload.roomId);
   };
 
   const handleStartCustomLevel = (level: CustomLevelDetail) => {
     const track = TRACKS_DATA.find((item) => item.id === level.track_id);
-    const base = track ? getLevel(track.id) : null;
+    const base = track ? getLevel(track.id, selectedComplexity) : null;
     if (!track || !base) {
       toast('La canción de este nivel ya no está disponible.', 'error');
       return;
@@ -1433,6 +1451,7 @@ function PlayPageContent() {
     const multiplayerRoomId = multiplayerRoomRef.current;
     if (multiplayerRoomId) {
       multiplayerRoomRef.current = null;
+      setMultiplayerChatRoom(null);
       setMultiplayerStandings(null);
       void (async () => {
         try {
@@ -2089,111 +2108,37 @@ function PlayPageContent() {
             `}</style>
           {/* Dynamic Animated Background */}
           <div className="absolute inset-0 pointer-events-none z-0">
-            {(phase === 'solo' || phase === 'local' || phase === 'multijugador') && (
+            {(['solo', 'local', 'multijugador', 'crear', 'tienda', 'eventos', 'historia', 'results', 'gameover'] as const).includes(phase as any) && (
               <motion.div
+                key={`stage-bg-${phase}`}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.5 }}
-                className="absolute inset-0 bg-black"
+                transition={{ duration: 0.45 }}
+                className="absolute inset-0"
               >
-                {!disableBgEffects && (
-                  <>
-                    <div className="absolute inset-0 bg-gradient-to-b from-neon-blue/20 via-transparent to-neon-purple/20 pointer-events-none" />
-                    {/* Grid overlay - synthwave square grid */}
-                    <div className="absolute inset-0 opacity-[0.5] pointer-events-none"
-                      style={{
-                        backgroundImage:'linear-gradient(rgba(0,212,255,0.12) 1px,transparent 1px),linear-gradient(90deg,rgba(189,0,255,0.1) 1px,transparent 1px)',
-                        backgroundSize:'45px 45px',
-                        WebkitMask:'linear-gradient(to bottom,transparent,#000 10%,#000 90%,transparent),linear-gradient(to right,transparent,#000 5%,#000 95%,transparent)',
-                        mask:'linear-gradient(to bottom,transparent,#000 10%,#000 90%,transparent),linear-gradient(to right,transparent,#000 5%,#000 95%,transparent)',
-                        WebkitMaskComposite:'intersect',
-                        maskComposite:'intersect',
-                      }}
-                    />
-                    <div className="absolute inset-0 opacity-[0.12] pointer-events-none"
-                      style={{
-                        backgroundImage:'linear-gradient(rgba(255,255,255,0.06) 2px,transparent 2px),linear-gradient(90deg,rgba(255,255,255,0.04) 2px,transparent 2px)',
-                        backgroundSize:'135px 135px',
-                      }}
-                    />
-                  </>
-                )}
-                
-                {!disableFloatingIcons && (
+                <StageBackdrop theme={themeForPhase(phase)} disableAnimations={disableBgEffects} />
+                {!disableFloatingIcons && isMounted && (
                   <div className="absolute inset-0 overflow-hidden pointer-events-none">
-                    {isMounted && noteData.map((n,i)=>(
+                    {noteData.slice(0, 32).map((n, i) => (
                       <motion.div
                         key={i}
                         className="absolute pointer-events-none select-none font-black"
-                        style={{ left:`${n.left}%` }}
+                        style={{ left: `${n.left}%` }}
                         initial={{ y: '110%', opacity: 0, scale: 0.3 }}
-                        animate={{
-                          y: '-120%',
-                          opacity: [0, n.opacity, n.opacity*0.8, 0],
-                          scale: [0.3, 1, 1, 0.5],
-                        }}
-                        transition={{
-                          duration: n.dur,
-                          repeat: Infinity,
-                          delay: n.delay,
-                          ease: 'linear',
-                        }}
+                        animate={{ y: '-120%', opacity: [0, n.opacity * 0.6, n.opacity * 0.45, 0], scale: [0.3, 1, 1, 0.5] }}
+                        transition={{ duration: n.dur, repeat: Infinity, delay: n.delay, ease: 'linear' }}
                       >
-                        <div
-                          style={{
-                            fontSize:n.size,
-                            color:n.color,
-                            textShadow:'0 0 20px currentColor,0 0 40px currentColor',
-                            filter:'drop-shadow(0 0 8px currentColor)',
-                          }}
-                          >{catMode ? '🐱' : n.symbol}</div>
+                        <div style={{ fontSize: n.size * 0.8, color: themeForPhase(phase).background.accent, textShadow: '0 0 16px currentColor' }}>
+                          {catMode ? '🐱' : n.symbol}
+                        </div>
                       </motion.div>
                     ))}
                   </div>
                 )}
-                
-                {!disableBgEffects && (
-                  <>
-                    {Array.from({length:24}).map((_,ri)=>(
-                      <div key={ri} className="absolute w-full"
-                        style={{
-                          top:`${-15+ri*(150/23)}%`,
-                          height:'8%',
-                          transform:'rotate(25deg)',
-                          opacity:0,
-                          animation:`stripIn 0.4s ${ri*0.04}s ease-out forwards`,
-                          willChange:'transform',
-                          backfaceVisibility:'hidden',
-                        }}
-                      >
-                        <div className="h-full flex whitespace-nowrap items-center w-[200%]"
-                          style={{
-                            animation:`${ri%2===0?'ml':'mr'} ${24+ri*0.25}s linear infinite`,
-                            animationDelay:`${-ri*0.4}s`,
-                            willChange:'transform',
-                            backfaceVisibility:'hidden',
-                          }}
-                        >
-                          {Array.from({length:5}).map((_,ci)=>(
-                            <span key={ci} className="flex items-center gap-3 mx-12 shrink-0 h-[85%]">
-                              <img src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg')}
-                                alt={t.pages.play.altIsotipo} className="h-full w-auto brightness-0 invert"
-                              />
-                              <img src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/logotype/gradient/color/muzicmania_logotipo_degradado_color.svg')}
-                                alt="MuzicMania" className="h-[55%] w-auto brightness-0 invert"
-                              />
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                    <div className="absolute inset-0 bg-gradient-to-b from-neon-blue/80 via-neon-purple/80 to-neon-pink/80 pointer-events-none" style={{mixBlendMode:'color'}} />
-                  </>
-                )}
               </motion.div>
             )}
-             {phase === 'game' && <div className="absolute inset-0 bg-black/90 z-10 transition-colors duration-1000" />}
+            {phase === 'game' && <div className="absolute inset-0 bg-black/90 z-10 transition-colors duration-1000" />}
             {phase === 'game' && !disableGlow && (
               <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[1200px] h-[1200px] rounded-full blur-[200px] animate-pulse transition-colors duration-1000"
                 style={selectedTrack && accentColors[selectedTrack.id] ? { backgroundColor: `${accentColors[selectedTrack.id]}1A` } : { backgroundColor: 'rgba(128,0,255,0.05)' }}
@@ -2529,45 +2474,9 @@ function PlayPageContent() {
             <motion.div key="hub" initial="hidden" animate="visible" exit="exit" variants={sectionVariants}
               className="flex-1 w-full h-full flex relative overflow-hidden bg-black"
             >
-              {/* Animated background layers */}
-              {(() => {
-                const modeBg: Record<string,{from:string,via:string,to:string,orb1:string,orb2:string,orb3:string}> = {
-                  historia: {from:'#1a1025',via:'#0a0a1a',to:'#1a1625',orb1:'rgba(107,114,128,0.08)',orb2:'rgba(75,85,99,0.05)',orb3:'rgba(156,163,175,0.04)'},
-                  solo: {from:'#0a0a2a',via:'#0a001a',to:'#0a1a2e',orb1:'rgba(0,212,255,0.12)',orb2:'rgba(0,100,255,0.08)',orb3:'rgba(0,212,255,0.04)'},
-                  local: {from:'#0a1a2a',via:'#0a0a1a',to:'#1a0a2e',orb1:'rgba(0,212,255,0.1)',orb2:'rgba(176,38,255,0.08)',orb3:'rgba(0,212,255,0.04)'},
-                  multijugador: {from:'#2a0a2e',via:'#1a0a2e',to:'#2a0a1a',orb1:'rgba(236,72,153,0.12)',orb2:'rgba(189,0,255,0.08)',orb3:'rgba(236,72,153,0.04)'},
-                  crear: {from:'#0a2a1a',via:'#0a1a0a',to:'#0a2a20',orb1:'rgba(16,185,129,0.12)',orb2:'rgba(20,184,166,0.08)',orb3:'rgba(16,185,129,0.04)'},
-                  eventos: {from:'#2a1a0a',via:'#1a100a',to:'#2a0a0a',orb1:'rgba(249,115,22,0.12)',orb2:'rgba(239,68,68,0.08)',orb3:'rgba(249,115,22,0.04)'},
-                  tienda: {from:'#2a2a0a',via:'#1a1a0a',to:'#2a0a2a',orb1:'rgba(234,179,8,0.12)',orb2:'rgba(168,85,247,0.08)',orb3:'rgba(234,179,8,0.04)'},
-                };
-                const bg = hubHoveredMode ? modeBg[hubHoveredMode] || modeBg.solo : modeBg.solo;
-                return (
-                  <>
-                    <div className="absolute inset-0 pointer-events-none" style={{background: `linear-gradient(135deg, ${bg.from}, ${bg.via}, ${bg.to})`}} />
-                    {/* Grid */}
-                    <div className="absolute inset-0 opacity-[0.04] pointer-events-none" 
-                      style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.08) 1px, transparent 1px)', backgroundSize: '50px 50px' }} 
-                    />
-                    {/* Animated orbs */}
-                    <motion.div className={`absolute -top-40 -left-40 w-[500px] h-[500px] rounded-full blur-[100px] pointer-events-none`}
-                      style={{ background: `radial-gradient(circle, ${bg.orb1}, transparent 70%)` }}
-                      animate={{ x: [0, 60, -40, 0], y: [0, -40, 50, 0] }}
-                      transition={{ duration: 18, repeat: Infinity, ease: 'easeInOut' }}
-                    />
-                    <motion.div className={`absolute -bottom-40 -right-40 w-[500px] h-[500px] rounded-full blur-[100px] pointer-events-none`}
-                      style={{ background: `radial-gradient(circle, ${bg.orb2}, transparent 70%)` }}
-                      animate={{ x: [0, -50, 40, 0], y: [0, 40, -50, 0] }}
-                      transition={{ duration: 22, repeat: Infinity, ease: 'easeInOut' }}
-                    />
-                    <motion.div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full blur-[150px] pointer-events-none"
-                      style={{ background: `radial-gradient(circle, ${bg.orb3}, transparent 70%)` }}
-                      animate={{ scale: [1, 1.3, 0.9, 1], opacity: [0.2, 0.5, 0.15, 0.2] }}
-                      transition={{ duration: 14, repeat: Infinity, ease: 'easeInOut' }}
-                    />
-                  </>
-                );
-              })()}
-              
+              {/* Fondo del stage (tema del modo activo) */}
+              <StageBackdrop theme={hubTheme} disableAnimations={disableBgEffects} />
+
               {!disableFloatingIcons && (
                 <div className="absolute inset-0 overflow-hidden pointer-events-none">
                   {isMounted && noteData.map((n, i) => {
@@ -2879,20 +2788,18 @@ function PlayPageContent() {
                         }}
                         transition={{ duration: 0.35, ease: 'easeOut' }}
                       >
-                        <motion.img 
-                          src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg')} 
-                          alt={t.pages.play.altIsotipo} className="w-20 h-auto md:w-28"
+                        <motion.div
                           whileHover={{ rotate: [0, -5, 5, -5, 0], transition: { duration: 0.5 } }}
                           onClick={() => {
                             setLogoClicks(prev => prev + 1);
                             setTimeout(() => setLogoClicks(0), 2000);
                             if (logoClicks >= 2) { setCatMode(!catMode); setLogoClicks(0); }
                           }}
-                        />
-                        <img 
-                          src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/logotype/gradient/color/muzicmania_logotipo_degradado_color.svg')} 
-                          alt="MuzicMania" className="w-44 h-auto md:w-56"
-                        />
+                          className="cursor-pointer"
+                        >
+                          <GradientLogo theme={hubTheme} variant="isotipo" className="w-20 md:w-28" />
+                        </motion.div>
+                        <GradientLogo theme={hubTheme} variant="logotipo" className="w-44 md:w-56" />
                       </motion.div>
                       <motion.p 
                         className="text-[10px] text-gray-600 font-bold uppercase tracking-[0.3em] mt-4"
@@ -3135,6 +3042,9 @@ function PlayPageContent() {
           {/* --- MULTIJUGADOR PHASE --- */}
           {phase === 'multijugador' && (
             <motion.div key="multijugador" initial="hidden" animate="visible" exit="exit" variants={sectionVariants} className="w-full h-full flex flex-col items-center justify-center relative overflow-y-auto px-4 py-5">
+              <div className="pointer-events-none absolute right-4 top-3 z-20 hidden md:block">
+                <StageBrand theme={themeForPhase('multijugador')} />
+              </div>
               {multiplayerView === 'select' ? (
                 <MultiplayerModeSelect onOnline={() => setMultiplayerView('lobby')} onBack={() => setPhase('hub')} />
               ) : (
@@ -3149,7 +3059,10 @@ function PlayPageContent() {
 
           {/* --- CREAR PHASE --- */}
           {phase === 'crear' && (
-            <motion.div key="crear" initial="hidden" animate="visible" exit="exit" variants={sectionVariants} className="w-full h-full overflow-y-auto px-4 py-5">
+            <motion.div key="crear" initial="hidden" animate="visible" exit="exit" variants={sectionVariants} className="relative w-full h-full overflow-y-auto px-4 py-5">
+              <div className="mx-auto mb-3 flex w-full max-w-6xl justify-end">
+                <StageBrand theme={themeForPhase('crear')} />
+              </div>
               <LevelStudio
                 userId={user?.id ?? null}
                 initialTab={studioParam === 'official' ? 'official' : 'mine'}
@@ -3161,7 +3074,10 @@ function PlayPageContent() {
 
           {/* --- TIENDA PHASE --- */}
           {phase === 'tienda' && (
-            <motion.div key="tienda" initial="hidden" animate="visible" exit="exit" variants={sectionVariants} className="w-full max-w-6xl">
+            <motion.div key="tienda" initial="hidden" animate="visible" exit="exit" variants={sectionVariants} className="relative w-full max-w-6xl">
+              <div className="mb-3 flex w-full justify-end">
+                <StageBrand theme={themeForPhase('tienda')} />
+              </div>
               <StorePanel
                 userId={user?.id ?? null}
                 onBack={() => setPhase('hub')}
@@ -3177,8 +3093,11 @@ function PlayPageContent() {
           {/* --- EVENTOS PHASE --- */}
           {phase === 'eventos' && (
             <motion.div key="eventos" initial="hidden" animate="visible" exit="exit" variants={sectionVariants}
-              className="flex-1 w-full h-full flex flex-col items-center justify-center relative overflow-hidden px-6 bg-black"
+              className="flex-1 w-full h-full flex flex-col items-center justify-center relative overflow-hidden px-6"
             >
+              <div className="pointer-events-none absolute right-5 top-5 z-20 hidden sm:block">
+                <StageBrand theme={themeForPhase('eventos')} />
+              </div>
               <div className="absolute inset-0 bg-gradient-to-b from-orange-500/5 via-transparent to-red-500/5 pointer-events-none" />
               <div className="text-center relative z-10">
                 <div className="w-24 h-24 mx-auto mb-6 rounded-3xl bg-orange-500/10 border border-orange-500/20 flex items-center justify-center">
@@ -3196,8 +3115,11 @@ function PlayPageContent() {
           {/* --- HISTORIA PHASE --- */}
           {phase === 'historia' && (
             <motion.div key="historia" initial="hidden" animate="visible" exit="exit" variants={sectionVariants}
-              className="flex-1 w-full h-full flex flex-col items-center justify-center relative overflow-hidden px-6 bg-black"
+              className="flex-1 w-full h-full flex flex-col items-center justify-center relative overflow-hidden px-6"
             >
+              <div className="pointer-events-none absolute right-5 top-5 z-20 hidden sm:block">
+                <StageBrand theme={themeForPhase('historia')} />
+              </div>
               <div className="text-center">
                 <div className="w-20 h-20 mx-auto mb-4 rounded-full bg-white/5 border border-white/10 flex items-center justify-center">
                   <div className="w-10 h-10 text-gray-600">{I.lock}</div>
@@ -3226,6 +3148,7 @@ function PlayPageContent() {
                   <span className={`px-3 py-1.5 rounded-lg border text-[8px] font-black uppercase tracking-widest ${phase === 'local' ? 'border-neon-cyan/30 bg-neon-cyan/10 text-neon-cyan' : 'border-white/10 bg-white/5 text-gray-500'}`}>
                     {phase === 'local' ? 'MODO LOCAL · CUENTA' : 'MODO SOLO'}
                   </span>
+                  <GradientLogo theme={themeForPhase(phase)} variant="logotipo" className="hidden w-24 shrink-0 md:inline-block" />
                   {phase === 'local' && (
                     <button
                       type="button"
@@ -3947,6 +3870,35 @@ function PlayPageContent() {
                          </div>
                          </div>
                          <div className="shrink-0 px-5 pb-4 pt-2 flex flex-col gap-4">
+                             <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
+                               <div className="mb-2 flex items-center justify-between gap-2">
+                                 <div>
+                                   <p className="text-[8px] font-black uppercase tracking-[0.2em] text-white/60">Complejidad</p>
+                                   <p className="text-[7px] font-bold uppercase tracking-widest text-white/35">Cantidad de flechas · dificultad {selectedTrack.difficulty}</p>
+                                 </div>
+                                 {selectedChartSummary && (
+                                   <span className="shrink-0 rounded-full border border-neon-cyan/30 bg-neon-cyan/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-neon-cyan">
+                                     {selectedChartSummary.noteCount} flechas · {selectedChartSummary.holdCount} holds
+                                   </span>
+                                 )}
+                               </div>
+                               <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Complejidad del chart">
+                                 {CHART_COMPLEXITIES.map((option) => {
+                                   const active = selectedComplexity === option.id;
+                                   return (
+                                     <button
+                                       key={option.id}
+                                       type="button"
+                                       onClick={() => setSelectedComplexity(option.id)}
+                                       aria-pressed={active}
+                                       className={`rounded-xl border px-2 py-2 text-[8px] font-black uppercase tracking-widest transition-all ${active ? 'border-neon-cyan/60 bg-neon-cyan/15 text-neon-cyan shadow-[0_0_14px_rgba(0,212,255,0.2)]' : 'border-white/10 bg-black/30 text-white/45 hover:border-white/25 hover:text-white'}`}
+                                     >
+                                       {option.label}
+                                     </button>
+                                   );
+                                 })}
+                               </div>
+                             </div>
                              <Button 
                                onClick={() => handleStartGame(selectedTrack)}
                               className={`w-full py-5 text-xl font-header font-black italic bg-gradient-to-r from-green-500 via-green-400 to-purple-600 text-white shadow-xl transform hover:scale-[1.02] active:scale-90 transition-all rounded-2xl group relative overflow-hidden border-0`}
@@ -3979,19 +3931,21 @@ function PlayPageContent() {
                             transition={{ duration: 0.6, ease: 'easeOut' }}
                             className="text-3xl md:text-5xl font-header font-black uppercase tracking-[0.15em] text-transparent bg-clip-text bg-gradient-to-r from-neon-blue via-white to-neon-purple mb-6 drop-shadow-[0_0_20px_rgba(0,212,255,0.5)]"
                           >{t.pages.play.soloMode}</motion.div>
-                          <motion.div className="w-32 h-auto mb-4 drop-shadow-2xl"
-                            whileHover={{ scale: 1.08, filter: 'drop-shadow(0 0 30px rgba(0,212,255,0.8))' }}
+                          <motion.div
+                            className="mb-4"
+                            whileHover={{ scale: 1.08 }}
                             animate={{ y: [0, -6, 0] }}
                             transition={{ y: { duration: 3, repeat: Infinity, ease: 'easeInOut' }, scale: { type: 'spring', stiffness: 300 } }}
                           >
-                            <img src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg')} alt="MuzicMania" className="w-full h-full object-contain" />
+                            <GradientLogo theme={themeForPhase(phase)} variant="isotipo" className="w-28 md:w-32" />
                           </motion.div>
-                          <motion.div className="w-56 h-auto mb-6 drop-shadow-2xl"
-                            whileHover={{ scale: 1.05, filter: 'drop-shadow(0 0 25px rgba(189,0,255,0.7))' }}
+                          <motion.div
+                            className="mb-6"
+                            whileHover={{ scale: 1.05 }}
                             animate={{ opacity: [0.8, 1, 0.8] }}
                             transition={{ opacity: { duration: 3, repeat: Infinity, ease: 'easeInOut' }, scale: { type: 'spring', stiffness: 300 } }}
                           >
-                            <img src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/logotype/gradient/color/muzicmania_logotipo_degradado_color.svg')} alt="MuzicMania" className="w-full h-full object-contain" />
+                            <GradientLogo theme={themeForPhase(phase)} variant="logotipo" className="w-48 md:w-56" />
                           </motion.div>
                           <h1 className="text-2xl md:text-4xl font-header font-black uppercase tracking-tighter leading-none bg-gradient-to-r from-neon-blue via-white to-neon-purple bg-clip-text text-transparent">
                             {t.pages.play.selectLevelPrompt}
@@ -4408,6 +4362,9 @@ function PlayPageContent() {
                 {activeGameState.isPaused && selectedTrack && resumeCountdown === null && (
                   <div className="absolute inset-0 bg-black/85 backdrop-blur-xl z-40 flex flex-col items-center justify-center pointer-events-auto overflow-y-auto">
                     <div className="max-w-2xl w-full mx-auto px-6 py-8">
+                      <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="mb-4 flex justify-center">
+                        <GradientLogo theme={PAUSE_THEME} variant="logotipo" className="w-44" />
+                      </motion.div>
                       <motion.h1 initial={{y:-30,opacity:0}} animate={{y:0,opacity:1}} className="text-4xl md:text-6xl font-header font-black uppercase italic tracking-tighter text-white drop-shadow-[0_0_50px_rgba(255,255,255,0.3)] text-center mb-1">{t.pages.play.paused.toUpperCase()}</motion.h1>
                       <p className="text-gray-500 uppercase tracking-[0.4em] font-bold text-xs text-center mb-6">{t.pages.play.pausedHint}</p>
 
@@ -4643,6 +4600,9 @@ function PlayPageContent() {
           {/* --- RESULTS PHASE --- */}
           {phase === 'results' && selectedTrack && (
             <motion.div key="results" initial="hidden" animate="visible" exit="exit" variants={sectionVariants} className="max-w-5xl mx-auto w-full my-auto px-4 md:px-6">
+              <div className="mb-3 flex justify-end">
+                <StageBrand theme={themeForPhase('results')} />
+              </div>
               <AfterGameAd />
               <div className="bg-black/60 backdrop-blur-2xl border border-white/10 rounded-[2.5rem] p-6 md:p-8 shadow-2xl relative overflow-hidden">
                  <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[300px] h-[300px] blur-[100px] rounded-full -z-10"
@@ -4832,9 +4792,12 @@ function PlayPageContent() {
                   {/* Header fijo */}
                   <div className="shrink-0 px-8 pt-6 pb-0">
                     <div className="flex items-center justify-between mb-4">
-                      <h3 className="text-xl font-header font-black text-white italic uppercase flex items-center gap-3">
-                        <div className="w-5 h-5 text-neon-cyan">{I.settings}</div> Preferencias
-                      </h3>
+                      <div className="flex items-center gap-3">
+                        <GradientLogo theme={OPTIONS_THEME} variant="logotipo" className="w-24" />
+                        <h3 className="text-xl font-header font-black text-white italic uppercase flex items-center gap-3">
+                          <div className="w-5 h-5 text-neon-cyan">{I.settings}</div> Preferencias
+                        </h3>
+                      </div>
                       <button onClick={() => setIsConfigOpen(false)} className="w-8 h-8 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white transition-all">
                         <div className="w-4 h-4">{I.circleX}</div>
                       </button>
@@ -6569,6 +6532,8 @@ function PlayPageContent() {
           </div>
         )}
       </AnimatePresence>
+
+      <MultiplayerGameChat roomId={multiplayerChatRoom} userId={user?.id ?? null} />
 
     </MainLayout>
   );

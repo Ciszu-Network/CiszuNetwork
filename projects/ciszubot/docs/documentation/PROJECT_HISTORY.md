@@ -1,5 +1,10 @@
 # Historial del Proyecto CiszuBot
 
+## 26 de Diciembre, 2026
+
+- **Marca:** variantes de logotipo (invertido, monocromo, combinaciones z/c) en `.ai/.svg/.png/.webp` y samples con fondo; variantes IA del personaje anticheat y automod con versión círculo; originales intactos; todo en CDN.
+- **Cuenta bot:** perfil `@ciszubot` desarrollado (avatar, bio, tags) y restricciones de bot aplicadas en web/BD para todas las webs (migración `20261226000003_muzicmania_bot_account_guards.sql`).
+
 ## 13 de Noviembre, 2026
 
 - **Top.gg**: denegó la verificación de CiszuBot porque `ciszubot.vercel.app` y su dashboard están caídos por la pausa de Vercel. Reintentar cuando la web esté operativa; el callback OAuth y `DISCORDBOTLIST_TOKEN` siguen pendientes.

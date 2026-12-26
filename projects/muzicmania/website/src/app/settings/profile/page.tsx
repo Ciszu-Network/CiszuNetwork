@@ -163,7 +163,7 @@ export default function ProfileSettingsPage() {
         body: JSON.stringify(patch),
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.issue || data.error || 'No se pudo guardar.');
+      if (!response.ok) throw new Error(data.message || data.issue || data.error || 'No se pudo guardar.');
       setProfileData((current: any) => ({ ...current, ...(data.profile ?? patch) }));
       if ('label_skin' in patch || 'label_skin_animated' in patch || 'profile_frame' in patch) {
         notifyLauncherProfile({

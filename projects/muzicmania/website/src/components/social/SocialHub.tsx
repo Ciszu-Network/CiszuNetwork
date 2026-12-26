@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { Icon, PresenceControl } from '@ciszu/ui';
+import { Icon, PresenceControl, useToast } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
 import { useAppStore } from '@/store/useAppStore';
 import { isUiSoundEnabled, playUiChime, setUiSoundEnabled } from '@/lib/uiSound';
@@ -82,6 +82,7 @@ function chatTitle(chat: ActiveChat): string {
 }
 
 export default function SocialHub({ userId, fullPage = false }: { userId: string | null; fullPage?: boolean }) {
+  const { toast } = useToast();
   const storeUser = useAppStore((state: { user: { id: string; username: string; display_name: string; avatar_url?: string } | null }) => state.user);
   const [open, setOpen] = useState(fullPage);
   const [tab, setTab] = useState<TabId>('global');
@@ -519,15 +520,25 @@ export default function SocialHub({ userId, fullPage = false }: { userId: string
         }),
         signal: controller.signal,
       });
-      const body = (await response.json().catch(() => ({}))) as { message?: ChatMessageRow; error?: string };
-      if (!response.ok || !body.message) {
-        const reason = body.error || 'No se pudo enviar el mensaje.';
+      const body = (await response.json().catch(() => ({}))) as {
+        message?: ChatMessageRow | string;
+        error?: string;
+        moderation?: { censored?: boolean; action?: string; message?: string; reason?: string; categories?: string[]; expiresAt?: string | null; appealable?: boolean } | null;
+      };
+      if (!response.ok || !body.message || typeof body.message === 'string') {
+        const reason = (typeof body.message === 'string' ? body.message : '') || body.error || 'No se pudo enviar el mensaje.';
         setPending((current) => current.map((item) => (item._clientId === clientId ? { ...item, _status: 'failed', _error: reason } : item)));
         setError(`No enviado: ${reason}`);
+        if (response.status === 403 || response.status === 422) toast(reason, 'error');
         return;
       }
+      const sentMessage = body.message as ChatMessageRow;
       setPending((current) => current.filter((item) => item._clientId !== clientId));
-      setMessages((current) => (current.some((message) => String(message.id) === String(body.message!.id)) ? current : [...current, body.message as ChatMessageRow]));
+      setMessages((current) => (current.some((message) => String(message.id) === String(sentMessage.id)) ? current : [...current, sentMessage]));
+      if (body.moderation?.censored) toast('Automod censuró palabras ofensivas de tu mensaje.', 'info');
+      if (body.moderation?.action && body.moderation.action !== 'none') {
+        toast(body.moderation.message || `Automod aplicó una sanción: ${body.moderation.action}.`, 'error');
+      }
       if (soundRef.current) playUiChime('sent', 0.05);
       void refresh();
     } catch (cause) {
@@ -908,9 +919,10 @@ export default function SocialHub({ userId, fullPage = false }: { userId: string
                 const currentTime = Date.parse(message.created_at);
                 const showDate = previous ? prevDay !== currentDay : true;
                 const showTimeSeparator = Boolean(previous) && !showDate && Number.isFinite(currentTime) && Number.isFinite(prevTime) && currentTime - prevTime > 10 * 60_000;
+                const isSystem = message.message_type === 'system' || !message.sender_id;
                 const senderProfile: SocialPerson | undefined = message.sender
-                  ? { ...message.sender, ...(findPerson(message.sender_id) ?? {}) }
-                  : findPerson(message.sender_id);
+                  ? { ...message.sender, ...(findPerson(message.sender_id ?? '') ?? {}) }
+                  : findPerson(message.sender_id ?? '');
                 const author = senderProfile?.display_name || senderProfile?.username || (mine ? 'Tú' : 'Usuario');
                 const nickname = senderProfile?.nickname;
                 const staff = Boolean(message.sender?.is_staff);
@@ -935,6 +947,13 @@ export default function SocialHub({ userId, fullPage = false }: { userId: string
                         <span className="h-px flex-1 bg-white/[0.07]" />
                       </div>
                     )}
+                    {isSystem ? (
+                      <div className="my-1 flex justify-center px-2">
+                        <span className="max-w-[92%] rounded-full border border-orange-400/25 bg-orange-400/[0.07] px-3 py-1 text-center text-[8px] font-bold uppercase tracking-widest text-orange-200/80">
+                          {message.content}
+                        </span>
+                      </div>
+                    ) : (
                     <div className={`flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'}`}>
                       {showAvatarPerMessage && !mine && (
                         <button type="button" onClick={() => setCardPerson(avatarPerson)} className="shrink-0" title={`Opciones de ${author}`}>
@@ -963,6 +982,7 @@ export default function SocialHub({ userId, fullPage = false }: { userId: string
                         <span className="shrink-0" title="Tú">{avatarNode}</span>
                       )}
                     </div>
+                    )}
                   </React.Fragment>
                 );
               })

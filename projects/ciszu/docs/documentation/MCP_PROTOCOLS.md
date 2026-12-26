@@ -1,8 +1,8 @@
 # MCP_PROTOCOLS — Protocolos de Servidores MCP (Model Context Protocol)
 
-Versión: 2.0.0
-Actualización: 2026-11-22
-Identificador: MCP_PROTOCOLS_V2.0.0_2026_11_22_ciszunetwork
+Versión: 2.1.0
+Actualización: 2026-12-26
+Identificador: MCP_PROTOCOLS_V2.1.0_2026_12_26_ciszunetwork
 
 > **Definición**: protocolo y catálogo de servidores MCP del ecosistema: qué son, cómo se
 > registran en cada cliente (VSCode / opencode), inventario actual de los servidores
@@ -54,19 +54,30 @@ Ciszuko tiene **11 servidores MCP configurados** en el archivo global de VSCode:
 > autenticación previa del usuario en su navegador o por input de VSCode (sobre todo MongoDB,
 > con ~30 inputs para Atlas).
 
-### 2.2 En opencode (agente) — actualmente NO hay MCP
+### 2.2 En opencode Linux (agente) — 12 MCP configurados desde 2026-12-26
 
-El `opencode.json` global de `~/.config/opencode/` no define MCP, y el del proyecto (raíz del
-monorepo) tampoco. **OpenCode V2** agrupa los servidores bajo `mcp.servers`; usa `type: "local"`
-o `"remote"` y `disabled: true` para mantener uno configurado sin conectar. El estado actual es
-**sin MCP**: `opencode mcp list` responde `No MCP servers configured`. El agente usa sus tools
-nativas (shell, read, web, grep…). La vía de integración futura está documentada en
-`OPENCODE_SYSTEM.md` (Nivel 3 · MCP servers).
+El `opencode.json` global (`~/.config/opencode/opencode.json` → `shared/opencode/opencode.json`,
+ignorado por git) define `mcp.servers` con los 11 servidores del inventario W11 más Cloudflare:
+6 locales `markitdown`, `playwright`, `chrome-devtools`, `next-devtools`, `mongodb` y `github`
+(oficial v2.4.2 en stdio vía wrapper `github-mcp-opencode`, con
+`GITHUB_PERSONAL_ACCESS_TOKEN` en `~/.config/ciszu/secrets.env`), `cloudflare` remoto
+conectado (`https://mcp.cloudflare.com/mcp`, Code Mode) y 5 remotos con OAuth: `supabase`,
+`figma`, `notion` (`https://mcp.notion.com/mcp`; `/sse` devolvía 404), `huggingface` y
+`stripe`. El remoto de GitHub `https://api.githubcopilot.com/mcp/` se descartó porque su
+OAuth (`github.com/login/oauth`) no soporta registro dinámico de cliente (DCR) y OpenCode
+falla con `Incompatible auth server`. Estado verificado con `opencode mcp list`: los 6
+locales y `cloudflare` `connected`; los 5 remotos usan `opencode mcp auth <nombre>` en
+terminal interactiva (notion requiere reauth tras corregir la URL). Para permisos de cuenta
+de Cloudflare ejecutar `opencode mcp auth cloudflare` (también acepta API token por header
+`Authorization: Bearer` en automatizaciones).
 
-> **Nota de acceso**: el agente NO ejecuta los MCP de VSCode en runtime (leer `mcp.json`
-> no equivale a tener las tools). Para que el agente use un MCP, hay que registrarlo en la config
-> MCP de OpenCode V2. La configuración se recarga al guardar; no hace falta reiniciar. Verificar
-> con `opencode mcp list`.
+Los locales usan binarios instalados en `~/.local/share/ciszu-mcp/` enlazados en
+`~/.local/bin/` (`playwright-mcp`, `chrome-devtools-mcp`, `next-devtools-mcp`,
+`mongodb-mcp-server`) y `markitdown-mcp` vía uv tool con Python 3.12 (el Python 3.15 del
+sistema no tiene wheels de `onnxruntime`). `chromium` del sistema en
+`/usr/bin/chromium-browser` se usa como `--executable-path`/`--executablePath` para los MCP
+de navegador. **OpenCode V2** agrupa en `mcp.servers` (`type: "local"|"remote"`,
+`disabled: true` opcional) y recarga al guardar; no requiere reiniciar la TUI.
 
 ## 3. Servidores MCP de VSCode — inventario detallado
 
@@ -241,5 +252,5 @@ tener las tools. Para hacerlos operativos hay que registrarlos en `mcp.servers` 
 - `DB_SYSTEM.md` / `PAYMENTS_SYSTEM.md` / `UI_COMPONENTS_SYSTEM.md` — dominos donde un MCP añade valor.
 - Config real de VSCode: `C:\Users\fplay\AppData\Roaming\Code\User\mcp.json`.
 
-_Última revisión: 22 nov 2026._ Relacionado: `LSP_PROTOCOLS.md`, `OPENCODE_SYSTEM.md`, `SECURITY_PROTOCOLS.md`,
+_Última revisión: 26 dic 2026 (v2.1.0)._ Relacionado: `LSP_PROTOCOLS.md`, `OPENCODE_SYSTEM.md`, `SECURITY_PROTOCOLS.md`,
 `DB_SYSTEM.md`, `PAYMENTS_SYSTEM.md`, `UI_COMPONENTS_SYSTEM.md`.

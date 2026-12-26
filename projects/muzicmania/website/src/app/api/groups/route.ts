@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../auth/2fa/_lib';
+import { checkContentGuard, moderateContentForContext } from '@/lib/automodServer';
+import { botAccountIdSet, isBotAccount } from '@/lib/botAccounts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -78,6 +80,17 @@ export async function POST(req: NextRequest) {
   if (memberIds.length > 3) return NextResponse.json({ error: 'max_four_members' }, { status: 400 });
   try {
     const admin = adminClient() as any;
+    if (await isBotAccount(admin, user.userId) || (await botAccountIdSet(admin, memberIds)).size > 0) {
+      return NextResponse.json({ error: 'bot_account_restricted', message: 'Las cuentas bot no pueden unirse a grupos.' }, { status: 403 });
+    }
+    const guard = await checkContentGuard(admin, user.userId);
+    if (!guard.ok) {
+      return NextResponse.json({ error: 'automod_restricted', message: guard.message, sanction: guard.sanction ?? null }, { status: 403 });
+    }
+    const nameCheck = await moderateContentForContext(admin, { userId: user.userId, content: parsed.data.name, context: 'group_name' });
+    if (!nameCheck.ok) {
+      return NextResponse.json({ error: 'automod_blocked', field: 'name', issue: nameCheck.message, message: nameCheck.message, categories: nameCheck.categories ?? [], moderation: nameCheck.moderation ?? null }, { status: 422 });
+    }
     const { data: profiles } = await admin.schema('muzicmania').from('profiles').select('id').in('id', memberIds);
     const validIds = ((profiles ?? []) as Row[]).map((row) => String(row.id));
     if (validIds.length !== memberIds.length) return NextResponse.json({ error: 'member_not_found' }, { status: 404 });

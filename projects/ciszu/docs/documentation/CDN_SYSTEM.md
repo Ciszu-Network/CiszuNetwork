@@ -91,7 +91,7 @@ deliveryVariants(asset)               // → variantes avif/webp/opus
 |---|---|
 | **CiszuNetwork** (`projects/ciszu/website`) | `public/images/` (banners, fondos, logos) · `public/icons/` · `public/logos/` |
 | **Ciszuko Antony** (`projects/ciszukoantony/website`) | `public/images/` (perfil, proyectos, galería) · `public/logos/` |
-| **MuzicMania** (`projects/muzicmania`) | `content/music/` (genesis_neon) · `content/logos/` · `content/arrowskins/` (384 SVGs) · `content/particleskins/` · `public/downloads/` (EXE v2.0.1) · `public/images/` · `public/fonts/` |
+| **MuzicMania** (`projects/muzicmania`) | `content/music/` (genesis_neon, prism_overture) · `content/logos/` · `content/arrowskins/` (384 SVGs) · `content/particleskins/` · `public/downloads/` (EXE v2.0.1) · `public/images/` · `public/fonts/` |
 | **CiszuBot** (`projects/ciszubot`) | `website/public/images/` · `website/public/icons/` |
 | **CiszuGamens** (`ciszugamens/`) | Multimedia de comunidad — pendiente de crear |
 

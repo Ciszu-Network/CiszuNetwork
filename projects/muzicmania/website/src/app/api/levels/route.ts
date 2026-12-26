@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
 import { buildDebugStatus } from '@ciszu/ui/server';
 import { adminClient, authenticate, verifyStaffElevation } from '../auth/2fa/_lib';
+import { checkContentGuard, moderateContentForContext } from '@/lib/automodServer';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -130,11 +131,30 @@ export async function POST(req: NextRequest) {
   const chart = normalizeChart(parsed.data.chart, parsed.data.chart_offset ?? 0);
   if (!chart) return NextResponse.json({ error: 'invalid_chart' }, { status: 400 });
 
+  const sb = adminClient() as any;
+  const guard = await checkContentGuard(sb, user.userId);
+  if (!guard.ok) {
+    return NextResponse.json({ error: 'automod_restricted', message: guard.message, sanction: guard.sanction ?? null }, { status: 403 });
+  }
+  const textChecks: Array<{ field: string; content: string; context: 'level_title' | 'level_description' }> = [
+    { field: 'title', content: parsed.data.title, context: 'level_title' },
+  ];
+  if (parsed.data.description) textChecks.push({ field: 'description', content: parsed.data.description, context: 'level_description' });
+  for (const check of textChecks) {
+    const result = await moderateContentForContext(sb, { userId: user.userId, content: check.content, context: check.context });
+    if (!result.ok) {
+      return NextResponse.json(
+        { error: 'automod_blocked', field: check.field, issue: result.message, message: result.message, categories: result.categories ?? [], moderation: result.moderation ?? null },
+        { status: 422 },
+      );
+    }
+  }
+
   const wantsOfficial = parsed.data.official === true;
   if (wantsOfficial) {
     if (!parsed.data.official_slot) return NextResponse.json({ error: 'official_slot_required' }, { status: 400 });
     const debug = await buildDebugStatus({
-      admin: adminClient() as any,
+      admin: sb,
       user,
       site: 'muzicmania',
       elevationToken: req.headers.get('x-staff-elevation'),
@@ -146,7 +166,6 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const sb = adminClient() as any;
     const { data, error } = await sb
       .schema('muzicmania')
       .from('custom_levels')

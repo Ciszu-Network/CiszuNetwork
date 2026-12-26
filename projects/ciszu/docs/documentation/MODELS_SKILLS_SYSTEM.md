@@ -1,8 +1,8 @@
 # MODELS_SKILLS_SYSTEM — Galería de Skills del Agente OpenCode
 
-Versión: 2.0.0
-Actualización: 2026-11-22
-Identificador: MODELS_SKILLS_SYSTEM_V2.0.0_2026_11_22_ciszunetwork
+Versión: 2.1.0
+Actualización: 2026-12-26
+Identificador: MODELS_SKILLS_SYSTEM_V2.1.0_2026_12_26_ciszunetwork
 
 > **Definición**: sistema que documenta las **skills instalables** para el agente opencode
 > (modelo DeepSeek V4 Flash, suscripción OpenCode Go): catálogo de las mejores skills
@@ -35,8 +35,8 @@ monorepo) + `C:\Users\fplay\.config\opencode\opencode.json` (global); preferenci
 
 | Componente | Estado | Detalle |
 |---|---|---|
-| **Skills** | ✅ **34 skills** | Instaladas en `E:\Ciszu Network\.opencode\skills\` (local, gitignored). 33 nuevas + `puck` existente |
-| **MCP clients** | ❌ Ausentes (por diseño) | Se decide NO añadir MCP por ahora: las skills cubren las necesidades sin deps externas; MCP se evalúa en §7 |
+| **Skills** | ✅ **35 skills** | Instaladas en `.opencode/skills/` (local, gitignored): 34 de fuentes (33 nuevas + `puck`) + `desktop-control` (Linux, 25 dic 2026) |
+| **MCP clients** | ⚠️ 12 configurados (Linux) | Decisión original: sin MCP (31 ago 2026). El 26 dic 2026 se configuraron los 11 de W11 + Cloudflare en el `opencode.json` global: 6 locales (incl. `github` local oficial) y Cloudflare conectados; 5 remotos con OAuth (ver §7) |
 | **Fuentes clonadas** | ✅ 4 repos | `clones/superpowers`, `clones/anthropic-skills`, `clones/jjmartres-opencode`, `clones/opencode-agents` (gitignored) |
 
 > **Dónde viven**: las skills se cargan desde `.opencode/skills/<nombre>/SKILL.md`
@@ -247,21 +247,23 @@ Las skills se cargan con permiso `allow` por defecto. Para restringir por patró
 
 ## 7. MCP clients: estado y decisión
 
-**Antes de esta tarea**: no había ningún MCP server configurado (ni raíz ni global).
-**Después**: se mantiene **sin MCP** por decisión de diseño.
+**Estado 2026-12-26 (Linux/Fedora):** 12 servidores MCP configurados en el `opencode.json`
+global local (archivo ignorado por git, symlink `~/.config/opencode/opencode.json`): locales
+`markitdown`, `playwright`, `chrome-devtools`, `next-devtools`, `mongodb` y `github` (oficial
+v2.4.2 vía `github-mcp-opencode` con token en `~/.config/ciszu/secrets.env`; el remoto
+`api.githubcopilot.com/mcp/` falla en OpenCode porque GitHub OAuth no soporta DCR) — los 6
+conectados —, `cloudflare` remoto conectado (`https://mcp.cloudflare.com/mcp`;
+`opencode mcp auth cloudflare` opcional para permisos de cuenta) y 5 remotos con OAuth:
+`supabase`, `figma`, `notion` (`https://mcp.notion.com/mcp`), `huggingface`, `stripe`
+(`opencode mcp auth <nombre>`).
+Dependencias locales en `~/.local/share/ciszu-mcp/` + symlinks en `~/.local/bin/`;
+`markitdown-mcp` vía uv tool con Python 3.12; navegador Chromium del sistema.
+Antes (2026-08-31/2026-11-25) OpenCode estaba sin MCP por decisión de diseño; la decisión
+se revisó al pedir Ciszuko replicar las capacidades de W11 en Linux.
 
-Razones:
-- Las 34 skills cubren metodología, oficina, diseño, redacción y orquestación sin deps externas.
-- MCP añade procesos/servidores en runtime y secretos por endpoint (riesgo de fuga en repo
-  público; ver `SECURITY_PROTOCOLS.md`).
-- El ecosistema ya usa herramientas nativas (Supabase, Discord, GitHub) vía comandos del
-  plugin de voz y scripts, no vía MCP.
-
-**Cuándo reconsiderar MCP** (futuro): si se necesita acceso estructurado en vivo a un
-servicio externo (p. ej. una API de analytics, búsqueda semántica o un navegador
-controlado). En ese caso se configuraría `mcp.servers.<name>` con `type: "local"`,
-`command: [...]` (V2 no usa `enabled`) en `opencode.json`. Skills que requieren MCP puntual
-(como `context7`) se instalarán solo si se añade ese servidor.
+Recomendaciones vigentes: no guardar tokens en el repo; los remotos usan OAuth o
+`{env:VAR}` desde el vault local; los locales corren bajo demanda; skills primero y MCP
+solo cuando aporte acceso estructurado que las skills no cubran.
 
 ---
 
@@ -297,9 +299,10 @@ claro).
 | 2026-08-31 | Doc creada (v1.0.0). Estado vanilla verificado (solo skill `puck`, sin MCP). 33 skills instaladas desde 4 fuentes clonadas; `MODELS_SKILLS_SYSTEM.md` + enlace en `AGENTS.md` |
 | 2026-08-31 | Refs cruzadas en docs operativos: `GLOBAL_SYSTEM.md` (tabla skills por fase del ciclo de tarea), `DEBUGGING_SYSTEM.md` §8, `TESTING_SYSTEM.md` §9, `CODE_PRINCIPLES_PROTOCOLS.md` §0 y §9.2 |
 | 2026-11-22 | Migración a OpenCode V2 (2.3.2): skills con recarga al guardar, permisos `permissions`/`skill`, MCP `mcp.servers`, LSP retirado del agente y fork de voz portado a `@opencode/plugin/tui` (14 comandos) |
+| 2026-12-26 | Linux: 35 skills (incl. desktop-control), 29 comandos globales, 12 MCP configurados (6 locales + Cloudflare conectados; 5 remotos con OAuth; `github` local oficial por falta de DCR en GitHub OAuth), LSP standalone instalados para editores/CLI y runtime de voz completo (`sox`, `whisper-cli` + modelo, `piper-tts` + 5 voces) |
 
 ---
 
-_Última revisión: 22 nov 2026._ Relacionado: `OPENCODE_SYSTEM.md` (voz + comandos),
+_Última revisión: 26 dic 2026._ Relacionado: `OPENCODE_SYSTEM.md` (voz + comandos),
 `MODELS_LLM_SYSTEM.md` (historial/facturación de modelos), `TOOLS_SYSTEM.md` (clones y
 herramientas), `VAULT_SYSTEM.md`, `AGENTS.md` (raíz), `DOCUMENTATION_SYSTEM.md`.

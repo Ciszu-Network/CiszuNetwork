@@ -2,6 +2,9 @@
 import { z } from 'zod';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../../auth/2fa/_lib';
+import { isForbiddenUrl } from '@/lib/automod';
+import { checkContentGuard, moderateContentForContext } from '@/lib/automodServer';
+import { isBotAccount } from '@/lib/botAccounts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -72,6 +75,9 @@ export async function GET(req: NextRequest) {
   const user = await authenticate(req);
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   const admin = adminClient() as any;
+  if (await isBotAccount(admin, user.userId)) {
+    return NextResponse.json({ error: 'bot_account_restricted', message: 'Las cuentas bot no pueden personalizar su perfil.' }, { status: 403 });
+  }
   const { data, error } = await admin.schema('muzicmania').from('profiles')
     .select('display_name,bio,banner_url,avatar_url,country,languages,role,created_at,email_verified,label_skin,label_skin_animated,profile_frame,social_links,dm_privacy,show_online_status,show_last_seen')
     .eq('id', user.userId).maybeSingle();
@@ -88,6 +94,39 @@ export async function PATCH(req: NextRequest) {
   const parsed = await parseJsonBody(req, schema);
   if (!parsed.success) return NextResponse.json({ error: 'invalid_body', issue: firstZodMessage(parsed.error) }, { status: 400 });
 
+  const admin = adminClient() as any;
+  if (await isBotAccount(admin, user.userId)) {
+    return NextResponse.json({ error: 'bot_account_restricted', message: 'Las cuentas bot no pueden personalizar su perfil.' }, { status: 403 });
+  }
+  const guard = await checkContentGuard(admin, user.userId);
+  if (!guard.ok) {
+    return NextResponse.json({ error: 'automod_restricted', message: guard.message, sanction: guard.sanction ?? null }, { status: 403 });
+  }
+  const checks: Array<{ field: string; content: string; context: 'profile_name' | 'profile_bio' | 'profile_link' }> = [];
+  if (parsed.data.display_name !== undefined) checks.push({ field: 'display_name', content: parsed.data.display_name, context: 'profile_name' });
+  if (parsed.data.bio !== undefined) checks.push({ field: 'bio', content: parsed.data.bio, context: 'profile_bio' });
+  if (parsed.data.avatar_url) checks.push({ field: 'avatar_url', content: parsed.data.avatar_url, context: 'profile_link' });
+  if (parsed.data.banner_url) checks.push({ field: 'banner_url', content: parsed.data.banner_url, context: 'profile_link' });
+  if (parsed.data.social_links) {
+    for (const [key, value] of Object.entries(parsed.data.social_links)) {
+      if (typeof value === 'string' && value.length > 0) checks.push({ field: `social_links.${key}`, content: value, context: 'profile_link' });
+    }
+  }
+  for (const check of checks) {
+    const result = await moderateContentForContext(admin, { userId: user.userId, content: check.content, context: check.context });
+    if (!result.ok) {
+      return NextResponse.json(
+        { error: 'automod_blocked', field: check.field, issue: result.message, message: result.message, categories: result.categories ?? [], moderation: result.moderation ?? null },
+        { status: 422 },
+      );
+    }
+  }
+  if (parsed.data.avatar_url && isForbiddenUrl(parsed.data.avatar_url)) {
+    return NextResponse.json({ error: 'forbidden_link', field: 'avatar_url', message: 'Automod bloqueó este enlace de imagen.' }, { status: 422 });
+  }
+  if (parsed.data.banner_url && isForbiddenUrl(parsed.data.banner_url)) {
+    return NextResponse.json({ error: 'forbidden_link', field: 'banner_url', message: 'Automod bloqueó este enlace de imagen.' }, { status: 422 });
+  }
   const update: Record<string, unknown> = {};
   if (parsed.data.display_name !== undefined) update.display_name = parsed.data.display_name;
   if (parsed.data.bio !== undefined) update.bio = parsed.data.bio;
@@ -109,7 +148,6 @@ export async function PATCH(req: NextRequest) {
   }
   if (Object.keys(update).length === 0) return NextResponse.json({ error: 'empty_update' }, { status: 400 });
 
-  const admin = adminClient() as any;
   const { data, error } = await admin.schema('muzicmania').from('profiles')
     .update(update).eq('id', user.userId)
     .select('display_name,bio,banner_url,avatar_url,country,languages,role,created_at,email_verified,label_skin,label_skin_animated,profile_frame,social_links,dm_privacy,show_online_status,show_last_seen')

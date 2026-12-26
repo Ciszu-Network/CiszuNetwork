@@ -91,8 +91,10 @@ Se acumula en `anticheat.scores` por `(game, user_id)` con **decaimiento tempora
 ## 5. La cuenta del anticheat (un bot del juego)
 
 - El sistema actúa **como una cuenta oficial del proyecto**: p. ej. en MuzicMania,
-  **`Ciszu Anticheat @muzicmania_anticheat`**, con **rango `bot`** y la etiqueta
-  **`anticheat`** (tag de perfil nueva).
+  **`Ciszu Anticheat @muzicmania_anticheat`**, con **rango `bot`** en las 4 webs y los
+  tags públicos **`official`** y **`anticheat`** en `public.account_tags` (26 dic 2026).
+  Su perfil es básico de bot (sin perfil completo, seguidores, denuncias, logros ni
+  interacciones); avatar variante del logo oficial según la web.
 - **Sin correo propio → usa `ciszunetwork@gmail.com`** (regla de cuentas del ecosistema).
 - Esa cuenta **no se elimina** ni se puede sancionar/apelar (es sistema).
 - **Categorización de bots** (nueva, extensible): `anticheat`, `moderation`, `music`,
@@ -217,5 +219,5 @@ El schema `anticheat` **no se expone por PostgREST** (revocado a anon/authentica
 - `DEV_CONSOLE_SYSTEM.md` — herramientas del staff (ver señales `suspicious`, strikes).
 - MuzicMania — primer juego integrado (reglas `perfect_streak`, `speed_anomaly`, `bot_pattern`).
 
-_Última revisión: 10 nov 2026._ Relacionado: `ACCOUNT_SYSTEM.md`, `DB_SYSTEM.md`,
+_Última revisión: 26 dic 2026._ Relacionado: `ACCOUNT_SYSTEM.md`, `DB_SYSTEM.md`,
 `SECURITY_PROTOCOLS.md`, `EMAILS_SYSTEM.md`, `DEV_CONSOLE_SYSTEM.md`.

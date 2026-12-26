@@ -1,0 +1,46 @@
+{
+  "title": "Story Lantern",
+  "artist": "CiszukoAntony",
+  "album": "Prism Overture",
+  "genre": "Story",
+  "year": 2026,
+  "track": 8,
+  "slug": "story_lantern",
+  "role": "Historia · capítulos",
+  "bpm": 100,
+  "bars": 24,
+  "duration": 57.6,
+  "duration_sec": 58,
+  "difficulty": "Easy",
+  "difficultyRating": 2,
+  "complexities": [
+    "easy",
+    "normal",
+    "hard"
+  ],
+  "colors": {
+    "primary": "#94a3b8",
+    "secondary": "#a78bfa",
+    "accent": "#38bdf8",
+    "background": "#0a0d1a"
+  },
+  "provider": "ciszu-music-engine",
+  "engine": "tools/music-ai/generate-prism-overture.js",
+  "description": "Linterna de historia: notas íntimas y texturas nocturnas para el modo narrativo.",
+  "files": [
+    "story_lantern.mp3",
+    "story_lantern.ogg",
+    "story_lantern.opus",
+    "cover.png",
+    "cover.webp",
+    "banner.png",
+    "banner.webp",
+    "disc.svg",
+    "about_readme.md",
+    "about_readme.txt",
+    "license.md",
+    "license.txt",
+    "story_lantern.json"
+  ],
+  "created_at": "2026-12-26T08:35:00.000Z"
+}

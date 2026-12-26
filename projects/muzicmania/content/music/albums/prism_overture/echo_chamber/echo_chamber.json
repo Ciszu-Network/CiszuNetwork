@@ -1,0 +1,46 @@
+{
+  "title": "Echo Chamber",
+  "artist": "CiszukoAntony",
+  "album": "Prism Overture",
+  "genre": "Spacious",
+  "year": 2026,
+  "track": 3,
+  "slug": "echo_chamber",
+  "role": "Modo Local · selección de niveles",
+  "bpm": 118,
+  "bars": 32,
+  "duration": 65.085,
+  "duration_sec": 65,
+  "difficulty": "Easy",
+  "difficultyRating": 3,
+  "complexities": [
+    "easy",
+    "normal",
+    "hard"
+  ],
+  "colors": {
+    "primary": "#34d399",
+    "secondary": "#22d3ee",
+    "accent": "#818cf8",
+    "background": "#031317"
+  },
+  "provider": "ciszu-music-engine",
+  "engine": "tools/music-ai/generate-prism-overture.js",
+  "description": "Cámara de ecos para jugar en local: delays amplios y campanas cristalinas.",
+  "files": [
+    "echo_chamber.mp3",
+    "echo_chamber.ogg",
+    "echo_chamber.opus",
+    "cover.png",
+    "cover.webp",
+    "banner.png",
+    "banner.webp",
+    "disc.svg",
+    "about_readme.md",
+    "about_readme.txt",
+    "license.md",
+    "license.txt",
+    "echo_chamber.json"
+  ],
+  "created_at": "2026-12-26T08:35:00.000Z"
+}

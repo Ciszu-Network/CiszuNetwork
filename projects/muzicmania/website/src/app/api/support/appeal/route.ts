@@ -29,8 +29,8 @@ export async function GET(req: NextRequest) {
   try {
     const dbc = dbcOf();
     const [{ data: ac }, { data: manual }] = await Promise.all([
-      dbc.schema('anticheat').from('sanctions').select('id, type, reason, created_at, expires_at').eq('user_id', user.userId).order('created_at', { ascending: false }).limit(20),
-      dbc.schema('public').from('sanctions').select('id, type, reason, created_at, expires_at').eq('user_id', user.userId).order('created_at', { ascending: false }).limit(20),
+      dbc.schema('anticheat').from('sanctions').select('id, type, reason, issued_by, created_at, expires_at').eq('user_id', user.userId).order('created_at', { ascending: false }).limit(20),
+      dbc.schema('public').from('sanctions').select('id, type, reason, actor, created_at, expires_at').eq('user_id', user.userId).order('created_at', { ascending: false }).limit(20),
     ]);
     const now = Date.now();
     const active = (rows: unknown, source: 'anticheat' | 'manual') =>
@@ -39,6 +39,7 @@ export async function GET(req: NextRequest) {
         .map((s) => ({
           id: String(s.id), type: String(s.type), reason: String(s.reason), source,
           createdAt: String(s.created_at), expiresAt: (s.expires_at as string | null) ?? null,
+          actor: String(source === 'anticheat' ? (s.issued_by ?? 'muzicmania_anticheat') : (s.actor ?? 'staff')),
         }));
     return NextResponse.json({ success: true, sanctions: [...active(ac, 'anticheat'), ...active(manual, 'manual')] });
   } catch (err) {

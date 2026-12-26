@@ -1,6 +1,13 @@
 import { NextResponse } from 'next/server';
 import { isBotRequest } from '@/lib/botId';
 import { adminClient, authenticate, verifyStaffElevation } from '../../auth/2fa/_lib';
+import {
+  applySanction,
+  insertNotification,
+  kickUserFromRooms,
+  postSystemMessage,
+  resolveProfileByIdentifier,
+} from '@/lib/automodServer';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -8,7 +15,8 @@ export const dynamic = 'force-dynamic';
 /** Jerarquía: owner > admin > mod = bot. Rango igual o mayor no se modera (el owner sí a owner). */
 const RANK: Record<string, number> = { owner: 100, admin: 50, mod: 30, bot: 30 };
 const SITE = 'muzicmania';
-const ACTIONS = ['ban', 'mute', 'unban', 'unmute', 'delete_review', 'edit_bio', 'revoke_sessions'] as const;
+const ACTIONS = ['ban', 'mute', 'unban', 'unmute', 'warn', 'mute_chat', 'unmute_chat', 'room_kick', 'delete_review', 'edit_bio', 'revoke_sessions'] as const;
+const CHAT_SCOPES = ['global', 'room', 'group', 'dm', 'blog', 'all'] as const;
 
 /**
  * Acciones de moderación desde la web (vista de staff). Todo pasa por RBAC
@@ -34,19 +42,32 @@ export async function POST(request: Request) {
       hours?: number;
       text?: string;
       category?: string;
+      scope?: string;
+      chatKey?: string;
+      roomId?: string;
+      groupId?: string;
     };
     const action = (body.action ?? '') as (typeof ACTIONS)[number];
-    const targetId = (body.targetId ?? '').trim();
+    let targetId = (body.targetId ?? '').trim();
     const category = (body.category ?? '').trim().toLowerCase();
     const hasCategory = action === 'revoke_sessions' && Boolean(category);
     if (!ACTIONS.includes(action) || (!targetId && !hasCategory)) {
       return NextResponse.json({ success: false, error: 'Acción inválida.' }, { status: 400 });
     }
-    if (targetId === user.userId && action !== 'unban' && action !== 'unmute' && !hasCategory) {
+
+    const admin = adminClient() as any;
+
+    // Permitir @username además del UUID desde panel staff/CLI.
+    if (targetId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId)) {
+      const resolved = await resolveProfileByIdentifier(admin, targetId);
+      if (!resolved?.id) {
+        return NextResponse.json({ success: false, error: 'Usuario no encontrado.' }, { status: 404 });
+      }
+      targetId = String(resolved.id);
+    }
+    if (targetId === user.userId && !['unban', 'unmute', 'unmute_chat'].includes(action) && !hasCategory) {
       return NextResponse.json({ success: false, error: 'No puedes moderarte a ti mism@.' }, { status: 400 });
     }
-
-    const admin = adminClient();
 
     const actorRows = await admin
       .schema('public')
@@ -151,6 +172,98 @@ export async function POST(request: Request) {
       notify(`[moderación] ${SITE}: ${action} sobre ${targetId} por ${actor}${reason ? ' · ' + reason : ''}`);
     };
 
+    if (action === 'warn') {
+      if (!reason) {
+        return NextResponse.json({ success: false, error: 'El aviso exige un motivo.' }, { status: 400 });
+      }
+      const profile = await resolveProfileByIdentifier(admin, targetId);
+      const handle = profile?.username ? `@${profile.username}` : 'el usuario';
+      await insertNotification(admin, targetId, {
+        title: 'Aviso de moderación',
+        body: `Recibiste un aviso de ${actor}. Motivo: ${reason}. Puedes revisar las normas y apelar en /appeal.`,
+        href: '/appeal',
+        metadata: { action: 'warn', actor, staff: true, appealable: true },
+      });
+      await postSystemMessage(admin, {
+        scope: 'global',
+        content: `Moderación dio un aviso a ${handle}. Motivo: ${reason}.`,
+        metadata: { action: 'warn', target_user_id: targetId, actor },
+      });
+      await logAction({ actor, staff: true });
+      return NextResponse.json({ success: true, action: 'warn' });
+    }
+
+    if (action === 'mute_chat') {
+      if (!reason) {
+        return NextResponse.json({ success: false, error: 'El mute del chat exige un motivo.' }, { status: 400 });
+      }
+      const scope = String(body.scope ?? 'global') as (typeof CHAT_SCOPES)[number];
+      if (!CHAT_SCOPES.includes(scope)) {
+        return NextResponse.json({ success: false, error: 'Scope inválido: usa global, room, group, dm, blog o all.' }, { status: 400 });
+      }
+      const result = await applySanction(admin, {
+        userId: targetId,
+        kind: 'mute_chat',
+        scope,
+        chatKey: body.chatKey ?? (scope === 'room' && body.roomId ? `room:${body.roomId}` : scope === 'group' && body.groupId ? `group:${body.groupId}` : scope === 'global' ? 'global' : scope === 'blog' ? 'blog' : null),
+        roomId: body.roomId ?? null,
+        groupId: body.groupId ?? null,
+        hours: body.hours && body.hours > 0 ? body.hours : null,
+        reason,
+        actor,
+        source: 'manual',
+        trigger: 'staff_panel',
+        metadata: { staff: true, email: user.email },
+      });
+      return NextResponse.json({ success: true, moderation: result });
+    }
+
+    if (action === 'unmute_chat') {
+      const now = new Date().toISOString();
+      const scope = body.scope && (CHAT_SCOPES as readonly string[]).includes(body.scope) ? body.scope : null;
+      let query = admin.schema('muzicmania').from('chat_restrictions')
+        .update({ lifted_at: now, lifted_by: actor })
+        .eq('user_id', targetId)
+        .is('lifted_at', null);
+      if (scope && scope !== 'all') query = query.eq('scope', scope);
+      const lift = await query;
+      if (lift.error) throw new Error(lift.error.message);
+      const muteScopes = scope && scope !== 'all'
+        ? [`chat:${scope}`]
+        : ['chat:global', 'chat:all', 'chat:room', 'chat:group', 'chat:dm', 'chat:blog'];
+      const sanctionsUpdate = await admin.schema('public').from('sanctions')
+        .update({ expires_at: now })
+        .eq('user_id', targetId)
+        .eq('type', 'mute')
+        .in('scope', muteScopes);
+      if (sanctionsUpdate.error) throw new Error(sanctionsUpdate.error.message);
+      await insertNotification(admin, targetId, {
+        title: 'Silencio de chat levantado',
+        body: `Moderación (${actor}) levantó tu silencio de chat.`,
+        href: '/appeal',
+        metadata: { action: 'unmute_chat', actor, staff: true },
+      });
+      await logAction({ actor, scope: scope ?? 'all', staff: true });
+      return NextResponse.json({ success: true });
+    }
+
+    if (action === 'room_kick') {
+      if (!reason) {
+        return NextResponse.json({ success: false, error: 'La expulsión de sala exige un motivo.' }, { status: 400 });
+      }
+      const result = await applySanction(admin, {
+        userId: targetId,
+        kind: 'room_kick',
+        roomId: body.roomId ?? null,
+        reason,
+        actor,
+        source: 'manual',
+        trigger: 'staff_panel',
+        metadata: { staff: true, email: user.email },
+      });
+      return NextResponse.json({ success: true, moderation: result });
+    }
+
     if (action === 'ban' || action === 'mute') {
       if (!reason) {
         return NextResponse.json({ success: false, error: 'La sanción exige un motivo.' }, { status: 400 });
@@ -164,7 +277,25 @@ export async function POST(request: Request) {
         expires_at: expiresAt,
       });
       if (ins.error) throw ins.error;
-      await logAction();
+      const profile = await resolveProfileByIdentifier(admin, targetId);
+      const handle = profile?.username ? `@${profile.username}` : 'el usuario';
+      const durationText = expiresAt ? `hasta ${new Date(expiresAt).toLocaleString('es-VE')}` : 'permanente';
+      const title = action === 'ban' ? 'Cuenta baneada por moderación' : 'Cuenta silenciada por moderación';
+      await insertNotification(admin, targetId, {
+        title,
+        body: `${action === 'ban' ? 'Tu cuenta fue baneada' : 'Tu cuenta fue silenciada'} (${durationText}). Motivo: ${reason}. Aplicado por: ${actor}. Puedes apelar en /appeal.`,
+        href: '/appeal',
+        metadata: { action, actor, expires_at: expiresAt, appealable: true, staff: true },
+      });
+      if (action === 'ban') {
+        await kickUserFromRooms(admin, targetId, { actor, reason, username: profile?.username ?? null });
+      }
+      await postSystemMessage(admin, {
+        scope: 'global',
+        content: `Moderación ${action === 'ban' ? 'baneó' : 'silenci\u00f3'} a ${handle} (${durationText}). Motivo: ${reason}. Apelable en /appeal.`,
+        metadata: { action, target_user_id: targetId, actor, expires_at: expiresAt },
+      });
+      await logAction({ actor, staff: true, expires_at: expiresAt });
       return NextResponse.json({ success: true });
     }
 
@@ -177,7 +308,13 @@ export async function POST(request: Request) {
         .eq('user_id', targetId)
         .eq('type', type);
       if (upd.error) throw upd.error;
-      await logAction();
+      if (action === 'unmute') {
+        await admin.schema('muzicmania').from('chat_restrictions')
+          .update({ lifted_at: new Date().toISOString(), lifted_by: `staff:${user.email}` })
+          .eq('user_id', targetId)
+          .is('lifted_at', null);
+      }
+      await logAction({ actor, staff: true });
       return NextResponse.json({ success: true });
     }
 

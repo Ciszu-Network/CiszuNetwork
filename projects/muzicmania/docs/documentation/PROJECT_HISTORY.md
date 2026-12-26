@@ -2,6 +2,37 @@
 
 Este documento registra los hitos importantes, correcciones y evoluciones del proyecto.
 
+## 26 de Diciembre, 2026
+
+### Automod, chat temporal de salas y archivo atemporal de chats
+
+- **Chat de sala estilo grupo:** el chat multijugador de las salas se rediseñó como conversación de grupo temporal (integrantes/cupo del modo, burbujas, separadores, mensajes de sistema centrados); al cerrar la sala desaparece para los jugadores y queda archivado.
+- **Archivo de chats:** `muzicmania.chat_message_archive` con trigger en `chat_messages` para todos los scopes (`global`, `room`, `group`, `dm`, `blog`) y todos los mensajes, incluidos borrados/cierre de salas/grupos/usuarios; `chat_messages` soporta `message_type='system'` y `metadata`.
+- **Bot Automod:** cuenta bot `automod`, listas multilingües, normalización anti-evasión, censura aleatoria `!$#%&*?@`, bloqueo de enlaces prohibidos, escalada aviso/censura → mute por chat → expulsión de sala → ban temporal/permanente → eliminación de cuenta, notificaciones + mensajes centrados + estado de cuenta + apelaciones; umbral de denuncias activa sanciones temporales automáticas.
+- **Filtros:** perfiles (nombres, bio, enlaces), registro, avatares/banners (validación + re-codificación `sharp`), grupos y niveles (crear/editar/publicar).
+- **Staff/devcon:** `ModerationPanel` en Soporte → Panel staff, acciones nuevas en perfil y `/api/moderation/action`, API `/api/moderation/automod`, y comandos `automod`/`archive`/`moderate` en `scripts/supportcon.js`.
+- **Legal:** reglas, directrices, términos y política de privacidad actualizados.
+- Overlay `MultiplayerGameChat` para usar el chat de sala durante la partida (mismo `/api/chat?scope=room`, Automod y archivo).
+- Migración `20261226000002_muzicmania_automod_chat_archive.sql` aplicada; `tsc --noEmit`, `eslint` y `build:vinext` OK; prueba real de Automod con usuario temporal y limpieza.
+
+### Álbum Prism Overture, temas de stage y charts por complejidad
+
+- **Prism Overture (segundo album):** 12 pistas originales para hub, solo, local, multijugador, Rhythmor, Twangies, eventos, historia, pausa, opciones, resultados y game over; carpetas oficiales con mp3/ogg/opus, cover/banner PNG+WebP, disc.svg, about/license/playlist y JSON; masterizadas con el motor local `tools/music-ai/generate-prism-overture.js`; CDN actualizado.
+- **Stages con identidad propia:** cada modo de selección de niveles tiene gradiente de logotipo (colores y dirección propios), fondo único (degradado/patrón/orbes/marcas de agua) y pista del nuevo álbum; pausa y menú de opciones tienen música propia; el reproductor global cambia de pista con fallback de formatos.
+- **Rechart y complejidad:** 16 pistas × 3 JSON (`easy`, `normal`, `hard`) en `src/data/levels/charts`, generados desde onsets reales del audio con holds; duraciones reales de Genesis Neon corregidas; `handleStartGame` conserva `endTime`; switch Fácil/Normal/Difícil en la tarjeta del track con conteo de flechas/holds; `getLevel` carga el JSON por complejidad.
+- Validado: `tsc --noEmit`, `eslint`, `build:vinext`; CDN 200.
+
+### Perfiles oficiales, cuentas bot y variantes de marca
+
+- **Cuentas:** perfiles desarrollados en los 4 schemas para `@ciszunetwork`, `@ciszubot`, `@muzicmania`, `@ciszukoantony`, `@anticheat`/`@muzicmania_anticheat` y `@automod`; avatares desde el CDN, bios de autopromoción y tags `official`/`anticheat`/`automod` + `cc` del owner. `@ciszukoantony` conserva perfil completo; los bots tienen perfil básico.
+- **Tags/roles:** rol `bot` para las 5 cuentas bot en las 4 webs, `owner` para `@ciszukoantony`; metadata `account_type=bot`/`bot_category`; `/api/profile/tags` de las 4 webs admite los nuevos tags públicos.
+- **Restricciones bot:** migración `20261226000003_muzicmania_bot_account_guards.sql` (helper `public.is_bot_account`, triggers en follows/friends/reports/social_reports/chat DM/grupos/badges/favoritos, limpieza de interacciones y stats) + guardas `bot_account_restricted` en APIs de MuzicMania y UI de perfil/PublicProfileView; las cuentas de testing no se marcan como bot.
+- **Marca:** set de variantes de MuzicMania (isotipo y logotipo invertido, monocromo y combinaciones z/c, `.ai/.svg/.png/.webp` + samples con fondo) y de Ciszubot (logotipo + samples; personajes IA anticheat/automod en PNG/WebP y círculo). Originales sin modificar; variantes subidas al CDN.
+- **Docs:** `BRAND_PLAN.md` de MuzicMania y Ciszubot actualizados (nomenclatura, archivos, prompts IA) y `security/docs/ACCOUNT_SYSTEM.md` ampliado con el régimen de bots/tags.
+- Validado: `tsc --noEmit` (ui + 4 webs), `eslint`, `build:vinext` (4 webs), pruebas SQL de triggers y CDN 200.
+
+---
+
 ## 10 de Noviembre, 2026
 
 ### Documentación legal, anticheat y reglas de contenido
@@ -125,4 +156,4 @@ Este documento registra los hitos importantes, correcciones y evoluciones del pr
 - **Licencias**: Actualizadas LICENSE.txt del instalador y root LICENSE con Ciszu Network.
 - **BUILD.bat**: Se creo script de build automatizado para Windows.
 
-_Última revisión: 10 nov 2026._ Relacionado: `PROJECT_STATE.md`, `CHANGELOG_SYSTEM.md`.
+_Última revisión: 26 dic 2026._ Relacionado: `PROJECT_STATE.md`, `CHANGELOG_SYSTEM.md`.

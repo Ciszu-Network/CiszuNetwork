@@ -3,6 +3,9 @@ import { z } from 'zod';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
 import { isUserDnd, presenceBatch } from '@ciszunetwork/utils/presence';
 import { adminClient, authenticate } from '../auth/2fa/_lib';
+import { analyzeText } from '@/lib/automod';
+import { chatKeyFromSearch, checkChatGuard, recordChatAutomod, type ChatScope } from '@/lib/automodServer';
+import { isBotAccount } from '@/lib/botAccounts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -43,7 +46,7 @@ async function profilesFor(admin: any, ids: string[]) {
   const unique = Array.from(new Set(ids.filter(Boolean)));
   if (unique.length === 0) return new Map<string, Row>();
   const { data } = await admin.schema('muzicmania').from('profiles').select('id,username,display_name,avatar_url,deleted_at,show_online_status,show_last_seen').in('id', unique);
-  const { data: roles } = await admin.schema('public').from('user_roles').select('user_id,role').in('user_id', unique);
+  const { data: roles } = await admin.schema('public').from('user_roles').select('user_id,role').eq('website', 'muzicmania').in('user_id', unique);
   const roleMap = new Map<string, string>(((roles ?? []) as Row[]).map((row) => [String(row.user_id), String(row.role ?? '')]));
   return new Map<string, Row>(
     ((data ?? []) as Row[]).map((row) => {
@@ -74,6 +77,7 @@ async function isStaff(admin: any, userId: string) {
     .from('user_roles')
     .select('role')
     .eq('user_id', userId)
+    .eq('website', 'muzicmania')
     .maybeSingle();
   const role = ((data as { role?: string } | null)?.role ?? '').toLowerCase();
   return STAFF_ROLES.has(role);
@@ -91,6 +95,7 @@ async function isBlockedEitherWay(admin: any, a: string, b: string) {
 
 async function dmPermission(admin: any, viewerId: string, targetId: string): Promise<{ ok: boolean; reason?: string }> {
   if (viewerId === targetId) return { ok: true };
+  if (await isBotAccount(admin, targetId)) return { ok: false, reason: 'bot_account' };
   if (await isBlockedEitherWay(admin, viewerId, targetId)) return { ok: false, reason: 'blocked' };
   const { data: target } = await admin
     .schema('muzicmania')
@@ -241,6 +246,7 @@ export async function GET(req: NextRequest) {
           online: showOnline && status !== 'offline',
           status,
           last_seen_at: showLastSeen ? raw?.updated_at ?? null : null,
+          is_bot: permission.reason === 'bot_account',
         };
       }
       const notices: Array<{ kind: string; message: string }> = [];
@@ -248,6 +254,7 @@ export async function GET(req: NextRequest) {
         if (permission.reason === 'blocked') notices.push({ kind: 'blocked', message: 'No puedes intercambiar mensajes con esta cuenta porque hay un bloqueo activo.' });
         else if (permission.reason === 'user_deleted') notices.push({ kind: 'deleted', message: 'Esta cuenta fue eliminada. Ya no recibirá mensajes.' });
         else if (permission.reason === 'user_inactive') notices.push({ kind: 'inactive', message: 'Esta cuenta está desactivada temporalmente.' });
+        else if (permission.reason === 'bot_account') notices.push({ kind: 'bot', message: 'Esta es una cuenta bot oficial: no recibe mensajes directos ni interacciones.' });
         else if (permission.reason === 'privacy_restricted') notices.push({ kind: 'privacy', message: 'Esta cuenta cambió su privacidad: solo amigos (o nadie) pueden enviarle mensajes directos.' });
       }
       return NextResponse.json({
@@ -300,6 +307,9 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: 'invalid_body', issue: firstZodMessage(parsed.error) }, { status: 400 });
   try {
     const admin = adminClient() as any;
+    if (await isBotAccount(admin, user.userId)) {
+      return NextResponse.json({ error: 'bot_account_restricted', message: 'Las cuentas bot no pueden enviar mensajes.' }, { status: 403 });
+    }
     if (parsed.data.scope === 'room') {
       if (!parsed.data.room_id || !(await roomMember(admin, parsed.data.room_id, user.userId))) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     }
@@ -309,20 +319,96 @@ export async function POST(req: NextRequest) {
     if (parsed.data.scope === 'dm') {
       if (!parsed.data.to) return NextResponse.json({ error: 'recipient_required' }, { status: 400 });
       const permission = await dmPermission(admin, user.userId, parsed.data.to);
-      if (!permission.ok) return NextResponse.json({ error: permission.reason ?? 'dm_not_allowed' }, { status: 403 });
+      if (!permission.ok) {
+        if (permission.reason === 'bot_account') {
+          return NextResponse.json({ error: 'bot_account_restricted', message: 'Las cuentas bot oficiales no reciben mensajes directos.' }, { status: 403 });
+        }
+        return NextResponse.json({ error: permission.reason ?? 'dm_not_allowed' }, { status: 403 });
+      }
     }
     if (parsed.data.scope === 'blog' && !(await isStaff(admin, user.userId))) {
       return NextResponse.json({ error: 'staff_only' }, { status: 403 });
     }
+    if (parsed.data.scope === 'dm' && parsed.data.room_id) {
+      return NextResponse.json({ error: 'invalid_scope' }, { status: 400 });
+    }
+
+    const chatScope = parsed.data.scope as ChatScope;
+    const chatKey = chatKeyFromSearch(chatScope, {
+      with: parsed.data.to,
+      groupId: parsed.data.group_id,
+      roomId: parsed.data.room_id,
+      userId: user.userId,
+    });
+    const guard = await checkChatGuard(admin, { userId: user.userId, scope: chatScope, chatKey });
+    if (!guard.ok) {
+      return NextResponse.json(
+        {
+          error: guard.code ?? 'sanctioned',
+          message: guard.message ?? 'No puedes enviar mensajes en este momento.',
+          sanction: guard.sanction ?? guard.restriction ?? null,
+          appealable: guard.appealable !== false,
+          appealUrl: '/appeal',
+        },
+        { status: 403 },
+      );
+    }
+
+    const analysis = analyzeText(parsed.data.content);
+    if (analysis.forbiddenLinks.length > 0) {
+      const moderation = await recordChatAutomod(admin, {
+        userId: user.userId,
+        scope: chatScope,
+        chatKey,
+        roomId: parsed.data.room_id ?? null,
+        groupId: parsed.data.group_id ?? null,
+        messageId: null,
+        originalContent: parsed.data.content,
+        storedContent: analysis.censored,
+        analysis,
+        blocked: true,
+      });
+      return NextResponse.json(
+        {
+          error: 'forbidden_link',
+          message: 'Automod bloqueó este mensaje: el enlace pertenece a una página prohibida.',
+          moderation,
+          appealUrl: '/appeal',
+        },
+        { status: 422 },
+      );
+    }
+
+    const storedContent = analysis.censored;
+    const censored = storedContent !== parsed.data.content;
     const { data, error } = await admin.schema('muzicmania').from('chat_messages').insert({
       scope: parsed.data.scope,
       room_id: parsed.data.scope === 'room' ? parsed.data.room_id : null,
       group_id: parsed.data.scope === 'group' ? parsed.data.group_id : null,
       sender_id: user.userId,
       recipient_id: parsed.data.scope === 'dm' ? parsed.data.to : null,
-      content: parsed.data.content,
+      content: storedContent,
+      message_type: 'user',
+      metadata: censored || analysis.harmfulMatches.length > 0
+        ? { automod: { censored, categories: analysis.categories.filter((c) => c !== 'mild') } }
+        : {},
     }).select('*').single();
     if (error) throw new Error(error.message);
+
+    let moderation: Awaited<ReturnType<typeof recordChatAutomod>> = null;
+    if (analysis.totalWeight > 0 || analysis.forbiddenLinks.length > 0) {
+      moderation = await recordChatAutomod(admin, {
+        userId: user.userId,
+        scope: chatScope,
+        chatKey,
+        roomId: parsed.data.room_id ?? null,
+        groupId: parsed.data.group_id ?? null,
+        messageId: Number(data.id),
+        originalContent: parsed.data.content,
+        storedContent,
+        analysis,
+      });
+    }
     const profile = (await profilesFor(admin, [user.userId])).get(user.userId) ?? null;
     const nowIso = new Date().toISOString();
     const keys: Array<{ userId: string; key: string }> = [];
@@ -364,7 +450,7 @@ export async function POST(req: NextRequest) {
         /* la notificación es opcional: el mensaje ya quedó guardado */
       }
     }
-    return NextResponse.json({ message: { ...data, sender: profile, client_id: parsed.data.client_id ?? null } }, { status: 201 });
+    return NextResponse.json({ message: { ...data, sender: profile, client_id: parsed.data.client_id ?? null }, moderation }, { status: 201 });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'chat_send_error' }, { status: 500 });
   }

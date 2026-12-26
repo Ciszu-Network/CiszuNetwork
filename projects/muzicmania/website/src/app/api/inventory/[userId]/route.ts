@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createRateLimiter } from '@ciszunetwork/utils';
 import { adminDb, clientIp, isUuid } from '../../support/_lib';
+import { isBotAccount } from '@/lib/botAccounts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,6 +14,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ user
   if (!limiter.allow(clientIp(req)).allowed) return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
 
   const admin = adminDb();
+  if (await isBotAccount(admin, userId)) {
+    return NextResponse.json({ inventory: [], bot: true }, { headers: { 'Cache-Control': 'private, no-store' } });
+  }
   const { data: inventory, error } = await admin
     .schema('muzicmania')
     .from('user_inventory')

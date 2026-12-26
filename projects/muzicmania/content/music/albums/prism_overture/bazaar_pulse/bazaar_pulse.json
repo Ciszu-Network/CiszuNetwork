@@ -1,0 +1,46 @@
+{
+  "title": "Bazaar Pulse",
+  "artist": "CiszukoAntony",
+  "album": "Prism Overture",
+  "genre": "Bazaar",
+  "year": 2026,
+  "track": 6,
+  "slug": "bazaar_pulse",
+  "role": "Twangies · tienda",
+  "bpm": 120,
+  "bars": 32,
+  "duration": 64.0,
+  "duration_sec": 64,
+  "difficulty": "Normal",
+  "difficultyRating": 7,
+  "complexities": [
+    "easy",
+    "normal",
+    "hard"
+  ],
+  "colors": {
+    "primary": "#facc15",
+    "secondary": "#f97316",
+    "accent": "#d946ef",
+    "background": "#1a1404"
+  },
+  "provider": "ciszu-music-engine",
+  "engine": "tools/music-ai/generate-prism-overture.js",
+  "description": "Pulso de bazar lleno de brillo y misterio para pasear por Twangies.",
+  "files": [
+    "bazaar_pulse.mp3",
+    "bazaar_pulse.ogg",
+    "bazaar_pulse.opus",
+    "cover.png",
+    "cover.webp",
+    "banner.png",
+    "banner.webp",
+    "disc.svg",
+    "about_readme.md",
+    "about_readme.txt",
+    "license.md",
+    "license.txt",
+    "bazaar_pulse.json"
+  ],
+  "created_at": "2026-12-26T08:35:00.000Z"
+}

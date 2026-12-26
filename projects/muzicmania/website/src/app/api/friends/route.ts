@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createRateLimiter, parseJsonBody } from '@ciszunetwork/utils';
 import { isUserDnd, isUserOffline } from '@ciszunetwork/utils/presence';
 import { adminClient, authenticate } from '../auth/2fa/_lib';
+import { isBotAccount } from '@/lib/botAccounts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -42,6 +43,9 @@ export async function GET(req: NextRequest) {
   const withId = new URL(req.url).searchParams.get('with');
   if (withId) {
     if (!/^[0-9a-f-]{36}$/i.test(withId)) return NextResponse.json({ error: 'invalid_user' }, { status: 400 });
+    if (await isBotAccount(admin, withId)) {
+      return NextResponse.json({ relation: 'none', bot: true }, { headers: { 'Cache-Control': 'no-store' } });
+    }
     const { data } = await admin.schema('muzicmania').from('friend_requests')
       .select('id,sender_id,recipient_id,status')
       .or(`and(sender_id.eq.${user.userId},recipient_id.eq.${withId}),and(sender_id.eq.${withId},recipient_id.eq.${user.userId})`)
@@ -76,6 +80,9 @@ export async function POST(req: NextRequest) {
   if (recipientError) return NextResponse.json({ error: 'friend_lookup_failed' }, { status: 500 });
   if (!recipient) return NextResponse.json({ error: 'user_not_found' }, { status: 404 });
   if (recipient.id === user.userId) return NextResponse.json({ error: 'self_friend_request' }, { status: 409 });
+  if (await isBotAccount(admin, recipient.id) || await isBotAccount(admin, user.userId)) {
+    return NextResponse.json({ error: 'bot_account_restricted', message: 'Las cuentas bot oficiales no admiten solicitudes de amistad.' }, { status: 403 });
+  }
   if (await isUserOffline(admin, recipient.id, 'muzicmania')) {
     return NextResponse.json({ error: 'recipient_offline' }, { status: 409 });
   }
@@ -152,6 +159,9 @@ export async function DELETE(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
   if (parsed.data.userId === user.userId) return NextResponse.json({ error: 'self_friend' }, { status: 409 });
   const admin = adminClient() as any;
+  if (await isBotAccount(admin, parsed.data.userId) || await isBotAccount(admin, user.userId)) {
+    return NextResponse.json({ error: 'bot_account_restricted', message: 'Las cuentas bot oficiales no admiten interacciones.' }, { status: 403 });
+  }
   const { error } = await admin.schema('muzicmania').from('friend_requests')
     .delete()
     .or(`and(sender_id.eq.${user.userId},recipient_id.eq.${parsed.data.userId}),and(sender_id.eq.${parsed.data.userId},recipient_id.eq.${user.userId})`);

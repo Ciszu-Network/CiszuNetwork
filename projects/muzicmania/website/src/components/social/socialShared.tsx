@@ -83,9 +83,11 @@ export interface ChatMessageRow {
   scope: string;
   room_id?: string | null;
   group_id?: string | null;
-  sender_id: string;
+  sender_id: string | null;
   recipient_id?: string | null;
   content: string;
+  message_type?: 'user' | 'system' | string | null;
+  metadata?: Record<string, unknown> | null;
   created_at: string;
   read_at?: string | null;
   client_id?: string | null;

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../../auth/2fa/_lib';
+import { isBotAccount } from '@/lib/botAccounts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -90,6 +91,10 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ use
     return NextResponse.json({ error: 'invalid_user' }, { status: 400 });
   }
   try {
+    const sb = adminClient() as any;
+    if (await isBotAccount(sb, userId)) {
+      return NextResponse.json({ badges: [], favorites: [], totalPlayers: 0, bot: true }, { headers: { 'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=600' } });
+    }
     return NextResponse.json(await fetchBadgeData(userId), { headers: { 'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=600' } });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'badges_error' }, { status: 500 });
@@ -100,6 +105,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ use
   const { userId } = await params;
   const user = await authenticate(req);
   if (!user || user.userId !== userId) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+  if (await isBotAccount(adminClient() as any, userId)) {
+    return NextResponse.json({ error: 'bot_account_restricted', message: 'Las cuentas bot no tienen logros.' }, { status: 403 });
+  }
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
   if (!limiter.allow(ip).allowed) return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
 

@@ -32,6 +32,17 @@ backup_if_needed "$CONFIG_DIR/skills"
 ln -sfn "$REPO_DIR/.opencode/skills" "$CONFIG_DIR/skills"
 echo "Enlazado $CONFIG_DIR/skills -> $REPO_DIR/.opencode/skills"
 
+# --- Comandos globales ------------------------------------------------------
+backup_if_needed "$CONFIG_DIR/commands"
+ln -sfn "$REPO_DIR/.opencode/command" "$CONFIG_DIR/commands"
+echo "Enlazado $CONFIG_DIR/commands -> $REPO_DIR/.opencode/command"
+
+# --- Skills para otros agentes (~/.agents/skills) ---------------------------
+mkdir -p "$HOME/.agents"
+backup_if_needed "$HOME/.agents/skills"
+ln -sfn "$REPO_DIR/.opencode/skills" "$HOME/.agents/skills"
+echo "Enlazado $HOME/.agents/skills -> $REPO_DIR/.opencode/skills"
+
 # --- opencode.json global ---------------------------------------------------
 backup_if_needed "$CONFIG_DIR/opencode.json"
 ln -sfn "$SHARED_DIR/opencode.json" "$CONFIG_DIR/opencode.json"

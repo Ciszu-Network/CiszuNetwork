@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { createRateLimiter, parseJsonBody } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../../auth/2fa/_lib';
 import { adultStatus } from '@/lib/economy/server';
+import { isBotAccount } from '@/lib/botAccounts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,6 +25,9 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
 
   const admin = adminClient() as any;
+  if (await isBotAccount(admin, user.userId)) {
+    return NextResponse.json({ error: 'bot_account_restricted', message: 'Las cuentas bot no pueden enviar ni recibir regalos.' }, { status: 403 });
+  }
   const sender = await adultStatus(admin, user.userId);
   if (!sender.isAdult || !sender.emailVerified) return NextResponse.json({ error: 'adult_required' }, { status: 403 });
 
@@ -32,6 +36,9 @@ export async function POST(req: NextRequest) {
   if (recipientError) return NextResponse.json({ error: 'recipient_lookup_failed' }, { status: 500 });
   if (!recipient) return NextResponse.json({ error: 'recipient_not_found' }, { status: 404 });
   if (recipient.id === user.userId) return NextResponse.json({ error: 'self_gift' }, { status: 409 });
+  if (await isBotAccount(admin, recipient.id)) {
+    return NextResponse.json({ error: 'bot_account_restricted', message: 'Las cuentas bot no pueden recibir regalos ni puntos.' }, { status: 403 });
+  }
   const receiver = await adultStatus(admin, recipient.id);
   if (!receiver.isAdult || !receiver.emailVerified) return NextResponse.json({ error: 'recipient_not_eligible' }, { status: 403 });
 

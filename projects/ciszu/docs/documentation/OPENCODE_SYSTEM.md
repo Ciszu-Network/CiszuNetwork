@@ -1,8 +1,8 @@
 # OPENCODE_SYSTEM — Comandos y Voz para OpenCode
 
-Versión: 3.0.0
-Actualización: 2026-11-22
-Identificador: OPENCODE_SYSTEM_V3.0.0_2026_11_22_ciszunetwork
+Versión: 3.1.0
+Actualización: 2026-12-26
+Identificador: OPENCODE_SYSTEM_V3.1.0_2026_12_26_ciszunetwork
 
 Sistema de comandos personalizados y voz bidireccional (STT/TTS) para la terminal opencode en Windows. **Estado actual: OpenCode V2 (API v2).** La voz fue portada a la API TUI V2 y está activa: `opencode plugin list` muestra el plugin local y el arranque registra 14 comandos.
 
@@ -30,6 +30,16 @@ Sistema de comandos personalizados y voz bidireccional (STT/TTS) para la termina
 | Plugin de voz | `C:\Users\fplay\.config\opencode\cli.json` → `plugins` | `E:/Ciszu Network/tools/tts-stt-ai`; opciones `endpoint`, `model`, `apiKeyEnv` (Gemini) |
 | Config servidor | `opencode.json` (global y raíz del repo) | Proveedores, agentes, permisos, MCP y plugins de servidor |
 | Env vars (user) | `GEMINI_API_KEY`, `NOTIFY_TOPIC`, `NOTIFY_TOKEN` + PATH | PATH: `runtime\whisper\Release`, `runtime\piper\piper`, `runtime\ffmpeg...\bin` |
+
+**Estado Linux (26 dic 2026):** plugin local cargado desde `~/.config/opencode/cli.json`;
+binarios `whisper-cli` (compilado en `~/.local/share/ciszu-tools/whisper.cpp/`),
+`piper` (uv tool `piper-tts 1.9.2`, Python 3.12) y `sox`/`ffmpeg` del sistema en
+`~/.local/bin`/`/usr/bin`; modelo `~/.local/share/whisper-cpp/ggml-large-v3-turbo-q5_0.bin`
+y voces en `~/.local/share/piper-voices/` (`sharvard` ES por defecto, `amy`, `ryan`, `bryce`,
+`davefx`); `GEMINI_API_KEY` se lee de `~/.config/ciszu/secrets.env` como fallback en
+`lib/llm-client.js`. 35 skills y 29 comandos enlazados globalmente (`install.sh`).
+MCP: 12 configurados en `opencode.json` (6 locales —incl. `github` local oficial— y
+Cloudflare conectados; 5 remotos con OAuth); detalle en `MCP_PROTOCOLS.md` §2.2.
 
 Endpoint LLM de normalización de voz: **Gemini OpenAI-compatible** (`https://generativelanguage.googleapis.com/v1beta/openai/`, modelo `gemini-3.6-flash`, `apiKeyEnv: GEMINI_API_KEY`). La clave vive en el vault `services/supabase/.env` (ver `VAULT_SYSTEM.md`). `NOTIFY_TOPIC`/`NOTIFY_TOKEN` se exportan como variables de usuario para que el plugin envíe audio al móvil.
 
@@ -203,7 +213,10 @@ Frontmatter + `$ARGUMENTS`, sin código. V2 descubre `.opencode/commands/` (pref
 ```
 
 > V2 agrupa en `mcp.servers`, usa `disabled: true` para no conectar y recarga al guardar. `enabled`
-> ya no existe. Ver `MCP_PROTOCOLS.md`.
+> ya no existe. Ver `MCP_PROTOCOLS.md`. En Linux (26 dic 2026) el `opencode.json` global ya
+> define 12 MCP: 6 locales conectados (incl. `github` local oficial), Cloudflare
+> (`https://mcp.cloudflare.com/mcp`) y 5 remotos con OAuth (`supabase`, `figma`, `notion` en
+> `/mcp`, `huggingface`, `stripe`).
 
 | MCP | Tipo | Para qué |
 |---|---|---|
@@ -300,6 +313,6 @@ es una acción válida de V2.
 - ntfy: `scripts/ntfy-notif.js` + doc `MONITORING_SYSTEM.md` / `REMOTE_CONTROL_SYSTEM.md`
 - MCP: `opencode.json` global (`C:\Users\fplay\.config\opencode\opencode.json`)
 
-_Última revisión: 22 nov 2026._ Relacionado: `LSP_PROTOCOLS.md`, `MCP_PROTOCOLS.md`,
+_Última revisión: 26 dic 2026._ Relacionado: `LSP_PROTOCOLS.md`, `MCP_PROTOCOLS.md`,
 `FRAMEWORKS_SYSTEM.md`, `TESTING_SYSTEM.md`, `LOCAL_TESTING_PROTOCOLS.md`, `AGENTS.md` (§6.7),
 `REMOTE_CONTROL_SYSTEM.md`, `MONITORING_SYSTEM.md`, `MODELS_LLM_SYSTEM.md`.

@@ -1,0 +1,46 @@
+{
+  "title": "Silent Combo",
+  "artist": "CiszukoAntony",
+  "album": "Prism Overture",
+  "genre": "Dark",
+  "year": 2026,
+  "track": 12,
+  "slug": "silent_combo",
+  "role": "Game Over · derrota",
+  "bpm": 146,
+  "bars": 32,
+  "duration": 52.603,
+  "duration_sec": 53,
+  "difficulty": "Expert",
+  "difficultyRating": 16,
+  "complexities": [
+    "easy",
+    "normal",
+    "hard"
+  ],
+  "colors": {
+    "primary": "#ef4444",
+    "secondary": "#7f1d1d",
+    "accent": "#a855f7",
+    "background": "#140207"
+  },
+  "provider": "ciszu-music-engine",
+  "engine": "tools/music-ai/generate-prism-overture.js",
+  "description": "Combo silencioso: pulso oscuro y tenso para el final de una partida fallida.",
+  "files": [
+    "silent_combo.mp3",
+    "silent_combo.ogg",
+    "silent_combo.opus",
+    "cover.png",
+    "cover.webp",
+    "banner.png",
+    "banner.webp",
+    "disc.svg",
+    "about_readme.md",
+    "about_readme.txt",
+    "license.md",
+    "license.txt",
+    "silent_combo.json"
+  ],
+  "created_at": "2026-12-26T08:35:00.000Z"
+}

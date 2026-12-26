@@ -5,7 +5,7 @@
   Album   : Genesis Neon
   Year    : 2026
   Genre   : Melodic Electronic
-  Duration : 4:12 (252s)
+  Duration : 2:35 (155s)
   BPM     : 128
   Track # : 3
 ------------------------------------------------

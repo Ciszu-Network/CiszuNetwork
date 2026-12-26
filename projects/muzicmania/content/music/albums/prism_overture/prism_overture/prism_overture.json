@@ -1,0 +1,46 @@
+{
+  "title": "Prism Overture",
+  "artist": "CiszukoAntony",
+  "album": "Prism Overture",
+  "genre": "Anthem",
+  "year": 2026,
+  "track": 1,
+  "slug": "prism_overture",
+  "role": "Menú principal / Hub",
+  "bpm": 112,
+  "bars": 32,
+  "duration": 68.571,
+  "duration_sec": 69,
+  "difficulty": "Normal",
+  "difficultyRating": 5,
+  "complexities": [
+    "easy",
+    "normal",
+    "hard"
+  ],
+  "colors": {
+    "primary": "#00e5ff",
+    "secondary": "#a855f7",
+    "accent": "#ff4fd8",
+    "background": "#05021a"
+  },
+  "provider": "ciszu-music-engine",
+  "engine": "tools/music-ai/generate-prism-overture.js",
+  "description": "Obertura prismática del menú: arpegios luminosos y un tema heroico para abrir MuzicMania.",
+  "files": [
+    "prism_overture.mp3",
+    "prism_overture.ogg",
+    "prism_overture.opus",
+    "cover.png",
+    "cover.webp",
+    "banner.png",
+    "banner.webp",
+    "disc.svg",
+    "about_readme.md",
+    "about_readme.txt",
+    "license.md",
+    "license.txt",
+    "prism_overture.json"
+  ],
+  "created_at": "2026-12-26T08:35:00.000Z"
+}

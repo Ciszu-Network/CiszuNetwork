@@ -1,0 +1,46 @@
+{
+  "title": "Tuning Lantern",
+  "artist": "CiszukoAntony",
+  "album": "Prism Overture",
+  "genre": "Tuning",
+  "year": 2026,
+  "track": 10,
+  "slug": "tuning_lantern",
+  "role": "Opciones · ajustes",
+  "bpm": 108,
+  "bars": 24,
+  "duration": 53.333,
+  "duration_sec": 53,
+  "difficulty": "Normal",
+  "difficultyRating": 4,
+  "complexities": [
+    "easy",
+    "normal",
+    "hard"
+  ],
+  "colors": {
+    "primary": "#5eead4",
+    "secondary": "#93c5fd",
+    "accent": "#c4b5fd",
+    "background": "#0a1218"
+  },
+  "provider": "ciszu-music-engine",
+  "engine": "tools/music-ai/generate-prism-overture.js",
+  "description": "Linterna de ajustes: un taller cálido y claro para el menú de opciones.",
+  "files": [
+    "tuning_lantern.mp3",
+    "tuning_lantern.ogg",
+    "tuning_lantern.opus",
+    "cover.png",
+    "cover.webp",
+    "banner.png",
+    "banner.webp",
+    "disc.svg",
+    "about_readme.md",
+    "about_readme.txt",
+    "license.md",
+    "license.txt",
+    "tuning_lantern.json"
+  ],
+  "created_at": "2026-12-26T08:35:00.000Z"
+}

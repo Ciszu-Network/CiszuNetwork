@@ -1,8 +1,8 @@
 # PAYMENTS_SYSTEM — Metodología de pagos y donaciones de Ciszu Network
 
-Versión: 2.2.0
-Actualización: 2026-12-16
-Identificador: PAYMENTS_SYSTEM_V2.2.0_2026_12_16_ciszunetwork
+Versión: 2.3.0
+Actualización: 2026-12-26
+Identificador: PAYMENTS_SYSTEM_V2.3.0_2026_12_26_ciszunetwork
 
 > **Definición**: metodología de pagos y donaciones del ecosistema: matriz producto×método,
 > rieles por país (Venezuela), integración NOWPayments (paquete `@ciszunetwork/payments`),
@@ -69,6 +69,16 @@ retiro vive en `MONETIZATION_MODELS_SYSTEM.md`.
 | **Stripe** | Procesador directo | No soportado para Venezuela; evaluar con LLC | Requiere entidad soportada, banco corporativo y KYC |
 | **Cuentas bancarias VE** | Recibir bolívares del P2P; cuenta en divisas si el banco la ofrece | Operativas para liquidación local | Retiro de USD en efectivo por taquilla sujeto a disponibilidad y comisión máxima 3%–3,80% (BCV sep 2026) |
 | **Patria / Cashea / Krece** | Billeteras gubernamentales / BNPL | No son rieles de cobro del ecosistema | No sustituyen una pasarela de pago para productos digitales |
+
+> **Cuenta Stripe conectada (26 dic 2026):** `acct_1U3UIkLkcGt7polo` (modo live), nombre
+> `Buymeacoffee`, titular individual Francisco Garcia (fplayersoffcial@gmail.com, país US),
+> creada el 12 ago 2026 vía Buy Me a Coffee; URL `buymeacoffee.com/ciszukoantony` devuelve 404.
+> `charges_enabled=false`, `payouts_enabled=false`, `details_submitted=false`; balance 0 sin
+> productos, precios, payment links ni cargos. Faltan KYC (MCC, descripción de producto,
+> teléfono de soporte, dirección/DOB/teléfono/SSN últimos 4, aceptación de ToS) y entidad/LLC
+> con banca corporativa; no usar para cobros hasta completarlo. Diagnóstico completo en Notion
+> → «Cuentas y servicios — Ciszu Network». **Decisión (26 dic 2026):** posponer Stripe hasta
+> contar con LLC/entidad soportada; operar con NOWPayments y Buy Me a Coffee mientras tanto.
 
 ## 4. Fases (roadmap de activación)
 
@@ -308,6 +318,6 @@ packages/payments/
 - `SECURITY_PROTOCOLS.md`, `VAULT_SYSTEM.md`, `REVIEWS_SYSTEM.md`, `EMAILS_SYSTEM.md` —
   seguridad, credenciales, reseñas y correo transaccional.
 
-_Última revisión: 16 dic 2026._ Relacionado: `MONETIZATION_MODELS_SYSTEM.md`,
+_Última revisión: 26 dic 2026 (v2.3.0)._ Relacionado: `MONETIZATION_MODELS_SYSTEM.md`,
 `MONETIZATION_PROTOCOLS.md`, `STORE_ECONOMY_PLAN.md`, `ANALYTICS_SYSTEM.md`,
 `COMPANY_REGISTRATION_PLAN.md`, `TAX_PLAN.md`.

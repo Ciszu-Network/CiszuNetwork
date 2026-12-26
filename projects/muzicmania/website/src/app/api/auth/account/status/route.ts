@@ -61,7 +61,7 @@ export async function GET(req: NextRequest) {
     const [{ data: acSanctions }, { data: manualSanctions }, { data: strikesRaw }, { data: itemsRaw }, { data: deletions }] =
       await Promise.all([
         dbc.schema('anticheat').from('sanctions').select('id, type, reason, created_at, expires_at, appealed, issued_by').eq('user_id', user.userId).order('created_at', { ascending: false }).limit(30),
-        dbc.schema('public').from('sanctions').select('id, type, scope, reason, created_at, expires_at').eq('user_id', user.userId).order('created_at', { ascending: false }).limit(30),
+        dbc.schema('public').from('sanctions').select('id, type, scope, reason, actor, created_at, expires_at').eq('user_id', user.userId).order('created_at', { ascending: false }).limit(30),
         dbc.schema('anticheat').from('strikes').select('idx, reason, created_at, expires_at').eq('user_id', user.userId).gte('expires_at', new Date().toISOString()),
         dbc.schema('public').from('account_status_items').select('key, title, detail, status, level').eq('user_id', user.userId).eq('website', site),
         dbc.schema('public').from('account_deletions').select('status, expires_at').eq('user_id', user.userId).maybeSingle(),
@@ -72,11 +72,13 @@ export async function GET(req: NextRequest) {
     const ac = ((acSanctions ?? []) as Array<Record<string, unknown>>).filter(isActive).map((s) => ({
       id: String(s.id), type: String(s.type), reason: String(s.reason), source: 'anticheat' as const,
       createdAt: String(s.created_at), expiresAt: (s.expires_at as string | null) ?? null,
+      actor: String(s.issued_by ?? 'muzicmania_anticheat'),
       appealable: String(s.type) !== 'delete',
     }));
     const manual = ((manualSanctions ?? []) as Array<Record<string, unknown>>).filter(isActive).map((s) => ({
       id: String(s.id), type: String(s.type), reason: String(s.reason), source: 'manual' as const,
       createdAt: String(s.created_at), expiresAt: (s.expires_at as string | null) ?? null,
+      actor: String(s.actor ?? 'staff'),
       appealable: String(s.type) !== 'delete',
     }));
     const sanctions = [...ac, ...manual];

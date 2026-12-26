@@ -5,7 +5,7 @@
 **Album:** Genesis Neon
 **Year:** 2026
 **Genre:** Synthwave
-**Duration:** 3:45
+**Duration:** 4:30
 **BPM:** 124
 
 ---

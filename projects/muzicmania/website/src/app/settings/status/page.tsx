@@ -13,6 +13,9 @@ interface Sanction {
   id?: string;
   type?: string;
   reason?: string | null;
+  actor?: string | null;
+  scope?: string | null;
+  source?: string | null;
   created_at?: string | null;
   expires_at?: string | null;
   active?: boolean | null;
@@ -41,16 +44,21 @@ export default function AccountStatusPage() {
     }
     let alive = true;
     (async () => {
-      const [{ data: profileRow }, { data: statusRow }, { data: sanctionRows }, appealResult] = await Promise.all([
+      const [{ data: profileRow }, { data: statusRow }, sanctionResult, appealResult] = await Promise.all([
         supabase.from('profiles').select('level,xp,created_at,email_verified').eq('id', user.id).maybeSingle(),
         supabase.schema('public').from('account_public_status').select('status').eq('user_id', user.id).maybeSingle(),
-        supabase.schema('public').from('sanctions').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(30),
+        Promise.all([
+          supabase.schema('public').from('sanctions').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(30),
+          supabase.schema('anticheat').from('sanctions').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(30),
+        ]),
         supabase.schema('public').from('appeals').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(20),
       ]);
       if (!alive) return;
       setProfile((profileRow as typeof profile) ?? null);
       setStatus(((statusRow as { status?: string } | null)?.status) || 'active');
-      setSanctions((sanctionRows as Sanction[] | null) ?? []);
+      const publicRows = ((sanctionResult[0]?.data as Sanction[] | null) ?? []).map((row) => ({ ...row, source: row.actor?.includes('automod') ? 'Automod' : 'Moderación' }));
+      const anticheatRows = ((sanctionResult[1]?.data as Sanction[] | null) ?? []).map((row) => ({ ...row, source: (row as Sanction & { issued_by?: string }).issued_by?.includes('automod') ? 'Automod' : 'Ciszu Anti-Cheat' }));
+      setSanctions([...publicRows, ...anticheatRows].sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? ''))));
       setAppeals(((appealResult as { data?: Appeal[] }).data) ?? []);
       setLoading(false);
     })().catch(() => setLoading(false));
@@ -124,6 +132,7 @@ export default function AccountStatusPage() {
                     <li key={sanction.id ?? index} className="rounded-xl border border-border p-3">
                       <p className="text-xs font-bold text-ink">{sanction.type || t.pages.profileSettings.sanctionWord} · {sanction.reason || t.pages.profileSettings.noReason}</p>
                       <p className="mt-1 text-[10px] uppercase tracking-widest text-muted">
+                        {sanction.source ? `${sanction.source} · ` : ''}{sanction.actor ? `por ${sanction.actor.includes('automod') ? 'Automod' : sanction.actor} · ` : ''}
                         {sanction.created_at ? new Date(sanction.created_at).toLocaleString() : '—'}
                         {sanction.expires_at ? `${t.pages.profileSettings.expiresPrefix}${new Date(sanction.expires_at).toLocaleString()}` : t.pages.profileSettings.noExpiry}
                       </p>

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createRateLimiter } from '@ciszunetwork/utils';
 import { adminClient } from '../../auth/2fa/_lib';
+import { isBotAccount } from '@/lib/botAccounts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -20,6 +21,9 @@ export async function GET(req: NextRequest) {
   }
   try {
     const admin = adminClient() as any;
+    if (await isBotAccount(admin, userId)) {
+      return NextResponse.json({ success: true, streak: null, bot: true }, { headers: { 'Cache-Control': 'public, s-maxage=120' } });
+    }
     const { data, error } = await admin
       .schema('muzicmania')
       .from('play_streaks')

@@ -8,6 +8,12 @@ Identificador: PROJECT_STATE_V1.1.1_2026_11_13_ciszunetwork
 > base de datos Supabase): componente, estado y notas. Documento vivo: se actualiza en cada
 > sesión. Solo lo edita Ciszuko Antony.
 
+## Perfil de marcas y cuentas bot (26 Dic 2026)
+
+- **Logotipo:** set de variantes derivadas de los SVG originales (sin modificar los originales): `color_invertido`, `gradient/color/..._degradado_invertido_color`, `monochrome` zblack/zwhite × cblack/cwhite, `color` zwhite_cpurple/zblack_cblue/zwhite_cblue/zblack_ccyan/zblue_cwhite/zcyan_cblack, en `.ai/.svg/.png/.webp`, más muestras con fondo en `samples/background/logotype/`.
+- **Personaje IA:** `ciszubot_logo_isotipo_anticheat_color` y `ciszubot_logo_isotipo_automod_color` (PNG/WebP 1024 + JSON de prompt) con versiones círculo 512×512 en `samples/circle/`; el isotipo original y su círculo no se tocaron.
+- **Cuenta oficial:** perfil `@ciszubot` con isotipo original, bio de autopromoción y tags `official`/`bot`; cuenta bot restringida (sin perfil completo, seguidores, denuncias, logros ni interacciones). Anticheat/automod usan las versiones IA del personaje en el schema `ciszubot`.
+
 ## Estado actual
 
 | Componente | Estado | Notas |

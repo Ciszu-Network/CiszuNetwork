@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { createTrackAudio } from '@/utils/musicAssets';
+import { TRACKS_DATA } from '@/data/tracks';
 
 type NavigationState = false | 'navigating' | 'refreshing';
 export type SidebarView = 'main' | 'lang';
@@ -14,6 +15,7 @@ interface AppState {
   lang: string;
   // Audio Global
   audioInstance: HTMLAudioElement | null;
+  audioSource: MediaElementAudioSourceNode | null;
   analyser: AnalyserNode | null;
   audioContext: AudioContext | null;
   isAudioInitialized: boolean;
@@ -50,8 +52,8 @@ interface AppState {
   setPremium: (premium: any | null) => void;
 
   // Actions
-  initializeAudio: () => void;
-  playGlobalMusic: () => void;
+  initializeAudio: (trackId?: string) => void;
+  playGlobalMusic: (trackId?: string) => void;
   pauseGlobalMusic: () => void;
   setMusicVol: (val: number) => void;
   setSfxVol: (val: number) => void;
@@ -74,7 +76,7 @@ interface AppState {
  */
 export const useAppStore = create<AppState>((set: any, get: any) => ({
   isMusicPlaying: false,
-  currentTrack: null,
+  currentTrack: 'cyber_beat',
   isNavigating: false,
   isMenuOpen: false,
   sidebarView: 'main',
@@ -83,6 +85,7 @@ export const useAppStore = create<AppState>((set: any, get: any) => ({
   user: null,
   premium: null,
   audioInstance: null,
+  audioSource: null,
   analyser: null,
   audioContext: null,
   isAudioInitialized: false,
@@ -116,16 +119,21 @@ export const useAppStore = create<AppState>((set: any, get: any) => ({
   },
   setLang: (val: string) => set({ lang: val }),
 
-  initializeAudio: () => {
+  initializeAudio: (trackId?: string) => {
     if (get().isAudioInitialized || typeof window === 'undefined') return;
-    
-    // Audio del main title con FALLBACK: CDN primero, public/music si falla.
-    // crossOrigin 'anonymous': este audio se enruta por Web Audio (analyser del
-    // visualizador) y los medios cross-origin sin CORS quedan mudos; el CDN
-    // (Supabase prod / 8788 dev) envía Access-Control-Allow-Origin.
-    const { audio } = createTrackAudio('cyber_beat', { volume: (get().musicVol || 100) / 100, loop: true, preload: 'auto', crossOrigin: 'anonymous' });
-    
-    // Web Audio API for visualizer
+    const target = trackId || get().currentTrack || 'cyber_beat';
+    const info = TRACKS_DATA.find((track) => track.id === target);
+
+    // Audio global con FALLBACK: CDN primero, public/music si falla.
+    // crossOrigin 'anonymous': se enruta por Web Audio para el visualizador.
+    const { audio } = createTrackAudio(target, {
+      volume: (get().musicVol || 100) / 100,
+      loop: true,
+      preload: 'auto',
+      crossOrigin: 'anonymous',
+    });
+
+    let sourceNode: MediaElementAudioSourceNode | null = null;
     const AudioContext = window.AudioContext || (window as any).webkitAudioContext;
     if (AudioContext) {
       const ctx = new AudioContext();
@@ -134,44 +142,87 @@ export const useAppStore = create<AppState>((set: any, get: any) => ({
       analyser.fftSize = 256;
       source.connect(analyser);
       analyser.connect(ctx.destination);
-      set({ analyser, audioContext: ctx });
+      sourceNode = source;
+      set({ analyser, audioContext: ctx, audioSource: sourceNode });
     }
-    
-    set({ audioInstance: audio, isAudioInitialized: true });
+
+    set({
+      audioInstance: audio,
+      isAudioInitialized: true,
+      currentTrack: target,
+      audioInfo: { name: info?.name ?? 'MuzicMania', artist: info?.artist ?? 'CiszukoAntony' },
+    });
   },
 
-  playGlobalMusic: () => {
+  playGlobalMusic: (trackId?: string) => {
     let state = get();
+    const target = trackId || state.currentTrack || 'cyber_beat';
+
     if (!state.isAudioInitialized) {
-      state.initializeAudio();
-      state = get(); // Obtener el estado actualizado con audioInstance y audioContext
-    }
-    
-    // Si hay un contexto de audio suspendido, intentar reanudarlo
-    if (state.audioContext && state.audioContext.state === 'suspended') {
-      state.audioContext.resume();
-    }
-    
-    const audio = state.audioInstance;
-    if (audio) {
-      const tryPlay = () => {
-        audio.play().then(() => {
-          set({ isMusicPlaying: true });
-        }).catch(() => {
-          console.log("Autoplay blocked or audio error");
-          set({ isMusicPlaying: false });
-        });
-      };
-      // Esperar a que el .ogg cargue (canplay) antes de reproducir; si el CDN
-      // tarda o el fallback local aún carga, reintentar. Sin esto el play()
-      // puede fallar silenciosamente.
-      if (audio.readyState >= 3) {
-        tryPlay();
-      } else {
-        const onCan = () => { audio.removeEventListener('canplay', onCan); tryPlay(); };
-        audio.addEventListener('canplay', onCan);
-        window.setTimeout(() => { audio.removeEventListener('canplay', onCan); tryPlay(); }, 6000);
+      state.initializeAudio(target);
+      state = get();
+    } else if (state.currentTrack !== target) {
+      // Cambio de pista sobre el mismo AudioContext/analyser: pausar y desconectar
+      // la fuente anterior, crear el nuevo audio con fallback y reconectar.
+      const oldAudio = state.audioInstance;
+      if (oldAudio) {
+        try { oldAudio.pause(); } catch { /* noop */ }
+        oldAudio.src = '';
       }
+      try { state.audioSource?.disconnect(); } catch { /* noop */ }
+
+      const { audio } = createTrackAudio(target, {
+        volume: (state.musicVol || 100) / 100,
+        loop: true,
+        preload: 'auto',
+        crossOrigin: 'anonymous',
+      });
+      let sourceNode: MediaElementAudioSourceNode | null = null;
+      if (state.audioContext) {
+        try {
+          const newSource = state.audioContext.createMediaElementSource(audio);
+          if (state.analyser) newSource.connect(state.analyser);
+          else newSource.connect(state.audioContext.destination);
+          sourceNode = newSource;
+        } catch {
+          sourceNode = null;
+        }
+      }
+      const info = TRACKS_DATA.find((track) => track.id === target);
+      set({
+        audioInstance: audio,
+        audioSource: sourceNode,
+        currentTrack: target,
+        audioInfo: { name: info?.name ?? 'MuzicMania', artist: info?.artist ?? 'CiszukoAntony' },
+      });
+      state = get();
+    }
+
+    if (state.audioContext && state.audioContext.state === 'suspended') {
+      void state.audioContext.resume();
+    }
+
+    const audio = state.audioInstance;
+    if (!audio) return;
+    if (!audio.paused && !audio.ended) {
+      set({ isMusicPlaying: true });
+      return;
+    }
+    const tryPlay = () => {
+      if (get().audioInstance !== audio) return;
+      audio.play().then(() => {
+        set({ isMusicPlaying: true });
+      }).catch(() => {
+        console.log('Autoplay blocked or audio error');
+        set({ isMusicPlaying: false });
+      });
+    };
+    if (audio.readyState >= 3) {
+      tryPlay();
+    } else {
+      const onCan = () => { audio.removeEventListener('canplay', onCan); tryPlay(); };
+      audio.addEventListener('canplay', onCan);
+      window.setTimeout(() => { audio.removeEventListener('canplay', onCan); tryPlay(); }, 6000);
     }
   },
 

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { buildDebugStatus } from '@ciszu/ui/server';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
 import { adminClient, authenticate, verifyStaffElevation } from '../../../auth/2fa/_lib';
+import { isBotAccount } from '@/lib/botAccounts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -23,6 +24,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ use
   if (!parsed.success) return NextResponse.json({ error: 'invalid_body', issue: firstZodMessage(parsed.error) }, { status: 400 });
 
   const admin = adminClient() as any;
+  if (await isBotAccount(admin, userId)) {
+    return NextResponse.json({ error: 'bot_account_restricted', message: 'Las cuentas bot no tienen logros.' }, { status: 422 });
+  }
   const debug = await buildDebugStatus({
     admin,
     user,

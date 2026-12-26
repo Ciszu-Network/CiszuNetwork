@@ -132,7 +132,7 @@ Antes de codificar, lee el doc del área que tocas. Mapa por tipo de tarea:
   `FEATURE_FLAGS_SYSTEM` (kill switches del bot + beta premium + subsistema +18) ·
   `CORS_SYSTEM` · `BUSINESS_SYSTEM` · `OPENCODE_SYSTEM` (voz + comandos) ·
   `MODELS_LLM_SYSTEM` (historial y facturación de modelos LLM) ·
-  `MODELS_SKILLS_SYSTEM` (galería de skills del agente opencode: 34 instaladas en `.opencode/skills/`, MCP ausente) ·
+  `MODELS_SKILLS_SYSTEM` (skills del agente opencode: 35 en `.opencode/skills/`; 12 MCP en `opencode.json` local) ·
   `AI_AGENT_ORCHESTRATION_REPORT` (herramientas y patrones de agentes/orquestación) ·
   `REMOTE_CONTROL_SYSTEM` (OpenCode App/Tailscale/ciszu-ai) · `ACCESS_CONTROL_SYSTEM` (autorizacion: staff en DB, umbrales por consola, gobernanza GitHub) · `NTFY_SYSTEM` (notificaciones push: ntfy.sh) · `KNOWLEDGE_SYSTEM` (educación) ·
   `INSTALLERS_SYSTEM` (build/releases/update/reinstall/uninstall) · `DESKTOP_SHELL_SYSTEM` (shell reutilizable instalador/hub/launcher + plantilla) · `RELEASE_POLICY_SYSTEM` (manifiesto firmado, canales, rangos y bloqueos) · `TELEMETRY_SYSTEM` (eventos de launcher/setup/web/bot, staffcon) · `LAUNCHER_SYSTEM` (launcher: auth/offline/bandeja/idioma) · `LINUX_SYSTEM` (ecosistema híbrido Windows + Fedora: shell, toolchain, OpenCode, MuzicMania) · `APP_ALTERNATIVES_PLAN` (inventario de apps Windows y alternativas Linux) · `ONLINE_SERVICES_SYSTEM` · `STATISTICS_SYSTEM` ·
@@ -470,11 +470,21 @@ language servers, no expone tools LSP ni entrega diagnósticos al agente. Por es
 
 ### 6.8 Skills del agente (estado actual)
 
-**El agente tiene 34 skills instaladas** en `$CISZU_REPO/.opencode/skills/` (local,
-gitignored): 33 instaladas el 31 ago 2026 desde 4 fuentes clonadas en `clones/`
-(superpowers, anthropic-skills, jjmartres-opencode, opencode-agents) + la pre-existente
-`puck`. Catálogo completo, links de descarga y protocolo de instalación:
-`MODELS_SKILLS_SYSTEM.md`. **MCP clients: ausentes** (decisión documentada en ese doc).
+**El agente tiene 35 skills instaladas** en `$CISZU_REPO/.opencode/skills/` (local,
+gitignored): 34 de las fuentes clonadas (`puck`, superpowers, anthropic-skills,
+jjmartres-opencode, opencode-agents) + `desktop-control` (control de escritorio Linux).
+Catálogo completo, links de descarga y protocolo de instalación:
+`MODELS_SKILLS_SYSTEM.md`.
+**MCP (Linux, 26 dic 2026):** 12 servidores configurados en el `opencode.json` global
+(ignorado por git): 6 locales conectados (`markitdown`, `playwright`, `chrome-devtools`,
+`next-devtools`, `mongodb` y `github` oficial vía `github-mcp-opencode`; el remoto
+`api.githubcopilot.com/mcp/` no admite OAuth DCR en OpenCode), `cloudflare`
+(`https://mcp.cloudflare.com/mcp`, conectado; `opencode mcp auth cloudflare` opcional para
+permisos de cuenta) y 5 remotos con OAuth (`supabase`, `figma`, `notion` en
+`https://mcp.notion.com/mcp`, `huggingface`, `stripe`).
+**LSP:** OpenCode V2 no ejecuta LSP (§6.7); hay servidores LSP standalone instalados en
+`~/.local/bin` para TS/JS/JSON/CSS/HTML/ESLint/YAML/Bash/Tailwind/Python/Rust/Lua/Dockerfile,
+C/C++ (`clangd` del sistema) y Ruff (`ver LSP_PROTOCOLS.md`).
 
 - **Cómo se activan**: el loader de OpenCode V2 escanea `.opencode/skills/**/SKILL.md` y
   recarga skills/config/comandos al guardar; no hace falta reiniciar. Se invocan bajo demanda
@@ -483,10 +493,11 @@ gitignored): 33 instaladas el 31 ago 2026 desde 4 fuentes clonadas en `clones/`
 - **Reglas**: nunca instalar una skill con secretos (es markdown legible); verificar que
   `name` coincida con el folder y tenga `description`; clonar repos en `clones/` (gitignored,
   shallow); no instalar libs de runtime sin confirmar (`AGENTS.md` §7.1).
-- **Linux (Fedora)**: `bash shared/opencode/install.sh` enlaza las mismas 34 skills en
-  `~/.config/opencode/skills` y `~/.agents/skills`, y genera `cli.json` con la ruta Linux del
-  plugin de voz. El servidor compartido se arranca con `ciszu-ai` **solo dentro del perfil
-  `ciszu`** (puerto 7777, misma sesion para TUI/escritorio/movil).
+- **Linux (Fedora)**: `bash shared/opencode/install.sh` enlaza las 35 skills y 29 comandos
+  (`~/.config/opencode/skills`, `~/.config/opencode/commands`, `~/.agents/skills`) y genera
+  `cli.json` con la ruta Linux del plugin de voz (runtime instalado: `sox`, `whisper-cli` +
+  modelo, `piper-tts` + 5 voces). El servidor compartido se arranca con `ciszu-ai` **solo
+  dentro del perfil `ciszu`** (puerto 7777, misma sesion para TUI/escritorio/movil).
 
 ### 6.9 Multiagencia y coexistencia de IAs
 

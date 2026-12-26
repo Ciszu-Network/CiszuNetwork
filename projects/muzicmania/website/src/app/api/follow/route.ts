@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createRateLimiter, parseJsonBody } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../auth/2fa/_lib';
+import { isBotAccount } from '@/lib/botAccounts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -31,6 +32,18 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'user_required' }, { status: 400 });
   }
   const admin = adminClient() as any;
+  if (await isBotAccount(admin, userId)) {
+    return NextResponse.json({
+      followers: 0,
+      following: 0,
+      isFollowing: false,
+      isFollowedBy: false,
+      friend: false,
+      canMessage: false,
+      canFollow: false,
+      isBot: true,
+    }, { headers: { 'Cache-Control': 'no-store' } });
+  }
   const totals = await counts(admin, userId);
   const viewer = await authenticate(request).catch(() => null);
   let isFollowing = false;
@@ -78,6 +91,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'self_follow' }, { status: 409 });
   }
   const admin = adminClient() as any;
+  if (await isBotAccount(admin, parsed.data.userId) || await isBotAccount(admin, viewer.userId)) {
+    return NextResponse.json({ error: 'bot_account_restricted', message: 'Las cuentas bot oficiales no admiten seguidores.' }, { status: 403 });
+  }
   const { error } = await admin.schema('muzicmania').from('follows').upsert(
     { follower_id: viewer.userId, following_id: parsed.data.userId },
     { onConflict: 'follower_id,following_id', ignoreDuplicates: true },
@@ -109,6 +125,9 @@ export async function DELETE(request: NextRequest) {
   const parsed = await parseJsonBody(request, targetSchema);
   if (!parsed.success) return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
   const admin = adminClient() as any;
+  if (await isBotAccount(admin, parsed.data.userId) || await isBotAccount(admin, viewer.userId)) {
+    return NextResponse.json({ error: 'bot_account_restricted', message: 'Las cuentas bot oficiales no admiten seguidores.' }, { status: 403 });
+  }
   const { error } = await admin.schema('muzicmania').from('follows')
     .delete()
     .eq('follower_id', viewer.userId)

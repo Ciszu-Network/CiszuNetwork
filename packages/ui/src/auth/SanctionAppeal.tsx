@@ -22,6 +22,7 @@ interface Sanction {
   source: 'anticheat' | 'manual';
   createdAt: string;
   expiresAt: string | null;
+  actor?: string;
 }
 
 export function SanctionAppeal({
@@ -122,9 +123,10 @@ export function SanctionAppeal({
                   label={
                     <>
                       <span className="block text-xs font-bold text-ink">
-                        {s.type.toUpperCase()} · {s.source === 'anticheat' ? 'Ciszu Anti-Cheat' : 'Moderación'}
+                        {s.type.toUpperCase()} · {s.actor?.includes('automod') ? 'Automod' : s.source === 'anticheat' ? 'Ciszu Anti-Cheat' : 'Moderación'}
                       </span>
                       <span className="mt-0.5 block text-[11px] leading-relaxed text-muted">{s.reason}</span>
+                      {s.actor && <span className="mt-0.5 block text-[10px] text-muted">Por: {s.actor.includes('automod') ? 'Automod' : s.actor}</span>}
                       {s.expiresAt && (
                         <span className="mt-0.5 block text-[10px] text-muted">Hasta {new Date(s.expiresAt).toLocaleString()}</span>
                       )}

@@ -34,6 +34,9 @@ export default function ProfilePage() {
 
   const [isPrivate, setIsPrivate] = useState(false);
   const [creatorContent, setCreatorContent] = useState(false);
+  const [accountTags, setAccountTags] = useState<string[]>([]);
+  const [userRole, setUserRole] = useState<string | null>(null);
+  const [isBot, setIsBot] = useState(false);
 
   useEffect(() => {
     if (!profile?.id) return;
@@ -85,11 +88,28 @@ export default function ProfilePage() {
         setNotFound(true);
       } else {
         const row = data as ProfileRow;
+        void (async () => {
+          try {
+            const { data: rolesData } = await supabase.schema('public').from('user_roles').select('role,website').eq('user_id', row.id);
+            if (!alive) return;
+            const roleRows = (rolesData ?? []) as Array<{ role?: string; website?: string }>;
+            const siteRole = roleRows.find((entry) => entry.website === 'ciszunetwork')?.role ?? null;
+            const bot = roleRows.some((entry) => String(entry.role ?? '').toLowerCase() === 'bot');
+            setIsBot(bot);
+            setUserRole(siteRole ?? (bot ? 'bot' : null));
+          } catch {
+            /* sin roles publicos */
+          }
+        })();
         fetch(`/api/profile/tags?userId=${encodeURIComponent(row.id)}`, { cache: 'no-store' })
           .then((res) => (res.ok ? res.json() : null))
           .then((payload: unknown) => {
             const tags = (payload as { tags?: Array<{ tag?: string }> } | null)?.tags;
-            if (alive && Array.isArray(tags)) setCreatorContent(tags.some((entry) => String(entry.tag).toLowerCase() === 'cc'));
+            if (alive && Array.isArray(tags)) {
+              const normalized = tags.map((entry) => String(entry.tag ?? '').toLowerCase()).filter(Boolean);
+              setAccountTags(normalized);
+              setCreatorContent(normalized.includes('cc'));
+            }
           })
           .catch(() => undefined);
         setProfile({
@@ -153,7 +173,15 @@ export default function ProfilePage() {
 
   return (
     <MainLayout>
-      <PublicProfileView profile={profile} siteName="Ciszu Network" isPrivate={isPrivate} presenceSite="ciszunetwork"  creatorContent={creatorContent} />
+      <PublicProfileView
+        profile={userRole ? { ...profile, role: userRole } : profile}
+        siteName="Ciszu Network"
+        isPrivate={isPrivate}
+        presenceSite="ciszunetwork"
+        creatorContent={creatorContent}
+        accountTags={accountTags}
+        isBot={isBot}
+      />
     </MainLayout>
   );
 }

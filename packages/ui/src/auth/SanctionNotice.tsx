@@ -128,7 +128,7 @@ export default function SanctionNotice({
             <span className="text-ink">Fecha:</span> {new Date(sanction.created_at).toLocaleString('es-VE')}
           </p>
           <p>
-            <span className="text-ink">Provocado por:</span> {sanction.actor}
+            <span className="text-ink">Provocado por:</span> {sanction.actor?.includes('automod') ? 'Automod' : sanction.actor}
           </p>
           <p>
             <span className="text-ink">Vigencia:</span>{' '}

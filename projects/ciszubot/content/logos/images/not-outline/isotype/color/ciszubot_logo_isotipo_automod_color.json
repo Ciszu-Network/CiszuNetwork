@@ -1,0 +1,17 @@
+{
+  "image": "ciszubot_logo_isotipo_automod_color.png",
+  "circle": "samples/circle/ciszubot_logo_isotipo_automod_circle.png",
+  "created_at": "2026-12-26T03:17:00.000Z",
+  "service": "Hugging Face MCP — Z-Image Turbo Space",
+  "provider": "huggingface",
+  "model": "mcp-tools/Z-Image-Turbo",
+  "seed": 4262,
+  "width": 1024,
+  "height": 1024,
+  "transparent": false,
+  "prompt": "AUTOMOD edition of the mascot. Anime illustration close-up portrait of a cute anime catboy mascot: short messy dark purple hair with subtle green highlight streaks, pointed black cat ears with purple inner ears, pale skin, calm confident green eyes with a slight smile, wearing a white collared button shirt under a dark charcoal vest and a purple bow tie. Background of vibrant blue and purple cosmic starry space with neon cyan aurora streaks, floating stars and sparkles. Clean modern anime lineart, cel shading, bold outlines, high detail, centered head-and-shoulders composition, square profile avatar, no text, no watermark. Add a sleek futuristic purple and cyan moderator headset with glowing earpieces, a small holographic moderator shield badge with a chat-bubble icon, calm friendly but authoritative smile, subtle glowing chat-bubble and shield motifs in the cosmic background. Purple, cyan and deep blue neon palette.",
+  "negative_prompt": "",
+  "subject": "Ciszubot mascot",
+  "variant": "automod",
+  "reference": "projects/ciszubot/content/logos/images/not-outline/isotype/color/ciszubot_logo_isotipo_color.png"
+}

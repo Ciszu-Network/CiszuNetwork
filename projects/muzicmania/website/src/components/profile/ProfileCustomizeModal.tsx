@@ -115,8 +115,8 @@ export default function ProfileCustomizeModal({
           social_links: draft.socials,
         }),
       });
-      const data = (await response.json().catch(() => ({}))) as { profile?: Record<string, unknown>; issue?: string; error?: string };
-      if (!response.ok) throw new Error(data.issue || data.error || 'No se pudo guardar.');
+      const data = (await response.json().catch(() => ({}))) as { profile?: Record<string, unknown>; issue?: string; error?: string; message?: string };
+      if (!response.ok) throw new Error(data.message || data.issue || data.error || 'No se pudo guardar.');
       onSaved(data.profile ?? (draft as unknown as Record<string, unknown>));
     },
     onSaved: async () => {

@@ -1,0 +1,46 @@
+{
+  "title": "Forge of Beats",
+  "artist": "CiszukoAntony",
+  "album": "Prism Overture",
+  "genre": "Industrial",
+  "year": 2026,
+  "track": 5,
+  "slug": "forge_of_beats",
+  "role": "Rhythmor · creación de niveles",
+  "bpm": 132,
+  "bars": 36,
+  "duration": 65.455,
+  "duration_sec": 65,
+  "difficulty": "Hard",
+  "difficultyRating": 13,
+  "complexities": [
+    "easy",
+    "normal",
+    "hard"
+  ],
+  "colors": {
+    "primary": "#10b981",
+    "secondary": "#84cc16",
+    "accent": "#06b6d4",
+    "background": "#04140c"
+  },
+  "provider": "ciszu-music-engine",
+  "engine": "tools/music-ai/generate-prism-overture.js",
+  "description": "Yunque de ritmo para Rhythmor: percusión mecánica y arpegios de taller.",
+  "files": [
+    "forge_of_beats.mp3",
+    "forge_of_beats.ogg",
+    "forge_of_beats.opus",
+    "cover.png",
+    "cover.webp",
+    "banner.png",
+    "banner.webp",
+    "disc.svg",
+    "about_readme.md",
+    "about_readme.txt",
+    "license.md",
+    "license.txt",
+    "forge_of_beats.json"
+  ],
+  "created_at": "2026-12-26T08:35:00.000Z"
+}

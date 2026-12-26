@@ -1,0 +1,46 @@
+{
+  "title": "Glass Pause",
+  "artist": "CiszukoAntony",
+  "album": "Prism Overture",
+  "genre": "Glass",
+  "year": 2026,
+  "track": 9,
+  "slug": "glass_pause",
+  "role": "Pausa · interludio de partida",
+  "bpm": 92,
+  "bars": 20,
+  "duration": 52.174,
+  "duration_sec": 52,
+  "difficulty": "Easy",
+  "difficultyRating": 1,
+  "complexities": [
+    "easy",
+    "normal",
+    "hard"
+  ],
+  "colors": {
+    "primary": "#67e8f9",
+    "secondary": "#a5b4fc",
+    "accent": "#f0abfc",
+    "background": "#081226"
+  },
+  "provider": "ciszu-music-engine",
+  "engine": "tools/music-ai/generate-prism-overture.js",
+  "description": "Cristal en suspensión: interludio sereno para cuando el jugador pausa.",
+  "files": [
+    "glass_pause.mp3",
+    "glass_pause.ogg",
+    "glass_pause.opus",
+    "cover.png",
+    "cover.webp",
+    "banner.png",
+    "banner.webp",
+    "disc.svg",
+    "about_readme.md",
+    "about_readme.txt",
+    "license.md",
+    "license.txt",
+    "glass_pause.json"
+  ],
+  "created_at": "2026-12-26T08:35:00.000Z"
+}

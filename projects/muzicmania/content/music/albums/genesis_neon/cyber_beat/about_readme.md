@@ -10,7 +10,7 @@
 | **Album** | Genesis Neon |
 | **Year** | 2026 |
 | **Genre** | Cyberpunk Electronic |
-| **Duration** | 3:28 (208s) |
+| **Duration** | 2:19 (139s) |
 | **BPM** | 140 |
 | **Track #** | 4 |
 

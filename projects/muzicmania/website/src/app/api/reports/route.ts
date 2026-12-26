@@ -10,6 +10,8 @@ import {
   requireStaff,
   userFrom,
 } from '../support/_lib';
+import { applyReportThreshold } from '@/lib/automodServer';
+import { isBotAccount } from '@/lib/botAccounts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -133,6 +135,9 @@ export async function POST(req: NextRequest) {
     }
   }
   if (targetId === user.userId) return NextResponse.json({ error: 'self_report' }, { status: 400 });
+  if (await isBotAccount(admin, user.userId) || (targetId && await isBotAccount(admin, targetId))) {
+    return NextResponse.json({ error: 'bot_account_restricted', message: 'Las cuentas bot oficiales no se pueden denunciar.' }, { status: 403 });
+  }
 
   const { data, error } = await admin.schema('muzicmania').rpc('file_report', {
     p_reporter: user.userId,
@@ -159,5 +164,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'report_create_failed' }, { status: 500 });
   }
 
-  return NextResponse.json({ ok: true, ...(data ?? {}) });
+  let automod: Awaited<ReturnType<typeof applyReportThreshold>> = null;
+  if (targetId && targetId !== user.userId) {
+    try {
+      automod = await applyReportThreshold(admin, { targetId, reason: input.reason });
+    } catch (automodError) {
+      console.error('[reports] automod threshold failed', automodError instanceof Error ? automodError.message : String(automodError));
+    }
+  }
+  return NextResponse.json({ ok: true, ...(data ?? {}), automod });
 }

@@ -10,7 +10,7 @@
 | **Album** | Genesis Neon |
 | **Year** | 2026 |
 | **Genre** | Synthwave |
-| **Duration** | 3:45 (225s) |
+| **Duration** | 4:30 (270s) |
 | **BPM** | 124 |
 | **Track #** | 2 |
 

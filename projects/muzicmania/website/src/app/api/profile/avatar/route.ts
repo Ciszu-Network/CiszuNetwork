@@ -3,6 +3,10 @@ import { createClient } from '@supabase/supabase-js';
 import { createRateLimiter } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../../auth/2fa/_lib';
 import { isTrustedImageUrl } from '@/lib/trustedImageHosts';
+import { isForbiddenUrl } from '@/lib/automod';
+import { checkContentGuard } from '@/lib/automodServer';
+import { sanitizeUploadedImage } from '@/lib/imageAutomod';
+import { isBotAccount } from '@/lib/botAccounts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -20,6 +24,9 @@ function storageClient() {
 export async function GET(req: NextRequest) {
   const user = await authenticate(req);
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (await isBotAccount(adminClient() as any, user.userId)) {
+    return NextResponse.json({ error: 'bot_account_restricted', message: 'Las cuentas bot no pueden personalizar su perfil.' }, { status: 403 });
+  }
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
   if (!limiter.allow(ip).allowed) return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
   const storage = storageClient();
@@ -52,6 +59,13 @@ export async function POST(req: NextRequest) {
   if (!limiter.allow(ip).allowed) return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
 
   const admin = adminClient() as any;
+  if (await isBotAccount(admin, user.userId)) {
+    return NextResponse.json({ error: 'bot_account_restricted', message: 'Las cuentas bot no pueden personalizar su perfil.' }, { status: 403 });
+  }
+  const guard = await checkContentGuard(admin, user.userId);
+  if (!guard.ok) {
+    return NextResponse.json({ error: 'automod_restricted', message: guard.message, sanction: guard.sanction ?? null }, { status: 403 });
+  }
   const contentType = req.headers.get('content-type') ?? '';
 
   // Reutilizar una foto subida o usar un enlace externo confiable.
@@ -60,6 +74,9 @@ export async function POST(req: NextRequest) {
     const raw = String(body.url ?? '').trim();
     if (!raw || raw.length > 500 || !isTrustedImageUrl(raw)) {
       return NextResponse.json({ error: 'invalid_url' }, { status: 400 });
+    }
+    if (isForbiddenUrl(raw)) {
+      return NextResponse.json({ error: 'forbidden_link', message: 'Automod bloqueó este enlace de imagen.' }, { status: 422 });
     }
     const { error } = await admin.schema('muzicmania').from('profiles').update({ avatar_url: raw }).eq('id', user.userId);
     if (error) return NextResponse.json({ error: 'profile_update_failed' }, { status: 500 });
@@ -72,11 +89,15 @@ export async function POST(req: NextRequest) {
   if (!TYPES[file.type]) return NextResponse.json({ error: 'invalid_file_type' }, { status: 400 });
   if (file.size <= 0 || file.size > 5 * 1024 * 1024) return NextResponse.json({ error: 'invalid_file_size' }, { status: 400 });
 
+  const rawBuffer = Buffer.from(await file.arrayBuffer());
+  const sanitized = await sanitizeUploadedImage(rawBuffer, file.type, 'avatar');
+  if (!sanitized) return NextResponse.json({ error: 'invalid_image', message: 'La imagen no es válida o no cumple los límites de seguridad.' }, { status: 400 });
+
   const storage = storageClient();
   if (!storage) return NextResponse.json({ error: 'storage_unavailable' }, { status: 500 });
-  const path = `${user.userId}/${Date.now()}.${TYPES[file.type]}`;
-  const { error: uploadError } = await storage.client.storage.from('avatars').upload(path, await file.arrayBuffer(), {
-    contentType: file.type,
+  const path = `${user.userId}/${Date.now()}.${sanitized.ext}`;
+  const { error: uploadError } = await storage.client.storage.from('avatars').upload(path, sanitized.buffer, {
+    contentType: sanitized.contentType,
     upsert: true,
   });
   if (uploadError) return NextResponse.json({ error: 'upload_failed' }, { status: 500 });

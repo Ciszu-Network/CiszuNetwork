@@ -1,8 +1,8 @@
 ﻿# BRAND_PLAN — Plan de Marca Visual de CiszuBot
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: BRAND_PLAN_V1.0.0_2026_08_14_ciszunetwork
+Versión: 1.0.1
+Actualización: 2026-12-26
+Identificador: BRAND_PLAN_V1.0.1_2026_12_26_ciszubot
 
 > **Definición**: plan de marca **visual** de **CiszuBot**: diseño y variantes de logos,
 > paleta, tipografía, banners, flyers, thumbnails y reglas de maquetación del arte del bot de
@@ -68,6 +68,9 @@ ciszubot_logo_isotipo_{color|monocroma}.png
 | Logotipo color | `ciszubot_logotipo_outline_color.svg` |
 | Logotipo gradiente | `ciszubot_logotipo_outline_color.svg` (degradado) |
 | Logotipo monocromo | `ciszubot_logotipo_outline_black.svg`, `ciszubot_logotipo_outline_white.svg` |
+| Logotipo invertido | `ciszubot_logotipo_outline_color_invertido`, `ciszubot_logotipo_outline_degradado_invertido_color` (`.ai/.svg/.png/.webp`) |
+| Logotipo combinaciones z/c | `..._monocromo_z{black|white}_c{black|white}`, `..._zwhite_cpurple`, `..._zblack_cblue`, `..._zwhite_cblue`, `..._zblack_ccyan`, `..._zblue_cwhite`, `..._zcyan_cblack` |
+| Personaje IA | `ciszubot_logo_isotipo_anticheat_color`, `ciszubot_logo_isotipo_automod_color` (PNG/WebP 1024 + JSON de prompt) y `samples/circle/ciszubot_logo_isotipo_*_circle` (512×512) |
 | Imagotipo horizontal | `ciszubot_outline_color.png` (sobre fondo) |
 
 ### 3.4 Reglas del diseño del logo
@@ -76,6 +79,8 @@ ciszubot_logo_isotipo_{color|monocroma}.png
 - **Trazo**: `outline` para visibilidad; `not-outline` para superficies planas.
 - **Muestras**: el logotipo horizontal (`imagotype/horizontal/`) se usa en cabeceras.
 - **Prohibido**: deformar, rotar, cambiar colores arbitrariamente o recomponer el símbolo.
+- **Variantes 26 dic 2026:** el logotipo se deriva de los SVG originales (originales intactos) en `.ai` (PDF vectorial), `.svg`, `.png` y `.webp`; muestras con fondo en `samples/background/logotype/..._background.{svg,png,webp}`. El isotipo original es una ilustración IA y no se regenera como vector; para las cuentas bot se generaron dos variantes IA del personaje con Z-Image Turbo (HF): `anticheat` (visor y escudos cyan/azul, seed 4261) y `automod` (headset morado/cyan y placa de chat, seed 4262), con su versión círculo para avatar. El prompt y los parámetros quedan junto a cada PNG en `*.json`.
+- **Uso en perfiles:** `@ciszubot` = `samples/circle/ciszubot_logo_isotipo_color_circle`, `@anticheat` = `..._anticheat_circle`, `@automod` = `..._automod_circle`.
 
 ## 4. Paleta de marca
 
@@ -201,5 +206,5 @@ ecosistema.
 - Multimedia: banner, 3 flyers, thumbnail y muestras de logo (fondo/círculo/contorno).
 - Contenido servido vía `@ciszunetwork/cdn`.
 
-_Última revisión: 10 nov 2026._ Relacionado: `ARCHITECTURE.md`, `STACK_SYSTEM.md`,
+_Última revisión: 26 dic 2026._ Relacionado: `ARCHITECTURE.md`, `STACK_SYSTEM.md`,
 `WORKFLOW_SYSTEM.md`, `DISCORD_SECURITY_PROTOCOLS.md`, `README.md`.

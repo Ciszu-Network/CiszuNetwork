@@ -41,7 +41,15 @@ export interface PublicProfileViewProps {
   isPrivate?: boolean;
   presenceSite?: string;
   creatorContent?: boolean;
+  accountTags?: string[];
+  isBot?: boolean;
 }
+
+const ACCOUNT_TAG_STYLES: Record<string, { label: string; className: string }> = {
+  official: { label: 'OFICIAL', className: 'border-sky-400/40 bg-sky-400/10 text-sky-200' },
+  anticheat: { label: 'ANTICHEAT', className: 'border-orange-400/40 bg-orange-500/10 text-orange-200' },
+  automod: { label: 'AUTOMOD', className: 'border-violet-400/45 bg-violet-500/15 text-violet-200' },
+};
 
 const LANGUAGE_LABELS: Record<string, string> = {
   es: 'Español', en: 'English', pt: 'Português', fr: 'Français', de: 'Deutsch', it: 'Italiano',
@@ -61,25 +69,31 @@ export function PublicProfileView({
   isPrivate = false,
   presenceSite = 'muzicmania',
   creatorContent = false,
+  accountTags = [],
+  isBot: isBotProp = false,
 }: PublicProfileViewProps) {
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [copied, setCopied] = useState(false);
   const displayName = profile.displayName?.trim() || profile.username || 'Usuario';
   const initial = displayName.charAt(0).toUpperCase();
   const role = (profile.role ?? '').toLowerCase();
+  const isBot = isBotProp || role === 'bot';
   const roleStyle = role === 'owner'
     ? 'border-purple-400/45 bg-purple-500/15 text-purple-200'
     : role === 'admin'
       ? 'border-fuchsia-400/40 bg-fuchsia-400/10 text-fuchsia-200'
       : role === 'mod'
         ? 'border-orange-400/40 bg-orange-400/10 text-orange-200'
-        : 'border-cyan-400/40 bg-cyan-400/10 text-cyan-200';
-  const isStaff = ['owner', 'admin', 'mod', 'staff'].includes(role);
-  const isVip = ['owner', 'admin', 'vip', 'premium'].includes(role);
-  const isNew = Boolean(profile.createdAt) && Date.now() - Date.parse(profile.createdAt as string) < 3 * 24 * 60 * 60 * 1000;
-  const languages = Array.isArray(profile.languages) ? profile.languages : [];
-  const country = countryByCode(profile.country);
-  const bioText = profile.bio?.trim() || `I'm using ${siteName}`;
+        : role === 'bot'
+          ? 'border-violet-400/45 bg-violet-500/15 text-violet-200'
+          : 'border-cyan-400/40 bg-cyan-400/10 text-cyan-200';
+  const isStaff = !isBot && ['owner', 'admin', 'mod', 'staff'].includes(role);
+  const isVip = !isBot && ['owner', 'admin', 'vip', 'premium'].includes(role);
+  const isNew = !isBot && Boolean(profile.createdAt) && Date.now() - Date.parse(profile.createdAt as string) < 3 * 24 * 60 * 60 * 1000;
+  const languages = isBot ? [] : (Array.isArray(profile.languages) ? profile.languages : []);
+  const country = isBot ? null : countryByCode(profile.country);
+  const bioText = profile.bio?.trim() || (isBot ? 'Cuenta bot oficial.' : `I'm using ${siteName}`);
+  const publicTagKeys = Array.from(new Set(accountTags.map((tag) => String(tag).toLowerCase()))).filter((tag) => Boolean(ACCOUNT_TAG_STYLES[tag]));
   const socialLinks = profile.socialLinks && typeof profile.socialLinks === 'object'
     ? Object.entries(profile.socialLinks).filter(([, value]) => typeof value === 'string' && value.length > 0)
     : [];
@@ -135,11 +149,11 @@ export function PublicProfileView({
           accentBorderClass
         }
       >
-        {profile.bannerUrl && <img src={profile.bannerUrl} alt="" className="absolute inset-0 h-full w-full object-cover opacity-25" />}
+        {profile.bannerUrl && !isBot && <img src={profile.bannerUrl} alt="" className="absolute inset-0 h-full w-full object-cover opacity-25" />}
         <div className={'pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full blur-3xl ' + glowClass} />
         <div className="relative flex flex-col items-center gap-4">
           <div className="relative">
-            <ProfileFrame frame={profile.profileFrame ?? 'muzicmania'} padding={4}>
+            <ProfileFrame frame={isBot ? 'muzicmania' : (profile.profileFrame ?? 'muzicmania')} padding={4}>
               <div className="relative h-28 w-28 overflow-hidden rounded-full bg-white/5">
                 {profile.avatarUrl && !avatarFailed ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -162,15 +176,15 @@ export function PublicProfileView({
                 )}
               </div>
             </ProfileFrame>
-            <PresenceBadge userId={profile.id} website={presenceSite} size={24} className="absolute bottom-0 right-0 z-10" />
+            {!isBot && <PresenceBadge userId={profile.id} website={presenceSite} size={24} className="absolute bottom-0 right-0 z-10" />}
           </div>
 
           <div className="w-full">
             <p className={'text-[10px] font-black uppercase tracking-[0.3em] ' + accentTextClass}>{publicLabel}</p>
             <ProfileName
               name={displayName}
-              skin={profile.labelSkin}
-              animated={Boolean(profile.labelSkinAnimated)}
+              skin={isBot ? null : profile.labelSkin}
+              animated={!isBot && Boolean(profile.labelSkinAnimated)}
               as="h1"
               className="mt-1 text-3xl font-black tracking-tight text-white sm:text-4xl"
             />
@@ -196,11 +210,16 @@ export function PublicProfileView({
                   {role.toUpperCase()}
                 </span>
               )}
-              {(profile.creatorContent || creatorContent) && (
+              {!isBot && (profile.creatorContent || creatorContent) && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/50 bg-gradient-to-r from-amber-300/20 via-yellow-300/15 to-purple-400/20 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-amber-100">
                   <Icon name="star" size={10} /> CREATOR CONTENT (CC)
                 </span>
               )}
+              {publicTagKeys.map((key) => (
+                <span key={key} className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest ${ACCOUNT_TAG_STYLES[key].className}`}>
+                  <Icon name={key === 'official' ? 'verified' : 'shield'} size={10} /> {ACCOUNT_TAG_STYLES[key].label}
+                </span>
+              ))}
               {isStaff && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-emerald-300">
                   <Icon name="shield-check" size={10} /> STAFF
@@ -211,7 +230,7 @@ export function PublicProfileView({
                   <Icon name="star" size={10} /> VIP ACCESS
                 </span>
               )}
-              {profile.emailVerified && <span className="rounded-full border border-emerald-400/40 bg-emerald-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-emerald-300">VERIFICADO</span>}
+              {!isBot && profile.emailVerified && <span className="rounded-full border border-emerald-400/40 bg-emerald-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-emerald-300">VERIFICADO</span>}
               {isNew && <span className="rounded-full border border-lime-400/40 bg-lime-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-lime-300">NUEVO</span>}
               {country && (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-white/55">
@@ -237,27 +256,37 @@ export function PublicProfileView({
               {bioText}
             </p>
 
-            <div className="mt-3 flex flex-wrap justify-center gap-2 text-[8px] font-bold uppercase tracking-widest text-white/40">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/5 bg-white/5 px-3 py-1.5">
-                <Icon name="calendar" size={12} className={accentTextClass} />
-                Miembro desde {profile.createdAt ? new Date(profile.createdAt).getFullYear() : '-'}
-              </span>
-            </div>
+            {isBot && (
+              <p className="mx-auto mt-3 max-w-sm rounded-xl border border-violet-400/30 bg-violet-500/10 p-3 text-[8px] font-black uppercase tracking-widest leading-relaxed text-violet-200">
+                Cuenta bot oficial · perfil básico sin seguidores, logros ni denuncias
+              </p>
+            )}
 
-            <div className="mt-3 rounded-xl border border-white/10 bg-black/20 p-2.5 text-left">
-              <p className="mb-1.5 text-[7px] font-black uppercase tracking-[0.25em] text-white/30">Redes sociales</p>
-              {socialLinks.length > 0 ? (
-                <div className="flex flex-wrap justify-center gap-1.5">
-                  {socialLinks.map(([key, url]) => (
-                    <a key={key} href={url} target="_blank" rel="noreferrer noopener" className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-white/55 transition hover:text-white">
-                      {key === 'website' ? 'Web' : key}
-                    </a>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-center text-[8px] font-bold uppercase tracking-widest text-white/25">Sin redes vinculadas.</p>
-              )}
-            </div>
+            {!isBot && (
+              <div className="mt-3 flex flex-wrap justify-center gap-2 text-[8px] font-bold uppercase tracking-widest text-white/40">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/5 bg-white/5 px-3 py-1.5">
+                  <Icon name="calendar" size={12} className={accentTextClass} />
+                  Miembro desde {profile.createdAt ? new Date(profile.createdAt).getFullYear() : '-'}
+                </span>
+              </div>
+            )}
+
+            {!isBot && (
+              <div className="mt-3 rounded-xl border border-white/10 bg-black/20 p-2.5 text-left">
+                <p className="mb-1.5 text-[7px] font-black uppercase tracking-[0.25em] text-white/30">Redes sociales</p>
+                {socialLinks.length > 0 ? (
+                  <div className="flex flex-wrap justify-center gap-1.5">
+                    {socialLinks.map(([key, url]) => (
+                      <a key={key} href={url} target="_blank" rel="noreferrer noopener" className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-white/55 transition hover:text-white">
+                        {key === 'website' ? 'Web' : key}
+                      </a>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-center text-[8px] font-bold uppercase tracking-widest text-white/25">Sin redes vinculadas.</p>
+                )}
+              </div>
+            )}
           </div>
 
           <span

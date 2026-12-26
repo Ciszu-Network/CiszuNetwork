@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createRateLimiter, parseJsonBody } from '@ciszunetwork/utils';
 import { adminDb, clientIp, isUuid, userFrom } from '../../support/_lib';
+import { isBotAccount } from '@/lib/botAccounts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -44,6 +45,9 @@ async function mutate(req: NextRequest, action: 'block' | 'unblock') {
   if (targetId === user.userId) return NextResponse.json({ error: 'self_target' }, { status: 400 });
 
   const admin = adminDb();
+  if (action === 'block' && await isBotAccount(admin, targetId)) {
+    return NextResponse.json({ error: 'bot_account_restricted', message: 'Las cuentas bot oficiales no admiten interacciones.' }, { status: 403 });
+  }
   if (action === 'block') {
     await admin.schema('muzicmania').from('user_relations').upsert({
       user_id: user.userId,

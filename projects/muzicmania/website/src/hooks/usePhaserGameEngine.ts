@@ -116,7 +116,7 @@ export function usePhaserGameEngine({
     }
     let cancelled = false;
     const trackId = levelConfig.id || (levelConfig.files.audio.split('/').pop() || '').replace(/\.(ogg|mp3|opus)$/, '');
-    const { audio } = createTrackAudio(trackId, { preload: 'auto' });
+    const { audio } = createTrackAudio(trackId, { preload: 'auto', audioUrl: levelConfig.files.audio });
     audio.addEventListener('loadedmetadata', () => {
       if (!cancelled) {
         audioDurationRef.current = audio.duration * 1000;

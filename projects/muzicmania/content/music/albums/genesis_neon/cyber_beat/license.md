@@ -5,7 +5,7 @@
 **Album:** Genesis Neon
 **Year:** 2026
 **Genre:** Cyberpunk Electronic
-**Duration:** 3:28
+**Duration:** 2:19
 **BPM:** 140
 
 ---
