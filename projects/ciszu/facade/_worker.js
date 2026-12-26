@@ -23,8 +23,8 @@ const SUBDOMAIN_SITES = {
   bot: 'ciszubot',
   muzicmania: 'muzicmania',
 };
-const PROVIDERS = ['domain', 'facade', 'cf', 'pages', 'vercel'];
-const DEFAULT_PRIORITY = ['domain', 'facade', 'cf', 'vercel'];
+const PROVIDERS = ['domain', 'facade', 'cf', 'pages', 'vercel', 'netlify'];
+const DEFAULT_PRIORITY = ['domain', 'facade', 'cf', 'vercel', 'netlify'];
 const CACHE_MS = 60_000;
 const FACADE_PROXY_HEADER = 'x-ciszu-facade-proxy';
 const DIRECT_COOKIE = 'site_routing_direct';
@@ -531,7 +531,7 @@ export default {
     const body = hasBody ? await request.arrayBuffer() : undefined;
     const backends = resolveBackends(config);
     if (backends.length === 0) {
-      return simpleResponse(503, 'Facade sin backend sano (cf/pages/vercel/domain).');
+      return simpleResponse(503, 'Facade sin backend sano (cf/pages/vercel/netlify/domain).');
     }
 
     const cache = edgeCache();

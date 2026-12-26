@@ -157,7 +157,7 @@ update_opencode() {
   local before after resolved
   before="$(opencode_version)"
   echo "[ciszu-ai] Comprobando actualizaciones de OpenCode..."
-  if ! timeout 120 "$OPENCODE_BIN" upgrade; then
+  if ! timeout 600 "$OPENCODE_BIN" upgrade </dev/null; then
     echo "[ciszu-ai] Aviso: no se pudo comprobar/instalar la actualizacion; se usara la version actual${before:+ ($before)}." >&2
   fi
   resolved="$(command -v opencode || true)"

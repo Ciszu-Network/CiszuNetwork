@@ -10,6 +10,8 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://typescriptlang.org)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
 [![Cloudflare](https://img.shields.io/badge/Cloudflare-Workers%20%2B%20Pages-F38020?style=for-the-badge&logo=cloudflare&logoColor=white)](https://workers.cloudflare.com)
+[![Netlify](https://img.shields.io/badge/Netlify-PaaS%20registrado-00C7B7?style=for-the-badge&logo=netlify&logoColor=white)](https://www.netlify.com)
+[![Vercel](https://img.shields.io/badge/Vercel-respaldo%20pausado-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://vercel.com)
 [![FreeDomain](https://img.shields.io/badge/FreeDomain-DNSExit-22D3EE?style=for-the-badge&logo=internetarchive&logoColor=white)](https://freedomain.one)
 
 ---
@@ -27,7 +29,7 @@
 | **CiszuGamens**    | Comunidad gaming — servidor Discord                      | Discord                                  | 🟢 Activa     |
 | **CiszuPy**        | Paquete Python + CLI híbrida                             | Python 3.10+, Typer, Rich, Poetry        | 🟢 Publicado  |
 
-> **Las 4 webs operan sobre multi-PaaS:** **Cloudflare Workers + `vinext`** (4 Workers desplegados), **fachada gratuita FreeDomain.one/DNSExit** sobre **Cloudflare Pages** (`ciszu-facade`, 15 custom domains activos; raíz pendiente de URL Forwarding en DNSExit), **dominio propio planificado `ciszu.com`** (+ `network.ciszu.com`) y **Vercel como respaldo pausado** (`VERCEL_PAUSED=true`). El bot corre 24/7 en Bot-Hosting y **CiszuPy** se publica en PyPI. Los instalables y sus versiones están en [Descargas e instalables](#-descargas-e-instalables).
+> **Las 4 webs operan sobre multi-PaaS:** **Cloudflare Workers + `vinext`** (4 Workers desplegados), **fachada gratuita FreeDomain.one/DNSExit** sobre **Cloudflare Pages** (`ciszu-facade`, 15 custom domains activos; raíces con redirect 301 verificados en redirect.pizza Free (`A 89.106.200.1`)), **dominio propio planificado `ciszu.com`** (+ `network.ciszu.com`), **Vercel como respaldo pausado** (`VERCEL_PAUSED=true`) y **Netlify registrado como PaaS por debajo de Vercel** (deshabilitado hasta desplegar los sitios `*.netlify.app`). El bot corre 24/7 en Bot-Hosting y **CiszuPy** se publica en PyPI. Los instalables y sus versiones están en [Descargas e instalables](#-descargas-e-instalables).
 
 ---
 
@@ -36,16 +38,16 @@
 ```
 ciszunetwork-monorepo/
 ├── projects/                    # Productos independientes (webs + comunidad + paquetes)
-│   ├── ciszu/                   # Web principal (Cloudflare Workers + fachada FreeDomain + Vercel fallback)
+│   ├── ciszu/                   # Web principal (Cloudflare Workers + fachada FreeDomain + Vercel/Netlify fallback)
 │   │   ├── website/             # Next.js 15 (ciszunetwork-website) + vinext/Cloudflare
 │   │   └── facade/              # Worker de fachada Pages (ciszu-facade: proxy + rutas FreeDomain)
-│   ├── ciszukoantony/           # Portfolio (Cloudflare Workers + fachada FreeDomain + Vercel fallback)
+│   ├── ciszukoantony/           # Portfolio (Cloudflare Workers + fachada FreeDomain + Vercel/Netlify fallback)
 │   │   └── website/             # Next.js 15 (ciszukoantony-website) + vinext/Cloudflare
-│   ├── muzicmania/              # Juego musical (Cloudflare Workers + fachada FreeDomain + Vercel fallback)
+│   ├── muzicmania/              # Juego musical (Cloudflare Workers + fachada FreeDomain + Vercel/Netlify fallback)
 │   │   ├── website/             # Next.js 15 (muzicmania-website)
 │   │   ├── launcher/            # Tauri v2 (app desktop Windows)
 │   │   └── mobile/              # App móvil (futuro)
-│   ├── ciszubot/                # Bot + Dashboard (Cloudflare Workers + fachada FreeDomain + Vercel fallback)
+│   ├── ciszubot/                # Bot + Dashboard (Cloudflare Workers + fachada FreeDomain + Vercel/Netlify fallback)
 │   │   ├── website/             # Next.js 15 (ciszubot-website)
 │   │   └── discord-bot/         # Discord.js v14 + NestJS/Fastify (24/7 en Bot-Hosting)
 │   ├── ciszugamens/             # Comunidad gaming (Discord)
@@ -80,8 +82,8 @@ ciszunetwork-monorepo/
 | **Desktop App**           | Tauri                              | 2                         |
 | **Python Package**        | Python + Poetry                    | 3.10+ / Poetry            |
 | **CI/CD**                 | GitHub Actions + Cloudflare CLI    | Ubuntu Latest             |
-| **Hosting / Edge**        | Cloudflare Workers + Pages (fachada) | Workers Free + Static Assets (`vinext`) |
-| **Deploy**                | Cloudflare Workers (primario) + Vercel (respaldo pausado) | `vinext`/`cf deploy`; `VERCEL_PAUSED=true` |
+| **Hosting / Edge**        | Cloudflare Workers + Pages (fachada) + Netlify (PaaS) | Workers Free + Static Assets (`vinext`) + Netlify Free |
+| **Deploy**                | Cloudflare Workers (primario) + Vercel (respaldo pausado) + Netlify (registrado) | `vinext`/`cf deploy`; `VERCEL_PAUSED=true`; Netlify `enabled=false` hasta deploy |
 | **Dominios**              | FreeDomain.one/DNSExit + Cloudflare Registrar (planificado) | `run.place` / `work.gd` / `linkpc.net` + `ciszu.com` |
 | **CDN**                   | Supabase Storage                   | Bucket`ciszu-cdn`         |
 | **Captcha**               | Cloudflare Turnstile               | 1 widget por web (10 hosts máx.) |
@@ -246,17 +248,18 @@ Cada web tiene una ruta por proveedor (detalle operativo y prioridad en
 `projects/ciszu/docs/documentation/SITE_ROUTING_SYSTEM.md`). `network.ciszu.com` es alias de
 `ciszu.com`; la raíz de los dominios FreeDomain redirige a `www.*`.
 
-| Producto | Dominio propio (planificado) | Cloudflare Workers | FreeDomain (fachada) | Vercel (respaldo pausado) |
-| --- | --- | --- | --- | --- |
-| **Ciszu Network** | `ciszu.com` · `network.ciszu.com` | `ciszunetwork.ciszuko-antony.workers.dev` | `www.ciszu.run.place` + `network.ciszu.run.place` · `www.ciszu.work.gd` + `network.ciszu.work.gd` · `www.ciszu.linkpc.net` + `network.ciszu.linkpc.net` | `ciszunetwork.vercel.app` |
-| **Ciszuko Antony** | `antony.ciszu.com` | `ciszukoantony.ciszuko-antony.workers.dev` | `antony.ciszu.run.place` · `antony.ciszu.work.gd` · `antony.ciszu.linkpc.net` | `ciszukoantony.vercel.app` |
-| **MuzicMania** | `muzicmania.ciszu.com` | `muzicmania.ciszuko-antony.workers.dev` | `muzicmania.ciszu.run.place` · `muzicmania.ciszu.work.gd` · `muzicmania.ciszu.linkpc.net` | `muzicmania.vercel.app` |
-| **CiszuBot** | `bot.ciszu.com` | `ciszubot.ciszuko-antony.workers.dev` | `bot.ciszu.run.place` · `bot.ciszu.work.gd` · `bot.ciszu.linkpc.net` | `ciszubot.vercel.app` |
-| **CiszuGamens (Discord)** | — | — | — | Invitación: `discord.com/invite/W3kMtMMj6E` |
-| **Fachada Pages** | — | — | `ciszu-facade.pages.dev` (origen de los CNAME) | — |
+| Producto | Dominio propio (planificado) | Cloudflare Workers | FreeDomain (fachada) | Vercel (respaldo pausado) | Netlify (PaaS registrado) |
+| --- | --- | --- | --- | --- | --- |
+| **Ciszu Network** | `ciszu.com` · `network.ciszu.com` | `ciszunetwork.ciszuko-antony.workers.dev` | `www.ciszu.run.place` + `network.ciszu.run.place` · `www.ciszu.work.gd` + `network.ciszu.work.gd` · `www.ciszu.linkpc.net` + `network.ciszu.linkpc.net` | `ciszunetwork.vercel.app` | `ciszunetwork.netlify.app` (pendiente deploy) |
+| **Ciszuko Antony** | `antony.ciszu.com` | `ciszukoantony.ciszuko-antony.workers.dev` | `antony.ciszu.run.place` · `antony.ciszu.work.gd` · `antony.ciszu.linkpc.net` | `ciszukoantony.vercel.app` | `ciszukoantony.netlify.app` (pendiente deploy) |
+| **MuzicMania** | `muzicmania.ciszu.com` | `muzicmania.ciszuko-antony.workers.dev` | `muzicmania.ciszu.run.place` · `muzicmania.ciszu.work.gd` · `muzicmania.ciszu.linkpc.net` | `muzicmania.vercel.app` | `muzicmania.netlify.app` (pendiente deploy) |
+| **CiszuBot** | `bot.ciszu.com` | `ciszubot.ciszuko-antony.workers.dev` | `bot.ciszu.run.place` · `bot.ciszu.work.gd` · `bot.ciszu.linkpc.net` | `ciszubot.vercel.app` | `ciszubot.netlify.app` (pendiente deploy) |
+| **CiszuGamens (Discord)** | — | — | — | — | — |
+| **Fachada Pages** | — | — | `ciszu-facade.pages.dev` (origen de los CNAME) | — | — |
 
 - **Cloudflare Workers:** las 4 webs están desplegadas (`*.ciszuko-antony.workers.dev`) y sanas; el routing `dynamic` elige la fachada FreeDomain cuando está activa/sana y usa el Worker como backend.
-- **Fachada FreeDomain:** los 15 CNAME (`www`, `network`, `antony`, `bot`, `muzicmania` × 3 dominios) están activos en Cloudflare Pages; falta configurar en DNSExit el **URL Forwarding** de la raíz de cada dominio (`ciszu.run.place`, `ciszu.work.gd`, `ciszu.linkpc.net`) hacia `https://www.<dominio>` (la raíz no admite CNAME).
+- **Netlify:** registrado en el sistema multi-PaaS por debajo de Vercel (`domain > facade > cf > vercel > netlify`); deshabilitado en Supabase hasta desplegar los 4 sitios `*.netlify.app`. El sitio `ciszu-roots-runplace` de Netlify Free queda como respaldo del redirector 301 de `ciszu.run.place`; las raíces activas usan redirect.pizza Free.
+- **Fachada FreeDomain:** los 15 CNAME (`www`, `network`, `antony`, `bot`, `muzicmania` × 3 dominios) están activos en Cloudflare Pages; las 3 raíces redirigen 301 con path/query a `www.*` y están verificadas en redirect.pizza Free (`ciszu.run.place`, `ciszu.work.gd` y `ciszu.linkpc.net`, `A 89.106.200.1`, 3/5 hostnames); `www.work.gd`/`www.linkpc.net` → 308 al canónico `www.ciszu.run.place` (200). Sin URL Forwarding de DNSExit.
 - **Pendientes manuales de terceros:** callback de GitHub OAuth App al Worker de Ciszunetwork; dominios de las claves clásicas reCAPTCHA v2/v3 de Ciszukoantony; callbacks de Discord/Google OAuth con dominio propio cuando se compre `ciszu.com`.
 - Los enlaces de descarga de MuzicMania y demás se mantienen activos en GitHub Releases; las rutas Vercel quedan como respaldo hasta que Vercel levante la pausa.
 

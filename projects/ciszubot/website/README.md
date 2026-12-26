@@ -9,6 +9,7 @@ Landing web y dashboard del bot multisocial **CiszuBot** de **Ciszu Network**.
 - **Cloudflare Workers** + `vinext` (deploy primario multi-PaaS) y **Cloudflare Pages** (`ciszu-facade`) como fachada gratuita **FreeDomain.one/DNSExit**
 - **Cloudflare Turnstile** (widget propio de la web)
 - **Vercel** como respaldo pausado (`VERCEL_PAUSED=true`)
+- **Netlify** registrado como PaaS por debajo de Vercel (deshabilitado hasta desplegar `ciszubot.netlify.app`)
 
 ## Rutas oficiales
 
@@ -18,6 +19,7 @@ Landing web y dashboard del bot multisocial **CiszuBot** de **Ciszu Network**.
 | Cloudflare Workers | `https://ciszubot.ciszuko-antony.workers.dev` |
 | FreeDomain (fachada) | `https://bot.ciszu.run.place` · `https://bot.ciszu.work.gd` · `https://bot.ciszu.linkpc.net` |
 | Vercel (respaldo pausado) | `https://ciszubot.vercel.app` |
+| Netlify (PaaS registrado) | `https://ciszubot.netlify.app` (pendiente de despliegue) |
 
 > El bot en sí corre 24/7 en Bot-Hosting (`projects/ciszubot/discord-bot`, Docker + Node 24);
 > el routing de la web vive en `projects/ciszu/docs/documentation/SITE_ROUTING_SYSTEM.md`.

@@ -1,8 +1,8 @@
 ﻿# BRAND_PLAN — Plan de Marca Visual de Ciszuko Antony
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: BRAND_PLAN_V1.0.0_2026_08_14_ciszunetwork
+Versión: 1.0.1
+Actualización: 2026-12-23
+Identificador: BRAND_PLAN_V1.0.1_2026_12_23_ciszukoantony
 
 > **Definición**: plan de marca **visual** de **Ciszuko Antony** (Francisco García, alias
 > Cisco/Ciszuko/Antony): diseño y variantes de logos, tipografía, paleta, banners, botones,
@@ -118,6 +118,7 @@ Regla: **neon cyan/rosa sobre negro**; cyan = tecnología/energía, rosa = creat
 | `banner.png` / `banner.psd` | `content/banners/images/` | Banner principal |
 | `banner_rdt.png` / `banner_rdt.psd` | `content/banners/images/` | Banner Reddit |
 | `banner_yt.png` / `banner_yt.psd` | `content/banners/images/` | Banner YouTube |
+| `thumbnail.mp4` | `content/thumbnails/video/` | Video del thumbnail (3840×2160, 20 s, completo sin recorte, zoom suave, loop) |
 
 ### 6.2 Botones de redes
 
@@ -138,7 +139,8 @@ Regla: **neon cyan/rosa sobre negro**; cyan = tecnología/energía, rosa = creat
 | Asset | Ubicación | Uso |
 |---|---|---|
 | `marco_camara_1.png/psd` | `content/layout/frames/` | Marco de cámara (streaming) |
-| GIFs animados del logo | `content/video/gif/` | Animaciones del logo (trazado color/gradiente/monocromo) |
+| GIFs animados del logo | `content/logos/video/gif/` | Animaciones del logo (trazado color/gradiente/monocromo) |
+| Icono circular animado | `content/logos/video/samples/circle/circle_1_yt.mp4` · `content/logos/video/gif/samples/circle/circle_1_yt.gif` | Icono de canal (zoom suave; MP4 1080×1080 4 s, GIF 378×378 12 fps) |
 | Fondos de logo animados | `content/video/background/logotype/gradient/` | Fondo animado del logotipo |
 
 ### 6.4 Assets auxiliares
@@ -218,5 +220,5 @@ la web puede referir `@ciszukoantonY` en la constante `SOCIALS`.
   animados y campanita/like.
 - Todo el arte se sirve vía `@ciszunetwork/cdn`.
 
-_Última revisión: 10 nov 2026._ Relacionado: `PROMPTS_PLAN.md`, `STACK_SYSTEM.md`,
+_Última revisión: 23 dic 2026._ Relacionado: `PROMPTS_PLAN.md`, `STACK_SYSTEM.md`,
 `ARCHITECTURE.md`, `README.md`.

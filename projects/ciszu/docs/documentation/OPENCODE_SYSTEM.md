@@ -60,7 +60,7 @@ Cada comando es un objeto con:
 | `title` | Título del comando | `"STT: record/transcribe"` |
 | `value` | ID interno único | `"stt.record"` |
 | `description` | Texto de ayuda | `"Toggle recording..."` |
-| `keybind` | Atajo de teclado | `"ctrl+r"`, `"<leader>s"`, `"escape"` |
+| `keybind` | Atajo de teclado | `"ctrl+r"`, `"<leader>s"`, `"ctrl+alt+r"` |
 | `slash` | Comando `/nombre` | `{ name: "stt-record-pc" }` |
 | `onSelect()` | Acción a ejecutar | código JS arbitrario |
 
@@ -239,7 +239,7 @@ automáticamente**. Ejemplos: **ntfy-fallback** (2 fallos de build → push urge
 ### Riesgos
 
 1. **Permisos Docker**: el server opencode corre sin elevar → capturar error y toast.
-2. **Keybinds ocupados**: `ctrl+r`, `<leader>r`, `<leader>s`, `<leader>v`, `escape` ya usados. Nuevos usan `<leader>n`, `<leader>c`, `<leader>d` — verificar colisiones.
+2. **Keybinds ocupados**: `ctrl+r`, `<leader>r`, `<leader>s`, `<leader>v` ya usados; `escape` queda libre para la TUI (el plugin ya no lo captura). Nuevos usan `<leader>n`, `<leader>c`, `<leader>d` — verificar colisiones.
 3. **Recarga**: V2 recarga configuración, comandos, skills y MCP al guardar; los cambios de código de un plugin requieren recargarlo. No es necesario reiniciar el server para editar `opencode.json`/`cli.json`.
 4. **Contexto de sesión**: los comandos de código NO gastan tokens; markdown y MCP sí.
 5. **Seguridad**: comandos con `child_process` deben validar argumentos (lista blanca) para evitar inyección.
@@ -279,8 +279,8 @@ es una acción válida de V2.
 ## Notas y gotchas
 
 - El plugin de voz V2 está cargado (`opencode plugin list` muestra `E:\Ciszu Network\tools\tts-stt-ai`) y registra `/stt-*` y `/tts-*`. La configuración TUI se recarga al guardar desde `cli.json`; ya no existe `tui.json`.
-- Los keybinds se definen en `cli.json`; `ctrl+r` y `escape` del fork conservan su función, pero deben validarse contra la referencia de keybinds de V2 si cambia el cliente.
-- El keybind `escape` (`tts-stop-pc`) puede pisar cierres de diálogo → usar `/tts-stop-pc`.
+- Los keybinds se definen en `cli.json`; `ctrl+r`, `<leader>r`, `<leader>s` y `<leader>v` del fork conservan su función, pero deben validarse contra la referencia de keybinds de V2 si cambia el cliente.
+- `escape` ya no está asignado a `tts-stop-pc` (pisaba cierres de diálogo y el comportamiento normal de Escape en la TUI); para detener TTS usar `/tts-stop-pc` o la paleta de comandos.
 - En Windows **sox NO graba** (`-d` → "no default audio device") — el patch usa ffmpeg; sox solo conversión manual.
 - Si se re-instala opencode y el plugin no carga: borrar caché `~/.cache/opencode/packages/` (solo plugins npm; el fork local no se cachea).
 - Verificar el port V2 sin TUI: `node tools/tts-stt-ai/tmp/test-v2.mjs` (14 comandos).

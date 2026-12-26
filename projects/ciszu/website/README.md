@@ -16,6 +16,7 @@ Liderada por **Ciszuko Antony**, CEO y fundador.
 - **Cloudflare Workers** (deploy primario), **Cloudflare Pages** (`ciszu-facade` como fachada gratuita) y **Cloudflare Turnstile**
 - **FreeDomain.one / DNSExit** (`ciszu.run.place`, `ciszu.work.gd`, `ciszu.linkpc.net`) como fachada gratuita
 - **Vercel** como respaldo pausado (`VERCEL_PAUSED=true`) mientras se completa la migración
+- **Netlify** registrado como PaaS en el sistema multi-PaaS por debajo de Vercel (deshabilitado hasta desplegar `ciszunetwork.netlify.app`)
 
 ## Rutas oficiales
 
@@ -25,10 +26,11 @@ Liderada por **Ciszuko Antony**, CEO y fundador.
 | Cloudflare Workers | `https://ciszunetwork.ciszuko-antony.workers.dev` |
 | FreeDomain (fachada) | `https://www.ciszu.run.place` · `https://www.ciszu.work.gd` · `https://www.ciszu.linkpc.net` (+ alias `network.ciszu.*`) |
 | Vercel (respaldo pausado) | `https://ciszunetwork.vercel.app` |
+| Netlify (PaaS registrado) | `https://ciszunetwork.netlify.app` (pendiente de despliegue) |
 | Fachada Pages (origen CNAME) | `https://ciszu-facade.pages.dev` |
 
 > La raíz de los dominios FreeDomain redirige a `www.*`; el enrutado dinámico/manual y la prioridad
-> viven en `projects/ciszu/docs/documentation/SITE_ROUTING_SYSTEM.md`.
+> (`domain > facade > cf > vercel > netlify`) viven en `projects/ciszu/docs/documentation/SITE_ROUTING_SYSTEM.md`.
 
 ## Desarrollo
 

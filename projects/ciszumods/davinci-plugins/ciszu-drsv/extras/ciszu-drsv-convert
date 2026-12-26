@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# ============================================================================
+# ciszu-drsv-convert — Convierte cualquier audio a WAV PCM 16-bit 48 kHz para
+# Ciszu DRSV (DaVinci Resolve / Fusion). Requiere ffmpeg.
+#
+# Uso:
+#   ciszu-drsv-convert cancion.mp3
+#   ciszu-drsv-convert -o salida.wav cancion.flac
+#   ciszu-drsv-convert --mono cancion.m4a
+# ============================================================================
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Uso: ciszu-drsv-convert [--mono] [-o salida.wav] <archivo_audio> [archivo2 ...]
+
+Convierte uno o más audios a WAV PCM 16-bit, 48 kHz, estéreo (o mono con --mono).
+Sin -o, crea <nombre>.48k.wav junto al archivo original.
+EOF
+}
+
+MONO=0
+OUT=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --mono) MONO=1; shift ;;
+    -o|--output)
+      [ $# -ge 2 ] || { echo "Falta la ruta después de $1" >&2; exit 2; }
+      OUT="$2"; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    --) shift; break ;;
+    -*) echo "Opción desconocida: $1" >&2; usage >&2; exit 2 ;;
+    *) break ;;
+  esac
+done
+
+if [ $# -lt 1 ]; then
+  usage >&2
+  exit 2
+fi
+
+if ! command -v ffmpeg >/dev/null 2>&1; then
+  echo "ERROR: ffmpeg no está instalado. Instálalo con tu gestor de paquetes (ej. sudo dnf install ffmpeg)." >&2
+  exit 1
+fi
+
+if [ -n "$OUT" ] && [ $# -gt 1 ]; then
+  echo "ERROR: -o solo se puede usar con un archivo de entrada." >&2
+  exit 2
+fi
+
+CHANNELS=2
+[ "$MONO" -eq 1 ] && CHANNELS=1
+
+convert_one() {
+  local input="$1" output="$2"
+  if [ ! -f "$input" ]; then
+    echo "ERROR: no existe el archivo: $input" >&2
+    return 1
+  fi
+  mkdir -p "$(dirname "$output")"
+  ffmpeg -nostdin -y -v error -i "$input" -vn -acodec pcm_s16le -ar 48000 -ac "$CHANNELS" "$output"
+  echo "$output"
+}
+
+if [ -n "$OUT" ]; then
+  convert_one "$1" "$OUT"
+  exit 0
+fi
+
+status=0
+for input in "$@"; do
+  base="${input%.*}"
+  output="${base}.48k.wav"
+  if ! convert_one "$input" "$output"; then
+    status=1
+  fi
+done
+exit "$status"

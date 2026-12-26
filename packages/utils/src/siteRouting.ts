@@ -1,5 +1,5 @@
 /**
- * Site routing multi-PaaS (Workers / Pages / Vercel / fachada / dominio).
+ * Site routing multi-PaaS (Workers / Pages / Vercel / Netlify / fachada / dominio).
  *
  * La configuración vive en Supabase:
  * - public.site_routes: modo y prioridad por web
@@ -9,12 +9,12 @@
  * Edge-safe: sin APIs de Node. Los endpoints son públicos de solo lectura.
  */
 export type SiteRoutingSite = 'ciszunetwork' | 'ciszubot' | 'ciszukoantony' | 'muzicmania';
-export type RoutingProvider = 'domain' | 'facade' | 'cf' | 'pages' | 'vercel';
+export type RoutingProvider = 'domain' | 'facade' | 'cf' | 'pages' | 'vercel' | 'netlify';
 export type RoutingMode = 'dynamic' | RoutingProvider;
 
 export const ROUTING_SITES: SiteRoutingSite[] = ['ciszunetwork', 'ciszukoantony', 'ciszubot', 'muzicmania'];
-export const ROUTING_PROVIDERS: RoutingProvider[] = ['domain', 'facade', 'cf', 'pages', 'vercel'];
-export const ROUTING_PRIORITY_DEFAULT: RoutingProvider[] = ['domain', 'facade', 'cf', 'vercel'];
+export const ROUTING_PROVIDERS: RoutingProvider[] = ['domain', 'facade', 'cf', 'pages', 'vercel', 'netlify'];
+export const ROUTING_PRIORITY_DEFAULT: RoutingProvider[] = ['domain', 'facade', 'cf', 'vercel', 'netlify'];
 export const ROUTING_MODES: RoutingMode[] = ['dynamic', ...ROUTING_PROVIDERS];
 
 export const ROUTING_PROVIDER_META: Record<RoutingProvider, { label: string; description: string }> = {
@@ -37,6 +37,10 @@ export const ROUTING_PROVIDER_META: Record<RoutingProvider, { label: string; des
   vercel: {
     label: 'Vercel (vercel.app)',
     description: 'URL heredada de Vercel; solo se usa si está habilitada y sana.',
+  },
+  netlify: {
+    label: 'Netlify (netlify.app)',
+    description: 'PaaS registrado por debajo de Vercel; deshabilitado hasta desplegar el sitio.',
   },
 };
 
@@ -100,6 +104,7 @@ const ROUTING_SEED_URLS: Record<SiteRoutingSite, Record<RoutingProvider, string>
     cf: 'https://ciszunetwork.ciszuko-antony.workers.dev',
     pages: 'https://ciszunetwork.pages.dev',
     vercel: 'https://ciszunetwork.vercel.app',
+    netlify: 'https://ciszunetwork.netlify.app',
   },
   ciszukoantony: {
     domain: 'https://antony.ciszu.com',
@@ -107,6 +112,7 @@ const ROUTING_SEED_URLS: Record<SiteRoutingSite, Record<RoutingProvider, string>
     cf: 'https://ciszukoantony.ciszuko-antony.workers.dev',
     pages: 'https://ciszukoantony.pages.dev',
     vercel: 'https://ciszukoantony.vercel.app',
+    netlify: 'https://ciszukoantony.netlify.app',
   },
   ciszubot: {
     domain: 'https://bot.ciszu.com',
@@ -114,6 +120,7 @@ const ROUTING_SEED_URLS: Record<SiteRoutingSite, Record<RoutingProvider, string>
     cf: 'https://ciszubot.ciszuko-antony.workers.dev',
     pages: 'https://ciszubot.pages.dev',
     vercel: 'https://ciszubot.vercel.app',
+    netlify: 'https://ciszubot.netlify.app',
   },
   muzicmania: {
     domain: 'https://muzicmania.ciszu.com',
@@ -121,6 +128,7 @@ const ROUTING_SEED_URLS: Record<SiteRoutingSite, Record<RoutingProvider, string>
     cf: 'https://muzicmania.ciszuko-antony.workers.dev',
     pages: 'https://muzicmania.pages.dev',
     vercel: 'https://muzicmania.vercel.app',
+    netlify: 'https://muzicmania.netlify.app',
   },
 };
 
@@ -130,6 +138,7 @@ const ROUTING_SEED_ENABLED: Record<RoutingProvider, boolean> = {
   cf: true,
   pages: false,
   vercel: true,
+  netlify: false,
 };
 
 const ROUTING_SEED_HEALTHY: Partial<Record<RoutingProvider, boolean | null>> = {

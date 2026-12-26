@@ -1,8 +1,8 @@
 # FULL_STACK_SYSTEM — Stack tecnológico de Ciszu Network
 
-Versión: 2.3.0
-Actualización: 2026-11-10
-Identificador: FULL_STACK_SYSTEM_V2.3.0_2026_09_05_ciszunetwork
+Versión: 2.3.1
+Actualización: 2026-12-23
+Identificador: FULL_STACK_SYSTEM_V2.3.1_2026_12_23_ciszunetwork
 
 > **Definición**: inventario actual (ago 2026) de lenguajes, frameworks, sistemas operativos,
 > herramientas y servicios del ecosistema completo. Fuente única del stack; detalles de
@@ -80,14 +80,14 @@ Inventario actual (ago 2026) de lenguajes, frameworks, sistemas operativos, herr
 - **Auth & DB:** Supabase (PostgreSQL, un solo proyecto `obwzzmbvkrcscqwptlqo`)
 - **Storage:** Supabase Storage (bucket CDN `ciszu-cdn`, `avatars` para perfiles)
 - **Client:** `@supabase/supabase-js`
-- **Hosting:** Cloudflare Workers + `vinext` (primario), Cloudflare Pages (`ciszu-facade`) como fachada gratuita **FreeDomain.one/DNSExit**, Vercel como respaldo pausado (`VERCEL_PAUSED=true`) + GitHub Actions (deploys y CI)
+- **Hosting:** Cloudflare Workers + `vinext` (primario), Cloudflare Pages (`ciszu-facade`) como fachada gratuita **FreeDomain.one/DNSExit**, Vercel como respaldo pausado (`VERCEL_PAUSED=true`), Netlify registrado como PaaS por debajo de Vercel (deshabilitado hasta desplegar) + GitHub Actions (deploys y CI)
 - **Dominios:** FreeDomain.one/DNSExit (`ciszu.run.place`, `ciszu.work.gd`, `ciszu.linkpc.net`) y dominio propio planificado `ciszu.com` (+ alias `network.ciszu.com`)
 - **CDN:** Supabase Storage (`ciszu-cdn`) con edge resolver Cloudflare
 
 ## CI/CD y Seguridad (DevSecOps)
 
 - **Platform:** GitHub Actions (workflows CI + 4 deploys Cloudflare + 4 deploys Vercel pausados + DAST semanal + uptime-watch)
-- **Deployment:** Cloudflare Workers (`vinext`/`cf deploy`) primario; Vercel como respaldo/manual pausado (`VERCEL_PAUSED=true`); `SITE_ROUTING_SYSTEM.md`
+- **Deployment:** Cloudflare Workers (`vinext`/`cf deploy`) primario; Vercel como respaldo/manual pausado (`VERCEL_PAUSED=true`); Netlify registrado en el routing multi-PaaS por debajo de Vercel (`enabled=false` hasta desplegar los sitios); `SITE_ROUTING_SYSTEM.md`
 - **SAST:** semgrep `p/security-audit`, CodeQL (js + rust en cada push)
 - **DAST:** OWASP ZAP 2.17.0 (baseline semanal sobre las 4 webs)
 - **Secrets:** gitleaks 8.30.1 (pre-commit + diff CI), secretlint 13.0.4 (pre-commit)
@@ -114,10 +114,10 @@ Inventario actual (ago 2026) de lenguajes, frameworks, sistemas operativos, herr
 
 | Proyecto | Stack |
 |---|---|
-| ciszunetwork-website | Next 15 + Tailwind 4 + Zustand + Supabase + Sentry + Turnstile + Cloudflare Workers/Pages (`vinext`) + FreeDomain/DNSExit |
-| ciszukoantony-website | Next 15 + Tailwind 4 + Supabase + Sentry + Turnstile + Cloudflare Workers/Pages (`vinext`) + FreeDomain/DNSExit |
-| muzicmania-website | Next 15 + Tailwind 4 + Zustand + Supabase + Sentry + Tauri 2 + PWA + Cloudflare Workers/Pages (`vinext`) + FreeDomain/DNSExit |
-| ciszubot-website | Next 15 + Tailwind 4 + Supabase + Sentry + Turnstile + TanStack Query + Cloudflare Workers/Pages (`vinext`) + FreeDomain/DNSExit |
+| ciszunetwork-website | Next 15 + Tailwind 4 + Zustand + Supabase + Sentry + Turnstile + Cloudflare Workers/Pages (`vinext`) + FreeDomain/DNSExit + Netlify (PaaS registrado) |
+| ciszukoantony-website | Next 15 + Tailwind 4 + Supabase + Sentry + Turnstile + Cloudflare Workers/Pages (`vinext`) + FreeDomain/DNSExit + Netlify (PaaS registrado) |
+| muzicmania-website | Next 15 + Tailwind 4 + Zustand + Supabase + Sentry + Tauri 2 + PWA + Cloudflare Workers/Pages (`vinext`) + FreeDomain/DNSExit + Netlify (PaaS registrado) |
+| ciszubot-website | Next 15 + Tailwind 4 + Supabase + Sentry + Turnstile + TanStack Query + Cloudflare Workers/Pages (`vinext`) + FreeDomain/DNSExit + Netlify (PaaS registrado) |
 | ciszugamens-website | Next 15 + Tailwind 4 + Supabase (CDN) + Sentry + Turnstile |
 | ciszubot (bot) | Node 24 + Discord.js 14 + NestJS + Fastify (stats microservice, F2) + Drizzle + Docker |
 | packages/* | TS + Vitest (ui, cdn, utils, email, payments, config) |
@@ -269,7 +269,7 @@ global por defecto. Ver también `TOOLS_SYSTEM.md`.
 | Caché | Memoria → Upstash KV → Postgres `ciszu.cache` |
 | Autenticación | Supabase Auth (ver `AUTH_SYSTEM.md`) |
 | Errores / analítica | Sentry, PostHog, Cloudflare Web Analytics |
-| Entrega | Cloudflare Workers + Cloudflare Pages (fachada FreeDomain) + GitHub Actions + Docker (bot); Vercel de respaldo |
+| Entrega | Cloudflare Workers + Cloudflare Pages (fachada FreeDomain) + GitHub Actions + Docker (bot); Vercel y Netlify de respaldo (Netlify registrado por debajo de Vercel) |
 
 _Última revisión: 18 dic 2026._ Relacionados: `BACKEND_SYSTEM.md` · `FRONTEND_SYSTEM.md` ·
 `PACKAGES_SYSTEM.md` · `ORM_SYSTEM.md` · `VAULT_SYSTEM.md` · `TOOLS_SYSTEM.md` ·

@@ -1,8 +1,8 @@
 # DOMAINS_SYSTEM — Sistema de Dominios de Ciszu Network
 
-Versión: 2.3.1
-Actualización: 2026-12-19
-Identificador: DOMAINS_SYSTEM_V2.3.1_2026_12_19_ciszunetwork
+Versión: 2.3.5
+Actualización: 2026-12-23
+Identificador: DOMAINS_SYSTEM_V2.3.5_2026_12_23_ciszunetwork
 
 > **Definición**: plan maestro de dominios del ecosistema: estado actual (vercel.app gratis),
 > conceptos (registrar/DNS/hosting), comparativa de registradores, precios, recomendación y
@@ -56,15 +56,25 @@ para la marca.
   proyecto Cloudflare Pages `ciszu-facade` con **15 custom domains externos activos**: en DNSExit
   los CNAME de los subdominios (`www`, `network`, `antony`, `bot`, `muzicmania` en los 3 dominios)
   apuntan a `ciszu-facade.pages.dev` (verificado por DNS y estado `active` en Pages el 18 dic 2026).
-  La raíz (`@`) no admite CNAME en DNSExit: debe configurarse **URL Forwarding** en DNSExit
-  `https://<dominio>` → `https://www.<dominio>` (pendiente manual en los 3 dominios). Ojo: en
-  FreeDomain.one el URL Forwarding de la raíz es **trial de 7 días** y luego **$7.99/año por
-  dominio** (gratis solo para dominios de pago registrados por DNSExit); el trial de las 3 raíces
-  vence el **2026-12-26**. Los dominios expiran 2027-12-18 y los CNAME de subdominios son gratis;
-  ver corrección detallada en `SITE_ROUTING_SYSTEM.md` §6.3. El Worker de fachada
-  (`projects/ciszu/facade/_worker.js`) hace de reverse proxy hacia el mejor backend y el pool
-  `site_route_facade_urls` elige la mejor URL (para `ciszunetwork` las URLs canónicas son `www.*`).
-  Detalle en `SITE_ROUTING_SYSTEM.md` §4 y §6.3.
+  La raíz (`@`) no admite CNAME en DNSExit: se sustituyó el antiguo **URL Forwarding**
+  (trial de DNSExit que vencía el 2026-12-26) por redirectores gratuitos con registro A:
+  **`ciszu.run.place` + `ciszu.work.gd` + `ciszu.linkpc.net` → redirect.pizza Free**
+  (apex A `89.106.200.1`, AAAA opcional `2a12:5240::1`, TLS y 301 path/query,
+  verificados 25 dic 2026; **3/5 hostnames**; el sitio Netlify `ciszu-roots-runplace`
+  queda como respaldo).
+  `www.ciszu.work.gd` y `www.ciszu.linkpc.net` responden 308 al canónico
+  `https://www.ciszu.run.place/<path>?<query>` y el canónico responde 200. Los dominios
+  expiran 2027-12-18 y los CNAME de subdominios son gratis; ver `SITE_ROUTING_SYSTEM.md` §6.3.
+  El Worker de fachada (`projects/ciszu/facade/_worker.js`) hace de reverse proxy hacia el
+  mejor backend y el pool `site_route_facade_urls` elige la mejor URL (para `ciszunetwork`
+  las URLs canónicas son `www.*`). Detalle en `SITE_ROUTING_SYSTEM.md` §4 y §6.3.
+- **Redirección gratuita de raíces (verificada 25 dic 2026):** `ciszu.run.place`, `ciszu.work.gd`
+  y `ciszu.linkpc.net` en redirect.pizza Free (`A 89.106.200.1`, 3/5 hostnames), las tres
+  con TLS y 301 path/query a `www.*` (Netlify `ciszu-roots-runplace` como respaldo); `www.work.gd` y
+  `www.linkpc.net` → 308 al canónico `www.ciszu.run.place` (200); sin URL Forwarding de
+  DNSExit. Sitios Netlify `ciszu-roots-*` como respaldo. **Netlify registrado como PaaS** por
+  debajo de Vercel (`domain > facade > cf > vercel > netlify`), deshabilitado hasta desplegar
+  los sitios `*.netlify.app`.
 
 - **Dominio propio (planificado):** `ciszu.com` + alias `network.ciszu.com` (`www.ciszu.com` y `network.ciszu.com` redirigen al apex/canónico; pendiente de compra; una sola zona Cloudflare con `ciszu.com`, `antony.ciszu.com`, `bot.ciszu.com` y `muzicmania.ciszu.com`).
 
@@ -255,5 +265,5 @@ Comprar dominio (registrar) → Configurar DNS (Vercel/CF) → Añadir a proyect
 - **Sin tarjeta (PayPal)** → Porkbun ($11.08/.com estable, WHOIS + email forwarding gratis).
 - **Evitar**: Namecheap (renovación +64% → $18.48), GoDaddy/IONOS (upsells), Vercel Domains (sin email).
 
-_Última revisión: 18 dic 2026._ Relacionado: `CLOUDFLARE_SYSTEM.md`, `EMAILS_SYSTEM.md`,
+_Última revisión: 22 dic 2026._ Relacionado: `CLOUDFLARE_SYSTEM.md`, `EMAILS_SYSTEM.md`,
 `ONLINE_SERVICES_SYSTEM.md`, `ARCHITECTURE.md`, `SITE_ROUTING_SYSTEM.md`.

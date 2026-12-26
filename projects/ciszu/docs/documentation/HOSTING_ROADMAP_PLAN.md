@@ -1,11 +1,11 @@
 # HOSTING_ROADMAP_PLAN — Informe, roadmap y simulación de métricas
 
-**Versión:** 1.2
-**Actualización:** 2026-12-18
+**Versión:** 1.3
+**Actualización:** 2026-12-23
 **Identificador:** HOSTING_ROADMAP_PLAN
 **Definición:** informe estratégico del bloqueo de Vercel Hobby en las 4 webs de Ciszu Network, simulación de métricas con los datos reales del panel, verificación de free tiers y requisitos de tarjeta (dic 2026), comparativa de plataformas, cobertura estimada por servicio, estrategia de dominios/multiproveedor, hobby block legal, decisión y roadmap de recuperación sin gastar dinero.
 
-> **Estado actual (18 dic 2026):** el plan se ejecutó parcialmente y la arquitectura ya es multi-PaaS: **Cloudflare Workers + `vinext`** (piloto CiszukoAntony desplegado), **Cloudflare Pages `ciszu-facade`** como fachada gratuita **FreeDomain.one/DNSExit** (`ciszu.run.place`, `ciszu.work.gd`, `ciszu.linkpc.net` + CNAME pendientes), **`ciszu.com`/`network.ciszu.com`** planificados y **Vercel pausado como respaldo** (`VERCEL_PAUSED=true`). El sistema de routing dinámico/manual vive en `SITE_ROUTING_SYSTEM.md`; las métricas de este informe corresponden al periodo Vercel previo a la migración.
+> **Estado actual (23 dic 2026):** el plan se ejecutó parcialmente y la arquitectura ya es multi-PaaS: **Cloudflare Workers + `vinext`** (piloto CiszukoAntony desplegado), **Cloudflare Pages `ciszu-facade`** como fachada gratuita **FreeDomain.one/DNSExit** (`ciszu.run.place`, `ciszu.work.gd`, `ciszu.linkpc.net` + CNAME pendientes), **`ciszu.com`/`network.ciszu.com`** planificados y **Vercel pausado como respaldo** (`VERCEL_PAUSED=true`). **Netlify** quedó registrado como PaaS por debajo de Vercel en el sistema de routing (`domain > facade > cf > vercel > netlify`), deshabilitado hasta desplegar los sitios `*.netlify.app`; el sistema de routing dinámico/manual vive en `SITE_ROUTING_SYSTEM.md`. Las métricas de este informe corresponden al periodo Vercel previo a la migración.
 
 ---
 

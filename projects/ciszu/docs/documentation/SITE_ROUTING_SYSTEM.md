@@ -1,9 +1,9 @@
 # SITE_ROUTING_SYSTEM — Routing multi-PaaS y fachada
 
-**Versión:** 1.6
-**Actualización:** 2026-12-19
+**Versión:** 1.9.2
+**Actualización:** 2026-12-23
 **Identificador:** SITE_ROUTING_SYSTEM
-**Definición:** sistema centralizado para definir por web el proveedor activo (dominio propio, fachada FreeDomain/DNSExit, Cloudflare Workers, Cloudflare Pages o Vercel), su prioridad jerárquica, habilitar/deshabilitar proveedores, comprobar salud y manejar redirecciones/enlaces sin cambiar la URL pública.
+**Definición:** sistema centralizado para definir por web el proveedor activo (dominio propio, fachada FreeDomain/DNSExit, Cloudflare Workers, Cloudflare Pages, Vercel o Netlify), su prioridad jerárquica, habilitar/deshabilitar proveedores, comprobar salud y manejar redirecciones/enlaces sin cambiar la URL pública.
 
 ---
 
@@ -12,15 +12,16 @@
 Permitir probar y alternar entre PaaS sin cambiar la URL pública ni borrar despliegues:
 
 ```text
-Prioridad por defecto: domain > facade > cf > vercel
-Modo: dynamic (por defecto) o manual (domain|facade|cf|pages|vercel)
+Prioridad por defecto: domain > facade > cf > vercel > netlify
+Modo: dynamic (por defecto) o manual (domain|facade|cf|pages|vercel|netlify)
 ```
 
 - `dynamic`: elige el primer proveedor **habilitado** y **sano** según la prioridad. Un proveedor deshabilitado no participa aunque tenga URL.
 - Un proveedor con `healthy = null` (aún no comprobado) se considera candidato; `healthy = false` se descarta.
 - Si el proveedor de un modo manual está deshabilitado o marcado `healthy = false`, se cae automáticamente a `dynamic` (no se queda apuntando a un host caído).
 - `pages` existe en el catálogo pero no está en la prioridad por defecto; el owner puede añadirlo o habilitarlo cuando lo necesite.
-- **Fachada subdinámica (`site_route_facade_urls`)**: `facade` no es una sola URL, sino un pool de 3 URLs por web (una por dominio gratuito: `run.place`, `work.gd`, `linkpc.net`). El resolver elige la mejor URL de fachada: primero sanas (`healthy = true`), luego **prioridad** (estabilidad del host activo), latencia y URL. La prioridad evita que el host activo salte entre dominios por ruido de latencia en cada `route-check`, conservando cookies/sesión. El Worker de fachada (Cloudflare Pages `ciszu-facade`) hace de reverse proxy hacia los backends no-fachada sanos (`cf`, `pages`, `vercel`, `domain`) en orden de prioridad, con failover automático si el primero responde 402/403/407/408/5xx o falla la red.
+- `netlify` queda registrado en el catálogo y **por debajo de Vercel** (`domain > facade > cf > vercel > netlify`), pero deshabilitado (`enabled = false`, `healthy = null`) hasta desplegar los sitios `*.netlify.app`; no participa en `dynamic` mientras esté deshabilitado.
+- **Fachada subdinámica (`site_route_facade_urls`)**: `facade` no es una sola URL, sino un pool de 3 URLs por web (una por dominio gratuito: `run.place`, `work.gd`, `linkpc.net`). El resolver elige la mejor URL de fachada: primero sanas (`healthy = true`), luego **prioridad** (estabilidad del host activo), latencia y URL. La prioridad evita que el host activo salte entre dominios por ruido de latencia en cada `route-check`, conservando cookies/sesión. El Worker de fachada (Cloudflare Pages `ciszu-facade`) hace de reverse proxy hacia los backends no-fachada sanos (`cf`, `pages`, `vercel`, `netlify`, `domain`) en orden de prioridad, con failover automático si el primero responde 402/403/407/408/5xx o falla la red.
 - **Clientes runtime dinámicos**: el bot de Discord (`services/siteLinks.ts`), el launcher de MuzicMania (Rust `site_route.rs` + JS `launcher.js`/`local.js`/`telemetry-client.js`), el proxy de fachada y devcon (`Get-ActiveSiteHref` vía `site-control.js resolve-url`) resuelven la URL activa y una cadena de candidatos respetando modo/dynamic, enabled/disabled y `healthy`. Ante error de red/HTTP reintentan el siguiente candidato sano; nunca emiten URLs fijas a Vercel.
 - La prioridad, el modo, habilitar/deshabilitar proveedores/URLs de fachada y cambiar URLs son **solo para el owner** desde devcon (o CLI con actor owner). Resumen, listar, comprobar, resolver URL e historial son de consulta.
 - **Health check automatizado**: workflow `.github/workflows/route-health-watch.yml` ejecuta `.github/scripts/route-health-watch.js --history=false --actor=system` cada 10 min (y en push del script/workflow), manteniendo `healthy` y el pool de fachadas al día para que `dynamic` conmute sin intervención (p. ej. Vercel 402 -> `cf`/fachada). El script de CI es autocontenido porque `scripts/` está gitignored en el repo público (`repo-guard`).
@@ -29,14 +30,14 @@ Modo: dynamic (por defecto) o manual (domain|facade|cf|pages|vercel)
 
 ## 2. Proveedores y URLs semilla
 
-Seed aplicado por `services/supabase/migrations/20261218000005_site_routes.sql`:
+Seed aplicado por `services/supabase/migrations/20261218000005_site_routes.sql` y ampliado con Netlify por `20261223000001_site_route_netlify_provider.sql`:
 
-| Web | domain | facade | cf | pages | vercel |
-|---|---|---|---|---|---|
-| ciszunetwork | `https://ciszu.com` | `https://www.ciszu.run.place` | `https://ciszunetwork.ciszuko-antony.workers.dev` | `https://ciszunetwork.pages.dev` | `https://ciszunetwork.vercel.app` |
-| ciszukoantony | `https://antony.ciszu.com` | `https://antony.ciszu.run.place` | `https://ciszukoantony.ciszuko-antony.workers.dev` | `https://ciszukoantony.pages.dev` | `https://ciszukoantony.vercel.app` |
-| ciszubot | `https://bot.ciszu.com` | `https://bot.ciszu.run.place` | `https://ciszubot.ciszuko-antony.workers.dev` | `https://ciszubot.pages.dev` | `https://ciszubot.vercel.app` |
-| muzicmania | `https://muzicmania.ciszu.com` | `https://muzicmania.ciszu.run.place` | `https://muzicmania.ciszuko-antony.workers.dev` | `https://muzicmania.pages.dev` | `https://muzicmania.vercel.app` |
+| Web | domain | facade | cf | pages | vercel | netlify |
+|---|---|---|---|---|---|---|
+| ciszunetwork | `https://ciszu.com` | `https://www.ciszu.run.place` | `https://ciszunetwork.ciszuko-antony.workers.dev` | `https://ciszunetwork.pages.dev` | `https://ciszunetwork.vercel.app` | `https://ciszunetwork.netlify.app` |
+| ciszukoantony | `https://antony.ciszu.com` | `https://antony.ciszu.run.place` | `https://ciszukoantony.ciszuko-antony.workers.dev` | `https://ciszukoantony.pages.dev` | `https://ciszukoantony.vercel.app` | `https://ciszukoantony.netlify.app` |
+| ciszubot | `https://bot.ciszu.com` | `https://bot.ciszu.run.place` | `https://ciszubot.ciszuko-antony.workers.dev` | `https://ciszubot.pages.dev` | `https://ciszubot.vercel.app` | `https://ciszubot.netlify.app` |
+| muzicmania | `https://muzicmania.ciszu.com` | `https://muzicmania.ciszu.run.place` | `https://muzicmania.ciszuko-antony.workers.dev` | `https://muzicmania.pages.dev` | `https://muzicmania.vercel.app` | `https://muzicmania.netlify.app` |
 
 Pool de fachadas (`services/supabase/migrations/20261218000006_site_route_facade_pool.sql`):
 
@@ -47,14 +48,15 @@ Pool de fachadas (`services/supabase/migrations/20261218000006_site_route_facade
 | ciszubot | `https://bot.ciszu.run.place` | `https://bot.ciszu.work.gd` | `https://bot.ciszu.linkpc.net` |
 | muzicmania | `https://muzicmania.ciszu.run.place` | `https://muzicmania.ciszu.work.gd` | `https://muzicmania.ciszu.linkpc.net` |
 
-Estado al 19 dic 2026 (multi-PaaS operativo en las 4 webs):
+Estado al 23 dic 2026 (multi-PaaS operativo en las 4 webs):
 
-- `mode = dynamic`, prioridad `domain > facade > cf > vercel`; las 4 webs resuelven `facade` como proveedor activo.
+- `mode = dynamic`, prioridad `domain > facade > cf > vercel > netlify`; las 4 webs resuelven `facade` como proveedor activo.
 - `domain` deshabilitado (pendiente de comprar `ciszu.com`; el sistema ya está listo para activarlo).
 - `facade` **habilitado y sano** en las 4 webs; los 3 dominios están registrados en FreeDomain/DNSExit, el proyecto Pages `ciszu-facade` está desplegado y los **15/15 hostnames activos** (`www`, `network`, `antony`, `bot`, `muzicmania` × 3 dominios). El pool tiene 3/3 fachadas sanas por web; `route-check` elige la fachada de **mayor prioridad** (actualmente `*.ciszu.run.place`, prioridad 10, en las 4) y solo conmuta a `work.gd`/`linkpc.net` si la anterior se marca caída. La raíz (`@`) no admite CNAME en DNSExit: se configuró **URL Forwarding** en los 3 dominios y quedó verificado el 19 dic 2026 (`https://<dominio>` → 302 a `https://www.<dominio>` → host activo → 200). `network.<dominio>` es alias de Ciszunetwork que redirige al host canónico activo.
 - `cf` **habilitado**; los 4 Workers están desplegados y sanos en `https://*.ciszuko-antony.workers.dev`: `ciszunetwork`, `ciszukoantony`, `ciszubot` y `muzicmania`. El frontend de MuzicMania se desplegó excluyendo `public/downloads/` (1,38 GB ignorados por Git; se sirven vía GitHub Releases/API de descargas).
 - `pages` deshabilitado (proveedor directo Pages opcional; no confundir con el proyecto de fachada `ciszu-facade`).
 - `vercel` habilitado pero `healthy = false` por el bloqueo 402 (`route-check` lo marca DOWN).
+- `netlify` **habilitado en el catálogo pero deshabilitado y sin health check** (`enabled = false`, `healthy = null`), por debajo de Vercel; las URLs `https://<web>.netlify.app` son la semilla hasta crear/desplegar cada sitio. El seed de Netlify (`20261223000001_site_route_netlify_provider.sql`) solo añade la fila y la prioridad, sin tocar los sitios Netlify existentes de redirects de raíz.
 
 > El seed no cambia nada en Vercel ni borra despliegues; solo configura el router lógico.
 > `network.ciszu.com`, `www.ciszu.com` y los alias gratuitos `network.ciszu.run.place`, `network.ciszu.work.gd`, `network.ciszu.linkpc.net` son alias de `ciszu.com`/Ciszunetwork: el middleware y el Worker de fachada los reconocen (`ROUTING_HOST_ALIASES` en `packages/utils/src/siteRouting.ts` y `resolveSiteFromHost` en `projects/ciszu/facade/_worker.js`) y redirigen al host activo/canónico; se pueden configurar como custom domains del Worker + Redirect Rule al apex.
@@ -67,6 +69,7 @@ Migraciones:
 
 - `services/supabase/migrations/20261218000005_site_routes.sql`.
 - `services/supabase/migrations/20261218000006_site_route_facade_pool.sql`.
+- `services/supabase/migrations/20261223000001_site_route_netlify_provider.sql` (añade `netlify` a los CHECK de `site_routes.mode` y `site_route_providers.provider`, inserta filas deshabilitadas y añade `netlify` al final de `priority`).
 
 Tablas:
 
@@ -137,7 +140,7 @@ node scripts/site-control.js route-status [website]                 # también r
 
 # Mutaciones (solo owner; actor = ID de staff owner, ej. CZ-001)
 node scripts/site-control.js route-mode ciszunetwork --mode=dynamic --actor=CZ-001
-node scripts/site-control.js route-priority ciszunetwork --priority=domain,facade,cf,vercel --actor=CZ-001
+node scripts/site-control.js route-priority ciszunetwork --priority=domain,facade,cf,vercel,netlify --actor=CZ-001
 node scripts/site-control.js route-provider ciszunetwork --provider=cf --enabled=true --actor=CZ-001
 node scripts/site-control.js route-url ciszunetwork --provider=domain --url=https://ciszu.com --actor=CZ-001
 node scripts/site-control.js route-facade ciszunetwork --url=https://ciszu.run.place --enabled=true --actor=CZ-001
@@ -238,11 +241,26 @@ Los tres usan DNS estático (nameservers `ns10.dnsexit.com` … `ns13.dnsexit.co
 | `ciszu.work.gd` | `www`, `network`, `antony`, `bot`, `muzicmania` |
 | `ciszu.linkpc.net` | `www`, `network`, `antony`, `bot`, `muzicmania` |
 
-- La raíz (`ciszu.run.place`, `ciszu.work.gd`, `ciszu.linkpc.net`) **no puede ser CNAME** en DNSExit (rechaza vacío y `@`; es una restricción DNS estándar del apex). Para la raíz se usa **URL Forwarding** de DNSExit (gratis para dominios registrados allí): `https://<dominio>` → `https://www.<dominio>` (redirección estándar, sin cloaking/frame). El pool de `ciszunetwork` usa `www.*` como URL canónica para evitar bucles. **Verificado 19 dic 2026:** URL Forwarding activo en los 3 dominios. Las raíces (`ciszu.run.place`, `ciszu.work.gd`, `ciszu.linkpc.net`) resuelven a `69.30.249.131` y responden **302** a `https://www.<dominio>`; los `www.*` responden 308 al host activo `https://www.ciszu.run.place/` (salvo `www.ciszu.run.place`, 200) y la cadena termina en 200 (`redirects=1` en run.place, `2` en work.gd/linkpc.net). Confirmado con DoH Cloudflare/Google/AdGuard y `--resolve` a `69.30.249.131`. Notas: (a) `1.1.1.2`/`1.0.0.2` devuelven `0.0.0.0` para `ciszu.work.gd` y Quad9 `NXDOMAIN` por filtros de seguridad; usar `1.1.1.1`/`8.8.8.8` si un dispositivo no abre la raíz; (b) el panel de DNSExit muestra `Trial Expires after 12/26/2026`, `Paid: No`, `Auto Renew: Off`; confirmar o pagar antes del 26 dic para evitar que el forwarding se desactive. **Investigado 22 dic 2026:** el trial es real: la página de precios de DNSExit/FreeDomain.one ofrece URL Forwarding gratis solo para dominios de pago registrados por DNSExit; los dominios gratuitos de FreeDomain.one entran en trial de 7 días y después cuestan **$7.99/año por dominio** (3 raíces = $23.97/año). Los dominios en sí siguen vigentes hasta 2027-12-18 (360 días en el panel); lo que vence el 2026-12-26 es el forwarding de la raíz. Los CNAME de los subdominios (`www`, `antony`, `bot`, `muzicmania`, `network`) no dependen de ese trial. Alternativa mínima: pagar solo `ciszu.run.place` (~$7.99/año, es la URL canónica pública) y dejar que las raíces de respaldo redirijan por otra vía o caduquen sin afectar a los subdominios; alternativa gratis: mover la raíz a un proveedor con ALIAS/CNAME flattening o un redirect con registro A, o usar el dominio propio. No asumir que URL Forwarding es gratis en las raíces de FreeDomain.one.
+- La raíz (`ciszu.run.place`, `ciszu.work.gd`, `ciszu.linkpc.net`) **no puede ser CNAME** en DNSExit (restricción estándar del apex). Las tres usan **redirect.pizza Free** con registro A `89.106.200.1`, TLS y 301 path/query a `www.*`; verificado 25 dic 2026 y sin URL Forwarding de DNSExit.
+- **Redirección gratuita de raíces (activa y verificada, 25 dic 2026):**
+  las tres raíces redirigen con **301 + path/query forwarding** a su `www.*`:
+  - `ciszu.run.place`, `ciszu.work.gd` y `ciszu.linkpc.net` → **redirect.pizza Free**
+    (apex A `89.106.200.1`, AAAA opcional `2a12:5240::1`, TLS Let's Encrypt y 301 con
+    path/query; **3/5 hostnames** usados). El sitio Netlify `ciszu-roots-runplace`
+    queda como respaldo (Netlify rechazó `work.gd`/`linkpc.net`).
+  - Verificado con `dig` + `curl`: `https://<raíz>/<path>?<query>` → 301 a
+    `https://www.<dominio>/<path>?<query>` (incluido `ciszu.run.place`); `www.ciszu.work.gd` y
+    `www.ciszu.linkpc.net` → 308 a `https://www.ciszu.run.place/<path>?<query>`;
+    `https://www.ciszu.run.place/` responde 200. En DNSExit quedan los CNAME de
+    subdominios a `ciszu-facade.pages.dev`, los A de las raíces de la tabla y
+    sin URL Forwarding (el trial vence el 2026-12-26 y ya no se usa).
+  - Archivos fuente de los redirects y README operativo en
+    `projects/ciszu/facade/root-redirects/`. Credenciales Netlify/redirect.pizza
+    solo en el vault cifrado.
 - Los 15 hostnames (`www`, `network`, `antony`, `bot`, `muzicmania` × 3 dominios) están **activos** (`active`) en el proyecto Pages `ciszu-facade` (verificado 18 dic 2026).
 
 1. Verificar en Cloudflare Pages → `ciszu-facade` → **Custom domains** que los 15 estén `active` (ya verificado: 15/15).
-2. Probar `https://ciszu.run.place`, `https://ciszu.work.gd`, `https://ciszu.linkpc.net` (cuando el URL Forwarding esté configurado deben redirigir a `www.*`; mientras tanto solo los subdominios `www`/`network` responden).
+2. Probar `https://ciszu.run.place`, `https://ciszu.work.gd`, `https://ciszu.linkpc.net` (raíces 301 con path/query a `www.*` vía redirect.pizza en las tres; `www` responde 308 al host activo `https://www.ciszu.run.place/`; verificado 25 dic 2026).
 3. Ejecutar health check del pool y habilitar `facade` con owner cuando las 3 URLs estén sanas:
    ```bash
    node scripts/site-control.js route-check ciszukoantony
@@ -269,7 +287,7 @@ Los tres usan DNS estático (nameservers `ns10.dnsexit.com` … `ns13.dnsexit.co
   ```bash
   node scripts/site-control.js route-url ciszunetwork --provider=pages --url=https://ciszunetwork.pages.dev --actor=CZ-001
   node scripts/site-control.js route-provider ciszunetwork --provider=pages --enabled=true --actor=CZ-001
-  node scripts/site-control.js route-priority ciszunetwork --priority=domain,facade,cf,pages,vercel --actor=CZ-001
+  node scripts/site-control.js route-priority ciszunetwork --priority=domain,facade,cf,pages,vercel,netlify --actor=CZ-001
   ```
 - Para deshabilitar un proveedor (por ejemplo Vercel mientras siga bloqueado):
   ```bash
@@ -302,13 +320,13 @@ El routing maneja el host activo y las redirecciones de páginas, pero al cambia
   - `https://bot.ciszu.run.place` (CiszuBot)
   - `https://muzicmania.ciszu.run.place` (MuzicMania)
   - Para assets/imágenes usar las URLs directas del CDN Supabase canónico (`ciszu-cdn`), no el host de la web.
-- **Por qué la fachada es estable:** el host público no cambia cuando cambia el backend. La fachada hace reverse proxy a los proveedores no-fachada habilitados y sanos en orden de `priority`; los clientes (bot, launcher, devcon, OAuth, pagos) resuelven el host activo desde `/api/site-routing`. Si el backend migra entre Cloudflare Workers, Vercel, Pages o dominio propio, los enlaces publicados en la fachada siguen siendo los mismos.
+- **Por qué la fachada es estable:** el host público no cambia cuando cambia el backend. La fachada hace reverse proxy a los proveedores no-fachada habilitados y sanos en orden de `priority`; los clientes (bot, launcher, devcon, OAuth, pagos) resuelven el host activo desde `/api/site-routing`. Si el backend migra entre Cloudflare Workers, Vercel, Netlify, Pages o dominio propio, los enlaces publicados en la fachada siguen siendo los mismos.
 - **Operación para no perder `*.run.place`:**
-  - Mantener `mode = dynamic` (recomendado) o `facade`. Con `dynamic` y la fachada habilitada/sana, `activeUrl` es la fachada y el backend se elige por la cadena `domain > cf > pages > vercel` (los deshabilitados o `healthy=false` se omiten).
+  - Mantener `mode = dynamic` (recomendado) o `facade`. Con `dynamic` y la fachada habilitada/sana, `activeUrl` es la fachada y el backend se elige por la cadena `domain > cf > vercel > netlify` (con `pages` opcional; los deshabilitados o `healthy=false` se omiten).
   - **Automático (límite de CF):** la fachada hace failover inmediato por petición ante `402/403/407/408/429/5xx` de red o backend (incluye cuota diaria/límite de Workers); además `route-health-watch` corre cada 10 min y marca `cf` como `healthy=false` si responde fuera de 200–399. Al quedar `cf` fuera, la fachada usa el siguiente proveedor sano (Vercel cuando esté desbloqueado y `healthy=true`). El HTML público de la fachada puede estar cacheado hasta 300 s.
   - **Manual desde devcon:** en `ROUTING / PAAS` → **Activar / desactivar proveedor** → web → `cf` → **Deshabilitar** para pasar el backend a Vercel manteniendo la fachada activa (Vercel debe estar `enabled=true` y `healthy=true`; tras desbloquear Vercel, ejecutar **Comprobar disponibilidad** o esperar el health check). Para volver a CF, habilitar `cf` y comprobar salud.
   - **No usar `mode = vercel` manual si se quiere conservar `run.place`:** ese modo convierte a Vercel en proveedor activo (`activeUrl = https://<web>.vercel.app`) y la fachada responde 308 hacia Vercel; es solo para mover el tráfico directo a Vercel a propósito. `mode = facade` manual también mantiene la URL de fachada.
-- **Futuros PaaS (Netlify, Railway, Render, etc.):** el proxy de la fachada puede reenviar a cualquier backend HTTPS, pero hoy el proveedor debe estar en la allowlist (`ROUTING_PROVIDERS` en `packages/utils/src/siteRouting.ts`, `PROVIDERS` en `projects/ciszu/facade/_worker.js`, `ROUTE_PROVIDERS` en `scripts/site-control.js`, CHECK de `site_routes.mode`/`site_route_providers.provider` en migración, fila de proveedor y prioridad). Al añadirlo, la URL pública sigue siendo `*.run.place`; no hay que cambiar enlaces publicados.
+- **PaaS registrados y futuros (Netlify, Railway, Render, etc.):** **Netlify ya está registrado** como proveedor `netlify` por debajo de Vercel (URLs semilla `https://<web>.netlify.app`, deshabilitado hasta crear/desplegar cada sitio) en `ROUTING_PROVIDERS` (`packages/utils/src/siteRouting.ts`), `PROVIDERS` (`projects/ciszu/facade/_worker.js`), `ROUTE_PROVIDERS` (`scripts/site-control.js`), CHECK de `site_routes.mode`/`site_route_providers.provider` (migración `20261223000001`) y filas/prioridad en Supabase. Para otros PaaS futuros, el proxy de la fachada puede reenviar a cualquier backend HTTPS, pero deben añadirse a esas mismas listas y a la DB; la URL pública sigue siendo `*.run.place` y no hay que cambiar enlaces publicados. Antes de habilitar `netlify` hay que desplegar las 4 webs en Netlify con los nombres `<web>.netlify.app`, comprobar `route-check` y mantenerlo por debajo de Vercel (requisito actual).
 - **Cuidado al reactivar Vercel (redirect legacy vs backend):** el proveedor `vercel` apunta hoy a `https://<web>.vercel.app`. Si ese mismo host se configura como redirect-only hacia `*.run.place`, la fachada **no** puede usarlo como backend (recibiría un 308 hacia sí misma → bucle). Al desbloquear Vercel hay que separar el host legacy de redirect (`<web>.vercel.app`) del host backend (otro alias/dominio Vercel o URL de deployment configurada en `site_route_providers.vercel.url`), o hacer que la app Vercel detecte `x-ciszu-facade-proxy: 1` y sirva la app en lugar de redirigir. Verificar con `route-check` y una petición de prueba; no dejar ambos usos en el mismo hostname.
 - **Subdominio de un solo nivel (ej. `ciszubot.run.place`):** no está configurado hoy; requiere registrar un dominio/etiqueta nueva (la cuenta FreeDomain actual ya tiene 3/3 dominios gratis; `ciszubot.run.place` está disponible pero ocuparía un cupo o requiere plan pago), añadir el custom domain a Pages (ojo: el apex de DNSExit no admite CNAME; suele requerir URL Forwarding a `www`), mapear el host en `resolveSiteFromHost`, añadirlo a las allowlists de `siteRouting`/OAuth/CORS/Turnstile/reCAPTCHA/Supabase y al pool de fachadas. Detalle de la investigación en `DOMAINS_SYSTEM.md` §1.2.
 
@@ -335,4 +353,4 @@ El routing maneja el host activo y las redirecciones de páginas, pero al cambia
 
 ---
 
-_Última revisión: 19 dic 2026 (v1.6)._ Cuatro Workers desplegados y sanos; `facade` habilitado y activo en las 4 webs (15/15 custom domains activos, pool 3/3 sano, activo estable `*.ciszu.run.place` por prioridad); failover de fachada endurecido con `429` (límite/cuota de CF) y URL pública canónica confirmada; health check automático cada 10 min; bot/launcher/devcon con URLs dinámicas y failover; launcher 2.6.39 publicada con manifiesto firmado y Worker `muzicmania` redeployado; URL Forwarding de las 3 raíces verificado activo (302 → www.* → host activo 200), con aviso de trial DNSExit hasta 26 dic 2026. Investigación de dominios gratuitos alternativos en `DOMAINS_SYSTEM.md` §1.2 (sin registrar dominios nuevos). reCAPTCHA listo (confirmado por Ciszuko Antony); AdSense y `ciszu.com` ignorados/diferidos por decisión del usuario. Pendiente: token API de Sentry (Bitwarden bloqueado) y revisar el trial/renovación de URL Forwarding en DNSExit.
+_Última revisión: 23 dic 2026 (v1.9.2)._ Cuatro Workers desplegados y sanos; `facade` habilitado y activo en las 4 webs (15/15 custom domains activos, pool 3/3 sano, activo estable `*.ciszu.run.place` por prioridad); failover de fachada e infraestructura verificados; `netlify` registrado como PaaS por debajo de Vercel (`domain > facade > cf > vercel > netlify`, deshabilitado hasta desplegar `*.netlify.app`; migración `20261223000001_site_route_netlify_provider.sql` aplicada). Raíces FreeDomain verificadas (25 dic): `ciszu.run.place`, `ciszu.work.gd` y `ciszu.linkpc.net` en redirect.pizza Free con A `89.106.200.1` + TLS + 301 path/query (3/5 hostnames; Netlify `ciszu-roots-runplace` como respaldo); `www.*` → 308 canónico `https://www.ciszu.run.place/` (200); sin URL Forwarding de DNSExit. Pendiente: token API de Sentry (Bitwarden bloqueado).

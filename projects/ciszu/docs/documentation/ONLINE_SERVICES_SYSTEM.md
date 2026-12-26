@@ -1,8 +1,8 @@
 # ONLINE_SERVICES_SYSTEM — Servicios y sitios en línea usados (Ciszu Network)
 
-Versión: 2.1.0
-Actualización: 2026-11-10
-Identificador: ONLINE_SERVICES_SYSTEM_V2.1.0_2026_09_05_ciszunetwork
+Versión: 2.1.3
+Actualización: 2026-12-23
+Identificador: ONLINE_SERVICES_SYSTEM_V2.1.3_2026_12_23_ciszunetwork
 
 > Inventario oficial de las plataformas online y servicios usados por Ciszu Network (ago 2026).
 > Incluye enlaces a dashboards, APIs y servicios. Complementa `FULL_STACK_SYSTEM.md` (lado técnico
@@ -15,9 +15,11 @@ Identificador: ONLINE_SERVICES_SYSTEM_V2.1.0_2026_09_05_ciszunetwork
 | Servicio | Uso | Acceso |
 | -------- | --- | ------ |
 | **Supabase** | BD (Postgres+PostgREST), Auth, Storage CDN `ciszu-cdn` | Dashboard `https://supabase.com/dashboard/project/obwzzmbvkrcscqwptlqo` · API `obwzzmbvkrcscqwptlqo.supabase.co` · Management API `/v1/projects/` |
-| **Vercel** | 4 deploys (ciszunetworkpage, ciszukoantonypage, ciszubot, muzicmania) | `vercel.com/dashboard` + CLI; log/traffic en cada proyecto |
+| **Vercel** | 4 deploys (ciszunetworkpage, ciszukoantonypage, ciszubot, muzicmania) | `vercel.com/dashboard` + CLI; pausado como respaldo (`VERCEL_PAUSED=true`) |
+| **Netlify** | PaaS registrado por debajo de Vercel en el routing (`*.netlify.app`, deshabilitado hasta deploy); sitio `ciszu-roots-runplace` activo como redirector 301 de `ciszu.run.place` (A `75.2.60.5`, TLS) y otros 2 como respaldo | `app.netlify.com`; credenciales en el vault |
+| **redirect.pizza** | Redirects 301 gratuitos de `ciszu.work.gd` y `ciszu.linkpc.net` (`A @ 89.106.200.1`, path/query forwarding); 2/5 hostnames | `redirect.pizza`; credenciales en el vault |
 | **GitHub** | Repo privado `Ciszu-Network/CiszuNetwork`, Actions, dependabot, code/secret scanning | `github.com/Ciszu-Network` |
-| **Cloudflare** | Turnstile (CAPTCHA ×4 webs) + Web Analytics + DNS/proxy futuro (R2 inactivo) | `dash.cloudflare.com` — ver `CDN_SYSTEM.md` |
+| **Cloudflare** | Workers (primario), Pages (`ciszu-facade`), Turnstile (CAPTCHA ×4 webs) + Web Analytics + DNS/proxy futuro (R2 inactivo) | `dash.cloudflare.com` — ver `CDN_SYSTEM.md` |
 
 ## 2. Monitorización y analítica
 
@@ -106,7 +108,8 @@ Identificador: ONLINE_SERVICES_SYSTEM_V2.1.0_2026_09_05_ciszunetwork
 | `ciszunetwork@outlook.com` | Email corporativo formal |
 | Org GitHub `Ciszu-Network` | Repo, Actions, scans |
 | Supabase proyecto `obwzzmbvkrcscqwptlqo` | BD, Auth, Storage CDN |
-| Vercel (4 proyectos) | Deploys de las 4 webs |
+| Vercel (4 proyectos) | Deploys de las 4 webs (respaldo pausado) |
+| Netlify (team `ciszukoantony`) | PaaS registrado por debajo de Vercel + redirects de raíz |
 | Cloudflare | Turnstile, Web Analytics, DNS futuro |
 | PostHog proyecto `550383` | Analítica de producto |
 | Sentry org `ciszu-network` | Errores runtime |
@@ -136,7 +139,8 @@ borrar cuentas y registrar el cierre en `PROJECT_HISTORY`.
 | Servicio | Estado | Uso real |
 |---|---|---|
 | Supabase | Activo | BD + auth + Storage (CDN) |
-| Vercel | Activo | Deploys 4 webs |
+| Vercel | Respaldo pausado (`VERCEL_PAUSED=true`) | Deploys de las 4 webs |
+| Netlify | Registrado / deshabilitado hasta deploy | PaaS por debajo de Vercel en el routing + redirects de raíz |
 | GitHub Actions | Activo | CI/CD |
 | UptimeRobot | Activo | Monitor 24/7 |
 | ntfy | Activo | Notificaciones push |
@@ -160,7 +164,8 @@ borrar cuentas y registrar el cierre en `PROJECT_HISTORY`.
 | Servicio | Plan actual | Coste |
 |---|---|---|
 | Supabase | Free | $0 |
-| Vercel | Hobby | $0 |
+| Vercel | Hobby (pausado) | $0 |
+| Netlify | Free | $0 |
 | GitHub | Private | $0 |
 | PostHog | Free | $0 |
 | Sentry | Free | $0 |

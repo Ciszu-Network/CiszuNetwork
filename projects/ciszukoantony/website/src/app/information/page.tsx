@@ -302,6 +302,13 @@ const TECH_STACK: Array<{
     href: 'https://vercel.com',
   },
   {
+    name: 'Netlify (PaaS)',
+    icon: 'globe',
+    tech: 'PaaS alternativo · Routing',
+    use: 'Registrado en el sistema multi-PaaS por debajo de Vercel; pendiente de despliegue activo.',
+    href: 'https://www.netlify.com',
+  },
+  {
     name: 'Sentry + PostHog',
     icon: 'chart-bar',
     tech: 'Errores · Analytics',
@@ -397,7 +404,7 @@ const ORIGIN_STEPS = [
   },
   {
     title: 'Construcción',
-    body: 'El portfolio se levantó sobre Next.js 15, React 19 y Tailwind CSS 4, servido desde Cloudflare Workers con fachada gratuita FreeDomain.one/DNSExit y Vercel como respaldo.',
+    body: 'El portfolio se levantó sobre Next.js 15, React 19 y Tailwind CSS 4, servido desde Cloudflare Workers con fachada gratuita FreeDomain.one/DNSExit, Vercel como respaldo pausado y Netlify registrado por debajo de Vercel en el sistema multi-PaaS.',
   },
   {
     title: 'Datos',

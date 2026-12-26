@@ -81,6 +81,92 @@ export type Project = {
 
 export const PROJECTS: Project[] = [
   {
+    id: 'ciszumods',
+    name: 'CiszuMods',
+    shortName: 'CiszuMods',
+    tagline: 'Mods y plugins oficiales del ecosistema',
+    kicker: 'Mods · Plugins · Herramientas',
+    description:
+      'Colección oficial de mods, plugins y herramientas propias de Ciszu Network. Debuta con DaVinci Plugins y Ciszu DRSV 2.3, un visualizador musical GPU con capas independientes, 10 tipos de visualización, círculo elástico irrompible, rotación opcional, logo con máscara circular y aro, fades in/out por elemento, presets y audio automático de la timeline.',
+    longDescription:
+      'CiszuMods reúne las extensiones y utilidades creadas por Ciszuko Antony para potenciar herramientas reales del ecosistema. Su primera división, DaVinci Plugins, presenta Ciszu DRSV 2.3 (Ciszu DaVinci Resolve Sound Visualizator): un Fuse nativo de Fusion en GPU con hasta 4 capas visuales independientes (círculo elástico irrompible con suavizado y pliegues, barras, triángulos, cuadrados, gráfica, línea, puntos, radial, punto y texto), rotación opcional con enable desactivado por defecto en capas, fondo, logo y marca de agua, fades in/out con activación independiente por capa, fondo, logo, marca de agua y pulse, UI dinámica que oculta/desactiva controles según el tipo y estado del padre, fondo como última capa con rotación, bokeh y bounce opcional, logo con máscara circular (Circle Mask, Feather) y aro animable (Ring / Rodeo, Ring Width) que recibe pulse, bounce, rotación y fades, flash y pulse rediseñado con transparencia, fusión Screen por defecto, colores cíclicos y activación por elemento, viñeta opcional, presets estilo YouTube y personalizados, detección automática corregida del audio de la timeline (proyecto activo, offset relativo, SQLite + ffmpeg) y soporte de audio WAV, MP3, FLAC, OGG, M4A/AAC, OPUS y WMA. Incluye plantillas de Efecto, Generador y Fusión, instalador en un paso, .drfx, script Sync Timeline opcional, herramientas de generación en tools/ y audios de prueba.',
+    logo: 'projects/ciszumods/content/logos/ciszu-mods-logo.svg',
+    banner: 'projects/ciszumods/content/artwork/ciszu-drsv-preview.png',
+    categories: ['Mods', 'Plugins', 'Herramientas'],
+    status: 'Activo',
+    launched: '2026',
+    owner: 'Ciszu Network',
+    community: 'https://discord.com/invite/W3kMtMMj6E',
+    official: 'https://www.ciszu.run.place/projects/ciszumods',
+    accent: {
+      hex: '#22d3ee',
+      hex2: '#ff33cc',
+      gradient: 'from-[#22d3ee] via-[#59b4ff] to-[#ff33cc]',
+      surface: 'from-[#22d3ee]/20 via-transparent to-[#ff33cc]/15',
+      text: 'text-[#67e8f9]',
+      chipBg: 'bg-[#22d3ee]/10',
+      chipBorder: 'border-[#22d3ee]/30',
+      border: 'border-[#22d3ee]/40',
+      glow: 'shadow-[0_0_45px_rgba(34,211,238,0.28)]',
+      solid: 'bg-[#22d3ee]',
+    },
+    stats: [
+      { icon: 'download', value: '2.3.0', label: 'Versión oficial de Ciszu DRSV' },
+      { icon: 'music', value: '10', label: 'Tipos de visualización' },
+      { icon: 'sparkles', value: '4', label: 'Capas independientes' },
+      { icon: 'monitor', value: 'GPU', label: 'Render nativo en Fusion (DCTL)' },
+    ],
+    features: [
+      {
+        icon: 'music',
+        title: 'Capas y 10 tipos de onda',
+        desc: 'Círculo, barras, triángulos, cuadrados, gráfica, línea, puntos, radial, punto y texto reactivo, cada capa con su propia configuración.',
+      },
+      {
+        icon: 'star',
+        title: 'Fade in/out por elemento',
+        desc: 'Cada capa, el fondo, el logo y la marca de agua tienen fade de entrada y salida independiente, activado por defecto y con duración e inicio ajustables.',
+      },
+      {
+        icon: 'sparkles',
+        title: 'Personalización total + presets',
+        desc: 'Colores, rainbow, sharpness, rebote global/por capa, flash/pulse, background y logo por archivo, marca de agua y presets Trap Nation, NCS, Trapcode y más.',
+      },
+      {
+        icon: 'download',
+        title: 'Audio de la timeline automático',
+        desc: 'El Fuse detecta el proyecto y la timeline (SQLite + ffmpeg) y usa el audio de la pista sin subir un WAV aparte; el script Sync Timeline es opcional para mezclar pistas y ajustar la duración.',
+      },
+      {
+        icon: 'terminal',
+        title: 'Efecto, generador y Fuse',
+        desc: 'Plantillas Edit (Efecto y Generador), plantilla Fusion, Fuse directo, .drfx, instalador Linux/macOS/Windows y ayuda integrada en el Inspector.',
+      },
+    ],
+    highlights: [
+      { icon: 'monitor', label: 'DaVinci Resolve' },
+      { icon: 'sparkles', label: 'Fusion Fuse' },
+      { icon: 'chip', label: 'GPU DCTL' },
+      { icon: 'music', label: 'Audio 8 formatos' },
+    ],
+    stack: ['DaVinci Resolve 21+', 'Fusion', 'Fuse', 'DCTL', 'Lua', 'FFmpeg', 'Bash', 'PowerShell'],
+    actions: [
+      {
+        label: 'Descargar Ciszu DRSV',
+        href: '/projects/ciszumods/davinci-plugins/ciszu-drsv',
+        icon: 'download',
+        primary: true,
+      },
+      {
+        label: 'GitHub del monorepo',
+        href: 'https://github.com/Ciszu-Network/CiszuNetwork',
+        icon: 'external',
+        external: true,
+      },
+    ],
+    keywords: ['mods', 'plugins', 'davinci resolve', 'fusion', 'fuse', 'visualizador musical', 'audio', 'video', 'dctl', 'drfx', 'ciszu drsv'],
+  },
+  {
     id: 'ciszugamens',
     name: 'Ciszugamens',
     shortName: 'Ciszugamens',

@@ -56,7 +56,7 @@ SOBRE DESARROLLO
     En GitHub, bajo la organización Ciszu Network.
 
 13. ¿Qué stack tecnológico usan?
-    Next.js 15 + TypeScript + Tailwind CSS v4 + Supabase + Tauri 2 + pnpm + Turborepo + Vercel.
+    Next.js 15 + TypeScript + Tailwind CSS v4 + Supabase + Tauri 2 + pnpm + Turborepo + Cloudflare Workers/Pages + FreeDomain/DNSExit + Vercel (respaldo) + Netlify (PaaS registrado).
 
 ----------------------------------------------------------------------------------------------------
 
@@ -109,4 +109,4 @@ ABOUT DEVELOPMENT
     On GitHub, under the Ciszu Network organization.
 
 13. What tech stack do you use?
-    Next.js 15 + TypeScript + Tailwind CSS v4 + Supabase + Tauri 2 + pnpm + Turborepo + Vercel.
+    Next.js 15 + TypeScript + Tailwind CSS v4 + Supabase + Tauri 2 + pnpm + Turborepo + Cloudflare Workers/Pages + FreeDomain/DNSExit + Vercel (respaldo) + Netlify (PaaS registrado).

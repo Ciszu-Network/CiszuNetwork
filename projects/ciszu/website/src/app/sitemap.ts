@@ -30,6 +30,8 @@ const ROUTES = [
   // Una URL por servicio del catálogo (página interna de detalle).
   ...SERVICE_SLUGS.map((slug) => `services/${slug}`),
   'projects',
+  'projects/ciszumods',
+  'projects/ciszumods/davinci-plugins/ciszu-drsv',
   'projects/ciszugamens',
   'projects/ciszubot',
   'projects/ciszunetwork',

@@ -1,0 +1,154 @@
+{
+  "id": "ciszu-drsv",
+  "name": "Ciszu DRSV",
+  "fullName": "Ciszu DaVinci Resolve Sound Visualizator",
+  "version": "2.3.0",
+  "collection": "CiszuMods",
+  "category": "DaVinci Plugins",
+  "author": "Ciszuko Antony",
+  "company": "Ciszu Network",
+  "license": "MIT",
+  "url": "https://www.ciszu.run.place/projects/ciszumods/davinci-plugins/ciszu-drsv",
+  "repository": "projects/ciszumods/davinci-plugins/ciszu-drsv",
+  "platforms": [
+    "DaVinci Resolve 21+ (Linux, Windows, macOS)"
+  ],
+  "fuse": {
+    "id": "CiszuDRSV",
+    "class": "CT_SourceTool",
+    "file": "fuses/CiszuDRSV.fuse",
+    "installDir": "Fuses/Miscellaneous"
+  },
+  "template": {
+    "effect": "templates/Edit/Effects/Ciszu/CiszuDRSV.setting",
+    "generator": "templates/Edit/Generators/Ciszu/CiszuDRSV.setting",
+    "fusion": "templates/Fusion/Tools/Ciszu/CiszuDRSV.setting",
+    "icon": "templates/Edit/Effects/Ciszu/CiszuDRSV.png",
+    "installDir": "Templates/Edit/Effects/Ciszu",
+    "category": "Ciszu",
+    "name": "Ciszu DRSV"
+  },
+  "audioFormats": [
+    "wav",
+    "mp3",
+    "flac",
+    "ogg",
+    "m4a",
+    "aac",
+    "opus",
+    "wma"
+  ],
+  "nativeAudioFormats": [
+    "wav (PCM 8/16/24/32-bit, float 32-bit)"
+  ],
+  "testAudios": [
+    "test-audios/demo_espectro.wav",
+    "test-audios/demo_pulso.wav",
+    "test-audios/demo_pulso.flac",
+    "test-audios/demo_pulso.m4a"
+  ],
+  "files": [
+    "fuses/CiszuDRSV.fuse",
+    "templates/Edit/Effects/Ciszu/CiszuDRSV.setting",
+    "templates/Edit/Effects/Ciszu/CiszuDRSV.png",
+    "templates/Edit/Generators/Ciszu/CiszuDRSV.setting",
+    "templates/Edit/Generators/Ciszu/CiszuDRSV.png",
+    "templates/Fusion/Tools/Ciszu/CiszuDRSV.setting",
+    "templates/Fusion/Tools/Ciszu/CiszuDRSV.png",
+    "installer/install.sh",
+    "installer/install.ps1",
+    "extras/ciszu-drsv-convert",
+    "extras/ciszu_drsv_fit.py",
+    "extras/build-package.sh",
+    "README.md",
+    "LICENSE",
+    "tools/gen_templates.py"
+  ],
+  "audioSync": {
+    "autoTimeline": true,
+    "syncScript": "extras/ciszu_drsv_fit.py",
+    "scriptMenuName": "Ciszu DRSV - Sync Timeline",
+    "cachePointer": "~/.cache/ciszu-drsv/current.txt",
+    "note": "Auto Timeline detecta el audio de la timeline automáticamente (SQLite + ffmpeg) y usa current.txt si existe; el script Sync Timeline es opcional para mezclar pistas y ajustar duración."
+  },
+  "presets": [
+    "Default · Ciszu DRSV",
+    "Trap Nation · White Ring",
+    "NCS · Neon Radial",
+    "Trapcode · Circular Spectrum",
+    "Classic Bars · YouTube",
+    "Oscilloscope · Line",
+    "Neon Pulse · Lights",
+    "Minimal Text · Lyrics"
+  ],
+  "visualTypes": [
+    "Circle",
+    "Bars",
+    "Triangles",
+    "Squares",
+    "Graph",
+    "Line",
+    "Dots",
+    "Radial Bars",
+    "Point",
+    "Text"
+  ],
+  "maxLayers": 4,
+  "fade": {
+    "enabledByDefault": true,
+    "independentInOut": true,
+    "elements": [
+      "Capa 1",
+      "Capa 2",
+      "Capa 3",
+      "Capa 4",
+      "Fondo",
+      "Logo",
+      "Marca de agua",
+      "Pulse"
+    ],
+    "controls": [
+      "Fade In Enable",
+      "Fade In Duration (s)",
+      "Fade In Start (s)",
+      "Fade Out Enable",
+      "Fade Out Duration (s)",
+      "Fade Out Start (s before end)"
+    ]
+  },
+  "changelog": {
+    "2.1.0": [
+      "Fade in/out independiente por capa, fondo, logo y marca de agua (activo por defecto, duración e inicio ajustables).",
+      "Detección automática del audio de la timeline en el Fuse (proyecto SQLite + ffmpeg) sin depender de current.txt.",
+      "Script Sync Timeline opcional: escribe current.txt aunque no haya clip Fusion; mezcla pistas y ajusta duración.",
+      "Corrección de la plantilla Macro (NameSet/CtrlWZoom), etiqueta de ayuda corta y estado de audio en consola.",
+      "Plantillas regeneradas con todos los controles (191 inputs)."
+    ],
+    "2.2.0": [
+      "Círculo: controles Circle Smoothness y Circle Folds/Lobes para onda elástica redondeada.",
+      "Rotación continua en todos los tipos de capa + fondo y marca de agua.",
+      "Fade in/out independientes (enable separado) en capas, fondo, logo, marca de agua y pulse.",
+      "Menú dinámico: desactiva hijos cuando el padre está apagado y oculta opciones incompatibles por tipo.",
+      "Sin límites prácticos de tamaño/span/fill/stretch; bounce global aplica zoom a toda la escena y al fondo si Bounce Background está activo; blur/bokeh y rotación de fondo.",
+      "Pulse rediseñado con opacidad/transparencia, blend por defecto Screen, colores cíclicos, fades y toggles por elemento; viñeta opcional.",
+      "Selectores de archivo Background/Logo corregidos (FC_ClipBrowse=false)."
+    ],
+    "2.3.0": [
+      "Rotación desactivable por elemento con Rotation Enable por defecto apagado en capas, fondo, logo y marca de agua.",
+      "Detector Auto Timeline corregido: proyecto activo desde .recentprojects, offset relativo de timeline (Start absoluto tipo 86400), prioridad en vivo sobre current.txt y filtrado de archivos inexistentes.",
+      "Círculo irrompible: corregido vm_atan2 (cuadrante izquierdo) y amplitud/bamboleo acotados al radio para mantener la línea siempre unida.",
+      "Logo con máscara circular (Circle Mask, Circle Mask Feather) y aro animable (Ring / Rodeo, Ring Width) que recibe pulse, bounce, rotación, tinte y fades.",
+      "Plantillas regeneradas (248 inputs totales, 246 InstanceInput en Efecto) y herramienta tools/gen_templates.py dentro del proyecto."
+    ]
+  },
+  "fileSelectors": {
+    "background": "FC_ClipBrowse=false",
+    "logo": "FC_ClipBrowse=false"
+  },
+  "inputs": 248,
+  "ui": {
+    "dynamic": true,
+    "hidesIncompatibleLayerControls": true,
+    "disablesChildrenWhenParentOff": true
+  }
+}

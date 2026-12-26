@@ -354,6 +354,13 @@ const techStackOf = (t: Dict): Array<{
     title: 'FreeDomain / DNSExit',
     body: t.informationPage.techBodies[9],
   },
+  {
+    icon: 'globe',
+    role: t.informationPage.techRoles[10],
+    accent: 'green',
+    title: 'Netlify',
+    body: t.informationPage.techBodies[10],
+  },
 ];
 
 const groupsOf = (t: Dict): InfoLinkGroup[] => {

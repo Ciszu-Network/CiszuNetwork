@@ -1,11 +1,11 @@
 # VERCEL_USAGE_PLAN — Límites, pausa y prevención de consumo
 
-**Versión:** 1.3
-**Actualización:** 2026-12-18
+**Versión:** 1.4
+**Actualización:** 2026-12-23
 **Identificador:** VERCEL_USAGE_PLAN
 **Definición:** diagnóstico y plan operativo para la pausa por fair use de Vercel, causas del consumo, recuperación y reglas para no volver a exceder los límites del plan Hobby.
 
-> **Estado actual (18 dic 2026):** Vercel pasa a **respaldo pausado** (`VERCEL_PAUSED=true`); el hosting primario es **Cloudflare Workers + `vinext`** (piloto CiszukoAntony activo), con fachada gratuita **FreeDomain.one/DNSExit sobre Cloudflare Pages (`ciszu-facade`)** y routing `domain > facade > cf > vercel` en `SITE_ROUTING_SYSTEM.md`. Se conservan `vercel.json` y workflows para un posible retorno manual.
+> **Estado actual (23 dic 2026):** Vercel pasa a **respaldo pausado** (`VERCEL_PAUSED=true`); el hosting primario es **Cloudflare Workers + `vinext`** (piloto CiszukoAntony activo), con fachada gratuita **FreeDomain.one/DNSExit sobre Cloudflare Pages (`ciszu-facade`)** y routing `domain > facade > cf > vercel > netlify` en `SITE_ROUTING_SYSTEM.md`. **Netlify queda registrado como PaaS por debajo de Vercel** (deshabilitado hasta desplegar los sitios `*.netlify.app`). Se conservan `vercel.json` y workflows para un posible retorno manual.
 
 ---
 

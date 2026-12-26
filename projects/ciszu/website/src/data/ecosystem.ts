@@ -209,6 +209,7 @@ export const TECH_STACK: StackItem[] = [
   { name: 'Storybook', version: '10.6', icon: Palette, href: 'https://storybook.js.org', accent: 'pink' },
   { name: 'Sentry', version: '10.73', icon: Shield, href: 'https://sentry.io', accent: 'discord' },
   { name: 'Vercel', version: '', icon: Cloud, href: 'https://vercel.com', accent: 'brand' },
+  { name: 'Netlify', version: '', icon: Cloud, href: 'https://www.netlify.com', accent: 'cyan' },
 ];
 
 export interface ServiceItem {
@@ -248,7 +249,7 @@ export const SERVICES: ServiceItem[] = [
     titleKey: 'serviceInfraTitle',
     descKey: 'serviceInfraDesc',
     accent: 'cyan',
-    tech: ['Vercel', 'Supabase', 'Cloudflare', 'GitHub Actions'],
+    tech: ['Vercel', 'Netlify', 'Supabase', 'Cloudflare', 'GitHub Actions'],
   },
   {
     icon: Palette,

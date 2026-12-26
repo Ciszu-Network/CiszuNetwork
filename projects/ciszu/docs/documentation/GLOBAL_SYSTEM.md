@@ -87,6 +87,7 @@ Todos los workflows corren en `push: [main, master]` (+ PR y cron diario 06:00 U
 - **DAST semanal** (`dast.yml`) — lunes 06:30 UTC, OWASP ZAP baseline sobre las 4 webs.
 - **Deploy Cloudflare ×4** — cada web tiene workflow `deploy-cloudflare-<web>.yml` con `vinext`/`cf deploy --prebuilt --secrets-file` (gate por web: solo CiszukoAntony listo; las demás requieren `CLOUDFLARE_DEPLOY_<WEB>=true`).
 - **Deploy Vercel ×4** — respaldo pausado (`VERCEL_PAUSED=true`): cada web despliega sola a Vercel desde la raíz (`vercel --prod --yes --archive=tgz`) cuando se reactive.
+- **Netlify (PaaS registrado)** — proveedor `netlify` en el routing multi-PaaS por debajo de Vercel (`domain > facade > cf > vercel > netlify`), filas deshabilitadas hasta desplegar los sitios `*.netlify.app` (ver `SITE_ROUTING_SYSTEM.md`).
 - **Uptime watch** (`uptime-watch.yml`) — cada 5 min consulta UptimeRobot y notifica cambios por ntfy.
 - **Fachada FreeDomain** — `ciszu-facade` en Cloudflare Pages + pool `site_route_facade_urls`; renovación mensual recordada por `freedomain-renewal-reminder.yml` (ver `SITE_ROUTING_SYSTEM.md`).
 

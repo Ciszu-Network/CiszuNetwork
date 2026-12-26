@@ -11,8 +11,8 @@ use std::sync::{OnceLock, RwLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const SITES: [&str; 4] = ["muzicmania", "ciszubot", "ciszunetwork", "ciszukoantony"];
-const PROVIDERS: [&str; 5] = ["domain", "facade", "cf", "pages", "vercel"];
-const DEFAULT_PRIORITY: [&str; 4] = ["domain", "facade", "cf", "vercel"];
+const PROVIDERS: [&str; 6] = ["domain", "facade", "cf", "pages", "vercel", "netlify"];
+const DEFAULT_PRIORITY: [&str; 5] = ["domain", "facade", "cf", "vercel", "netlify"];
 const CACHE_TTL_MS: u64 = 60_000;
 const RETRY_MS: u64 = 15_000;
 const CURL_TIMEOUT_SECS: &str = "3";

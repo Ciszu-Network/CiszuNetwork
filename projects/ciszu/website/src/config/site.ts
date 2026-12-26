@@ -100,6 +100,13 @@ export const SOCIAL_COLORS: Record<SocialPlatform, string> = {
 
 export const PROJECT_SECTIONS = [
   {
+    id: 'ciszumods',
+    title: 'CiszuMods',
+    desc: 'Mods y plugins oficiales: DaVinci Plugins con Ciszu DRSV para Resolve y Fusion.',
+    icon: 'sparkles',
+    color: '#22d3ee',
+  },
+  {
     id: 'ciszugamens',
     title: 'Ciszugamens',
     desc: 'Servidor de la comunidad: Discord, WhatsApp y Telegram.',

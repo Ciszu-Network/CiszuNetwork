@@ -24,16 +24,16 @@ Identificador: FRONTEND_SYSTEM_V1.0.1_2026_11_13_ciszunetwork
 
 ## 2. Las 4 webs
 
-| Web | Paquete (pnpm) | Cloudflare Workers | FreeDomain (fachada) | Vercel (respaldo) | Rol |
-|---|---|---|---|---|---|
-| **CiszuNetwork** | `ciszunetwork-website` | `ciszunetwork.ciszuko-antony.workers.dev` | `www.ciszu.run.place` · `www.ciszu.work.gd` · `www.ciszu.linkpc.net` | `ciszunetwork.vercel.app` | Marca y ecosistema (+ `ciszu.com` / `network.ciszu.com` planificados) |
-| **CiszukoAntony** | `ciszukoantony-website` | `ciszukoantony.ciszuko-antony.workers.dev` (piloto activo) | `antony.ciszu.run.place` · `antony.ciszu.work.gd` · `antony.ciszu.linkpc.net` | `ciszukoantony.vercel.app` | Portfolio personal (+ `antony.ciszu.com` planificado) |
-| **MuzicMania** | `muzicmania-website` | `muzicmania.ciszuko-antony.workers.dev` | `muzicmania.ciszu.run.place` · `muzicmania.ciszu.work.gd` · `muzicmania.ciszu.linkpc.net` | `muzicmania.vercel.app` | Juego de ritmo (+ `muzicmania.ciszu.com` planificado) |
-| **CiszuBot** | `ciszubot-website` | `ciszubot.ciszuko-antony.workers.dev` | `bot.ciszu.run.place` · `bot.ciszu.work.gd` · `bot.ciszu.linkpc.net` | `ciszubot.vercel.app` | Landing del bot (+ `bot.ciszu.com` planificado) |
+| Web | Paquete (pnpm) | Cloudflare Workers | FreeDomain (fachada) | Vercel (respaldo) | Netlify (PaaS registrado) | Rol |
+|---|---|---|---|---|---|---|
+| **CiszuNetwork** | `ciszunetwork-website` | `ciszunetwork.ciszuko-antony.workers.dev` | `www.ciszu.run.place` · `www.ciszu.work.gd` · `www.ciszu.linkpc.net` | `ciszunetwork.vercel.app` | `ciszunetwork.netlify.app` (pendiente deploy) | Marca y ecosistema (+ `ciszu.com` / `network.ciszu.com` planificados) |
+| **CiszukoAntony** | `ciszukoantony-website` | `ciszukoantony.ciszuko-antony.workers.dev` (piloto activo) | `antony.ciszu.run.place` · `antony.ciszu.work.gd` · `antony.ciszu.linkpc.net` | `ciszukoantony.vercel.app` | `ciszukoantony.netlify.app` (pendiente deploy) | Portfolio personal (+ `antony.ciszu.com` planificado) |
+| **MuzicMania** | `muzicmania-website` | `muzicmania.ciszuko-antony.workers.dev` | `muzicmania.ciszu.run.place` · `muzicmania.ciszu.work.gd` · `muzicmania.ciszu.linkpc.net` | `muzicmania.vercel.app` | `muzicmania.netlify.app` (pendiente deploy) | Juego de ritmo (+ `muzicmania.ciszu.com` planificado) |
+| **CiszuBot** | `ciszubot-website` | `ciszubot.ciszuko-antony.workers.dev` | `bot.ciszu.run.place` · `bot.ciszu.work.gd` · `bot.ciszu.linkpc.net` | `ciszubot.vercel.app` | `ciszubot.netlify.app` (pendiente deploy) | Landing del bot (+ `bot.ciszu.com` planificado) |
 
 - Las 4 usan **el mismo stack** (Next 15 + Tailwind 4 + App Router) y **el mismo layout
   maestro** (logo, nav, hamburguesa, buscador, zona de cuentas, footer).
-- **Hosting multi-PaaS:** Cloudflare Workers + `vinext` (primario), fachada gratuita FreeDomain/DNSExit sobre Cloudflare Pages (`ciszu-facade`, routing subdinámico) y Vercel como respaldo pausado (`VERCEL_PAUSED=true`).
+- **Hosting multi-PaaS:** Cloudflare Workers + `vinext` (primario), fachada gratuita FreeDomain/DNSExit sobre Cloudflare Pages (`ciszu-facade`, routing subdinámico), Vercel como respaldo pausado (`VERCEL_PAUSED=true`) y **Netlify registrado por debajo de Vercel** (`domain > facade > cf > vercel > netlify`; deshabilitado hasta desplegar los sitios `*.netlify.app`).
 - Los assets se sirven vía **resolver/CDN** (`@ciszunetwork/cdn`); `public/` solo para
   docs/pwa/sw.js.
 
@@ -319,6 +319,7 @@ export const config = {
 |---|---|
 | Cloudflare Workers + Pages | Builds, deploys, funciones edge y fachada `ciszu-facade` |
 | Vercel (respaldo pausado) | Builds, deploys y funciones edge si se reactiva |
+| Netlify (PaaS registrado) | Deploy alternativo por debajo de Vercel; deshabilitado hasta desplegar `*.netlify.app` |
 | UptimeRobot | Disponibilidad de las 4 webs |
 | Sentry | Errores en runtime (front/edge) |
 | PostHog | Eventos de producto y métricas de uso |

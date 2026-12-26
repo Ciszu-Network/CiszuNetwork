@@ -1,0 +1,5475 @@
+--[[--
+CiszuDRSV.fuse — v2.3.0
+Ciszu DRSV - Ciszu DaVinci Resolve Sound Visualizator
+Proyecto oficial de Ciszu Network (CiszuMods / DaVinci Plugins).
+Autor: Ciszuko Antony / Ciszu Network. Licencia MIT.
+--]]--
+
+FuRegisterClass("CiszuDRSV", CT_SourceTool, {
+  REGS_Name                 = "Ciszu DRSV",
+  REGS_Category             = "Fuses",
+  REGS_OpDescription        = "Ciszu DaVinci Resolve Sound Visualizator",
+  REGS_OpIconString         = "DRSV",
+  REGS_Company              = "Ciszu Network",
+  REGS_URL                  = "https://www.ciszu.run.place/projects/ciszumods/davinci-plugins/ciszu-drsv",
+  REGS_VersionString        = "2.3.0",
+  REGS_AboutDescription     = "Ciszu DRSV 2.3: visualizador musical GPU con capas independientes, 10 tipos, circulo elastico continuo, rotacion opcional por elemento, fades in/out independientes, pulse con fusion y por elemento, vineta, logo con mascara circular y rodeo, fondo con bounce/bokeh y audio automatico de timeline. Por Ciszuko Antony / Ciszu Network.",
+  REGS_OpToolTip            = "Ciszu DRSV 2.3 - Visualizador musical profesional para Fusion",
+  REGS_Keyword              = "Ciszu,DRSV,audio,music,visualizer,waveform,spectrum,Fusion,Resolve,presets",
+  REG_Version               = 230,
+  REG_NoObjMatCtrls         = true,
+  REG_NoMotionBlurCtrls     = true,
+  REG_Source_GlobalCtrls    = true,
+  REG_Source_SizeCtrls      = true,
+  REG_Source_AspectCtrls    = true,
+  REG_TimeVariant           = true,
+})
+
+local TWO_PI = 2 * math.pi
+local NFFT = 1024
+local TEX_W = 512
+local MAX_COLS = 128
+local MAX_LAYERS = 4
+local TEXTH_W = 256
+local TEXTH_H = 32
+
+
+VMParams = [[
+  int dstsize[2];
+  float itime;
+  float level;
+  float globalBounce;
+  float hasBg;
+  float bgUse;
+  float bgBounceOn;
+  float bgDim;
+  float bgOpacity;
+  float bgSize;
+  float bgStretchX;
+  float bgStretchY;
+  float bgOffsetX;
+  float bgOffsetY;
+  float bgBounce;
+  float bgRot;
+  float bgBlur;
+  float hasLogo;
+  float logoOn;
+  float logoOpacity;
+  float logoSize;
+  float logoX;
+  float logoY;
+  float logoStretchX;
+  float logoStretchY;
+  float logoRot;
+  float logoBounce;
+  float logoTintR;
+  float logoTintG;
+  float logoTintB;
+  float logoAspect;
+  float logoCircleMask;
+  float logoCircleFeather;
+  float logoRingOn;
+  float logoRingWidth;
+  float showWatermark;
+  float watermarkOpacity;
+  float watermarkSize;
+  float watermarkRot;
+  float flashEnable;
+  float flashThreshold;
+  float flashPower;
+  float flashOpacity;
+  float flashC1[4];
+  float flashC2[4];
+  float flashHueSpeed;
+  float flashBlend;
+  float flashContrast;
+  float pulseEnable;
+  float pulseSat;
+  float pulseContrast;
+  float pulseHue;
+  float pulseStrength;
+  float pulseOpacity;
+  float pulseBlend;
+  float pulseC1[4];
+  float pulseC2[4];
+  float pulseColorSpeed;
+  float pulseOnBg;
+  float pulseOnLogo;
+  float pulseOnWatermark;
+  float pulseOnL[4];
+  float vignetteEnable;
+  float vignetteStrength;
+  float vignetteSize;
+  float vignetteFeather;
+  float vignettePulse;
+  int layerCount;
+  float l_on[4];
+  float l_type[4];
+  float l_c1r[4];
+  float l_c1g[4];
+  float l_c1b[4];
+  float l_c2r[4];
+  float l_c2g[4];
+  float l_c2b[4];
+  float l_rainbow[4];
+  float l_hue[4];
+  float l_alpha[4];
+  float l_x[4];
+  float l_y[4];
+  float l_size[4];
+  float l_thick[4];
+  float l_fill[4];
+  float l_count[4];
+  float l_rows[4];
+  float l_span[4];
+  float l_sharp[4];
+  float l_rot[4];
+  float l_wave[4];
+  float l_wavespeed[4];
+  float l_bounce[4];
+  float l_smooth[4];
+  float l_folds[4];
+  float l_fade[4];
+  float l_textlen[4];
+  float bands[128];
+]]
+
+VMSource = [[
+#define VM_PI 3.14159265359f
+#define VM_TWO_PI 6.28318530718f
+
+__DEVICE__ float vm_atan2(float y, float x)
+{
+  float abs_y = _fabs(y) + 0.000001f;
+  float a;
+  if (x >= 0.0f)
+  {
+    float r = (x - abs_y) / (x + abs_y);
+    a = 0.785398163f - 0.785398163f * r;
+  }
+  else
+  {
+    float r = (x + abs_y) / (abs_y - x);
+    a = 2.35619449f - 0.785398163f * r;
+  }
+  return (y < 0.0f) ? -a : a;
+}
+
+__DEVICE__ float vm_clamp(float v, float lo, float hi)
+{
+  if (v < lo) return lo;
+  if (v > hi) return hi;
+  return v;
+}
+
+__DEVICE__ float vm_smooth(float a, float b, float x)
+{
+  float t = vm_clamp((x - a) / fmax(b - a, 0.000001f), 0.0f, 1.0f);
+  return t * t * (3.0f - 2.0f * t);
+}
+
+__DEVICE__ float vm_sharp(float x, float s)
+{
+  float a = _fabs(x);
+  float cubic = x * a * a;
+  return x * (1.0f - s) + cubic * s;
+}
+
+__DEVICE__ void vm_over(float ar, float ag, float ab, float aa,
+                        float br, float bg, float bb, float ba,
+                        float *orr, float *ogg, float *obb, float *ooa)
+{
+  *orr = ar + br * (1.0f - aa);
+  *ogg = ag + bg * (1.0f - aa);
+  *obb = ab + bb * (1.0f - aa);
+  *ooa = aa + ba * (1.0f - aa);
+}
+
+__DEVICE__ float4 vm_hsv(float h, float s, float v)
+{
+  h = h - _floor(h);
+  float hh = h * 6.0f;
+  int i = (int)_floor(hh);
+  if (i < 0) i = 0;
+  if (i > 5) i = 5;
+  float f = hh - (float)i;
+  float p = v * (1.0f - s);
+  float q = v * (1.0f - f * s);
+  float t = v * (1.0f - (1.0f - f) * s);
+  float r = v, g = t, b = p;
+  if (i == 0) { r = v; g = t; b = p; }
+  else if (i == 1) { r = q; g = v; b = p; }
+  else if (i == 2) { r = p; g = v; b = t; }
+  else if (i == 3) { r = p; g = q; b = v; }
+  else if (i == 4) { r = t; g = p; b = v; }
+  else { r = v; g = p; b = q; }
+  float4 c; c.x = r; c.y = g; c.z = b; c.w = 1.0f;
+  return c;
+}
+
+__DEVICE__ float4 vm_layer_color(float r1, float g1, float b1, float r2, float g2, float b2,
+                                 float rainbow, float hueSpeed, float itime, int li, float ucol)
+{
+  float cr, cg, cb;
+  if (rainbow > 0.5f)
+  {
+    float h = ucol + itime * hueSpeed + 0.17f * (float)li;
+    float4 hc = vm_hsv(h, 0.95f, 1.0f);
+    cr = hc.x; cg = hc.y; cb = hc.z;
+  }
+  else
+  {
+    ucol = vm_clamp(ucol, 0.0f, 1.0f);
+    cr = r1 + (r2 - r1) * ucol;
+    cg = g1 + (g2 - g1) * ucol;
+    cb = b1 + (b2 - b1) * ucol;
+  }
+  float4 c; c.x = cr; c.y = cg; c.z = cb; c.w = 1.0f;
+  return c;
+}
+
+__DEVICE__ float vm_luma(float r, float g, float b)
+{
+  return 0.299f * r + 0.587f * g + 0.114f * b;
+}
+
+__DEVICE__ void vm_layer_over(float ar, float ag, float ab, float aa,
+                              float4 col, float alpha,
+                              float *orr, float *ogg, float *obb, float *ooa)
+{
+  float nr, ng, nb, na;
+  vm_over(ar, ag, ab, aa, col.x * alpha, col.y * alpha, col.z * alpha, alpha, &nr, &ng, &nb, &na);
+  *orr = nr; *ogg = ng; *obb = nb; *ooa = na;
+}
+
+
+__DEVICE__ float vm_blend_ch(float base, float ov, float mode)
+{
+  base = vm_clamp(base, 0.0f, 1.0f);
+  ov = vm_clamp(ov, 0.0f, 1.0f);
+  int m = (int)(mode + 0.5f);
+  if (m == 0) return vm_clamp(base + ov, 0.0f, 1.0f);
+  if (m == 1) return 1.0f - (1.0f - base) * (1.0f - ov);
+  if (m == 2) return ov;
+  if (base < 0.5f) return 2.0f * base * ov;
+  return 1.0f - 2.0f * (1.0f - base) * (1.0f - ov);
+}
+
+__DEVICE__ float4 vm_pulse_overlay(float r1, float g1, float b1, float r2, float g2, float b2,
+                                   float speed, float itime, float phase)
+{
+  float k = 0.5f + 0.5f * _sinf(VM_TWO_PI * speed * itime + phase);
+  float4 c;
+  c.x = r1 + (r2 - r1) * k;
+  c.y = g1 + (g2 - g1) * k;
+  c.z = b1 + (b2 - b1) * k;
+  c.w = 1.0f;
+  return c;
+}
+
+__DEVICE__ float4 vm_pulse_apply(float4 c, float sat, float contrast, float hue,
+                                 float opacity, float blendMode, float strength, float4 ov)
+{
+  if (strength <= 0.0001f) return c;
+  float sr = c.x, sg = c.y, sb = c.z;
+  float lum = vm_luma(sr, sg, sb);
+  float satF = 1.0f + sat * strength;
+  sr = lum + (sr - lum) * satF;
+  sg = lum + (sg - lum) * satF;
+  sb = lum + (sb - lum) * satF;
+  float conF = 1.0f + contrast * strength;
+  sr = (sr - 0.5f) * conF + 0.5f;
+  sg = (sg - 0.5f) * conF + 0.5f;
+  sb = (sb - 0.5f) * conF + 0.5f;
+  float ang = VM_TWO_PI * hue * strength;
+  if (_fabs(ang) > 0.0001f)
+  {
+    float yv = 0.299f * sr + 0.587f * sg + 0.114f * sb;
+    float iv = 0.596f * sr - 0.274f * sg - 0.322f * sb;
+    float qv = 0.211f * sr - 0.523f * sg + 0.312f * sb;
+    float cc = _cosf(ang);
+    float ss = _sinf(ang);
+    float i2 = iv * cc - qv * ss;
+    float q2 = iv * ss + qv * cc;
+    sr = yv + 0.956f * i2 + 0.621f * q2;
+    sg = yv - 0.272f * i2 - 0.647f * q2;
+    sb = yv - 1.106f * i2 + 1.703f * q2;
+  }
+  sr = vm_clamp(sr, 0.0f, 4.0f);
+  sg = vm_clamp(sg, 0.0f, 4.0f);
+  sb = vm_clamp(sb, 0.0f, 4.0f);
+  float op = vm_clamp(opacity * strength, 0.0f, 1.0f);
+  if (op > 0.0001f)
+  {
+    float br = vm_blend_ch(sr, ov.x, blendMode);
+    float bg = vm_blend_ch(sg, ov.y, blendMode);
+    float bb = vm_blend_ch(sb, ov.z, blendMode);
+    sr = sr + (br - sr) * op;
+    sg = sg + (bg - sg) * op;
+    sb = sb + (bb - sb) * op;
+  }
+  c.x = vm_clamp(sr, 0.0f, 4.0f);
+  c.y = vm_clamp(sg, 0.0f, 4.0f);
+  c.z = vm_clamp(sb, 0.0f, 4.0f);
+  return c;
+}
+
+#define VM_PULSE_COLOR(col, onFlag, phase) do { \
+  if ((onFlag) > 0.5f && params->pulseStrength > 0.0001f) { \
+    float4 _pov = vm_pulse_overlay(params->pulseC1[0], params->pulseC1[1], params->pulseC1[2], \
+                                   params->pulseC2[0], params->pulseC2[1], params->pulseC2[2], \
+                                   params->pulseColorSpeed, itime, (phase)); \
+    (col) = vm_pulse_apply((col), params->pulseSat, params->pulseContrast, params->pulseHue, \
+                           params->pulseOpacity, params->pulseBlend, params->pulseStrength, _pov); \
+  } \
+} while (0)
+
+__KERNEL__ void VMKernel(__CONSTANTREF__ VMParams *params, __TEXTURE2D__ src,
+                         __TEXTURE2D__ bg, __TEXTURE2D__ logo, __TEXTURE2D__ textTex,
+                         __TEXTURE2D_WRITE__ dst)
+{
+  DEFINE_KERNEL_ITERATORS_XY(x, y);
+  if (x < params->dstsize[0] && y < params->dstsize[1])
+  {
+    float W = (float)params->dstsize[0];
+    float H = (float)params->dstsize[1];
+    float ys = H / W;
+    float ux = ((float)x + 0.5f) / W;
+    float uy = ((float)y + 0.5f) / H * ys;
+    float px = ((float)x + 0.5f) / H; // height-normalized
+    float minScale = (ys < 1.0f) ? ys : 1.0f;
+    float aa = 1.15f / W;
+    float itime = params->itime;
+    float level = params->level;
+
+    float outR = 0.0f, outG = 0.0f, outB = 0.0f, outA = 0.0f;
+    float globalZoom = 1.0f + params->globalBounce * level * 0.16f;
+    if (globalZoom < 0.05f) globalZoom = 0.05f;
+    float sux = (ux - 0.5f) / globalZoom + 0.5f;
+    float suy = (uy - ys * 0.5f) / globalZoom + ys * 0.5f;
+
+    // ---------------- Background / Cover (última capa, al fondo) ----------------
+    if (params->bgUse > 0.5f && params->hasBg > 0.5f)
+    {
+      float bb = 1.0f;
+      if (params->bgBounceOn > 0.5f)
+        bb = 1.0f + (params->bgBounce * 0.22f + params->globalBounce * 0.16f) * level;
+      float sx = fmax(params->bgSize * params->bgStretchX * bb, 0.001f);
+      float sy = fmax(params->bgSize * params->bgStretchY * bb, 0.001f);
+      float ax = (ux - 0.5f) * (W / fmax(H, 0.001f));
+      float ay = (uy / ys - 0.5f);
+      float bang = params->bgRot * itime * VM_TWO_PI;
+      float bca = _cosf(bang);
+      float bsa = _sinf(bang);
+      float brx = ax * bca + ay * bsa;
+      float bry = -ax * bsa + ay * bca;
+      float nux = brx * (H / fmax(W, 0.001f));
+      float nuy = bry;
+      float bx = (nux - params->bgOffsetX) / sx + 0.5f;
+      float bv = (nuy - params->bgOffsetY) / sy + 0.5f;
+      if (bx >= 0.0f && bx <= 1.0f && bv >= 0.0f && bv <= 1.0f)
+      {
+        float4 bcol;
+        float blur = vm_clamp(params->bgBlur, 0.0f, 1.0f);
+        if (blur > 0.001f)
+        {
+          float rad = blur * 0.045f;
+          float4 sum;
+          sum.x = 0.0f; sum.y = 0.0f; sum.z = 0.0f; sum.w = 0.0f;
+          float cnt = 0.0f;
+          float4 bc = _tex2DVecN(bg, bx, bv, 15);
+          sum.x += bc.x * 1.5f; sum.y += bc.y * 1.5f; sum.z += bc.z * 1.5f; sum.w += bc.w * 1.5f;
+          cnt += 1.5f;
+          for (int bi = 0; bi < 12; bi++)
+          {
+            float ba = VM_TWO_PI * (float)bi / 12.0f;
+            float rr = rad * (((bi % 2) == 0) ? 1.0f : 0.55f);
+            float su = bx + _cosf(ba) * rr;
+            float sv = bv + _sinf(ba) * rr;
+            if (su < 0.0f) su = 0.0f;
+            if (su > 1.0f) su = 1.0f;
+            if (sv < 0.0f) sv = 0.0f;
+            if (sv > 1.0f) sv = 1.0f;
+            float4 s = _tex2DVecN(bg, su, sv, 15);
+            sum.x += s.x; sum.y += s.y; sum.z += s.z; sum.w += s.w;
+            cnt += 1.0f;
+          }
+          if (cnt > 0.0001f) { bcol.x = sum.x / cnt; bcol.y = sum.y / cnt; bcol.z = sum.z / cnt; bcol.w = sum.w / cnt; }
+          else bcol = _tex2DVecN(bg, bx, bv, 15);
+        }
+        else
+          bcol = _tex2DVecN(bg, bx, bv, 15);
+        VM_PULSE_COLOR(bcol, params->pulseOnBg, 0.0f);
+        float dim = 1.0f - params->bgDim;
+        float a = bcol.w * params->bgOpacity;
+        outR = bcol.x * dim * params->bgOpacity;
+        outG = bcol.y * dim * params->bgOpacity;
+        outB = bcol.z * dim * params->bgOpacity;
+        outA = a;
+      }
+    }
+
+    // ---------------- Capas independientes ----------------
+    int nlayers = params->layerCount;
+    if (nlayers < 1) nlayers = 1;
+    if (nlayers > 4) nlayers = 4;
+    for (int li = 0; li < nlayers; li++)
+    {
+      if (params->l_on[li] < 0.5f) continue;
+      int ltype = (int)params->l_type[li];
+      float lalpha = params->l_alpha[li] * params->l_fade[li];
+      if (lalpha <= 0.001f) continue;
+      float cx = params->l_x[li];
+      float cy = params->l_y[li] * ys;
+      float lsize = params->l_size[li];
+      float lthick = params->l_thick[li];
+      float lfill = params->l_fill[li];
+      float lsharp = params->l_sharp[li];
+      float lwave = params->l_wave[li];
+      float lwspd = params->l_wavespeed[li];
+      float lrot = params->l_rot[li];
+      float lbounce = params->l_bounce[li];
+      float lb = 1.0f + lbounce * level * 0.22f;
+      float bscale = lb;
+      float r1 = params->l_c1r[li], g1 = params->l_c1g[li], b1 = params->l_c1b[li];
+      float r2 = params->l_c2r[li], g2 = params->l_c2g[li], b2 = params->l_c2b[li];
+      float rainbow = params->l_rainbow[li];
+      float hueSpeed = params->l_hue[li];
+      float span = fmax(params->l_span[li], 0.01f);
+      int count = (int)_floor(params->l_count[li] + 0.5f);
+      if (count < 2) count = 2;
+      if (count > 128) count = 128;
+      int rows = (int)_floor(params->l_rows[li] + 0.5f);
+      if (rows < 1) rows = 1;
+      if (rows > 64) rows = 64;
+      float dxc = sux - cx;
+      float dyc = suy - cy;
+      float rotAng = lrot * itime * VM_TWO_PI;
+      float rcos = _cosf(rotAng);
+      float rsin = _sinf(rotAng);
+      float rpx = dxc * rcos + dyc * rsin;
+      float rpy = -dxc * rsin + dyc * rcos;
+      float lx = cx + rpx;
+      float ly = cy + rpy;
+      float drawx = (ltype == 0) ? sux : lx;
+      float drawy = (ltype == 0) ? suy : ly;
+
+      if (ltype == 0)
+      {
+        // Circle / waveform ring (elastic band + folds/smooth)
+        float dx = drawx - cx;
+        float dy = drawy - cy;
+        float dist = _sqrtf(dx * dx + dy * dy);
+        float ang = vm_atan2(dy, dx);
+        float radius = lsize * minScale * bscale;
+        if (radius < 0.0001f) radius = 0.0001f;
+        float halfT = lthick * minScale * 0.5f * bscale;
+        // Amplitud acotada respecto al radio: la curva radial nunca cruza el centro
+        // ni se rompe; solo se deforma y la linea permanece unida.
+        float maxWave = radius * 0.42f;
+        float waveAmp = 0.045f * minScale * lwave * bscale;
+        waveAmp = vm_clamp(waveAmp, -maxWave, maxWave);
+        float wobAmp = vm_clamp(0.018f * lwave, -0.15f, 0.15f);
+        float margin = _fabs(waveAmp) * 1.7f + radius * _fabs(wobAmp) + halfT + aa;
+        if (_fabs(dist - radius) <= margin)
+        {
+          float uw = ang / VM_TWO_PI + 0.5f - lrot * itime;
+          uw = uw - _floor(uw);
+          float smooth = vm_clamp(params->l_smooth[li], 0.0f, 1.0f);
+          float folds = vm_clamp(params->l_folds[li], 2.0f, 128.0f);
+          int taps = 1 + (int)_floor(smooth * 4.0f + 0.5f);
+          float spanS = 0.002f + 0.045f * smooth;
+          float p = uw * folds;
+          float i0 = _floor(p);
+          float fr = p - i0;
+          float u0 = i0 / folds;
+          float u1 = (i0 + 1.0f) / folds;
+          float w0 = 0.0f;
+          float w1 = 0.0f;
+          float wsum = 0.0f;
+          for (int k = -taps; k <= taps; k++)
+          {
+            float off = ((float)k / (float)taps) * spanS;
+            float fk = 1.0f - _fabs((float)k) / (float)(taps + 1);
+            float uu0 = u0 + off; uu0 = uu0 - _floor(uu0);
+            float uu1 = u1 + off; uu1 = uu1 - _floor(uu1);
+            w0 += (_tex2DVecN(src, uu0, 0.5f, 15).x * 2.0f - 1.0f) * fk;
+            w1 += (_tex2DVecN(src, uu1, 0.5f, 15).x * 2.0f - 1.0f) * fk;
+            wsum += fk;
+          }
+          if (wsum > 0.0001f) { w0 /= wsum; w1 /= wsum; }
+          float fs = fr * fr * (3.0f - 2.0f * fr);
+          float tn = fr * (1.0f - smooth) + fs * smooth;
+          float wv = w0 + (w1 - w0) * tn;
+          wv = vm_sharp(wv, lsharp);
+          wv = vm_clamp(wv, -1.5f, 1.5f);
+          float rWave = radius + wv * waveAmp;
+          rWave *= 1.0f + wobAmp * _sinf(ang * 3.0f + itime * (1.0f + lwspd) + (float)li);
+          rWave = fmax(rWave, aa * 0.1f);
+          float d = _fabs(dist - rWave);
+          float a = vm_clamp((halfT + aa - d) / (2.0f * aa), 0.0f, 1.0f) * lalpha;
+          if (a > 0.0f)
+          {
+            float ucol = 0.5f + 0.5f * (dx / fmax(dist, 0.000001f));
+            float4 col = vm_layer_color(r1, g1, b1, r2, g2, b2, rainbow, hueSpeed, itime, li, ucol);
+            VM_PULSE_COLOR(col, params->pulseOnL[li], ucol);
+            vm_layer_over(outR, outG, outB, outA, col, a, &outR, &outG, &outB, &outA);
+          }
+        }
+      }
+      else if (ltype == 1 || ltype == 2 || ltype == 3)
+      {
+        // Spectrum bars (1), triangles (2), squares (3)
+        float x0 = cx - span * 0.5f;
+        if (drawx >= x0 && drawx <= x0 + span)
+        {
+          float stepX = span / (float)count;
+          int ci = (int)_floor((drawx - x0) / stepX);
+          if (ci < 0) ci = 0;
+          if (ci >= count) ci = count - 1;
+          float band = params->bands[ci];
+          if (band < 0.0f) band = 0.0f;
+          if (band > 1.0f) band = 1.0f;
+          band = vm_sharp(band, lsharp);
+          float hop = lbounce * level * 0.015f * minScale * _sinf(itime * 7.0f + (float)ci * 0.8f);
+          float hmax = lsize * minScale * bscale;
+          float cxCol = x0 + ((float)ci + 0.5f) * stepX;
+          float dxCol = _fabs(drawx - cxCol);
+          float ucol = (float)ci / fmax((float)count - 1.0f, 1.0f);
+          float4 col = vm_layer_color(r1, g1, b1, r2, g2, b2, rainbow, hueSpeed, itime, li, ucol);
+          VM_PULSE_COLOR(col, params->pulseOnL[li], ucol);
+          if (ltype == 1)
+          {
+            float halfW = 0.5f * stepX * lfill;
+            float barH = band * hmax;
+            float yBot = cy + hop;
+            float yTop = yBot + barH;
+            if (barH > 0.0001f && dxCol <= halfW && drawy >= yBot - aa && drawy <= yTop + aa)
+            {
+              float aX = vm_clamp((halfW - dxCol) / aa + 0.5f, 0.0f, 1.0f);
+              float aY = vm_clamp((drawy - yBot) / aa + 0.5f, 0.0f, 1.0f) * vm_clamp((yTop - drawy) / aa + 0.5f, 0.0f, 1.0f);
+              float a = aX * aY * lalpha;
+              if (a > 0.0f) vm_layer_over(outR, outG, outB, outA, col, a, &outR, &outG, &outB, &outA);
+            }
+          }
+          else if (ltype == 2)
+          {
+            float halfW = 0.5f * stepX * lfill;
+            float barH = band * hmax;
+            float yBot = cy + hop;
+            float dy = drawy - yBot;
+            if (barH > 0.0001f && dy >= -aa && dy <= barH + aa)
+            {
+              float halfAtY = halfW * vm_clamp(1.0f - dy / fmax(barH, 0.000001f), 0.0f, 1.0f);
+              float aX = vm_clamp((halfAtY - dxCol) / aa + 0.5f, 0.0f, 1.0f);
+              float aY = vm_clamp(dy / aa + 0.5f, 0.0f, 1.0f) * vm_clamp((barH - dy) / aa + 0.5f, 0.0f, 1.0f);
+              float a = aX * aY * lalpha;
+              if (a > 0.0f) vm_layer_over(outR, outG, outB, outA, col, a, &outR, &outG, &outB, &outA);
+            }
+          }
+          else
+          {
+            // Squares / spectrum blocks
+            float maxH = lsize * minScale * bscale;
+            float cellH = maxH / 8.0f;
+            int nblocks = (int)_floor(band * 8.0f + 0.5f);
+            if (nblocks > 0)
+            {
+              float yBot = cy + hop;
+              float dy = drawy - yBot;
+              if (dy >= 0.0f)
+              {
+                int ri = (int)_floor(dy / fmax(cellH, 0.000001f));
+                if (ri >= 0 && ri < nblocks)
+                {
+                  float cellW = stepX * lfill;
+                  float cellS = cellH * lfill;
+                  float localY = dy - (float)ri * cellH;
+                  float ox = cellW * 0.5f - dxCol;
+                  float oy = cellS - localY;
+                  if (ox >= -aa && oy >= -aa)
+                  {
+                    float a = vm_clamp((ox + aa) / (2.0f * aa), 0.0f, 1.0f) * vm_clamp((oy + aa) / (2.0f * aa), 0.0f, 1.0f);
+                    // top/bottom of cell
+                    a *= vm_clamp((localY + aa) / (2.0f * aa), 0.0f, 1.0f) * vm_clamp((cellS - localY + aa) / (2.0f * aa), 0.0f, 1.0f);
+                    a *= lalpha;
+                    if (a > 0.0f) vm_layer_over(outR, outG, outB, outA, col, a, &outR, &outG, &outB, &outA);
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      else if (ltype == 4)
+      {
+        // Graph (waveform area + line)
+        float x0 = cx - span * 0.5f;
+        if (drawx >= x0 && drawx <= x0 + span)
+        {
+          float tu = (drawx - x0) / span;
+          float4 wtex = _tex2DVecN(src, tu, 0.5f, 15);
+          float wv = vm_sharp(wtex.x * 2.0f - 1.0f, lsharp);
+          float amp = lsize * minScale * bscale * 0.5f * lwave;
+          float curveY = cy + wv * amp;
+          float lineHalfT = lthick * minScale * 0.5f;
+          float inX = vm_clamp((drawx - x0) / aa + 0.5f, 0.0f, 1.0f) * vm_clamp((x0 + span - drawx) / aa + 0.5f, 0.0f, 1.0f);
+          float yLo = fmin(cy, curveY);
+          float yHi = fmax(cy, curveY);
+          if (drawy >= yLo - lineHalfT - aa && drawy <= yHi + lineHalfT + aa)
+          {
+            float ucol = (drawx - x0) / span;
+            float4 col = vm_layer_color(r1, g1, b1, r2, g2, b2, rainbow, hueSpeed, itime, li, ucol);
+            VM_PULSE_COLOR(col, params->pulseOnL[li], ucol);
+            float aFill = 0.32f * vm_clamp((drawy - yLo) / aa + 0.5f, 0.0f, 1.0f) * vm_clamp((yHi - drawy) / aa + 0.5f, 0.0f, 1.0f);
+            float aLine = vm_clamp((lineHalfT + aa - _fabs(drawy - curveY)) / (2.0f * aa), 0.0f, 1.0f);
+            float a = fmax(aFill, aLine) * inX * lalpha;
+            if (a > 0.0f) vm_layer_over(outR, outG, outB, outA, col, a, &outR, &outG, &outB, &outA);
+          }
+        }
+      }
+      else if (ltype == 5)
+      {
+        // Line / oscilloscope
+        float x0 = cx - span * 0.5f;
+        if (drawx >= x0 && drawx <= x0 + span)
+        {
+          float tu = (drawx - x0) / span;
+          float4 wtex = _tex2DVecN(src, tu, 0.5f, 15);
+          float wv = vm_sharp(wtex.x * 2.0f - 1.0f, lsharp);
+          float curveY = cy + wv * lsize * minScale * bscale * 0.5f * lwave;
+          curveY += 0.006f * minScale * lwave * _sinf(itime * (1.0f + lwspd) * VM_TWO_PI + tu * 4.0f);
+          float d = _fabs(drawy - curveY);
+          float halfT = lthick * minScale * 0.5f * bscale;
+          float inX = vm_clamp((drawx - x0) / aa + 0.5f, 0.0f, 1.0f) * vm_clamp((x0 + span - drawx) / aa + 0.5f, 0.0f, 1.0f);
+          float a = vm_clamp((halfT + aa - d) / (2.0f * aa), 0.0f, 1.0f) * inX * lalpha;
+          if (a > 0.0f)
+          {
+            float ucol = tu;
+            float4 col = vm_layer_color(r1, g1, b1, r2, g2, b2, rainbow, hueSpeed, itime, li, ucol);
+            VM_PULSE_COLOR(col, params->pulseOnL[li], ucol);
+            vm_layer_over(outR, outG, outB, outA, col, a, &outR, &outG, &outB, &outA);
+          }
+        }
+      }
+      else if (ltype == 6)
+      {
+        // Dots / FFT grid
+        float x0 = cx - span * 0.5f;
+        if (drawx >= x0 && drawx <= x0 + span)
+        {
+          float stepX = span / (float)count;
+          int ci = (int)_floor((drawx - x0) / stepX);
+          if (ci < 0) ci = 0;
+          if (ci >= count) ci = count - 1;
+          float band = params->bands[ci];
+          if (band < 0.0f) band = 0.0f;
+          if (band > 1.0f) band = 1.0f;
+          band = vm_sharp(band, lsharp);
+          int cnt = (int)_floor(band * (float)rows + 0.5f);
+          if (cnt < 1) cnt = 1;
+          if (cnt > rows) cnt = rows;
+          float rDot = fmax(lthick * 0.5f * minScale * bscale, aa * 1.2f);
+          float rowSpacing = fmax(lsize * minScale * bscale / (float)rows, rDot * 2.0f);
+          float cxDot = x0 + ((float)ci + 0.5f) * stepX;
+          float phase = VM_TWO_PI * lwspd * itime;
+          float waveY = lwave * minScale * 0.012f * _sinf(phase + (float)ci * 0.45f + (float)li * 0.8f);
+          float jump = lbounce * (0.6f * level + 0.4f * band) * 0.02f * minScale
+                       * (0.5f + 0.5f * _sinf(itime * 6.0f + (float)ci * 0.7f));
+          float yBase = cy + rDot;
+          float fy = (drawy - yBase - waveY - jump) / rowSpacing;
+          int ri = (int)_floor(fy + 0.5f);
+          if (ri >= 0 && ri < cnt)
+          {
+            float cyDot = yBase + (float)ri * rowSpacing + waveY + jump;
+            float ddx = drawx - cxDot;
+            float ddy = drawy - cyDot;
+            float dd = _sqrtf(ddx * ddx + ddy * ddy);
+            float a = vm_clamp((rDot - dd) / (2.0f * aa) + 0.5f, 0.0f, 1.0f) * lalpha;
+            if (a > 0.0f)
+            {
+              float ucol = (float)ci / fmax((float)count - 1.0f, 1.0f);
+              float4 col = vm_layer_color(r1, g1, b1, r2, g2, b2, rainbow, hueSpeed, itime, li, ucol);
+              VM_PULSE_COLOR(col, params->pulseOnL[li], ucol);
+              vm_layer_over(outR, outG, outB, outA, col, a, &outR, &outG, &outB, &outA);
+            }
+          }
+        }
+      }
+      else if (ltype == 7)
+      {
+        // Radial bars
+        float dx = drawx - cx;
+        float dy = drawy - cy;
+        float dist = _sqrtf(dx * dx + dy * dy);
+        float ang = vm_atan2(dy, dx);
+        float au = ang / VM_TWO_PI + 0.5f;
+        au = au - _floor(au);
+        int ci = (int)_floor(au * (float)count);
+        if (ci < 0) ci = 0;
+        if (ci >= count) ci = count - 1;
+        float band = params->bands[ci];
+        if (band < 0.0f) band = 0.0f;
+        if (band > 1.0f) band = 1.0f;
+        band = vm_sharp(band, lsharp);
+        float innerR = lsize * minScale * bscale;
+        float barLen = band * 0.16f * minScale * lwave * bscale;
+        float outerR = innerR + barLen;
+        float frac = au * (float)count - (float)ci;
+        float angStep = VM_TWO_PI / (float)count;
+        float tang = (frac - 0.5f) * angStep * dist;
+        float halfAng = 0.5f * angStep * lfill * fmax(dist, 0.000001f);
+        if (barLen > 0.0001f && dist >= innerR - aa && dist <= outerR + aa)
+        {
+          float aRad = vm_clamp((dist - innerR) / aa + 0.5f, 0.0f, 1.0f) * vm_clamp((outerR - dist) / aa + 0.5f, 0.0f, 1.0f);
+          float aAng = vm_clamp((halfAng - _fabs(tang)) / aa + 0.5f, 0.0f, 1.0f);
+          float a = aRad * aAng * lalpha;
+          if (a > 0.0f)
+          {
+            float ucol = au;
+            float4 col = vm_layer_color(r1, g1, b1, r2, g2, b2, rainbow, hueSpeed, itime, li, ucol);
+            VM_PULSE_COLOR(col, params->pulseOnL[li], ucol);
+            vm_layer_over(outR, outG, outB, outA, col, a, &outR, &outG, &outB, &outA);
+          }
+        }
+      }
+      else if (ltype == 8)
+      {
+        // Point / pulse dot
+        float dx = drawx - cx;
+        float dy = drawy - cy;
+        float dist = _sqrtf(dx * dx + dy * dy);
+        float pulse = 1.0f + lbounce * 0.9f * level;
+        float r = lsize * minScale * pulse;
+        if (r > 0.00001f)
+        {
+          float halo = vm_clamp(1.0f - dist / (r * 3.0f), 0.0f, 1.0f);
+          float aHalo = halo * halo * 0.28f * lalpha;
+          float aCore = vm_clamp((r - dist) / (2.0f * aa) + 0.5f, 0.0f, 1.0f);
+          aCore = aCore * aCore * (3.0f - 2.0f * aCore) * lalpha;
+          float ucol = vm_clamp(dist / fmax(r, 0.000001f), 0.0f, 1.0f);
+          float4 col = vm_layer_color(r1, g1, b1, r2, g2, b2, rainbow, hueSpeed, itime, li, ucol);
+          VM_PULSE_COLOR(col, params->pulseOnL[li], ucol);
+          if (aHalo > 0.0f) vm_layer_over(outR, outG, outB, outA, col, aHalo, &outR, &outG, &outB, &outA);
+          if (aCore > 0.0f) vm_layer_over(outR, outG, outB, outA, col, aCore, &outR, &outG, &outB, &outA);
+        }
+      }
+      else if (ltype == 9)
+      {
+        // Text (glyph atlas in textTex row li)
+        int tlen = (int)_floor(params->l_textlen[li] + 0.5f);
+        if (tlen > 0)
+        {
+          float cell = lsize * minScale * bscale / 7.0f;
+          float totalW = (float)tlen * 6.0f * cell;
+          float tx = drawx - cx;
+          float ty = drawy - cy;
+          float gx = (tx + totalW * 0.5f) / fmax(cell, 0.000001f);
+          float gy = ty / fmax(cell, 0.000001f) + 3.5f;
+          if (gx >= 0.0f && gx < (float)tlen * 6.0f && gy >= 0.0f && gy < 7.0f)
+          {
+            float tu = gx / 256.0f;
+            float tv = ((float)li * 8.0f + gy) / 32.0f;
+            float4 tm = _tex2DVecN(textTex, tu, tv, 15);
+            float mask = vm_smooth(0.25f, 0.75f, tm.x);
+            float a = mask * lalpha;
+            if (a > 0.0f)
+            {
+              float ucol = gx / fmax((float)tlen * 6.0f, 1.0f);
+              float4 col = vm_layer_color(r1, g1, b1, r2, g2, b2, rainbow, hueSpeed, itime, li, ucol);
+              VM_PULSE_COLOR(col, params->pulseOnL[li], ucol);
+              vm_layer_over(outR, outG, outB, outA, col, a, &outR, &outG, &outB, &outA);
+            }
+          }
+        }
+      }
+    }
+
+    // ---------------- Logo ----------------
+    if (params->hasLogo > 0.5f && params->logoOn > 0.5f)
+    {
+      float lb = 1.0f + params->logoBounce * level * 0.25f;
+      float w = params->logoSize * minScale * lb * params->logoStretchX;
+      float h = w / fmax(params->logoAspect, 0.0001f) * params->logoStretchY;
+      float lcx = params->logoX;
+      float lcy = params->logoY * ys;
+      float dx = sux - lcx;
+      float dy = suy - lcy;
+      float ang = params->logoRot * itime * VM_TWO_PI;
+      float ca = _cosf(ang);
+      float sa = _sinf(ang);
+      float rx = dx * ca + dy * sa;
+      float ry = -dx * sa + dy * ca;
+      float lx = rx / fmax(w, 0.000001f) + 0.5f;
+      float ly = ry / fmax(h, 0.000001f) + 0.5f;
+      if (lx >= 0.0f && lx <= 1.0f && ly >= 0.0f && ly <= 1.0f)
+      {
+        float lo = params->logoOpacity;
+        // Distancia en unidades de pantalla (circulo real aunque el logo sea rectangular)
+        float circleD = fmax(fmin(w, h), 0.000001f);
+        float dm = _sqrtf(rx * rx + ry * ry) / circleD;
+        float circleOn = params->logoCircleMask;
+        float circleMask = 1.0f;
+        if (circleOn > 0.5f)
+        {
+          float feather = vm_clamp(params->logoCircleFeather, 0.001f, 0.5f);
+          circleMask = 1.0f - vm_smooth(0.5f - feather, 0.5f, dm);
+        }
+        float4 lt = _tex2DVecN(logo, lx, ly, 15);
+        float4 lcol;
+        lcol.x = lt.x * params->logoTintR;
+        lcol.y = lt.y * params->logoTintG;
+        lcol.z = lt.z * params->logoTintB;
+        lcol.w = 1.0f;
+        VM_PULSE_COLOR(lcol, params->pulseOnLogo, 0.0f);
+        float la = lt.w * lo * circleMask;
+        if (la > 0.0f)
+        {
+          float nr, ng, nb, na;
+          vm_over(lcol.x * la, lcol.y * la, lcol.z * la, la, outR, outG, outB, outA, &nr, &ng, &nb, &na);
+          outR = nr; outG = ng; outB = nb; outA = na;
+        }
+        if (circleOn > 0.5f && params->logoRingOn > 0.5f)
+        {
+          float rw = vm_clamp(params->logoRingWidth, 0.002f, 0.4f);
+          float innerR = 0.5f - rw;
+          float aaLocal = fmax(aa / circleD, 0.0004f);
+          float ringA = vm_smooth(innerR - aaLocal, innerR + aaLocal, dm) *
+                        (1.0f - vm_smooth(0.5f - aaLocal, 0.5f + aaLocal, dm));
+          float ra = ringA * lo;
+          if (ra > 0.0f)
+          {
+            float4 rcol;
+            rcol.x = params->logoTintR; rcol.y = params->logoTintG; rcol.z = params->logoTintB; rcol.w = 1.0f;
+            VM_PULSE_COLOR(rcol, params->pulseOnLogo, 0.0f);
+            float nr, ng, nb, na;
+            vm_over(rcol.x * ra, rcol.y * ra, rcol.z * ra, ra, outR, outG, outB, outA, &nr, &ng, &nb, &na);
+            outR = nr; outG = ng; outB = nb; outA = na;
+          }
+        }
+      }
+    }
+
+    // ---------------- Watermark "CISZU NETWORK" ----------------
+    if (params->showWatermark > 0.5f)
+    {
+      float wdx = sux - 0.5f;
+      float wdy = suy - ys * 0.5f;
+      float wang = params->watermarkRot * itime * VM_TWO_PI;
+      float wca = _cosf(wang);
+      float wsa = _sinf(wang);
+      float wux = wdx * wca + wdy * wsa + 0.5f;
+      float wuy = -wdx * wsa + wdy * wca + ys * 0.5f;
+      float wm_seq[13] = { 0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 12.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f, 10.0f, 11.0f };
+      float wm_bits[84] = {
+        14.0f,17.0f,16.0f,16.0f,16.0f,17.0f,14.0f,
+        14.0f, 4.0f, 4.0f, 4.0f, 4.0f, 4.0f,14.0f,
+        15.0f,16.0f,16.0f,14.0f, 1.0f, 1.0f,30.0f,
+        31.0f, 1.0f, 2.0f, 4.0f, 8.0f,16.0f,31.0f,
+        17.0f,17.0f,17.0f,17.0f,17.0f,17.0f,14.0f,
+        17.0f,25.0f,21.0f,19.0f,17.0f,17.0f,17.0f,
+        31.0f,16.0f,16.0f,30.0f,16.0f,16.0f,31.0f,
+        31.0f, 4.0f, 4.0f, 4.0f, 4.0f, 4.0f, 4.0f,
+        17.0f,17.0f,17.0f,21.0f,21.0f,21.0f,10.0f,
+        14.0f,17.0f,17.0f,17.0f,17.0f,17.0f,14.0f,
+        30.0f,17.0f,17.0f,30.0f,20.0f,18.0f,17.0f,
+        17.0f,18.0f,20.0f,24.0f,20.0f,18.0f,17.0f
+      };
+      float wm_pow[5] = { 16.0f, 8.0f, 4.0f, 2.0f, 1.0f };
+      float cell = params->watermarkSize;
+      float totalCols = 77.0f;
+      float totalRows = 7.0f;
+      float wx0 = 0.5f - totalCols * cell * 0.5f;
+      float wy0 = ys * 0.5f - totalRows * cell * 0.5f;
+      if (wux >= wx0 && wux < wx0 + totalCols * cell && wuy >= wy0 && wuy < wy0 + totalRows * cell)
+      {
+        int wc = (int)_floor((wux - wx0) / cell);
+        int wrB = (int)_floor((wuy - wy0) / cell);
+        int wr = 6 - wrB;
+        int ci2 = wc / 6;
+        int cc = wc - ci2 * 6;
+        if (ci2 >= 0 && ci2 < 13 && cc >= 0 && cc < 5 && wr >= 0 && wr < 7)
+        {
+          int gi = (int)wm_seq[ci2];
+          if (gi >= 0 && gi < 12)
+          {
+            int bits = (int)wm_bits[gi * 7 + wr];
+            int div = (int)wm_pow[cc];
+            int q = bits / div;
+            int bit = q - (q / 2) * 2;
+            if (bit == 1)
+            {
+              float wa = params->watermarkOpacity;
+              float4 wcol;
+              wcol.x = 1.0f; wcol.y = 1.0f; wcol.z = 1.0f; wcol.w = 1.0f;
+              VM_PULSE_COLOR(wcol, params->pulseOnWatermark, 0.0f);
+              float nr, ng, nb, na;
+              vm_over(wcol.x * wa, wcol.y * wa, wcol.z * wa, wa, outR, outG, outB, outA, &nr, &ng, &nb, &na);
+              outR = nr; outG = ng; outB = nb; outA = na;
+            }
+          }
+        }
+      }
+    }
+
+    // ---------------- Flash / Lights ----------------
+    if (params->flashEnable > 0.5f)
+    {
+      float th = params->flashThreshold;
+      float over = vm_clamp((level - th) / fmax(1.0f - th, 0.0001f), 0.0f, 1.0f);
+      float f = over * over * params->flashPower * params->flashOpacity;
+      if (f > 0.0f)
+      {
+        float k = 0.5f + 0.5f * _sinf(VM_TWO_PI * params->flashHueSpeed * itime);
+        float fr = params->flashC1[0] + (params->flashC2[0] - params->flashC1[0]) * k;
+        float fg = params->flashC1[1] + (params->flashC2[1] - params->flashC1[1]) * k;
+        float fb = params->flashC1[2] + (params->flashC2[2] - params->flashC1[2]) * k;
+        if (params->flashContrast > 0.5f)
+        {
+          float lum0 = vm_luma(outR, outG, outB);
+          float cf = vm_clamp(_fabs(lum0 - 0.5f) * 2.0f, 0.0f, 1.0f);
+          f *= (0.25f + 0.75f * cf);
+        }
+        f = vm_clamp(f, 0.0f, 1.0f);
+        if (f > 0.0001f)
+        {
+          float sr = outR, sg = outG, sb = outB;
+          float sa = outA;
+          if (sa > 0.00001f)
+          {
+            sr = outR / sa; sg = outG / sa; sb = outB / sa;
+          }
+          int blend = (int)params->flashBlend;
+          if (blend == 0)
+          {
+            sr = sr + fr * f; sg = sg + fg * f; sb = sb + fb * f;
+            sa = 1.0f - (1.0f - sa) * (1.0f - f);
+          }
+          else if (blend == 1)
+          {
+            sr = 1.0f - (1.0f - sr) * (1.0f - fr * f);
+            sg = 1.0f - (1.0f - sg) * (1.0f - fg * f);
+            sb = 1.0f - (1.0f - sb) * (1.0f - fb * f);
+            sa = 1.0f - (1.0f - sa) * (1.0f - f);
+          }
+          else if (blend == 2)
+          {
+            sr = sr + (fr - sr) * f; sg = sg + (fg - sg) * f; sb = sb + (fb - sb) * f;
+            sa = sa + (1.0f - sa) * f;
+          }
+          else
+          {
+            float orr = (sr < 0.5f) ? (2.0f * sr * fr) : (1.0f - 2.0f * (1.0f - sr) * (1.0f - fr));
+            float og = (sg < 0.5f) ? (2.0f * sg * fg) : (1.0f - 2.0f * (1.0f - sg) * (1.0f - fg));
+            float ob = (sb < 0.5f) ? (2.0f * sb * fb) : (1.0f - 2.0f * (1.0f - sb) * (1.0f - fb));
+            sr = sr + (orr - sr) * f; sg = sg + (og - sg) * f; sb = sb + (ob - sb) * f;
+            sa = 1.0f - (1.0f - sa) * (1.0f - f * 0.5f);
+          }
+          sr = vm_clamp(sr, 0.0f, 4.0f);
+          sg = vm_clamp(sg, 0.0f, 4.0f);
+          sb = vm_clamp(sb, 0.0f, 4.0f);
+          outR = sr * sa;
+          outG = sg * sa;
+          outB = sb * sa;
+          outA = vm_clamp(sa, 0.0f, 1.0f);
+        }
+      }
+    }
+
+    // ---------------- Vignette ----------------
+    if (params->vignetteEnable > 0.5f)
+    {
+      float vx = (ux - 0.5f) / 0.5f;
+      float vy = (uy - ys * 0.5f) / fmax(ys * 0.5f, 0.0001f);
+      float vdist = _sqrtf(vx * vx + vy * vy);
+      float inner = vm_clamp(params->vignetteSize, 0.0f, 1.5f);
+      float feather = fmax(params->vignetteFeather, 0.01f);
+      float vt = vm_clamp((vdist - inner) / fmax(feather * 0.75f, 0.001f), 0.0f, 1.0f);
+      vt = vt * vt * (3.0f - 2.0f * vt);
+      float vs = vm_clamp(params->vignetteStrength, 0.0f, 1.0f);
+      if (params->vignettePulse > 0.5f && params->pulseEnable > 0.5f)
+        vs *= (0.45f + 0.55f * vm_clamp(params->pulseStrength, 0.0f, 1.0f));
+      float vf = 1.0f - vs * vt;
+      outR *= vf; outG *= vf; outB *= vf;
+    }
+
+    float4 col;
+    col.x = outR;
+    col.y = outG;
+    col.z = outB;
+    col.w = outA;
+    _tex2DVec4Write(dst, x, y, col);
+  }
+}
+]]
+
+local INPUTS = {}
+local wav_cache = nil
+local wav_cache_path = nil
+local last_error = nil
+local last_audio_status = nil
+local img_cache = { bg = { path = nil, image = nil }, logo = { path = nil, image = nil } }
+local img_err = {}
+local text_tex_cache = nil
+local text_tex_lens_cache = nil
+local text_tex_key = nil
+local timeline_ptr_path = nil
+local timeline_ptr_checked = -999
+local applying_preset = false
+local PRESET_FILE = nil
+
+local BUILTIN_NAMES = { "Default · Ciszu DRSV", "Trap Nation · White Ring", "NCS · Neon Radial", "Trapcode · Circular Spectrum", "Classic Bars · YouTube", "Oscilloscope · Line", "Neon Pulse · Lights", "Minimal Text · Lyrics" }
+local BUILTIN_PRESETS = {
+  ["Default · Ciszu DRSV"] = {
+
+  },
+  ["Trap Nation · White Ring"] = {
+    ["L1Enable"] = 1,
+    ["L1Type"] = 0,
+    ["L1C1R"] = 1,
+    ["L1C1G"] = 1,
+    ["L1C1B"] = 1,
+    ["L1C2R"] = 0.7,
+    ["L1C2G"] = 0.7,
+    ["L1C2B"] = 0.75,
+    ["L1Size"] = 0.24,
+    ["L1Thickness"] = 0.004,
+    ["L1Sharpness"] = 0.18,
+    ["L1Rotation"] = 0.02,
+    ["L1RotationEnable"] = 1,
+    ["L1Wave"] = 1.15,
+    ["L1Bounce"] = 0.9,
+    ["L1Alpha"] = 1.0,
+    ["L2Enable"] = 1,
+    ["L2Type"] = 8,
+    ["L2C1R"] = 1,
+    ["L2C1G"] = 1,
+    ["L2C1B"] = 1,
+    ["L2C2R"] = 0.8,
+    ["L2C2G"] = 0.85,
+    ["L2C2B"] = 1.0,
+    ["L2Size"] = 0.022,
+    ["L2Alpha"] = 0.85,
+    ["L2Wave"] = 1.0,
+    ["L2Bounce"] = 1.5,
+    ["L2Rotation"] = 0.0,
+    ["L2X"] = 0.5,
+    ["L2Y"] = 0.5,
+    ["GlobalBounce"] = 0.5,
+    ["BgDim"] = 0.15,
+    ["ShowWatermark"] = 1,
+    ["WatermarkOpacity"] = 0.18,
+    ["FlashEnable"] = 0,
+    ["PulseEnable"] = 0,
+  },
+  ["NCS · Neon Radial"] = {
+    ["L1Enable"] = 1,
+    ["L1Type"] = 7,
+    ["L1C1R"] = 0.1,
+    ["L1C1G"] = 0.9,
+    ["L1C1B"] = 1.0,
+    ["L1C2R"] = 1.0,
+    ["L1C2G"] = 0.2,
+    ["L1C2B"] = 0.85,
+    ["L1Rainbow"] = 1,
+    ["L1HueSpeed"] = 0.15,
+    ["L1Alpha"] = 0.95,
+    ["L1Size"] = 0.19,
+    ["L1Thickness"] = 0.04,
+    ["L1Fill"] = 0.55,
+    ["L1Count"] = 48,
+    ["L1Span"] = 0.9,
+    ["L1Sharpness"] = 0.25,
+    ["L1Rotation"] = 0.08,
+    ["L1RotationEnable"] = 1,
+    ["L1Wave"] = 1.2,
+    ["L1WaveSpeed"] = 0.6,
+    ["L1Bounce"] = 0.9,
+    ["L2Enable"] = 1,
+    ["L2Type"] = 0,
+    ["L2C1R"] = 1,
+    ["L2C1G"] = 1,
+    ["L2C1B"] = 1,
+    ["L2C2R"] = 0.2,
+    ["L2C2G"] = 0.9,
+    ["L2C2B"] = 1.0,
+    ["L2Size"] = 0.14,
+    ["L2Thickness"] = 0.004,
+    ["L2Alpha"] = 0.9,
+    ["L2Wave"] = 0.8,
+    ["L2Bounce"] = 0.4,
+    ["L2Rotation"] = 0.02,
+    ["L2RotationEnable"] = 1,
+    ["GlobalBounce"] = 0.55,
+    ["FlashEnable"] = 1,
+    ["FlashThreshold"] = 0.55,
+    ["FlashPower"] = 1.1,
+    ["FlashOpacity"] = 0.35,
+    ["FlashColor1R"] = 0.2,
+    ["FlashColor1G"] = 0.95,
+    ["FlashColor1B"] = 1.0,
+    ["FlashColor2R"] = 1.0,
+    ["FlashColor2G"] = 0.25,
+    ["FlashColor2B"] = 0.85,
+    ["FlashBlend"] = 1,
+    ["PulseEnable"] = 1,
+    ["PulseSat"] = 0.5,
+    ["PulseContrast"] = 0.2,
+    ["PulseHue"] = 0.05,
+    ["WatermarkOpacity"] = 0.2,
+  },
+  ["Trapcode · Circular Spectrum"] = {
+    ["L1Enable"] = 1,
+    ["L1Type"] = 7,
+    ["L1C1R"] = 1.0,
+    ["L1C1G"] = 0.2,
+    ["L1C1B"] = 0.2,
+    ["L1C2R"] = 1.0,
+    ["L1C2G"] = 0.9,
+    ["L1C2B"] = 0.1,
+    ["L1Rainbow"] = 1,
+    ["L1HueSpeed"] = 0.05,
+    ["L1Alpha"] = 1.0,
+    ["L1Size"] = 0.215,
+    ["L1Thickness"] = 0.06,
+    ["L1Fill"] = 0.45,
+    ["L1Count"] = 64,
+    ["L1Sharpness"] = 0.35,
+    ["L1Rotation"] = 0.0,
+    ["L1Wave"] = 1.5,
+    ["L1WaveSpeed"] = 0.3,
+    ["L1Bounce"] = 1.0,
+    ["L2Enable"] = 1,
+    ["L2Type"] = 0,
+    ["L2Rainbow"] = 1,
+    ["L2HueSpeed"] = 0.05,
+    ["L2Size"] = 0.125,
+    ["L2Thickness"] = 0.003,
+    ["L2Alpha"] = 0.8,
+    ["L2Rotation"] = 0.02,
+    ["L2RotationEnable"] = 1,
+    ["L2Wave"] = 0.7,
+    ["L2Bounce"] = 0.4,
+    ["L3Enable"] = 1,
+    ["L3Type"] = 8,
+    ["L3C1R"] = 1,
+    ["L3C1G"] = 1,
+    ["L3C1B"] = 1,
+    ["L3C2R"] = 1,
+    ["L3C2G"] = 0.6,
+    ["L3C2B"] = 0.1,
+    ["L3Size"] = 0.02,
+    ["L3Alpha"] = 0.9,
+    ["L3Bounce"] = 1.5,
+    ["L3Rotation"] = 0.0,
+    ["L3Wave"] = 1.0,
+    ["GlobalBounce"] = 0.6,
+    ["PulseEnable"] = 1,
+    ["PulseSat"] = 0.35,
+    ["PulseContrast"] = 0.2,
+    ["PulseHue"] = 0.04,
+    ["WatermarkOpacity"] = 0.15,
+  },
+  ["Classic Bars · YouTube"] = {
+    ["L1Enable"] = 1,
+    ["L1Type"] = 1,
+    ["L1C1R"] = 0.0,
+    ["L1C1G"] = 0.9,
+    ["L1C1B"] = 1.0,
+    ["L1C2R"] = 0.5,
+    ["L1C2G"] = 0.2,
+    ["L1C2B"] = 1.0,
+    ["L1Rainbow"] = 0,
+    ["L1Alpha"] = 1.0,
+    ["L1X"] = 0.5,
+    ["L1Y"] = 0.1,
+    ["L1Size"] = 0.34,
+    ["L1Thickness"] = 0.012,
+    ["L1Fill"] = 0.72,
+    ["L1Count"] = 48,
+    ["L1Span"] = 0.88,
+    ["L1Sharpness"] = 0.18,
+    ["L1Rotation"] = 0.0,
+    ["L1Wave"] = 1.0,
+    ["L1WaveSpeed"] = 0.0,
+    ["L1Bounce"] = 0.9,
+    ["BgDim"] = 0.3,
+    ["WatermarkOpacity"] = 0.22,
+    ["GlobalBounce"] = 0.4,
+    ["FlashEnable"] = 0,
+    ["PulseEnable"] = 0,
+  },
+  ["Oscilloscope · Line"] = {
+    ["L1Enable"] = 1,
+    ["L1Type"] = 5,
+    ["L1C1R"] = 0.2,
+    ["L1C1G"] = 1.0,
+    ["L1C1B"] = 0.45,
+    ["L1C2R"] = 0.1,
+    ["L1C2G"] = 0.8,
+    ["L1C2B"] = 1.0,
+    ["L1Rainbow"] = 0,
+    ["L1Alpha"] = 1.0,
+    ["L1X"] = 0.5,
+    ["L1Y"] = 0.5,
+    ["L1Size"] = 0.26,
+    ["L1Thickness"] = 0.005,
+    ["L1Span"] = 0.9,
+    ["L1Sharpness"] = 0.3,
+    ["L1Rotation"] = 0.0,
+    ["L1Wave"] = 1.2,
+    ["L1WaveSpeed"] = 1.0,
+    ["L1Bounce"] = 0.3,
+    ["L2Enable"] = 1,
+    ["L2Type"] = 4,
+    ["L2C1R"] = 0.1,
+    ["L2C1G"] = 0.8,
+    ["L2C1B"] = 1.0,
+    ["L2C2R"] = 0.5,
+    ["L2C2G"] = 0.2,
+    ["L2C2B"] = 1.0,
+    ["L2Alpha"] = 0.25,
+    ["L2X"] = 0.5,
+    ["L2Y"] = 0.5,
+    ["L2Size"] = 0.24,
+    ["L2Thickness"] = 0.006,
+    ["L2Fill"] = 0.4,
+    ["L2Span"] = 0.9,
+    ["L2Sharpness"] = 0.2,
+    ["L2Rotation"] = 0.0,
+    ["L2Wave"] = 1.0,
+    ["L2WaveSpeed"] = 0.0,
+    ["L2Bounce"] = 0.4,
+    ["GlobalBounce"] = 0.35,
+    ["WatermarkOpacity"] = 0.2,
+    ["PulseEnable"] = 1,
+    ["PulseSat"] = 0.3,
+    ["PulseContrast"] = 0.2,
+    ["PulseHue"] = 0.03,
+  },
+  ["Neon Pulse · Lights"] = {
+    ["L1Enable"] = 1,
+    ["L1Type"] = 0,
+    ["L1C1R"] = 0.0,
+    ["L1C1G"] = 0.85,
+    ["L1C1B"] = 1.0,
+    ["L1C2R"] = 1.0,
+    ["L1C2G"] = 0.2,
+    ["L1C2B"] = 0.8,
+    ["L1Rainbow"] = 1,
+    ["L1HueSpeed"] = 0.2,
+    ["L1Size"] = 0.2,
+    ["L1Thickness"] = 0.005,
+    ["L1Sharpness"] = 0.35,
+    ["L1Rotation"] = 0.06,
+    ["L1RotationEnable"] = 1,
+    ["L1Wave"] = 1.3,
+    ["L1WaveSpeed"] = 0.8,
+    ["L1Bounce"] = 0.9,
+    ["L2Enable"] = 1,
+    ["L2Type"] = 7,
+    ["L2C1R"] = 1.0,
+    ["L2C1G"] = 0.2,
+    ["L2C1B"] = 0.8,
+    ["L2C2R"] = 0.2,
+    ["L2C2G"] = 0.9,
+    ["L2C2B"] = 1.0,
+    ["L2Rainbow"] = 1,
+    ["L2HueSpeed"] = 0.15,
+    ["L2Size"] = 0.17,
+    ["L2Thickness"] = 0.035,
+    ["L2Fill"] = 0.5,
+    ["L2Count"] = 40,
+    ["L2Sharpness"] = 0.3,
+    ["L2Rotation"] = 0.05,
+    ["L2RotationEnable"] = 1,
+    ["L2Wave"] = 1.0,
+    ["L2WaveSpeed"] = 0.5,
+    ["L2Bounce"] = 1.0,
+    ["L2Alpha"] = 0.9,
+    ["GlobalBounce"] = 0.7,
+    ["FlashEnable"] = 1,
+    ["FlashThreshold"] = 0.4,
+    ["FlashPower"] = 1.8,
+    ["FlashOpacity"] = 0.6,
+    ["FlashColor1R"] = 1.0,
+    ["FlashColor1G"] = 0.25,
+    ["FlashColor1B"] = 0.8,
+    ["FlashColor2R"] = 0.2,
+    ["FlashColor2G"] = 0.9,
+    ["FlashColor2B"] = 1.0,
+    ["FlashHueSpeed"] = 0.4,
+    ["FlashBlend"] = 1,
+    ["FlashUseContrast"] = 0,
+    ["PulseEnable"] = 1,
+    ["PulseSat"] = 0.8,
+    ["PulseContrast"] = 0.4,
+    ["PulseHue"] = 0.12,
+    ["WatermarkOpacity"] = 0.2,
+  },
+  ["Minimal Text · Lyrics"] = {
+    ["L1Enable"] = 1,
+    ["L1Type"] = 9,
+    ["L1Text"] = "CISZU",
+    ["L1C1R"] = 1.0,
+    ["L1C1G"] = 1.0,
+    ["L1C1B"] = 1.0,
+    ["L1C2R"] = 0.2,
+    ["L1C2G"] = 0.9,
+    ["L1C2B"] = 1.0,
+    ["L1Rainbow"] = 0,
+    ["L1Alpha"] = 0.95,
+    ["L1X"] = 0.5,
+    ["L1Y"] = 0.55,
+    ["L1Size"] = 0.18,
+    ["L1Thickness"] = 0.004,
+    ["L1Sharpness"] = 0.0,
+    ["L1Rotation"] = 0.0,
+    ["L1Wave"] = 1.0,
+    ["L1WaveSpeed"] = 0.0,
+    ["L1Bounce"] = 0.8,
+    ["L2Enable"] = 1,
+    ["L2Type"] = 8,
+    ["L2C1R"] = 0.2,
+    ["L2C1G"] = 0.9,
+    ["L2C1B"] = 1.0,
+    ["L2C2R"] = 1.0,
+    ["L2C2G"] = 0.3,
+    ["L2C2B"] = 0.8,
+    ["L2Size"] = 0.014,
+    ["L2Alpha"] = 0.7,
+    ["L2Bounce"] = 1.4,
+    ["L2Rotation"] = 0.0,
+    ["L2Wave"] = 1.0,
+    ["GlobalBounce"] = 0.45,
+    ["WatermarkOpacity"] = 0.25,
+    ["PulseEnable"] = 1,
+    ["PulseSat"] = 0.3,
+    ["PulseContrast"] = 0.1,
+    ["PulseHue"] = 0.05,
+  },
+}
+local PRESET_DEFAULTS = {
+  ["GlobalBounce"] = 0.35,
+  ["ShowWatermark"] = 1,
+  ["WatermarkOpacity"] = 0.28,
+  ["WatermarkSize"] = 0.0038,
+  ["WatermarkFadeIn"] = 1.0,
+  ["WatermarkFadeInStart"] = 0.0,
+  ["WatermarkFadeOut"] = 2.0,
+  ["WatermarkFadeOutStart"] = 2.0,
+  ["UseBg"] = 1,
+  ["BgBounceOn"] = 1,
+  ["BgDim"] = 0.0,
+  ["BgOpacity"] = 1.0,
+  ["BgSize"] = 1.0,
+  ["BgStretchX"] = 1.0,
+  ["BgStretchY"] = 1.0,
+  ["BgOffsetX"] = 0.0,
+  ["BgOffsetY"] = 0.0,
+  ["BgBounce"] = 0.5,
+  ["BgFadeIn"] = 1.0,
+  ["BgFadeInStart"] = 0.0,
+  ["BgFadeOut"] = 2.0,
+  ["BgFadeOutStart"] = 2.0,
+  ["ShowLogo"] = 1,
+  ["LogoOpacity"] = 1.0,
+  ["LogoSize"] = 0.18,
+  ["LogoX"] = 0.5,
+  ["LogoY"] = 0.5,
+  ["LogoStretchX"] = 1.0,
+  ["LogoStretchY"] = 1.0,
+  ["LogoRotSpeed"] = 0.0,
+  ["LogoBounce"] = 0.6,
+  ["LogoFadeIn"] = 1.0,
+  ["LogoFadeInStart"] = 0.0,
+  ["LogoFadeOut"] = 2.0,
+  ["LogoFadeOutStart"] = 2.0,
+  ["LogoTintR"] = 1.0,
+  ["LogoTintG"] = 1.0,
+  ["LogoTintB"] = 1.0,
+  ["FlashEnable"] = 0,
+  ["FlashThreshold"] = 0.35,
+  ["FlashPower"] = 1.2,
+  ["FlashOpacity"] = 0.5,
+  ["FlashColor1R"] = 1.0,
+  ["FlashColor1G"] = 1.0,
+  ["FlashColor1B"] = 1.0,
+  ["FlashColor2R"] = 0.3,
+  ["FlashColor2G"] = 0.8,
+  ["FlashColor2B"] = 1.0,
+  ["FlashHueSpeed"] = 0.2,
+  ["FlashBlend"] = 1,
+  ["FlashUseContrast"] = 0,
+  ["PulseEnable"] = 0,
+  ["PulseSat"] = 0.4,
+  ["PulseContrast"] = 0.2,
+  ["PulseHue"] = 0.06,
+  ["L1Enable"] = 1,
+  ["L1Type"] = 0,
+  ["L1Text"] = "CISZU",
+  ["L1C1R"] = 0.0,
+  ["L1C1G"] = 0.85,
+  ["L1C1B"] = 1.0,
+  ["L1C2R"] = 0.45,
+  ["L1C2G"] = 0.25,
+  ["L1C2B"] = 0.95,
+  ["L1Rainbow"] = 0,
+  ["L1HueSpeed"] = 0.08,
+  ["L1Alpha"] = 1.0,
+  ["L1X"] = 0.5,
+  ["L1Y"] = 0.5,
+  ["L1Size"] = 0.17,
+  ["L1Thickness"] = 0.006,
+  ["L1Fill"] = 0.75,
+  ["L1Count"] = 32.0,
+  ["L1Rows"] = 8.0,
+  ["L1Span"] = 0.9,
+  ["L1Sharpness"] = 0.0,
+  ["L1Rotation"] = 0.04,
+  ["L1Wave"] = 1.0,
+  ["L1WaveSpeed"] = 0.7,
+  ["L1Bounce"] = 0.6,
+  ["L1FadeIn"] = 1.0,
+  ["L1FadeInStart"] = 0.0,
+  ["L1FadeOut"] = 2.0,
+  ["L1FadeOutStart"] = 2.0,
+  ["L2Enable"] = 0,
+  ["L2Type"] = 0,
+  ["L2Text"] = "CISZU",
+  ["L2C1R"] = 0.0,
+  ["L2C1G"] = 0.85,
+  ["L2C1B"] = 1.0,
+  ["L2C2R"] = 0.45,
+  ["L2C2G"] = 0.25,
+  ["L2C2B"] = 0.95,
+  ["L2Rainbow"] = 0,
+  ["L2HueSpeed"] = 0.08,
+  ["L2Alpha"] = 1.0,
+  ["L2X"] = 0.5,
+  ["L2Y"] = 0.5,
+  ["L2Size"] = 0.17,
+  ["L2Thickness"] = 0.006,
+  ["L2Fill"] = 0.75,
+  ["L2Count"] = 32.0,
+  ["L2Rows"] = 8.0,
+  ["L2Span"] = 0.9,
+  ["L2Sharpness"] = 0.0,
+  ["L2Rotation"] = 0.04,
+  ["L2Wave"] = 1.0,
+  ["L2WaveSpeed"] = 0.7,
+  ["L2Bounce"] = 0.6,
+  ["L2FadeIn"] = 1.0,
+  ["L2FadeInStart"] = 0.0,
+  ["L2FadeOut"] = 2.0,
+  ["L2FadeOutStart"] = 2.0,
+  ["L3Enable"] = 0,
+  ["L3Type"] = 0,
+  ["L3Text"] = "CISZU",
+  ["L3C1R"] = 0.0,
+  ["L3C1G"] = 0.85,
+  ["L3C1B"] = 1.0,
+  ["L3C2R"] = 0.45,
+  ["L3C2G"] = 0.25,
+  ["L3C2B"] = 0.95,
+  ["L3Rainbow"] = 0,
+  ["L3HueSpeed"] = 0.08,
+  ["L3Alpha"] = 1.0,
+  ["L3X"] = 0.5,
+  ["L3Y"] = 0.5,
+  ["L3Size"] = 0.17,
+  ["L3Thickness"] = 0.006,
+  ["L3Fill"] = 0.75,
+  ["L3Count"] = 32.0,
+  ["L3Rows"] = 8.0,
+  ["L3Span"] = 0.9,
+  ["L3Sharpness"] = 0.0,
+  ["L3Rotation"] = 0.04,
+  ["L3Wave"] = 1.0,
+  ["L3WaveSpeed"] = 0.7,
+  ["L3Bounce"] = 0.6,
+  ["L3FadeIn"] = 1.0,
+  ["L3FadeInStart"] = 0.0,
+  ["L3FadeOut"] = 2.0,
+  ["L3FadeOutStart"] = 2.0,
+  ["L4Enable"] = 0,
+  ["L4Type"] = 0,
+  ["L4Text"] = "CISZU",
+  ["L4C1R"] = 0.0,
+  ["L4C1G"] = 0.85,
+  ["L4C1B"] = 1.0,
+  ["L4C2R"] = 0.45,
+  ["L4C2G"] = 0.25,
+  ["L4C2B"] = 0.95,
+  ["L4Rainbow"] = 0,
+  ["L4HueSpeed"] = 0.08,
+  ["L4Alpha"] = 1.0,
+  ["L4X"] = 0.5,
+  ["L4Y"] = 0.5,
+  ["L4Size"] = 0.17,
+  ["L4Thickness"] = 0.006,
+  ["L4Fill"] = 0.75,
+  ["L4Count"] = 32.0,
+  ["L4Rows"] = 8.0,
+  ["L4Span"] = 0.9,
+  ["L4Sharpness"] = 0.0,
+  ["L4Rotation"] = 0.04,
+  ["L4Wave"] = 1.0,
+  ["L4WaveSpeed"] = 0.7,
+  ["L4Bounce"] = 0.6,
+  ["L4FadeIn"] = 1.0,
+  ["L4FadeInStart"] = 0.0,
+  ["L4FadeOut"] = 2.0,
+  ["L4FadeOutStart"] = 2.0,
+  ["WatermarkFadeInEnable"] = 1,
+  ["WatermarkFadeOutEnable"] = 1,
+  ["WatermarkRotation"] = 0.0,
+  ["BgRot"] = 0.0,
+  ["BgBlur"] = 0.0,
+  ["BgFadeInEnable"] = 1,
+  ["BgFadeOutEnable"] = 1,
+  ["LogoFadeInEnable"] = 1,
+  ["LogoFadeOutEnable"] = 1,
+  ["L1FadeInEnable"] = 1,
+  ["L1FadeOutEnable"] = 1,
+  ["L1CircleSmooth"] = 0.55,
+  ["L1CircleFolds"] = 16,
+  ["L2FadeInEnable"] = 1,
+  ["L2FadeOutEnable"] = 1,
+  ["L2CircleSmooth"] = 0.55,
+  ["L2CircleFolds"] = 16,
+  ["L3FadeInEnable"] = 1,
+  ["L3FadeOutEnable"] = 1,
+  ["L3CircleSmooth"] = 0.55,
+  ["L3CircleFolds"] = 16,
+  ["L4FadeInEnable"] = 1,
+  ["L4FadeOutEnable"] = 1,
+  ["L4CircleSmooth"] = 0.55,
+  ["L4CircleFolds"] = 16,
+  ["PulseOpacity"] = 0.35,
+  ["PulseBlend"] = 1,
+  ["PulseColor1R"] = 1.0,
+  ["PulseColor1G"] = 1.0,
+  ["PulseColor1B"] = 1.0,
+  ["PulseColor2R"] = 0.25,
+  ["PulseColor2G"] = 0.9,
+  ["PulseColor2B"] = 1.0,
+  ["PulseColorSpeed"] = 0.12,
+  ["PulseFadeInEnable"] = 1,
+  ["PulseFadeIn"] = 0.5,
+  ["PulseFadeOutEnable"] = 1,
+  ["PulseFadeOut"] = 1.0,
+  ["PulseFadeOutStart"] = 1.0,
+  ["PulseOnBg"] = 0,
+  ["PulseOnLogo"] = 1,
+  ["PulseOnWatermark"] = 1,
+  ["PulseOnL1"] = 1,
+  ["PulseOnL2"] = 1,
+  ["PulseOnL3"] = 1,
+  ["PulseOnL4"] = 1,
+  ["VignetteEnable"] = 0,
+  ["VignetteStrength"] = 0.45,
+  ["VignetteSize"] = 0.75,
+  ["VignetteFeather"] = 0.5,
+  ["VignettePulse"] = 1,
+  ["WatermarkRotationEnable"] = 0,
+  ["BgRotEnable"] = 0,
+  ["LogoRotEnable"] = 0,
+  ["LogoCircleMask"] = 0,
+  ["LogoCircleFeather"] = 0.02,
+  ["LogoRingEnable"] = 0,
+  ["LogoRingWidth"] = 0.04,
+  ["L1RotationEnable"] = 0,
+  ["L2RotationEnable"] = 0,
+  ["L3RotationEnable"] = 0,
+  ["L4RotationEnable"] = 0,
+}
+local CUSTOM_PRESETS = {}
+local CUSTOM_NAMES = {}
+local PRESET_MENU_NAMES = { "Custom / Manual" }
+
+local PRESET_KEYS = {
+  "GlobalBounce",
+  "ShowWatermark",
+  "WatermarkOpacity",
+  "WatermarkSize",
+  "WatermarkFadeIn",
+  "WatermarkFadeInStart",
+  "WatermarkFadeOut",
+  "WatermarkFadeOutStart",
+  "UseBg",
+  "BgBounceOn",
+  "BgDim",
+  "BgOpacity",
+  "BgSize",
+  "BgStretchX",
+  "BgStretchY",
+  "BgOffsetX",
+  "BgOffsetY",
+  "BgBounce",
+  "BgFadeIn",
+  "BgFadeInStart",
+  "BgFadeOut",
+  "BgFadeOutStart",
+  "ShowLogo",
+  "LogoOpacity",
+  "LogoSize",
+  "LogoX",
+  "LogoY",
+  "LogoStretchX",
+  "LogoStretchY",
+  "LogoRotSpeed",
+  "LogoBounce",
+  "LogoFadeIn",
+  "LogoFadeInStart",
+  "LogoFadeOut",
+  "LogoFadeOutStart",
+  "LogoTintR",
+  "LogoTintG",
+  "LogoTintB",
+  "FlashEnable",
+  "FlashThreshold",
+  "FlashPower",
+  "FlashOpacity",
+  "FlashColor1R",
+  "FlashColor1G",
+  "FlashColor1B",
+  "FlashColor2R",
+  "FlashColor2G",
+  "FlashColor2B",
+  "FlashHueSpeed",
+  "FlashBlend",
+  "FlashUseContrast",
+  "PulseEnable",
+  "PulseSat",
+  "PulseContrast",
+  "PulseHue",
+  "L1Enable",
+  "L1Type",
+  "L1Text",
+  "L1C1R",
+  "L1C1G",
+  "L1C1B",
+  "L1C2R",
+  "L1C2G",
+  "L1C2B",
+  "L1Rainbow",
+  "L1HueSpeed",
+  "L1Alpha",
+  "L1X",
+  "L1Y",
+  "L1Size",
+  "L1Thickness",
+  "L1Fill",
+  "L1Count",
+  "L1Rows",
+  "L1Span",
+  "L1Sharpness",
+  "L1Rotation",
+  "L1Wave",
+  "L1WaveSpeed",
+  "L1Bounce",
+  "L1FadeIn",
+  "L1FadeInStart",
+  "L1FadeOut",
+  "L1FadeOutStart",
+  "L2Enable",
+  "L2Type",
+  "L2Text",
+  "L2C1R",
+  "L2C1G",
+  "L2C1B",
+  "L2C2R",
+  "L2C2G",
+  "L2C2B",
+  "L2Rainbow",
+  "L2HueSpeed",
+  "L2Alpha",
+  "L2X",
+  "L2Y",
+  "L2Size",
+  "L2Thickness",
+  "L2Fill",
+  "L2Count",
+  "L2Rows",
+  "L2Span",
+  "L2Sharpness",
+  "L2Rotation",
+  "L2Wave",
+  "L2WaveSpeed",
+  "L2Bounce",
+  "L2FadeIn",
+  "L2FadeInStart",
+  "L2FadeOut",
+  "L2FadeOutStart",
+  "L3Enable",
+  "L3Type",
+  "L3Text",
+  "L3C1R",
+  "L3C1G",
+  "L3C1B",
+  "L3C2R",
+  "L3C2G",
+  "L3C2B",
+  "L3Rainbow",
+  "L3HueSpeed",
+  "L3Alpha",
+  "L3X",
+  "L3Y",
+  "L3Size",
+  "L3Thickness",
+  "L3Fill",
+  "L3Count",
+  "L3Rows",
+  "L3Span",
+  "L3Sharpness",
+  "L3Rotation",
+  "L3Wave",
+  "L3WaveSpeed",
+  "L3Bounce",
+  "L3FadeIn",
+  "L3FadeInStart",
+  "L3FadeOut",
+  "L3FadeOutStart",
+  "L4Enable",
+  "L4Type",
+  "L4Text",
+  "L4C1R",
+  "L4C1G",
+  "L4C1B",
+  "L4C2R",
+  "L4C2G",
+  "L4C2B",
+  "L4Rainbow",
+  "L4HueSpeed",
+  "L4Alpha",
+  "L4X",
+  "L4Y",
+  "L4Size",
+  "L4Thickness",
+  "L4Fill",
+  "L4Count",
+  "L4Rows",
+  "L4Span",
+  "L4Sharpness",
+  "L4Rotation",
+  "L4Wave",
+  "L4WaveSpeed",
+  "L4Bounce",
+  "L4FadeIn",
+  "L4FadeInStart",
+  "L4FadeOut",
+  "L4FadeOutStart",
+  "WatermarkFadeInEnable",
+  "WatermarkFadeOutEnable",
+  "WatermarkRotation",
+  "BgRot",
+  "BgBlur",
+  "BgFadeInEnable",
+  "BgFadeOutEnable",
+  "LogoFadeInEnable",
+  "LogoFadeOutEnable",
+  "L1FadeInEnable",
+  "L1FadeOutEnable",
+  "L1CircleSmooth",
+  "L1CircleFolds",
+  "L2FadeInEnable",
+  "L2FadeOutEnable",
+  "L2CircleSmooth",
+  "L2CircleFolds",
+  "L3FadeInEnable",
+  "L3FadeOutEnable",
+  "L3CircleSmooth",
+  "L3CircleFolds",
+  "L4FadeInEnable",
+  "L4FadeOutEnable",
+  "L4CircleSmooth",
+  "L4CircleFolds",
+  "PulseOpacity",
+  "PulseBlend",
+  "PulseColor1R",
+  "PulseColor1G",
+  "PulseColor1B",
+  "PulseColor2R",
+  "PulseColor2G",
+  "PulseColor2B",
+  "PulseColorSpeed",
+  "PulseFadeInEnable",
+  "PulseFadeIn",
+  "PulseFadeOutEnable",
+  "PulseFadeOut",
+  "PulseFadeOutStart",
+  "PulseOnBg",
+  "PulseOnLogo",
+  "PulseOnWatermark",
+  "PulseOnL1",
+  "PulseOnL2",
+  "PulseOnL3",
+  "PulseOnL4",
+  "VignetteEnable",
+  "VignetteStrength",
+  "VignetteSize",
+  "VignetteFeather",
+  "VignettePulse",
+  "WatermarkRotationEnable",
+  "BgRotEnable",
+  "LogoRotEnable",
+  "LogoCircleMask",
+  "LogoCircleFeather",
+  "LogoRingEnable",
+  "LogoRingWidth",
+  "L1RotationEnable",
+  "L2RotationEnable",
+  "L3RotationEnable",
+  "L4RotationEnable",
+}
+
+local GLYPH_ROWS = {
+  [65] = {14,17,17,31,17,17,17},
+  [66] = {30,17,17,30,17,17,30},
+  [67] = {14,17,16,16,16,17,14},
+  [68] = {28,18,17,17,17,18,28},
+  [69] = {31,16,16,30,16,16,31},
+  [70] = {31,16,16,30,16,16,16},
+  [71] = {14,17,16,23,17,17,15},
+  [72] = {17,17,17,31,17,17,17},
+  [73] = {14,4,4,4,4,4,14},
+  [74] = {7,2,2,2,2,18,12},
+  [75] = {17,18,20,24,20,18,17},
+  [76] = {16,16,16,16,16,16,31},
+  [77] = {17,27,21,21,17,17,17},
+  [78] = {17,25,21,19,17,17,17},
+  [79] = {14,17,17,17,17,17,14},
+  [80] = {30,17,17,30,16,16,16},
+  [81] = {14,17,17,17,21,18,13},
+  [82] = {30,17,17,30,20,18,17},
+  [83] = {15,16,16,14,1,1,30},
+  [84] = {31,4,4,4,4,4,4},
+  [85] = {17,17,17,17,17,17,14},
+  [86] = {17,17,17,17,17,10,4},
+  [87] = {17,17,17,21,21,21,10},
+  [88] = {17,17,10,4,10,17,17},
+  [89] = {17,17,10,4,4,4,4},
+  [90] = {31,1,2,4,8,16,31},
+  [48] = {14,17,19,21,25,17,14},
+  [49] = {4,12,4,4,4,4,14},
+  [50] = {14,17,1,2,4,8,31},
+  [51] = {30,1,1,14,1,1,30},
+  [52] = {2,6,10,18,31,2,2},
+  [53] = {31,16,30,1,1,17,14},
+  [54] = {6,8,16,30,17,17,14},
+  [55] = {31,1,2,4,8,8,8},
+  [56] = {14,17,17,14,17,17,14},
+  [57] = {14,17,17,15,1,2,12},
+  [46] = {0,0,0,0,0,12,12},
+  [45] = {0,0,0,31,0,0,0},
+  [95] = {0,0,0,0,0,0,31},
+  [58] = {0,4,4,0,4,4,0},
+  [33] = {4,4,4,4,4,0,4},
+  [63] = {14,17,1,2,4,0,4},
+  [47] = {1,2,2,4,8,8,16},
+  [32] = {0,0,0,0,0,0,0},
+}
+
+local function lua_escape(s)
+  s = tostring(s)
+  s = string.gsub(s, "\\", "\\\\")
+  s = string.gsub(s, "\n", "\\n")
+  s = string.gsub(s, "\r", "")
+  s = string.gsub(s, "=", "\\e")
+  return s
+end
+
+local function lua_unescape(s)
+  s = string.gsub(s, "\\e", "=")
+  s = string.gsub(s, "\\n", "\n")
+  s = string.gsub(s, "\\\\", "\\")
+  return s
+end
+
+local function get_home()
+  local h = nil
+  if type(os) == "table" and type(os.getenv) == "function" then
+    h = os.getenv("HOME") or os.getenv("USERPROFILE")
+  end
+  if (not h or h == "") and self and self.Comp and self.Comp.MapPath then
+    local ok, mp = pcall(function() return self.Comp:MapPath("~") end)
+    if ok and mp and mp ~= "" then h = mp end
+  end
+  if (not h or h == "") and self and self.Comp and self.Comp.MapPath then
+    local ok, mp = pcall(function() return self.Comp:MapPath("Fusion:") end)
+    if ok and mp then
+      h = string.gsub(mp, "/Fusion/?$", "")
+    end
+  end
+  return h or ""
+end
+
+local function read_preset_file()
+  CUSTOM_PRESETS = {}
+  CUSTOM_NAMES = {}
+  if not PRESET_FILE or PRESET_FILE == "" then return end
+  local f = io.open(PRESET_FILE, "r")
+  if not f then return end
+  local content = f:read("*all") or ""
+  f:close()
+  local current = nil
+  for line in string.gmatch(content .. "\n", "([^\n]*)\n") do
+    line = string.gsub(line, "\r$", "")
+    if string.sub(line, 1, 1) == "@" then
+      local nm = string.sub(line, 2)
+      if nm ~= "" then
+        current = nm
+        CUSTOM_PRESETS[current] = {}
+        CUSTOM_NAMES[#CUSTOM_NAMES + 1] = current
+      end
+    elseif current and line ~= "" then
+      local eq = string.find(line, "=", 1, true)
+      if eq then
+        local k = string.sub(line, 1, eq - 1)
+        local v = string.sub(line, eq + 1)
+        if string.sub(v, 1, 2) == "s:" then
+          CUSTOM_PRESETS[current][k] = lua_unescape(string.sub(v, 3))
+        else
+          local n = tonumber(v)
+          if n then CUSTOM_PRESETS[current][k] = n end
+        end
+      end
+    end
+  end
+end
+
+local function build_preset_menu()
+  PRESET_MENU_NAMES = { "Custom / Manual" }
+  for _, n in ipairs(BUILTIN_NAMES) do PRESET_MENU_NAMES[#PRESET_MENU_NAMES + 1] = n end
+  for _, n in ipairs(CUSTOM_NAMES) do PRESET_MENU_NAMES[#PRESET_MENU_NAMES + 1] = n end
+end
+
+local function write_preset_file()
+  if not PRESET_FILE or PRESET_FILE == "" then return false, "sin ruta de presets" end
+  local f, err = io.open(PRESET_FILE, "w")
+  if not f then
+    -- intentar crear la carpeta ~/.config/ciszu-drsv si falta
+    local home = get_home()
+    if home ~= "" and type(io) == "table" and type(io.popen) == "function" then
+      local d = home .. "/.config/ciszu-drsv"
+      local p = io.popen("mkdir -p '" .. string.gsub(d, "'", "'\\''") .. "' 2>/dev/null")
+      if p then p:close() end
+      f, err = io.open(PRESET_FILE, "w")
+    end
+  end
+  if not f then return false, tostring(err) end
+  local names = {}
+  for n in pairs(CUSTOM_PRESETS) do names[#names + 1] = n end
+  table.sort(names)
+  for _, n in ipairs(names) do
+    f:write("@" .. n .. "\n")
+    local vals = CUSTOM_PRESETS[n]
+    for _, k in ipairs(PRESET_KEYS) do
+      local v = vals[k]
+      if v ~= nil then
+        if type(v) == "string" then
+          f:write(k .. "=s:" .. lua_escape(v) .. "\n")
+        else
+          f:write(k .. "=" .. string.format("%.6g", v) .. "\n")
+        end
+      end
+    end
+    f:write("\n")
+  end
+  f:close()
+  return true
+end
+
+local function read_first_line(path)
+  if not path or path == "" then return nil end
+  local f = io.open(path, "r")
+  if not f then return nil end
+  local line = f:read("*line")
+  f:close()
+  if not line then return nil end
+  line = string.gsub(line, "^\239\187\191", "")
+  line = string.match(line, "^%s*(.-)%s*$")
+  if line == "" then return nil end
+  return line
+end
+
+local timeline_ptr_reads = 0
+local function get_auto_audio_path(force)
+  timeline_ptr_reads = timeline_ptr_reads + 1
+  if not force and timeline_ptr_path ~= nil and (timeline_ptr_reads % 15) ~= 1 then
+    return timeline_ptr_path
+  end
+  local home = get_home()
+  if home == "" then return timeline_ptr_path end
+  local p = read_first_line(home .. "/.cache/ciszu-drsv/current.txt")
+  if p then
+    timeline_ptr_path = p
+  else
+    timeline_ptr_path = ""
+  end
+  return timeline_ptr_path
+end
+
+local function read_text_param(inp, req)
+  if inp == nil then return nil end
+  local v = inp:GetValue(req)
+  if v == nil then return nil end
+  local s = v.Value
+  if type(s) ~= "string" then return nil end
+  return s
+end
+
+local function read_num_param(inp, req, default)
+  if inp == nil then return default end
+  local v = inp:GetValue(req)
+  if v == nil or v.Value == nil then return default end
+  return v.Value
+end
+
+local function shell_quote(s)
+  return "'" .. string.gsub(tostring(s), "'", "'\\''") .. "'"
+end
+
+local function trim(s)
+  if type(s) ~= "string" then return nil end
+  return string.match(s, "^%s*(.-)%s*$")
+end
+
+local function ensure_parent_dir(path)
+  if type(io) ~= "table" or type(io.popen) ~= "function" then return end
+  local dir = string.match(path, "^(.*)/[^/]+$")
+  if dir and dir ~= "" then
+    local p = io.popen("mkdir -p " .. shell_quote(dir) .. " 2>/dev/null")
+    if p then p:close() end
+  end
+end
+
+local function fade_mul(itime, songDur, enIn, fi, fis, enOut, fo, fos)
+  local m = 1.0
+  if enIn and enIn > 0.5 and fi and fi > 0.0001 then
+    local t = (itime - (fis or 0)) / fi
+    if t < 0 then t = 0 elseif t > 1 then t = 1 end
+    m = m * (t * t * (3.0 - 2.0 * t))
+  end
+  if enOut and enOut > 0.5 and fo and fo > 0.0001 and songDur and songDur > 0 then
+    local outStart = songDur - (fos or 0)
+    if itime > outStart then
+      local t = (itime - outStart) / fo
+      if t < 0 then t = 0 elseif t > 1 then t = 1 end
+      m = m * (1.0 - t * t * (3.0 - 2.0 * t))
+    end
+  end
+  if m < 0 then m = 0 elseif m > 1 then m = 1 end
+  return m
+end
+
+local auto_db_path = nil
+local auto_db_sig = nil
+local auto_db_counter = 0
+local auto_db_last_error = nil
+
+local function find_project_db()
+  local home = get_home()
+  if home == "" or type(io) ~= "table" then return nil end
+  local base = home .. "/.local/share/DaVinciResolve/Resolve Project Library"
+  -- 1) Proyecto activo segun .recentprojects (primera linea = ultimo/actual)
+  local recent = home .. "/.local/share/DaVinciResolve/configs/.recentprojects"
+  local rf = io.open(recent, "r")
+  if rf then
+    local line = rf:read("*line")
+    rf:close()
+    if line then
+      line = trim(line) or ""
+      local name = string.match(line, "^[^:]-:[^:]-:[^:]-:/([^:]+):")
+      if not name then name = string.match(line, "^[^:]-:[^:]-:[^:]-:([^:]+):") end
+      if name and name ~= "" then
+        local cand = base .. "/Resolve Projects/Users/guest/Projects/" .. name .. "/Project.db"
+        local tf = io.open(cand, "rb")
+        if tf then tf:close(); return cand end
+        if type(io.popen) == "function" then
+          local cmd = "find " .. shell_quote(base) .. " -type f -path " .. shell_quote("*/Projects/" .. name .. "/Project.db") .. " -print -quit 2>/dev/null"
+          local fp = io.popen(cmd, "r")
+          if fp then
+            local found = trim(fp:read("*line") or "")
+            fp:close()
+            if found and found ~= "" then return found end
+          end
+        end
+      end
+    end
+  end
+  -- 2) Respaldo: Project.db mas reciente
+  if type(io.popen) ~= "function" then return nil end
+  local cmd = "find " .. shell_quote(base) .. " -name Project.db -print0 2>/dev/null | xargs -0 ls -t 2>/dev/null | head -n 1"
+  local p = io.popen(cmd, "r")
+  if not p then return nil end
+  local line = p:read("*line")
+  p:close()
+  return trim(line)
+end
+
+local function query_timeline_audio()
+  if type(io) ~= "table" or type(io.popen) ~= "function" then return nil end
+  local db = find_project_db()
+  if not db or db == "" then return nil end
+  -- Start en Project.db es absoluto (p.ej. 86400 frames por timecode 01:00:00:00):
+  -- se resta el primer frame de la timeline para obtener el offset relativo real.
+  local sql = "SELECT seq.Sm2Timeline_id, tl.Name, it.MediaFilePath, " ..
+    "(CAST(it.Start AS INTEGER) - (SELECT MIN(CAST(itb.Start AS INTEGER)) FROM Sm2TiItem itb " ..
+    "JOIN Sm2TiTrack trb ON itb.Sm2TiTrack_id=trb.Sm2TiTrack_id WHERE trb.Sequence=seq.Sm2Sequence_id)), " ..
+    "it.Duration, it.MediaStartTime " ..
+    "FROM Sm2TiItem it JOIN Sm2TiTrack tr ON it.Sm2TiTrack_id=tr.Sm2TiTrack_id " ..
+    "JOIN Sm2Sequence seq ON tr.Sequence=seq.Sm2Sequence_id " ..
+    "JOIN Sm2Timeline tl ON seq.Sm2Timeline_id=tl.Sm2Timeline_id " ..
+    "WHERE tr.Type=1 AND it.MediaFilePath IS NOT NULL AND it.MediaFilePath<>'' " ..
+    "AND it.Start IS NOT NULL AND it.Start<>'' " ..
+    "AND seq.Sm2Timeline_id=(SELECT seq2.Sm2Timeline_id FROM Sm2TiItem it2 " ..
+    "JOIN Sm2TiTrack tr2 ON it2.Sm2TiTrack_id=tr2.Sm2TiTrack_id " ..
+    "JOIN Sm2Sequence seq2 ON tr2.Sequence=seq2.Sm2Sequence_id " ..
+    "JOIN Sm2Timeline tl2 ON seq2.Sm2Timeline_id=tl2.Sm2Timeline_id " ..
+    "WHERE tr2.Type=1 AND it2.MediaFilePath IS NOT NULL AND it2.MediaFilePath<>'' " ..
+    "ORDER BY tl2.ModTimeInSecs DESC LIMIT 1) ORDER BY CAST(it.Start AS INTEGER) ASC"
+  local cmd = "sqlite3 -readonly -cmd " .. shell_quote(".timeout 400") .. " -separator '|' " ..
+              shell_quote(db) .. " " .. shell_quote(sql) .. " 2>/dev/null"
+  local p = io.popen(cmd, "r")
+  if not p then return nil end
+  local content = p:read("*all") or ""
+  p:close()
+  local rows = {}
+  for line in string.gmatch(content .. "\n", "([^\n]*)\n") do
+    if line ~= "" then
+      local f = {}
+      for part in string.gmatch(line .. "|", "([^|]*)|") do f[#f + 1] = part end
+      if #f >= 6 and f[3] and f[3] ~= "" then
+        local exists = false
+        local okf, fh = pcall(io.open, f[3], "rb")
+        if okf and fh then exists = true; fh:close() end
+        if exists then
+          rows[#rows + 1] = {
+            seq = f[1], name = f[2], path = f[3],
+            start = tonumber(f[4]) or 0, duration = tonumber(f[5]) or 0,
+            media_start = tonumber(f[6]) or 0,
+          }
+        end
+      end
+    end
+  end
+  if #rows == 0 then return nil end
+  return rows
+end
+
+local function ensure_dir(path)
+  if type(io) ~= "table" or type(io.popen) ~= "function" then return end
+  local p = io.popen("mkdir -p " .. shell_quote(path) .. " 2>/dev/null")
+  if p then p:close() end
+end
+
+local function build_auto_timeline_audio(rows, fps)
+  if not rows or #rows == 0 then return nil end
+  if fps <= 0 then fps = 30 end
+  local sig = {}
+  for _, r in ipairs(rows) do
+    sig[#sig + 1] = r.path .. ":" .. tostring(r.start) .. ":" .. tostring(r.duration) .. ":" .. tostring(r.media_start)
+  end
+  local signature = table.concat(sig, "|")
+  if signature == auto_db_sig and auto_db_path and auto_db_path ~= "" then return auto_db_path end
+  if #rows == 1 and rows[1].start <= 1.0 and rows[1].media_start <= 0.02 then
+    auto_db_sig = signature
+    auto_db_path = rows[1].path
+    return auto_db_path
+  end
+  local home = get_home()
+  if home == "" then
+    auto_db_sig = signature
+    auto_db_path = rows[1].path
+    return auto_db_path
+  end
+  local dir = home .. "/.cache/ciszu-drsv"
+  ensure_dir(dir)
+  local out = dir .. "/auto_mix.wav"
+  local tmp = dir .. "/auto_mix.part.wav"
+  local inputs, filters, labels = {}, {}, {}
+  local total_sec = 0
+  for i, r in ipairs(rows) do
+    local dur = (r.duration > 0 and r.duration or 0) / fps
+    if dur <= 0.01 then dur = 0.01 end
+    local delayMs = math.max(0, r.start) / fps * 1000.0
+    local trimStart = math.max(0, r.media_start)
+    inputs[#inputs + 1] = "-i " .. shell_quote(r.path)
+    filters[#filters + 1] = string.format(
+      "[%d:a]atrim=start=%.6f:duration=%.6f,asetpts=PTS-STARTPTS,adelay=%.0f|%.0f,aresample=48000,aformat=channel_layouts=stereo[a%d]",
+      i - 1, trimStart, dur, delayMs, delayMs, i - 1)
+    labels[#labels + 1] = string.format("[a%d]", i - 1)
+    local endSec = (r.start + r.duration) / fps
+    if endSec > total_sec then total_sec = endSec end
+  end
+  if total_sec < 0.05 then total_sec = 0.05 end
+  local filter
+  if #labels == 1 then
+    filter = string.gsub(filters[1], "%[a0%]$", "[aout]") .. ";[aout]apad[aout2]"
+  else
+    filter = table.concat(filters, ";") .. ";" .. table.concat(labels) .. "amix=inputs=" .. tostring(#labels) .. ":normalize=0,apad[aout2]"
+  end
+  local mapLabel = "[aout2]"
+  local cmd = "ffmpeg -nostdin -y -v error " .. table.concat(inputs, " ") ..
+              " -filter_complex " .. shell_quote(filter) .. " -map " .. shell_quote(mapLabel) ..
+              " -t " .. string.format("%.6f", total_sec) ..
+              " -ar 48000 -ac 2 -c:a pcm_s16le -f wav " .. shell_quote(tmp) .. " 2>/dev/null"
+  local p = io.popen(cmd)
+  if p then p:close() end
+  local test = io.open(tmp, "rb")
+  if test then
+    local sz = test:seek("end")
+    test:close()
+    if sz and sz > 1000 then
+      local mv = io.popen("mv -f " .. shell_quote(tmp) .. " " .. shell_quote(out))
+      if mv then mv:close() end
+      if wav_cache_path == out then wav_cache_path = nil; wav_cache = nil end
+      auto_db_sig = signature
+      auto_db_path = out
+      return out
+    end
+  end
+  auto_db_sig = signature
+  auto_db_path = rows[1].path
+  return auto_db_path
+end
+
+local function get_auto_timeline_db_audio(fps)
+  auto_db_counter = auto_db_counter + 1
+  local auto_db_period = (auto_db_path and auto_db_path ~= "") and 60 or 15
+  if auto_db_counter == 1 or (auto_db_counter % auto_db_period) == 0 then
+    local okq, rows = pcall(query_timeline_audio)
+    if okq and rows and #rows > 0 then
+      local okb, p = pcall(build_auto_timeline_audio, rows, fps)
+      if okb and p and p ~= "" then
+        auto_db_path = p
+      elseif not okb then
+        if auto_db_last_error ~= tostring(p) then
+          auto_db_last_error = tostring(p)
+          print("Ciszu DRSV: audio timeline: " .. tostring(p))
+        end
+        auto_db_path = nil
+      else
+        auto_db_path = nil
+      end
+    else
+      auto_db_path = nil
+      auto_db_sig = nil
+    end
+  end
+  return auto_db_path
+end
+
+local function load_image_path(entry, path)
+  path = trim(path)
+  if not path or path == "" then return nil end
+  if entry.path == path and entry.image ~= nil then return entry.image end
+  if entry.path == path and entry.failed then return nil end
+  local mapped = path
+  if self and self.Comp and self.Comp.MapPath then
+    local ok, mp = pcall(function() return self.Comp:MapPath(path) end)
+    if ok and mp then mapped = mp end
+  end
+  local img = nil
+  if type(Clip) == "function" then
+    local ok, res = pcall(function()
+      local clip = Clip(mapped, false)
+      if not clip then return nil end
+      clip:Open()
+      local frame = clip:GetFrame(0)
+      clip:Close()
+      return frame
+    end)
+    if ok then img = res end
+  end
+  if img == nil and type(io) == "table" and type(io.popen) == "function" then
+    -- Fallback: convertir formatos no soportados por Clip (SVG/GIF/etc.) con ffmpeg a PNG temporal.
+    local is_win = (package and package.config and string.sub(package.config, 1, 1) == "\\")
+    local tmp = is_win and (os.getenv("TEMP") or ".") .. "/ciszu-drsv_asset.png" or "/tmp/ciszu-drsv_asset.png"
+    local cmd = "ffmpeg -nostdin -y -v error -i " .. shell_quote(mapped) .. " -frames:v 1 " .. shell_quote(tmp) .. " 2>/dev/null"
+    local p = io.popen(cmd)
+    if p then p:close() end
+    if type(Clip) == "function" then
+      local ok, res = pcall(function()
+        local clip = Clip(tmp, false)
+        if not clip then return nil end
+        clip:Open()
+        local frame = clip:GetFrame(0)
+        clip:Close()
+        return frame
+      end)
+      if ok then img = res end
+    end
+  end
+  if img ~= nil then
+    entry.path = path
+    entry.image = img
+    entry.failed = false
+    return img
+  end
+  entry.path = path
+  entry.image = nil
+  entry.failed = true
+  return nil
+end
+
+local function parse_wav(data)
+  if #data < 44 then return nil, "WAV demasiado corto" end
+  if string.sub(data, 1, 4) ~= "RIFF" or string.sub(data, 9, 12) ~= "WAVE" then
+    return nil, "No es un WAV RIFF valido"
+  end
+  local pos = 13
+  local fmt = nil
+  local data_off, data_len = nil, nil
+  local function u16at(p)
+    local a, b = string.byte(data, p, p + 1)
+    if not a or not b then return 0 end
+    return a + b * 256
+  end
+  local function u32at(p)
+    local a, b, c, d = string.byte(data, p, p + 3)
+    if not a or not b or not c or not d then return 0 end
+    return a + b * 256 + c * 65536 + d * 16777216
+  end
+  while pos + 7 <= #data do
+    local id = string.sub(data, pos, pos + 3)
+    local sz = u32at(pos + 4)
+    local body = pos + 8
+    if id == "fmt " then
+      local format = u16at(body)
+      if format == 0xFFFE and sz >= 40 then
+        local sub = u16at(body + 24)
+        if sub == 1 or sub == 3 then format = sub end
+      end
+      fmt = {
+        format = format,
+        channels = u16at(body + 2),
+        rate = u32at(body + 4),
+        block_align = u16at(body + 12),
+        bits = u16at(body + 14),
+      }
+    elseif id == "data" then
+      data_off = body
+      data_len = math.min(sz, #data - body + 1)
+      break
+    end
+    pos = body + sz + (sz % 2)
+  end
+  if not fmt or not data_off then return nil, "WAV sin bloques fmt/data" end
+  local is_float = fmt.format == 3
+  local is_pcm = fmt.format == 1
+  if not is_pcm and not is_float then return nil, "WAV con compresion no soportada" end
+  if is_pcm and not (fmt.bits == 8 or fmt.bits == 16 or fmt.bits == 24 or fmt.bits == 32) then
+    return nil, "WAV PCM de " .. tostring(fmt.bits) .. " bits no soportado"
+  end
+  if is_float and fmt.bits ~= 32 then
+    return nil, "WAV float de " .. tostring(fmt.bits) .. " bits no soportado"
+  end
+  if fmt.channels < 1 then return nil, "WAV sin canales" end
+  if fmt.rate < 8000 or fmt.rate > 192000 then return nil, "Frecuencia de muestreo no soportada" end
+  local bytes = math.floor(fmt.bits / 8)
+  local frame_bytes = fmt.block_align
+  if frame_bytes < bytes * math.min(fmt.channels, 2) then frame_bytes = bytes * fmt.channels end
+  if frame_bytes < bytes then return nil, "WAV con block align invalido" end
+  return { data = data, off = data_off, len = data_len, channels = fmt.channels, rate = fmt.rate,
+           bits = fmt.bits, bytes = bytes, float = is_float, frame_bytes = frame_bytes,
+           total = math.floor(data_len / frame_bytes) }
+end
+
+local function convert_with_ffmpeg(path)
+  if type(io.popen) ~= "function" then
+    return nil, "Formato no WAV y io.popen no esta disponible; convierte primero con ciszu-drsv-convert"
+  end
+  local cmd = "ffmpeg -nostdin -v error -i " .. shell_quote(path) ..
+              " -f wav -acodec pcm_s16le -ar 48000 -ac 2 - 2>/dev/null"
+  local okp, pipe = pcall(io.popen, cmd, "r")
+  if not okp or not pipe then return nil, "No se pudo ejecutar ffmpeg para convertir el audio" end
+  local content = pipe:read("*all")
+  pipe:close()
+  if not content or #content < 1000 then
+    return nil, "No se pudo decodificar el audio (instala ffmpeg o usa ciszu-drsv-convert)"
+  end
+  if #content > 209715200 then return nil, "Audio convertido mayor a 200 MB: usa un fragmento" end
+  return content
+end
+
+local function load_audio(path)
+  if not path or path == "" then return nil, nil end
+  if wav_cache ~= nil and wav_cache_path == path then return wav_cache, nil end
+  local mapped = path
+  if self and self.Comp and self.Comp.MapPath then
+    local ok, mp = pcall(function() return self.Comp:MapPath(path) end)
+    if ok and mp then mapped = mp end
+  end
+  local f = io.open(mapped, "rb")
+  if not f then return nil, "No se pudo abrir: " .. tostring(path) end
+  local content = f:read("*all")
+  f:close()
+  if not content or #content == 0 then return nil, "No se pudo leer el audio" end
+  local w, err = parse_wav(content)
+  if not w then
+    local conv, cerr = convert_with_ffmpeg(mapped)
+    if not conv then return nil, cerr or err end
+    w, err = parse_wav(conv)
+    if not w then return nil, err end
+  end
+  wav_cache = w
+  wav_cache_path = path
+  return w, nil
+end
+
+local function i16(data, pos)
+  local a, b = string.byte(data, pos, pos + 1)
+  if not a or not b then return 0 end
+  local v = a + b * 256
+  if v > 32767 then v = v - 65536 end
+  return v
+end
+
+local function i32(data, pos)
+  local a, b, c, d = string.byte(data, pos, pos + 3)
+  if not a or not b or not c or not d then return 0 end
+  local v = a + b * 256 + c * 65536 + d * 16777216
+  if v >= 2147483648 then v = v - 4294967296 end
+  return v
+end
+
+local function f32(data, pos)
+  local b1, b2, b3, b4 = string.byte(data, pos, pos + 3)
+  if not b1 or not b2 or not b3 or not b4 then return 0 end
+  local sign = b1 >= 128 and -1 or 1
+  local exp = (b1 % 128) * 2 + math.floor(b2 / 128)
+  local mant = (b2 % 128) * 65536 + b3 * 256 + b4
+  if exp == 0 then
+    if mant == 0 then return 0 end
+    return sign * (mant / 8388608) * 2 ^ (-126)
+  elseif exp == 255 then
+    return 0
+  end
+  return sign * (1 + mant / 8388608) * 2 ^ (exp - 127)
+end
+
+local function sample_channel(w, pos)
+  if w.float then
+    local v = f32(w.data, pos)
+    if v > 1 then v = 1 elseif v < -1 then v = -1 end
+    return v * 32768
+  end
+  if w.bits == 8 then
+    local b = string.byte(w.data, pos) or 128
+    return (b - 128) * 256
+  elseif w.bits == 16 then
+    return i16(w.data, pos)
+  elseif w.bits == 24 then
+    local a, b, c = string.byte(w.data, pos, pos + 2)
+    if not a or not b or not c then return 0 end
+    local v = a + b * 256 + c * 65536
+    if v > 8388607 then v = v - 16777216 end
+    return v / 256
+  else
+    return i32(w.data, pos) / 65536
+  end
+end
+
+local function sample_at(w, idx)
+  idx = math.floor(idx)
+  if idx < 0 then return 0 end
+  local bytepos = w.off + idx * w.frame_bytes
+  if bytepos + w.frame_bytes - 1 > w.off + w.len - 1 then return 0 end
+  if w.channels == 1 then return sample_channel(w, bytepos) end
+  local l = sample_channel(w, bytepos)
+  local r = sample_channel(w, bytepos + w.bytes)
+  return (l + r) * 0.5
+end
+
+local function sample_avg(w, idx, count, loop)
+  idx = math.floor(idx)
+  count = math.max(1, math.floor(count))
+  local sum, n = 0, 0
+  for k = 0, count - 1 do
+    local s = idx + k
+    if loop and w.total > 0 then
+      s = s % w.total
+      if s < 0 then s = s + w.total end
+      sum = sum + sample_at(w, s)
+      n = n + 1
+    elseif s >= 0 then
+      local bytepos = w.off + s * w.frame_bytes
+      if bytepos + w.frame_bytes - 1 <= w.off + w.len - 1 then
+        sum = sum + sample_at(w, s)
+        n = n + 1
+      end
+    end
+  end
+  if n == 0 then return 0 end
+  return sum / n
+end
+
+local komplex = { __tostring = function(self) return ("(% .5f % .5fi)"):format(self[1], self[2]) end }
+local function C(t) return setmetatable(t, komplex) end
+local function cexp(x)
+  local er = math.exp(x[1])
+  return C{ er * math.cos(x[2]), er * math.sin(x[2]) }
+end
+local function cmul(x, y) return C{ x[1]*y[1] - x[2]*y[2], x[1]*y[2] + x[2]*y[1] } end
+local function cadd(x, y) return C{ x[1]+y[1], x[2]+y[2] } end
+local function csub(x, y) return C{ x[1]-y[1], x[2]-y[2] } end
+local function slice(list)
+  local even, odd = {}, {}
+  for i = 1, #list, 2 do even[#even+1] = list[i] end
+  for i = 2, #list, 2 do odd[#odd+1] = list[i] end
+  return even, odd
+end
+local function FFT2(x)
+  local N, H = #x, math.floor(#x / 2)
+  local y = {}
+  for i = 1, N do
+    y[i] = type(x[i]) ~= "table" and C{ x[i], 0 } or x[i]
+  end
+  if N <= 1 then return y end
+  local evens, odds = slice(y)
+  evens = FFT2(evens)
+  odds = FFT2(odds)
+  local results = {}
+  for k = 1, H do
+    local T = cexp{ 0, -TWO_PI * ((k - 1) / N) }
+    results[k] = cadd(evens[k], cmul(T, odds[k]))
+    results[H + k] = csub(evens[k], cmul(T, odds[k]))
+  end
+  return results
+end
+
+local function build_text_texture(texts)
+  local img = Image({
+    IMG_Document = self.Comp,
+    { IMG_Channel = "Red", }, { IMG_Channel = "Green", }, { IMG_Channel = "Blue", }, { IMG_Channel = "Alpha", },
+    IMG_Width = TEXTH_W, IMG_Height = TEXTH_H, IMG_XScale = 1, IMG_YScale = 1,
+    IMAT_OriginalWidth = TEXTH_W, IMAT_OriginalHeight = TEXTH_H,
+  })
+  local zero = Pixel({ R = 0, G = 0, B = 0, A = 1 })
+  for yy = 0, TEXTH_H - 1 do
+    for xx = 0, TEXTH_W - 1 do img:SetPixel(xx, yy, zero) end
+  end
+  local onepix = Pixel({ R = 1, G = 1, B = 1, A = 1 })
+  local lens = {}
+  for li = 1, MAX_LAYERS do
+    local txt = texts[li] or ""
+    txt = string.upper(txt)
+    if #txt > 42 then txt = string.sub(txt, 1, 42) end
+    lens[li] = #txt
+    for ci = 1, #txt do
+      local ch = string.byte(txt, ci)
+      local rows = GLYPH_ROWS[ch] or GLYPH_ROWS[string.byte("?")]
+      local baseX = (ci - 1) * 6
+      for r = 0, 6 do
+        local bits = rows[r + 1] or 0
+        for c = 0, 4 do
+          local div = 2 ^ (4 - c)
+          local q = math.floor(bits / div)
+          local bit = q - math.floor(q / 2) * 2
+          if bit == 1 then
+            local x = baseX + c
+            local y = (li - 1) * 8 + (6 - r)
+            if x < TEXTH_W and y < TEXTH_H then img:SetPixel(x, y, onepix) end
+          end
+        end
+      end
+    end
+  end
+  return img, lens
+end
+
+local update_ui
+
+local function apply_preset_values(vals, time)
+  applying_preset = true
+  for _, k in ipairs(PRESET_KEYS) do
+    local v = vals[k]
+    local inp = INPUTS[k]
+    if v ~= nil and inp then
+      pcall(function()
+        if type(v) == "string" then
+          inp:SetSource(Text(v), time)
+        else
+          inp:SetSource(Number(v), time)
+        end
+      end)
+    end
+  end
+  applying_preset = false
+  pcall(function() update_ui(time or 0) end)
+end
+
+local function apply_preset_name(name, time)
+  local ov = BUILTIN_PRESETS[name] or CUSTOM_PRESETS[name]
+  if not ov then return false end
+  local vals = {}
+  for k, v in pairs(PRESET_DEFAULTS) do vals[k] = v end
+  for k, v in pairs(ov) do vals[k] = v end
+  apply_preset_values(vals, time)
+  return true
+end
+
+local function set_preset_status(txt)
+  local inp = INPUTS["PresetStatus"]
+  if inp then pcall(function() inp:SetAttrs({ LINKS_Name = "Preset: " .. tostring(txt) }) end) end
+end
+
+local ui_state = {}
+local function ui_set(id, vis, dis)
+  local inp = INPUTS[id]
+  if not inp then return end
+  if not vis then dis = true end
+  local key = (vis and "v" or "h") .. (dis and "d" or "e")
+  if ui_state[id] == key then return end
+  ui_state[id] = key
+  pcall(function() inp:SetAttrs({ IC_Visible = vis and true or false, INP_Disabled = dis and true or false }) end)
+end
+
+local function ui_val(id, time)
+  local inp = INPUTS[id]
+  if not inp then return 0 end
+  local ok, v = pcall(function() return inp:GetSource(time or 0) end)
+  if ok and v and v.Value ~= nil then return v.Value end
+  return 0
+end
+
+update_ui = function(time)
+  time = time or 0
+  for n = 1, 4 do
+    local pre = "L" .. n
+    local en = (ui_val(pre .. "Enable", time) or 0) > 0.5
+    local tp = math.floor((ui_val(pre .. "Type", time) or 0) + 0.5)
+    local vis = {}
+    if tp == 0 then vis.CircleSmooth = true; vis.CircleFolds = true; vis.Thickness = true; vis.Sharpness = true; vis.Wave = true; vis.WaveSpeed = true
+    elseif tp == 1 or tp == 2 or tp == 3 then vis.Fill = true; vis.Count = true; vis.Span = true; vis.Sharpness = true
+    elseif tp == 4 then vis.Span = true; vis.Thickness = true; vis.Sharpness = true; vis.Wave = true
+    elseif tp == 5 then vis.Span = true; vis.Thickness = true; vis.Sharpness = true; vis.Wave = true; vis.WaveSpeed = true
+    elseif tp == 6 then vis.Count = true; vis.Rows = true; vis.Span = true; vis.Thickness = true; vis.Sharpness = true; vis.Wave = true; vis.WaveSpeed = true
+    elseif tp == 7 then vis.Fill = true; vis.Count = true; vis.Sharpness = true; vis.Wave = true
+    elseif tp == 8 then
+    elseif tp == 9 then vis.Text = true
+    end
+    ui_set(pre .. "Enable", true, false)
+    ui_set(pre .. "Type", true, not en)
+    local opts = { "Text", "Thickness", "Fill", "Count", "Rows", "Span", "Sharpness", "Wave", "WaveSpeed", "CircleSmooth", "CircleFolds" }
+    for _, fld in ipairs(opts) do
+      local shown = vis[fld] == true
+      ui_set(pre .. fld, shown, (not en) or (not shown))
+    end
+    local common = { "C1R", "C1G", "C1B", "C2R", "C2G", "C2B", "Rainbow", "HueSpeed", "Alpha", "X", "Y", "Size", "RotationEnable", "Rotation", "Bounce", "FadeInEnable", "FadeOutEnable", "FadeIn", "FadeInStart", "FadeOut", "FadeOutStart" }
+    for _, fld in ipairs(common) do
+      local dis = not en
+      if fld == "Rotation" and (ui_val(pre .. "RotationEnable", time) or 0) <= 0.5 then dis = true end
+      if (fld == "FadeIn" or fld == "FadeInStart") and (ui_val(pre .. "FadeInEnable", time) or 0) <= 0.5 then dis = true end
+      if (fld == "FadeOut" or fld == "FadeOutStart") and (ui_val(pre .. "FadeOutEnable", time) or 0) <= 0.5 then dis = true end
+      ui_set(pre .. fld, true, dis)
+    end
+  end
+
+  local usebg = (ui_val("UseBg", time) or 0) > 0.5
+  ui_set("UseBg", true, false)
+  local bg_children = { "BgFile", "BgBounceOn", "BgDim", "BgOpacity", "BgSize", "BgStretchX", "BgStretchY", "BgOffsetX", "BgOffsetY", "BgRotEnable", "BgRot", "BgBlur", "BgFadeInEnable", "BgFadeOutEnable", "BgFadeIn", "BgFadeInStart", "BgFadeOut", "BgFadeOutStart" }
+  for _, id in ipairs(bg_children) do
+    local dis = not usebg
+    if id == "BgRot" and (ui_val("BgRotEnable", time) or 0) <= 0.5 then dis = true end
+    if (id == "BgFadeIn" or id == "BgFadeInStart") and (ui_val("BgFadeInEnable", time) or 0) <= 0.5 then dis = true end
+    if (id == "BgFadeOut" or id == "BgFadeOutStart") and (ui_val("BgFadeOutEnable", time) or 0) <= 0.5 then dis = true end
+    ui_set(id, true, dis)
+  end
+  ui_set("BgBounce", true, (not usebg) or ((ui_val("BgBounceOn", time) or 0) <= 0.5))
+
+  local showlogo = (ui_val("ShowLogo", time) or 0) > 0.5
+  ui_set("ShowLogo", true, false)
+  local logo_mask = (ui_val("LogoCircleMask", time) or 0) > 0.5
+  local logo_ring = (ui_val("LogoRingEnable", time) or 0) > 0.5
+  local logo_children = { "LogoFile", "LogoOpacity", "LogoSize", "LogoX", "LogoY", "LogoStretchX", "LogoStretchY", "LogoRotEnable", "LogoRotSpeed", "LogoBounce", "LogoTintR", "LogoTintG", "LogoTintB", "LogoCircleMask", "LogoCircleFeather", "LogoRingEnable", "LogoRingWidth", "LogoFadeInEnable", "LogoFadeOutEnable", "LogoFadeIn", "LogoFadeInStart", "LogoFadeOut", "LogoFadeOutStart" }
+  for _, id in ipairs(logo_children) do
+    local dis = not showlogo
+    if id == "LogoRotSpeed" and (ui_val("LogoRotEnable", time) or 0) <= 0.5 then dis = true end
+    if id == "LogoCircleFeather" and not logo_mask then dis = true end
+    if id == "LogoRingEnable" and not logo_mask then dis = true end
+    if id == "LogoRingWidth" and ((not logo_mask) or (not logo_ring)) then dis = true end
+    if (id == "LogoFadeIn" or id == "LogoFadeInStart") and (ui_val("LogoFadeInEnable", time) or 0) <= 0.5 then dis = true end
+    if (id == "LogoFadeOut" or id == "LogoFadeOutStart") and (ui_val("LogoFadeOutEnable", time) or 0) <= 0.5 then dis = true end
+    ui_set(id, true, dis)
+  end
+
+  local showwm = (ui_val("ShowWatermark", time) or 0) > 0.5
+  ui_set("ShowWatermark", true, false)
+  local wm_children = { "WatermarkOpacity", "WatermarkSize", "WatermarkRotationEnable", "WatermarkRotation", "WatermarkFadeInEnable", "WatermarkFadeOutEnable", "WatermarkFadeIn", "WatermarkFadeInStart", "WatermarkFadeOut", "WatermarkFadeOutStart" }
+  for _, id in ipairs(wm_children) do
+    local dis = not showwm
+    if id == "WatermarkRotation" and (ui_val("WatermarkRotationEnable", time) or 0) <= 0.5 then dis = true end
+    if (id == "WatermarkFadeIn" or id == "WatermarkFadeInStart") and (ui_val("WatermarkFadeInEnable", time) or 0) <= 0.5 then dis = true end
+    if (id == "WatermarkFadeOut" or id == "WatermarkFadeOutStart") and (ui_val("WatermarkFadeOutEnable", time) or 0) <= 0.5 then dis = true end
+    ui_set(id, true, dis)
+  end
+
+  local flash_en = (ui_val("FlashEnable", time) or 0) > 0.5
+  ui_set("FlashEnable", true, false)
+  for _, id in ipairs({ "FlashThreshold", "FlashPower", "FlashOpacity", "FlashColor1R", "FlashColor1G", "FlashColor1B", "FlashColor2R", "FlashColor2G", "FlashColor2B", "FlashHueSpeed", "FlashBlend", "FlashUseContrast" }) do
+    ui_set(id, true, not flash_en)
+  end
+
+  local pulse_en = (ui_val("PulseEnable", time) or 0) > 0.5
+  ui_set("PulseEnable", true, false)
+  local pulse_children = { "PulseSat", "PulseContrast", "PulseHue", "PulseOpacity", "PulseBlend", "PulseColor1R", "PulseColor1G", "PulseColor1B", "PulseColor2R", "PulseColor2G", "PulseColor2B", "PulseColorSpeed", "PulseFadeInEnable", "PulseFadeOutEnable", "PulseFadeIn", "PulseFadeOut", "PulseFadeOutStart", "PulseOnBg", "PulseOnLogo", "PulseOnWatermark", "PulseOnL1", "PulseOnL2", "PulseOnL3", "PulseOnL4" }
+  for _, id in ipairs(pulse_children) do
+    local dis = not pulse_en
+    if id == "PulseFadeIn" and (ui_val("PulseFadeInEnable", time) or 0) <= 0.5 then dis = true end
+    if (id == "PulseFadeOut" or id == "PulseFadeOutStart") and (ui_val("PulseFadeOutEnable", time) or 0) <= 0.5 then dis = true end
+    ui_set(id, true, dis)
+  end
+
+  ui_set("PulseOnBg", true, (not pulse_en) or (not usebg))
+  ui_set("PulseOnLogo", true, (not pulse_en) or (not showlogo))
+  ui_set("PulseOnWatermark", true, (not pulse_en) or (not showwm))
+  for n = 1, 4 do
+    local len = (ui_val("L" .. n .. "Enable", time) or 0) > 0.5
+    ui_set("PulseOnL" .. n, true, (not pulse_en) or (not len))
+  end
+
+  local vig_en = (ui_val("VignetteEnable", time) or 0) > 0.5
+  ui_set("VignetteEnable", true, false)
+  for _, id in ipairs({ "VignetteStrength", "VignetteSize", "VignetteFeather", "VignettePulse" }) do
+    local dis = not vig_en
+    if id == "VignettePulse" and not pulse_en then dis = true end
+    ui_set(id, true, dis)
+  end
+end
+
+function NotifyChanged(inp, param, time)
+  if applying_preset then return end
+  local id = nil
+  for k, v in pairs(INPUTS) do if v == inp then id = k break end end
+  if id == "Preset" then
+    local idx = 0
+    if param and param.Value then idx = math.floor(param.Value) end
+    if idx >= 1 and PRESET_MENU_NAMES[idx + 1] then
+      local nm = PRESET_MENU_NAMES[idx + 1]
+      if apply_preset_name(nm, time) then
+        set_preset_status("cargado " .. nm)
+      end
+    else
+      set_preset_status("personalizado / manual")
+    end
+  elseif id == "PresetSaveNow" then
+    if param and param.Value and param.Value > 0.5 then
+      local name = ""
+      local inpName = INPUTS["PresetName"]
+      if inpName then
+        local ok, v = pcall(function() return inpName:GetSource(time) end)
+        if ok and v and v.Value then name = trim(v.Value) or "" end
+      end
+      if name == "" then name = "Mi preset" end
+      local vals = {}
+      for _, k in ipairs(PRESET_KEYS) do
+        local pinp = INPUTS[k]
+        if pinp then
+          local ok, v = pcall(function() return pinp:GetSource(time) end)
+          if ok and v and v.Value ~= nil then
+            if type(v.Value) == "string" then vals[k] = v.Value
+            else vals[k] = tonumber(v.Value) or v.Value end
+          end
+        end
+      end
+      CUSTOM_PRESETS[name] = vals
+      local newName = false
+      local found = false
+      for _, n in ipairs(CUSTOM_NAMES) do if n == name then found = true break end end
+      if not found then CUSTOM_NAMES[#CUSTOM_NAMES + 1] = name end
+      local ok, err = write_preset_file()
+      if ok then
+        build_preset_menu()
+        set_preset_status("guardado " .. name)
+        print("Ciszu DRSV: preset guardado -> " .. name .. " (" .. tostring(PRESET_FILE) .. ")")
+      else
+        set_preset_status("error al guardar: " .. tostring(err))
+        print("Ciszu DRSV: error guardando preset: " .. tostring(err))
+      end
+      pcall(function() INPUTS["PresetSaveNow"]:SetSource(Number(0), time) end)
+    end
+  elseif id == "PresetLoadNow" then
+    if param and param.Value and param.Value > 0.5 then
+      local name = ""
+      local inpName = INPUTS["PresetName"]
+      if inpName then
+        local ok, v = pcall(function() return inpName:GetSource(time) end)
+        if ok and v and v.Value then name = trim(v.Value) or "" end
+      end
+      read_preset_file()
+      build_preset_menu()
+      if name ~= "" and (BUILTIN_PRESETS[name] or CUSTOM_PRESETS[name]) then
+        apply_preset_name(name, time)
+        set_preset_status("cargado " .. name)
+      else
+        set_preset_status("no encontrado: " .. tostring(name))
+      end
+      pcall(function() INPUTS["PresetLoadNow"]:SetSource(Number(0), time) end)
+    end
+  end
+  pcall(function() update_ui(time or 0) end)
+end
+
+function OnAddToFlow()
+  pcall(function() update_ui(0) end)
+end
+
+
+function Create()
+  local __home = get_home()
+  PRESET_FILE = __home ~= "" and (__home .. "/.config/ciszu-drsv/presets.txt") or ""
+  read_preset_file()
+  build_preset_menu()
+  INPUTS = {}
+  InBackground = self:AddInput("Background / Cover", "Background", { LINKID_DataType = "Image", LINK_Main = 1, INP_Required = false })
+  InLogo = self:AddInput("Logo", "Logo", { LINKID_DataType = "Image", LINK_Main = 2, INP_Required = false })
+  local function add_input(label, id, attrs)
+    local inp = self:AddInput(label, id, attrs)
+    INPUTS[id] = inp
+    return inp
+  end
+
+  self:AddControlPage("Ciszu DRSV")
+  InInfoHelp = add_input("Ayuda / Créditos (Help)", "InfoHelp", {
+    LINKID_DataType = "Text",
+    INPID_InputControl = "TextEditControl",
+    INP_External = false,
+    TEC_Lines = 8,
+    TEC_Wrap = true,
+    TEC_ReadOnly = true,
+    INPS_DefaultText = "CISZU DRSV v2.3 — Ciszu DaVinci Resolve Sound Visualizator\nCiszuko Antony · Ciszu Network · CiszuMods → DaVinci Plugins\n\nDÓNDE ESTÁ LA HERRAMIENTA\n• Edición: Efectos → Ciszu → Ciszu DRSV (efecto) o Generadores → Ciszu → Ciszu DRSV.\n• Fusión: Add Tool → Fuses → Ciszu DRSV · Plantillas → Herramientas → Ciszu → Ciszu DRSV.\n\nAUDIO DE LA TIMELINE (AUTOMÁTICO)\n• Audio: Auto Timeline detecta el proyecto activo y la timeline (SQLite + ffmpeg), usa el audio de la pista sin subir un WAV ni ejecutar scripts y prioriza la detección en vivo sobre current.txt.\n• Opcional: Workspace → Scripts → «Ciszu DRSV - Sync Timeline» para mezclar pistas y ajustar la duración del clip.\n\nROTACIÓN, CAPAS Y CÍRCULO\n• La rotación está desactivada por defecto en capas, fondo, logo y marca de agua: activa «Rotation: Enable» y ajusta la velocidad en turns/s.\n• Círculo: onda elástica continua (nunca se rompe; solo se deforma), con «Circle: Smoothness» y «Circle: Folds / Lobes».\n• Hasta 4 capas independientes; tipos: círculo, barras, triángulos, cuadrados, gráfica, línea, puntos, radial, punto o texto.\n• Fade in/out independiente por capa, fondo, logo y marca de agua con enables separados y duración/inicio ajustables.\n\nFONDO, LOGO Y EFECTOS\n• Fondo como última capa con bounce opcional, rotación, bokeh/blur y selectores de archivo corregidos.\n• Logo: imagen o cover, con «Circle Mask» para recortarlo en círculo, «Circle Mask Feather», «Ring / Rodeo» y ancho de aro; el pulse, bounce, rotación y fades le afectan.\n• Pulse con transparencia, fusión Screen por defecto, colores cíclicos, fades propios y activación por elemento.\n• Flash, viñeta opcional y UI dinámica que oculta/desactiva controles según tipo y estado del padre.\n\nPRESETS Y NOTAS\n• 8 presets integrados + guardar/cargar presets con nombre en «Preset Name».\n• Un Fuse no emite sonido: se escucha desde la pista de audio de la timeline.\n• Versión 2.3.0 · Licencia MIT · https://www.ciszu.run.place/projects/ciszumods/davinci-plugins/ciszu-drsv",
+  })
+  local preset_attrs = {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ComboControl",
+    INP_Integer = true,
+    INP_Default = 0,
+    CC_LabelPosition = "Horizontal",
+    INP_DoNotifyChanged = true,
+  }
+  for _, preset_name in ipairs(PRESET_MENU_NAMES) do
+    preset_attrs[#preset_attrs + 1] = { CCS_AddString = preset_name }
+  end
+  InPreset = add_input("Preset", "Preset", preset_attrs)
+  InPresetName = add_input("Preset Name", "PresetName", {
+    LINKID_DataType = "Text",
+    INPID_InputControl = "TextEditControl",
+    INP_External = false,
+    INPS_DefaultText = "Mi preset",
+    TEC_Lines = 1,
+    TEC_Wrap = false,
+    TEC_CharLimit = 32,
+  })
+  InPresetSaveNow = add_input("Guardar preset actual con ese nombre (marcar)", "PresetSaveNow", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 0,
+  })
+  InPresetLoadNow = add_input("Cargar preset con ese nombre (marcar)", "PresetLoadNow", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 0,
+  })
+  InPresetStatus = add_input("Preset: —", "PresetStatus", {
+    LINKID_DataType = "Text",
+    INPID_InputControl = "LabelControl",
+    INP_External = false,
+    INP_Passive = true,
+  })
+  InAutoTimeline = add_input("Audio: Auto Timeline (Sync Script)", "AutoTimeline", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_Default = 1,
+  })
+  InWaveFile = add_input("Audio: File Override (vacío = Auto Timeline)", "WaveFile", {
+    LINKID_DataType = "Text",
+    INPID_InputControl = "FileControl",
+    INP_DoNotifyChanged = false,
+    INP_External = false,
+    FC_ClipBrowse = false,
+    FCS_FilterString = "Audio (*.wav *.mp3 *.m4a *.flac *.ogg *.aac *.opus *.wma)|*.wav *.mp3 *.m4a *.flac *.ogg *.aac *.opus *.wma|WAV (*.wav)|*.wav|All (*.*)|*.*|",
+  })
+  InLoopAudio = add_input("Audio: Loop", "LoopAudio", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_Default = 1,
+  })
+  InAudioStatus = add_input("Audio: —", "AudioStatus", {
+    LINKID_DataType = "Text",
+    INPID_InputControl = "LabelControl",
+    INP_External = false,
+    INP_Passive = true,
+  })
+  InLiveLevel = add_input("Audio: Live Level (Fairlight Animator)", "LiveLevel", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 0.0,
+  })
+  InGlobalBounce = add_input("Global: Bounce", "GlobalBounce", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 3.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.35,
+  })
+  InShowWatermark = add_input("Watermark: Show", "ShowWatermark", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 1,
+  })
+  InWatermarkOpacity = add_input("Watermark: Opacity", "WatermarkOpacity", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 0.28,
+  })
+  InWatermarkSize = add_input("Watermark: Size", "WatermarkSize", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0015,
+    INP_MaxScale = 0.2,
+    INP_MinAllowed = 0.0005,
+    INP_MaxAllowed = 2.0,
+    INP_Default = 0.0038,
+  })
+  InWatermarkFadeInEnable = add_input("Watermark: Fade In Enable", "WatermarkFadeInEnable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 1,
+  })
+  InWatermarkFadeOutEnable = add_input("Watermark: Fade Out Enable", "WatermarkFadeOutEnable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 1,
+  })
+  InWatermarkFadeIn = add_input("Watermark: Fade In Duration (s)", "WatermarkFadeIn", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 10.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 60.0,
+    INP_Default = 1.0,
+  })
+  InWatermarkFadeInStart = add_input("Watermark: Fade In Start (s)", "WatermarkFadeInStart", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 30.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 600.0,
+    INP_Default = 0.0,
+  })
+  InWatermarkFadeOut = add_input("Watermark: Fade Out Duration (s)", "WatermarkFadeOut", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 20.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 120.0,
+    INP_Default = 2.0,
+  })
+  InWatermarkFadeOutStart = add_input("Watermark: Fade Out Start (s before end)", "WatermarkFadeOutStart", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 30.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 600.0,
+    INP_Default = 2.0,
+  })
+  InWatermarkRotationEnable = add_input("Watermark: Rotation Enable", "WatermarkRotationEnable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 0,
+  })
+  InWatermarkRotation = add_input("Watermark: Rotation (turns/s)", "WatermarkRotation", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ScrewControl",
+    INP_MinScale = -1.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = -100.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.04,
+  })
+  self:AddControlPage("Fondo y Logo")
+  InBgFile = add_input("Background: Image File", "BgFile", {
+    LINKID_DataType = "Text",
+    INPID_InputControl = "FileControl",
+    INP_DoNotifyChanged = false,
+    INP_External = false,
+    FC_ClipBrowse = false,
+    FCS_FilterString = "Images (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.tga *.exr *.svg *.gif)|*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.tga *.exr *.svg *.gif|All (*.*)|*.*|",
+  })
+  InUseBg = add_input("Background: Use Background (off = transparent)", "UseBg", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 1,
+  })
+  InBgBounceOn = add_input("Background: Bounce Background", "BgBounceOn", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 1,
+  })
+  InBgDim = add_input("Background: Dim", "BgDim", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 0.0,
+  })
+  InBgOpacity = add_input("Background: Opacity", "BgOpacity", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 1.0,
+  })
+  InBgSize = add_input("Background: Size", "BgSize", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.05,
+    INP_MaxScale = 4.0,
+    INP_MinAllowed = 0.001,
+    INP_MaxAllowed = 1000.0,
+    INP_Default = 1.0,
+  })
+  InBgStretchX = add_input("Background: Stretch X", "BgStretchX", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.2,
+    INP_MaxScale = 4.0,
+    INP_MinAllowed = 0.001,
+    INP_MaxAllowed = 1000.0,
+    INP_Default = 1.0,
+  })
+  InBgStretchY = add_input("Background: Stretch Y", "BgStretchY", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.2,
+    INP_MaxScale = 4.0,
+    INP_MinAllowed = 0.001,
+    INP_MaxAllowed = 1000.0,
+    INP_Default = 1.0,
+  })
+  InBgOffsetX = add_input("Background: Offset X", "BgOffsetX", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = -1.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = -100.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.0,
+  })
+  InBgOffsetY = add_input("Background: Offset Y", "BgOffsetY", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = -1.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = -100.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.0,
+  })
+  InBgBounce = add_input("Background: Bounce Amount", "BgBounce", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 3.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.5,
+  })
+  InBgRotEnable = add_input("Background: Rotation Enable", "BgRotEnable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 0,
+  })
+  InBgRot = add_input("Background: Rotation (turns/s)", "BgRot", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ScrewControl",
+    INP_MinScale = -1.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = -100.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.04,
+  })
+  InBgBlur = add_input("Background: Blur / Bokeh (0 = off)", "BgBlur", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 0.0,
+  })
+  InBgFadeInEnable = add_input("Background: Fade In Enable", "BgFadeInEnable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 1,
+  })
+  InBgFadeOutEnable = add_input("Background: Fade Out Enable", "BgFadeOutEnable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 1,
+  })
+  InBgFadeIn = add_input("Background: Fade In Duration (s)", "BgFadeIn", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 10.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 60.0,
+    INP_Default = 1.0,
+  })
+  InBgFadeInStart = add_input("Background: Fade In Start (s)", "BgFadeInStart", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 30.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 600.0,
+    INP_Default = 0.0,
+  })
+  InBgFadeOut = add_input("Background: Fade Out Duration (s)", "BgFadeOut", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 20.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 120.0,
+    INP_Default = 2.0,
+  })
+  InBgFadeOutStart = add_input("Background: Fade Out Start (s before end)", "BgFadeOutStart", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 30.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 600.0,
+    INP_Default = 2.0,
+  })
+  InLogoFile = add_input("Logo: Image File", "LogoFile", {
+    LINKID_DataType = "Text",
+    INPID_InputControl = "FileControl",
+    INP_DoNotifyChanged = false,
+    INP_External = false,
+    FC_ClipBrowse = false,
+    FCS_FilterString = "Images (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.tga *.exr *.svg *.gif)|*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.tga *.exr *.svg *.gif|All (*.*)|*.*|",
+  })
+  InShowLogo = add_input("Logo: Show", "ShowLogo", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 1,
+  })
+  InLogoOpacity = add_input("Logo: Opacity", "LogoOpacity", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 1.0,
+  })
+  InLogoSize = add_input("Logo: Size", "LogoSize", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.02,
+    INP_MaxScale = 2.0,
+    INP_MinAllowed = 0.001,
+    INP_MaxAllowed = 1000.0,
+    INP_Default = 0.18,
+  })
+  InLogoX = add_input("Logo: Center X", "LogoX", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = -100.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.5,
+  })
+  InLogoY = add_input("Logo: Center Y", "LogoY", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = -100.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.5,
+  })
+  InLogoStretchX = add_input("Logo: Stretch X", "LogoStretchX", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.2,
+    INP_MaxScale = 4.0,
+    INP_MinAllowed = 0.001,
+    INP_MaxAllowed = 1000.0,
+    INP_Default = 1.0,
+  })
+  InLogoStretchY = add_input("Logo: Stretch Y", "LogoStretchY", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.2,
+    INP_MaxScale = 4.0,
+    INP_MinAllowed = 0.001,
+    INP_MaxAllowed = 1000.0,
+    INP_Default = 1.0,
+  })
+  InLogoRotEnable = add_input("Logo: Rotation Enable", "LogoRotEnable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 0,
+  })
+  InLogoRotSpeed = add_input("Logo: Rotation (turns/s)", "LogoRotSpeed", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ScrewControl",
+    INP_MinScale = -1.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = -100.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.04,
+  })
+  InLogoBounce = add_input("Logo: Bounce", "LogoBounce", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 3.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.6,
+  })
+  InLogoFadeInEnable = add_input("Logo: Fade In Enable", "LogoFadeInEnable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 1,
+  })
+  InLogoFadeOutEnable = add_input("Logo: Fade Out Enable", "LogoFadeOutEnable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 1,
+  })
+  InLogoFadeIn = add_input("Logo: Fade In Duration (s)", "LogoFadeIn", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 10.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 60.0,
+    INP_Default = 1.0,
+  })
+  InLogoFadeInStart = add_input("Logo: Fade In Start (s)", "LogoFadeInStart", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 30.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 600.0,
+    INP_Default = 0.0,
+  })
+  InLogoFadeOut = add_input("Logo: Fade Out Duration (s)", "LogoFadeOut", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 20.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 120.0,
+    INP_Default = 2.0,
+  })
+  InLogoFadeOutStart = add_input("Logo: Fade Out Start (s before end)", "LogoFadeOutStart", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 30.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 600.0,
+    INP_Default = 2.0,
+  })
+  InLogoTintR = add_input("Logo: Tint Red", "LogoTintR", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 1.0,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 201,
+    IC_ControlID = 0,
+  })
+  InLogoTintG = add_input("Logo: Tint Green", "LogoTintG", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 1.0,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 201,
+    IC_ControlID = 1,
+  })
+  InLogoTintB = add_input("Logo: Tint Blue", "LogoTintB", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 1.0,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 201,
+    IC_ControlID = 2,
+  })
+  InLogoCircleMask = add_input("Logo: Circle Mask (crop logo to circle)", "LogoCircleMask", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 0,
+  })
+  InLogoCircleFeather = add_input("Logo: Circle Mask Feather", "LogoCircleFeather", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 0.25,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 0.5,
+    INP_Default = 0.02,
+  })
+  InLogoRingEnable = add_input("Logo: Ring / Rodeo", "LogoRingEnable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 0,
+  })
+  InLogoRingWidth = add_input("Logo: Ring Width", "LogoRingWidth", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.005,
+    INP_MaxScale = 0.25,
+    INP_MinAllowed = 0.002,
+    INP_MaxAllowed = 0.4,
+    INP_Default = 0.04,
+  })
+  self:AddControlPage("Flash y Pulse")
+  InFlashEnable = add_input("Flash: Enable", "FlashEnable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 0,
+  })
+  InFlashThreshold = add_input("Flash: Bounce Threshold", "FlashThreshold", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 0.35,
+  })
+  InFlashPower = add_input("Flash: Power", "FlashPower", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.1,
+    INP_MaxScale = 4.0,
+    INP_MinAllowed = 0.1,
+    INP_MaxAllowed = 4.0,
+    INP_Default = 1.2,
+  })
+  InFlashOpacity = add_input("Flash: Opacity / Mix", "FlashOpacity", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 0.5,
+  })
+  InFlashColor1R = add_input("Flash: Color 1 Red", "FlashColor1R", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 1.0,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 301,
+    IC_ControlID = 0,
+  })
+  InFlashColor1G = add_input("Flash: Color 1 Green", "FlashColor1G", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 1.0,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 301,
+    IC_ControlID = 1,
+  })
+  InFlashColor1B = add_input("Flash: Color 1 Blue", "FlashColor1B", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 1.0,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 301,
+    IC_ControlID = 2,
+  })
+  InFlashColor2R = add_input("Flash: Color 2 Red", "FlashColor2R", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 0.3,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 302,
+    IC_ControlID = 0,
+  })
+  InFlashColor2G = add_input("Flash: Color 2 Green", "FlashColor2G", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 0.8,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 302,
+    IC_ControlID = 1,
+  })
+  InFlashColor2B = add_input("Flash: Color 2 Blue", "FlashColor2B", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 1.0,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 302,
+    IC_ControlID = 2,
+  })
+  InFlashHueSpeed = add_input("Flash: Color Cycle Speed", "FlashHueSpeed", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ScrewControl",
+    INP_MinScale = -1.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = -1.0,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 0.2,
+  })
+  InFlashBlend = add_input("Flash: Blend Mode", "FlashBlend", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ComboControl",
+    INP_Integer = true,
+    INP_Default = 1,
+    CC_LabelPosition = "Horizontal",
+    { CCS_AddString = "Add" },
+    { CCS_AddString = "Screen" },
+    { CCS_AddString = "Alpha (Normal)" },
+    { CCS_AddString = "Overlay" },
+  })
+  InFlashUseContrast = add_input("Flash: Contrast Driven", "FlashUseContrast", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_Default = 0,
+  })
+  InPulseEnable = add_input("Pulse: Enable", "PulseEnable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 0,
+  })
+  InPulseSat = add_input("Pulse: Saturation Boost", "PulseSat", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 2.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 2.0,
+    INP_Default = 0.4,
+  })
+  InPulseContrast = add_input("Pulse: Contrast Boost", "PulseContrast", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 2.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 2.0,
+    INP_Default = 0.2,
+  })
+  InPulseHue = add_input("Pulse: Hue Shift", "PulseHue", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = -0.5,
+    INP_MaxScale = 0.5,
+    INP_MinAllowed = -0.5,
+    INP_MaxAllowed = 0.5,
+    INP_Default = 0.06,
+  })
+  InPulseOpacity = add_input("Pulse: Opacity / Transparency (blend)", "PulseOpacity", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 0.35,
+  })
+  InPulseBlend = add_input("Pulse: Blend Mode (fusion)", "PulseBlend", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ComboControl",
+    INP_Integer = true,
+    INP_Default = 1,
+    CC_LabelPosition = "Horizontal",
+    { CCS_AddString = "Add" },
+    { CCS_AddString = "Screen" },
+    { CCS_AddString = "Alpha (Normal)" },
+    { CCS_AddString = "Overlay" },
+  })
+  InPulseColor1R = add_input("Pulse: Color 1 Red", "PulseColor1R", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 1.0,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 401,
+    IC_ControlID = 0,
+  })
+  InPulseColor1G = add_input("Pulse: Color 1 Green", "PulseColor1G", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 1.0,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 401,
+    IC_ControlID = 1,
+  })
+  InPulseColor1B = add_input("Pulse: Color 1 Blue", "PulseColor1B", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 1.0,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 401,
+    IC_ControlID = 2,
+  })
+  InPulseColor2R = add_input("Pulse: Color 2 Red", "PulseColor2R", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 0.25,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 402,
+    IC_ControlID = 0,
+  })
+  InPulseColor2G = add_input("Pulse: Color 2 Green", "PulseColor2G", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 0.9,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 402,
+    IC_ControlID = 1,
+  })
+  InPulseColor2B = add_input("Pulse: Color 2 Blue", "PulseColor2B", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 1.0,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 402,
+    IC_ControlID = 2,
+  })
+  InPulseColorSpeed = add_input("Pulse: Color Cycle Speed", "PulseColorSpeed", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ScrewControl",
+    INP_MinScale = -1.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = -100.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.12,
+  })
+  InPulseFadeInEnable = add_input("Pulse: Fade In Enable", "PulseFadeInEnable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 1,
+  })
+  InPulseFadeIn = add_input("Pulse: Fade In Duration (s)", "PulseFadeIn", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 10.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 60.0,
+    INP_Default = 0.5,
+  })
+  InPulseFadeOutEnable = add_input("Pulse: Fade Out Enable", "PulseFadeOutEnable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 1,
+  })
+  InPulseFadeOut = add_input("Pulse: Fade Out Duration (s)", "PulseFadeOut", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 20.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 120.0,
+    INP_Default = 1.0,
+  })
+  InPulseFadeOutStart = add_input("Pulse: Fade Out Start (s before end)", "PulseFadeOutStart", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 30.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 600.0,
+    INP_Default = 1.0,
+  })
+  InPulseOnBg = add_input("Pulse: Affect Background", "PulseOnBg", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_Default = 0,
+  })
+  InPulseOnLogo = add_input("Pulse: Affect Logo", "PulseOnLogo", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_Default = 1,
+  })
+  InPulseOnWatermark = add_input("Pulse: Affect Watermark", "PulseOnWatermark", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_Default = 1,
+  })
+  InPulseOnL1 = add_input("Pulse: Affect Layer 1", "PulseOnL1", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_Default = 1,
+  })
+  InPulseOnL2 = add_input("Pulse: Affect Layer 2", "PulseOnL2", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_Default = 1,
+  })
+  InPulseOnL3 = add_input("Pulse: Affect Layer 3", "PulseOnL3", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_Default = 1,
+  })
+  InPulseOnL4 = add_input("Pulse: Affect Layer 4", "PulseOnL4", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_Default = 1,
+  })
+  InVignetteEnable = add_input("Vignette: Enable", "VignetteEnable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 0,
+  })
+  InVignetteStrength = add_input("Vignette: Strength", "VignetteStrength", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 0.45,
+  })
+  InVignetteSize = add_input("Vignette: Size / Inner Radius", "VignetteSize", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.1,
+    INP_MaxScale = 2.0,
+    INP_MinAllowed = 0.01,
+    INP_MaxAllowed = 5.0,
+    INP_Default = 0.75,
+  })
+  InVignetteFeather = add_input("Vignette: Feather", "VignetteFeather", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = 0.01,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 0.5,
+  })
+  InVignettePulse = add_input("Vignette: Pulse Reactive", "VignettePulse", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_Default = 1,
+  })
+  self:AddControlPage("Capa 1")
+  InL1Enable = add_input("Enable", "L1Enable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 1,
+  })
+  InL1Type = add_input("Type", "L1Type", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ComboControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 0,
+    CC_LabelPosition = "Horizontal",
+    { CCS_AddString = "Circle (Waveform Ring)" },
+    { CCS_AddString = "Bars (Spectrum)" },
+    { CCS_AddString = "Triangles (Spectrum)" },
+    { CCS_AddString = "Squares (Spectrum Blocks)" },
+    { CCS_AddString = "Graph (Waveform Area)" },
+    { CCS_AddString = "Line (Oscilloscope)" },
+    { CCS_AddString = "Dots (FFT Grid)" },
+    { CCS_AddString = "Radial Bars (Spectrum)" },
+    { CCS_AddString = "Point (Pulse Dot)" },
+    { CCS_AddString = "Text (Audio Reactive)" },
+  })
+  InL1Text = add_input("Text (Text type)", "L1Text", {
+    LINKID_DataType = "Text",
+    INPID_InputControl = "TextEditControl",
+    INP_External = false,
+    INPS_DefaultText = "CISZU",
+    TEC_Lines = 1,
+    TEC_Wrap = false,
+    TEC_CharLimit = 48,
+  })
+  InL1C1R = add_input("Color 1 Red", "L1C1R", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 0.0,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 1010,
+    IC_ControlID = 0,
+  })
+  InL1C1G = add_input("Color 1 Green", "L1C1G", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 0.85,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 1010,
+    IC_ControlID = 1,
+  })
+  InL1C1B = add_input("Color 1 Blue", "L1C1B", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 1.0,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 1010,
+    IC_ControlID = 2,
+  })
+  InL1C2R = add_input("Color 2 Red", "L1C2R", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 0.45,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 1011,
+    IC_ControlID = 0,
+  })
+  InL1C2G = add_input("Color 2 Green", "L1C2G", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 0.25,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 1011,
+    IC_ControlID = 1,
+  })
+  InL1C2B = add_input("Color 2 Blue", "L1C2B", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 0.95,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 1011,
+    IC_ControlID = 2,
+  })
+  InL1Rainbow = add_input("Rainbow", "L1Rainbow", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_Default = 0,
+  })
+  InL1HueSpeed = add_input("Hue Speed (rainbow)", "L1HueSpeed", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ScrewControl",
+    INP_MinScale = -1.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = -1.0,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 0.08,
+  })
+  InL1Alpha = add_input("Alpha", "L1Alpha", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 1.0,
+  })
+  InL1X = add_input("Center X", "L1X", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = -100.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.5,
+  })
+  InL1Y = add_input("Center Y", "L1Y", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = -100.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.5,
+  })
+  InL1Size = add_input("Size / Scale", "L1Size", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.005,
+    INP_MaxScale = 4.0,
+    INP_MinAllowed = 0.001,
+    INP_MaxAllowed = 1000.0,
+    INP_Default = 0.17,
+  })
+  InL1Thickness = add_input("Thickness", "L1Thickness", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0005,
+    INP_MaxScale = 0.5,
+    INP_MinAllowed = 1e-05,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.006,
+  })
+  InL1Fill = add_input("Fill / Width", "L1Fill", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.05,
+    INP_MaxScale = 2.0,
+    INP_MinAllowed = 0.001,
+    INP_MaxAllowed = 1000.0,
+    INP_Default = 0.75,
+  })
+  InL1Count = add_input("Count (bars/dots)", "L1Count", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_Integer = true,
+    INP_MinScale = 2.0,
+    INP_MaxScale = 128.0,
+    INP_MinAllowed = 2.0,
+    INP_MaxAllowed = 128.0,
+    INP_Default = 32.0,
+  })
+  InL1Rows = add_input("Rows (dots)", "L1Rows", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_Integer = true,
+    INP_MinScale = 1.0,
+    INP_MaxScale = 32.0,
+    INP_MinAllowed = 1.0,
+    INP_MaxAllowed = 64.0,
+    INP_Default = 8.0,
+  })
+  InL1Span = add_input("Span / Width", "L1Span", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.05,
+    INP_MaxScale = 2.0,
+    INP_MinAllowed = 0.01,
+    INP_MaxAllowed = 1000.0,
+    INP_Default = 0.9,
+  })
+  InL1Sharpness = add_input("Sharpness (0 round → 1 sharp)", "L1Sharpness", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 0.0,
+  })
+  InL1CircleSmooth = add_input("Circle: Smoothness (round waves)", "L1CircleSmooth", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 0.55,
+  })
+  InL1CircleFolds = add_input("Circle: Folds / Lobes", "L1CircleFolds", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_Integer = true,
+    INP_MinScale = 2.0,
+    INP_MaxScale = 64.0,
+    INP_MinAllowed = 2.0,
+    INP_MaxAllowed = 128.0,
+    INP_Default = 16,
+  })
+  InL1RotationEnable = add_input("Rotation: Enable", "L1RotationEnable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 0,
+  })
+  InL1Rotation = add_input("Rotation (turns/s)", "L1Rotation", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ScrewControl",
+    INP_MinScale = -1.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = -100.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.04,
+  })
+  InL1Wave = add_input("Wave / Internal Amplitude", "L1Wave", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 4.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 1.0,
+  })
+  InL1WaveSpeed = add_input("Wave Speed", "L1WaveSpeed", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ScrewControl",
+    INP_MinScale = -3.0,
+    INP_MaxScale = 3.0,
+    INP_MinAllowed = -100.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.7,
+  })
+  InL1Bounce = add_input("Bounce (layer)", "L1Bounce", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 3.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.6,
+  })
+  InL1FadeInEnable = add_input("Fade: In Enable", "L1FadeInEnable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 1,
+  })
+  InL1FadeOutEnable = add_input("Fade: Out Enable", "L1FadeOutEnable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 1,
+  })
+  InL1FadeIn = add_input("Fade: In Duration (s)", "L1FadeIn", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 10.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 60.0,
+    INP_Default = 1.0,
+  })
+  InL1FadeInStart = add_input("Fade: In Start (s)", "L1FadeInStart", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 30.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 600.0,
+    INP_Default = 0.0,
+  })
+  InL1FadeOut = add_input("Fade: Out Duration (s)", "L1FadeOut", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 20.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 120.0,
+    INP_Default = 2.0,
+  })
+  InL1FadeOutStart = add_input("Fade: Out Start (s before end)", "L1FadeOutStart", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 30.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 600.0,
+    INP_Default = 2.0,
+  })
+  self:AddControlPage("Capa 2")
+  InL2Enable = add_input("Enable", "L2Enable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 0,
+  })
+  InL2Type = add_input("Type", "L2Type", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ComboControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 0,
+    CC_LabelPosition = "Horizontal",
+    { CCS_AddString = "Circle (Waveform Ring)" },
+    { CCS_AddString = "Bars (Spectrum)" },
+    { CCS_AddString = "Triangles (Spectrum)" },
+    { CCS_AddString = "Squares (Spectrum Blocks)" },
+    { CCS_AddString = "Graph (Waveform Area)" },
+    { CCS_AddString = "Line (Oscilloscope)" },
+    { CCS_AddString = "Dots (FFT Grid)" },
+    { CCS_AddString = "Radial Bars (Spectrum)" },
+    { CCS_AddString = "Point (Pulse Dot)" },
+    { CCS_AddString = "Text (Audio Reactive)" },
+  })
+  InL2Text = add_input("Text (Text type)", "L2Text", {
+    LINKID_DataType = "Text",
+    INPID_InputControl = "TextEditControl",
+    INP_External = false,
+    INPS_DefaultText = "CISZU",
+    TEC_Lines = 1,
+    TEC_Wrap = false,
+    TEC_CharLimit = 48,
+  })
+  InL2C1R = add_input("Color 1 Red", "L2C1R", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 0.0,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 1020,
+    IC_ControlID = 0,
+  })
+  InL2C1G = add_input("Color 1 Green", "L2C1G", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 0.85,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 1020,
+    IC_ControlID = 1,
+  })
+  InL2C1B = add_input("Color 1 Blue", "L2C1B", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 1.0,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 1020,
+    IC_ControlID = 2,
+  })
+  InL2C2R = add_input("Color 2 Red", "L2C2R", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 0.45,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 1021,
+    IC_ControlID = 0,
+  })
+  InL2C2G = add_input("Color 2 Green", "L2C2G", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 0.25,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 1021,
+    IC_ControlID = 1,
+  })
+  InL2C2B = add_input("Color 2 Blue", "L2C2B", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 0.95,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 1021,
+    IC_ControlID = 2,
+  })
+  InL2Rainbow = add_input("Rainbow", "L2Rainbow", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_Default = 0,
+  })
+  InL2HueSpeed = add_input("Hue Speed (rainbow)", "L2HueSpeed", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ScrewControl",
+    INP_MinScale = -1.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = -1.0,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 0.08,
+  })
+  InL2Alpha = add_input("Alpha", "L2Alpha", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 1.0,
+  })
+  InL2X = add_input("Center X", "L2X", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = -100.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.5,
+  })
+  InL2Y = add_input("Center Y", "L2Y", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = -100.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.5,
+  })
+  InL2Size = add_input("Size / Scale", "L2Size", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.005,
+    INP_MaxScale = 4.0,
+    INP_MinAllowed = 0.001,
+    INP_MaxAllowed = 1000.0,
+    INP_Default = 0.17,
+  })
+  InL2Thickness = add_input("Thickness", "L2Thickness", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0005,
+    INP_MaxScale = 0.5,
+    INP_MinAllowed = 1e-05,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.006,
+  })
+  InL2Fill = add_input("Fill / Width", "L2Fill", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.05,
+    INP_MaxScale = 2.0,
+    INP_MinAllowed = 0.001,
+    INP_MaxAllowed = 1000.0,
+    INP_Default = 0.75,
+  })
+  InL2Count = add_input("Count (bars/dots)", "L2Count", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_Integer = true,
+    INP_MinScale = 2.0,
+    INP_MaxScale = 128.0,
+    INP_MinAllowed = 2.0,
+    INP_MaxAllowed = 128.0,
+    INP_Default = 32.0,
+  })
+  InL2Rows = add_input("Rows (dots)", "L2Rows", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_Integer = true,
+    INP_MinScale = 1.0,
+    INP_MaxScale = 32.0,
+    INP_MinAllowed = 1.0,
+    INP_MaxAllowed = 64.0,
+    INP_Default = 8.0,
+  })
+  InL2Span = add_input("Span / Width", "L2Span", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.05,
+    INP_MaxScale = 2.0,
+    INP_MinAllowed = 0.01,
+    INP_MaxAllowed = 1000.0,
+    INP_Default = 0.9,
+  })
+  InL2Sharpness = add_input("Sharpness (0 round → 1 sharp)", "L2Sharpness", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 0.0,
+  })
+  InL2CircleSmooth = add_input("Circle: Smoothness (round waves)", "L2CircleSmooth", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 0.55,
+  })
+  InL2CircleFolds = add_input("Circle: Folds / Lobes", "L2CircleFolds", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_Integer = true,
+    INP_MinScale = 2.0,
+    INP_MaxScale = 64.0,
+    INP_MinAllowed = 2.0,
+    INP_MaxAllowed = 128.0,
+    INP_Default = 16,
+  })
+  InL2RotationEnable = add_input("Rotation: Enable", "L2RotationEnable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 0,
+  })
+  InL2Rotation = add_input("Rotation (turns/s)", "L2Rotation", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ScrewControl",
+    INP_MinScale = -1.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = -100.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.04,
+  })
+  InL2Wave = add_input("Wave / Internal Amplitude", "L2Wave", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 4.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 1.0,
+  })
+  InL2WaveSpeed = add_input("Wave Speed", "L2WaveSpeed", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ScrewControl",
+    INP_MinScale = -3.0,
+    INP_MaxScale = 3.0,
+    INP_MinAllowed = -100.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.7,
+  })
+  InL2Bounce = add_input("Bounce (layer)", "L2Bounce", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 3.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.6,
+  })
+  InL2FadeInEnable = add_input("Fade: In Enable", "L2FadeInEnable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 1,
+  })
+  InL2FadeOutEnable = add_input("Fade: Out Enable", "L2FadeOutEnable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 1,
+  })
+  InL2FadeIn = add_input("Fade: In Duration (s)", "L2FadeIn", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 10.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 60.0,
+    INP_Default = 1.0,
+  })
+  InL2FadeInStart = add_input("Fade: In Start (s)", "L2FadeInStart", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 30.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 600.0,
+    INP_Default = 0.0,
+  })
+  InL2FadeOut = add_input("Fade: Out Duration (s)", "L2FadeOut", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 20.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 120.0,
+    INP_Default = 2.0,
+  })
+  InL2FadeOutStart = add_input("Fade: Out Start (s before end)", "L2FadeOutStart", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 30.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 600.0,
+    INP_Default = 2.0,
+  })
+  self:AddControlPage("Capa 3")
+  InL3Enable = add_input("Enable", "L3Enable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 0,
+  })
+  InL3Type = add_input("Type", "L3Type", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ComboControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 0,
+    CC_LabelPosition = "Horizontal",
+    { CCS_AddString = "Circle (Waveform Ring)" },
+    { CCS_AddString = "Bars (Spectrum)" },
+    { CCS_AddString = "Triangles (Spectrum)" },
+    { CCS_AddString = "Squares (Spectrum Blocks)" },
+    { CCS_AddString = "Graph (Waveform Area)" },
+    { CCS_AddString = "Line (Oscilloscope)" },
+    { CCS_AddString = "Dots (FFT Grid)" },
+    { CCS_AddString = "Radial Bars (Spectrum)" },
+    { CCS_AddString = "Point (Pulse Dot)" },
+    { CCS_AddString = "Text (Audio Reactive)" },
+  })
+  InL3Text = add_input("Text (Text type)", "L3Text", {
+    LINKID_DataType = "Text",
+    INPID_InputControl = "TextEditControl",
+    INP_External = false,
+    INPS_DefaultText = "CISZU",
+    TEC_Lines = 1,
+    TEC_Wrap = false,
+    TEC_CharLimit = 48,
+  })
+  InL3C1R = add_input("Color 1 Red", "L3C1R", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 0.0,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 1030,
+    IC_ControlID = 0,
+  })
+  InL3C1G = add_input("Color 1 Green", "L3C1G", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 0.85,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 1030,
+    IC_ControlID = 1,
+  })
+  InL3C1B = add_input("Color 1 Blue", "L3C1B", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 1.0,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 1030,
+    IC_ControlID = 2,
+  })
+  InL3C2R = add_input("Color 2 Red", "L3C2R", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 0.45,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 1031,
+    IC_ControlID = 0,
+  })
+  InL3C2G = add_input("Color 2 Green", "L3C2G", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 0.25,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 1031,
+    IC_ControlID = 1,
+  })
+  InL3C2B = add_input("Color 2 Blue", "L3C2B", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 0.95,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 1031,
+    IC_ControlID = 2,
+  })
+  InL3Rainbow = add_input("Rainbow", "L3Rainbow", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_Default = 0,
+  })
+  InL3HueSpeed = add_input("Hue Speed (rainbow)", "L3HueSpeed", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ScrewControl",
+    INP_MinScale = -1.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = -1.0,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 0.08,
+  })
+  InL3Alpha = add_input("Alpha", "L3Alpha", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 1.0,
+  })
+  InL3X = add_input("Center X", "L3X", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = -100.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.5,
+  })
+  InL3Y = add_input("Center Y", "L3Y", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = -100.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.5,
+  })
+  InL3Size = add_input("Size / Scale", "L3Size", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.005,
+    INP_MaxScale = 4.0,
+    INP_MinAllowed = 0.001,
+    INP_MaxAllowed = 1000.0,
+    INP_Default = 0.17,
+  })
+  InL3Thickness = add_input("Thickness", "L3Thickness", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0005,
+    INP_MaxScale = 0.5,
+    INP_MinAllowed = 1e-05,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.006,
+  })
+  InL3Fill = add_input("Fill / Width", "L3Fill", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.05,
+    INP_MaxScale = 2.0,
+    INP_MinAllowed = 0.001,
+    INP_MaxAllowed = 1000.0,
+    INP_Default = 0.75,
+  })
+  InL3Count = add_input("Count (bars/dots)", "L3Count", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_Integer = true,
+    INP_MinScale = 2.0,
+    INP_MaxScale = 128.0,
+    INP_MinAllowed = 2.0,
+    INP_MaxAllowed = 128.0,
+    INP_Default = 32.0,
+  })
+  InL3Rows = add_input("Rows (dots)", "L3Rows", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_Integer = true,
+    INP_MinScale = 1.0,
+    INP_MaxScale = 32.0,
+    INP_MinAllowed = 1.0,
+    INP_MaxAllowed = 64.0,
+    INP_Default = 8.0,
+  })
+  InL3Span = add_input("Span / Width", "L3Span", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.05,
+    INP_MaxScale = 2.0,
+    INP_MinAllowed = 0.01,
+    INP_MaxAllowed = 1000.0,
+    INP_Default = 0.9,
+  })
+  InL3Sharpness = add_input("Sharpness (0 round → 1 sharp)", "L3Sharpness", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 0.0,
+  })
+  InL3CircleSmooth = add_input("Circle: Smoothness (round waves)", "L3CircleSmooth", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 0.55,
+  })
+  InL3CircleFolds = add_input("Circle: Folds / Lobes", "L3CircleFolds", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_Integer = true,
+    INP_MinScale = 2.0,
+    INP_MaxScale = 64.0,
+    INP_MinAllowed = 2.0,
+    INP_MaxAllowed = 128.0,
+    INP_Default = 16,
+  })
+  InL3RotationEnable = add_input("Rotation: Enable", "L3RotationEnable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 0,
+  })
+  InL3Rotation = add_input("Rotation (turns/s)", "L3Rotation", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ScrewControl",
+    INP_MinScale = -1.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = -100.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.04,
+  })
+  InL3Wave = add_input("Wave / Internal Amplitude", "L3Wave", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 4.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 1.0,
+  })
+  InL3WaveSpeed = add_input("Wave Speed", "L3WaveSpeed", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ScrewControl",
+    INP_MinScale = -3.0,
+    INP_MaxScale = 3.0,
+    INP_MinAllowed = -100.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.7,
+  })
+  InL3Bounce = add_input("Bounce (layer)", "L3Bounce", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 3.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.6,
+  })
+  InL3FadeInEnable = add_input("Fade: In Enable", "L3FadeInEnable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 1,
+  })
+  InL3FadeOutEnable = add_input("Fade: Out Enable", "L3FadeOutEnable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 1,
+  })
+  InL3FadeIn = add_input("Fade: In Duration (s)", "L3FadeIn", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 10.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 60.0,
+    INP_Default = 1.0,
+  })
+  InL3FadeInStart = add_input("Fade: In Start (s)", "L3FadeInStart", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 30.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 600.0,
+    INP_Default = 0.0,
+  })
+  InL3FadeOut = add_input("Fade: Out Duration (s)", "L3FadeOut", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 20.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 120.0,
+    INP_Default = 2.0,
+  })
+  InL3FadeOutStart = add_input("Fade: Out Start (s before end)", "L3FadeOutStart", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 30.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 600.0,
+    INP_Default = 2.0,
+  })
+  self:AddControlPage("Capa 4")
+  InL4Enable = add_input("Enable", "L4Enable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 0,
+  })
+  InL4Type = add_input("Type", "L4Type", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ComboControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 0,
+    CC_LabelPosition = "Horizontal",
+    { CCS_AddString = "Circle (Waveform Ring)" },
+    { CCS_AddString = "Bars (Spectrum)" },
+    { CCS_AddString = "Triangles (Spectrum)" },
+    { CCS_AddString = "Squares (Spectrum Blocks)" },
+    { CCS_AddString = "Graph (Waveform Area)" },
+    { CCS_AddString = "Line (Oscilloscope)" },
+    { CCS_AddString = "Dots (FFT Grid)" },
+    { CCS_AddString = "Radial Bars (Spectrum)" },
+    { CCS_AddString = "Point (Pulse Dot)" },
+    { CCS_AddString = "Text (Audio Reactive)" },
+  })
+  InL4Text = add_input("Text (Text type)", "L4Text", {
+    LINKID_DataType = "Text",
+    INPID_InputControl = "TextEditControl",
+    INP_External = false,
+    INPS_DefaultText = "CISZU",
+    TEC_Lines = 1,
+    TEC_Wrap = false,
+    TEC_CharLimit = 48,
+  })
+  InL4C1R = add_input("Color 1 Red", "L4C1R", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 0.0,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 1040,
+    IC_ControlID = 0,
+  })
+  InL4C1G = add_input("Color 1 Green", "L4C1G", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 0.85,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 1040,
+    IC_ControlID = 1,
+  })
+  InL4C1B = add_input("Color 1 Blue", "L4C1B", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 1.0,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 1040,
+    IC_ControlID = 2,
+  })
+  InL4C2R = add_input("Color 2 Red", "L4C2R", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 0.45,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 1041,
+    IC_ControlID = 0,
+  })
+  InL4C2G = add_input("Color 2 Green", "L4C2G", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 0.25,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 1041,
+    IC_ControlID = 1,
+  })
+  InL4C2B = add_input("Color 2 Blue", "L4C2B", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ColorControl",
+    INP_MaxScale = 1.0,
+    INP_Default = 0.95,
+    CLRC_ShowWheel = false,
+    IC_ControlGroup = 1041,
+    IC_ControlID = 2,
+  })
+  InL4Rainbow = add_input("Rainbow", "L4Rainbow", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_Default = 0,
+  })
+  InL4HueSpeed = add_input("Hue Speed (rainbow)", "L4HueSpeed", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ScrewControl",
+    INP_MinScale = -1.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = -1.0,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 0.08,
+  })
+  InL4Alpha = add_input("Alpha", "L4Alpha", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 1.0,
+  })
+  InL4X = add_input("Center X", "L4X", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = -100.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.5,
+  })
+  InL4Y = add_input("Center Y", "L4Y", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = -100.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.5,
+  })
+  InL4Size = add_input("Size / Scale", "L4Size", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.005,
+    INP_MaxScale = 4.0,
+    INP_MinAllowed = 0.001,
+    INP_MaxAllowed = 1000.0,
+    INP_Default = 0.17,
+  })
+  InL4Thickness = add_input("Thickness", "L4Thickness", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0005,
+    INP_MaxScale = 0.5,
+    INP_MinAllowed = 1e-05,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.006,
+  })
+  InL4Fill = add_input("Fill / Width", "L4Fill", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.05,
+    INP_MaxScale = 2.0,
+    INP_MinAllowed = 0.001,
+    INP_MaxAllowed = 1000.0,
+    INP_Default = 0.75,
+  })
+  InL4Count = add_input("Count (bars/dots)", "L4Count", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_Integer = true,
+    INP_MinScale = 2.0,
+    INP_MaxScale = 128.0,
+    INP_MinAllowed = 2.0,
+    INP_MaxAllowed = 128.0,
+    INP_Default = 32.0,
+  })
+  InL4Rows = add_input("Rows (dots)", "L4Rows", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_Integer = true,
+    INP_MinScale = 1.0,
+    INP_MaxScale = 32.0,
+    INP_MinAllowed = 1.0,
+    INP_MaxAllowed = 64.0,
+    INP_Default = 8.0,
+  })
+  InL4Span = add_input("Span / Width", "L4Span", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.05,
+    INP_MaxScale = 2.0,
+    INP_MinAllowed = 0.01,
+    INP_MaxAllowed = 1000.0,
+    INP_Default = 0.9,
+  })
+  InL4Sharpness = add_input("Sharpness (0 round → 1 sharp)", "L4Sharpness", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 0.0,
+  })
+  InL4CircleSmooth = add_input("Circle: Smoothness (round waves)", "L4CircleSmooth", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 1.0,
+    INP_Default = 0.55,
+  })
+  InL4CircleFolds = add_input("Circle: Folds / Lobes", "L4CircleFolds", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_Integer = true,
+    INP_MinScale = 2.0,
+    INP_MaxScale = 64.0,
+    INP_MinAllowed = 2.0,
+    INP_MaxAllowed = 128.0,
+    INP_Default = 16,
+  })
+  InL4RotationEnable = add_input("Rotation: Enable", "L4RotationEnable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 0,
+  })
+  InL4Rotation = add_input("Rotation (turns/s)", "L4Rotation", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ScrewControl",
+    INP_MinScale = -1.0,
+    INP_MaxScale = 1.0,
+    INP_MinAllowed = -100.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.04,
+  })
+  InL4Wave = add_input("Wave / Internal Amplitude", "L4Wave", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 4.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 1.0,
+  })
+  InL4WaveSpeed = add_input("Wave Speed", "L4WaveSpeed", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ScrewControl",
+    INP_MinScale = -3.0,
+    INP_MaxScale = 3.0,
+    INP_MinAllowed = -100.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.7,
+  })
+  InL4Bounce = add_input("Bounce (layer)", "L4Bounce", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 3.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 100.0,
+    INP_Default = 0.6,
+  })
+  InL4FadeInEnable = add_input("Fade: In Enable", "L4FadeInEnable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 1,
+  })
+  InL4FadeOutEnable = add_input("Fade: Out Enable", "L4FadeOutEnable", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "CheckboxControl",
+    INP_Integer = true,
+    INP_DoNotifyChanged = true,
+    INP_Default = 1,
+  })
+  InL4FadeIn = add_input("Fade: In Duration (s)", "L4FadeIn", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 10.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 60.0,
+    INP_Default = 1.0,
+  })
+  InL4FadeInStart = add_input("Fade: In Start (s)", "L4FadeInStart", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 30.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 600.0,
+    INP_Default = 0.0,
+  })
+  InL4FadeOut = add_input("Fade: Out Duration (s)", "L4FadeOut", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 20.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 120.0,
+    INP_Default = 2.0,
+  })
+  InL4FadeOutStart = add_input("Fade: Out Start (s before end)", "L4FadeOutStart", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "SliderControl",
+    INP_MinScale = 0.0,
+    INP_MaxScale = 30.0,
+    INP_MinAllowed = 0.0,
+    INP_MaxAllowed = 600.0,
+    INP_Default = 2.0,
+  })
+  pcall(function() update_ui(0) end)
+end
+
+function Process(req)
+  local realwidth = Width
+  local realheight = Height
+  local wsum = Width / Scale
+  local hsum = Height / Scale
+  local imgattrs = {
+    IMG_Document = self.Comp,
+    { IMG_Channel = "Red", }, { IMG_Channel = "Green", }, { IMG_Channel = "Blue", }, { IMG_Channel = "Alpha", },
+    IMG_Width = wsum, IMG_Height = hsum, IMG_XScale = XAspect, IMG_YScale = YAspect,
+    IMAT_OriginalWidth = realwidth, IMAT_OriginalHeight = realheight,
+    IMG_Quality = not req:IsQuick(), IMG_MotionBlurQuality = not req:IsNoMotionBlur(),
+  }
+  local out = Image(imgattrs)
+  out:Fill(Pixel({R = 0, G = 0, B = 0, A = 0}))
+  local W = out.Width
+  local H = out.Height
+  if not W or W <= 0 or not H or H <= 0 then OutImage:Set(req, out); return end
+  local fps = tonumber(self.Comp:GetPrefs("Comp.FrameFormat.Rate")) or 30
+  if fps <= 0 then fps = 30 end
+  local t = req.Time or 0
+  local itime = t / fps
+  local loop = (read_num_param(InLoopAudio, req, 0) or 0) > 0.5
+  local live = read_num_param(InLiveLevel, req, 0) or 0
+  if live < 0 then live = 0 elseif live > 1 then live = 1 end
+  local autoTimeline = (read_num_param(InAutoTimeline, req, 1) or 1) > 0.5
+  local path = trim(read_text_param(InWaveFile, req))
+  local audioSource = (path and path ~= "") and "manual" or "none"
+  if (not path or path == "") and autoTimeline then
+    local dbp = get_auto_timeline_db_audio(fps)
+    if dbp and dbp ~= "" then path = dbp; audioSource = "timeline" end
+    if not path or path == "" then
+      local ap = get_auto_audio_path(false)
+      if ap and ap ~= "" then
+        local okf, fh = pcall(io.open, ap, "rb")
+        if okf and fh then fh:close(); path = ap; audioSource = "timeline" end
+      end
+    end
+  end
+  local w = nil
+  local err = nil
+  if path and path ~= "" then w, err = load_audio(path) end
+  if err then
+    if err ~= last_error then last_error = err; print("Ciszu DRSV: " .. tostring(err)) end
+  elseif w then last_error = nil end
+  local songDur = 0
+  if w and w.rate and w.rate > 0 then songDur = w.total / w.rate end
+  if songDur <= 0 and self and self.Comp then
+    local okA, attrs = pcall(function() return self.Comp:GetAttrs() end)
+    if okA and attrs then
+      local ge = attrs.COMPN_GlobalEnd or attrs.COMPN_RenderEnd
+      if ge and ge > 0 then songDur = ge / fps end
+    end
+  end
+  local status = nil
+  if err then
+    status = "Audio: error — " .. tostring(err)
+  elseif w then
+    local base = string.match(tostring(path or ""), "([^/]+)$") or tostring(path or "")
+    local src = (audioSource == "manual") and "archivo" or "timeline"
+    status = string.format("Audio: %s — %s · %.1f s", src, base, songDur)
+  elseif live > 0.0001 then
+    status = string.format("Audio: Live Level · %.2f", live)
+  else
+    status = "Audio: sin audio — coloca la canción en la pista de audio de la timeline"
+  end
+  if status ~= last_audio_status then
+    last_audio_status = status
+    if InAudioStatus then pcall(function() InAudioStatus:SetAttrs({ LINKS_Name = status }) end) end
+  end
+  local data_img = Image({
+    IMG_Document = self.Comp, { IMG_Channel = "Red", }, { IMG_Channel = "Green", }, { IMG_Channel = "Blue", }, { IMG_Channel = "Alpha", },
+    IMG_Width = TEX_W, IMG_Height = 2, IMG_XScale = 1, IMG_YScale = 1, IMAT_OriginalWidth = TEX_W, IMAT_OriginalHeight = 2,
+  })
+  local dpix = Pixel({ R = 0.5, G = 0, B = 0, A = 1 })
+  local level = 0
+  local bands = {}
+  for i = 1, MAX_COLS do bands[i] = 0 end
+  local cols = math.floor(read_num_param(InL1Count, req, 32) or 32)
+  if cols < 2 then cols = 2 elseif cols > MAX_COLS then cols = MAX_COLS end
+  if w then
+    local center = t * w.rate / fps
+    local winLen = math.min(2048, math.max(256, math.floor(w.rate / fps * 2)))
+    local groupSamples = math.max(1, math.floor(winLen / TEX_W))
+    local sumSq = 0
+    for i = 0, TEX_W - 1 do
+      local idx = center - winLen * 0.5 + (i / (TEX_W - 1)) * (winLen - 1)
+      local s = sample_avg(w, idx, groupSamples, loop) / 32768
+      sumSq = sumSq + s * s
+      dpix.R = 0.5 + 0.5 * s
+      data_img:SetPixel(i, 0, dpix); data_img:SetPixel(i, 1, dpix)
+    end
+    level = math.min(1.0, math.sqrt(sumSq / TEX_W) * 2.5)
+    local samples = {}
+    local half = NFFT * 0.5
+    for i = 0, NFFT - 1 do
+      local sm = sample_avg(w, center - half + i, 1, loop) / 32768
+      local win = 0.5 - 0.5 * math.cos(TWO_PI * i / (NFFT - 1))
+      samples[i + 1] = sm * win
+    end
+    local spec = FFT2(samples)
+    local maxbin = math.floor(NFFT / 2)
+    local b0 = math.max(1, math.floor(0.02 * (maxbin - 1)) + 1)
+    local b1 = math.min(maxbin, math.floor(0.35 * (maxbin - 1)) + 1)
+    if b1 <= b0 then b1 = b0 + 1 end
+    local mags = {}
+    local norm = NFFT / 4
+    for k = 1, maxbin do
+      local re, im = spec[k][1], spec[k][2]
+      mags[k] = math.sqrt(re * re + im * im) / norm
+    end
+    for c = 0, MAX_COLS - 1 do
+      local a = b0 + math.floor((b1 - b0) * c / MAX_COLS)
+      local b = b0 + math.floor((b1 - b0) * (c + 1) / MAX_COLS)
+      if b <= a then b = a + 1 end
+      local peak = 0
+      for k = a, b - 1 do if mags[k] and mags[k] > peak then peak = mags[k] end end
+      local db = 20 * math.log10(math.max(peak, 1e-7))
+      local h = (db + 52 + 20 * math.log10(4.0 / 4)) / 42
+      if h < 0 then h = 0 elseif h > 1 then h = 1 end
+      bands[c + 1] = h
+    end
+  elseif live > 0.0001 then
+    local sumSq = 0
+    for i = 0, TEX_W - 1 do
+      local x = i / (TEX_W - 1)
+      local s = live * (0.65 * math.sin(TWO_PI * (5.0 * x + t * 0.6)) + 0.35 * math.sin(TWO_PI * (13.0 * x - t * 1.1)))
+      sumSq = sumSq + s * s
+      dpix.R = 0.5 + 0.5 * s
+      data_img:SetPixel(i, 0, dpix); data_img:SetPixel(i, 1, dpix)
+    end
+    level = live
+    for c = 0, MAX_COLS - 1 do
+      bands[c + 1] = math.min(1.0, live * (0.35 + 0.65 * math.abs(math.sin(c * 0.7 + t * 2.0))))
+    end
+  else
+    for i = 0, TEX_W - 1 do
+      dpix.R = 0.5
+      data_img:SetPixel(i, 0, dpix); data_img:SetPixel(i, 1, dpix)
+    end
+  end
+  local bgimg = nil
+  local logoimg = nil
+  local okb, bgi = pcall(function() return InBackground:GetValue(req) end)
+  if okb and bgi and (bgi.Width or 0) > 0 then bgimg = bgi end
+  local okl, lgi = pcall(function() return InLogo:GetValue(req) end)
+  if okl and lgi and (lgi.Width or 0) > 0 then logoimg = lgi end
+  local bgPath = trim(read_text_param(InBgFile, req))
+  if bgimg == nil and bgPath and bgPath ~= "" then
+    bgimg = load_image_path(img_cache.bg, bgPath)
+  end
+  local logoPath = trim(read_text_param(InLogoFile, req))
+  if logoimg == nil and logoPath and logoPath ~= "" then
+    logoimg = load_image_path(img_cache.logo, logoPath)
+  end
+  local dummy = Image({
+    IMG_Document = self.Comp, { IMG_Channel = "Red", }, { IMG_Channel = "Green", }, { IMG_Channel = "Blue", }, { IMG_Channel = "Alpha", },
+    IMG_Width = 1, IMG_Height = 1, IMG_XScale = 1, IMG_YScale = 1, IMAT_OriginalWidth = 1, IMAT_OriginalHeight = 1,
+  })
+  dummy:Fill(Pixel({R = 0, G = 0, B = 0, A = 0}))
+  local hasBg, hasLogo, logoAspect = 0, 0, 1
+  local bgTex, logoTex = dummy, dummy
+  if bgimg ~= nil then hasBg = 1; bgTex = bgimg end
+  if logoimg ~= nil then
+    local lw, lh = logoimg.Width or 0, logoimg.Height or 0
+    if lw > 0 and lh > 0 then hasLogo = 1; logoTex = logoimg; logoAspect = lw / lh end
+  end
+  local texts = {}
+  local showText = false
+  local textKey = ""
+  texts[1] = read_text_param(InL1Text, req) or ""
+  textKey = textKey .. 1 .. ":" .. texts[1] .. "|"
+  if (read_num_param(InL1Enable, req, 1) or 0) > 0.5 and math.floor((read_num_param(InL1Type, req, 0) or 0) + 0.5) == 9 and #texts[1] > 0 then showText = true end
+  texts[2] = read_text_param(InL2Text, req) or ""
+  textKey = textKey .. 2 .. ":" .. texts[2] .. "|"
+  if (read_num_param(InL2Enable, req, 0) or 0) > 0.5 and math.floor((read_num_param(InL2Type, req, 0) or 0) + 0.5) == 9 and #texts[2] > 0 then showText = true end
+  texts[3] = read_text_param(InL3Text, req) or ""
+  textKey = textKey .. 3 .. ":" .. texts[3] .. "|"
+  if (read_num_param(InL3Enable, req, 0) or 0) > 0.5 and math.floor((read_num_param(InL3Type, req, 0) or 0) + 0.5) == 9 and #texts[3] > 0 then showText = true end
+  texts[4] = read_text_param(InL4Text, req) or ""
+  textKey = textKey .. 4 .. ":" .. texts[4] .. "|"
+  if (read_num_param(InL4Enable, req, 0) or 0) > 0.5 and math.floor((read_num_param(InL4Type, req, 0) or 0) + 0.5) == 9 and #texts[4] > 0 then showText = true end
+  local textImg = dummy
+  local textLens = {0,0,0,0}
+  if showText then
+    if text_tex_cache == nil or text_tex_key ~= textKey then
+      text_tex_cache, text_tex_lens_cache = build_text_texture(texts)
+      text_tex_key = textKey
+    end
+    textImg = text_tex_cache
+    textLens = text_tex_lens_cache or textLens
+  end
+  local node = DVIPComputeNode(req, "VMKernel", VMSource, "VMParams", VMParams)
+  if node then
+    local params = node:GetParamBlock(VMParams)
+    params.dstsize[0] = W; params.dstsize[1] = H
+    params.itime = itime; params.level = level
+    params.globalBounce = read_num_param(InGlobalBounce, req, 0.35)
+    params.hasBg = hasBg; params.bgUse = read_num_param(InUseBg, req, 1)
+    params.bgBounceOn = read_num_param(InBgBounceOn, req, 1)
+    params.bgDim = read_num_param(InBgDim, req, 0)
+    local bgFadeMul = fade_mul(itime, songDur,
+      read_num_param(InBgFadeInEnable, req, 1),
+      read_num_param(InBgFadeIn, req, 1.0),
+      read_num_param(InBgFadeInStart, req, 0.0),
+      read_num_param(InBgFadeOutEnable, req, 1),
+      read_num_param(InBgFadeOut, req, 2.0),
+      read_num_param(InBgFadeOutStart, req, 2.0))
+    params.bgOpacity = read_num_param(InBgOpacity, req, 1) * bgFadeMul
+    params.bgSize = read_num_param(InBgSize, req, 1)
+    params.bgStretchX = read_num_param(InBgStretchX, req, 1)
+    params.bgStretchY = read_num_param(InBgStretchY, req, 1)
+    params.bgOffsetX = read_num_param(InBgOffsetX, req, 0)
+    params.bgOffsetY = read_num_param(InBgOffsetY, req, 0)
+    params.bgBounce = read_num_param(InBgBounce, req, 0.5)
+    if (read_num_param(InBgRotEnable, req, 0) or 0) > 0.5 then
+      params.bgRot = read_num_param(InBgRot, req, 0.04)
+    else
+      params.bgRot = 0
+    end
+    params.bgBlur = read_num_param(InBgBlur, req, 0)
+    params.hasLogo = hasLogo; params.logoOn = read_num_param(InShowLogo, req, 1)
+    local logoFadeMul = fade_mul(itime, songDur,
+      read_num_param(InLogoFadeInEnable, req, 1),
+      read_num_param(InLogoFadeIn, req, 1.0),
+      read_num_param(InLogoFadeInStart, req, 0.0),
+      read_num_param(InLogoFadeOutEnable, req, 1),
+      read_num_param(InLogoFadeOut, req, 2.0),
+      read_num_param(InLogoFadeOutStart, req, 2.0))
+    params.logoOpacity = read_num_param(InLogoOpacity, req, 1) * logoFadeMul
+    params.logoSize = read_num_param(InLogoSize, req, 0.18)
+    params.logoX = read_num_param(InLogoX, req, 0.5)
+    params.logoY = read_num_param(InLogoY, req, 0.5)
+    params.logoStretchX = read_num_param(InLogoStretchX, req, 1)
+    params.logoStretchY = read_num_param(InLogoStretchY, req, 1)
+    if (read_num_param(InLogoRotEnable, req, 0) or 0) > 0.5 then
+      params.logoRot = read_num_param(InLogoRotSpeed, req, 0.04)
+    else
+      params.logoRot = 0
+    end
+    params.logoBounce = read_num_param(InLogoBounce, req, 0.6)
+    params.logoCircleMask = read_num_param(InLogoCircleMask, req, 0)
+    params.logoCircleFeather = read_num_param(InLogoCircleFeather, req, 0.02)
+    params.logoRingOn = read_num_param(InLogoRingEnable, req, 0)
+    params.logoRingWidth = read_num_param(InLogoRingWidth, req, 0.04)
+    params.logoTintR = read_num_param(InLogoTintR, req, 1)
+    params.logoTintG = read_num_param(InLogoTintG, req, 1)
+    params.logoTintB = read_num_param(InLogoTintB, req, 1)
+    params.logoAspect = logoAspect
+    params.showWatermark = read_num_param(InShowWatermark, req, 1)
+    local wmFadeMul = fade_mul(itime, songDur,
+      read_num_param(InWatermarkFadeInEnable, req, 1),
+      read_num_param(InWatermarkFadeIn, req, 1.0),
+      read_num_param(InWatermarkFadeInStart, req, 0.0),
+      read_num_param(InWatermarkFadeOutEnable, req, 1),
+      read_num_param(InWatermarkFadeOut, req, 2.0),
+      read_num_param(InWatermarkFadeOutStart, req, 2.0))
+    params.watermarkOpacity = read_num_param(InWatermarkOpacity, req, 0.28) * wmFadeMul
+    params.watermarkSize = read_num_param(InWatermarkSize, req, 0.0038)
+    if (read_num_param(InWatermarkRotationEnable, req, 0) or 0) > 0.5 then
+      params.watermarkRot = read_num_param(InWatermarkRotation, req, 0.04)
+    else
+      params.watermarkRot = 0
+    end
+    params.flashEnable = read_num_param(InFlashEnable, req, 0)
+    params.flashThreshold = read_num_param(InFlashThreshold, req, 0.35)
+    params.flashPower = read_num_param(InFlashPower, req, 1.2)
+    params.flashOpacity = read_num_param(InFlashOpacity, req, 0.5)
+    params.flashC1[0] = read_num_param(InFlashColor1R, req, 1)
+    params.flashC1[1] = read_num_param(InFlashColor1G, req, 1)
+    params.flashC1[2] = read_num_param(InFlashColor1B, req, 1)
+    params.flashC1[3] = 1.0
+    params.flashC2[0] = read_num_param(InFlashColor2R, req, 0.3)
+    params.flashC2[1] = read_num_param(InFlashColor2G, req, 0.8)
+    params.flashC2[2] = read_num_param(InFlashColor2B, req, 1.0)
+    params.flashC2[3] = 1.0
+    params.flashHueSpeed = read_num_param(InFlashHueSpeed, req, 0.2)
+    params.flashBlend = read_num_param(InFlashBlend, req, 1)
+    params.flashContrast = read_num_param(InFlashUseContrast, req, 0)
+    local pulseEnableVal = read_num_param(InPulseEnable, req, 0)
+    params.pulseEnable = pulseEnableVal
+    params.pulseSat = read_num_param(InPulseSat, req, 0.4)
+    params.pulseContrast = read_num_param(InPulseContrast, req, 0.2)
+    params.pulseHue = read_num_param(InPulseHue, req, 0.06)
+    params.pulseOpacity = read_num_param(InPulseOpacity, req, 0.35)
+    params.pulseBlend = read_num_param(InPulseBlend, req, 1)
+    params.pulseC1[0] = read_num_param(InPulseColor1R, req, 1.0)
+    params.pulseC1[1] = read_num_param(InPulseColor1G, req, 1.0)
+    params.pulseC1[2] = read_num_param(InPulseColor1B, req, 1.0)
+    params.pulseC1[3] = 1.0
+    params.pulseC2[0] = read_num_param(InPulseColor2R, req, 0.25)
+    params.pulseC2[1] = read_num_param(InPulseColor2G, req, 0.90)
+    params.pulseC2[2] = read_num_param(InPulseColor2B, req, 1.0)
+    params.pulseC2[3] = 1.0
+    params.pulseColorSpeed = read_num_param(InPulseColorSpeed, req, 0.12)
+    params.pulseOnBg = read_num_param(InPulseOnBg, req, 0)
+    params.pulseOnLogo = read_num_param(InPulseOnLogo, req, 1)
+    params.pulseOnWatermark = read_num_param(InPulseOnWatermark, req, 1)
+    params.pulseOnL[0] = read_num_param(InPulseOnL1, req, 1)
+    params.pulseOnL[1] = read_num_param(InPulseOnL2, req, 1)
+    params.pulseOnL[2] = read_num_param(InPulseOnL3, req, 1)
+    params.pulseOnL[3] = read_num_param(InPulseOnL4, req, 1)
+    if pulseEnableVal > 0.5 then
+      local pulseFade = fade_mul(itime, songDur,
+        read_num_param(InPulseFadeInEnable, req, 1),
+        read_num_param(InPulseFadeIn, req, 0.5),
+        0.0,
+        read_num_param(InPulseFadeOutEnable, req, 1),
+        read_num_param(InPulseFadeOut, req, 1.0),
+        read_num_param(InPulseFadeOutStart, req, 1.0))
+      params.pulseStrength = level * pulseFade
+    else
+      params.pulseStrength = 0
+    end
+    params.vignetteEnable = read_num_param(InVignetteEnable, req, 0)
+    params.vignetteStrength = read_num_param(InVignetteStrength, req, 0.45)
+    params.vignetteSize = read_num_param(InVignetteSize, req, 0.75)
+    params.vignetteFeather = read_num_param(InVignetteFeather, req, 0.5)
+    params.vignettePulse = read_num_param(InVignettePulse, req, 1)
+    params.layerCount = MAX_LAYERS
+    params.l_on[0] = read_num_param(InL1Enable, req, 1)
+    params.l_type[0] = read_num_param(InL1Type, req, 0)
+    params.l_c1r[0] = read_num_param(InL1C1R, req, 0)
+    params.l_c1g[0] = read_num_param(InL1C1G, req, 0.85)
+    params.l_c1b[0] = read_num_param(InL1C1B, req, 1.0)
+    params.l_c2r[0] = read_num_param(InL1C2R, req, 0.45)
+    params.l_c2g[0] = read_num_param(InL1C2G, req, 0.25)
+    params.l_c2b[0] = read_num_param(InL1C2B, req, 0.95)
+    params.l_rainbow[0] = read_num_param(InL1Rainbow, req, 0)
+    params.l_hue[0] = read_num_param(InL1HueSpeed, req, 0.08)
+    params.l_alpha[0] = read_num_param(InL1Alpha, req, 1)
+    params.l_x[0] = read_num_param(InL1X, req, 0.5)
+    params.l_y[0] = read_num_param(InL1Y, req, 0.5)
+    params.l_size[0] = read_num_param(InL1Size, req, 0.17)
+    params.l_thick[0] = read_num_param(InL1Thickness, req, 0.006)
+    params.l_fill[0] = read_num_param(InL1Fill, req, 0.75)
+    params.l_count[0] = read_num_param(InL1Count, req, 32)
+    params.l_rows[0] = read_num_param(InL1Rows, req, 8)
+    params.l_span[0] = read_num_param(InL1Span, req, 0.9)
+    params.l_sharp[0] = read_num_param(InL1Sharpness, req, 0)
+    if (read_num_param(InL1RotationEnable, req, 0) or 0) > 0.5 then
+      params.l_rot[0] = read_num_param(InL1Rotation, req, 0.04)
+    else
+      params.l_rot[0] = 0
+    end
+    params.l_wave[0] = read_num_param(InL1Wave, req, 1.0)
+    params.l_wavespeed[0] = read_num_param(InL1WaveSpeed, req, 0.7)
+    params.l_bounce[0] = read_num_param(InL1Bounce, req, 0.6)
+    params.l_smooth[0] = read_num_param(InL1CircleSmooth, req, 0.55)
+    params.l_folds[0] = read_num_param(InL1CircleFolds, req, 16)
+    params.l_fade[0] = fade_mul(itime, songDur,
+      read_num_param(InL1FadeInEnable, req, 1),
+      read_num_param(InL1FadeIn, req, 1.0),
+      read_num_param(InL1FadeInStart, req, 0.0),
+      read_num_param(InL1FadeOutEnable, req, 1),
+      read_num_param(InL1FadeOut, req, 2.0),
+      read_num_param(InL1FadeOutStart, req, 2.0))
+    params.l_textlen[0] = textLens[1] or 0
+    params.l_on[1] = read_num_param(InL2Enable, req, 0)
+    params.l_type[1] = read_num_param(InL2Type, req, 0)
+    params.l_c1r[1] = read_num_param(InL2C1R, req, 0)
+    params.l_c1g[1] = read_num_param(InL2C1G, req, 0.85)
+    params.l_c1b[1] = read_num_param(InL2C1B, req, 1.0)
+    params.l_c2r[1] = read_num_param(InL2C2R, req, 0.45)
+    params.l_c2g[1] = read_num_param(InL2C2G, req, 0.25)
+    params.l_c2b[1] = read_num_param(InL2C2B, req, 0.95)
+    params.l_rainbow[1] = read_num_param(InL2Rainbow, req, 0)
+    params.l_hue[1] = read_num_param(InL2HueSpeed, req, 0.08)
+    params.l_alpha[1] = read_num_param(InL2Alpha, req, 1)
+    params.l_x[1] = read_num_param(InL2X, req, 0.5)
+    params.l_y[1] = read_num_param(InL2Y, req, 0.5)
+    params.l_size[1] = read_num_param(InL2Size, req, 0.17)
+    params.l_thick[1] = read_num_param(InL2Thickness, req, 0.006)
+    params.l_fill[1] = read_num_param(InL2Fill, req, 0.75)
+    params.l_count[1] = read_num_param(InL2Count, req, 32)
+    params.l_rows[1] = read_num_param(InL2Rows, req, 8)
+    params.l_span[1] = read_num_param(InL2Span, req, 0.9)
+    params.l_sharp[1] = read_num_param(InL2Sharpness, req, 0)
+    if (read_num_param(InL2RotationEnable, req, 0) or 0) > 0.5 then
+      params.l_rot[1] = read_num_param(InL2Rotation, req, 0.04)
+    else
+      params.l_rot[1] = 0
+    end
+    params.l_wave[1] = read_num_param(InL2Wave, req, 1.0)
+    params.l_wavespeed[1] = read_num_param(InL2WaveSpeed, req, 0.7)
+    params.l_bounce[1] = read_num_param(InL2Bounce, req, 0.6)
+    params.l_smooth[1] = read_num_param(InL2CircleSmooth, req, 0.55)
+    params.l_folds[1] = read_num_param(InL2CircleFolds, req, 16)
+    params.l_fade[1] = fade_mul(itime, songDur,
+      read_num_param(InL2FadeInEnable, req, 1),
+      read_num_param(InL2FadeIn, req, 1.0),
+      read_num_param(InL2FadeInStart, req, 0.0),
+      read_num_param(InL2FadeOutEnable, req, 1),
+      read_num_param(InL2FadeOut, req, 2.0),
+      read_num_param(InL2FadeOutStart, req, 2.0))
+    params.l_textlen[1] = textLens[2] or 0
+    params.l_on[2] = read_num_param(InL3Enable, req, 0)
+    params.l_type[2] = read_num_param(InL3Type, req, 0)
+    params.l_c1r[2] = read_num_param(InL3C1R, req, 0)
+    params.l_c1g[2] = read_num_param(InL3C1G, req, 0.85)
+    params.l_c1b[2] = read_num_param(InL3C1B, req, 1.0)
+    params.l_c2r[2] = read_num_param(InL3C2R, req, 0.45)
+    params.l_c2g[2] = read_num_param(InL3C2G, req, 0.25)
+    params.l_c2b[2] = read_num_param(InL3C2B, req, 0.95)
+    params.l_rainbow[2] = read_num_param(InL3Rainbow, req, 0)
+    params.l_hue[2] = read_num_param(InL3HueSpeed, req, 0.08)
+    params.l_alpha[2] = read_num_param(InL3Alpha, req, 1)
+    params.l_x[2] = read_num_param(InL3X, req, 0.5)
+    params.l_y[2] = read_num_param(InL3Y, req, 0.5)
+    params.l_size[2] = read_num_param(InL3Size, req, 0.17)
+    params.l_thick[2] = read_num_param(InL3Thickness, req, 0.006)
+    params.l_fill[2] = read_num_param(InL3Fill, req, 0.75)
+    params.l_count[2] = read_num_param(InL3Count, req, 32)
+    params.l_rows[2] = read_num_param(InL3Rows, req, 8)
+    params.l_span[2] = read_num_param(InL3Span, req, 0.9)
+    params.l_sharp[2] = read_num_param(InL3Sharpness, req, 0)
+    if (read_num_param(InL3RotationEnable, req, 0) or 0) > 0.5 then
+      params.l_rot[2] = read_num_param(InL3Rotation, req, 0.04)
+    else
+      params.l_rot[2] = 0
+    end
+    params.l_wave[2] = read_num_param(InL3Wave, req, 1.0)
+    params.l_wavespeed[2] = read_num_param(InL3WaveSpeed, req, 0.7)
+    params.l_bounce[2] = read_num_param(InL3Bounce, req, 0.6)
+    params.l_smooth[2] = read_num_param(InL3CircleSmooth, req, 0.55)
+    params.l_folds[2] = read_num_param(InL3CircleFolds, req, 16)
+    params.l_fade[2] = fade_mul(itime, songDur,
+      read_num_param(InL3FadeInEnable, req, 1),
+      read_num_param(InL3FadeIn, req, 1.0),
+      read_num_param(InL3FadeInStart, req, 0.0),
+      read_num_param(InL3FadeOutEnable, req, 1),
+      read_num_param(InL3FadeOut, req, 2.0),
+      read_num_param(InL3FadeOutStart, req, 2.0))
+    params.l_textlen[2] = textLens[3] or 0
+    params.l_on[3] = read_num_param(InL4Enable, req, 0)
+    params.l_type[3] = read_num_param(InL4Type, req, 0)
+    params.l_c1r[3] = read_num_param(InL4C1R, req, 0)
+    params.l_c1g[3] = read_num_param(InL4C1G, req, 0.85)
+    params.l_c1b[3] = read_num_param(InL4C1B, req, 1.0)
+    params.l_c2r[3] = read_num_param(InL4C2R, req, 0.45)
+    params.l_c2g[3] = read_num_param(InL4C2G, req, 0.25)
+    params.l_c2b[3] = read_num_param(InL4C2B, req, 0.95)
+    params.l_rainbow[3] = read_num_param(InL4Rainbow, req, 0)
+    params.l_hue[3] = read_num_param(InL4HueSpeed, req, 0.08)
+    params.l_alpha[3] = read_num_param(InL4Alpha, req, 1)
+    params.l_x[3] = read_num_param(InL4X, req, 0.5)
+    params.l_y[3] = read_num_param(InL4Y, req, 0.5)
+    params.l_size[3] = read_num_param(InL4Size, req, 0.17)
+    params.l_thick[3] = read_num_param(InL4Thickness, req, 0.006)
+    params.l_fill[3] = read_num_param(InL4Fill, req, 0.75)
+    params.l_count[3] = read_num_param(InL4Count, req, 32)
+    params.l_rows[3] = read_num_param(InL4Rows, req, 8)
+    params.l_span[3] = read_num_param(InL4Span, req, 0.9)
+    params.l_sharp[3] = read_num_param(InL4Sharpness, req, 0)
+    if (read_num_param(InL4RotationEnable, req, 0) or 0) > 0.5 then
+      params.l_rot[3] = read_num_param(InL4Rotation, req, 0.04)
+    else
+      params.l_rot[3] = 0
+    end
+    params.l_wave[3] = read_num_param(InL4Wave, req, 1.0)
+    params.l_wavespeed[3] = read_num_param(InL4WaveSpeed, req, 0.7)
+    params.l_bounce[3] = read_num_param(InL4Bounce, req, 0.6)
+    params.l_smooth[3] = read_num_param(InL4CircleSmooth, req, 0.55)
+    params.l_folds[3] = read_num_param(InL4CircleFolds, req, 16)
+    params.l_fade[3] = fade_mul(itime, songDur,
+      read_num_param(InL4FadeInEnable, req, 1),
+      read_num_param(InL4FadeIn, req, 1.0),
+      read_num_param(InL4FadeInStart, req, 0.0),
+      read_num_param(InL4FadeOutEnable, req, 1),
+      read_num_param(InL4FadeOut, req, 2.0),
+      read_num_param(InL4FadeOutStart, req, 2.0))
+    params.l_textlen[3] = textLens[4] or 0
+    for i = 0, MAX_COLS - 1 do params.bands[i] = bands[i + 1] or 0 end
+    node:SetParamBlock(params)
+    node:AddSampler("RowSampler", TEX_FILTER_MODE_LINEAR, TEX_ADDRESS_MODE_CLAMP, TEX_NORMALIZED_COORDS_TRUE)
+    node:AddSampler("BgSampler", TEX_FILTER_MODE_LINEAR, TEX_ADDRESS_MODE_CLAMP, TEX_NORMALIZED_COORDS_TRUE)
+    node:AddSampler("LogoSampler", TEX_FILTER_MODE_LINEAR, TEX_ADDRESS_MODE_CLAMP, TEX_NORMALIZED_COORDS_TRUE)
+    node:AddSampler("TextSampler", TEX_FILTER_MODE_LINEAR, TEX_ADDRESS_MODE_CLAMP, TEX_NORMALIZED_COORDS_TRUE)
+    node:AddInput("src", data_img)
+    node:AddInput("bg", bgTex)
+    node:AddInput("logo", logoTex)
+    node:AddInput("textTex", textImg)
+    node:AddOutput("dst", out)
+    local ok = node:RunSession(req)
+    if not ok then
+      local elog = node:GetErrorLog()
+      if elog then print("Ciszu DRSV GPU: " .. tostring(elog)) end
+      out:Fill(Pixel({ R = 0, G = 0, B = 0, A = 0 }))
+    end
+  end
+  OutImage:Set(req, out)
+end

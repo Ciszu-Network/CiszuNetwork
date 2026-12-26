@@ -143,6 +143,7 @@ const FOOTER_SECTIONS = (dict: Record<string, any>): FooterColumn[] => [
     accent: 'pink',
     links: [
       { name: dict.nav.projects, href: '/projects', icon: <LayoutGrid className="w-4 h-4" /> },
+      { name: 'CiszuMods', href: '/projects/ciszumods', icon: <Sparkles className="w-4 h-4" /> },
       { name: 'Ciszugamens', href: '/projects/ciszugamens', icon: <Gamepad2 className="w-4 h-4" /> },
       { name: dict.nav.ciszubot, href: '/projects/ciszubot', icon: <Bot className="w-4 h-4" /> },
       { name: dict.nav.muzicmania, href: EXTERNAL_LINKS.muzicmania, icon: <Music className="w-4 h-4" /> },

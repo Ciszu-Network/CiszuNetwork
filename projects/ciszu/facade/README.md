@@ -5,14 +5,14 @@ Worker de fachada gratuita multi-dominio (Pages advanced mode, `_worker.js`).
 ## Qué hace
 
 - Recibe tráfico de los 3 dominios FreeDomain/DNSExit:
-  - `www.<dominio>` y `network.<dominio>` → `ciszunetwork` (la raíz redirige por URL Forwarding a `www`)
+  - `www.<dominio>` y `network.<dominio>` → `ciszunetwork` (la raíz redirige con 301 a `www` vía redirect.pizza Free en los 3 dominios; Netlify `ciszu-roots-runplace` queda como respaldo)
   - `antony.<dominio>` → `ciszukoantony`
   - `bot.<dominio>` → `ciszubot`
   - `muzicmania.<dominio>` → `muzicmania`
 - Lee `site_routes`, `site_route_providers` y `site_route_facade_urls` (Supabase público).
 - Si el proveedor activo no es `facade`, redirige `308` a la URL activa.
 - Si `facade` es el activo (o se entra con `?__route_direct=1`), hace de reverse
-  proxy hacia el mejor backend no-fachada (`cf`, `pages`, `vercel`, `domain`)
+  proxy hacia el mejor backend no-fachada (`cf`, `pages`, `vercel`, `netlify`, `domain`)
   con header interno `x-ciszu-facade-proxy: 1` (el middleware del backend lo
   usa para no volver a redirigir a la fachada). Failover automático por
   petición ante error de red o `402/403/407/408/429/5xx` (incluye límite de

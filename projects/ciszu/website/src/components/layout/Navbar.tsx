@@ -111,8 +111,9 @@ interface NavEntry {
 // "Information" para lo institucional/legal. Sin duplicados entre ambos.
 const NAV_ITEMS: NavEntry[] = [
   { name: 'Home', href: '/', icon: <Home className="w-4 h-4" /> },
-  { name: 'Projects', href: '/projects', icon: <IcoProjects />, keywords: ['ciszugamens', 'discord', 'whatsapp', 'telegram', 'ciszubot', 'muzicmania', 'ciszu network', 'ciszuko antony'], links: [
+  { name: 'Projects', href: '/projects', icon: <IcoProjects />, keywords: ['ciszumods', 'ciszu drsv', 'davinci', 'fusion', 'ciszugamens', 'discord', 'whatsapp', 'telegram', 'ciszubot', 'muzicmania', 'ciszu network', 'ciszuko antony'], links: [
       { name: 'Todos los proyectos', href: '/projects', icon: <IcoProjects /> },
+      { name: 'CiszuMods', href: '/projects/ciszumods', icon: <Sparkles className="w-4 h-4" /> },
       { name: 'Ciszugamens', href: '/projects/ciszugamens', icon: <Gamepad2 className="w-4 h-4" /> },
       { name: 'CiszuBot', href: '/projects/ciszubot', icon: <Bot className="w-4 h-4" /> },
       { name: 'MuzicMania', href: '/projects/muzicmania', icon: <Music className="w-4 h-4" /> },
@@ -209,6 +210,7 @@ const ALL_PAGES: { name: string; href: string; icon: React.ReactNode; keywords: 
     keywords: [service.slug, 'servicio', 'services', service.tagline.toLowerCase()],
   })),
   { name: 'Projects', href: '/projects', icon: <IcoProjects />, keywords: ['proyectos', 'projects', 'ecosistema', 'portfolio', 'apps'] },
+  { name: 'CiszuMods', href: '/projects/ciszumods', icon: <Sparkles className="w-4 h-4" />, keywords: ['ciszumods', 'mods', 'plugins', 'davinci', 'resolve', 'fusion', 'ciszu drsv', 'visualizador'] },
   { name: 'Ciszugamens', href: '/projects/ciszugamens', icon: <Gamepad2 className="w-4 h-4" />, keywords: ['ciszugamens', 'gamens', 'discord', 'servidor', 'comunidad'] },
   { name: 'CiszuBot', href: '/projects/ciszubot', icon: <Bot className="w-4 h-4" />, keywords: ['ciszubot', 'bot', 'discord', 'comandos'] },
   { name: 'MuzicMania', href: '/projects/muzicmania', icon: <Music className="w-4 h-4" />, keywords: ['muzicmania', 'musica', 'juego', 'ritmo'] },

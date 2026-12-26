@@ -6,7 +6,7 @@ Este es el repositorio privado del juego, migrado a una arquitectura Full-Stack 
 ## 🛠️ Stack Tecnológico
 - **Frontend**: Next.js 15 (React), TypeScript, Tailwind CSS v4.
 - **Backend & Base de Datos**: Supabase (Postgres, RPC, RLS).
-- **Hosting / Edge**: Cloudflare Workers + `vinext` (migración multi-PaaS) con **Cloudflare Pages** (`ciszu-facade`) como fachada gratuita **FreeDomain.one/DNSExit**; **Vercel** queda como respaldo pausado (`VERCEL_PAUSED=true`).
+- **Hosting / Edge**: Cloudflare Workers + `vinext` (migración multi-PaaS) con **Cloudflare Pages** (`ciszu-facade`) como fachada gratuita **FreeDomain.one/DNSExit**; **Vercel** queda como respaldo pausado (`VERCEL_PAUSED=true`) y **Netlify** registrado como PaaS por debajo de Vercel (deshabilitado hasta desplegar `muzicmania.netlify.app`).
 - **Desktop (Futuro)**: Tauri.
 - **Package Manager**: pnpm.
 
@@ -18,8 +18,9 @@ Este es el repositorio privado del juego, migrado a una arquitectura Full-Stack 
 | Cloudflare Workers | `https://muzicmania.ciszuko-antony.workers.dev` |
 | FreeDomain (fachada) | `https://muzicmania.ciszu.run.place` · `https://muzicmania.ciszu.work.gd` · `https://muzicmania.ciszu.linkpc.net` |
 | Vercel (respaldo pausado) | `https://muzicmania.vercel.app` |
+| Netlify (PaaS registrado) | `https://muzicmania.netlify.app` (pendiente de despliegue) |
 
-> Detalle de prioridad `domain > facade > cf > vercel`, modo `dynamic`/manual y health checks en
+> Detalle de prioridad `domain > facade > cf > vercel > netlify`, modo `dynamic`/manual y health checks en
 > `projects/ciszu/docs/documentation/SITE_ROUTING_SYSTEM.md`.
 
 ## 🚀 Inicio Rápido (Desarrollo Local)

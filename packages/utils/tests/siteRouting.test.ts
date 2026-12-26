@@ -15,7 +15,7 @@ function config(): SiteRoutingConfig {
 
 function enable(
   cfg: SiteRoutingConfig,
-  provider: 'domain' | 'facade' | 'cf' | 'pages' | 'vercel',
+  provider: 'domain' | 'facade' | 'cf' | 'pages' | 'vercel' | 'netlify',
   patch: Partial<SiteRoutingConfig['providers']['cf']> = {},
 ) {
   cfg.providers[provider] = { ...cfg.providers[provider], enabled: true, ...patch };
@@ -118,6 +118,20 @@ describe('resolveSiteRoute', () => {
     expect(resolved.activeUrl).toBe('https://ciszubot.ciszuko-antony.workers.dev');
   });
 
+  it('Netlify queda por debajo de Vercel en la prioridad dynamic', () => {
+    const cfg = config();
+    cfg.providers.cf = { ...cfg.providers.cf, enabled: false };
+    cfg.providers.vercel = { ...cfg.providers.vercel, enabled: true, healthy: true };
+    enable(cfg, 'netlify', { healthy: true });
+    expect(resolveSiteRoute(cfg).activeProvider).toBe('vercel');
+
+    cfg.providers.vercel = { ...cfg.providers.vercel, healthy: false };
+    const resolved = resolveSiteRoute(cfg);
+    expect(resolved.activeProvider).toBe('netlify');
+    expect(resolved.activeUrl).toBe('https://ciszubot.netlify.app');
+    expect(resolved.priority.at(-1)).toBe('netlify');
+  });
+
   it('pickBestFacadeUrl prioriza sanas, luego prioridad (estabilidad), latencia y URL', () => {
     const base = {
       label: 'x',
@@ -143,6 +157,7 @@ describe('getSiteRouteCandidates', () => {
     const cfg = config();
     enable(cfg, 'facade', { healthy: true });
     enable(cfg, 'cf', { healthy: true });
+    enable(cfg, 'netlify', { healthy: true });
     cfg.providers.vercel = { ...cfg.providers.vercel, enabled: true, healthy: false };
     enable(cfg, 'domain', { enabled: false, healthy: true });
     cfg.facades = [
@@ -175,6 +190,10 @@ describe('getSiteRouteCandidates', () => {
     expect(urls[0]).toBe('https://bot.ciszu.run.place');
     expect(urls).toContain('https://bot.ciszu.work.gd');
     expect(urls).toContain('https://ciszubot.ciszuko-antony.workers.dev');
+    expect(urls).toContain('https://ciszubot.netlify.app');
+    expect(urls.indexOf('https://ciszubot.netlify.app')).toBeGreaterThan(
+      urls.indexOf('https://ciszubot.ciszuko-antony.workers.dev'),
+    );
     expect(urls).not.toContain('https://ciszubot.vercel.app');
     expect(urls).not.toContain('https://bot.ciszu.com');
     expect(new Set(urls).size).toBe(urls.length);

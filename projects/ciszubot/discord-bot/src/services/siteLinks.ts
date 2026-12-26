@@ -19,8 +19,8 @@ const WORKER_ORIGINS: Record<SiteKey, string> = {
   muzicmania: 'https://muzicmania.ciszuko-antony.workers.dev',
 };
 
-const PROVIDERS = ['domain', 'facade', 'cf', 'pages', 'vercel'] as const;
-const DEFAULT_PRIORITY = ['domain', 'facade', 'cf', 'vercel'];
+const PROVIDERS = ['domain', 'facade', 'cf', 'pages', 'vercel', 'netlify'] as const;
+const DEFAULT_PRIORITY = ['domain', 'facade', 'cf', 'vercel', 'netlify'];
 
 interface ProviderState {
   provider?: string;

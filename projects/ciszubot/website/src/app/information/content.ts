@@ -276,7 +276,7 @@ export const VISION = {
       label: 'Fase de escala',
       accent: 'cyan' as AccentKey,
       items: [
-        'Despliegue primario en Cloudflare Workers + Cloudflare Pages (fachada FreeDomain.one/DNSExit), con Vercel como respaldo pausado.',
+        'Despliegue primario en Cloudflare Workers + Cloudflare Pages (fachada FreeDomain.one/DNSExit), con Vercel como respaldo pausado y Netlify registrado por debajo de Vercel.',
         'Sharding al acercarse al límite de guilds por proceso',
         'Más módulos de economía y niveles',
         'Métricas y analíticas del bot',
@@ -534,6 +534,14 @@ export const TECH_STACK = {
       role: 'Respaldo pausado',
       detail: 'VERCEL_PAUSED=true · retorno solo si se despausa el fair use',
     },
+    {
+      name: 'Netlify (PaaS)',
+      icon: 'globe',
+      accent: 'cyan' as AccentKey,
+      href: 'https://www.netlify.com',
+      role: 'PaaS alternativo',
+      detail: 'Registrado en el routing por debajo de Vercel · pendiente de despliegue',
+    },
   ] satisfies TechItem[],
 };
 
@@ -575,7 +583,7 @@ export const ORIGINS = {
       title: 'Despliegue',
       icon: 'rocket',
       accent: 'blue' as AccentKey,
-      body: 'Bot en Docker multi-stage (node:24-alpine, usuario no root); web migrada a Cloudflare Workers con vinext, fachada FreeDomain sobre Cloudflare Pages y Vercel como respaldo pausado.',
+      body: 'Bot en Docker multi-stage (node:24-alpine, usuario no root); web migrada a Cloudflare Workers con vinext, fachada FreeDomain sobre Cloudflare Pages, Vercel como respaldo pausado y Netlify registrado por debajo de Vercel.',
     },
     {
       title: 'Monitorización',
