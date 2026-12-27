@@ -1571,13 +1571,32 @@ const NULL_DEVICE: &str = "/dev/null";
 
 #[tauri::command]
 fn server_status(url: String) -> u16 {
-    let output = hidden_command("curl")
-        .args(["-sS", "-o", NULL_DEVICE, "-w", "%{http_code}", "--max-time", "6", "--head", &url])
-        .output();
-    if let Ok(output) = output {
-        let text = String::from_utf8_lossy(&output.stdout);
-        if let Ok(code) = text.trim().parse::<u16>() {
-            return code;
+    // Primero HEAD (rápido); si el host/proxy rechaza HEAD o curl falla,
+    // reintenta con GET para no declarar offline un servicio que sí responde.
+    for extra in [Some("--head"), None] {
+        let mut args: Vec<&str> = vec![
+            "-sS",
+            "-o",
+            NULL_DEVICE,
+            "-w",
+            "%{http_code}",
+            "--max-time",
+            "6",
+            "-A",
+            "MuzicMania-Launcher/2",
+        ];
+        if let Some(flag) = extra {
+            args.push(flag);
+        }
+        args.push(&url);
+        let output = hidden_command("curl").args(&args).output();
+        if let Ok(output) = output {
+            let text = String::from_utf8_lossy(&output.stdout);
+            if let Ok(code) = text.trim().parse::<u16>() {
+                if code > 0 {
+                    return code;
+                }
+            }
         }
     }
     0

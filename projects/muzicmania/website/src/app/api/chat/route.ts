@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
 import { isUserDnd, presenceBatch } from '@ciszunetwork/utils/presence';
-import { adminClient, authenticate } from '../auth/2fa/_lib';
+import { adminClient, apiTokenAllows, authenticate } from '../auth/2fa/_lib';
 import { analyzeText } from '@/lib/automod';
 import { chatKeyFromSearch, checkChatGuard, recordChatAutomod, type ChatScope } from '@/lib/automodServer';
 import { isBotAccount } from '@/lib/botAccounts';
@@ -305,6 +305,12 @@ export async function POST(req: NextRequest) {
   if (!limiter.allow(ip).allowed) return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
   const parsed = await parseJsonBody(req, postSchema);
   if (!parsed.success) return NextResponse.json({ error: 'invalid_body', issue: firstZodMessage(parsed.error) }, { status: 400 });
+  if (user.apiToken) {
+    const requiredScope = parsed.data.scope === 'global' || parsed.data.scope === 'blog' ? 'comments:write' : 'messages:write';
+    if (!apiTokenAllows(user, requiredScope)) {
+      return NextResponse.json({ error: 'insufficient_scope', required_scope: requiredScope }, { status: 403 });
+    }
+  }
   try {
     const admin = adminClient() as any;
     if (await isBotAccount(admin, user.userId)) {

@@ -38,12 +38,16 @@ import EditorCanvas, { type EditorTool } from './EditorCanvas';
 import EditorTimeline, { noteKey, type TimelineTab } from './EditorTimeline';
 import EditorPanel, { type RightPanelTab } from './EditorPanel';
 import { editorTheme } from './editorTheme';
+import AlbumPanel from '../AlbumPanel';
+import type { CommunityAlbumSummary } from '@/lib/communityTypes';
 
 interface LevelEditorProps {
   userId: string | null;
   canOfficial: boolean;
   initialProject: EditorProjectState;
   ownedLevels: CustomLevelSummary[];
+  albums: CommunityAlbumSummary[];
+  onRefreshAlbums: () => Promise<void> | void;
   onClose: () => void;
   onLoadProject: (id: string) => Promise<CustomLevelDetail>;
   onReloadProjects: () => Promise<void> | void;
@@ -70,6 +74,14 @@ function fingerprint(project: EditorProjectState): string {
     tags: project.tags,
     official: project.official,
     officialSlot: project.officialSlot,
+    artist: project.artist,
+    albumId: project.albumId,
+    audioUrl: project.audioUrl,
+    coverUrl: project.coverUrl,
+    sourceUrl: project.sourceUrl,
+    license: project.license,
+    licenseUrl: project.licenseUrl,
+    durationSec: project.durationSec,
     notes: project.notes,
     events: project.events,
     elements: project.elements,
@@ -139,11 +151,38 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
 }
 
+function probeAudioDuration(file: File): Promise<number> {
+  return new Promise((resolve) => {
+    if (typeof window === 'undefined') {
+      resolve(0);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const audio = new Audio();
+    let done = false;
+    const finish = (seconds: number) => {
+      if (done) return;
+      done = true;
+      window.clearTimeout(timer);
+      try { audio.pause(); audio.src = ''; } catch { /* noop */ }
+      URL.revokeObjectURL(url);
+      resolve(Number.isFinite(seconds) && seconds > 0 ? seconds : 0);
+    };
+    const timer = window.setTimeout(() => finish(0), 6000);
+    audio.preload = 'metadata';
+    audio.addEventListener('loadedmetadata', () => finish(audio.duration));
+    audio.addEventListener('error', () => finish(0));
+    audio.src = url;
+  });
+}
+
 export default function LevelEditor({
   userId,
   canOfficial,
   initialProject,
   ownedLevels,
+  albums,
+  onRefreshAlbums,
   onClose,
   onLoadProject,
   onReloadProjects,
@@ -178,12 +217,16 @@ export default function LevelEditor({
   const [selectedKeyframeIndex, setSelectedKeyframeIndex] = useState<number | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [saveMenuOpen, setSaveMenuOpen] = useState(false);
+  const [albumsOpen, setAlbumsOpen] = useState(false);
   const [dropActive, setDropActive] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const playOriginRef = useRef({ perf: 0, game: 0 });
 
-  const duration = useMemo(() => trackDurationOf(project.trackId, TRACKS_DATA), [project.trackId]);
+  const duration = useMemo(
+    () => Number(project.durationSec) > 0 ? Number(project.durationSec) : trackDurationOf(project.trackId, TRACKS_DATA),
+    [project.trackId, project.durationSec],
+  );
   const durationRef = useRef(duration);
   durationRef.current = duration;
   const track = useMemo(() => TRACKS_DATA.find((item) => item.id === project.trackId), [project.trackId]);
@@ -206,7 +249,8 @@ export default function LevelEditor({
   // ── Audio del editor (mismo fallback CDN → local que el juego) ─────────────
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const { audio } = createTrackAudio(project.trackId, { preload: 'auto' });
+    const audioUrl = project.audioUrl.trim() || undefined;
+    const { audio } = createTrackAudio(project.trackId, { preload: 'auto', ...(audioUrl ? { audioUrl } : {}) });
     audio.volume = Math.max(0, Math.min(1, (useAppStore.getState().musicVol ?? 100) / 100 * 0.85));
     audioRef.current = audio;
     return () => {
@@ -214,7 +258,7 @@ export default function LevelEditor({
       audio.src = '';
       if (audioRef.current === audio) audioRef.current = null;
     };
-  }, [project.trackId]);
+  }, [project.trackId, project.audioUrl]);
 
   const pausePlayback = useCallback(() => {
     setIsPlaying(false);
@@ -392,6 +436,64 @@ export default function LevelEditor({
     }
     applyChange(patch, { coalesceKey });
   }, [applyChange, pausePlayback]);
+
+  const uploadAudio = useCallback(async (file: File) => {
+    if (file.size > 25 * 1024 * 1024) {
+      toast('El audio supera el límite de 25 MB.', 'error');
+      return;
+    }
+    setBusy('upload-audio');
+    try {
+      const durationSec = await probeAudioDuration(file);
+      const form = new FormData();
+      form.set('file', file);
+      form.set('kind', 'audio');
+      form.set('purpose', 'level');
+      const response = await authedFetch('/api/community/upload?purpose=level', { method: 'POST', body: form });
+      if (!response.ok) throw new Error(await readError(response));
+      const data = (await response.json().catch(() => ({}))) as { url?: string };
+      if (!data.url) throw new Error('No se recibió la URL del audio.');
+      pausePlayback();
+      setCurrentTime(0);
+      currentTimeRef.current = 0;
+      setPlaybackKey((value) => value + 1);
+      applyChange({
+        audioUrl: data.url,
+        durationSec: durationSec > 0 ? Math.round(durationSec) : projectRef.current.durationSec,
+        artist: projectRef.current.artist || '',
+        license: projectRef.current.license || '',
+      });
+      toast(durationSec > 0 ? `Audio subido (${Math.round(durationSec)}s).` : 'Audio subido.', 'success');
+    } catch (cause) {
+      toast(cause instanceof Error ? cause.message : 'No se pudo subir el audio.', 'error');
+    } finally {
+      setBusy(null);
+    }
+  }, [applyChange, pausePlayback, toast]);
+
+  const uploadCover = useCallback(async (file: File) => {
+    if (file.size > 3 * 1024 * 1024) {
+      toast('La portada supera el límite de 3 MB.', 'error');
+      return;
+    }
+    setBusy('upload-cover');
+    try {
+      const form = new FormData();
+      form.set('file', file);
+      form.set('kind', 'cover');
+      form.set('purpose', 'level');
+      const response = await authedFetch('/api/community/upload?purpose=level', { method: 'POST', body: form });
+      if (!response.ok) throw new Error(await readError(response));
+      const data = (await response.json().catch(() => ({}))) as { url?: string };
+      if (!data.url) throw new Error('No se recibió la URL de la portada.');
+      applyChange({ coverUrl: data.url });
+      toast('Portada subida.', 'success');
+    } catch (cause) {
+      toast(cause instanceof Error ? cause.message : 'No se pudo subir la portada.', 'error');
+    } finally {
+      setBusy(null);
+    }
+  }, [applyChange, toast]);
 
   const applyComplexity = useCallback((complexity: EditorProjectState['complexity']) => {
     applyChange({
@@ -752,9 +854,21 @@ export default function LevelEditor({
       setPanelTab('inspector');
       return;
     }
-    if (!baseForSave.trackId) {
-      toast('Selecciona una canción base.', 'error');
+    if (!baseForSave.trackId && !baseForSave.audioUrl) {
+      toast('Selecciona una canción base o sube un audio propio.', 'error');
       return;
+    }
+    if (baseForSave.audioUrl) {
+      if (!baseForSave.artist.trim()) {
+        setPanelTab('project');
+        toast('Indica el autor real de la canción antes de guardar.', 'error');
+        return;
+      }
+      if (!baseForSave.license.trim()) {
+        setPanelTab('project');
+        toast('Indica la licencia del audio (CC0, CC BY, obra propia…).', 'error');
+        return;
+      }
     }
     const scan = projectPolicyScan(baseForSave);
     if (!scan.ok) {
@@ -1012,7 +1126,7 @@ export default function LevelEditor({
             )}
           </div>
           <p className={`truncate text-[7px] font-bold uppercase tracking-widest ${theme.faint}`}>
-            {track?.name ?? 'Canción'} · {project.bpm} BPM · {preset.label} · {project.notes.length} flechas
+            {project.artist || track?.artist || 'Sin autor'} · {project.audioUrl ? 'Audio propio' : track?.name ?? 'Canción'} · {project.bpm} BPM · {preset.label} · {project.notes.length} flechas
           </p>
         </div>
 
@@ -1078,7 +1192,7 @@ export default function LevelEditor({
           >
             {policy.ok ? '✓ Contenido SFW' : `⚠ ${policy.issues.length} alerta(s)`}
           </button>
-          <button type="button" disabled={busy !== null || !track} title="Probar el nivel jugable con el chart actual" onClick={handlePlaytestSaveDraft} className={`rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition disabled:opacity-40 ${theme.button}`}>
+          <button type="button" disabled={busy !== null || (!track && !project.audioUrl)} title="Probar el nivel jugable con el chart actual" onClick={handlePlaytestSaveDraft} className={`rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition disabled:opacity-40 ${theme.button}`}>
             🎮 Probar en juego
           </button>
           <button
@@ -1187,12 +1301,17 @@ export default function LevelEditor({
         <div className={`relative flex min-w-0 flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border p-2 ${theme.border} ${theme.card}`}>
           <div className="flex w-full flex-wrap items-center justify-between gap-2 px-1">
             <div className="flex min-w-0 items-center gap-2">
-              {track && (
-                <img src={trackCover(track.id)} alt="" className="h-8 w-8 shrink-0 rounded-lg border border-white/10 object-cover" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+              {(project.coverUrl || track) && (
+                <img
+                  src={project.coverUrl || (track ? trackCover(track.id) : '')}
+                  alt=""
+                  className="h-8 w-8 shrink-0 rounded-lg border border-white/10 object-cover"
+                  onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                />
               )}
               <div className="min-w-0">
-                <p className={`truncate text-[10px] font-black uppercase tracking-wider ${theme.text}`}>{track?.name ?? 'Canción no encontrada'}</p>
-                <p className={`truncate text-[7px] font-bold uppercase tracking-widest ${theme.faint}`}>{track?.artist ?? '—'} · offset {project.chartOffset >= 0 ? '+' : ''}{project.chartOffset}s</p>
+                <p className={`truncate text-[10px] font-black uppercase tracking-wider ${theme.text}`}>{project.title || track?.name || 'Canción'}</p>
+                <p className={`truncate text-[7px] font-bold uppercase tracking-widest ${theme.faint}`}>{project.artist || track?.artist || '—'} · {project.audioUrl ? 'Audio propio' : track?.name ?? 'Canción'} · offset {project.chartOffset >= 0 ? '+' : ''}{project.chartOffset}s</p>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -1269,6 +1388,13 @@ export default function LevelEditor({
           policy={policy}
           canOfficial={canOfficial}
           dirty={dirty}
+          albums={albums}
+          uploadingAudio={busy === 'upload-audio'}
+          uploadingCover={busy === 'upload-cover'}
+          onUploadAudio={uploadAudio}
+          onUploadCover={uploadCover}
+          onRefreshAlbums={onRefreshAlbums}
+          onManageAlbums={() => setAlbumsOpen(true)}
           onTabChange={setPanelTab}
           onUpdateProject={updateProject}
           onGenerateSkeleton={generateSkeleton}
@@ -1325,6 +1451,18 @@ export default function LevelEditor({
         onBeginGesture={beginGesture}
         onZoomChange={setPxPerSecond}
       />
+
+      {albumsOpen && (
+        <div className="fixed inset-0 z-[230] flex items-center justify-center bg-black/75 p-3 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Gestionar álbumes" onClick={() => setAlbumsOpen(false)}>
+          <div className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-3xl border border-white/10 bg-card p-4 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <p className="text-[9px] font-black uppercase tracking-widest text-white/50">Álbumes comunitarios</p>
+              <button type="button" onClick={() => setAlbumsOpen(false)} className="rounded-xl border border-white/15 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-white/60">Cerrar</button>
+            </div>
+            <AlbumPanel userId={userId} albums={albums} loading={false} onRefresh={async () => { await onRefreshAlbums(); }} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

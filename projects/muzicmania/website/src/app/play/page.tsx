@@ -188,6 +188,7 @@ const formatTime = (time: number) => {
 function PlayPageContent() {
   const router = useRouter();
   const [trackParam] = useQueryState('track');
+  const [levelParam] = useQueryState('level');
   const [studioParam] = useQueryState('studio');
   const [eventParam] = useQueryState('event');
   const initialTrackParam = trackParam;
@@ -209,6 +210,7 @@ function PlayPageContent() {
   const multiplayerRoomRef = useRef<string | null>(null);
   const activeEventKeyRef = useRef<string | null>(null);
   const eventStartedForRef = useRef<string | null>(null);
+  const levelStartedForRef = useRef<string | null>(null);
   const newsAutoOpenedRef = useRef(false);
   const titleTrack = TRACKS_DATA.find((track) => track.id === 'prism_overture') ?? TRACKS_DATA[3]; // Prism Overture - tema principal del menú
   const [hubHoveredMode, setHubHoveredMode] = useState<string | null>(null);
@@ -257,6 +259,9 @@ function PlayPageContent() {
   const debugMode = useDebugMode();
   const [selectedTrack, setSelectedTrack] = useState<Track | null>(null);
   const [selectedComplexity, setSelectedComplexity] = useState<ChartComplexity>('normal');
+  const coverArtFor = (track: Track) => track.cover_url || (track.id.startsWith('community_') ? trackCover(titleTrack.id) : trackCover(track.id));
+  const discArtFor = (track: Track) => track.cover_url || (track.id.startsWith('community_') ? trackDisc(titleTrack.id) : trackDisc(track.id));
+  const bannerArtFor = (track: Track) => track.cover_url || (track.id.startsWith('community_') ? trackBanner(titleTrack.id) : trackBanner(track.id));
   const hubTheme = themeForMode(hubHoveredMode);
   const selectedChartSummary = selectedTrack ? getChartSummary(selectedTrack.id, selectedComplexity) : null;
   const [multiplayerStandings, setMultiplayerStandings] = useState<{ status: string; players: { user_id: string; score: number; finished: boolean; profile?: { username: string | null; display_name: string | null } | null }[] } | null>(null);
@@ -307,7 +312,7 @@ function PlayPageContent() {
   
   useEffect(() => {
     if (!selectedTrack || accentColors[selectedTrack.id]) return;
-        extractAccentColor(trackCover(selectedTrack.id)).then(color => {
+        extractAccentColor(coverArtFor(selectedTrack)).then(color => {
       setAccentColors(prev => ({ ...prev, [selectedTrack.id]: color }));
     });
   }, [selectedTrack?.id]);
@@ -1437,30 +1442,107 @@ function PlayPageContent() {
   };
 
   const handleStartCustomLevel = (level: CustomLevelDetail) => {
-    const track = TRACKS_DATA.find((item) => item.id === level.track_id);
-    const base = track ? getLevel(track.id, selectedComplexity) : null;
-    if (!track || !base) {
+    const baseTrack = TRACKS_DATA.find((item) => item.id === level.track_id);
+    const audioUrl = String(level.audio_url ?? '').trim();
+    if (!baseTrack && !audioUrl) {
       toast('La canción de este nivel ya no está disponible.', 'error');
       return;
     }
+    const base = baseTrack ? getLevel(baseTrack.id, selectedComplexity) : null;
+    const durationSec = Number(level.duration_sec) > 0
+      ? Number(level.duration_sec)
+      : (baseTrack?.duration_sec ?? base?.config.durationSec ?? 180);
+    const artist = level.artist || level.publisher?.display_name || level.publisher?.username || baseTrack?.artist || 'Comunidad';
+    const albumName = level.album?.name || 'Comunidad';
+    const uploadedBy = level.publisher?.display_name || level.publisher?.username || artist;
+    const licenseLabel = level.license ? `Licencia: ${level.license}` : 'Contenido comunitario';
+    const communityTrack: Track = baseTrack
+      ? {
+          ...baseTrack,
+          id: `community_${level.id}`,
+          name: level.title,
+          artist,
+          album: albumName,
+          duration: `${Math.floor(durationSec / 60)}:${String(Math.floor(durationSec % 60)).padStart(2, '0')}`,
+          duration_sec: durationSec,
+          bpm: Number(level.bpm) || baseTrack.bpm,
+          difficulty: level.difficulty,
+          plays: Number(level.plays ?? 0),
+          likes: Number(level.likes ?? 0),
+          url: audioUrl || baseTrack.url,
+          cover_url: level.cover_url || baseTrack.cover_url,
+          description: level.description || baseTrack.description,
+          copyright: licenseLabel,
+        }
+      : {
+          id: `community_${level.id}`,
+          name: level.title,
+          artist,
+          album: albumName,
+          duration: `${Math.floor(durationSec / 60)}:${String(Math.floor(durationSec % 60)).padStart(2, '0')}`,
+          duration_sec: durationSec,
+          bpm: Number(level.bpm) || 120,
+          difficulty: level.difficulty,
+          stars: 0,
+          plays: Number(level.plays ?? 0),
+          downloads: 0,
+          likes: Number(level.likes ?? 0),
+          colorKey: 'cyan',
+          bgColor: '#05021a',
+          hexColor: '#00e5ff',
+          hexColor2: '#a855f7',
+          grad: 'from-cyan-400 to-fuchsia-500',
+          url: audioUrl,
+          cover_url: level.cover_url || undefined,
+          on_soundcloud: false,
+          description: level.description || '',
+          copyright: licenseLabel,
+          release_date: (level.created_at || '').slice(0, 10),
+        };
+    const baseConfig: LevelConfig = base?.config ?? {
+      formatVersion: '1.0',
+      id: level.track_id || communityTrack.id,
+      title: level.title,
+      artist,
+      album: albumName,
+      uploadedBy,
+      uploadedById: level.user_id,
+      verified: Boolean(level.official),
+      description: level.description || '',
+      copyright: licenseLabel,
+      releaseDate: (level.created_at || '').slice(0, 10),
+      durationSec,
+      bpm: Number(level.bpm) || 120,
+      offset: Number(level.chart_offset ?? level.chart?.offset ?? 0),
+      difficulty: level.difficulty,
+      difficultyRating: 0,
+      safeForWork: true,
+      colors: { primary: '#00e5ff', secondary: '#a855f7', background: '#05021a', gradient: 'from-cyan-400 to-fuchsia-500' },
+      files: { audio: audioUrl, banner: level.cover_url || '', disc: level.cover_url || '' },
+      stats: { plays: Number(level.plays ?? 0), downloads: 0, likes: Number(level.likes ?? 0), globalRecordScore: 0, globalRecordUser: '' },
+    };
     const custom: LoadedLevel = {
       config: {
-        ...base.config,
+        ...baseConfig,
         id: `custom_${level.id}`,
         title: level.title,
-        artist: track.artist,
-        album: 'Comunidad',
-        uploadedBy: 'Comunidad',
+        artist,
+        album: albumName,
+        uploadedBy,
         uploadedById: level.user_id,
         verified: false,
         description: level.description,
+        copyright: licenseLabel,
         difficulty: level.difficulty,
-        bpm: Number(level.bpm),
-        offset: Number(level.chart_offset ?? 0),
-        durationSec: track.duration_sec,
-        stats: { plays: Number(level.plays ?? 0), downloads: 0, likes: Number(level.likes ?? 0), globalRecordScore: 0, globalRecordUser: '' },
-        colors: { ...base.config.colors },
-        files: { ...base.config.files },
+        bpm: Number(level.bpm) || baseConfig.bpm,
+        offset: Number(level.chart_offset ?? level.chart?.offset ?? baseConfig.offset ?? 0),
+        durationSec,
+        stats: { ...baseConfig.stats, plays: Number(level.plays ?? 0), likes: Number(level.likes ?? 0) },
+        files: {
+          audio: audioUrl || baseConfig.files.audio,
+          banner: level.cover_url || baseConfig.files.banner,
+          disc: level.cover_url || baseConfig.files.disc,
+        },
       },
       chart: {
         formatVersion: level.chart?.formatVersion ?? '1.0',
@@ -1471,11 +1553,35 @@ function PlayPageContent() {
         formatVersion: '1.0',
         events: Array.isArray(level.chart?.events) && level.chart.events.length > 0
           ? level.chart.events
-          : base.events.events,
+          : (base?.events.events ?? []),
       },
     };
-    handleStartGame(track, custom);
+    handleStartGame(communityTrack, custom);
   };
+
+  // Apertura directa de un nivel comunitario desde la librería: /play?level=<id>.
+  useEffect(() => {
+    if (!levelParam || isBooting || !storeHydrated) return;
+    if (levelStartedForRef.current === levelParam) return;
+    levelStartedForRef.current = levelParam;
+    let alive = true;
+    fetch(`/api/levels/${encodeURIComponent(levelParam)}`, { cache: 'no-store' })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('level_not_found');
+        return (await response.json()) as { level?: CustomLevelDetail };
+      })
+      .then((data) => {
+        if (!alive) return;
+        if (data.level) handleStartCustomLevel(data.level);
+        else levelStartedForRef.current = null;
+      })
+      .catch(() => {
+        if (!alive) return;
+        levelStartedForRef.current = null;
+        toast('No se pudo cargar el nivel comunitario.', 'error');
+      });
+    return () => { alive = false; };
+  }, [levelParam, isBooting, storeHydrated, toast]);
 
   const handleResume = useCallback(() => {
     if (resumeCountdown !== null) {
@@ -1699,27 +1805,8 @@ function PlayPageContent() {
           scoreSessionPromiseRef.current = null;
         }
 
-        // Ciszu Anti-Cheat: ingesta de la partida. Es invisible para el jugador:
-        // el servidor reconstruye señales y solo actúa al cruzar el umbral.
-        try {
-          const { data: sessionData } = await supabase.auth.getSession();
-          const token = sessionData.session?.access_token;
-          if (token) {
-            void fetch('/api/anticheat/signals', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-              body: JSON.stringify({
-                trackId: selectedTrack.id,
-                score: activeGameState.score,
-                accuracy: activeGameState.accuracy,
-                maxCombo: activeGameState.maxCombo,
-                difficulty: (selectedTrack as { difficulty?: string | null }).difficulty ?? null,
-              }),
-            }).catch(() => {});
-          }
-        } catch {
-          /* el anticheat nunca debe romper el guardado de la partida */
-        }
+        // Ciszu Anti-Cheat: la evaluación server-side se ejecuta dentro de
+        // /api/scores/submit; el cliente ya no puede omitirla ni falsificar señales.
       }
 
       const storedBest = localStorage.getItem(`record_${selectedTrack.id}`);
@@ -2286,10 +2373,10 @@ function PlayPageContent() {
                   className="absolute top-8 left-8 z-[60] bg-black/60 backdrop-blur-xl border border-white/10 p-4 rounded-[2rem] shadow-xl flex items-center gap-3"
                 >
                   <div className="w-14 h-14 shrink-0 relative group/disc cursor-pointer" onClick={() => navigateApp(`/library?track=${selectedTrack?.id || titleTrack.id}`)}>
-                    <img src={trackDisc(selectedTrack?.id || titleTrack.id)} alt={`Disco de ${selectedTrack?.name || titleTrack.name}`}
+                    <img src={discArtFor(selectedTrack ?? titleTrack)} alt={`Disco de ${selectedTrack?.name || titleTrack.name}`}
                       className="absolute inset-0 w-full h-full -translate-y-2 z-0 transition-all duration-500 ease-out group-hover/disc:-translate-y-4 group-hover/disc:z-20"
                     />
-                    <img src={trackCover(selectedTrack?.id || titleTrack.id)} alt={`Carátula de ${selectedTrack?.name || titleTrack.name}`}
+                    <img src={coverArtFor(selectedTrack ?? titleTrack)} alt={`Carátula de ${selectedTrack?.name || titleTrack.name}`}
                       className="absolute inset-0 w-full h-full object-cover rounded-xl transition-all duration-500 ease-out z-10 shadow-lg group-hover/disc:opacity-15"
                     />
                   </div>
@@ -3821,18 +3908,18 @@ function PlayPageContent() {
                          <div className="px-5 py-6">
                          {/* Banner estilo Discord - edge to edge */}
                         <div className="relative -mx-5 -mt-6 mb-4 rounded-t-[3rem] overflow-hidden" style={{ height: '200px' }}>
-                          <img src={trackBanner(selectedTrack.id)} alt={`Banner de la pista ${selectedTrack.name}`} className="w-full h-full object-cover" />
+                          <img src={bannerArtFor(selectedTrack)} alt={`Banner de la pista ${selectedTrack.name}`} className="w-full h-full object-cover" />
                           <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/90" />
                         </div>
 
                         {/* Disc + Title overlapping banner */}
                         <div className="flex items-end gap-4 -mt-20 relative z-10 mb-6">
                           <div className="w-28 h-28 shrink-0 relative drop-shadow-2xl">
-                            <img src={trackDisc(selectedTrack.id)} alt={`Disco de ${selectedTrack.name}`}
+                            <img src={discArtFor(selectedTrack)} alt={`Disco de ${selectedTrack.name}`}
                               className={`w-full h-full ${isMusicPlaying ? 'animate-spin' : ''}`}
                               style={{ animationDuration: '4s' }}
                             />
-                            <img src={trackCover(selectedTrack.id)} alt={`Carátula de ${selectedTrack.name}`}
+                            <img src={coverArtFor(selectedTrack)} alt={`Carátula de ${selectedTrack.name}`}
                               className="absolute -bottom-1 -right-1 w-16 h-16 object-cover rounded-xl shadow-2xl border-2 border-white/10"
                             />
                           </div>
@@ -4249,11 +4336,11 @@ function PlayPageContent() {
                   <div className="bg-black/70 backdrop-blur-md border border-white/10 p-5 rounded-[2rem] space-y-4 shadow-xl">
                    <div className="flex items-center gap-3 pointer-events-auto">
                       <div className="w-14 h-14 shrink-0 relative group/disc cursor-pointer" onClick={() => navigateApp(`/library?track=${selectedTrack.id}`)}>
-                         <img src={trackDisc(selectedTrack.id)} alt={`Disco de ${selectedTrack.name}`}
+                         <img src={discArtFor(selectedTrack)} alt={`Disco de ${selectedTrack.name}`}
                            className={`absolute inset-0 w-full h-full -translate-y-2 z-0 transition-all duration-500 ease-out group-hover/disc:-translate-y-4 group-hover/disc:z-20 ${activeGameState.isPlaying && !activeGameState.isPaused ? 'animate-spin' : ''}`}
                            style={{ animationDuration: '4s' }}
                          />
-                         <img src={trackCover(selectedTrack.id)} alt={`Carátula de ${selectedTrack.name}`}
+                         <img src={coverArtFor(selectedTrack)} alt={`Carátula de ${selectedTrack.name}`}
                            className="absolute inset-0 w-full h-full object-cover rounded-xl transition-all duration-500 ease-out z-10 shadow-lg group-hover/disc:opacity-15"
                          />
                        </div>
@@ -4510,8 +4597,8 @@ function PlayPageContent() {
                       >
                         <div className="flex items-center gap-4 mb-4">
                           <div className="w-16 h-16 shrink-0 relative group/disc cursor-pointer" onClick={() => navigateApp(`/library?track=${selectedTrack.id}`)}>
-                            <img src={trackDisc(selectedTrack.id)} alt={`Disco de ${selectedTrack.name}`} className="absolute inset-0 w-full h-full -translate-y-1 z-0 transition-all duration-500 ease-out group-hover/disc:-translate-y-2 group-hover/disc:z-20" />
-                            <img src={trackCover(selectedTrack.id)} alt={`Carátula de ${selectedTrack.name}`} className="absolute inset-0 w-full h-full object-cover rounded-xl transition-all duration-500 ease-out z-10 shadow-lg group-hover/disc:opacity-15" />
+                            <img src={discArtFor(selectedTrack)} alt={`Disco de ${selectedTrack.name}`} className="absolute inset-0 w-full h-full -translate-y-1 z-0 transition-all duration-500 ease-out group-hover/disc:-translate-y-2 group-hover/disc:z-20" />
+                            <img src={coverArtFor(selectedTrack)} alt={`Carátula de ${selectedTrack.name}`} className="absolute inset-0 w-full h-full object-cover rounded-xl transition-all duration-500 ease-out z-10 shadow-lg group-hover/disc:opacity-15" />
                           </div>
                           <div className="min-w-0 flex-1">
                             <h2 className="text-lg font-header font-black text-white italic uppercase truncate flex items-center gap-2 cursor-pointer hover:text-neon-cyan transition-colors" onClick={() => navigateApp(`/library?track=${selectedTrack.id}`)}>

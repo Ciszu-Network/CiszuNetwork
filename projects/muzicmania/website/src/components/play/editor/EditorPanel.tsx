@@ -18,6 +18,9 @@ import type { PolicyScanResult } from '@/lib/contentPolicy';
 import { policyCategoryLabel } from '@/lib/contentPolicy';
 import { getSkinList } from '@/lib/arrowSkins';
 import type { EditorTheme } from './editorTheme';
+import type { CommunityAlbumSummary } from '@/lib/communityTypes';
+import { albumVisibilityMeta } from '@/lib/communityTypes';
+import { trackCover } from '@/utils/musicAssets';
 
 export type RightPanelTab = 'inspector' | 'layers' | 'project';
 
@@ -35,6 +38,13 @@ interface EditorPanelProps {
   policy: PolicyScanResult;
   canOfficial: boolean;
   dirty: boolean;
+  albums: CommunityAlbumSummary[];
+  uploadingAudio: boolean;
+  uploadingCover: boolean;
+  onUploadAudio: (file: File) => Promise<void>;
+  onUploadCover: (file: File) => Promise<void>;
+  onRefreshAlbums: () => Promise<void> | void;
+  onManageAlbums: () => void;
   onTabChange: (tab: RightPanelTab) => void;
   onUpdateProject: (patch: Partial<EditorProjectState>, coalesceKey?: string) => void;
   onGenerateSkeleton: () => void;
@@ -308,6 +318,13 @@ export default function EditorPanel({
   policy,
   canOfficial,
   dirty,
+  albums,
+  uploadingAudio,
+  uploadingCover,
+  onUploadAudio,
+  onUploadCover,
+  onRefreshAlbums,
+  onManageAlbums,
   onTabChange,
   onUpdateProject,
   onGenerateSkeleton,
@@ -648,6 +665,9 @@ export default function EditorPanel({
                 <Field label="Descripción" theme={theme}>
                   <textarea value={project.description} rows={2} maxLength={600} onChange={(event) => onUpdateProject({ description: event.target.value }, 'proj-desc')} className={`${inputBase} resize-none ${theme.input}`} />
                 </Field>
+                <Field label="Autor / artista real" theme={theme} hint="Obligatorio si subes un audio propio.">
+                  <input type="text" value={project.artist} maxLength={120} onChange={(event) => onUpdateProject({ artist: event.target.value }, 'proj-artist')} placeholder="Tu nombre o artista original" className={`${inputBase} ${theme.input}`} />
+                </Field>
                 <div className="grid grid-cols-2 gap-2">
                   <Field label="Canción base" theme={theme}>
                     <select
@@ -748,7 +768,7 @@ export default function EditorPanel({
               <p className={`text-[7px] font-black uppercase tracking-[0.25em] ${theme.faint}`}>Resumen del proyecto</p>
               <h3 className={`truncate font-header text-lg font-black uppercase italic ${theme.text}`}>{project.title || 'Sin título'}</h3>
               <p className={`text-[8px] font-bold uppercase tracking-widest ${theme.faint}`}>
-                {track?.name ?? 'Canción'} · {project.bpm} BPM · {preset.label} · {Math.floor(duration / 60)}:{String(Math.floor(duration % 60)).padStart(2, '0')}
+                {project.artist || track?.artist || 'Sin autor'} · {project.audioUrl ? 'Audio propio' : track?.name ?? 'Canción'} · {project.bpm} BPM · {preset.label} · {Math.floor(duration / 60)}:{String(Math.floor(duration % 60)).padStart(2, '0')}
               </p>
             </div>
             <div className="grid grid-cols-2 gap-1.5">
@@ -785,6 +805,111 @@ export default function EditorPanel({
                 ))}
               </div>
               <p className={`mt-2 text-[8px] leading-relaxed ${theme.muted}`}>{preset.description}</p>
+            </div>
+
+            <div className={`space-y-3 rounded-xl border p-3 ${theme.cardSoft}`}>
+              <div className="flex items-center justify-between gap-2">
+                <p className={`text-[8px] font-black uppercase tracking-widest ${theme.faint}`}>Publicación comunitaria</p>
+                <div className="flex items-center gap-1">
+                  <button type="button" onClick={onManageAlbums} className={`rounded-md border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${theme.buttonPrimary}`}>Gestionar álbumes</button>
+                  <button type="button" onClick={() => void onRefreshAlbums()} className={`rounded-md border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${theme.button}`}>Actualizar</button>
+                </div>
+              </div>
+              <Field label="Álbum" theme={theme} hint="Sin álbum o en un álbum propio/abierto. Los álbumes se crean y configuran en la pestaña ÁLBUMES.">
+                <select
+                  value={project.albumId ?? ''}
+                  onChange={(event) => onUpdateProject({ albumId: event.target.value || null })}
+                  className={`${inputBase} ${theme.input}`}
+                >
+                  <option value="">Sin álbum</option>
+                  {project.albumId && !albums.some((album) => album.id === project.albumId) && (
+                    <option value={project.albumId}>Álbum actual</option>
+                  )}
+                  {albums.filter((album) => album.can_add || album.id === project.albumId).map((album) => (
+                    <option key={album.id} value={album.id}>{album.name} · {albumVisibilityMeta(album.visibility).short}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Audio propio (opcional)" theme={theme} hint="MP3, OGG, OPUS, WAV, M4A o AAC · máximo 25 MB. Sin audio propio se usa la canción base seleccionada.">
+                {project.audioUrl && (
+                  <audio controls preload="metadata" src={project.audioUrl} className="mb-1.5 h-8 w-full" />
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="file"
+                    accept="audio/mpeg,audio/mp3,audio/ogg,audio/opus,audio/wav,audio/x-wav,audio/mp4,audio/m4a,audio/x-m4a,audio/aac"
+                    disabled={uploadingAudio}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (file) void onUploadAudio(file);
+                      event.target.value = '';
+                    }}
+                    className={`min-w-0 flex-1 text-[8px] ${theme.muted} file:mr-2 file:rounded-md file:border-0 file:bg-white/10 file:px-2 file:py-1 file:text-[7px] file:font-black file:uppercase file:tracking-widest`}
+                  />
+                  {project.audioUrl && (
+                    <button type="button" onClick={() => onUpdateProject({ audioUrl: '', durationSec: track?.duration_sec ?? 0 })} className={`rounded-md border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${theme.buttonDanger}`}>Quitar</button>
+                  )}
+                </div>
+                {uploadingAudio && <span className={`mt-1 block text-[8px] font-bold uppercase tracking-widest ${theme.accentText}`}>Subiendo audio…</span>}
+                {Number(project.durationSec) > 0 && (
+                  <span className={`mt-1 block text-[8px] font-bold uppercase tracking-widest ${theme.faint}`}>
+                    Duración: {Math.floor(Number(project.durationSec) / 60)}:{String(Math.floor(Number(project.durationSec) % 60)).padStart(2, '0')}
+                  </span>
+                )}
+              </Field>
+              <Field label="Portada (opcional)" theme={theme} hint="PNG, JPG o WebP · máximo 3 MB.">
+                <div className="flex items-center gap-2">
+                  {(project.coverUrl || track) ? (
+                    <img src={project.coverUrl || (track ? trackCover(track.id) : '')} alt="" className="h-12 w-12 shrink-0 rounded-lg border border-white/10 object-cover" />
+                  ) : (
+                    <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border text-[8px] ${theme.faint} ${theme.borderSoft}`}>IMG</span>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      disabled={uploadingCover}
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        if (file) void onUploadCover(file);
+                        event.target.value = '';
+                      }}
+                      className={`block w-full text-[8px] ${theme.muted} file:mr-2 file:rounded-md file:border-0 file:bg-white/10 file:px-2 file:py-1 file:text-[7px] file:font-black file:uppercase file:tracking-widest`}
+                    />
+                    {project.coverUrl && (
+                      <button type="button" onClick={() => onUpdateProject({ coverUrl: '' })} className={`mt-1 text-[7px] font-black uppercase tracking-widest ${theme.buttonDanger}`}>Quitar portada</button>
+                    )}
+                    {uploadingCover && <span className={`mt-1 block text-[8px] font-bold uppercase tracking-widest ${theme.accentText}`}>Subiendo portada…</span>}
+                  </div>
+                </div>
+              </Field>
+              <Field label="Licencia *" theme={theme} hint="Solo se permite música libre o propia. No subas material con copyright (OST, rips de YouTube, etc.).">
+                <input
+                  type="text"
+                  list="level-license-options"
+                  value={project.license}
+                  maxLength={120}
+                  onChange={(event) => onUpdateProject({ license: event.target.value }, 'proj-license')}
+                  placeholder="Ej. CC BY 4.0, CC0, Original propia"
+                  className={`${inputBase} ${theme.input}`}
+                />
+                <datalist id="level-license-options">
+                  <option value="Original propia" />
+                  <option value="CC0 1.0" />
+                  <option value="CC BY 4.0" />
+                  <option value="CC BY-SA 4.0" />
+                  <option value="CC BY-ND 4.0" />
+                  <option value="Dominio público" />
+                </datalist>
+              </Field>
+              <div className="grid grid-cols-1 gap-2">
+                <Field label="URL de la fuente original (opcional)" theme={theme}>
+                  <input type="url" value={project.sourceUrl} maxLength={500} onChange={(event) => onUpdateProject({ sourceUrl: event.target.value }, 'proj-source')} placeholder="https://…" className={`${inputBase} ${theme.input}`} />
+                </Field>
+                <Field label="URL de la licencia (opcional)" theme={theme}>
+                  <input type="url" value={project.licenseUrl} maxLength={500} onChange={(event) => onUpdateProject({ licenseUrl: event.target.value }, 'proj-license-url')} placeholder="https://creativecommons.org/…" className={`${inputBase} ${theme.input}`} />
+                </Field>
+              </div>
             </div>
 
             <ContentFilterSummary policy={policy} theme={theme} />

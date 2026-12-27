@@ -65,6 +65,7 @@ export const metadata: Metadata = {
 
 import { CookiesBanner } from "@/components/atoms/CookiesBanner";
 import { CloudflareGuard } from "@/components/layout/CloudflareGuard";
+import { AntiCopyGuard } from "@ciszu/ui";
 import { ConnectivityBanner } from "@/components/layout/ConnectivityBanner";
 import FeedbackFab from "@/components/layout/FeedbackFab";
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
@@ -109,7 +110,8 @@ export default function RootLayout({
         <GoogleScripts />
       </head>
       <body className="min-h-screen font-sans flex flex-col">
-        <ChromeMode />
+        <AntiCopyGuard />
+<ChromeMode />
         <DebugProvider site="muzicmania">
         {/* AuthProvider: hidrata el store global con la sesión de Supabase en cada carga */}
         <AuthProvider>

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../../auth/2fa/_lib';
 import { getSeasonForDate, seasonLevelProgress } from '@/lib/seasons';
+import { ingestMuzicmaniaAnticheat } from '@/lib/anticheatServer';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -49,6 +50,31 @@ export async function POST(req: NextRequest) {
 
   if (sessionError) return NextResponse.json({ error: 'session_lookup_failed' }, { status: 500 });
   if (!session) return NextResponse.json({ error: 'invalid_or_used_session' }, { status: 409 });
+
+  const hitsTotal = parsed.data.perfect + parsed.data.great + parsed.data.good;
+  if (parsed.data.score > 0 && hitsTotal <= 0) {
+    return NextResponse.json({ error: 'invalid_stats' }, { status: 400 });
+  }
+  if (parsed.data.max_combo > hitsTotal) {
+    return NextResponse.json({ error: 'invalid_stats' }, { status: 400 });
+  }
+
+  try {
+    await ingestMuzicmaniaAnticheat({
+      userId: user.userId,
+      email: user.email,
+      entry: {
+        trackId: String(session.track_id ?? ''),
+        score: parsed.data.score,
+        accuracy: parsed.data.accuracy,
+        maxCombo: parsed.data.max_combo,
+        difficulty: session.difficulty ?? null,
+        durationSeconds: parsed.data.duration_seconds,
+      },
+    });
+  } catch {
+    /* el anticheat nunca debe bloquear el guardado de una partida válida */
+  }
 
   const { data: beforeProfile } = await admin
     .schema('muzicmania')

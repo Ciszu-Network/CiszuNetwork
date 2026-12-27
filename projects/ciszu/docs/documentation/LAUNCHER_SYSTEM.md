@@ -51,13 +51,14 @@ Plantilla:
 ```text
 Splash
   → leer settings + sesión
-  → comprobar conexión
-  → comprobar actualización (si auto_update)
+  → comprobar actualización (servidores de update independientes; prueba red siempre)
+  → comprobar conexión con el servicio de juego (con fallback a Worker si la fachada falla)
   → tutorial (primer inicio)
   → login (si online y no hay sesión)
   → hub
 ```
 
+- El chequeo de actualización se ejecuta **antes** de decidir online/offline: aunque el servicio de juego no responda, la política firmada se consulta por red y solo cae a caché/embebida si la red de updates falla (corregido el 27 dic 2026). `checkOnline` prueba el `API_BASE` activo y el Worker oficial como respaldo.
 - Si `?offline=1`, se salta la comprobación de red y se abre el hub con sesión invitado.
 - Si hay sesión recordada, no se pide login de nuevo.
 - Si el servidor responde fuera del rango 2xx/3xx, el estado es offline.

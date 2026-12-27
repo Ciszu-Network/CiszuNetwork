@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
 import { buildDebugStatus } from '@ciszu/ui/server';
-import { adminClient, authenticate, verifyStaffElevation } from '../../auth/2fa/_lib';
+import { adminClient, authenticate, optionalAuthenticate, verifyStaffElevation } from '../../auth/2fa/_lib';
 import { checkContentGuard, moderateContentForContext } from '@/lib/automodServer';
 import { chartSchema, normalizeChart, scanLevelDocument } from '@/lib/levels/chartSchema';
 import { policyCategoryLabel } from '@/lib/contentPolicy';
+import { canAddLevelToAlbum, getCommunityAlbum, isCommunityBucketUrl, isHttpsUrl, isMuzicStaff } from '@/lib/communityAlbums';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -25,6 +26,14 @@ const patchSchema = z
     archived: z.boolean().optional(),
     official: z.boolean().optional(),
     official_slot: z.string().trim().max(80).optional(),
+    artist: z.string().trim().max(120).optional(),
+    album_id: z.string().uuid().nullable().optional(),
+    audio_url: z.string().trim().max(500).nullable().optional(),
+    cover_url: z.string().trim().max(500).nullable().optional(),
+    source_url: z.string().trim().max(500).nullable().optional(),
+    license: z.string().trim().max(120).nullable().optional(),
+    license_url: z.string().trim().max(500).nullable().optional(),
+    duration_sec: z.number().int().min(0).max(3600).optional(),
   })
   .refine((value) => Object.keys(value).length > 0, { message: 'empty_update' });
 
@@ -35,6 +44,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!uuid.test(id)) return NextResponse.json({ error: 'invalid_id' }, { status: 400 });
 
   try {
+    const { user: viewer, apiTokenRejected } = await optionalAuthenticate(req);
+    if (apiTokenRejected) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
     const sb = adminClient() as any;
     const { data, error } = await sb
       .schema('muzicmania')
@@ -46,9 +57,17 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     if (!data) return NextResponse.json({ error: 'not_found' }, { status: 404 });
 
     const row = data as Row;
+    if (row.album_id) {
+      const album = await getCommunityAlbum(sb, String(row.album_id));
+      if (album && album.visibility === 'private') {
+        const staff = viewer ? await isMuzicStaff(sb, viewer.userId) : false;
+        const allowed = Boolean(viewer && (album.user_id === viewer.userId || row.user_id === viewer.userId || staff));
+        if (!allowed) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+      }
+    }
     const publicLevel = row.status === 'published' && !row.archived;
     if (!publicLevel) {
-      const user = await authenticate(req);
+      const user = viewer;
       if (!user) return NextResponse.json({ error: 'not_found' }, { status: 404 });
       if (user.userId !== row.user_id) {
         const debug = await buildDebugStatus({
@@ -165,12 +184,62 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       }
     }
 
+    const nextArtist = parsed.data.artist !== undefined ? parsed.data.artist.trim() : String(current.artist ?? '');
+    if (parsed.data.artist !== undefined && nextArtist) {
+      const artistCheck = await moderateContentForContext(sb, { userId: user.userId, content: nextArtist, context: 'level_artist' });
+      if (!artistCheck.ok) {
+        return NextResponse.json(
+          { error: 'automod_blocked', field: 'artist', issue: artistCheck.message, message: artistCheck.message, categories: artistCheck.categories ?? [], moderation: artistCheck.moderation ?? null },
+          { status: 422 },
+        );
+      }
+    }
+    const nextAudioUrl = parsed.data.audio_url !== undefined ? (parsed.data.audio_url?.trim() || null) : (current.audio_url ?? null);
+    const nextCoverUrl = parsed.data.cover_url !== undefined ? (parsed.data.cover_url?.trim() || null) : (current.cover_url ?? null);
+    const nextSourceUrl = parsed.data.source_url !== undefined ? (parsed.data.source_url?.trim() || null) : (current.source_url ?? null);
+    const nextLicense = parsed.data.license !== undefined ? (parsed.data.license?.trim() || null) : (current.license ?? null);
+    const nextLicenseUrl = parsed.data.license_url !== undefined ? (parsed.data.license_url?.trim() || null) : (current.license_url ?? null);
+    if (parsed.data.audio_url !== undefined && nextAudioUrl && !isCommunityBucketUrl(nextAudioUrl)) {
+      return NextResponse.json({ error: 'invalid_audio_url', message: 'El audio debe subirse desde el editor a MuzicMania (bucket comunitario).' }, { status: 400 });
+    }
+    if (parsed.data.cover_url !== undefined && nextCoverUrl && !isCommunityBucketUrl(nextCoverUrl) && !isHttpsUrl(nextCoverUrl)) {
+      return NextResponse.json({ error: 'invalid_cover_url' }, { status: 400 });
+    }
+    if (parsed.data.source_url !== undefined && nextSourceUrl && !isHttpsUrl(nextSourceUrl)) {
+      return NextResponse.json({ error: 'invalid_source_url' }, { status: 400 });
+    }
+    if (parsed.data.license_url !== undefined && nextLicenseUrl && !isHttpsUrl(nextLicenseUrl)) {
+      return NextResponse.json({ error: 'invalid_license_url' }, { status: 400 });
+    }
+    if (nextAudioUrl && !nextArtist) {
+      return NextResponse.json({ error: 'artist_required', message: 'Indica el autor real de la canción.' }, { status: 400 });
+    }
+    if (nextAudioUrl && !nextLicense) {
+      return NextResponse.json({ error: 'license_required', message: 'Indica la licencia de uso del audio.' }, { status: 400 });
+    }
+    const nextAlbumId: string | null = parsed.data.album_id !== undefined ? (parsed.data.album_id || null) : (current.album_id ?? null);
+    if (parsed.data.album_id !== undefined && nextAlbumId && nextAlbumId !== current.album_id) {
+      const album = await getCommunityAlbum(sb, nextAlbumId);
+      if (!album) return NextResponse.json({ error: 'album_not_found' }, { status: 404 });
+      if (!(await canAddLevelToAlbum(sb, user.userId, album))) {
+        return NextResponse.json({ error: 'album_not_allowed', message: 'No puedes añadir niveles a este álbum.' }, { status: 403 });
+      }
+    }
+
     const update: Row = {};
     if (parsed.data.title !== undefined) update.title = parsed.data.title;
     if (parsed.data.description !== undefined) update.description = parsed.data.description;
     if (parsed.data.difficulty !== undefined) update.difficulty = parsed.data.difficulty;
     if (parsed.data.bpm !== undefined) update.bpm = parsed.data.bpm;
     if (parsed.data.archived !== undefined) update.archived = parsed.data.archived;
+    if (parsed.data.artist !== undefined) update.artist = nextArtist;
+    if (parsed.data.album_id !== undefined) update.album_id = nextAlbumId;
+    if (parsed.data.audio_url !== undefined) update.audio_url = nextAudioUrl;
+    if (parsed.data.cover_url !== undefined) update.cover_url = nextCoverUrl;
+    if (parsed.data.source_url !== undefined) update.source_url = nextSourceUrl;
+    if (parsed.data.license !== undefined) update.license = nextLicense;
+    if (parsed.data.license_url !== undefined) update.license_url = nextLicenseUrl;
+    if (parsed.data.duration_sec !== undefined) update.duration_sec = parsed.data.duration_sec;
     if (needsOfficialAccess && parsed.data.official !== undefined) update.official = parsed.data.official;
     if (needsOfficialAccess && parsed.data.official_slot !== undefined) update.official_slot = parsed.data.official_slot;
 
@@ -204,7 +273,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       .eq('id', id);
     if (!adminEditor) updateQuery = updateQuery.eq('user_id', user.userId);
     const { data, error } = await updateQuery
-      .select('id,title,description,track_id,difficulty,bpm,chart_offset,status,archived,official,official_slot,plays,likes,created_at,updated_at,published_at')
+      .select('id,user_id,title,description,track_id,difficulty,bpm,chart_offset,status,archived,official,official_slot,plays,likes,created_at,updated_at,published_at,artist,album_id,audio_url,cover_url,duration_sec,source_url,license,license_url')
       .single();
     if (error) throw new Error(error.message);
     if (nextStatus === 'published') {

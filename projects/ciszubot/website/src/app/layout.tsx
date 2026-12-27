@@ -11,7 +11,7 @@ import { CookiesBanner } from "@/components/layout/CookiesBanner";
 import { LOGO_ISOTIPO_CIRCLE } from "@/lib/i18n";
 import { COMMANDS } from "@/data/commands";
 import { assetResolver } from "@ciszunetwork/cdn";
-import { PwaRegister, InstallPdwaButton, DebugProvider, CloudflareGuard, AdBlockerGuard, AdStatusNotice, PostHogAnalytics, GoogleAnalytics, GoogleScripts, AdsProvider, AdFloat, AdPill, FabStackProvider, ZoomWarning, DisclaimerProvider, DisclaimerStack, DisclaimerDebug, GlobalDisclaimer, GlobalAdvisor, LocalDevDisclaimer, ToastProvider, RedirectGuard, ActivityGuardProvider, StaffDock, AuthPendingGuard, PageFeedback, SecretBounceOverlay } from "@ciszu/ui";
+import { PwaRegister, InstallPdwaButton, DebugProvider, CloudflareGuard, AntiCopyGuard, AdBlockerGuard, AdStatusNotice, PostHogAnalytics, GoogleAnalytics, GoogleScripts, AdsProvider, AdFloat, AdPill, FabStackProvider, ZoomWarning, DisclaimerProvider, DisclaimerStack, DisclaimerDebug, GlobalDisclaimer, GlobalAdvisor, LocalDevDisclaimer, ToastProvider, RedirectGuard, ActivityGuardProvider, StaffDock, AuthPendingGuard, PageFeedback, SecretBounceOverlay } from "@ciszu/ui";
 import QueryProvider from "@/components/layout/QueryProvider";
 import BotOfflineDisclaimer from "@/components/status/BotOfflineDisclaimer";
 import AuthProvider from "@/components/providers/AuthProvider";
@@ -102,7 +102,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <GoogleScripts />
       </head>
       <body className="bg-bg text-ink min-h-screen font-sans flex flex-col">
-        <DebugProvider site="ciszubot">
+        <AntiCopyGuard />
+<DebugProvider site="ciszubot">
         <QueryProvider>
            {/* Gate de Cloudflare DESACTIVADO en ciszubot (sin siteKey ⇒ degradación
                segura, nunca bloquea): el overlay cubría los FABs (feedback/PDWA)

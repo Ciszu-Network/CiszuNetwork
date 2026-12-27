@@ -243,7 +243,7 @@ fn fetch(url: &str) -> Result<Vec<u8>, String> {
         .args([
             "-fsSL",
             "--max-time",
-            "12",
+            "8",
             "-H",
             "User-Agent: MuzicMania-Policy",
             url,

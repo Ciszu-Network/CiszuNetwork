@@ -879,7 +879,7 @@ export async function recordChatAutomod(admin: Admin, input: {
 export async function moderateContentForContext(admin: Admin, input: {
   userId: string;
   content: string;
-  context: 'profile_name' | 'profile_bio' | 'profile_link' | 'level_title' | 'level_description' | 'group_name' | 'other';
+  context: 'profile_name' | 'profile_bio' | 'profile_link' | 'level_title' | 'level_description' | 'level_artist' | 'album_name' | 'album_description' | 'group_name' | 'other';
 }): Promise<{ ok: boolean; analysis: AutomodAnalysis; message?: string; categories?: AutomodCategory[]; moderation?: AutomodModerationResult | null }> {
   const analysis = analyzeText(input.content ?? '');
   if (analysis.harmWeight === 0 && analysis.forbiddenLinks.length === 0) {

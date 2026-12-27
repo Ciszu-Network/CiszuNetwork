@@ -85,7 +85,7 @@ Todos los workflows corren en `push: [main, master]` (+ PR y cron diario 06:00 U
 - **CI** (`ci.yml`) — lint, unit tests (Vitest), semgrep (SAST), `pnpm audit --prod` (SCA), gitleaks (secret scanning del diff), security-e2e (Playwright DAST contra las 4 webs en prod).
 - **CodeQL** (`codeql.yml`) — SAST js + rust en cada push.
 - **DAST semanal** (`dast.yml`) — lunes 06:30 UTC, OWASP ZAP baseline sobre las 4 webs.
-- **Deploy Cloudflare ×4** — cada web tiene workflow `deploy-cloudflare-<web>.yml` con `vinext`/`cf deploy --prebuilt --secrets-file` (gate por web: solo CiszukoAntony listo; las demás requieren `CLOUDFLARE_DEPLOY_<WEB>=true`).
+- **Deploy Cloudflare unificado (4 webs + fachada)** — `.github/workflows/deploy-cloudflare-facade.yml` compila una sola vez las 4 webs con sus secrets `CLOUDFLARE_ENV_*`, despliega sus 4 Workers con `vinext`/`cf deploy --prebuilt --secrets-file` y luego ensambla y despliega la fachada desde esos mismos artefactos (evita que el hash no determinista de chunks circulares deje assets desincronizados). Los workflows `deploy-cloudflare-<web>.yml` quedan como envoltorios `workflow_dispatch` que delegan en el unificado. Corregido el 27 dic 2026 tras detectar chunks 404 en la fachada.
 - **Deploy Vercel ×4** — respaldo pausado (`VERCEL_PAUSED=true`): cada web despliega sola a Vercel desde la raíz (`vercel --prod --yes --archive=tgz`) cuando se reactive.
 - **Netlify (PaaS registrado)** — proveedor `netlify` en el routing multi-PaaS por debajo de Vercel (`domain > facade > cf > vercel > netlify`), filas deshabilitadas hasta desplegar los sitios `*.netlify.app` (ver `SITE_ROUTING_SYSTEM.md`).
 - **Uptime watch** (`uptime-watch.yml`) — cada 5 min consulta UptimeRobot y notifica cambios por ntfy.

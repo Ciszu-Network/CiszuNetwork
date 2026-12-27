@@ -36,6 +36,27 @@ export interface CustomLevelSummary {
   published_at: string | null;
   official?: boolean;
   official_slot?: string | null;
+  artist?: string;
+  album_id?: string | null;
+  audio_url?: string | null;
+  cover_url?: string | null;
+  duration_sec?: number;
+  source_url?: string | null;
+  license?: string | null;
+  license_url?: string | null;
+  album?: {
+    id: string;
+    name: string;
+    visibility?: string;
+    cover_url?: string | null;
+    user_id?: string;
+  } | null;
+  publisher?: {
+    id: string;
+    username?: string | null;
+    display_name?: string | null;
+    avatar_url?: string | null;
+  } | null;
 }
 
 export interface CustomLevelDetail extends CustomLevelSummary {
@@ -56,6 +77,14 @@ export interface EditorProjectState {
   archived: boolean;
   official: boolean;
   officialSlot: string | null;
+  artist: string;
+  albumId: string | null;
+  audioUrl: string;
+  coverUrl: string;
+  sourceUrl: string;
+  license: string;
+  licenseUrl: string;
+  durationSec: number;
   publishedAt: string | null;
   updatedAt: string | null;
   notes: ChartNote[];
@@ -302,6 +331,14 @@ export function createEmptyProject(track: Track | undefined): EditorProjectState
     archived: false,
     official: false,
     officialSlot: null,
+    artist: track?.artist ?? '',
+    albumId: null,
+    audioUrl: '',
+    coverUrl: '',
+    sourceUrl: '',
+    license: '',
+    licenseUrl: '',
+    durationSec: track?.duration_sec ?? 0,
     publishedAt: null,
     updatedAt: null,
     notes: [],
@@ -349,6 +386,14 @@ export function projectFromLevelDetail(level: CustomLevelDetail, tracks: Track[]
     archived: Boolean(level.archived),
     official: Boolean(level.official),
     officialSlot: level.official_slot ?? null,
+    artist: level.artist || track?.artist || '',
+    albumId: level.album_id ?? level.album?.id ?? null,
+    audioUrl: level.audio_url || '',
+    coverUrl: level.cover_url || '',
+    sourceUrl: level.source_url || '',
+    license: level.license || '',
+    licenseUrl: level.license_url || '',
+    durationSec: Number(level.duration_sec) || track?.duration_sec || 0,
     publishedAt: level.published_at,
     updatedAt: level.updated_at,
     notes,
@@ -549,6 +594,14 @@ export function exportProjectFile(project: EditorProjectState, tracks: Track[]):
     description: project.description,
     track_id: project.trackId,
     track_name: track?.name ?? null,
+    artist: project.artist,
+    album_id: project.albumId,
+    audio_url: project.audioUrl || null,
+    cover_url: project.coverUrl || null,
+    source_url: project.sourceUrl || null,
+    license: project.license || null,
+    license_url: project.licenseUrl || null,
+    duration_sec: project.durationSec,
     difficulty: project.difficulty,
     bpm: project.bpm,
     chart_offset: project.chartOffset,
@@ -641,6 +694,14 @@ export function parseProjectFile(text: string, tracks: Track[]): ImportedProject
     archived: false,
     official: false,
     officialSlot: null,
+    artist: String(raw.artist ?? source.artist ?? track?.artist ?? '').slice(0, 120),
+    albumId: null,
+    audioUrl: String(raw.audio_url ?? source.audio_url ?? ''),
+    coverUrl: String(raw.cover_url ?? source.cover_url ?? ''),
+    sourceUrl: String(raw.source_url ?? source.source_url ?? ''),
+    license: String(raw.license ?? source.license ?? ''),
+    licenseUrl: String(raw.license_url ?? source.license_url ?? ''),
+    durationSec: Number(raw.duration_sec ?? source.duration_sec ?? track?.duration_sec ?? 0) || 0,
     publishedAt: null,
     updatedAt: null,
     notes,
@@ -653,6 +714,8 @@ export function parseProjectFile(text: string, tracks: Track[]): ImportedProject
 export function buildLevelPayload(project: EditorProjectState, publish: boolean) {
   const chart = buildChartData(project);
   const scan = projectPolicyScan(project);
+  const artist = project.artist.trim();
+  const audioUrl = project.audioUrl.trim() || null;
   return {
     ...(project.official ? { official: true, official_slot: project.officialSlot ?? project.trackId } : {}),
     title: project.title.trim(),
@@ -661,6 +724,14 @@ export function buildLevelPayload(project: EditorProjectState, publish: boolean)
     difficulty: project.difficulty,
     bpm: Number(project.bpm),
     chart_offset: Number(project.chartOffset),
+    artist,
+    album_id: project.albumId || null,
+    audio_url: audioUrl,
+    cover_url: project.coverUrl.trim() || null,
+    source_url: project.sourceUrl.trim() || null,
+    license: project.license.trim() || null,
+    license_url: project.licenseUrl.trim() || null,
+    duration_sec: Math.max(0, Math.round(Number(project.durationSec) || 0)),
     chart: { ...chart, meta: { ...(chart.meta ?? {}), safeForWork: scan.safeForWork } },
     ...(publish ? { status: 'published' as const } : {}),
   };
@@ -687,6 +758,14 @@ export function buildDraftDetail(project: EditorProjectState, tracks: Track[], u
     published_at: project.publishedAt,
     official: project.official,
     official_slot: project.officialSlot,
+    artist: project.artist,
+    album_id: project.albumId,
+    audio_url: project.audioUrl || null,
+    cover_url: project.coverUrl || null,
+    duration_sec: Math.max(0, Math.round(Number(project.durationSec) || 0)) || track?.duration_sec || 0,
+    source_url: project.sourceUrl || null,
+    license: project.license || null,
+    license_url: project.licenseUrl || null,
     chart: buildChartData(project),
   };
 }
@@ -805,7 +884,7 @@ export function resolveElementAt(element: EditorElement, time: number): Resolved
 /** Genera un chart base determinista según la complejidad elegida. */
 export function generateSkeletonNotes(project: EditorProjectState, tracks: Track[]): ChartNote[] {
   const track = tracks.find((item) => item.id === project.trackId);
-  const duration = track?.duration_sec ?? 180;
+  const duration = Number(project.durationSec) || track?.duration_sec || 180;
   const bpm = Math.max(40, project.bpm || track?.bpm || 120);
   const preset = COMPLEXITY_PRESETS[project.complexity] ?? COMPLEXITY_PRESETS.normal;
   const beatSec = 60 / bpm;

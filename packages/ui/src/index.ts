@@ -31,6 +31,8 @@ export { default as FabDismissHint } from './FabDismissHint';
 export type { FabDismissHintProps } from './FabDismissHint';
 // Alias retro-compat (deprecated, usar InstallPdwaButton)
 export { default as InstallPwaButton } from './InstallPdwaButton';
+// AntiCopyGuard: refuerzo de comportamiento del sistema anti-copy global
+export { default as AntiCopyGuard } from './AntiCopyGuard';
 // CloudflareGuard: guard de acceso con Turnstile (compartido entre las webs)
 export { default as CloudflareGuard } from './CloudflareGuard';
 export type { CloudflareGuardProps } from './CloudflareGuard';
@@ -240,6 +242,8 @@ export type { TwoFactorGateProps } from './auth/TwoFactorGate';
 export { default as MfaGate } from './auth/MfaGate';
 export type { MfaGateProps } from './auth/MfaGate';
 export { default as MfaSection } from './auth/MfaSection';
+export { default as ApiTokensSection } from './auth/ApiTokensSection';
+export type { ApiTokensSectionProps } from './auth/ApiTokensSection';
 export type { MfaSectionProps } from './auth/MfaSection';
 export { createRememberStorage, isRememberEnabled, setRememberEnabled, getRememberPreference } from './auth/rememberSession';
 export { default as CiszuCheckbox, SITE_CHECKBOX_THEMES } from './auth/CiszuCheckbox';

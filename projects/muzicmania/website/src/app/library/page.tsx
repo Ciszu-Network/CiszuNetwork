@@ -50,6 +50,21 @@ function getCoverUrl(track: Track): string {
   return trackCover(track.id);
 }
 
+interface CommunityLibraryLevel {
+  id: string;
+  title: string;
+  artist?: string;
+  cover_url?: string | null;
+  duration_sec?: number;
+  bpm?: number;
+  difficulty?: string;
+  plays?: number;
+  likes?: number;
+  official?: boolean;
+  publisher?: { display_name?: string | null; username?: string | null } | null;
+  album?: { name?: string; cover_url?: string | null } | null;
+}
+
 function LibraryContent() {
   const t = useT();
   const { toast } = useToast();
@@ -74,6 +89,19 @@ function LibraryContent() {
   const [isAuthWarningOpen, setIsAuthWarningOpen] = useState(false);
   const [downloadNotif, setDownloadNotif] = useState<string | null>(null);
   const [accentColors, setAccentColors] = useState<Record<string, string>>({});
+  const [communityLevels, setCommunityLevels] = useState<CommunityLibraryLevel[]>([]);
+
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/levels?scope=public', { cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { levels?: CommunityLibraryLevel[] } | null) => {
+        if (!alive) return;
+        setCommunityLevels(Array.isArray(data?.levels) ? data.levels.slice(0, 24) : []);
+      })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
 
   // Detect accent colors for all tracks from cover art
   useEffect(() => {
@@ -483,6 +511,45 @@ function LibraryContent() {
 
             <SeasonLibraryPanel />
 
+            {communityLevels.length > 0 && (
+              <div className="p-8 bg-doc-dark border border-white/5 rounded-[3rem] shadow-xl relative overflow-hidden">
+                <div className="flex items-center justify-between mb-4">
+                  <div>
+                    <h3 className="font-header text-xl font-black uppercase italic text-white">Niveles comunitarios</h3>
+                    <p className="text-[8px] font-black uppercase tracking-widest text-gray-500">Canciones y niveles subidos por la comunidad</p>
+                  </div>
+                  <span className="text-[9px] font-black text-gray-600 uppercase tracking-widest">{communityLevels.length} niveles</span>
+                </div>
+                <div className="space-y-2">
+                  {communityLevels.map((level) => (
+                    <div key={level.id} className="flex items-center gap-3 rounded-2xl border border-white/5 bg-black/40 p-3">
+                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-white/5">
+                        {level.cover_url || level.album?.cover_url ? (
+                          <img src={level.cover_url || level.album?.cover_url || ''} alt="" className="h-full w-full object-cover" />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-lg text-neon-cyan">{I.music}</div>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h4 className="truncate font-header text-sm font-black uppercase text-white">{level.title}</h4>
+                          {level.official && (
+                            <span className="rounded-full border border-neon-purple/35 bg-neon-purple/15 px-2 py-0.5 text-[6px] font-black uppercase tracking-widest text-neon-purple">Muzicmania oficial</span>
+                          )}
+                        </div>
+                        <p className="truncate text-[8px] font-black uppercase tracking-widest text-gray-500">
+                          {level.artist || level.publisher?.display_name || level.publisher?.username || 'Comunidad'} · {level.album?.name || 'Sin álbum'} · {level.difficulty || 'Normal'} · {level.bpm || 120} BPM
+                        </p>
+                      </div>
+                      <Link href={`/play?level=${level.id}`} className="shrink-0 rounded-xl border border-neon-cyan/35 bg-neon-cyan/10 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-neon-cyan hover:bg-neon-cyan/20">
+                        Jugar
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="p-8 bg-doc-dark border border-white/5 rounded-[3rem] shadow-xl relative overflow-hidden">
               <div className="flex items-center justify-between mb-4">
                 <span className="text-[9px] font-black text-gray-600 uppercase tracking-widest">{tracks.length} tracks</span>
@@ -513,6 +580,7 @@ function LibraryContent() {
                       <h3 className="font-header font-black text-white text-xl uppercase tracking-tighter italic group-hover/track:text-white flex items-center gap-2">
                         <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0 text-neon-cyan" fill="none" stroke="currentColor" strokeWidth={2}><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
                         {track.name}
+                        <span className="rounded-full border border-neon-purple/35 bg-neon-purple/15 px-2 py-0.5 text-[6px] font-black uppercase tracking-widest text-neon-purple">Muzicmania oficial</span>
                       </h3>
                       <p className="text-[9px] text-neon-cyan font-black uppercase tracking-widest opacity-60 flex items-center gap-1.5">
                         <svg viewBox="0 0 24 24" className="w-2.5 h-2.5 shrink-0" fill="none" stroke="currentColor" strokeWidth={2}><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><path d="M7 12V7h5"/></svg>

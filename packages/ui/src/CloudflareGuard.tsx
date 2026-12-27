@@ -108,17 +108,19 @@ export interface CloudflareGuardProps {
   disabled?: boolean;
 }
 
-type GuardState = 'loading' | 'verifying' | 'error';
+type GuardState = 'loading' | 'verifying' | 'error' | 'verified';
 
 /** Backoff entre reintentos automáticos del widget (ms).
  *  Antes acumulaba ~6 min de reintentos silenciosos y el iframe de error de
  *  Turnstile quedaba visible (sensación de guard colgado / mensaje de esperar
  *  5 s y recargar). Ahora hay 2 reintentos rápidos y, si persiste, se muestra
  *  el botón REINTENTAR de inmediato sin dejar iframes de error colgados. */
-const RETRY_DELAYS = [1500, 3000];
+const RETRY_DELAYS = [2000, 5000, 10000];
 /** Si api.js no ha inicializado window.turnstile en este tiempo, pasar a error
  *  (antes: bucle infinito de sondeo con hueco vacío para el usuario). */
 export const SCRIPT_LOAD_TIMEOUT_MS = 6_000;
+/** Tiempo máximo para que Turnstile resuelva el reto antes de reintentar. */
+const CHALLENGE_TIMEOUT_MS = 25_000;
 /** Ancho del iframe de Turnstile (fijo — el contenedor no debe dejar que desborde) */
 const WIDGET_WIDTH = 300;
 
@@ -158,6 +160,8 @@ export default function CloudflareGuard({
   /** Evita reintentos duplicados: Turnstile puede disparar error-callback
    *  varias veces por el mismo fallo (docs oficiales). */
   const retryPendingRef = useRef(false);
+  const verifiedRef = useRef(false);
+  const successPendingRef = useRef(false);
   /** Momento en que empezamos a esperar a window.turnstile (timeout de carga). */
   const scriptStartRef = useRef(0);
   const [regen, setRegen] = useState(0);
@@ -172,7 +176,6 @@ export default function CloudflareGuard({
   // - con host local (localhost / 127.0.0.1) → tampoco bloquea, cubriendo
   //   también un build de producción servido localmente (pnpm start, next start),
   //   donde NODE_ENV es 'production' pero el target es un dev box local.
-  // - salida de emergencia: añadir ?cf_bypass=1 a la URL fuerza el skip (debug).
   const isDev = process.env.NODE_ENV === 'development';
   const forceInDev = process.env.NEXT_PUBLIC_TURNSTILE_FORCE === '1';
   // Host local (localhost/127.0.0.1/::1): nunca bloquear, sea NODE_ENV dev, start o un
@@ -183,24 +186,19 @@ export default function CloudflareGuard({
     process.env.NODE_ENV !== 'test' &&
     typeof window !== 'undefined' &&
     ['localhost', '127.0.0.1', '::1', '[::1]'].includes(window.location.hostname);
-  // Salida de emergencia de debug: ?cf_bypass=1 fuerza el skip (sessionStorage no
-  // se toca; solo dura en esa URL). Útil si Turnstile falla en un entorno controlado.
-  const urlBypass = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('cf_bypass') === '1';
-  // La vuelta de OAuth ya trae su propio gate (reCAPTCHA + MFA + staff). Evitar
-  // que el guard de Cloudflare se repita y bloquee el ticket de un solo uso.
-  const oauthReturn = typeof window !== 'undefined' && (
-    window.location.pathname === '/launcher/redirect' ||
-    new URLSearchParams(window.location.search).has('oauth_ticket') ||
-    Boolean(sessionStorage.getItem('ciszu_oauth_ticket'))
-  );
-  const enabled = Boolean(siteKey) && !urlBypass && !isLocalHost && !oauthReturn && (!isDev || forceInDev) && !disabled;
+  // La vuelta de OAuth (solo la ruta real de callback) trae su propio gate
+  // (reCAPTCHA + MFA + staff) y evita repetir el reto sobre el ticket de un solo uso.
+  // NO existe bypass por query ni por sessionStorage en producción: cualquier
+  // intento de ?cf_bypass / ?oauth_ticket pasa por la verificación normal.
+  const oauthReturn = typeof window !== 'undefined' && window.location.pathname === '/launcher/redirect';
+  const enabled = Boolean(siteKey) && !isLocalHost && !oauthReturn && (!isDev || forceInDev) && !disabled;
 
   useEffect(() => {
     setMounted(true);
     if (!enabled) return;
     const verified = sessionStorage.getItem(storageKey);
     if (verified === 'true') {
-      setState('verified' as GuardState);
+      setState('verified');
       setStatusText('');
     } else {
       setState('loading');
@@ -210,7 +208,7 @@ export default function CloudflareGuard({
 
   // Cargar el script de Turnstile (una sola vez por página)
   useEffect(() => {
-    if (!enabled || !mounted || state === ('verified' as GuardState)) return;
+    if (!enabled || !mounted || state === 'verified') return;
     // En entorno de test (happy-dom/vitest) no cargar scripts externos
     if (process.env.NODE_ENV === 'test') {
       return;
@@ -219,25 +217,31 @@ export default function CloudflareGuard({
     // Arranque rápido: el guard bloquea la página, cada ms cuenta. preconnect +
     // dns-prefetch abren DNS/TLS a challenges.cloudflare.com EN PARALELO al
     // resto de la página (antes solo preload, que no calienta DNS/TLS).
-    const preconnect = document.createElement('link');
-    preconnect.rel = 'preconnect';
-    preconnect.href = 'https://challenges.cloudflare.com';
-    document.head.appendChild(preconnect);
-    const dnsPrefetch = document.createElement('link');
-    dnsPrefetch.rel = 'dns-prefetch';
-    dnsPrefetch.href = 'https://challenges.cloudflare.com';
-    document.head.appendChild(dnsPrefetch);
+    if (!document.querySelector('link[rel="preconnect"][href="https://challenges.cloudflare.com"]')) {
+      const preconnect = document.createElement('link');
+      preconnect.rel = 'preconnect';
+      preconnect.href = 'https://challenges.cloudflare.com';
+      document.head.appendChild(preconnect);
+    }
+    if (!document.querySelector('link[rel="dns-prefetch"][href="https://challenges.cloudflare.com"]')) {
+      const dnsPrefetch = document.createElement('link');
+      dnsPrefetch.rel = 'dns-prefetch';
+      dnsPrefetch.href = 'https://challenges.cloudflare.com';
+      document.head.appendChild(dnsPrefetch);
+    }
     // Preload del script: reduce la latencia del widget (el guard bloquea la página).
     // crossOrigin DEBE coincidir con el del <script> (anonymous): si no, Chrome
     // descarta el preload y avisa dos veces en consola ("credentials mode does not
     // match" + "preloaded ... but not used").
-    const preload = document.createElement('link');
-    preload.rel = 'preload';
-    preload.as = 'script';
-    preload.href = TURNSTILE_SCRIPT;
-    preload.crossOrigin = 'anonymous';
-    preload.fetchPriority = 'high';
-    document.head.appendChild(preload);
+    if (!document.querySelector(`link[rel="preload"][href="${TURNSTILE_SCRIPT}"]`)) {
+      const preload = document.createElement('link');
+      preload.rel = 'preload';
+      preload.as = 'script';
+      preload.href = TURNSTILE_SCRIPT;
+      preload.crossOrigin = 'anonymous';
+      preload.fetchPriority = 'high';
+      document.head.appendChild(preload);
+    }
     const s = document.createElement('script');
     s.src = TURNSTILE_SCRIPT;
     s.async = true;
@@ -248,6 +252,9 @@ export default function CloudflareGuard({
     s.onerror = () => {
       if (retryPendingRef.current) return;
       removeWidget();
+      // Quitar el <script> fallido permite que REINTENTAR lo descargue de nuevo
+      // (antes el DOM conservaba el tag roto y el reintento no cargaba nada).
+      try { s.remove(); } catch { /* ignore */ }
       setState('error');
       setStatusText('No se pudo cargar el verificador de Cloudflare. Comprueba tu red.');
     };
@@ -259,6 +266,9 @@ export default function CloudflareGuard({
 
   /** Quita el widget del DOM por completo (limpieza total del iframe) */
   const removeWidget = useCallback(() => {
+    // Invalidar callbacks pendientes del widget anterior (Turnstile puede
+    // disparar callback/error-callback tarde, después de haber sido retirado).
+    renderSeqRef.current += 1;
     if (widgetIdRef.current && window.turnstile?.remove) {
       try {
         window.turnstile.remove(widgetIdRef.current);
@@ -295,43 +305,61 @@ export default function CloudflareGuard({
 
   const handleSuccess = useCallback(
     async (token: string) => {
+      // Turnstile puede invocar callback más de una vez (o un callback tardío
+      // del widget anterior); un solo POST evita el error timeout-or-duplicate.
+      if (verifiedRef.current || successPendingRef.current) return;
+      successPendingRef.current = true;
       setState('verifying');
       setStatusText('Validando token de seguridad…');
+      const controller = new AbortController();
+      const abortTimer = setTimeout(() => controller.abort(), 10_000);
       try {
         const res = await fetch(verifyPath, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ token }),
+          signal: controller.signal,
         });
-        const data = await res.json();
-        if (data.success) {
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+          verifiedRef.current = true;
           setStatusText('Verificación exitosa');
           sessionStorage.setItem(storageKey, 'true');
           if (onVerified) onVerified();
           // Animación de salida: fundido del overlay y luego desmontar (children detrás)
           setLeaving(true);
-          timeoutRef.current = setTimeout(() => setState('verified' as GuardState), 600);
+          if (timeoutRef.current) clearTimeout(timeoutRef.current);
+          timeoutRef.current = setTimeout(() => {
+            removeWidget();
+            setState('verified');
+          }, 600);
         } else {
+          successPendingRef.current = false;
           removeWidget();
           setState('error');
           setStatusText(data.error || 'Error de verificación en el servidor');
         }
       } catch {
+        successPendingRef.current = false;
         removeWidget();
         setState('error');
         setStatusText('No se pudo conectar con el servidor de verificación');
+      } finally {
+        clearTimeout(abortTimer);
       }
     },
     [verifyPath, storageKey, removeWidget, onVerified]
   );
 
-  const startAutoRetry = useCallback(() => {
+  const startAutoRetry = useCallback((errorCode?: string) => {
     // Dedupe: Turnstile dispara error-callback varias veces por el mismo fallo
     // (docs oficiales). Si ya hay un reintento programado, ignorar la ráfaga.
     if (retryPendingRef.current) return;
+    successPendingRef.current = false;
     // Limpiar YA el iframe de error de Turnstile (p. ej. el aviso de "espera
     // 5 segundos y recarga") antes de cualquier espera o reintento.
     removeWidget();
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
     const attempt = retryCountRef.current;
     if (attempt < retryDelays.length) {
       retryCountRef.current = attempt + 1;
@@ -339,26 +367,38 @@ export default function CloudflareGuard({
       setStatusText(`Reintentando verificación… (${attempt + 1}/${retryDelays.length})`);
       timeoutRef.current = setTimeout(() => {
         retryPendingRef.current = false;
+        setState('loading');
         setRegen((n) => n + 1);
       }, retryDelays[attempt]);
     } else {
       retryPendingRef.current = false;
       setState('error');
-      setStatusText('El desafío falló. Revisa tu red y pulsa REINTENTAR');
+      const code = String(errorCode || '').trim();
+      setStatusText(
+        code === '600010'
+          ? 'Cloudflare no pudo validar este navegador (600010). Revisa bloqueadores de scripts/cookies y pulsa REINTENTAR.'
+          : 'El desafío de Cloudflare falló. Revisa tu red y pulsa REINTENTAR.',
+      );
     }
   }, [removeWidget, retryDelays]);
 
-  const handleError = useCallback(() => {
-    startAutoRetry();
+  const handleError = useCallback((code?: unknown) => {
+    startAutoRetry(typeof code === 'string' || typeof code === 'number' ? String(code) : undefined);
   }, [startAutoRetry]);
 
   const handleRetry = useCallback(() => {
     retryCountRef.current = 0;
     retryPendingRef.current = false;
+    successPendingRef.current = false;
+    verifiedRef.current = false;
     scriptStartRef.current = Date.now();
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
     removeWidget();
     setState('loading');
-    setStatusText('');
+    setStatusText('Reiniciando verificación segura…');
+    // Incrementar regen vuelve a ejecutar el cargador del script (si api.js
+    // falló o se eliminó por timeout) y vuelve a montar el widget limpio.
+    setRegen((n) => n + 1);
   }, [removeWidget]);
 
   // Renderizar el widget dentro del div (efecto único tras cargar el script)
@@ -384,32 +424,48 @@ export default function CloudflareGuard({
           setStatusText('El verificador tardó demasiado en cargar. Reintenta');
           return;
         }
+        if (timeoutRef.current) clearTimeout(timeoutRef.current);
         timeoutRef.current = setTimeout(tryRender, 200);
         return;
       }
       el.innerHTML = '';
-      const id = window.turnstile.render(el, {
-        sitekey: siteKey,
-        theme: 'dark',
-        language: 'es',
-        retry: 'auto',
-        callback: (token: string) => handleSuccess(token),
-        'error-callback': () => handleError(),
-        'expired-callback': () => {
-          removeWidget();
-          setStatusText('El reto expiró, generando uno nuevo…');
-          timeoutRef.current = setTimeout(() => setRegen((n) => n + 1), 300);
-        },
-      });
+      let id = '';
+      try {
+        id = window.turnstile.render(el, {
+          sitekey: siteKey,
+          theme: 'dark',
+          language: 'es',
+          retry: 'auto',
+          refreshExpired: 'auto',
+          callback: (token: string) => { if (seq === renderSeqRef.current) void handleSuccess(token); },
+          'error-callback': (code?: unknown) => { if (seq === renderSeqRef.current) handleError(code); },
+          'expired-callback': () => {
+            if (seq !== renderSeqRef.current) return;
+            removeWidget();
+            setStatusText('El reto expiró, generando uno nuevo…');
+            if (timeoutRef.current) clearTimeout(timeoutRef.current);
+            timeoutRef.current = setTimeout(() => {
+              setState('loading');
+              setRegen((n) => n + 1);
+            }, 300);
+          },
+        });
+      } catch {
+        startAutoRetry();
+        return;
+      }
       widgetIdRef.current = id;
-      // Watchdog: si el widget no pintó su iframe en 8s (render silencioso sin
-      // error-callback), reintentar en vez de dejar "Iniciando verificación…"
-      // para siempre (el usuario veía una página bloqueada sin salida).
+      // Watchdog de MONTAJE (no de iframe ni de resolución): Turnstile monta su
+      // UI en una estructura interna/shadow root que no siempre es un <iframe>
+      // hijo directo de #cf-guard-widget; comprobar `host.querySelector('iframe')`
+      // daba falso negativo a los 8s y reiniciaba widgets válidos en bucle. Aquí
+      // solo se reintenta si el host sigue VACÍO pasados 25s; si el widget está
+      // montado, el propio Turnstile (retry auto + error-callback) decide.
       watchdog = window.setTimeout(() => {
-        if (seq !== renderSeqRef.current) return;
-        const host = document.getElementById('cf-guard-widget');
-        if (host && !host.querySelector('iframe')) startAutoRetry();
-      }, 8000);
+        if (seq !== renderSeqRef.current || verifiedRef.current) return;
+        if (el.childElementCount > 0 || el.textContent.trim() !== '') return;
+        startAutoRetry();
+      }, CHALLENGE_TIMEOUT_MS);
     };
     tryRender();
     return () => {
@@ -422,7 +478,7 @@ export default function CloudflareGuard({
   // con lo que hay detrás — scroll del body, atajos de copia/impresión/navegación
   // y el menú contextual. Al completarse (leaving) se sueltan los bloqueos.
   useEffect(() => {
-    if (!enabled || !mounted || state === ('verified' as GuardState) || leaving) return;
+    if (!enabled || !mounted || state === 'verified' || leaving) return;
 
     const prevOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = 'hidden';
@@ -457,7 +513,7 @@ export default function CloudflareGuard({
     };
   }, [enabled, mounted, state, leaving]);
 
-  if (!mounted || !enabled || state === ('verified' as GuardState)) return <>{children}</>;
+  if (!mounted || !enabled || state === 'verified') return <>{children}</>;
 
   const iconError = (
     <svg viewBox="0 0 24 24" style={{ width: '100%', height: '100%' }} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">

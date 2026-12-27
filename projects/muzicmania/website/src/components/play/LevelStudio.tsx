@@ -17,6 +17,8 @@ import {
   type EditorProjectState,
 } from '@/lib/editor/editorModel';
 import LevelEditor from './editor/LevelEditor';
+import AlbumPanel from './AlbumPanel';
+import type { CommunityAlbumSummary } from '@/lib/communityTypes';
 
 export type { CustomLevelDetail, CustomLevelSummary } from '@/lib/editor/editorModel';
 
@@ -27,7 +29,7 @@ interface LevelStudioProps {
   onBack: () => void;
 }
 
-type Tab = 'mine' | 'explore' | 'official' | 'admin';
+type Tab = 'mine' | 'albums' | 'explore' | 'official' | 'admin';
 
 const DIFFICULTIES: LevelDifficulty[] = ['Easy', 'Normal', 'Hard', 'Expert'];
 const STATUS_LABEL = { draft: 'BORRADOR', published: 'PUBLICADO' } as const;
@@ -79,7 +81,7 @@ function LevelStatus({ level }: { level: CustomLevelSummary }) {
       </span>
       {level.official && (
         <span className="rounded-full border border-neon-purple/30 bg-neon-purple/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-neon-purple">
-          OFICIAL
+          MUZICMANIA OFICIAL
         </span>
       )}
       {level.archived && (
@@ -94,13 +96,15 @@ function LevelStatus({ level }: { level: CustomLevelSummary }) {
   );
 }
 
-function TrackThumb({ trackId, size = 'h-12 w-12' }: { trackId: string; size?: string }) {
+function TrackThumb({ trackId, coverUrl, size = 'h-12 w-12' }: { trackId?: string; coverUrl?: string | null; size?: string }) {
   const [failed, setFailed] = useState(false);
+  const knownTrack = trackId ? trackOf(trackId) : undefined;
+  const src = coverUrl || (knownTrack ? trackCover(knownTrack.id) : '');
   return (
     <span className={`relative ${size} shrink-0 overflow-hidden rounded-xl border border-white/10 bg-white/5`}>
-      {!failed ? (
+      {src && !failed ? (
         <img
-          src={trackCover(trackId)}
+          src={src}
           alt=""
           className="h-full w-full object-cover"
           onError={() => setFailed(true)}
@@ -123,6 +127,8 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
 
   const [levels, setLevels] = useState<CustomLevelSummary[]>([]);
   const [ownedLevels, setOwnedLevels] = useState<CustomLevelSummary[]>([]);
+  const [albums, setAlbums] = useState<CommunityAlbumSummary[]>([]);
+  const [albumsLoading, setAlbumsLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
@@ -149,7 +155,25 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
     }
   }, [userId]);
 
+  const loadAlbums = useCallback(async () => {
+    setAlbumsLoading(true);
+    try {
+      const response = await (userId ? authedFetch('/api/albums') : fetch('/api/albums'));
+      if (!response.ok) return;
+      const data = (await response.json()) as { albums?: CommunityAlbumSummary[] };
+      setAlbums(Array.isArray(data.albums) ? data.albums : []);
+    } catch {
+      /* la lista de álbumes se reintenta al refrescar la biblioteca */
+    } finally {
+      setAlbumsLoading(false);
+    }
+  }, [userId]);
+
   const loadLevels = useCallback(async () => {
+    if (tab === 'albums') {
+      setLoading(false);
+      return;
+    }
     if ((tab === 'mine' && !userId) || (tab === 'official' && !canOfficial) || (tab === 'admin' && !canAdmin)) {
       setLevels([]);
       return;
@@ -182,9 +206,13 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
     void loadOwnedLevels();
   }, [loadOwnedLevels]);
 
+  useEffect(() => {
+    void loadAlbums();
+  }, [loadAlbums]);
+
   const refreshLibrary = useCallback(async () => {
-    await Promise.all([loadLevels(), loadOwnedLevels()]);
-  }, [loadLevels, loadOwnedLevels]);
+    await Promise.all([loadLevels(), loadOwnedLevels(), loadAlbums()]);
+  }, [loadLevels, loadOwnedLevels, loadAlbums]);
 
   const fetchDetail = useCallback(async (id: string) => {
     const response = await authedFetch(`/api/levels/${id}`);
@@ -199,12 +227,17 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
     setEditorKey((value) => value + 1);
   }, []);
 
-  const openNew = () => {
+  const openNew = (albumId?: string) => {
     if (!userId) {
       toast('Inicia sesión para crear niveles.', 'error');
       return;
     }
-    openEditorWith(createEmptyProject(TRACKS_DATA[0]));
+    openEditorWith({ ...createEmptyProject(TRACKS_DATA[0]), ...(albumId ? { albumId } : {}) });
+  };
+
+  const openNewForAlbum = (albumId: string) => {
+    setTab('mine');
+    openNew(albumId);
   };
 
   const openNewOfficial = (track: Track) => {
@@ -328,6 +361,8 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
           canOfficial={canOfficial}
           initialProject={editorProject}
           ownedLevels={ownedLevels}
+          albums={albums}
+          onRefreshAlbums={loadAlbums}
           onClose={() => {
             setEditorProject(null);
             void refreshLibrary();
@@ -347,7 +382,7 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
         <button type="button" onClick={onBack} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-white/60 transition hover:bg-white/10 hover:text-white">
           <Icon name="chevronRight" size={13} className="rotate-180" /> Volver al menú
         </button>
-        <button type="button" onClick={openNew} className="flex items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-emerald-300 transition hover:bg-emerald-400/20">
+        <button type="button" onClick={() => openNew()} className="flex items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-emerald-300 transition hover:bg-emerald-400/20">
           <Icon name="add" size={14} /> Crear nivel
         </button>
       </div>
@@ -357,16 +392,16 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
           <h2 className="font-header text-3xl font-black uppercase italic tracking-tighter text-white sm:text-4xl">RHYTHMOR</h2>
           <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.18em] text-white/35">Editor profesional de Melodevyls: preview, timelines, capas, keyframes y eventos por flecha.</p>
         </div>
-        <div className="flex rounded-xl border border-white/10 bg-black/35 p-1">
-          {(['mine', 'explore', ...(canOfficial ? ['official'] : []), ...(canAdmin ? ['admin'] : [])] as Tab[]).map((item) => (
+        <div className="flex flex-wrap rounded-xl border border-white/10 bg-black/35 p-1">
+          {(['mine', 'albums', 'explore', ...(canOfficial ? ['official'] : []), ...(canAdmin ? ['admin'] : [])] as Tab[]).map((item) => (
             <button key={item} type="button" onClick={() => setTab(item)} className={`rounded-lg px-3 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${tab === item ? 'bg-white/10 text-white' : 'text-white/35 hover:text-white'}`}>
-              {item === 'mine' ? 'MIS MELODEVYLS' : item === 'explore' ? 'EXPLORAR MELODEVYLS' : item === 'official' ? 'MELODEVYLS OFICIALES' : 'ADMIN'}
+              {item === 'mine' ? 'MIS MELODEVYLS' : item === 'albums' ? 'ÁLBUMES' : item === 'explore' ? 'EXPLORAR MELODEVYLS' : item === 'official' ? 'MELODEVYLS OFICIALES' : 'ADMIN'}
             </button>
           ))}
         </div>
       </div>
 
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <div className={`${tab === 'albums' ? 'hidden' : ''} mb-3 flex flex-wrap items-center gap-2`}>
         {tab === 'explore' && (
           <label className="flex min-w-[13rem] flex-1 items-center gap-2 rounded-xl border border-white/10 bg-black/35 px-3 py-2">
             <Icon name="search" size={13} className="text-white/30" />
@@ -388,7 +423,9 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
 
       {error && <p className="mb-3 rounded-xl border border-red-400/20 bg-red-400/5 px-3 py-2 text-[10px] text-red-300">{error}</p>}
 
-      {tab === 'mine' && !userId ? (
+      {tab === 'albums' ? (
+        <AlbumPanel userId={userId} albums={albums} loading={albumsLoading} onRefresh={loadAlbums} onCreateLevel={openNewForAlbum} />
+      ) : tab === 'mine' && !userId ? (
         <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-8 text-center">
           <Icon name="lock" size={28} className="mx-auto mb-3 text-white/20" />
           <p className="text-sm font-bold text-white/60">Inicia sesión para crear y gestionar tus niveles.</p>
@@ -412,7 +449,7 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
                         <h3 className="truncate font-header text-sm font-black uppercase text-white">{track.name}</h3>
                         <p className="truncate text-[9px] font-bold uppercase tracking-widest text-white/35">Nivel oficial · {level ? `${level.bpm} BPM` : 'chart base'}</p>
                       </div>
-                      <span className="rounded-full border border-neon-purple/30 bg-neon-purple/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-neon-purple">OFICIAL</span>
+                      <span className="rounded-full border border-neon-purple/30 bg-neon-purple/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-neon-purple">MUZICMANIA OFICIAL</span>
                     </div>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {level ? (
@@ -434,23 +471,25 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
         <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-8 text-center">
           <Icon name="music" size={28} className="mx-auto mb-3 text-white/20" />
           <p className="text-sm font-bold text-white/60">{tab === 'mine' ? (showArchived ? 'No tienes niveles archivados.' : 'Todavía no has creado un nivel.') : 'No hay niveles que coincidan con la búsqueda.'}</p>
-          {tab === 'mine' && <button type="button" onClick={openNew} className="mt-3 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-emerald-300">Crear el primero</button>}
+          {tab === 'mine' && <button type="button" onClick={() => openNew()} className="mt-3 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-emerald-300">Crear el primero</button>}
         </div>
       ) : (
         <div className="grid gap-2 sm:grid-cols-2">
           {levels.map((level) => {
             const track = trackOf(level.track_id);
+            const artistLabel = level.artist || track?.artist || 'Autor desconocido';
+            const albumLabel = level.album?.name || track?.name || 'Sin álbum';
             return (
               <article key={level.id} className="rounded-2xl border border-white/10 bg-black/40 p-3 transition hover:border-white/20">
                 <div className="flex gap-3">
-                  <TrackThumb trackId={level.track_id} />
+                  <TrackThumb trackId={level.track_id} coverUrl={level.cover_url || level.album?.cover_url} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <h3 className="truncate font-header text-sm font-black uppercase text-white">{level.title}</h3>
-                        <p className="truncate text-[9px] font-bold uppercase tracking-widest text-white/35">{track?.name ?? level.track_id} · {level.bpm} BPM · {level.plays} plays</p>
+                        <p className="truncate text-[9px] font-bold uppercase tracking-widest text-white/35">{artistLabel} · {albumLabel} · {level.bpm} BPM · {level.plays} plays</p>
                       </div>
-                      {tab !== 'explore' && <LevelStatus level={level} />}
+                      <LevelStatus level={level} />
                     </div>
                     <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-white/40">{level.description || 'Sin descripción.'}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">

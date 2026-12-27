@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
 import { isUserDnd } from '@ciszunetwork/utils/presence';
-import { adminClient, authenticate } from '../../auth/2fa/_lib';
+import { adminClient, apiTokenAllows, authenticate } from '../../auth/2fa/_lib';
 import { isBotAccount } from '@/lib/botAccounts';
 
 export const runtime = 'nodejs';
@@ -42,6 +42,18 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: 'invalid_body', issue: firstZodMessage(parsed.error) }, { status: 400 });
   const { targetId, action } = parsed.data;
   if (targetId === user.userId) return NextResponse.json({ error: 'self_action' }, { status: 409 });
+  if (user.apiToken) {
+    const requiredScope = action === 'follow' || action === 'unfollow'
+      ? 'follows:write'
+      : action === 'accept_friend' || action === 'reject_friend' || action === 'delete_friend'
+        ? 'friends:write'
+        : action === 'report'
+          ? 'reports:write'
+          : 'social:manage';
+    if (!apiTokenAllows(user, requiredScope)) {
+      return NextResponse.json({ error: 'insufficient_scope', required_scope: requiredScope }, { status: 403 });
+    }
+  }
 
   try {
     const admin = adminClient() as any;

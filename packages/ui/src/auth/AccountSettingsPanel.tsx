@@ -90,6 +90,7 @@ import { AccountStatusPanel } from './AccountStatusPanel';
 import { VideoVoicePanel } from './VideoVoicePanel';
 import { TelemetryPreference } from '../TelemetryTracker';
 import MfaSection from './MfaSection';
+import ApiTokensSection from './ApiTokensSection';
 import { PresenceControl } from '../PresenceControl';
 import { CURRENCY_CODES, getStoredCurrency, setStoredCurrency, type CurrencyCode } from '@ciszunetwork/utils/currency';
 import { PromoCodeCard } from '../promo/PromoCodeCard';
@@ -637,6 +638,7 @@ export default function AccountSettingsPanel({
     { id: 'account-smart', label: 'Guardado inteligente' },
     { id: 'account-appearance', label: 'Apariencia' },
     { id: 'account-security', label: 'Seguridad' },
+    { id: 'account-api-tokens', label: 'API tokens' },
     { id: 'account-session', label: 'Sesión' },
     { id: 'account-currency', label: 'Moneda' },
     { id: 'account-notifs', label: 'Notificaciones' },
@@ -799,6 +801,10 @@ export default function AccountSettingsPanel({
       </Section>
 
       <MfaSection supabase={supabase} siteName={siteName} />
+
+      <Section id="account-api-tokens" title="API tokens" description="Crea tokens personales para usar las APIs de esta web con alcance limitado. Siempre requieren 2FA al crearse.">
+        <ApiTokensSection supabase={supabase} site={site} siteName={siteName} />
+      </Section>
 
       <Section id="account-session" title="Sesión" description={`Las sesiones expiran por seguridad; puedes mantenerla recordada en este dispositivo.`}>
         <CiszuCheckbox

@@ -129,6 +129,7 @@ export interface MuzicScoreSample {
   maxCombo: number;
   difficulty?: string | null;
   trackId: string;
+  durationSeconds?: number;
   createdAtMs: number;
 }
 
@@ -165,6 +166,9 @@ export function buildMuzicmaniaSignals(
   }
   if (entry.maxCombo > Math.max(1, entry.score)) {
     signals.push({ rule: 'impossible_score', weight: P.impossible_score, details: { maxCombo: entry.maxCombo, score: entry.score } });
+  }
+  if (typeof entry.durationSeconds === 'number' && entry.durationSeconds >= 0 && entry.durationSeconds < 5 && entry.score > 1000) {
+    signals.push({ rule: 'speed_anomaly', weight: P.speed_anomaly * mult, details: { durationSeconds: entry.durationSeconds, score: entry.score } });
   }
   // Partida “demasiado perfecta”: 100% de precisión es legal; el peso depende de
   // la dificultad y de lo que venga detrás (la racha).

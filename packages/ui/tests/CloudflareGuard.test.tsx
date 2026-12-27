@@ -101,7 +101,7 @@ describe('CloudflareGuard', () => {
     expect(preventedEvt).toBe(true);
 
     // Al confirmar la verificación se sueltan los bloqueos y funde el overlay (leaving)
-    global.fetch = vi.fn().mockResolvedValue({ json: async () => ({ success: true }) }) as unknown as typeof fetch;
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ success: true }) }) as unknown as typeof fetch;
     await act(async () => {
       lastRenderOpts().callback('token');
     });
@@ -190,6 +190,7 @@ describe('CloudflareGuard', () => {
 
   it('success verificada: llama al verifyPath, dispara onVerified y guarda en sessionStorage', async () => {
     global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
       json: async () => ({ success: true }),
     }) as unknown as typeof fetch;
     const onVerified = vi.fn();
@@ -208,6 +209,7 @@ describe('CloudflareGuard', () => {
 
   it('success con respuesta fallida: va a error con el mensaje del servidor', async () => {
     global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
       json: async () => ({ success: false, error: 'challenge-failed' }),
     }) as unknown as typeof fetch;
     render(<CloudflareGuard {...props} />);
@@ -217,6 +219,20 @@ describe('CloudflareGuard', () => {
     });
     await waitFor(() => expect(screen.getByText('REINTENTAR')).toBeTruthy());
     expect(screen.getByText('challenge-failed')).toBeTruthy();
+  });
+
+  it('respuesta HTTP no-OK se rechaza aunque el JSON diga success: true', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      json: async () => ({ success: true }),
+    }) as unknown as typeof fetch;
+    render(<CloudflareGuard {...props} />);
+    await waitFor(() => expect(turnstileMock.render).toHaveBeenCalled(), { timeout: 3000 });
+    await act(async () => {
+      lastRenderOpts().callback('token-http500');
+    });
+    await waitFor(() => expect(screen.getByText('REINTENTAR')).toBeTruthy());
+    expect(sessionStorage.getItem('cf_verified_test')).toBeNull();
   });
 
   it('si api.js nunca inicializa window.turnstile (p.ej. tras un deploy con rate limit), a los 10s pasa a error con REINTENTAR en vez de quedar vacío para siempre', async () => {

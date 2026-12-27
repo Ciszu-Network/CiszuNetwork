@@ -51,7 +51,9 @@
     "./redemption-codes-server": "./src/redemptionCodesServer.ts",
     "./discounts": "./src/discounts.ts",
     "./discounts-server": "./src/discountsServer.ts",
-    "./currency": "./src/currency.ts"
+    "./currency": "./src/currency.ts",
+    "./api-tokens": "./src/apiTokens.ts",
+    "./api-token-routes": "./src/apiTokenRoutes.ts"
   },
   "scripts": {
     "lint": "tsc --noEmit",

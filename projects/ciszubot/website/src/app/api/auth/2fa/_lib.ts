@@ -1,4 +1,5 @@
 import { getAuthTicket, isPrivilegedUser } from '@ciszunetwork/utils/auth-tickets';
+import { resolveApiTokenRequest, tokenSatisfiesScope } from '@ciszunetwork/utils/api-tokens';
 import { createClient } from '@supabase/supabase-js';
 import { createHmac } from 'crypto';
 import {
@@ -198,6 +199,20 @@ export interface AuthedUser {
   userId: string;
   email: string;
   token: string;
+  /** Presente solo cuando la petición se autenticó con un API token `czak...`. */
+  apiToken?: {
+    id: string;
+    website: string;
+    scopes: string[];
+    name: string;
+    prefix: string;
+  };
+}
+
+/** true si la sesión web normal o un API token con el scope indicado puede realizar la acción. */
+export function apiTokenAllows(user: AuthedUser | null, required: string | string[]): boolean {
+  if (!user?.apiToken) return Boolean(user);
+  return tokenSatisfiesScope(user.apiToken.scopes, required);
 }
 
 /**
@@ -214,6 +229,24 @@ export async function authenticate(request: Request): Promise<AuthedUser | null>
   if (!header?.startsWith('Bearer ')) return null;
   const token = header.slice('Bearer '.length).trim();
   if (!token) return null;
+
+  // API token personal (`czak<letra>-...`): solo vale en su web y para sus scopes.
+  if (token.startsWith('czak')) {
+    const resolved = await resolveApiTokenRequest(request, token, SITE);
+    if (!resolved) return null;
+    return {
+      userId: resolved.auth.userId,
+      email: '',
+      token: '',
+      apiToken: {
+        id: resolved.auth.tokenId,
+        website: resolved.auth.website,
+        scopes: resolved.auth.scopes,
+        name: resolved.auth.name,
+        prefix: resolved.auth.prefix,
+      },
+    };
+  }
 
   const { data, error } = await adminClient().auth.getUser(token);
   if (error || !data.user) return null;

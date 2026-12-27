@@ -1093,7 +1093,11 @@ function applyLabelSkin(id, session) {
 
 async function checkOnline() {
   const bases = [];
-  for (const candidate of [API_BASE, 'https://muzicmania.ciszuko-antony.workers.dev']) {
+  for (const candidate of [
+    API_BASE,
+    'https://muzicmania.ciszu.run.place',
+    'https://muzicmania.ciszuko-antony.workers.dev',
+  ]) {
     const clean = String(candidate || '').replace(/\/+$/, '');
     if (clean && !bases.includes(clean)) bases.push(clean);
   }
@@ -1378,7 +1382,7 @@ async function runUpdateFlow(fromBoot) {
   resetUpdateUi();
 
   let info = null;
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       // La política de versiones se consulta siempre por red (con fallback a
       // caché/firmada incrustada dentro de Rust). No depende de state.online.
@@ -1444,7 +1448,17 @@ async function runUpdateFlow(fromBoot) {
   }
 
   if (info.error && !info.available) {
-    showUpdateError(info);
+    // El servidor de actualizaciones es independiente del juego: si falla la
+    // consulta de política y la versión NO está bloqueada, continuar al hub en
+    // lugar de dejar al usuario atrapado en la pantalla de error.
+    setText('update-title', 'Sin comprobar actualizaciones');
+    setText('update-desc', 'No se pudo consultar el servidor de actualizaciones. Continuando con la versión instalada.');
+    setText('update-note', info.error || 'Error de red');
+    setBar('update-bar', 100);
+    setPct('update-pct', 100);
+    $('update-spinner')?.classList.add('hidden');
+    await sleep(700);
+    await continueAfterUpdateCheck();
     return false;
   }
 

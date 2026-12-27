@@ -26,6 +26,40 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'launcher-v2.6.41-beta',
+    version: 'LAUNCHER V2.6.41 BETA',
+    code: 'L-2641-BETA',
+    title: 'Conexión online fiable y actualización independiente',
+    description: 'El launcher comprueba la política de versiones por red antes de decidir si el hub va offline, reintenta la conexión con el Worker oficial cuando la fachada falla y ya no se queda atrapado en errores de actualización no obligatorios. Se publica una nueva versión para que los instaladores 2.6.40 y anteriores puedan actualizar.',
+    date: '2026-12-27',
+    author: 'CiszukoAntony',
+    types: ['fix', 'sec', 'ux'],
+    likes: 0,
+    details: [
+      { text: 'La comprobación de actualizaciones se ejecuta antes de detectar online/offline y siempre intenta red; si el servidor de updates falla sin bloqueo obligatorio, el launcher continúa al hub en vez de quedarse en error.', type: 'fix' },
+      { text: 'La detección online prueba el host activo, la fachada oficial y el Worker de MuzicMania; server_status reintenta con GET cuando HEAD falla y añade User-Agent propio.', type: 'fix' },
+      { text: 'CloudflareGuard ya no reinicia el widget cada 8s por comprobar un iframe inexistente: espera el callback real de Turnstile, recarga el script en REINTENTAR y evita errores por callbacks duplicados.', type: 'fix' },
+      { text: 'Nueva versión 2.6.41-beta disponible para actualizar desde el propio launcher o descargando el instalador oficial.', type: 'add' },
+    ],
+  },
+  {
+    id: 'community-albums-apikeys-v1',
+    version: 'GAME V4.1 · COMUNIDAD Y API',
+    code: 'MZ-COMMUNITY-41',
+    title: 'API tokens, álbumes comunitarios y seguridad reforzada',
+    description: 'Las 4 webs estrenan API tokens personales con 2FA y scopes; MuzicMania añade álbumes y niveles comunitarios reales con audio/portada propios, licencias y editor Rhythmor ampliado, junto a mejoras de anticheat, automod y anti-copy.',
+    date: '2026-12-27',
+    author: 'CiszukoAntony',
+    types: ['add', 'feat', 'sec'],
+    likes: 0,
+    details: [
+      { text: 'API tokens personales por web (czaka/czakm/czakc/czakb): hash SHA-256, 2FA obligatoria, scopes, pausa, renovación, rollback, historial y borrado desde Seguridad.', type: 'sec' },
+      { text: 'Álbumes comunitarios open_public/closed_public/private con invitados, portada y niveles reales con audio y portada propios, autor, licencia y URLs verificables.', type: 'feat' },
+      { text: 'Editor Rhythmor: selector de álbum, subida de audio/portada, metadatos de licencia y fuente, reproducción de audio comunitario en /play?level=<id> y sección comunitaria en la Librería.', type: 'feat' },
+      { text: 'Anticheat server-side en /api/scores/submit, Automod en álbumes/niveles/subidas y saneado de imágenes; anti-copy global en las 4 webs.', type: 'sec' },
+    ],
+  },
+  {
     id: 'season-system-v4.0-2026',
     version: 'GAME V4.0 · TEMPORADAS',
     code: 'MZ-SEASON-40',

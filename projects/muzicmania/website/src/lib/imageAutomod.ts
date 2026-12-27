@@ -35,17 +35,17 @@ function hasValidMagic(buffer: Buffer, mime: string): boolean {
   return false;
 }
 
-export async function sanitizeUploadedImage(input: Buffer, declaredType: string, kind: 'avatar' | 'banner'): Promise<SanitizedImage | null> {
+export async function sanitizeUploadedImage(input: Buffer, declaredType: string, kind: 'avatar' | 'banner' | 'cover'): Promise<SanitizedImage | null> {
   const spec = FORMATS[declaredType];
   if (!spec || !hasValidMagic(input, declaredType)) return null;
-  if (input.length <= 0 || input.length > (kind === 'avatar' ? 5 : 8) * 1024 * 1024) return null;
+  if (input.length <= 0 || input.length > (kind === 'avatar' ? 5 : kind === 'cover' ? 3 : 8) * 1024 * 1024) return null;
   const maxWidth = kind === 'avatar' ? 1024 : 2048;
-  const maxHeight = kind === 'avatar' ? 1024 : 1024;
+  const maxHeight = kind === 'avatar' ? 1024 : kind === 'cover' ? 2048 : 1024;
   try {
     const pipeline = sharp(input, { failOn: 'error', limitInputPixels: 40_000_000 }).rotate();
     const metadata = await pipeline.metadata();
     if (!metadata.width || !metadata.height) return null;
-    if (metadata.width < 32 || metadata.height < 32) return null;
+    if (metadata.width < (kind === 'cover' ? 1 : 32) || metadata.height < (kind === 'cover' ? 1 : 32)) return null;
     if (metadata.width > 8192 || metadata.height > 8192) return null;
     const resized = sharp(input, { failOn: 'error', limitInputPixels: 40_000_000 })
       .rotate()

@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { createRateLimiter } from './rateLimit';
 import { SUPPORT_SITES, sendContactSupportEmails, type SupportSiteKey } from './contactSupport';
+import { resolveApiTokenRequest } from './apiTokens';
 
 const URL_BASE = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://obwzzmbvkrcscqwptlqo.supabase.co';
 const ACTIVE_STATUSES = new Set(['pending', 'open', 'in_progress']);
@@ -47,10 +48,15 @@ function formRows(data: Record<string, unknown>): Record<string, string> {
   return Object.fromEntries(Object.entries(data).map(([key, value]) => [key, String(value ?? '')]));
 }
 
-async function optionalUser(request: Request): Promise<{ id?: string; email?: string } | undefined> {
+async function optionalUser(request: Request, site: SupportSiteKey): Promise<{ id?: string; email?: string } | undefined> {
   const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
+  if (!token) return undefined;
+  if (token.startsWith('czak')) {
+    const resolved = await resolveApiTokenRequest(request, token, site);
+    return resolved ? { id: resolved.auth.userId, email: undefined } : undefined;
+  }
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!token || !anonKey) return undefined;
+  if (!anonKey) return undefined;
   const auth = createClient(URL_BASE, anonKey, { auth: { persistSession: false } });
   const { data } = await auth.auth.getUser(token);
   return data.user ? { id: data.user.id, email: data.user.email ?? undefined } : undefined;
@@ -68,7 +74,7 @@ export async function processContact(request: Request, site: SupportSiteKey): Pr
   if (!parsed.success) return json({ error: 'invalid_body', issue: parsed.error.issues[0]?.message }, 400);
   if (parsed.data.website) return json({ ok: true });
 
-  const user = await optionalUser(request);
+  const user = await optionalUser(request, site);
   const result = await sendContactSupportEmails({
     site,
     source: 'contact',

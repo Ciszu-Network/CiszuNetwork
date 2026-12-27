@@ -1,11 +1,13 @@
-import { NextResponse } from 'next/server';
-import { adminClient } from '../../auth/2fa/_lib';
+import { NextRequest, NextResponse } from 'next/server';
+import { adminClient, optionalAuthenticate } from '../../auth/2fa/_lib';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const optional = await optionalAuthenticate(req);
+    if (optional.apiTokenRejected) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
     const sb = adminClient() as any;
     const { data, error } = await sb
       .schema('muzicmania')

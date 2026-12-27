@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
 import { buildDebugStatus } from '@ciszu/ui/server';
-import { adminClient, authenticate, verifyStaffElevation } from '../auth/2fa/_lib';
+import { adminClient, authenticate, optionalAuthenticate, verifyStaffElevation } from '../auth/2fa/_lib';
 import { checkContentGuard, moderateContentForContext } from '@/lib/automodServer';
 import { chartSchema, normalizeChart, scanLevelDocument } from '@/lib/levels/chartSchema';
 import { policyCategoryLabel } from '@/lib/contentPolicy';
+import { canAddLevelToAlbum, getCommunityAlbum, isCommunityBucketUrl, isHttpsUrl, isMuzicStaff, profilesByIds } from '@/lib/communityAlbums';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,6 +23,14 @@ const createSchema = z.object({
   chart: chartSchema,
   official: z.boolean().optional(),
   official_slot: z.string().trim().max(80).optional(),
+  artist: z.string().trim().max(120).optional(),
+  album_id: z.string().uuid().nullable().optional(),
+  audio_url: z.string().trim().max(500).nullable().optional(),
+  cover_url: z.string().trim().max(500).nullable().optional(),
+  source_url: z.string().trim().max(500).nullable().optional(),
+  license: z.string().trim().max(120).nullable().optional(),
+  license_url: z.string().trim().max(500).nullable().optional(),
+  duration_sec: z.number().int().min(0).max(3600).optional(),
 });
 
 type Row = Record<string, any>;
@@ -45,11 +54,17 @@ export async function GET(req: NextRequest) {
   const difficulty = url.searchParams.get('difficulty');
   const track = safeQuery(url.searchParams.get('track'));
   const includeArchived = url.searchParams.get('archived') === '1';
+  let publicViewer: Awaited<ReturnType<typeof optionalAuthenticate>>['user'] = null;
+  if (scope === 'public' || scope === 'official') {
+    const optional = await optionalAuthenticate(req);
+    if (optional.apiTokenRejected) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    publicViewer = optional.user;
+  }
 
   let query = sb
     .schema('muzicmania')
     .from('custom_levels')
-    .select('id,user_id,title,description,track_id,difficulty,bpm,chart_offset,status,archived,official,official_slot,plays,likes,created_at,updated_at,published_at');
+    .select('id,user_id,title,description,track_id,difficulty,bpm,chart_offset,status,archived,official,official_slot,plays,likes,created_at,updated_at,published_at,artist,album_id,audio_url,cover_url,duration_sec,source_url,license,license_url');
 
   if (scope === 'admin') {
     const user = await authenticate(req);
@@ -76,14 +91,42 @@ export async function GET(req: NextRequest) {
     query = query.eq('status', 'published').eq('archived', false).order('published_at', { ascending: false });
   }
 
-  if (q) query = query.or(`title.ilike.%${q}%,description.ilike.%${q}%`);
+  if (q) query = query.or(`title.ilike.%${q}%,description.ilike.%${q}%,artist.ilike.%${q}%`);
   if (difficulty && ['Easy', 'Normal', 'Hard', 'Expert'].includes(difficulty)) query = query.eq('difficulty', difficulty);
   if (track) query = query.eq('track_id', track);
 
-  const { data, error } = await query.limit(60);
+  const { data, error } = await query.limit(80);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  const cacheControl = scope === 'public' || scope === 'official' ? 'public, s-maxage=120, stale-while-revalidate=600' : 'private, no-store';
-  return NextResponse.json({ levels: (data ?? []) as Row[] }, { headers: { 'Cache-Control': cacheControl } });
+  let rows = (data ?? []) as Row[];
+  const db = sb.schema('muzicmania');
+  const albumIds = Array.from(new Set(rows.map((row) => row.album_id).filter(Boolean))) as string[];
+  const albumMap = new Map<string, Row>();
+  if (albumIds.length > 0) {
+    const { data: albums } = await db
+      .from('community_albums')
+      .select('id,user_id,name,description,cover_url,visibility')
+      .in('id', albumIds);
+    for (const album of (albums ?? []) as Row[]) albumMap.set(String(album.id), album);
+  }
+  if (scope === 'public') {
+    const staff = publicViewer ? await isMuzicStaff(sb, publicViewer.userId) : false;
+    rows = rows.filter((row) => {
+      if (!row.album_id) return true;
+      const album = albumMap.get(String(row.album_id));
+      if (!album || album.visibility !== 'private') return true;
+      return Boolean(publicViewer && (album.user_id === publicViewer.userId || staff));
+    });
+  }
+  const publisherMap = await profilesByIds(sb, rows.map((row) => String(row.user_id)));
+  const enriched = rows.map((row) => ({
+    ...row,
+    album: row.album_id ? albumMap.get(String(row.album_id)) ?? null : null,
+    publisher: publisherMap.get(String(row.user_id)) ?? null,
+  }));
+  const cacheControl = (scope === 'public' && !publicViewer) || scope === 'official'
+    ? 'public, s-maxage=120, stale-while-revalidate=600'
+    : 'private, no-store';
+  return NextResponse.json({ levels: enriched }, { headers: { 'Cache-Control': cacheControl } });
 }
 
 export async function POST(req: NextRequest) {
@@ -137,6 +180,45 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  const artist = parsed.data.artist?.trim() ?? '';
+  if (artist) {
+    const artistCheck = await moderateContentForContext(sb, { userId: user.userId, content: artist, context: 'level_artist' });
+    if (!artistCheck.ok) {
+      return NextResponse.json(
+        { error: 'automod_blocked', field: 'artist', issue: artistCheck.message, message: artistCheck.message, categories: artistCheck.categories ?? [], moderation: artistCheck.moderation ?? null },
+        { status: 422 },
+      );
+    }
+  }
+  const audioUrl = parsed.data.audio_url?.trim() || null;
+  const coverUrl = parsed.data.cover_url?.trim() || null;
+  const sourceUrl = parsed.data.source_url?.trim() || null;
+  const licenseUrl = parsed.data.license_url?.trim() || null;
+  const license = parsed.data.license?.trim() || null;
+  if (audioUrl && !isCommunityBucketUrl(audioUrl)) {
+    return NextResponse.json({ error: 'invalid_audio_url', message: 'El audio debe subirse desde el editor a MuzicMania (bucket comunitario).' }, { status: 400 });
+  }
+  if (audioUrl && !artist) {
+    return NextResponse.json({ error: 'artist_required', message: 'Indica el autor real de la canción.' }, { status: 400 });
+  }
+  if (audioUrl && !license) {
+    return NextResponse.json({ error: 'license_required', message: 'Indica la licencia de uso (por ejemplo CC0, CC BY 4.0 u obra propia).' }, { status: 400 });
+  }
+  if (coverUrl && !isCommunityBucketUrl(coverUrl) && !isHttpsUrl(coverUrl)) {
+    return NextResponse.json({ error: 'invalid_cover_url' }, { status: 400 });
+  }
+  if (sourceUrl && !isHttpsUrl(sourceUrl)) return NextResponse.json({ error: 'invalid_source_url' }, { status: 400 });
+  if (licenseUrl && !isHttpsUrl(licenseUrl)) return NextResponse.json({ error: 'invalid_license_url' }, { status: 400 });
+
+  const albumId = parsed.data.album_id || null;
+  if (albumId) {
+    const album = await getCommunityAlbum(sb, albumId);
+    if (!album) return NextResponse.json({ error: 'album_not_found' }, { status: 404 });
+    if (!(await canAddLevelToAlbum(sb, user.userId, album))) {
+      return NextResponse.json({ error: 'album_not_allowed', message: 'No puedes añadir niveles a este álbum.' }, { status: 403 });
+    }
+  }
+
   const wantsOfficial = parsed.data.official === true;
   if (wantsOfficial) {
     if (!parsed.data.official_slot) return NextResponse.json({ error: 'official_slot_required' }, { status: 400 });
@@ -169,6 +251,14 @@ export async function POST(req: NextRequest) {
         archived: false,
         official: wantsOfficial,
         official_slot: wantsOfficial ? parsed.data.official_slot : null,
+        artist,
+        album_id: albumId,
+        audio_url: audioUrl,
+        cover_url: coverUrl,
+        source_url: sourceUrl,
+        license,
+        license_url: licenseUrl,
+        duration_sec: parsed.data.duration_sec ?? 0,
       })
       .select('id')
       .single();

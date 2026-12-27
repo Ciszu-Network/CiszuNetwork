@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { createRateLimiter } from './rateLimit';
 import { SUPPORT_SITES, type SupportSiteKey } from './contactSupport';
+import { resolveApiTokenRequest } from './apiTokens';
 
 const URL_BASE = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://obwzzmbvkrcscqwptlqo.supabase.co';
 const ACTIVE_STATUSES = new Set(['pending', 'open', 'in_progress']);
@@ -48,10 +49,15 @@ function adminClient() {
   return createClient(URL_BASE, key, { auth: { persistSession: false } });
 }
 
-async function userFrom(request: Request): Promise<AuthedUser | null> {
+async function userFrom(request: Request, site: SupportSiteKey): Promise<AuthedUser | null> {
   const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
+  if (!token) return null;
+  if (token.startsWith('czak')) {
+    const resolved = await resolveApiTokenRequest(request, token, site);
+    return resolved ? { userId: resolved.auth.userId, email: '' } : null;
+  }
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!token || !anonKey) return null;
+  if (!anonKey) return null;
   const auth = createClient(URL_BASE, anonKey, { auth: { persistSession: false } });
   const { data } = await auth.auth.getUser(token);
   if (!data.user) return null;
@@ -112,7 +118,7 @@ async function ticketRow(site: SupportSiteKey, id: string) {
 }
 
 async function ticketAccess(request: Request, site: SupportSiteKey, id: string) {
-  const user = await userFrom(request);
+  const user = await userFrom(request, site);
   if (!user) return { error: json({ error: 'unauthorized' }, 401) } as const;
   const ticket = await ticketRow(site, id);
   if (!ticket) return { error: json({ error: 'not_found' }, 404) } as const;
@@ -123,7 +129,7 @@ async function ticketAccess(request: Request, site: SupportSiteKey, id: string) 
 }
 
 export async function listSupportTickets(request: Request, site: SupportSiteKey): Promise<Response> {
-  const user = await userFrom(request);
+  const user = await userFrom(request, site);
   if (!user) return json({ error: 'unauthorized' }, 401);
   if (!listLimiter.allow(ipOf(request)).allowed) return json({ error: 'rate_limited' }, 429);
 
@@ -271,7 +277,7 @@ export async function getSupportTicket(request: Request, site: SupportSiteKey, i
 
 export async function sendSupportMessage(request: Request, site: SupportSiteKey, id: string): Promise<Response> {
   if (!isUuid(id)) return json({ error: 'invalid_id' }, 400);
-  const user = await userFrom(request);
+  const user = await userFrom(request, site);
   if (!user) return json({ error: 'unauthorized' }, 401);
   const rl = writeLimiter.allow(ipOf(request));
   if (!rl.allowed) return json({ error: 'rate_limited', retry_after: Math.ceil(rl.resetInMs / 1000) }, 429);

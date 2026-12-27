@@ -21,6 +21,7 @@ definición de 1-2 líneas y contenido en español. Las reglas completas viven e
 | `` `TAURI_SYSTEM.md` `` | Integración desktop con Tauri v2 (webview shell, builds, MSI/NSIS, releases) |
 | `` `ICON_SYSTEM.md` `` | Sistema de iconos SVG del juego (sprites, `icons:build`, uso con `<use>`) |
 | `` `SEASON_SYSTEM.md` `` | Sistema de temporadas mensuales: 12 temporadas, pase Gratis/Premium, evento singleplayer, moneda estacional, misiones, tienda/conversión/paquetes, promocodes automáticos, decoraciones, logros y leaderboard actual/histórico |
+| `` `COMMUNITY_ALBUMS_SYSTEM.md` `` | Álbumes y niveles comunitarios: estados open/closed/private, invitados, audio/portada propios, autoría, licencias, uploads, editor Rhythmor, reproducción y etiqueta «Muzicmania oficial» |
 
 ### Planes
 

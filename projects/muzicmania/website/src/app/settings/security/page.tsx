@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import MainLayout from '@/components/templates/MainLayout';
-import { Icon } from '@ciszu/ui';
+import { ApiTokensSection, Icon } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
 import { useAppStore } from '@/store';
 import { useT } from '@/hooks/useT';
@@ -291,6 +291,8 @@ export default function SecurityPage() {
         </nav>
 
         {!user && <p className="text-sm text-muted">{t.pages.profileSettings.loginToManage}</p>}
+
+        {user && <ApiTokensSection supabase={supabase as never} site="muzicmania" siteName="MuzicMania" />}
 
         {user && (
           <section className="rounded-2xl border border-border bg-card p-6">

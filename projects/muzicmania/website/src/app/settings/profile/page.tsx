@@ -7,7 +7,7 @@ import QuickDocks from '@/components/molecules/QuickDocks';
 import { useAppStore } from '@/store/useAppStore';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/config/supabase';
-import { Icon, PROFILE_FRAMES, PROFILE_TITLES, ProfileFrame, ProfileTitle, notifyLauncherProfile, useToast, performLogout } from '@ciszu/ui';
+import { Icon, PROFILE_FRAMES, PROFILE_TITLES, ProfileFrame, ProfileTitle, notifyLauncherProfile, useToast, performLogout, ApiTokensSection } from '@ciszu/ui';
 import AvatarUploadModal from '@/components/profile/AvatarUploadModal';
 import Image from 'next/image';
 import { usePageTitle } from '@/lib/usePageTitle';
@@ -536,6 +536,8 @@ export default function ProfileSettingsPage() {
             </div>
 
             <div className="space-y-6">
+              <ApiTokensSection supabase={supabase as never} site="muzicmania" siteName="MuzicMania" />
+
               <div className="bg-white/5 p-6 rounded-2xl border border-white/10 space-y-4">
                 <div className="flex items-center gap-3 text-white mb-2">
                   <Icon name="key" size={20} className="text-neon-cyan" />
