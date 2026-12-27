@@ -1,5 +1,37 @@
 [
     {
+        "launcherVersion":  "2.6.41",
+        "gameVersion":  "2.1.1",
+        "channel":  "beta",
+        "os":  "windows10",
+        "osLabel":  "Windows 10",
+        "arch":  "x64",
+        "minimumWindows":  "10",
+        "fileName":  "MuzicMania_Game-v2.1.1_Launcher-v2.6.41_beta_windows10_x64.exe",
+        "path":  "windows/x64/2.6.41/beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.41_beta_windows10_x64.exe",
+        "size":  12144629,
+        "sha256":  "2D5DD17F5FDF45A9FBC829832667D0A7240A57A9B58A40C8616573B39C53C1A5",
+        "buildDate":  "2026-12-27",
+        "changelogUrl":  "https://muzicmania.ciszu.run.place/changelog/launcher-v2.6.41-beta",
+        "releaseTag":  "launcher-v2.6.41-beta"
+    },
+    {
+        "launcherVersion":  "2.6.41",
+        "gameVersion":  "2.1.1",
+        "channel":  "beta",
+        "os":  "windows11",
+        "osLabel":  "Windows 11",
+        "arch":  "x64",
+        "minimumWindows":  "10",
+        "fileName":  "MuzicMania_Game-v2.1.1_Launcher-v2.6.41_beta_windows11_x64.exe",
+        "path":  "windows/x64/2.6.41/beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.41_beta_windows11_x64.exe",
+        "size":  12144629,
+        "sha256":  "2D5DD17F5FDF45A9FBC829832667D0A7240A57A9B58A40C8616573B39C53C1A5",
+        "buildDate":  "2026-12-27",
+        "changelogUrl":  "https://muzicmania.ciszu.run.place/changelog/launcher-v2.6.41-beta",
+        "releaseTag":  "launcher-v2.6.41-beta"
+    },
+    {
         "launcherVersion":  "2.6.40",
         "gameVersion":  "2.1.1",
         "channel":  "beta",
