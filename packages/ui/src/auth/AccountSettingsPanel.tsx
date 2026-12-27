@@ -20,7 +20,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { isRememberEnabled, setRememberEnabled } from './rememberSession';
 import CiszuCheckbox from './CiszuCheckbox';
 import { performLogout } from './logout';
-import { useSmartSave, SmartSaveDock, SmartSaveGuardModal } from '../smartSave/SmartSave';
+import { useSmartSave, SmartSaveDock } from '../smartSave/SmartSave';
 import { useHobbyBlock } from '../hobby/HobbyBlock';
 import { Icon } from '../Icon';
 
@@ -45,11 +45,28 @@ export interface AccountSettingsSupabase {
   };
 }
 
+export type AccountSettingsView =
+  | 'profile'
+  | 'security'
+  | 'devices'
+  | 'notifications'
+  | 'privacy'
+  | 'billing'
+  | 'info'
+  | 'status'
+  | 'danger';
+
 export interface AccountSettingsPanelProps {
   supabase: AccountSettingsSupabase;
   site: string;
   siteName?: string;
   apiBase?: string;
+  /** Sección visible dentro del dashboard moderno. */
+  view?: AccountSettingsView;
+  /** MuzicMania edita el nombre visible desde su propio panel de perfil. */
+  hideProfileName?: boolean;
+  /** Endpoint de exportación de datos (p. ej. MuzicMania). */
+  dataRequestEndpoint?: string;
 }
 
 type UserInfo = {
@@ -61,8 +78,8 @@ type UserInfo = {
 
 function Section({ title, description, children, id }: { title: string; description?: string; children: React.ReactNode; id?: string }) {
   return (
-    <section id={id} className="scroll-mt-24 rounded-2xl border border-border bg-card p-5">
-      <h3 className="font-header text-sm font-black uppercase tracking-widest text-ink">{title}</h3>
+    <section id={id} className="scroll-mt-24 rounded-2xl border border-border bg-card/80 p-5 shadow-[0_20px_60px_-40px_rgba(0,0,0,0.9)] backdrop-blur-sm sm:p-6">
+      <h3 className="font-header text-base font-black uppercase italic tracking-tight text-ink">{title}</h3>
       {description && <p className="mt-1 text-xs text-muted leading-relaxed">{description}</p>}
       <div className="mt-4 space-y-3">{children}</div>
     </section>
@@ -110,18 +127,20 @@ interface AccountDraft {
   visibility: 'public' | 'friends' | 'private';
 }
 
-export default function AccountSettingsPanel({
+export function AccountSettingsSections({
   supabase,
   site,
   siteName = 'Ciszu Network',
   apiBase = '/api/auth/2fa',
+  view = 'profile',
+  hideProfileName = false,
+  dataRequestEndpoint,
 }: AccountSettingsPanelProps) {
   const [user, setUser] = useState<UserInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const hobby = useHobbyBlock();
   const promoBlocked = hobby.ready && hobby.isBlocked('promo');
-  const [pendingNav, setPendingNav] = useState<string | null>(null);
   const getPresenceToken = useCallback(
     async () => (await supabase.auth.getSession()).data.session?.access_token ?? null,
     [supabase],
@@ -175,6 +194,8 @@ export default function AccountSettingsPanel({
   const [linkMsg, setLinkMsg] = useState<string | null>(null);
   const [linkBusy, setLinkBusy] = useState<string | null>(null);
   const [linkedProviders, setLinkedProviders] = useState<string[]>([]);
+  const [dataBusy, setDataBusy] = useState(false);
+  const [dataMsg, setDataMsg] = useState('');
 
   const api = useCallback(
     async (path: string, init?: RequestInit) => {
@@ -633,49 +654,39 @@ export default function AccountSettingsPanel({
     },
   });
 
-  const accountNav: Array<{ id: string; label: string }> = [
-    { id: 'account-profile', label: 'Perfil' },
-    { id: 'account-smart', label: 'Guardado inteligente' },
-    { id: 'account-appearance', label: 'Apariencia' },
-    { id: 'account-security', label: 'Seguridad' },
-    { id: 'account-api-tokens', label: 'API tokens' },
-    { id: 'account-session', label: 'Sesión' },
-    { id: 'account-currency', label: 'Moneda' },
-    { id: 'account-notifs', label: 'Notificaciones' },
-    { id: 'account-privacy', label: 'Privacidad' },
-    ...(promoBlocked ? [] : [{ id: 'account-promo', label: 'Códigos PROMO' }]),
-  ];
-
-  const scrollToSection = (id: string) => {
-    window.requestAnimationFrame(() => {
-      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-  };
-
-  const requestSection = (id: string) => {
-    if (smartSave.dirty) {
-      setPendingNav(id);
-      return;
+  const requestMyData = async () => {
+    if (!dataRequestEndpoint || dataBusy) return;
+    setDataBusy(true);
+    setDataMsg('');
+    try {
+      const { data: session } = await supabase.auth.getSession();
+      const token = session.session?.access_token;
+      if (!token) throw new Error('Inicia sesión para solicitar tus datos.');
+      const res = await fetch(dataRequestEndpoint, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(
+          body.error === 'data_request_cooldown'
+            ? 'Ya solicitaste tus datos en las últimas 24 h. Inténtalo más tarde.'
+            : 'No se pudo generar el archivo.',
+        );
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${siteName.toLowerCase().replace(/\s+/g, '-')}-datos-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+      setDataMsg('Archivo generado y descargado.');
+    } catch (error) {
+      setDataMsg(error instanceof Error ? error.message : 'No se pudo generar el archivo.');
+    } finally {
+      setDataBusy(false);
     }
-    scrollToSection(id);
-  };
-
-  const resolvePendingNav = async (action: 'stay' | 'discard' | 'save') => {
-    const target = pendingNav;
-    if (action === 'stay' || !target) {
-      setPendingNav(null);
-      return;
-    }
-    if (action === 'discard') {
-      smartSave.discard();
-      setPendingNav(null);
-      scrollToSection(target);
-      return;
-    }
-    const ok = await smartSave.saveNow();
-    if (!ok) return;
-    setPendingNav(null);
-    scrollToSection(target);
   };
 
   if (loading) {
@@ -698,25 +709,16 @@ export default function AccountSettingsPanel({
     <div className="space-y-4" data-testid="account-settings">
       {msg && <p className="text-xs font-bold text-brand-300">{msg}</p>}
 
-      <nav className="sticky top-2 z-30 flex flex-wrap gap-1.5 rounded-2xl border border-border bg-card/95 p-2 backdrop-blur-xl" aria-label="Secciones de configuración de cuenta">
-        {accountNav.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => requestSection(item.id)}
-            className="rounded-full border border-border px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-muted transition hover:border-neon-blue/50 hover:text-ink"
-          >
-            {item.label}
-          </button>
-        ))}
-      </nav>
-
-      <Section id="account-profile" title="Perfil" description="Cómo se muestra tu nombre dentro de la web. Usa la barra de guardado inteligente para confirmar los cambios.">
-        <Field label="Nombre display">
-          <input className={inputCls} value={smartSave.value.displayName} onChange={(e) => smartSave.update({ displayName: e.target.value })} maxLength={40} />
-        </Field>
-        <p className="text-[10px] font-bold text-muted">Los cambios de esta sección se confirman con el guardado inteligente.</p>
-      </Section>
+      {view === 'profile' && (
+        <>
+      {!hideProfileName && (
+        <Section id="account-profile" title="Perfil" description="Cómo se muestra tu nombre dentro de la web. Usa la barra de guardado inteligente para confirmar los cambios.">
+          <Field label="Nombre display">
+            <input className={inputCls} value={smartSave.value.displayName} onChange={(e) => smartSave.update({ displayName: e.target.value })} maxLength={40} />
+          </Field>
+          <p className="text-[10px] font-bold text-muted">Los cambios de esta sección se confirman con el guardado inteligente.</p>
+        </Section>
+      )}
 
       <Section id="account-smart" title="Guardado inteligente" description="Autoguardado con barra de seguimiento, historial y acciones. Si desactivas el autoguardado, los cambios quedan pendientes hasta pulsar Guardar cambios.">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface/60 p-3">
@@ -749,7 +751,11 @@ export default function AccountSettingsPanel({
       <Section id="account-appearance" title="Apariencia y estado" description="Activo, no molestar o desconectado; se muestra junto a tu avatar en toda la web.">
         <PresenceControl getToken={getPresenceToken} website={site} />
       </Section>
+        </>
+      )}
 
+      {view === 'security' && (
+        <>
       <Section id="account-security" title="Seguridad" description="Contraseña y verificación en dos pasos. El OTP por correo cuenta como 2FA: al activarlo y confirmar el primer código enviado a tu email queda guardado en esta cuenta.">
         <Field label="Contraseña actual">
           <input type="password" className={inputCls} value={curPw} onChange={(e) => setCurPw(e.target.value)} autoComplete="current-password" />
@@ -805,7 +811,11 @@ export default function AccountSettingsPanel({
       <Section id="account-api-tokens" title="API tokens" description="Crea tokens personales para usar las APIs de esta web con alcance limitado. Siempre requieren 2FA al crearse.">
         <ApiTokensSection supabase={supabase} site={site} siteName={siteName} />
       </Section>
+        </>
+      )}
 
+      {view === 'devices' && (
+        <>
       <Section id="account-session" title="Sesión" description={`Las sesiones expiran por seguridad; puedes mantenerla recordada en este dispositivo.`}>
         <CiszuCheckbox
           site={site}
@@ -823,7 +833,11 @@ export default function AccountSettingsPanel({
           </button>
         </div>
       </Section>
+        </>
+      )}
 
+      {view === 'billing' && (
+        <>
       <Section
         id="account-currency"
         title="Moneda"
@@ -847,7 +861,20 @@ export default function AccountSettingsPanel({
           el checkout cobra en esta moneda.
         </p>
       </Section>
+      {!promoBlocked && (
+        <Section
+          id="account-promo"
+          title="Códigos PROMO"
+          description="Canjea aquí códigos PROMO (un solo uso por cuenta) y consulta tus recompensas activas. Los códigos CC (Creator Content) son distintos de los PROMO: solo se canjean en la tienda de MuzicMania y se renuevan cada 24 horas."
+        >
+          <PromoCodeCard website={site} getToken={getPresenceToken} showHistory={false} />
+        </Section>
+      )}
+        </>
+      )}
 
+      {view === 'notifications' && (
+        <>
       <Section id="account-notifs" title="Notificaciones" description="Correos del ecosistema. Los patrocinios son anuncios propios de Ciszu Network (nunca de terceros) que puedes activar o desactivar cuando quieras.">
         <CiszuCheckbox
           site={site}
@@ -920,7 +947,11 @@ export default function AccountSettingsPanel({
         </div>
         {notifMsg && <p className="text-[11px] font-bold text-muted">{notifMsg}</p>}
       </Section>
+        </>
+      )}
 
+      {view === 'info' && (
+        <>
       <Section title="Información de la cuenta" description="Datos básicos de tu cuenta en esta web.">
         <div className="grid gap-1.5 text-xs text-muted">
           <p>ID de cuenta: <span className="font-bold text-ink">{user.id}</span></p>
@@ -929,13 +960,12 @@ export default function AccountSettingsPanel({
         </div>
       </Section>
 
-      {!promoBlocked && (
-        <Section
-          id="account-promo"
-          title="Códigos PROMO"
-          description="Canjea aquí códigos PROMO (un solo uso por cuenta) y consulta tus recompensas activas. Los códigos CC (Creator Content) son distintos de los PROMO: solo se canjean en la tienda de MuzicMania y se renuevan cada 24 horas."
-        >
-          <PromoCodeCard website={site} getToken={getPresenceToken} showHistory={false} />
+      {dataRequestEndpoint && (
+        <Section title="Mis datos" description="Descarga un archivo JSON con tu perfil, puntuaciones, amigos, mensajes y ajustes. Límite: una solicitud cada 24 horas.">
+          <button type="button" onClick={() => void requestMyData()} disabled={dataBusy} className={btnGhost}>
+            <Icon name="download" size={14} /> {dataBusy ? 'Generando…' : 'Solicitar mis datos'}
+          </button>
+          {dataMsg && <p className="text-[11px] font-bold text-neon-cyan">{dataMsg}</p>}
         </Section>
       )}
 
@@ -1007,10 +1037,6 @@ export default function AccountSettingsPanel({
         </Section>
       )}
 
-      <Section title="Estado de la cuenta" description="Roadmap de configuracion, strikes y sanciones activas (con apelacion).">
-        <AccountStatusPanel supabase={supabase} apiBase={apiBase} site={site} />
-      </Section>
-
       <TelemetryPreference site={site} />
       <Section title="Debug" description="Información técnica de tu cuenta (útil para soporte).">
         <button type="button" className={btnGhost} onClick={() => setDebugOpen((v) => !v)}>
@@ -1075,7 +1101,17 @@ build: ${typeof window !== 'undefined' ? window.location.host : ''}`}
         )}
         {elevMsg && <p className="text-[11px] font-bold text-muted">{elevMsg}</p>}
       </Section>
+        </>
+      )}
 
+      {view === 'status' && (
+        <Section title="Estado de la cuenta" description="Roadmap de configuración, strikes y sanciones activas (con apelación).">
+          <AccountStatusPanel supabase={supabase} apiBase={apiBase} site={site} />
+        </Section>
+      )}
+
+      {view === 'privacy' && (
+        <>
       <Section
         id="account-privacy"
         title="Privacidad del perfil"
@@ -1095,7 +1131,11 @@ build: ${typeof window !== 'undefined' ? window.location.host : ''}`}
           ))}
         </div>
       </Section>
+        </>
+      )}
 
+      {view === 'danger' && (
+        <>
       <Section
         title="Danger Zone"
         description="Eliminar tu cuenta CISZU ID: pasa a suspensión de 15 días (desindexada y anonimizada públicamente; tus datos se conservan). Podrás recuperarla iniciando sesión en ese plazo; al recuperarla no podrás eliminarla de nuevo durante 30 días."
@@ -1150,18 +1190,13 @@ build: ${typeof window !== 'undefined' ? window.location.host : ''}`}
           </button>
         )}
       </Section>
+        </>
+      )}
       <div className="h-20" aria-hidden />
       <SmartSaveDock state={smartSave} label={`Configuración de cuenta · ${siteName}`} />
-      <SmartSaveGuardModal
-        open={pendingNav !== null}
-        title="Cambios sin guardar en la configuración"
-        description="Vas a cambiar de opción de configuración de la cuenta con cambios pendientes. Puedes guardarlos, descartarlos o quedarte en esta sección."
-        onStay={() => setPendingNav(null)}
-        onDiscard={() => void resolvePendingNav('discard')}
-        onSave={() => void resolvePendingNav('save')}
-        saving={smartSave.status === 'saving'}
-      />
     </div>
   );
 }
+
+export default AccountSettingsSections;
 

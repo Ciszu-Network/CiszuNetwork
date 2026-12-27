@@ -2,9 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
-import { resolveAssetPath } from '@ciszunetwork/cdn';
 import SeasonIsotipo from '@/components/brand/SeasonIsotipo';
+import SeasonLogotype from '@/components/brand/SeasonLogotype';
 import { motion } from 'framer-motion';
 import MainLayout from '@/components/templates/MainLayout';
 import ScrollSpy from '@/components/molecules/ScrollSpy';
@@ -498,7 +497,7 @@ export default function InformationPage() {
               <div className="p-10 rounded-[3rem] bg-doc-dark border border-white/5 hover:border-white/20 transition-all duration-500 hover:scale-[1.03] group shadow-xl">
                  <div className="flex flex-col gap-8 items-center text-center">
                     <div className="w-full max-w-[280px] h-32 relative flex-shrink-0">
-                       <Image src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/logotype/gradient/color/muzicmania_logotipo_degradado_color.svg')} alt="Logotipo" fill className="object-contain" />
+                       <SeasonLogotype alt="Logotipo" fill className="object-contain" />
                     </div>
                     <div className="w-full space-y-4 text-left md:text-center">
                        <h3 className="text-2xl font-header font-black text-white uppercase italic">Logotipo</h3>
@@ -519,7 +518,7 @@ export default function InformationPage() {
                <div className="flex flex-col lg:flex-row items-center gap-12 relative z-10">
                   <div className="flex flex-col items-center gap-4 group/img transition-transform duration-500 hover:-translate-y-2">
                      <div className="w-24 h-24 relative animate-float"><SeasonIsotipo alt="Isotipo" fill className="object-contain" /></div>
-                     <div className="w-72 h-14 relative"><Image src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/logotype/gradient/color/muzicmania_logotipo_degradado_color.svg')} alt="Logotipo" fill className="object-contain" /></div>
+                     <div className="w-72 h-14 relative"><SeasonLogotype alt="Logotipo" fill className="object-contain" /></div>
                   </div>
                   <div className="flex-1 space-y-8">
                      <div className="space-y-2 text-center lg:text-left">

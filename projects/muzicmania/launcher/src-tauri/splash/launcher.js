@@ -202,7 +202,7 @@ const I18N = {
     themeLight: 'Hymn Chant (light)',
     themeDark: 'Chanson Dirge (dark)',
     seasonalDecorations: 'Decoraciones de temporada',
-    seasonalDecorationsHint: 'Muestra nieve, murciélagos, corazones y el isotipo propio de cada temporada en el launcher. El logotipo original no cambia.',
+    seasonalDecorationsHint: 'Muestra nieve, murciélagos, corazones y el isotipo y logotipo propios de cada temporada en el launcher. El logotipo cambia de color y degradado según la temporada.',
     startWithWindows: 'Iniciar con el sistema',
     closeBehavior: 'Al cerrar',
     closeAsk: 'Preguntar siempre',
@@ -323,7 +323,7 @@ const I18N = {
     themeLight: 'Hymn Chant (light)',
     themeDark: 'Chanson Dirge (dark)',
     seasonalDecorations: 'Seasonal decorations',
-    seasonalDecorationsHint: "Shows snow, bats, hearts and each season's own isotipo in the launcher. The original logotype is unchanged.",
+    seasonalDecorationsHint: "Shows snow, bats, hearts and each season's own isotipo and logotype in the launcher. The logotype changes color and gradient with the season.",
     startWithWindows: 'Start with system',
     closeBehavior: 'When closing',
     closeAsk: 'Always ask',
@@ -505,18 +505,21 @@ function applySeasonalDecorations() {
     layer.appendChild(frag);
   }
 
-  // Recambio real del isotipo por temporada (carpeta splash/season/<slug>/),
-  // sin emojis superpuestos en la esquina. El logotipo no se toca.
-  const selector = 'img[src="isotipo.svg"], img[src="./isotipo.svg"], img.isotipo-season-target';
+  // Recambio real del isotipo y del logotipo por temporada (carpeta
+  // splash/season/<slug>/): ambos cambian de color/degradado según la temporada.
   document.querySelectorAll('img').forEach((img) => {
     const current = img.getAttribute('src') || '';
-    const base = img.dataset.seasonBaseSrc || (current === 'isotipo.svg' || current === './isotipo.svg' || current.includes('/isotipo.svg') ? current : '');
-    if (!base || img.classList.contains('titlebar-logotype') || img.classList.contains('splash-logotype') || img.classList.contains('hero-logo') || img.classList.contains('offline-logo') || img.classList.contains('welcome-logo')) return;
-    if (img.classList.contains('titlebar-logotype') || img.classList.contains('splash-logotype')) return;
+    const base = img.dataset.seasonBaseSrc || (
+      current.endsWith('/isotipo.svg') || current === 'isotipo.svg' || current === './isotipo.svg'
+        ? 'isotipo.svg'
+        : current.endsWith('/logo.svg') || current === 'logo.svg' || current === './logo.svg'
+          ? 'logo.svg'
+          : ''
+    );
+    if (!base) return;
     img.dataset.seasonBaseSrc = base;
-    img.src = `season/${season.kind}/isotipo.svg`;
+    img.src = `season/${season.kind}/${base}`;
   });
-  void selector;
 }
 
 function updateLanguagePicker(code) {
@@ -1986,6 +1989,7 @@ const DEFAULT_NOTIF_PREFS = {
 };
 
 const LAUNCHER_CHANGELOG = [
+  { version: '2.6.43', date: '27 dic 2026', title: 'Logo de temporada, login y juego online en Linux', description: 'El logotipo cambia color y degradado según la temporada, la página de retorno muestra el isotipo real y se corrige la doble ventana del juego online en Linux.', types: ['fix', 'ui'] },
   { version: '2.6.42', date: '27 dic 2026', title: 'Isotipos de temporada y paquetes Linux', description: 'Isotipos de temporada en el launcher, changelog 2.6.42 y paquetes nativos RPM/DEB para Linux.', types: ['add', 'ui', 'build'] },
   { version: '2.6.14', date: '11 dic 2026', title: 'Acceso externo y botones de marca', description: 'Google y GitHub separados, OAuth en el navegador del sistema con vuelta automática, ojo de contraseña y botones visibles.', types: ['fix', 'ui', 'sec'] },
   { version: '2.6.13', date: '11 dic 2026', title: 'Instalador estable y reintento del updater', description: 'El hub del instalador ya no se cierra solo y el reintento del updater funciona sin errores.', types: ['fix'] },
@@ -3080,7 +3084,7 @@ function bind() {
   $('account-menu-login')?.addEventListener('click', () => { closeAccountMenu(); showLogin(); });
   $('account-menu-profile')?.addEventListener('click', () => {
     closeAccountMenu();
-    openHubEmbed('/settings/profile', 'Mi cuenta');
+    openHubEmbed('/settings', 'Mi cuenta');
   });
   $('account-menu-logout')?.addEventListener('click', () => { closeAccountMenu(); logout(); });
   document.querySelectorAll('#account-presence button').forEach((button) => {

@@ -253,12 +253,14 @@ export type { RememberSessionCheckboxProps } from './auth/RememberSessionCheckbo
 // Aviso de sanciones activas (ban/mute) para la cuenta afectada
 export { default as SanctionNotice } from './auth/SanctionNotice';
 export type { SanctionNoticeProps, SanctionNoticeSupabase } from './auth/SanctionNotice';
-// Configuración de cuenta compartida (perfil/seguridad/sesión/notificaciones/debug)
-export { default as AccountSettingsPanel } from './auth/AccountSettingsPanel';
+// Configuración de cuenta compartida: dashboard moderno con sidebar + secciones
+export { default as AccountSettingsPanel, default as SettingsDashboard } from './auth/SettingsDashboard';
+export type { SettingsDashboardProps, SettingsTab } from './auth/SettingsDashboard';
+export { AccountSettingsSections } from './auth/AccountSettingsPanel';
 export { AccountStatusPanel } from './auth/AccountStatusPanel';
 export { SanctionAppeal } from './auth/SanctionAppeal';
 export { VideoVoicePanel } from './auth/VideoVoicePanel';
-export type { AccountSettingsPanelProps, AccountSettingsSupabase } from './auth/AccountSettingsPanel';
+export type { AccountSettingsPanelProps, AccountSettingsSupabase, AccountSettingsView } from './auth/AccountSettingsPanel';
 export { default as PreferencesModal } from './auth/PreferencesModal';
 export type { PreferencesModalProps } from './auth/PreferencesModal';
 // LanguagesModal: selector de idioma en modal centrado (preferencias locales, misma lista que el hamburguesa)

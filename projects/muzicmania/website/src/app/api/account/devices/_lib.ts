@@ -102,7 +102,7 @@ export async function recordDevice(input: {
         kind: 'security',
         title: 'Nuevo dispositivo',
         body: `${info.browser} · ${info.os} inició sesión en tu cuenta.`,
-        href: '/settings/security',
+        href: '/settings?tab=devices',
         metadata: { device: info },
       })
       .catch(() => undefined);

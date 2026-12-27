@@ -1,11 +1,13 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { resolveAssetPath } from '@ciszunetwork/cdn';
 import { useSeason } from '@/components/season/SeasonProvider';
 
 const BASE_ISOTIPO = resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/isotype/color/muzicmania_logo_isotipo_notoutline_color_ztransparent_cpurple.svg');
+/** Fallback histórico (si el isotipo nuevo no está disponible en el CDN). */
+const FALLBACK_ISOTIPO = resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg');
 
 export function seasonalIsotipoSrc(slug: string | null | undefined): string {
   if (!slug) return BASE_ISOTIPO;
@@ -38,9 +40,14 @@ export default function SeasonIsotipo({
 }) {
   const { data, decorationsOn } = useSeason();
   const activeSlug = slug ?? (decorationsOn ? data?.season?.slug : null);
-  const src = activeSlug ? seasonalIsotipoSrc(activeSlug) : BASE_ISOTIPO;
+  const wantedSrc = activeSlug ? seasonalIsotipoSrc(activeSlug) : BASE_ISOTIPO;
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  useEffect(() => {
+    setFailedSrc(null);
+  }, [wantedSrc]);
+  const src = failedSrc === wantedSrc ? FALLBACK_ISOTIPO : wantedSrc;
   if (fill) {
-    return <Image src={src} alt={alt} fill priority={priority} className={className} />;
+    return <Image src={src} alt={alt} fill priority={priority} className={className} onError={() => setFailedSrc(wantedSrc)} />;
   }
-  return <Image src={src} alt={alt} width={width} height={height} priority={priority} className={className} />;
+  return <Image src={src} alt={alt} width={width} height={height} priority={priority} className={className} onError={() => setFailedSrc(wantedSrc)} />;
 }

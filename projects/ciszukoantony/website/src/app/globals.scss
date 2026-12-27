@@ -46,6 +46,22 @@
   --drop-shadow-neon-red:    drop-shadow(0 0 8px #ff0000) drop-shadow(0 0 20px rgba(255, 0, 0, 0.3));
 }
 
+@theme inline {
+  --color-card: var(--bg-card);
+  --color-surface: var(--surface);
+  --color-border: var(--border);
+  --color-ink: var(--ink);
+  --color-muted: var(--ink-muted);
+  --color-faint: var(--ink-faint);
+  --color-brand-100: #2a4daf;
+  --color-brand-200: #315bc9;
+  --color-brand-300: #3d6adf;
+  --color-brand-400: #5a82e8;
+  --color-brand-500: #7ea0ea;
+  --color-brand-600: #9db8f2;
+  --color-brand-700: #c3d3f8;
+}
+
 /* ── Theme tokens (dark-first) ───────────────────────────── */
 :root {
   --bg: #000000;

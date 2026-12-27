@@ -1,8 +1,8 @@
 # PROJECTS_SYSTEM — Sistema de Proyectos del Ecosistema (Ciszu Network)
 
-Versión: 2.5.17
-Actualización: 2026-12-26
-Identificador: PROJECTS_SYSTEM_V2.5.17_2026_12_26_ciszunetwork
+Versión: 2.5.18
+Actualización: 2026-12-27
+Identificador: PROJECTS_SYSTEM_V2.5.18_2026_12_27_ciszunetwork
 
 > **Definición**: documento maestro de los proyectos de Ciszu Network. Fusiona la vista
 > general (Projects), el estado detallado (Project State) y el historial cronológico
@@ -1352,3 +1352,11 @@ _Última revisión: 12 dic 2026._
 - **Header y monedas:** Navbar global y barra del hub compactados (botones, gaps, paddings y enlaces progresivos) para que el avatar/perfil quepa en pantalla; eliminado el tag NEW junto a la moneda de temporada y la palabra “Beatz” en etiquetas de recompensas (sustituida por el icono de la moneda). Isotipos base sólido + 12 de temporada en web y launcher; audios/charts de eventos renovados (73–96 s vs 69 s del hub); tienda/inventario con previews y títulos; verificación de perfil + Best Songs; UI de MFA; logro staff; salas multijugador públicas/privadas por código; tema automático oscuro y modo claro corregido.
 - **Launcher 2.6.42-beta:** versión en `build.config.json`, `tauri.conf.json`, `Cargo.toml`/`Cargo.lock`, `build-info.js` y changelog embebido/web; build Linux (`build-linux.sh`) con DEB/RPM/AppImage; publicados GitHub Release `launcher-v2.6.42-beta` y mirror CDN; registro/latest y manifiestos regenerados y firmados con la clave de política (`release-manifest.sig` sincronizado); instalado `muzic-mania-2.6.42-1.x86_64` en Fedora.
 - **Validación:** `tsc --noEmit`, ESLint, Vitest (46 archivos / 459 tests) y `build:vinext` verdes; Playwright verificó cabecera sin desbordar a 1024–1440 px; manifiesto firmado verificado contra `release-policy.pub`. `TODO.md` intacto.
+
+
+## Historial — Sesión 27 dic 2026 (settings unificados, logotipos de temporada y launcher 2.6.43)
+
+- **Ajustes unificados:** `SettingsDashboard` en `@ciszu/ui` con sidebar/tabs y tokens de tema; las 4 webs migradas, slots propios de MuzicMania (perfil/apariencia con label skins unificadas, privacidad, dispositivos, estado y facturación), rutas legacy convertidas en redirects a `/settings?tab=...`; Facturación movida de `/profile/billing` a `/settings`; campana/home de ajustes solo visibles sin header global; `SecretBounceOverlay` deja de auto-mostrar secretos reclamados al iniciar sesión.
+- **Identidad de temporada:** 12 logotipos estacionales SVG/PNG/WebP en `logotype/season/<slug>/` y CDN; `SeasonLogotype` aplicado en header, footer, home, play/hub, Information, branding de temporada y `GradientLogo`; launcher con 12 `logo.svg` estacionales aplicados a titlebar, splash y hub.
+- **Launcher 2.6.43-beta:** compilación Linux DEB/RPM/AppImage; corrección del selector de artefactos de `publish-linux-downloads.mjs` (antes publicaba 2.6.9 por orden alfabético) y reparación del espejo 2.6.42; callback OAuth con isotipo SVG real y cierre automático; webviews Linux reparentadas a `gtk::Fixed`; manifiesto firmado y verificado; release `launcher-v2.6.43-beta` y mirror CDN; RPM `muzic-mania-2.6.43-1.x86_64` instalado en Fedora.
+- **Validación:** `pnpm typecheck`, ESLint, Vitest (459 tests) y `build:vinext` de las 4 webs verdes; Playwright de `/settings` (4 webs, tabs y billing), fallback de header, logotipos estacionales en home/play, y CDN 200 para 12 logotipos y paquetes Linux. `TODO.md` intacto.

@@ -1,8 +1,8 @@
 ﻿# LAUNCHER_SYSTEM — Launcher reutilizable de escritorio (Ciszu Network)
 
-Versión: 1.2.0
-Actualización: 2026-11-27
-Identificador: LAUNCHER_SYSTEM_V1.2.0_2026_11_27_ciszunetwork
+Versión: 1.2.1
+Actualización: 2026-12-27
+Identificador: LAUNCHER_SYSTEM_V1.2.1_2026_12_27_ciszunetwork
 
 > **Definición**: sistema oficial del launcher de escritorio de Ciszu Network: splash,
 > actualización, tutorial, login, hub, offline, configuración, bandeja y cierre, reutilizable
@@ -382,8 +382,8 @@ MuzicMania es la referencia canónica; cualquier producto nuevo parte de
 
 ## 17. Versionado, canales y comparación de builds
 
-Desde el 27 dic 2026 la versión de referencia es **launcher 2.6.42**, juego **2.1.1** y canal
-**beta** (release `launcher-v2.6.42-beta` publicada con paquetes Linux RPM/DEB, espejo CDN y manifiesto firmado; el build Windows de referencia sigue siendo 2.6.41 hasta su compilación en CI). La fuente única es `projects/muzicmania/launcher/build.config.json`; `build.rs` la
+Desde el 27 dic 2026 la versión de referencia es **launcher 2.6.43**, juego **2.1.1** y canal
+**beta** (release `launcher-v2.6.43-beta` publicada con paquetes Linux RPM/DEB, espejo CDN y manifiesto firmado; el build Windows de referencia sigue siendo 2.6.41 hasta su compilación en CI). Incluye el logotipo estacional en launcher y web, la página de retorno OAuth con isotipo real y cierre automático, y el arreglo GTK Fixed de las webviews apiladas en Linux. La fuente única es `projects/muzicmania/launcher/build.config.json`; `build.rs` la
 inyecta en Rust y `build-installer.ps1` genera `splash/build-info.js`, archiva los setups y
 actualiza el registro de descargas.
 

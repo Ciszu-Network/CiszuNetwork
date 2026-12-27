@@ -4,9 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { resolveAssetPath } from '@ciszunetwork/cdn';
 import {
-  normalizePromoSite,
   normalizeSecretFromAny,
-  resolvePromoToken,
   PROMO_SECRET_EVENT,
   type PromoSecretPayload,
 } from './promoClient';
@@ -16,24 +14,11 @@ export interface SecretBounceOverlayProps {
   site?: string;
 }
 
-interface MeSecretsResponse {
-  success?: boolean;
-  secrets?: Array<Record<string, unknown>>;
-}
-
 const SHOW_MS = 12_000;
 const SEEN_PREFIX = 'ciszu-promo-secret-seen:';
 
 function seenKey(variant: string): string {
   return `${SEEN_PREFIX}${variant}`;
-}
-
-function hasSeen(variant: string): boolean {
-  try {
-    return window.localStorage.getItem(seenKey(variant)) === '1';
-  } catch {
-    return false;
-  }
 }
 
 function markSeen(variant: string): void {
@@ -106,7 +91,8 @@ function NetworkBrand({ channelName }: { channelName: string }) {
 }
 
 export function SecretBounceOverlay({ website, site }: SecretBounceOverlayProps) {
-  const resolvedSite = normalizePromoSite(website ?? site);
+  void website;
+  void site;
   const [mountNode, setMountNode] = useState<HTMLElement | null>(null);
   const [current, setCurrent] = useState<PromoSecretPayload | null>(null);
   const queueRef = useRef<PromoSecretPayload[]>([]);
@@ -174,38 +160,9 @@ export function SecretBounceOverlay({ website, site }: SecretBounceOverlayProps)
     return () => window.removeEventListener(PROMO_SECRET_EVENT, onSecret);
   }, [enqueue]);
 
-  // Al cargar la web, muestra secretos activos que aún no se hayan visto.
-  useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      const token = await resolvePromoToken();
-      if (!token) return;
-      try {
-        const res = await fetch('/api/promo/me', {
-          cache: 'no-store',
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (!res.ok) return;
-        const data = (await res.json().catch(() => ({}))) as MeSecretsResponse;
-        const secrets = Array.isArray(data.secrets) ? data.secrets : [];
-        if (cancelled) return;
-        let shown = 0;
-        for (const raw of secrets) {
-          const secret = normalizeSecretFromAny(raw);
-          if (!secret || hasSeen(secret.variant)) continue;
-          enqueue(secret);
-          shown += 1;
-          if (shown >= 3) break;
-        }
-      } catch {
-        /* sin conexión o sin sesión */
-      }
-    };
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [enqueue, resolvedSite]);
+  // El secreto solo se muestra al canjearlo o al pulsar "Ver secreto" en la
+  // tarjeta de recompensas. No se vuelve a rebotar al iniciar sesión ni al
+  // recargar la página (los secretos ya reclamados no reaparecen).
 
   useEffect(
     () => () => {

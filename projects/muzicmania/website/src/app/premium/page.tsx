@@ -776,10 +776,10 @@ export default function PremiumPage() {
                 <Link href="/support" className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60 transition hover:border-white/25 hover:text-white">
                   <Icon name="life-ring" size={12} /> {t.support}
                 </Link>
-                <Link href="/settings/account#billing" className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60 transition hover:border-white/25 hover:text-white">
+                <Link href="/settings?tab=billing" className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60 transition hover:border-white/25 hover:text-white">
                   <Icon name="credit-card" size={12} /> {t.billing}
                 </Link>
-                <Link href="/profile/billing" className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60 transition hover:border-white/25 hover:text-white">
+                <Link href="/settings?tab=billing" className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-white/60 transition hover:border-white/25 hover:text-white">
                   <Icon name="history" size={12} /> {isEn ? 'Billing history' : 'Historial de facturación'}
                 </Link>
               </div>

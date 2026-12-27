@@ -638,7 +638,7 @@ export default function ApiTokensSection({
                     actívalo en Seguridad → <strong>Activar OTP</strong>, confirma el primer código que llegue a tu email y
                     quedará guardado en esta cuenta. También puedes usar TOTP, SMS o códigos de recuperación.
                   </p>
-                  <a href="/settings/account#account-security" className="inline-flex rounded-lg border border-amber-300/45 bg-amber-300/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-amber-100 transition hover:bg-amber-300/20">
+                  <a href="/settings?tab=security" className="inline-flex rounded-lg border border-amber-300/45 bg-amber-300/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-amber-100 transition hover:bg-amber-300/20">
                     Activar verificación en dos pasos
                   </a>
                 </div>

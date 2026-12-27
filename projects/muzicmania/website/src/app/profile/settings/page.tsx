@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
 
-export default function LegacyProfileSettingsPage() {
-  redirect('/settings/profile');
+export default function LegacyProfileSettingsRedirect() {
+  redirect('/settings?tab=profile');
 }

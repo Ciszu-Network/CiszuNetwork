@@ -19,6 +19,7 @@ import {
   LEGAL_LINKS,
 } from '@/config/navigation';
 import SeasonIsotipo from '@/components/brand/SeasonIsotipo';
+import SeasonLogotype from '@/components/brand/SeasonLogotype';
 
 const CISZU_NETWORK_URL = 'https://www.ciszu.run.place';
 const CISZUKO_ANTONY_URL = 'https://antony.ciszu.run.place';
@@ -187,10 +188,9 @@ export const Footer = () => {
                 height={72}
                 className="w-[72px] h-[72px] object-contain drop-shadow-neon-blue group-hover:drop-shadow-[0_0_25px_rgba(0,212,255,0.9)] transition-all duration-300"
               />
-              <Image
-                src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/logotype/gradient/color/muzicmania_logotipo_degradado_color.svg')}
+              <SeasonLogotype
                 alt="MuzicMania" width={220} height={48}
-                className="group-hover:drop-shadow-[0_0_20px_rgba(0,255,255,0.6)] transition-all duration-300"
+                className="h-auto w-[220px] object-contain group-hover:drop-shadow-[0_0_20px_rgba(0,255,255,0.6)] transition-all duration-300"
               />
             </Link>
 

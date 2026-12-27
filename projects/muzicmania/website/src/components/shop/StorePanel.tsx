@@ -443,7 +443,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
             </button>
           )}
           <Link
-            href="/profile/billing"
+            href="/settings?tab=billing"
             className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/30 bg-cyan-300/10 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-cyan-200 transition hover:bg-cyan-300/20"
           >
             <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

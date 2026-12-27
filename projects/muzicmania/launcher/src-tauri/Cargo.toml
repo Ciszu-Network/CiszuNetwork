@@ -1,6 +1,6 @@
 [package]
 name = "muzicmania"
-version = "2.6.42"
+version = "2.6.43"
 description = "MuzicMania 2.0 - Ecosistema Rítmico de Alto Rendimiento | Ciszu Network"
 authors = ["Ciszu Network <fplayersoffcial@gmail.com>"]
 license = "MIT"
@@ -28,6 +28,9 @@ dirs = "6"
 open = "5"
 url = "2"
 uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = { version = "0.18", features = ["v3_24"] }
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.61", features = [

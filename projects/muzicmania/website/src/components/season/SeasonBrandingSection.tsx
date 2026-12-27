@@ -1,10 +1,9 @@
 'use client';
 
 import React from 'react';
-import Image from 'next/image';
-import { resolveAssetPath } from '@ciszunetwork/cdn';
 import { useSeason } from './SeasonProvider';
 import SeasonIsotipo from '@/components/brand/SeasonIsotipo';
+import SeasonLogotype from '@/components/brand/SeasonLogotype';
 import { useSeasonT } from '@/lib/seasonI18n';
 import { localized } from '@/lib/seasons';
 import { SeasonNewBadge } from './SeasonUi';
@@ -26,8 +25,8 @@ export default function SeasonBrandingSection() {
         </h2>
         <p className="mx-auto mt-2 max-w-2xl text-[11px] leading-relaxed text-white/45">
           {lang.startsWith('es')
-            ? 'Cada temporada añade una identidad visual propia (isotipo de temporada en su carpeta, paleta, moneda y portada) sin usar emojis superpuestos sobre el logo.'
-            : 'Each season adds its own visual identity (a season isotipo in its own folder, palette, currency and cover art) without emoji overlays on the logo.'}
+            ? 'Cada temporada añade una identidad visual propia (isotipo y logotipo de temporada con su color y degradado, paleta, moneda y portada) sin usar emojis superpuestos sobre el logo.'
+            : 'Each season adds its own visual identity (a season isotipo and logotype with its own color and gradient, palette, currency and cover art) without emoji overlays on the logo.'}
         </p>
       </div>
 
@@ -54,8 +53,15 @@ export default function SeasonBrandingSection() {
                 className="h-24 w-24 object-contain drop-shadow-[0_0_25px_rgba(145,70,255,0.45)] sm:h-28 sm:w-28"
               />
             </div>
+            <SeasonLogotype
+              alt="MuzicMania"
+              width={220}
+              height={44}
+              slug={season.slug}
+              className="h-10 w-52 object-contain drop-shadow-[0_0_18px_rgba(0,212,255,0.35)] sm:h-11 sm:w-60"
+            />
             <p className="text-center text-[9px] font-black uppercase tracking-widest text-white/55">
-              {lang.startsWith('es') ? `Isotipo de ${localized(season.name, lang)}` : `${localized(season.name, lang)} isotipo`}
+              {lang.startsWith('es') ? `Isotipo y logotipo de ${localized(season.name, lang)}` : `${localized(season.name, lang)} isotipo & logotype`}
             </p>
             <p className="text-center text-[9px] leading-relaxed text-white/35">{localized(season.decorations.description, lang)}</p>
             <button

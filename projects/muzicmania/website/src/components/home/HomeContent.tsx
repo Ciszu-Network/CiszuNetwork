@@ -1,6 +1,5 @@
 "use client";
 import { supabase } from '@/config/supabase';
-import { resolveAssetPath } from '@ciszunetwork/cdn';
 import { trackCover, trackDisc } from '@/utils/musicAssets';
 import React, { useMemo, useState, useEffect } from 'react';
 import { FloatingSymbols } from '@/components/molecules/FloatingSymbols';
@@ -8,7 +7,6 @@ import { StatsTicker } from '@/components/molecules/StatsTicker';
 import { Icon, SmartImage, useToast, EcosystemSection, usePublishedChangelogs } from '@ciszu/ui';
 import { mergeChangelogSources } from '@ciszunetwork/utils/changelog';
 import QuickDocks from '@/components/molecules/QuickDocks';
-import Image from "next/image";
 import Link from "next/link";
 import { CHANGELOG_DATA as CHANGELOG_STATIC } from '@/data/changelog';
 import { TRACKS_DATA } from '@/data/tracks';
@@ -24,6 +22,7 @@ import AuthWarningModal from '@/components/shared/AuthWarningModal';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useT } from '@/hooks/useT';
 import SeasonIsotipo from '@/components/brand/SeasonIsotipo';
+import SeasonLogotype from '@/components/brand/SeasonLogotype';
 import HomeSeasonPanel from '@/components/season/HomeSeasonPanel';
 
 export default function HomeContent() {
@@ -240,8 +239,7 @@ export default function HomeContent() {
 
         <div className="relative z-10 w-full max-w-5xl mx-auto">
           <div className="season-logo-wrap flex items-center justify-center gap-6 mb-4 flex-wrap group cursor-pointer">
-            <Image
-              src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/logotype/gradient/color/muzicmania_logotipo_degradado_color.svg')}
+            <SeasonLogotype
               alt="MuzicMania"
               width={380}
               height={100}

@@ -4,11 +4,9 @@ import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react'
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQueryState } from 'nuqs';
-import NextImage from 'next/image';
 import AfterGameAd from '@/components/ads/AfterGameAd';
 import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
 import { difficultyLabel } from '@/lib/muzicTerms';
-import { resolveAssetPath } from '@ciszunetwork/cdn';
 import { trackBanner, trackCover, trackDisc } from '@/utils/musicAssets';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGameEngine, GAME_CONFIG, getComboColor, getKpsColor, getMistakesColor, getAccuracyColor, getScoreGradient, GameNote } from '@/hooks/useGameEngine';
@@ -43,6 +41,7 @@ import { useSeason } from '@/components/season/SeasonProvider';
 import { useSeasonT } from '@/lib/seasonI18n';
 import SeasonHubPanel from '@/components/season/SeasonHubPanel';
 import SeasonIsotipo from '@/components/brand/SeasonIsotipo';
+import SeasonLogotype from '@/components/brand/SeasonLogotype';
 import SeasonNewsModal, { isSeasonNewsPending, markSeasonNewsSeen } from '@/components/season/SeasonNewsModal';
 import SeasonPassClient from '@/components/season/SeasonPassClient';
 import PlayProfileModal from '@/components/play/PlayProfileModal';
@@ -60,7 +59,7 @@ import { BeatzCounter } from '@/components/economy/BeatzCounter';
 import { SeasonCurrencyCounter } from '@/components/season/SeasonUi';
 import { MissionsModal } from '@/components/economy/MissionsPanel';
 import { loadPreferences, updatePreferences, isLangAvailable, reloadAfterPrefChange } from '@/lib/preferences';
-import { useToast, useActivityGuard, useDebugMode, LANGUAGE_OPTIONS, PresenceBadge, ProfileAvatar, ProfileFrame, ProfileName, AccountSettingsPanel, isLauncherRuntime, isInternalMuzicmaniaUrl } from '@ciszu/ui';
+import { useToast, useActivityGuard, useDebugMode, LANGUAGE_OPTIONS, PresenceBadge, ProfileAvatar, ProfileFrame, ProfileName, SettingsDashboard, isLauncherRuntime, isInternalMuzicmaniaUrl } from '@ciszu/ui';
 // --- Icons Library ---
 const I = {
   play: <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>,
@@ -2623,10 +2622,9 @@ function PlayPageContent() {
                     transition={{ delay: 0.2 }}
                     className="w-48 h-8 md:w-64 md:h-10 relative shrink-0"
                   >
-                    <NextImage 
-                      src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/logotype/gradient/color/muzicmania_logotipo_degradado_color.svg')} 
-                      alt={t.pages.play.altLogotipo} 
-                      fill 
+                    <SeasonLogotype
+                      alt={t.pages.play.altLogotipo}
+                      fill
                       className="object-contain"
                       priority
                     />
@@ -7000,7 +6998,7 @@ function PlayPageContent() {
               </button>
             </div>
             <div className="overflow-y-auto p-4 custom-scrollbar md:p-5">
-              <AccountSettingsPanel supabase={supabase as never} site="muzicmania" siteName="MuzicMania" />
+              <SettingsDashboard supabase={supabase as never} site="muzicmania" siteName="MuzicMania" embedded dataRequestEndpoint="/api/account/data-request" />
             </div>
           </div>
         </div>

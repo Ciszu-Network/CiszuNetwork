@@ -1,8 +1,8 @@
 # STATUS_SYSTEM — Estado del Ecosistema CISZU NETWORK
 
-Versión: 2.7.21
-Actualización: 2026-12-26
-Identificador: STATUS_SYSTEM_V2.7.21_2026_12_26_ciszunetwork
+Versión: 2.7.22
+Actualización: 2026-12-27
+Identificador: STATUS_SYSTEM_V2.7.22_2026_12_27_ciszunetwork
 
 > **Definición**: documento operativo de estado del monorepo. Se actualiza al cerrar cada
 > sesión de trabajo. Refleja la foto actual de proyectos, sistemas y scripts.
@@ -15,7 +15,7 @@ Identificador: STATUS_SYSTEM_V2.7.21_2026_12_26_ciszunetwork
 |---|---|---|---|---|---|
 | CiszuNetwork Page | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain (15 CNAME activos) + Vercel respaldo | — | ✅ Completo | ✅ | ✅ |
 | Ciszuko Antony Portfolio | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain activa + Vercel respaldo | — | ✅ Completo | ✅ | ✅ |
-| MuzicMania | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain activa + Vercel respaldo | ✅ Tauri launcher 2.6.42 beta (Linux RPM/DEB instalado; Windows 2.6.41 NSIS) | ✅ Completo | ✅ | ✅ |
+| MuzicMania | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain activa + Vercel respaldo | ✅ Tauri launcher 2.6.43 beta (Linux RPM/DEB instalado; Windows 2.6.41 NSIS) | ✅ Completo | ✅ | ✅ |
 | CiszuBot | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain activa (+ bot activo) | ✅ Discord bot v3.20.4 | ✅ Completo | ✅ | ✅ |
 | CiszuGamens | — | — | ✅ Histórico | ✅ | — |
 | @ciszunetwork/cdn | — | ✅ Activo | — | — | — |
@@ -944,3 +944,11 @@ _Última revisión: 14 nov 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `STATISTICS
 - **Holds, editor y header:** nuevas reglas de holds en Canvas2D/Pixi/Phaser; handles de redimensionado en holds y eventos del editor; header global y barra del hub compactados (perfil siempre visible), sin tag NEW en la moneda de temporada y sin la palabra “Beatz” en recompensas (icono de moneda). Isotipos de temporada, audios/charts de eventos, tienda/inventario, verificación de perfil y Best Songs, MFA UI, logro staff, salas multijugador con código y tema oscuro/claro corregidos.
 - **Launcher 2.6.42-beta:** bump de versión y changelog; build Linux DEB/RPM/AppImage; release `launcher-v2.6.42-beta` con assets Linux y espejo CDN; manifiesto y firma regenerados/verificados; `muzic-mania-2.6.42-1.x86_64` instalado en Fedora.
 - **Validación:** `tsc --noEmit`, ESLint, Vitest 459 tests, `build:vinext`, Playwright de cabecera y verificación de firma del manifiesto. `TODO.md` intacto.
+
+
+## Historial — Sesión 27 dic 2026 (settings unificados, logotipos de temporada y launcher 2.6.43)
+
+- **Settings unificados:** `SettingsDashboard` compartido en `@ciszu/ui` con sidebar y tokens de tema en las 4 webs; secciones legacy migradas, Facturación en `/settings?tab=billing`, rutas antiguas redirigidas, `SettingsHeader` condicionado al header global y `SecretBounceOverlay` sin auto-carga de secretos.
+- **Logotipos de temporada:** 12 logotipos SVG/PNG/WebP en `logotype/season/<slug>/` subidos al CDN; `SeasonLogotype` y `GradientLogo` los aplican en header, footer, home, play/hub, Information, branding de temporada y launcher (titlebar, splash y hub).
+- **Launcher 2.6.43-beta:** release publicado con DEB/RPM, mirror CDN y manifiesto firmado; corregido el bug de doble ventana en Linux (`gtk::Fixed`), callback OAuth con isotipo real y cierre automático, y bug de `publish-linux-downloads.mjs` que elegía el artefacto 2.6.9 por orden alfabético (reparado también el espejo 2.6.42); RPM `muzic-mania-2.6.43-1.x86_64` instalado.
+- **Validación:** `pnpm typecheck` (ui + 4 webs), ESLint en las 4 webs, Vitest (46 archivos / 459 tests) y `build:vinext` de las 4 webs verdes; Playwright verificó `/settings` en las 4 webs, todos los tabs de MuzicMania con sesión, billing dentro de `/settings`, fallback de header y los logotipos estacionales en home/play; manifiesto firmado verificado contra `release-policy.pub`; CDN 200 en los 12 logotipos y 4 paquetes Linux; `TODO.md` intacto.

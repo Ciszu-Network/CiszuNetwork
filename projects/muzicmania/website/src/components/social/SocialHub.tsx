@@ -1307,7 +1307,7 @@ export default function SocialHub({ userId, fullPage = false }: { userId: string
                       className="h-4 w-4 accent-cyan-400"
                     />
                   </label>
-                  <Link href="/settings/profile" onClick={() => setSettingsOpen(false)} className="mt-1 inline-flex text-[8px] font-black uppercase tracking-widest text-neon-cyan hover:underline">Más privacidad en ajustes →</Link>
+                  <Link href="/settings" onClick={() => setSettingsOpen(false)} className="mt-1 inline-flex text-[8px] font-black uppercase tracking-widest text-neon-cyan hover:underline">Más privacidad en ajustes →</Link>
                 </div>
 
                 <div className="rounded-xl border border-white/10 bg-white/[0.03] p-2.5">

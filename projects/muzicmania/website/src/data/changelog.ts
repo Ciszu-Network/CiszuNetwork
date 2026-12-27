@@ -26,6 +26,43 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'launcher-v2.6.43-beta',
+    version: 'LAUNCHER V2.6.43 BETA',
+    code: 'L-2643-BETA',
+    title: 'Identidad de temporada, login y juego online en Linux',
+    description: 'El logotipo del launcher cambia de color y degradado según la temporada, la página de retorno de OAuth muestra el isotipo real con cierre automático y el juego online deja de partir la ventana en dos en Linux.',
+    date: '2026-12-27',
+    author: 'CiszukoAntony',
+    types: ['fix', 'ui', 'build'],
+    likes: 0,
+    details: [
+      { text: 'Logotipo de temporada con 12 variantes propias (color y degradado por temporada) en launcher y web: barra de título, splash, hub, home, header, footer, play, Information y branding de temporada, con assets SVG/PNG/WebP en el CDN.', type: 'ui' },
+      { text: 'Página de retorno de sesión con el isotipo oficial de MuzicMania, cierre automático de la pestaña y botón de cierre reforzado.', type: 'fix' },
+      { text: 'Linux: las webviews se superponen en un contenedor Fixed en lugar de apilarse en el vbox de GTK; el juego online ocupa toda el área bajo el titlebar sin mostrar el hub detrás.', type: 'fix' },
+      { text: 'Nueva versión 2.6.43-beta con paquetes RPM/DEB para Linux y el instalador Windows de la misma versión.', type: 'build' },
+    ],
+  },
+  {
+    id: 'settings-unified-v1',
+    version: 'GAME V4.3 · AJUSTES UNIFICADOS',
+    code: 'MZ-SETTINGS-43',
+    title: 'Ajustes modernos en todas las webs y facturación dentro de settings',
+    description: 'Las cuatro webs usan un único dashboard de ajustes moderno con sidebar y colores de marca. Todas las secciones del estilo legacy se integraron como pestañas, Facturación dejó de ser una página en /profile/ para vivir dentro de /settings, el logo nuevo carga desde el CDN y los secretos ya reclamados dejan de reaparecer al iniciar sesión.',
+    date: '2026-12-27',
+    author: 'CiszukoAntony',
+    types: ['feat', 'ux', 'fix'],
+    likes: 0,
+    details: [
+      { text: 'Dashboard compartido de ajustes (SettingsDashboard) con sidebar moderno y tokens de tema para las 4 webs: Perfil y apariencia, Privacidad, Notificaciones, Seguridad (Cuenta y MFA, Dispositivos, Estado), Facturación, Información detallada, Ayuda y soporte y Zona de peligro.', type: 'feat' },
+      { text: 'Migración completa del legacy: perfil/avatar/bio/banner, dispositivos, correos, teléfono, sanciones y apelaciones, exportación de datos, MFA, API tokens, sesiones, preferencias, vínculos, moneda, códigos PROMO, telemetría y debug/staff.', type: 'feat' },
+      { text: 'Facturación movida de /profile/billing a la pestaña Facturación de /settings; las rutas antiguas (/settings/profile, /settings/account, /settings/security, /settings/status, /profile/billing) redirigen al dashboard moderno.', type: 'ux' },
+      { text: 'El botón de campana y home de ajustes solo aparece cuando el header global está desactivado (launcher, iframe embebido, modo juego o focus mode).', type: 'fix' },
+      { text: 'Los nuevos isotipos (base y 12 de temporada) se subieron al CDN con fallback al logotipo histórico para evitar imágenes rotas.', type: 'fix' },
+      { text: 'MuzicMania /settings: las skins de nombre (label skin, rainbow, color personalizado y animación) se integraron dentro de Estilo de nombre junto a los títulos.', type: 'ui' },
+      { text: 'SecretBounceOverlay ya no vuelve a mostrar secretos activos al cargar o iniciar sesión; solo se muestran al canjear el código o pulsar «Ver secreto».', type: 'fix' },
+    ],
+  },
+  {
     id: 'launcher-v2.6.42-beta',
     version: 'LAUNCHER V2.6.42 BETA',
     code: 'L-2642-BETA',

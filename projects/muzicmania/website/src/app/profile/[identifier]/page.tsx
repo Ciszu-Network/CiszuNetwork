@@ -744,7 +744,7 @@ export default function DynamicProfilePage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => router.push('/settings/profile')}
+                      onClick={() => router.push('/settings')}
                       className="flex items-center gap-2 rounded-2xl border border-neon-purple/40 bg-neon-purple/20 px-5 py-3 text-[10px] font-black uppercase tracking-widest text-white transition hover:bg-neon-purple active:scale-95"
                     >
                       <Icon name="settings" size={15} />

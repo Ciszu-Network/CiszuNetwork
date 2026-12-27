@@ -6,8 +6,6 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 
 type TimeoutRef = React.MutableRefObject<ReturnType<typeof setTimeout> | null>;
 import Link from 'next/link';
-import Image from 'next/image';
-import {  resolveAssetPath } from '@ciszunetwork/cdn';
 import {  useZoomStatus, publishHeaderMode, useToast, performLogout, ProfileFrame, ProfileName, ProfileAvatar } from '@ciszu/ui';
 import {  PreferencesModal, SanctionNotice, PresenceBadge } from '@ciszu/ui';
 import {  usePathname, useRouter } from 'next/navigation';
@@ -33,6 +31,7 @@ import PreferencesPanel from '@/components/molecules/PreferencesPanel';
 import SocialHub from '@/components/social/SocialHub';
 import NotificationBell from '@/components/layout/NotificationBell';
 import SeasonIsotipo from '@/components/brand/SeasonIsotipo';
+import SeasonLogotype from '@/components/brand/SeasonLogotype';
 import { SeasonCurrencyCounter } from '@/components/season/SeasonUi';
 import {  LANGUAGE_OPTIONS, isLangAvailable } from '@ciszu/ui';
 import type { SearchUserItem } from '@ciszu/ui';
@@ -360,7 +359,7 @@ export const NavbarContent = () => {
                  height={34}
                  className="w-8 h-8 object-contain group-hover:drop-shadow-[0_0_15px_rgba(0,128,255,0.8)] transition-all duration-300"
                />
-<Image src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/logotype/gradient/color/muzicmania_logotipo_degradado_color.svg')}
+<SeasonLogotype
                   alt="MuzicMania" width={144} height={32}
                   className="hidden xl:block h-8 w-auto group-hover:drop-shadow-[0_0_15px_rgba(0,128,255,0.8)] group-hover:drop-shadow-[0_0_30px_rgba(145,70,255,0.6)] transition-all duration-300"
                />
@@ -432,7 +431,7 @@ export const NavbarContent = () => {
               {/* Moneda de temporada + Saldo de Beatz (antes de la búsqueda) */}
               <SeasonCurrencyCounter compact className="hidden sm:inline-flex" />
               {user?.id && (
-                <Link href="/settings/account#billing" prefetch={false} className="hidden sm:inline-flex" aria-label="Saldo de Beatz y facturación">
+                <Link href="/settings?tab=billing" prefetch={false} className="hidden sm:inline-flex" aria-label="Saldo de Beatz y facturación">
                   <BeatzCounter points={walletPoints} loading={walletPoints === null} />
                 </Link>
               )}
@@ -795,7 +794,7 @@ export const NavbarContent = () => {
                       <Link href="/profile" onClick={() => setIsMenuOpen(false)} className="flex items-center justify-center gap-2 rounded-xl border border-neon-cyan/30 bg-neon-cyan/10 py-3 font-header text-xs font-bold text-neon-cyan hover:bg-neon-cyan/20">
                         {I.user} {dict.menu.myProfile}
                       </Link>
-                      <Link href="/settings/profile" onClick={() => setIsMenuOpen(false)} className="flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 py-3 font-header text-xs font-bold text-white/75 hover:bg-white/10">
+                      <Link href="/settings" onClick={() => setIsMenuOpen(false)} className="flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 py-3 font-header text-xs font-bold text-white/75 hover:bg-white/10">
                         {I.user} {dict.menu.settings}
                       </Link>
                       <button type="button" onClick={() => { setIsMenuOpen(false); void performLogout(supabase); }} className="flex items-center justify-center gap-2 rounded-xl border border-neon-pink/30 bg-neon-pink/10 py-3 font-header text-xs font-bold text-neon-pink hover:bg-neon-pink/20">

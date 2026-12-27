@@ -172,6 +172,79 @@ static POLICY_BLOCKED: AtomicBool = AtomicBool::new(false);
 static LAST_HEARTBEAT: AtomicU64 = AtomicU64::new(0);
 static INSTALLER_SETUP_PATH: OnceLock<String> = OnceLock::new();
 
+/// En Linux, Tauri/Wry añade las webviews hijas a un `gtk::Box` vertical, lo
+/// que parte la ventana en dos mitades apiladas (hub arriba, juego abajo).
+/// Las movemos a un `gtk::Fixed` superpuesto: el hub (titlebar + HTML del
+/// launcher) ocupa toda la ventana y el juego se coloca debajo del titlebar.
+#[cfg(target_os = "linux")]
+fn linux_sync_webview_layout(launcher: &tauri::WebviewWindow) {
+  use gtk::prelude::*;
+
+  let Ok(vbox) = launcher.default_vbox() else {
+    return;
+  };
+  let mut fixed = vbox
+    .children()
+    .into_iter()
+    .find_map(|child| child.downcast::<gtk::Fixed>().ok());
+
+  if fixed.is_none() {
+    let Some(main_widget) = vbox.children().into_iter().next() else {
+      return;
+    };
+    vbox.remove(&main_widget);
+    let overlay = gtk::Fixed::new();
+    overlay.set_hexpand(true);
+    overlay.set_vexpand(true);
+    vbox.pack_start(&overlay, true, true, 0);
+    overlay.put(&main_widget, 0, 0);
+    overlay.show();
+    fixed = Some(overlay);
+  }
+
+  let Some(fixed) = fixed else {
+    return;
+  };
+
+  // Mueve al overlay cualquier webview hija que Tauri acabe de empaquetar en el vbox.
+  for child in vbox.children() {
+    if child.is::<gtk::Fixed>() {
+      continue;
+    }
+    vbox.remove(&child);
+    fixed.put(&child, 0, 40);
+  }
+
+  let Ok(physical) = launcher.inner_size() else {
+    return;
+  };
+  let scale = launcher.scale_factor().unwrap_or(1.0);
+  let logical = physical.to_logical::<f64>(scale);
+  let width = logical.width.round().max(1.0) as i32;
+  let height = logical.height.round().max(1.0) as i32;
+  let titlebar = 40i32;
+
+  for (index, child) in fixed.children().iter().enumerate() {
+    if index == 0 {
+      child.set_size_request(width, height);
+      fixed.move_(child, 0, 0);
+    } else {
+      child.set_size_request(width, (height - titlebar).max(1));
+      fixed.move_(child, 0, titlebar);
+    }
+  }
+}
+
+#[cfg(target_os = "linux")]
+fn linux_schedule_webview_layout(app: &tauri::AppHandle) {
+  let app_ui = app.clone();
+  let _ = app.run_on_main_thread(move || {
+    if let Some(win) = app_ui.get_webview_window("launcher") {
+      linux_sync_webview_layout(&win);
+    }
+  });
+}
+
 fn default_true() -> bool {
     true
 }
@@ -1162,6 +1235,8 @@ fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) -> Result<()
                 });
                 *GAME_WEBVIEW.lock().unwrap() = Some(webview);
                 append_launcher_log("info", "play_online_child_created", "rust");
+                #[cfg(target_os = "linux")]
+                linux_schedule_webview_layout(&app_handle);
 
                 // La web expone el modo y las acciones del launcher en el
                 // fragmento (`#muzic=web|game&launcher_kind=...`). El watcher
@@ -1318,6 +1393,8 @@ fn launcher_open_embed(app: tauri::AppHandle, url: String) -> Result<(), String>
                 });
                 *GAME_WEBVIEW.lock().unwrap() = Some(webview);
                 append_launcher_log("info", "launcher_embed_created", "rust");
+                #[cfg(target_os = "linux")]
+                linux_schedule_webview_layout(&app_handle);
                 spawn_game_bridge_watcher(app_handle.clone(), false);
             }
             Err(error) => {
@@ -2167,6 +2244,8 @@ fn launcher_show_small(app: tauri::AppHandle) {
     }
 }
 
+const MUZIC_ISOTIPO_SVG: &str = include_str!("../../../content/logos/images/not-outline/isotype/color/muzicmania_logo_isotipo_notoutline_color_ztransparent_cpurple.svg");
+
 fn oauth_callback_html(valid: bool) -> String {
     let (title, message, accent) = if valid {
         (
@@ -2181,45 +2260,53 @@ fn oauth_callback_html(valid: bool) -> String {
             "#fb7185",
         )
     };
+    let isotipo = MUZIC_ISOTIPO_SVG
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("<?xml"))
+        .collect::<Vec<_>>()
+        .join("\n");
     format!(
         r#"<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MuzicMania</title>
 <style>
 :root{{color-scheme:dark}}*{{box-sizing:border-box}}body{{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 20% 10%,rgba(34,211,238,.16),transparent 42%),radial-gradient(circle at 85% 90%,rgba(176,38,255,.14),transparent 42%),#05050a;color:#eef1f8;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}}
 .card{{width:100%;max-width:440px;border:1px solid {accent}55;border-radius:24px;background:rgba(8,10,18,.94);padding:34px 28px;text-align:center;box-shadow:0 30px 90px -30px {accent}88}}
-.iso{{width:58px;height:58px;margin:0 auto 16px;display:grid;place-items:center;border-radius:18px;font-weight:900;font-size:24px;color:#05050a;background:linear-gradient(135deg,#22d3ee,#b026ff)}}
+.iso{{width:78px;height:78px;margin:0 auto 14px;display:grid;place-items:center}}
+.iso svg{{width:100%;height:100%;display:block;filter:drop-shadow(0 0 18px rgba(168,85,247,.45))}}
 h1{{margin:8px 0;font-size:20px;letter-spacing:.04em}}p{{margin:8px 0;color:#9aa4b8;font-size:13px;line-height:1.65}}
 .count{{display:inline-flex;align-items:center;justify-content:center;min-width:52px;height:52px;margin:14px auto 4px;border-radius:50%;border:1px solid {accent}66;color:{accent};font-size:22px;font-weight:900}}
 .tag{{display:inline-block;margin-top:10px;padding:5px 10px;border:1px solid #22d3ee55;border-radius:999px;color:#67e8f9;font-size:9px;font-weight:900;letter-spacing:.16em;text-transform:uppercase}}
 button{{appearance:none;border:0;cursor:pointer;margin-top:14px;border-radius:12px;padding:11px 16px;font-size:10px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#05050a;background:linear-gradient(135deg,#22d3ee,#b026ff)}}
+button:hover{{filter:brightness(1.1)}}
 </style></head><body><main class="card">
-<div class="iso">M</div>
+<div class="iso" aria-label="MuzicMania">{isotipo}</div>
 <h1>{title}</h1>
 <p>{message}</p>
-<div class="count" id="count">4</div>
-<p id="close-note">Intentando cerrar la pestaña en <strong id="seconds">4</strong> s</p>
+<div class="count" id="count">✓</div>
+<p id="close-note">Intentando cerrar la pestaña automáticamente…</p>
 <button type="button" id="close">Cerrar pestaña</button>
 <div class="tag">CISZU ID · LAUNCHER</div>
 </main>
 <script>
 (function(){{
-  var n=4, count=document.getElementById('count'), seconds=document.getElementById('seconds'), note=document.getElementById('close-note');
+  var count=document.getElementById('count'), note=document.getElementById('close-note'), btn=document.getElementById('close');
   function markManual(){{
     if (count) count.textContent='✓';
-    if (note) note.innerHTML='El acceso ya se envió al launcher. Si la pestaña no se cierra sola, ciérrala manualmente.';
+    if (note) note.textContent='El acceso ya se envió al launcher. Si la pestaña no se cierra sola, pulsa «Cerrar pestaña».';
   }}
   function closeTab(){{
-    try{{ window.open('', '_self'); }}catch(e){{}}
     try{{ window.close(); }}catch(e){{}}
-    setTimeout(function(){{ if (!window.closed) markManual(); }}, 500);
+    try{{ var w=window.open('', '_self'); if (w && !w.closed) w.close(); }}catch(e){{}}
+    try{{ if (window.top && window.top !== window) window.top.close(); }}catch(e){{}}
+    setTimeout(function(){{
+      if (window.closed) return;
+      try{{ window.close(); }}catch(e){{}}
+      setTimeout(function(){{ if (!window.closed) markManual(); }}, 250);
+    }}, 80);
   }}
-  document.getElementById('close').addEventListener('click', closeTab);
-  function tick(){{
-    if (count) count.textContent=String(n);
-    if (seconds) seconds.textContent=String(n);
-    if(n<=0){{ closeTab(); return; }}
-    n--; setTimeout(tick,1000);
-  }}
-  tick();
+  btn.addEventListener('click', function(event){{ event.preventDefault(); closeTab(); }});
+  var timer=window.setTimeout(closeTab, 180);
+  window.addEventListener('pagehide', function(){{ window.clearTimeout(timer); }});
+  setTimeout(function(){{ if (!window.closed) markManual(); }}, 900);
 }})();
 </script></body></html>"#
     )
@@ -4259,6 +4346,8 @@ fn main() {
             })
             .build()
             .expect("Failed to create launcher window");
+            #[cfg(target_os = "linux")]
+            linux_sync_webview_layout(&launcher);
             let _ = launcher.unminimize();
             let _ = launcher.show();
             let _ = launcher.set_focus();
@@ -4284,6 +4373,8 @@ fn main() {
                     );
                 }
                 if let tauri::WindowEvent::Resized(_) = event {
+                    #[cfg(target_os = "linux")]
+                    linux_sync_webview_layout(&launcher_handle);
                     let game = GAME_WEBVIEW.lock().unwrap().clone();
                     if let Some(webview) = game {
                         if let Ok(size) = launcher_handle.inner_size() {

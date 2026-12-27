@@ -5,6 +5,8 @@ import { resolveAssetPath } from '@ciszunetwork/cdn';
 import { motion } from 'framer-motion';
 import type { StageTheme } from '@/lib/stageThemes';
 import { useAppStore } from '@/store/useAppStore';
+import { useSeason } from '@/components/season/SeasonProvider';
+import SeasonLogotype from '@/components/brand/SeasonLogotype';
 
 const ISOTYPE_SVG = resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/isotype/color/muzicmania_logo_isotipo_notoutline_color_ztransparent_cpurple.svg');
 const LOGOTYPE_SVG = resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/logotype/gradient/color/muzicmania_logotipo_degradado_color.svg');
@@ -47,6 +49,20 @@ export function GradientLogo({
   style?: CSSProperties;
   opacity?: number;
 }) {
+  const { data, decorationsOn } = useSeason();
+  const seasonalSlug = variant === 'logotipo' && decorationsOn ? data?.season?.slug : null;
+  if (seasonalSlug) {
+    return (
+      <SeasonLogotype
+        alt=""
+        width={600}
+        height={120}
+        slug={seasonalSlug}
+        className={`${className} h-auto object-contain`}
+        style={{ ...style, opacity }}
+      />
+    );
+  }
   return (
     <span
       aria-hidden="true"

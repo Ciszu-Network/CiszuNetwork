@@ -616,6 +616,8 @@ scripts/
 # Scripts del launcher necesarios para el instalador (no operativos locales).
 !projects/muzicmania/website/scripts/
 !projects/muzicmania/website/scripts/**
+!projects/muzicmania/launcher/scripts/
+!projects/muzicmania/launcher/scripts/**
 
 deploy/
 

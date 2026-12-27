@@ -1,19 +1,49 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Icon } from '@ciszu/ui';
 import { useAppStore } from '@/store';
 import NotificationBell from '@/components/layout/NotificationBell';
 
 /**
- * Cabecera mínima de las páginas de settings: campana de notificaciones de la
- * cuenta y acceso directo a la home. Se monta flotante para no romper los
- * layouts existentes.
+ * Acciones de respaldo de las páginas de settings (campana + home).
+ * Solo se muestran cuando el header global está desactivado (launcher, iframe
+ * embebido, modo juego, focus mode o cualquier vista sin navbar visible).
  */
 export default function SettingsHeader() {
   const { user } = useAppStore();
+  const [headerDisabled, setHeaderDisabled] = useState(false);
+
+  useEffect(() => {
+    const check = () => {
+      const nav = document.querySelector('nav[data-muzic-chrome="navbar"]') as HTMLElement | null;
+      const style = nav ? window.getComputedStyle(nav) : null;
+      const rect = nav?.getBoundingClientRect();
+      const navHidden = !nav || !style || style.display === 'none' || style.visibility === 'hidden' || !rect || rect.width === 0 || rect.height === 0;
+      const forcedHidden =
+        document.body.dataset.muzicPresentation === 'game' ||
+        document.body.dataset.muzicEmbed === '1' ||
+        document.body.classList.contains('focus-mode') ||
+        document.body.classList.contains('auth-gate-active');
+      setHeaderDisabled(Boolean(navHidden || forcedHidden));
+    };
+    check();
+    const observer = new MutationObserver(check);
+    observer.observe(document.body, { attributes: true, attributeFilter: ['class', 'data-muzic-embed', 'data-muzic-presentation'] });
+    window.addEventListener('resize', check);
+    const timer = window.setInterval(check, 800);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', check);
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  if (!headerDisabled) return null;
+
   return (
-    <div className="absolute right-4 top-4 z-50 flex items-center gap-2">
+    <div className="fixed right-4 top-4 z-[70] flex items-center gap-2" data-settings-fallback-actions="1">
       <NotificationBell userId={user?.id ?? null} />
       <Link
         href="/"
