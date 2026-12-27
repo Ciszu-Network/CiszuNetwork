@@ -21,6 +21,7 @@ export interface PhaserGameEngine {
   stopGame: () => void;
   togglePause: () => void;
   handleInput: (lane: number) => void;
+  handleRelease: (lane: number) => void;
   setShowHitZones: (show: boolean) => void;
   setArrowSkin: (skinId: ArrowSkinId) => void;
   setParticleSkin: (skinId: string) => void;
@@ -205,6 +206,10 @@ export function usePhaserGameEngine({
     pendingInputsRef.current.push({ lane, time: Date.now() });
   }, []);
 
+  const handleRelease = useCallback((_lane: number) => {
+    // Placeholder del motor Phaser; el motor Canvas/Pixi gestiona holds.
+  }, []);
+
   const setShowHitZones = useCallback((show: boolean) => {
     showHitZonesRef.current = show;
   }, []);
@@ -254,6 +259,7 @@ export function usePhaserGameEngine({
     stopGame,
     togglePause,
     handleInput,
+    handleRelease,
     setShowHitZones,
     setArrowSkin,
     setParticleSkin,

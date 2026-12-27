@@ -1458,13 +1458,13 @@ export default function SocialHub({ userId, fullPage = false }: { userId: string
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        className={`relative flex h-11 w-11 items-center justify-center rounded-full border transition-all ${
+        className={`relative flex h-9 w-9 items-center justify-center rounded-full border transition-all ${
           open ? 'border-neon-cyan bg-neon-cyan text-black' : 'border-white/20 bg-white/5 text-white hover:border-neon-cyan'
         }`}
         title="Mensajería"
         aria-label="Mensajería"
       >
-        <Icon name="message" size={18} />
+        <Icon name="message" size={17} />
         {totalUnread > 0 && (
           <>
             <span className="absolute -right-1 -top-1 grid min-h-4 min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[8px] font-black text-white shadow-[0_0_10px_rgba(244,63,94,0.9)]">

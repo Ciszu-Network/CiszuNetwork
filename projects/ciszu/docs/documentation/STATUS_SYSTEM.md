@@ -15,7 +15,7 @@ Identificador: STATUS_SYSTEM_V2.7.21_2026_12_26_ciszunetwork
 |---|---|---|---|---|---|
 | CiszuNetwork Page | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain (15 CNAME activos) + Vercel respaldo | — | ✅ Completo | ✅ | ✅ |
 | Ciszuko Antony Portfolio | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain activa + Vercel respaldo | — | ✅ Completo | ✅ | ✅ |
-| MuzicMania | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain activa + Vercel respaldo | ✅ Tauri launcher 2.6.40 beta (NSIS, publicada 20 dic) | ✅ Completo | ✅ | ✅ |
+| MuzicMania | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain activa + Vercel respaldo | ✅ Tauri launcher 2.6.42 beta (Linux RPM/DEB instalado; Windows 2.6.41 NSIS) | ✅ Completo | ✅ | ✅ |
 | CiszuBot | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain activa (+ bot activo) | ✅ Discord bot v3.20.4 | ✅ Completo | ✅ | ✅ |
 | CiszuGamens | — | — | ✅ Histórico | ✅ | — |
 | @ciszunetwork/cdn | — | ✅ Activo | — | — | — |
@@ -936,3 +936,11 @@ _Última revisión: 14 nov 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `STATISTICS
 - **MuzicMania álbumes/niveles comunitarios:** migración `20261226000007_muzicmania_community_albums_levels.sql` aplicada (tablas de álbumes/invitados, columnas de audio/portada/autor/licencia/duración, bucket `muzicmania-community`); APIs `/api/albums`, `/api/albums/[id]`, `/api/albums/[id]/members`, `/api/community/upload` y `/api/levels*` ampliadas; panel `AlbumPanel` con modales CRUD/invitados/detalle; editor Rhythmor con selector de álbum, subida de audio/portada, licencia y URLs; reproducción comunitaria en `/play?level=<id>` con pista sintética y portada propia; sección de niveles comunitarios en `/library`; etiqueta exclusiva «Muzicmania oficial» solo para `official`. E2E de API (permisos open/closed/private, staff, tokens, validaciones) y UI Playwright verdes. Documentado en `COMMUNITY_ALBUMS_SYSTEM.md`.
 - **CloudflareGuard / AntiCopyGuard / anticheat / automod:** guard corregido (watchdog de montaje en vez de iframe, timeout de reto 25s sin matar widgets montados, recarga real de `api.js`, dedupe de callbacks, verificación HTTP estricta, sin bypasses `?cf_bypass`/`oauth_ticket`); `AntiCopyGuard` añadido a las 4 webs; anticheat evaluado server-side desde `/api/scores/submit` y `/api/anticheat/signals` con rate limit; automod en álbumes, nombres/descripciones, artista y saneado de imágenes/audio en subidas comunitarias.
 - **Validación:** `tsc --noEmit` verde en `@ciszunetwork/utils`, `@ciszu/ui` y las 4 webs; ESLint verde en MuzicMania y en los archivos tocados de las otras webs; `pnpm test` (459 tests) verde; Vitest de `CloudflareGuard` (13 tests); `TODO.md` intacto.
+
+
+## Historial — Sesión 27 dic 2026 (cierre: pase horizontal, holds, header y launcher 2.6.42)
+
+- **Pase de temporada y hub:** pase horizontal con scroll/navegación, un solo botón “Reclamar todo” (Free/Premium) y claim masivo en backend; modal de invitación Premium; mini-pase del hub con nivel actual y 3 siguientes; modales de `/play` dentro de `[data-play-root]` para fullscreen.
+- **Holds, editor y header:** nuevas reglas de holds en Canvas2D/Pixi/Phaser; handles de redimensionado en holds y eventos del editor; header global y barra del hub compactados (perfil siempre visible), sin tag NEW en la moneda de temporada y sin la palabra “Beatz” en recompensas (icono de moneda). Isotipos de temporada, audios/charts de eventos, tienda/inventario, verificación de perfil y Best Songs, MFA UI, logro staff, salas multijugador con código y tema oscuro/claro corregidos.
+- **Launcher 2.6.42-beta:** bump de versión y changelog; build Linux DEB/RPM/AppImage; release `launcher-v2.6.42-beta` con assets Linux y espejo CDN; manifiesto y firma regenerados/verificados; `muzic-mania-2.6.42-1.x86_64` instalado en Fedora.
+- **Validación:** `tsc --noEmit`, ESLint, Vitest 459 tests, `build:vinext`, Playwright de cabecera y verificación de firma del manifiesto. `TODO.md` intacto.

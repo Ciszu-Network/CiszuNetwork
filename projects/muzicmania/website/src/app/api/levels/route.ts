@@ -123,9 +123,14 @@ export async function GET(req: NextRequest) {
     album: row.album_id ? albumMap.get(String(row.album_id)) ?? null : null,
     publisher: publisherMap.get(String(row.user_id)) ?? null,
   }));
-  const cacheControl = (scope === 'public' && !publicViewer) || scope === 'official'
-    ? 'public, s-maxage=120, stale-while-revalidate=600'
-    : 'private, no-store';
+  // La comunidad publica y espera ver su nivel de inmediato: sin caché de borde
+  // para `scope=public` (antes s-maxage=120 + stale-while-revalidate=600 podía
+  // ocultar un nivel recién publicado hasta 12 minutos).
+  const cacheControl = scope === 'public'
+    ? 'no-store'
+    : scope === 'official'
+      ? 'public, s-maxage=300, stale-while-revalidate=900'
+      : 'private, no-store';
   return NextResponse.json({ levels: enriched }, { headers: { 'Cache-Control': cacheControl } });
 }
 

@@ -19,6 +19,12 @@ export interface GameNote {
   hitEvents?: NoteTriggerEvent[];
   missEvents?: NoteTriggerEvent[];
   skin?: string;
+  /** Hold en curso (cabeza acertada y dedo/puntero still pressed). */
+  holding?: boolean;
+  /** Hold ya resuelto (completado o fallado) para no contarlo dos veces. */
+  holdResolved?: boolean;
+  /** El jugador soltó la tecla antes de completar el trazo. */
+  earlyReleased?: boolean;
 }
 
 export type JudgmentKey = 'perfect' | 'great' | 'good' | 'meh' | 'bad' | 'veryBad' | 'miss';
@@ -62,6 +68,9 @@ export const HIT_TOLERANCES = {
   veryBad: 265,
   miss: 320,
 };
+
+/** Margen para dar por completado un hold si se suelta justo al final del trazo. */
+export const HOLD_RELEASE_GRACE = 0.08;
 
 export const SCORE_VALUES: Record<JudgmentKey, number> = {
   perfect: 300,
@@ -272,6 +281,8 @@ export const useGameEngine = (
   const pausedTimeRef = useRef<number>(0);
   const totalPausedRef = useRef<number>(0);
   const inputBufferRef = useRef<{ lane: number; timestamp: number }[]>([]);
+  const pressedLanesRef = useRef<boolean[]>([false, false, false, false]);
+  const activeHoldsRef = useRef<GameNote[]>([]);
   const kpsWindowRef = useRef<number[]>([]);
   const laneFlashRef = useRef<number[]>([0, 0, 0, 0]);
   const chordFlashRef = useRef<{ name: string; time: number } | null>(null);
@@ -444,7 +455,7 @@ export const useGameEngine = (
       kpsWindowRef.current = kpsWindowRef.current.filter(t => now - t < 1000);
       const newKps = kpsWindowRef.current.length;
 
-      const allNotesPassed = remainingNotesRef.current <= 0;
+      const allNotesPassed = remainingNotesRef.current <= 0 && activeHoldsRef.current.length === 0;
       const audioEnded = audioRef.current ? audioRef.current.ended : false;
       const isGameOver = (newLife <= 0) || (allNotesPassed && elapsed > 2) || (newTimeRemaining <= 0) || audioEnded;
 
@@ -513,7 +524,8 @@ export const useGameEngine = (
         note.y = hitZone - timeToHit * effectiveScrollSpeed;
         missAnimRef.current.push({ note: { ...note }, startTime: Date.now() });
         hasMiss = true;
-        pendingMissCountRef.current++;
+        // Un hold que nunca se presiona desaparece y cuenta como 2 misses.
+        pendingMissCountRef.current += note.type === 'hold' && note.endTime ? 2 : 1;
       }
     }
     let scanStart = scanStartIdxRef.current;
@@ -526,6 +538,46 @@ export const useGameEngine = (
       const judgments: JudgmentKey[] = [];
       for (let i = 0; i < count; i++) judgments.push('miss');
       registerHitGroup(judgments, count);
+    }
+
+    // Resolución de holds activos:
+    // - mantener hasta completar el trazo => buena (sin miss).
+    // - soltar antes de completar => 1 miss (quita menos vida que 2 misses).
+    const activeHolds = activeHoldsRef.current;
+    if (activeHolds.length > 0) {
+      for (let i = activeHolds.length - 1; i >= 0; i--) {
+        const hold = activeHolds[i];
+        if (!hold.holding || hold.holdResolved) {
+          activeHolds.splice(i, 1);
+          continue;
+        }
+        const end = hold.endTime ?? hold.time;
+        const laneDown = pressedLanesRef.current[hold.lane] === true;
+        if (elapsed >= end - HOLD_RELEASE_GRACE) {
+          hold.holding = false;
+          hold.holdResolved = true;
+          remainingNotesRef.current = Math.max(0, remainingNotesRef.current - 1);
+          activeHolds.splice(i, 1);
+          judgmentFlashRef.current = {
+            text: 'GOOD',
+            color: JUDGMENT_COLORS.good,
+            time: Date.now(),
+            lane: hold.lane,
+          };
+        } else if (!laneDown || hold.earlyReleased) {
+          hold.holding = false;
+          hold.holdResolved = true;
+          hold.missed = true;
+          hold.earlyReleased = false;
+          remainingNotesRef.current = Math.max(0, remainingNotesRef.current - 1);
+          triggerEvents(hold.missEvents, elapsed);
+          const effectiveScrollSpeed = scrollSpeedRef.current * (eventsStateRef.current?.currentSpeed ?? 1);
+          hold.y = GAME_CONFIG.hitZoneY - (hold.time - elapsed) * effectiveScrollSpeed;
+          missAnimRef.current.push({ note: { ...hold }, startTime: Date.now() });
+          activeHolds.splice(i, 1);
+          registerHitGroup(['miss'], 1);
+        }
+      }
     }
 
     const W = canvas.width;
@@ -638,7 +690,7 @@ export const useGameEngine = (
         const note = notes[ni];
         if (!note.active) continue;
 
-        const isCurrentlyHolding = note.type === 'hold' && note.hit && !note.missed && note.endTime && elapsed < note.endTime;
+        const isCurrentlyHolding = note.type === 'hold' && note.hit && !note.missed && note.holding && note.endTime && elapsed < note.endTime;
 
         if ((note.hit && !isCurrentlyHolding) || note.missed) continue;
 
@@ -681,7 +733,7 @@ export const useGameEngine = (
       let drawStart = drawStartIdxRef.current;
       while (drawStart < nextScan) {
         const n = notes[drawStart];
-        const isHolding = n.type === 'hold' && n.endTime && elapsed < n.endTime;
+        const isHolding = n.type === 'hold' && n.holding && n.endTime && elapsed < n.endTime;
         if (n.missed || (n.hit && !isHolding)) drawStart++;
         else break;
       }
@@ -819,7 +871,7 @@ export const useGameEngine = (
       // Comprobación dinámica de fin de juego y tiempo restante
       const duration = audioDurationRef.current > 0 ? audioDurationRef.current : (levelConfig?.durationSec ?? 240);
       const newTimeRemaining = Math.max(0, duration - elapsed);
-      const allNotesPassed = remainingNotesRef.current <= 0;
+      const allNotesPassed = remainingNotesRef.current <= 0 && activeHoldsRef.current.length === 0;
       const audioEnded = audioRef.current ? audioRef.current.ended : false;
       const isGameOver = (gameStateRef.current.life <= 0) || (allNotesPassed && elapsed > 2) || (newTimeRemaining <= 0) || audioEnded;
 
@@ -895,7 +947,14 @@ export const useGameEngine = (
       if (closest && bestDist < Infinity) {
         const judg = getJudgmentFromTime(Math.abs(lastTimeDist));
         (closest as GameNote).hit = true;
-        remainingNotesRef.current--;
+        if (closest.type === 'hold' && closest.endTime) {
+          closest.holding = true;
+          closest.holdResolved = false;
+          closest.earlyReleased = !pressedLanesRef.current[input.lane];
+          activeHoldsRef.current.push(closest);
+        } else {
+          remainingNotesRef.current--;
+        }
         triggerEvents(closest.hitEvents, elapsedAtPress);
         laneFlashRef.current = [...laneFlashRef.current];
         laneFlashRef.current[input.lane] = Date.now();
@@ -952,13 +1011,22 @@ export const useGameEngine = (
   }, [registerHitGroup, canvasRef, getElapsed, triggerEvents]);
 
   const handleInput = useCallback((lane: number) => {
-    setGameState(state => {
-      if (!isPlayingRef.current || isPausedRef.current || isGameOverRef.current) return state;
-      inputBufferRef.current.push({ lane, timestamp: Date.now() });
-      setTimeout(processInputBuffer, GAME_CONFIG.inputBufferMs);
-      return state;
-    });
+    if (!isPlayingRef.current || isPausedRef.current || isGameOverRef.current) return;
+    pressedLanesRef.current[lane] = true;
+    inputBufferRef.current.push({ lane, timestamp: Date.now() });
+    setTimeout(processInputBuffer, GAME_CONFIG.inputBufferMs);
   }, [processInputBuffer]);
+
+  const handleRelease = useCallback((lane: number) => {
+    pressedLanesRef.current[lane] = false;
+    if (!isPlayingRef.current || isGameOverRef.current) return;
+    const elapsed = getElapsed();
+    for (const hold of activeHoldsRef.current) {
+      if (!hold.holding || hold.holdResolved || hold.lane !== lane) continue;
+      const end = hold.endTime ?? hold.time;
+      if (elapsed < end - HOLD_RELEASE_GRACE) hold.earlyReleased = true;
+    }
+  }, [getElapsed]);
 
   const togglePause = useCallback(() => {
     setGameState(prev => {
@@ -1037,6 +1105,8 @@ export const useGameEngine = (
     startTimeRef.current = Date.now();
     totalPausedRef.current = 0;
     inputBufferRef.current = [];
+    pressedLanesRef.current = [false, false, false, false];
+    activeHoldsRef.current = [];
     kpsWindowRef.current = [];
     laneFlashRef.current = [0, 0, 0, 0];
     chordFlashRef.current = null;
@@ -1069,6 +1139,8 @@ export const useGameEngine = (
     isPlayingRef.current = false;
     isPausedRef.current = false;
     isGameOverRef.current = false;
+    pressedLanesRef.current = [false, false, false, false];
+    activeHoldsRef.current = [];
     // Cancela el retry pendiente de play() (canplay/timeout): si no, la música
     // del nivel se reanuda sola unos segundos después de perder/ganar.
     cancelPendingAudioPlay();
@@ -1116,5 +1188,5 @@ export const useGameEngine = (
     msPrecisionRef.current = show;
   }, []);
 
-  return { gameState, startGame, stopGame, togglePause, handleInput, setShowHitZones, setShowEarlyLate, setMsPrecision, setArrowSkin, setParticleSkin, setScrollSpeed, setAudioOffset, setInvincible, setDebugScore };
+  return { gameState, startGame, stopGame, togglePause, handleInput, handleRelease, setShowHitZones, setShowEarlyLate, setMsPrecision, setArrowSkin, setParticleSkin, setScrollSpeed, setAudioOffset, setInvincible, setDebugScore };
 };

@@ -13,7 +13,10 @@ const limiter = createRateLimiter({ windowMs: 60_000, max: 60 });
 const schema = z.object({
   season_key: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
   tier: z.enum(['free', 'premium']),
-  level: z.number().int().min(1).max(100),
+  level: z.number().int().min(1).max(100).optional(),
+  all: z.boolean().optional(),
+}).refine((value) => (value.all === true) !== (value.level !== undefined), {
+  message: 'Indica level o all=true.',
 });
 
 export async function POST(req: NextRequest) {
@@ -41,24 +44,63 @@ export async function POST(req: NextRequest) {
   }
 
   const rewards = buildPassRewards(season);
-  const row = rewards.find((item) => item.level === parsed.data.level);
-  const reward = parsed.data.tier === 'free' ? row?.free : row?.premium;
+  const admin = adminClient() as any;
+  const tier = parsed.data.tier;
+
+  const rewardPayload = (reward: { kind: string; coins?: number; beatz?: number; xp?: number; itemSlug?: string; label: { en: string } }) => ({
+    kind: reward.kind,
+    coins: reward.coins ?? 0,
+    beatz: reward.beatz ?? 0,
+    xp: reward.xp ?? 0,
+    itemSlug: reward.itemSlug ?? null,
+    label: reward.label.en,
+  });
+
+  // Reclamar TODAS las recompensas disponibles de la pista elegida.
+  if (parsed.data.all === true) {
+    const [{ data: progress }, { data: claims }] = await Promise.all([
+      admin.schema('muzicmania').from('season_progress').select('level').eq('user_id', user.userId).eq('season_key', season.seasonKey).maybeSingle(),
+      admin.schema('muzicmania').from('season_pass_claims').select('level').eq('user_id', user.userId).eq('season_key', season.seasonKey).eq('tier', tier),
+    ]);
+    const currentLevel = Math.max(0, Math.min(100, Number(progress?.level ?? 0)));
+    const claimedLevels = new Set(((claims ?? []) as Array<{ level?: number }>).map((entry) => Number(entry.level ?? 0)));
+    let claimed = 0;
+    let failed = 0;
+    for (const row of rewards) {
+      if (row.level > currentLevel) break;
+      const reward = tier === 'free' ? row.free : row.premium;
+      if (!reward || claimedLevels.has(row.level)) continue;
+      const { error } = await admin.schema('muzicmania').rpc('season_claim_pass', {
+        p_user_id: user.userId,
+        p_season_key: season.seasonKey,
+        p_tier: tier,
+        p_level: row.level,
+        p_reward: rewardPayload(reward),
+      });
+      if (error) {
+        const message = String(error.message ?? '');
+        if (message.includes('pass_reward_already_claimed') || message.includes('pass_level_locked')) continue;
+        failed += 1;
+        continue;
+      }
+      claimed += 1;
+      claimedLevels.add(row.level);
+    }
+    const context = await buildSeasonContext(user.userId);
+    return NextResponse.json({ ok: true, claimed, failed, tier, context }, { headers: { 'Cache-Control': 'no-store' } });
+  }
+
+  const level = parsed.data.level as number;
+  const row = rewards.find((item) => item.level === level);
+  const reward = tier === 'free' ? row?.free : row?.premium;
   if (!reward) return NextResponse.json({ error: 'invalid_level' }, { status: 400 });
 
-  const admin = adminClient() as any;
   const { data, error } = await admin.schema('muzicmania').rpc('season_claim_pass', {
     p_user_id: user.userId,
     p_season_key: season.seasonKey,
-    p_tier: parsed.data.tier,
-    p_level: parsed.data.level,
-    p_reward: {
-      kind: reward.kind,
-      coins: reward.coins ?? 0,
-      beatz: reward.beatz ?? 0,
-      xp: reward.xp ?? 0,
-      itemSlug: reward.itemSlug ?? null,
-      label: reward.label.en,
-    },
+    p_tier: tier,
+    p_level: level,
+    p_reward: rewardPayload(reward),
   });
 
   if (error) {

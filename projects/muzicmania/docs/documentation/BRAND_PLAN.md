@@ -1,8 +1,8 @@
 # BRAND_PLAN — Plan de Marca Visual de MuzicMania
 
-Versión: 1.0.2
-Actualización: 2026-12-26
-Identificador: BRAND_PLAN_V1.0.2_2026_12_26_muzicmania
+Versión: 1.0.3
+Actualización: 2026-12-27
+Identificador: BRAND_PLAN_V1.0.3_2026_12_27_muzicmania
 
 > **Definición**: plan de marca **visual** del juego de ritmo **MuzicMania**: diseño y
 > variantes de logos, paleta neon del juego, tipografía, arrowskins, particleskins, portadas
@@ -70,6 +70,8 @@ muzicmania_logotipo_*_background.{svg|png|webp}
 | Isotipo degradado invertido | `gradient/color/muzicmania_logo_isotipo_notoutline_degradado_invertido_color.{ai,svg,png,webp}` |
 | Isotipo monocromo | `monochrome/muzicmania_logo_isotipo_notoutline_monocromo_z{black|white}_c{black|white}.{ai,svg,png,webp}` |
 | Isotipo color combinado | `color/muzicmania_logo_isotipo_notoutline_color_zwhite_cpurple`, `..._zblack_cblue`, `..._zwhite_cblue`, `..._zblack_cpurple`, `..._zpurple_cwhite`, `..._zblue_cblack` |
+| Isotipo base sólido (web/hub) | `color/muzicmania_logo_isotipo_notoutline_color_ztransparent_cpurple.{svg,png,webp}` — sin degradado, usado por defecto en el hub |
+| Isotipos de temporada (12) | `isotype/season/<slug>/muzicmania_logo_isotipo_notoutline_season_<slug>_color.{svg,png,webp}` (slugs: `new_year`, `valentine`, `spring`, `easter`, `flowers`, `summer`, `beach`, `festival`, `school`, `halloween`, `autumn`, `christmas`) |
 | Logotipo degradado color (original) | `gradient/color/muzicmania_logotipo_degradado_color.{ai,svg,png}` |
 | Logotipo degradado invertido | `gradient/color/muzicmania_logotipo_degradado_invertido_color.{ai,svg,png,webp}` |
 | Logotipo monocromo/color | `monochrome/muzicmania_logotipo_monocromo_z*_c*`, `color/muzicmania_logotipo_color_z*_c*` (mismas 10 combinaciones) |
@@ -82,6 +84,8 @@ muzicmania_logotipo_*_background.{svg|png|webp}
 - **Origen de variantes:** se derivan de los SVG oficiales existentes; no se regeneran con IA ni se alteran los archivos originales. Paleta usada: morado `#a900df`, azul `#293eff`, blanco `#ffffff`, negro `#000000`.
 - **Uso en perfiles:** la foto de perfil de las cuentas oficiales usa una muestra con fondo (`_background.png`); `@muzicmania` = degradado color, `@muzicmania_anticheat` = degradado invertido, `@automod` = `zwhite_cpurple`.
 - **Prohibido**: deformar, rotar, cambiar colores arbitrariamente o recomponer el símbolo.
+- **Isotipo base en el hub:** sólido `ztransparent_cpurple` sin degradado (el degradado queda reservado al logotipo y piezas destacadas).
+- **Temporadas:** cada temporada tiene su propio isotipo real en `isotype/season/<slug>/` con paleta de temporada. Se usa `SeasonIsotipo` en la web y `season/<slug>/isotipo.svg` en el launcher; nunca se superponen emojis sobre el logo base (`SeasonLogoAccessory` retirado).
 
 ## 4. Paleta de marca
 

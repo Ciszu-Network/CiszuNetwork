@@ -508,7 +508,7 @@ export default function RegisterPage() {
           <div className="mb-10">
             <CiszuIdBrand
               ciszuIsotype={<img src={resolveAssetPath('projects/ciszu/content/logos/images/outline/isotype/color/ciszu_logo_isotipo_outline_zwhite_ccolor.svg')} alt={t.pages.register.brandId} width={36} height={36} />}
-              appIsotype={<img src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg')} alt="MuzicMania" width={36} height={36} />}
+              appIsotype={<img src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/isotype/color/muzicmania_logo_isotipo_notoutline_color_ztransparent_cpurple.svg')} alt="MuzicMania" width={36} height={36} />}
               ciszuHref="https://www.ciszu.run.place"
               appHref="/"
               title={t.pages.register.brandIdUpper}

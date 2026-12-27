@@ -39,6 +39,7 @@ interface EditorTimelineProps {
   onSelectNote: (key: string | null) => void;
   onAddNote: (type: 'tap' | 'hold' | 'mine', lane: number, time: number) => void;
   onMoveNote: (index: number, time: number, lane: number) => void;
+  onUpdateNote: (index: number, patch: Partial<ChartNote>, coalesceKey?: string) => void;
   onDeleteNote: (index: number) => void;
   onSelectEvent: (id: string | null) => void;
   onAddEvent: (type: LevelEvent['type'], time: number) => void;
@@ -79,6 +80,7 @@ export default function EditorTimeline({
   onSelectNote,
   onAddNote,
   onMoveNote,
+  onUpdateNote,
   onDeleteNote,
   onSelectEvent,
   onAddEvent,
@@ -95,7 +97,9 @@ export default function EditorTimeline({
   const [addEventType, setAddEventType] = useState<LevelEvent['type']>('pulse');
   const dragRef = useRef<
     | { kind: 'note'; index: number; startX: number; startY: number; origTime: number; origLane: number }
+    | { kind: 'note-resize'; index: number; edge: 'start' | 'end'; startX: number; origTime: number; origEndTime: number }
     | { kind: 'event'; id: string; startX: number; origTime: number }
+    | { kind: 'event-resize'; id: string; edge: 'start' | 'end'; startX: number; origTime: number; origDuration: number }
     | { kind: 'keyframe'; index: number; startX: number; origTime: number }
     | null
   >(null);
@@ -177,9 +181,35 @@ export default function EditorTimeline({
       const newLane = Math.max(0, Math.min(3, drag.origLane + Math.round(dy / LANE_ROW_HEIGHT)));
       onMoveNote(drag.index, newTime, newLane);
       onSelectNote(`${newTime.toFixed(3)}:${newLane}`);
+    } else if (drag.kind === 'note-resize') {
+      const delta = dx / pxPerSecond;
+      if (drag.edge === 'end') {
+        const snapped = snapTime(drag.origEndTime + delta, project.bpm, snapBeats);
+        const newEnd = Math.min(duration, Math.max(drag.origTime + 0.05, snapped));
+        onUpdateNote(drag.index, { endTime: Math.round(newEnd * 1000) / 1000 }, `resize-note-${drag.index}-end`);
+      } else {
+        const snapped = snapTime(Math.max(0, drag.origTime + delta), project.bpm, snapBeats);
+        const newStart = Math.min(snapped, Math.max(0, drag.origEndTime - 0.05));
+        onUpdateNote(drag.index, { time: Math.round(newStart * 1000) / 1000, endTime: Math.round(drag.origEndTime * 1000) / 1000 }, `resize-note-${drag.index}-start`);
+      }
     } else if (drag.kind === 'event') {
       const newTime = snapTime(Math.max(0, drag.origTime + dx / pxPerSecond), project.bpm, Math.min(snapBeats, 0.25));
       onUpdateEvent(drag.id, { time: newTime }, `drag-event-${drag.id}`);
+    } else if (drag.kind === 'event-resize') {
+      const delta = dx / pxPerSecond;
+      const snap = Math.min(snapBeats, 0.25);
+      const origEnd = drag.origTime + Math.max(0.05, drag.origDuration);
+      if (drag.edge === 'end') {
+        const snapped = snapTime(origEnd + delta, project.bpm, snap);
+        const end = Math.min(Math.max(duration, origEnd), Math.max(drag.origTime + 0.05, snapped));
+        const nextDuration = Math.max(0.05, end - drag.origTime);
+        onUpdateEvent(drag.id, { time: Math.round(drag.origTime * 1000) / 1000, duration: Math.round(nextDuration * 1000) / 1000 }, `resize-event-${drag.id}-end`);
+      } else {
+        const snapped = snapTime(Math.max(0, drag.origTime + delta), project.bpm, snap);
+        const newStart = Math.max(0, Math.min(origEnd - 0.05, snapped));
+        const nextDuration = Math.max(0.05, origEnd - newStart);
+        onUpdateEvent(drag.id, { time: Math.round(newStart * 1000) / 1000, duration: Math.round(nextDuration * 1000) / 1000 }, `resize-event-${drag.id}-start`);
+      }
     } else if (drag.kind === 'keyframe') {
       const newTime = snapTime(Math.max(0, drag.origTime + dx / pxPerSecond), project.bpm, snapBeats);
       onUpdateKeyframe(drag.index, { time: newTime }, `drag-kf-${selectedElement?.id ?? 'el'}-${drag.index}`);
@@ -443,7 +473,7 @@ export default function EditorTimeline({
                               event.stopPropagation();
                               onDeleteNote(index);
                             }}
-                            className={`absolute top-1/2 flex h-[24px] -translate-y-1/2 items-center gap-1 overflow-hidden rounded-md border px-1 text-left text-[7px] font-black text-black transition ${selected ? 'z-20 ring-2 ring-white shadow-lg' : 'z-10 hover:brightness-110'}`}
+                            className={`group absolute top-1/2 flex h-[24px] -translate-y-1/2 items-center gap-1 overflow-hidden rounded-md border px-1 text-left text-[7px] font-black text-black transition ${selected ? 'z-20 ring-2 ring-white shadow-lg' : 'z-10 hover:brightness-110'}`}
                             style={{
                               left: timeToX(note.time),
                               width,
@@ -463,6 +493,66 @@ export default function EditorTimeline({
                             )}
                             {(note.hitEvents?.length ?? 0) > 0 && <span className="pointer-events-none absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-emerald-500 ring-1 ring-black/40" />}
                             {(note.missEvents?.length ?? 0) > 0 && <span className="pointer-events-none absolute bottom-0.5 right-0.5 h-1.5 w-1.5 rounded-full bg-rose-600 ring-1 ring-black/40" />}
+                            {isHold && (
+                              <>
+                                <span
+                                  role="slider"
+                                  aria-label={`Ajustar inicio del hold en ${note.time.toFixed(2)} segundos`}
+                                  aria-valuemin={0}
+                                  aria-valuemax={Number(note.endTime?.toFixed(2) ?? 0)}
+                                  aria-valuenow={Number(note.time.toFixed(2))}
+                                  tabIndex={0}
+                                  title="Arrastra el borde izquierdo para cambiar el inicio"
+                                  onPointerDown={(event) => {
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    if (event.button !== 0) return;
+                                    onSelectNote(key);
+                                    onSelectEvent(null);
+                                    onTimeChange(note.time);
+                                    beginDrag(event, {
+                                      kind: 'note-resize',
+                                      index,
+                                      edge: 'start',
+                                      startX: event.clientX,
+                                      origTime: note.time,
+                                      origEndTime: note.endTime!,
+                                    });
+                                  }}
+                                  className={`absolute inset-y-0 left-0 z-30 flex w-2.5 cursor-ew-resize items-center justify-center rounded-l-md bg-black/25 transition hover:bg-black/55 ${selected ? 'opacity-100' : 'opacity-70 group-hover:opacity-100'}`}
+                                >
+                                  <span className="pointer-events-none h-2.5 w-[2px] rounded-full bg-white/85" />
+                                </span>
+                                <span
+                                  role="slider"
+                                  aria-label={`Ajustar fin del hold en ${note.endTime!.toFixed(2)} segundos`}
+                                  aria-valuemin={Number(note.time.toFixed(2))}
+                                  aria-valuemax={Number(duration.toFixed(2))}
+                                  aria-valuenow={Number(note.endTime!.toFixed(2))}
+                                  tabIndex={0}
+                                  title="Arrastra el borde derecho para alargar o acortar el hold"
+                                  onPointerDown={(event) => {
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    if (event.button !== 0) return;
+                                    onSelectNote(key);
+                                    onSelectEvent(null);
+                                    onTimeChange(note.endTime!);
+                                    beginDrag(event, {
+                                      kind: 'note-resize',
+                                      index,
+                                      edge: 'end',
+                                      startX: event.clientX,
+                                      origTime: note.time,
+                                      origEndTime: note.endTime!,
+                                    });
+                                  }}
+                                  className={`absolute inset-y-0 right-0 z-30 flex w-2.5 cursor-ew-resize items-center justify-center rounded-r-md bg-black/25 transition hover:bg-black/55 ${selected ? 'opacity-100' : 'opacity-70 group-hover:opacity-100'}`}
+                                >
+                                  <span className="pointer-events-none h-2.5 w-[2px] rounded-full bg-white/85" />
+                                </span>
+                              </>
+                            )}
                           </button>
                         );
                       })}
@@ -510,7 +600,7 @@ export default function EditorTimeline({
                               eventPointer.stopPropagation();
                               if (event.id) onDeleteEvent(event.id);
                             }}
-                            className={`absolute top-1/2 flex h-[22px] -translate-y-1/2 items-center gap-1 overflow-hidden rounded-md border px-1.5 text-[7px] font-black uppercase tracking-wider text-black transition ${selected ? 'z-20 ring-2 ring-white' : 'z-10 hover:brightness-110'}`}
+                            className={`group absolute top-1/2 flex h-[22px] -translate-y-1/2 items-center gap-1 overflow-hidden rounded-md border px-1.5 text-[7px] font-black uppercase tracking-wider text-black transition ${selected ? 'z-20 ring-2 ring-white' : 'z-10 hover:brightness-110'}`}
                             style={{
                               left: timeToX(event.time),
                               width,
@@ -520,6 +610,66 @@ export default function EditorTimeline({
                             }}
                           >
                             <span className="pointer-events-none truncate">{width >= 58 ? `${def.label}: ${String(event.data)}` : def.label}</span>
+                            {event.duration !== undefined && event.duration > 0 && (
+                              <>
+                                <span
+                                  role="slider"
+                                  aria-label={`Ajustar inicio de ${def.label}`}
+                                  aria-valuemin={0}
+                                  aria-valuemax={Number((event.time + event.duration).toFixed(2))}
+                                  aria-valuenow={Number(event.time.toFixed(2))}
+                                  tabIndex={0}
+                                  title="Arrastra el borde izquierdo para cambiar inicio y duración"
+                                  onPointerDown={(eventPointer) => {
+                                    eventPointer.preventDefault();
+                                    eventPointer.stopPropagation();
+                                    if (eventPointer.button !== 0 || !event.id) return;
+                                    onSelectEvent(event.id);
+                                    onSelectNote(null);
+                                    onTimeChange(event.time);
+                                    beginDrag(eventPointer, {
+                                      kind: 'event-resize',
+                                      id: event.id,
+                                      edge: 'start',
+                                      startX: eventPointer.clientX,
+                                      origTime: event.time,
+                                      origDuration: event.duration!,
+                                    });
+                                  }}
+                                  className={`absolute inset-y-0 left-0 z-30 flex w-2 cursor-ew-resize items-center justify-center rounded-l-md bg-black/25 transition hover:bg-black/55 ${selected ? 'opacity-100' : 'opacity-70 group-hover:opacity-100'}`}
+                                >
+                                  <span className="pointer-events-none h-2 w-[2px] rounded-full bg-white/85" />
+                                </span>
+                                <span
+                                  role="slider"
+                                  aria-label={`Ajustar duración de ${def.label}`}
+                                  aria-valuemin={0}
+                                  aria-valuemax={Number(duration.toFixed(2))}
+                                  aria-valuenow={Number((event.time + event.duration).toFixed(2))}
+                                  tabIndex={0}
+                                  title="Arrastra el borde derecho para alargar o acortar la duración"
+                                  onPointerDown={(eventPointer) => {
+                                    eventPointer.preventDefault();
+                                    eventPointer.stopPropagation();
+                                    if (eventPointer.button !== 0 || !event.id) return;
+                                    onSelectEvent(event.id);
+                                    onSelectNote(null);
+                                    onTimeChange(event.time);
+                                    beginDrag(eventPointer, {
+                                      kind: 'event-resize',
+                                      id: event.id,
+                                      edge: 'end',
+                                      startX: eventPointer.clientX,
+                                      origTime: event.time,
+                                      origDuration: event.duration!,
+                                    });
+                                  }}
+                                  className={`absolute inset-y-0 right-0 z-30 flex w-2 cursor-ew-resize items-center justify-center rounded-r-md bg-black/25 transition hover:bg-black/55 ${selected ? 'opacity-100' : 'opacity-70 group-hover:opacity-100'}`}
+                                >
+                                  <span className="pointer-events-none h-2 w-[2px] rounded-full bg-white/85" />
+                                </span>
+                              </>
+                            )}
                           </button>
                         );
                       })}
@@ -623,7 +773,7 @@ export default function EditorTimeline({
                   </div>
                 );
               })() : (
-                <p className={`text-[9px] leading-relaxed ${theme.faint}`}>Haz clic en una flecha de la timeline o del lienzo para seleccionarla. Arrastra para moverla; clic derecho elimina.</p>
+                <p className={`text-[9px] leading-relaxed ${theme.faint}`}>Haz clic en una flecha de la timeline o del lienzo para seleccionarla. Arrastra para moverla; usa los bordes de un HOLD para alargarlo o acortarlo; clic derecho elimina.</p>
               )}
             </div>
           )}
@@ -640,7 +790,7 @@ export default function EditorTimeline({
                   <p className={`text-[8px] leading-relaxed ${theme.faint}`}>{EVENT_TYPE_MAP[selectedEvent.type]?.hint}</p>
                 </div>
               ) : (
-                <p className={`text-[9px] leading-relaxed ${theme.faint}`}>Doble clic en una fila de grupo para añadir un evento en ese instante, o usa “+ Evento”. Arrastra para cambiar el tiempo; clic derecho elimina.</p>
+                <p className={`text-[9px] leading-relaxed ${theme.faint}`}>Doble clic en una fila de grupo para añadir un evento en ese instante, o usa “+ Evento”. Arrastra para cambiar el tiempo; usa los bordes para ajustar su duración; clic derecho elimina.</p>
               )}
             </div>
           )}

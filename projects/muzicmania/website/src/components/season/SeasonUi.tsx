@@ -7,6 +7,7 @@ import { useSeason } from './SeasonProvider';
 import { useSeasonT } from '@/lib/seasonI18n';
 import { redeemSeasonPromo } from '@/lib/seasonClient';
 import { requestEconomyRefresh } from '@/lib/economy/useEconomy';
+import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
 
 export const CURRENCY_GLYPHS: Record<string, string> = {
   bell: '🔔',
@@ -40,24 +41,14 @@ export function SeasonNewBadge({ className = '' }: { className?: string }) {
 }
 
 /** Contador de moneda de temporada junto a Beatz (Navbar / tienda / hub). */
-export function SeasonCurrencyCounter({ compact = false, className = '' }: { compact?: boolean; className?: string }) {
+export function SeasonCurrencyCounter({ compact = false, className = '', onOpenPass }: { compact?: boolean; className?: string; onOpenPass?: () => void }) {
   const { data } = useSeason();
   const season = data?.season;
   const viewer = data?.viewer;
   if (!season || !viewer) return null;
   const balance = Number(viewer.wallet?.balance ?? 0);
-  return (
-    <Link
-      href="/season-pass"
-      prefetch={false}
-      className={`group inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[9px] font-black uppercase tracking-wider transition hover:brightness-125 ${className}`}
-      style={{
-        borderColor: `${season.currency.color}66`,
-        backgroundColor: `${season.currency.color}1a`,
-        color: season.currency.color,
-      }}
-      title={`${season.currency.name.en} · ${season.currency.name.es}`}
-    >
+  const content = (
+    <>
       <SeasonCurrencyGlyph icon={season.currency.icon} size={compact ? 13 : 15} />
       <span className="tabular-nums">{balance.toLocaleString()}</span>
       {!compact && (
@@ -65,7 +56,25 @@ export function SeasonCurrencyCounter({ compact = false, className = '' }: { com
           {season.currency.short.en}
         </span>
       )}
-      {season.isNew.store ? <SeasonNewBadge className="ml-0.5 scale-90" /> : null}
+    </>
+  );
+  const classes = `group inline-flex items-center gap-1.5 rounded-full border ${compact ? 'px-2 py-1' : 'px-2.5 py-1.5'} text-[9px] font-black uppercase tracking-wider transition hover:brightness-125 ${className}`;
+  const style = {
+    borderColor: `${season.currency.color}66`,
+    backgroundColor: `${season.currency.color}1a`,
+    color: season.currency.color,
+  };
+  const title = `${season.currency.name.en} · ${season.currency.name.es}`;
+  if (onOpenPass) {
+    return (
+      <button type="button" onClick={onOpenPass} className={classes} style={style} title={title}>
+        {content}
+      </button>
+    );
+  }
+  return (
+    <Link href="/season-pass" prefetch={false} className={classes} style={style} title={title}>
+      {content}
     </Link>
   );
 }
@@ -158,7 +167,9 @@ export function PromoCodeCard({ compact = false }: { compact?: boolean }) {
       )}
       <div className="mt-2 flex flex-wrap gap-1.5 text-[8px] font-black uppercase tracking-widest text-white/70">
         <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5">+{season.promoRewards.xp} XP</span>
-        <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5">+{season.promoRewards.beatz} Beatz</span>
+        <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2 py-0.5">
+          <BeatzIcon size={11} /> +{season.promoRewards.beatz}
+        </span>
         <span
           className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5"
           style={{ borderColor: `${season.currency.color}55`, color: season.currency.color }}

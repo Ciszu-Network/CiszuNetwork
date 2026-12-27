@@ -77,7 +77,7 @@ Reglas del nombre:
 |---|---|---|
 | Ciszu Network | Isotipo + logotipo (outline/not-outline, color/gradient/monocromo) | `ciszu_logo_isotipo_outline_zcolor_ccolor.svg` |
 | Ciszuko Antony | Isotipo, logotipo (full/simple), muestras de fondo | `ciszuko_logotipo_outline_color_full.psd` |
-| MuzicMania | Logos de juego, arrowskins, backgrounds; variantes invertido/monocromo/color + samples (26 dic 2026); álbumes Genesis Neon y Prism Overture | `content/logos/images/...`, `content/music/albums/prism_overture/...`, ver `projects/muzicmania/docs/documentation/BRAND_PLAN.md` |
+| MuzicMania | Logos de juego, arrowskins, backgrounds; variantes invertido/monocromo/color + samples (26 dic 2026); isotipo base sólido e isotipos de temporada en `isotype/season/<slug>/` (27 dic 2026); álbumes Genesis Neon y Prism Overture | `content/logos/images/...`, `content/music/albums/prism_overture/...`, ver `projects/muzicmania/docs/documentation/BRAND_PLAN.md` |
 | CiszuBot | Isotipo, logotipo (color/gradient/monocromo), imagotipo; variantes + personajes IA (26 dic 2026) | `ciszubot_logotipo_outline_color.svg`, ver `projects/ciszubot/docs/documentation/BRAND_PLAN.md` |
 | CiszuGamens | Imagotipo horizontal, isotipo en combinaciones | `ciszugamens_logo_imagotipo_not_outline_isotipo_zblue_cpurple_logotipo_color.png` |
 

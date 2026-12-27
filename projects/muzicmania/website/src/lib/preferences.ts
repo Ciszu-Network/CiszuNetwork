@@ -64,6 +64,7 @@ export function loadPreferences(): Preferences {
       ...DEFAULT_PREFERENCES,
       ...parsed,
       lang: normalizeLang(parsed.lang),
+      theme: parsed.theme === 'light' ? 'light' : 'dark',
       zoom: typeof parsed.zoom === 'number' ? parsed.zoom : DEFAULT_PREFERENCES.zoom,
     };
   } catch {

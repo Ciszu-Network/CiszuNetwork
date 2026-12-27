@@ -202,7 +202,7 @@ const I18N = {
     themeLight: 'Hymn Chant (light)',
     themeDark: 'Chanson Dirge (dark)',
     seasonalDecorations: 'Decoraciones de temporada',
-    seasonalDecorationsHint: 'Muestra nieve, murciélagos, corazones y accesorios estacionales en los logos del launcher. No cambia el logo original.',
+    seasonalDecorationsHint: 'Muestra nieve, murciélagos, corazones y el isotipo propio de cada temporada en el launcher. El logotipo original no cambia.',
     startWithWindows: 'Iniciar con el sistema',
     closeBehavior: 'Al cerrar',
     closeAsk: 'Preguntar siempre',
@@ -323,7 +323,7 @@ const I18N = {
     themeLight: 'Hymn Chant (light)',
     themeDark: 'Chanson Dirge (dark)',
     seasonalDecorations: 'Seasonal decorations',
-    seasonalDecorationsHint: 'Shows snow, bats, hearts and seasonal accessories on launcher logos. The original logo is unchanged.',
+    seasonalDecorationsHint: "Shows snow, bats, hearts and each season's own isotipo in the launcher. The original logotype is unchanged.",
     startWithWindows: 'Start with system',
     closeBehavior: 'When closing',
     closeAsk: 'Always ask',
@@ -454,14 +454,15 @@ function activeLauncherSeason(date = new Date()) {
 
 function cleanupSeasonalLogos() {
   document.querySelectorAll('.launcher-season-accessory').forEach((node) => node.remove());
+  document.querySelectorAll('img[data-season-base-src]').forEach((img) => {
+    const base = img.dataset.seasonBaseSrc;
+    if (base) img.setAttribute('src', base);
+    delete img.dataset.seasonBaseSrc;
+  });
   document.querySelectorAll('.launcher-season-logo-wrap').forEach((wrapper) => {
     const img = wrapper.querySelector('img');
-    if (img) {
-      img.dataset.seasonWrapped = '';
-      wrapper.replaceWith(img);
-    } else {
-      wrapper.remove();
-    }
+    if (img) wrapper.replaceWith(img);
+    else wrapper.remove();
   });
   document.getElementById('launcher-season-layer')?.remove();
 }
@@ -504,34 +505,18 @@ function applySeasonalDecorations() {
     layer.appendChild(frag);
   }
 
-  const selector = 'img[src="logo.svg"], img[src="isotipo.svg"], img[src="logo.png"], img[src="isotipo.png"], img[src="./logo.svg"], img[src="./isotipo.svg"]';
-  document.querySelectorAll(selector).forEach((img) => {
-    if (img.dataset.seasonWrapped === '1') return;
-    const parent = img.parentElement;
-    if (!parent) return;
-    const wrapper = document.createElement('span');
-    wrapper.className = 'launcher-season-logo-wrap';
-    parent.insertBefore(wrapper, img);
-    wrapper.appendChild(img);
-    img.dataset.seasonWrapped = '1';
-    const badge = document.createElement('span');
-    const small = img.classList.contains('titlebar-isotipo') || img.classList.contains('titlebar-logotype') || img.classList.contains('splash-isotipo');
-    badge.className = `launcher-season-accessory${small ? ' small' : ''}`;
-    badge.textContent = season.glyph;
-    badge.setAttribute('aria-hidden', 'true');
-    wrapper.appendChild(badge);
-    if (season.extra) {
-      const extra = document.createElement('span');
-      extra.className = `launcher-season-accessory${small ? ' small' : ''}`;
-      extra.style.top = '0.35em';
-      extra.style.right = 'auto';
-      extra.style.left = '-0.45em';
-      extra.style.fontSize = small ? '9px' : '12px';
-      extra.textContent = season.extra;
-      extra.setAttribute('aria-hidden', 'true');
-      wrapper.appendChild(extra);
-    }
+  // Recambio real del isotipo por temporada (carpeta splash/season/<slug>/),
+  // sin emojis superpuestos en la esquina. El logotipo no se toca.
+  const selector = 'img[src="isotipo.svg"], img[src="./isotipo.svg"], img.isotipo-season-target';
+  document.querySelectorAll('img').forEach((img) => {
+    const current = img.getAttribute('src') || '';
+    const base = img.dataset.seasonBaseSrc || (current === 'isotipo.svg' || current === './isotipo.svg' || current.includes('/isotipo.svg') ? current : '');
+    if (!base || img.classList.contains('titlebar-logotype') || img.classList.contains('splash-logotype') || img.classList.contains('hero-logo') || img.classList.contains('offline-logo') || img.classList.contains('welcome-logo')) return;
+    if (img.classList.contains('titlebar-logotype') || img.classList.contains('splash-logotype')) return;
+    img.dataset.seasonBaseSrc = base;
+    img.src = `season/${season.kind}/isotipo.svg`;
   });
+  void selector;
 }
 
 function updateLanguagePicker(code) {
@@ -2001,6 +1986,7 @@ const DEFAULT_NOTIF_PREFS = {
 };
 
 const LAUNCHER_CHANGELOG = [
+  { version: '2.6.42', date: '27 dic 2026', title: 'Isotipos de temporada y paquetes Linux', description: 'Isotipos de temporada en el launcher, changelog 2.6.42 y paquetes nativos RPM/DEB para Linux.', types: ['add', 'ui', 'build'] },
   { version: '2.6.14', date: '11 dic 2026', title: 'Acceso externo y botones de marca', description: 'Google y GitHub separados, OAuth en el navegador del sistema con vuelta automática, ojo de contraseña y botones visibles.', types: ['fix', 'ui', 'sec'] },
   { version: '2.6.13', date: '11 dic 2026', title: 'Instalador estable y reintento del updater', description: 'El hub del instalador ya no se cierra solo y el reintento del updater funciona sin errores.', types: ['fix'] },
   { version: '2.6.12', date: '11 dic 2026', title: 'Updater más claro y acceso staff', description: 'Botón principal en la versión más nueva, opciones como botones, cierre en rojo y diagnóstico staff sin repetir el step-up.', types: ['fix', 'ux'] },

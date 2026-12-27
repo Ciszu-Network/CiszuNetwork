@@ -614,7 +614,7 @@ export function buildPassRewards(season: ActiveSeason | SeasonConfig): PassLevel
         const beatz = 5 + Math.floor(level / 4) + (level === PASS_MAX_LEVEL ? 50 : 0);
         free = {
           kind: 'coins', coins, beatz,
-          label: { en: `${coins} ${currencyName.en} + ${beatz} Beatz`, es: `${coins} ${currencyName.es} + ${beatz} Beatz` },
+          label: { en: `${coins} ${currencyName.en}`, es: `${coins} ${currencyName.es}` },
         };
       }
     }
@@ -632,7 +632,7 @@ export function buildPassRewards(season: ActiveSeason | SeasonConfig): PassLevel
     } else {
       premium = {
         kind: 'coins', coins: premiumCoins, beatz: premiumBeatz,
-        label: { en: `${premiumCoins} ${currencyName.en} + ${premiumBeatz} Beatz`, es: `${premiumCoins} ${currencyName.es} + ${premiumBeatz} Beatz` },
+        label: { en: `${premiumCoins} ${currencyName.en}`, es: `${premiumCoins} ${currencyName.es}` },
       };
     }
     rewards.push({ level, free, premium });

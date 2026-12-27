@@ -76,6 +76,14 @@ export type ArrowSkinColorType = 'direct' | 'hsv_mixed' | 'hsv_indirect';
 
 export type ArrowState = 'normal' | 'fail' | 'press';
 
+export interface ArrowSkinVisual {
+  colors: string[];
+  shape: StyledArrowShape;
+  glow: string;
+  doubleOutline?: boolean;
+  innerGlow?: boolean;
+}
+
 export interface ArrowSkin {
   id: ArrowSkinId;
   name: string;
@@ -83,6 +91,8 @@ export interface ArrowSkin {
   description: string;
   colorType: ArrowSkinColorType;
   hasTrail: boolean;
+  /** Paleta/forma real de la skin para previews fieles en tienda e inventario. */
+  visual?: ArrowSkinVisual;
   drawArrow: (
     ctx: CanvasRenderingContext2D,
     cx: number,
@@ -395,7 +405,7 @@ function drawStoreArrow(primary: string, secondary: string, glow: string) {
   };
 }
 
-type StyledArrowShape = 'classic' | 'wing' | 'diamond' | 'shard' | 'rounded' | 'star';
+export type StyledArrowShape = 'classic' | 'wing' | 'diamond' | 'shard' | 'rounded' | 'star';
 
 interface StyledArrowOptions {
   primary: string;
@@ -575,6 +585,13 @@ function makeStoreSkin(
     description,
     colorType: 'direct',
     hasTrail: true,
+    visual: {
+      colors: [options.primary, options.secondary, options.accent],
+      shape: options.shape,
+      glow: options.glow,
+      doubleOutline: options.doubleOutline,
+      innerGlow: options.innerGlow,
+    },
     drawArrow: createStyledArrow(options),
     drawHoldTrail: createTintedHoldTrail(options.primary, options.secondary, options.accent),
   };
@@ -617,6 +634,7 @@ export const ARROW_SKINS: Record<ArrowSkinId, ArrowSkin> = {
     description: 'Estilo clásico con brillo neón MuzicMania',
     colorType: 'hsv_indirect',
     hasTrail: true,
+    visual: { colors: ['#68cfff', '#a855f7', '#ff33cc'], shape: 'classic', glow: '#22d3ee' },
     drawArrow: drawDefaultArrow,
     drawHoldTrail: drawDefaultHoldTrail,
     descriptor: {
@@ -675,6 +693,7 @@ export const ARROW_SKINS: Record<ArrowSkinId, ArrowSkin> = {
     description: 'Flechas con acabado brillante y reflejos',
     colorType: 'hsv_indirect',
     hasTrail: true,
+    visual: { colors: ['#e0f2fe', '#93c5fd', '#a855f7'], shape: 'wing', glow: '#ffffff' },
     drawArrow: drawShinyArrow,
     drawHoldTrail: drawShinyHoldTrail,
   },
@@ -685,39 +704,19 @@ export const ARROW_SKINS: Record<ArrowSkinId, ArrowSkin> = {
     description: 'Estilo minimalista de líneas',
     colorType: 'hsv_indirect',
     hasTrail: false,
+    visual: { colors: ['#cbd5e1', '#94a3b8', '#64748b'], shape: 'rounded', glow: '#94a3b8' },
     drawArrow: drawMinimalArrow,
     drawHoldTrail: drawDefaultHoldTrail,
   },
-  prism: {
-    id: 'prism',
-    name: 'Prisma',
-    author: 'MuzicMania',
-    description: 'Degradado prismático premium',
-    colorType: 'direct',
-    hasTrail: true,
-    drawArrow: drawStoreArrow('#67e8f9', '#f0abfc', '#22d3ee'),
-    drawHoldTrail: drawDefaultHoldTrail,
-  },
-  ember: {
-    id: 'ember',
-    name: 'Brasa',
-    author: 'MuzicMania',
-    description: 'Núcleo incandescente premium',
-    colorType: 'direct',
-    hasTrail: true,
-    drawArrow: drawStoreArrow('#fb923c', '#ef4444', '#f97316'),
-    drawHoldTrail: drawDefaultHoldTrail,
-  },
-  void: {
-    id: 'void',
-    name: 'Vacío',
-    author: 'MuzicMania',
-    description: 'Borde violeta premium',
-    colorType: 'direct',
-    hasTrail: true,
-    drawArrow: drawStoreArrow('#4c1d95', '#111827', '#a855f7'),
-    drawHoldTrail: drawDefaultHoldTrail,
-  },
+  prism: makeStoreSkin('prism', 'Prisma', 'Estrella prismática con destellos cian, rosa y ámbar', {
+    primary: '#67e8f9', secondary: '#f0abfc', accent: '#fef08a', glow: '#22d3ee', shape: 'star', doubleOutline: true, innerGlow: true,
+  }),
+  ember: makeStoreSkin('ember', 'Brasa', 'Flecha con alas de fuego y núcleo incandescente', {
+    primary: '#fde047', secondary: '#fb923c', accent: '#ef4444', glow: '#f97316', shape: 'wing', innerGlow: true,
+  }),
+  void: makeStoreSkin('void', 'Vacío', 'Rombo oscuro con doble filo violeta', {
+    primary: '#4c1d95', secondary: '#1e1b4b', accent: '#a855f7', glow: '#a855f7', shape: 'diamond', doubleOutline: true,
+  }),
   sakura: makeStoreSkin('sakura', 'Sakura', 'Pétalos rosados con brillo suave', {
     primary: '#fbcfe8', secondary: '#f472b6', accent: '#be185d', glow: '#f9a8d4', shape: 'rounded', innerGlow: true,
   }),
@@ -770,4 +769,11 @@ export function getSkinList(): ArrowSkin[] {
 export function getArrowTrailSkin(skin: ArrowSkin): ArrowSkin {
   if (skin.hasTrail && skin.drawHoldTrail) return skin;
   return ARROW_SKINS[DEFAULT_ARROW_SKIN];
+}
+
+/** Visual real de cada skin para previews de tienda/inventario (sin canvas). */
+export function getArrowSkinVisual(id: string): ArrowSkinVisual {
+  const skin = ARROW_SKINS[id as ArrowSkinId];
+  if (skin?.visual) return skin.visual;
+  return { colors: ['#22d3ee', '#a855f7', '#ff33cc'], shape: 'classic', glow: '#22d3ee' };
 }

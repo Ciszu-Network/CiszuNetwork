@@ -28,7 +28,7 @@ export function CloudflareGuard({ children }: { children: React.ReactNode }) {
       siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY}
       storageKey="cf_verified"
       logo={resolveAssetPath(
-        'projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg'
+        'projects/muzicmania/content/logos/images/not-outline/isotype/color/muzicmania_logo_isotipo_notoutline_color_ztransparent_cpurple.svg'
       )}
       title="MuzicMania"
       subtitle="MuzicMania Security • Cloudflare"

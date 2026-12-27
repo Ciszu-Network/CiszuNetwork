@@ -8,7 +8,6 @@ import {
   PresenceControl,
   ProfileFrame,
   ProfileName,
-  ProfileTitle,
   SmartSaveDock,
   SmartSaveGuardModal,
   useSmartSave,
@@ -221,8 +220,7 @@ export default function ProfileCustomizeModal({
               </span>
             </ProfileFrame>
             <div className="min-w-0 flex-1">
-              <ProfileName name={draft.displayName || 'Tu nombre'} skin={draft.labelSkin} animated={draft.labelAnimated} className="block truncate font-header text-xl font-black italic text-white" />
-              {draft.equippedTitle && <div className="mt-1.5"><ProfileTitle title={draft.equippedTitle} size="sm" /></div>}
+              <ProfileName name={draft.displayName || 'Tu nombre'} skin={draft.labelSkin} title={draft.equippedTitle} animated={draft.labelAnimated} className="block truncate font-header text-xl font-black italic text-white" />
               <p className="mt-1 text-[10px] font-bold uppercase tracking-widest text-white/35">@{profile.username}</p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -320,14 +318,14 @@ export default function ProfileCustomizeModal({
 
         <section className="mt-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <label className="text-[9px] font-black uppercase tracking-widest text-white/50">Título de perfil</label>
+            <label className="text-[9px] font-black uppercase tracking-widest text-white/50">Estilo de nombre (título)</label>
             <span className="text-[8px] font-bold uppercase tracking-widest text-white/35">
-              {inventoryLoading ? 'Cargando…' : `${ownedTitles.size} título(s) en inventario`}
+              {inventoryLoading ? 'Cargando…' : `${ownedTitles.size} estilo(s) de nombre en inventario`}
             </span>
           </div>
           {ownedTitles.size === 0 && !inventoryLoading ? (
             <div className="rounded-xl border border-dashed border-white/10 bg-black/25 p-3 text-[9px] leading-relaxed text-white/40">
-              Todavía no tienes títulos. Cómpralos en Twangies o equípalos desde tu inventario.
+              Todavía no tienes estilos de nombre. Cómpralos en Twangies o equípalos desde tu inventario.
             </div>
           ) : (
             <div className="flex flex-wrap gap-2">
@@ -338,7 +336,7 @@ export default function ProfileCustomizeModal({
                   !draft.equippedTitle ? 'border-neon-cyan/60 bg-neon-cyan/10 text-neon-cyan' : 'border-white/10 text-white/40 hover:border-white/25'
                 }`}
               >
-                Sin título
+                Sin estilo
               </button>
               {PROFILE_TITLES.filter((title) => ownedTitles.has(title.id) || profile?.equipped_title === title.id).map((title) => (
                 <button
@@ -350,16 +348,16 @@ export default function ProfileCustomizeModal({
                       ? 'border-neon-cyan/70 bg-neon-cyan/10 ring-2 ring-neon-cyan/25'
                       : 'border-white/10 hover:border-white/30'
                   }`}
-                  title={`Equipar ${title.label}`}
+                  title={`Equipar estilo ${title.label}`}
                 >
-                  <ProfileTitle title={title.id} size="sm" />
+                  <ProfileName name={draft.displayName || 'Tu nombre'} title={title.id} animated as="span" className="block max-w-[11rem] truncate px-2 py-1 font-header text-[11px] font-black italic tracking-tight" />
                 </button>
               ))}
             </div>
           )}
           <div className="rounded-xl border border-white/10 bg-black/40 p-3">
-            <p className="mb-2 text-[7px] font-black uppercase tracking-widest text-white/30">Vista previa del título</p>
-            {draft.equippedTitle ? <ProfileTitle title={draft.equippedTitle} /> : <span className="text-[9px] text-white/30">Sin título equipado.</span>}
+            <p className="mb-2 text-[7px] font-black uppercase tracking-widest text-white/30">Vista previa del nombre</p>
+            <ProfileName name={draft.displayName || 'Tu nombre'} skin={draft.labelSkin} title={draft.equippedTitle} animated className="block truncate font-header text-xl font-black italic" />
           </div>
         </section>
 

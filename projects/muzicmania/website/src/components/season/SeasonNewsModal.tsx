@@ -133,7 +133,7 @@ export default function SeasonNewsModal({ open, onClose }: { open: boolean; onCl
       body: t('decorationsHint'),
       bullets: [
         es ? 'Actívalas o desactívalas aquí, en Opciones del juego, en tu cuenta o en el launcher.' : 'Toggle them here, in game Options, in your account or in the launcher.',
-        es ? 'Los logos muestran accesorios estacionales sin cambiar el logo original.' : 'Logos show seasonal accessories without replacing the original logo.',
+        es ? 'Cada temporada estrena su propio isotipo, sin emojis superpuestos ni degradados en la base.' : 'Each season has its own isotipo, with no emoji overlays or gradients on the base mark.',
       ],
       accent: season.colors.primary,
     });

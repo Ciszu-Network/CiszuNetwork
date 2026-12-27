@@ -1,7 +1,10 @@
 'use client';
 
 import React, { useId } from 'react';
-import { ProfileFrame, ProfileTitle, getProfileTitle } from '@ciszu/ui';
+import { ProfileFrame, ProfileName } from '@ciszu/ui';
+import { getArrowSkinVisual } from '@/lib/arrowSkins';
+import { getParticleSkinVisual } from '@/lib/particleSkins';
+import { useAppStore } from '@/store/useAppStore';
 
 export interface CosmeticLike {
   id: string;
@@ -143,49 +146,79 @@ function ParticlePreview({ colors, shape }: { colors: string[]; shape: string })
   );
 }
 
-export function CosmeticVisual({ item, compact = false }: { item: CosmeticLike; compact?: boolean }) {
+function arrowPath(shape: string): string {
+  if (shape === 'wing') return 'M0 -14 L12 -1 L8 1 L4 0 L4 13 L-4 13 L-4 0 L-8 1 L-12 -1 Z';
+  if (shape === 'diamond') return 'M0 -14 L8 -2 L3 14 L0 9 L-3 14 L-8 -2 Z';
+  if (shape === 'shard') return 'M0 -14 L7 -3 L4 0 L6 13 L2 9 L0 13 L-2 9 L-6 13 L-4 0 L-7 -3 Z';
+  if (shape === 'rounded') return 'M0 -14 Q11 -3 9 4 Q8 8 4 6 L4 13 Q0 15 -4 13 L-4 6 Q-8 8 -9 4 Q-11 -3 0 -14 Z';
+  if (shape === 'star') {
+    const points: string[] = [];
+    for (let i = 0; i < 16; i += 1) {
+      const angle = (Math.PI / 8) * i - Math.PI / 2;
+      const radius = i % 2 === 0 ? 14 : 9;
+      const x = (Math.cos(angle) * radius).toFixed(2);
+      const y = (Math.sin(angle) * radius + 1).toFixed(2);
+      points.push(`${i === 0 ? 'M' : 'L'}${x} ${y}`);
+    }
+    return `${points.join(' ')} Z`;
+  }
+  return 'M0 -13 L12 6 L4.5 6 L4.5 14 L-4.5 14 L-4.5 6 L-12 6 Z';
+}
+
+export function CosmeticVisual({ item, compact = false, previewName }: { item: CosmeticLike; compact?: boolean; previewName?: string | null }) {
   const gradientId = `cosmetic-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const accountName = useAppStore((state: { user?: { display_name?: string; username?: string } | null }) => state.user?.display_name || state.user?.username || 'Tu Nombre');
+  const displayName = (previewName && previewName.trim()) || accountName;
   const { category, asset_key, metadata } = item;
-  const colors = cosmeticColors(item);
-  const [c1, c2 = c1, c3 = c1, c4 = c2] = colors;
+  const baseColors = cosmeticColors(item);
+  const [c1, c2 = c1, c3 = c1, c4 = c2] = baseColors;
 
   if (category === 'arrow_skin') {
+    const visual = getArrowSkinVisual(asset_key);
+    const [a1, a2 = a1, a3 = a1] = visual.colors.length >= 3 ? visual.colors : baseColors;
+    const d = arrowPath(visual.shape);
     return (
       <svg viewBox="0 0 120 80" className="h-full w-full" aria-hidden="true">
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor={c1} />
-            <stop offset="55%" stopColor={c2} />
-            <stop offset="100%" stopColor={c3} />
+            <stop offset="0%" stopColor={a1} />
+            <stop offset="55%" stopColor={a2} />
+            <stop offset="100%" stopColor={a3} />
           </linearGradient>
         </defs>
-        <circle cx="60" cy="42" r="30" fill={c1} opacity=".08" />
+        <circle cx="60" cy="42" r="32" fill={visual.glow} opacity=".14" />
         {[
-          { x: 44, y: 22, rotate: -90 },
-          { x: 44, y: 58, rotate: 90 },
-          { x: 20, y: 42, rotate: 180 },
-          { x: 66, y: 42, rotate: 0 },
+          { x: 42, y: 22, rotate: -90 },
+          { x: 42, y: 60, rotate: 90 },
+          { x: 19, y: 42, rotate: 180 },
+          { x: 62, y: 42, rotate: 0 },
         ].map((arrow, index) => (
-          <g key={index} transform={`translate(${arrow.x} ${arrow.y}) rotate(${arrow.rotate})`}>
+          <g key={index} transform={`translate(${arrow.x} ${arrow.y}) rotate(${arrow.rotate}) scale(.82)`}>
+            {visual.doubleOutline && (
+              <path d={d} fill="none" stroke={a3} strokeOpacity=".7" strokeWidth="3" transform="scale(1.15)" />
+            )}
             <path
-              d="M0 -13 L12 6 L4.5 6 L4.5 14 L-4.5 14 L-4.5 6 L-12 6 Z"
+              d={d}
               fill={`url(#${gradientId})`}
-              stroke={index === 0 ? '#ffffff' : c2}
-              strokeOpacity=".5"
-              strokeWidth="1.2"
-              style={{ filter: `drop-shadow(0 0 4px ${c1})` }}
+              stroke={index === 0 ? '#ffffff' : visual.glow}
+              strokeOpacity=".65"
+              strokeWidth="1.6"
+              style={{ filter: `drop-shadow(0 0 5px ${visual.glow})` }}
             />
+            {visual.innerGlow && <path d={d} fill="none" stroke={a3} strokeOpacity=".75" strokeWidth="1.2" transform="scale(.55)" />}
           </g>
         ))}
-        <circle cx="94" cy="18" r="2.4" fill={c4} opacity=".85" />
-        <circle cx="100" cy="34" r="1.5" fill={c2} opacity=".7" />
+        <circle cx="97" cy="18" r="2.6" fill={a3} opacity=".9" />
+        <circle cx="103" cy="35" r="1.6" fill={a1} opacity=".75" />
       </svg>
     );
   }
 
   if (category === 'particle_skin') {
-    const shape = String(metadata?.shape ?? 'circle');
-    return <ParticlePreview colors={colors} shape={shape} />;
+    const visual = getParticleSkinVisual(asset_key);
+    const particleColors = visual.colors.length > 0 ? visual.colors : baseColors;
+    const shape = String(metadata?.shape ?? visual.shape ?? 'circle');
+    return <ParticlePreview colors={particleColors} shape={shape} />;
   }
 
   if (category === 'profile_frame') {
@@ -211,22 +244,16 @@ export function CosmeticVisual({ item, compact = false }: { item: CosmeticLike; 
 
   if (category === 'title') {
     const titleId = String(metadata?.frame_id ?? asset_key);
-    const known = getProfileTitle(titleId);
-    if (known) {
-      return (
-        <div className="flex h-full w-full items-center justify-center px-2" aria-hidden="true">
-          <ProfileTitle title={titleId} size="lg" className="scale-[0.92] whitespace-normal text-center" />
-        </div>
-      );
-    }
+    // El título es la skin del nombre: se previsualiza con el nombre real del usuario.
     return (
-      <div className="flex h-full w-full items-center justify-center px-2" aria-hidden="true">
-        <span
-          className="max-w-full truncate rounded-full border px-4 py-1.5 font-header text-base font-black uppercase italic tracking-tight"
-          style={{ color: c1, borderColor: `${c2}88`, background: `linear-gradient(120deg, ${c1}22, ${c2}12)` }}
-        >
-          {item.name}
-        </span>
+      <div className="flex h-full w-full items-center justify-center overflow-hidden px-3" aria-hidden="true">
+        <ProfileName
+          name={displayName}
+          title={titleId}
+          animated
+          as="span"
+          className="block max-w-full truncate font-header text-lg font-black uppercase italic leading-none tracking-tight"
+        />
       </div>
     );
   }

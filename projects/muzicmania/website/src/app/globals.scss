@@ -820,6 +820,22 @@ body.auth-gate-active [data-staff-dock] {
 .light ::-webkit-scrollbar-track { background: #eef1f8 !important; }
 .light ::-webkit-scrollbar-thumb { background: rgba(35, 63, 146, 0.35) !important; }
 .light ::selection { background: rgba(35, 63, 146, 0.22); color: #0d1526 !important; }
+
+/* Hub /play en tema claro: superficies propias del juego (sidebar, franja de
+   temporada y tarjetas) en cristal claro en vez del negro translúcido. */
+.light [role="dialog"].bg-black\/80 { background-color: rgba(13, 21, 38, 0.55) !important; }
+.light [role="dialog"].bg-black\/75 { background-color: rgba(13, 21, 38, 0.52) !important; }
+.light [role="dialog"].bg-black\/70 { background-color: rgba(13, 21, 38, 0.5) !important; }
+.light [data-play-root] .bg-black\/45 { background-color: rgba(255, 255, 255, 0.84) !important; }
+.light [data-play-root] .bg-black\/40 { background-color: rgba(255, 255, 255, 0.72) !important; }
+.light [data-play-root] .bg-black\/30 { background-color: rgba(255, 255, 255, 0.66) !important; }
+.light [data-play-root] .bg-black\/25 { background-color: rgba(255, 255, 255, 0.6) !important; }
+.light [data-play-root] .bg-black\/20 { background-color: rgba(30, 50, 96, 0.05) !important; }
+.light [data-play-root] :is(.text-amber-200, .text-amber-300, .text-yellow-200, .text-yellow-300, .text-yellow-400, .text-yellow-500, .text-orange-200, .text-orange-300, .text-orange-400) { color: #8a5200 !important; }
+.light [data-play-root] :is(.text-cyan-200, .text-cyan-300, .text-sky-200, .text-sky-300, .text-blue-400) { color: #0e6380 !important; }
+.light [data-play-root] :is(.text-emerald-300, .text-emerald-400, .text-green-400) { color: #086748 !important; }
+.light [data-play-root] :is(.text-violet-500, .text-purple-300, .text-purple-400, .text-fuchsia-200, .text-fuchsia-300) { color: #5b2fbf !important; }
+.light [data-play-root] :is(.text-rose-300, .text-rose-400, .text-red-300, .text-red-400) { color: #b00020 !important; }
 /* !!END LIGHT-AUDIT!! */
 
 /* Modo Focus / visor embebido: el chrome global (navbar/footer) se oculta
@@ -976,3 +992,16 @@ body[data-muzic-embed="1"] {
   0%, 100% { filter: brightness(1); }
   50% { filter: brightness(1.25); }
 }
+
+/* Pase de temporada horizontal: barra de scroll discreta y compatible con
+   ambos temas. */
+.pass-horizontal-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
+}
+.pass-horizontal-scroll::-webkit-scrollbar { height: 7px; }
+.pass-horizontal-scroll::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.04); border-radius: 999px; }
+.pass-horizontal-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.28); border-radius: 999px; }
+.light .pass-horizontal-scroll { scrollbar-color: rgba(30, 50, 96, 0.3) transparent; }
+.light .pass-horizontal-scroll::-webkit-scrollbar-track { background: rgba(30, 50, 96, 0.06); }
+.light .pass-horizontal-scroll::-webkit-scrollbar-thumb { background: rgba(30, 50, 96, 0.28); }

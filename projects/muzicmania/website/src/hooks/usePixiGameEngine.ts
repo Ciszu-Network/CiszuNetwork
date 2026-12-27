@@ -18,6 +18,9 @@ export interface GameNote {
   y?: number;
   id: string;
   endTime?: number;
+  holding?: boolean;
+  holdResolved?: boolean;
+  earlyReleased?: boolean;
 }
 
 export type JudgmentKey = 'perfect' | 'great' | 'good' | 'meh' | 'bad' | 'veryBad' | 'miss';
@@ -495,6 +498,10 @@ export const usePixiGameEngine = (
       if (closest && bestDist < Infinity) {
         const judg = getJudgmentFromTime(Math.abs(lastTimeDist));
         (closest as GameNote).hit = true;
+        if (closest.type === 'hold' && closest.endTime) {
+          closest.holding = true;
+          closest.holdResolved = false;
+        }
         remainingNotesRef.current--;
         laneFlashRef.current = [...laneFlashRef.current];
         laneFlashRef.current[input.lane] = Date.now();
@@ -558,6 +565,26 @@ export const usePixiGameEngine = (
       return state;
     });
   }, [processInputBuffer]);
+
+  const handleRelease = useCallback((lane: number) => {
+    if (!isPlayingRef.current || isGameOverRef.current) return;
+    const elapsed = getElapsed();
+    const hold = notesRef.current.find((note) => (
+      note.lane === lane
+      && note.type === 'hold'
+      && note.hit
+      && note.holding
+      && !note.holdResolved
+      && !note.missed
+      && note.endTime !== undefined
+      && elapsed < note.endTime - 0.08
+    ));
+    if (!hold) return;
+    hold.holding = false;
+    hold.holdResolved = true;
+    hold.missed = true;
+    registerHitGroup(['miss'], 1);
+  }, [getElapsed, registerHitGroup]);
 
   const togglePause = useCallback(() => {
     setGameState(prev => {
@@ -707,6 +734,7 @@ export const usePixiGameEngine = (
     stopGame,
     togglePause,
     handleInput,
+    handleRelease,
     setShowHitZones,
     setShowEarlyLate,
     setMsPrecision,

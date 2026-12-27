@@ -42,6 +42,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'internal_error' }, { status: 500 });
   }
   if (!item) return NextResponse.json({ error: 'item_not_found' }, { status: 404 });
+  if (item.category === 'character_skin') {
+    return NextResponse.json({ error: 'feature_locked_beta', message: 'Los personajes están bloqueados durante la beta.' }, { status: 403 });
+  }
   const itemMeta = (item.metadata ?? {}) as Record<string, unknown>;
   if (itemMeta.seasonal === true) {
     const season = getSeasonForDate(new Date());

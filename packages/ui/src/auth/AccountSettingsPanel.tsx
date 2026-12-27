@@ -750,7 +750,7 @@ export default function AccountSettingsPanel({
         <PresenceControl getToken={getPresenceToken} website={site} />
       </Section>
 
-      <Section id="account-security" title="Seguridad" description="Contraseña y verificación en dos pasos por email (C-XXX XXX).">
+      <Section id="account-security" title="Seguridad" description="Contraseña y verificación en dos pasos. El OTP por correo cuenta como 2FA: al activarlo y confirmar el primer código enviado a tu email queda guardado en esta cuenta.">
         <Field label="Contraseña actual">
           <input type="password" className={inputCls} value={curPw} onChange={(e) => setCurPw(e.target.value)} autoComplete="current-password" />
         </Field>
@@ -773,7 +773,7 @@ export default function AccountSettingsPanel({
 
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-xs font-bold text-ink">
-            OTP por email: {otpEnabled === null ? '…' : otpEnabled ? 'ACTIVADO' : 'desactivado'}
+            OTP por correo (2FA): {otpEnabled === null ? '…' : otpEnabled ? 'ACTIVADO' : 'desactivado'}
           </span>
           {otpEnabled ? (
             <button type="button" className={btnGhost} onClick={disableOtp} disabled={otpBusy}>

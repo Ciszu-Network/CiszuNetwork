@@ -303,7 +303,7 @@ export default function ApiTokensSection({
       const map: Record<string, string> = {
         mfa_invalid: 'Código 2FA incorrecto o caducado.',
         mfa_required: 'Verificación 2FA obligatoria.',
-        mfa_not_configured: 'Activa un método de verificación en dos pasos (OTP, TOTP, SMS o passkey) antes de crear API tokens.',
+        mfa_not_configured: 'Activa un método de verificación en dos pasos (correo/OTP, TOTP, SMS o passkey) antes de crear API tokens.',
         mfa_not_available: 'Ese método 2FA no está disponible en tu cuenta.',
         invalid_scopes: 'Alcance inválido.',
         invalid_expiry: 'Expiración inválida.',
@@ -412,7 +412,7 @@ export default function ApiTokensSection({
       const map: Record<string, string> = {
         mfa_invalid: 'Código 2FA incorrecto o caducado.',
         mfa_required: 'Verificación 2FA obligatoria para renovar a «Nunca».',
-        mfa_not_configured: 'Activa un método 2FA antes de renovar a «Nunca».',
+        mfa_not_configured: 'Activa un método 2FA (correo/OTP, TOTP o SMS) antes de renovar a «Nunca».',
         mfa_not_available: 'Ese método 2FA no está disponible en tu cuenta.',
       };
       setError(map[code || ''] || (cause instanceof Error ? cause.message : 'No se pudo renovar el token.'));
@@ -632,9 +632,16 @@ export default function ApiTokensSection({
               {mfaLoading ? (
                 <p className="mt-2 text-xs text-muted">Comprobando métodos 2FA…</p>
               ) : mfaMethods.length === 0 ? (
-                <p className="mt-2 text-xs leading-relaxed text-amber-100/80">
-                  No tienes un método 2FA compatible activo. Activa OTP por correo, TOTP o SMS en Seguridad (o genera códigos de recuperación) antes de crear tokens.
-                </p>
+                <div className="mt-2 space-y-2 text-xs leading-relaxed text-amber-100/80">
+                  <p>
+                    No tienes un método 2FA activo en esta cuenta. El <strong>correo (OTP)</strong> cuenta como 2FA:
+                    actívalo en Seguridad → <strong>Activar OTP</strong>, confirma el primer código que llegue a tu email y
+                    quedará guardado en esta cuenta. También puedes usar TOTP, SMS o códigos de recuperación.
+                  </p>
+                  <a href="/settings/account#account-security" className="inline-flex rounded-lg border border-amber-300/45 bg-amber-300/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-amber-100 transition hover:bg-amber-300/20">
+                    Activar verificación en dos pasos
+                  </a>
+                </div>
               ) : (
                 <>
                   <div className="mt-2 flex flex-wrap gap-1.5">

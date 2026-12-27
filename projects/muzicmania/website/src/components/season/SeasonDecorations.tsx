@@ -78,36 +78,3 @@ export function SeasonDecorations() {
     </div>
   );
 }
-
-/**
- * Accesorio estacional para los logos (gorro de Papá Noel, murciélagos,
- * corazones...). No sustituye el logo: se superpone en una esquina.
- */
-export function SeasonLogoAccessory({ className = '', size = 20 }: { className?: string; size?: number }) {
-  const { data, decorationsOn } = useSeason();
-  const season = data?.season;
-  if (!season || !decorationsOn) return null;
-  const accessory = season.decorations.logoAccessory;
-  const glyphs: Record<string, string> = {
-    santa_hat: '🎅',
-    hearts: '💗',
-    flower: '🌸',
-    bunny_ears: '🐰',
-    blossom: '🌷',
-    sun: '☀️',
-    seashell: '🐚',
-    confetti: '🎉',
-    pencil: '✏️',
-    bat: '🦇',
-    leaf: '🍁',
-    snowflake: '❄️',
-  };
-  return (
-    <span className={`season-logo-accessory season-logo-accessory-${accessory} ${className}`} style={{ fontSize: `${size}px` }} title={season.decorations.logoAccessoryLabel.en} aria-hidden="true">
-      <span className="season-logo-accessory-main">{glyphs[accessory] ?? '✦'}</span>
-      {accessory === 'bat' ? <span className="season-logo-accessory-extra">🦇</span> : null}
-      {accessory === 'bunny_ears' ? <span className="season-logo-accessory-extra">🥚</span> : null}
-      {accessory === 'santa_hat' ? <span className="season-logo-accessory-extra">❄️</span> : null}
-    </span>
-  );
-}

@@ -4,9 +4,9 @@ import React from 'react';
 import Image from 'next/image';
 import { resolveAssetPath } from '@ciszunetwork/cdn';
 import { useSeason } from './SeasonProvider';
+import SeasonIsotipo from '@/components/brand/SeasonIsotipo';
 import { useSeasonT } from '@/lib/seasonI18n';
 import { localized } from '@/lib/seasons';
-import { SeasonLogoAccessory } from './SeasonDecorations';
 import { SeasonNewBadge } from './SeasonUi';
 
 /** Zona de Information dedicada al branding del evento/temporada activa. */
@@ -26,8 +26,8 @@ export default function SeasonBrandingSection() {
         </h2>
         <p className="mx-auto mt-2 max-w-2xl text-[11px] leading-relaxed text-white/45">
           {lang.startsWith('es')
-            ? 'Cada temporada añade una identidad visual propia (accesorios para los logos, paleta, moneda y portada) sin sustituir el logo original de MuzicMania.'
-            : 'Each season adds its own visual identity (logo accessories, palette, currency and cover art) without replacing the original MuzicMania logo.'}
+            ? 'Cada temporada añade una identidad visual propia (isotipo de temporada en su carpeta, paleta, moneda y portada) sin usar emojis superpuestos sobre el logo.'
+            : 'Each season adds its own visual identity (a season isotipo in its own folder, palette, currency and cover art) without emoji overlays on the logo.'}
         </p>
       </div>
 
@@ -46,17 +46,16 @@ export default function SeasonBrandingSection() {
               {season.isNew.pass ? <SeasonNewBadge /> : null}
             </p>
             <div className="season-logo-wrap">
-              <Image
-                src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg')}
+              <SeasonIsotipo
                 alt="MuzicMania"
                 width={110}
                 height={110}
+                slug={season.slug}
                 className="h-24 w-24 object-contain drop-shadow-[0_0_25px_rgba(145,70,255,0.45)] sm:h-28 sm:w-28"
               />
-              <SeasonLogoAccessory size={36} />
             </div>
             <p className="text-center text-[9px] font-black uppercase tracking-widest text-white/55">
-              {localized(season.decorations.logoAccessoryLabel, lang)}
+              {lang.startsWith('es') ? `Isotipo de ${localized(season.name, lang)}` : `${localized(season.name, lang)} isotipo`}
             </p>
             <p className="text-center text-[9px] leading-relaxed text-white/35">{localized(season.decorations.description, lang)}</p>
             <button

@@ -519,3 +519,11 @@ export function ensureParticleSkin(skin: ParticleSkin): ParticleSkin {
   if (skin.hasParticles) return skin;
   return PARTICLE_SKINS[DEFAULT_PARTICLE_SKIN];
 }
+
+/** Visual real de cada partícula para previews de tienda/inventario. */
+export function getParticleSkinVisual(id: string): { colors: string[]; shape: ParticleShape } {
+  const skin = PARTICLE_SKINS[id];
+  const perfect = skin?.descriptor?.config?.perfect;
+  if (perfect) return { colors: perfect.colors, shape: perfect.shape };
+  return { colors: ['#a855f7', '#22d3ee', '#ff33cc'], shape: 'circle' };
+}

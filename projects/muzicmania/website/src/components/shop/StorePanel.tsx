@@ -494,7 +494,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
       </div>
 
       {tab === 'cosmetics' && (() => {
-        const cosmeticItems = items.filter((item) => item.category !== 'booster' && !item.seasonal);
+        const cosmeticItems = items.filter((item) => item.category !== 'booster' && item.category !== 'character_skin' && !item.seasonal);
         const presentCategories = COSMETIC_CATEGORY_ORDER.filter((category) =>
           cosmeticItems.some((item) => item.category === category),
         );
@@ -515,6 +515,9 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
               >
                 Todos ({cosmeticItems.length})
               </button>
+              <span className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-white/30" title="Los personajes estarán disponibles cuando termine la beta">
+                🔒 Personajes · beta
+              </span>
               {presentCategories.map((category) => {
                 const meta = COSMETIC_CATEGORY_META[category] ?? { label: category, color: '#94a3b8' };
                 const count = cosmeticItems.filter((item) => item.category === category).length;

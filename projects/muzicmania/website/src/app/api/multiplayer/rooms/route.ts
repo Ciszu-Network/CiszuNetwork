@@ -14,6 +14,7 @@ const createSchema = z.object({
   track_id: z.string().trim().max(80).optional(),
   level_id: z.string().uuid().optional(),
   level_title: z.string().trim().max(120).optional(),
+  is_private: z.boolean().optional(),
 });
 
 type Row = Record<string, any>;
@@ -55,6 +56,7 @@ export async function GET(req: NextRequest) {
       .from('multiplayer_rooms')
       .select('*')
       .in('status', ['waiting', 'playing'])
+      .eq('is_private', false)
       .order('created_at', { ascending: false })
       .limit(30);
     if (error) throw new Error(error.message);
@@ -102,6 +104,7 @@ export async function POST(req: NextRequest) {
           track_id: parsed.data.track_id ?? null,
           level_id: parsed.data.level_id ?? null,
           level_title: parsed.data.level_title ?? null,
+          is_private: parsed.data.is_private === true,
           status: 'waiting',
         })
         .select('*')

@@ -36,6 +36,8 @@ export async function GET(req: NextRequest) {
   const season = getSeasonForDate(new Date());
   const nowMs = Date.now();
   const visibleItems = (items ?? []).filter((item: any) => {
+    // Personajes bloqueados durante la beta (ni tienda ni inventario).
+    if (item.category === 'character_skin') return false;
     const meta = (item.metadata ?? {}) as Record<string, unknown>;
     if (meta.seasonal === true) {
       return Number(meta.season_month) === season.month;

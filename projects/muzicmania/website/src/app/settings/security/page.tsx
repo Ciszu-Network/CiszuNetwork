@@ -292,6 +292,18 @@ export default function SecurityPage() {
 
         {!user && <p className="text-sm text-muted">{t.pages.profileSettings.loginToManage}</p>}
 
+        {user && (
+          <section className="rounded-2xl border border-amber-400/30 bg-amber-400/5 p-4">
+            <p className="text-[10px] font-black uppercase tracking-widest text-amber-200">Verificación en dos pasos (2FA)</p>
+            <p className="mt-1 text-xs leading-relaxed text-amber-100/75">
+              El <strong>correo (OTP)</strong> cuenta como 2FA. Actívalo en Seguridad → Activar OTP y confirma el primer código enviado a tu email; quedará guardado en esta cuenta y habilita la creación de API tokens.
+            </p>
+            <Link href="/settings/account#account-security" className="mt-2 inline-flex rounded-lg border border-amber-300/40 bg-amber-300/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-amber-100 hover:bg-amber-300/20">
+              Configurar 2FA / OTP
+            </Link>
+          </section>
+        )}
+
         {user && <ApiTokensSection supabase={supabase as never} site="muzicmania" siteName="MuzicMania" />}
 
         {user && (

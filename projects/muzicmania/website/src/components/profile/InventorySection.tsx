@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useToast, PromoCodeCard, HobbyGate } from '@ciszu/ui';
-import { equipItem, updateStreakAction, activateXpBooster, fetchXpBoosterStatus, type XpBoosterStatus } from '@/lib/economy/client';
+import { equipItem, unequipItem, updateStreakAction, activateXpBooster, fetchXpBoosterStatus, type XpBoosterStatus } from '@/lib/economy/client';
 import { requestEconomyRefresh, useWalletBalance } from '@/lib/economy/useEconomy';
 import { FREE_ARROW_SKINS, getSkinList } from '@/lib/arrowSkins';
 import { FREE_PARTICLE_SKINS, getParticleSkinList } from '@/lib/particleSkins';
@@ -33,7 +33,7 @@ interface InventoryItem {
   };
 }
 
-const CATEGORY_ORDER = ['arrow_skin', 'particle_skin', 'character_skin', 'profile_banner', 'profile_frame', 'title', 'bundle', 'booster'] as const;
+const CATEGORY_ORDER = ['arrow_skin', 'particle_skin', 'profile_banner', 'profile_frame', 'title', 'bundle', 'booster'] as const;
 
 const CATEGORY_META: Record<string, { label: string; color: string }> = {
   arrow_skin: { label: 'Arrow Skins', color: '#22d3ee' },
@@ -75,8 +75,8 @@ function CategoryIcon({ category, size = 13 }: { category: string; size?: number
   return <svg {...common}><rect x="3" y="8" width="18" height="13" rx="2" /><path d="M12 8v13M3 12h18" /></svg>;
 }
 
-function ItemVisual({ entry }: { entry: InventoryItem }) {
-  return <CosmeticVisual item={entry.item} compact />;
+function ItemVisual({ entry, previewName }: { entry: InventoryItem; previewName?: string | null }) {
+  return <CosmeticVisual item={entry.item} compact previewName={previewName} />;
 }
 
 function buildFreeItems(): InventoryItem[] {
@@ -267,11 +267,13 @@ function SortDropdown({ value, onChange }: { value: string; onChange: (next: str
 
 export default function InventorySection({
   userId,
+  profileName,
   isOwnProfile,
   onEquipArrow,
   embedded = false,
 }: {
   userId: string;
+  profileName?: string | null;
   isOwnProfile: boolean;
   onEquipArrow?: (assetKey: string) => void;
   /** Compatibilidad: el tab PROMO se muestra siempre en el inventario propio. */
@@ -339,13 +341,43 @@ export default function InventorySection({
       const response = await fetch(`/api/inventory/${userId}`, { cache: 'no-store' });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error('No se pudo cargar el inventario.');
-      setItems(Array.isArray(data.inventory) ? data.inventory : []);
+      const inventory = (Array.isArray(data.inventory) ? data.inventory : []) as InventoryItem[];
+      setItems(inventory);
+      if (isOwnProfile) {
+        const rows = inventory.filter((row) => !row.synthetic);
+        const realArrow = rows.find((row) => row.item.category === 'arrow_skin' && row.equipped_slot)?.item.asset_key;
+        const realParticle = rows.find((row) => row.item.category === 'particle_skin' && row.equipped_slot)?.item.asset_key;
+        try {
+          if (realArrow) {
+            setLocalArrowSkin(realArrow);
+            window.localStorage.setItem('muzic_arrow_skin', realArrow);
+          } else {
+            const saved = window.localStorage.getItem('muzic_arrow_skin') || 'default';
+            if (!FREE_ARROW_SKINS.has(saved as never)) {
+              setLocalArrowSkin('default');
+              window.localStorage.setItem('muzic_arrow_skin', 'default');
+            }
+          }
+          if (realParticle) {
+            setLocalParticleSkin(realParticle);
+            window.localStorage.setItem('muzic_particle_skin', realParticle);
+          } else {
+            const saved = window.localStorage.getItem('muzic_particle_skin') || 'default';
+            if (!FREE_PARTICLE_SKINS.has(saved)) {
+              setLocalParticleSkin('default');
+              window.localStorage.setItem('muzic_particle_skin', 'default');
+            }
+          }
+        } catch {
+          /* storage no disponible */
+        }
+      }
     } catch (error) {
       toast(error instanceof Error ? error.message : 'No se pudo cargar el inventario.', 'error');
     } finally {
       setLoading(false);
     }
-  }, [userId, toast]);
+  }, [isOwnProfile, userId, toast]);
 
   useEffect(() => {
     void load();
@@ -368,7 +400,8 @@ export default function InventorySection({
         .map((entry) => `${entry.item.category}:${entry.item.asset_key}`),
     );
     const synths = freeItems.filter((entry) => !taken.has(`${entry.item.category}:${entry.item.asset_key}`));
-    return [...items, ...synths];
+    // Los personajes están bloqueados durante la beta.
+    return [...items, ...synths].filter((entry) => entry.item.category !== 'character_skin');
   }, [items, freeItems]);
 
   const isEquipped = useCallback((entry: InventoryItem) => {
@@ -451,42 +484,63 @@ export default function InventorySection({
     setSortBy('category');
   };
 
+  const applyEquippedLocally = (category: string, assetKey: string, result?: Awaited<ReturnType<typeof equipItem>> | null) => {
+    if (category === 'arrow_skin') {
+      try { window.localStorage.setItem('muzic_arrow_skin', assetKey); } catch { /* storage no disponible */ }
+      setLocalArrowSkin(assetKey);
+      window.dispatchEvent(new CustomEvent('muzic-arrow-skin', { detail: assetKey }));
+      onEquipArrow?.(assetKey);
+    } else if (category === 'particle_skin') {
+      try { window.localStorage.setItem('muzic_particle_skin', assetKey); } catch { /* storage no disponible */ }
+      setLocalParticleSkin(assetKey);
+      window.dispatchEvent(new CustomEvent('muzic-particle-skin', { detail: assetKey }));
+    } else if (category === 'profile_frame') {
+      window.dispatchEvent(new CustomEvent('muzic-profile-cosmetic', {
+        detail: { category: 'profile_frame', profile_frame: result?.profile_frame ?? assetKey, asset_key: assetKey },
+      }));
+    } else if (category === 'title') {
+      window.dispatchEvent(new CustomEvent('muzic-profile-cosmetic', {
+        detail: { category: 'title', equipped_title: result?.equipped_title ?? assetKey, asset_key: assetKey },
+      }));
+    }
+  };
+
+  const setDefault = async (category: string) => {
+    if (!isOwnProfile) return;
+    setBusy(`default:${category}`);
+    try {
+      const result = await unequipItem(category);
+      if (category === 'arrow_skin') applyEquippedLocally(category, 'default', result);
+      else if (category === 'particle_skin') applyEquippedLocally(category, 'default', result);
+      else if (category === 'profile_frame') applyEquippedLocally(category, 'muzicmania', result);
+      else if (category === 'title') applyEquippedLocally(category, '', { ...result, equipped_title: null });
+      toast('Predeterminado gratuito equipado.', 'success');
+      await load();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'No se pudo restablecer.';
+      toast(message, 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const equip = async (entry: InventoryItem) => {
     if (!isOwnProfile) return;
+    const category = entry.item.category;
     setBusy(entry.item_id);
     try {
       let result: Awaited<ReturnType<typeof equipItem>> | null = null;
       if (!entry.synthetic) {
         result = await equipItem(entry.item_id);
+      } else if (category === 'arrow_skin' || category === 'particle_skin') {
+        // Las skins gratuitas no viven en user_inventory: si había una skin
+        // premium equipada, se limpia su slot para que no queden dos activas.
+        if (entry.item.asset_key === 'default') result = await unequipItem(category);
       }
-      if (entry.item.category === 'arrow_skin') {
-        try {
-          window.localStorage.setItem('muzic_arrow_skin', entry.item.asset_key);
-        } catch {
-          /* storage no disponible */
-        }
-        setLocalArrowSkin(entry.item.asset_key);
-        window.dispatchEvent(new CustomEvent('muzic-arrow-skin', { detail: entry.item.asset_key }));
-        onEquipArrow?.(entry.item.asset_key);
-      } else if (entry.item.category === 'particle_skin') {
-        try {
-          window.localStorage.setItem('muzic_particle_skin', entry.item.asset_key);
-        } catch {
-          /* storage no disponible */
-        }
-        setLocalParticleSkin(entry.item.asset_key);
-        window.dispatchEvent(new CustomEvent('muzic-particle-skin', { detail: entry.item.asset_key }));
-      } else if (entry.item.category === 'profile_frame') {
-        window.dispatchEvent(new CustomEvent('muzic-profile-cosmetic', {
-          detail: { category: 'profile_frame', profile_frame: result?.profile_frame ?? entry.item.asset_key, asset_key: entry.item.asset_key },
-        }));
-      } else if (entry.item.category === 'title') {
-        window.dispatchEvent(new CustomEvent('muzic-profile-cosmetic', {
-          detail: { category: 'title', equipped_title: result?.equipped_title ?? entry.item.asset_key, asset_key: entry.item.asset_key },
-        }));
-      }
+      applyEquippedLocally(category, entry.item.asset_key, result);
       toast(`${entry.item.name} equipado.`, 'success');
       if (!entry.synthetic) await load();
+      else if (category === 'arrow_skin' || category === 'particle_skin') await load();
     } catch (error) {
       const message = error instanceof Error ? error.message : 'No se pudo equipar.';
       toast(message === 'not_owned' ? 'No posees ese objeto.' : message === 'not_equippable' ? 'Ese objeto no se puede equipar.' : 'No se pudo equipar.', 'error');
@@ -594,7 +648,7 @@ export default function InventorySection({
         <div className="relative h-28 overflow-hidden border-b border-white/5 bg-gradient-to-br from-white/[0.05] via-transparent to-white/[0.02]">
           <div className="absolute inset-0 opacity-60" style={{ background: `radial-gradient(circle at 70% 20%, ${categoryMeta.color}22, transparent 55%)` }} />
           <div className="relative h-full p-2">
-            <ItemVisual entry={entry} />
+            <ItemVisual entry={entry} previewName={profileName} />
           </div>
           <span
             className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest backdrop-blur-md"
@@ -606,7 +660,7 @@ export default function InventorySection({
           {acquiredRecently && (
             <span className="season-new-badge absolute bottom-2 left-2">{st('new')}</span>
           )}
-          {isOwnProfile && (
+          {isOwnProfile && isBooster && (
             <button
               type="button"
               role="checkbox"
@@ -658,7 +712,19 @@ export default function InventorySection({
           )}
           <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
             {equipped ? (
-              <span className="rounded-lg border border-yellow-300/35 bg-yellow-300/15 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-yellow-200">Equipado</span>
+              <span className="inline-flex flex-wrap items-center gap-1.5">
+                <span className="rounded-lg border border-yellow-300/35 bg-yellow-300/15 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-yellow-200">Equipado</span>
+                {isOwnProfile && !isBooster && !(isSynthetic && (entry.item.category === 'arrow_skin' || entry.item.category === 'particle_skin') && entry.item.asset_key === 'default') && (
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => void setDefault(entry.item.category)}
+                    className="rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-white/55 transition hover:text-white disabled:opacity-40"
+                  >
+                    {busy === `default:${entry.item.category}` ? '…' : 'Predeterminado'}
+                  </button>
+                )}
+              </span>
             ) : isSynthetic ? (
               <span className="text-[8px] font-black uppercase tracking-widest text-white/30">Incluido</span>
             ) : null}
@@ -835,8 +901,8 @@ export default function InventorySection({
               <span>Mostrando {filtered.length} de {entries.length} · {grouped ? 'agrupado por categoría' : 'resultados filtrados'}</span>
               {isOwnProfile && (
                 <div className="flex flex-wrap items-center gap-2">
-                  <button type="button" onClick={() => setSelected(new Set(filtered.map((entry) => entry.item_id)))} className="text-white/50 underline decoration-white/20 underline-offset-2 hover:text-white">
-                    Seleccionar visibles
+                  <button type="button" onClick={() => setSelected(new Set(filtered.filter((entry) => entry.item.category === 'booster').map((entry) => entry.item_id)))} className="text-white/50 underline decoration-white/20 underline-offset-2 hover:text-white">
+                    Seleccionar potenciadores
                   </button>
                   {selected.size > 0 && (
                     <button type="button" onClick={() => setSelected(new Set())} className="text-white/50 underline decoration-white/20 underline-offset-2 hover:text-white">

@@ -54,6 +54,7 @@ interface Room {
   level_id: string | null;
   track_id: string | null;
   level_title: string | null;
+  is_private?: boolean;
   status: 'waiting' | 'playing' | 'finished';
   players: RoomPlayer[];
 }
@@ -98,6 +99,8 @@ export default function MultiplayerLobby({
   const [mode, setMode] = useState<Mode>('1v1');
   const [songs, setSongs] = useState<SongChoice[]>([]);
   const [selected, setSelected] = useState<SongChoice | null>(null);
+  const [joinCode, setJoinCode] = useState('');
+  const [roomPrivacy, setRoomPrivacy] = useState<'public' | 'private'>('public');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -315,6 +318,7 @@ export default function MultiplayerLobby({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           mode,
+          is_private: roomPrivacy === 'private',
           ...(selected.kind === 'static' ? { track_id: selected.trackId, level_title: selected.title } : { level_id: selected.id, level_title: selected.title }),
         }),
       });
@@ -330,6 +334,45 @@ export default function MultiplayerLobby({
       setBusy(false);
     }
   };
+
+  const joinWithCode = async (rawCode: string) => {
+    if (!userId) { setError('Inicia sesión para unirte a una sala.'); return; }
+    const code = rawCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length < 4) { setError('Escribe un código de sala válido.'); return; }
+    setBusy(true);
+    setError('');
+    try {
+      const response = await apiFetch('/api/multiplayer/rooms/join', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      });
+      const data = (await response.json().catch(() => ({}))) as { room?: Room; error?: string; room_id?: string };
+      if (!response.ok) {
+        if (data.error === 'already_in_room' && data.room_id) {
+          const { room: next } = await loadRoom(data.room_id);
+          if (next) { setRoom(next); setJoinCode(''); return; }
+        }
+        const messages: Record<string, string> = {
+          room_not_found: 'No existe una sala abierta con ese código.',
+          room_not_waiting: 'La sala ya inició la partida.',
+          room_full: 'La sala está completa.',
+        };
+        throw new Error(messages[data.error ?? ''] ?? data.error ?? 'No se pudo unir a la sala.');
+      }
+      if (data.room) {
+        setRoom(data.room);
+        setJoinCode('');
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Error al unirse a la sala.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const joinByCode = async () => joinWithCode(joinCode);
+  const join = async (target: Room) => joinWithCode(target.code);
 
   const action = async (body: Record<string, unknown>, target = room) => {
     if (!target) return;
@@ -358,10 +401,6 @@ export default function MultiplayerLobby({
     } finally {
       setBusy(false);
     }
-  };
-
-  const join = async (target: Room) => {
-    await action({ action: 'join' }, target);
   };
 
   const sendChat = async () => {
@@ -402,62 +441,146 @@ export default function MultiplayerLobby({
 
   if (!room) {
     return (
-      <div className="w-full max-w-5xl">
-        <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="w-full max-w-6xl">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <button type="button" onClick={onBack} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-white">
             <Icon name="chevronRight" size={13} className="rotate-180" /> Volver al menú
           </button>
-          <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-[7px] font-black uppercase tracking-widest text-emerald-300">ONLINE</span>
+          <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-[7px] font-black uppercase tracking-widest text-emerald-300">ONLINE · SALAS</span>
         </div>
-        <div className="grid gap-4 lg:grid-cols-[1fr_16rem]">
-          <div className="space-y-3">
+
+        <div className="mb-4 text-center">
+          <h2 className="font-header text-3xl font-black uppercase italic tracking-tighter text-white sm:text-4xl">Salas multijugador</h2>
+          <p className="mx-auto mt-1 max-w-xl text-[10px] font-bold uppercase tracking-widest text-white/35">
+            Elige una sala pública, entra con un código privado o crea tu propia sala.
+          </p>
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
+          <div className="space-y-4">
             <div className="rounded-2xl border border-white/10 bg-black/40 p-4">
-              <h2 className="font-header text-2xl font-black uppercase italic text-white">Multijugador online</h2>
-              <p className="mt-1 text-[10px] font-bold uppercase tracking-widest text-white/35">Crea una sala, elige canción y espera a que la sala se llene.</p>
-              <div className="mt-4 grid gap-2 sm:grid-cols-3">
-                {MODES.map((item) => (
-                  <button key={item.id} type="button" onClick={() => setMode(item.id)} className={`rounded-xl border p-3 text-left transition ${mode === item.id ? 'border-neon-cyan/60 bg-neon-cyan/10' : 'border-white/10 bg-white/[0.02] hover:border-white/25'}`}>
-                    <span className="block font-header text-sm font-black text-white">{item.label}</span>
-                    <span className="mt-1 block text-[9px] font-bold uppercase tracking-widest text-white/35">{item.players} jugadores · {item.hint}</span>
-                  </button>
-                ))}
-              </div>
-              <div className="mt-4 grid gap-2 sm:grid-cols-[1fr_auto]">
-                <select value={selected ? (selected.kind === 'static' ? `static:${selected.trackId}` : `custom:${selected.id}`) : ''} onChange={(event) => {
-                  const [kind, id] = event.target.value.split(':');
-                  const choice = songs.find((song) => (kind === 'static' && song.kind === 'static' && song.trackId === id) || (kind === 'custom' && song.kind === 'custom' && song.id === id));
-                  if (choice) setSelected(choice);
-                }} className="min-w-0 rounded-xl border border-white/10 bg-black/50 px-3 py-2.5 text-xs text-white outline-none">
-                  {songs.map((song) => <option key={song.kind === 'static' ? `s:${song.trackId}` : `c:${song.id}`} value={song.kind === 'static' ? `static:${song.trackId}` : `custom:${song.id}`}>{song.title} · {song.subtitle}</option>)}
-                </select>
-                <button type="button" disabled={busy || !userId || !selected} onClick={() => void createRoom()} className="rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-emerald-300 disabled:opacity-40">
-                  Crear sala
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="min-w-[12rem] flex-1 text-[8px] font-black uppercase tracking-widest text-white/45">
+                  Entrar con código de sala
+                  <input
+                    value={joinCode}
+                    onChange={(event) => setJoinCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12))}
+                    onKeyDown={(event) => { if (event.key === 'Enter') void joinByCode(); }}
+                    placeholder="CÓDIGO (EJ. ABC123)"
+                    maxLength={12}
+                    className="mt-1 w-full rounded-xl border border-white/10 bg-black/60 px-3 py-2.5 text-sm font-black uppercase tracking-[0.25em] text-white outline-none placeholder:text-white/20 focus:border-neon-cyan/60"
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={busy || !userId || joinCode.trim().length < 4}
+                  onClick={() => void joinByCode()}
+                  className="rounded-xl border border-neon-cyan/40 bg-neon-cyan/10 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-neon-cyan/20 disabled:opacity-40"
+                >
+                  {busy ? 'Buscando…' : 'Unirse con código'}
                 </button>
               </div>
-              {error && <p className="mt-2 text-[10px] text-red-300">{error}</p>}
-              {!userId && <p className="mt-2 text-[10px] text-amber-300">Inicia sesión para crear o unirte a salas.</p>}
+              <p className="mt-2 text-[8px] font-bold uppercase tracking-widest text-white/25">
+                Las salas privadas solo aparecen aquí al escribir su código.
+              </p>
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-black/40 p-4">
-              <div className="mb-2 flex items-center justify-between"><h3 className="text-[9px] font-black uppercase tracking-widest text-white/60">Salas abiertas</h3><button type="button" onClick={() => void loadRooms()} className="text-[8px] font-black uppercase tracking-widest text-neon-cyan">Actualizar</button></div>
-              {loading ? <p className="py-6 text-center text-[9px] uppercase tracking-widest text-white/25">Cargando salas…</p> : rooms.length === 0 ? <p className="py-6 text-center text-[9px] uppercase tracking-widest text-white/25">No hay salas abiertas. Crea la primera.</p> : (
+              <div className="mb-3 flex items-center justify-between">
+                <div>
+                  <h3 className="font-header text-lg font-black uppercase italic tracking-tight text-white">Salas públicas</h3>
+                  <p className="text-[8px] font-bold uppercase tracking-widest text-white/30">Lista visible para todos los jugadores</p>
+                </div>
+                <button type="button" onClick={() => void loadRooms()} className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest text-neon-cyan hover:bg-white/10">Actualizar</button>
+              </div>
+              {loading ? (
+                <p className="py-8 text-center text-[9px] uppercase tracking-widest text-white/25">Cargando salas…</p>
+              ) : rooms.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-white/10 py-8 text-center text-[9px] font-bold uppercase tracking-widest text-white/25">
+                  No hay salas públicas abiertas. Crea la primera.
+                </p>
+              ) : (
                 <div className="grid gap-2 sm:grid-cols-2">
                   {rooms.map((item) => (
-                    <button key={item.id} type="button" onClick={() => void join(item)} className="rounded-xl border border-white/10 bg-white/[0.02] p-3 text-left transition hover:border-neon-cyan/40">
-                      <div className="flex items-center justify-between gap-2"><span className="font-header text-xs font-black text-white">{MODES.find((m) => m.id === item.mode)?.label}</span><span className="text-[8px] font-black text-neon-cyan">{item.players.length}/{item.max_players}</span></div>
-                      <p className="mt-1 truncate text-[9px] text-white/40">{item.level_title ?? 'Canción pendiente'} · código {item.code}</p>
+                    <button key={item.id} type="button" disabled={busy || !userId} onClick={() => void join(item)} className="group rounded-xl border border-white/10 bg-white/[0.02] p-3 text-left transition hover:border-neon-cyan/45 hover:bg-neon-cyan/[0.05] disabled:opacity-45">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-header text-sm font-black uppercase text-white">{MODES.find((m) => m.id === item.mode)?.label}</span>
+                        <span className="rounded-full border border-white/10 bg-black/40 px-2 py-0.5 text-[8px] font-black text-neon-cyan">{item.players.length}/{item.max_players}</span>
+                      </div>
+                      <p className="mt-1.5 truncate text-[9px] font-bold text-white/45">{item.level_title ?? 'Canción pendiente'}</p>
+                      <div className="mt-2 flex items-center justify-between gap-2">
+                        <span className="text-[8px] font-black uppercase tracking-widest text-white/30">{item.status === 'playing' ? 'En partida' : 'Esperando jugadores'}</span>
+                        <span className="inline-flex items-center gap-1 text-[8px] font-black uppercase tracking-widest text-neon-cyan group-hover:text-white">
+                          Unirse <Icon name="chevronRight" size={10} />
+                        </span>
+                      </div>
                     </button>
                   ))}
                 </div>
               )}
             </div>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-black/40 p-4 text-[10px] leading-relaxed text-white/40">
-            <p className="mb-2 font-black uppercase tracking-widest text-white/60">Cómo funciona</p>
-            1. Elige modo y canción.<br />2. Comparte el código de sala.<br />3. Todos marcan listo.<br />4. El host inicia cuando la sala esté completa.<br /><br />
-            Los modos de equipo requieren la sala completa: 2 para 1v1, 4 para duos y 6 para tríos.
+
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-white/10 bg-black/40 p-4">
+              <h3 className="font-header text-lg font-black uppercase italic tracking-tight text-white">Crear sala</h3>
+              <p className="mt-0.5 text-[8px] font-bold uppercase tracking-widest text-white/30">Elige visibilidad, modo y canción</p>
+
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRoomPrivacy('public')}
+                  className={`rounded-xl border p-3 text-left transition ${roomPrivacy === 'public' ? 'border-neon-cyan/60 bg-neon-cyan/10' : 'border-white/10 bg-white/[0.02] hover:border-white/25'}`}
+                >
+                  <span className="block font-header text-xs font-black uppercase text-white">Pública</span>
+                  <span className="mt-0.5 block text-[7px] font-bold uppercase tracking-widest text-white/35">Aparece en la lista</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRoomPrivacy('private')}
+                  className={`rounded-xl border p-3 text-left transition ${roomPrivacy === 'private' ? 'border-amber-300/60 bg-amber-300/10' : 'border-white/10 bg-white/[0.02] hover:border-white/25'}`}
+                >
+                  <span className="block font-header text-xs font-black uppercase text-white">Privada</span>
+                  <span className="mt-0.5 block text-[7px] font-bold uppercase tracking-widest text-white/35">Solo con código</span>
+                </button>
+              </div>
+
+              <div className="mt-3 grid gap-2">
+                {MODES.map((item) => (
+                  <button key={item.id} type="button" onClick={() => setMode(item.id)} className={`rounded-xl border p-2.5 text-left transition ${mode === item.id ? 'border-neon-cyan/60 bg-neon-cyan/10' : 'border-white/10 bg-white/[0.02] hover:border-white/25'}`}>
+                    <span className="block font-header text-sm font-black text-white">{item.label}</span>
+                    <span className="mt-0.5 block text-[8px] font-bold uppercase tracking-widest text-white/35">{item.players} jugadores · {item.hint}</span>
+                  </button>
+                ))}
+              </div>
+
+              <label className="mt-3 block text-[8px] font-black uppercase tracking-widest text-white/40">
+                Canción
+                <select value={selected ? (selected.kind === 'static' ? `static:${selected.trackId}` : `custom:${selected.id}`) : ''} onChange={(event) => {
+                  const [kind, id] = event.target.value.split(':');
+                  const choice = songs.find((song) => (kind === 'static' && song.kind === 'static' && song.trackId === id) || (kind === 'custom' && song.kind === 'custom' && song.id === id));
+                  if (choice) setSelected(choice);
+                }} className="mt-1 w-full min-w-0 rounded-xl border border-white/10 bg-black/50 px-3 py-2.5 text-xs text-white outline-none focus:border-neon-cyan/60">
+                  {songs.map((song) => <option key={song.kind === 'static' ? `s:${song.trackId}` : `c:${song.id}`} value={song.kind === 'static' ? `static:${song.trackId}` : `custom:${song.id}`}>{song.title} · {song.subtitle}</option>)}
+                </select>
+              </label>
+
+              <button type="button" disabled={busy || !userId || !selected} onClick={() => void createRoom()} className="mt-3 w-full rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-emerald-300 transition hover:bg-emerald-400/20 disabled:opacity-40">
+                {busy ? 'Creando…' : roomPrivacy === 'private' ? 'Crear sala privada' : 'Crear sala pública'}
+              </button>
+              {!userId && <p className="mt-2 text-[10px] font-bold text-amber-300">Inicia sesión para crear o unirte a salas.</p>}
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-black/40 p-4 text-[9px] leading-relaxed text-white/40">
+              <p className="mb-1.5 font-black uppercase tracking-widest text-white/60">Cómo funciona</p>
+              1. Entra a una sala pública, usa un código privado o crea la tuya.<br />
+              2. Comparte el código si es privada.<br />
+              3. Todos marcan listo y el host inicia.<br />
+              Los modos de equipo requieren la sala completa: 2 para 1v1, 4 para dúos y 6 para tríos.
+            </div>
           </div>
         </div>
+        {error && <p className="mt-3 rounded-xl border border-red-400/25 bg-red-400/10 px-3 py-2 text-[10px] font-bold text-red-300">{error}</p>}
       </div>
     );
   }
@@ -468,8 +591,18 @@ export default function MultiplayerLobby({
         <button type="button" onClick={() => void action({ action: 'leave' })} className="flex items-center gap-2 rounded-xl border border-red-400/20 bg-red-400/5 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-red-300/70">
           <Icon name="chevronRight" size={13} className="rotate-180" /> Salir de la sala
         </button>
-        <div className="flex items-center gap-2">
-          <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[8px] font-black uppercase tracking-widest text-white/50">Código {room.code}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={`rounded-full border px-3 py-1 text-[8px] font-black uppercase tracking-widest ${room.is_private ? 'border-amber-300/40 bg-amber-300/10 text-amber-200' : 'border-emerald-400/35 bg-emerald-400/10 text-emerald-300'}`}>
+            {room.is_private ? 'Privada · solo con código' : 'Pública'}
+          </span>
+          <button
+            type="button"
+            onClick={() => { void navigator.clipboard?.writeText(room.code).then(() => toast('Código copiado.', 'success')).catch(() => undefined); }}
+            title="Copiar código de sala"
+            className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[8px] font-black uppercase tracking-widest text-white/70 transition hover:border-neon-cyan/50 hover:text-neon-cyan"
+          >
+            Código {room.code} · copiar
+          </button>
           <span className="rounded-full border border-neon-cyan/30 bg-neon-cyan/10 px-3 py-1 text-[8px] font-black uppercase tracking-widest text-neon-cyan">{modeLabel}</span>
         </div>
       </div>

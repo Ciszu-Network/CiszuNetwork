@@ -62,6 +62,18 @@ export async function equipItem(itemId: string): Promise<EquipItemResult> {
   return data as EquipItemResult;
 }
 
+/** Quita el cosmético equipado de una categoría (vuelve al predeterminado gratuito). */
+export async function unequipItem(category: string): Promise<EquipItemResult> {
+  const response = await apiFetch('/api/shop/equip', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ category }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error ?? 'unequip_failed');
+  return data as EquipItemResult;
+}
+
 export interface XpBoosterStatus {
   active: boolean;
   multiplier: number;

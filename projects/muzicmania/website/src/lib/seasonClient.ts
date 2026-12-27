@@ -38,6 +38,14 @@ export function claimSeasonPassReward(input: { season_key: string; tier: 'free' 
   });
 }
 
+export function claimAllSeasonPassRewards(input: { season_key: string; tier: 'free' | 'premium' }) {
+  return jsonFetch<{ ok: boolean; claimed: number; failed?: number; tier: 'free' | 'premium'; context: SeasonContextResponse }>('/api/season/pass/claim', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...input, all: true }),
+  });
+}
+
 export function completeSeasonEvent(input: { event_key: string; score?: number; accuracy?: number }) {
   return jsonFetch<{ ok: boolean; already?: boolean; result?: Record<string, unknown>; completion?: Record<string, unknown>; context?: SeasonContextResponse }>('/api/season/event/complete', {
     method: 'POST',

@@ -6,6 +6,7 @@ import { useSeason } from './SeasonProvider';
 import { useSeasonT } from '@/lib/seasonI18n';
 import { formatCountdown, formatSeasonRange, localized } from '@/lib/seasons';
 import { PromoCodeCard, SeasonCurrencyGlyph, SeasonNewBadge } from './SeasonUi';
+import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
 
 /** Panel de la home: evento de temporada actual, pase y promo code. */
 export default function HomeSeasonPanel() {
@@ -81,7 +82,10 @@ export default function HomeSeasonPanel() {
             <PromoCodeCard compact />
             <div className="flex flex-wrap items-center gap-2 text-[8px] font-black uppercase tracking-widest">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-black/40 px-2.5 py-1 text-white/65">
-                {t('seasonalEvent')}: +{season.eventRewards.xp} XP · +{season.eventRewards.beatz} Beatz
+                {t('seasonalEvent')}: +{season.eventRewards.xp} XP ·{' '}
+                <span className="inline-flex items-center gap-1">
+                  <BeatzIcon size={11} /> +{season.eventRewards.beatz}
+                </span>
               </span>
               <span
                 className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1"

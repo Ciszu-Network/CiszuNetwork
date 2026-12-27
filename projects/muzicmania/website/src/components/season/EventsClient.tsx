@@ -6,6 +6,7 @@ import { useSeason } from './SeasonProvider';
 import { useSeasonT } from '@/lib/seasonI18n';
 import { formatCountdown, formatSeasonRange, localized, seasonItemIsNew, type PublicSeasonSummary } from '@/lib/seasons';
 import { PromoCodeCard, SeasonCurrencyGlyph, SeasonNewBadge } from './SeasonUi';
+import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
 
 function difficultyLocalized(difficulty: string, lang: string) {
   const es: Record<string, string> = { Easy: 'Fácil', Normal: 'Normal', Hard: 'Difícil', Expert: 'Experto' };
@@ -84,7 +85,9 @@ export default function EventsClient() {
                 <p className="text-[8px] font-black uppercase tracking-widest text-white/35">{t('eventRewards')}</p>
                 <p className="mt-1 flex flex-wrap items-center gap-2 text-[9px] font-black uppercase tracking-widest text-white/75">
                   <span>+{season.eventRewards.xp} XP</span>
-                  <span>+{season.eventRewards.beatz} Beatz</span>
+                  <span className="inline-flex items-center gap-1">
+                    <BeatzIcon size={11} /> +{season.eventRewards.beatz}
+                  </span>
                   <span className="inline-flex items-center gap-1" style={{ color: season.currency.color }}>
                     <SeasonCurrencyGlyph icon={season.currency.icon} size={12} /> +{season.eventRewards.coins} {localized(season.currency.name, lang)}
                   </span>

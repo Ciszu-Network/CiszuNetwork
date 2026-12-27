@@ -36,7 +36,17 @@ function FlameIcon({ active, frozen, size = 24 }: { active: boolean; frozen: boo
   );
 }
 
-export function MissionsPanel({ compact = false }: { compact?: boolean }) {
+export function MissionsPanel({
+  compact = false,
+  onOpenInventory,
+  onOpenShop,
+  onOpenLogin,
+}: {
+  compact?: boolean;
+  onOpenInventory?: () => void;
+  onOpenShop?: () => void;
+  onOpenLogin?: () => void;
+}) {
   const { user } = useAppStore();
   const { tasks, daily, profile, season: seasonSummary, loading, refresh } = useMissionSummary(user?.id ?? null);
   const { t: st, lang } = useSeasonT();
@@ -97,9 +107,15 @@ export function MissionsPanel({ compact = false }: { compact?: boolean }) {
     return (
       <div className="rounded-2xl border border-white/10 bg-black/40 p-6 text-center">
         <p className="text-[10px] font-black uppercase tracking-widest text-white/45">Inicia sesión para ver tus misiones.</p>
-        <Link href="/login?next=/missions" className="mt-4 inline-flex rounded-xl bg-gradient-to-r from-neon-cyan to-neon-blue px-4 py-2 text-[9px] font-black uppercase tracking-widest text-black">
-          Iniciar sesión
-        </Link>
+        {onOpenLogin ? (
+          <button type="button" onClick={onOpenLogin} className="mt-4 inline-flex rounded-xl bg-gradient-to-r from-neon-cyan to-neon-blue px-4 py-2 text-[9px] font-black uppercase tracking-widest text-black">
+            Iniciar sesión
+          </button>
+        ) : (
+          <Link href="/login?next=/missions" className="mt-4 inline-flex rounded-xl bg-gradient-to-r from-neon-cyan to-neon-blue px-4 py-2 text-[9px] font-black uppercase tracking-widest text-black">
+            Iniciar sesión
+          </Link>
+        )}
       </div>
     );
   }
@@ -211,12 +227,22 @@ export function MissionsPanel({ compact = false }: { compact?: boolean }) {
                 </button>
               </div>
             )}
-            <Link
-              href="/inventory"
-              className="text-[8px] font-black uppercase tracking-widest text-orange-200/70 underline decoration-orange-300/30 underline-offset-2 hover:text-orange-100"
-            >
-              Potenciadores en inventario →
-            </Link>
+            {onOpenInventory ? (
+              <button
+                type="button"
+                onClick={onOpenInventory}
+                className="text-[8px] font-black uppercase tracking-widest text-orange-200/70 underline decoration-orange-300/30 underline-offset-2 hover:text-orange-100"
+              >
+                Potenciadores en inventario →
+              </button>
+            ) : (
+              <Link
+                href="/inventory"
+                className="text-[8px] font-black uppercase tracking-widest text-orange-200/70 underline decoration-orange-300/30 underline-offset-2 hover:text-orange-100"
+              >
+                Potenciadores en inventario →
+              </Link>
+            )}
           </div>
         </div>
 
@@ -238,9 +264,15 @@ export function MissionsPanel({ compact = false }: { compact?: boolean }) {
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/5 pt-3">
           <span className="text-[8px] font-black uppercase tracking-widest text-white/35">Potenciadores:</span>
           {boosters.length === 0 ? (
-            <Link href="/shop" className="rounded-full border border-orange-300/25 bg-orange-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-orange-200 hover:bg-orange-400/20">
-              Comprar potenciadores en Twangies
-            </Link>
+            onOpenShop ? (
+              <button type="button" onClick={onOpenShop} className="rounded-full border border-orange-300/25 bg-orange-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-orange-200 hover:bg-orange-400/20">
+                Comprar potenciadores en Twangies
+              </button>
+            ) : (
+              <Link href="/shop" className="rounded-full border border-orange-300/25 bg-orange-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-orange-200 hover:bg-orange-400/20">
+                Comprar potenciadores en Twangies
+              </Link>
+            )
           ) : (
             <>
               {boosters.map((booster) => (
@@ -253,9 +285,15 @@ export function MissionsPanel({ compact = false }: { compact?: boolean }) {
                   {booster.auto_use && <span className="text-emerald-300">· AUTO</span>}
                 </span>
               ))}
-              <Link href="/inventory" className="text-[8px] font-black uppercase tracking-widest text-white/40 underline underline-offset-2 hover:text-white">
-                Gestionar
-              </Link>
+              {onOpenInventory ? (
+                <button type="button" onClick={onOpenInventory} className="text-[8px] font-black uppercase tracking-widest text-white/40 underline underline-offset-2 hover:text-white">
+                  Gestionar
+                </button>
+              ) : (
+                <Link href="/inventory" className="text-[8px] font-black uppercase tracking-widest text-white/40 underline underline-offset-2 hover:text-white">
+                  Gestionar
+                </Link>
+              )}
             </>
           )}
         </div>
@@ -374,7 +412,19 @@ export function MissionsPanel({ compact = false }: { compact?: boolean }) {
   );
 }
 
-export function MissionsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function MissionsModal({
+  open,
+  onClose,
+  onOpenInventory,
+  onOpenShop,
+  onOpenLogin,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onOpenInventory?: () => void;
+  onOpenShop?: () => void;
+  onOpenLogin?: () => void;
+}) {
   if (!open) return null;
   return (
     <div
@@ -394,13 +444,6 @@ export function MissionsModal({ open, onClose }: { open: boolean; onClose: () =>
             <h3 className="font-header text-xl font-black uppercase italic tracking-tight text-white">Misiones</h3>
           </div>
           <div className="flex items-center gap-2">
-            <Link
-              href="/missions"
-              onClick={onClose}
-              className="rounded-xl border border-neon-cyan/35 bg-neon-cyan/10 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-neon-cyan hover:text-black"
-            >
-              Página completa
-            </Link>
             <button
               type="button"
               onClick={onClose}
@@ -414,7 +457,7 @@ export function MissionsModal({ open, onClose }: { open: boolean; onClose: () =>
           </div>
         </div>
         <div className="overflow-y-auto p-5 custom-scrollbar">
-          <MissionsPanel compact />
+          <MissionsPanel compact onOpenInventory={onOpenInventory} onOpenShop={onOpenShop} onOpenLogin={onOpenLogin} />
         </div>
       </div>
     </div>

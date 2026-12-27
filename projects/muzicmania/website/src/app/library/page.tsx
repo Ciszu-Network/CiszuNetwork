@@ -93,14 +93,27 @@ function LibraryContent() {
 
   useEffect(() => {
     let alive = true;
-    fetch('/api/levels?scope=public', { cache: 'no-store' })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data: { levels?: CommunityLibraryLevel[] } | null) => {
-        if (!alive) return;
-        setCommunityLevels(Array.isArray(data?.levels) ? data.levels.slice(0, 24) : []);
-      })
-      .catch(() => undefined);
-    return () => { alive = false; };
+    const loadCommunityLevels = () => {
+      fetch('/api/levels?scope=public', { cache: 'no-store' })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((data: { levels?: CommunityLibraryLevel[] } | null) => {
+          if (!alive) return;
+          setCommunityLevels(Array.isArray(data?.levels) ? data.levels.slice(0, 60) : []);
+        })
+        .catch(() => undefined);
+    };
+    loadCommunityLevels();
+    const onPublished = () => loadCommunityLevels();
+    const onVisible = () => { if (document.visibilityState === 'visible') loadCommunityLevels(); };
+    window.addEventListener('muzic-level-published', onPublished);
+    window.addEventListener('focus', onPublished);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      alive = false;
+      window.removeEventListener('muzic-level-published', onPublished);
+      window.removeEventListener('focus', onPublished);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, []);
 
   // Detect accent colors for all tracks from cover art

@@ -55,7 +55,7 @@ export function DesktopTitlebar() {
       >
         <div data-tauri-drag-region className="flex items-center gap-3 px-4">
           <img
-            src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg')}
+            src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/isotype/color/muzicmania_logo_isotipo_notoutline_color_ztransparent_cpurple.svg')}
             alt="M"
             className="w-5 h-5"
           />

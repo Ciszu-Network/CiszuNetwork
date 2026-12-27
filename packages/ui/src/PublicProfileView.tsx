@@ -5,7 +5,6 @@ import { Icon } from './Icon';
 import { PresenceBadge } from './PresenceBadge';
 import { ProfileFrame } from './ProfileFrame';
 import { ProfileName } from './ProfileName';
-import { ProfileTitle } from './ProfileTitle';
 import { GuestAvatarIcon } from './ProfileAvatar';
 import { countryByCode } from './countries';
 
@@ -186,15 +185,11 @@ export function PublicProfileView({
             <ProfileName
               name={displayName}
               skin={isBot ? null : profile.labelSkin}
+              title={isBot ? null : profile.equippedTitle}
               animated={!isBot && Boolean(profile.labelSkinAnimated)}
               as="h1"
               className="mt-1 text-3xl font-black tracking-tight text-white sm:text-4xl"
             />
-            {!isBot && profile.equippedTitle && (
-              <div className="mt-2 flex justify-center">
-                <ProfileTitle title={profile.equippedTitle} />
-              </div>
-            )}
             {profile.username && (
               <div className="mt-1 flex items-center justify-center gap-2">
                 <p className="text-sm font-semibold text-white/50 normal-case">@{profile.username}</p>

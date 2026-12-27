@@ -7,9 +7,10 @@ import QuickDocks from '@/components/molecules/QuickDocks';
 import { useAppStore } from '@/store/useAppStore';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/config/supabase';
-import { Icon, PROFILE_FRAMES, PROFILE_TITLES, ProfileFrame, ProfileTitle, notifyLauncherProfile, useToast, performLogout, ApiTokensSection } from '@ciszu/ui';
+import { Icon, PROFILE_FRAMES, PROFILE_TITLES, ProfileFrame, ProfileName, notifyLauncherProfile, useToast, performLogout, ApiTokensSection } from '@ciszu/ui';
 import AvatarUploadModal from '@/components/profile/AvatarUploadModal';
 import Image from 'next/image';
+import Link from 'next/link';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useT } from '@/hooks/useT';
 import { COUNTRIES } from '@/utils/countries';
@@ -408,9 +409,9 @@ export default function ProfileSettingsPage() {
                 </div>
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-[9px] font-black uppercase tracking-widest text-gray-500">Título de perfil</p>
+                    <p className="text-[9px] font-black uppercase tracking-widest text-gray-500">Estilo de nombre (título)</p>
                     <p className="text-[8px] font-bold uppercase tracking-widest text-gray-500">
-                      {cosmeticsLoading ? 'Cargando…' : `${ownedTitles.size} título(s) en inventario`}
+                      {cosmeticsLoading ? 'Cargando…' : `${ownedTitles.size} estilo(s) de nombre en inventario`}
                     </p>
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -421,7 +422,7 @@ export default function ProfileSettingsPage() {
                         !equippedTitle ? 'border-neon-cyan/60 bg-neon-cyan/10 text-neon-cyan' : 'border-white/10 text-white/40 hover:border-white/25'
                       }`}
                     >
-                      Sin título
+                      Sin estilo
                     </button>
                     {PROFILE_TITLES.filter((title) => ownedTitles.has(title.id) || profileData?.equipped_title === title.id).map((title) => (
                       <button
@@ -431,15 +432,15 @@ export default function ProfileSettingsPage() {
                         className={`rounded-full border p-0.5 transition ${
                           equippedTitle === title.id ? 'border-neon-cyan/70 bg-neon-cyan/10 ring-2 ring-neon-cyan/25' : 'border-white/10 hover:border-white/30'
                         }`}
-                        title={`Equipar ${title.label}`}
+                        title={`Equipar estilo ${title.label}`}
                       >
-                        <ProfileTitle title={title.id} size="sm" />
+                        <ProfileName name={displayName || user.display_name || user.username || 'Tu nombre'} title={title.id} animated as="span" className="block max-w-[11rem] truncate px-2 py-1 font-header text-[11px] font-black italic tracking-tight text-white" />
                       </button>
                     ))}
                   </div>
                   {!cosmeticsLoading && ownedTitles.size === 0 && (
                     <p className="mt-2 text-[9px] font-bold normal-case tracking-normal text-gray-500">
-                      Aún no tienes títulos. Cómpralos en Twangies o equípalos desde tu inventario.
+                      Aún no tienes estilos de nombre. Cómpralos en Twangies o equípalos desde tu inventario.
                     </p>
                   )}
                 </div>
@@ -543,20 +544,13 @@ export default function ProfileSettingsPage() {
                   <Icon name="key" size={20} className="text-neon-cyan" />
                   <h3 className="font-header font-black uppercase text-sm">{t.pages.profileSettings.changePassword}</h3>
                 </div>
-                <div className="space-y-3">
-                  <input type="password" placeholder={t.pages.profileSettings.phOldPassword} className="w-full bg-black/80 border border-white/10 rounded-xl px-5 py-3 text-white font-header font-bold" />
-                  <input type="password" placeholder={t.pages.profileSettings.phNewPassword} className="w-full bg-black/80 border border-white/10 rounded-xl px-5 py-3 text-white font-header font-bold" />
-                  <input type="password" placeholder={t.pages.profileSettings.phRepeatPassword} className="w-full bg-black/80 border border-white/10 rounded-xl px-5 py-3 text-white font-header font-bold" />
-                  <button className="w-full py-3 bg-neon-cyan/20 text-neon-cyan font-bold text-xs uppercase rounded-xl border border-neon-cyan/30 hover:bg-neon-cyan hover:text-black transition-all">{t.pages.profileSettings.updatePassword}</button>
-                </div>
-              </div>
-
-              <div className="bg-white/5 p-6 rounded-2xl border border-white/10 flex items-center justify-between">
-                <div>
-                  <h3 className="font-header font-black uppercase text-sm text-white mb-1">{t.pages.profileSettings.twoFactor}</h3>
-                  <p className="text-[10px] text-gray-500 font-bold">{t.pages.profileSettings.twoFactorDesc}</p>
-                </div>
-                <button className="px-6 py-3 bg-white/10 text-white font-bold text-xs uppercase rounded-xl border border-white/20 hover:bg-white/20 transition-all">{t.pages.profileSettings.activate}</button>
+                <p className="text-[10px] text-gray-500 font-bold leading-relaxed">
+                  La contraseña y la verificación en dos pasos se gestionan desde la configuración de cuenta.
+                  El <strong className="text-white/80">OTP por correo cuenta como 2FA</strong>: al activarlo y confirmar el primer código que llega a tu email queda configurado en esta cuenta.
+                </p>
+                <Link href="/settings/account#account-security" className="inline-flex items-center justify-center gap-2 rounded-xl border border-neon-cyan/35 bg-neon-cyan/10 px-5 py-3 text-[10px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-neon-cyan hover:text-black">
+                  <Icon name="shield" size={14} /> Configurar contraseña y 2FA
+                </Link>
               </div>
 
               <div className="bg-white/5 p-6 rounded-2xl border border-white/10 space-y-4">

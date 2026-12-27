@@ -32,7 +32,7 @@ import {  fill, getDict, parseLang, readCookieLang } from '@/lib/i18n';
 import PreferencesPanel from '@/components/molecules/PreferencesPanel';
 import SocialHub from '@/components/social/SocialHub';
 import NotificationBell from '@/components/layout/NotificationBell';
-import { SeasonLogoAccessory } from '@/components/season/SeasonDecorations';
+import SeasonIsotipo from '@/components/brand/SeasonIsotipo';
 import { SeasonCurrencyCounter } from '@/components/season/SeasonUi';
 import {  LANGUAGE_OPTIONS, isLangAvailable } from '@ciszu/ui';
 import type { SearchUserItem } from '@ciszu/ui';
@@ -79,14 +79,14 @@ export const NavbarContent = () => {
   const { pendingCount: pendingMissions } = useMissionSummary(user?.id ?? null);
   const [isMissionsOpen, setIsMissionsOpen] = useState(false);
   const [isInventoryOpen, setIsInventoryOpen] = useState(false);
-  const [profileMeta, setProfileMeta] = useState<{ label_skin?: string | null; label_skin_animated?: boolean | null; profile_frame?: string | null }>({});
+  const [profileMeta, setProfileMeta] = useState<{ label_skin?: string | null; label_skin_animated?: boolean | null; profile_frame?: string | null ; equipped_title?: string | null }>({});
   useEffect(() => {
     if (!user?.id) {
       setProfileMeta({});
       return;
     }
     let alive = true;
-    supabase.from('profiles').select('label_skin,label_skin_animated,profile_frame').eq('id', user.id).maybeSingle()
+    supabase.from('profiles').select('label_skin,label_skin_animated,profile_frame,equipped_title').eq('id', user.id).maybeSingle()
       .then((result: { data: any }) => {
         if (alive && result.data) setProfileMeta(result.data as typeof profileMeta);
       })
@@ -152,7 +152,7 @@ export const NavbarContent = () => {
     setMuteTab(prefs.muteTab);
     // Idioma real: cookie `ciszu_lang` (si existe) → localStorage → base.
     setLang(readCookieLang() ?? prefs.lang);
-    setDarkMode(prefs.theme === 'dark');
+    setDarkMode(prefs.theme !== 'light');
 
     // Tras una recarga por cambio de idioma/tema, avisar con toast azul
     const pendingMsg = consumeReloadToastMsg();
@@ -242,14 +242,14 @@ export const NavbarContent = () => {
     const isPlay = href === '/play';
     
     if (isPlay) {
-      return `relative group flex items-center gap-0 hover:gap-1.5 px-3 py-1.5 rounded-lg font-header font-bold text-sm transition-all duration-300 cursor-pointer border hover:-translate-y-0.5 active:scale-95 ${
+      return `relative group flex items-center gap-0 hover:gap-1.5 px-2 py-1.5 rounded-lg font-header font-bold text-sm transition-all duration-300 cursor-pointer border hover:-translate-y-0.5 active:scale-95 ${
         active
           ? 'border-green-500 bg-green-500 shadow-[0_0_15px_rgba(34,197,94,0.6)] text-white gap-1.5 -translate-y-0.5 animate-pulse'
           : 'border-transparent text-white hover:border-green-500 hover:bg-green-500 hover:!text-white hover:shadow-[0_0_20px_rgba(34,197,94,0.5)]'
       }`;
     }
     
-    return `relative group flex items-center gap-0 hover:gap-1.5 px-3 py-1.5 rounded-lg font-header font-bold text-sm transition-all duration-300 cursor-pointer border hover:-translate-y-0.5 active:scale-95 ${
+    return `relative group flex items-center gap-0 hover:gap-1.5 px-2 py-1.5 rounded-lg font-header font-bold text-sm transition-all duration-300 cursor-pointer border hover:-translate-y-0.5 active:scale-95 ${
       active
         ? 'border-neon-blue bg-neon-blue/20 shadow-[0_0_15px_rgba(0,212,255,0.3)] text-neon-blue gap-1.5 -translate-y-0.5 hover:text-white'
         : 'border-transparent text-white hover:border-neon-blue hover:bg-neon-blue/15 hover:text-neon-blue hover:shadow-[0_0_10px_rgba(0,212,255,0.2)]'
@@ -349,38 +349,35 @@ export const NavbarContent = () => {
             : 'bg-[length:200%_auto] bg-gradient-to-r from-neon-blue via-neon-purple to-neon-blue shadow-[0_0_10px_rgba(0,212,255,0.3)]'
         }`} />
 
-        <div className="max-w-screen-xl mx-auto px-4">
-          <div className={`flex items-center ${floating ? 'h-14' : 'h-[60px]'} gap-3`}>
+        <div className="max-w-screen-xl mx-auto px-2.5 sm:px-4">
+          <div className={`flex items-center ${floating ? 'h-14' : 'h-[60px]'} gap-2`}>
 
              {/* Logo */}
-             <Link href="/" aria-label="MuzicMania" className="season-logo-wrap hidden lg:flex items-center gap-2.5 group shrink-0 cursor-pointer hover:scale-110 active:scale-95 transition-all duration-300">
-               <Image
-                 src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg')}
+             <Link href="/" aria-label="MuzicMania" className="season-logo-wrap hidden lg:flex items-center gap-2 group shrink-0 cursor-pointer hover:scale-105 active:scale-95 transition-all duration-300">
+               <SeasonIsotipo
                  alt=""
-                 aria-hidden
-                 width={36}
-                 height={36}
-                 className="w-9 h-9 object-contain group-hover:drop-shadow-[0_0_15px_rgba(0,128,255,0.8)] transition-all duration-300"
+                 width={34}
+                 height={34}
+                 className="w-8 h-8 object-contain group-hover:drop-shadow-[0_0_15px_rgba(0,128,255,0.8)] transition-all duration-300"
                />
 <Image src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/logotype/gradient/color/muzicmania_logotipo_degradado_color.svg')}
-                  alt="MuzicMania" width={160} height={36}
-                  className="hidden lg:block group-hover:drop-shadow-[0_0_15px_rgba(0,128,255,0.8)] group-hover:drop-shadow-[0_0_30px_rgba(145,70,255,0.6)] transition-all duration-300"
+                  alt="MuzicMania" width={144} height={32}
+                  className="hidden xl:block h-8 w-auto group-hover:drop-shadow-[0_0_15px_rgba(0,128,255,0.8)] group-hover:drop-shadow-[0_0_30px_rgba(145,70,255,0.6)] transition-all duration-300"
                />
-               <SeasonLogoAccessory size={22} />
              </Link>
 
             {/* Separator */}
-            <div className="hidden lg:block w-px h-7 bg-gradient-to-b from-transparent via-white/20 to-transparent mx-1 shrink-0" />
+            <div className="hidden lg:block w-px h-6 bg-gradient-to-b from-transparent via-white/20 to-transparent mx-0.5 shrink-0" />
 
             {/* Desktop Nav - Dynamic Zoom Hiding & Active Prioritization */}
-            <div className="hidden lg:flex items-center gap-1 flex-1 overflow-visible">
+            <div className="hidden lg:flex items-center gap-0.5 flex-1 min-w-0 overflow-visible">
               {NAV_LINKS.filter(l => !(isDesktopApp && l.href === '/download')).map((link) => {
                 if (link.href === '/premium' && !isPremiumUser) {
                   return (
                     <Link
                       key={link.name}
                       href={user ? '/premium' : '/login?next=/premium'}
-                      className="flex items-center gap-1.5 rounded-full border border-fuchsia-300/40 bg-gradient-to-r from-amber-300/15 via-fuchsia-400/15 to-purple-500/15 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-fuchsia-100 shadow-[0_0_18px_-6px_rgba(217,70,239,0.7)] transition hover:border-fuchsia-200/70 hover:bg-fuchsia-400/20"
+                      className="flex items-center gap-1 rounded-full border border-fuchsia-300/40 bg-gradient-to-r from-amber-300/15 via-fuchsia-400/15 to-purple-500/15 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-fuchsia-100 shadow-[0_0_18px_-6px_rgba(217,70,239,0.7)] transition hover:border-fuchsia-200/70 hover:bg-fuchsia-400/20"
                     >
                       <span className="flex h-3.5 w-3.5 items-center justify-center">{link.icon}</span>
                       <span className="hidden xl:inline">{user ? 'Obtén premium' : 'Accede para premium'}</span>
@@ -431,7 +428,7 @@ export const NavbarContent = () => {
             </div>
 
             {/* Right actions: Beatz → Búsqueda → Mensajería → Notificaciones → Menú → Perfil */}
-            <div className="flex items-center gap-2 ml-auto shrink-0 min-w-fit">
+            <div className="flex items-center gap-1 sm:gap-1.5 ml-auto shrink-0">
               {/* Moneda de temporada + Saldo de Beatz (antes de la búsqueda) */}
               <SeasonCurrencyCounter compact className="hidden sm:inline-flex" />
               {user?.id && (
@@ -443,7 +440,7 @@ export const NavbarContent = () => {
               <button
                 ref={searchToggleRef}
                 onClick={toggleSearch}
-                className={`flex h-11 w-11 items-center justify-center rounded-full border transition-all cursor-pointer shadow-sm active:scale-95 hover:shadow-[0_0_10px_rgba(0,212,255,0.2)] ${
+                className={`flex h-9 w-9 items-center justify-center rounded-full border transition-all cursor-pointer shadow-sm active:scale-95 hover:shadow-[0_0_10px_rgba(0,212,255,0.2)] ${
                   isSearchOpen ? 'bg-neon-blue border-neon-blue text-black' : 'bg-white/5 border-white/20 text-white hover:border-neon-blue'
                 }`}
                 title={dict.nav.search}
@@ -457,7 +454,7 @@ export const NavbarContent = () => {
 
               {/* Hamburger contextual toggle */}
               <button
-                className={`flex h-11 w-11 items-center justify-center rounded-full border transition-all cursor-pointer shadow-sm active:scale-95 hover:shadow-[0_0_10px_rgba(0,212,255,0.2)] ${
+                className={`flex h-9 w-9 items-center justify-center rounded-full border transition-all cursor-pointer shadow-sm active:scale-95 hover:shadow-[0_0_10px_rgba(0,212,255,0.2)] ${
                   isMenuOpen ? 'bg-neon-blue border-neon-blue text-black' : 'bg-white/5 border-white/20 text-white hover:border-neon-blue'
                 }`}
                 onClick={toggleMenu}
@@ -473,7 +470,7 @@ export const NavbarContent = () => {
                   <ProfileFrame frame={profileMeta.profile_frame} padding={2} className="shadow-[0_0_15px_rgba(0,212,255,0.3)]">
                     <button
                       onClick={toggleAcceder}
-                      className="relative block w-11 h-11 rounded-full overflow-hidden transition-all active:scale-95"
+                      className="relative block w-9 h-9 rounded-full overflow-hidden transition-all active:scale-95"
                       title={user.display_name}
                     >
                       {user.avatar_url ? (
@@ -489,19 +486,19 @@ export const NavbarContent = () => {
                       )}
                     </button>
                   </ProfileFrame>
-                  <PresenceBadge userId={user.id} website="muzicmania" size={14} className="pointer-events-none absolute bottom-0 right-0" />
+                  <PresenceBadge userId={user.id} website="muzicmania" size={13} className="pointer-events-none absolute bottom-0 right-0" />
                   </>
                 ) : (
                   <button
                     onClick={toggleAcceder}
-                    className={`flex items-center gap-2 pl-1 pr-3 py-1 min-h-11 rounded-full border transition-all cursor-pointer shadow-sm active:scale-95 hover:shadow-[0_0_15px_rgba(255,51,204,0.4)] ${
+                    className={`flex items-center gap-2 pl-1 pr-2.5 py-1 min-h-9 rounded-full border transition-all cursor-pointer shadow-sm active:scale-95 hover:shadow-[0_0_15px_rgba(255,51,204,0.4)] ${
                       isAccederOpen
                         ? 'bg-gradient-to-r from-neon-blue/40 via-[#6600ff]/40 to-neon-pink/40 border-neon-pink text-white'
                         : 'bg-gradient-to-r from-neon-blue/10 via-[#6600ff]/10 to-neon-pink/10 border-white/20 text-white hover:border-neon-pink'
                     }`}
                     title={guestName || dict.common.guest}
                   >
-                    <span className="relative w-8 h-8 rounded-full bg-gradient-to-br from-neon-blue/30 via-[#6600ff]/30 to-neon-pink/30 border border-white/20 flex items-center justify-center overflow-hidden">
+                    <span className="relative w-7 h-7 rounded-full bg-gradient-to-br from-neon-blue/30 via-[#6600ff]/30 to-neon-pink/30 border border-white/20 flex items-center justify-center overflow-hidden">
                       <svg viewBox="0 0 24 24" className="w-4 h-4 text-neon-cyan" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                         <circle cx="12" cy="8" r="4" />
                         <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
@@ -534,7 +531,7 @@ export const NavbarContent = () => {
                             </div>
                           </ProfileFrame>
                           <div className="min-w-0">
-                            <ProfileName name={user.display_name} skin={profileMeta.label_skin} animated={Boolean(profileMeta.label_skin_animated)} className="block truncate text-xs font-black uppercase tracking-widest text-white" />
+                            <ProfileName name={user.display_name} skin={profileMeta.label_skin} title={profileMeta.equipped_title} animated={Boolean(profileMeta.label_skin_animated)} className="block truncate text-xs font-black uppercase tracking-widest text-white" />
                             <p className="text-gray-500 text-[10px] font-bold truncate normal-case">@{user.username}</p>
                           </div>
                         </Link>

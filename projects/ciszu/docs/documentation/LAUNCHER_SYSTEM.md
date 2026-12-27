@@ -382,8 +382,8 @@ MuzicMania es la referencia canónica; cualquier producto nuevo parte de
 
 ## 17. Versionado, canales y comparación de builds
 
-Desde el 27 dic 2026 la versión de referencia es **launcher 2.6.41**, juego **2.1.1** y canal
-**beta** (release `launcher-v2.6.41-beta` publicada con build NSIS personalizado, espejo CDN y manifiesto firmado). La fuente única es `projects/muzicmania/launcher/build.config.json`; `build.rs` la
+Desde el 27 dic 2026 la versión de referencia es **launcher 2.6.42**, juego **2.1.1** y canal
+**beta** (release `launcher-v2.6.42-beta` publicada con paquetes Linux RPM/DEB, espejo CDN y manifiesto firmado; el build Windows de referencia sigue siendo 2.6.41 hasta su compilación en CI). La fuente única es `projects/muzicmania/launcher/build.config.json`; `build.rs` la
 inyecta en Rust y `build-installer.ps1` genera `splash/build-info.js`, archiva los setups y
 actualiza el registro de descargas.
 

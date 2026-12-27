@@ -70,6 +70,70 @@ interface AppState {
   setIsHydrated: (val: boolean) => void;
 }
 
+/** Duración de los fundidos de la música de fondo (ms). */
+const FADE_IN_MS = 900;
+const FADE_OUT_MS = 650;
+
+type FadeControl = { cancel: () => void };
+const activeFades = new WeakMap<HTMLAudioElement, FadeControl>();
+
+function targetVolume(value: number): number {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return 1;
+  return Math.max(0, Math.min(1, numeric / 100));
+}
+
+function cancelFade(audio: HTMLAudioElement | null | undefined): void {
+  if (!audio) return;
+  const active = activeFades.get(audio);
+  if (active) {
+    active.cancel();
+    activeFades.delete(audio);
+  }
+}
+
+function fadeAudio(
+  audio: HTMLAudioElement,
+  target: number,
+  durationMs: number,
+  onDone?: () => void,
+): void {
+  cancelFade(audio);
+  const clamped = Math.max(0, Math.min(1, Number.isFinite(target) ? target : 1));
+  const start = Math.max(0, Math.min(1, Number.isFinite(audio.volume) ? audio.volume : 0));
+  if (
+    durationMs <= 0 ||
+    typeof window === 'undefined' ||
+    typeof window.requestAnimationFrame !== 'function'
+  ) {
+    try { audio.volume = clamped; } catch { /* noop */ }
+    onDone?.();
+    return;
+  }
+  const startedAt = performance.now();
+  let raf = 0;
+  let cancelled = false;
+  const step = (now: number) => {
+    if (cancelled) return;
+    const progress = Math.min(1, Math.max(0, (now - startedAt) / durationMs));
+    const eased = progress * progress * (3 - 2 * progress);
+    try { audio.volume = Math.max(0, Math.min(1, start + (clamped - start) * eased)); } catch { /* noop */ }
+    if (progress < 1) {
+      raf = window.requestAnimationFrame(step);
+    } else {
+      activeFades.delete(audio);
+      onDone?.();
+    }
+  };
+  raf = window.requestAnimationFrame(step);
+  activeFades.set(audio, {
+    cancel: () => {
+      cancelled = true;
+      window.cancelAnimationFrame(raf);
+    },
+  });
+}
+
 /**
  * Global Zustand Store para MuzicMania.
  * Gestionará estados vitales sin prop-drilling.
@@ -127,7 +191,7 @@ export const useAppStore = create<AppState>((set: any, get: any) => ({
     // Audio global con FALLBACK: CDN primero, public/music si falla.
     // crossOrigin 'anonymous': se enruta por Web Audio para el visualizador.
     const { audio } = createTrackAudio(target, {
-      volume: (get().musicVol || 100) / 100,
+      volume: 0,
       loop: true,
       preload: 'auto',
       crossOrigin: 'anonymous',
@@ -162,17 +226,21 @@ export const useAppStore = create<AppState>((set: any, get: any) => ({
       state.initializeAudio(target);
       state = get();
     } else if (state.currentTrack !== target) {
-      // Cambio de pista sobre el mismo AudioContext/analyser: pausar y desconectar
-      // la fuente anterior, crear el nuevo audio con fallback y reconectar.
+      // Cambio de pista con crossfade suave: la anterior baja poco a poco y
+      // la nueva entra desde 0 (nunca aparece de golpe).
       const oldAudio = state.audioInstance;
+      const oldSource = state.audioSource;
       if (oldAudio) {
-        try { oldAudio.pause(); } catch { /* noop */ }
-        oldAudio.src = '';
+        // Evita que una pausa pendiente deje sonando la pista anterior.
+        fadeAudio(oldAudio, 0, FADE_OUT_MS, () => {
+          try { oldAudio.pause(); } catch { /* noop */ }
+          try { oldAudio.src = ''; } catch { /* noop */ }
+          try { oldSource?.disconnect(); } catch { /* noop */ }
+        });
       }
-      try { state.audioSource?.disconnect(); } catch { /* noop */ }
 
       const { audio } = createTrackAudio(target, {
-        volume: (state.musicVol || 100) / 100,
+        volume: 0,
         loop: true,
         preload: 'auto',
         crossOrigin: 'anonymous',
@@ -204,17 +272,27 @@ export const useAppStore = create<AppState>((set: any, get: any) => ({
 
     const audio = state.audioInstance;
     if (!audio) return;
+    const targetVol = targetVolume(get().musicVol);
+
     if (!audio.paused && !audio.ended) {
       set({ isMusicPlaying: true });
+      // Si venía de un fade-out cancelado, vuelve a subir suavemente.
+      if (audio.volume < targetVol - 0.01) fadeAudio(audio, targetVol, FADE_IN_MS);
+      else cancelFade(audio);
       return;
     }
+
     const tryPlay = () => {
       if (get().audioInstance !== audio) return;
+      cancelFade(audio);
+      try { audio.volume = 0; } catch { /* noop */ }
       audio.play().then(() => {
+        if (get().audioInstance !== audio) return;
         set({ isMusicPlaying: true });
+        fadeAudio(audio, targetVolume(get().musicVol), FADE_IN_MS);
       }).catch(() => {
         console.log('Autoplay blocked or audio error');
-        set({ isMusicPlaying: false });
+        if (get().audioInstance === audio) set({ isMusicPlaying: false });
       });
     };
     if (audio.readyState >= 3) {
@@ -228,17 +306,26 @@ export const useAppStore = create<AppState>((set: any, get: any) => ({
 
   pauseGlobalMusic: () => {
     const { audioInstance } = get();
-    if (audioInstance) {
-      audioInstance.pause();
+    if (!audioInstance) {
       set({ isMusicPlaying: false });
+      return;
     }
+    set({ isMusicPlaying: false });
+    fadeAudio(audioInstance, 0, FADE_OUT_MS, () => {
+      if (get().audioInstance !== audioInstance || get().isMusicPlaying) return;
+      try { audioInstance.pause(); } catch { /* noop */ }
+    });
   },
 
   setMusicVol: (val: number) => {
     if (typeof window !== 'undefined') localStorage.setItem('audio_music_vol', String(val));
     set({ musicVol: val });
-    const { audioInstance } = get();
-    if (audioInstance) audioInstance.volume = val / 100;
+    const { audioInstance, isMusicPlaying } = get();
+    if (audioInstance) {
+      const target = targetVolume(val);
+      if (isMusicPlaying) fadeAudio(audioInstance, target, 160);
+      else if (!activeFades.has(audioInstance)) audioInstance.volume = target;
+    }
   },
 
   setSfxVol: (val: number) => {
@@ -251,7 +338,10 @@ export const useAppStore = create<AppState>((set: any, get: any) => ({
   },
 
   syncGlobalVolume: () => {
-    const { audioInstance, musicVol } = get();
-    if (audioInstance) audioInstance.volume = (musicVol || 100) / 100;
-  }
+    const { audioInstance, musicVol, isMusicPlaying } = get();
+    if (!audioInstance) return;
+    const target = targetVolume(musicVol);
+    if (isMusicPlaying) fadeAudio(audioInstance, target, 120);
+    else if (!activeFades.has(audioInstance)) audioInstance.volume = target;
+  },
 }));

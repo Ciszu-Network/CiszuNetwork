@@ -53,6 +53,8 @@ interface LevelEditorProps {
   onReloadProjects: () => Promise<void> | void;
   onSaved: () => Promise<void> | void;
   onPlaytest: (draft: CustomLevelDetail) => void;
+  /** Avisa cuando el editor reproduce audio del nivel para pausar/reanudar el BGM del menú. */
+  onPreviewPlaybackChange?: (playing: boolean) => void;
 }
 
 interface HistoryState {
@@ -188,6 +190,7 @@ export default function LevelEditor({
   onReloadProjects,
   onSaved,
   onPlaytest,
+  onPreviewPlaybackChange,
 }: LevelEditorProps) {
   const { toast } = useToast();
   const darkMode = useAppStore((state: { darkMode: boolean }) => state.darkMode);
@@ -263,13 +266,17 @@ export default function LevelEditor({
   const pausePlayback = useCallback(() => {
     setIsPlaying(false);
     try { audioRef.current?.pause(); } catch { /* noop */ }
-  }, []);
+    onPreviewPlaybackChange?.(false);
+  }, [onPreviewPlaybackChange]);
 
   const finishPlayback = useCallback(() => {
     setIsPlaying(false);
     try { audioRef.current?.pause(); } catch { /* noop */ }
+    onPreviewPlaybackChange?.(false);
     setCurrentTime(durationRef.current);
-  }, []);
+  }, [onPreviewPlaybackChange]);
+
+  useEffect(() => () => { onPreviewPlaybackChange?.(false); }, [onPreviewPlaybackChange]);
 
   const togglePlayback = useCallback(() => {
     if (isPlaying) {
@@ -288,12 +295,14 @@ export default function LevelEditor({
         /* el reloj interno sigue funcionando */
       }
     }
-    try { useAppStore.getState().pauseGlobalMusic(); } catch { /* noop */ }
+    // El BGM del stage sigue sonando mientras se edita; solo se pausa (con
+    // fade real desde useAppStore/play) cuando se reproduce el preview del nivel.
+    onPreviewPlaybackChange?.(true);
     playOriginRef.current = { perf: performance.now(), game: start };
     setCurrentTime(start);
     setPlaybackKey((value) => value + 1);
     setIsPlaying(true);
-  }, [isPlaying, pausePlayback]);
+  }, [isPlaying, pausePlayback, onPreviewPlaybackChange]);
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -929,6 +938,7 @@ export default function LevelEditor({
           setCurrentTime((value) => value);
         }
         toast(options.asCopy ? 'Copia guardada como proyecto nuevo en la nube.' : targetPublished ? 'Nivel publicado.' : 'Borrador guardado.', 'success');
+        if (targetPublished) window.dispatchEvent(new CustomEvent('muzic-level-published', { detail: { id: newId, title: baseForSave.title } }));
       } else {
         const response = await authedFetch(`/api/levels/${id}`, {
           method: 'PATCH',
@@ -948,6 +958,7 @@ export default function LevelEditor({
         setHistory((prev) => ({ ...prev, present: savedProject, future: [] }));
         setSavedFingerprint(fingerprint(savedProject));
         toast(options.publish ? 'Nivel publicado.' : 'Cambios guardados.', 'success');
+        if (targetPublished) window.dispatchEvent(new CustomEvent('muzic-level-published', { detail: { id, title: baseForSave.title } }));
       }
       await onSaved();
       await onReloadProjects();
@@ -1436,6 +1447,7 @@ export default function LevelEditor({
         onSelectNote={selectNote}
         onAddNote={addNote}
         onMoveNote={moveNote}
+        onUpdateNote={updateNote}
         onDeleteNote={deleteNote}
         onSelectEvent={selectEvent}
         onAddEvent={addEvent}

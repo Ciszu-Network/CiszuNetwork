@@ -173,11 +173,11 @@ export default function NotificationBell({ userId }: { userId: string | null }) 
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        className={`relative flex h-11 w-11 items-center justify-center rounded-full border transition-all active:scale-95 ${open ? 'border-neon-cyan bg-neon-cyan text-black' : 'border-white/20 bg-white/5 text-white hover:border-neon-cyan'}`}
+        className={`relative flex h-9 w-9 items-center justify-center rounded-full border transition-all active:scale-95 ${open ? 'border-neon-cyan bg-neon-cyan text-black' : 'border-white/20 bg-white/5 text-white hover:border-neon-cyan'}`}
         title="Timbre"
         aria-label="Timbre"
       >
-        <Icon name="bell" size={18} />
+        <Icon name="bell" size={17} />
         {unread > 0 && (
           <span className="absolute -right-1 -top-1 grid min-h-4 min-w-4 place-items-center rounded-full bg-neon-pink px-1 text-[8px] font-black text-white">
             {unread > 99 ? '99+' : unread}

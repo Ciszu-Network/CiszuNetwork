@@ -41,6 +41,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ user
   return NextResponse.json({
     inventory: rows
       .map((row) => ({ ...row, quantity: Number(row.quantity ?? 1), auto_use: Boolean(row.auto_use), item: itemMap.get(String(row.item_id)) ?? null }))
-      .filter((row) => row.item && (row.item.category !== 'booster' || row.quantity > 0)),
+      .filter((row) => row.item && row.item.category !== 'character_skin' && (row.item.category !== 'booster' || row.quantity > 0)),
   }, { headers: { 'Cache-Control': 'private, no-store' } });
 }

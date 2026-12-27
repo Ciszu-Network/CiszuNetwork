@@ -77,14 +77,14 @@ export const MAIN_NAV_LINKS = [
 const HEADER_ORDER: Record<string, string> = {
   '/': 'flex',
   '/play': 'hidden min-[300px]:flex',
-  '/library': 'hidden min-[400px]:flex',
-  '/leaderboard': 'hidden min-[500px]:flex',
-  '/stats': 'hidden min-[580px]:flex',
-  '/changelog': 'hidden min-[680px]:flex',
-  '/reviews': 'hidden min-[780px]:flex',
-  '/download': 'hidden min-[880px]:flex',
+  '/library': 'hidden min-[420px]:flex',
+  '/leaderboard': 'hidden min-[520px]:flex',
+  '/stats': 'hidden min-[700px]:flex',
+  '/changelog': 'hidden min-[900px]:flex',
+  '/download': 'hidden min-[1180px]:flex',
+  '/reviews': 'hidden min-[1180px]:flex',
   '/premium': 'hidden min-[900px]:flex',
-  '/feedback': 'hidden min-[980px]:flex',
+  '/feedback': 'hidden min-[1280px]:flex',
 };
 
 export const HEADER_NAV_LINKS = Object.keys(HEADER_ORDER)

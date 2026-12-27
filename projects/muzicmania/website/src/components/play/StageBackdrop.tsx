@@ -4,8 +4,9 @@ import type { CSSProperties } from 'react';
 import { resolveAssetPath } from '@ciszunetwork/cdn';
 import { motion } from 'framer-motion';
 import type { StageTheme } from '@/lib/stageThemes';
+import { useAppStore } from '@/store/useAppStore';
 
-const ISOTYPE_SVG = resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg');
+const ISOTYPE_SVG = resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/isotype/color/muzicmania_logo_isotipo_notoutline_color_ztransparent_cpurple.svg');
 const LOGOTYPE_SVG = resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/logotype/gradient/color/muzicmania_logotipo_degradado_color.svg');
 
 function gradientMaskStyle(theme: StageTheme, variant: 'isotipo' | 'logotipo', opacity = 1): CSSProperties {
@@ -13,7 +14,11 @@ function gradientMaskStyle(theme: StageTheme, variant: 'isotipo' | 'logotipo', o
   return {
     display: 'inline-block',
     aspectRatio: variant === 'isotipo' ? '1 / 1' : '5 / 1',
-    backgroundImage: `linear-gradient(${theme.logo.angle}deg, ${theme.logo.stops.join(', ')})`,
+    // El isotipo nunca se usa en degradado: color sólido del tema. El logotipo
+    // mantiene el degradado direccional propio de cada stage.
+    backgroundImage: variant === 'isotipo'
+      ? (theme.logo.stops[0] ?? '#a855f7')
+      : `linear-gradient(${theme.logo.angle}deg, ${theme.logo.stops.join(', ')})`,
     WebkitMaskImage: `url("${url}")`,
     maskImage: `url("${url}")`,
     WebkitMaskRepeat: 'no-repeat',
@@ -143,8 +148,24 @@ export function StageBackdrop({
   disableAnimations?: boolean;
   subtle?: boolean;
 }) {
-  const { background: bg, logo } = theme;
-  const pattern = patternStyle(theme);
+  const darkMode = useAppStore((state: { darkMode?: boolean }) => state.darkMode !== false);
+  const effectiveTheme: StageTheme = darkMode ? theme : {
+    ...theme,
+    logo: { angle: 115, stops: ['#0e7490', '#5b21b6', '#be185d'] },
+    background: {
+      ...theme.background,
+      angle: 135,
+      from: '#f7fbff',
+      via: '#eef3ff',
+      to: '#f5edff',
+      orb1: 'rgba(0,180,220,0.18)',
+      orb2: 'rgba(124,58,237,0.16)',
+      orb3: 'rgba(255,79,216,0.12)',
+      grid: 'rgba(35,63,146,0.10)',
+    },
+  };
+  const { background: bg, logo } = effectiveTheme;
+  const pattern = patternStyle(effectiveTheme);
   return (
     <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
       <div
@@ -177,14 +198,14 @@ export function StageBackdrop({
       {!subtle && (
         <>
           <div className="absolute left-[-5%] top-[6%] opacity-[0.09] sm:opacity-[0.11]">
-            <GradientLogo theme={theme} variant="isotipo" style={{ width: 'min(36vw, 430px)' }} />
+            <GradientLogo theme={effectiveTheme} variant="isotipo" style={{ width: 'min(36vw, 430px)' }} />
           </div>
           <div className="absolute bottom-[8%] right-[-4%] opacity-[0.1] sm:opacity-[0.13]">
-            <GradientLogo theme={theme} variant="logotipo" style={{ width: 'min(56vw, 680px)' }} />
+            <GradientLogo theme={effectiveTheme} variant="logotipo" style={{ width: 'min(56vw, 680px)' }} />
           </div>
-          <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
-          <div className="absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-black/35 to-transparent" />
-          <div className="absolute inset-y-0 right-0 w-24 bg-gradient-to-l from-black/35 to-transparent" />
+          <div className={`absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t ${darkMode ? 'from-black/70 via-black/25' : 'from-white/80 via-white/35'} to-transparent`} />
+          <div className={`absolute inset-y-0 left-0 w-24 bg-gradient-to-r ${darkMode ? 'from-black/35' : 'from-white/50'} to-transparent`} />
+          <div className={`absolute inset-y-0 right-0 w-24 bg-gradient-to-l ${darkMode ? 'from-black/35' : 'from-white/50'} to-transparent`} />
           {/* dirección del gradiente del logo como acento geométrico */}
           <div
             className="absolute inset-0 opacity-[0.13]"

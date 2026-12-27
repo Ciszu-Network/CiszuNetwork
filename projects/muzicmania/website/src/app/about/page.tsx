@@ -43,7 +43,7 @@ export default function AboutPage() {
           </div>
           <div className="relative w-48 h-48 shrink-0 rounded-3xl overflow-hidden bg-gradient-to-br from-neon-blue via-neon-purple to-neon-pink flex items-center justify-center shadow-neon-blue/50 shadow-2xl">
             <Image
-              src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg')}
+              src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/isotype/color/muzicmania_logo_isotipo_notoutline_color_ztransparent_cpurple.svg')}
               alt={t.pages.aboutExt.altIsotipo}
               fill
               sizes="192px"

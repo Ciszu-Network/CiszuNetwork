@@ -7,7 +7,11 @@ import { isBotAccount } from '@/lib/botAccounts';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 const limiter = createRateLimiter({ windowMs: 60_000, max: 30 });
-const schema = z.object({ item_id: z.string().uuid() });
+const CATEGORIES = ['arrow_skin', 'particle_skin', 'profile_frame', 'title', 'profile_banner'] as const;
+const schema = z.object({
+  item_id: z.string().uuid().optional(),
+  category: z.enum(CATEGORIES).optional(),
+}).refine((value) => Boolean(value.item_id) !== Boolean(value.category), { message: 'Indica item_id o category, no ambos.' });
 
 function logFailure(stage: string, details: Record<string, string>) {
   console.error(`[shop/equip] ${stage}`, details);
@@ -25,12 +29,45 @@ export async function POST(req: NextRequest) {
   if (await isBotAccount(admin, user.userId)) {
     return NextResponse.json({ error: 'bot_account_restricted', message: 'Las cuentas bot no pueden equipar cosméticos.' }, { status: 403 });
   }
+  // Volver al cosmético gratuito/predeterminado: limpia el slot de esa categoría.
+  if (parsed.data.category) {
+    const category = parsed.data.category;
+    if (category === 'profile_frame' || category === 'title' || category === 'arrow_skin' || category === 'particle_skin' || category === 'profile_banner') {
+      const { data: categoryItems } = await admin
+        .schema('muzicmania')
+        .from('shop_items')
+        .select('id')
+        .eq('category', category);
+      const ids = ((categoryItems ?? []) as Array<{ id?: string }>).map((row) => String(row.id ?? '')).filter(Boolean);
+      let query = admin.schema('muzicmania').from('user_inventory').update({ equipped_slot: null }).eq('user_id', user.userId);
+      query = ids.length > 0 ? query.in('item_id', ids) : query.eq('equipped_slot', category);
+      const { error: clearError } = await query;
+      if (clearError) return NextResponse.json({ error: 'internal_error' }, { status: 500 });
+      if (category === 'profile_frame') {
+        await admin.schema('muzicmania').from('profiles').update({ profile_frame: 'muzicmania' }).eq('id', user.userId);
+      } else if (category === 'title') {
+        await admin.schema('muzicmania').from('profiles').update({ equipped_title: null }).eq('id', user.userId);
+      }
+      return NextResponse.json({
+        ok: true,
+        category,
+        asset_key: 'default',
+        name: 'Predeterminado',
+        ...(category === 'profile_frame' ? { profile_frame: 'muzicmania' } : {}),
+        ...(category === 'title' ? { equipped_title: null } : {}),
+      });
+    }
+  }
+  if (!parsed.data.item_id) return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
   const { data: item } = await admin
     .schema('muzicmania')
     .from('shop_items')
     .select('id,category,asset_key,name')
     .eq('id', parsed.data.item_id)
     .maybeSingle();
+  if (item?.category === 'character_skin') {
+    return NextResponse.json({ error: 'feature_locked_beta', message: 'Los personajes están bloqueados durante la beta.' }, { status: 403 });
+  }
 
   const { error } = await admin.schema('muzicmania').rpc('equip_item', {
     p_user_id: user.userId,

@@ -27,6 +27,7 @@ interface LevelStudioProps {
   initialTab?: Tab;
   onPlay: (level: CustomLevelDetail) => void;
   onBack: () => void;
+  onEditorPreviewChange?: (playing: boolean) => void;
 }
 
 type Tab = 'mine' | 'albums' | 'explore' | 'official' | 'admin';
@@ -118,7 +119,7 @@ function TrackThumb({ trackId, coverUrl, size = 'h-12 w-12' }: { trackId?: strin
   );
 }
 
-export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBack }: LevelStudioProps) {
+export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBack, onEditorPreviewChange }: LevelStudioProps) {
   const { toast } = useToast();
   const debug = useDebugMode();
   const canOfficial = debug.features.officialEditor && Boolean(userId);
@@ -371,6 +372,7 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
           onReloadProjects={refreshLibrary}
           onSaved={refreshLibrary}
           onPlaytest={(draft) => onPlay(draft)}
+          onPreviewPlaybackChange={onEditorPreviewChange}
         />
       </div>
     );

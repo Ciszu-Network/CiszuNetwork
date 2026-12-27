@@ -23,7 +23,7 @@ import { isTauri } from '@/lib/isTauri';
 import AuthWarningModal from '@/components/shared/AuthWarningModal';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useT } from '@/hooks/useT';
-import { SeasonLogoAccessory } from '@/components/season/SeasonDecorations';
+import SeasonIsotipo from '@/components/brand/SeasonIsotipo';
 import HomeSeasonPanel from '@/components/season/HomeSeasonPanel';
 
 export default function HomeContent() {
@@ -240,7 +240,6 @@ export default function HomeContent() {
 
         <div className="relative z-10 w-full max-w-5xl mx-auto">
           <div className="season-logo-wrap flex items-center justify-center gap-6 mb-4 flex-wrap group cursor-pointer">
-            <SeasonLogoAccessory size={34} />
             <Image
               src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/logotype/gradient/color/muzicmania_logotipo_degradado_color.svg')}
               alt="MuzicMania"
@@ -249,8 +248,7 @@ export default function HomeContent() {
               priority
               className="h-auto w-[min(72vw,380px)] drop-shadow-[0_0_20px_rgba(0,128,255,0.4)] group-hover:drop-shadow-[0_0_40px_rgba(0,128,255,0.8)] group-hover:drop-shadow-[0_0_60px_rgba(145,70,255,0.6)] transition-all duration-500 animate-float"
             />
-            <Image
-              src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg')}
+            <SeasonIsotipo
               alt="Logo"
               width={100}
               height={100}

@@ -7,7 +7,7 @@ import { motion } from 'framer-motion';
 import { supabase } from '@/config/supabase';
 import MainLayout from '@/components/templates/MainLayout';
 import QuickDocks from '@/components/molecules/QuickDocks';
-import { Icon, PresenceBadge, ProfileAvatar, ProfileFrame, ProfileName, ProfileTitle, countryByCode, notifyLauncherProfile, useToast } from '@ciszu/ui';
+import { Icon, PresenceBadge, ProfileAvatar, ProfileFrame, ProfileName, countryByCode, notifyLauncherProfile, useToast } from '@ciszu/ui';
 import { useAppStore } from '@/store/useAppStore';
 import Link from 'next/link';
 import { usePageTitle } from '@/lib/usePageTitle';
@@ -58,6 +58,9 @@ export default function DynamicProfilePage() {
   const [followBusy, setFollowBusy] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [expOpen, setExpOpen] = useState(false);
+  const [verifiedAccount, setVerifiedAccount] = useState(false);
+  const [bestSongs, setBestSongs] = useState<Array<{ rank: number; trackId: string; levelId?: string | null; title: string; difficulty: string; score: number; accuracy: number; createdAt?: string | null }>>([]);
+  const [bestSongsLoading, setBestSongsLoading] = useState(true);
   const [previewMode, setPreviewMode] = useState(false);
   const [isBotAccount, setIsBotAccount] = useState(false);
 
@@ -144,6 +147,21 @@ export default function DynamicProfilePage() {
                 }
               })
               .catch(() => undefined);
+            fetch(`/api/profile/verification?userId=${encodeURIComponent(data.id)}`, { cache: 'no-store' })
+              .then((res) => (res.ok ? res.json() : null))
+              .then((payload: unknown) => {
+                const body = payload as { verified?: boolean } | null;
+                setVerifiedAccount(Boolean(body?.verified));
+              })
+              .catch(() => undefined);
+            fetch(`/api/profile/best-songs?userId=${encodeURIComponent(data.id)}`, { cache: 'no-store' })
+              .then((res) => (res.ok ? res.json() : null))
+              .then((payload: unknown) => {
+                const songs = (payload as { songs?: typeof bestSongs } | null)?.songs;
+                setBestSongs(Array.isArray(songs) ? songs : []);
+              })
+              .catch(() => undefined)
+              .finally(() => setBestSongsLoading(false));
             const bans = (banRes.data as Array<{ expires_at?: string | null }> | null) ?? [];
             const activeBan = bans.find((b) => !b.expires_at || Date.parse(b.expires_at) > Date.now());
             setBanInfo(activeBan ? { actor: 'staff' } : null);
@@ -537,15 +555,11 @@ export default function DynamicProfilePage() {
                 <ProfileName
                   name={profile.display_name}
                   skin={isBot ? null : profile.label_skin}
+                  title={isBot ? null : profile.equipped_title}
                   animated={!isBot && labelAnimated}
                   as="h2"
                   className="text-5xl md:text-6xl font-header font-black tracking-tighter italic drop-shadow-sm"
                 />
-                {!isBot && profile.equipped_title && (
-                  <div className="flex justify-center pt-1 md:justify-start">
-                    <ProfileTitle title={profile.equipped_title} size="md" />
-                  </div>
-                )}
                 <div className="flex items-center justify-center gap-2 md:justify-start">
                   <p className="text-neon-cyan font-black tracking-widest text-sm opacity-80 italic normal-case">
                     @{profile.username}
@@ -624,8 +638,8 @@ export default function DynamicProfilePage() {
                   </span>
                 )}
                 {publicTagKeys.map((key) => (
-                  <span key={key} className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[9px] font-black uppercase tracking-widest ${publicTagStyles[key].className}`}>
-                    <Icon name={key === 'official' ? 'verified' : 'shield'} size={12} />
+                  <span key={key} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[9px] font-black uppercase tracking-widest ${publicTagStyles[key].className}`}>
+                    <Icon name={key === 'official' ? 'shield' : 'shield-check'} size={12} />
                     {publicTagStyles[key].label}
                   </span>
                 ))}
@@ -641,8 +655,14 @@ export default function DynamicProfilePage() {
                     VIP ACCESS
                   </span>
                 )}
-                {!isBot && profile.email_verified && (
-                  <span className="rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-emerald-300">VERIFICADO</span>
+                {!isBot && verifiedAccount && (
+                  <span
+                    title="Cuenta verificada: email confirmado y 2FA activo"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-emerald-300"
+                  >
+                    <Icon name="verified" size={12} />
+                    VERIFICADO
+                  </span>
                 )}
                 {!isBot && isNewAccount && (
                   <span className="rounded-full border border-lime-400/40 bg-lime-400/10 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-lime-300">NUEVO</span>
@@ -908,7 +928,7 @@ export default function DynamicProfilePage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
           <div className="lg:col-span-2 space-y-12">
             <ProfileSeasonSection userId={profile.id} isOwnProfile={isOwnProfile} />
-            <InventorySection userId={profile.id} isOwnProfile={isOwnProfile} />
+            <InventorySection userId={profile.id} profileName={profile.display_name || profile.username} isOwnProfile={isOwnProfile} />
             <BadgesSection userId={profile.id} isOwnProfile={isOwnProfile} />
 
             <section className="space-y-8">
@@ -933,19 +953,23 @@ export default function DynamicProfilePage() {
                <div className="absolute top-0 right-0 w-40 h-40 bg-neon-blue/5 blur-[50px] group-hover:bg-neon-blue/10 transition-all" />
                <h3 className="font-header font-black tracking-tighter text-2xl mb-8 text-neon-blue italic uppercase">{t.pages.profile.bestSongs}</h3>
                <div className="space-y-4">
-                 {[1, 2, 3].map((i) => (
-                   <div key={i} className="flex justify-between items-center p-4 rounded-2xl hover:bg-white/5 border border-transparent hover:border-white/5 transition-all group cursor-pointer">
-                     <div className="flex gap-4 items-center">
-                       <div className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center font-header font-black text-xs text-gray-500 group-hover:text-neon-cyan transition-colors">
-                         {i}
+                 {bestSongsLoading ? (
+                   <p className="py-6 text-center text-[9px] font-black uppercase tracking-widest text-gray-600">Cargando mejores canciones…</p>
+                 ) : bestSongs.length === 0 ? (
+                   <p className="py-6 text-center text-[9px] font-black uppercase tracking-widest text-gray-600">Aún no hay canciones jugadas.</p>
+                 ) : bestSongs.map((song) => (
+                   <div key={song.trackId} className="flex justify-between items-center gap-3 p-4 rounded-2xl hover:bg-white/5 border border-transparent hover:border-white/5 transition-all group">
+                     <div className="flex gap-4 items-center min-w-0">
+                       <div className="w-10 h-10 shrink-0 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center font-header font-black text-xs text-gray-500 group-hover:text-neon-cyan transition-colors">
+                         {song.rank}
                        </div>
-                       <div>
-                         <div className="text-sm font-black uppercase tracking-tight text-white group-hover:text-neon-cyan transition-colors">{t.pages.profile.neonNights}</div>
-                         <div className="text-[9px] text-gray-600 uppercase font-black tracking-widest">{t.pages.profile.difficultyHard}</div>
+                       <div className="min-w-0">
+                         <div className="text-sm font-black uppercase tracking-tight text-white group-hover:text-neon-cyan transition-colors truncate">{song.title}</div>
+                         <div className="text-[9px] text-gray-600 uppercase font-black tracking-widest truncate">{song.difficulty} · {Number(song.accuracy).toFixed(1)}%</div>
                        </div>
                      </div>
-                     <div className="text-right">
-                        <div className="text-base font-header font-black text-neon-purple italic">742,000</div>
+                     <div className="text-right shrink-0">
+                        <div className="text-base font-header font-black text-neon-purple italic">{Number(song.score).toLocaleString('es-VE')}</div>
                         <div className="text-[9px] text-gray-600 font-black uppercase tracking-widest">{t.pages.profile.highScoreLabel}</div>
                      </div>
                    </div>

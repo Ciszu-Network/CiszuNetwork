@@ -26,6 +26,43 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'launcher-v2.6.42-beta',
+    version: 'LAUNCHER V2.6.42 BETA',
+    code: 'L-2642-BETA',
+    title: 'Isotipos de temporada y paquetes Linux',
+    description: 'El launcher incorpora los isotipos de temporada en el hub y el splash, estrena el changelog 2.6.42 y publica paquetes nativos para Linux (RPM y DEB) además de Windows.',
+    date: '2026-12-27',
+    author: 'CiszukoAntony',
+    types: ['add', 'ui', 'build'],
+    likes: 0,
+    details: [
+      { text: 'Isotipo base sólido y 12 isotipos de temporada en el launcher, sincronizados con la web y el branding de cada mes.', type: 'ui' },
+      { text: 'Changelog integrado con la entrada 2.6.42 y enlaces al detalle web.', type: 'add' },
+      { text: 'Nueva versión 2.6.42-beta con paquetes RPM/DEB para Linux y el instalador Windows de la misma versión.', type: 'build' },
+    ],
+  },
+  {
+    id: 'game-v4.2-season-pass-holds',
+    version: 'GAME V4.2 · PASE Y HOLD',
+    code: 'MZ-SEASON-42',
+    title: 'Pase horizontal, holds renovados y header compacto',
+    description: 'El pase de temporada se navega en horizontal con un solo botón para reclamar todo y selector Free/Premium; el hub muestra un mini-pase con el nivel actual y los 3 siguientes; los holds usan reglas nuevas de vida y miss; el editor permite redimensionar holds y eventos; y el header se compacta para que el perfil nunca salga de pantalla.',
+    date: '2026-12-27',
+    author: 'CiszukoAntony',
+    types: ['feat', 'fix', 'ui'],
+    likes: 0,
+    details: [
+      { text: 'Pase de temporada horizontal por columnas de nivel con scroll, navegación anterior/siguiente/mi nivel, modal de invitación Premium y un único botón “Reclamar todo” con selector Free/Premium (claim masivo en backend).', type: 'feat' },
+      { text: 'Mini-pase en el hub: punto de nivel actual y los 3 niveles siguientes con recompensas Free/Premium interactivas que abren el pase en el nivel seleccionado.', type: 'ui' },
+      { text: 'Holds: mantener hasta el final da GOOD sin miss; soltar antes suma 1 miss con -6 de vida; no pulsar suma 2 misses (-12) y el trazo desaparece; teclado, blur y táctil liberan la nota correctamente en Canvas2D, Pixi y Phaser.', type: 'fix' },
+      { text: 'Editor de niveles: handles en los bordes para redimensionar holds y eventos con duración directamente en la línea de tiempo.', type: 'feat' },
+      { text: 'Header global y barra superior del hub compactados (botones, gaps, paddings y enlaces progresivos) para evitar que el icono de perfil salga de pantalla; se quitó el tag NEW junto a la moneda de temporada y la palabra “Beatz” de las etiquetas de recompensas, usando el icono de la moneda.', type: 'ui' },
+      { text: 'Isotipo base sólido y 12 de temporada para web y launcher, con nuevo componente SeasonIsotipo y guía de marca actualizada.', type: 'ui' },
+      { text: 'Música y charts de eventos renovados (audios únicos regenerados y eventos de 73–96 s frente a los 69 s del hub), tienda e inventario con previews y títulos, verificación de perfil y Best Songs, UI de MFA, logro de staff y salas multijugador públicas/privadas por código.', type: 'feat' },
+      { text: 'Tema automático pasa a oscuro por defecto con modo claro corregido, y los modales de /play viven dentro de [data-play-root] para funcionar en pantalla completa.', type: 'fix' },
+    ],
+  },
+  {
     id: 'launcher-v2.6.41-beta',
     version: 'LAUNCHER V2.6.41 BETA',
     code: 'L-2641-BETA',

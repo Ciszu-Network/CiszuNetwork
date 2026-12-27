@@ -26,8 +26,7 @@ import MainLayout from '@/components/templates/MainLayout';
 import AuthWarningModal from '@/components/shared/AuthWarningModal';
 import MultiplayerLobby from '@/components/play/MultiplayerLobby';
 import MultiplayerGameChat from '@/components/play/MultiplayerGameChat';
-import MultiplayerModeSelect from '@/components/play/MultiplayerModeSelect';
-import LevelStudio, { type CustomLevelDetail } from '@/components/play/LevelStudio';
+import LevelStudio, { type CustomLevelDetail, type CustomLevelSummary } from '@/components/play/LevelStudio';
 import StorePanel from '@/components/shop/StorePanel';
 import InventorySection from '@/components/profile/InventorySection';
 import { extractAccentColor } from '@/lib/colorUtils';
@@ -43,8 +42,10 @@ import { useT } from '@/hooks/useT';
 import { useSeason } from '@/components/season/SeasonProvider';
 import { useSeasonT } from '@/lib/seasonI18n';
 import SeasonHubPanel from '@/components/season/SeasonHubPanel';
-import { SeasonLogoAccessory } from '@/components/season/SeasonDecorations';
+import SeasonIsotipo from '@/components/brand/SeasonIsotipo';
 import SeasonNewsModal, { isSeasonNewsPending, markSeasonNewsSeen } from '@/components/season/SeasonNewsModal';
+import SeasonPassClient from '@/components/season/SeasonPassClient';
+import PlayProfileModal from '@/components/play/PlayProfileModal';
 import EventsClient from '@/components/season/EventsClient';
 import { getSeasonEventLevel } from '@/data/seasonEvents';
 import { getSeasonByEventKey, getSeasonForDate } from '@/lib/seasons';
@@ -58,8 +59,8 @@ import { requestEconomyRefresh, useMissionSummary, useWalletBalance } from '@/li
 import { BeatzCounter } from '@/components/economy/BeatzCounter';
 import { SeasonCurrencyCounter } from '@/components/season/SeasonUi';
 import { MissionsModal } from '@/components/economy/MissionsPanel';
-import { updatePreferences, isLangAvailable, reloadAfterPrefChange } from '@/lib/preferences';
-import { useToast, useActivityGuard, useDebugMode, LANGUAGE_OPTIONS, PresenceBadge, ProfileAvatar, ProfileFrame, ProfileName, isLauncherRuntime, isInternalMuzicmaniaUrl } from '@ciszu/ui';
+import { loadPreferences, updatePreferences, isLangAvailable, reloadAfterPrefChange } from '@/lib/preferences';
+import { useToast, useActivityGuard, useDebugMode, LANGUAGE_OPTIONS, PresenceBadge, ProfileAvatar, ProfileFrame, ProfileName, AccountSettingsPanel, isLauncherRuntime, isInternalMuzicmaniaUrl } from '@ciszu/ui';
 // --- Icons Library ---
 const I = {
   play: <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>,
@@ -112,6 +113,9 @@ const I = {
   sort: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M11 5h10"/><path d="M11 9h7"/><path d="M11 13h4"/><path d="M3 17l3 3 3-3"/><path d="M6 14v6"/></svg>,
   about: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>,
    verified: <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>,
+   news: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9h4"/><path d="M10 6h8v4h-8V6ZM18 14h-8M15 18h-5"/></svg>,
+   ticket: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v1.5a2.5 2.5 0 0 0 0 5V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1.5a2.5 2.5 0 0 0 0-5V9z"/><path d="M13 7v10" strokeDasharray="2 3"/></svg>,
+   premium: <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18l1-11-5.5 4L12 4 7.5 11 2 7l1 11Zm0 2h18v2H3v-2Z"/></svg>,
    close: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>,
     upload: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>,
     lock: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>,
@@ -216,7 +220,6 @@ function PlayPageContent() {
   const [hubHoveredMode, setHubHoveredMode] = useState<string | null>(null);
   const [hubError, setHubError] = useState<{title:string,desc:string} | null>(null);
   const [hubSidebarView, setHubSidebarView] = useState<'main' | 'lang'>('main');
-  const [multiplayerView, setMultiplayerView] = useState<'select' | 'lobby'>('select');
   const [multiplayerChatRoom, setMultiplayerChatRoom] = useState<string | null>(null);
   const [showRightPanel, setShowRightPanel] = useState(false);
   const [hubSelectedOption, setHubSelectedOption] = useState<string | null>(null);
@@ -359,6 +362,84 @@ function PlayPageContent() {
     return () => { alive = false; };
   }, []);
 
+  // Niveles comunitarios publicados: se listan también en el selector online
+  // (MODO SOLO) para que un nivel recién publicado aparezca sin recargar.
+  const [communityLevels, setCommunityLevels] = useState<CustomLevelSummary[]>([]);
+  useEffect(() => {
+    let alive = true;
+    const loadCommunity = () => {
+      fetch('/api/levels?scope=public', { cache: 'no-store' })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((data: { levels?: CustomLevelSummary[] } | null) => {
+          if (!alive) return;
+          setCommunityLevels(Array.isArray(data?.levels) ? data.levels : []);
+        })
+        .catch(() => undefined);
+    };
+    loadCommunity();
+    const onPublished = () => loadCommunity();
+    const onVisible = () => { if (document.visibilityState === 'visible') loadCommunity(); };
+    window.addEventListener('muzic-level-published', onPublished);
+    window.addEventListener('focus', onPublished);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      alive = false;
+      window.removeEventListener('muzic-level-published', onPublished);
+      window.removeEventListener('focus', onPublished);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+
+  const communitySelectorTracks = useMemo<Track[]>(() => communityLevels.map((level) => {
+    const base = level.track_id ? TRACKS_DATA.find((item) => item.id === level.track_id) : undefined;
+    const durationSec = Number(level.duration_sec) > 0 ? Number(level.duration_sec) : (base?.duration_sec ?? 180);
+    const artist = level.artist || level.publisher?.display_name || level.publisher?.username || base?.artist || 'Comunidad';
+    const cover = level.cover_url || level.album?.cover_url || base?.cover_url;
+    return {
+      ...(base ?? {
+        id: `community_${level.id}`,
+        name: level.title,
+        artist,
+        album: level.album?.name || 'Comunidad',
+        duration: `${Math.floor(durationSec / 60)}:${String(Math.floor(durationSec % 60)).padStart(2, '0')}`,
+        duration_sec: durationSec,
+        bpm: Number(level.bpm) || 120,
+        difficulty: level.difficulty,
+        stars: 0,
+        plays: Number(level.plays ?? 0),
+        downloads: 0,
+        likes: Number(level.likes ?? 0),
+        colorKey: 'cyan' as const,
+        bgColor: '#05021a',
+        hexColor: '#00e5ff',
+        hexColor2: '#a855f7',
+        grad: 'from-cyan-500 to-fuchsia-500',
+        url: String(level.audio_url ?? ''),
+        on_soundcloud: false,
+        description: level.description || '',
+        copyright: level.license ? `Licencia: ${level.license}` : 'Contenido comunitario',
+        release_date: (level.created_at || '').slice(0, 10),
+      }),
+      id: `community_${level.id}`,
+      name: level.title,
+      artist,
+      album: level.album?.name || 'Comunidad',
+      duration: `${Math.floor(durationSec / 60)}:${String(Math.floor(durationSec % 60)).padStart(2, '0')}`,
+      duration_sec: durationSec,
+      bpm: Number(level.bpm) || base?.bpm || 120,
+      difficulty: level.difficulty,
+      plays: Number(level.plays ?? 0),
+      likes: Number(level.likes ?? 0),
+      url: String(level.audio_url ?? base?.url ?? ''),
+      cover_url: cover || undefined,
+      description: level.description || base?.description || '',
+      copyright: level.license ? `Licencia: ${level.license}` : 'Contenido comunitario',
+      release_date: (level.created_at || base?.release_date || '').slice(0, 10),
+    };
+  }), [communityLevels]);
+
+  const selectorTracks = useMemo<Track[]>(() => [...TRACKS_DATA, ...communitySelectorTracks], [communitySelectorTracks]);
+
   const [isConfigOpen, setIsConfigOpen] = useState(false);
   const [configTab, setConfigTab] = useState<'general' | 'audio' | 'controls' | 'visuals' | 'offset' | 'accessibility' | 'debug'>('general');
   const [isHelpOpen, setIsHelpOpen] = useState(false);
@@ -368,6 +449,12 @@ function PlayPageContent() {
   const [isInfoOpen, setIsInfoOpen] = useState(false);
   const [isInventarioOpen, setIsInventarioOpen] = useState(false);
   const [isMissionsOpen, setIsMissionsOpen] = useState(false);
+  const [editorPreviewActive, setEditorPreviewActive] = useState(false);
+  const [isPassOpen, setIsPassOpen] = useState(false);
+  const [passFocusLevel, setPassFocusLevel] = useState<number | null>(null);
+  const [isAccountOpen, setIsAccountOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isPremiumOpen, setIsPremiumOpen] = useState(false);
   const [isChangelogOpen, setIsChangelogOpen] = useState(false);
   const [isNewsOpen, setIsNewsOpen] = useState(false);
   const seasonCtx = useSeason();
@@ -492,7 +579,8 @@ function PlayPageContent() {
   const { pendingCount: pendingMissions } = useMissionSummary(user?.id ?? null);
   const { hasPremium: hasDynamicPremium } = usePremiumAccess();
   const { toast } = useToast();
-  const [profileMeta, setProfileMeta] = useState<{ label_skin?: string | null; label_skin_animated?: boolean | null; profile_frame?: string | null }>({});
+  const [profileMeta, setProfileMeta] = useState<{ label_skin?: string | null; label_skin_animated?: boolean | null; profile_frame?: string | null; equipped_title?: string | null }>({});
+  const [accountVerified, setAccountVerified] = useState(false);
   const [launcherRuntime, setLauncherRuntime] = useState(false);
   const [presentationMode, setPresentationMode] = useState<'game' | 'web'>('game');
   const [gameViewer, setGameViewer] = useState<{ url: string; title: string } | null>(null);
@@ -506,12 +594,19 @@ function PlayPageContent() {
   useEffect(() => {
     if (!user?.id) {
       setProfileMeta({});
+      setAccountVerified(false);
       return;
     }
     let alive = true;
-    supabase.from('profiles').select('label_skin,label_skin_animated,profile_frame').eq('id', user.id).maybeSingle()
+    supabase.from('profiles').select('label_skin,label_skin_animated,profile_frame,equipped_title').eq('id', user.id).maybeSingle()
       .then((result: { data: any }) => {
         if (alive && result.data) setProfileMeta(result.data as typeof profileMeta);
+      })
+      .catch(() => undefined);
+    fetch(`/api/profile/verification?userId=${encodeURIComponent(user.id)}`, { cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload: { verified?: boolean } | null) => {
+        if (alive) setAccountVerified(Boolean(payload?.verified));
       })
       .catch(() => undefined);
     return () => { alive = false; };
@@ -661,6 +756,10 @@ function PlayPageContent() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isHydrated, setIsHydrated] = useState(false);
   useEffect(() => { setIsHydrated(true); }, []);
+  useEffect(() => {
+    const prefs = loadPreferences();
+    setDarkMode(prefs.theme !== 'light');
+  }, [setDarkMode]);
   const [realPlays, setRealPlays] = useState<Record<string, number>>({});
   const [realLikes, setRealLikes] = useState<Record<string, number>>({});
   const ITEMS_PER_PAGE = 50;
@@ -706,7 +805,7 @@ function PlayPageContent() {
   const [micVolume, setMicVolume] = useState(() => { if (typeof window !== 'undefined') return Number(localStorage.getItem('audio_mic_vol')) || 80; return 80; });
   const [renderer, setRenderer] = useState<'canvas2d' | 'pixi' | 'phaser'>(() => { if (typeof window !== 'undefined') return (localStorage.getItem('renderer') as any) || 'canvas2d'; return 'canvas2d'; });
 
-  const { gameState, startGame, stopGame, togglePause, handleInput, setShowHitZones, setShowEarlyLate: setShowEarlyLateEngine, setMsPrecision, setArrowSkin, setParticleSkin, setScrollSpeed, setAudioOffset, setInvincible, setDebugScore } = useGameEngine(
+  const { gameState, startGame, stopGame, togglePause, handleInput, handleRelease, setShowHitZones, setShowEarlyLate: setShowEarlyLateEngine, setMsPrecision, setArrowSkin, setParticleSkin, setScrollSpeed, setAudioOffset, setInvincible, setDebugScore } = useGameEngine(
     canvasRef,
     currentLevel?.config ?? null,
     currentLevel?.chart ?? null,
@@ -735,6 +834,7 @@ function PlayPageContent() {
   const activeStopGame = renderer === 'pixi' ? pixiGame.stopGame : renderer === 'phaser' ? phaserGame.stopGame : stopGame;
   const activeTogglePause = renderer === 'pixi' ? pixiGame.togglePause : renderer === 'phaser' ? phaserGame.togglePause : togglePause;
   const activeHandleInput = renderer === 'pixi' ? pixiGame.handleInput : renderer === 'phaser' ? phaserGame.handleInput : handleInput;
+  const activeHandleRelease = renderer === 'pixi' ? pixiGame.handleRelease : renderer === 'phaser' ? phaserGame.handleRelease : handleRelease;
   const activeSetShowHitZones = renderer === 'pixi' ? pixiGame.setShowHitZones : renderer === 'phaser' ? phaserGame.setShowHitZones : setShowHitZones;
   const activeSetArrowSkin = renderer === 'pixi' ? pixiGame.setArrowSkin : renderer === 'phaser' ? phaserGame.setArrowSkin : setArrowSkin;
   const activeSetParticleSkin = renderer === 'pixi' ? pixiGame.setParticleSkin : renderer === 'phaser' ? phaserGame.setParticleSkin : setParticleSkin;
@@ -1102,12 +1202,15 @@ function PlayPageContent() {
 
   // --- MÚSICA DE STAGE (Prism Overture) + overlays de pausa/opciones ---
   const optionsOverlayOpen = isConfigOpen || isOtrosOpen || isHelpOpen || isInfoOpen || isCreditsOpen
-    || isRedesOpen || isMissionsOpen || isInventarioOpen || isAuthWarningOpen || isLeaderboardOpen || isPlaylistModalOpen;
+    || isRedesOpen || isMissionsOpen || isInventarioOpen || isAuthWarningOpen || isLeaderboardOpen || isPlaylistModalOpen
+    || isPassOpen || isAccountOpen || isProfileOpen || isPremiumOpen;
   const desiredStageTrack = optionsOverlayOpen
     ? OPTIONS_THEME.trackId
     : phase === 'game'
       ? (activeGameState.isPaused ? PAUSE_THEME.trackId : null)
-      : themeForPhase(phase).trackId;
+      : phase === 'crear' && editorPreviewActive
+        ? null
+        : themeForPhase(phase).trackId;
 
   useEffect(() => {
     if (!isMounted) return;
@@ -1146,6 +1249,7 @@ function PlayPageContent() {
     if (phase !== 'hub') {
       setHubSidebarView('main');
     }
+    if (phase !== 'crear') setEditorPreviewActive(false);
   }, [phase]);
 
   // Audio device detection
@@ -1316,6 +1420,10 @@ function PlayPageContent() {
   const handleStartGame = (trackOverride?: Track | null, levelOverride?: LoadedLevel | null) => {
     const track = trackOverride || selectedTrack;
     if (!track) return;
+    if (!levelOverride && track.id.startsWith('community_')) {
+      void startCommunityLevelById(track.id.slice('community_'.length));
+      return;
+    }
     multiplayerRoomRef.current = null;
     setMultiplayerStandings(null);
     skipSaveRef.current = false;
@@ -1400,6 +1508,27 @@ function PlayPageContent() {
     }, 800);
   };
 
+  const startSeasonEventLevel = (eventKey: string): boolean => {
+    const eventSeason = getSeasonByEventKey(eventKey);
+    if (!eventSeason) {
+      toast('Evento no encontrado.', 'error');
+      return false;
+    }
+    const activeSeason = getSeasonForDate();
+    if (eventSeason.seasonKey !== activeSeason.seasonKey) {
+      const completed = seasonCtx.data?.viewer?.eventCompletions?.some((row) => row.event_key === eventKey);
+      if (!completed) {
+        toast('Este evento ya terminó. Complétalo durante su temporada para desbloquearlo en la Librería.', 'error');
+        return false;
+      }
+    }
+    const loadedEvent = getSeasonEventLevel(eventSeason);
+    if (!loadedEvent) return false;
+    activeEventKeyRef.current = eventKey;
+    handleStartGame(loadedEvent.track as unknown as Track, loadedEvent.level);
+    return true;
+  };
+
   // Arranque automático del evento de temporada desde `/play?event=<eventKey>`.
   useEffect(() => {
     if (!eventParam) {
@@ -1408,25 +1537,8 @@ function PlayPageContent() {
     }
     if (isBooting || !storeHydrated) return;
     if (eventStartedForRef.current === eventParam) return;
-    const eventSeason = getSeasonByEventKey(eventParam);
-    if (!eventSeason) {
-      toast('Evento no encontrado.', 'error');
-      return;
-    }
-    const activeSeason = getSeasonForDate();
-    if (eventSeason.seasonKey !== activeSeason.seasonKey) {
-      const completed = seasonCtx.data?.viewer?.eventCompletions?.some((row) => row.event_key === eventParam);
-      if (!completed) {
-        toast('Este evento ya terminó. Complétalo durante su temporada para desbloquearlo en la Librería.', 'error');
-        return;
-      }
-    }
-    const loadedEvent = getSeasonEventLevel(eventSeason);
-    if (!loadedEvent) return;
-    eventStartedForRef.current = eventParam;
-    activeEventKeyRef.current = eventParam;
     const timer = setTimeout(() => {
-      handleStartGame(loadedEvent.track as unknown as Track, loadedEvent.level);
+      if (startSeasonEventLevel(eventParam)) eventStartedForRef.current = eventParam;
     }, 160);
     return () => clearTimeout(timer);
   }, [eventParam, isBooting, storeHydrated, seasonCtx.data?.viewer?.eventCompletions]);
@@ -1558,6 +1670,18 @@ function PlayPageContent() {
     };
     handleStartGame(communityTrack, custom);
   };
+
+  async function startCommunityLevelById(levelId: string) {
+    try {
+      const response = await fetch(`/api/levels/${encodeURIComponent(levelId)}`, { cache: 'no-store' });
+      if (!response.ok) throw new Error('level_not_found');
+      const data = (await response.json()) as { level?: CustomLevelDetail };
+      if (data.level) handleStartCustomLevel(data.level);
+      else throw new Error('level_not_found');
+    } catch {
+      toast('No se pudo cargar el nivel comunitario.', 'error');
+    }
+  }
 
   // Apertura directa de un nivel comunitario desde la librería: /play?level=<id>.
   useEffect(() => {
@@ -1896,7 +2020,7 @@ function PlayPageContent() {
     return null;
   };
 
-  const filteredTracks = TRACKS_DATA.filter(track => {
+  const filteredTracks = selectorTracks.filter(track => {
     const matchesSearch = track.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
                          track.artist.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          track.album.toLowerCase().includes(searchQuery.toLowerCase());
@@ -1935,6 +2059,11 @@ function PlayPageContent() {
   const paginatedTracks = filteredTracks.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
 
   useEffect(() => {
+    const keysWASD: Record<string, number> = { KeyD: 0, KeyS: 1, KeyW: 2, KeyA: 3 };
+    const keysArrows: Record<string, number> = { ArrowRight: 0, ArrowDown: 1, ArrowUp: 2, ArrowLeft: 3 };
+    const keysCustom: Record<string, number> = { [customKeys[0]]: 0, [customKeys[1]]: 1, [customKeys[2]]: 2, [customKeys[3]]: 3 };
+    const activeKeys = inputMode === 'wasd' ? keysWASD : inputMode === 'custom' ? keysCustom : keysArrows;
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.repeat) return;
       const target = e.target as HTMLElement | null;
@@ -1965,18 +2094,33 @@ function PlayPageContent() {
         e.preventDefault();
       }
 
-      const keysWASD: Record<string, number> = { KeyD: 0, KeyS: 1, KeyW: 2, KeyA: 3 };
-      const keysArrows: Record<string, number> = { ArrowRight: 0, ArrowDown: 1, ArrowUp: 2, ArrowLeft: 3 };
-      const keysCustom: Record<string, number> = { [customKeys[0]]: 0, [customKeys[1]]: 1, [customKeys[2]]: 2, [customKeys[3]]: 3 };
-      
-      const activeKeys = inputMode === 'wasd' ? keysWASD : inputMode === 'custom' ? keysCustom : keysArrows;
       if (activeKeys[e.code] !== undefined) {
         activeHandleInput(activeKeys[e.code]);
       }
     };
+
+    const handleKeyUp = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (activeKeys[e.code] !== undefined) {
+        if (phase === 'game') e.preventDefault();
+        activeHandleRelease(activeKeys[e.code]);
+      }
+    };
+
+    const handleBlur = () => {
+      [0, 1, 2, 3].forEach((lane) => activeHandleRelease(lane));
+    };
+
     window.addEventListener('keydown', handleKeyDown, { passive: false });
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [phase, inputMode, customKeys, activeTogglePause, activeHandleInput, resumeCountdown, setResumeCountdown, handleResume, activeGameState.isPaused]);
+    window.addEventListener('keyup', handleKeyUp, { passive: false });
+    window.addEventListener('blur', handleBlur);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', handleBlur);
+    };
+  }, [phase, inputMode, customKeys, activeTogglePause, activeHandleInput, activeHandleRelease, resumeCountdown, setResumeCountdown, handleResume, activeGameState.isPaused]);
 
   useEffect(() => {
     if (phase === 'game' && activeGameState.isPlaying && !activeGameState.isPaused && countdown === null && selectedTrack) {
@@ -2097,11 +2241,11 @@ function PlayPageContent() {
           style={isSelected && accentColors[track.id] ? { borderColor: accentColors[track.id], boxShadow: `0 0 20px ${accentColors[track.id]}44` } : undefined}
         >
           <div className="w-12 h-12 flex-shrink-0 relative group/tc">
-            <img src={trackDisc(track.id)} alt={`Disco de ${track.name}`}
+            <img src={discArtFor(track)} alt={`Disco de ${track.name}`}
               className={`absolute inset-0 w-full h-full -translate-y-1 z-0 transition-all duration-500 ease-out group-hover/tc:-translate-y-2 group-hover/tc:z-20 ${isSelected && isMusicPlaying ? 'animate-spin' : ''}`}
               style={{ animationDuration: '4s' }}
             />
-            <img src={trackCover(track.id)} alt={`Carátula de ${track.name}`}
+            <img src={coverArtFor(track)} alt={`Carátula de ${track.name}`}
               className="absolute inset-0 w-full h-full object-cover rounded-xl transition-all duration-500 ease-out z-10 shadow-lg group-hover/tc:opacity-15"
             />
             {isNew && (
@@ -2304,11 +2448,14 @@ function PlayPageContent() {
     <MainLayout>
         <div 
           ref={gameContainerRef} 
+          data-play-root="1"
+          data-play-theme={darkMode ? 'dark' : 'light'}
           className="w-full flex items-center justify-center bg-black relative" 
-          style={{ height: isFullscreen ? '100vh' : 'calc(100vh - 80px)', filter: screenFilter }}
+          style={{ height: isFullscreen ? '100vh' : 'calc(100vh - 80px)' }}
       >
         <div 
           className={`relative flex flex-col overflow-hidden bg-black transition-all duration-300 w-full h-full max-w-[1920px] mx-auto ${!isFullscreen ? 'md:rounded-[2rem] md:border border-white/5 md:shadow-2xl' : ''}`}
+          style={{ filter: screenFilter }}
         >
                <style>{`
               @keyframes ml { 0%{transform:translateX(0)} 100%{transform:translateX(-50%)} }
@@ -2463,10 +2610,9 @@ function PlayPageContent() {
                     animate={{ x: 0, opacity: 1 }}
                     className="w-16 h-16 md:w-24 md:h-24 relative drop-shadow-[0_0_50px_rgba(0,212,255,0.5)] shrink-0"
                   >
-                    <NextImage 
-                      src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg')} 
-                      alt={t.pages.play.altIsotipo} 
-                      fill 
+                    <SeasonIsotipo
+                      alt={t.pages.play.altIsotipo}
+                      fill
                       className="object-contain"
                       priority
                     />
@@ -2777,7 +2923,6 @@ function PlayPageContent() {
                             if (mode.lockReason === 'account') { setHubError({title:'CUENTA REQUERIDA',desc:'Necesitas iniciar sesión para acceder a esta funcionalidad'}); return; }
                             setHubError({title:'EN DESARROLLO',desc:'Esta funcionalidad aún está en desarrollo y estará disponible próximamente'}); return;
                           }
-                          if (mode.id === 'multijugador') setMultiplayerView('select');
                           setPhase(mode.id as PlayPhase);
                         }}
                         className={`group flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-left ${
@@ -2818,19 +2963,18 @@ function PlayPageContent() {
                     {/* Bottom options - Compact grid */}
                     <div className="grid grid-cols-3 gap-1 px-2.5">
                       {[
-                        { id: 'misiones', label: 'MISIONES', icon: I.missions, color: 'text-yellow-300', bg: 'bg-yellow-400/10', border: 'border-yellow-400/20', hoverBg: 'hover:bg-yellow-400/20', badge: pendingMissions, onClick: () => { setHubSidebarView('main'); setIsMissionsOpen(true); } },
-                        { id: 'pase', label: st('pass').toUpperCase(), icon: I.starOutline, color: 'text-cyan-300', bg: 'bg-cyan-300/10', border: 'border-cyan-300/25', hoverBg: 'hover:bg-cyan-300/20', onClick: () => { navigateApp('/season-pass'); } },
+                        { id: 'premium', label: 'PREMIUM', icon: I.premium, color: 'text-amber-300', bg: 'bg-amber-400/10', border: 'border-amber-300/25', hoverBg: 'hover:bg-amber-400/20', onClick: () => { setHubSidebarView('main'); setIsPremiumOpen(true); } },
+                        { id: 'pase', label: st('pass').toUpperCase(), icon: I.ticket, color: 'text-cyan-300', bg: 'bg-cyan-300/10', border: 'border-cyan-300/25', hoverBg: 'hover:bg-cyan-300/20', onClick: () => { setHubSidebarView('main'); setPassFocusLevel(null); setIsPassOpen(true); } },
                         { id: 'eventosHub', label: st('events').toUpperCase(), icon: I.trophy, color: 'text-orange-400', bg: 'bg-orange-500/10', border: 'border-orange-500/25', hoverBg: 'hover:bg-orange-500/20', onClick: () => { setPhase('eventos'); } },
                         { id: 'inventario', label: 'INVENTARIO', icon: I.backpack, color: 'text-yellow-500', bg: 'bg-yellow-500/10', border: 'border-yellow-500/20', hoverBg: 'hover:bg-yellow-500/20', onClick: () => { setHubSidebarView('main'); setIsInventarioOpen(true); } },
                         { id: 'ayuda', label: 'AYUDA', icon: I.help, color: 'text-neon-cyan', bg: 'bg-neon-cyan/10', border: 'border-neon-cyan/20', hoverBg: 'hover:bg-neon-cyan/20', onClick: () => { setHubSidebarView('main'); setIsHelpOpen(true); } },
                         { id: 'info', label: 'INFO', icon: I.about, color: 'text-neon-blue', bg: 'bg-neon-blue/10', border: 'border-neon-blue/20', hoverBg: 'hover:bg-neon-blue/20', onClick: () => { setHubSidebarView('main'); setIsInfoOpen(true); } },
                         { id: 'creditos', label: t.pages.play.creditsLabel, icon: I.starOutline, color: 'text-neon-pink', bg: 'bg-neon-pink/10', border: 'border-neon-pink/20', hoverBg: 'hover:bg-neon-pink/20', onClick: () => { setHubSidebarView('main'); setIsCreditsOpen(true); } },
-                        { id: 'leaderboard', label: 'LEADERBOARD', icon: I.trophy, color: 'text-yellow-500', bg: 'bg-yellow-500/10', border: 'border-yellow-500/20', hoverBg: 'hover:bg-yellow-500/20', onClick: () => { window.open('/leaderboard', '_blank'); } },
-                        { id: 'forum', label: 'FORUM', icon: I.forum, color: 'text-neon-cyan', bg: 'bg-neon-cyan/10', border: 'border-neon-cyan/20', hoverBg: 'hover:bg-neon-cyan/20', onClick: () => { window.open('/forum', '_blank'); } },
+                        { id: 'leaderboard', label: 'LEADERBOARD', icon: I.trophy, color: 'text-yellow-500', bg: 'bg-yellow-500/10', border: 'border-yellow-500/20', hoverBg: 'hover:bg-yellow-500/20', onClick: () => { setHubSidebarView('main'); setGameViewer({ url: '/leaderboard', title: 'Leaderboard' }); } },
+                        { id: 'forum', label: 'FORUM', icon: I.forum, color: 'text-neon-cyan', bg: 'bg-neon-cyan/10', border: 'border-neon-cyan/20', hoverBg: 'hover:bg-neon-cyan/20', onClick: () => { setHubSidebarView('main'); setGameViewer({ url: '/forum', title: 'Foro' }); } },
                         { id: 'redes', label: 'REDES', icon: I.discord, color: 'text-neon-green', bg: 'bg-neon-green/10', border: 'border-neon-green/20', hoverBg: 'hover:bg-neon-green/20', onClick: () => { setHubSidebarView('main'); setIsRedesOpen(true); } },
                         { id: 'changelog', label: 'CAMBIOS', icon: I.clock, color: 'text-orange-500', bg: 'bg-orange-500/10', border: 'border-orange-500/20', hoverBg: 'hover:bg-orange-500/20', onClick: () => { setHubSidebarView('main'); setIsChangelogOpen(true); } },
                         { id: 'noticias', label: st('news').toUpperCase(), icon: I.info, color: 'text-orange-300', bg: 'bg-orange-400/10', border: 'border-orange-400/20', hoverBg: 'hover:bg-orange-400/20', onClick: () => { setHubSidebarView('main'); setIsNewsOpen(true); } },
-                        { id: 'decor', label: 'DECOR', icon: I.star, color: seasonCtx.decorationsOn ? 'text-emerald-300' : 'text-white/35', bg: seasonCtx.decorationsOn ? 'bg-emerald-400/10' : 'bg-white/5', border: seasonCtx.decorationsOn ? 'border-emerald-400/25' : 'border-white/10', hoverBg: 'hover:bg-emerald-400/20', onClick: () => { void seasonCtx.setDecorationsOn(!seasonCtx.decorationsOn); } },
                         { id: 'config', label: 'CONFIG', icon: I.settings, color: 'text-violet-500', bg: 'bg-violet-500/10', border: 'border-violet-500/20', hoverBg: 'hover:bg-violet-500/20', onClick: () => { setHubSidebarView('main'); setIsConfigOpen(true); } },
                         { id: 'otros', label: 'OTROS', icon: I.sliders, color: 'text-neon-purple', bg: 'bg-neon-purple/10', border: 'border-neon-purple/20', hoverBg: 'hover:bg-neon-purple/20', onClick: () => { setHubSidebarView('main'); setIsOtrosOpen(true); } },
                       ].map(opt => (
@@ -2860,60 +3004,73 @@ function PlayPageContent() {
                   {/* Right Content */}
                 <div className="flex-1 flex flex-col relative overflow-hidden">
                   {/* Top bar - Account + buttons */}
-                  <div className="flex items-center justify-between px-8 py-3 border-b border-white/5">
-                    <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-white/5 px-3 py-2 sm:px-4 lg:px-6">
+                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                       {user ? (
-                        <div className="flex items-center gap-4 bg-gradient-to-r from-neon-cyan/[0.08] to-neon-purple/[0.05] rounded-2xl px-5 py-2.5 border border-white/[0.08] hover:border-neon-cyan/20 transition-all group/account cursor-pointer"
-                          onClick={() => navigateApp(user.username ? `/profile/@${user.username}` : '/profile')}
+                        <div className="flex items-center gap-2.5 rounded-xl border border-white/[0.08] bg-gradient-to-r from-neon-cyan/[0.08] to-neon-purple/[0.05] px-3 py-1.5 transition-all group/account cursor-pointer hover:border-neon-cyan/20"
+                          onClick={() => setIsProfileOpen(true)}
                         >
                           <div className="relative shrink-0">
                             <ProfileFrame frame={profileMeta.profile_frame} padding={2} className="group-hover/account:scale-110 transition-transform">
-                              <div className="w-10 h-10 overflow-hidden rounded-full border border-neon-cyan/30 shadow-lg shadow-neon-cyan/20">
+                              <div className="w-8 h-8 overflow-hidden rounded-full border border-neon-cyan/30 shadow-lg shadow-neon-cyan/20">
                                 {user.avatar_url ? (
                                   <ProfileAvatar src={user.avatar_url} alt={user.display_name || user.username || ''} className="h-full w-full object-cover text-neon-cyan" />
                                 ) : (
-                                  <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-neon-cyan via-neon-blue to-neon-purple text-black font-black text-sm">
+                                  <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-neon-cyan via-neon-blue to-neon-purple text-black font-black text-xs">
                                     {(user.display_name || user.username || '?').charAt(0).toUpperCase()}
                                   </div>
                                 )}
                               </div>
                             </ProfileFrame>
-                            <PresenceBadge userId={user.id} website="muzicmania" size={14} className="absolute bottom-0 right-0" />
+                            <PresenceBadge userId={user.id} website="muzicmania" size={12} className="absolute bottom-0 right-0" />
                           </div>
-                          <div className="min-w-0">
-                            <div className="text-[10px] font-black text-white truncate flex items-center gap-1.5">
-                              <ProfileName name={user.display_name || user.username || ''} skin={profileMeta.label_skin} animated={Boolean(profileMeta.label_skin_animated)} />
-                              <div className="w-3 h-3 text-blue-400">{I.verified}</div>
+                          <div className="min-w-0 max-w-[120px]">
+                            <div className="text-[9px] font-black text-white truncate flex items-center gap-1">
+                              <ProfileName name={user.display_name || user.username || ''} skin={profileMeta.label_skin} title={profileMeta.equipped_title} animated={Boolean(profileMeta.label_skin_animated)} />
+                              {accountVerified && (
+                                <span title="Cuenta verificada: email confirmado y 2FA activo" className="inline-flex">
+                                  <span className="w-3 h-3 text-emerald-400">{I.verified}</span>
+                                </span>
+                              )}
                               {(user.role === 'vip' || user.role === 'business' || hasDynamicPremium || launcherVip) && (
-                                <span className="shrink-0 rounded-md border border-amber-300/50 bg-amber-300/10 px-1.5 py-0.5 text-[7px] font-black tracking-widest text-amber-300">VIP</span>
+                                <span className="shrink-0 rounded-md border border-amber-300/50 bg-amber-300/10 px-1 py-0.5 text-[6px] font-black tracking-widest text-amber-300">VIP</span>
                               )}
                             </div>
                             <div className="text-[7px] text-gray-500 font-bold truncate">@{user.username}</div>
                           </div>
+                          <button
+                            type="button"
+                            onClick={(event) => { event.stopPropagation(); setIsAccountOpen(true); }}
+                            title="Configuración de cuenta"
+                            aria-label="Configuración de cuenta"
+                            className="ml-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full border border-white/10 bg-white/5 text-gray-400 transition hover:border-neon-cyan/50 hover:text-neon-cyan"
+                          >
+                            <div className="w-3.5 h-3.5">{I.settings}</div>
+                          </button>
                         </div>
                       ) : (
-                        <div className="flex items-center gap-3 bg-gradient-to-r from-white/[0.08] to-white/[0.03] rounded-2xl px-5 py-2.5 border border-white/[0.08] hover:border-neon-cyan/30 transition-all group/account">
-                          <div className="w-10 h-10 overflow-hidden rounded-full bg-gradient-to-br from-neon-cyan/20 to-neon-purple/20 border border-neon-cyan/30 flex items-center justify-center font-black text-lg shadow-lg shadow-neon-cyan/10 group-hover/account:scale-110 transition-transform">
+                        <div className="flex items-center gap-2.5 rounded-xl border border-white/[0.08] bg-gradient-to-r from-white/[0.08] to-white/[0.03] px-3 py-1.5 transition-all group/account hover:border-neon-cyan/30">
+                          <div className="w-8 h-8 overflow-hidden rounded-full bg-gradient-to-br from-neon-cyan/20 to-neon-purple/20 border border-neon-cyan/30 flex items-center justify-center font-black text-base shadow-lg shadow-neon-cyan/10 group-hover/account:scale-110 transition-transform">
                             {safeLauncherAvatar ? (
                               <ProfileAvatar src={safeLauncherAvatar} alt={guestName} className="h-full w-full object-cover text-neon-cyan" />
                             ) : (
                               <span className="text-transparent bg-clip-text bg-gradient-to-br from-neon-cyan to-neon-purple">{guestName.charAt(0).toUpperCase() || '?'}</span>
                             )}
                           </div>
-                          <div className="min-w-0">
-                            <div className="text-[10px] font-black text-white truncate flex items-center gap-1.5">{guestName}
+                          <div className="min-w-0 max-w-[120px]">
+                            <div className="text-[9px] font-black text-white truncate flex items-center gap-1">{guestName}
                               {launcherVip && (
-                                <span className="shrink-0 rounded-md border border-amber-300/50 bg-amber-300/10 px-1.5 py-0.5 text-[7px] font-black tracking-widest text-amber-300">VIP</span>
+                                <span className="shrink-0 rounded-md border border-amber-300/50 bg-amber-300/10 px-1 py-0.5 text-[6px] font-black tracking-widest text-amber-300">VIP</span>
                               )}
                             </div>
                             <div className="text-[7px] text-gray-500 font-bold truncate">{guestId || ('@' + guestName.toLowerCase())}</div>
                           </div>
                           {!launcherSession && (
-                          <div className="flex gap-1.5">
-                            <Link href="/login" className="px-3 py-1.5 bg-gradient-to-r from-neon-cyan/30 to-neon-blue/30 border border-neon-cyan/40 rounded-xl text-[7px] font-black uppercase tracking-widest text-neon-cyan hover:from-neon-cyan/50 hover:to-neon-blue/50 transition-all shadow-lg shadow-neon-cyan/5 shrink-0">
+                          <div className="flex gap-1">
+                            <Link href="/login" className="px-2.5 py-1 bg-gradient-to-r from-neon-cyan/30 to-neon-blue/30 border border-neon-cyan/40 rounded-lg text-[7px] font-black uppercase tracking-widest text-neon-cyan hover:from-neon-cyan/50 hover:to-neon-blue/50 transition-all shadow-lg shadow-neon-cyan/5 shrink-0">
                               {t.pages.play.loginBtn}
                             </Link>
-                            <Link href="/register" className="px-3 py-1.5 bg-white/5 border border-white/20 rounded-xl text-[7px] font-black uppercase tracking-widest text-gray-400 hover:text-white hover:bg-white/10 transition-all shrink-0">
+                            <Link href="/register" className="px-2.5 py-1 bg-white/5 border border-white/20 rounded-lg text-[7px] font-black uppercase tracking-widest text-gray-400 hover:text-white hover:bg-white/10 transition-all shrink-0">
                               REGISTRARSE
                             </Link>
                           </div>
@@ -2931,16 +3088,16 @@ function PlayPageContent() {
                           }}
                         />
                       )}
-                      {(user || launcherSession) && <SeasonCurrencyCounter compact />}
+                      {(user || launcherSession) && <SeasonCurrencyCounter compact onOpenPass={() => { setPassFocusLevel(null); setIsPassOpen(true); }} />}
                       {(user || launcherSession) && (
                         <button
                           type="button"
                           onClick={() => setIsMissionsOpen(true)}
                           title="Misiones"
                           aria-label={pendingMissions > 0 ? `Misiones (${pendingMissions} pendientes)` : 'Misiones'}
-                          className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-yellow-200 transition-all hover:border-yellow-300/60 hover:bg-yellow-400/10"
+                          className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-yellow-200 transition-all hover:border-yellow-300/60 hover:bg-yellow-400/10"
                         >
-                          <div className="w-4 h-4">{I.missions}</div>
+                          <div className="w-3.5 h-3.5">{I.missions}</div>
                           {pendingMissions > 0 && (
                             <span className="absolute -right-1 -top-1 grid min-h-4 min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[7px] font-black leading-none text-white shadow-[0_0_8px_rgba(220,38,38,0.8)]">
                               {pendingMissions > 99 ? '99+' : pendingMissions}
@@ -2948,23 +3105,21 @@ function PlayPageContent() {
                           )}
                         </button>
                       )}
-                      {(user || launcherSession) && (
-                        <button
-                          type="button"
-                          onClick={() => navigateApp('/settings/profile')}
-                          title={t.pages.play.settingsLabel}
-                          aria-label={t.pages.play.settingsLabel}
-                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-gray-400 transition-all hover:border-neon-cyan/50 hover:text-neon-cyan"
-                        >
-                          <div className="w-4 h-4">{I.settings}</div>
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => setIsNewsOpen(true)}
+                        title={st('news')}
+                        aria-label={st('news')}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-orange-400/25 bg-orange-500/10 text-orange-200 transition-all hover:border-orange-300/60 hover:bg-orange-500/20"
+                      >
+                        <div className="w-3.5 h-3.5">{I.news}</div>
+                      </button>
                       {launcherRuntime && (
-                        <div className="flex items-center gap-1">
-                          <button type="button" onClick={() => navigateApp('/profile', 'Perfil')} className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-white/55 hover:border-neon-cyan/40 hover:text-neon-cyan">Perfil</button>
-                          <button type="button" onClick={() => navigateApp('/support', 'Soporte')} className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-white/55 hover:border-neon-cyan/40 hover:text-neon-cyan">Soporte</button>
-                          <button type="button" onClick={() => navigateApp('/credits', 'Créditos')} className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-white/55 hover:border-neon-cyan/40 hover:text-neon-cyan">Créditos</button>
-                          <button type="button" onClick={() => applyPresentation('web')} className="rounded-full border border-neon-cyan/35 bg-neon-cyan/10 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-neon-cyan hover:bg-neon-cyan hover:text-black">
+                        <div className="flex flex-wrap items-center gap-1">
+                          <button type="button" onClick={() => setIsProfileOpen(true)} className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[6.5px] font-black uppercase tracking-widest text-white/55 hover:border-neon-cyan/40 hover:text-neon-cyan">Perfil</button>
+                          <button type="button" onClick={() => navigateApp('/support', 'Soporte')} className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[6.5px] font-black uppercase tracking-widest text-white/55 hover:border-neon-cyan/40 hover:text-neon-cyan">Soporte</button>
+                          <button type="button" onClick={() => navigateApp('/credits', 'Créditos')} className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[6.5px] font-black uppercase tracking-widest text-white/55 hover:border-neon-cyan/40 hover:text-neon-cyan">Créditos</button>
+                          <button type="button" onClick={() => applyPresentation('web')} className="rounded-full border border-neon-cyan/35 bg-neon-cyan/10 px-2 py-0.5 text-[6.5px] font-black uppercase tracking-widest text-neon-cyan hover:bg-neon-cyan hover:text-black">
                             Web <span className="opacity-60">[ESC]</span>
                           </button>
                         </div>
@@ -2976,7 +3131,7 @@ function PlayPageContent() {
                       const latest = sorted[0];
                       return latest ? (
                       <div onClick={() => { setHubHoveredMode(null); setHubSelectedOption('changelog'); setIsChangelogOpen(true); }}
-                        className="flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-orange-500/10 to-transparent hover:from-orange-500/20 border border-orange-500/20 hover:border-orange-500/40 rounded-full transition-all cursor-pointer shrink-0 group"
+                        className="hidden shrink-0 items-center gap-1.5 rounded-full border border-orange-500/20 bg-gradient-to-r from-orange-500/10 to-transparent px-2.5 py-1 transition-all cursor-pointer group hover:border-orange-500/40 hover:from-orange-500/20 sm:flex"
                         title={`Última actualización: ${latest.version}`}
                       >
                         <div className="w-3 h-3 text-orange-400 group-hover:scale-110 transition-transform">{I.clock}</div>
@@ -2989,7 +3144,10 @@ function PlayPageContent() {
                     })()}
                   </div>
                    
-                  <SeasonHubPanel onOpenNews={() => setIsNewsOpen(true)} />
+                  <SeasonHubPanel
+                    onPlayEvent={() => { const key = seasonCtx.data?.season?.eventKey; if (key) startSeasonEventLevel(key); }}
+                    onOpenPass={(level) => { setPassFocusLevel(level ?? null); setIsPassOpen(true); }}
+                  />
 
                   {/* Center - Preview Area */}
                   <div className="flex-1 flex flex-col items-center justify-center px-12 relative">
@@ -3013,8 +3171,7 @@ function PlayPageContent() {
                           }}
                           className="cursor-pointer relative season-logo-wrap"
                         >
-                          <GradientLogo theme={hubTheme} variant="isotipo" className="w-20 md:w-28" />
-                          <SeasonLogoAccessory size={28} />
+                          <SeasonIsotipo width={112} height={112} className="w-20 h-auto md:w-28 object-contain" />
                         </motion.div>
                         <GradientLogo theme={hubTheme} variant="logotipo" className="w-44 md:w-56" />
                       </motion.div>
@@ -3243,9 +3400,10 @@ function PlayPageContent() {
                       <button onClick={() => { const next = !darkMode; setDarkMode(next); updatePreferences({ theme: next ? 'dark' : 'light' }); }}
                         className="group flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 rounded-full transition-all duration-300"
                         title={t.pages.play.ariaTheme}
+                        aria-label={darkMode ? 'Tema automático (oscuro)' : 'Tema claro'}
                       >
-                        <div className={`w-4 h-4 transition-colors text-gray-400 group-hover:text-neon-cyan`}>{I.moon}</div>
-                        <span className="text-[8px] text-gray-500 group-hover:text-white font-black uppercase tracking-widest">{t.pages.play.autoLabel}</span>
+                        <div className={`w-4 h-4 transition-colors text-gray-400 group-hover:text-neon-cyan`}>{darkMode ? I.moon : I.sun}</div>
+                        <span className="text-[8px] text-gray-500 group-hover:text-white font-black uppercase tracking-widest">{darkMode ? t.pages.play.autoLabel : 'Hymn Chant'}</span>
                       </button>
                       <button onClick={() => setHubSidebarView(hubSidebarView === 'main' ? 'lang' : 'main')}
                         className="group flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 rounded-full transition-all duration-300"
@@ -3271,15 +3429,11 @@ function PlayPageContent() {
               <div className="pointer-events-none absolute right-4 top-3 z-20 hidden md:block">
                 <StageBrand theme={themeForPhase('multijugador')} />
               </div>
-              {multiplayerView === 'select' ? (
-                <MultiplayerModeSelect onOnline={() => setMultiplayerView('lobby')} onBack={() => setPhase('hub')} />
-              ) : (
-                <MultiplayerLobby
-                  userId={user?.id ?? null}
-                  onPlay={handleMultiplayerPlay}
-                  onBack={() => setMultiplayerView('select')}
-                />
-              )}
+              <MultiplayerLobby
+                userId={user?.id ?? null}
+                onPlay={handleMultiplayerPlay}
+                onBack={() => setPhase('hub')}
+              />
             </motion.div>
           )}
 
@@ -3294,6 +3448,7 @@ function PlayPageContent() {
                 initialTab={studioParam === 'official' ? 'official' : 'mine'}
                 onPlay={handleStartCustomLevel}
                 onBack={() => setPhase('hub')}
+                onEditorPreviewChange={setEditorPreviewActive}
               />
             </motion.div>
           )}
@@ -3441,11 +3596,11 @@ function PlayPageContent() {
                             {t.pages.play.creditsLabel}
                           </button>
                           <div className="h-px bg-white/5 mx-4 my-1" />
-                          <button onClick={() => { window.open('/leaderboard', '_blank'); setIsMenuOpen(false); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-white hover:bg-white/5 transition-all">
+                          <button onClick={() => { setIsMenuOpen(false); setGameViewer({ url: '/leaderboard', title: 'Leaderboard' }); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-white hover:bg-white/5 transition-all">
                             <div className="w-4 h-4 text-yellow-500">{I.trophy}</div>
                             LEADERBOARD
                           </button>
-                          <button onClick={() => { window.open('/forum', '_blank'); setIsMenuOpen(false); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-white hover:bg-white/5 transition-all">
+                          <button onClick={() => { setIsMenuOpen(false); setGameViewer({ url: '/forum', title: 'Foro' }); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-white hover:bg-white/5 transition-all">
                             <div className="w-4 h-4 text-neon-cyan">{I.forum}</div>
                             FORUM
                           </button>
@@ -3459,7 +3614,7 @@ function PlayPageContent() {
                             CHANGELOG
                           </button>
                           <div className="h-px bg-white/5 mx-4 my-1" />
-                          <button onClick={() => { navigateApp('/profile', 'Perfil'); setIsMenuOpen(false); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-white hover:bg-white/5 transition-all">
+                          <button onClick={() => { setIsMenuOpen(false); setIsProfileOpen(true); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-white hover:bg-white/5 transition-all">
                             <div className="w-4 h-4 text-neon-cyan">{I.user}</div>
                             PERFIL
                           </button>
@@ -3727,9 +3882,9 @@ function PlayPageContent() {
                             </button>
                             <button
                               onClick={() => {
-                                const sorted = [...new Set(TRACKS_DATA.map(t => t.album))].sort((a, b) => {
-                                  const aDate = Math.max(...TRACKS_DATA.filter(t => t.album === a).map(t => new Date(t.release_date).getTime()));
-                                  const bDate = Math.max(...TRACKS_DATA.filter(t => t.album === b).map(t => new Date(t.release_date).getTime()));
+                                const sorted = [...new Set(selectorTracks.map(t => t.album))].sort((a, b) => {
+                                  const aDate = Math.max(...selectorTracks.filter(t => t.album === a).map(t => new Date(t.release_date).getTime()));
+                                  const bDate = Math.max(...selectorTracks.filter(t => t.album === b).map(t => new Date(t.release_date).getTime()));
                                   return bDate - aDate;
                                 });
                                 setSelectedAlbums(sorted.slice(0, 5));
@@ -3741,7 +3896,7 @@ function PlayPageContent() {
                             </button>
                           </div>
                           <div className="max-h-40 overflow-y-auto custom-scrollbar">
-                            {[...new Set(TRACKS_DATA.map(t => t.album))].filter(a => a.toLowerCase().includes(albumSearch.toLowerCase())).map(album => {
+                            {[...new Set(selectorTracks.map(t => t.album))].filter(a => a.toLowerCase().includes(albumSearch.toLowerCase())).map(album => {
                               const isSelected = selectedAlbums.includes(album);
                               return (
                                 <button
@@ -4160,7 +4315,7 @@ function PlayPageContent() {
                             animate={{ y: [0, -6, 0] }}
                             transition={{ y: { duration: 3, repeat: Infinity, ease: 'easeInOut' }, scale: { type: 'spring', stiffness: 300 } }}
                           >
-                            <GradientLogo theme={themeForPhase(phase)} variant="isotipo" className="w-28 md:w-32" />
+                            <SeasonIsotipo width={128} height={128} className="w-28 h-auto md:w-32 object-contain" />
                           </motion.div>
                           <motion.div
                             className="mb-6"
@@ -5159,21 +5314,45 @@ function PlayPageContent() {
                           <span>Tema</span>
                         </div>
                         <div className="flex flex-col gap-2">
-                          <button onClick={() => {}}
-                            className="w-full py-4 text-sm font-black uppercase tracking-widest rounded-xl border border-neon-cyan/30 bg-neon-cyan/10 text-neon-cyan flex items-center justify-center gap-3 cursor-default"
+                          <button
+                            type="button"
+                            onClick={() => { setDarkMode(true); updatePreferences({ theme: 'dark' }); }}
+                            aria-pressed={darkMode}
+                            className={`w-full py-4 text-sm font-black uppercase tracking-widest rounded-xl border flex items-center justify-center gap-3 transition-all ${
+                              darkMode
+                                ? 'border-neon-cyan/35 bg-neon-cyan/10 text-neon-cyan'
+                                : 'border-white/10 bg-white/5 text-gray-400 hover:text-white hover:bg-white/10'
+                            }`}
                           >
                             <div className="w-4 h-4">{I.moon}</div>
                             Chanson Dirge (dark)
-                            <svg className="w-4 h-4 text-neon-cyan" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3}>
-                              <polyline points="20 6 9 17 4 12"/>
-                            </svg>
+                            {darkMode && (
+                              <svg className="w-4 h-4 text-neon-cyan" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3}>
+                                <polyline points="20 6 9 17 4 12"/>
+                              </svg>
+                            )}
                           </button>
-                          <button onClick={() => { const next = !darkMode; setDarkMode(next); updatePreferences({ theme: next ? 'dark' : 'light' }); }}
-                            className="w-full py-4 text-sm font-black uppercase tracking-widest rounded-xl border border-white/10 bg-white/5 text-gray-400 hover:text-white hover:bg-white/10 flex items-center justify-center gap-3 transition-all"
+                          <button
+                            type="button"
+                            onClick={() => { setDarkMode(false); updatePreferences({ theme: 'light' }); }}
+                            aria-pressed={!darkMode}
+                            className={`w-full py-4 text-sm font-black uppercase tracking-widest rounded-xl border flex items-center justify-center gap-3 transition-all ${
+                              !darkMode
+                                ? 'border-amber-300/50 bg-amber-300/10 text-amber-200'
+                                : 'border-white/10 bg-white/5 text-gray-400 hover:text-white hover:bg-white/10'
+                            }`}
                           >
                             <div className="w-4 h-4">{I.sun}</div>
                             Hymn Chant (light)
+                            {!darkMode && (
+                              <svg className="w-4 h-4 text-amber-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3}>
+                                <polyline points="20 6 9 17 4 12"/>
+                              </svg>
+                            )}
                           </button>
+                          <p className="text-center text-[8px] font-bold uppercase tracking-widest text-gray-500">
+                            Automático usa Chanson Dirge (oscuro) por defecto; el tema claro solo se activa si lo eliges.
+                          </p>
                         </div>
                       </div>
                     </motion.div>
@@ -6392,7 +6571,13 @@ function PlayPageContent() {
             )}
           </AnimatePresence>
 
-          <MissionsModal open={isMissionsOpen} onClose={() => setIsMissionsOpen(false)} />
+          <MissionsModal
+            open={isMissionsOpen}
+            onClose={() => setIsMissionsOpen(false)}
+            onOpenInventory={() => { setIsMissionsOpen(false); setIsInventarioOpen(true); }}
+            onOpenShop={() => { setIsMissionsOpen(false); setPhase('tienda'); }}
+            onOpenLogin={() => { setIsMissionsOpen(false); navigateApp('/login', 'Iniciar sesión'); }}
+          />
 
           <SeasonNewsModal open={isNewsOpen} onClose={closeSeasonNews} />
 
@@ -6585,7 +6770,6 @@ function PlayPageContent() {
           </AnimatePresence>
           </div>
         </div>
-      </div>
       {isTouchDevice && tactileControls && phase === 'game' && (
         <div data-touch-controls className="fixed inset-x-0 z-[150] pointer-events-none" style={{ bottom: touchBottom }}>
           <div className="flex items-end justify-between px-4">
@@ -6594,6 +6778,9 @@ function PlayPageContent() {
                 type="button"
                 aria-label={`Lane ${3}`}
                 onPointerDown={(e) => { e.preventDefault(); activeHandleInput(3); }}
+                onPointerUp={(e) => { e.preventDefault(); activeHandleRelease(3); }}
+                onPointerCancel={(e) => { e.preventDefault(); activeHandleRelease(3); }}
+                onPointerLeave={(e) => { activeHandleRelease(3); }}
                 style={{ width: touchSize, height: touchSize, borderColor: touchLaneColor(3), boxShadow: `0 0 18px ${touchLaneColor(3)}44` }}
                 className="pointer-events-auto mb-7 rounded-2xl border-2 border-cyan-400/40 bg-black/55 text-white/90 shadow-[0_0_18px_rgba(34,211,238,0.25)] backdrop-blur-md active:scale-95 active:bg-cyan-400/30 select-none touch-none"
               >
@@ -6603,6 +6790,9 @@ function PlayPageContent() {
                 type="button"
                 aria-label={`Lane ${1}`}
                 onPointerDown={(e) => { e.preventDefault(); activeHandleInput(1); }}
+                onPointerUp={(e) => { e.preventDefault(); activeHandleRelease(1); }}
+                onPointerCancel={(e) => { e.preventDefault(); activeHandleRelease(1); }}
+                onPointerLeave={(e) => { activeHandleRelease(1); }}
                 style={{ width: touchSize, height: touchSize, borderColor: touchLaneColor(1), boxShadow: `0 0 18px ${touchLaneColor(1)}44` }}
                 className="pointer-events-auto rounded-2xl border-2 bg-black/55 text-white/90 backdrop-blur-md active:scale-95 active:bg-cyan-400/30 select-none touch-none"
               >
@@ -6614,6 +6804,9 @@ function PlayPageContent() {
                 type="button"
                 aria-label={`Lane ${2}`}
                 onPointerDown={(e) => { e.preventDefault(); activeHandleInput(2); }}
+                onPointerUp={(e) => { e.preventDefault(); activeHandleRelease(2); }}
+                onPointerCancel={(e) => { e.preventDefault(); activeHandleRelease(2); }}
+                onPointerLeave={(e) => { activeHandleRelease(2); }}
                 style={{ width: touchSize, height: touchSize, borderColor: touchLaneColor(2), boxShadow: `0 0 18px ${touchLaneColor(2)}44` }}
                 className="pointer-events-auto rounded-2xl border-2 bg-black/55 text-white/90 backdrop-blur-md active:scale-95 active:bg-cyan-400/30 select-none touch-none"
               >
@@ -6623,6 +6816,9 @@ function PlayPageContent() {
                 type="button"
                 aria-label={`Lane ${0}`}
                 onPointerDown={(e) => { e.preventDefault(); activeHandleInput(0); }}
+                onPointerUp={(e) => { e.preventDefault(); activeHandleRelease(0); }}
+                onPointerCancel={(e) => { e.preventDefault(); activeHandleRelease(0); }}
+                onPointerLeave={(e) => { activeHandleRelease(0); }}
                 style={{ width: touchSize, height: touchSize, borderColor: touchLaneColor(0), boxShadow: `0 0 18px ${touchLaneColor(0)}44` }}
                 className="pointer-events-auto mb-7 rounded-2xl border-2 bg-black/55 text-white/90 backdrop-blur-md active:scale-95 active:bg-cyan-400/30 select-none touch-none"
               >
@@ -6784,6 +6980,73 @@ function PlayPageContent() {
 
       <MultiplayerGameChat roomId={multiplayerChatRoom} userId={user?.id ?? null} />
 
+      <PlayProfileModal
+        open={isProfileOpen}
+        onClose={() => setIsProfileOpen(false)}
+        onOpenAccount={() => setIsAccountOpen(true)}
+        onOpenInventory={() => setIsInventarioOpen(true)}
+      />
+
+      {isAccountOpen && user && (
+        <div className="fixed inset-0 z-[175] flex items-center justify-center bg-black/80 p-3 backdrop-blur-md md:p-5" role="dialog" aria-modal="true" aria-label="Configuración de cuenta" onClick={() => setIsAccountOpen(false)}>
+          <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-[2rem] border border-white/10 bg-[#07070d] shadow-2xl" onClick={(event: React.MouseEvent) => event.stopPropagation()}>
+            <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-4">
+              <div>
+                <p className="text-[8px] font-black uppercase tracking-[0.3em] text-neon-cyan">Cuenta</p>
+                <h3 className="font-header text-xl font-black uppercase italic tracking-tight text-white">Configuración de la cuenta</h3>
+              </div>
+              <button type="button" onClick={() => setIsAccountOpen(false)} aria-label="Cerrar configuración de cuenta" className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/5 text-white/55 hover:text-white">
+                <div className="w-3.5 h-3.5">{I.x}</div>
+              </button>
+            </div>
+            <div className="overflow-y-auto p-4 custom-scrollbar md:p-5">
+              <AccountSettingsPanel supabase={supabase as never} site="muzicmania" siteName="MuzicMania" />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isPassOpen && (
+        <div className="fixed inset-0 z-[175] flex items-center justify-center bg-black/80 p-3 backdrop-blur-md md:p-5" role="dialog" aria-modal="true" aria-label="Pase de temporada" onClick={() => { setIsPassOpen(false); setPassFocusLevel(null); }}>
+          <div className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-[2rem] border border-white/10 bg-[#07070d] shadow-2xl" onClick={(event: React.MouseEvent) => event.stopPropagation()}>
+            <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-4">
+              <div>
+                <p className="text-[8px] font-black uppercase tracking-[0.3em] text-cyan-300">Temporada</p>
+                <h3 className="font-header text-xl font-black uppercase italic tracking-tight text-white">Pase de temporada</h3>
+              </div>
+              <button type="button" onClick={() => { setIsPassOpen(false); setPassFocusLevel(null); }} aria-label="Cerrar pase de temporada" className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/5 text-white/55 hover:text-white">
+                <div className="w-3.5 h-3.5">{I.x}</div>
+              </button>
+            </div>
+            <div className="overflow-y-auto p-4 custom-scrollbar md:p-5">
+              <SeasonPassClient
+                focusLevel={passFocusLevel}
+                onOpenPremium={() => { setIsPassOpen(false); setPassFocusLevel(null); setIsPremiumOpen(true); }}
+                onOpenEvents={() => { setIsPassOpen(false); setPassFocusLevel(null); setPhase('eventos'); }}
+                onPlayEvent={() => { const key = seasonCtx.data?.season?.eventKey; if (key) { setIsPassOpen(false); setPassFocusLevel(null); startSeasonEventLevel(key); } }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isPremiumOpen && (
+        <div className="fixed inset-0 z-[175] flex items-center justify-center bg-black/80 p-3 backdrop-blur-md md:p-5" role="dialog" aria-modal="true" aria-label="Premium" onClick={() => setIsPremiumOpen(false)}>
+          <div className="flex h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-[2rem] border border-white/10 bg-[#07070d] shadow-2xl" onClick={(event: React.MouseEvent) => event.stopPropagation()}>
+            <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-4">
+              <div>
+                <p className="text-[8px] font-black uppercase tracking-[0.3em] text-amber-300">MuzicMania Premium</p>
+                <h3 className="font-header text-xl font-black uppercase italic tracking-tight text-white">Premium</h3>
+              </div>
+              <button type="button" onClick={() => setIsPremiumOpen(false)} aria-label="Cerrar premium" className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/5 text-white/55 hover:text-white">
+                <div className="w-3.5 h-3.5">{I.x}</div>
+              </button>
+            </div>
+            <iframe src="/premium?embed=1" title="MuzicMania Premium" className="h-full w-full flex-1 border-0 bg-black" allow="clipboard-write; fullscreen" />
+          </div>
+        </div>
+      )}
+      </div>
     </MainLayout>
   );
 }
