@@ -5,6 +5,7 @@ import { Icon } from './Icon';
 import { PresenceBadge } from './PresenceBadge';
 import { ProfileFrame } from './ProfileFrame';
 import { ProfileName } from './ProfileName';
+import { ProfileTitle } from './ProfileTitle';
 import { GuestAvatarIcon } from './ProfileAvatar';
 import { countryByCode } from './countries';
 
@@ -23,6 +24,7 @@ export interface PublicProfileData {
   labelSkin?: string | null;
   labelSkinAnimated?: boolean | null;
   profileFrame?: string | null;
+  equippedTitle?: string | null;
   socialLinks?: Record<string, string> | null;
   /** Cuenta validada con código de creador de contenido (etiqueta CC). */
   creatorContent?: boolean;
@@ -188,6 +190,11 @@ export function PublicProfileView({
               as="h1"
               className="mt-1 text-3xl font-black tracking-tight text-white sm:text-4xl"
             />
+            {!isBot && profile.equippedTitle && (
+              <div className="mt-2 flex justify-center">
+                <ProfileTitle title={profile.equippedTitle} />
+              </div>
+            )}
             {profile.username && (
               <div className="mt-1 flex items-center justify-center gap-2">
                 <p className="text-sm font-semibold text-white/50 normal-case">@{profile.username}</p>

@@ -7,6 +7,7 @@ const ALBUM_SLUGS: Record<string, string> = {
 };
 
 export function albumSlugForTrack(trackId: string): string {
+  if (trackId.startsWith('event_')) return 'seasonal_events';
   const track = TRACKS_DATA.find((item) => item.id === trackId);
   if (track) {
     return ALBUM_SLUGS[track.album] ?? track.album.toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');

@@ -7,7 +7,7 @@ import QuickDocks from '@/components/molecules/QuickDocks';
 import { useAppStore } from '@/store/useAppStore';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/config/supabase';
-import { Icon, PROFILE_FRAMES, ProfileFrame, notifyLauncherProfile, useToast, performLogout } from '@ciszu/ui';
+import { Icon, PROFILE_FRAMES, PROFILE_TITLES, ProfileFrame, ProfileTitle, notifyLauncherProfile, useToast, performLogout } from '@ciszu/ui';
 import AvatarUploadModal from '@/components/profile/AvatarUploadModal';
 import Image from 'next/image';
 import { usePageTitle } from '@/lib/usePageTitle';
@@ -15,6 +15,8 @@ import { useT } from '@/hooks/useT';
 import { COUNTRIES } from '@/utils/countries';
 import { isTrustedImageUrl } from '@/lib/trustedImageHosts';
 import SettingsHeader from '@/components/layout/SettingsHeader';
+import { useSeasonT } from '@/lib/seasonI18n';
+import { useSeason } from '@/components/season/SeasonProvider';
 
 const LANGUAGES = [
   { code: 'es', label: 'Español' }, { code: 'en', label: 'English' },
@@ -49,6 +51,13 @@ export default function ProfileSettingsPage() {
   const [labelSkin, setLabelSkin] = useState('');
   const [labelAnimated, setLabelAnimated] = useState(false);
   const [profileFrame, setProfileFrame] = useState('muzicmania');
+  const [equippedTitle, setEquippedTitle] = useState('');
+  const [seasonDecorations, setSeasonDecorations] = useState(true);
+  const { t: st } = useSeasonT();
+  const seasonCtx = useSeason();
+  const [ownedFrames, setOwnedFrames] = useState<Set<string>>(() => new Set());
+  const [ownedTitles, setOwnedTitles] = useState<Set<string>>(() => new Set());
+  const [cosmeticsLoading, setCosmeticsLoading] = useState(false);
   const [country, setCountry] = useState('');
   const [languages, setLanguages] = useState<string[]>([]);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
@@ -84,7 +93,7 @@ export default function ProfileSettingsPage() {
       if (user?.id) {
         const { data, error } = await supabase
           .from('profiles')
-          .select('id, username, display_name, avatar_url, banner_url, bio, country, languages, role, created_at, updated_at, email_verified, level, xp, high_score, games_played, accuracy, rank, birth_privacy, label_skin, label_skin_animated, profile_frame, social_links, dm_privacy, show_online_status, show_last_seen')
+          .select('id, username, display_name, avatar_url, banner_url, bio, country, languages, role, created_at, updated_at, email_verified, level, xp, high_score, games_played, accuracy, rank, birth_privacy, label_skin, label_skin_animated, profile_frame, equipped_title, social_links, dm_privacy, show_online_status, show_last_seen, season_decorations')
           .eq('id', user.id)
           .maybeSingle();
         if (error) {
@@ -100,6 +109,8 @@ export default function ProfileSettingsPage() {
           setLabelSkin(data.label_skin || '');
           setLabelAnimated(Boolean(data.label_skin_animated));
           setProfileFrame(data.profile_frame || 'muzicmania');
+          setEquippedTitle(data.equipped_title || '');
+          setSeasonDecorations(data.season_decorations !== false);
           setCountry((data.country || '').toUpperCase());
           setLanguages(Array.isArray(data.languages) ? data.languages : []);
         } else {
@@ -111,6 +122,28 @@ export default function ProfileSettingsPage() {
   }, [user]);
 
   useEffect(() => {
+    if (!user?.id) return;
+    let alive = true;
+    setCosmeticsLoading(true);
+    fetch(`/api/inventory/${user.id}`, { cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : { inventory: [] }))
+      .then((data: { inventory?: Array<{ item?: { category?: string; asset_key?: string } | null }> }) => {
+        if (!alive) return;
+        const frames = new Set<string>();
+        const titles = new Set<string>();
+        for (const row of data.inventory ?? []) {
+          if (row.item?.category === 'profile_frame' && row.item.asset_key) frames.add(row.item.asset_key);
+          if (row.item?.category === 'title' && row.item.asset_key) titles.add(row.item.asset_key);
+        }
+        setOwnedFrames(frames);
+        setOwnedTitles(titles);
+      })
+      .catch(() => { /* sin inventario: solo marcos gratis */ })
+      .finally(() => { if (alive) setCosmeticsLoading(false); });
+    return () => { alive = false; };
+  }, [user?.id]);
+
+  useEffect(() => {
     if (typeof window === 'undefined' || window.parent === window) return;
     const dirty = Boolean(profileData) && (
       displayName !== (profileData.display_name || '') ||
@@ -119,11 +152,12 @@ export default function ProfileSettingsPage() {
       labelSkin !== (profileData.label_skin || '') ||
       labelAnimated !== Boolean(profileData.label_skin_animated) ||
       profileFrame !== (profileData.profile_frame || 'muzicmania') ||
+      equippedTitle !== (profileData.equipped_title || '') ||
       country !== (profileData.country || '').toUpperCase() ||
       JSON.stringify(languages) !== JSON.stringify(Array.isArray(profileData.languages) ? profileData.languages : [])
     );
     window.parent.postMessage({ type: 'muzic-dirty', dirty }, window.location.origin);
-  }, [bio, bannerUrl, country, displayName, labelAnimated, labelSkin, languages, profileData, profileFrame]);
+  }, [bio, bannerUrl, country, displayName, equippedTitle, labelAnimated, labelSkin, languages, profileData, profileFrame]);
 
   if (!isHydrated || !user) return null;
 
@@ -338,22 +372,76 @@ export default function ProfileSettingsPage() {
                   </label>
                 </div>
                 <div>
-                  <p className="text-[9px] font-black uppercase tracking-widest text-gray-500">Marco de perfil</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[9px] font-black uppercase tracking-widest text-gray-500">Marco de perfil</p>
+                    <p className="text-[8px] font-bold uppercase tracking-widest text-gray-500">
+                      {cosmeticsLoading ? 'Cargando inventario…' : `${ownedFrames.size} premium desbloqueado(s)`}
+                    </p>
+                  </div>
                   <div className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-8">
-                    {PROFILE_FRAMES.map((frame) => (
+                    {PROFILE_FRAMES.map((frame) => {
+                      const owned = !frame.premium || ownedFrames.has(frame.id) || profileData?.profile_frame === frame.id;
+                      return (
+                        <button
+                          key={frame.id}
+                          type="button"
+                          disabled={!owned}
+                          onClick={() => setProfileFrame(frame.id)}
+                          title={owned ? frame.label : `${frame.label} · bloqueado (cómpralo en Twangies)`}
+                          className={`relative flex flex-col items-center gap-1 rounded-xl border p-2 text-[7px] font-black uppercase tracking-widest transition ${
+                            profileFrame === frame.id
+                              ? 'border-neon-cyan/60 bg-neon-cyan/10 text-neon-cyan'
+                              : owned
+                                ? 'border-white/10 text-white/40 hover:border-white/25'
+                                : 'cursor-not-allowed border-white/5 text-white/20 opacity-60'
+                          }`}
+                        >
+                          <ProfileFrame frame={frame.id} padding={2}>
+                            <span className="block h-8 w-8 rounded-full bg-white/10" />
+                          </ProfileFrame>
+                          <span className="truncate">{frame.label}</span>
+                          {!owned && <span className="absolute right-1 top-1 text-[8px]" aria-hidden="true">🔒</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[9px] font-black uppercase tracking-widest text-gray-500">Título de perfil</p>
+                    <p className="text-[8px] font-bold uppercase tracking-widest text-gray-500">
+                      {cosmeticsLoading ? 'Cargando…' : `${ownedTitles.size} título(s) en inventario`}
+                    </p>
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEquippedTitle('')}
+                      className={`rounded-full border px-3 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${
+                        !equippedTitle ? 'border-neon-cyan/60 bg-neon-cyan/10 text-neon-cyan' : 'border-white/10 text-white/40 hover:border-white/25'
+                      }`}
+                    >
+                      Sin título
+                    </button>
+                    {PROFILE_TITLES.filter((title) => ownedTitles.has(title.id) || profileData?.equipped_title === title.id).map((title) => (
                       <button
-                        key={frame.id}
+                        key={title.id}
                         type="button"
-                        onClick={() => setProfileFrame(frame.id)}
-                        className={`flex flex-col items-center gap-1 rounded-xl border p-2 text-[7px] font-black uppercase tracking-widest transition ${profileFrame === frame.id ? 'border-neon-cyan/60 bg-neon-cyan/10 text-neon-cyan' : 'border-white/10 text-white/40 hover:border-white/25'}`}
+                        onClick={() => setEquippedTitle(title.id)}
+                        className={`rounded-full border p-0.5 transition ${
+                          equippedTitle === title.id ? 'border-neon-cyan/70 bg-neon-cyan/10 ring-2 ring-neon-cyan/25' : 'border-white/10 hover:border-white/30'
+                        }`}
+                        title={`Equipar ${title.label}`}
                       >
-                        <ProfileFrame frame={frame.id} padding={2}>
-                          <span className="block h-8 w-8 rounded-full bg-white/10" />
-                        </ProfileFrame>
-                        <span className="truncate">{frame.label}</span>
+                        <ProfileTitle title={title.id} size="sm" />
                       </button>
                     ))}
                   </div>
+                  {!cosmeticsLoading && ownedTitles.size === 0 && (
+                    <p className="mt-2 text-[9px] font-bold normal-case tracking-normal text-gray-500">
+                      Aún no tienes títulos. Cómpralos en Twangies o equípalos desde tu inventario.
+                    </p>
+                  )}
                 </div>
                 <div>
                   <p className="text-[9px] font-black uppercase tracking-widest text-gray-500">{t.pages.profileSettings.languages}</p>
@@ -364,13 +452,37 @@ export default function ProfileSettingsPage() {
                     })}
                   </div>
                 </div>
+                <div className="rounded-2xl border border-white/10 bg-black/30 p-4">
+                  <p className="text-[9px] font-black uppercase tracking-widest text-gray-400">{st('seasonalDecorations')}</p>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+                    <p className="max-w-md text-[9px] font-bold normal-case tracking-normal text-gray-500">{st('decorationsHint')}</p>
+                    <button
+                      type="button"
+                      disabled={isSavingProfile}
+                      onClick={() => {
+                        const next = !seasonDecorations;
+                        setSeasonDecorations(next);
+                        void seasonCtx.setDecorationsOn(next).then(() => {
+                          toast(st(next ? 'seasonalDecorationsOn' : 'seasonalDecorationsOff'), 'success');
+                        });
+                      }}
+                      className={`rounded-xl border px-4 py-2 text-[9px] font-black uppercase tracking-widest transition ${
+                        seasonDecorations
+                          ? 'border-emerald-400/40 bg-emerald-400/15 text-emerald-200'
+                          : 'border-white/15 bg-white/5 text-gray-400 hover:text-white'
+                      }`}
+                    >
+                      {seasonDecorations ? st('seasonalDecorationsOn') : st('seasonalDecorationsOff')}
+                    </button>
+                  </div>
+                </div>
                 <div className="flex justify-end">
                   <button type="button" disabled={isSavingProfile || displayName.trim().length === 0} onClick={() => {
                     if (bannerUrl && !isTrustedImageUrl(bannerUrl)) {
                       toast(t.pages.profileSettings.toastTrustedHost, 'error');
                       return;
                     }
-                    void saveProfile({ display_name: displayName.trim(), banner_url: bannerUrl || null, country: country || null, languages, label_skin: labelSkin || null, label_skin_animated: labelAnimated, profile_frame: profileFrame }, t.pages.profileSettings.toastProfileSaved).catch(() => undefined);
+                    void saveProfile({ display_name: displayName.trim(), banner_url: bannerUrl || null, country: country || null, languages, label_skin: labelSkin || null, label_skin_animated: labelAnimated, profile_frame: profileFrame, equipped_title: equippedTitle || null, season_decorations: seasonDecorations }, t.pages.profileSettings.toastProfileSaved).catch(() => undefined);
                   }} className="px-6 py-2 bg-neon-cyan/20 text-neon-cyan font-bold text-xs uppercase rounded-lg border border-neon-cyan/30 hover:bg-neon-cyan hover:text-black transition-all disabled:opacity-50">{isSavingProfile ? t.pages.profileSettings.saving : t.pages.profileSettings.saveProfileBtn}</button>
                 </div>
               </div>

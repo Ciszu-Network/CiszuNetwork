@@ -831,3 +831,148 @@ body[data-muzic-embed="1"] [data-muzic-chrome] {
 body[data-muzic-embed="1"] {
   background: #000;
 }
+
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Sistema de temporadas · decoración global y accesorios de logos
+   ══════════════════════════════════════════════════════════════════════════ */
+.season-decor-layer {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 30;
+}
+.season-decor-symbol {
+  position: absolute;
+  top: -10vh;
+  line-height: 1;
+  opacity: 0.55;
+  user-select: none;
+  animation-name: season-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+.season-decor-layer.season-decor-bats .season-decor-symbol {
+  animation-name: season-flutter;
+}
+.season-decor-layer.season-decor-hearts .season-decor-symbol,
+.season-decor-layer.season-decor-flowers .season-decor-symbol,
+.season-decor-layer.season-decor-petals .season-decor-symbol {
+  animation-name: season-rise;
+}
+.season-decor-layer.season-decor-sun .season-decor-symbol {
+  opacity: 0.35;
+  animation-name: season-pulse-fall;
+}
+@keyframes season-fall {
+  0% { transform: translate3d(0, -10vh, 0) rotate(0deg); opacity: 0; }
+  10% { opacity: 0.55; }
+  50% { transform: translate3d(24px, 55vh, 0) rotate(180deg); }
+  90% { opacity: 0.45; }
+  100% { transform: translate3d(-18px, 112vh, 0) rotate(360deg); opacity: 0; }
+}
+@keyframes season-rise {
+  0% { transform: translate3d(0, 112vh, 0) scale(0.8); opacity: 0; }
+  12% { opacity: 0.5; }
+  50% { transform: translate3d(22px, 55vh, 0) scale(1.1); }
+  88% { opacity: 0.4; }
+  100% { transform: translate3d(-20px, -10vh, 0) scale(0.9); opacity: 0; }
+}
+@keyframes season-flutter {
+  0% { transform: translate3d(-12vw, 12vh, 0) rotate(-12deg); opacity: 0; }
+  12% { opacity: 0.6; }
+  50% { transform: translate3d(52vw, 42vh, 0) rotate(10deg); }
+  88% { opacity: 0.45; }
+  100% { transform: translate3d(112vw, 24vh, 0) rotate(-8deg); opacity: 0; }
+}
+@keyframes season-pulse-fall {
+  0% { transform: translate3d(0, -10vh, 0) scale(0.9); opacity: 0; }
+  15% { opacity: 0.35; }
+  50% { transform: translate3d(12px, 50vh, 0) scale(1.25); }
+  100% { transform: translate3d(-10px, 112vh, 0) scale(0.9); opacity: 0; }
+}
+.season-logo-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.season-logo-accessory {
+  position: absolute;
+  top: -0.85em;
+  right: -0.55em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 6;
+  line-height: 1;
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.65));
+  animation: season-logo-bob 2.8s ease-in-out infinite;
+}
+.season-logo-accessory-extra {
+  position: absolute;
+  top: -0.35em;
+  left: -0.55em;
+  font-size: 0.62em;
+  animation: season-logo-bob 2.1s ease-in-out infinite reverse;
+}
+.season-logo-accessory-santa_hat {
+  top: -0.95em;
+  right: -0.25em;
+}
+.season-logo-accessory-bunny_ears {
+  top: -0.9em;
+  right: 0.05em;
+}
+.season-logo-accessory-bat .season-logo-accessory-main {
+  animation: season-bat-wing 1.6s ease-in-out infinite;
+  display: inline-block;
+}
+@keyframes season-logo-bob {
+  0%, 100% { transform: translateY(0) rotate(-4deg) scale(1); }
+  50% { transform: translateY(-0.18em) rotate(4deg) scale(1.06); }
+}
+@keyframes season-bat-wing {
+  0%, 100% { transform: translateX(0) rotate(-8deg); }
+  50% { transform: translateX(0.15em) rotate(8deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .season-decor-symbol,
+  .season-logo-accessory,
+  .season-logo-accessory-extra,
+  .season-logo-accessory-main {
+    animation: none !important;
+  }
+}
+.season-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--season-primary, #22d3ee) 55%, transparent);
+  background: color-mix(in srgb, var(--season-primary, #22d3ee) 14%, transparent);
+  color: var(--season-primary, #22d3ee);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.season-new-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 0.1rem 0.45rem;
+  font-size: 7px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #052e16;
+  background: linear-gradient(90deg, #bef264, #34d399);
+  box-shadow: 0 0 14px rgba(52, 211, 153, 0.55);
+  animation: season-new-pulse 1.8s ease-in-out infinite;
+}
+@keyframes season-new-pulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.25); }
+}

@@ -30,7 +30,7 @@ const labelSkin = z.union([
   z.literal(''),
   z.null(),
 ]).optional();
-const PROFILE_FRAMES = [
+const FREE_PROFILE_FRAMES = new Set([
   'muzicmania',
   'aurora',
   'sunset',
@@ -39,7 +39,7 @@ const PROFILE_FRAMES = [
   'prism',
   'monochrome',
   'royal',
-] as const;
+]);
 const socialLink = z.union([httpsUrl, z.literal(''), z.null()]).optional();
 const socialLinks = z.object({
   website: socialLink,
@@ -60,11 +60,13 @@ const schema = z.object({
   languages: z.array(z.enum(LANGUAGES)).max(10).optional(),
   label_skin: labelSkin,
   label_skin_animated: z.boolean().optional(),
-  profile_frame: z.enum(PROFILE_FRAMES).optional(),
+  profile_frame: z.string().trim().min(1).max(60).optional(),
+  equipped_title: z.union([z.string().trim().max(60), z.literal(''), z.null()]).optional(),
   social_links: socialLinks,
   dm_privacy: z.enum(['everyone', 'friends', 'nobody']).optional(),
   show_online_status: z.boolean().optional(),
   show_last_seen: z.boolean().optional(),
+  season_decorations: z.boolean().optional(),
 });
 
 function normalizeUrl(value: string | null | undefined): string | null {
@@ -79,7 +81,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'bot_account_restricted', message: 'Las cuentas bot no pueden personalizar su perfil.' }, { status: 403 });
   }
   const { data, error } = await admin.schema('muzicmania').from('profiles')
-    .select('display_name,bio,banner_url,avatar_url,country,languages,role,created_at,email_verified,label_skin,label_skin_animated,profile_frame,social_links,dm_privacy,show_online_status,show_last_seen')
+    .select('display_name,bio,banner_url,avatar_url,country,languages,role,created_at,email_verified,label_skin,label_skin_animated,profile_frame,equipped_title,social_links,dm_privacy,show_online_status,show_last_seen,season_decorations')
     .eq('id', user.userId).maybeSingle();
   if (error) return NextResponse.json({ error: 'profile_load_failed' }, { status: 500 });
   if (!data) return NextResponse.json({ error: 'not_found' }, { status: 404 });
@@ -136,21 +138,93 @@ export async function PATCH(req: NextRequest) {
   if (parsed.data.languages !== undefined) update.languages = Array.from(new Set(parsed.data.languages));
   if (parsed.data.label_skin !== undefined) update.label_skin = parsed.data.label_skin || null;
   if (parsed.data.label_skin_animated !== undefined) update.label_skin_animated = parsed.data.label_skin_animated;
-  if (parsed.data.profile_frame !== undefined) update.profile_frame = parsed.data.profile_frame;
   if (parsed.data.dm_privacy !== undefined) update.dm_privacy = parsed.data.dm_privacy;
   if (parsed.data.show_online_status !== undefined) update.show_online_status = parsed.data.show_online_status;
   if (parsed.data.show_last_seen !== undefined) update.show_last_seen = parsed.data.show_last_seen;
+  if (parsed.data.season_decorations !== undefined) update.season_decorations = parsed.data.season_decorations;
   if (parsed.data.social_links !== undefined) {
     const clean = Object.fromEntries(
       Object.entries(parsed.data.social_links).filter(([, value]) => typeof value === 'string' && value.length > 0),
     );
     update.social_links = clean;
   }
+
+  // Marcos premium y títulos: solo pueden equiparse si están en el inventario.
+  type InventoryJoinRow = {
+    item_id: string;
+    equipped_slot: string | null;
+    shop_items?: { category?: string; asset_key?: string } | null;
+  };
+  let inventoryRows: InventoryJoinRow[] | null = null;
+  const loadInventory = async () => {
+    if (inventoryRows) return inventoryRows;
+    const { data: rows, error: invError } = await admin
+      .schema('muzicmania')
+      .from('user_inventory')
+      .select('item_id,equipped_slot,shop_items(id,category,asset_key)')
+      .eq('user_id', user.userId);
+    if (invError) throw new Error('inventory_lookup_failed');
+    inventoryRows = (rows ?? []) as unknown as InventoryJoinRow[];
+    return inventoryRows;
+  };
+  try {
+    if (parsed.data.profile_frame !== undefined) {
+      const frame = parsed.data.profile_frame;
+      if (!FREE_PROFILE_FRAMES.has(frame)) {
+        const rows = await loadInventory();
+        const owned = rows.find((row) => row.shop_items?.category === 'profile_frame' && row.shop_items?.asset_key === frame);
+        if (!owned) {
+          return NextResponse.json({ error: 'frame_not_owned', message: 'Ese marco no está en tu inventario. Cómpralo en Twangies.' }, { status: 403 });
+        }
+        const frameRows = rows.filter((row) => row.shop_items?.category === 'profile_frame' && row.equipped_slot);
+        for (const row of frameRows) {
+          await admin.schema('muzicmania').from('user_inventory')
+            .update({ equipped_slot: null }).eq('user_id', user.userId).eq('item_id', row.item_id);
+        }
+        await admin.schema('muzicmania').from('user_inventory')
+          .update({ equipped_slot: 'profile_frame' }).eq('user_id', user.userId).eq('item_id', owned.item_id);
+      } else {
+        // Marco gratuito: desequipa cualquier marco premium del inventario.
+        const rows = await loadInventory();
+        const frameRows = rows.filter((row) => row.shop_items?.category === 'profile_frame' && row.equipped_slot);
+        for (const row of frameRows) {
+          await admin.schema('muzicmania').from('user_inventory')
+            .update({ equipped_slot: null }).eq('user_id', user.userId).eq('item_id', row.item_id);
+        }
+      }
+      update.profile_frame = frame;
+    }
+
+    if (parsed.data.equipped_title !== undefined) {
+      const rawTitle = parsed.data.equipped_title;
+      const title = typeof rawTitle === 'string' ? rawTitle.trim() : '';
+      const rows = await loadInventory();
+      const titleRows = rows.filter((row) => row.shop_items?.category === 'title' && row.equipped_slot);
+      for (const row of titleRows) {
+        await admin.schema('muzicmania').from('user_inventory')
+          .update({ equipped_slot: null }).eq('user_id', user.userId).eq('item_id', row.item_id);
+      }
+      if (title) {
+        const owned = rows.find((row) => row.shop_items?.category === 'title' && row.shop_items?.asset_key === title);
+        if (!owned) {
+          return NextResponse.json({ error: 'title_not_owned', message: 'Ese título no está en tu inventario. Cómpralo en Twangies.' }, { status: 403 });
+        }
+        await admin.schema('muzicmania').from('user_inventory')
+          .update({ equipped_slot: 'title' }).eq('user_id', user.userId).eq('item_id', owned.item_id);
+        update.equipped_title = title;
+      } else {
+        update.equipped_title = null;
+      }
+    }
+  } catch {
+    return NextResponse.json({ error: 'cosmetic_sync_failed' }, { status: 500 });
+  }
+
   if (Object.keys(update).length === 0) return NextResponse.json({ error: 'empty_update' }, { status: 400 });
 
   const { data, error } = await admin.schema('muzicmania').from('profiles')
     .update(update).eq('id', user.userId)
-    .select('display_name,bio,banner_url,avatar_url,country,languages,role,created_at,email_verified,label_skin,label_skin_animated,profile_frame,social_links,dm_privacy,show_online_status,show_last_seen')
+    .select('display_name,bio,banner_url,avatar_url,country,languages,role,created_at,email_verified,label_skin,label_skin_animated,profile_frame,equipped_title,social_links,dm_privacy,show_online_status,show_last_seen,season_decorations')
     .maybeSingle();
   if (error) return NextResponse.json({ error: 'profile_update_failed' }, { status: 500 });
   return NextResponse.json({ profile: data });

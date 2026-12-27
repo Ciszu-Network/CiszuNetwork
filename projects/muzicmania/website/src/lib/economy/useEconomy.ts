@@ -101,9 +101,25 @@ export interface EconomyTask {
   xp: number;
   effective_points?: number;
   effective_xp?: number;
+  reward_coins?: number;
+  effective_coins?: number;
+  seasonal?: boolean;
+  is_new?: boolean;
+  season_month?: number | null;
   progress: number;
   claimed: boolean;
   complete: boolean;
+}
+
+export interface SeasonMissionSummary {
+  season_key: string;
+  month: number;
+  currency_key: string;
+  currency_name: { en: string; es: string };
+  xp: number;
+  level: number;
+  current_xp: number;
+  percent: number;
 }
 
 export interface DailyReward {
@@ -117,7 +133,8 @@ export interface DailyReward {
 export function useMissionSummary(userId: string | null | undefined) {
   const [tasks, setTasks] = useState<EconomyTask[]>([]);
   const [daily, setDaily] = useState<DailyReward | null>(null);
-  const [profile, setProfile] = useState<{ xp: number; level: number } | null>(null);
+  const [profile, setProfile] = useState<{ xp: number; level: number; historical_xp?: number; historical_level?: number } | null>(null);
+  const [season, setSeason] = useState<SeasonMissionSummary | null>(null);
   const [loading, setLoading] = useState(false);
   const aliveRef = useRef(true);
 
@@ -126,6 +143,7 @@ export function useMissionSummary(userId: string | null | undefined) {
       setTasks([]);
       setDaily(null);
       setProfile(null);
+      setSeason(null);
       return;
     }
     setLoading(true);
@@ -137,6 +155,7 @@ export function useMissionSummary(userId: string | null | undefined) {
       if (!aliveRef.current) return;
       setTasks(Array.isArray(taskData.tasks) ? taskData.tasks : []);
       setProfile(taskData.profile ?? null);
+      setSeason((taskData as { season?: SeasonMissionSummary | null }).season ?? null);
       setDaily(dailyData.daily ?? null);
     } finally {
       if (aliveRef.current) setLoading(false);
@@ -170,7 +189,7 @@ export function useMissionSummary(userId: string | null | undefined) {
   // "misiones restantes" = misiones aún no reclamadas (pendientes o completables)
   const pendingCount = tasks.filter((task) => !task.claimed).length + (daily?.can_claim ? 1 : 0);
 
-  return { tasks, daily, profile, loading, remaining, pendingCount, refresh };
+  return { tasks, daily, profile, season, loading, remaining, pendingCount, refresh };
 }
 
 /** Racha de misiones + acciones (meta, doble o nada, potenciadores). */

@@ -4,6 +4,25 @@ Este documento registra los hitos importantes, correcciones y evoluciones del pr
 
 ## 26 de Diciembre, 2026
 
+### Sistema de temporadas mensuales, pase, eventos y moneda estacional
+
+- **Temporadas:** 12 temporadas mensuales UTC con configuración central (`src/lib/seasons.ts`), moneda, paleta, decoración, promo code automático, 6 artículos exclusivos, 6 misiones y evento singleplayer con canción/chart/arte nuevos (`content/music/albums/seasonal_events/`, 12 charts y assets en CDN).
+- **Pase:** Gratis (cada 2 niveles) y Premium (todos los niveles) 0–100; XP de temporada en `season_progress`, histórico en `profiles.historical_xp/level`; reclamos validados en servidor; perfil con nivel/XP actual, récord e histórico de monedas.
+- **Evento y Librería:** evento actual primero, próximos y pasados; completar el evento en su temporada otorga recompensas + 2 artículos aleatorios y desbloquea el nivel en la Librería para siempre (bloqueado con tag de evento si no se completó).
+- **Economía estacional:** moneda por temporada con ledger idempotente; misiones con monedas; tienda de temporada con pestañas Temporada/Convertir y compra en Beatz o moneda; paquetes `season_coins` por NOWPayments más baratos que Beatz; conversión 1 moneda = 5/2 Beatz.
+- **Promocodes, noticias y decoraciones:** códigos `<PREFIJO><año>` automáticos con flag en devcon; anuncios en notificaciones, carrusel de noticias, eventos, changelog y home; decoraciones globales y accesorios de logo en web y launcher con toggles en hub/opciones/cuenta/launcher; branding de evento en Information; disclaimer estacional.
+- **Logros y leaderboard:** 5 badges progresivos de temporada y filtro XP/nivel actual vs histórico.
+- **Migración:** `services/supabase/migrations/20261226000005_muzicmania_season_system.sql`. **Validación:** `pnpm typecheck`, ESLint, `build:vinext`, E2E de API (57/60 con 3 expectativas del script corregidas) y Playwright público/con sesión OK; datos temporales limpiados. Documento: `SEASON_SYSTEM.md`.
+
+### Cosméticos de tienda, booster x2 EXP y editor profesional Rhythmor
+
+- **Twangies ampliada:** 10 skins nuevas de flechas (16 en total), 9 skins nuevas de partículas (aurora y 8 más, 10 en total), 20 marcos de perfil premium y 20 títulos comprables; 3 potenciadores x2 EXP (30 min, 2 h, 8 h) acumulables. Catálogo activo: 70 objetos.
+- **Equipar marcos y títulos:** desde la tienda, el inventario, el modal de personalización del perfil y `/settings/profile`; validación de propiedad en servidor y sincronización con `profiles.profile_frame`/`equipped_title`; el perfil público muestra el título equipado.
+- **Boosters x2 EXP:** activación desde el inventario con contador/estado activo; `submit_game_score_as` duplica la Ivoryexp ganada mientras esté vigente y `/api/scores/submit` informa la XP obtenida y el multiplicador.
+- **Editor Rhythmor profesional:** barra de archivo/proyecto tipo escritorio (nuevo, abrir archivo exacto, proyectos del usuario, guardar/copia en nube, guardar en PC `.melodevyl.json`, deshacer/rehacer, playtest, publicar), centro Preview → Editor, herramientas de dibujo y elementos gráficos, capas/z-index, keyframes y timelines de flechas y eventos; cada flecha admite eventos exactos al acertar/fallar; complejidades con snap y generador base; tema del usuario aplicado al editor.
+- **Filtros NSFW/gore:** detección en vivo y bloqueo servidor (títulos, descripciones, tags, textos de elementos y eventos) con `content_blocked`; el chart rico (eventos, elementos, keyframes, triggers) se valida y persiste, y el juego reproduce los eventos del nivel.
+- **Migración:** `services/supabase/migrations/20261226000004_muzicmania_cosmetics_xp_booster.sql` aplicada en Supabase. **Validación:** `pnpm typecheck`, `eslint`, `build:vinext`, SQL transaccional, E2E de API y Playwright OK; datos de prueba limpiados. Sin commit/push; `TODO.md` intacto.
+
 ### Automod, chat temporal de salas y archivo atemporal de chats
 
 - **Chat de sala estilo grupo:** el chat multijugador de las salas se rediseñó como conversación de grupo temporal (integrantes/cupo del modo, burbujas, separadores, mensajes de sistema centrados); al cerrar la sala desaparece para los jugadores y queda archivado.

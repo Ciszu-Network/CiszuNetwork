@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   const admin = adminClient() as any;
   const { data, error } = await admin.schema('muzicmania').from('point_packages')
-    .select('id,slug,name,points_base,bonus_points,price_cents,currency,badge')
+    .select('id,slug,name,points_base,bonus_points,price_cents,currency,badge,kind')
     .eq('enabled', true).order('sort_order');
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 

@@ -47,17 +47,95 @@ export interface LevelConfig {
   songs?: string[];
 }
 
+// ── Editor profesional ─────────────────────────────────────────────────────
+export type EditorEasing = 'linear' | 'ease_in' | 'ease_out' | 'ease_in_out' | 'bounce' | 'elastic';
+export type EditorElementKind = 'rect' | 'circle' | 'triangle' | 'diamond' | 'star' | 'ring' | 'text' | 'title' | 'image' | 'arrow';
+
+export interface EditorKeyframe {
+  time: number;
+  x?: number;
+  y?: number;
+  scale?: number;
+  rotation?: number;
+  opacity?: number;
+  color?: string;
+  easing?: EditorEasing;
+}
+
+export interface EditorElement {
+  id: string;
+  name: string;
+  kind: EditorElementKind;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number;
+  scale: number;
+  opacity: number;
+  color: string;
+  stroke?: string;
+  text?: string;
+  fontSize?: number;
+  imageUrl?: string;
+  zIndex: number;
+  visible: boolean;
+  locked?: boolean;
+  startTime: number;
+  endTime: number;
+  keyframes: EditorKeyframe[];
+}
+
+export type NoteTriggerType =
+  | 'pulse'
+  | 'bounce'
+  | 'flash'
+  | 'particle_effect'
+  | 'shader'
+  | 'camera_shake'
+  | 'camera_zoom'
+  | 'character_change'
+  | 'background_change'
+  | 'sound'
+  | 'combo_bonus';
+
+export interface NoteTriggerEvent {
+  type: NoteTriggerType;
+  data?: string | number;
+  intensity?: number;
+  duration?: number;
+  target?: string;
+}
+
 export interface ChartNote {
   time: number;
   lane: number;
   type: NoteType;
   endTime?: number;
+  /** Efectos exactos cuando el jugador acierta esta flecha. */
+  hitEvents?: NoteTriggerEvent[];
+  /** Efectos exactos cuando esta flecha se falla (no se pulsa a tiempo). */
+  missEvents?: NoteTriggerEvent[];
+  /** Skin específica para esta flecha (opcional). */
+  skin?: string;
 }
 
 export interface ChartData {
   formatVersion: string;
   offset: number;
   notes: ChartNote[];
+  /** Eventos visuales/de juego del chart (pulse, bounce, cambios de fondo…). */
+  events?: LevelEvent[];
+  /** Elementos gráficos/títulos con capas z-index y keyframes. */
+  elements?: EditorElement[];
+  meta?: {
+    complexity?: 'easy' | 'normal' | 'hard' | 'expert';
+    safeForWork?: boolean;
+    tags?: string[];
+    editorVersion?: string;
+    snapBeats?: number;
+    [key: string]: unknown;
+  };
 }
 
 export type EventType =
@@ -67,17 +145,26 @@ export type EventType =
   | 'bpm_change'
   | 'shader'
   | 'bump'
+  | 'pulse'
+  | 'bounce'
+  | 'camera_shake'
+  | 'camera_zoom'
+  | 'character_change'
   | 'speed_change'
   | 'volume_change'
   | 'particle_effect'
   | 'flash';
 
 export interface LevelEvent {
+  id?: string;
   time: number;
   type: EventType;
   data: string | number;
   duration?: number;
-  easing?: 'linear' | 'ease_in' | 'ease_out';
+  easing?: EditorEasing;
+  lane?: number;
+  label?: string;
+  color?: string;
 }
 
 export interface EventsData {

@@ -1,0 +1,30 @@
+{
+  "slug": "event_new_year",
+  "title": "Golden Midnight",
+  "seasonSlug": "new_year",
+  "seasonName": {
+    "en": "New Year",
+    "es": "Año Nuevo"
+  },
+  "month": 1,
+  "bpm": 118,
+  "bars": 24,
+  "durationSec": 49,
+  "difficulty": "Normal",
+  "rating": 6,
+  "icon": "star",
+  "colors": {
+    "primary": "#facc15",
+    "secondary": "#38bdf8",
+    "accent": "#f472b6",
+    "bg": "#0a0f24"
+  },
+  "files": {
+    "audioOgg": "projects/muzicmania/content/music/albums/seasonal_events/event_new_year/event_new_year.ogg",
+    "audioOpus": "projects/muzicmania/content/music/albums/seasonal_events/event_new_year/event_new_year.opus",
+    "audioMp3": "projects/muzicmania/content/music/albums/seasonal_events/event_new_year/event_new_year.mp3",
+    "cover": "projects/muzicmania/content/music/albums/seasonal_events/event_new_year/cover.png",
+    "banner": "projects/muzicmania/content/music/albums/seasonal_events/event_new_year/banner.png",
+    "disc": "projects/muzicmania/content/music/albums/seasonal_events/event_new_year/disc.svg"
+  }
+}

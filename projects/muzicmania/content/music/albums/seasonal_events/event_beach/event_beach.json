@@ -1,0 +1,30 @@
+{
+  "slug": "event_beach",
+  "title": "July Tide",
+  "seasonSlug": "beach",
+  "seasonName": {
+    "en": "Beach",
+    "es": "Playa"
+  },
+  "month": 7,
+  "bpm": 116,
+  "bars": 24,
+  "durationSec": 50,
+  "difficulty": "Normal",
+  "rating": 6,
+  "icon": "wave",
+  "colors": {
+    "primary": "#22d3ee",
+    "secondary": "#f9a8d4",
+    "accent": "#fde047",
+    "bg": "#04202e"
+  },
+  "files": {
+    "audioOgg": "projects/muzicmania/content/music/albums/seasonal_events/event_beach/event_beach.ogg",
+    "audioOpus": "projects/muzicmania/content/music/albums/seasonal_events/event_beach/event_beach.opus",
+    "audioMp3": "projects/muzicmania/content/music/albums/seasonal_events/event_beach/event_beach.mp3",
+    "cover": "projects/muzicmania/content/music/albums/seasonal_events/event_beach/cover.png",
+    "banner": "projects/muzicmania/content/music/albums/seasonal_events/event_beach/banner.png",
+    "disc": "projects/muzicmania/content/music/albums/seasonal_events/event_beach/disc.svg"
+  }
+}

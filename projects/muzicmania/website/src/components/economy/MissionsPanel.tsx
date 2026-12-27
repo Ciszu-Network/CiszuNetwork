@@ -6,6 +6,10 @@ import { useAppStore } from '@/store/useAppStore';
 import { claimDaily, claimTask } from '@/lib/economy/client';
 import { requestEconomyRefresh, useMissionSummary, useStreak } from '@/lib/economy/useEconomy';
 import { BeatzIcon, IvoryExpIcon } from '@/components/icons/MuzicBrandIcons';
+import { useSeasonT } from '@/lib/seasonI18n';
+import { useSeason } from '@/components/season/SeasonProvider';
+import { SeasonCurrencyGlyph, SeasonNewBadge } from '@/components/season/SeasonUi';
+import { localized } from '@/lib/seasons';
 
 function FlameIcon({ active, frozen, size = 24 }: { active: boolean; frozen: boolean; size?: number }) {
   return (
@@ -34,7 +38,10 @@ function FlameIcon({ active, frozen, size = 24 }: { active: boolean; frozen: boo
 
 export function MissionsPanel({ compact = false }: { compact?: boolean }) {
   const { user } = useAppStore();
-  const { tasks, daily, profile, loading, refresh } = useMissionSummary(user?.id ?? null);
+  const { tasks, daily, profile, season: seasonSummary, loading, refresh } = useMissionSummary(user?.id ?? null);
+  const { t: st, lang } = useSeasonT();
+  const { data: seasonCtx } = useSeason();
+  const activeSeason = seasonCtx?.season;
   const { streak, act } = useStreak(user?.id ?? null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -297,10 +304,22 @@ export function MissionsPanel({ compact = false }: { compact?: boolean }) {
               <div>
                 <p className="font-header text-sm font-black text-white">{task.title}</p>
                 <p className="mt-0.5 text-[9px] text-white/35">{task.description}</p>
+                {task.seasonal && activeSeason ? (
+                  <p className="mt-0.5 text-[7px] font-black uppercase tracking-widest" style={{ color: activeSeason.colors.primary }}>
+                    {st('missionsSeasonal')} · {localized(activeSeason.name, lang)} {activeSeason.year}
+                  </p>
+                ) : null}
               </div>
-              <span className="shrink-0 rounded-full border border-neon-cyan/20 bg-neon-cyan/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-neon-cyan">
-                {task.cadence === 'daily' ? 'DIARIA' : 'SEMANAL'}
-              </span>
+              <div className="flex shrink-0 flex-col items-end gap-1">
+                <span className={`rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${
+                  task.cadence === 'monthly'
+                    ? 'border-fuchsia-400/30 bg-fuchsia-400/10 text-fuchsia-200'
+                    : 'border-neon-cyan/20 bg-neon-cyan/10 text-neon-cyan'
+                }`}>
+                  {task.cadence === 'daily' ? st('daily').toUpperCase() : task.cadence === 'monthly' ? st('monthly').toUpperCase() : st('weekly').toUpperCase()}
+                </span>
+                {task.is_new ? <SeasonNewBadge /> : null}
+              </div>
             </div>
             <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/5">
               <div
@@ -321,6 +340,12 @@ export function MissionsPanel({ compact = false }: { compact?: boolean }) {
                 ) : (
                   <>{task.points} Beatz · {task.xp} EXP</>
                 )}
+                {(task.effective_coins ?? task.reward_coins ?? 0) > 0 && activeSeason ? (
+                  <span className="inline-flex items-center gap-1" style={{ color: activeSeason.currency.color }}>
+                    · <SeasonCurrencyGlyph icon={activeSeason.currency.icon} size={11} />
+                    {task.effective_coins ?? task.reward_coins} {localized(activeSeason.currency.short, lang)}
+                  </span>
+                ) : null}
               </p>
               <button
                 type="button"
@@ -339,7 +364,10 @@ export function MissionsPanel({ compact = false }: { compact?: boolean }) {
       </div>
       {profile && (
         <p className="text-[8px] font-black uppercase tracking-widest text-white/25">
-          Nivel {profile.level} · {Number(profile.xp ?? 0).toLocaleString()} Ivoryexps
+          {seasonSummary
+            ? `${st('currentLevel')} ${seasonSummary.level}/100 · ${seasonSummary.xp} ${st('seasonalXp')}`
+            : `Nivel ${profile.level} · ${Number(profile.xp ?? 0).toLocaleString()} Ivoryexps`}
+          {profile.historical_level ? ` · ${st('historicalLevelShort')} ${profile.historical_level}` : ''}
         </p>
       )}
     </div>

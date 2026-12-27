@@ -32,6 +32,8 @@ import {  fill, getDict, parseLang, readCookieLang } from '@/lib/i18n';
 import PreferencesPanel from '@/components/molecules/PreferencesPanel';
 import SocialHub from '@/components/social/SocialHub';
 import NotificationBell from '@/components/layout/NotificationBell';
+import { SeasonLogoAccessory } from '@/components/season/SeasonDecorations';
+import { SeasonCurrencyCounter } from '@/components/season/SeasonUi';
 import {  LANGUAGE_OPTIONS, isLangAvailable } from '@ciszu/ui';
 import type { SearchUserItem } from '@ciszu/ui';
 
@@ -351,7 +353,7 @@ export const NavbarContent = () => {
           <div className={`flex items-center ${floating ? 'h-14' : 'h-[60px]'} gap-3`}>
 
              {/* Logo */}
-             <Link href="/" aria-label="MuzicMania" className="hidden lg:flex items-center gap-2.5 group shrink-0 cursor-pointer hover:scale-110 active:scale-95 transition-all duration-300">
+             <Link href="/" aria-label="MuzicMania" className="season-logo-wrap hidden lg:flex items-center gap-2.5 group shrink-0 cursor-pointer hover:scale-110 active:scale-95 transition-all duration-300">
                <Image
                  src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg')}
                  alt=""
@@ -364,6 +366,7 @@ export const NavbarContent = () => {
                   alt="MuzicMania" width={160} height={36}
                   className="hidden lg:block group-hover:drop-shadow-[0_0_15px_rgba(0,128,255,0.8)] group-hover:drop-shadow-[0_0_30px_rgba(145,70,255,0.6)] transition-all duration-300"
                />
+               <SeasonLogoAccessory size={22} />
              </Link>
 
             {/* Separator */}
@@ -429,7 +432,8 @@ export const NavbarContent = () => {
 
             {/* Right actions: Beatz → Búsqueda → Mensajería → Notificaciones → Menú → Perfil */}
             <div className="flex items-center gap-2 ml-auto shrink-0 min-w-fit">
-              {/* Saldo de Beatz (antes de la búsqueda) */}
+              {/* Moneda de temporada + Saldo de Beatz (antes de la búsqueda) */}
+              <SeasonCurrencyCounter compact className="hidden sm:inline-flex" />
               {user?.id && (
                 <Link href="/settings/account#billing" prefetch={false} className="hidden sm:inline-flex" aria-label="Saldo de Beatz y facturación">
                   <BeatzCounter points={walletPoints} loading={walletPoints === null} />

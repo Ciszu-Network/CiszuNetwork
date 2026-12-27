@@ -9,6 +9,7 @@ const limiter = createRateLimiter({ windowMs: 60_000, max: 30 });
 const schema = z.object({
   track_id: z.string().trim().min(1).max(80),
   reference: z.string().trim().min(1).max(120),
+  metric: z.enum(['play_song', 'multiplayer']).optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -22,7 +23,7 @@ export async function POST(req: NextRequest) {
   const admin = adminClient() as any;
   const { error } = await admin.schema('muzicmania').rpc('record_task_event', {
     p_user_id: user.userId,
-    p_metric: 'play_song',
+    p_metric: parsed.data.metric ?? 'play_song',
     p_amount: 1,
     p_reference_id: `${parsed.data.track_id}:${parsed.data.reference}`,
   });

@@ -1,0 +1,1475 @@
+{
+  "formatVersion": "1.0",
+  "trackId": "event_new_year",
+  "songTitle": "Golden Midnight",
+  "seasonSlug": "new_year",
+  "difficulty": "Normal",
+  "bpm": 118,
+  "durationSec": 49,
+  "offset": 0,
+  "source": "season-event-grid",
+  "notes": [
+    {
+      "time": 1.2,
+      "lane": 1,
+      "type": "tap",
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.1,
+          "duration": 0.3
+        }
+      ],
+      "missEvents": [
+        {
+          "type": "bounce",
+          "data": 0.7,
+          "duration": 0.35
+        }
+      ]
+    },
+    {
+      "time": 1.454,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 1.708,
+      "lane": 2,
+      "type": "hold",
+      "endTime": 2.471,
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.3,
+          "duration": 0.35
+        }
+      ],
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    },
+    {
+      "time": 1.963,
+      "lane": 0,
+      "type": "tap"
+    },
+    {
+      "time": 2.217,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 2.471,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 2.725,
+      "lane": 0,
+      "type": "tap"
+    },
+    {
+      "time": 2.98,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 3.234,
+      "lane": 1,
+      "type": "hold",
+      "endTime": 3.997,
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    },
+    {
+      "time": 3.488,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 3.742,
+      "lane": 0,
+      "type": "tap",
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.1,
+          "duration": 0.3
+        }
+      ]
+    },
+    {
+      "time": 4.251,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 4.505,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 4.759,
+      "lane": 2,
+      "type": "hold",
+      "endTime": 5.522,
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.3,
+          "duration": 0.35
+        }
+      ],
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    },
+    {
+      "time": 5.014,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 5.268,
+      "lane": 0,
+      "type": "tap"
+    },
+    {
+      "time": 5.522,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 5.776,
+      "lane": 3,
+      "type": "tap",
+      "missEvents": [
+        {
+          "type": "bounce",
+          "data": 0.7,
+          "duration": 0.35
+        }
+      ]
+    },
+    {
+      "time": 6.031,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 6.285,
+      "lane": 2,
+      "type": "hold",
+      "endTime": 7.048,
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    },
+    {
+      "time": 6.539,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 7.047,
+      "lane": 0,
+      "type": "tap"
+    },
+    {
+      "time": 7.302,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 7.556,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 7.81,
+      "lane": 0,
+      "type": "hold",
+      "endTime": 8.573,
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.3,
+          "duration": 0.35
+        }
+      ],
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    },
+    {
+      "time": 8.064,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 8.319,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 8.573,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 8.827,
+      "lane": 3,
+      "type": "tap",
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.1,
+          "duration": 0.3
+        }
+      ]
+    },
+    {
+      "time": 9.081,
+      "lane": 0,
+      "type": "tap"
+    },
+    {
+      "time": 9.336,
+      "lane": 3,
+      "type": "hold",
+      "endTime": 10.099,
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    },
+    {
+      "time": 9.844,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 10.098,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 10.353,
+      "lane": 2,
+      "type": "tap",
+      "missEvents": [
+        {
+          "type": "bounce",
+          "data": 0.7,
+          "duration": 0.35
+        }
+      ]
+    },
+    {
+      "time": 10.607,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 10.861,
+      "lane": 0,
+      "type": "hold",
+      "endTime": 11.624,
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.3,
+          "duration": 0.35
+        }
+      ],
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    },
+    {
+      "time": 11.115,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 11.369,
+      "lane": 1,
+      "type": "tap",
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.1,
+          "duration": 0.3
+        }
+      ]
+    },
+    {
+      "time": 11.624,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 11.878,
+      "lane": 0,
+      "type": "tap"
+    },
+    {
+      "time": 12.132,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 12.641,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 12.895,
+      "lane": 0,
+      "type": "tap"
+    },
+    {
+      "time": 13.149,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 13.403,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 13.658,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 13.912,
+      "lane": 2,
+      "type": "hold",
+      "endTime": 14.675,
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.3,
+          "duration": 0.35
+        }
+      ],
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    },
+    {
+      "time": 14.166,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 14.42,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 14.675,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 14.929,
+      "lane": 0,
+      "type": "tap",
+      "missEvents": [
+        {
+          "type": "bounce",
+          "data": 0.7,
+          "duration": 0.35
+        }
+      ]
+    },
+    {
+      "time": 15.437,
+      "lane": 3,
+      "type": "hold",
+      "endTime": 16.2,
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    },
+    {
+      "time": 15.692,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 15.946,
+      "lane": 0,
+      "type": "tap"
+    },
+    {
+      "time": 16.2,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 16.454,
+      "lane": 3,
+      "type": "tap",
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.1,
+          "duration": 0.3
+        }
+      ]
+    },
+    {
+      "time": 16.708,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 16.963,
+      "lane": 0,
+      "type": "hold",
+      "endTime": 17.726,
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.3,
+          "duration": 0.35
+        }
+      ],
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    },
+    {
+      "time": 17.217,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 17.471,
+      "lane": 0,
+      "type": "tap"
+    },
+    {
+      "time": 17.725,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 18.234,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 18.488,
+      "lane": 3,
+      "type": "hold",
+      "endTime": 19.251,
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    },
+    {
+      "time": 18.742,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 18.997,
+      "lane": 0,
+      "type": "tap",
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.1,
+          "duration": 0.3
+        }
+      ]
+    },
+    {
+      "time": 19.251,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 19.505,
+      "lane": 3,
+      "type": "tap",
+      "missEvents": [
+        {
+          "type": "bounce",
+          "data": 0.7,
+          "duration": 0.35
+        }
+      ]
+    },
+    {
+      "time": 19.759,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 20.014,
+      "lane": 0,
+      "type": "hold",
+      "endTime": 20.777,
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.3,
+          "duration": 0.35
+        }
+      ],
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    },
+    {
+      "time": 20.268,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 20.522,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 21.031,
+      "lane": 0,
+      "type": "tap"
+    },
+    {
+      "time": 21.285,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 21.539,
+      "lane": 0,
+      "type": "hold",
+      "endTime": 22.302,
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    },
+    {
+      "time": 21.793,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 22.047,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 22.302,
+      "lane": 0,
+      "type": "tap"
+    },
+    {
+      "time": 22.556,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 22.81,
+      "lane": 0,
+      "type": "tap"
+    },
+    {
+      "time": 23.064,
+      "lane": 2,
+      "type": "hold",
+      "endTime": 23.827,
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.3,
+          "duration": 0.35
+        }
+      ],
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    },
+    {
+      "time": 23.319,
+      "lane": 0,
+      "type": "tap"
+    },
+    {
+      "time": 23.827,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 24.081,
+      "lane": 2,
+      "type": "tap",
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.1,
+          "duration": 0.3
+        }
+      ],
+      "missEvents": [
+        {
+          "type": "bounce",
+          "data": 0.7,
+          "duration": 0.35
+        }
+      ]
+    },
+    {
+      "time": 24.336,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 24.59,
+      "lane": 3,
+      "type": "hold",
+      "endTime": 25.353,
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    },
+    {
+      "time": 24.844,
+      "lane": 0,
+      "type": "tap"
+    },
+    {
+      "time": 25.098,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 25.353,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 25.607,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 25.861,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 26.115,
+      "lane": 0,
+      "type": "hold",
+      "endTime": 26.878,
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.3,
+          "duration": 0.35
+        }
+      ],
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    },
+    {
+      "time": 26.624,
+      "lane": 1,
+      "type": "tap",
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.1,
+          "duration": 0.3
+        }
+      ]
+    },
+    {
+      "time": 26.878,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 27.132,
+      "lane": 0,
+      "type": "tap"
+    },
+    {
+      "time": 27.386,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 27.641,
+      "lane": 0,
+      "type": "hold",
+      "endTime": 28.404,
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    },
+    {
+      "time": 27.895,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 28.149,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 28.403,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 28.658,
+      "lane": 2,
+      "type": "tap",
+      "missEvents": [
+        {
+          "type": "bounce",
+          "data": 0.7,
+          "duration": 0.35
+        }
+      ]
+    },
+    {
+      "time": 28.912,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 29.42,
+      "lane": 0,
+      "type": "tap"
+    },
+    {
+      "time": 29.675,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 29.929,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 30.183,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 30.437,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 30.692,
+      "lane": 3,
+      "type": "hold",
+      "endTime": 31.455,
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    },
+    {
+      "time": 30.946,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 31.2,
+      "lane": 0,
+      "type": "tap"
+    },
+    {
+      "time": 31.454,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 31.708,
+      "lane": 0,
+      "type": "tap",
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.1,
+          "duration": 0.3
+        }
+      ]
+    },
+    {
+      "time": 32.217,
+      "lane": 1,
+      "type": "hold",
+      "endTime": 32.98,
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.3,
+          "duration": 0.35
+        }
+      ],
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    },
+    {
+      "time": 32.471,
+      "lane": 0,
+      "type": "tap"
+    },
+    {
+      "time": 32.725,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 32.98,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 33.234,
+      "lane": 2,
+      "type": "tap",
+      "missEvents": [
+        {
+          "type": "bounce",
+          "data": 0.7,
+          "duration": 0.35
+        }
+      ]
+    },
+    {
+      "time": 33.488,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 33.742,
+      "lane": 1,
+      "type": "hold",
+      "endTime": 34.505,
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    },
+    {
+      "time": 33.997,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 34.251,
+      "lane": 0,
+      "type": "tap",
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.1,
+          "duration": 0.3
+        }
+      ]
+    },
+    {
+      "time": 34.505,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 35.014,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 35.268,
+      "lane": 2,
+      "type": "hold",
+      "endTime": 36.031,
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.3,
+          "duration": 0.35
+        }
+      ],
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    },
+    {
+      "time": 35.522,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 35.776,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 36.031,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 36.285,
+      "lane": 0,
+      "type": "tap"
+    },
+    {
+      "time": 36.539,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 36.793,
+      "lane": 3,
+      "type": "hold",
+      "endTime": 37.556,
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    },
+    {
+      "time": 37.047,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 37.302,
+      "lane": 0,
+      "type": "tap"
+    },
+    {
+      "time": 37.81,
+      "lane": 3,
+      "type": "tap",
+      "missEvents": [
+        {
+          "type": "bounce",
+          "data": 0.7,
+          "duration": 0.35
+        }
+      ]
+    },
+    {
+      "time": 38.064,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 38.319,
+      "lane": 2,
+      "type": "hold",
+      "endTime": 39.082,
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.3,
+          "duration": 0.35
+        }
+      ],
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    },
+    {
+      "time": 38.573,
+      "lane": 0,
+      "type": "tap"
+    },
+    {
+      "time": 38.827,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 39.081,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 39.336,
+      "lane": 3,
+      "type": "tap",
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.1,
+          "duration": 0.3
+        }
+      ]
+    },
+    {
+      "time": 39.59,
+      "lane": 0,
+      "type": "tap"
+    },
+    {
+      "time": 39.844,
+      "lane": 3,
+      "type": "hold",
+      "endTime": 40.607,
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    },
+    {
+      "time": 40.098,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 40.607,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 40.861,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 41.115,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 41.369,
+      "lane": 0,
+      "type": "hold",
+      "endTime": 42.132,
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.3,
+          "duration": 0.35
+        }
+      ],
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    },
+    {
+      "time": 41.624,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 41.878,
+      "lane": 0,
+      "type": "tap",
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.1,
+          "duration": 0.3
+        }
+      ]
+    },
+    {
+      "time": 42.132,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 42.386,
+      "lane": 3,
+      "type": "tap",
+      "missEvents": [
+        {
+          "type": "bounce",
+          "data": 0.7,
+          "duration": 0.35
+        }
+      ]
+    },
+    {
+      "time": 42.641,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 42.895,
+      "lane": 2,
+      "type": "hold",
+      "endTime": 43.658,
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    },
+    {
+      "time": 43.403,
+      "lane": 0,
+      "type": "tap"
+    },
+    {
+      "time": 43.658,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 43.912,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 44.166,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 44.42,
+      "lane": 0,
+      "type": "hold",
+      "endTime": 45.183,
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.3,
+          "duration": 0.35
+        }
+      ],
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    },
+    {
+      "time": 44.675,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 44.929,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 45.183,
+      "lane": 0,
+      "type": "tap"
+    },
+    {
+      "time": 45.437,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 45.692,
+      "lane": 3,
+      "type": "tap"
+    },
+    {
+      "time": 46.2,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 46.454,
+      "lane": 0,
+      "type": "tap"
+    },
+    {
+      "time": 46.708,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "time": 46.963,
+      "lane": 3,
+      "type": "tap",
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.1,
+          "duration": 0.3
+        }
+      ],
+      "missEvents": [
+        {
+          "type": "bounce",
+          "data": 0.7,
+          "duration": 0.35
+        }
+      ]
+    },
+    {
+      "time": 47.217,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "time": 47.471,
+      "lane": 0,
+      "type": "hold",
+      "endTime": 48.234,
+      "hitEvents": [
+        {
+          "type": "pulse",
+          "data": 1.3,
+          "duration": 0.35
+        }
+      ],
+      "missEvents": [
+        {
+          "type": "flash",
+          "data": "#ff2244",
+          "duration": 0.2
+        }
+      ]
+    }
+  ],
+  "events": [
+    {
+      "id": "ev_intro",
+      "time": 0.2,
+      "type": "background_change",
+      "data": "#0a0f24",
+      "duration": 0,
+      "label": "Season background"
+    },
+    {
+      "id": "ev_char",
+      "time": 1.2,
+      "type": "character_change",
+      "data": "New Year",
+      "duration": 0,
+      "label": "Season host"
+    },
+    {
+      "id": "ev_pulse1",
+      "time": 12.25,
+      "type": "pulse",
+      "data": 1.2,
+      "duration": 0.4,
+      "easing": "ease_out"
+    },
+    {
+      "id": "ev_shader",
+      "time": 17.15,
+      "type": "shader",
+      "data": "neon",
+      "duration": 3.5,
+      "easing": "linear"
+    },
+    {
+      "id": "ev_bounce",
+      "time": 24.5,
+      "type": "bounce",
+      "data": 1.1,
+      "duration": 0.6,
+      "easing": "ease_in_out"
+    },
+    {
+      "id": "ev_particle",
+      "time": 28.42,
+      "type": "particle_effect",
+      "data": "aurora",
+      "duration": 1.4
+    },
+    {
+      "id": "ev_flash",
+      "time": 35.28,
+      "type": "flash",
+      "data": "#f472b6",
+      "duration": 0.3
+    },
+    {
+      "id": "ev_pulse2",
+      "time": 41.65,
+      "type": "pulse",
+      "data": 1.4,
+      "duration": 0.45,
+      "easing": "ease_out"
+    }
+  ],
+  "elements": [
+    {
+      "id": "el_title",
+      "name": "New Year Event Title",
+      "kind": "title",
+      "x": 640,
+      "y": 110,
+      "width": 760,
+      "height": 100,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 0.9,
+      "color": "#f472b6",
+      "text": "Golden Midnight",
+      "fontSize": 54,
+      "zIndex": 2,
+      "visible": true,
+      "locked": false,
+      "startTime": 0,
+      "endTime": 6,
+      "keyframes": [
+        {
+          "time": 0,
+          "x": 640,
+          "y": 120,
+          "scale": 0.92,
+          "opacity": 0,
+          "easing": "ease_out"
+        },
+        {
+          "time": 1.2,
+          "x": 640,
+          "y": 110,
+          "scale": 1,
+          "opacity": 0.9,
+          "easing": "linear"
+        },
+        {
+          "time": 5.5,
+          "x": 640,
+          "y": 110,
+          "scale": 1,
+          "opacity": 0.9,
+          "easing": "ease_in"
+        },
+        {
+          "time": 6,
+          "x": 640,
+          "y": 80,
+          "scale": 0.9,
+          "opacity": 0,
+          "easing": "ease_in"
+        }
+      ]
+    }
+  ],
+  "meta": {
+    "complexity": "normal",
+    "safeForWork": true,
+    "tags": [
+      "event",
+      "season",
+      "new_year"
+    ],
+    "editorVersion": "2.0"
+  }
+}

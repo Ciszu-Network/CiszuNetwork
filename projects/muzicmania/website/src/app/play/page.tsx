@@ -40,6 +40,14 @@ import { CHANGELOG_DATA } from '@/data/changelog';
 import { TAG_CONFIG as CHANGELOG_TAGS, I as CHANGELOG_I } from '@/config/changelogIcons';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useT } from '@/hooks/useT';
+import { useSeason } from '@/components/season/SeasonProvider';
+import { useSeasonT } from '@/lib/seasonI18n';
+import SeasonHubPanel from '@/components/season/SeasonHubPanel';
+import { SeasonLogoAccessory } from '@/components/season/SeasonDecorations';
+import SeasonNewsModal, { isSeasonNewsPending, markSeasonNewsSeen } from '@/components/season/SeasonNewsModal';
+import EventsClient from '@/components/season/EventsClient';
+import { getSeasonEventLevel } from '@/data/seasonEvents';
+import { getSeasonByEventKey, getSeasonForDate } from '@/lib/seasons';
 import { getGuestId, getGuestName } from '@/lib/guest';
 import { isTauri } from '@/lib/isTauri';
 import { setLauncherVip } from '@/lib/launcherVip';
@@ -48,6 +56,7 @@ import { isTrustedImageUrl } from '@/lib/trustedImageHosts';
 import { fetchEconomy } from '@/lib/economy/client';
 import { requestEconomyRefresh, useMissionSummary, useWalletBalance } from '@/lib/economy/useEconomy';
 import { BeatzCounter } from '@/components/economy/BeatzCounter';
+import { SeasonCurrencyCounter } from '@/components/season/SeasonUi';
 import { MissionsModal } from '@/components/economy/MissionsPanel';
 import { updatePreferences, isLangAvailable, reloadAfterPrefChange } from '@/lib/preferences';
 import { useToast, useActivityGuard, useDebugMode, LANGUAGE_OPTIONS, PresenceBadge, ProfileAvatar, ProfileFrame, ProfileName, isLauncherRuntime, isInternalMuzicmaniaUrl } from '@ciszu/ui';
@@ -180,6 +189,7 @@ function PlayPageContent() {
   const router = useRouter();
   const [trackParam] = useQueryState('track');
   const [studioParam] = useQueryState('studio');
+  const [eventParam] = useQueryState('event');
   const initialTrackParam = trackParam;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pixiContainerRef = useRef<HTMLDivElement | null>(null);
@@ -197,6 +207,9 @@ function PlayPageContent() {
   const skipSaveRef = useRef(false);
   const officialOverridesRef = useRef<Record<string, LoadedLevel>>({});
   const multiplayerRoomRef = useRef<string | null>(null);
+  const activeEventKeyRef = useRef<string | null>(null);
+  const eventStartedForRef = useRef<string | null>(null);
+  const newsAutoOpenedRef = useRef(false);
   const titleTrack = TRACKS_DATA.find((track) => track.id === 'prism_overture') ?? TRACKS_DATA[3]; // Prism Overture - tema principal del menú
   const [hubHoveredMode, setHubHoveredMode] = useState<string | null>(null);
   const [hubError, setHubError] = useState<{title:string,desc:string} | null>(null);
@@ -306,7 +319,7 @@ function PlayPageContent() {
     let alive = true;
     fetch('/api/levels/official', { cache: 'no-store' })
       .then((response) => (response.ok ? response.json() : null))
-      .then((data: { levels?: Record<string, { chart?: { formatVersion?: string; offset?: number; notes?: ChartNote[] }; chart_offset?: number; bpm?: number; difficulty?: LevelDifficulty; title?: string; description?: string }> } | null) => {
+      .then((data: { levels?: Record<string, { chart?: { formatVersion?: string; offset?: number; notes?: ChartNote[]; events?: LevelEvent[] }; chart_offset?: number; bpm?: number; difficulty?: LevelDifficulty; title?: string; description?: string }> } | null) => {
         if (!alive || !data?.levels) return;
         const overrides: Record<string, LoadedLevel> = {};
         for (const [slot, row] of Object.entries(data.levels)) {
@@ -327,7 +340,12 @@ function PlayPageContent() {
               offset: Number(row.chart_offset ?? row.chart?.offset ?? 0),
               notes: Array.isArray(row.chart?.notes) && row.chart.notes.length > 0 ? row.chart.notes : base.chart.notes,
             },
-            events: base.events,
+            events: {
+              formatVersion: '1.0',
+              events: Array.isArray(row.chart?.events) && row.chart.events.length > 0
+                ? row.chart.events
+                : base.events.events,
+            },
           };
         }
         officialOverridesRef.current = overrides;
@@ -346,6 +364,9 @@ function PlayPageContent() {
   const [isInventarioOpen, setIsInventarioOpen] = useState(false);
   const [isMissionsOpen, setIsMissionsOpen] = useState(false);
   const [isChangelogOpen, setIsChangelogOpen] = useState(false);
+  const [isNewsOpen, setIsNewsOpen] = useState(false);
+  const seasonCtx = useSeason();
+  const { t: st } = useSeasonT();
   const [isOtrosOpen, setIsOtrosOpen] = useState(false);
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
   const [isDifficultyOpen, setIsDifficultyOpen] = useState(false);
@@ -747,6 +768,20 @@ function PlayPageContent() {
             }
           } catch {}
         }
+        const equippedParticle = rows.find((row) => Boolean(row.equipped_slot) && row.shop_items?.category === 'particle_skin');
+        const equippedParticleKey = equippedParticle?.shop_items?.asset_key;
+        if (typeof equippedParticleKey === 'string' && equippedParticleKey.length > 0) {
+          setCurrentParticleSkin(equippedParticleKey);
+          activeSetParticleSkin(equippedParticleKey);
+        } else {
+          try {
+            const savedParticle = window.localStorage.getItem('muzic_particle_skin');
+            if (savedParticle) {
+              setCurrentParticleSkin(savedParticle);
+              activeSetParticleSkin(savedParticle);
+            }
+          } catch {}
+        }
       })
       .catch(() => { if (alive) setOwnedSkinKeys([]); })
       .finally(() => { if (alive) setEconomyLoaded(true); });
@@ -1084,6 +1119,23 @@ function PlayPageContent() {
     }
   }, [phase, isMounted, isBooting, isMusicPlaying, currentTrack, activeGameState.isPaused, optionsOverlayOpen, desiredStageTrack, pauseGlobalMusic, playGlobalMusic]);
 
+  // Modal de noticias inteligente: se abre al entrar al hub si hay novedades pendientes.
+  useEffect(() => {
+    if (phase !== 'hub') return;
+    const activeSeason = seasonCtx.data?.season;
+    if (!activeSeason || newsAutoOpenedRef.current) return;
+    if (isSeasonNewsPending(activeSeason.seasonKey, activeSeason.promoCode)) {
+      newsAutoOpenedRef.current = true;
+      setIsNewsOpen(true);
+    }
+  }, [phase, seasonCtx.data?.season]);
+
+  const closeSeasonNews = useCallback(() => {
+    setIsNewsOpen(false);
+    const activeSeason = seasonCtx.data?.season;
+    if (activeSeason) markSeasonNewsSeen(activeSeason.seasonKey, activeSeason.promoCode);
+  }, [seasonCtx.data?.season]);
+
   // Reset hub sidebar when leaving hub
   useEffect(() => {
     if (phase !== 'hub') {
@@ -1270,6 +1322,8 @@ function PlayPageContent() {
     
     activeStopGame();
     gameActiveRef.current = true;
+    const seasonalTrack = track as Track & { seasonalEvent?: boolean; eventKey?: string };
+    activeEventKeyRef.current = seasonalTrack.seasonalEvent ? (seasonalTrack.eventKey ?? null) : null;
     setSelectedTrack(track);
     setLoadError(null);
     const baseLevel = getLevel(track.id, selectedComplexity);
@@ -1325,6 +1379,9 @@ function PlayPageContent() {
       lane: n.lane,
       type: n.type,
       endTime: n.endTime,
+      hitEvents: n.hitEvents,
+      missEvents: n.missEvents,
+      skin: n.skin,
       id: `n_${i}`,
     }));
     pendingGameDataRef.current = { notes, level };
@@ -1337,6 +1394,37 @@ function PlayPageContent() {
       setResumeCountdown(3);
     }, 800);
   };
+
+  // Arranque automático del evento de temporada desde `/play?event=<eventKey>`.
+  useEffect(() => {
+    if (!eventParam) {
+      eventStartedForRef.current = null;
+      return;
+    }
+    if (isBooting || !storeHydrated) return;
+    if (eventStartedForRef.current === eventParam) return;
+    const eventSeason = getSeasonByEventKey(eventParam);
+    if (!eventSeason) {
+      toast('Evento no encontrado.', 'error');
+      return;
+    }
+    const activeSeason = getSeasonForDate();
+    if (eventSeason.seasonKey !== activeSeason.seasonKey) {
+      const completed = seasonCtx.data?.viewer?.eventCompletions?.some((row) => row.event_key === eventParam);
+      if (!completed) {
+        toast('Este evento ya terminó. Complétalo durante su temporada para desbloquearlo en la Librería.', 'error');
+        return;
+      }
+    }
+    const loadedEvent = getSeasonEventLevel(eventSeason);
+    if (!loadedEvent) return;
+    eventStartedForRef.current = eventParam;
+    activeEventKeyRef.current = eventParam;
+    const timer = setTimeout(() => {
+      handleStartGame(loadedEvent.track as unknown as Track, loadedEvent.level);
+    }, 160);
+    return () => clearTimeout(timer);
+  }, [eventParam, isBooting, storeHydrated, seasonCtx.data?.viewer?.eventCompletions]);
 
   const handleMultiplayerPlay = (payload: { level?: CustomLevelDetail; trackId?: string; roomId: string }) => {
     if (payload.level) handleStartCustomLevel(payload.level);
@@ -1379,7 +1467,12 @@ function PlayPageContent() {
         offset: Number(level.chart_offset ?? level.chart?.offset ?? 0),
         notes: Array.isArray(level.chart?.notes) ? level.chart.notes : [],
       },
-      events: base.events,
+      events: {
+        formatVersion: '1.0',
+        events: Array.isArray(level.chart?.events) && level.chart.events.length > 0
+          ? level.chart.events
+          : base.events.events,
+      },
     };
     handleStartGame(track, custom);
   };
@@ -1576,6 +1669,28 @@ function PlayPageContent() {
                 }),
               });
               if (!response.ok) console.error('[scores/submit]', await response.text().catch(() => 'error'));
+              if (response.ok && !isFail) {
+                const eventKey = activeEventKeyRef.current || (selectedTrack as { eventKey?: string }).eventKey || null;
+                if (eventKey) {
+                  try {
+                    const evRes = await fetch('/api/season/event/complete', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                      body: JSON.stringify({ event_key: eventKey, score: activeGameState.score, accuracy: activeGameState.accuracy }),
+                    });
+                    const evData = await evRes.json().catch(() => ({})) as { ok?: boolean; already?: boolean; result?: { items?: string[]; coins?: number; beatz?: number; xp?: number }; context?: unknown };
+                    if (evRes.ok && evData.ok && !evData.already) {
+                      const itemsCount = Array.isArray(evData.result?.items) ? evData.result.items.length : 0;
+                      toast(`Evento completado: +${evData.result?.xp ?? 0} XP, +${evData.result?.beatz ?? 0} Beatz, +${evData.result?.coins ?? 0} monedas${itemsCount ? `, ${itemsCount} artículo(s)` : ''}`, 'success');
+                      seasonCtx.setData(evData.context as never);
+                      // El nivel del evento queda desbloqueado en la Librería.
+                      window.dispatchEvent(new CustomEvent('muzic:season-refresh'));
+                    }
+                  } catch {
+                    /* el evento nunca debe romper el guardado de la partida */
+                  }
+                }
+              }
             }
           }
         } catch (err) {
@@ -1642,6 +1757,13 @@ function PlayPageContent() {
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
             body: JSON.stringify({ track_id: selectedTrack.id, reference: `${Date.now()}` }),
           });
+          if (multiplayerRoomId) {
+            await fetch('/api/economy/play', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+              body: JSON.stringify({ track_id: selectedTrack.id, reference: `mp:${multiplayerRoomId}:${Date.now()}`, metric: 'multiplayer' }),
+            });
+          }
           requestEconomyRefresh();
           await refreshWallet();
         } catch {
@@ -2555,7 +2677,7 @@ function PlayPageContent() {
                       { id: 'local', label: 'MODO LOCAL', icon: I.monitor, desc: 'Juega con tus Melodevyls y configuración guardados en tu cuenta, sin restricciones online', soon: false },
                       { id: 'multijugador', label: 'MULTIJUGADOR', icon: I.radio, desc: 'Salas online, chat y modos 1v1/duos/tríos', soon: false },
                       { id: 'crear', label: 'RHYTHMOR', icon: I.customize, desc: 'Crea y comparte tus propios Melodevyls', soon: false },
-                      { id: 'eventos', label: 'EVENTOS', icon: I.trophy, desc: 'Eventos por tiempo limitado', locked: true, lockReason: 'beta', pronto: true, soon: false },
+                      { id: 'eventos', label: st('events').toUpperCase(), icon: I.trophy, desc: 'Eventos de temporada y recompensas exclusivas', soon: false },
                       { id: 'tienda', label: 'TWANGIES', icon: I.store, desc: 'Beatz, skins e inventario', soon: false },
                     ].map(mode => (
                       <button
@@ -2606,10 +2728,12 @@ function PlayPageContent() {
                     {/* Divider */}
                     <div className="border-t border-white/5 mx-3 my-2"></div>
 
-                    {/* Bottom options - Grid */}
-                    <div className="grid grid-cols-2 gap-1.5 px-3">
+                    {/* Bottom options - Compact grid */}
+                    <div className="grid grid-cols-3 gap-1 px-2.5">
                       {[
                         { id: 'misiones', label: 'MISIONES', icon: I.missions, color: 'text-yellow-300', bg: 'bg-yellow-400/10', border: 'border-yellow-400/20', hoverBg: 'hover:bg-yellow-400/20', badge: pendingMissions, onClick: () => { setHubSidebarView('main'); setIsMissionsOpen(true); } },
+                        { id: 'pase', label: st('pass').toUpperCase(), icon: I.starOutline, color: 'text-cyan-300', bg: 'bg-cyan-300/10', border: 'border-cyan-300/25', hoverBg: 'hover:bg-cyan-300/20', onClick: () => { navigateApp('/season-pass'); } },
+                        { id: 'eventosHub', label: st('events').toUpperCase(), icon: I.trophy, color: 'text-orange-400', bg: 'bg-orange-500/10', border: 'border-orange-500/25', hoverBg: 'hover:bg-orange-500/20', onClick: () => { setPhase('eventos'); } },
                         { id: 'inventario', label: 'INVENTARIO', icon: I.backpack, color: 'text-yellow-500', bg: 'bg-yellow-500/10', border: 'border-yellow-500/20', hoverBg: 'hover:bg-yellow-500/20', onClick: () => { setHubSidebarView('main'); setIsInventarioOpen(true); } },
                         { id: 'ayuda', label: 'AYUDA', icon: I.help, color: 'text-neon-cyan', bg: 'bg-neon-cyan/10', border: 'border-neon-cyan/20', hoverBg: 'hover:bg-neon-cyan/20', onClick: () => { setHubSidebarView('main'); setIsHelpOpen(true); } },
                         { id: 'info', label: 'INFO', icon: I.about, color: 'text-neon-blue', bg: 'bg-neon-blue/10', border: 'border-neon-blue/20', hoverBg: 'hover:bg-neon-blue/20', onClick: () => { setHubSidebarView('main'); setIsInfoOpen(true); } },
@@ -2618,6 +2742,8 @@ function PlayPageContent() {
                         { id: 'forum', label: 'FORUM', icon: I.forum, color: 'text-neon-cyan', bg: 'bg-neon-cyan/10', border: 'border-neon-cyan/20', hoverBg: 'hover:bg-neon-cyan/20', onClick: () => { window.open('/forum', '_blank'); } },
                         { id: 'redes', label: 'REDES', icon: I.discord, color: 'text-neon-green', bg: 'bg-neon-green/10', border: 'border-neon-green/20', hoverBg: 'hover:bg-neon-green/20', onClick: () => { setHubSidebarView('main'); setIsRedesOpen(true); } },
                         { id: 'changelog', label: 'CAMBIOS', icon: I.clock, color: 'text-orange-500', bg: 'bg-orange-500/10', border: 'border-orange-500/20', hoverBg: 'hover:bg-orange-500/20', onClick: () => { setHubSidebarView('main'); setIsChangelogOpen(true); } },
+                        { id: 'noticias', label: st('news').toUpperCase(), icon: I.info, color: 'text-orange-300', bg: 'bg-orange-400/10', border: 'border-orange-400/20', hoverBg: 'hover:bg-orange-400/20', onClick: () => { setHubSidebarView('main'); setIsNewsOpen(true); } },
+                        { id: 'decor', label: 'DECOR', icon: I.star, color: seasonCtx.decorationsOn ? 'text-emerald-300' : 'text-white/35', bg: seasonCtx.decorationsOn ? 'bg-emerald-400/10' : 'bg-white/5', border: seasonCtx.decorationsOn ? 'border-emerald-400/25' : 'border-white/10', hoverBg: 'hover:bg-emerald-400/20', onClick: () => { void seasonCtx.setDecorationsOn(!seasonCtx.decorationsOn); } },
                         { id: 'config', label: 'CONFIG', icon: I.settings, color: 'text-violet-500', bg: 'bg-violet-500/10', border: 'border-violet-500/20', hoverBg: 'hover:bg-violet-500/20', onClick: () => { setHubSidebarView('main'); setIsConfigOpen(true); } },
                         { id: 'otros', label: 'OTROS', icon: I.sliders, color: 'text-neon-purple', bg: 'bg-neon-purple/10', border: 'border-neon-purple/20', hoverBg: 'hover:bg-neon-purple/20', onClick: () => { setHubSidebarView('main'); setIsOtrosOpen(true); } },
                       ].map(opt => (
@@ -2625,10 +2751,10 @@ function PlayPageContent() {
                           onMouseEnter={() => { setHubHoveredMode(null); setHubSelectedOption(opt.id); }}
                           onMouseLeave={() => { setHubSelectedOption(null); }}
                           onClick={opt.onClick}
-                          className={`group relative flex flex-col items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl border transition-all ${opt.bg} ${opt.border} ${opt.hoverBg}`}
+                          className={`group relative flex flex-col items-center justify-center gap-1 px-1.5 py-2 rounded-lg border transition-all ${opt.bg} ${opt.border} ${opt.hoverBg}`}
                         >
-                          <div className={`w-4 h-4 ${opt.color} group-hover:scale-110 transition-transform`}>{opt.icon}</div>
-                          <span className={`text-[7px] font-black uppercase tracking-widest ${opt.color} opacity-80 group-hover:opacity-100 transition-opacity`}>{opt.label}</span>
+                          <div className={`w-3.5 h-3.5 ${opt.color} group-hover:scale-110 transition-transform`}>{opt.icon}</div>
+                          <span className={`text-[6.5px] font-black uppercase tracking-wider ${opt.color} opacity-80 group-hover:opacity-100 transition-opacity text-center leading-tight`}>{opt.label}</span>
                           {'badge' in opt && Number(opt.badge) > 0 && (
                             <span className="absolute -right-1 -top-1 grid min-h-4 min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[7px] font-black leading-none text-white shadow-[0_0_8px_rgba(220,38,38,0.8)]">
                               {Number(opt.badge) > 99 ? '99+' : Number(opt.badge)}
@@ -2718,6 +2844,7 @@ function PlayPageContent() {
                           }}
                         />
                       )}
+                      {(user || launcherSession) && <SeasonCurrencyCounter compact />}
                       {(user || launcherSession) && (
                         <button
                           type="button"
@@ -2775,6 +2902,8 @@ function PlayPageContent() {
                     })()}
                   </div>
                    
+                  <SeasonHubPanel onOpenNews={() => setIsNewsOpen(true)} />
+
                   {/* Center - Preview Area */}
                   <div className="flex-1 flex flex-col items-center justify-center px-12 relative">
                     {/* Always-visible logo layer */}
@@ -2795,9 +2924,10 @@ function PlayPageContent() {
                             setTimeout(() => setLogoClicks(0), 2000);
                             if (logoClicks >= 2) { setCatMode(!catMode); setLogoClicks(0); }
                           }}
-                          className="cursor-pointer"
+                          className="cursor-pointer relative season-logo-wrap"
                         >
                           <GradientLogo theme={hubTheme} variant="isotipo" className="w-20 md:w-28" />
+                          <SeasonLogoAccessory size={28} />
                         </motion.div>
                         <GradientLogo theme={hubTheme} variant="logotipo" className="w-44 md:w-56" />
                       </motion.div>
@@ -2871,6 +3001,10 @@ function PlayPageContent() {
                         forum: {icon:I.forum,title:'FORUM',color:'text-neon-cyan',desc:'Comunidad, discusiones y contenido del equipo'},
                         redes: {icon:I.discord,title:'REDES',color:'text-neon-green',desc:'Síguenos en todas las plataformas'},
                         changelog: {icon:I.clock,title:'CHANGELOG',color:'text-orange-500',desc: t.pages.play.latestUpdates2 + ' y cambios del juego'},
+                        noticias: {icon:I.info,title: st('news').toUpperCase(),color:'text-orange-300',desc: st('newsCarousel')},
+                        decor: {icon:I.star,title: st('seasonalDecorations').toUpperCase(),color:'text-emerald-300',desc: st('decorationsHint')},
+                        pase: {icon:I.starOutline,title: st('seasonPass').toUpperCase(),color:'text-cyan-300',desc: st('passPreviewDesc', { season: seasonCtx.data?.season?.name?.en ?? '' })},
+                        eventosHub: {icon:I.trophy,title: st('events').toUpperCase(),color:'text-orange-400',desc: st('eventsMenuNote')},
                         otros: {icon:I.sliders,title:'OTROS',color:'text-neon-purple',desc:'Enlaces rápidos a otras secciones de la plataforma'},
                         config: {icon:I.settings,title: t.pages.play.settingsLabel,color:'text-neon-purple',desc:'Ajusta la configuración del juego, audio, controles y apariencia'},
                       };
@@ -2924,9 +3058,14 @@ function PlayPageContent() {
                                   );
                                 })}
                               </div>
-                              <Link href="/changelog"
-                                className="inline-flex items-center gap-1.5 mt-3 px-4 py-1.5 bg-white/5 border border-white/10 rounded-xl text-[7px] font-black uppercase tracking-widest text-gray-500 hover:text-white hover:bg-white/10 transition-all"
-                              ><div className="w-2.5 h-2.5">{I.clock}</div> {t.pages.play.viewFullHistory} <div className="w-2.5 h-2.5">{I.arrowRight}</div></Link>
+                              <div className="flex flex-wrap items-center justify-center gap-2 mt-3">
+                                <Link href="/changelog"
+                                  className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-white/5 border border-white/10 rounded-xl text-[7px] font-black uppercase tracking-widest text-gray-500 hover:text-white hover:bg-white/10 transition-all"
+                                ><div className="w-2.5 h-2.5">{I.clock}</div> {t.pages.play.viewFullHistory} <div className="w-2.5 h-2.5">{I.arrowRight}</div></Link>
+                                <button type="button" onClick={() => { setHubSelectedOption(null); setIsNewsOpen(true); }}
+                                  className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-orange-500/10 border border-orange-400/30 rounded-xl text-[7px] font-black uppercase tracking-widest text-orange-200 hover:bg-orange-500/20 transition-all"
+                                ><div className="w-2.5 h-2.5">{I.info}</div> {st('news')}</button>
+                              </div>
                             </div>
                           </motion.div>
                         ) : null;
@@ -3093,21 +3232,18 @@ function PlayPageContent() {
           {/* --- EVENTOS PHASE --- */}
           {phase === 'eventos' && (
             <motion.div key="eventos" initial="hidden" animate="visible" exit="exit" variants={sectionVariants}
-              className="flex-1 w-full h-full flex flex-col items-center justify-center relative overflow-hidden px-6"
+              className="flex-1 w-full h-full flex flex-col relative overflow-y-auto px-4 py-5"
             >
-              <div className="pointer-events-none absolute right-5 top-5 z-20 hidden sm:block">
+              <div className="mx-auto mb-3 flex w-full max-w-6xl items-center justify-between gap-3">
+                <button onClick={() => setPhase('hub')}
+                  className="flex items-center gap-2 px-3 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest text-gray-400 hover:text-white hover:bg-white/10 transition-all border border-transparent hover:border-white/10"
+                >
+                  <div className="w-3.5 h-3.5">{I.arrowLeft}</div> {t.pages.play.backToMenu}
+                </button>
                 <StageBrand theme={themeForPhase('eventos')} />
               </div>
-              <div className="absolute inset-0 bg-gradient-to-b from-orange-500/5 via-transparent to-red-500/5 pointer-events-none" />
-              <div className="text-center relative z-10">
-                <div className="w-24 h-24 mx-auto mb-6 rounded-3xl bg-orange-500/10 border border-orange-500/20 flex items-center justify-center">
-                  <div className="w-12 h-12 text-orange-500">{I.trophy}</div>
-                </div>
-                <h2 className="text-4xl font-header font-black uppercase tracking-tighter bg-gradient-to-r from-orange-500 via-white to-red-500 bg-clip-text text-transparent mb-4">EVENTOS</h2>
-                <p className="text-xs text-gray-500 font-bold uppercase tracking-[0.3em] mb-8">{t.pages.play.soonEvents}</p>
-                <button onClick={() => setPhase('hub')}
-                  className="px-8 py-3 bg-white/10 border border-white/20 rounded-2xl text-[10px] font-black uppercase tracking-widest text-white hover:bg-white/20 transition-all"
-                >{t.pages.play.backToMenu}</button>
+              <div className="mx-auto w-full max-w-6xl">
+                <EventsClient />
               </div>
             </motion.div>
           )}
@@ -4910,6 +5046,25 @@ function PlayPageContent() {
                           })}
                         </div>
                       </div>
+                      {/* Seasonal decorations toggle */}
+                      <div className="bg-white/5 p-5 rounded-xl border border-white/5">
+                        <div className="flex items-center gap-2 text-[10px] text-gray-500 uppercase font-black tracking-widest mb-3">
+                          <div className="w-4 h-4">{I.star}</div>
+                          <span>{st('seasonalDecorations')}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void seasonCtx.setDecorationsOn(!seasonCtx.decorationsOn)}
+                          className={`w-full py-4 text-sm font-black uppercase tracking-widest rounded-xl border flex items-center justify-center gap-3 transition-all ${
+                            seasonCtx.decorationsOn
+                              ? 'border-emerald-400/35 bg-emerald-400/10 text-emerald-200'
+                              : 'border-white/10 bg-white/5 text-gray-400 hover:text-white hover:bg-white/10'
+                          }`}
+                        >
+                          {seasonCtx.decorationsOn ? st('seasonalDecorationsOn') : st('seasonalDecorationsOff')}
+                        </button>
+                        <p className="mt-2 text-center text-[8px] font-bold uppercase tracking-widest text-gray-500">{st('decorationsHint')}</p>
+                      </div>
                       {/* Theme Toggle - Auto (oscuro) default, Claro disabled */}
                       <div className="bg-white/5 p-5 rounded-xl border border-white/5">
                         <div className="flex items-center gap-2 text-[10px] text-gray-500 uppercase font-black tracking-widest mb-3">
@@ -6152,6 +6307,8 @@ function PlayPageContent() {
 
           <MissionsModal open={isMissionsOpen} onClose={() => setIsMissionsOpen(false)} />
 
+          <SeasonNewsModal open={isNewsOpen} onClose={closeSeasonNews} />
+
           {/* --- CHANGELOG MODAL --- */}
           <AnimatePresence>
             {isChangelogOpen && (
@@ -6283,9 +6440,14 @@ function PlayPageContent() {
                         </div>
 
                         {/* CTA to full changelog */}
-                        <Link href="/changelog"
-                          className="block w-full text-center py-3 bg-white/5 border border-white/10 rounded-2xl text-[8px] font-black uppercase tracking-widest text-gray-400 hover:text-white hover:bg-white/10 hover:border-white/20 transition-all"
-                        ><div className="flex items-center justify-center gap-2"><div className="w-3 h-3">{I.clock}</div> {t.pages.play.viewFullHistory} <div className="w-3 h-3">{I.arrowRight}</div></div></Link>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <Link href="/changelog"
+                            className="block w-full text-center py-3 bg-white/5 border border-white/10 rounded-2xl text-[8px] font-black uppercase tracking-widest text-gray-400 hover:text-white hover:bg-white/10 hover:border-white/20 transition-all"
+                          ><div className="flex items-center justify-center gap-2"><div className="w-3 h-3">{I.clock}</div> {t.pages.play.viewFullHistory} <div className="w-3 h-3">{I.arrowRight}</div></div></Link>
+                          <button type="button" onClick={() => { setIsChangelogOpen(false); setIsNewsOpen(true); }}
+                            className="block w-full text-center py-3 bg-orange-500/10 border border-orange-400/30 rounded-2xl text-[8px] font-black uppercase tracking-widest text-orange-200 hover:bg-orange-500/20 transition-all"
+                          ><div className="flex items-center justify-center gap-2"><div className="w-3 h-3">{I.info}</div> {st('news')}</div></button>
+                        </div>
                       </div>
                     );
                   })()}

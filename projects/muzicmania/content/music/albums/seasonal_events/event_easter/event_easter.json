@@ -1,0 +1,30 @@
+{
+  "slug": "event_easter",
+  "title": "Egg Hunt Groove",
+  "seasonSlug": "easter",
+  "seasonName": {
+    "en": "Easter",
+    "es": "Pascua"
+  },
+  "month": 4,
+  "bpm": 108,
+  "bars": 24,
+  "durationSec": 53,
+  "difficulty": "Normal",
+  "rating": 6,
+  "icon": "egg",
+  "colors": {
+    "primary": "#fde68a",
+    "secondary": "#c4b5fd",
+    "accent": "#86efac",
+    "bg": "#17112b"
+  },
+  "files": {
+    "audioOgg": "projects/muzicmania/content/music/albums/seasonal_events/event_easter/event_easter.ogg",
+    "audioOpus": "projects/muzicmania/content/music/albums/seasonal_events/event_easter/event_easter.opus",
+    "audioMp3": "projects/muzicmania/content/music/albums/seasonal_events/event_easter/event_easter.mp3",
+    "cover": "projects/muzicmania/content/music/albums/seasonal_events/event_easter/cover.png",
+    "banner": "projects/muzicmania/content/music/albums/seasonal_events/event_easter/banner.png",
+    "disc": "projects/muzicmania/content/music/albums/seasonal_events/event_easter/disc.svg"
+  }
+}

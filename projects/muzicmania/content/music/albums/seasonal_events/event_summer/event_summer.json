@@ -1,0 +1,30 @@
+{
+  "slug": "event_summer",
+  "title": "June Waves",
+  "seasonSlug": "summer",
+  "seasonName": {
+    "en": "Summer",
+    "es": "Verano"
+  },
+  "month": 6,
+  "bpm": 124,
+  "bars": 24,
+  "durationSec": 46,
+  "difficulty": "Hard",
+  "rating": 10,
+  "icon": "star",
+  "colors": {
+    "primary": "#38bdf8",
+    "secondary": "#fde047",
+    "accent": "#fb7185",
+    "bg": "#062033"
+  },
+  "files": {
+    "audioOgg": "projects/muzicmania/content/music/albums/seasonal_events/event_summer/event_summer.ogg",
+    "audioOpus": "projects/muzicmania/content/music/albums/seasonal_events/event_summer/event_summer.opus",
+    "audioMp3": "projects/muzicmania/content/music/albums/seasonal_events/event_summer/event_summer.mp3",
+    "cover": "projects/muzicmania/content/music/albums/seasonal_events/event_summer/cover.png",
+    "banner": "projects/muzicmania/content/music/albums/seasonal_events/event_summer/banner.png",
+    "disc": "projects/muzicmania/content/music/albums/seasonal_events/event_summer/disc.svg"
+  }
+}

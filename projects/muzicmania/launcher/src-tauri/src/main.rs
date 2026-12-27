@@ -202,6 +202,8 @@ struct DesktopSettings {
     release_prompted_version: String,
     #[serde(default = "default_true")]
     telemetry_enabled: bool,
+    #[serde(default = "default_true")]
+    seasonal_decorations: bool,
 }
 
 fn default_language() -> String {
@@ -231,6 +233,7 @@ impl Default for DesktopSettings {
             auto_switch_release: false,
             release_prompted_version: String::new(),
             telemetry_enabled: true,
+            seasonal_decorations: true,
         }
     }
 }

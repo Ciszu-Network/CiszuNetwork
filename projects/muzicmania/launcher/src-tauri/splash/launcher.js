@@ -200,6 +200,8 @@ const I18N = {
     themeLabel: 'Tema',
     themeLight: 'Hymn Chant (light)',
     themeDark: 'Chanson Dirge (dark)',
+    seasonalDecorations: 'Decoraciones de temporada',
+    seasonalDecorationsHint: 'Muestra nieve, murciélagos, corazones y accesorios estacionales en los logos del launcher. No cambia el logo original.',
     startWithWindows: 'Iniciar con el sistema',
     closeBehavior: 'Al cerrar',
     closeAsk: 'Preguntar siempre',
@@ -319,6 +321,8 @@ const I18N = {
     themeLabel: 'Theme',
     themeLight: 'Hymn Chant (light)',
     themeDark: 'Chanson Dirge (dark)',
+    seasonalDecorations: 'Seasonal decorations',
+    seasonalDecorationsHint: 'Shows snow, bats, hearts and seasonal accessories on launcher logos. The original logo is unchanged.',
     startWithWindows: 'Start with system',
     closeBehavior: 'When closing',
     closeAsk: 'Always ask',
@@ -426,6 +430,107 @@ function applyTheme(theme) {
   document.body.dataset.theme = value;
   try { localStorage.setItem('muzic_launcher_theme', value); } catch {}
   $('offline-game-frame')?.contentWindow?.postMessage({ type: 'muzic-theme', theme: value }, '*');
+}
+
+const LAUNCHER_SEASONS = [
+  { month: 1, kind: 'new_year', color: '#facc15', glyph: '🎉', extra: '✦', symbols: ['✦', '✧', '🎆', '⋆'] },
+  { month: 2, kind: 'valentine', color: '#fb7185', glyph: '💗', extra: '🌸', symbols: ['♥', '♡', '💕', '✦'] },
+  { month: 3, kind: 'spring', color: '#86efac', glyph: '🌸', extra: '🍃', symbols: ['✿', '❀', '🌿', '✦'] },
+  { month: 4, kind: 'easter', color: '#fde68a', glyph: '🐰', extra: '🥚', symbols: ['🥚', '🐣', '✿', '✦'] },
+  { month: 5, kind: 'flowers', color: '#f472b6', glyph: '🌷', extra: '🌹', symbols: ['🌷', '🌹', '🌼', '✦'] },
+  { month: 6, kind: 'summer', color: '#38bdf8', glyph: '☀️', extra: '🌊', symbols: ['☀', '🌊', '🐚', '✦'] },
+  { month: 7, kind: 'beach', color: '#22d3ee', glyph: '🐚', extra: '⭐', symbols: ['🐚', '⭐', '🌊', '✦'] },
+  { month: 8, kind: 'festival', color: '#c084fc', glyph: '🎉', extra: '🎆', symbols: ['🎉', '🎊', '✨', '🎆'] },
+  { month: 9, kind: 'school', color: '#f59e0b', glyph: '✏️', extra: '📚', symbols: ['📚', '✏️', '🎒', '🍂'] },
+  { month: 10, kind: 'halloween', color: '#fb923c', glyph: '🎃', extra: '🦇', symbols: ['🦇', '🎃', '🕷️', '🕸️'] },
+  { month: 11, kind: 'autumn', color: '#d97706', glyph: '🍁', extra: '🍂', symbols: ['🍂', '🍁', '🌰', '✦'] },
+  { month: 12, kind: 'christmas', color: '#ef4444', glyph: '🎅', extra: '❄️', symbols: ['❄', '❅', '❆', '🎄', '🎁'] },
+];
+
+function activeLauncherSeason(date = new Date()) {
+  return LAUNCHER_SEASONS[(date.getUTCMonth() + 12) % 12];
+}
+
+function cleanupSeasonalLogos() {
+  document.querySelectorAll('.launcher-season-accessory').forEach((node) => node.remove());
+  document.querySelectorAll('.launcher-season-logo-wrap').forEach((wrapper) => {
+    const img = wrapper.querySelector('img');
+    if (img) {
+      img.dataset.seasonWrapped = '';
+      wrapper.replaceWith(img);
+    } else {
+      wrapper.remove();
+    }
+  });
+  document.getElementById('launcher-season-layer')?.remove();
+}
+
+function applySeasonalDecorations() {
+  const enabled = state.settings?.seasonal_decorations !== false;
+  const root = document.documentElement;
+  root.classList.toggle('season-decor-on', enabled);
+  if (!enabled) {
+    delete root.dataset.seasonKind;
+    cleanupSeasonalLogos();
+    return;
+  }
+  const season = activeLauncherSeason();
+  root.dataset.seasonKind = season.kind;
+  root.style.setProperty('--season-primary', season.color);
+
+  let layer = document.getElementById('launcher-season-layer');
+  if (!layer) {
+    layer = document.createElement('div');
+    layer.id = 'launcher-season-layer';
+    layer.className = 'launcher-season-layer';
+    layer.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(layer);
+  }
+  if (!layer.dataset.ready) {
+    layer.dataset.ready = '1';
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < 14; i += 1) {
+      const span = document.createElement('span');
+      span.className = 'launcher-season-symbol';
+      span.textContent = season.symbols[i % season.symbols.length];
+      span.style.left = `${(i * 7.1 + 3) % 98}%`;
+      span.style.fontSize = `${12 + (i % 5) * 4}px`;
+      span.style.color = i % 2 === 0 ? season.color : '#ffffff';
+      span.style.animationDelay = `-${(i * 1.7) % 14}s`;
+      span.style.animationDuration = `${14 + (i % 4) * 3}s`;
+      frag.appendChild(span);
+    }
+    layer.appendChild(frag);
+  }
+
+  const selector = 'img[src="logo.svg"], img[src="isotipo.svg"], img[src="logo.png"], img[src="isotipo.png"], img[src="./logo.svg"], img[src="./isotipo.svg"]';
+  document.querySelectorAll(selector).forEach((img) => {
+    if (img.dataset.seasonWrapped === '1') return;
+    const parent = img.parentElement;
+    if (!parent) return;
+    const wrapper = document.createElement('span');
+    wrapper.className = 'launcher-season-logo-wrap';
+    parent.insertBefore(wrapper, img);
+    wrapper.appendChild(img);
+    img.dataset.seasonWrapped = '1';
+    const badge = document.createElement('span');
+    const small = img.classList.contains('titlebar-isotipo') || img.classList.contains('titlebar-logotype') || img.classList.contains('splash-isotipo');
+    badge.className = `launcher-season-accessory${small ? ' small' : ''}`;
+    badge.textContent = season.glyph;
+    badge.setAttribute('aria-hidden', 'true');
+    wrapper.appendChild(badge);
+    if (season.extra) {
+      const extra = document.createElement('span');
+      extra.className = `launcher-season-accessory${small ? ' small' : ''}`;
+      extra.style.top = '0.35em';
+      extra.style.right = 'auto';
+      extra.style.left = '-0.45em';
+      extra.style.fontSize = small ? '9px' : '12px';
+      extra.textContent = season.extra;
+      extra.setAttribute('aria-hidden', 'true');
+      wrapper.appendChild(extra);
+    }
+  });
 }
 
 function updateLanguagePicker(code) {
@@ -1034,6 +1139,7 @@ async function boot() {
     state.settings = await invoke('get_settings');
     state.session = state.boot?.session || null;
     applyTheme(state.settings?.theme || 'dark');
+    applySeasonalDecorations();
     if (!state.settings?.language) {
       state.settings = { ...(state.settings || {}), language: navigator.language.startsWith('es') ? '1034' : '1033' };
     }
@@ -1670,6 +1776,9 @@ function syncSettingsForm() {
     : Boolean(state.settings.launch_on_startup);
   const theme = $('modal-theme');
   if (theme) theme.value = state.settings.theme === 'dark' ? 'dark' : 'light';
+  const seasonalToggle = $('modal-seasonal-decorations');
+  if (seasonalToggle) seasonalToggle.checked = state.settings.seasonal_decorations !== false;
+  applySeasonalDecorations();
   const prefs = state.notificationPrefs || loadNotificationPrefs();
   const setToggle = (id, value) => { const el = $(id); if (el) el.checked = value !== false; };
   setToggle('modal-notif-dnd', prefs.dnd);
@@ -1711,6 +1820,7 @@ function scrollToInstallInfo() {
 
 async function persistSettings(patch = {}) {
   state.settings = { ...(state.settings || {}), ...patch };
+  if (Object.prototype.hasOwnProperty.call(patch, 'seasonal_decorations')) applySeasonalDecorations();
   try {
     await invoke('update_settings', { settings: state.settings });
   } catch (error) {
@@ -3169,6 +3279,11 @@ function bind() {
     const theme = event.target.value === 'dark' ? 'dark' : 'light';
     applyTheme(theme);
     await persistSettings({ theme });
+  });
+  $('modal-seasonal-decorations')?.addEventListener('change', async (event) => {
+    const enabled = Boolean(event.target.checked);
+    await persistSettings({ seasonal_decorations: enabled });
+    applySeasonalDecorations();
   });
   $('modal-startup')?.addEventListener('change', async (event) => {
     const enabled = Boolean(event.target.checked);

@@ -15,6 +15,7 @@ import { usePageTitle } from '@/lib/usePageTitle';
 import { usePublishedChangelogs, useToast } from '@ciszu/ui';
 import { mergeChangelogSources } from '@ciszunetwork/utils/changelog';
 import { useChangelogLikesApi } from '@/hooks/useChangelogLikesApi';
+import ChangelogSeasonBanner from '@/components/season/ChangelogSeasonBanner';
 
 const TypeTag = ({ type, active = false, onClick }: { type: ChangelogType, active?: boolean, onClick?: () => void }) => {
   const config = TAG_CONFIG[type];
@@ -134,6 +135,8 @@ const { toast } = useToast();
              </p>
           </div>
         </motion.header>
+
+        <ChangelogSeasonBanner />
 
           {/* PROGRESS BAR */}
           <div className="p-8 bg-white/5 border border-white/10 rounded-[3rem] space-y-6 relative overflow-hidden group">

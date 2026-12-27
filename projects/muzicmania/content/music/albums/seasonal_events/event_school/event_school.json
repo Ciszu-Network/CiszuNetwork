@@ -1,0 +1,30 @@
+{
+  "slug": "event_school",
+  "title": "School Bell",
+  "seasonSlug": "school",
+  "seasonName": {
+    "en": "Back to School",
+    "es": "Regreso a Clases"
+  },
+  "month": 9,
+  "bpm": 120,
+  "bars": 24,
+  "durationSec": 48,
+  "difficulty": "Normal",
+  "rating": 7,
+  "icon": "book",
+  "colors": {
+    "primary": "#f59e0b",
+    "secondary": "#22d3ee",
+    "accent": "#f472b6",
+    "bg": "#111a2c"
+  },
+  "files": {
+    "audioOgg": "projects/muzicmania/content/music/albums/seasonal_events/event_school/event_school.ogg",
+    "audioOpus": "projects/muzicmania/content/music/albums/seasonal_events/event_school/event_school.opus",
+    "audioMp3": "projects/muzicmania/content/music/albums/seasonal_events/event_school/event_school.mp3",
+    "cover": "projects/muzicmania/content/music/albums/seasonal_events/event_school/cover.png",
+    "banner": "projects/muzicmania/content/music/albums/seasonal_events/event_school/banner.png",
+    "disc": "projects/muzicmania/content/music/albums/seasonal_events/event_school/disc.svg"
+  }
+}

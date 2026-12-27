@@ -3,11 +3,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useToast, PromoCodeCard, HobbyGate } from '@ciszu/ui';
-import { equipItem, updateStreakAction } from '@/lib/economy/client';
+import { equipItem, updateStreakAction, activateXpBooster, fetchXpBoosterStatus, type XpBoosterStatus } from '@/lib/economy/client';
 import { requestEconomyRefresh, useWalletBalance } from '@/lib/economy/useEconomy';
 import { FREE_ARROW_SKINS, getSkinList } from '@/lib/arrowSkins';
-import { getParticleSkinList } from '@/lib/particleSkins';
+import { FREE_PARTICLE_SKINS, getParticleSkinList } from '@/lib/particleSkins';
 import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
+import { CosmeticVisual, isXpBooster } from '@/components/cosmetics/CosmeticVisual';
+import { useSeasonT } from '@/lib/seasonI18n';
+import { isCreatedRecently, SEASON_NEW_WINDOWS } from '@/lib/seasons';
 
 interface InventoryItem {
   item_id: string;
@@ -30,13 +33,14 @@ interface InventoryItem {
   };
 }
 
-const CATEGORY_ORDER = ['arrow_skin', 'particle_skin', 'character_skin', 'profile_banner', 'title', 'bundle', 'booster'] as const;
+const CATEGORY_ORDER = ['arrow_skin', 'particle_skin', 'character_skin', 'profile_banner', 'profile_frame', 'title', 'bundle', 'booster'] as const;
 
 const CATEGORY_META: Record<string, { label: string; color: string }> = {
   arrow_skin: { label: 'Arrow Skins', color: '#22d3ee' },
   particle_skin: { label: 'Partículas', color: '#a855f7' },
   character_skin: { label: 'Personajes', color: '#f472b6' },
   profile_banner: { label: 'Banners', color: '#60a5fa' },
+  profile_frame: { label: 'Marcos', color: '#38bdf8' },
   title: { label: 'Títulos', color: '#facc15' },
   bundle: { label: 'Bundles', color: '#34d399' },
   booster: { label: 'Potenciadores', color: '#fb923c' },
@@ -47,25 +51,6 @@ const RARITY_META: Record<string, { label: string; weight: number; color: string
   rare: { label: 'Raro', weight: 2, color: '#38bdf8' },
   epic: { label: 'Épico', weight: 3, color: '#c084fc' },
   legendary: { label: 'Legendario', weight: 4, color: '#fbbf24' },
-};
-
-const CATEGORY_FALLBACK_COLORS: Record<string, string[]> = {
-  arrow_skin: ['#22d3ee', '#6366f1', '#ff33cc'],
-  particle_skin: ['#a855f7', '#22d3ee', '#ff33cc'],
-  character_skin: ['#ff33cc', '#22d3ee'],
-  profile_banner: ['#60a5fa', '#a855f7'],
-  title: ['#facc15', '#f97316'],
-  bundle: ['#34d399', '#22d3ee'],
-  booster: ['#fb923c', '#f43f5e'],
-};
-
-const ARROW_COLORS: Record<string, string[]> = {
-  default: ['#22d3ee', '#a855f7', '#ff33cc'],
-  shiny: ['#fef08a', '#fde047', '#facc15'],
-  minimal: ['#e2e8f0', '#94a3b8', '#64748b'],
-  prism: ['#67e8f9', '#f0abfc', '#a855f7'],
-  ember: ['#fb923c', '#ef4444', '#f97316'],
-  void: ['#4c1d95', '#a855f7', '#1e1b4b'],
 };
 
 function CategoryIcon({ category, size = 13 }: { category: string; size?: number }) {
@@ -83,6 +68,7 @@ function CategoryIcon({ category, size = 13 }: { category: string; size?: number
   if (category === 'arrow_skin') return <svg {...common}><path d="M12 3l7 8h-4v10H9V11H5l7-8z" /></svg>;
   if (category === 'particle_skin') return <svg {...common}><path d="M12 2l1.7 5.3L19 9l-5.3 1.7L12 16l-1.7-5.3L5 9l5.3-1.7L12 2z" /><circle cx="19" cy="17" r="1.5" /><circle cx="5" cy="18" r="1" /></svg>;
   if (category === 'character_skin') return <svg {...common}><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" /></svg>;
+  if (category === 'profile_frame') return <svg {...common}><circle cx="12" cy="12" r="7" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4" /></svg>;
   if (category === 'profile_banner') return <svg {...common}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 15l5-4 4 3 4-5 5 6" /></svg>;
   if (category === 'title') return <svg {...common}><path d="M4 7h16M12 7v11M8 18h8" /></svg>;
   if (category === 'booster') return <svg {...common}><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4.1 2-6 .5 2.5 2 4.5 4 6.5 2 2 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z" /></svg>;
@@ -90,129 +76,7 @@ function CategoryIcon({ category, size = 13 }: { category: string; size?: number
 }
 
 function ItemVisual({ entry }: { entry: InventoryItem }) {
-  const { category, asset_key, metadata } = entry.item;
-  const metaColors = Array.isArray(metadata?.colors) ? (metadata?.colors as string[]).filter((c) => typeof c === 'string') : [];
-  const colors = category === 'arrow_skin'
-    ? ARROW_COLORS[asset_key] ?? CATEGORY_FALLBACK_COLORS.arrow_skin
-    : metaColors.length > 0
-      ? metaColors
-      : CATEGORY_FALLBACK_COLORS[category] ?? CATEGORY_FALLBACK_COLORS.bundle;
-  const [c1, c2 = c1, c3 = c1] = colors;
-
-  if (category === 'arrow_skin') {
-    return (
-      <svg viewBox="0 0 120 80" className="h-full w-full" aria-hidden="true">
-        <defs>
-          <linearGradient id={`inv-arrow-${entry.item_id}`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor={c1} />
-            <stop offset="55%" stopColor={c2} />
-            <stop offset="100%" stopColor={c3} />
-          </linearGradient>
-        </defs>
-        {[
-          { x: 42, y: 24, rotate: -90 },
-          { x: 42, y: 58, rotate: 90 },
-          { x: 22, y: 42, rotate: 180 },
-          { x: 62, y: 42, rotate: 0 },
-        ].map((arrow, index) => (
-          <g key={index} transform={`translate(${arrow.x} ${arrow.y}) rotate(${arrow.rotate})`}>
-            <path d="M0 -12 L11 6 L4 6 L4 14 L-4 14 L-4 6 L-11 6 Z" fill={`url(#inv-arrow-${entry.item_id})`} stroke="#fff" strokeOpacity=".28" strokeWidth="1" />
-          </g>
-        ))}
-      </svg>
-    );
-  }
-  if (category === 'particle_skin') {
-    const dots = [
-      { x: 32, y: 28, r: 5, c: c1 },
-      { x: 60, y: 20, r: 3.5, c: c2 },
-      { x: 82, y: 36, r: 6, c: c3 },
-      { x: 48, y: 52, r: 4, c: c2 },
-      { x: 74, y: 60, r: 4.5, c: c1 },
-      { x: 26, y: 58, r: 3, c: c3 },
-      { x: 94, y: 56, r: 2.5, c: c2 },
-      { x: 58, y: 36, r: 2, c: '#fff' },
-    ];
-    return (
-      <svg viewBox="0 0 120 80" className="h-full w-full" aria-hidden="true">
-        {dots.map((dot, index) => (
-          <circle key={index} cx={dot.x} cy={dot.y} r={dot.r} fill={dot.c} opacity={0.85 - index * 0.05} />
-        ))}
-        <path d="M60 34l5 10 10 5-10 5-5 10-5-10-10-5 10-5 5-10z" fill="none" stroke={c1} strokeWidth="1.5" opacity=".8" />
-      </svg>
-    );
-  }
-  if (category === 'character_skin') {
-    return (
-      <svg viewBox="0 0 120 80" className="h-full w-full" aria-hidden="true">
-        <defs>
-          <linearGradient id={`inv-char-${entry.item_id}`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor={c1} />
-            <stop offset="100%" stopColor={c2} />
-          </linearGradient>
-        </defs>
-        <circle cx="60" cy="28" r="14" fill={`url(#inv-char-${entry.item_id})`} stroke="#fff" strokeOpacity=".35" />
-        <path d="M30 74c0-18 13-30 30-30s30 12 30 30" fill={`url(#inv-char-${entry.item_id})`} opacity=".85" stroke="#fff" strokeOpacity=".2" />
-        <path d="M48 26h24" stroke="#fff" strokeOpacity=".7" strokeWidth="3" strokeLinecap="round" />
-      </svg>
-    );
-  }
-  if (category === 'profile_banner') {
-    return (
-      <div className="flex h-full w-full items-center justify-center p-3" aria-hidden="true">
-        <div className="relative h-full w-full overflow-hidden rounded-lg border border-white/15" style={{ background: `linear-gradient(120deg, ${c1}, ${c2})` }}>
-          <div className="absolute inset-0 opacity-30" style={{ backgroundImage: 'radial-gradient(circle at 20% 30%, #fff 0, transparent 35%), radial-gradient(circle at 80% 70%, #fff 0, transparent 30%)' }} />
-          <span className="absolute left-2 top-2 h-2 w-10 rounded-full bg-white/60" />
-          <span className="absolute bottom-2 left-2 h-1.5 w-16 rounded-full bg-black/30" />
-        </div>
-      </div>
-    );
-  }
-  if (category === 'title') {
-    return (
-      <div className="flex h-full w-full items-center justify-center" aria-hidden="true">
-        <span
-          className="rounded-xl border px-4 py-1.5 font-header text-2xl font-black italic tracking-tight"
-          style={{ color: c1, borderColor: `${c2}66`, background: `linear-gradient(120deg, ${c1}18, ${c2}10)` }}
-        >
-          Aa
-        </span>
-      </div>
-    );
-  }
-  if (category === 'booster') {
-    const isProtector = String(metadata?.booster_type ?? '') === 'protector' || asset_key === 'streak_protector';
-    return (
-      <div className="flex h-full w-full items-center justify-center" aria-hidden="true">
-        <div
-          className="grid h-16 w-16 place-items-center rounded-2xl border"
-          style={{ borderColor: `${c1}88`, background: `linear-gradient(145deg, ${c1}33, ${c2}18)`, color: c1, boxShadow: `0 0 28px -10px ${c1}` }}
-        >
-          {isProtector ? (
-            <svg viewBox="0 0 24 24" width={34} height={34} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-              <path d="M12 8v6M9.5 11h5" />
-            </svg>
-          ) : (
-            <svg viewBox="0 0 24 24" width={34} height={34} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-              <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.5 4 6.5 2 2 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
-              <path d="M12 16v3M10.5 17.5h3" />
-            </svg>
-          )}
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="flex h-full w-full items-center justify-center" aria-hidden="true">
-      <div className="grid h-16 w-16 place-items-center rounded-2xl border border-white/15" style={{ background: `linear-gradient(145deg, ${c1}33, ${c2}18)`, color: c1 }}>
-        <svg viewBox="0 0 24 24" width={32} height={32} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-          <rect x="3" y="8" width="18" height="13" rx="2" />
-          <path d="M12 8v13M3 12h18M12 8c-2.2 0-4-1.2-4-2.8S9.6 2 12 4.6C14.4 2 16 3.6 16 5.2S14.2 8 12 8z" />
-        </svg>
-      </div>
-    </div>
-  );
+  return <CosmeticVisual item={entry.item} compact />;
 }
 
 function buildFreeItems(): InventoryItem[] {
@@ -239,6 +103,7 @@ function buildFreeItems(): InventoryItem[] {
     });
   }
   for (const skin of getParticleSkinList()) {
+    if (!FREE_PARTICLE_SKINS.has(skin.id)) continue;
     entries.push({
       item_id: `free-particle-${skin.id}`,
       equipped_slot: null,
@@ -414,6 +279,7 @@ export default function InventorySection({
   embedded?: boolean;
 }) {
   const { toast } = useToast();
+  const { t: st } = useSeasonT();
   const { points: walletPoints } = useWalletBalance(isOwnProfile ? userId : null);
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -426,6 +292,23 @@ export default function InventorySection({
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [localArrowSkin, setLocalArrowSkin] = useState('default');
   const [localParticleSkin, setLocalParticleSkin] = useState('default');
+  const [xpBooster, setXpBooster] = useState<XpBoosterStatus | null>(null);
+  const [clock, setClock] = useState(() => Date.now());
+
+  const loadXpBooster = useCallback(async () => {
+    if (!isOwnProfile) return;
+    try {
+      setXpBooster(await fetchXpBoosterStatus());
+    } catch {
+      /* el estado del potenciador no bloquea el inventario */
+    }
+  }, [isOwnProfile]);
+
+  useEffect(() => {
+    void loadXpBooster();
+    const timer = window.setInterval(() => setClock(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, [loadXpBooster]);
 
   useEffect(() => {
     try {
@@ -466,6 +349,14 @@ export default function InventorySection({
 
   useEffect(() => {
     void load();
+  }, [load]);
+
+  // Si el perfil equipa un marco/título desde el modal de personalización,
+  // recarga el inventario para reflejar el estado equipado sin recargar la página.
+  useEffect(() => {
+    const onCosmetic = () => { void load(); };
+    window.addEventListener('muzic-profile-cosmetic', onCosmetic);
+    return () => window.removeEventListener('muzic-profile-cosmetic', onCosmetic);
   }, [load]);
 
   const freeItems = useMemo(() => buildFreeItems(), []);
@@ -564,8 +455,9 @@ export default function InventorySection({
     if (!isOwnProfile) return;
     setBusy(entry.item_id);
     try {
+      let result: Awaited<ReturnType<typeof equipItem>> | null = null;
       if (!entry.synthetic) {
-        await equipItem(entry.item_id);
+        result = await equipItem(entry.item_id);
       }
       if (entry.item.category === 'arrow_skin') {
         try {
@@ -584,11 +476,20 @@ export default function InventorySection({
         }
         setLocalParticleSkin(entry.item.asset_key);
         window.dispatchEvent(new CustomEvent('muzic-particle-skin', { detail: entry.item.asset_key }));
+      } else if (entry.item.category === 'profile_frame') {
+        window.dispatchEvent(new CustomEvent('muzic-profile-cosmetic', {
+          detail: { category: 'profile_frame', profile_frame: result?.profile_frame ?? entry.item.asset_key, asset_key: entry.item.asset_key },
+        }));
+      } else if (entry.item.category === 'title') {
+        window.dispatchEvent(new CustomEvent('muzic-profile-cosmetic', {
+          detail: { category: 'title', equipped_title: result?.equipped_title ?? entry.item.asset_key, asset_key: entry.item.asset_key },
+        }));
       }
       toast(`${entry.item.name} equipado.`, 'success');
       if (!entry.synthetic) await load();
     } catch (error) {
-      toast(error instanceof Error ? error.message : 'No se pudo equipar.', 'error');
+      const message = error instanceof Error ? error.message : 'No se pudo equipar.';
+      toast(message === 'not_owned' ? 'No posees ese objeto.' : message === 'not_equippable' ? 'Ese objeto no se puede equipar.' : 'No se pudo equipar.', 'error');
     } finally {
       setBusy(null);
     }
@@ -597,12 +498,26 @@ export default function InventorySection({
   const consumeBooster = async (entry: InventoryItem) => {
     setBusy(entry.item_id);
     try {
-      await updateStreakAction({ action: 'use_booster', slug: entry.item.slug });
-      toast(`${entry.item.name} usado.`, 'success');
+      if (isXpBooster(entry.item)) {
+        const result = await activateXpBooster(entry.item.slug);
+        setXpBooster(result.status);
+        const minutes = Number(entry.item.metadata?.duration_minutes ?? 0);
+        const label = minutes >= 60 ? `${Math.round(minutes / 60)} h` : `${minutes} min`;
+        toast(`${entry.item.name} activado: x2 EXP durante ${label}.`, 'success');
+      } else {
+        await updateStreakAction({ action: 'use_booster', slug: entry.item.slug });
+        toast(`${entry.item.name} usado.`, 'success');
+      }
       requestEconomyRefresh();
       await load();
     } catch (error) {
-      toast(error instanceof Error ? error.message : 'No se pudo usar el potenciador.', 'error');
+      const message = error instanceof Error ? error.message : '';
+      toast(
+        message === 'booster_not_owned' ? 'No tienes ese potenciador en el inventario.'
+          : message === 'streak_not_frozen' ? 'Tu racha no está congelada.'
+            : 'No se pudo usar el potenciador.',
+        'error',
+      );
     } finally {
       setBusy(null);
     }
@@ -633,7 +548,7 @@ export default function InventorySection({
   };
 
   const selectedEntries = entries.filter((entry) => selected.has(entry.item_id));
-  const selectedBoosters = selectedEntries.filter((entry) => entry.item.category === 'booster');
+  const selectedBoosters = selectedEntries.filter((entry) => entry.item.category === 'booster' && !isXpBooster(entry.item));
 
   const bulkAutoUse = async (enabled: boolean) => {
     if (selectedBoosters.length === 0) return;
@@ -658,7 +573,12 @@ export default function InventorySection({
     const rarityMeta = RARITY_META[entry.item.rarity] ?? RARITY_META.common;
     const checked = selected.has(entry.item_id);
     const isBooster = entry.item.category === 'booster';
+    const xpBoosterItem = isBooster && isXpBooster(entry.item);
     const isSynthetic = Boolean(entry.synthetic);
+    const xpBoosterActive = xpBoosterItem && Boolean(xpBooster?.active && xpBooster.until && Date.parse(xpBooster.until) > clock);
+    const acquiredRecently = isCreatedRecently(entry.acquired_at, SEASON_NEW_WINDOWS.inventoryDays, clock);
+    const boosterMinutes = Number(entry.item.metadata?.duration_minutes ?? 0);
+    const boosterDuration = boosterMinutes >= 60 ? `${Math.round(boosterMinutes / 60)} h` : boosterMinutes > 0 ? `${boosterMinutes} min` : '';
     return (
       <article
         key={entry.item_id}
@@ -683,6 +603,9 @@ export default function InventorySection({
             <CategoryIcon category={entry.item.category} size={10} />
             {categoryMeta.label}
           </span>
+          {acquiredRecently && (
+            <span className="season-new-badge absolute bottom-2 left-2">{st('new')}</span>
+          )}
           {isOwnProfile && (
             <button
               type="button"
@@ -716,10 +639,21 @@ export default function InventorySection({
           </div>
           {isBooster && (
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              <span className={`rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${entry.auto_use ? 'border-emerald-300/40 bg-emerald-400/10 text-emerald-300' : 'border-white/10 bg-white/5 text-white/40'}`}>
-                Autouso: {entry.auto_use ? 'Activo' : 'Inactivo'}
-              </span>
-              <span className="text-[7px] font-bold uppercase tracking-widest text-white/30">Cantidad: {entry.quantity ?? 1}</span>
+              {xpBoosterItem ? (
+                <>
+                  <span className={`rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${xpBoosterActive ? 'border-amber-300/45 bg-amber-300/15 text-amber-200' : 'border-orange-300/30 bg-orange-400/10 text-orange-200'}`}>
+                    x2 EXP{boosterDuration ? ` · ${boosterDuration}` : ''}{xpBoosterActive ? ' · Activo' : ''}
+                  </span>
+                  <span className="text-[7px] font-bold uppercase tracking-widest text-white/30">Cantidad: {entry.quantity ?? 1}</span>
+                </>
+              ) : (
+                <>
+                  <span className={`rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${entry.auto_use ? 'border-emerald-300/40 bg-emerald-400/10 text-emerald-300' : 'border-white/10 bg-white/5 text-white/40'}`}>
+                    Autouso: {entry.auto_use ? 'Activo' : 'Inactivo'}
+                  </span>
+                  <span className="text-[7px] font-bold uppercase tracking-widest text-white/30">Cantidad: {entry.quantity ?? 1}</span>
+                </>
+              )}
             </div>
           )}
           <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
@@ -732,24 +666,30 @@ export default function InventorySection({
               <div className="flex flex-1 flex-wrap items-center justify-end gap-1.5">
                 <button
                   type="button"
-                  disabled={busy !== null}
+                  disabled={busy !== null || (entry.quantity ?? 1) < 1}
                   onClick={() => void consumeBooster(entry)}
-                  className="rounded-lg border border-orange-300/35 bg-orange-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-orange-200 transition hover:bg-orange-400/20 disabled:opacity-40"
-                >
-                  {busy === entry.item_id ? '…' : 'Usar'}
-                </button>
-                <button
-                  type="button"
-                  disabled={busy !== null}
-                  onClick={() => void toggleAuto(entry)}
                   className={`rounded-lg border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest transition disabled:opacity-40 ${
-                    entry.auto_use
-                      ? 'border-emerald-300/40 bg-emerald-400/15 text-emerald-200 hover:bg-emerald-400/25'
-                      : 'border-white/10 bg-white/5 text-white/55 hover:border-orange-300/40 hover:text-orange-200'
+                    xpBoosterItem
+                      ? 'border-amber-300/40 bg-amber-400/15 text-amber-200 hover:bg-amber-400/25'
+                      : 'border-orange-300/35 bg-orange-400/10 text-orange-200 hover:bg-orange-400/20'
                   }`}
                 >
-                  {entry.auto_use ? 'Autouso ON' : 'Autouso OFF'}
+                  {busy === entry.item_id ? '…' : xpBoosterItem ? 'Activar x2 EXP' : 'Usar'}
                 </button>
+                {!xpBoosterItem && (
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => void toggleAuto(entry)}
+                    className={`rounded-lg border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest transition disabled:opacity-40 ${
+                      entry.auto_use
+                        ? 'border-emerald-300/40 bg-emerald-400/15 text-emerald-200 hover:bg-emerald-400/25'
+                        : 'border-white/10 bg-white/5 text-white/55 hover:border-orange-300/40 hover:text-orange-200'
+                    }`}
+                  >
+                    {entry.auto_use ? 'Autouso ON' : 'Autouso OFF'}
+                  </button>
+                )}
               </div>
             )}
             {isOwnProfile && !isBooster && !equipped && (
@@ -802,6 +742,18 @@ export default function InventorySection({
           )}
         </div>
       </div>
+
+      {isOwnProfile && xpBooster?.active && xpBooster.until && Date.parse(xpBooster.until) > clock && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300/35 bg-gradient-to-r from-amber-400/15 via-orange-500/10 to-fuchsia-500/10 px-4 py-3">
+          <p className="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-amber-200">
+            <svg viewBox="0 0 24 24" width={15} height={15} fill="currentColor" aria-hidden="true"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z" /></svg>
+            Potenciador x2 EXP activo
+          </p>
+          <p className="text-[9px] font-bold uppercase tracking-widest text-amber-100/70">
+            Todas las partidas dan el doble de Ivoryexp hasta el {new Date(xpBooster.until).toLocaleString('es-VE', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}.
+          </p>
+        </div>
+      )}
 
       {isOwnProfile && (
         <div className="flex flex-wrap items-center gap-2 border-b border-white/5 pb-3">

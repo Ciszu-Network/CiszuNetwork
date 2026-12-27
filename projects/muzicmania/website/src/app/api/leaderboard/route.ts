@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminClient, authenticate } from '../auth/2fa/_lib';
 import { rankForLevel } from '@/lib/ranks';
 import { TRACKS_DATA } from '@/data/tracks';
+import { getSeasonForDate } from '@/lib/seasons';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -12,6 +13,10 @@ const SORTABLE = [
   'max_multiplier',
   'total_playtime_minutes',
   'xp',
+  'season_xp',
+  'season_level',
+  'historical_xp',
+  'historical_level',
   'wins',
   'losses',
   'username',
@@ -174,7 +179,7 @@ export async function GET(req: NextRequest) {
       .schema('muzicmania')
       .from('profiles')
       .select(
-        'id, username, display_name, avatar_url, level, created_at, total_playtime_minutes, tracks_created, games_played, xp, wins, losses, highest_score, high_score, accuracy, max_multiplier, role, email',
+        'id, username, display_name, avatar_url, level, created_at, total_playtime_minutes, tracks_created, games_played, xp, wins, losses, highest_score, high_score, accuracy, max_multiplier, role, email, historical_xp, historical_level',
       );
 
     const aggregatesReq = admin.schema('muzicmania').rpc('leaderboard_aggregates', {
@@ -210,6 +215,21 @@ export async function GET(req: NextRequest) {
 
     const profileRows = (Array.isArray(profilesRes.data) ? profilesRes.data : []) as any[];
     const profileIds = profileRows.map((profile) => String(profile.id)).filter(Boolean);
+    const season = getSeasonForDate(new Date());
+    const seasonProgressByUser = new Map<string, { xp: number; level: number }>();
+    if (profileIds.length > 0) {
+      const { data: seasonRows } = await admin
+        .schema('muzicmania')
+        .from('season_progress')
+        .select('user_id, xp, level')
+        .eq('season_key', season.seasonKey)
+        .in('user_id', profileIds);
+      for (const row of (Array.isArray(seasonRows) ? seasonRows : []) as Array<{ user_id?: string; xp?: unknown; level?: unknown }>) {
+        if (row.user_id) {
+          seasonProgressByUser.set(row.user_id, { xp: toNumber(row.xp), level: toNumber(row.level) });
+        }
+      }
+    }
 
     const roleByUser = new Map<string, string>();
     const tagsByUser = new Map<string, Set<string>>();
@@ -324,6 +344,11 @@ export async function GET(req: NextRequest) {
         const periodCombo = toNumber(aggregate?.best_combo);
         const periodMinutes = Math.round(toNumber(aggregate?.duration_seconds) / 60);
         const level = toNumber(profile.level) || 1;
+        const seasonProgress = seasonProgressByUser.get(id);
+        const seasonXp = toNumber(seasonProgress?.xp);
+        const seasonLevel = toNumber(seasonProgress?.level);
+        const historicalXp = toNumber(profile.historical_xp);
+        const historicalLevel = toNumber(profile.historical_level);
 
         const entry = {
           id,
@@ -350,6 +375,11 @@ export async function GET(req: NextRequest) {
           games_played: filteredMode ? periodGames : Math.max(toNumber(profile.games_played), periodGames),
           period_games: periodGames,
           period_xp: periodXp,
+          season_xp: seasonXp,
+          season_level: seasonLevel,
+          historical_xp: historicalXp,
+          historical_level: historicalLevel,
+          current_season_key: season.seasonKey,
           period_wins: periodWins,
           period_losses: periodLosses,
           badges: [] as any[],

@@ -1,0 +1,30 @@
+{
+  "slug": "event_spring",
+  "title": "First Bloom",
+  "seasonSlug": "spring",
+  "seasonName": {
+    "en": "Spring",
+    "es": "Primavera"
+  },
+  "month": 3,
+  "bpm": 112,
+  "bars": 24,
+  "durationSec": 51,
+  "difficulty": "Normal",
+  "rating": 5,
+  "icon": "flower",
+  "colors": {
+    "primary": "#86efac",
+    "secondary": "#f9a8d4",
+    "accent": "#fef08a",
+    "bg": "#081c16"
+  },
+  "files": {
+    "audioOgg": "projects/muzicmania/content/music/albums/seasonal_events/event_spring/event_spring.ogg",
+    "audioOpus": "projects/muzicmania/content/music/albums/seasonal_events/event_spring/event_spring.opus",
+    "audioMp3": "projects/muzicmania/content/music/albums/seasonal_events/event_spring/event_spring.mp3",
+    "cover": "projects/muzicmania/content/music/albums/seasonal_events/event_spring/cover.png",
+    "banner": "projects/muzicmania/content/music/albums/seasonal_events/event_spring/banner.png",
+    "disc": "projects/muzicmania/content/music/albums/seasonal_events/event_spring/disc.svg"
+  }
+}

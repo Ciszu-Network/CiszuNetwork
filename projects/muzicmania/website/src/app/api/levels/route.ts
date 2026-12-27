@@ -4,24 +4,13 @@ import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork
 import { buildDebugStatus } from '@ciszu/ui/server';
 import { adminClient, authenticate, verifyStaffElevation } from '../auth/2fa/_lib';
 import { checkContentGuard, moderateContentForContext } from '@/lib/automodServer';
+import { chartSchema, normalizeChart, scanLevelDocument } from '@/lib/levels/chartSchema';
+import { policyCategoryLabel } from '@/lib/contentPolicy';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const limiter = createRateLimiter({ windowMs: 60_000, max: 20 });
-
-const noteSchema = z.object({
-  time: z.number().min(0).max(3600),
-  lane: z.number().int().min(0).max(3),
-  type: z.enum(['tap', 'hold', 'mine']),
-  endTime: z.number().min(0).max(3600).optional(),
-});
-
-const chartSchema = z.object({
-  formatVersion: z.string().max(12).optional(),
-  offset: z.number().min(-30).max(30).optional(),
-  notes: z.array(noteSchema).max(5000),
-});
 
 const createSchema = z.object({
   title: z.string().trim().min(1).max(120),
@@ -39,26 +28,6 @@ type Row = Record<string, any>;
 
 function safeQuery(value: string | null): string {
   return (value ?? '').replace(/[%_(),]/g, ' ').trim().slice(0, 80);
-}
-
-function normalizeChart(raw: unknown, fallbackOffset = 0) {
-  const parsed = chartSchema.safeParse(raw);
-  if (!parsed.success) return null;
-  return {
-    formatVersion: parsed.data.formatVersion ?? '1.0',
-    offset: parsed.data.offset ?? fallbackOffset,
-    notes: parsed.data.notes
-      .slice()
-      .sort((a, b) => a.time - b.time)
-      .map((note) => ({
-        time: Math.round(note.time * 1000) / 1000,
-        lane: note.lane,
-        type: note.type,
-        ...(note.type === 'hold' && note.endTime !== undefined
-          ? { endTime: Math.round(Math.max(note.time + 0.05, note.endTime) * 1000) / 1000 }
-          : {}),
-      })),
-  };
 }
 
 export async function GET(req: NextRequest) {
@@ -130,6 +99,24 @@ export async function POST(req: NextRequest) {
   }
   const chart = normalizeChart(parsed.data.chart, parsed.data.chart_offset ?? 0);
   if (!chart) return NextResponse.json({ error: 'invalid_chart' }, { status: 400 });
+
+  const scan = scanLevelDocument({
+    title: parsed.data.title,
+    description: parsed.data.description,
+    chart: parsed.data.chart,
+  });
+  if (!scan.ok) {
+    return NextResponse.json(
+      {
+        error: 'content_blocked',
+        message: `Filtro de contenido: ${Array.from(new Set(scan.categories)).map(policyCategoryLabel).join(', ')}. Edita el texto marcado antes de guardar.`,
+        categories: scan.categories,
+        issues: scan.issues,
+      },
+      { status: 422 },
+    );
+  }
+  chart.meta = { ...(chart.meta ?? {}), safeForWork: scan.safeForWork };
 
   const sb = adminClient() as any;
   const guard = await checkContentGuard(sb, user.userId);

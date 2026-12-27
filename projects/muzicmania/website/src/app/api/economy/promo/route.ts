@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createRateLimiter, parseJsonBody } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../../auth/2fa/_lib';
+import { redeemSeasonPromoCode } from '@/lib/seasonPromo';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,6 +16,11 @@ export async function POST(req: NextRequest) {
   if (!limiter.allow(ip).allowed) return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
   const parsed = await parseJsonBody(req, schema);
   if (!parsed.success) return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
+
+  const seasonal = await redeemSeasonPromoCode(user.userId, parsed.data.code);
+  if (seasonal.handled) {
+    return NextResponse.json(seasonal.body, { status: seasonal.status, headers: { 'Cache-Control': 'no-store' } });
+  }
 
   const admin = adminClient() as any;
   const { data, error } = await admin.schema('muzicmania').rpc('redeem_promo_code', {

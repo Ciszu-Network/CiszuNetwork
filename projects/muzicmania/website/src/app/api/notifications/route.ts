@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { parseJsonBody } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../auth/2fa/_lib';
+import { ensureSeasonNotifications } from '@/lib/seasonServer';
+import { getSeasonForDate } from '@/lib/seasons';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,6 +21,7 @@ export async function GET(req: NextRequest) {
   const kind = sp.get('kind') ?? 'all';
   const search = (sp.get('search') ?? '').trim().slice(0, 80);
   const admin = adminClient() as any;
+  await ensureSeasonNotifications(user.userId, getSeasonForDate(new Date()));
 
   let query = admin.schema('muzicmania').from('notifications')
     .select('id,kind,title,body,href,metadata,read_at,created_at')

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../../auth/2fa/_lib';
+import { getSeasonForDate, seasonLevelProgress } from '@/lib/seasons';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -49,6 +50,16 @@ export async function POST(req: NextRequest) {
   if (sessionError) return NextResponse.json({ error: 'session_lookup_failed' }, { status: 500 });
   if (!session) return NextResponse.json({ error: 'invalid_or_used_session' }, { status: 409 });
 
+  const { data: beforeProfile } = await admin
+    .schema('muzicmania')
+    .from('profiles')
+    .select('xp,level,xp_booster_until')
+    .eq('id', user.userId)
+    .maybeSingle();
+  const boosterActive = Boolean(
+    beforeProfile?.xp_booster_until && Date.parse(String(beforeProfile.xp_booster_until)) > Date.now(),
+  );
+
   const { error } = await admin.schema('muzicmania').rpc('submit_game_score_as', {
     p_user_id: user.userId,
     p_track_id: session.track_id,
@@ -74,5 +85,38 @@ export async function POST(req: NextRequest) {
   } catch {
     /* la racha nunca debe romper el guardado de la partida */
   }
-  return NextResponse.json({ ok: true });
+
+  const { data: afterProfile } = await admin
+    .schema('muzicmania')
+    .from('profiles')
+    .select('xp,level,xp_booster_until')
+    .eq('id', user.userId)
+    .maybeSingle();
+  const beforeXp = Number(beforeProfile?.xp ?? 0);
+  const afterXp = Number(afterProfile?.xp ?? beforeXp);
+  const season = getSeasonForDate(new Date());
+  const { data: seasonProgress } = await admin
+    .schema('muzicmania')
+    .from('season_progress')
+    .select('xp,level')
+    .eq('user_id', user.userId)
+    .eq('season_key', season.seasonKey)
+    .maybeSingle();
+  const seasonXp = Number(seasonProgress?.xp ?? 0);
+  const seasonLvl = seasonLevelProgress(seasonXp);
+  return NextResponse.json({
+    ok: true,
+    xp_gained: Math.max(0, afterXp - beforeXp),
+    total_xp: afterXp,
+    level: Number(afterProfile?.level ?? beforeProfile?.level ?? 1),
+    xp_booster_active: boosterActive,
+    xp_booster_multiplier: boosterActive ? 2 : 1,
+    xp_booster_until: boosterActive ? afterProfile?.xp_booster_until ?? beforeProfile?.xp_booster_until ?? null : null,
+    season_key: season.seasonKey,
+    season_xp: seasonXp,
+    season_level: seasonLvl.level,
+    season_level_percent: seasonLvl.percent,
+    historical_xp: Number((await admin.schema('muzicmania').from('profiles').select('historical_xp,historical_level').eq('id', user.userId).maybeSingle()).data?.historical_xp ?? 0),
+    historical_level: Number((await admin.schema('muzicmania').from('profiles').select('historical_xp,historical_level').eq('id', user.userId).maybeSingle()).data?.historical_level ?? 0),
+  });
 }

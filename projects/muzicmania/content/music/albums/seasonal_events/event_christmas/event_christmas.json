@@ -1,0 +1,30 @@
+{
+  "slug": "event_christmas",
+  "title": "Crystal Christmas",
+  "seasonSlug": "christmas",
+  "seasonName": {
+    "en": "Christmas",
+    "es": "Navidad"
+  },
+  "month": 12,
+  "bpm": 110,
+  "bars": 24,
+  "durationSec": 52,
+  "difficulty": "Normal",
+  "rating": 7,
+  "icon": "gift",
+  "colors": {
+    "primary": "#ef4444",
+    "secondary": "#22c55e",
+    "accent": "#fef08a",
+    "bg": "#0d1f1a"
+  },
+  "files": {
+    "audioOgg": "projects/muzicmania/content/music/albums/seasonal_events/event_christmas/event_christmas.ogg",
+    "audioOpus": "projects/muzicmania/content/music/albums/seasonal_events/event_christmas/event_christmas.opus",
+    "audioMp3": "projects/muzicmania/content/music/albums/seasonal_events/event_christmas/event_christmas.mp3",
+    "cover": "projects/muzicmania/content/music/albums/seasonal_events/event_christmas/cover.png",
+    "banner": "projects/muzicmania/content/music/albums/seasonal_events/event_christmas/banner.png",
+    "disc": "projects/muzicmania/content/music/albums/seasonal_events/event_christmas/disc.svg"
+  }
+}

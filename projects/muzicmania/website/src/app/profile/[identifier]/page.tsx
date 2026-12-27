@@ -7,13 +7,14 @@ import { motion } from 'framer-motion';
 import { supabase } from '@/config/supabase';
 import MainLayout from '@/components/templates/MainLayout';
 import QuickDocks from '@/components/molecules/QuickDocks';
-import { Icon, PresenceBadge, ProfileAvatar, ProfileFrame, ProfileName, countryByCode, notifyLauncherProfile, useToast } from '@ciszu/ui';
+import { Icon, PresenceBadge, ProfileAvatar, ProfileFrame, ProfileName, ProfileTitle, countryByCode, notifyLauncherProfile, useToast } from '@ciszu/ui';
 import { useAppStore } from '@/store/useAppStore';
 import Link from 'next/link';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { usePremiumAccess } from '@/lib/premium/client';
 import BadgesSection from '@/components/profile/BadgesSection';
 import InventorySection from '@/components/profile/InventorySection';
+import ProfileSeasonSection from '@/components/season/ProfileSeasonSection';
 import { nextRankForLevel, rankForLevel } from '@/lib/ranks';
 import { IvoryExpIcon } from '@/components/icons/MuzicBrandIcons';
 import { RankIcon } from '@/components/profile/RankIcon';
@@ -64,7 +65,7 @@ export default function DynamicProfilePage() {
     const fetchProfile = async () => {
       setLoading(true);
       try {
-        let query = supabase.from('profiles').select('id,username,display_name,avatar_url,banner_url,bio,country,languages,role,created_at,updated_at,email_verified,high_score,games_played,accuracy,rank,level,xp,label_skin,label_skin_animated,profile_frame,social_links,dm_privacy');
+        let query = supabase.from('profiles').select('id,username,display_name,avatar_url,banner_url,bio,country,languages,role,created_at,updated_at,email_verified,high_score,games_played,accuracy,rank,level,xp,label_skin,label_skin_animated,profile_frame,equipped_title,social_links,dm_privacy');
         const idStr = decodeURIComponent(Array.isArray(identifier) ? identifier[0] : identifier);
 
         if (idStr.startsWith('@')) {
@@ -229,6 +230,26 @@ export default function DynamicProfilePage() {
   // Privacidad: 'friends' y 'private' limitan los datos detallados (records,
   // historial, logros, amistades, comentarios). El sistema de amigos aún no
   // existe: por ahora solo el dueño ve el detalle completo.
+  // Equipado desde el inventario o la tienda en la misma sesión: refleja el
+  // marco/título al instante en la cabecera del perfil sin recargar.
+  useEffect(() => {
+    const onCosmetic = (event: Event) => {
+      const detail = (event as CustomEvent<{ category?: string; profile_frame?: string; equipped_title?: string | null }>).detail;
+      if (!detail) return;
+      setProfile((current: any) => {
+        if (!current) return current;
+        const patch: Record<string, unknown> = {};
+        if (detail.profile_frame) patch.profile_frame = detail.profile_frame;
+        if (detail.category === 'title' || detail.category === 'profile_cosmetics' || detail.equipped_title !== undefined) {
+          patch.equipped_title = detail.equipped_title ?? null;
+        }
+        return Object.keys(patch).length > 0 ? { ...current, ...patch } : current;
+      });
+    };
+    window.addEventListener('muzic-profile-cosmetic', onCosmetic as EventListener);
+    return () => window.removeEventListener('muzic-profile-cosmetic', onCosmetic as EventListener);
+  }, []);
+
   const restricted = !!profile && !isOwnProfile && (visibility === 'private' || visibility === 'friends');
 
   // Moderación (vista de staff): requiere rango en esta web + toggle activado.
@@ -520,6 +541,11 @@ export default function DynamicProfilePage() {
                   as="h2"
                   className="text-5xl md:text-6xl font-header font-black tracking-tighter italic drop-shadow-sm"
                 />
+                {!isBot && profile.equipped_title && (
+                  <div className="flex justify-center pt-1 md:justify-start">
+                    <ProfileTitle title={profile.equipped_title} size="md" />
+                  </div>
+                )}
                 <div className="flex items-center justify-center gap-2 md:justify-start">
                   <p className="text-neon-cyan font-black tracking-widest text-sm opacity-80 italic normal-case">
                     @{profile.username}
@@ -881,6 +907,7 @@ export default function DynamicProfilePage() {
         {/* Achievements & Activity */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
           <div className="lg:col-span-2 space-y-12">
+            <ProfileSeasonSection userId={profile.id} isOwnProfile={isOwnProfile} />
             <InventorySection userId={profile.id} isOwnProfile={isOwnProfile} />
             <BadgesSection userId={profile.id} isOwnProfile={isOwnProfile} />
 

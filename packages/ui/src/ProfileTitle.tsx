@@ -1,0 +1,153 @@
+'use client';
+
+import React from 'react';
+
+export interface ProfileTitleDef {
+  id: string;
+  label: string;
+  colors: string[];
+  style: 'outline' | 'gradient' | 'neon' | 'gold';
+  seasonal?: boolean;
+  month?: number;
+}
+
+/**
+ * Títulos de perfil comprables en Twangies o desbloqueables en el pase/evento.
+ * El usuario equipa uno a la vez; el servidor guarda su `asset_key` en
+ * `profiles.equipped_title` (y `user_inventory.equipped_slot = 'title'`).
+ */
+const BASE_TITLES: ProfileTitleDef[] = [
+  { id: 'title_rookie', label: 'Aprendiz del Ritmo', colors: ['#cbd5e1', '#94a3b8'], style: 'outline' },
+  { id: 'title_combo_hunter', label: 'Cazador de Combos', colors: ['#67e8f9', '#0ea5e9'], style: 'gradient' },
+  { id: 'title_neon_legend', label: 'Leyenda Neón', colors: ['#00f0ff', '#ff33cc'], style: 'neon' },
+  { id: 'title_flow_master', label: 'Maestro del Flow', colors: ['#c084fc', '#f472b6'], style: 'gradient' },
+  { id: 'title_record_breaker', label: 'Rompe Récords', colors: ['#fde047', '#f97316'], style: 'gold' },
+  { id: 'title_prism_guardian', label: 'Guardián del Prisma', colors: ['#67e8f9', '#f0abfc', '#bef264'], style: 'gradient' },
+  { id: 'title_crystal_soul', label: 'Alma de Cristal', colors: ['#bae6fd', '#a5b4fc'], style: 'outline' },
+  { id: 'title_crimson_fury', label: 'Furia Carmesí', colors: ['#fb7185', '#e11d48'], style: 'neon' },
+  { id: 'title_star_chronicler', label: 'Cronista Estelar', colors: ['#fde68a', '#818cf8'], style: 'gradient' },
+  { id: 'title_melody_architect', label: 'Arquitecto de Melodías', colors: ['#34d399', '#06b6d4'], style: 'gradient' },
+  { id: 'title_celestial_choreographer', label: 'Coreógrafo Celestial', colors: ['#f0abfc', '#67e8f9', '#fef08a'], style: 'neon' },
+  { id: 'title_tempo_titan', label: 'Titán del Tempo', colors: ['#fb923c', '#ef4444'], style: 'gold' },
+  { id: 'title_infinite_prelude', label: 'Preludio Infinito', colors: ['#818cf8', '#38bdf8'], style: 'gradient' },
+  { id: 'title_digital_virtuoso', label: 'Virtuoso Digital', colors: ['#22ff88', '#00d4ff'], style: 'neon' },
+  { id: 'title_beat_emperor', label: 'Emperador del Beat', colors: ['#fde047', '#a855f7', '#f43f5e'], style: 'gold' },
+  { id: 'title_sonic_traveler', label: 'Viajero Sónico', colors: ['#38bdf8', '#8b5cf6'], style: 'gradient' },
+  { id: 'title_midnight_echo', label: 'Eco de Medianoche', colors: ['#a5b4fc', '#64748b'], style: 'outline' },
+  { id: 'title_rhythm_forger', label: 'Forjador de Ritmo', colors: ['#f97316', '#facc15'], style: 'gold' },
+  { id: 'title_golden_dawn', label: 'Amanecer Dorado', colors: ['#fef08a', '#fb923c', '#f472b6'], style: 'gold' },
+  { id: 'title_absolute_void', label: 'Vacío Absoluto', colors: ['#c084fc', '#7c3aed', '#e0e7ff'], style: 'neon' },
+];
+
+interface SeasonalTitleSeed {
+  month: number;
+  slug: string;
+  colors: string[];
+  a: string;
+  b: string;
+}
+
+export const SEASONAL_TITLE_SEEDS: SeasonalTitleSeed[] = [
+  { month: 1, slug: 'new_year', colors: ['#facc15', '#38bdf8', '#f472b6'], a: 'January Resolution', b: 'New Year Legend' },
+  { month: 2, slug: 'valentine', colors: ['#fb7185', '#f472b6'], a: 'Rhythm Cupid', b: 'Eternal Love' },
+  { month: 3, slug: 'spring', colors: ['#86efac', '#f9a8d4', '#fef08a'], a: 'First Bloom', b: 'Eternal Garden' },
+  { month: 4, slug: 'easter', colors: ['#fde68a', '#c4b5fd'], a: 'Egg Hunter', b: 'Golden Bunny' },
+  { month: 5, slug: 'flowers', colors: ['#f472b6', '#fb923c'], a: 'For You', b: 'Garden Queen' },
+  { month: 6, slug: 'summer', colors: ['#38bdf8', '#fde047'], a: 'Summer King', b: 'Summer Light' },
+  { month: 7, slug: 'beach', colors: ['#22d3ee', '#f9a8d4', '#fde047'], a: 'Sea Soul', b: 'Beach Treasure' },
+  { month: 8, slug: 'festival', colors: ['#c084fc', '#fb923c'], a: 'Festival Soul', b: 'Headliner' },
+  { month: 9, slug: 'school', colors: ['#f59e0b', '#22d3ee'], a: 'Honor Student', b: 'Master of Rhythm' },
+  { month: 10, slug: 'halloween', colors: ['#fb923c', '#a855f7', '#facc15'], a: 'Trick or Treat', b: 'Night King' },
+  { month: 11, slug: 'autumn', colors: ['#d97706', '#f59e0b'], a: 'November Breeze', b: 'Golden Harvest' },
+  { month: 12, slug: 'christmas', colors: ['#ef4444', '#22c55e', '#fef08a'], a: 'Christmas Spirit', b: 'Christmas Legend' },
+];
+
+const SEASONAL_TITLES: ProfileTitleDef[] = SEASONAL_TITLE_SEEDS.flatMap((seed) => [
+  { id: `title_${seed.slug}_a`, label: seed.a, colors: seed.colors, style: 'gradient' as const, seasonal: true, month: seed.month },
+  { id: `title_${seed.slug}_b`, label: seed.b, colors: seed.colors, style: 'gold' as const, seasonal: true, month: seed.month },
+]);
+
+export const PROFILE_TITLES: ProfileTitleDef[] = [...BASE_TITLES, ...SEASONAL_TITLES];
+
+export type ProfileTitleId = string;
+export type ProfileTitleStyle = ProfileTitleDef['style'];
+
+export function getProfileTitle(title?: string | null): ProfileTitleDef | undefined {
+  if (!title) return undefined;
+  return PROFILE_TITLES.find((entry) => entry.id === title);
+}
+
+export interface ProfileTitleProps {
+  title?: string | null;
+  className?: string;
+  size?: 'sm' | 'md' | 'lg';
+}
+
+/** Insignia de título del perfil. Si el título no existe no renderiza nada. */
+export function ProfileTitle({ title, className = '', size = 'md' }: ProfileTitleProps) {
+  const entry = getProfileTitle(title);
+  if (!entry) return null;
+  const [c1, c2, c3 = c1] = entry.colors;
+  const gradient = `linear-gradient(110deg, ${c1}, ${c2}, ${c3})`;
+  const sizeClass = size === 'sm' ? 'px-2 py-0.5 text-[7px]' : size === 'lg' ? 'px-3.5 py-1.5 text-[11px]' : 'px-2.5 py-1 text-[8px]';
+  const base = `inline-flex max-w-full items-center gap-1.5 rounded-full border font-header font-black uppercase italic tracking-widest ${sizeClass} ${className}`;
+
+  if (entry.style === 'outline') {
+    return (
+      <span
+        className={base}
+        style={{ color: c1, borderColor: `${c2}88`, backgroundColor: `${c2}12` }}
+        data-profile-title={entry.id}
+      >
+        <span aria-hidden="true">✦</span>
+        <span className="truncate">{entry.label}</span>
+      </span>
+    );
+  }
+
+  if (entry.style === 'neon') {
+    return (
+      <span
+        className={base}
+        style={{
+          color: '#fff',
+          borderColor: `${c2}aa`,
+          backgroundColor: `${c2}22`,
+          textShadow: `0 0 7px ${c1}, 0 0 14px ${c2}`,
+          boxShadow: `inset 0 0 16px -8px ${c1}, 0 0 18px -10px ${c2}`,
+        }}
+        data-profile-title={entry.id}
+      >
+        <span aria-hidden="true" style={{ color: c1 }}>◆</span>
+        <span className="truncate">{entry.label}</span>
+      </span>
+    );
+  }
+
+  return (
+    <span
+      className={base}
+      style={{
+        borderColor: `${c2}88`,
+        backgroundColor: `${c2}14`,
+        boxShadow: entry.style === 'gold' ? `0 0 20px -10px ${c1}` : undefined,
+      }}
+      data-profile-title={entry.id}
+    >
+      <span aria-hidden="true" style={{ color: c1 }}>{entry.style === 'gold' ? '♛' : '✦'}</span>
+      <span
+        className="truncate"
+        style={{
+          backgroundImage: gradient,
+          backgroundSize: '200% auto',
+          WebkitBackgroundClip: 'text',
+          backgroundClip: 'text',
+          color: 'transparent',
+          filter: `drop-shadow(0 0 4px ${c2}66)`,
+        }}
+      >
+        {entry.label}
+      </span>
+    </span>
+  );
+}

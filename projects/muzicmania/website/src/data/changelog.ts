@@ -26,6 +26,26 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'season-system-v4.0-2026',
+    version: 'GAME V4.0 · TEMPORADAS',
+    code: 'MZ-SEASON-40',
+    title: 'Sistema de temporadas mensuales, pase y eventos',
+    description: 'MuzicMania estrena 12 temporadas mensuales rotativas (una por mes) con pase Gratis y Premium de 100 niveles, evento singleplayer de una canción por temporada, moneda estacional, misiones propias, promo codes automáticos con año, tienda de exclusivos con conversión y paquetes, decoración y branding estacional, nuevos logros y filtros de leaderboard actual/histórico.',
+    date: '2026-12-26',
+    author: 'CiszukoAntony',
+    types: ['add', 'feat', 'ui'],
+    likes: 0,
+    details: [
+      { text: '12 temporadas mensuales (UTC, del día 1 al último día del mes) con canción y nivel nuevos de evento, paleta, decoración y moneda propias (campanadas, corazones, pétalos, huevitos, flores, conchas, estrellas de mar, pulseras, lápices, calabazas, hojas y chocolates).', type: 'feat' },
+      { text: 'Pase de temporada Gratis (recompensa cada 2 niveles) y Premium (todos los niveles), nivel 0–100 solo jugando; XP/nivel actual se reinicia cada mes y el récord histórico queda guardado en la cuenta.', type: 'feat' },
+      { text: 'Evento actual primero y próximos eventos después: al completarlo una vez durante su temporada se desbloquea para siempre en la Librería y otorga objetos aleatorios exclusivos, XP, Beatz y moneda de temporada.', type: 'add' },
+      { text: 'Tienda: exclusivos de temporada con precio en Beatz o moneda de temporada, tab de conversión (1 moneda = 5 Beatz comprando / 2 Beatz vendiendo), paquetes de monedas con dinero real más baratos que Beatz y etiquetas NUEVO.', type: 'feat' },
+      { text: 'Promo codes automáticos por temporada con año (por ejemplo MERRYCHRISTMAS2026); activos solo durante su temporada, anunciados en notificaciones, carrusel de noticias, eventos y changelog, y activables/desactivables desde devcon.', type: 'feat' },
+      { text: 'Carrusel de noticias al entrar al hub, botón Noticias junto a Changelog, decoraciones estacionales con toggle en hub, opciones del juego, cuenta y launcher, accesorios en los logos y zona de branding de evento en Information.', type: 'ui' },
+      { text: 'Nuevos logros progresivos por eventos completados, monedas de temporada, pase gratis, pase premium repetido y niveles de temporada; leaderboard con filtro de XP/nivel actual vs histórico.', type: 'add' },
+    ],
+  },
+  {
     id: 'launcher-v2.6.40-beta',
     version: 'LAUNCHER V2.6.40 BETA',
     code: 'L-2640-BETA',

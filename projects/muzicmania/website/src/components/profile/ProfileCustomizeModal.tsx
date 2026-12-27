@@ -4,9 +4,11 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Icon,
   PROFILE_FRAMES,
+  PROFILE_TITLES,
   PresenceControl,
   ProfileFrame,
   ProfileName,
+  ProfileTitle,
   SmartSaveDock,
   SmartSaveGuardModal,
   useSmartSave,
@@ -41,6 +43,7 @@ interface ProfileDraft {
   labelSkin: string;
   labelAnimated: boolean;
   profileFrame: string;
+  equippedTitle: string;
   dmPrivacy: string;
   showOnline: boolean;
   showLastSeen: boolean;
@@ -60,6 +63,9 @@ export default function ProfileCustomizeModal({
   const [confirmClose, setConfirmClose] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [bannerUrl, setBannerUrl] = useState<string | null>(null);
+  const [ownedFrames, setOwnedFrames] = useState<Set<string>>(() => new Set());
+  const [ownedTitles, setOwnedTitles] = useState<Set<string>>(() => new Set());
+  const [inventoryLoading, setInventoryLoading] = useState(false);
 
   const initialDraft = useMemo<ProfileDraft>(
     () => ({
@@ -68,6 +74,7 @@ export default function ProfileCustomizeModal({
       labelSkin: profile?.label_skin || '',
       labelAnimated: Boolean(profile?.label_skin_animated),
       profileFrame: profile?.profile_frame || 'muzicmania',
+      equippedTitle: profile?.equipped_title || '',
       dmPrivacy: profile?.dm_privacy || 'everyone',
       showOnline: profile?.show_online_status !== false,
       showLastSeen: profile?.show_last_seen !== false,
@@ -85,6 +92,35 @@ export default function ProfileCustomizeModal({
     setBannerUrl(null);
     setConfirmClose(false);
   }, [open, profile]);
+
+  useEffect(() => {
+    if (!open || !profile?.id) return;
+    let alive = true;
+    setInventoryLoading(true);
+    fetch(`/api/inventory/${profile.id}`, { cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : { inventory: [] }))
+      .then((data: { inventory?: Array<{ item?: { category?: string; asset_key?: string } | null }> }) => {
+        if (!alive) return;
+        const frames = new Set<string>();
+        const titles = new Set<string>();
+        for (const row of data.inventory ?? []) {
+          if (row.item?.category === 'profile_frame' && row.item.asset_key) frames.add(row.item.asset_key);
+          if (row.item?.category === 'title' && row.item.asset_key) titles.add(row.item.asset_key);
+        }
+        setOwnedFrames(frames);
+        setOwnedTitles(titles);
+      })
+      .catch(() => {
+        if (alive) {
+          setOwnedFrames(new Set());
+          setOwnedTitles(new Set());
+        }
+      })
+      .finally(() => {
+        if (alive) setInventoryLoading(false);
+      });
+    return () => { alive = false; };
+  }, [open, profile?.id]);
 
   const getToken = useMemo(
     () => async () => (await supabase.auth.getSession()).data.session?.access_token ?? null,
@@ -109,6 +145,7 @@ export default function ProfileCustomizeModal({
           label_skin: draft.labelSkin || null,
           label_skin_animated: draft.labelAnimated,
           profile_frame: draft.profileFrame,
+          equipped_title: draft.equippedTitle || null,
           dm_privacy: draft.dmPrivacy,
           show_online_status: draft.showOnline,
           show_last_seen: draft.showLastSeen,
@@ -117,6 +154,13 @@ export default function ProfileCustomizeModal({
       });
       const data = (await response.json().catch(() => ({}))) as { profile?: Record<string, unknown>; issue?: string; error?: string; message?: string };
       if (!response.ok) throw new Error(data.message || data.issue || data.error || 'No se pudo guardar.');
+      window.dispatchEvent(new CustomEvent('muzic-profile-cosmetic', {
+        detail: {
+          category: 'profile_cosmetics',
+          profile_frame: data.profile?.profile_frame ?? draft.profileFrame,
+          equipped_title: (data.profile?.equipped_title as string | null | undefined) ?? (draft.equippedTitle || null),
+        },
+      }));
       onSaved(data.profile ?? (draft as unknown as Record<string, unknown>));
     },
     onSaved: async () => {
@@ -178,6 +222,7 @@ export default function ProfileCustomizeModal({
             </ProfileFrame>
             <div className="min-w-0 flex-1">
               <ProfileName name={draft.displayName || 'Tu nombre'} skin={draft.labelSkin} animated={draft.labelAnimated} className="block truncate font-header text-xl font-black italic text-white" />
+              {draft.equippedTitle && <div className="mt-1.5"><ProfileTitle title={draft.equippedTitle} size="sm" /></div>}
               <p className="mt-1 text-[10px] font-bold uppercase tracking-widest text-white/35">@{profile.username}</p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -233,22 +278,88 @@ export default function ProfileCustomizeModal({
         </section>
 
         <section className="mt-5 space-y-3">
-          <label className="text-[9px] font-black uppercase tracking-widest text-white/50">Marco de perfil</label>
-          <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
-            {PROFILE_FRAMES.map((frame) => (
+          <div className="flex items-center justify-between gap-2">
+            <label className="text-[9px] font-black uppercase tracking-widest text-white/50">Marco de perfil</label>
+            <span className="text-[8px] font-bold uppercase tracking-widest text-white/35">
+              {inventoryLoading ? 'Cargando inventario…' : `${ownedFrames.size} marco(s) premium desbloqueado(s)`}
+            </span>
+          </div>
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+            {PROFILE_FRAMES.map((frame) => {
+              const owned = !frame.premium || ownedFrames.has(frame.id) || profile?.profile_frame === frame.id;
+              return (
+                <button
+                  key={frame.id}
+                  type="button"
+                  disabled={!owned}
+                  onClick={() => smartSave.update({ profileFrame: frame.id })}
+                  className={`relative flex flex-col items-center gap-1 rounded-xl border p-2 text-[7px] font-black uppercase tracking-widest transition ${
+                    draft.profileFrame === frame.id
+                      ? 'border-neon-cyan/60 bg-neon-cyan/10 text-neon-cyan'
+                      : owned
+                        ? 'border-white/10 text-white/40 hover:border-white/25'
+                        : 'cursor-not-allowed border-white/5 text-white/20 opacity-60'
+                  }`}
+                  title={owned ? frame.label : `${frame.label} · bloqueado (cómpralo en Twangies)`}
+                >
+                  <ProfileFrame frame={frame.id} padding={2}>
+                    <span className="block h-8 w-8 rounded-full bg-white/10" />
+                  </ProfileFrame>
+                  <span className="truncate">{frame.label}</span>
+                  {!owned && <span className="absolute right-1 top-1 text-[8px]" aria-hidden="true">🔒</span>}
+                </button>
+              );
+            })}
+          </div>
+          {!inventoryLoading && ownedFrames.size === 0 && (
+            <p className="text-[9px] leading-relaxed text-white/35">
+              Los marcos premium se compran en Twangies y, al adquirirlos, aparecen aquí y en tu inventario.
+            </p>
+          )}
+        </section>
+
+        <section className="mt-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <label className="text-[9px] font-black uppercase tracking-widest text-white/50">Título de perfil</label>
+            <span className="text-[8px] font-bold uppercase tracking-widest text-white/35">
+              {inventoryLoading ? 'Cargando…' : `${ownedTitles.size} título(s) en inventario`}
+            </span>
+          </div>
+          {ownedTitles.size === 0 && !inventoryLoading ? (
+            <div className="rounded-xl border border-dashed border-white/10 bg-black/25 p-3 text-[9px] leading-relaxed text-white/40">
+              Todavía no tienes títulos. Cómpralos en Twangies o equípalos desde tu inventario.
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2">
               <button
-                key={frame.id}
                 type="button"
-                onClick={() => smartSave.update({ profileFrame: frame.id })}
-                className={`flex flex-col items-center gap-1 rounded-xl border p-2 text-[7px] font-black uppercase tracking-widest transition ${draft.profileFrame === frame.id ? 'border-neon-cyan/60 bg-neon-cyan/10 text-neon-cyan' : 'border-white/10 text-white/40 hover:border-white/25'}`}
-                title={frame.label}
+                onClick={() => smartSave.update({ equippedTitle: '' })}
+                className={`rounded-full border px-3 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${
+                  !draft.equippedTitle ? 'border-neon-cyan/60 bg-neon-cyan/10 text-neon-cyan' : 'border-white/10 text-white/40 hover:border-white/25'
+                }`}
               >
-                <ProfileFrame frame={frame.id} padding={2}>
-                  <span className="block h-8 w-8 rounded-full bg-white/10" />
-                </ProfileFrame>
-                <span className="truncate">{frame.label}</span>
+                Sin título
               </button>
-            ))}
+              {PROFILE_TITLES.filter((title) => ownedTitles.has(title.id) || profile?.equipped_title === title.id).map((title) => (
+                <button
+                  key={title.id}
+                  type="button"
+                  onClick={() => smartSave.update({ equippedTitle: title.id })}
+                  className={`rounded-full border p-0.5 transition ${
+                    draft.equippedTitle === title.id
+                      ? 'border-neon-cyan/70 bg-neon-cyan/10 ring-2 ring-neon-cyan/25'
+                      : 'border-white/10 hover:border-white/30'
+                  }`}
+                  title={`Equipar ${title.label}`}
+                >
+                  <ProfileTitle title={title.id} size="sm" />
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="rounded-xl border border-white/10 bg-black/40 p-3">
+            <p className="mb-2 text-[7px] font-black uppercase tracking-widest text-white/30">Vista previa del título</p>
+            {draft.equippedTitle ? <ProfileTitle title={draft.equippedTitle} /> : <span className="text-[9px] text-white/30">Sin título equipado.</span>}
           </div>
         </section>
 

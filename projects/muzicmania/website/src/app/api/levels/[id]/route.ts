@@ -4,25 +4,14 @@ import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork
 import { buildDebugStatus } from '@ciszu/ui/server';
 import { adminClient, authenticate, verifyStaffElevation } from '../../auth/2fa/_lib';
 import { checkContentGuard, moderateContentForContext } from '@/lib/automodServer';
+import { chartSchema, normalizeChart, scanLevelDocument } from '@/lib/levels/chartSchema';
+import { policyCategoryLabel } from '@/lib/contentPolicy';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const limiter = createRateLimiter({ windowMs: 60_000, max: 40 });
 const uuid = /^[0-9a-f-]{36}$/i;
-
-const noteSchema = z.object({
-  time: z.number().min(0).max(3600),
-  lane: z.number().int().min(0).max(3),
-  type: z.enum(['tap', 'hold', 'mine']),
-  endTime: z.number().min(0).max(3600).optional(),
-});
-
-const chartSchema = z.object({
-  formatVersion: z.string().max(12).optional(),
-  offset: z.number().min(-30).max(30).optional(),
-  notes: z.array(noteSchema).max(5000),
-});
 
 const patchSchema = z
   .object({
@@ -40,26 +29,6 @@ const patchSchema = z
   .refine((value) => Object.keys(value).length > 0, { message: 'empty_update' });
 
 type Row = Record<string, any>;
-
-function normalizeChart(raw: unknown, fallbackOffset = 0) {
-  const parsed = chartSchema.safeParse(raw);
-  if (!parsed.success) return null;
-  return {
-    formatVersion: parsed.data.formatVersion ?? '1.0',
-    offset: parsed.data.offset ?? fallbackOffset,
-    notes: parsed.data.notes
-      .slice()
-      .sort((a, b) => a.time - b.time)
-      .map((note) => ({
-        time: Math.round(note.time * 1000) / 1000,
-        lane: note.lane,
-        type: note.type,
-        ...(note.type === 'hold' && note.endTime !== undefined
-          ? { endTime: Math.round(Math.max(note.time + 0.05, note.endTime) * 1000) / 1000 }
-          : {}),
-      })),
-  };
-}
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -165,6 +134,22 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const effectiveTitle = parsed.data.title ?? current.title;
     const effectiveDescription = parsed.data.description ?? current.description;
     if (parsed.data.title !== undefined || parsed.data.description !== undefined || parsed.data.status === 'published' || parsed.data.chart !== undefined || parsed.data.chart_offset !== undefined) {
+      const chartScan = scanLevelDocument({
+        title: String(effectiveTitle ?? ''),
+        description: String(effectiveDescription ?? ''),
+        chart: parsed.data.chart ?? current.chart,
+      });
+      if (!chartScan.ok) {
+        return NextResponse.json(
+          {
+            error: 'content_blocked',
+            message: `Filtro de contenido: ${Array.from(new Set(chartScan.categories)).map(policyCategoryLabel).join(', ')}. Edita el texto marcado antes de guardar.`,
+            categories: chartScan.categories,
+            issues: chartScan.issues,
+          },
+          { status: 422 },
+        );
+      }
       const textChecks: Array<{ field: string; content: string; context: 'level_title' | 'level_description' }> = [
         { field: 'title', content: String(effectiveTitle ?? ''), context: 'level_title' },
       ];
@@ -192,6 +177,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (parsed.data.chart !== undefined || parsed.data.chart_offset !== undefined) {
       const chart = normalizeChart(parsed.data.chart ?? current.chart, parsed.data.chart_offset ?? current.chart_offset);
       if (!chart) return NextResponse.json({ error: 'invalid_chart' }, { status: 400 });
+      const contentScan = scanLevelDocument({ title: effectiveTitle, description: effectiveDescription, chart });
+      chart.meta = { ...(chart.meta ?? {}), safeForWork: contentScan.safeForWork };
       update.chart = chart;
       update.chart_offset = chart.offset;
     }

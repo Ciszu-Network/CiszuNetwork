@@ -1379,3 +1379,75 @@ html[data-launcher-mode="web"]:not([data-launcher-embed="1"]) #titlebar-notifica
   min-width: 0;
 }
 .pages-grid .link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Decoración estacional del launcher + accesorios en los logos
+   ══════════════════════════════════════════════════════════════════════════ */
+.launcher-season-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  overflow: hidden;
+  pointer-events: none;
+}
+.launcher-season-symbol {
+  position: absolute;
+  top: -8vh;
+  line-height: 1;
+  opacity: 0.5;
+  animation-name: launcher-season-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+html[data-season-kind="halloween"] .launcher-season-symbol { animation-name: launcher-season-flutter; }
+html[data-season-kind="valentine"] .launcher-season-symbol,
+html[data-season-kind="spring"] .launcher-season-symbol,
+html[data-season-kind="flowers"] .launcher-season-symbol { animation-name: launcher-season-rise; }
+@keyframes launcher-season-fall {
+  0% { transform: translate3d(0, -10vh, 0) rotate(0deg); opacity: 0; }
+  12% { opacity: 0.5; }
+  55% { transform: translate3d(20px, 55vh, 0) rotate(180deg); }
+  100% { transform: translate3d(-16px, 112vh, 0) rotate(360deg); opacity: 0; }
+}
+@keyframes launcher-season-rise {
+  0% { transform: translate3d(0, 112vh, 0) scale(0.85); opacity: 0; }
+  15% { opacity: 0.45; }
+  55% { transform: translate3d(18px, 52vh, 0) scale(1.08); }
+  100% { transform: translate3d(-14px, -10vh, 0) scale(0.9); opacity: 0; }
+}
+@keyframes launcher-season-flutter {
+  0% { transform: translate3d(-12vw, 12vh, 0) rotate(-10deg); opacity: 0; }
+  15% { opacity: 0.55; }
+  55% { transform: translate3d(52vw, 46vh, 0) rotate(9deg); }
+  100% { transform: translate3d(112vw, 22vh, 0) rotate(-8deg); opacity: 0; }
+}
+.launcher-season-logo-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.launcher-season-accessory {
+  position: absolute;
+  top: -0.8em;
+  right: -0.45em;
+  z-index: 8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  line-height: 1;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.6));
+  animation: launcher-season-bob 2.6s ease-in-out infinite;
+}
+.launcher-season-accessory.small { font-size: 14px; top: -0.65em; right: -0.35em; }
+@keyframes launcher-season-bob {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(-3px) rotate(4deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .launcher-season-symbol, .launcher-season-accessory { animation: none !important; }
+}

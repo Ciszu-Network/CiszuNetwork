@@ -1,0 +1,124 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { createRateLimiter, parseJsonBody } from '@ciszunetwork/utils';
+import { adminClient, authenticate } from '../../../auth/2fa/_lib';
+import { getSeasonForDate } from '@/lib/seasons';
+import { buildSeasonContext } from '@/lib/seasonServer';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+const limiter = createRateLimiter({ windowMs: 60_000, max: 20 });
+const schema = z.object({
+  event_key: z.string().trim().min(3).max(80),
+  score: z.number().int().min(0).max(9_999_999).optional(),
+  accuracy: z.number().min(0).max(100).optional(),
+});
+
+function shuffle<T>(items: T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+export async function POST(req: NextRequest) {
+  const user = await authenticate(req);
+  if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+  if (!limiter.allow(ip).allowed) return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
+  const parsed = await parseJsonBody(req, schema);
+  if (!parsed.success) return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
+
+  const season = getSeasonForDate(new Date());
+  const admin = adminClient() as any;
+
+  // Un evento pasado ya completado se puede repetir desde la Library sin volver a otorgar recompensas.
+  if (parsed.data.event_key !== season.eventKey) {
+    const { data: existingOther } = await admin.schema('muzicmania')
+      .from('season_event_completions')
+      .select('season_key,event_key,score,accuracy,rewards,completed_at')
+      .eq('user_id', user.userId)
+      .eq('event_key', parsed.data.event_key)
+      .maybeSingle();
+    if (existingOther) {
+      return NextResponse.json({ ok: true, already: true, replay: true, completion: existingOther }, { headers: { 'Cache-Control': 'no-store' } });
+    }
+    return NextResponse.json({ error: 'event_not_active' }, { status: 409 });
+  }
+
+  const { data: existing } = await admin.schema('muzicmania')
+    .from('season_event_completions')
+    .select('season_key,event_key,score,accuracy,rewards,completed_at')
+    .eq('user_id', user.userId)
+    .eq('season_key', season.seasonKey)
+    .maybeSingle();
+  if (existing) {
+    const context = await buildSeasonContext(user.userId);
+    return NextResponse.json({ ok: true, already: true, replay: true, completion: existing, context }, { headers: { 'Cache-Control': 'no-store' } });
+  }
+
+  // La finalización real de la partida se valida contra la tabla de scores:
+  // debe existir una puntuación ganada reciente en la canción del evento.
+  const since = new Date(Date.now() - 15 * 60_000).toISOString();
+  const { data: scoreRow } = await admin.schema('muzicmania')
+    .from('scores')
+    .select('id,score,accuracy,won,created_at')
+    .eq('user_id', user.userId)
+    .eq('track_id', season.song.trackId)
+    .eq('won', true)
+    .gte('created_at', since)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!scoreRow) return NextResponse.json({ error: 'event_score_required' }, { status: 409 });
+
+  // Elige artículos aleatorios del pool de temporada que el usuario aún no posea.
+  const ownedSlugs = new Set<string>();
+  const { data: inventoryRows } = await admin.schema('muzicmania')
+    .from('user_inventory')
+    .select('shop_items(slug)')
+    .eq('user_id', user.userId);
+  for (const row of (inventoryRows ?? []) as Array<{ shop_items?: { slug?: string } | null }>) {
+    if (row.shop_items?.slug) ownedSlugs.add(row.shop_items.slug);
+  }
+  // Los marcos/títulos equipados guardan el asset_key en el perfil; cuentan como poseídos.
+  const { data: profileRow } = await admin.schema('muzicmania')
+    .from('profiles')
+    .select('profile_frame,equipped_title')
+    .eq('id', user.userId)
+    .maybeSingle();
+  if (profileRow?.profile_frame) ownedSlugs.add(String(profileRow.profile_frame));
+  if (profileRow?.equipped_title) ownedSlugs.add(String(profileRow.equipped_title));
+
+  const unowned = shuffle(season.items.filter((item) => !ownedSlugs.has(item.assetKey) && !ownedSlugs.has(item.slug)));
+  const chosen = unowned.slice(0, season.eventRewards.randomItems);
+
+  const { data, error } = await admin.schema('muzicmania').rpc('season_complete_event', {
+    p_user_id: user.userId,
+    p_season_key: season.seasonKey,
+    p_event_key: season.eventKey,
+    p_score: Number(scoreRow.score ?? parsed.data.score ?? 0),
+    p_accuracy: Math.max(0, Math.min(100, Number(scoreRow.accuracy ?? parsed.data.accuracy ?? 0))),
+    p_xp: season.eventRewards.xp,
+    p_beatz: season.eventRewards.beatz,
+    p_coins: season.eventRewards.coins,
+    p_item_slugs: chosen.map((item) => item.slug),
+  });
+
+  if (error) {
+    const message = String(error.message ?? '');
+    if (message.includes('event_already_completed')) {
+      const context = await buildSeasonContext(user.userId);
+      return NextResponse.json({ ok: true, already: true, replay: true, context }, { headers: { 'Cache-Control': 'no-store' } });
+    }
+    if (message.includes('season_expired')) return NextResponse.json({ error: 'season_expired' }, { status: 409 });
+    return NextResponse.json({ error: 'event_complete_failed' }, { status: 500 });
+  }
+
+  const result = Array.isArray(data) ? data[0] : data;
+  const context = await buildSeasonContext(user.userId);
+  return NextResponse.json({ ok: true, result, context }, { headers: { 'Cache-Control': 'no-store' } });
+}

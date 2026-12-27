@@ -6,6 +6,7 @@ import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork
 import { resolveActiveSiteOriginServer } from '@ciszunetwork/utils/site-routing';
 import { adminClient, authenticate } from '../../auth/2fa/_lib';
 import { adultStatus, readPaymentFlags } from '@/lib/economy/server';
+import { getSeasonForDate } from '@/lib/seasons';
 import { convertFromUsd, currencyRate, formatMoney, normalizeCurrency } from '@ciszunetwork/utils';
 import {
   consumeDiscountUsage,
@@ -76,7 +77,7 @@ export async function POST(req: NextRequest) {
   if (!adult.termsAccepted) return NextResponse.json({ error: 'terms_required' }, { status: 403 });
 
   const { data: pkg, error: pkgError } = await admin.schema('muzicmania').from('point_packages')
-    .select('id,slug,points_base,bonus_points,price_cents,currency').eq('id', parsed.data.package_id).eq('enabled', true).maybeSingle();
+    .select('id,slug,name,kind,points_base,bonus_points,price_cents,currency').eq('id', parsed.data.package_id).eq('enabled', true).maybeSingle();
   if (pkgError) {
     logFailure('package lookup failed', { userId: user.userId, message: String(pkgError.message ?? '').slice(0, 200) });
     return NextResponse.json({ error: 'internal_error' }, { status: 500 });
@@ -128,11 +129,13 @@ export async function POST(req: NextRequest) {
   const amountCents = chargeCurrency === 'USD' ? amountUsdCents : Math.max(1, Math.round(localAmount * 100));
 
   const orderId = randomUUID();
+  const isSeasonPackage = String(pkg.kind ?? 'beatz') === 'season_coins';
+  const season = getSeasonForDate(new Date());
   const { error: insertError } = await admin.schema('pagos').from('orders').insert({
     id: orderId,
     user_id: user.userId,
     provider: 'nowpayments',
-    product_type: 'points_package',
+    product_type: isSeasonPackage ? 'season_package' : 'points_package',
     product_id: pkg.id,
     amount_cents: amountCents,
     currency: chargeCurrency,
@@ -142,6 +145,7 @@ export async function POST(req: NextRequest) {
     idempotency_key: idempotencyKey,
     creator_code: creatorCode,
     metadata: {
+      ...(isSeasonPackage ? { season_key: season.seasonKey, currency_key: season.currency.key } : {}),
       base_amount_cents: pkg.price_cents,
       usd_amount_cents: amountUsdCents,
       base_currency: pkg.currency || 'USD',
@@ -190,7 +194,9 @@ export async function POST(req: NextRequest) {
   try {
     const invoice = await provider.createInvoice({
       id: orderId,
-      product: `MuzicMania ${pkg.slug} - ${pkg.points_base + pkg.bonus_points} Beatz`,
+      product: isSeasonPackage
+        ? `MuzicMania ${pkg.name} - ${pkg.points_base + pkg.bonus_points} ${season.currency.name.en}`
+        : `MuzicMania ${pkg.slug} - ${pkg.points_base + pkg.bonus_points} Beatz`,
       amountUsd: amountCents / 100,
       currency: chargeCurrency,
       metadata: { ipnCallbackUrl: `${publicUrl}/api/webhooks/nowpayments`, discount_code: discountQuote.applied?.code ?? null, display_currency: chargeCurrency },

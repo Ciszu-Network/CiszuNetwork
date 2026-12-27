@@ -42,13 +42,49 @@ export async function purchaseItem(itemId: string, idempotencyKey?: string) {
   return data as { points: number };
 }
 
-export async function equipItem(itemId: string) {
+export interface EquipItemResult {
+  ok: boolean;
+  category?: string;
+  asset_key?: string;
+  name?: string;
+  profile_frame?: string | null;
+  equipped_title?: string | null;
+}
+
+export async function equipItem(itemId: string): Promise<EquipItemResult> {
   const response = await apiFetch('/api/shop/equip', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ item_id: itemId }),
   });
-  if (!response.ok) throw new Error('equip_failed');
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error ?? 'equip_failed');
+  return data as EquipItemResult;
+}
+
+export interface XpBoosterStatus {
+  active: boolean;
+  multiplier: number;
+  until: string | null;
+  remainingMs: number;
+}
+
+export async function fetchXpBoosterStatus(): Promise<XpBoosterStatus> {
+  const response = await apiFetch('/api/economy/booster', { cache: 'no-store' });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error ?? 'xp_booster_load_failed');
+  return data as XpBoosterStatus;
+}
+
+export async function activateXpBooster(slug: string): Promise<{ ok: boolean; status: XpBoosterStatus; booster?: { name?: string; added_minutes?: number } }> {
+  const response = await apiFetch('/api/economy/booster', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ slug }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error ?? 'xp_booster_failed');
+  return data;
 }
 
 export async function createInvoice(packageId: string, idempotencyKey?: string, creatorCode?: string, currency = 'USD') {

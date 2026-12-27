@@ -1,0 +1,30 @@
+{
+  "slug": "event_valentine",
+  "title": "February Letter",
+  "seasonSlug": "valentine",
+  "seasonName": {
+    "en": "Valentine's Day",
+    "es": "San Valentín"
+  },
+  "month": 2,
+  "bpm": 104,
+  "bars": 24,
+  "durationSec": 55,
+  "difficulty": "Easy",
+  "rating": 4,
+  "icon": "heart",
+  "colors": {
+    "primary": "#fb7185",
+    "secondary": "#f472b6",
+    "accent": "#fecdd3",
+    "bg": "#220814"
+  },
+  "files": {
+    "audioOgg": "projects/muzicmania/content/music/albums/seasonal_events/event_valentine/event_valentine.ogg",
+    "audioOpus": "projects/muzicmania/content/music/albums/seasonal_events/event_valentine/event_valentine.opus",
+    "audioMp3": "projects/muzicmania/content/music/albums/seasonal_events/event_valentine/event_valentine.mp3",
+    "cover": "projects/muzicmania/content/music/albums/seasonal_events/event_valentine/cover.png",
+    "banner": "projects/muzicmania/content/music/albums/seasonal_events/event_valentine/banner.png",
+    "disc": "projects/muzicmania/content/music/albums/seasonal_events/event_valentine/disc.svg"
+  }
+}

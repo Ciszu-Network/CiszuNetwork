@@ -1,0 +1,674 @@
+'use client';
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ChartNote, EditorElement, EditorKeyframe, LevelEvent } from '@/types/level';
+import type { EditorProjectState } from '@/lib/editor/editorModel';
+import {
+  COMPLEXITY_PRESETS,
+  EASING_OPTIONS,
+  EVENT_GROUPS,
+  EVENT_TYPE_DEFS,
+  EVENT_TYPE_MAP,
+  LANE_COLORS,
+  LANE_GLYPHS,
+  NOTE_TRIGGER_MAP,
+  formatTime,
+  formatTimePrecise,
+  snapTime,
+} from '@/lib/editor/editorModel';
+import type { EditorTool } from './EditorCanvas';
+import type { EditorTheme } from './editorTheme';
+
+export type TimelineTab = 'arrows' | 'events' | 'keyframes';
+
+interface EditorTimelineProps {
+  project: EditorProjectState;
+  duration: number;
+  currentTime: number;
+  isPlaying: boolean;
+  activeTab: TimelineTab;
+  tool: EditorTool;
+  pxPerSecond: number;
+  selectedNoteKey: string | null;
+  selectedEventId: string | null;
+  selectedElement: EditorElement | null;
+  selectedKeyframeIndex: number | null;
+  theme: EditorTheme;
+  onTabChange: (tab: TimelineTab) => void;
+  onTimeChange: (time: number) => void;
+  onSelectNote: (key: string | null) => void;
+  onAddNote: (type: 'tap' | 'hold' | 'mine', lane: number, time: number) => void;
+  onMoveNote: (index: number, time: number, lane: number) => void;
+  onDeleteNote: (index: number) => void;
+  onSelectEvent: (id: string | null) => void;
+  onAddEvent: (type: LevelEvent['type'], time: number) => void;
+  onUpdateEvent: (id: string, patch: Partial<LevelEvent>, coalesceKey?: string) => void;
+  onDeleteEvent: (id: string) => void;
+  onSelectKeyframe: (index: number | null) => void;
+  onAddKeyframe: () => void;
+  onUpdateKeyframe: (index: number, patch: Partial<EditorKeyframe>, coalesceKey?: string) => void;
+  onDeleteKeyframe: (index: number) => void;
+  onBeginGesture: () => void;
+  onZoomChange: (px: number) => void;
+}
+
+export const noteKey = (note: Pick<ChartNote, 'time' | 'lane'>) => `${note.time.toFixed(3)}:${note.lane}`;
+
+const RULER_HEIGHT = 30;
+const LANE_ROW_HEIGHT = 38;
+const EVENT_ROW_HEIGHT = 34;
+const KEYFRAME_ROW_HEIGHT = 30;
+const LEFT_PAD = 18;
+const RIGHT_PAD = 48;
+
+export default function EditorTimeline({
+  project,
+  duration,
+  currentTime,
+  isPlaying,
+  activeTab,
+  tool,
+  pxPerSecond,
+  selectedNoteKey,
+  selectedEventId,
+  selectedElement,
+  selectedKeyframeIndex,
+  theme,
+  onTabChange,
+  onTimeChange,
+  onSelectNote,
+  onAddNote,
+  onMoveNote,
+  onDeleteNote,
+  onSelectEvent,
+  onAddEvent,
+  onUpdateEvent,
+  onDeleteEvent,
+  onSelectKeyframe,
+  onAddKeyframe,
+  onUpdateKeyframe,
+  onDeleteKeyframe,
+  onBeginGesture,
+  onZoomChange,
+}: EditorTimelineProps) {
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [addEventType, setAddEventType] = useState<LevelEvent['type']>('pulse');
+  const dragRef = useRef<
+    | { kind: 'note'; index: number; startX: number; startY: number; origTime: number; origLane: number }
+    | { kind: 'event'; id: string; startX: number; origTime: number }
+    | { kind: 'keyframe'; index: number; startX: number; origTime: number }
+    | null
+  >(null);
+  const paintRef = useRef<{ lastCell: string; type: 'tap' | 'hold' | 'mine' } | null>(null);
+  const snapBeats = COMPLEXITY_PRESETS[project.complexity]?.snapBeats ?? 0.5;
+  const beatSec = 60 / Math.max(40, project.bpm || 120);
+  const contentWidth = Math.max(720, LEFT_PAD + duration * pxPerSecond + RIGHT_PAD);
+  const timeToX = useCallback((time: number) => LEFT_PAD + Math.max(0, time) * pxPerSecond, [pxPerSecond]);
+  const xToTime = useCallback((clientX: number) => {
+    const el = scrollRef.current;
+    if (!el) return 0;
+    const rect = el.getBoundingClientRect();
+    return Math.max(0, (clientX - rect.left + el.scrollLeft - LEFT_PAD) / pxPerSecond);
+  }, [pxPerSecond]);
+
+  // Auto-seguir el playhead durante la reproducción.
+  useEffect(() => {
+    if (!isPlaying) return;
+    const el = scrollRef.current;
+    if (!el) return;
+    const x = timeToX(currentTime);
+    if (x > el.scrollLeft + el.clientWidth - 90) {
+      el.scrollLeft = Math.max(0, x - el.clientWidth * 0.35);
+    } else if (x < el.scrollLeft + 40) {
+      el.scrollLeft = Math.max(0, x - 80);
+    }
+  }, [currentTime, isPlaying, timeToX]);
+
+  const ticks = useMemo(() => {
+    const beatPx = beatSec * pxPerSecond;
+    const options = [1, 2, 4, 8, 16, 32];
+    const everyBeats = options.find((value) => value * beatPx >= 26) ?? 32;
+    const totalBeats = Math.min(4000, Math.ceil(duration / beatSec) + 1);
+    const list: Array<{ time: number; beat: number; major: boolean; label: string | null }> = [];
+    for (let beat = 0; beat <= totalBeats; beat += everyBeats) {
+      const time = beat * beatSec;
+      if (time > duration + 0.5) break;
+      const major = beat % 4 === 0;
+      const showLabel = (everyBeats * beatPx * 4 >= 62) ? major : true;
+      list.push({
+        time,
+        beat,
+        major,
+        label: showLabel ? formatTime(time) : null,
+      });
+    }
+    return list;
+  }, [beatSec, duration, pxPerSecond]);
+
+  const beginDrag = (event: React.PointerEvent, payload: NonNullable<typeof dragRef.current>) => {
+    event.stopPropagation();
+    try { (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId); } catch { /* noop */ }
+    dragRef.current = payload;
+    onBeginGesture();
+  };
+
+  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    // Pintar flechas arrastrando sobre la cuadrícula.
+    if (paintRef.current) {
+      const target = document.elementFromPoint(event.clientX, event.clientY) as HTMLElement | null;
+      const laneAttr = target?.dataset?.lane;
+      if (laneAttr !== undefined) {
+        const lane = Number(laneAttr);
+        const time = snapTime(xToTime(event.clientX), project.bpm, snapBeats);
+        const cell = `${time.toFixed(3)}:${lane}`;
+        if (cell !== paintRef.current.lastCell) {
+          paintRef.current.lastCell = cell;
+          onAddNote(paintRef.current.type, lane, time);
+        }
+      }
+      return;
+    }
+    const drag = dragRef.current;
+    if (!drag) return;
+    const dx = event.clientX - drag.startX;
+    if (drag.kind === 'note') {
+      const newTime = snapTime(Math.max(0, drag.origTime + dx / pxPerSecond), project.bpm, snapBeats);
+      const dy = event.clientY - drag.startY;
+      const newLane = Math.max(0, Math.min(3, drag.origLane + Math.round(dy / LANE_ROW_HEIGHT)));
+      onMoveNote(drag.index, newTime, newLane);
+      onSelectNote(`${newTime.toFixed(3)}:${newLane}`);
+    } else if (drag.kind === 'event') {
+      const newTime = snapTime(Math.max(0, drag.origTime + dx / pxPerSecond), project.bpm, Math.min(snapBeats, 0.25));
+      onUpdateEvent(drag.id, { time: newTime }, `drag-event-${drag.id}`);
+    } else if (drag.kind === 'keyframe') {
+      const newTime = snapTime(Math.max(0, drag.origTime + dx / pxPerSecond), project.bpm, snapBeats);
+      onUpdateKeyframe(drag.index, { time: newTime }, `drag-kf-${selectedElement?.id ?? 'el'}-${drag.index}`);
+    }
+  };
+
+  const handlePointerUp = () => {
+    paintRef.current = null;
+    dragRef.current = null;
+  };
+
+  const scrubFromEvent = (event: React.PointerEvent<HTMLDivElement>) => {
+    const raw = xToTime(event.clientX);
+    onTimeChange(snapTime(raw, project.bpm, Math.min(snapBeats, 0.25)));
+  };
+
+  const handleRulerPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* noop */ }
+    scrubFromEvent(event);
+  };
+
+  const handleRulerPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.buttons === 1 && !dragRef.current && !paintRef.current) scrubFromEvent(event);
+  };
+
+  const handleLanePointerDown = (event: React.PointerEvent<HTMLDivElement>, lane: number) => {
+    if (event.button !== 0) return;
+    const rawTime = xToTime(event.clientX);
+    const time = snapTime(rawTime, project.bpm, snapBeats);
+    if (tool === 'tap' || tool === 'hold' || tool === 'mine') {
+      onAddNote(tool, lane, time);
+      paintRef.current = { lastCell: `${time.toFixed(3)}:${lane}`, type: tool };
+      onTimeChange(time);
+    } else {
+      onSelectNote(null);
+      onTimeChange(time);
+    }
+  };
+
+  const handleLanePointerMove = (event: React.PointerEvent<HTMLDivElement>, lane: number) => {
+    if (!paintRef.current || event.buttons !== 1) return;
+    const time = snapTime(xToTime(event.clientX), project.bpm, snapBeats);
+    const cell = `${time.toFixed(3)}:${lane}`;
+    if (cell !== paintRef.current.lastCell) {
+      paintRef.current.lastCell = cell;
+      onAddNote(paintRef.current.type, lane, time);
+    }
+  };
+
+  const handleEventRowDoubleClick = (event: React.MouseEvent<HTMLDivElement>, group: string) => {
+    const time = snapTime(xToTime(event.clientX), project.bpm, Math.min(snapBeats, 0.25));
+    const def = EVENT_TYPE_DEFS.find((entry) => entry.group === group) ?? EVENT_TYPE_DEFS[0];
+    onAddEvent(def.type, time);
+  };
+
+  const selectedEvent = selectedEventId ? project.events.find((event) => event.id === selectedEventId) ?? null : null;
+  const keyframeRows: Array<{ key: keyof EditorKeyframe; label: string; color: string }> = [
+    { key: 'x', label: 'Posición X', color: '#22d3ee' },
+    { key: 'y', label: 'Posición Y', color: '#22d3ee' },
+    { key: 'scale', label: 'Escala', color: '#34d399' },
+    { key: 'rotation', label: 'Rotación', color: '#facc15' },
+    { key: 'opacity', label: 'Opacidad', color: '#a855f7' },
+    { key: 'color', label: 'Color', color: '#f472b6' },
+  ];
+
+  return (
+    <section className={`overflow-hidden rounded-2xl border ${theme.border} ${theme.card} shadow-xl`}>
+      {/* Cabecera de controles de timeline */}
+      <div className={`flex flex-wrap items-center gap-2 border-b ${theme.borderSoft} px-3 py-2`}>
+        <div className="flex items-center gap-1 rounded-xl border border-inherit p-0.5" style={{ borderColor: theme.dark ? 'rgba(255,255,255,0.1)' : '#cbd5e1' }}>
+          {([
+            { id: 'arrows' as const, label: 'Flechas', count: project.notes.length },
+            { id: 'events' as const, label: 'Eventos', count: project.events.length },
+            { id: 'keyframes' as const, label: 'Keyframes', count: selectedElement?.keyframes.length ?? 0 },
+          ]).map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              onClick={() => onTabChange(entry.id)}
+              className={`rounded-lg border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest transition ${activeTab === entry.id ? theme.activeChip : `border-transparent ${theme.muted} hover:opacity-100`}`}
+            >
+              {entry.label} <span className="opacity-60">({entry.count})</span>
+            </button>
+          ))}
+        </div>
+
+        <div className={`ml-auto flex items-center gap-1.5 text-[9px] font-bold tabular-nums ${theme.text}`}>
+          <span className={`rounded-lg border px-2 py-1 ${theme.cardSoft}`}>{formatTimePrecise(currentTime)}</span>
+          <span className={`text-[8px] uppercase tracking-widest ${theme.faint}`}>/ {formatTime(duration)}</span>
+        </div>
+
+        {activeTab === 'events' && (
+          <div className="flex items-center gap-1">
+            <select
+              aria-label="Tipo de evento a añadir"
+              value={addEventType}
+              onChange={(event) => setAddEventType(event.target.value as LevelEvent['type'])}
+              className={`rounded-lg border px-2 py-1 text-[8px] font-bold outline-none ${theme.input}`}
+            >
+              {EVENT_TYPE_DEFS.map((def) => (
+                <option key={def.type} value={def.type}>{def.label}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => onAddEvent(addEventType, currentTime)}
+              className={`rounded-lg border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest transition ${theme.button}`}
+            >
+              + Evento
+            </button>
+          </div>
+        )}
+        {activeTab === 'keyframes' && selectedElement && (
+          <button
+            type="button"
+            onClick={onAddKeyframe}
+            className={`rounded-lg border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest transition ${theme.buttonPrimary}`}
+          >
+            + Keyframe aquí
+          </button>
+        )}
+
+        <div className="flex items-center gap-1">
+          <button type="button" aria-label="Alejar timeline" onClick={() => onZoomChange(Math.max(12, Math.round(pxPerSecond - 10)))} className={`grid h-7 w-7 place-items-center rounded-lg border text-xs ${theme.button}`}>−</button>
+          <input
+            type="range"
+            min={12}
+            max={240}
+            step={1}
+            value={pxPerSecond}
+            onChange={(event) => onZoomChange(Number(event.target.value))}
+            aria-label="Zoom de timeline"
+            className="h-1 w-20 accent-cyan-400"
+          />
+          <button type="button" aria-label="Acercar timeline" onClick={() => onZoomChange(Math.min(240, Math.round(pxPerSecond + 10)))} className={`grid h-7 w-7 place-items-center rounded-lg border text-xs ${theme.button}`}>＋</button>
+        </div>
+      </div>
+
+      <div className="flex min-h-[218px]">
+        {/* Columna fija de etiquetas */}
+        <div className={`w-[104px] shrink-0 border-r ${theme.borderSoft} ${theme.labelBg}`}>
+          <div className={`flex h-[30px] items-center justify-between border-b ${theme.borderSoft} px-2 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
+            <span>{activeTab === 'arrows' ? 'Carriles' : activeTab === 'events' ? 'Grupos' : 'Propiedades'}</span>
+          </div>
+          {activeTab === 'arrows' && (
+            <>
+              {[3, 1, 2, 0].map((lane) => (
+                <div key={lane} style={{ height: LANE_ROW_HEIGHT }} className={`flex items-center justify-between border-b ${theme.borderSoft} px-2.5`}>
+                  <span className="text-base font-black" style={{ color: LANE_COLORS[lane] }}>{LANE_GLYPHS[lane]}</span>
+                  <span className={`text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>Carril {lane}</span>
+                </div>
+              ))}
+              <div className={`flex items-center justify-between px-2.5 py-1.5 text-[7px] font-bold uppercase tracking-widest ${theme.faint}`}>
+                {tool === 'tap' || tool === 'hold' || tool === 'mine' ? (
+                  <span className={theme.accentText}>Pincel: {tool.toUpperCase()}</span>
+                ) : (
+                  <span>Seleccionar</span>
+                )}
+              </div>
+            </>
+          )}
+          {activeTab === 'events' && EVENT_GROUPS.map((group) => (
+            <div key={group.id} style={{ height: EVENT_ROW_HEIGHT }} className={`flex items-center gap-1.5 border-b ${theme.borderSoft} px-2`}>
+              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: group.color }} />
+              <span className={`truncate text-[8px] font-black uppercase tracking-wider ${theme.muted}`}>{group.label}</span>
+            </div>
+          ))}
+          {activeTab === 'keyframes' && (
+            selectedElement ? (
+              <>
+                {keyframeRows.map((row) => (
+                  <div key={row.key} style={{ height: KEYFRAME_ROW_HEIGHT }} className={`flex items-center gap-1.5 border-b ${theme.borderSoft} px-2.5`}>
+                    <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: row.color }} />
+                    <span className={`truncate text-[8px] font-bold ${theme.muted}`}>{row.label}</span>
+                  </div>
+                ))}
+              </>
+            ) : (
+              <div className={`p-3 text-[8px] leading-relaxed ${theme.faint}`}>Selecciona una capa para animar sus propiedades.</div>
+            )
+          )}
+        </div>
+
+        {/* Área scrollable con regla, filas y playhead */}
+        <div
+          ref={scrollRef}
+          className={`relative flex-1 overflow-x-auto overflow-y-hidden ${theme.timelineBg} ${theme.scrollbar}`}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          onPointerLeave={handlePointerUp}
+        >
+          <div className="relative" style={{ width: contentWidth, minWidth: '100%' }}>
+            {/* Regla temporal */}
+            <div
+              className={`relative h-[30px] cursor-ew-resize select-none border-b ${theme.borderSoft} ${theme.ruler}`}
+              onPointerDown={handleRulerPointerDown}
+              onPointerMove={handleRulerPointerMove}
+            >
+              {ticks.map((tick) => (
+                <div key={tick.beat} className="pointer-events-none absolute inset-y-0" style={{ left: timeToX(tick.time) }}>
+                  <span className={`absolute bottom-0 w-px ${theme.dark ? 'bg-white/20' : 'bg-slate-400/70'}`} style={{ height: tick.major ? 12 : 6 }} />
+                  {tick.label && (
+                    <span className={`absolute top-[5px] pl-1 text-[7px] font-bold tabular-nums ${theme.faint}`}>{tick.label}</span>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {/* Líneas de cuadrícula + filas activas */}
+            <div className="relative">
+              {/* Líneas verticales de pulso */}
+              <div className="pointer-events-none absolute inset-0 z-0">
+                {ticks.map((tick) => (
+                  <span
+                    key={`grid-${tick.beat}`}
+                    className="absolute inset-y-0 w-px"
+                    style={{ left: timeToX(tick.time), backgroundColor: theme.dark ? (tick.major ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.035)') : (tick.major ? 'rgba(30,41,59,0.12)' : 'rgba(30,41,59,0.06)') }}
+                  />
+                ))}
+              </div>
+
+              {activeTab === 'arrows' && (
+                <div className="relative z-10">
+                  {[3, 1, 2, 0].map((lane, rowIndex) => (
+                    <div
+                      key={lane}
+                      data-lane={lane}
+                      className={`relative border-b ${theme.borderSoft} ${rowIndex % 2 === 0 ? theme.rowA : theme.rowB}`}
+                      style={{ height: LANE_ROW_HEIGHT }}
+                      onPointerDown={(event) => handleLanePointerDown(event, lane)}
+                      onPointerMove={(event) => handleLanePointerMove(event, lane)}
+                      onContextMenu={(event) => event.preventDefault()}
+                    >
+                      {project.notes.map((note, index) => {
+                        if (note.lane !== lane) return null;
+                        const key = noteKey(note);
+                        const selected = key === selectedNoteKey;
+                        const isHold = note.type === 'hold' && note.endTime !== undefined;
+                        const width = isHold ? Math.max(22, (note.endTime! - note.time) * pxPerSecond + 10) : 16;
+                        const color = note.type === 'mine' ? '#ff2244' : note.type === 'hold' ? '#facc15' : LANE_COLORS[note.lane];
+                        return (
+                          <button
+                            key={`${index}-${key}`}
+                            type="button"
+                            title={`${note.type.toUpperCase()} · carril ${note.lane} · ${note.time.toFixed(2)}s${isHold ? ` → ${note.endTime!.toFixed(2)}s` : ''}${note.hitEvents?.length ? ` · ${note.hitEvents.length} evento(s) al acertar` : ''}${note.missEvents?.length ? ` · ${note.missEvents.length} evento(s) al fallar` : ''}`}
+                            onPointerDown={(event) => {
+                              event.stopPropagation();
+                              onSelectNote(key);
+                              onSelectEvent(null);
+                              onTimeChange(note.time);
+                              if (event.button !== 0) return;
+                              if (tool === 'tap' || tool === 'hold' || tool === 'mine') {
+                                onDeleteNote(index);
+                                return;
+                              }
+                              beginDrag(event, { kind: 'note', index, startX: event.clientX, startY: event.clientY, origTime: note.time, origLane: note.lane });
+                            }}
+                            onContextMenu={(event) => {
+                              event.preventDefault();
+                              event.stopPropagation();
+                              onDeleteNote(index);
+                            }}
+                            className={`absolute top-1/2 flex h-[24px] -translate-y-1/2 items-center gap-1 overflow-hidden rounded-md border px-1 text-left text-[7px] font-black text-black transition ${selected ? 'z-20 ring-2 ring-white shadow-lg' : 'z-10 hover:brightness-110'}`}
+                            style={{
+                              left: timeToX(note.time),
+                              width,
+                              backgroundColor: color,
+                              borderColor: selected ? '#ffffff' : 'rgba(0,0,0,0.35)',
+                              boxShadow: selected ? `0 0 14px ${color}` : `0 0 8px ${color}55`,
+                            }}
+                          >
+                            {isHold && <span className="pointer-events-none absolute inset-x-1 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-black/25" />}
+                            {!isHold && width >= 14 && (
+                              <span className="pointer-events-none relative z-10 mx-auto text-[9px] leading-none">
+                                {note.type === 'mine' ? '✕' : LANE_GLYPHS[note.lane]}
+                              </span>
+                            )}
+                            {isHold && width >= 44 && (
+                              <span className="pointer-events-none relative z-10 truncate text-[6px] uppercase">{note.time.toFixed(1)}s</span>
+                            )}
+                            {(note.hitEvents?.length ?? 0) > 0 && <span className="pointer-events-none absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-emerald-500 ring-1 ring-black/40" />}
+                            {(note.missEvents?.length ?? 0) > 0 && <span className="pointer-events-none absolute bottom-0.5 right-0.5 h-1.5 w-1.5 rounded-full bg-rose-600 ring-1 ring-black/40" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ))}
+                  {project.notes.length === 0 && (
+                    <div className={`pointer-events-none absolute inset-0 z-20 flex items-center justify-center text-[9px] font-bold uppercase tracking-widest ${theme.faint}`}>
+                      Elige TAP / HOLD / MINE y haz clic o arrastra aquí para pintar flechas
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeTab === 'events' && (
+                <div className="relative z-10">
+                  {EVENT_GROUPS.map((group, rowIndex) => (
+                    <div
+                      key={group.id}
+                      className={`relative border-b ${theme.borderSoft} ${rowIndex % 2 === 0 ? theme.rowA : theme.rowB}`}
+                      style={{ height: EVENT_ROW_HEIGHT }}
+                      onDoubleClick={(event) => handleEventRowDoubleClick(event, group.id)}
+                      title={`Doble clic para añadir evento de ${group.label}`}
+                    >
+                      {project.events.filter((event) => (EVENT_TYPE_MAP[event.type]?.group ?? 'energia') === group.id).map((event) => {
+                        const def = EVENT_TYPE_MAP[event.type] ?? EVENT_TYPE_DEFS[0];
+                        const selected = selectedEventId === event.id;
+                        const width = event.duration && event.duration > 0 ? Math.max(18, event.duration * pxPerSecond) : 18;
+                        return (
+                          <button
+                            key={event.id}
+                            type="button"
+                            title={`${def.label} · ${event.time.toFixed(2)}s · ${String(event.data)}${event.label ? ` · ${event.label}` : ''}`}
+                            onPointerDown={(eventPointer) => {
+                              eventPointer.stopPropagation();
+                              if (!event.id) return;
+                              onSelectEvent(event.id);
+                              onSelectNote(null);
+                              onTimeChange(event.time);
+                              if (eventPointer.button === 0) {
+                                beginDrag(eventPointer, { kind: 'event', id: event.id, startX: eventPointer.clientX, origTime: event.time });
+                              }
+                            }}
+                            onContextMenu={(eventPointer) => {
+                              eventPointer.preventDefault();
+                              eventPointer.stopPropagation();
+                              if (event.id) onDeleteEvent(event.id);
+                            }}
+                            className={`absolute top-1/2 flex h-[22px] -translate-y-1/2 items-center gap-1 overflow-hidden rounded-md border px-1.5 text-[7px] font-black uppercase tracking-wider text-black transition ${selected ? 'z-20 ring-2 ring-white' : 'z-10 hover:brightness-110'}`}
+                            style={{
+                              left: timeToX(event.time),
+                              width,
+                              backgroundColor: event.color ?? def.color,
+                              borderColor: selected ? '#ffffff' : 'rgba(0,0,0,0.3)',
+                              boxShadow: selected ? `0 0 14px ${def.color}` : `0 0 8px ${def.color}44`,
+                            }}
+                          >
+                            <span className="pointer-events-none truncate">{width >= 58 ? `${def.label}: ${String(event.data)}` : def.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ))}
+                  {project.events.length === 0 && (
+                    <div className={`pointer-events-none absolute inset-0 z-20 flex items-center justify-center text-[9px] font-bold uppercase tracking-widest ${theme.faint}`}>
+                      Añade eventos pulse, bounce, cambio de fondo, personaje o cámara desde la barra superior
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeTab === 'keyframes' && (
+                <div className="relative z-10">
+                  {selectedElement ? (
+                    keyframeRows.map((row, rowIndex) => (
+                      <div
+                        key={row.key}
+                        className={`relative border-b ${theme.borderSoft} ${rowIndex % 2 === 0 ? theme.rowA : theme.rowB}`}
+                        style={{ height: KEYFRAME_ROW_HEIGHT }}
+                        onDoubleClick={(event) => {
+                          onTimeChange(snapTime(xToTime(event.clientX), project.bpm, snapBeats));
+                        }}
+                      >
+                        {selectedElement.keyframes.map((frame, index) => {
+                          if (frame[row.key] === undefined) return null;
+                          const selected = selectedKeyframeIndex === index;
+                          return (
+                            <button
+                              key={`${index}-${row.key}`}
+                              type="button"
+                              title={`${row.label} = ${String(frame[row.key])} · ${frame.time.toFixed(2)}s · ${frame.easing ?? 'linear'}`}
+                              onPointerDown={(event) => {
+                                event.stopPropagation();
+                                onSelectKeyframe(index);
+                                onTimeChange(frame.time);
+                                if (event.button === 0) beginDrag(event, { kind: 'keyframe', index, startX: event.clientX, origTime: frame.time });
+                              }}
+                              onContextMenu={(event) => {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                onDeleteKeyframe(index);
+                              }}
+                              className={`absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[2px] border transition ${selected ? 'z-20 scale-125 ring-2 ring-white' : 'z-10 hover:scale-110'}`}
+                              style={{ left: timeToX(frame.time), backgroundColor: row.color, borderColor: selected ? '#ffffff' : 'rgba(0,0,0,0.45)', boxShadow: `0 0 8px ${row.color}88` }}
+                            />
+                          );
+                        })}
+                      </div>
+                    ))
+                  ) : (
+                    <div className={`flex h-[180px] items-center justify-center px-4 text-center text-[9px] font-bold uppercase tracking-widest ${theme.faint}`}>
+                      Selecciona un elemento gráfico o título para ver y editar sus keyframes
+                    </div>
+                  )}
+                  {selectedElement && selectedElement.keyframes.length === 0 && (
+                    <div className={`pointer-events-none absolute inset-0 z-20 flex items-center justify-center text-[9px] font-bold uppercase tracking-widest ${theme.faint}`}>
+                      Sin keyframes · pulsa “+ Keyframe aquí” para animar {selectedElement.name}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Playhead */}
+              <div
+                className="pointer-events-none absolute bottom-0 top-[-30px] z-30 w-px bg-rose-400"
+                style={{ left: timeToX(currentTime), boxShadow: '0 0 10px rgba(251,113,133,0.9)' }}
+              >
+                <span className="absolute -left-[5px] top-0 h-2.5 w-2.5 rotate-45 rounded-[2px] bg-rose-400 shadow-[0_0_10px_rgba(251,113,133,0.9)]" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Inspector rápido contextual de la timeline */}
+        <div className={`hidden w-[188px] shrink-0 border-l ${theme.borderSoft} p-2.5 xl:block`}>
+          {activeTab === 'arrows' && (
+            <div className="space-y-2">
+              <p className={`text-[8px] font-black uppercase tracking-[0.2em] ${theme.faint}`}>Nota seleccionada</p>
+              {selectedNoteKey ? (() => {
+                const note = project.notes.find((entry) => noteKey(entry) === selectedNoteKey);
+                if (!note) return <p className={`text-[9px] ${theme.faint}`}>Selección inválida.</p>;
+                const triggers = [...(note.hitEvents ?? []), ...(note.missEvents ?? [])];
+                return (
+                  <div className="space-y-1.5 text-[9px]">
+                    <p className={`font-black uppercase ${theme.text}`}>{note.type.toUpperCase()} · Carril {note.lane}</p>
+                    <p className={`tabular-nums ${theme.muted}`}>t = {note.time.toFixed(3)} s</p>
+                    {note.endTime !== undefined && <p className={`tabular-nums ${theme.muted}`}>fin = {note.endTime.toFixed(3)} s</p>}
+                    <div className={`rounded-lg border p-2 ${theme.cardSoft}`}>
+                      <p className={`text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>Eventos de la flecha</p>
+                      <p className="mt-1 text-emerald-400">Acierto: {note.hitEvents?.length ?? 0}</p>
+                      <p className="text-rose-400">Fallo: {note.missEvents?.length ?? 0}</p>
+                      {triggers.length > 0 && (
+                        <p className={`mt-1 truncate text-[8px] ${theme.muted}`}>
+                          {triggers.map((entry) => NOTE_TRIGGER_MAP[entry.type]?.label ?? entry.type).join(', ')}
+                        </p>
+                      )}
+                    </div>
+                    <p className={`text-[8px] leading-relaxed ${theme.faint}`}>Edita sus eventos exactos de acierto/fallo en el Inspector derecho.</p>
+                  </div>
+                );
+              })() : (
+                <p className={`text-[9px] leading-relaxed ${theme.faint}`}>Haz clic en una flecha de la timeline o del lienzo para seleccionarla. Arrastra para moverla; clic derecho elimina.</p>
+              )}
+            </div>
+          )}
+          {activeTab === 'events' && (
+            <div className="space-y-2">
+              <p className={`text-[8px] font-black uppercase tracking-[0.2em] ${theme.faint}`}>Evento seleccionado</p>
+              {selectedEvent ? (
+                <div className="space-y-1.5 text-[9px]">
+                  <p className={`font-black uppercase ${theme.text}`}>{EVENT_TYPE_MAP[selectedEvent.type]?.label ?? selectedEvent.type}</p>
+                  <p className={`tabular-nums ${theme.muted}`}>t = {selectedEvent.time.toFixed(3)} s</p>
+                  <p className={`${theme.muted}`}>Dato: <span className="font-bold">{String(selectedEvent.data)}</span></p>
+                  {selectedEvent.duration !== undefined && <p className={`tabular-nums ${theme.muted}`}>Duración: {selectedEvent.duration}s</p>}
+                  {selectedEvent.label && <p className={`truncate ${theme.muted}`}>Etiqueta: {selectedEvent.label}</p>}
+                  <p className={`text-[8px] leading-relaxed ${theme.faint}`}>{EVENT_TYPE_MAP[selectedEvent.type]?.hint}</p>
+                </div>
+              ) : (
+                <p className={`text-[9px] leading-relaxed ${theme.faint}`}>Doble clic en una fila de grupo para añadir un evento en ese instante, o usa “+ Evento”. Arrastra para cambiar el tiempo; clic derecho elimina.</p>
+              )}
+            </div>
+          )}
+          {activeTab === 'keyframes' && (
+            <div className="space-y-2">
+              <p className={`text-[8px] font-black uppercase tracking-[0.2em] ${theme.faint}`}>Keyframe</p>
+              {selectedElement && selectedKeyframeIndex !== null && selectedElement.keyframes[selectedKeyframeIndex] ? (() => {
+                const frame = selectedElement.keyframes[selectedKeyframeIndex];
+                return (
+                  <div className="space-y-1 text-[9px]">
+                    <p className={`font-black uppercase ${theme.text}`}>{selectedElement.name}</p>
+                    <p className={`tabular-nums ${theme.muted}`}>t = {frame.time.toFixed(3)} s</p>
+                    {(['x', 'y', 'scale', 'rotation', 'opacity', 'color'] as const).map((key) => frame[key] !== undefined ? (
+                      <p key={key} className={theme.muted}>{key}: <span className="font-bold">{String(frame[key])}</span></p>
+                    ) : null)}
+                    <p className={theme.muted}>Easing: {EASING_OPTIONS.find((option) => option.id === frame.easing)?.label ?? 'Lineal'}</p>
+                    <p className={`text-[8px] leading-relaxed ${theme.faint}`}>Ajusta valores y easing en el Inspector derecho.</p>
+                  </div>
+                );
+              })() : (
+                <p className={`text-[9px] leading-relaxed ${theme.faint}`}>
+                  {selectedElement ? 'Haz clic en un rombo para editar el keyframe. Arrastra para moverlo en el tiempo; clic derecho elimina.' : 'Selecciona una capa en el lienzo o en la pestaña Capas.'}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

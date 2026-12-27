@@ -323,6 +323,8 @@ export { ProfileFrame, PROFILE_FRAMES, profileFrameGradient } from './ProfileFra
 export type { ProfileFrameProps, ProfileFrameId } from './ProfileFrame';
 export { ProfileName } from './ProfileName';
 export type { ProfileNameProps } from './ProfileName';
+export { ProfileTitle, PROFILE_TITLES, getProfileTitle } from './ProfileTitle';
+export type { ProfileTitleProps, ProfileTitleId, ProfileTitleStyle } from './ProfileTitle';
 export { PresenceControl } from './PresenceControl';
 export type { PresenceControlProps } from './PresenceControl';
 export { isLauncherEntry, isLauncherRuntime, isInternalMuzicmaniaUrl, notifyLauncherProfile } from './launcherEntry';

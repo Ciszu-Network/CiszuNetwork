@@ -11,7 +11,7 @@ import {
   normalizeCurrency,
   setStoredCurrency,
   type CurrencyCode,
-} from '@ciszunetwork/utils';
+} from '@ciszunetwork/utils/currency';
 import { FlagIcon, IconSelect, PromoRedeemCard, currencyFlag } from '@ciszu/ui';
 import { createInvoice, equipItem, fetchOrder, fetchPackages, fetchShopItems, fetchTasks, giftPoints, purchaseItem } from '@/lib/economy/client';
 import type { PointPackage, ShopItem } from '@/lib/economy/types';
@@ -21,9 +21,16 @@ import { AgeGateModal } from './AgeGateModal';
 import { BeatzCounter } from '@/components/economy/BeatzCounter';
 import { ExpModal } from '@/components/economy/ExpModal';
 import { BeatzIcon, BeatBillIcon, BeatCoinIcon, IvoryExpIcon } from '@/components/icons/MuzicBrandIcons';
+import { CosmeticVisual, COSMETIC_CATEGORY_META, COSMETIC_CATEGORY_ORDER, COSMETIC_RARITY_META, isXpBooster } from '@/components/cosmetics/CosmeticVisual';
 import { useAppStore } from '@/store/useAppStore';
+import { useSeason } from '@/components/season/SeasonProvider';
+import { useSeasonT } from '@/lib/seasonI18n';
+import SeasonShopSection from './SeasonShopSection';
+import SeasonConvertSection from './SeasonConvertSection';
+import { SeasonCurrencyCounter, SeasonCurrencyGlyph } from '@/components/season/SeasonUi';
+import { localized } from '@/lib/seasons';
 
-type Tab = 'cosmetics' | 'packages' | 'boosters' | 'gifts';
+type Tab = 'cosmetics' | 'seasonal' | 'convert' | 'packages' | 'boosters' | 'gifts';
 
 const TERMINAL_ORDER_STATUSES = new Set(['fulfilled', 'failed', 'expired', 'refunded']);
 
@@ -40,6 +47,16 @@ const TAB_CONFIG: Array<{
         <path d="M12 3l2.2 4.6L19 8.2l-3.5 3.4.8 4.9L12 14.2 7.7 16.5l.8-4.9L5 8.2l4.8-.6L12 3z" />
       </svg>
     ),
+  },
+  {
+    id: 'seasonal',
+    label: 'Temporada',
+    icon: <span aria-hidden="true">🎁</span>,
+  },
+  {
+    id: 'convert',
+    label: 'Convertir',
+    icon: <span aria-hidden="true">🔄</span>,
   },
   {
     id: 'packages',
@@ -110,7 +127,11 @@ function shouldShowEmbeddedBeatzChip(): boolean {
 
 export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: string | null; onBack: () => void; onEquipArrow: (assetKey: string) => void }) {
   const { user: appUser } = useAppStore();
+  const seasonCtx = useSeason();
+  const { t: st, lang } = useSeasonT();
+  const activeSeason = seasonCtx.data?.season;
   const [tab, setTab] = useState<Tab>('cosmetics');
+  const [cosmeticCategory, setCosmeticCategory] = useState<string>('all');
   const [packages, setPackages] = useState<PointPackage[]>([]);
   const [items, setItems] = useState<ShopItem[]>([]);
   const [flags, setFlags] = useState<{ crypto: boolean; card: boolean; paypal: boolean }>({ crypto: false, card: false, paypal: false });
@@ -188,9 +209,11 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
         if (status === 'fulfilled') {
           if (productId) removeInvoiceIdempotencyKey(userId, productId);
           else clearInvoiceIdempotencyKeys(userId);
-          setPaymentStatus('Pago confirmado. Beatz acreditados.');
+          const paidPkg = packages.find((entry) => entry.id === productId);
+          setPaymentStatus(paidPkg?.kind === 'season_coins' ? 'Pago confirmado. Monedas de temporada acreditadas.' : 'Pago confirmado. Beatz acreditados.');
           await load();
           await refreshWallet();
+          if (paidPkg?.kind === 'season_coins') await seasonCtx.refresh();
           return;
         }
         if (status === 'failed') {
@@ -229,7 +252,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [load, refreshWallet, userId]);
+  }, [load, refreshWallet, seasonCtx, userId]);
 
   const buyPackage = async (pkg: PointPackage) => {
     if (!userId) {
@@ -313,8 +336,9 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
 
   const equip = async (item: ShopItem) => {
     setBusy(item.id);
+    setError('');
     try {
-      await equipItem(item.id);
+      const result = await equipItem(item.id);
       if (item.category === 'arrow_skin') {
         try { window.localStorage.setItem('muzic_arrow_skin', item.asset_key); } catch { /* storage no disponible */ }
         window.dispatchEvent(new CustomEvent('muzic-arrow-skin', { detail: item.asset_key }));
@@ -322,11 +346,21 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
       } else if (item.category === 'particle_skin') {
         try { window.localStorage.setItem('muzic_particle_skin', item.asset_key); } catch { /* storage no disponible */ }
         window.dispatchEvent(new CustomEvent('muzic-particle-skin', { detail: item.asset_key }));
+      } else if (item.category === 'profile_frame') {
+        window.dispatchEvent(new CustomEvent('muzic-profile-cosmetic', {
+          detail: { category: 'profile_frame', profile_frame: result.profile_frame ?? item.asset_key, asset_key: item.asset_key },
+        }));
+      } else if (item.category === 'title') {
+        window.dispatchEvent(new CustomEvent('muzic-profile-cosmetic', {
+          detail: { category: 'title', equipped_title: result.equipped_title ?? item.asset_key, asset_key: item.asset_key },
+        }));
       }
+      setPaymentStatus(`${item.name} equipado.`);
       await load();
       requestEconomyRefresh();
-    } catch {
-      setError('No se pudo equipar.');
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : 'equip_failed';
+      setError(message === 'not_owned' ? 'Aún no posees ese objeto.' : 'No se pudo equipar.');
     } finally {
       setBusy(null);
     }
@@ -385,6 +419,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
           {showStoreChip && (
             <BeatzCounter points={walletPoints} loading={walletPoints === null} showPlus onPlusClick={() => setTab('packages')} />
           )}
+          <SeasonCurrencyCounter compact />
           <IconSelect<CurrencyCode>
             value={currency}
             onChange={changeCurrency}
@@ -432,7 +467,8 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
             }`}
           >
             {entry.icon}
-            {entry.label}
+            {entry.id === 'seasonal' ? st('seasonshop') : entry.id === 'convert' ? st('conversion') : entry.label}
+            {entry.id === 'seasonal' && activeSeason?.isNew.store ? <span className="season-new-badge ml-1">{st('new')}</span> : null}
           </button>
         ))}
       </div>
@@ -457,44 +493,153 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
         </p>
       </div>
 
-      {tab === 'cosmetics' && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {items.filter((item) => item.category !== 'booster').map((item) => {
-            const basePoints = item.base_price_points ?? item.price_points;
-            const effectivePoints = item.effective_price_points ?? item.price_points;
-            const hasDiscount = effectivePoints < basePoints && item.discount;
-            return (
-              <div key={item.id} className="rounded-2xl border border-white/10 bg-black/40 p-4">
-                <p className="font-header text-lg font-black text-white">{item.name}</p>
-                <p className="mt-1 text-[10px] text-white/40">{item.description}</p>
-                <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-fuchsia-400/35 bg-gradient-to-r from-blue-500/15 via-purple-500/15 to-fuchsia-500/15 px-2.5 py-1 text-[10px] font-black text-fuchsia-100">
-                  {hasDiscount ? (
-                    <>
-                      <span className="mr-1 line-through opacity-50">{formatMzP(basePoints)}</span>
-                      <span className="text-emerald-300">{formatMzP(effectivePoints)}</span>
-                    </>
-                  ) : (
-                    formatMzP(effectivePoints)
-                  )}
-                </p>
-                {hasDiscount && item.discount && (
-                  <p className="mt-1 text-[8px] leading-relaxed text-emerald-300/70">
-                    -{item.discount.percent}% · {item.discount.state_label ?? item.discount.state}: {item.discount.reason}
-                  </p>
-                )}
-                <button type="button" disabled={busy !== null} onClick={() => item.owned ? void equip(item) : void buyItem(item)} className="mt-3 w-full rounded-xl border border-white/10 py-2 text-[9px] font-black uppercase tracking-widest text-white disabled:opacity-50">
-                  {item.owned ? (item.equippedSlot ? 'EQUIPADO' : 'EQUIPAR') : 'COMPRAR'}
-                </button>
-              </div>
-            );
-          })}
-        </div>
+      {tab === 'cosmetics' && (() => {
+        const cosmeticItems = items.filter((item) => item.category !== 'booster' && !item.seasonal);
+        const presentCategories = COSMETIC_CATEGORY_ORDER.filter((category) =>
+          cosmeticItems.some((item) => item.category === category),
+        );
+        const visibleItems = cosmeticCategory === 'all'
+          ? cosmeticItems
+          : cosmeticItems.filter((item) => item.category === cosmeticCategory);
+        return (
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-1.5 rounded-2xl border border-white/10 bg-black/30 p-2">
+              <button
+                type="button"
+                onClick={() => setCosmeticCategory('all')}
+                className={`rounded-xl px-3 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${
+                  cosmeticCategory === 'all'
+                    ? 'bg-gradient-to-r from-cyan-400/25 via-fuchsia-500/20 to-amber-300/15 text-white ring-1 ring-cyan-300/35'
+                    : 'text-white/40 hover:bg-white/5 hover:text-white/75'
+                }`}
+              >
+                Todos ({cosmeticItems.length})
+              </button>
+              {presentCategories.map((category) => {
+                const meta = COSMETIC_CATEGORY_META[category] ?? { label: category, color: '#94a3b8' };
+                const count = cosmeticItems.filter((item) => item.category === category).length;
+                const active = cosmeticCategory === category;
+                return (
+                  <button
+                    key={category}
+                    type="button"
+                    onClick={() => setCosmeticCategory(category)}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${
+                      active
+                        ? 'border-white/25 bg-white/10 text-white'
+                        : 'border-transparent text-white/40 hover:border-white/10 hover:bg-white/5 hover:text-white/75'
+                    }`}
+                    style={active ? { borderColor: `${meta.color}88`, backgroundColor: `${meta.color}1f`, color: meta.color } : undefined}
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: meta.color }} />
+                    {meta.label} ({count})
+                  </button>
+                );
+              })}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {visibleItems.map((item) => {
+                const basePoints = item.base_price_points ?? item.price_points;
+                const effectivePoints = item.effective_price_points ?? item.price_points;
+                const hasDiscount = effectivePoints < basePoints && item.discount;
+                const categoryMeta = COSMETIC_CATEGORY_META[item.category] ?? { label: item.category, color: '#94a3b8' };
+                const rarityMeta = COSMETIC_RARITY_META[item.rarity] ?? COSMETIC_RARITY_META.common;
+                const busyItem = busy === item.id;
+                return (
+                  <div key={item.id} className="flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-black/40 transition hover:border-white/20">
+                    <div className="relative h-28 overflow-hidden border-b border-white/5 bg-gradient-to-br from-white/[0.05] via-transparent to-white/[0.02]">
+                      <div className="absolute inset-0 opacity-60" style={{ background: `radial-gradient(circle at 70% 20%, ${categoryMeta.color}22, transparent 55%)` }} />
+                      <div className="relative h-full p-2">
+                        <CosmeticVisual item={{ ...item, metadata: item.metadata ?? null }} />
+                      </div>
+                      <span
+                        className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest backdrop-blur-md"
+                        style={{ color: categoryMeta.color, borderColor: `${categoryMeta.color}66`, backgroundColor: `${categoryMeta.color}1a` }}
+                      >
+                        {categoryMeta.label}
+                      </span>
+                      <span
+                        className="absolute right-2 top-2 rounded-md border px-1.5 py-0.5 text-[7px] font-black uppercase tracking-widest backdrop-blur-md"
+                        style={{ color: rarityMeta.color, borderColor: `${rarityMeta.color}55`, backgroundColor: `${rarityMeta.color}1a` }}
+                      >
+                        {rarityMeta.label}
+                      </span>
+                      {item.owned && (
+                        <span className="absolute bottom-2 right-2 rounded-full border border-emerald-300/35 bg-black/70 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-emerald-300 backdrop-blur-md">
+                          En inventario{item.quantity && item.quantity > 1 ? ` x${item.quantity}` : ''}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-1 flex-col p-4">
+                      <p className="font-header text-lg font-black leading-tight text-white">{item.name}</p>
+                      <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-white/40">{item.description}</p>
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <p className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-400/35 bg-gradient-to-r from-blue-500/15 via-purple-500/15 to-fuchsia-500/15 px-2.5 py-1 text-[10px] font-black text-fuchsia-100">
+                          {hasDiscount ? (
+                            <>
+                              <span className="mr-1 line-through opacity-50">{formatMzP(basePoints)}</span>
+                              <span className="text-emerald-300">{formatMzP(effectivePoints)}</span>
+                            </>
+                          ) : (
+                            formatMzP(effectivePoints)
+                          )}
+                        </p>
+                        {item.owned && item.equippedSlot && (
+                          <span className="rounded-full border border-yellow-300/35 bg-yellow-300/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-yellow-200">Equipado</span>
+                        )}
+                      </div>
+                      {hasDiscount && item.discount && (
+                        <p className="mt-1 text-[8px] leading-relaxed text-emerald-300/70">
+                          -{item.discount.percent}% · {item.discount.state_label ?? item.discount.state}: {item.discount.reason}
+                        </p>
+                      )}
+                      <div className="mt-auto pt-3">
+                        {item.owned ? (
+                          <button
+                            type="button"
+                            disabled={busy !== null || Boolean(item.equippedSlot)}
+                            onClick={() => void equip(item)}
+                            className="w-full rounded-xl border border-white/10 bg-white/5 py-2 text-[9px] font-black uppercase tracking-widest text-white transition hover:border-cyan-300/45 hover:bg-cyan-300/10 disabled:cursor-default disabled:opacity-60"
+                          >
+                            {busyItem ? 'Equipando…' : item.equippedSlot ? 'EQUIPADO' : 'EQUIPAR'}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={busy !== null || (walletPoints !== null && walletPoints < effectivePoints)}
+                            onClick={() => void buyItem(item)}
+                            className="w-full rounded-xl border border-fuchsia-400/25 bg-gradient-to-r from-cyan-400/15 via-fuchsia-500/15 to-amber-300/10 py-2 text-[9px] font-black uppercase tracking-widest text-white transition hover:border-fuchsia-300/50 disabled:opacity-40"
+                          >
+                            {busyItem ? 'Comprando…' : 'COMPRAR'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
+
+      {tab === 'seasonal' && (
+        <SeasonShopSection
+          items={items.filter((item) => item.seasonal)}
+          onPurchased={async () => {
+            await load().catch(() => undefined);
+            await seasonCtx.refresh();
+            await refreshWallet();
+          }}
+        />
       )}
+
+      {tab === 'convert' && <SeasonConvertSection />}
 
       {tab === 'packages' && (
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {packages.map((pkg) => {
+            {packages.filter((pkg) => pkg.kind !== 'season_coins').map((pkg) => {
               const baseCents = pkg.base_price_cents ?? pkg.price_cents;
               const effectiveCents = pkg.effective_price_cents ?? pkg.price_cents;
               const hasDiscount = effectiveCents < baseCents && pkg.discount;
@@ -531,6 +676,70 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
               );
             })}
           </div>
+          {activeSeason && packages.some((pkg) => pkg.kind === 'season_coins') && (
+            <div className="mt-6">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-header text-base font-black uppercase italic tracking-tight text-white">
+                    {st('seasonalPackages')} · {localized(activeSeason.currency.name, lang)}
+                  </h3>
+                  <p className="text-[9px] font-bold text-white/45">{st('seasonalPackagesDesc')}</p>
+                </div>
+                <span
+                  className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[9px] font-black uppercase tracking-widest"
+                  style={{ borderColor: `${activeSeason.currency.color}55`, color: activeSeason.currency.color, backgroundColor: `${activeSeason.currency.color}14` }}
+                >
+                  <SeasonCurrencyGlyph icon={activeSeason.currency.icon} size={13} /> {localized(activeSeason.name, lang)} {activeSeason.year}
+                </span>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {packages.filter((pkg) => pkg.kind === 'season_coins').map((pkg) => {
+                  const baseCents = pkg.base_price_cents ?? pkg.price_cents;
+                  const effectiveCents = pkg.effective_price_cents ?? pkg.price_cents;
+                  const hasDiscount = effectiveCents < baseCents && pkg.discount;
+                  return (
+                    <button
+                      key={pkg.id}
+                      type="button"
+                      disabled={!flags.crypto || busy !== null}
+                      onClick={() => void buyPackage(pkg)}
+                      className="rounded-2xl border border-white/10 bg-black/40 p-4 text-left transition hover:border-cyan-300/40 disabled:opacity-50"
+                      style={{ borderColor: `${activeSeason.currency.color}33` }}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <p
+                          className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest"
+                          style={{ borderColor: `${activeSeason.currency.color}55`, color: activeSeason.currency.color, backgroundColor: `${activeSeason.currency.color}14` }}
+                        >
+                          <SeasonCurrencyGlyph icon={activeSeason.currency.icon} size={11} /> {pkg.badge ?? 'Season'}
+                        </p>
+                        <SeasonCurrencyGlyph icon={activeSeason.currency.icon} size={26} />
+                      </div>
+                      <p className="mt-1 flex items-center gap-1.5 font-header text-xl font-black text-white">
+                        <SeasonCurrencyGlyph icon={activeSeason.currency.icon} size={18} />
+                        {(pkg.points_base + pkg.bonus_points).toLocaleString()}
+                        {pkg.bonus_points > 0 ? <span className="text-[9px] font-black text-emerald-300">+{pkg.bonus_points} bonus</span> : null}
+                      </p>
+                      <p className="text-[10px] text-white/40">
+                        {hasDiscount ? (
+                          <>
+                            <span className="line-through opacity-60">{displayPrice(baseCents / 100)}</span>{' '}
+                            <span className="font-bold text-emerald-300">{displayPrice(effectiveCents / 100)}</span>
+                          </>
+                        ) : displayPrice(effectiveCents / 100)}
+                      </p>
+                      {hasDiscount && pkg.discount && (
+                        <p className="mt-1 text-[8px] leading-relaxed text-emerald-300/70">
+                          -{pkg.discount.percent}% · {pkg.discount.state_label ?? pkg.discount.state}: {pkg.discount.reason}
+                        </p>
+                      )}
+                      {!flags.crypto && <p className="mt-2 text-[8px] uppercase tracking-widest text-white/30">Cripto desactivado</p>}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           <div className="mt-3 flex flex-wrap gap-2 text-[8px] font-black uppercase tracking-widest">
             <span className={`rounded-full border px-3 py-1 ${flags.crypto ? 'border-emerald-300/30 bg-emerald-300/10 text-emerald-300' : 'border-white/10 bg-white/5 text-white/30'}`}>{flags.crypto ? 'Cripto disponible' : 'Cripto desactivado'}</span>
             <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-white/30">Tarjeta próximamente</span>
@@ -539,75 +748,98 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
         </>
       )}
 
-      {tab === 'boosters' && (
-        <div className="space-y-4">
-          <div className="rounded-2xl border border-orange-400/20 bg-gradient-to-r from-orange-500/10 via-black/40 to-fuchsia-500/5 p-4">
-            <p className="flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.25em] text-orange-300">
-              <svg viewBox="0 0 24 24" width={14} height={14} fill="currentColor" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.5 4 6.5 2 2 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" /></svg>
-              Potenciadores de racha
-            </p>
-            <p className="mt-1.5 text-[10px] leading-relaxed text-white/50">
-              Son acumulables e infinitos, se compran con Beatz y se guardan en tu inventario. Desde el inventario
-              puedes usarlos manualmente o activar el autouso para que se gasten solos cuando tu racha lo necesite.
-            </p>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {items.filter((item) => item.category === 'booster').map((item) => {
-              const basePoints = item.base_price_points ?? item.price_points;
-              const effectivePoints = item.effective_price_points ?? item.price_points;
-              const hasDiscount = effectivePoints < basePoints && item.discount;
-              const boosterType = String((item.metadata as Record<string, unknown> | null | undefined)?.booster_type ?? '');
-              const isProtector = boosterType === 'protector';
-              return (
-                <div key={item.id} className={`rounded-2xl border p-4 ${isProtector ? 'border-sky-400/25 bg-sky-500/[0.06]' : 'border-orange-400/25 bg-orange-500/[0.06]'}`}>
-                  <div className="flex items-start justify-between gap-2">
-                    <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border ${isProtector ? 'border-sky-400/40 bg-sky-500/15 text-sky-300' : 'border-orange-400/40 bg-orange-500/15 text-orange-300'}`}>
-                      {isProtector ? (
-                        <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="M12 8v5M9.5 10.5h5" /></svg>
-                      ) : (
-                        <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.5 4 6.5 2 2 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" /><path d="M12 16v3M10.5 17.5h3" /></svg>
-                      )}
-                    </span>
-                    {item.owned && (
-                      <span className="rounded-full border border-emerald-300/30 bg-emerald-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-emerald-300">
-                        En inventario: x{item.quantity ?? 1}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-3 font-header text-lg font-black text-white">{item.name}</p>
-                  <p className="mt-1 text-[10px] leading-relaxed text-white/45">{item.description}</p>
-                  <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-fuchsia-400/35 bg-gradient-to-r from-blue-500/15 via-purple-500/15 to-fuchsia-500/15 px-2.5 py-1 text-[10px] font-black text-fuchsia-100">
-                    {hasDiscount ? (
-                      <>
-                        <span className="mr-1 line-through opacity-50">{formatMzP(basePoints)}</span>
-                        <span className="text-emerald-300">{formatMzP(effectivePoints)}</span>
-                      </>
-                    ) : (
-                      formatMzP(effectivePoints)
-                    )}
-                  </p>
-                  {hasDiscount && item.discount && (
-                    <p className="mt-1 text-[8px] leading-relaxed text-emerald-300/70">
-                      -{item.discount.percent}% · {item.discount.state_label ?? item.discount.state}: {item.discount.reason}
-                    </p>
-                  )}
-                  <button
-                    type="button"
-                    disabled={busy !== null || walletPoints !== null && walletPoints < effectivePoints}
-                    onClick={() => void buyItem(item)}
-                    className="mt-3 w-full rounded-xl border border-orange-300/30 bg-orange-400/15 py-2 text-[9px] font-black uppercase tracking-widest text-orange-100 transition hover:bg-orange-400/25 disabled:opacity-40"
-                  >
-                    {busy === item.id ? 'Comprando…' : item.owned ? 'Comprar otro (+1)' : 'Comprar'}
-                  </button>
+      {tab === 'boosters' && (() => {
+        const boosterItems = items.filter((item) => item.category === 'booster');
+        const xpBoosters = boosterItems.filter((item) => isXpBooster(item));
+        const streakBoosters = boosterItems.filter((item) => !isXpBooster(item));
+        const renderBoosterCard = (item: ShopItem) => {
+          const basePoints = item.base_price_points ?? item.price_points;
+          const effectivePoints = item.effective_price_points ?? item.price_points;
+          const hasDiscount = effectivePoints < basePoints && item.discount;
+          const xp = isXpBooster(item);
+          const meta = COSMETIC_CATEGORY_META.booster;
+          const rarityMeta = COSMETIC_RARITY_META[item.rarity] ?? COSMETIC_RARITY_META.common;
+          return (
+            <div key={item.id} className={`flex flex-col overflow-hidden rounded-2xl border ${xp ? 'border-amber-300/25 bg-amber-400/[0.05]' : 'border-orange-400/25 bg-orange-500/[0.06]'}`}>
+              <div className="relative h-28 overflow-hidden border-b border-white/5">
+                <div className="absolute inset-0 opacity-70" style={{ background: `radial-gradient(circle at 70% 20%, ${xp ? '#fbbf24' : meta.color}28, transparent 55%)` }} />
+                <div className="relative h-full p-2">
+                  <CosmeticVisual item={{ ...item, metadata: item.metadata ?? null }} />
                 </div>
-              );
-            })}
-            {items.filter((item) => item.category === 'booster').length === 0 && (
+                {item.owned && (
+                  <span className="absolute right-2 top-2 rounded-full border border-emerald-300/30 bg-black/70 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-emerald-300 backdrop-blur-md">
+                    En inventario: x{item.quantity ?? 1}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-1 flex-col p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-header text-lg font-black leading-tight text-white">{item.name}</p>
+                  <span className="shrink-0 rounded-md border px-1.5 py-0.5 text-[7px] font-black uppercase tracking-widest" style={{ color: rarityMeta.color, borderColor: `${rarityMeta.color}55`, backgroundColor: `${rarityMeta.color}14` }}>
+                    {rarityMeta.label}
+                  </span>
+                </div>
+                <p className="mt-1 text-[10px] leading-relaxed text-white/45">{item.description}</p>
+                <p className={`mt-2 inline-flex w-fit items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black ${xp ? 'border-amber-300/40 bg-amber-400/10 text-amber-100' : 'border-fuchsia-400/35 bg-gradient-to-r from-blue-500/15 via-purple-500/15 to-fuchsia-500/15 text-fuchsia-100'}`}>
+                  {hasDiscount ? (
+                    <>
+                      <span className="mr-1 line-through opacity-50">{formatMzP(basePoints)}</span>
+                      <span className="text-emerald-300">{formatMzP(effectivePoints)}</span>
+                    </>
+                  ) : (
+                    formatMzP(effectivePoints)
+                  )}
+                </p>
+                {hasDiscount && item.discount && (
+                  <p className="mt-1 text-[8px] leading-relaxed text-emerald-300/70">
+                    -{item.discount.percent}% · {item.discount.state_label ?? item.discount.state}: {item.discount.reason}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  disabled={busy !== null || (walletPoints !== null && walletPoints < effectivePoints)}
+                  onClick={() => void buyItem(item)}
+                  className={`mt-3 w-full rounded-xl border py-2 text-[9px] font-black uppercase tracking-widest transition disabled:opacity-40 ${xp ? 'border-amber-300/35 bg-amber-400/15 text-amber-100 hover:bg-amber-400/25' : 'border-orange-300/30 bg-orange-400/15 text-orange-100 hover:bg-orange-400/25'}`}
+                >
+                  {busy === item.id ? 'Comprando…' : item.owned ? 'Comprar otro (+1)' : 'Comprar'}
+                </button>
+              </div>
+            </div>
+          );
+        };
+        return (
+          <div className="space-y-6">
+            <div className="rounded-2xl border border-amber-300/25 bg-gradient-to-r from-amber-400/10 via-black/40 to-orange-500/10 p-4">
+              <p className="flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.25em] text-amber-200">
+                <svg viewBox="0 0 24 24" width={14} height={14} fill="currentColor" aria-hidden="true"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z" /></svg>
+                Potenciador x2 EXP temporal
+              </p>
+              <p className="mt-1.5 text-[10px] leading-relaxed text-white/50">
+                Multiplica por 2 toda la Ivoryexp que ganas al terminar partidas durante el tiempo indicado.
+                Se compra con Beatz, se acumula en el inventario y se activa manualmente; si ya tienes uno activo, el tiempo se suma.
+              </p>
+            </div>
+            <div>
+              <h3 className="mb-2 font-header text-sm font-black uppercase tracking-widest text-amber-200">x2 EXP</h3>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {xpBoosters.map(renderBoosterCard)}
+              </div>
+            </div>
+            <div>
+              <h3 className="mb-2 font-header text-sm font-black uppercase tracking-widest text-orange-200">Racha</h3>
+              <div className="rounded-2xl border border-orange-400/15 bg-black/25 p-3 text-[9px] leading-relaxed text-white/45">
+                Los potenciadores de racha son acumulables e infinitos. Se guardan en tu inventario y puedes usarlos manualmente o activar el autouso.
+              </div>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {streakBoosters.map(renderBoosterCard)}
+              </div>
+            </div>
+            {boosterItems.length === 0 && (
               <p className="text-[10px] font-bold uppercase tracking-widest text-white/35">No hay potenciadores disponibles.</p>
             )}
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {tab === 'gifts' && (
         <div className="max-w-xl space-y-3 rounded-2xl border border-white/10 bg-black/40 p-4">

@@ -1,0 +1,30 @@
+{
+  "slug": "event_autumn",
+  "title": "November Leaves",
+  "seasonSlug": "autumn",
+  "seasonName": {
+    "en": "Autumn",
+    "es": "Otoño"
+  },
+  "month": 11,
+  "bpm": 102,
+  "bars": 24,
+  "durationSec": 56,
+  "difficulty": "Easy",
+  "rating": 4,
+  "icon": "leaf",
+  "colors": {
+    "primary": "#d97706",
+    "secondary": "#f59e0b",
+    "accent": "#fef3c7",
+    "bg": "#20120a"
+  },
+  "files": {
+    "audioOgg": "projects/muzicmania/content/music/albums/seasonal_events/event_autumn/event_autumn.ogg",
+    "audioOpus": "projects/muzicmania/content/music/albums/seasonal_events/event_autumn/event_autumn.opus",
+    "audioMp3": "projects/muzicmania/content/music/albums/seasonal_events/event_autumn/event_autumn.mp3",
+    "cover": "projects/muzicmania/content/music/albums/seasonal_events/event_autumn/cover.png",
+    "banner": "projects/muzicmania/content/music/albums/seasonal_events/event_autumn/banner.png",
+    "disc": "projects/muzicmania/content/music/albums/seasonal_events/event_autumn/disc.svg"
+  }
+}

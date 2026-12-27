@@ -395,6 +395,220 @@ function drawStoreArrow(primary: string, secondary: string, glow: string) {
   };
 }
 
+type StyledArrowShape = 'classic' | 'wing' | 'diamond' | 'shard' | 'rounded' | 'star';
+
+interface StyledArrowOptions {
+  primary: string;
+  secondary: string;
+  accent: string;
+  glow: string;
+  shape: StyledArrowShape;
+  doubleOutline?: boolean;
+  innerGlow?: boolean;
+}
+
+function traceStyledArrow(ctx: CanvasRenderingContext2D, s: number, shape: StyledArrowShape) {
+  ctx.beginPath();
+  if (shape === 'wing') {
+    ctx.moveTo(0, -s * 1.08);
+    ctx.lineTo(s * 0.72, -s * 0.08);
+    ctx.lineTo(s * 0.5, s * 0.16);
+    ctx.lineTo(s * 0.28, s * 0.12);
+    ctx.lineTo(s * 0.28, s * 0.92);
+    ctx.lineTo(-s * 0.28, s * 0.92);
+    ctx.lineTo(-s * 0.28, s * 0.12);
+    ctx.lineTo(-s * 0.5, s * 0.16);
+    ctx.lineTo(-s * 0.72, -s * 0.08);
+  } else if (shape === 'diamond') {
+    ctx.moveTo(0, -s * 1.16);
+    ctx.lineTo(s * 0.6, -s * 0.1);
+    ctx.lineTo(s * 0.24, s * 0.96);
+    ctx.lineTo(0, s * 0.72);
+    ctx.lineTo(-s * 0.24, s * 0.96);
+    ctx.lineTo(-s * 0.6, -s * 0.1);
+  } else if (shape === 'shard') {
+    ctx.moveTo(0, -s * 1.12);
+    ctx.lineTo(s * 0.56, -s * 0.24);
+    ctx.lineTo(s * 0.34, s * 0.02);
+    ctx.lineTo(s * 0.46, s * 0.94);
+    ctx.lineTo(s * 0.12, s * 0.7);
+    ctx.lineTo(0, s * 0.98);
+    ctx.lineTo(-s * 0.12, s * 0.7);
+    ctx.lineTo(-s * 0.46, s * 0.94);
+    ctx.lineTo(-s * 0.34, s * 0.02);
+    ctx.lineTo(-s * 0.56, -s * 0.24);
+  } else if (shape === 'rounded') {
+    ctx.moveTo(0, -s * 1.08);
+    ctx.quadraticCurveTo(s * 0.68, -s * 0.36, s * 0.6, s * 0.2);
+    ctx.quadraticCurveTo(s * 0.56, s * 0.5, s * 0.26, s * 0.38);
+    ctx.lineTo(s * 0.26, s * 0.94);
+    ctx.quadraticCurveTo(0, s * 1.06, -s * 0.26, s * 0.94);
+    ctx.lineTo(-s * 0.26, s * 0.38);
+    ctx.quadraticCurveTo(-s * 0.56, s * 0.5, -s * 0.6, s * 0.2);
+    ctx.quadraticCurveTo(-s * 0.68, -s * 0.36, 0, -s * 1.08);
+  } else if (shape === 'star') {
+    for (let i = 0; i < 8; i += 1) {
+      const angle = (Math.PI / 4) * i - Math.PI / 2;
+      const radius = i % 2 === 0 ? s * (i === 0 ? 1.14 : 0.72) : s * 0.42;
+      const x = Math.cos(angle) * radius;
+      const y = Math.sin(angle) * radius + s * 0.08;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+  } else {
+    ctx.moveTo(0, -s * 1.06);
+    ctx.lineTo(s * 0.62, s * 0.32);
+    ctx.lineTo(s * 0.22, s * 0.16);
+    ctx.lineTo(s * 0.22, s);
+    ctx.lineTo(-s * 0.22, s);
+    ctx.lineTo(-s * 0.22, s * 0.16);
+    ctx.lineTo(-s * 0.62, s * 0.32);
+  }
+  ctx.closePath();
+}
+
+function createStyledArrow(options: StyledArrowOptions) {
+  return (ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, direction: number, _color: string, state: ArrowState) => {
+    const rotations = [-Math.PI / 2, Math.PI, 0, Math.PI / 2];
+    const isFail = state === 'fail';
+    const isPress = state === 'press';
+    const s = isPress ? size * 1.08 : size;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rotations[direction] ?? 0);
+    ctx.globalAlpha = isFail ? 0.32 : 1;
+    ctx.shadowBlur = isPress ? 42 : 20;
+    ctx.shadowColor = options.glow;
+
+    // Aura exterior
+    if (!isFail) {
+      traceStyledArrow(ctx, s * 1.13, options.shape);
+      ctx.fillStyle = `${options.glow}22`;
+      ctx.fill();
+    }
+
+    traceStyledArrow(ctx, s, options.shape);
+    const grad = ctx.createLinearGradient(-s, -s, s, s);
+    grad.addColorStop(0, isPress ? '#ffffff' : options.primary);
+    grad.addColorStop(0.58, isPress ? '#f8fbff' : options.secondary);
+    grad.addColorStop(1, isPress ? options.primary : options.accent);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+    if (options.doubleOutline) {
+      traceStyledArrow(ctx, s * 1.14, options.shape);
+      ctx.strokeStyle = `${options.accent}88`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    traceStyledArrow(ctx, s, options.shape);
+    ctx.strokeStyle = isPress ? '#ffffff' : options.glow;
+    ctx.lineWidth = isPress ? 3 : 2;
+    ctx.stroke();
+
+    if (!isFail) {
+      // Núcleo luminoso / reflejo interior
+      ctx.save();
+      ctx.clip();
+      const shine = ctx.createLinearGradient(-s, -s, s * 0.4, s * 0.4);
+      shine.addColorStop(0, 'rgba(255,255,255,0.55)');
+      shine.addColorStop(0.38, 'rgba(255,255,255,0.08)');
+      shine.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = shine;
+      ctx.fillRect(-s * 1.3, -s * 1.3, s * 2.6, s * 2.6);
+      if (options.innerGlow) {
+        ctx.strokeStyle = `${options.accent}bb`;
+        ctx.lineWidth = 2.5;
+        traceStyledArrow(ctx, s * 0.52, options.shape);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else {
+      ctx.strokeStyle = '#ff3b5c';
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.36, -s * 0.36);
+      ctx.lineTo(s * 0.36, s * 0.36);
+      ctx.moveTo(-s * 0.36, s * 0.36);
+      ctx.lineTo(s * 0.36, -s * 0.36);
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+}
+
+function createTintedHoldTrail(primary: string, secondary: string, accent: string) {
+  return (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, _color: string) => {
+    ctx.save();
+    const grad = ctx.createLinearGradient(0, y + h, 0, y);
+    grad.addColorStop(0, `${primary}dd`);
+    grad.addColorStop(0.4, `${secondary}66`);
+    grad.addColorStop(1, `${accent}12`);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, [4, 4, 0, 0]);
+    ctx.fill();
+    ctx.shadowBlur = 10;
+    ctx.shadowColor = primary;
+    ctx.strokeStyle = `${accent}88`;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, [4, 4, 0, 0]);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.restore();
+  };
+}
+
+function makeStoreSkin(
+  id: string,
+  name: string,
+  description: string,
+  options: StyledArrowOptions,
+): ArrowSkin {
+  return {
+    id,
+    name,
+    author: 'MuzicMania',
+    description,
+    colorType: 'direct',
+    hasTrail: true,
+    drawArrow: createStyledArrow(options),
+    drawHoldTrail: createTintedHoldTrail(options.primary, options.secondary, options.accent),
+  };
+}
+
+interface SeasonalArrowSeed {
+  slug: string; name: string; colors: [string, string, string]; shape: StyledArrowShape; doubleOutline?: boolean; innerGlow?: boolean;
+}
+
+const SEASONAL_ARROW_SEEDS: SeasonalArrowSeed[] = [
+  { slug: 'new_year', name: 'New Year Spark', colors: ['#fde047', '#f59e0b', '#38bdf8'], shape: 'star', doubleOutline: true },
+  { slug: 'valentine', name: 'Valentine Heart', colors: ['#fecdd3', '#fb7185', '#be123c'], shape: 'rounded', doubleOutline: true },
+  { slug: 'spring', name: 'Spring Petal', colors: ['#dcfce7', '#86efac', '#f472b6'], shape: 'rounded' },
+  { slug: 'easter', name: 'Easter Egg', colors: ['#fef08a', '#c4b5fd', '#86efac'], shape: 'diamond' },
+  { slug: 'flowers', name: 'Flower Petal', colors: ['#fbcfe8', '#f472b6', '#fb923c'], shape: 'star' },
+  { slug: 'summer', name: 'Summer Wave', colors: ['#bae6fd', '#38bdf8', '#fde047'], shape: 'wing' },
+  { slug: 'beach', name: 'Starfish', colors: ['#cffafe', '#22d3ee', '#f9a8d4'], shape: 'star' },
+  { slug: 'festival', name: 'Festival Laser', colors: ['#e9d5ff', '#c084fc', '#fb923c'], shape: 'shard', doubleOutline: true },
+  { slug: 'school', name: 'Sharp Pencil', colors: ['#fef3c7', '#f59e0b', '#22d3ee'], shape: 'classic' },
+  { slug: 'halloween', name: 'Halloween Flame', colors: ['#fdba74', '#fb923c', '#7e22ce'], shape: 'wing', doubleOutline: true },
+  { slug: 'autumn', name: 'Autumn Leaf', colors: ['#fef3c7', '#f59e0b', '#b45309'], shape: 'diamond' },
+  { slug: 'christmas', name: 'Christmas Icicle', colors: ['#fef2f2', '#ef4444', '#22c55e'], shape: 'shard', innerGlow: true },
+];
+
+const SEASONAL_ARROW_SKINS: Record<string, ArrowSkin> = Object.fromEntries(
+  SEASONAL_ARROW_SEEDS.map((seed) => [
+    `arrow_${seed.slug}`,
+    makeStoreSkin(`arrow_${seed.slug}`, seed.name, `Seasonal ${seed.name} arrow skin.`, {
+      primary: seed.colors[0], secondary: seed.colors[1], accent: seed.colors[2], glow: seed.colors[2], shape: seed.shape,
+      doubleOutline: seed.doubleOutline, innerGlow: true,
+    }),
+  ]),
+);
+
 export const ARROW_SKINS: Record<ArrowSkinId, ArrowSkin> = {
   default: {
     id: 'default',
@@ -504,6 +718,37 @@ export const ARROW_SKINS: Record<ArrowSkinId, ArrowSkin> = {
     drawArrow: drawStoreArrow('#4c1d95', '#111827', '#a855f7'),
     drawHoldTrail: drawDefaultHoldTrail,
   },
+  sakura: makeStoreSkin('sakura', 'Sakura', 'Pétalos rosados con brillo suave', {
+    primary: '#fbcfe8', secondary: '#f472b6', accent: '#be185d', glow: '#f9a8d4', shape: 'rounded', innerGlow: true,
+  }),
+  frost: makeStoreSkin('frost', 'Escarcha', 'Cristales de hielo afilados', {
+    primary: '#f0f9ff', secondary: '#7dd3fc', accent: '#1d4ed8', glow: '#38bdf8', shape: 'diamond', doubleOutline: true,
+  }),
+  solar: makeStoreSkin('solar', 'Solar', 'Núcleo dorado incandescente', {
+    primary: '#fff7cc', secondary: '#facc15', accent: '#fb923c', glow: '#f59e0b', shape: 'star', innerGlow: true,
+  }),
+  toxic: makeStoreSkin('toxic', 'Tóxico', 'Verde radiactivo con pulso ácido', {
+    primary: '#ecfccb', secondary: '#84cc16', accent: '#166534', glow: '#a3e635', shape: 'shard',
+  }),
+  galaxy: makeStoreSkin('galaxy', 'Galaxia', 'Polvo estelar violeta y rosa', {
+    primary: '#818cf8', secondary: '#a855f7', accent: '#f472b6', glow: '#c084fc', shape: 'wing', innerGlow: true,
+  }),
+  gold: makeStoreSkin('gold', 'Oro Real', 'Acabado de oro macizo', {
+    primary: '#fff7cc', secondary: '#facc15', accent: '#b45309', glow: '#fbbf24', shape: 'classic', doubleOutline: true, innerGlow: true,
+  }),
+  cyber: makeStoreSkin('cyber', 'Ciber', 'Circuito cian con núcleo magenta', {
+    primary: '#67e8f9', secondary: '#22d3ee', accent: '#ff33cc', glow: '#00e5ff', shape: 'shard', doubleOutline: true,
+  }),
+  crimson: makeStoreSkin('crimson', 'Carmesí', 'Filo rojo carmesí intenso', {
+    primary: '#fecdd3', secondary: '#f43f5e', accent: '#7f1d1d', glow: '#fb7185', shape: 'wing',
+  }),
+  aqua: makeStoreSkin('aqua', 'Aqua', 'Onda turquesa luminosa', {
+    primary: '#ccfbf1', secondary: '#2dd4bf', accent: '#0e7490', glow: '#5eead4', shape: 'rounded', innerGlow: true,
+  }),
+  spectrum: makeStoreSkin('spectrum', 'Espectro', 'Degradado arcoíris legendario', {
+    primary: '#ff0040', secondary: '#ffe600', accent: '#7c3aed', glow: '#22d3ee', shape: 'star', doubleOutline: true, innerGlow: true,
+  }),
+  ...SEASONAL_ARROW_SKINS,
 };
 
 export const FREE_ARROW_SKINS = new Set<ArrowSkinId>(['default', 'shiny', 'minimal']);

@@ -16,6 +16,7 @@ import { extractAccentColor } from '@/lib/colorUtils';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useToast } from '@ciszu/ui';
 import { useT } from '@/hooks/useT';
+import SeasonLibraryPanel from '@/components/season/SeasonLibraryPanel';
 
 // --- Icons Library ---
 const I = {
@@ -479,6 +480,8 @@ function LibraryContent() {
                 </div>
               </div>
             </div>
+
+            <SeasonLibraryPanel />
 
             <div className="p-8 bg-doc-dark border border-white/5 rounded-[3rem] shadow-xl relative overflow-hidden">
               <div className="flex items-center justify-between mb-4">

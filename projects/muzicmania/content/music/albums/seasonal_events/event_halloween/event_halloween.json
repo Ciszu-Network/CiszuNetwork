@@ -1,0 +1,30 @@
+{
+  "slug": "event_halloween",
+  "title": "Pumpkin Night",
+  "seasonSlug": "halloween",
+  "seasonName": {
+    "en": "Halloween",
+    "es": "Halloween"
+  },
+  "month": 10,
+  "bpm": 128,
+  "bars": 24,
+  "durationSec": 45,
+  "difficulty": "Hard",
+  "rating": 12,
+  "icon": "ghost",
+  "colors": {
+    "primary": "#fb923c",
+    "secondary": "#a855f7",
+    "accent": "#facc15",
+    "bg": "#120612"
+  },
+  "files": {
+    "audioOgg": "projects/muzicmania/content/music/albums/seasonal_events/event_halloween/event_halloween.ogg",
+    "audioOpus": "projects/muzicmania/content/music/albums/seasonal_events/event_halloween/event_halloween.opus",
+    "audioMp3": "projects/muzicmania/content/music/albums/seasonal_events/event_halloween/event_halloween.mp3",
+    "cover": "projects/muzicmania/content/music/albums/seasonal_events/event_halloween/cover.png",
+    "banner": "projects/muzicmania/content/music/albums/seasonal_events/event_halloween/banner.png",
+    "disc": "projects/muzicmania/content/music/albums/seasonal_events/event_halloween/disc.svg"
+  }
+}

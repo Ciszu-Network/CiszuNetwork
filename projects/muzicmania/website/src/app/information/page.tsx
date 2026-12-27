@@ -11,6 +11,7 @@ import QuickDocks from '@/components/molecules/QuickDocks';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useT } from '@/hooks/useT';
 import { BeatzIcon, IvoryExpIcon } from '@/components/icons/MuzicBrandIcons';
+import SeasonBrandingSection from '@/components/season/SeasonBrandingSection';
 
 /**
  * Color de marca para usarlo como TEXTO sobre el tema activo.
@@ -544,6 +545,8 @@ export default function InformationPage() {
         </motion.section>
 
         {/* --- BRANDING COLOR --- */}
+        <SeasonBrandingSection />
+
         <motion.section id="color" data-scrollspy initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={sectionVariants} className="space-y-10">
            <div className="flex items-center gap-4 justify-center">
             <div className="w-8 h-8 text-neon-blue">{I.contact}</div>

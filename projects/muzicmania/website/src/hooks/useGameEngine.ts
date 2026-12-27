@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect, RefObject } from 'react';
-import { LevelConfig, ChartData, ChartNote, LevelEvent, ArrowSkinId } from '@/types/level';
+import { LevelConfig, ChartData, ChartNote, LevelEvent, ArrowSkinId, NoteTriggerEvent } from '@/types/level';
 import { useEventsEngine, EventsState } from './useEventsEngine';
 import { getArrowSkin, getArrowTrailSkin, ArrowSkin, ArrowState } from '@/lib/arrowSkins';
 import { getParticleSkin, ensureParticleSkin, ParticleSkin, ParticleSprite } from '@/lib/particleSkins';
@@ -16,6 +16,9 @@ export interface GameNote {
   y?: number;
   id: string;
   endTime?: number;
+  hitEvents?: NoteTriggerEvent[];
+  missEvents?: NoteTriggerEvent[];
+  skin?: string;
 }
 
 export type JudgmentKey = 'perfect' | 'great' | 'good' | 'meh' | 'bad' | 'veryBad' | 'miss';
@@ -316,7 +319,7 @@ export const useGameEngine = (
   const notesHitRef = useRef(0);
   const notesPctRef = useRef(0);
 
-  const { eventsStateRef, processEvents, resetEvents } = useEventsEngine(
+  const { eventsStateRef, processEvents, triggerEvents, resetEvents } = useEventsEngine(
     eventsData,
     levelConfig?.bpm ?? 120,
     canvasRef,
@@ -504,6 +507,7 @@ export const useGameEngine = (
         note.missed = true;
         note.hit = true;
         remainingNotesRef.current--;
+        triggerEvents(note.missEvents, elapsed);
         const hitZone = GAME_CONFIG.hitZoneY;
         const effectiveScrollSpeed = scrollSpeedRef.current * (eventsStateRef.current?.currentSpeed ?? 1);
         note.y = hitZone - timeToHit * effectiveScrollSpeed;
@@ -539,7 +543,8 @@ export const useGameEngine = (
       const effectiveScrollSpeed = scrollSpeedRef.current * evState.currentSpeed;
 
       const bg = ctx.createLinearGradient(0, 0, 0, H);
-      const bgColor = levelConfig?.colors.background ?? '#000a1a';
+      const eventBackground = evState.background && /^#[0-9a-fA-F]{3,8}$/.test(evState.background) ? evState.background : null;
+      const bgColor = eventBackground ?? levelConfig?.colors.background ?? '#000a1a';
       bg.addColorStop(0, bgColor);
       bg.addColorStop(1, '#000000');
       ctx.fillStyle = bg;
@@ -667,9 +672,10 @@ export const useGameEngine = (
 
         const nearMiss = Math.abs(timeToHit * 1000) <= HIT_TOLERANCES.miss;
         const fadeAlpha = !nearMiss && timeToHit < 0 ? 0.3 : 1;
+        const noteSkin = note.skin ? getArrowSkin(note.skin) : currentSkinRef.current;
         ctx.save();
         ctx.globalAlpha = fadeAlpha;
-        currentSkinRef.current.drawArrow(ctx, cx, note.y, 50, note.lane, color, 'normal');
+        noteSkin.drawArrow(ctx, cx, note.y, 50, note.lane, color, 'normal');
         ctx.restore();
       }
       let drawStart = drawStartIdxRef.current;
@@ -792,6 +798,24 @@ export const useGameEngine = (
         });
       }
 
+      // Flash / pulso / personaje de eventos del chart y de flechas concretas.
+      if (evState.flashColor && evState.flashUntil > elapsed) {
+        const remaining = Math.max(0, Math.min(1, (evState.flashUntil - elapsed) / 0.35));
+        ctx.save();
+        ctx.globalAlpha = remaining * 0.45;
+        ctx.fillStyle = evState.flashColor;
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
+      if (evState.pulseUntil > elapsed) {
+        const pulse = Math.max(0, (evState.pulseUntil - elapsed) / 0.35) * Math.min(1, evState.pulseIntensity);
+        ctx.save();
+        ctx.globalAlpha = pulse * 0.12;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
+
       // Comprobación dinámica de fin de juego y tiempo restante
       const duration = audioDurationRef.current > 0 ? audioDurationRef.current : (levelConfig?.durationSec ?? 240);
       const newTimeRemaining = Math.max(0, duration - elapsed);
@@ -825,7 +849,7 @@ export const useGameEngine = (
     if (isPlayingRef.current && !isPausedRef.current && !isGameOverRef.current) {
       animationFrameRef.current = requestAnimationFrame(draw);
     }
-  }, [canvasRef, levelConfig, registerHitGroup, eventsStateRef, processEvents, getElapsed]);
+  }, [canvasRef, levelConfig, registerHitGroup, eventsStateRef, processEvents, triggerEvents, getElapsed]);
 
   const processInputBuffer = useCallback(() => {
     const inputs = [...inputBufferRef.current];
@@ -872,6 +896,7 @@ export const useGameEngine = (
         const judg = getJudgmentFromTime(Math.abs(lastTimeDist));
         (closest as GameNote).hit = true;
         remainingNotesRef.current--;
+        triggerEvents(closest.hitEvents, elapsedAtPress);
         laneFlashRef.current = [...laneFlashRef.current];
         laneFlashRef.current[input.lane] = Date.now();
 
@@ -924,7 +949,7 @@ export const useGameEngine = (
 
       registerHitGroup(judgments, hitCount);
     }
-  }, [registerHitGroup, canvasRef, getElapsed]);
+  }, [registerHitGroup, canvasRef, getElapsed, triggerEvents]);
 
   const handleInput = useCallback((lane: number) => {
     setGameState(state => {

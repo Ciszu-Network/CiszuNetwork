@@ -57,6 +57,14 @@ const META: Record<string, { title: string; description: string }> = {
     title: `Documentación | ${SITE_NAME}`,
     description: 'Documentación técnica de MuzicMania: APIs, integración y referencia para desarrolladores.',
   },
+  '/season-pass': {
+    title: `Pase de Temporada | ${SITE_NAME}`,
+    description: 'Pase de temporada de MuzicMania: recompensas gratis y premium, niveles, monedas de temporada y eventos mensuales.',
+  },
+  '/events': {
+    title: `Eventos | ${SITE_NAME}`,
+    description: 'Eventos de temporada de MuzicMania: evento actual, próximos eventos y recompensas exclusivas.',
+  },
   '/play': {
     title: `Jugar | ${SITE_NAME}`,
     description: 'Entra a la arena de MuzicMania y demuestra tu ritmo. Modos de juego y desafíos online.',

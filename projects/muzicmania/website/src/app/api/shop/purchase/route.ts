@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../../auth/2fa/_lib';
+import { getSeasonForDate } from '@/lib/seasons';
 import {
   consumeDiscountUsage,
   quoteDiscountTarget,
@@ -32,7 +33,7 @@ export async function POST(req: NextRequest) {
   const { data: item, error: itemError } = await admin
     .schema('muzicmania')
     .from('shop_items')
-    .select('id,slug,name,category,rarity,price_points')
+    .select('id,slug,name,category,rarity,price_points,metadata')
     .eq('id', parsed.data.item_id)
     .eq('enabled', true)
     .maybeSingle();
@@ -41,6 +42,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'internal_error' }, { status: 500 });
   }
   if (!item) return NextResponse.json({ error: 'item_not_found' }, { status: 404 });
+  const itemMeta = (item.metadata ?? {}) as Record<string, unknown>;
+  if (itemMeta.seasonal === true) {
+    const season = getSeasonForDate(new Date());
+    if (Number(itemMeta.season_month) !== season.month) {
+      return NextResponse.json({ error: 'item_not_available' }, { status: 409 });
+    }
+  }
 
   if (item.category !== 'booster') {
     const { data: owned } = await admin

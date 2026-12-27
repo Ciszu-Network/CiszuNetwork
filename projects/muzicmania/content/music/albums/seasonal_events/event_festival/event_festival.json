@@ -1,0 +1,30 @@
+{
+  "slug": "event_festival",
+  "title": "Festival Night",
+  "seasonSlug": "festival",
+  "seasonName": {
+    "en": "Festival",
+    "es": "Festival"
+  },
+  "month": 8,
+  "bpm": 132,
+  "bars": 24,
+  "durationSec": 44,
+  "difficulty": "Hard",
+  "rating": 11,
+  "icon": "ticket",
+  "colors": {
+    "primary": "#c084fc",
+    "secondary": "#fb923c",
+    "accent": "#22d3ee",
+    "bg": "#160b2c"
+  },
+  "files": {
+    "audioOgg": "projects/muzicmania/content/music/albums/seasonal_events/event_festival/event_festival.ogg",
+    "audioOpus": "projects/muzicmania/content/music/albums/seasonal_events/event_festival/event_festival.opus",
+    "audioMp3": "projects/muzicmania/content/music/albums/seasonal_events/event_festival/event_festival.mp3",
+    "cover": "projects/muzicmania/content/music/albums/seasonal_events/event_festival/cover.png",
+    "banner": "projects/muzicmania/content/music/albums/seasonal_events/event_festival/banner.png",
+    "disc": "projects/muzicmania/content/music/albums/seasonal_events/event_festival/disc.svg"
+  }
+}

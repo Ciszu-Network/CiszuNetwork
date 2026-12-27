@@ -68,6 +68,9 @@ import { CloudflareGuard } from "@/components/layout/CloudflareGuard";
 import { ConnectivityBanner } from "@/components/layout/ConnectivityBanner";
 import FeedbackFab from "@/components/layout/FeedbackFab";
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
+import { SeasonProvider } from '@/components/season/SeasonProvider';
+import { SeasonDecorations } from '@/components/season/SeasonDecorations';
+import { SeasonDisclaimer } from '@/components/season/SeasonDisclaimer';
 
 export default function RootLayout({
   children,
@@ -110,6 +113,7 @@ export default function RootLayout({
         <DebugProvider site="muzicmania">
         {/* AuthProvider: hidrata el store global con la sesión de Supabase en cada carga */}
         <AuthProvider>
+          <SeasonProvider>
           <ToastProvider>
           <ActivityGuardProvider>
            <AdsWithUser site="muzicmania">
@@ -122,6 +126,7 @@ export default function RootLayout({
              <AdBlockerGuard site="muzicmania" logo={assetResolver.resolve('projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg')} title="MuzicMania" accent="#c026d3" accentAlt="#ff33cc" donateHref="https://muzicmania.ciszu.run.place/donate">
               {/* BetaDisclaimer removido: ahora usa el sistema de push global (GlobalDisclaimer) */}
               <HideOnEdit><Navbar /></HideOnEdit>
+              <HideOnEdit><SeasonDecorations /><SeasonDisclaimer /></HideOnEdit>
               <HideOnEdit><ZoomWarning /></HideOnEdit>
               <HideOnEdit><DisclaimerStack headerHeight={60} /></HideOnEdit>
           <DisclaimerDebug site="muzicmania" />
@@ -141,6 +146,7 @@ export default function RootLayout({
           </AdsWithUser>
           </ActivityGuardProvider>
           </ToastProvider>
+          </SeasonProvider>
         </AuthProvider>
         <GlobalAdvisor site="muzicmania" />
         <PwaRegister />

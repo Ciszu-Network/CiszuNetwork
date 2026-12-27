@@ -18,6 +18,7 @@ import {
   GENERAL_INFO_LINKS,
   LEGAL_LINKS,
 } from '@/config/navigation';
+import { SeasonLogoAccessory } from '@/components/season/SeasonDecorations';
 
 const CISZU_NETWORK_URL = 'https://www.ciszu.run.place';
 const CISZUKO_ANTONY_URL = 'https://antony.ciszu.run.place';
@@ -179,7 +180,7 @@ export const Footer = () => {
 
           {/* LEFT: Brand & Community */}
           <div className="flex flex-col items-center text-center xl:w-2/5 border-b xl:border-b-0 xl:border-r border-white/10 pb-8 xl:pb-0 xl:pr-10">
-            <Link href="/" className="flex flex-col items-center gap-4 cursor-pointer group hover:scale-105 active:scale-95 transition-all duration-300 mb-6">
+            <Link href="/" className="season-logo-wrap flex flex-col items-center gap-4 cursor-pointer group hover:scale-105 active:scale-95 transition-all duration-300 mb-6">
               <Image
                 src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.svg')}
                 alt="MuzicMania"
@@ -192,6 +193,7 @@ export const Footer = () => {
                 alt="MuzicMania" width={220} height={48}
                 className="group-hover:drop-shadow-[0_0_20px_rgba(0,255,255,0.6)] transition-all duration-300"
               />
+              <SeasonLogoAccessory size={30} />
             </Link>
 
             {/* Socials: cada icono con el color de su marca (X, YouTube, Instagram, TikTok, Facebook, Ko-fi, Patreon) */}

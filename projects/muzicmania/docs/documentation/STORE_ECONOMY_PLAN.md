@@ -7,6 +7,10 @@
 
 **Estado (16 dic 2026):** fases 1–3 implementadas y desplegadas (wallet/ledger, tienda, paquetes, cosméticos, login diario, tareas, XP, regalos, donaciones internas y códigos de creador); la tienda opera con cobro cripto NOWPayments activo y 6 paquetes habilitados; tarjetas y PayPal (fase 4) siguen bloqueados por flags hasta proveedor aprobado. Las suscripciones Premium de MuzicMania tienen UI informativa sin checkout recurrente activo. Estado operativo completo en `MONETIZATION_MODELS_SYSTEM.md`.
 
+**Actualización (26 dic 2026):** catálogo ampliado a 70 objetos activos: 13 skins de flechas, 10 de partículas, 20 marcos de perfil (`profile_frame`), 20 títulos, 2 personajes y 5 potenciadores (2 de racha + 3 x2 EXP temporal de 30 min/2 h/8 h acumulables). Los marcos y títulos se equipan desde tienda, inventario o perfil con validación de propiedad; el booster x2 EXP se activa desde el inventario y multiplica la XP de las partidas mientras esté vigente (`profiles.xp_booster_until`). Migración `20261226000004_muzicmania_cosmetics_xp_booster.sql` aplicada; probado con E2E de API y Playwright.
+
+**Actualización (26 dic 2026, temporadas):** economía estacional con moneda propia por temporada (`season_wallets`/`season_ledger`, 12 monedas), 72 artículos exclusivos filtrados por mes, compra con Beatz o moneda estacional, conversión idempotente 1 moneda = 5 Beatz (compra) / 2 Beatz (venta), paquetes `point_packages.kind='season_coins'` (100/$0.99, 350+25/$2.99, 800+100/$5.99) con `product_type='season_package'` y fulfillment en moneda de temporada, y recompensas de temporada en misiones/pase/evento/promos. Detalle completo en `SEASON_SYSTEM.md`.
+
 ---
 
 ## 1. Contexto

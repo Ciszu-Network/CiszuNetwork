@@ -73,6 +73,7 @@ function iconFor(kind: string) {
 
 export default function NotificationBell({ userId }: { userId: string | null }) {
   const router = useRouter();
+  const channelSuffixRef = useRef<string>(Math.random().toString(36).slice(2, 10));
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationRow[]>([]);
   const [requests, setRequests] = useState<FriendRequest[]>([]);
@@ -114,7 +115,7 @@ export default function NotificationBell({ userId }: { userId: string | null }) 
     const onVisible = () => { if (document.visibilityState === 'visible') void load(); };
     document.addEventListener('visibilitychange', onVisible);
     const channel = supabase
-      .channel(`notifications-${userId}`)
+      .channel(`notifications-${userId}-${channelSuffixRef.current}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'muzicmania', table: 'notifications', filter: `user_id=eq.${userId}` }, () => {
         void load();
       })

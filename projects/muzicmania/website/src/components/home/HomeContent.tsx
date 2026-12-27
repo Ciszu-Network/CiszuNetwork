@@ -23,6 +23,8 @@ import { isTauri } from '@/lib/isTauri';
 import AuthWarningModal from '@/components/shared/AuthWarningModal';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useT } from '@/hooks/useT';
+import { SeasonLogoAccessory } from '@/components/season/SeasonDecorations';
+import HomeSeasonPanel from '@/components/season/HomeSeasonPanel';
 
 export default function HomeContent() {
   usePageTitle('HOME');
@@ -237,7 +239,8 @@ export default function HomeContent() {
         </div>
 
         <div className="relative z-10 w-full max-w-5xl mx-auto">
-          <div className="flex items-center justify-center gap-6 mb-4 flex-wrap group cursor-pointer">
+          <div className="season-logo-wrap flex items-center justify-center gap-6 mb-4 flex-wrap group cursor-pointer">
+            <SeasonLogoAccessory size={34} />
             <Image
               src={resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/logotype/gradient/color/muzicmania_logotipo_degradado_color.svg')}
               alt="MuzicMania"
@@ -296,6 +299,8 @@ export default function HomeContent() {
           </div>
         </div>
       </section>
+
+      <HomeSeasonPanel />
 
       <StatsTicker />
 

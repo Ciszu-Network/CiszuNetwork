@@ -1,0 +1,30 @@
+{
+  "slug": "event_flowers",
+  "title": "Secret Garden",
+  "seasonSlug": "flowers",
+  "seasonName": {
+    "en": "Flowers",
+    "es": "Flores"
+  },
+  "month": 5,
+  "bpm": 100,
+  "bars": 24,
+  "durationSec": 58,
+  "difficulty": "Easy",
+  "rating": 4,
+  "icon": "flower",
+  "colors": {
+    "primary": "#f472b6",
+    "secondary": "#fb923c",
+    "accent": "#fef08a",
+    "bg": "#23101a"
+  },
+  "files": {
+    "audioOgg": "projects/muzicmania/content/music/albums/seasonal_events/event_flowers/event_flowers.ogg",
+    "audioOpus": "projects/muzicmania/content/music/albums/seasonal_events/event_flowers/event_flowers.opus",
+    "audioMp3": "projects/muzicmania/content/music/albums/seasonal_events/event_flowers/event_flowers.mp3",
+    "cover": "projects/muzicmania/content/music/albums/seasonal_events/event_flowers/cover.png",
+    "banner": "projects/muzicmania/content/music/albums/seasonal_events/event_flowers/banner.png",
+    "disc": "projects/muzicmania/content/music/albums/seasonal_events/event_flowers/disc.svg"
+  }
+}

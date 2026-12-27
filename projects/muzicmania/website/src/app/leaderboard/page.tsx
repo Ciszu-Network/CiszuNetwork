@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { DebugTag, Icon, IconSelect, ProfileAvatar, useDebugMode } from '@ciszu/ui';
 import { useT } from '@/hooks/useT';
+import { useSeasonT } from '@/lib/seasonI18n';
 import { TRACKS_DATA } from '@/data/tracks';
 import { supabase } from '@/config/supabase';
 
@@ -45,6 +46,11 @@ interface LeaderboardEntry {
   losses: number;
   games_played: number;
   period_games?: number;
+  season_xp?: number;
+  season_level?: number;
+  historical_xp?: number;
+  historical_level?: number;
+  current_season_key?: string;
   rankKey: string;
   rankName: string;
   tags?: string[];
@@ -61,6 +67,7 @@ function SortIcon({ name }: { name: string }) {
 
 export default function LeaderboardPage() {
   const t = useT();
+  const { t: st } = useSeasonT();
   const debug = useDebugMode();
   usePageTitle('LEADERBOARD');
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
@@ -70,6 +77,7 @@ export default function LeaderboardPage() {
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState('highest_score');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [xpMode, setXpMode] = useState<'current' | 'historical'>('current');
   const [period, setPeriod] = useState('all');
   const [modality, setModality] = useState('all');
   const [scope, setScope] = useState<ScopeType>('global');
@@ -114,6 +122,10 @@ export default function LeaderboardPage() {
       tracks_created: 0,
       level: 1,
       xp: placeholder.balance || 0,
+      season_xp: 0,
+      season_level: 0,
+      historical_xp: placeholder.balance || 0,
+      historical_level: 0,
       wins: 0,
       losses: 0,
       games_played: 0,
@@ -162,6 +174,11 @@ export default function LeaderboardPage() {
     void fetchLeaderboard();
   }, [fetchLeaderboard]);
 
+  useEffect(() => {
+    if (sortBy === 'season_xp' || sortBy === 'season_level') setXpMode('current');
+    if (sortBy === 'historical_xp' || sortBy === 'historical_level') setXpMode('historical');
+  }, [sortBy]);
+
   const modalityOptions = [
     { value: 'all', label: t.pages.misc.lbAll, icon: <SortIcon name="globe" /> },
     { value: 'easy', label: t.pages.misc.lbModalityEasy, icon: <SortIcon name="star" /> },
@@ -184,6 +201,10 @@ export default function LeaderboardPage() {
     { value: 'max_multiplier', label: t.pages.misc.lbSortCombo, icon: <SortIcon name="flame" /> },
     { value: 'total_playtime_minutes', label: t.pages.misc.lbSortTime, icon: <SortIcon name="clock" /> },
     { value: 'xp', label: t.pages.misc.lbSortXp, icon: <SortIcon name="star" /> },
+    { value: 'season_xp', label: `${st('xp')} · ${st('leaderboardCurrent')}`, icon: <SortIcon name="star" /> },
+    { value: 'season_level', label: `${st('level')} · ${st('leaderboardCurrent')}`, icon: <SortIcon name="star" /> },
+    { value: 'historical_xp', label: `${st('xp')} · ${st('leaderboardHistorical')}`, icon: <SortIcon name="clock" /> },
+    { value: 'historical_level', label: `${st('level')} · ${st('leaderboardHistorical')}`, icon: <SortIcon name="clock" /> },
     { value: 'wins', label: t.pages.misc.lbSortWins, icon: <SortIcon name="check" /> },
     { value: 'losses', label: t.pages.misc.lbSortLosses, icon: <SortIcon name="close" /> },
   ];
@@ -431,6 +452,29 @@ export default function LeaderboardPage() {
                   )}
                 </div>
 
+                {/* FILTRO XP/NIVEL ACTUAL VS HISTÓRICO */}
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[8px] font-black uppercase tracking-widest text-white/30">{st('xpSource')}</span>
+                  <div className="flex items-center gap-1 rounded-full border border-white/10 bg-black/40 p-1">
+                    {([['current', st('xpCurrent')], ['historical', st('xpHistorical')]] as Array<['current' | 'historical', string]>).map(([mode, label]) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => {
+                          setXpMode(mode);
+                          setSortBy(mode === 'current' ? 'season_xp' : 'historical_xp');
+                          setPage(1);
+                        }}
+                        className={`rounded-full px-3 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${
+                          xpMode === mode ? 'bg-gradient-to-r from-neon-cyan/30 to-neon-purple/30 text-white' : 'text-white/40 hover:text-white'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 {/* ORDENAMIENTO (lista desplegable con icono por opción) */}
                 <div className="flex flex-col gap-1.5">
                   <span className="text-[8px] font-black uppercase tracking-widest text-white/30">{t.pages.misc.lbSortBy}</span>
@@ -472,7 +516,7 @@ export default function LeaderboardPage() {
             <div className="col-span-1 text-center">{t.pages.misc.lbRank}</div>
             <div className="col-span-4">{t.pages.misc.lbUser}</div>
             <div className="col-span-2 text-right">{t.pages.misc.lbScore}</div>
-            <div className="col-span-1 text-right">{t.pages.misc.lbXp}</div>
+            <div className="col-span-1 text-right">{xpMode === 'current' ? st('xpCurrent') : st('xpHistorical')}</div>
             <div className="col-span-1 text-right">{t.pages.misc.lbWins}</div>
             <div className="col-span-1 text-right">{t.pages.misc.lbLosses}</div>
             <div className="col-span-2 text-right">{t.pages.misc.lbAccuracy}</div>
@@ -561,9 +605,14 @@ export default function LeaderboardPage() {
                           {entry.highest_score.toLocaleString()}
                         </div>
 
-                        {/* XP */}
+                        {/* XP actual o histórico */}
                         <div className="col-span-3 md:col-span-1 text-right font-mono text-neon-purple font-black text-sm md:text-base">
-                          {entry.xp.toLocaleString()}
+                          {xpMode === 'current'
+                            ? Number(entry.season_xp ?? 0).toLocaleString()
+                            : Number(entry.historical_xp ?? 0).toLocaleString()}
+                          <span className="block text-[7px] font-sans font-black uppercase tracking-widest text-white/35">
+                            {st('level')} {xpMode === 'current' ? (entry.season_level ?? 0) : (entry.historical_level ?? 0)}
+                          </span>
                         </div>
 
                         {/* WINS */}

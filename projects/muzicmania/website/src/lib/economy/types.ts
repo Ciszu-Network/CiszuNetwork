@@ -18,6 +18,7 @@ export interface PointPackage {
   price_cents: number;
   currency: string;
   badge: string | null;
+  kind?: string;
   base_price_cents?: number;
   effective_price_cents?: number;
   discount?: EconomyDiscountInfo | null;
@@ -28,7 +29,7 @@ export interface ShopItem {
   slug: string;
   name: string;
   description: string;
-  category: 'arrow_skin' | 'particle_skin' | 'character_skin' | 'profile_banner' | 'title' | 'bundle' | 'booster';
+  category: 'arrow_skin' | 'particle_skin' | 'character_skin' | 'profile_banner' | 'profile_frame' | 'title' | 'bundle' | 'booster';
   rarity: 'common' | 'rare' | 'epic' | 'legendary';
   price_points: number;
   asset_key: string;
@@ -37,6 +38,13 @@ export interface ShopItem {
   quantity?: number;
   autoUse?: boolean;
   equippedSlot: string | null;
+  seasonal?: boolean;
+  season_month?: number | null;
+  season_slug?: string | null;
+  price_coins?: number | null;
+  acquisition?: string | null;
+  pass_level?: number | null;
+  is_new?: boolean;
   base_price_points?: number;
   effective_price_points?: number;
   discount?: EconomyDiscountInfo | null;
