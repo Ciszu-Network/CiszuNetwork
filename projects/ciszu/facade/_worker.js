@@ -51,6 +51,11 @@ function normalizeHost(value) {
 
 function resolveSiteFromHost(rawHost) {
   const host = normalizeHost(rawHost);
+  // URL del proyecto Pages: sirve como acceso de respaldo y redirige al
+  // proveedor activo de CiszuNetwork en lugar de devolver "host no configurado".
+  if (host === 'ciszu-facade.pages.dev' || host.endsWith('.ciszu-facade.pages.dev')) {
+    return { site: 'ciszunetwork', domain: 'ciszu-facade.pages.dev' };
+  }
   for (const domain of DOMAINS) {
     if (host === domain || host === `www.${domain}` || host === `network.${domain}`) {
       return { site: 'ciszunetwork', domain };

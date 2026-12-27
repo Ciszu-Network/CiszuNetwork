@@ -52,6 +52,7 @@ const state = {
   settings: null,
   session: null,
   online: false,
+  onlineResolved: false,
   forcedOffline: false,
   update: null,
   policy: null,
@@ -1091,18 +1092,26 @@ function applyLabelSkin(id, session) {
 }
 
 async function checkOnline() {
-  try {
-    const code = Number(await invoke('server_status', { url: API_BASE })) || 0;
-    // Cualquier respuesta HTTP significa que hay ruta al servidor. Un 404/405
-    // en HEAD no es "sin internet"; solo el 0 (sin respuesta) lo es.
-    if (code > 0) return true;
-  } catch {}
-  try {
-    await fetch(`${API_BASE}/favicon.ico?ping=${Date.now()}`, { mode: 'no-cors', cache: 'no-store' });
-    return true;
-  } catch {
-    return false;
+  const bases = [];
+  for (const candidate of [API_BASE, 'https://muzicmania.ciszuko-antony.workers.dev']) {
+    const clean = String(candidate || '').replace(/\/+$/, '');
+    if (clean && !bases.includes(clean)) bases.push(clean);
   }
+  for (const base of bases) {
+    try {
+      const code = Number(await invoke('server_status', { url: base })) || 0;
+      // Cualquier respuesta HTTP significa que hay ruta al servidor. Un 404/405
+      // en HEAD no es "sin internet"; solo el 0 (sin respuesta) lo es.
+      if (code > 0) return true;
+    } catch {}
+  }
+  for (const base of bases) {
+    try {
+      await fetch(`${base}/favicon.ico?ping=${Date.now()}`, { mode: 'no-cors', cache: 'no-store' });
+      return true;
+    } catch {}
+  }
+  return false;
 }
 
 async function boot() {
@@ -1180,18 +1189,16 @@ async function boot() {
     return;
   }
 
-  setText('splash-status', 'VERIFICANDO CONEXIÓN...');
+  // Los servidores de actualizaciones son independientes del servicio de
+  // juego: comprobar actualizaciones ANTES de decidir si el hub va offline.
+  setText('splash-status', 'VERIFICANDO ACTUALIZACIONES...');
   setBar('splash-bar', 28);
   setPct('splash-pct', 28);
-  state.online = await checkOnline();
-
-  setText('splash-status', 'PREPARANDO EL HUB...');
-  setBar('splash-bar', 46);
-  setPct('splash-pct', 46);
 
   const shouldContinue = await runUpdateFlow(true);
   if (!shouldContinue) return;
 
+  setText('splash-status', 'PREPARANDO EL HUB...');
   setBar('splash-bar', 76);
   setPct('splash-pct', 76);
   await afterInitialization();
@@ -1349,6 +1356,13 @@ async function startUpdateOption(option, info) {
 
 async function continueAfterUpdateCheck() {
   if (state.updateFromBoot) {
+    if (!state.onlineResolved) {
+      setText('splash-status', 'VERIFICANDO CONEXIÓN...');
+      setBar('splash-bar', 62);
+      setPct('splash-pct', 62);
+      state.online = await checkOnline();
+      state.onlineResolved = true;
+    }
     await afterInitialization();
   } else {
     showHub();
@@ -1366,7 +1380,9 @@ async function runUpdateFlow(fromBoot) {
   let info = null;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      info = await invoke('launcher_check_update', { online: state.online });
+      // La política de versiones se consulta siempre por red (con fallback a
+      // caché/firmada incrustada dentro de Rust). No depende de state.online.
+      info = await invoke('launcher_check_update', { online: true });
     } catch (error) {
       info = { error: String(error) };
     }
