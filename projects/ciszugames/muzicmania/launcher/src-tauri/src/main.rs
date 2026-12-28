@@ -570,7 +570,7 @@ fn pin_taskbar_win11() -> Result<bool, String> {
     if manager
         .IsCurrentAppPinnedAsync()
         .map_err(|error| error.to_string())?
-        .get()
+        .join()
         .map_err(|error| error.to_string())?
     {
         return Ok(true);
@@ -585,7 +585,7 @@ fn pin_taskbar_win11() -> Result<bool, String> {
     manager
         .RequestPinCurrentAppAsync()
         .map_err(|error| error.to_string())?
-        .get()
+        .join()
         .map_err(|error| error.to_string())
 }
 
