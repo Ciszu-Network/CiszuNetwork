@@ -15,7 +15,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             }
             #[cfg(target_os = "ios")]
             {
-                let handle = api.register_ios_plugin(ios_plugin_init)?;
+                let handle = api.register_ios_plugin(init_plugin_muzic_mobile)?;
                 app.manage(MobilePluginHandle(handle));
             }
             #[cfg(not(mobile))]
@@ -28,9 +28,4 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
 }
 
 #[cfg(target_os = "ios")]
-unsafe fn ios_plugin_init() -> *const std::ffi::c_void {
-    extern "C" {
-        fn init_plugin_muzic_mobile() -> *const std::ffi::c_void;
-    }
-    init_plugin_muzic_mobile()
-}
+tauri::ios_plugin_binding!(init_plugin_muzic_mobile);
