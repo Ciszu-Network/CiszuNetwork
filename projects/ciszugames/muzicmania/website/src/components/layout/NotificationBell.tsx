@@ -9,8 +9,11 @@ import { isUiSoundEnabled, playUiChime } from '@/lib/uiSound';
 import {
   BroomIcon,
   NotificationKindIcon,
+  notificationItemFromMetadata,
   notificationKindVisual,
 } from './notificationVisuals';
+import { InventoryItemInfoModal } from '@/components/shop/ShopModals';
+import type { ShopItem } from '@/lib/economy/types';
 
 interface NotificationRow {
   id: string;
@@ -76,6 +79,7 @@ export default function NotificationBell({ userId }: { userId: string | null }) 
   const [kind, setKind] = useState('all');
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
+  const [detailItem, setDetailItem] = useState<ShopItem | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const previousUnreadRef = useRef<number | null>(null);
 
@@ -158,6 +162,12 @@ export default function NotificationBell({ userId }: { userId: string | null }) 
 
   const openItem = async (item: NotificationRow) => {
     if (!item.read_at) await markRead([item.id]);
+    const grantedItem = notificationItemFromMetadata(item.metadata);
+    if (grantedItem) {
+      setDetailItem(grantedItem);
+      setOpen(false);
+      return;
+    }
     if (item.href) router.push(item.href);
     setOpen(false);
   };
@@ -317,6 +327,16 @@ export default function NotificationBell({ userId }: { userId: string | null }) 
             </Link>
           </div>
         </div>
+      )}
+      {detailItem && (
+        <InventoryItemInfoModal
+          item={detailItem}
+          onClose={() => setDetailItem(null)}
+          onOpenInShop={(item) => {
+            setDetailItem(null);
+            router.push(`/shop?item=${encodeURIComponent(item.slug)}`);
+          }}
+        />
       )}
     </div>
   );

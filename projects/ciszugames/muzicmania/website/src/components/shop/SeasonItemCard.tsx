@@ -116,7 +116,7 @@ export default function SeasonItemCard({
     : 0;
   const limitedUntil = item.limited_until ?? season.endAt;
   const trialRemaining = trialActive && item.trial_expires_at ? Date.parse(item.trial_expires_at) - now : 0;
-  const trialEnabled = Boolean(item.trial_enabled) && !permanentOwned && (Number(item.trial_tickets ?? 0) > 0 || trialActive);
+  const previewable = !['booster', 'bundle'].includes(item.category);
 
   const buyLabel = autoCartPay
     ? (currency === 'COINS' ? `${t('buyWithCoins', { currency: season.currencyName })}` : t('buyWithBeatz'))
@@ -257,7 +257,7 @@ export default function SeasonItemCard({
                   {equipped ? 'EQUIPADO EN PRUEBA' : 'EQUIPAR EN PRUEBA'}
                 </button>
               )}
-              {trialEnabled && (
+              {previewable && !permanentOwned && (
                 <button
                   type="button"
                   disabled={busy}
@@ -265,13 +265,13 @@ export default function SeasonItemCard({
                   className={`mt-1.5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border py-1.5 text-[8px] font-black uppercase tracking-widest transition disabled:opacity-40 ${
                     Number(item.trial_tickets ?? 0) > 0
                       ? 'border-cyan-300/45 bg-cyan-400/15 text-cyan-100 hover:bg-cyan-400/25'
-                      : 'border-white/15 bg-white/[0.04] text-white/60 hover:border-cyan-300/40 hover:text-cyan-100'
+                      : 'border-cyan-300/25 bg-cyan-400/[0.06] text-cyan-100/80 hover:border-cyan-300/45 hover:bg-cyan-400/10'
                   }`}
                 >
                   <PlayIcon size={11} />
                   {Number(item.trial_tickets ?? 0) > 0
-                    ? `Probar con ticket · ${Number(item.trial_tickets)} disponible(s) · ${Number(item.trial_hours ?? 12)} h`
-                    : `Probar · sin ticket · ${Number(item.trial_hours ?? 12)} h`}
+                    ? `Probar · ${Number(item.trial_tickets)} ticket(s) · ${Number(item.trial_hours ?? 12)} h`
+                    : 'Probar · vista previa'}
                 </button>
               )}
             </>

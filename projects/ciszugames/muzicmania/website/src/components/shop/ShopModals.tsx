@@ -367,7 +367,7 @@ export function ItemDetailModal({
   const permanentOwned = Boolean(item.permanent_owned ?? (item.owned && !item.is_trial));
   const trialActive = Boolean(item.is_trial && item.trial_expires_at && Date.parse(item.trial_expires_at) > now);
   const equippable = item.category !== 'booster' && item.category !== 'bundle';
-  const trialEnabled = Boolean(item.trial_enabled) && !permanentOwned && (Number(item.trial_tickets ?? 0) > 0 || trialActive);
+  const previewable = !['booster', 'bundle'].includes(item.category);
   const categoryMeta = COSMETIC_CATEGORY_META[item.category] ?? { label: item.category, color: '#94a3b8' };
   const currency = allowCoins ? selectedCurrency : 'BEATZ';
   const resolvedCoinName = season?.currencyName ?? coinName;
@@ -392,7 +392,6 @@ export function ItemDetailModal({
           <h3 className="mt-1 font-header text-2xl font-black uppercase italic leading-none text-white">{item.name}</h3>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <ShopItemActionsMenu item={item} onInfo={() => setShowExtendedInfo((value) => !value)} />
           <button type="button" onClick={onClose} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white" aria-label="Cerrar">✕</button>
         </div>
       </div>
@@ -515,16 +514,16 @@ export function ItemDetailModal({
               {item.equippedSlot ? 'Equipado en prueba' : 'Equipar en prueba'}
             </button>
           )}
-          {trialEnabled && (
+          {previewable && (
             <button
               type="button"
               disabled={busy}
               onClick={() => onTrial(item)}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] px-4 py-2 text-[9px] font-black uppercase tracking-widest text-white/75 transition hover:border-cyan-300/45 hover:bg-cyan-400/10 hover:text-cyan-100 disabled:opacity-40 sm:w-auto"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-cyan-300/35 bg-cyan-400/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-cyan-100 transition hover:border-cyan-200/60 hover:bg-cyan-400/20 disabled:opacity-40 sm:w-auto"
             >
               <PlayIcon size={12} /> {Number(item.trial_tickets ?? 0) > 0
-                ? `Probar con ticket · ${Number(item.trial_tickets)} disponible(s)`
-                : 'Probar · sin ticket'} · {Number(item.trial_hours ?? 12)} h
+                ? `Probar · ${Number(item.trial_tickets)} ticket(s) · ${Number(item.trial_hours ?? 12)} h`
+                : 'Probar · vista previa'}
             </button>
           )}
         </div>

@@ -56,6 +56,30 @@ export async function POST(req: NextRequest) {
     label: reward.label.en,
   });
 
+  const describeReward = (reward: { coins?: number; beatz?: number; xp?: number; itemSlug?: string }) => {
+    const parts: string[] = [];
+    if (Number(reward.coins ?? 0) > 0) parts.push(`+${Number(reward.coins ?? 0).toLocaleString()} ${season.currency.name.es}`);
+    if (Number(reward.beatz ?? 0) > 0) parts.push(`+${Number(reward.beatz ?? 0).toLocaleString()} Beatz`);
+    if (Number(reward.xp ?? 0) > 0) parts.push(`+${Number(reward.xp ?? 0).toLocaleString()} XP`);
+    if (reward.itemSlug) parts.push(reward.itemSlug);
+    return parts.join(' · ') || 'recompensa';
+  };
+
+  const notifyPassReward = async (title: string, body: string, metadata: Record<string, unknown>) => {
+    try {
+      await admin.schema('muzicmania').from('notifications').insert({
+        user_id: user.userId,
+        kind: 'achievement',
+        title,
+        body,
+        href: '/season-pass',
+        metadata: { action: 'season_pass_reward', ...metadata },
+      });
+    } catch {
+      /* la notificación no debe romper el reclamo */
+    }
+  };
+
   // Carga los ítems realmente otorgados para que el cliente muestre modal + toast.
   const loadGrantedItems = async (slugs: string[]) => {
     const unique = [...new Set(slugs.filter(Boolean))];
@@ -79,6 +103,7 @@ export async function POST(req: NextRequest) {
     let claimed = 0;
     let failed = 0;
     const grantedSlugs: string[] = [];
+    const earnedSummaries: string[] = [];
     for (const row of rewards) {
       if (row.level > currentLevel) break;
       const reward = tier === 'free' ? row.free : row.premium;
@@ -99,6 +124,14 @@ export async function POST(req: NextRequest) {
       claimed += 1;
       claimedLevels.add(row.level);
       if (reward.itemSlug) grantedSlugs.push(reward.itemSlug);
+      else earnedSummaries.push(`LV ${row.level}: ${describeReward(reward)}`);
+    }
+    if (claimed > 0 && earnedSummaries.length > 0) {
+      await notifyPassReward(
+        'Recompensas de pase reclamadas',
+        earnedSummaries.slice(0, 8).join(' · ') + (earnedSummaries.length > 8 ? ` · +${earnedSummaries.length - 8} más` : ''),
+        { tier, season_key: season.seasonKey, count: claimed },
+      );
     }
     const granted_items = await loadGrantedItems(grantedSlugs);
     const context = await buildSeasonContext(user.userId);
@@ -138,6 +171,13 @@ export async function POST(req: NextRequest) {
   const result = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | null;
   const grantedSlugs: string[] = [];
   if (reward.itemSlug && result && !result.duplicate_item) grantedSlugs.push(reward.itemSlug);
+  if (!reward.itemSlug || result?.duplicate_item) {
+    await notifyPassReward(
+      `Recompensa de pase · nivel ${level}`,
+      `${tier === 'free' ? 'Ruta gratis' : 'Ruta premium'} · ${describeReward(reward)}${result?.duplicate_item ? ' · artículo duplicado convertido en monedas' : ''}`,
+      { tier, season_key: season.seasonKey, level, reward_kind: reward.kind, item_slug: reward.itemSlug ?? null },
+    );
+  }
   const granted_items = await loadGrantedItems(grantedSlugs);
   const context = await buildSeasonContext(user.userId);
   return NextResponse.json({ ok: true, result, granted_items, context }, { headers: { 'Cache-Control': 'no-store' } });

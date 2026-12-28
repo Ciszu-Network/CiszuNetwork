@@ -315,3 +315,10 @@ Límites de tasa: `createRateLimiter` en todas las rutas (8–120 req/min según
 - Los scripts `tools/music-ai/generate-season-events.js` y `scripts/features.mjs`/`test/website/debug/dev_console.ps1` viven en zonas locales/operativas (algunas gitignored por repo-guard); la configuración de temporadas vive en el código versionado.
 
 _Última revisión: 26 dic 2026._ Relacionado: `STORE_ECONOMY_PLAN.md`, `PROJECT_STATE.md`, `PROJECT_HISTORY.md`, `PREMIUM_SUBSCRIPTION_SYSTEM.md` (ciszu), `FEATURE_FLAGS_SYSTEM.md` (ciszu).
+
+
+## Actualización 28 dic 2026 — presentación de recompensas y flujo anidado
+
+- La pista del pase separa Free/Premium en una leyenda fija a la izquierda (con activación de Premium) en lugar de etiquetar cada tarjeta; las tarjetas muestran el nivel centrado, estado textual e iconos (Reclamado/Disponible/Bloqueado) y una lista ordenada de recompensas con preview de artículos desde `shop_items`.
+- Interacción en cascada: pase → nivel → recompensa específica → artículo (`ItemDetailModal` de tienda), con reclamo individual, botones de reclamar todo/solo Free/solo Premium y filtros con icono (disponible, no disponibles, monedas, Beatz, categorías de cosméticos, potenciadores).
+- Reclamar recompensas del pase notifica también las recompensas que no son artículos (los artículos los notifica el trigger `user_inventory_notify_granted`), y los artículos obtenidos abren el modal de detalle desde notificaciones web.

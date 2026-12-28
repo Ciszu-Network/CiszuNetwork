@@ -10,8 +10,11 @@ import { usePageTitle } from '@/lib/usePageTitle';
 import {
   BroomIcon,
   NotificationKindIcon,
+  notificationItemFromMetadata,
   notificationKindVisual,
 } from '@/components/layout/notificationVisuals';
+import { InventoryItemInfoModal } from '@/components/shop/ShopModals';
+import type { ShopItem } from '@/lib/economy/types';
 
 interface NotificationRow {
   id: string;
@@ -19,6 +22,7 @@ interface NotificationRow {
   title: string;
   body: string;
   href: string | null;
+  metadata?: Record<string, unknown> | null;
   read_at: string | null;
   created_at: string;
 }
@@ -68,6 +72,7 @@ export default function NotificationsPage() {
   const [kind, setKind] = useState('all');
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
+  const [detailItem, setDetailItem] = useState<ShopItem | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -111,6 +116,11 @@ export default function NotificationsPage() {
 
   const openItem = async (item: NotificationRow) => {
     if (!item.read_at) await markRead(item.id);
+    const grantedItem = notificationItemFromMetadata(item.metadata);
+    if (grantedItem) {
+      setDetailItem(grantedItem);
+      return;
+    }
     if (item.href) router.push(item.href);
   };
 
@@ -242,6 +252,16 @@ export default function NotificationsPage() {
         <Link href="/profile" className="inline-flex items-center gap-2 text-[9px] font-black uppercase tracking-widest text-white/35 hover:text-neon-cyan">
           <Icon name="arrow-left" size={13} /> Volver al perfil
         </Link>
+        {detailItem && (
+          <InventoryItemInfoModal
+            item={detailItem}
+            onClose={() => setDetailItem(null)}
+            onOpenInShop={(item) => {
+              setDetailItem(null);
+              router.push(`/shop?item=${encodeURIComponent(item.slug)}`);
+            }}
+          />
+        )}
       </main>
     </MainLayout>
   );

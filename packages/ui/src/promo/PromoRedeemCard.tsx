@@ -407,12 +407,18 @@ export function PromoRedeemCard({
                     className="w-48 rounded-xl border border-amber-300/40 bg-black/50 px-3 py-2 font-mono text-sm text-amber-100 outline-none focus:border-amber-200"
                   />
                 ) : (
-                  <>
-                    <span className="rounded-lg border border-white/10 bg-black/35 px-2.5 py-1 text-amber-100">
-                      {currentCcCode || 'SIN CÓDIGO CC'}
+                  currentCcCode ? (
+                    <>
+                      <span className="rounded-lg border border-white/10 bg-black/35 px-2.5 py-1 text-amber-100">
+                        {currentCcCode}
+                      </span>
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-white/35">CC actual de la cuenta</span>
+                    </>
+                  ) : (
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-white/45">
+                      Sin código CC activo hoy · se renueva cada 24 h
                     </span>
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-white/35">CC actual de la cuenta</span>
-                  </>
+                  )
                 )}
               </p>
             </div>
@@ -450,7 +456,7 @@ export function PromoRedeemCard({
                     }}
                     className="rounded-xl border border-amber-300/35 bg-amber-300/10 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-amber-100 transition hover:bg-amber-300/20 disabled:opacity-40"
                   >
-                    Editar CC
+                    {currentCcCode ? 'Editar CC' : 'Agregar CC'}
                   </button>
                   {currentCcCode && (
                     <button

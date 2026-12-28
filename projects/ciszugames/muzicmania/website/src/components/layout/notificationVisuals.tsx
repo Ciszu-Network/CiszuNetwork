@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Icon } from '@ciszu/ui';
+import type { ShopItem } from '@/lib/economy/types';
 
 export interface NotificationKindVisual {
   label: string;
@@ -103,4 +104,30 @@ export function BroomIcon({ size = 13, className = '' }: { size?: number; classN
       <path d="m9 10 5 5M6.5 17 9 14.5" />
     </svg>
   );
+}
+
+/** Reconstruye el artículo de una notificación de obtención para abrir su detalle. */
+export function notificationItemFromMetadata(metadata: Record<string, unknown> | null | undefined): ShopItem | null {
+  if (!metadata) return null;
+  const slug = typeof metadata.item_slug === 'string' ? metadata.item_slug : (typeof metadata.itemSlug === 'string' ? metadata.itemSlug : '');
+  const name = typeof metadata.item_name === 'string' ? metadata.item_name : (typeof metadata.name === 'string' ? metadata.name : '');
+  if (!slug || !name) return null;
+  const categoryRaw = typeof metadata.category === 'string' ? metadata.category : 'title';
+  const rarityRaw = typeof metadata.rarity === 'string' ? metadata.rarity : 'common';
+  const validCategory = ['arrow_skin', 'particle_skin', 'character_skin', 'profile_banner', 'profile_frame', 'title', 'bundle', 'booster'].includes(categoryRaw) ? categoryRaw : 'title';
+  const validRarity = ['common', 'rare', 'epic', 'legendary'].includes(rarityRaw) ? rarityRaw : 'common';
+  return {
+    id: typeof metadata.item_id === 'string' ? metadata.item_id : slug,
+    slug,
+    name,
+    description: typeof metadata.description === 'string' ? metadata.description : '',
+    category: validCategory as ShopItem['category'],
+    rarity: validRarity as ShopItem['rarity'],
+    price_points: 0,
+    asset_key: typeof metadata.asset_key === 'string' ? metadata.asset_key : slug,
+    metadata: (metadata.metadata && typeof metadata.metadata === 'object' ? metadata.metadata as Record<string, unknown> : null),
+    owned: true,
+    permanent_owned: true,
+    equippedSlot: null,
+  };
 }

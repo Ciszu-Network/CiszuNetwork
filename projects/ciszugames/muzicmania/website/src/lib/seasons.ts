@@ -588,6 +588,8 @@ export interface PassReward {
   xp?: number;
   /** Slug del artículo si kind === 'item'. */
   itemSlug?: string;
+  /** Varios artículos si una recompensa incluye más de uno. */
+  itemSlugs?: string[];
   label: LocalizedText;
 }
 

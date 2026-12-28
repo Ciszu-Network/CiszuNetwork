@@ -1271,6 +1271,8 @@ async function handleMe(
     .map((raw) => asRecord(raw))
     .map((row) => ({ tag: row.tag, note: row.note ?? null, created_at: row.created_at }));
   const ccValidated = tags.some((entry) => String(entry.tag).toLowerCase() === 'cc');
+  // El código CC de la cuenta solo es válido durante su día UTC (24 h).
+  const ccCodeActive = Boolean(creatorRaw && creatorRaw.active_date === today);
 
   return json({
     success: true,
@@ -1293,11 +1295,11 @@ async function handleMe(
     ccAccount: ccValidated
       ? {
           validated: true,
-          code: asString(creatorRaw?.code, 20) || null,
-          code_id: creatorRaw?.code_id ?? null,
-          creator_label: creatorRaw?.creator_label ?? null,
-          active_date: creatorRaw?.active_date ?? null,
-          source: creatorRaw?.source ?? null,
+          code: ccCodeActive ? asString(creatorRaw?.code, 20) || null : null,
+          code_id: ccCodeActive ? creatorRaw?.code_id ?? null : null,
+          creator_label: ccCodeActive ? creatorRaw?.creator_label ?? null : null,
+          active_date: ccCodeActive ? creatorRaw?.active_date ?? null : null,
+          source: ccCodeActive ? creatorRaw?.source ?? null : null,
         }
       : null,
     redemptions,

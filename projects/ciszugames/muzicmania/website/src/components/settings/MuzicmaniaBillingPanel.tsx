@@ -7,6 +7,9 @@ import { supabase } from '@/config/supabase';
 import { SmartSaveConfirmModal, SmartSaveDock, useSmartSave, useToast } from '@ciszu/ui';
 import { BeatzCounter } from '@/components/economy/BeatzCounter';
 import { requestEconomyRefresh, useWalletBalance } from '@/lib/economy/useEconomy';
+import { SEASON_BY_MONTH, localized } from '@/lib/seasons';
+import { useSeasonT } from '@/lib/seasonI18n';
+import { SeasonCurrencyGlyph } from '@/components/season/SeasonUi';
 import { clearShopCart, fetchShopCart, fetchShopOrders, fetchShopPreferences, updateShopPreferences } from '@/lib/economy/client';
 import type { ShopOrder, ShopPreferences } from '@/lib/economy/types';
 
@@ -51,6 +54,15 @@ interface LedgerRow {
   created_at: string;
 }
 
+interface SeasonWalletRow {
+  season_key: string;
+  currency_key: string;
+  balance: number;
+  lifetime_earned: number;
+  lifetime_spent: number;
+  updated_at?: string | null;
+}
+
 async function apiFetch(input: string, init: RequestInit = {}) {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
@@ -93,11 +105,14 @@ const STATUS_LABEL: Record<string, string> = {
 export default function MuzicmaniaBillingPanel() {
   const { user, isHydrated } = useAppStore();
   const { toast } = useToast();
+  const { lang } = useSeasonT();
   const [orders, setOrders] = useState<Order[]>([]);
   const [refunds, setRefunds] = useState<RefundRequest[]>([]);
   const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
   const [ledger, setLedger] = useState<LedgerRow[]>([]);
   const [points, setPoints] = useState(0);
+  const [seasonWallets, setSeasonWallets] = useState<SeasonWalletRow[]>([]);
+  const [seasonKey, setSeasonKey] = useState('');
   const { points: walletPoints, refresh: refreshWallet } = useWalletBalance(user?.id ?? null);
   const [loading, setLoading] = useState(true);
   const [premiumState, setPremiumState] = useState<{
@@ -130,11 +145,12 @@ export default function MuzicmaniaBillingPanel() {
     if (!user) return;
     setLoading(true);
     try {
-      const [orderRes, withdrawRes, economyRes, premiumRes, shopPrefsData, shopOrdersData, shopCartData] = await Promise.all([
+      const [orderRes, withdrawRes, economyRes, premiumRes, seasonRes, shopPrefsData, shopOrdersData, shopCartData] = await Promise.all([
         apiFetch('/api/payments/orders'),
         apiFetch('/api/economy/withdraw'),
         apiFetch('/api/economy/me'),
         apiFetch('/api/premium/status'),
+        apiFetch('/api/season/context'),
         fetchShopPreferences().catch(() => null),
         fetchShopOrders().catch(() => ({ orders: [] })),
         fetchShopCart().catch(() => ({ items: [], persist: true })),
@@ -158,6 +174,11 @@ export default function MuzicmaniaBillingPanel() {
         const data = await economyRes.json();
         setPoints(Number(data.wallet?.points ?? 0));
         setLedger(Array.isArray(data.ledger) ? data.ledger : []);
+      }
+      if (seasonRes.ok) {
+        const data = await seasonRes.json().catch(() => null);
+        setSeasonWallets(Array.isArray(data?.viewer?.wallets) ? data.viewer.wallets as SeasonWalletRow[] : []);
+        setSeasonKey(String(data?.season?.seasonKey ?? ''));
       }
     } catch {
       toast('No se pudo cargar la facturación.', 'error');
@@ -506,6 +527,81 @@ export default function MuzicmaniaBillingPanel() {
             <p className="text-[8px] font-black uppercase tracking-widest text-white/35">Retiros pendientes</p>
             <p className="mt-2 font-header text-3xl font-black text-white">{withdrawals.filter((item) => item.status === 'pending').length}</p>
           </div>
+        </section>
+
+        <section className="space-y-4 rounded-3xl border border-white/10 bg-white/[0.03] p-5">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-[8px] font-black uppercase tracking-widest" style={{ color: '#fbbf24' }}>Monedas de temporada</p>
+              <h2 className="mt-1 font-header text-xl font-black uppercase tracking-tight text-white">Monedas actuales e históricas</h2>
+              <p className="mt-1 max-w-2xl text-[10px] leading-relaxed text-white/45">
+                Todos los saldos de monedas de tempo de tus temporadas: la actual y las anteriores. Las monedas históricas se conservan como registro de cada temporada.
+              </p>
+            </div>
+            <span className="rounded-full border border-white/10 bg-black/30 px-3 py-1 text-[8px] font-black uppercase tracking-widest text-white/45">
+              {(() => {
+                const keys = new Set(seasonWallets.map((row) => row.season_key));
+                if (seasonKey) keys.add(seasonKey);
+                return `${keys.size} temporada(s)`;
+              })()}
+            </span>
+          </div>
+          {(() => {
+            const map = new Map<string, SeasonWalletRow>();
+            for (const row of seasonWallets) map.set(row.season_key, row);
+            if (seasonKey && !map.has(seasonKey)) {
+              map.set(seasonKey, { season_key: seasonKey, currency_key: '', balance: 0, lifetime_earned: 0, lifetime_spent: 0, updated_at: null });
+            }
+            const rows = Array.from(map.values()).sort((a, b) => {
+              if (a.season_key === seasonKey) return -1;
+              if (b.season_key === seasonKey) return 1;
+              return b.season_key.localeCompare(a.season_key);
+            });
+            if (rows.length === 0) {
+              return <p className="rounded-2xl border border-dashed border-white/10 p-6 text-center text-[10px] font-black uppercase tracking-widest text-white/30">Aún no hay monedas de temporada registradas.</p>;
+            }
+            return (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {rows.map((row) => {
+                  const month = Number(row.season_key.slice(5, 7));
+                  const cfg = SEASON_BY_MONTH.get(month);
+                  const color = cfg?.currency.color ?? '#94a3b8';
+                  const icon = cfg?.currency.icon ?? 'bell';
+                  const name = cfg ? localized(cfg.currency.name, lang) : (row.currency_key || row.season_key);
+                  const isCurrent = row.season_key === seasonKey;
+                  return (
+                    <article
+                      key={`${row.season_key}:${row.currency_key}`}
+                      className="rounded-2xl border p-4"
+                      style={{ borderColor: `${color}44`, backgroundColor: isCurrent ? `${color}12` : 'rgba(0,0,0,0.25)' }}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border" style={{ borderColor: `${color}55`, color, backgroundColor: `${color}18` }}>
+                            <SeasonCurrencyGlyph icon={icon} size={18} />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-[10px] font-black uppercase tracking-widest text-white">{name}</p>
+                            <p className="text-[8px] font-bold uppercase tracking-widest text-white/35">{row.season_key} · {row.currency_key || 'moneda'}</p>
+                          </div>
+                        </div>
+                        <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${isCurrent ? 'border-emerald-400/35 bg-emerald-400/10 text-emerald-300' : 'border-white/10 bg-white/5 text-white/40'}`}>
+                          {isCurrent ? 'Actual' : 'Histórica'}
+                        </span>
+                      </div>
+                      <p className="mt-3 font-header text-2xl font-black leading-none" style={{ color }}>
+                        {Number(row.balance ?? 0).toLocaleString()} <span className="text-[10px] font-bold uppercase tracking-widest text-white/35">saldo</span>
+                      </p>
+                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[8px] font-bold uppercase tracking-widest text-white/35">
+                        <span>Ganado: {Number(row.lifetime_earned ?? 0).toLocaleString()}</span>
+                        <span>Gastado: {Number(row.lifetime_spent ?? 0).toLocaleString()}</span>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            );
+          })()}
         </section>
 
         <section className="rounded-3xl border border-neon-purple/25 bg-neon-purple/[0.06] p-5">

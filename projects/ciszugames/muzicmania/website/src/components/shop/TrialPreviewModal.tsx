@@ -543,8 +543,8 @@ export default function TrialPreviewModal({
             <p className="text-[8px] font-black uppercase tracking-[0.25em] text-fuchsia-300">Prueba limitada</p>
             <p className="mt-1 text-[10px] leading-relaxed text-white/50">
               {permanentOwned
-                ? 'Ya posees este artículo de forma permanente.'
-                : `Cada ticket de prueba de este artículo suma ${hours} h de prueba limitada. Los tickets se obtienen con la rotación diaria de la tienda, un pase, un código o una recompensa; no se compran.`}
+                ? 'Ya posees este artículo de forma permanente. Esta vista previa es solo para probarlo.'
+                : 'Vista previa interactiva: puedes probar el artículo ahora mismo sin obtenerlo. Si tienes un ticket de prueba, también puedes activar la prueba limitada.'}
             </p>
           </div>
 
@@ -552,7 +552,7 @@ export default function TrialPreviewModal({
             <>
               <div className="rounded-xl border border-white/10 bg-black/35 p-3">
                 <div className="flex items-center justify-between gap-2 text-[9px] font-black uppercase tracking-widest">
-                  <span className="inline-flex items-center gap-1.5 text-white/55"><TicketIcon size={12} /> Tickets de prueba</span>
+                  <span className="inline-flex items-center gap-1.5 text-white/55"><TicketIcon size={12} /> Prueba limitada · tickets</span>
                   <span className="rounded-full border border-fuchsia-300/35 bg-fuchsia-400/10 px-2 py-0.5 text-fuchsia-100">{maxTickets} / 100</span>
                 </div>
                 {maxTickets > 0 ? (
@@ -580,7 +580,7 @@ export default function TrialPreviewModal({
                   </>
                 ) : (
                   <p className="mt-2 text-[10px] leading-relaxed text-white/45">
-                    No tienes tickets de prueba para este artículo. La tienda renueva un artículo por tipo cada 24 h; también pueden entregarse en pases, códigos o recompensas.
+                    Estás en modo vista previa. Para activar horas de prueba limitada necesitas un ticket de prueba de este artículo: la tienda renueva uno por tipo cada 24 h y también pueden entregarse en pases, códigos o recompensas.
                   </p>
                 )}
               </div>
