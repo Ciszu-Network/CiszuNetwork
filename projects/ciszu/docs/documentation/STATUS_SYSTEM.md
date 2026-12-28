@@ -1011,9 +1011,9 @@ _Última revisión: 14 nov 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `STATISTICS
 
 - **Ciszu DRSV 2.4.2:** corregida la carga de background/logo (`Clip` es cdata invocable en Fuse; se valida `Clip ~= nil` y se usa `Clip(mapped,false)+GetFrame(0)` con fallback ffmpeg; logo y entradas conectadas leen dimensiones con `image_dims`). Verificado en Resolve (logo 800×800 cargado, sin errores) y bounce/flash/pulse aplican al fondo visible. Plantillas, `.drfx`, `.tar.gz` y Fuse instalado a 2.4.2.
 - **MuzicMania:** corregido HTTP 500 global moviendo `ItemGrantNotifier` dentro de `<ToastProvider>`; nueva API pública `/api/public/overview`, proxy `/api/projects/muzicmania/overview` y ficha `/projects/ciszugames/muzicmania` dinámica en cliente con refresco/reintento (catálogo real de 2 álbumes/16 pistas, plays/likes/récords y leaderboard reales, temporada activa, fallback).
-- **Dependabot #170:** launcher con Tauri 2.13.1, `gtk` 0.19, `webkit2gtk` 3.1 y `glib` 0.22.11; `cargo check` verde.
+- **Dependabot #170:** launcher con Tauri 2.13.1, `gtk` 0.19, `webkit2gtk` 3.1, `glib` 0.22.11 y `windows` 0.62 (`.join()`); `cargo check` Linux y Windows verdes; Dependabot #170 fixed.
 - **Ciszubot:** divisores header/footer con degradado estacional verificados en vivo (Navidad rojo/verde/amarillo); el degradado base solo se usa con Deco Tempo apagado.
-- **Validación:** `pnpm typecheck` (ui + 4 webs), ESLint en archivos tocados, Vitest (46 archivos / 459 tests), `cargo check` y verificación en Resolve/Playwright. Pendientes: ToS de Firebase (manual) y API key owner para publicar 100 niveles. `TODO.md` intacto.
+- **Validación:** `pnpm typecheck` (ui + 4 webs), ESLint en archivos tocados, Vitest (46 archivos / 459 tests), `cargo check` y verificación en Resolve/Playwright. Pendiente: ToS de Firebase (manual) y API key owner para publicar 100 niveles (la ficha y la API pública ya consultan datos reales). `TODO.md` intacto.
 
 
 _Última revisión: 28 dic 2026._
