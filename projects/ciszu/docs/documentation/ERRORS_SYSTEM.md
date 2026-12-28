@@ -73,7 +73,7 @@ Apps y proyectos Sentry (nombrar así en sentry.io):
 
 - `projects/ciszu/website` → proyecto **ciszunetwork**
 - `projects/ciszukoantony/website` → proyecto **ciszukoantony**
-- `projects/muzicmania/website` → proyecto **muzicmania**
+- `projects/ciszugames/muzicmania/website` → proyecto **muzicmania**
 - `projects/ciszubot/website` → proyecto **ciszubot** (web)
 - `projects/ciszubot/discord-bot` → proyecto **ciszubot-bot** (Node)
 

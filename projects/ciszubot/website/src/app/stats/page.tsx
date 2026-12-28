@@ -60,7 +60,8 @@ function ToneDot({ tone }: { tone: Tone }) {
 }
 
 export default function StatsPage() {
-  const { dict } = useClientI18n();
+  const { dict, lang } = useClientI18n();
+  const isEn = lang.startsWith('en');
   const t = dict.statsPage;
   usePageTitle('STATS');
   const liveStatus = useLiveBotStatus(null);
@@ -116,27 +117,27 @@ export default function StatsPage() {
     } catch { storageOk = false; }
 
     setChecks([
-      { label: 'Conexión de red', detail: online ? 'Dispositivo en línea' : 'Sin conexión', tone: online ? 'ok' : 'warn' },
-      { label: 'Conexión cifrada (HTTPS)', detail: https ? 'TLS activo' : 'Conexión no cifrada', tone: https ? 'ok' : 'warn' },
-      { label: 'Contexto seguro', detail: secureContext ? 'Secure Context disponible' : 'No disponible', tone: secureContext ? 'ok' : 'warn' },
-      { label: 'Almacenamiento local', detail: storageOk ? 'Habilitado' : 'Bloqueado por el navegador', tone: storageOk ? 'ok' : 'warn' },
-      { label: 'Cookies', detail: navigator.cookieEnabled ? 'Habilitadas' : 'Bloqueadas', tone: navigator.cookieEnabled ? 'ok' : 'warn' },
-      { label: 'Service Worker (PWA)', detail: 'serviceWorker' in navigator ? 'Soportado' : 'No soportado', tone: 'serviceWorker' in navigator ? 'ok' : 'unknown' },
-      { label: 'Base de datos', detail: dbTone === 'ok' ? 'Responde correctamente' : dbTone === 'warn' ? 'Sin respuesta' : 'Sin datos', tone: dbTone },
+      { label: isEn ? 'Network connection' : 'Conexión de red', detail: online ? (isEn ? 'Device online' : 'Dispositivo en línea') : (isEn ? 'No connection' : 'Sin conexión'), tone: online ? 'ok' : 'warn' },
+      { label: isEn ? 'Encrypted connection (HTTPS)' : 'Conexión cifrada (HTTPS)', detail: https ? (isEn ? 'TLS active' : 'TLS activo') : (isEn ? 'Unencrypted connection' : 'Conexión no cifrada'), tone: https ? 'ok' : 'warn' },
+      { label: isEn ? 'Secure context' : 'Contexto seguro', detail: secureContext ? (isEn ? 'Secure Context available' : 'Secure Context disponible') : (isEn ? 'Not available' : 'No disponible'), tone: secureContext ? 'ok' : 'warn' },
+      { label: isEn ? 'Local storage' : 'Almacenamiento local', detail: storageOk ? (isEn ? 'Enabled' : 'Habilitado') : (isEn ? 'Blocked by browser' : 'Bloqueado por el navegador'), tone: storageOk ? 'ok' : 'warn' },
+      { label: 'Cookies', detail: navigator.cookieEnabled ? (isEn ? 'Enabled' : 'Habilitadas') : (isEn ? 'Blocked' : 'Bloqueadas'), tone: navigator.cookieEnabled ? 'ok' : 'warn' },
+      { label: 'Service Worker (PWA)', detail: 'serviceWorker' in navigator ? (isEn ? 'Supported' : 'Soportado') : (isEn ? 'Not supported' : 'No soportado'), tone: 'serviceWorker' in navigator ? 'ok' : 'unknown' },
+      { label: isEn ? 'Database' : 'Base de datos', detail: dbTone === 'ok' ? (isEn ? 'Responding correctly' : 'Responde correctamente') : dbTone === 'warn' ? (isEn ? 'No response' : 'Sin respuesta') : (isEn ? 'No data' : 'Sin datos'), tone: dbTone },
     ]);
 
     setServices([
-      { name: 'Aplicación web', detail: measured !== null ? `${measured} ms` : 'Sin datos', tone: webTone },
-      { name: 'Base de datos', detail: dbMeasured !== null ? `${dbMeasured} ms` : 'Sin datos', tone: dbTone },
-      { name: 'Red de entrega (CDN)', detail: 'Assets servidos vía CDN', tone: 'unknown' },
-      { name: 'Correo transaccional', detail: 'Sin datos', tone: 'unknown' },
+      { name: isEn ? 'Web application' : 'Aplicación web', detail: measured !== null ? `${measured} ms` : (isEn ? 'No data' : 'Sin datos'), tone: webTone },
+      { name: isEn ? 'Database' : 'Base de datos', detail: dbMeasured !== null ? `${dbMeasured} ms` : (isEn ? 'No data' : 'Sin datos'), tone: dbTone },
+      { name: isEn ? 'Delivery network (CDN)' : 'Red de entrega (CDN)', detail: isEn ? 'Assets served via CDN' : 'Assets servidos vía CDN', tone: 'unknown' },
+      { name: isEn ? 'Transactional email' : 'Correo transaccional', detail: isEn ? 'No data' : 'Sin datos', tone: 'unknown' },
     ]);
 
     setLatency(measured);
     setDbLatency(dbMeasured);
     setLastCheck(new Date());
     setChecking(false);
-  }, []);
+  }, [isEn]);
 
   useEffect(() => {
     runChecks();
@@ -151,10 +152,10 @@ export default function StatsPage() {
   const overallTone: Tone = checks.length === 0 ? 'unknown' : healthPct >= 80 ? 'ok' : 'warn';
 
   const tiles = [
-    { label: 'Estado general', value: checks.length === 0 ? '—' : healthPct >= 80 ? 'OPERATIVO' : 'REVISAR', tone: overallTone },
-    { label: 'Latencia web', value: latency !== null ? `${latency} ms` : '—', tone: latency !== null && latency < 800 ? 'ok' : 'unknown' as Tone },
-    { label: 'Latencia DB', value: dbLatency !== null ? `${dbLatency} ms` : '—', tone: dbLatency !== null && dbLatency < 800 ? 'ok' : 'unknown' as Tone },
-    { label: 'Comprobaciones OK', value: checks.length > 0 ? `${okCount}/${checks.length}` : '—', tone: 'unknown' as Tone },
+    { label: isEn ? 'Overall status' : 'Estado general', value: checks.length === 0 ? '—' : healthPct >= 80 ? (isEn ? 'OPERATIONAL' : 'OPERATIVO') : (isEn ? 'CHECK' : 'REVISAR'), tone: overallTone },
+    { label: isEn ? 'Web latency' : 'Latencia web', value: latency !== null ? `${latency} ms` : '—', tone: latency !== null && latency < 800 ? 'ok' : 'unknown' as Tone },
+    { label: isEn ? 'DB latency' : 'Latencia DB', value: dbLatency !== null ? `${dbLatency} ms` : '—', tone: dbLatency !== null && dbLatency < 800 ? 'ok' : 'unknown' as Tone },
+    { label: isEn ? 'Checks OK' : 'Comprobaciones OK', value: checks.length > 0 ? `${okCount}/${checks.length}` : '—', tone: 'unknown' as Tone },
   ];
 
   const sectionVariants = {
@@ -171,8 +172,8 @@ export default function StatsPage() {
         <PageReveal className="relative space-y-6 pt-12">
           <InfoHero
             icon="signal"
-            title="Estado"
-            subtitle="Servidor · Red · Seguridad"
+            title={isEn ? 'Status' : 'Estado'}
+            subtitle={isEn ? 'Server · Network · Security' : 'Servidor · Red · Seguridad'}
             theme={THEME}
           />
           <div className="flex justify-center">
@@ -182,7 +183,7 @@ export default function StatsPage() {
               className="inline-flex items-center gap-3 px-6 py-3 rounded-2xl bg-black border border-neon-blue/30 text-neon-blue font-header font-black uppercase tracking-widest text-[10px] hover:bg-neon-blue hover:text-black transition-all disabled:opacity-40"
             >
               <span className={`w-4 h-4 ${checking ? 'animate-spin' : ''}`}>{I.refresh}</span>
-              {checking ? 'Comprobando…' : 'Actualizar estado'}
+              {checking ? (isEn ? 'Checking…' : 'Comprobando…') : (isEn ? 'Refresh status' : 'Actualizar estado')}
             </button>
           </div>
         </PageReveal>
@@ -300,7 +301,7 @@ export default function StatsPage() {
               <div className="flex items-center gap-3 text-neon-yellow">
                 <div className="w-5 h-5">{I.clock}</div>
                 <span className="text-[9px] font-black uppercase tracking-widest">
-                  Última verificación: {lastCheck ? lastCheck.toLocaleTimeString() : '—'}
+                  {isEn ? 'Last check:' : 'Última verificación:'} {lastCheck ? lastCheck.toLocaleTimeString() : '—'}
                 </span>
               </div>
               <p className="text-[9px] font-black uppercase tracking-widest text-white/30 leading-relaxed">

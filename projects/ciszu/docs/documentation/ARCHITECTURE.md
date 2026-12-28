@@ -71,7 +71,7 @@ txt (source of truth) → md (markdown) → docx (Word) → pdf (distribución)
 | -------- | ---- | ---- |
 | CiszuNetwork Page | `projects/ciszu/website` | Web Next.js 15 |
 | Ciszuko Antony Portfolio | `projects/ciszukoantony/website` | Web Next.js 15 |
-| MuzicMania | `projects/muzicmania` | Web + Tauri app |
+| MuzicMania | `projects/ciszugames/muzicmania` | Web + Tauri app |
 | CiszuBot | `projects/ciszubot` | Bot + web landing |
 | CiszuGamens Community | `projects/ciszugamens` | Comunidad + Landing Next.js 15 |
 

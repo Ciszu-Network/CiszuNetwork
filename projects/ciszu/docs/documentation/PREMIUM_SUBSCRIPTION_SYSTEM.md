@@ -336,12 +336,12 @@ en CiszuBot.
 - `packages/utils/src/premiumAccess.ts` — resolución pura de entitlements.
 - `packages/ui/src/BillingPanel.tsx` — panel de pagos con banners de trial/pausa/órdenes.
 - `packages/ui/src/auth/StaffDock.tsx` — sección de staff para premium/free trial/planes.
-- `projects/muzicmania/website/src/lib/premium/{plans.ts,server.ts,client.ts}` — planes,
+- `projects/ciszugames/muzicmania/website/src/lib/premium/{plans.ts,server.ts,client.ts}` — planes,
   estado server y hook cliente de MuzicMania.
-- `projects/muzicmania/website/src/app/api/premium/{status,checkout,cancel,order/[id]}` y
+- `projects/ciszugames/muzicmania/website/src/app/api/premium/{status,checkout,cancel,order/[id]}` y
   `api/staff/premium` — backend MuzicMania.
-- `projects/muzicmania/website/src/app/api/webhooks/nowpayments/route.ts` — webhook extendido.
-- `projects/muzicmania/website/src/app/premium/page.tsx` y `profile/billing/page.tsx` — UI.
+- `projects/ciszugames/muzicmania/website/src/app/api/webhooks/nowpayments/route.ts` — webhook extendido.
+- `projects/ciszugames/muzicmania/website/src/app/premium/page.tsx` y `profile/billing/page.tsx` — UI.
 - `projects/ciszubot/website/src/lib/premium/server.ts` — estado/entitlement CiszuBot.
 - `projects/ciszubot/website/src/app/api/premium/{status,account,checkout,cancel,order/[id]}`,
   `api/staff/premium` y `api/webhooks/nowpayments` — backend CiszuBot.
@@ -382,7 +382,7 @@ en CiszuBot.
 - `MONETIZATION_PROTOCOLS.md` — protocolos de monetización y comunicación.
 - `STORE_ECONOMY_PLAN.md` — economía Beatz/MuzicMania (no afectada por suscripciones).
 - `ANALYTICS_SYSTEM.md`, `SECURITY_PROTOCOLS.md`, `TAX_PLAN.md`.
-- Términos MuzicMania: `projects/muzicmania/website/src/app/terms/page.tsx` (art. 27–28).
+- Términos MuzicMania: `projects/ciszugames/muzicmania/website/src/app/terms/page.tsx` (art. 27–28).
 - Términos/premium CiszuBot: `projects/ciszubot/website/src/lib/premiumContent.ts` y
   `projects/ciszubot/website/src/app/terms/page.tsx`.
 

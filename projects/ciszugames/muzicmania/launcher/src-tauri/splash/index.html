@@ -1,0 +1,646 @@
+﻿<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://*.ciszuko-antony.workers.dev https://*.vercel.app https://*.ciszu.run.place https://*.ciszu.work.gd https://*.ciszu.linkpc.net https://*.ciszu.com https://ciszu.com https://*.supabase.co; frame-src 'self' https://*.ciszuko-antony.workers.dev https://*.vercel.app https://*.ciszu.run.place https://*.ciszu.work.gd https://*.ciszu.linkpc.net https://*.ciszu.com https://ciszu.com;">
+<title>MuzicMania — Launcher</title>
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('muzic_launcher_theme')==='dark'?'dark':'light';}catch(e){}</script>
+<link rel="stylesheet" href="launcher.css">
+</head>
+<body>
+<svg class="svg-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7V5Z"/></symbol>
+  <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="m3 3 18 18M8.5 8.5A8.5 8.5 0 0 1 21 10M3 10a8.5 8.5 0 0 1 2.2-1.5M6.5 13.5a5 5 0 0 1 5-1.3M10.5 17.5a2 2 0 0 1 1.5-.4M12 20h.01"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.9-4M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14.9 4M20 20v-5h-5"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4v-.2a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H2v-4h.2a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L3.4 7 6.2 4.2l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.6V3h4v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4h-.2a1.7 1.7 0 0 0-1.6 1Z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.8 2.1c-.8.5-1.3 1-1.3 2.1M12 17h.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.1"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="m15 4 5 5-3 1-4 4-1 3-3-3-4 4-1-1 4-4-3-3 3-1 4-4 1-3Z"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.4 2.5 3.6 5.5 3.6 9S14.4 18.5 12 21c-2.4-2.5-3.6-5.5-3.6-9S9.6 5.5 12 3Z"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10M9 20v-6h6v6"/></symbol>
+  <symbol id="i-window-min" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-window-max" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/></symbol>
+  <symbol id="i-window-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8L12 2Z"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4M10 6l-6 6 6 6"/></symbol>
+  <symbol id="i-discord" viewBox="0 0 24 24"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3c-.2.4-.4.9-.6 1.3a18.3 18.3 0 0 0-5.5 0C9 3.9 8.8 3.4 8.6 3a19.8 19.8 0 0 0-4.9 1.4C.5 9-.3 13.6.1 18.1a19.9 19.9 0 0 0 6 3c.5-.7.9-1.4 1.2-2a13 13 0 0 1-1.9-.9l.5-.4a14.2 14.2 0 0 0 12.1 0l.5.4c-.6.3-1.2.6-1.9.9.3.7.7 1.4 1.2 2a19.9 19.9 0 0 0 6-3c.5-5.2-.8-9.7-3.5-13.7ZM8 15.3c-1.2 0-2.2-1.1-2.2-2.4S6.7 10.5 8 10.5s2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Z"/></symbol>
+  <symbol id="i-youtube" viewBox="0 0 24 24"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1c.5-1.9.5-5.8.5-5.8s0-3.9-.5-5.8ZM9.5 15.6V8.4L15.8 12l-6.3 3.6Z"/></symbol>
+  <symbol id="i-instagram" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-tiktok" viewBox="0 0 24 24"><path d="M14.5 3c.3 2.1 1.5 3.4 3.7 3.8v2.9c-1.4.1-2.6-.3-3.8-1v5.6a5.8 5.8 0 1 1-5.8-5.8c.3 0 .7 0 1 .1v3a2.8 2.8 0 1 0 1.9 2.6V3h3Z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18.2 2.3h3.3l-7.2 8.3 8.5 11.1h-6.6l-5.2-6.8-5.9 6.8H1.8l7.7-8.9L1.3 2.3h6.8l4.7 6.2 5.4-6.2Zm-1.2 17.5h1.8L6.9 4.1H5Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-google" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09C6.22 6.86 8.87 4.75 12 4.75z"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-github" viewBox="0 0 24 24"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.84 1.236 1.84 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-whatsapp" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></symbol>
+</svg>
+<header class="window-titlebar" id="window-titlebar" data-tauri-drag-region>
+  <div class="titlebar-brand" data-tauri-drag-region>
+    <img src="isotipo.svg" alt="MuzicMania" class="titlebar-logo titlebar-isotipo">
+    <img src="logo.svg" alt="MuzicMania" class="titlebar-logotype">
+    <span class="titlebar-beta" id="titlebar-beta">BETA</span>
+  </div>
+  <div class="titlebar-browser hidden" id="titlebar-browser">
+    <button id="titlebar-web-back" class="titlebar-btn" type="button" title="Atrás" aria-label="Atrás"><svg class="icon"><use href="#i-back"></use></svg></button>
+    <button id="titlebar-web-refresh" class="titlebar-btn" type="button" title="Refrescar" aria-label="Refrescar"><svg class="icon"><use href="#i-refresh"></use></svg></button>
+    <span class="titlebar-url" id="titlebar-url" title="URL actual">muzicmania.ciszuko-antony.workers.dev/play</span>
+    <button id="titlebar-web-copy" class="titlebar-btn" type="button" title="Copiar URL" aria-label="Copiar URL"><svg class="icon"><use href="#i-file"></use></svg></button>
+    <button id="titlebar-web-open" class="titlebar-btn" type="button" title="Abrir en el navegador" aria-label="Abrir en el navegador"><svg class="icon"><use href="#i-globe"></use></svg></button>
+  </div>
+  <div class="titlebar-actions">
+    <div class="titlebar-live">
+      <span class="status-pill" id="hub-status" data-i18n="checking">Comprobando</span>
+      <button class="account-chip" id="hub-account-chip" type="button"><span class="avatar" id="hub-avatar">?</span><span id="hub-account-name">Invitado</span></button>
+      <div class="account-menu hidden" id="account-menu">
+        <div class="account-menu-head">
+          <strong id="account-menu-name">Invitado</strong>
+          <small id="account-menu-status">Sesión local offline</small>
+        </div>
+        <div class="account-presence" id="account-presence" role="group" aria-label="Estado de la cuenta">
+          <button type="button" data-presence="active">Activo</button>
+          <button type="button" data-presence="dnd">No molestar</button>
+          <button type="button" data-presence="offline">Desconectado</button>
+        </div>
+        <button id="account-menu-settings" type="button"><svg class="icon"><use href="#i-settings"></use></svg><span data-i18n="launcherSettings">Configuración del launcher</span></button>
+        <button id="account-menu-connection" type="button"><svg class="icon"><use href="#i-refresh"></use></svg><span data-i18n="updateConnection">Actualizar conexión</span></button>
+        <button id="account-menu-login" type="button" class="hidden"><svg class="icon"><use href="#i-user"></use></svg><span data-i18n="accountLogin">Iniciar sesión</span></button>
+        <button id="account-menu-profile" type="button" class="hidden"><svg class="icon"><use href="#i-user"></use></svg><span data-i18n="accountSettings">Configuración de cuenta</span></button>
+        <button id="account-menu-logout" type="button" class="hidden"><svg class="icon"><use href="#i-power"></use></svg><span data-i18n="accountLogout">Cerrar sesión</span></button>
+      </div>
+    </div>
+    <button id="titlebar-mode" class="titlebar-btn hidden" type="button" title="Cambiar entre juego y web" aria-label="Cambiar entre juego y web"><svg class="icon"><use href="#i-eye"></use></svg><span id="titlebar-mode-label">WEB</span></button>
+    <button id="titlebar-hub" class="titlebar-btn" type="button" title="Volver al hub" aria-label="Volver al hub"><svg class="icon"><use href="#i-home"></use></svg><span>HUB</span></button>
+    <button id="titlebar-update" class="titlebar-btn hidden" type="button" title="Actualización disponible" aria-label="Actualización disponible"><svg class="icon"><use href="#i-download"></use></svg><span class="notif-dot"></span></button>
+    <button id="titlebar-notifications" class="titlebar-btn notif-trigger" type="button" title="Timbre" aria-label="Timbre"><svg class="icon"><use href="#i-bell"></use></svg><span id="notif-badge" class="notif-badge hidden">0</span></button>
+    <button id="titlebar-settings" class="titlebar-btn" type="button" title="Configuración" aria-label="Configuración"><svg class="icon"><use href="#i-settings"></use></svg></button>
+    <button id="titlebar-minimize" class="titlebar-btn" type="button" title="Minimizar" aria-label="Minimizar"><svg class="icon"><use href="#i-window-min"></use></svg></button>
+    <button id="titlebar-maximize" class="titlebar-btn" type="button" title="Maximizar" aria-label="Maximizar"><svg class="icon"><use href="#i-window-max"></use></svg></button>
+    <button id="titlebar-close" class="titlebar-btn close" type="button" title="Cerrar" aria-label="Cerrar"><svg class="icon"><use href="#i-window-close"></use></svg></button>
+  </div>
+</header>
+<div id="notifications-menu" class="notifications-menu hidden">
+  <div class="notif-head">
+    <strong id="notif-title">Timbre</strong>
+    <span id="notif-count">0</span>
+    <button id="notif-close" type="button" aria-label="Cerrar">×</button>
+  </div>
+  <div class="notif-tools">
+    <input id="notif-search" type="search" placeholder="Buscar...">
+    <select id="notif-filter">
+      <option value="all">Todas</option>
+      <option value="unread">No leídas</option>
+      <option value="update">Actualizaciones</option>
+      <option value="error">Errores</option>
+      <option value="logs">Logs</option>
+      <option value="account">Cuenta</option>
+      <option value="social">Social</option>
+      <option value="friend">Amistad</option>
+      <option value="support">Soporte</option>
+      <option value="commerce">Compras</option>
+      <option value="security">Seguridad</option>
+      <option value="system">Sistema</option>
+      <option value="achievement">Logros</option>
+    </select>
+    <select id="notif-sort">
+      <option value="newest">Recientes</option>
+      <option value="oldest">Antiguas</option>
+    </select>
+  </div>
+  <div class="notif-actions">
+    <button id="notif-read-all" type="button">Leer todo</button>
+    <button id="notif-clear" type="button">Borrar</button>
+    <button id="notif-clear-logs" type="button">Borrar logs</button>
+  </div>
+  <div id="notif-list" class="notif-list"></div>
+</div>
+<div id="app">
+  <section id="view-splash" class="view active">
+    <div class="compact">
+      <div class="compact-shell">
+        <div class="brand-lockup splash-lockup">
+          <img class="splash-isotipo" src="isotipo.svg" alt="MuzicMania">
+          <img class="splash-logotype" src="logo.svg" alt="MuzicMania">
+        </div>
+        <div class="version" id="splash-version">V2.1.1</div>
+        <div class="status splash-loading-blink" id="splash-status">INICIALIZANDO...</div>
+        <div class="bar splash-bar-blink"><i id="splash-bar"></i></div>
+        <div class="pct" id="splash-pct">0%</div>
+        <p class="note" id="splash-note">Preparando el launcher y comprobando el estado del servicio.</p>
+        <p class="splash-support hidden" id="splash-support"><span>Soporte por tardanza</span> · <a data-url href="https://muzicmania.ciszuko-antony.workers.dev/support">Abrir soporte</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-update" class="view">
+    <div class="compact">
+      <div class="compact-shell">
+        <div class="brand"><img src="logo.svg" alt="MuzicMania"></div>
+        <div class="panel">
+          <div class="update-head">
+            <div>
+              <div class="eyebrow">ACTUALIZACIÓN</div>
+              <h1 id="update-title">Buscando actualizaciones</h1>
+            </div>
+            <div id="update-spinner" class="spinner"></div>
+          </div>
+          <p id="update-desc">MuzicMania comprueba la última versión antes de abrir el hub.</p>
+          <div class="bar" style="margin-top:16px"><i id="update-bar"></i></div>
+          <div class="pct" id="update-pct" style="margin-top:6px">0%</div>
+          <pre id="update-notes" class="notes hidden"></pre>
+          <div id="update-policy" class="update-policy hidden">
+            <div class="update-policy-meta">
+              <span id="update-channel-badge">BETA</span>
+              <span id="update-range"></span>
+              <span id="update-policy-source"></span>
+            </div>
+            <div id="update-block-reason" class="update-block-reason hidden"></div>
+            <div id="update-version-list" class="update-version-list hidden"></div>
+            <div class="row" style="margin-top:14px">
+              <button id="update-stay" class="btn ghost hidden">Quedarme en esta versión</button>
+              <button id="update-switch-release" class="btn primary hidden">Cambiar a release</button>
+              <button id="update-latest" class="btn primary hidden">Actualizar a la más nueva</button>
+              <button id="update-nearest" class="btn hidden">Actualizar a la más cercana</button>
+              <button id="update-choose" class="btn ghost hidden">Elegir versión</button>
+            </div>
+            <div class="row" style="margin-top:10px">
+              <button id="update-downloads" class="btn ghost">Descargar manualmente</button>
+              <button id="update-support" class="btn ghost">Soporte</button>
+              <button id="update-close" class="btn danger">Cerrar</button>
+            </div>
+          </div>
+          <div class="row" style="margin-top:16px">
+            <button id="update-install" class="btn primary hidden">Instalar y reiniciar</button>
+            <button id="update-retry" class="btn hidden">Reintentar</button>
+            <button id="update-skip" class="btn ghost hidden">Quedarme en esta versión</button>
+          </div>
+          <p class="note" style="margin-top:12px" id="update-note"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-welcome" class="view">
+    <div class="welcome-screen">
+      <div class="welcome-badge">PRIMERA VEZ · CISZU ID</div>
+      <img class="welcome-logo" src="logo.svg" alt="MuzicMania">
+      <h1>Bienvenido a MuzicMania</h1>
+      <p>Tu launcher está listo. En unos segundos te muestro cómo actualizar, entrar con tu cuenta y jugar online u offline.</p>
+      <div class="welcome-actions">
+        <button id="welcome-start" class="btn primary wide">Empezar tutorial</button>
+        <button id="welcome-skip" class="btn ghost wide">Saltar por ahora</button>
+      </div>
+      <span class="welcome-foot">Ciszu Network · MuzicMania</span>
+    </div>
+  </section>
+  <section id="view-tutorial" class="view">
+    <div class="compact">
+      <div class="compact-shell">
+        <div class="brand"><img src="logo.svg" alt="MuzicMania"></div>
+        <div class="panel tutorial-card">
+          <div class="tutorial-art" id="tutorial-icon">✦</div>
+          <div class="eyebrow" id="tutorial-kicker">BIENVENIDO</div>
+          <h1 id="tutorial-title">Tu nuevo punto de partida</h1>
+          <p id="tutorial-text"></p>
+          <div class="tutorial-dots" id="tutorial-dots"></div>
+          <div class="row" style="margin-top:18px">
+            <button id="tutorial-back" class="btn ghost">Atrás</button>
+            <button id="tutorial-skip" class="btn ghost">Saltar tutorial</button>
+            <button id="tutorial-next" class="btn primary">Continuar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-login" class="view">
+    <div class="compact">
+      <div class="compact-shell">
+        <div class="brand login-brand"><img src="logo.svg" alt="MuzicMania"></div>
+        <div class="panel">
+          <div class="eyebrow">CISZU ID · ACCESO</div>
+          <h1>Conecta tu cuenta</h1>
+          <p>Usa tu cuenta CISZU ID para guardar progreso y reputación. Desde el launcher no se crean cuentas.</p>
+          <div class="login-row">
+            <span class="login-chip" id="login-online-chip">Comprobando…</span>
+          </div>
+          <div class="row" id="login-fields" style="margin-top:12px; display:grid; gap:7px">
+            <input id="login-email" class="input" type="email" autocomplete="username" placeholder="Correo de CISZU ID" style="width:100%;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:inherit" />
+            <div class="login-password-wrap">
+              <input id="login-password" class="input" type="password" autocomplete="current-password" placeholder="Contraseña" style="width:100%;padding:12px 44px 12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:inherit" />
+              <button id="login-password-toggle" class="password-toggle" type="button" aria-label="Mostrar contraseña" title="Mostrar contraseña"><svg class="icon"><use href="#i-eye"></use></svg></button>
+            </div>
+            <input id="login-staff-code" class="input" type="hidden" autocomplete="off" />
+          </div>
+          <div class="row" style="margin-top:8px">
+            <button id="login-open" class="btn primary wide"><svg class="icon"><use href="#i-user"></use></svg>Iniciar sesión</button>
+          </div>
+          <div class="row" id="login-oauth-buttons" style="margin-top:7px; display:grid; grid-template-columns:1fr 1fr; gap:7px">
+            <button id="login-google" class="btn oauth-google" type="button"><svg class="icon"><use href="#i-google"></use></svg>Google</button>
+            <button id="login-github" class="btn oauth-github" type="button"><svg class="icon"><use href="#i-github"></use></svg>GitHub</button>
+          </div>
+          <div id="login-mfa" style="display:none; margin-top:14px; padding:14px; border:1px solid rgba(34,211,238,.35); border-radius:12px; background:rgba(34,211,238,.05)">
+            <div class="eyebrow">VERIFICACIÓN EN DOS PASOS</div>
+            <p class="note" id="login-mfa-hint" style="margin-top:6px">Elige cómo confirmar que eres tú.</p>
+            <div id="login-mfa-methods" style="display:grid; gap:6px; margin-top:10px"></div>
+            <input id="login-mfa-code" class="input" type="text" autocomplete="one-time-code" placeholder="Código" style="width:100%;margin-top:10px;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:inherit" />
+            <div class="row" style="margin-top:8px; display:grid; grid-template-columns:1fr 1fr; gap:8px">
+              <button id="login-mfa-send" class="btn ghost" type="button" style="display:none">Enviar código</button>
+              <button id="login-mfa-verify" class="btn primary" type="button">Verificar</button>
+            </div>
+            <button id="login-mfa-back" class="btn ghost wide" type="button" style="margin-top:8px">Volver</button>
+            <p class="note" id="login-mfa-status" style="margin-top:8px"></p>
+          </div>
+          <div class="row" style="margin-top:7px">
+            <button id="login-guest" class="btn wide"><svg class="icon"><use href="#i-user"></use></svg>Explorar como invitado</button>
+          </div>
+          <div class="row" style="margin-top:8px; display:grid; grid-template-columns:1fr 1fr; gap:7px">
+            <button id="login-forgot" class="btn" type="button"><svg class="icon"><use href="#i-help"></use></svg>Olvidé mi contraseña</button>
+            <button id="login-register" class="btn" type="button"><svg class="icon"><use href="#i-user"></use></svg>Crear cuenta</button>
+          </div>
+          <label class="note" style="margin-top:8px; display:flex; align-items:center; gap:8px; cursor:pointer">
+            <input id="login-remember" type="checkbox" checked />
+            Recordarme en este equipo durante 30 días
+          </label>
+          <p class="note" id="login-status" style="margin-top:8px">Inicia sesión con tu cuenta CISZU ID.</p>
+          <p class="note" style="margin-top:6px"><a id="login-support" href="https://muzicmania.ciszuko-antony.workers.dev/support" data-url><svg class="icon"><use href="#i-help"></use></svg>Soporte</a> · <a id="login-whatsapp" href="https://wa.me/584126858111" data-url><svg class="icon"><use href="#i-whatsapp"></use></svg>WhatsApp</a></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="login-staff-modal" style="display:none; position:fixed; inset:0; z-index:120; align-items:center; justify-content:center; background:rgba(0,0,0,.72); backdrop-filter:blur(6px); padding:24px;">
+    <div style="width:100%; max-width:430px; background:#0b1020; border:1px solid rgba(34,211,238,.35); border-radius:20px; padding:26px; box-shadow:0 24px 80px rgba(0,0,0,.6);">
+      <div class="eyebrow" style="color:#22d3ee;">SEGURIDAD STAFF</div>
+      <h2 style="margin:8px 0 6px; font-size:22px; color:#fff;">Credencial secreta</h2>
+      <p class="note" id="login-staff-modal-desc" style="margin:0 0 14px; color:#94a3b8;">Esta cuenta es staff. Introduce la clave ELEV- de un solo uso que te entregó otro miembro del staff.</p>
+      <input id="login-staff-modal-input" type="password" autocomplete="off" placeholder="ELEV-..." style="width:100%;padding:13px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#fff;outline:none;" />
+      <p id="login-staff-modal-status" class="note" style="min-height:18px;margin:10px 0 0;color:#f87171;"></p>
+      <div style="display:flex;gap:10px;margin-top:14px;">
+        <button id="login-staff-modal-confirm" class="btn primary" type="button" style="flex:1;">Validar credencial</button>
+        <button id="login-staff-modal-cancel" class="btn ghost" type="button" style="flex:1;">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <section id="view-hub" class="view">
+    <div class="hub-shell">
+      <div class="hub-ambient" aria-hidden="true">
+        <span class="hub-orb orb-a"></span><span class="hub-orb orb-b"></span><span class="hub-orb orb-c"></span>
+        <span class="hub-gridlines"></span>
+        <span class="hub-note n1">♪</span><span class="hub-note n2">♫</span><span class="hub-note n3">◆</span><span class="hub-note n4">✦</span><span class="hub-note n5">♬</span>
+      </div>
+
+      <div class="hub-grid">
+        <section class="hero hub-hero-center">
+          <div class="hub-lockup">
+            <img class="hub-isotipo" src="isotipo.svg" alt="MuzicMania">
+            <img class="hero-logo" src="logo.svg" alt="MuzicMania">
+          </div>
+          <div class="eyebrow" id="hub-kicker">BIENVENIDO DE VUELTA</div>
+          <p id="hub-welcome">Tu launcher está listo. Elige cómo quieres entrar al juego.</p>
+          <div class="hero-actions hero-actions-stack">
+            <button id="hub-play-online" class="btn primary"><svg class="icon"><use href="#i-play"></use></svg><span id="hub-play-online-label" data-i18n="playOnline">Jugar online</span></button>
+            <button id="hub-play-offline" class="btn"><svg class="icon"><use href="#i-wifi-off"></use></svg><span data-i18n="playOffline">Jugar offline</span></button>
+            <button id="hub-restart-online" class="btn ghost hidden"><svg class="icon"><use href="#i-refresh"></use></svg><span data-i18n="retry">Reintentar conexión</span></button>
+          </div>
+          <div class="hero-meta" id="hub-disclaimer">El modo offline usa las pistas locales y no requiere conexión.</div>
+          <div class="hero-meta">Launcher v<span id="hub-version">2.3.2</span> · MuzicMania v<span id="hub-game-version">2.1.1</span> · <span id="hub-channel">BETA</span></div>
+        </section>
+
+        <aside class="hub-side">
+          <div class="card account-card">
+            <h3><svg class="icon"><use href="#i-user"></use></svg> <span data-i18n="account">Cuenta</span></h3>
+            <div class="account-profile">
+              <span class="avatar-frame"><span class="avatar avatar-lg" id="account-avatar">?</span></span>
+              <div class="account-copy">
+                <div class="who" id="account-who">Invitado</div>
+                <div class="sub" id="account-sub">Sesión local</div>
+              </div>
+            </div>
+            <div class="sub account-session" id="hub-session-note">La conexión se comprueba al iniciar.</div>
+            <div class="sub account-session hidden" id="hub-vip-row"><svg class="icon"><use href="#i-star"></use></svg> <span id="hub-vip-label" data-i18n="vipOn">VIP activo</span> · <label class="vip-switch"><input type="checkbox" id="vip-toggle" checked /> <span data-i18n="vipAuto">automático</span></label></div>
+            <div class="mini-actions">
+              <button id="account-login" class="btn hidden"><svg class="icon"><use href="#i-user"></use></svg> <span data-i18n="accountLogin">Iniciar sesión</span></button>
+              <button id="account-profile" class="btn hidden"><svg class="icon"><use href="#i-user"></use></svg> <span data-i18n="accountProfile">Mi cuenta</span></button>
+              <button id="account-logout" class="btn ghost hidden"><svg class="icon"><use href="#i-power"></use></svg> <span data-i18n="accountLogout">Cerrar sesión</span></button>
+              <button id="hub-refresh" class="btn"><svg class="icon"><use href="#i-refresh"></use></svg><span id="hub-refresh-label" data-i18n="refresh">Actualizar estado</span></button>
+            </div>
+          </div>
+
+          <div class="card changelog-card">
+            <h3><svg class="icon"><use href="#i-clock"></use></svg> Últimos cambios</h3>
+            <div class="changelog-list" id="hub-changelog-list"></div>
+            <a class="link changelog-link" data-url href="https://muzicmania.ciszuko-antony.workers.dev/changelog"><svg class="icon"><use href="#i-refresh"></use></svg><span>Ver changelog completo</span></a>
+          </div>
+        </aside>
+      </div>
+
+      <div class="hub-bottom hub-bottom-compact">
+        <article class="card hub-pages-card">
+          <h3><svg class="icon"><use href="#i-globe"></use></svg> Páginas de MuzicMania</h3>
+          <div class="pages-grid">
+            <button class="link" type="button" data-embed="/" data-embed-title="Inicio"><svg class="icon"><use href="#i-home"></use></svg><span>Inicio</span></button>
+            <button class="link" type="button" data-embed="/library" data-embed-title="Biblioteca"><svg class="icon"><use href="#i-play"></use></svg><span>Biblioteca</span></button>
+            <button class="link" type="button" data-embed="/leaderboard" data-embed-title="Leaderboard"><svg class="icon"><use href="#i-star"></use></svg><span>Leaderboard</span></button>
+            <button class="link" type="button" data-embed="/stats" data-embed-title="Estadísticas"><svg class="icon"><use href="#i-info"></use></svg><span>Estadísticas</span></button>
+            <button class="link" type="button" data-embed="/shop" data-embed-title="Twangies"><svg class="icon"><use href="#i-star"></use></svg><span>Twangies</span></button>
+            <button class="link" type="button" data-embed="/profile" data-embed-title="Perfil"><svg class="icon"><use href="#i-user"></use></svg><span>Perfil</span></button>
+            <button class="link" type="button" data-embed="/settings" data-embed-title="Ajustes"><svg class="icon"><use href="#i-settings"></use></svg><span>Ajustes</span></button>
+            <button class="link" type="button" data-embed="/support" data-embed-title="Soporte"><svg class="icon"><use href="#i-help"></use></svg><span>Soporte</span></button>
+            <button class="link" type="button" data-embed="/changelog" data-embed-title="Changelog"><svg class="icon"><use href="#i-refresh"></use></svg><span>Changelog</span></button>
+            <button class="link" type="button" data-embed="/credits" data-embed-title="Créditos"><svg class="icon"><use href="#i-file"></use></svg><span>Créditos</span></button>
+            <button class="link" type="button" data-embed="/about" data-embed-title="Acerca de"><svg class="icon"><use href="#i-info"></use></svg><span>Acerca de</span></button>
+            <button class="link" type="button" data-embed="/premium" data-embed-title="Premium"><svg class="icon"><use href="#i-star"></use></svg><span>Premium</span></button>
+            <button class="link" type="button" data-embed="/reviews" data-embed-title="Reseñas"><svg class="icon"><use href="#i-star"></use></svg><span>Reseñas</span></button>
+            <button class="link" type="button" data-embed="/faq" data-embed-title="FAQ"><svg class="icon"><use href="#i-help"></use></svg><span>FAQ</span></button>
+            <button class="link" type="button" data-embed="/help" data-embed-title="Ayuda"><svg class="icon"><use href="#i-help"></use></svg><span>Ayuda</span></button>
+            <button class="link" type="button" data-embed="/information" data-embed-title="Información"><svg class="icon"><use href="#i-info"></use></svg><span>Información</span></button>
+            <button class="link" type="button" data-embed="/team" data-embed-title="Equipo"><svg class="icon"><use href="#i-user"></use></svg><span>Equipo</span></button>
+            <button class="link" type="button" data-embed="/contact" data-embed-title="Contacto"><svg class="icon"><use href="#i-file"></use></svg><span>Contacto</span></button>
+            <button class="link" type="button" data-embed="/social" data-embed-title="Social"><svg class="icon"><use href="#i-globe"></use></svg><span>Social</span></button>
+            <button class="link" type="button" data-embed="/forum" data-embed-title="Foro"><svg class="icon"><use href="#i-file"></use></svg><span>Foro</span></button>
+            <button class="link" type="button" data-embed="/glossary" data-embed-title="Glosario"><svg class="icon"><use href="#i-info"></use></svg><span>Glosario</span></button>
+            <button class="link" type="button" data-embed="/rules" data-embed-title="Reglas"><svg class="icon"><use href="#i-shield"></use></svg><span>Reglas</span></button>
+            <button class="link" type="button" data-embed="/guidelines" data-embed-title="Directrices"><svg class="icon"><use href="#i-shield"></use></svg><span>Directrices</span></button>
+            <button class="link" type="button" data-embed="/terms" data-embed-title="Términos"><svg class="icon"><use href="#i-file"></use></svg><span>Términos</span></button>
+            <button class="link" type="button" data-embed="/policy" data-embed-title="Política"><svg class="icon"><use href="#i-shield"></use></svg><span>Política</span></button>
+            <button class="link" type="button" data-embed="/license" data-embed-title="Licencia"><svg class="icon"><use href="#i-file"></use></svg><span>Licencia</span></button>
+            <button class="link" type="button" data-embed="/donate" data-embed-title="Donar"><svg class="icon"><use href="#i-star"></use></svg><span>Donar</span></button>
+            <button class="link" type="button" data-embed="/feedback" data-embed-title="Feedback"><svg class="icon"><use href="#i-help"></use></svg><span>Feedback</span></button>
+            <button class="link" type="button" data-embed="/appeal" data-embed-title="Apelación"><svg class="icon"><use href="#i-shield"></use></svg><span>Apelación</span></button>
+            <button class="link" type="button" data-embed="/notifications" data-embed-title="Notificaciones"><svg class="icon"><use href="#i-bell"></use></svg><span>Notificaciones</span></button>
+          </div>
+        </article>
+        <article class="card">
+          <h3><svg class="icon"><use href="#i-globe"></use></svg> <span data-i18n="community">Comunidad</span></h3>
+          <div class="links">
+            <a class="link social discord" data-url href="https://discord.gg/W3kMtMMj6E"><svg class="icon"><use href="#i-discord"></use></svg><span>Discord</span></a>
+            <a class="link social youtube" data-url href="https://www.youtube.com/@CiszuNetwork"><svg class="icon"><use href="#i-youtube"></use></svg><span>YouTube</span></a>
+            <a class="link social instagram" data-url href="https://www.instagram.com/ciszunetwork/"><svg class="icon"><use href="#i-instagram"></use></svg><span>Instagram</span></a>
+            <a class="link social tiktok" data-url href="https://www.tiktok.com/@ciszunetwork"><svg class="icon"><use href="#i-tiktok"></use></svg><span>TikTok</span></a>
+            <a class="link social x" data-url href="https://x.com/CiszukoAntony"><svg class="icon"><use href="#i-x"></use></svg><span>X</span></a>
+            <a class="link social github" data-url href="https://github.com/Ciszu-Network"><svg class="icon"><use href="#i-github"></use></svg><span>GitHub</span></a>
+          </div>
+        </article>
+        <article class="card">
+          <h3><svg class="icon"><use href="#i-help"></use></svg> <span data-i18n="helpPages">Ayuda y páginas</span></h3>
+          <div class="links">
+            <a class="link" data-url href="https://muzicmania.ciszuko-antony.workers.dev/support"><svg class="icon"><use href="#i-help"></use></svg><span data-i18n="support">Soporte</span></a>
+            <a class="link" data-url href="https://muzicmania.ciszuko-antony.workers.dev/changelog"><svg class="icon"><use href="#i-refresh"></use></svg><span>Changelog</span></a>
+            <a class="link social whatsapp" data-url href="https://wa.me/584126858111"><svg class="icon"><use href="#i-whatsapp"></use></svg><span>WhatsApp</span></a>
+            <a class="link" data-url href="https://ciszunetwork.ciszuko-antony.workers.dev"><svg class="icon"><use href="#i-globe"></use></svg><span data-i18n="ciszuNetwork">Ciszu Network</span></a>
+          </div>
+        </article>
+      </div>
+
+      <footer class="hub-footer">
+        <span class="footer-brand"><svg class="footer-isotipo" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 24V8h4l5 7 5-7h4v16h-4v-9l-5 7-5-7v9H7Z" fill="#a900df"/></svg> © 2026 <a data-url href="https://ciszunetwork.ciszuko-antony.workers.dev">Ciszu Network</a> · <span data-i18n="madeBy">Hecho por</span> <a data-url href="https://ciszukoantony.ciszuko-antony.workers.dev">Ciszuko Antony</a></span>
+        <span><a data-url href="https://muzicmania.ciszuko-antony.workers.dev">MuzicMania</a> · <span data-i18n="rights">Todos los derechos reservados</span></span>
+      </footer>
+    </div>
+  </section>
+
+  <section id="view-offline" class="view">
+    <div class="offline-shell">
+      <img src="logo.svg" alt="MuzicMania" class="offline-logo">
+      <div class="offline-kicker"><span class="offline-dot"></span> MODO OFFLINE · BETA</div>
+      <h1>Estás ejecutando MuzicMania sin conexión</h1>
+      <p>Podrás jugar tus pistas y niveles descargados localmente. El modo online, leaderboard, tienda y salas quedan desactivados.</p>
+      <div class="offline-actions">
+        <button id="offline-back" class="btn"><svg class="icon"><use href="#i-back"></use></svg> Volver al menú</button>
+        <button id="offline-play" class="btn primary"><svg class="icon"><use href="#i-play"></use></svg> Jugar offline</button>
+      </div>
+      <p class="offline-note">Sesión local de invitado · Los niveles offline están en fase beta.</p>
+    </div>
+  </section>
+
+  <section id="view-offline-game" class="view">
+    <iframe id="offline-game-frame" title="MuzicMania Offline" src="about:blank"></iframe>
+  </section>
+</div>
+
+<div id="offline-embed-dialog" class="overlay hidden">
+  <div class="panel">
+    <p class="eyebrow">SIN CONEXIÓN</p>
+    <h2>Esta página necesita internet</h2>
+    <p class="note">El hub puede abrir las páginas de MuzicMania dentro del launcher, pero ahora mismo no hay conexión. Reintenta o ábrela en tu navegador externo.</p>
+    <div class="row" style="flex-direction:column;align-items:stretch">
+      <button id="offline-embed-retry" class="btn primary" type="button">Reintentar conexión</button>
+      <button id="offline-embed-external" class="btn" type="button">Abrir web externa</button>
+      <button id="offline-embed-cancel" class="btn ghost" type="button">Cancelar</button>
+    </div>
+  </div>
+</div>
+<div id="hub-embed" class="launcher-embed-modal hidden" role="dialog" aria-modal="true" aria-labelledby="hub-embed-title">
+  <div class="launcher-embed-backdrop" id="hub-embed-backdrop"></div>
+  <div class="launcher-embed-panel">
+    <div class="launcher-embed-head">
+      <div class="launcher-embed-heading">
+        <span class="launcher-embed-kicker">MUZICMANIA</span>
+        <strong id="hub-embed-title">MuzicMania</strong>
+      </div>
+      <button id="hub-embed-close" class="launcher-embed-close" type="button" aria-label="Cerrar" title="Cerrar">×</button>
+    </div>
+    <iframe id="hub-embed-frame" title="Página de MuzicMania" src="about:blank"></iframe>
+  </div>
+</div>
+<div id="launcher-menu" class="overlay hidden">
+  <div class="panel">
+    <p class="eyebrow">LAUNCHER</p>
+    <h2>¿Qué quieres hacer?</h2>
+    <p class="note">ESC pausa en partida; Shift+ESC abre este menú. En Modo Web la barra superior permite copiar la URL, refrescar y volver atrás.</p>
+    <div class="row" style="flex-direction:column;align-items:stretch">
+      <button id="launcher-menu-web" class="btn primary" type="button">Cambiar a Modo Web</button>
+      <button id="launcher-menu-exit" class="btn" type="button">Salir de MuzicMania</button>
+      <button id="launcher-menu-cancel" class="btn ghost" type="button">Cancelar</button>
+    </div>
+  </div>
+</div>
+<div id="close-dialog" class="overlay hidden">
+  <div class="panel">
+    <div class="eyebrow"><svg class="icon"><use href="#i-power"></use></svg> <span data-i18n="closeEyebrow">CERRAR MUZICMANIA</span></div>
+    <h2 data-i18n="closeTitle">¿Cerrar el launcher?</h2>
+    <p data-i18n="closeDesc">MuzicMania puede seguir en segundo plano desde la bandeja del sistema, lista para abrir el juego. Si eliges cerrar completamente, se detendrán la sesión y las comprobaciones.</p>
+    <label class="check-row"><input type="checkbox" id="close-remember"><span data-i18n="closeRemember">Recordar mi elección</span></label>
+    <div class="close-actions" style="margin-top:18px">
+      <button id="close-background" class="btn primary"><svg class="icon"><use href="#i-monitor"></use></svg> <span data-i18n="closeBackground">Mantener en segundo plano</span></button>
+      <button id="close-confirm" class="btn danger"><svg class="icon"><use href="#i-power"></use></svg> <span data-i18n="closeExit">Cerrar completamente</span></button>
+      <button id="close-cancel" class="btn ghost" data-i18n="closeCancel">Cancelar</button>
+    </div>
+    <p class="note" style="margin-top:10px" data-i18n="closeNote">La bandeja permite abrir MuzicMania, ver información o salir definitivamente.</p>
+  </div>
+</div>
+
+<div id="link-dialog" class="overlay hidden">
+  <div class="panel">
+    <div class="eyebrow"><svg class="icon"><use href="#i-globe"></use></svg> <span data-i18n="linkEyebrow">ENLACE EXTERNO</span></div>
+    <h2 data-i18n="linkTitle">Salir de MuzicMania</h2>
+    <p id="link-dialog-url" data-i18n="linkDesc">Se abrirá un enlace externo en tu navegador.</p>
+    <div class="row" style="margin-top:18px">
+      <button id="link-cancel" class="btn ghost" data-i18n="closeCancel">Cancelar</button>
+      <button id="link-confirm" class="btn primary" data-i18n="openLink">Abrir enlace</button>
+    </div>
+  </div>
+</div>
+
+<div id="settings-modal" class="overlay hidden">
+  <div class="panel settings-panel">
+    <button id="settings-x" class="panel-close" type="button" title="Cerrar" aria-label="Cerrar">×</button>
+    <div class="eyebrow"><svg class="icon"><use href="#i-settings"></use></svg> <span data-i18n="settingsEyebrow">CONFIGURACIÓN</span></div>
+    <h2 data-i18n="settingsTitle">Opciones del launcher</h2>
+    <p data-i18n="settingsDesc">Las preferencias se guardan localmente. El idioma se aplica al reiniciar; el resto se aplica al instante.</p>
+    <div class="settings-section">
+      <div class="settings-label"><svg class="icon"><use href="#i-globe"></use></svg> <span data-i18n="languageLabel">Idioma</span></div>
+      <div class="language-picker" id="launcher-language-picker">
+        <button type="button" class="language-picker-trigger" id="launcher-language-trigger" aria-haspopup="listbox" aria-expanded="false">
+          <img id="launcher-language-flag" src="flags/es.svg" alt=""><span id="launcher-language-label">Español</span><span class="language-chevron">⌄</span>
+        </button>
+        <div class="language-picker-menu" id="launcher-language-menu" role="listbox"></div>
+      </div>
+    </div>
+    <div class="settings-line"><span><svg class="icon"><use href="#i-monitor"></use></svg> <span data-i18n="themeLabel">Tema</span></span><select id="modal-theme" class="settings-select"><option value="light" data-i18n="themeLight">Hymn Chant (light)</option><option value="dark" data-i18n="themeDark">Chanson Dirge (dark)</option></select></div>
+    <div class="settings-line" id="startup-line"><span><svg class="icon"><use href="#i-monitor"></use></svg> <span data-i18n="startWithWindows">Iniciar con el sistema</span></span><label class="switch"><input id="modal-startup" type="checkbox"><span></span></label></div>
+    <div class="settings-line" id="seasonal-line"><span><svg class="icon"><use href="#i-star"></use></svg> <span data-i18n="seasonalDecorations">Decoraciones de temporada</span></span><label class="switch"><input id="modal-seasonal-decorations" type="checkbox" checked><span></span></label></div>
+    <p class="note" data-i18n="seasonalDecorationsHint">Muestra nieve, murciélagos, corazones y el isotipo y logotipo propios de cada temporada. El logotipo cambia de color y degradado según la temporada.</p>
+    <div class="settings-section notif-settings">
+      <div class="settings-label"><svg class="icon"><use href="#i-bell"></use></svg> <span>Timbre</span></div>
+      <div class="settings-line"><span>No molestar</span><label class="switch"><input id="modal-notif-dnd" type="checkbox"><span></span></label></div>
+      <div class="settings-line"><span>Sonidos de notificación</span><label class="switch"><input id="modal-notif-sound" type="checkbox" checked><span></span></label></div>
+      <div class="settings-line"><span>Avisos por correo</span><label class="switch"><input id="modal-notif-email" type="checkbox"><span></span></label></div>
+      <div class="settings-line"><span>Autoeliminar leídas</span><select id="modal-notif-auto-remove" class="settings-select"><option value="0">Nunca</option><option value="15">15 minutos</option><option value="60">1 hora</option><option value="1440">24 horas</option><option value="10080">7 días</option></select></div>
+      <div class="notif-capture-title">Capturar</div>
+      <div class="notif-capture-grid">
+        <label><input id="modal-notif-capture-update" type="checkbox" checked><span>Actualizaciones</span></label>
+        <label><input id="modal-notif-capture-account" type="checkbox" checked><span>Cuenta</span></label>
+        <label><input id="modal-notif-capture-error" type="checkbox" checked><span>Errores</span></label>
+        <label><input id="modal-notif-capture-log" type="checkbox" checked><span>Logs</span></label>
+        <label><input id="modal-notif-capture-social" type="checkbox" checked><span>Social</span></label>
+      </div>
+      <p class="note notif-sync-note">Se guarda en este equipo y se aplicará a la cuenta cuando el servicio lo permita.</p>
+    </div>
+    <div class="settings-section local-player-settings">
+      <div class="settings-label"><svg class="icon"><use href="#i-user"></use></svg> <span>Jugadores locales</span></div>
+      <div class="settings-line"><span>Nombre J1</span><input id="modal-player1" class="settings-text" maxlength="24" placeholder="Invitado"></div>
+      <div class="settings-line"><span>Nombre J2</span><input id="modal-player2" class="settings-text" maxlength="24" placeholder="Invitado J2"></div>
+      <div class="settings-subtitle">Controles J1</div>
+      <div class="local-keys-grid">
+        <input id="modal-j1-key-0" class="settings-text key-input" maxlength="12" placeholder="←">
+        <input id="modal-j1-key-1" class="settings-text key-input" maxlength="12" placeholder="↓">
+        <input id="modal-j1-key-2" class="settings-text key-input" maxlength="12" placeholder="↑">
+        <input id="modal-j1-key-3" class="settings-text key-input" maxlength="12" placeholder="→">
+      </div>
+      <div class="settings-subtitle">Controles J2</div>
+      <div class="local-keys-grid">
+        <input id="modal-j2-key-0" class="settings-text key-input" maxlength="12" placeholder="D">
+        <input id="modal-j2-key-1" class="settings-text key-input" maxlength="12" placeholder="F">
+        <input id="modal-j2-key-2" class="settings-text key-input" maxlength="12" placeholder="J">
+        <input id="modal-j2-key-3" class="settings-text key-input" maxlength="12" placeholder="K">
+      </div>
+      <p class="note notif-sync-note">Se guardan en este equipo. Los nombres también se usan en el modo offline y en el 1 vs 1 local.</p>
+    </div>
+    <div class="settings-section">
+      <div class="settings-label"><svg class="icon"><use href="#i-power"></use></svg> <span data-i18n="closeBehavior">Al cerrar</span></div>
+      <div class="select-field">
+        <select id="modal-close-action" class="select-control">
+          <option value="ask" data-i18n="closeAsk">Preguntar siempre</option>
+          <option value="background" data-i18n="closeBackgroundOpt">Mantener en segundo plano</option>
+          <option value="exit" data-i18n="closeExitOpt">Cerrar completamente</option>
+        </select>
+      </div>
+    </div>
+    <div class="settings-section">
+      <div class="settings-label"><svg class="icon"><use href="#i-window-max"></use></svg> <span>Atajos</span></div>
+      <p class="note">Alt+F1 minimizar · Alt+F2 HUB · Alt+F3 maximizar · Alt+F4 cerrar · Alt+F5 notificaciones · Alt+F6 actualizar · Alt+F7 perfil · Alt+F8 descargas · Alt+F9 tema. También Ctrl+Shift+H (HUB), Q (cerrar), N (notificaciones), M (minimizar) y X (maximizar).</p>
+    </div>
+    <div class="settings-line"><span><svg class="icon"><use href="#i-refresh"></use></svg> <span data-i18n="autoUpdate">Actualizaciones automáticas</span></span><label class="switch"><input id="modal-auto-update" type="checkbox"><span></span></label></div>
+    <div class="settings-line"><span><svg class="icon"><use href="#i-download"></use></svg> <span>Canal de actualizaciones</span></span><select id="modal-update-channel" class="settings-select"><option value="beta">Beta</option><option value="release">Release</option></select></div>
+    <div class="settings-line"><span><svg class="icon"><use href="#i-shield"></use></svg> <span>Cambiar a release automáticamente</span></span><label class="switch"><input id="modal-auto-release" type="checkbox"><span></span></label></div>
+    <div class="settings-line"><span><svg class="icon"><use href="#i-help"></use></svg> <span data-i18n="confirmLinks">Confirmar enlaces externos</span></span><label class="switch"><input id="modal-link-confirm" type="checkbox"><span></span></label></div>
+    <div class="settings-line"><span><svg class="icon"><use href="#i-shield"></use></svg> <span>Telemetría del launcher</span></span><label class="switch"><input id="modal-telemetry" type="checkbox"><span></span></label></div>
+    <div class="settings-subtitle" data-i18n="actions">Acciones</div>
+    <div class="settings-actions">
+      <button id="settings-check-update" class="btn"><svg class="icon"><use href="#i-refresh"></use></svg> <span data-i18n="checkUpdate">Buscar actualización</span></button>
+      <button id="settings-info" class="btn ghost"><svg class="icon"><use href="#i-info"></use></svg> <span data-i18n="installInfo">Información de instalación</span></button>
+      <button id="settings-pin" class="btn"><svg class="icon"><use href="#i-pin"></use></svg> <span data-i18n="pinTaskbar">Anclar al menú de aplicaciones</span></button>
+      <button id="settings-restart" class="btn"><svg class="icon"><use href="#i-power"></use></svg> <span data-i18n="restartLauncher">Reiniciar launcher</span></button>
+      <a class="btn ghost" data-url href="https://muzicmania.ciszuko-antony.workers.dev/support"><svg class="icon"><use href="#i-help"></use></svg> <span data-i18n="help">Ayuda</span></a>
+    </div>
+    <div class="settings-subtitle" data-i18n="installInfo">Información de instalación</div>
+    <div class="install-info" id="settings-info-section">
+      <div><span data-i18n="infoOS">Sistema</span><strong id="info-os">—</strong></div>
+      <div id="info-distro-row"><span data-i18n="infoDistro">Distribución</span><strong id="info-distro">—</strong></div>
+      <div><span data-i18n="infoArch">Arquitectura</span><strong id="info-arch">—</strong></div>
+      <div><span data-i18n="infoFormat">Formato</span><strong id="info-format">—</strong></div>
+      <div id="info-session-row"><span data-i18n="infoSession">Sesión</span><strong id="info-session">—</strong></div>
+      <div id="info-kernel-row"><span data-i18n="infoKernel">Kernel</span><strong id="info-kernel">—</strong></div>
+      <div><span data-i18n="infoLauncher">Launcher</span><strong id="info-launcher">—</strong></div>
+      <div><span data-i18n="infoGame">Juego</span><strong id="info-game">—</strong></div>
+      <div><span data-i18n="infoChannel">Canal</span><strong id="info-channel">—</strong></div>
+      <div><span data-i18n="infoBuild">Build</span><strong id="info-build">—</strong></div>
+    </div>
+    <p class="note install-path" id="info-path">—</p>
+    <div class="row" style="margin-top:18px">
+      <button id="settings-save" class="btn primary" data-i18n="save">Guardar</button>
+      <button id="settings-close" class="btn ghost" data-i18n="closeAction">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<div id="language-restart-modal" class="overlay hidden">
+  <div class="panel">
+    <div class="eyebrow"><svg class="icon"><use href="#i-globe"></use></svg> <span data-i18n="languageRestartEyebrow">IDIOMA</span></div>
+    <h2 data-i18n="languageRestartTitle">Reinicia el launcher</h2>
+    <p data-i18n="languageRestartDesc">El idioma se aplica al reiniciar. Puedes reiniciar ahora, cancelar el cambio o continuar con el idioma seleccionado; continuar sin reiniciar no es recomendable.</p>
+    <div class="close-actions" style="margin-top:18px">
+      <button id="language-restart-now" class="btn primary" data-i18n="languageRestartNow">Reiniciar ahora</button>
+      <button id="language-restart-continue" class="btn danger" data-i18n="languageRestartContinue">Continuar sin reiniciar</button>
+      <button id="language-restart-cancel" class="btn ghost" data-i18n="languageRestartCancel">Cancelar cambio</button>
+    </div>
+  </div>
+</div>
+
+<div id="game-paused" class="game-paused hidden" role="status" aria-live="polite">
+  <div class="game-paused-card">
+    <div class="game-paused-badge"><img src="isotipo.svg" alt="MuzicMania" class="game-paused-badge-logo"></div>
+    <p class="game-paused-eyebrow">MUZICMANIA · LAUNCHER</p>
+    <h2>Web en pausa</h2>
+    <p id="game-paused-note">El juego sigue abierto en segundo plano. Estás usando una opción del launcher; al cerrar este panel volverás a la partida.</p>
+    <button id="game-paused-resume" type="button">Volver al juego</button>
+  </div>
+</div>
+
+<div id="online-loading" class="online-loading hidden" role="status" aria-live="polite">
+  <div class="online-loading-card">
+    <div class="online-loading-spinner"></div>
+    <p class="online-loading-title" id="online-loading-title">Conectando con MuzicMania...</p>
+    <p class="online-loading-note" id="online-loading-note">Preparando tu sesión y cargando el juego.</p>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="build-info.js"></script>
+<script src="telemetry-client.js"></script>
+<script src="launcher.js"></script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+

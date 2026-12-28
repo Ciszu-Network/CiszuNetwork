@@ -494,6 +494,7 @@ export default function TwoFactorGate({
         token?: string;
         expiresAt?: string;
         error?: string;
+        granted_items?: Array<Record<string, unknown>>;
       };
       if (!data.success || !data.token) {
         setStaffError(data.error || 'La credencial no es válida o caducó.');
@@ -504,6 +505,9 @@ export default function TwoFactorGate({
         `ciszu-staff-elevation:${siteKey}:expires`,
         String(data.expiresAt ? Date.parse(data.expiresAt) : Date.now() + 45 * 60 * 1000),
       );
+      if (Array.isArray(data.granted_items) && data.granted_items.length > 0 && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('muzic:items-granted', { detail: { items: data.granted_items } }));
+      }
       if (ticket) {
         await completeSession();
         return;

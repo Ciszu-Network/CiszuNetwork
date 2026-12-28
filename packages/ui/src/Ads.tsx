@@ -104,8 +104,10 @@ interface AdsContextValue {
   current: AdConfig | null;
   /** true si el usuario está autenticado (CISZU ID): menos anuncios y sin CTA de registro. */
   authenticated: boolean;
-  /** true si la página corre en el launcher: ningún anuncio ni aviso debe mostrarse. */
+  /** true si la página corre en el launcher: solo anuncios tras acción (intrusive/reward). */
   launcher: boolean;
+  /** true si el usuario es premium: sin anuncios. */
+  premium: boolean;
   show: (id: string) => AdConfig | null;
   trigger: (type: AdType, placement: string) => AdConfig | null;
   dismiss: () => void;
@@ -858,8 +860,10 @@ const dKey = `ciszu_ads_${site}_dismissed`;
 
   const effective = useMemo(() => {
     // Cookies rechazadas / modo Hobby → catálogo vacío: show/trigger devuelven
-    // null, no se registran impresiones ni se trackea. Launcher → sin anuncios.
-    if (consent === 'rejected' || launcher || hobbyAdsBlocked) return [];
+    // null, no se registran impresiones ni se trackea. Premium → sin anuncios.
+    // Launcher → solo anuncios tras acción (intrusive/reward).
+    if (consent === 'rejected' || hobbyAdsBlocked) return [];
+    if (premium) return [];
     const accent = SITE_ACCENT[site] || '#22d3ee';
     const host = SITE_URL[site] ? new URL(SITE_URL[site]).host : '';
     const dbg = debugRef.current;
@@ -880,7 +884,8 @@ const dKey = `ciszu_ads_${site}_dismissed`;
     const filterSelf = debugForThisSite ? false : true;
     return catalog
       .filter((a) => filterSelf ? (!host || a.type === 'intrusive' || a.type === 'reward' || !a.content.href.includes(host)) : true)
-      .filter((a) => !(premium && a.type !== 'intrusive' && a.type !== 'reward'))
+      .filter((a) => !premium)
+      .filter((a) => !launcher || a.type === 'intrusive' || a.type === 'reward')
       .filter((a) => !(authenticated && !premium && a.type === 'optional'))
       .filter((a) => !(debugForThisSite && dbg.types?.length && !dbg.types.includes(a.type)))
       .filter((a) => !(debugForThisSite && dbg.source && dbg.source !== 'any' && (a.content.source ?? 'external') !== dbg.source))
@@ -978,14 +983,14 @@ const markSeen = useCallback((id: string) => {
   }, [sKey, effective, site, userId]);
 
 const show = useCallback((id: string): AdConfig | null => {
-    if (launcher) return null;
-    // Periodo de gracia 10s: se ignora si el debug local (devcon) está activo
-    // para este site (los anuncios forzados desde la devcon salen al instante).
-    const dbg = debugRef.current;
-    const debugForThisSite = dbg && dbg.enabled && (!dbg.sites?.length || dbg.sites.includes(site));
-    if (!debugForThisSite && Date.now() < graceUntilRef.current) return null;
     const ad = effective.find((a) => a.id === id);
     if (!ad) return null;
+    if (launcher && ad.type !== 'intrusive' && ad.type !== 'reward') return null;
+    // Periodo de gracia 10s: se ignora si el debug local (devcon) está activo
+    // para este site y para anuncios tras acción (intrusive/reward).
+    const dbg = debugRef.current;
+    const debugForThisSite = dbg && dbg.enabled && (!dbg.sites?.length || dbg.sites.includes(site));
+    if (!debugForThisSite && ad.type !== 'intrusive' && ad.type !== 'reward' && Date.now() < graceUntilRef.current) return null;
     if (dismissedRef.current[id]) return null;
     const last = seenRef.current[id] ?? 0;
     const interval = (ad.minIntervalSec ?? 0) * 1000;
@@ -999,7 +1004,6 @@ const show = useCallback((id: string): AdConfig | null => {
   }, [effective, launcher, markSeen, site]);
 
 const trigger = useCallback((type: AdType, placement: string): AdConfig | null => {
-    if (launcher) return null;
     // Cooldown por superficie: al cerrar un anuncio pasivo se espera 60-120s
     // (independiente por esquina / inferior). Si el cooldown no ha pasado, no
     // se muestra nada (el hint "Próximo anuncio en Xs" refleja el tiempo).
@@ -1096,8 +1100,8 @@ const clearCurrent = useCallback(() => {
   }, [clearCurrent]);
 
   const value = useMemo<AdsContextValue>(
-    () => ({ site, catalog: effective, current, authenticated, launcher, show, trigger, dismiss, rewardStatus, claimReward, floatingActive, setFloatingActive, getNextPeriodicAdIn, isInactive, clearCurrent }),
-    [site, effective, current, authenticated, launcher, show, trigger, dismiss, rewardStatus, claimReward, floatingActive, getNextPeriodicAdIn, isInactive, clearCurrent]
+    () => ({ site, catalog: effective, current, authenticated, launcher, premium, show, trigger, dismiss, rewardStatus, claimReward, floatingActive, setFloatingActive, getNextPeriodicAdIn, isInactive, clearCurrent }),
+    [site, effective, current, authenticated, launcher, premium, show, trigger, dismiss, rewardStatus, claimReward, floatingActive, getNextPeriodicAdIn, isInactive, clearCurrent]
   );
 
   // Escucha el evento 'ciszu:ads:external' (ads GLOBALES desde la BD vía
@@ -1144,7 +1148,7 @@ const ADS_CSS = `
 
 // ---------- Modal central (SOLO tras acción específica) ----------
 function AdModalInner() {
-  const { current, dismiss, rewardStatus, claimReward, site, authenticated, launcher } = useAds();
+  const { current, dismiss, rewardStatus, claimReward, site, authenticated, launcher, premium } = useAds();
   const [confirmLoss, setConfirmLoss] = useState(false);
 
   // useAutoClose no puede ser condicional; usamos un AdConfig vacío como guard.
@@ -1152,10 +1156,16 @@ function AdModalInner() {
 
   useEffect(() => { setConfirmLoss(false); }, [current?.id]);
 
-  if (launcher || !current) return null;
+  if (!current || premium) return null;
   // SOLO centro para los que nacen de una acción (intrusivo/recompensa).
   // Los pasivos (particulares/optional) se muestran en esquina/banner, NUNCA al centro.
   if (current.type !== 'intrusive' && current.type !== 'reward') return null;
+  if (launcher && current.type !== 'intrusive' && current.type !== 'reward') return null;
+  const portalTarget = (typeof document !== 'undefined'
+    ? (document.fullscreenElement as HTMLElement | null)
+      ?? document.querySelector<HTMLElement>('[data-play-root="1"]')
+      ?? document.body
+    : null);
   const ad = current;
   const status = rewardStatus(ad);
   const isReward = ad.type === 'reward';
@@ -1245,7 +1255,7 @@ function AdModalInner() {
         )}
       </div>
     </div>,
-    document.body
+    portalTarget || document.body
   );
 }
 

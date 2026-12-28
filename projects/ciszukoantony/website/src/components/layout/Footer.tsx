@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { ScrollNavButton, useToast, CiszugamensLogo, SeasonLogo } from '@ciszu/ui';
+import { ScrollNavButton, useToast, CiszugamensLogo, SeasonLogo, SeasonDivider, useSeason } from '@ciszu/ui';
 import CdnImage from '@/components/shared/CdnImage';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -38,6 +38,7 @@ const IcoDiscord = () => (
 );
 
 export default function Footer() {
+  const { season, decorationsOn } = useSeason();
   // El SSR pinta la base es-latam; el provider resuelve la cookie en cliente.
   const dict = useDict();
   const pathname = usePathname();
@@ -98,7 +99,7 @@ export default function Footer() {
   return (
     <footer className="relative bg-black border-t-2 border-white/10 pt-16 pb-8 px-4 overflow-hidden">
       {/* Animated gradient separator at top of footer */}
-      <div className="absolute top-0 left-0 w-full h-[3px] animate-gradient-x bg-[length:200%_auto] bg-gradient-to-r from-neon-blue via-neon-purple to-neon-blue shadow-[0_0_15px_rgba(61,106,223,0.4)]" />
+      <SeasonDivider season={season} decorationsOn={decorationsOn} className="absolute top-0 left-0 w-full h-[3px] animate-gradient-x bg-[length:200%_auto] bg-gradient-to-r from-neon-blue via-neon-purple to-neon-blue shadow-[0_0_15px_rgba(61,106,223,0.4)]" />
 
       {/* Floating scroll arrows (Global) */}
       <ScrollNavButton accent="#3d6adf" accentAlt="#ff33cc" />

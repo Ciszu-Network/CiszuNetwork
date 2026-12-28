@@ -89,6 +89,26 @@ const LOGIN_BENEFITS = [
 
 const LOGIN_FOOTER = 'Iniciar sesión es gratis. Usamos tus datos para personalizar anuncios y ofrecerte menos publicidad — consulta nuestras políticas en Ciszu Network.';
 
+const LOGIN_BENEFITS_EN = [
+  {
+    icon: <span className="w-full h-full text-neon-blue"><IconShield /></span>,
+    title: 'Fewer ads',
+    description: 'Signing in removes footer ads and reduces the frequency of the rest. Cleaner browsing.',
+  },
+  {
+    icon: <span className="w-full h-full text-neon-cyan"><IconCloud /></span>,
+    title: 'Your data, always with you',
+    description: 'Preferences, settings and progress saved in the cloud and synced across your devices.',
+  },
+  {
+    icon: <span className="w-full h-full text-neon-pink"><IconGift /></span>,
+    title: 'Rewards and future VIP',
+    description: 'Registered users can opt into rewards and, soon, a VIP tier that removes ads.',
+  },
+];
+
+const LOGIN_FOOTER_EN = 'Signing in is free. We use your data to personalise ads and show you less advertising — see our policies on Ciszu Network.';
+
 const IconUser = () => (
   <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
     <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
@@ -102,7 +122,24 @@ const BOT_ISOTYPE = 'projects/ciszubot/content/logos/images/samples/circle/ciszu
 export default function LoginPage() {
   usePageTitle('LOGIN');
   const router = useRouter();
-  const { dict } = useClientI18n();
+  // Sesión ya activa: no permitir volver a entrar al formulario de auth.
+  useEffect(() => {
+    let active = true;
+    
+    supabase.auth.getSession()
+      .then(({ data }) => {
+        if (!active || !data.session) return;
+        const params = new URLSearchParams(window.location.search);
+        const next = params.get('next') || '';
+        const target = next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/login') && !next.startsWith('/register') ? next : '/dashboard';
+        router.replace(target);
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [router]);
+
+  const { dict, lang } = useClientI18n();
+  const isEn = lang.startsWith('en');
   const t = dict.loginPage;
   const { begin: beginActivity, end: endActivity } = useActivityGuard();
   const [form, setForm] = useState({ identifier: '', password: '' });
@@ -491,7 +528,7 @@ export default function LoginPage() {
           ciszuHref="https://www.ciszu.run.place"
           appHref="/"
           title={t.brandIdUpper}
-          subtitle="Inicia sesión en CiszuBot con CISZU ID"
+          subtitle={isEn ? 'Sign in to CiszuBot with CISZU ID' : 'Inicia sesión en CiszuBot con CISZU ID'}
         />
       </div>
 
@@ -505,7 +542,7 @@ export default function LoginPage() {
                 className={`flex items-start gap-3 rounded-2xl border p-4 text-[11px] font-bold leading-relaxed ${authNotice.type === 'error' ? 'border-red-500/30 bg-red-500/10 text-red-300' : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'}`}
               >
                 <span className="flex-1">{authNotice.text}</span>
-                <button type="button" onClick={() => setAuthNotice(null)} aria-label="Cerrar aviso" className="shrink-0 text-white/50 hover:text-white">✕</button>
+                <button type="button" onClick={() => setAuthNotice(null)} aria-label={isEn ? 'Close notice' : 'Cerrar aviso'} className="shrink-0 text-white/50 hover:text-white">✕</button>
               </div>
             )}
             {/* Paneles de sesión duales (estado real de cada una) */}
@@ -560,7 +597,7 @@ export default function LoginPage() {
                     className="flex items-center justify-center gap-2 rounded-xl bg-[#5865F2] px-5 py-3 font-header text-xs font-black uppercase tracking-widest text-white transition hover:bg-[#4752c4] active:scale-95"
                   >
                     <Icon name="discord" size={15} className="[&>g]:fill-current" />
-                    Conectar Discord OAuth
+                    {isEn ? 'Connect Discord OAuth' : 'Conectar Discord OAuth'}
                   </a>
                 )}
                 <button
@@ -589,7 +626,7 @@ export default function LoginPage() {
                   value={forgotEmail}
                   onChange={(e) => { setForgotEmail(e.target.value); setErrors((prev) => ({ ...prev, email: '' })); }}
                   error={errors.email}
-                  requirements={['Formato de email válido (p. ej. nombre@dominio.com)', 'Debe ser la cuenta CISZU ID registrada']}
+                  requirements={isEn ? ['Valid email format (e.g. name@domain.com)', 'Must be the registered CISZU ID account'] : ['Formato de email válido (p. ej. nombre@dominio.com)', 'Debe ser la cuenta CISZU ID registrada']}
                 />
                 <RecoveryOneUseNotice />
                 {error && <p className="text-red-400 text-[11px] font-bold">{error}</p>}
@@ -604,7 +641,7 @@ export default function LoginPage() {
                     disabled={loading}
                     className="w-full py-3.5 rounded-xl btn-primary font-header font-black uppercase tracking-widest text-xs disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
                   >
-                    {loading ? 'ENVIANDO…' : 'ENVIAR ENLACE'}
+                    {loading ? (isEn ? 'SENDING…' : 'ENVIANDO…') : (isEn ? 'SEND LINK' : 'ENVIAR ENLACE')}
                   </button>
                 )}
                 <button
@@ -647,7 +684,7 @@ export default function LoginPage() {
                     href="/api/auth/dev-login"
                     className="flex w-full items-center justify-center rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-3 font-header text-xs font-black uppercase tracking-widest text-emerald-400 transition hover:bg-emerald-400/20"
                   >
-                    Entrar en modo local (sin Discord)
+                    {isEn ? 'Enter local mode (no Discord)' : 'Entrar en modo local (sin Discord)'}
                   </a>
                 )}
 
@@ -669,7 +706,7 @@ export default function LoginPage() {
                     value={form.identifier}
                     onChange={handleChange}
                     error={errors.identifier}
-                    requirements={['Email de la cuenta o nombre de usuario precedido de @', 'El usuario se resuelve automáticamente a su email']}
+                    requirements={isEn ? ['Account email or username starting with @', 'The username is automatically resolved to its email'] : ['Email de la cuenta o nombre de usuario precedido de @', 'El usuario se resuelve automáticamente a su email']}
                   />
                   <AuthField
                     label={t.passwordLabel}
@@ -703,7 +740,7 @@ export default function LoginPage() {
                     disabled={loading}
                     className="w-full py-3.5 rounded-xl btn-primary font-header font-black uppercase tracking-widest text-xs disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
                   >
-                    {loading ? 'Procesando...' : 'Iniciar sesión'}
+                    {loading ? (isEn ? 'Processing...' : 'Procesando...') : (isEn ? 'Sign in' : 'Iniciar sesión')}
                   </button>
                 </form>
 
@@ -733,8 +770,8 @@ export default function LoginPage() {
         <AuthBenefitsPanel
           badge="CISZU ID"
           title={t.whyLogin}
-          items={LOGIN_BENEFITS}
-          footerNote={LOGIN_FOOTER}
+          items={isEn ? LOGIN_BENEFITS_EN : LOGIN_BENEFITS}
+          footerNote={isEn ? LOGIN_FOOTER_EN : LOGIN_FOOTER}
           accent="#38bdf8"
           accentAlt="#ff33cc"
         />

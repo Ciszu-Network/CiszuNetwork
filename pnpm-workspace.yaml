@@ -3,7 +3,7 @@ packages:
   - projects/ciszu/*
   - projects/ciszubot/*
   - projects/ciszukoantony/*
-  - projects/muzicmania/*
+  - projects/ciszugames/muzicmania/*
   - packages/*
 
 allowBuilds:

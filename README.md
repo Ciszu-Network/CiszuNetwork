@@ -24,8 +24,10 @@
 | ------------------ | -------------------------------------------------------- | ---------------------------------------- | ------------- |
 | **Ciszu Network**  | Web principal — portafolio, blog, documentación técnica  | Next.js 15, Tailwind 4, Supabase         | 🟢 Producción |
 | **Ciszuko Antony** | Portfolio personal — proyectos, música, galería          | Next.js 15, Tailwind 4, Supabase         | 🟢 Producción |
-| **MuzicMania**     | Juego musical web + app Tauri (desktop)                  | Next.js 15, Tauri v2, Supabase, WebAudio | 🟢 Producción |
+| **MuzicMania**     | Juego musical web + launcher Tauri (desktop) + app Android (APK beta) — subproyecto de **Ciszugames** | Next.js 15, Tauri v2, Supabase, WebAudio | 🟢 Producción |
 | **CiszuBot**       | Bot de Discord 24/7 + dashboard web (landing, stats, tickets) | Discord.js, NestJS/Fastify, Next.js 15  | 🟢 Producción |
+| **CiszuMods**      | Mods, plugins y herramientas: **DaVinci Plugins → Ciszu DRSV** para DaVinci Resolve/Fusion y **CiszuCraft** (mods Minecraft, archivado) | Fusion Fuse, DCTL/Lua, Bash, PowerShell, Java | 🟢 DRSV activo · CiszuCraft archivado |
+| **Ciszugames**     | Proyecto paraguas de videojuegos: MuzicMania (activo), Roblox (archivado), CiszuCraft (archivado) | Next.js 15, Tauri, Roblox Studio, Minecraft | 🟢 Activo |
 | **CiszuGamens**    | Comunidad gaming — servidor Discord                      | Discord                                  | 🟢 Activa     |
 | **CiszuPy**        | Paquete Python + CLI híbrida                             | Python 3.10+, Typer, Rich, Poetry        | 🟢 Publicado  |
 
@@ -43,13 +45,17 @@ ciszunetwork-monorepo/
 │   │   └── facade/              # Worker de fachada Pages (ciszu-facade: proxy + rutas FreeDomain)
 │   ├── ciszukoantony/           # Portfolio (Cloudflare Workers + fachada FreeDomain + Vercel/Netlify fallback)
 │   │   └── website/             # Next.js 15 (ciszukoantony-website) + vinext/Cloudflare
-│   ├── muzicmania/              # Juego musical (Cloudflare Workers + fachada FreeDomain + Vercel/Netlify fallback)
+│   ├── muzicmania/              # Juego musical (subproyecto web de Ciszugames en /projects/ciszugames/muzicmania)
 │   │   ├── website/             # Next.js 15 (muzicmania-website)
-│   │   ├── launcher/            # Tauri v2 (app desktop Windows)
-│   │   └── mobile/              # App móvil (futuro)
+│   │   ├── launcher/            # Tauri v2 (app desktop Windows/Linux)
+│   │   └── mobile/              # App móvil Android (APK beta) + base iOS
 │   ├── ciszubot/                # Bot + Dashboard (Cloudflare Workers + fachada FreeDomain + Vercel/Netlify fallback)
 │   │   ├── website/             # Next.js 15 (ciszubot-website)
 │   │   └── discord-bot/         # Discord.js v14 + NestJS/Fastify (24/7 en Bot-Hosting)
+│   ├── ciszumods/               # Mods y plugins: DaVinci Plugins (Ciszu DRSV) — padre de CiszuCraft
+│   ├── ciszugames/              # Proyecto paraguas de videojuegos (MuzicMania, Roblox, CiszuCraft)
+│   ├── ciszuroblox/             # Archivo de experiencias Roblox (descontinuado)
+│   ├── ciszucraft/              # Archivo de mods Minecraft (descontinuado, bajo CiszuMods)
 │   ├── ciszugamens/             # Comunidad gaming (Discord)
 │   └── ciszupy/                 # Paquete Python + CLI (ciszupy)
 │       └── python-package/      # Poetry + Typer + Rich
@@ -121,12 +127,24 @@ ciszunetwork-monorepo/
   heartbeat monitoreado por CI y control desde la devcon
 - Auto-post a Top.gg / DiscordBotList cada 30 min
 
-### Juego Musical (MuzicMania)
+### Juego Musical (MuzicMania · subproyecto de Ciszugames)
 
 - WebAudio + Tone.js para reproducción
-- Leaderboards globales (Supabase RPC)
-- App desktop nativa con Tauri v2 (Windows NSIS installer)
+- Leaderboards globales (Supabase RPC), biblioteca oficial, pase de temporada, eventos, misiones, racha y Twangies
+- Editor RHYTHMOR con modo grabación (record), preview con bot, espectrograma y edición de niveles oficiales para owner/admin
+- App desktop nativa con Tauri v2 (Windows/Linux) y app móvil Android con **APK directo beta** (`/api/download/android?format=apk`)
 - Contenido: covers, arrows, particles, partículas personalizadas
+
+### Mods y Plugins (CiszuMods)
+
+- **DaVinci Plugins → Ciszu DRSV** (Ciszu DaVinci Resolve Sound Visualizator): Fuse GPU DCTL para DaVinci Resolve y Fusion, visualizador musical con capas independientes, plantillas Edit/Fusion, instalador y herramientas.
+- **CiszuCraft**: división de mods de Minecraft bajo CiszuMods (mod Booga Booga en CurseForge); proyecto **descontinuado y cancelado**, conservado como archivo.
+
+### Videojuegos (Ciszugames)
+
+- Proyecto paraguas con subproyectos: MuzicMania (activo), experiencias Roblox (descontinuadas y en desuso) y CiszuCraft (Minecraft, descontinuado).
+- Ficha web: `/projects/ciszugames` y subproyecto `/projects/ciszugames/muzicmania` (la antigua `/projects/muzicmania` redirige).
+- En la devcon los proyectos admiten `--parent` y `projects-move` para organizar subproyectos.
 
 ---
 
@@ -145,6 +163,7 @@ ciszunetwork-monorepo/
 | **MuzicMania** | Launcher beta | **2.6.35** | Windows 10 x64 | NSIS `.exe` · 12,1 MB | [Descargar](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.35-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.35_beta_windows10_x64.exe) |
 | **MuzicMania** | Launcher beta | **2.6.35** | Windows 11 x64 | NSIS `.exe` · 12,1 MB | [Descargar](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.35-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.35_beta_windows11_x64.exe) |
 | **MuzicMania** | Juego web | **2.1.1** | Navegador moderno (Windows, macOS, Linux, Android, iOS) | Web | [Jugar](https://muzicmania.ciszu.run.place/play) |
+| **MuzicMania** | App móvil Android | **1.0.0-beta** | Android 8.0+ (arm64) | APK directo (debug) | [Descargar APK](https://muzicmania.ciszu.run.place/api/download/android?format=apk) |
 | **CiszuPy** | CLI + librería | **0.1.1** | Windows, macOS y Linux (Python >=3.10) | wheel / sdist | [PyPI](https://pypi.org/project/ciszupy/) |
 | **CiszuBot** | Bot alojado | **3.4.0** | Discord (Windows, macOS, Linux, Android, iOS) | Servicio 24/7 | [Web](https://bot.ciszu.run.place) |
 | **CiszuBot** | Autohospedaje | **3.4.0** | Linux, Windows o macOS (Node 24 + Docker) | Código fuente + Dockerfile | [Repositorio](https://github.com/Ciszu-Network/CiszuNetwork/tree/main/projects/ciszubot/discord-bot) |
@@ -177,7 +196,7 @@ ciszunetwork-monorepo/
   [Release](https://github.com/Ciszu-Network/CiszuNetwork/releases/tag/launcher-v2.6.35-beta) ·
   [Changelog](https://muzicmania.vercel.app/changelog/launcher-v2.6.35-beta).
 - **Web (sin instalación):** [muzicmania.vercel.app/play](https://muzicmania.vercel.app/play).
-- **Móvil:** pendiente; por ahora se usa la web.
+- **Móvil:** app Android beta con APK directo disponible en `/api/download/android?format=apk` (y página `/download`); iOS requiere compilar en macOS con Xcode 16+ y Apple Developer Program.
 
 #### CiszuBot — bot de Discord
 

@@ -363,7 +363,7 @@ const techStackOf = (t: Dict): Array<{
 const groupsOf = (t: Dict): InfoLinkGroup[] => {
   const defs: { href: string; icon: string }[][] = [
     [{ href: '/', icon: 'home' }, { href: '/services', icon: 'star' }, { href: '/projects', icon: 'rocket' }, { href: '/courses', icon: 'certificates' }, { href: '/documentation', icon: 'policies' }, { href: '/downloads', icon: 'download' }],
-    [{ href: '/projects', icon: 'rocket' }, { href: '/projects/ciszugamens', icon: 'gamepad' }, { href: '/projects/ciszubot', icon: 'robot' }, { href: '/projects/muzicmania', icon: 'music' }, { href: '/projects/ciszunetwork', icon: 'server' }, { href: '/projects/ciszukoantony', icon: 'star' }],
+    [{ href: '/projects', icon: 'rocket' }, { href: '/projects/ciszugames', icon: 'gamepad' }, { href: '/projects/ciszugames/muzicmania', icon: 'music' }, { href: '/projects/ciszumods', icon: 'sparkles' }, { href: '/projects/ciszugamens', icon: 'users' }, { href: '/projects/ciszubot', icon: 'robot' }, { href: '/projects/ciszunetwork', icon: 'server' }, { href: '/projects/ciszukoantony', icon: 'star' }],
     [{ href: '/changelog', icon: 'history' }, { href: '/reviews', icon: 'star' }, { href: '/stats', icon: 'signal' }, { href: '/forum', icon: 'comment' }, { href: '/feedback', icon: 'message' }],
     [{ href: '/help', icon: 'help' }, { href: '/faq', icon: 'faq' }, { href: '/support', icon: 'support' }, { href: '/contact', icon: 'mail' }],
     [{ href: '/about', icon: 'info' }, { href: '/team', icon: 'team' }, { href: '/credits', icon: 'file-text' }, { href: '/donate', icon: 'heart' }],

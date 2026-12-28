@@ -103,6 +103,22 @@ export default function LoginPage() {
     },
   ];
   const router = useRouter();
+  // Sesión ya activa: no permitir volver a entrar al formulario de auth.
+  useEffect(() => {
+    let active = true;
+    
+    supabase.auth.getSession()
+      .then(({ data }) => {
+        if (!active || !data.session) return;
+        const params = new URLSearchParams(window.location.search);
+        const next = params.get('next') || '';
+        const target = next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/login') && !next.startsWith('/register') ? next : '/';
+        router.replace(target);
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [router]);
+
   const [form, setForm] = useState({ email: '', password: '' });
   const [forgot, setForgot] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');

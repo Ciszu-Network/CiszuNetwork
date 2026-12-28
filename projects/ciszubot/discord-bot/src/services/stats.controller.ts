@@ -106,7 +106,8 @@ export class StatsController {
     } else {
       const topGgToken = TOP_GG_TOKEN();
       if (!topGgToken) return res.status(503).send('not_configured');
-      if (req.headers.authorization !== topGgToken) return res.status(401).send('Unauthorized');
+      const auth = String(req.headers.authorization ?? '');
+      if (auth !== topGgToken && auth !== `Bearer ${topGgToken}`) return res.status(401).send('Unauthorized');
     }
     const rl = voteLimiter.allow(`topgg:${clientIp(req)}`);
     if (!rl.allowed) {

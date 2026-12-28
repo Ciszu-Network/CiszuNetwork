@@ -2,14 +2,15 @@
 
 import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
-import { Icon, useZoomStatus, publishHeaderMode, useToast, LANGUAGE_OPTIONS, isLangAvailable, getLangLabel, LANG_BLOCKED_MESSAGE, markVoluntaryReload, SeasonLogo } from '@ciszu/ui'
+import { usePathname, useRouter } from 'next/navigation'
+import { Icon, useZoomStatus, publishHeaderMode, useToast, LANGUAGE_OPTIONS, isLangAvailable, getLangLabel, LANG_BLOCKED_MESSAGE, markVoluntaryReload, SeasonLogo, SeasonDivider, useSeason } from '@ciszu/ui'
 import { Menu, X, Search, ChevronDown } from 'lucide-react'
 import { useAppStore, type AppUser } from '@/store';
 
 type TimeoutRef = React.MutableRefObject<ReturnType<typeof setTimeout> | null>;
 import { supabase } from '@/config/supabase';
 import { getGuestName, getGuestId } from '@/lib/guest';
+import { applySiteLang, getDict } from '@/lib/i18n';
 import { syncPreferencesToProfile, updatePreferences, loadPreferences } from '@/lib/preferences';
 import PreferencesPanel from '@/components/layout/PreferencesPanel';
 import { PreferencesModal, SanctionNotice, PresenceBadge, ProfileAvatar } from '@ciszu/ui';
@@ -156,7 +157,7 @@ function combineIdentityName(display?: string | null, username?: string | null):
   const handle = cleanHandle(username);
   if (name && handle && name.toLowerCase() !== handle.toLowerCase()) return `${name} (@${handle})`;
   if (name) return name;
-  return handle ? `@${handle}` : 'Cuenta';
+  return handle ? `@${handle}` : '';
 }
 
 /** Identidad visible del header: prioriza Discord (display + username) y nunca muestra el email. */
@@ -181,7 +182,7 @@ function identityFor(user: AppUser): { primary: string; secondary: string } {
   const handle = cleanHandle(user.username);
   const display = (user.display_name ?? '').trim();
   return {
-    primary: display || (handle ? `@${handle}` : 'Cuenta'),
+    primary: display || (handle ? `@${handle}` : ''),
     secondary: handle ? `CISZU ID: @${handle}` : 'CISZU ID',
   };
 }
@@ -227,7 +228,9 @@ interface NavbarProps {
 }
 
 export default function Navbar({ account }: NavbarProps) {
+  const { season, decorationsOn } = useSeason();
   const { lang, dict } = useClientI18n();
+  const router = useRouter();
   const pathname = usePathname();
   const { isMenuOpen, setIsMenuOpen, sidebarView, setSidebarView, user, setUser, isHydrated } = useAppStore();
   const isPremiumUser = Boolean(user && ['vip', 'premium', 'owner', 'admin'].includes(String((user as { role?: string }).role || '').toLowerCase()));
@@ -397,15 +400,13 @@ export default function Navbar({ account }: NavbarProps) {
   };
 
   const setLang = (code: Lang) => {
-    document.cookie = `ciszubot_lang=${code}; path=/; max-age=31536000`;
-    if (activeUserId) {
-      const prefs = updatePreferences({ lang: code });
-      void syncPreferencesToProfile(activeUserId, prefs);
-    } else {
-      updatePreferences({ lang: code });
-    }
-    toast(dict.nav.langChanged.replace('{lang}', getLangLabel(code)), 'info');
-    window.setTimeout(() => window.location.reload(), 350);
+    const prefs = updatePreferences({ lang: code });
+    if (activeUserId) void syncPreferencesToProfile(activeUserId, prefs);
+    // Cambio inmediato en toda la UI cliente + refresco del árbol servidor.
+    applySiteLang(code);
+    const nextDict = getDict(code);
+    toast(nextDict.nav.langChanged.replace('{lang}', getLangLabel(code)), 'info');
+    router.refresh();
   };
 
   const handleSignOut = async () => {
@@ -473,7 +474,9 @@ export default function Navbar({ account }: NavbarProps) {
             ? 'top-3 inset-x-3 rounded-2xl bg-bg/60 backdrop-blur-2xl border border-border/80 shadow-[0_10px_40px_rgba(0,0,0,0.55)]'
             : `top-0 left-0 w-full bg-bg/85 backdrop-blur-2xl border-b border-border ${isZoomWarning ? 'mt-8' : 'mt-0'}`
         }`}>
-        <div
+        <SeasonDivider
+          season={season}
+          decorationsOn={decorationsOn}
           className={`${floating ? 'hidden' : ''} absolute bottom-0 left-0 w-full h-[2px] bg-[length:200%_auto] animate-gradient-x transition-colors duration-500 ${
             isNavigating
               ? 'bg-gradient-to-r from-emerald-400 via-green-500 to-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.5)]'
@@ -529,8 +532,8 @@ export default function Navbar({ account }: NavbarProps) {
             {!isPremiumUser && (
               <Link
                 href={user ? '/premium' : '/login?next=/premium'}
-                aria-label={user ? 'Obtén premium' : 'Accede para premium'}
-                title={user ? 'Obtén premium' : 'Accede para premium'}
+                aria-label={user ? (lang.startsWith('en') ? 'Get Premium' : 'Obtén premium') : (lang.startsWith('en') ? 'Sign in for Premium' : 'Accede para premium')}
+                title={user ? (lang.startsWith('en') ? 'Get Premium' : 'Obtén premium') : (lang.startsWith('en') ? 'Sign in for Premium' : 'Accede para premium')}
                 className="ml-0.5 flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-fuchsia-300/40 bg-gradient-to-r from-amber-300/15 via-fuchsia-400/15 to-purple-500/15 px-2.5 text-[10px] font-black uppercase tracking-wider text-fuchsia-100 shadow-[0_0_18px_-6px_rgba(217,70,239,0.7)] transition hover:border-fuchsia-200/70 hover:bg-fuchsia-400/20"
               >
                 <span className="flex h-3 w-3 shrink-0 items-center justify-center">{renderIcon('sparkles', 12)}</span>
@@ -558,7 +561,7 @@ export default function Navbar({ account }: NavbarProps) {
               </Link>                {openDropdown === 'Information' && (
                 <div className="absolute top-full left-0 pt-2 w-56 z-50 animate-fade-in-down origin-top drop-shadow-2xl">
                   <div className="bg-[#0a0a14]/98 backdrop-blur-2xl border border-border rounded-xl py-2 shadow-2xl max-h-[70vh] overflow-y-auto">
-                    <div className="px-4 py-2 text-xs font-black text-neon-blue/80 uppercase tracking-widest">Information</div>
+                    <div className="px-4 py-2 text-xs font-black text-neon-blue/80 uppercase tracking-widest">{dict.nav.information}</div>
                     <div className="h-px bg-white/10 mx-2" />
                     {INFO_PAGES.map((sub) => (
                       <Link
@@ -659,7 +662,7 @@ export default function Navbar({ account }: NavbarProps) {
                     <PresenceBadge userId={activeUser.id} website="ciszubot" size={11} className="absolute -bottom-0.5 -left-0.5" />
                   </span>
                   <span className="hidden lg:block max-w-[150px] truncate text-xs font-bold text-ink/85">
-                    {activeIdentity?.primary ?? 'Cuenta'}
+                    {activeIdentity?.primary || dict.nav.account}
                   </span>
                   <Icon name="arrow-right" size={12} className={`text-muted transition-transform ${authOpen ? 'rotate-90' : '-rotate-90'}`} />
                 </button>
@@ -697,7 +700,7 @@ export default function Navbar({ account }: NavbarProps) {
                           fallback={<IcoUser className="h-5 w-5 text-faint" />}
                         />
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-bold text-ink">{activeIdentity?.primary ?? 'Cuenta'}</p>
+                          <p className="truncate text-sm font-bold text-ink">{activeIdentity?.primary || dict.nav.account}</p>
                           <p className="truncate text-[11px] text-muted">{activeIdentity?.secondary ?? ''}</p>
                         </div>
                       </div>
@@ -810,13 +813,15 @@ export default function Navbar({ account }: NavbarProps) {
                 href: p.href,
                 label: dict.nav[p.labelKey as keyof typeof dict.nav],
                 icon: p.icon,
-                category: searchCategoryOf(p.href),
+                category: lang.startsWith('en')
+                  ? ({ Bot: 'Bot', Soporte: 'Support', Legal: 'Legal', 'Información': 'Information' }[searchCategoryOf(p.href)] ?? searchCategoryOf(p.href))
+                  : searchCategoryOf(p.href),
                 keywords: p.keywords,
               }))}
-              categories={['Bot', 'Soporte', 'Legal', 'Información']}
+              categories={lang.startsWith('en') ? ['Bot', 'Support', 'Legal', 'Information'] : ['Bot', 'Soporte', 'Legal', 'Información']}
               searchUsers={searchUsers}
               placeholder={dict.nav.search}
-              pagesLabel="Páginas"
+              pagesLabel={lang.startsWith('en') ? 'Pages' : 'Páginas'}
               emptyLabel={dict.nav.searchHint}
             />
           </div>

@@ -364,8 +364,49 @@ const TOPICS: InfoCardItem[] = [
   },
 ];
 
+const EN_CATEGORY_LABELS: Record<string, string> = {
+  primeros: 'Getting started',
+  comandos: 'Commands',
+  dashboard: 'Dashboard',
+  economia: 'Economy & levels',
+  comunidad: 'Community',
+  privacidad: 'Privacy',
+  soporte: 'Support',
+};
+
+const EN_COPY: InfoFaqCopy = {
+  searchPlaceholder: 'Search by command, module or keyword…',
+  allCategories: 'All',
+  results: '{n} of {total} questions',
+  emptyTitle: 'No results',
+  emptyHint: 'Try another word or change category.',
+  clear: 'Clear filters',
+};
+
+const EN_TOPICS: InfoCardItem[] = [
+  { icon: 'info', title: 'About the bot', body: 'What CiszuBot is, who develops it and how it works. Check the About and Team pages.' },
+  { icon: 'gamepad', title: 'Commands & dashboard', body: 'Full command list, categories and aliases, plus the web dashboard to configure your servers.' },
+  { icon: 'shield', title: 'Privacy & legal', body: 'Privacy policy, community rules, usage guidelines and software licence.' },
+  { icon: 'support', title: 'Official support', body: 'Help centre with step-by-step guides, issues and team contact channels.' },
+];
+
 export default async function FAQPage() {
-  const t = getDict(parseLang((await cookies()).get('ciszubot_lang')?.value));
+  const rawLang = parseLang((await cookies()).get('ciszubot_lang')?.value);
+  const t = getDict(rawLang);
+  const isEn = rawLang.startsWith('en');
+  const faqItems: InfoFaqItem[] = isEn
+    ? t.faqPage.items.map((item, index) => ({
+        category: index < 4 ? 'primeros' : 'soporte',
+        q: item.q,
+        a: item.a,
+        tags: item.q,
+      }))
+    : FAQS;
+  const categories = isEn
+    ? CATEGORIES.map((cat) => ({ ...cat, label: EN_CATEGORY_LABELS[cat.id] ?? cat.label }))
+    : CATEGORIES;
+  const copy = isEn ? EN_COPY : FAQ_COPY;
+  const topics = isEn ? EN_TOPICS : TOPICS;
   return (
     <div className="relative min-h-screen pt-24 pb-20 px-4">
       <PageAmbience />
@@ -374,23 +415,23 @@ export default async function FAQPage() {
           <InfoHero
             icon="faq"
             title={t.faqPage.infoTitle}
-            subtitle="Respuestas rápidas a las dudas más comunes sobre CiszuBot: invitación, comandos, dashboard, idiomas, privacidad y soporte."
+            subtitle={isEn ? t.faqPage.subtitle : 'Respuestas rápidas a las dudas más comunes sobre CiszuBot: invitación, comandos, dashboard, idiomas, privacidad y soporte.'}
             kicker="FAQ"
             theme={THEME}
           />
         </PageReveal>
 
         <div className="space-y-14">
-          <InfoFaqExplorer items={FAQS} categories={CATEGORIES} theme={THEME} copy={FAQ_COPY} />
-          <InfoCardGrid title={t.faqPage.relatedTitle} items={TOPICS} theme={THEME} columns={4} />
+          <InfoFaqExplorer items={faqItems} categories={categories} theme={THEME} copy={copy} />
+          <InfoCardGrid title={t.faqPage.relatedTitle} items={topics} theme={THEME} columns={4} />
         </div>
 
         <InfoCtaRow
           theme={THEME}
           actions={[
-            { label: 'Centro de ayuda', href: '/help', icon: 'help' },
-            { label: 'Abrir incidencia', href: '/support', icon: 'support', variant: 'ghost' },
-            { label: 'Invitar a CiszuBot', href: INVITE_URL, icon: 'rocket', external: true, variant: 'ghost' },
+            { label: isEn ? 'Help centre' : 'Centro de ayuda', href: '/help', icon: 'help' },
+            { label: isEn ? 'Open a ticket' : 'Abrir incidencia', href: '/support', icon: 'support', variant: 'ghost' },
+            { label: isEn ? 'Invite CiszuBot' : 'Invitar a CiszuBot', href: INVITE_URL, icon: 'rocket', external: true, variant: 'ghost' },
           ]}
         />
       </div>

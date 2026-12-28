@@ -360,7 +360,7 @@ Pendiente de definir. Recomendación: **Oracle Cloud Free Tier** (VPS siempre en
 
 - **Caché de `guild_configs` en memoria** (`configService.ts`): los cambios realizados desde el dashboard web **no invalidan la caché del bot** hasta reiniciarlo. Pendiente de invalidación por evento (webhook o suscripción).
 - **Música requiere ffmpeg**: el contenedor lo incluye; en desarrollo local hay que instalarlo manualmente.
-- **Bot lists pendientes**: el código (`botlists.ts`) y el webhook `POST /api/votes` (recompensa 500 monedas) están listos, pero subir a top.gg/DiscordBotList requiere los tokens del usuario (`TOP_GG_TOKEN`, `DISCORDBOTLIST_TOKEN`).
+- **Bot lists**: Top.gg aceptado (27 dic 2026); el código (`botlists.ts`, webhook `POST /api/votes` con firma v1/v0 y recompensa 500 monedas) está listo y solo requiere los secretos del despliegue (`TOP_GG_TOKEN`, `TOP_GG_WEBHOOK_SECRET`, `TOPGG_REWARD_GUILD_ID`). DiscordBotList sigue pendiente de `DISCORDBOTLIST_TOKEN` y `DBL_WEBHOOK_SECRET`.
 - **Hosting 24/7 pendiente**: el bot no tiene VPS asignado aún.
 - **Social feeds dependen de RSS/Atom**: YouTube, Reddit, SoundCloud y GitHub se resuelven de forma nativa;
   X, Instagram, Facebook, TikTok, Twitch, LinkedIn, Spotify, Pinterest y otras redes requieren una URL

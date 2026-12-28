@@ -47,7 +47,7 @@ Crear y mantener reputación pública verificada para los productos de Ciszu Net
 | --- | --- | --- | --- |
 | ciszunetwork | `ciszunetworkpage` | `projects/ciszu/website/public/` | ✅ Archivo desplegado |
 | ciszukoantony | `ciszukoantonypage` | `projects/ciszukoantony/website/public/` | Idéntico patrón si se verifica |
-| muzicmania | `muzicmania` | `projects/muzicmania/website/public/` | Idéntico patrón |
+| muzicmania | `muzicmania` | `projects/ciszugames/muzicmania/website/public/` | Idéntico patrón |
 | ciszubot | `ciszubot` | `projects/ciszubot/website/public/` | Idéntico patrón |
 
 > El `public/` de las webs NO es espejo de `content/` (política 11 ago 2026) — un archivo de verificación en `public/` es contenido propio y viaja en el build normal. No lo borra ningún script.

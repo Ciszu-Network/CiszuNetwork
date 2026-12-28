@@ -34,7 +34,7 @@ PROYECTOS ACTIVOS
    Next.js 15 con diseño responsivo y paleta neon.
    Estado: ✅ Activo
 
-3. MuzicMania (projects/muzicmania)
+3. MuzicMania (projects/ciszugames/muzicmania)
    Juego musical con estética neón y cyberpunk. Plataforma de ritmo con modos web y escritorio.
    - Versión web: Next.js 15 + Canvas API para el motor de juego
    - Versión escritorio: Tauri 2 (Rust + WebView2) para Windows
@@ -126,7 +126,7 @@ ACTIVE PROJECTS
    Next.js 15 with responsive design and neon palette.
    Status: ✅ Active
 
-3. MuzicMania (projects/muzicmania)
+3. MuzicMania (projects/ciszugames/muzicmania)
    Rhythm game with neon and cyberpunk aesthetics. Rhythm platform with web and desktop modes.
    - Web version: Next.js 15 + Canvas API for game engine
    - Desktop version: Tauri 2 (Rust + WebView2) for Windows

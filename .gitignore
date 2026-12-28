@@ -117,7 +117,7 @@ tsconfig.tsbuildinfo
 .env*
 
 # Tauri
-projects/muzicmania/launcher/target/
+projects/ciszugames/muzicmania/launcher/target/
 
 # ─── CDN assets ───────────────────────────────────────
 # Assets served from Supabase Storage CDN.
@@ -186,9 +186,9 @@ projects/ciszukoantony/website/public/thumbnails/
 projects/ciszukoantony/website/public/videos/
 projects/ciszukoantony/website/public/layout/
 projects/ciszukoantony/website/public/layaout/
-projects/muzicmania/website/public/ciszukoantony/
-projects/muzicmania/website/public/shared/
-projects/muzicmania/website/public/projects/
+projects/ciszugames/muzicmania/website/public/ciszukoantony/
+projects/ciszugames/muzicmania/website/public/shared/
+projects/ciszugames/muzicmania/website/public/projects/
 
 # Supabase CLI temp
 services/supabase/.temp/
@@ -311,8 +311,8 @@ workers/
 downloads/
 reports/
 # Rutas de API llamadas "reports" no son reportes de auditoría: sí se publican.
-!projects/*/website/src/app/api/reports/
-!projects/*/website/src/app/api/reports/**
+!projects/**/website/src/app/api/reports/
+!projects/**/website/src/app/api/reports/**
 # Plantillas y checklist internos (legal propio, no público)
 projects/*/docs/plantillas/
 # Roadmaps y TODO internos del agente/proyecto
@@ -395,13 +395,13 @@ wheels/
 # (lo anterior es la sección Python y lo estaba ignorando por error:
 #  useDict.ts / i18n-server.ts no se versionaban y el deploy daba
 #  "Module not found: Can't resolve '@/lib/...'").
-!projects/*/website/src/lib/
-!projects/*/website/src/lib/**
+!projects/**/website/src/lib/
+!projects/**/website/src/lib/**
 # Excepción: projects/*/website/src/app/downloads/ es una RUTA de las webs
 # Next.js (la regla Python `downloads/` ignoraba sus layout.tsx nuevos de la
 # Fase 4 de STATIC_MIGRATION_PLAN, que aportan la metadata por ruta).
-!projects/*/website/src/app/downloads/
-!projects/*/website/src/app/downloads/**
+!projects/**/website/src/app/downloads/
+!projects/**/website/src/app/downloads/**
 share/python-wheels/
 *.egg-info/
 .installed.cfg
@@ -614,12 +614,16 @@ scripts/
 !shared/scripts/
 !shared/scripts/**
 # Scripts del launcher necesarios para el instalador (no operativos locales).
-!projects/muzicmania/website/scripts/
-!projects/muzicmania/website/scripts/**
-!projects/muzicmania/launcher/scripts/
-!projects/muzicmania/launcher/scripts/**
-!projects/muzicmania/mobile/scripts/
-!projects/muzicmania/mobile/scripts/**
+!projects/ciszugames/muzicmania/website/scripts/
+!projects/ciszugames/muzicmania/website/scripts/**
+!projects/ciszugames/muzicmania/launcher/scripts/
+!projects/ciszugames/muzicmania/launcher/scripts/**
+!projects/ciszugames/muzicmania/mobile/scripts/
+!projects/ciszugames/muzicmania/mobile/scripts/**
+!projects/**/website/src/scripts/
+!projects/**/website/src/scripts/**
+!projects/**/website/scripts/
+!projects/**/website/scripts/**
 
 deploy/
 
@@ -638,8 +642,8 @@ security/
 archives/security/
 # Excepción: la página de settings de seguridad es CÓDIGO de la web
 # (la regla `security/` de la bóveda local la ignoraba por nombre).
-!projects/*/website/src/app/settings/security/
-!projects/*/website/src/app/settings/security/**
+!projects/**/website/src/app/settings/security/
+!projects/**/website/src/app/settings/security/**
 services/supabase/migrations/
 scripts/apply-migration-*.js
 scripts/staff-elevate.js

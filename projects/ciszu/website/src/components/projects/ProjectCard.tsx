@@ -5,7 +5,7 @@ import type { CSSProperties } from 'react';
 import { assetResolver } from '@ciszunetwork/cdn';
 import { useDict } from '@/lib/useDict';
 import { Icon } from '@ciszu/ui';
-import type { Project } from '@/data/projects';
+import { getSubprojects, type Project } from '@/data/projects';
 
 /**
  * Card única por proyecto para `/projects`.
@@ -26,6 +26,7 @@ export default function ProjectCard({
   onOpen: (project: Project) => void;
 }) {
   const t = useDict();
+  const subprojects = getSubprojects(project.id);
   return (
     <article
       style={{ '--cz-accent': project.accent.hex } as CSSProperties}
@@ -51,13 +52,19 @@ export default function ProjectCard({
               'repeating-linear-gradient(135deg, rgba(255,255,255,0.35) 0 2px, transparent 2px 14px)',
           }}
         />
-        <Image
-          src={assetResolver.resolve(project.logo)}
-          alt={`Isotipo oficial de ${project.name}`}
-          width={220}
-          height={220}
-          className="relative mx-auto mt-6 h-32 w-auto object-contain drop-shadow-[0_10px_35px_rgba(0,0,0,0.55)] transition-transform duration-700 group-hover:scale-110"
-        />
+        {project.logo ? (
+          <Image
+            src={assetResolver.resolve(project.logo)}
+            alt={`Isotipo oficial de ${project.name}`}
+            width={220}
+            height={220}
+            className="relative mx-auto mt-6 h-32 w-auto object-contain drop-shadow-[0_10px_35px_rgba(0,0,0,0.55)] transition-transform duration-700 group-hover:scale-110"
+          />
+        ) : (
+          <span className="relative mx-auto mt-6 flex h-32 w-32 items-center justify-center rounded-[2rem] border border-white/25 bg-black/30 text-white shadow-[0_10px_35px_rgba(0,0,0,0.45)] transition-transform duration-700 group-hover:scale-110">
+            <Icon name={project.id === 'ciszugames' ? 'gamepad' : 'sparkles'} size={54} />
+          </span>
+        )}
         <span className="absolute top-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-white backdrop-blur-sm">
           <span className="h-1.5 w-1.5 rounded-full bg-neon-green" />
           {project.status}
@@ -90,6 +97,29 @@ export default function ProjectCard({
             </span>
           ))}
         </div>
+
+        {subprojects.length > 0 && (
+          <div className="relative z-20 mt-4 rounded-2xl border border-white/10 bg-black/30 p-2.5">
+            <p className="mb-1.5 flex items-center gap-1.5 px-1 text-[8px] font-black uppercase tracking-[0.25em] text-white/35">
+              <Icon name="layers" size={11} /> {t.projectsExplorer.subprojects}
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {subprojects.map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onOpen(sub);
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[9px] font-black uppercase tracking-wider transition hover:brightness-125 ${sub.accent.chipBg} ${sub.accent.chipBorder} ${sub.accent.text}`}
+                >
+                  <Icon name="rocket" size={10} /> {sub.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Mini-estadísticas (2 por card para no saturar). */}
         <div className={`mt-5 grid grid-cols-2 gap-2 rounded-2xl border ${project.accent.chipBorder} ${project.accent.chipBg} p-3`}>

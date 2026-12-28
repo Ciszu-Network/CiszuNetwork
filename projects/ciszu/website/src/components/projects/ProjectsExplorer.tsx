@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { assetResolver } from '@ciszunetwork/cdn';
 import { Icon, Modal, captureEvent } from '@ciszu/ui';
 import ProjectCard from '@/components/projects/ProjectCard';
-import { PROJECTS, PROJECT_CATEGORIES, getProject, type Project } from '@/data/projects';
+import { PROJECTS, PROJECT_CATEGORIES, getProject, getProjectPath, getSubprojects, type Project } from '@/data/projects';
 import { useDict } from '@/lib/useDict';
 import { fillTemplate } from '@/lib/i18n';
 
@@ -46,12 +46,18 @@ export default function ProjectsExplorer() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const selected = selectedId ? getProject(selectedId) : undefined;
+  // La grilla de /projects muestra solo proyectos raíz. Los subproyectos
+  // (p. ej. MuzicMania dentro de Ciszugames) se anidan en su padre y nunca
+  // aparecen como tarjetas sueltas.
+  const rootProjects = useMemo(() => PROJECTS.filter((project) => !project.parentId), []);
 
   const results = useMemo(() => {
     const text = query.trim().toLowerCase();
-    const filtered = PROJECTS.filter((project) => {
-      const matchCategory = category === 'Todos' || project.categories.includes(category);
-      const matchText = text.length === 0 || searchableText(project).includes(text);
+    const filtered = rootProjects.filter((project) => {
+      const subs = getSubprojects(project.id);
+      const candidates = [project, ...subs];
+      const matchCategory = category === 'Todos' || candidates.some((item) => item.categories.includes(category));
+      const matchText = text.length === 0 || candidates.some((item) => searchableText(item).includes(text));
       return matchCategory && matchText;
     });
 
@@ -160,7 +166,7 @@ export default function ProjectsExplorer() {
 
         <p className="mt-5 flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-white/35">
           <Icon name="info" size={13} />
-          {fillTemplate(t.projectsExplorer.showing, { n: String(results.length), total: String(PROJECTS.length) })}
+          {fillTemplate(t.projectsExplorer.showing, { n: String(results.length), total: String(rootProjects.length) })}
         </p>
       </div>
 
@@ -194,7 +200,12 @@ export default function ProjectsExplorer() {
         </div>
       )}
 
-      <ProjectModal project={selected} open={selected !== undefined} onOpenChange={(open) => !open && setSelectedId(null)} />
+      <ProjectModal
+        project={selected}
+        open={selected !== undefined}
+        onOpenChange={(open) => !open && setSelectedId(null)}
+        onSelectProject={(project) => setSelectedId(project.id)}
+      />
     </section>
   );
 }
@@ -204,10 +215,12 @@ function ProjectModal({
   project,
   open,
   onOpenChange,
+  onSelectProject,
 }: {
   project?: Project;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onSelectProject: (project: Project) => void;
 }) {
   const t = useDict();
   if (!project) {
@@ -228,14 +241,18 @@ function ProjectModal({
           className={`relative overflow-hidden rounded-2xl border p-5 ${project.accent.border} bg-gradient-to-br ${project.accent.surface}`}
         >
           <div className="flex items-center gap-5">
-            <div className={`flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border ${project.accent.chipBorder} ${project.accent.chipBg}`}>
-              <Image
-                src={assetResolver.resolve(project.logo)}
-                alt={fillTemplate(t.projectsExplorer.logoAlt, { name: project.name })}
-                width={64}
-                height={64}
-                className="h-14 w-14 object-contain"
-              />
+            <div className={`flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border ${project.accent.chipBorder} ${project.accent.chipBg} ${project.accent.text}`}>
+              {project.logo ? (
+                <Image
+                  src={assetResolver.resolve(project.logo)}
+                  alt={fillTemplate(t.projectsExplorer.logoAlt, { name: project.name })}
+                  width={64}
+                  height={64}
+                  className="h-14 w-14 object-contain"
+                />
+              ) : (
+                <Icon name={project.id === 'ciszugames' ? 'gamepad' : 'sparkles'} size={34} />
+              )}
             </div>
             <div className="min-w-0">
               <div className="mb-2 flex flex-wrap gap-1.5">
@@ -342,10 +359,47 @@ function ProjectModal({
           ) : null}
         </div>
 
+        {(project.parentId || getSubprojects(project.id).length > 0) && (
+          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+            {project.parentId && (() => {
+              const parent = getProject(project.parentId);
+              return parent ? (
+                <p className="mb-2 flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-white/45">
+                  <Icon name="layers" size={13} /> Subproyecto de{' '}
+                  <Link href={getProjectPath(parent)} className={`transition hover:brightness-125 ${parent.accent.text}`}>{parent.name}</Link>
+                </p>
+              ) : null;
+            })()}
+            {getSubprojects(project.id).length > 0 && (
+              <div>
+                <p className="mb-2 flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-white/45">
+                  <Icon name="layers" size={13} /> {t.projectsExplorer.subprojects}
+                </p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {getSubprojects(project.id).map((sub) => (
+                    <div key={sub.id} className={`flex items-center justify-between gap-2 rounded-xl border p-3 ${sub.accent.chipBorder} ${sub.accent.chipBg}`}>
+                      <button type="button" onClick={() => onSelectProject(sub)} className="flex min-w-0 items-center gap-2 text-left">
+                        <Icon name="rocket" size={14} className={sub.accent.text} />
+                        <span className="min-w-0">
+                          <span className={`block truncate text-xs font-black uppercase tracking-wider ${sub.accent.text}`}>{sub.name}</span>
+                          <span className="block truncate text-[9px] text-white/45">{sub.tagline}</span>
+                        </span>
+                      </button>
+                      <Link href={getProjectPath(sub)} className="shrink-0 rounded-lg border border-white/15 bg-black/30 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest text-white/70 transition hover:border-white/35 hover:text-white">
+                        {t.projectsExplorer.goProject}
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Acciones: botón principal al proyecto + enlaces externos. */}
         <div className="space-y-3 border-t border-white/10 pt-5">
           <Link
-            href={`/projects/${project.id}`}
+            href={getProjectPath(project)}
             onClick={() => captureEvent('projects_go_detail', { project: project.id })}
             className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-6 py-3.5 font-header text-sm font-black uppercase tracking-widest text-white transition-all hover:brightness-125 ${project.accent.solid}`}
           >

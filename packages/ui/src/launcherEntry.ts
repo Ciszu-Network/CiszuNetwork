@@ -60,12 +60,14 @@ export function notifyLauncherProfile(patch: {
   label_skin?: string | null;
   label_skin_animated?: boolean;
   profile_frame?: string | null;
+  equipped_title?: string | null;
 }): void {
   if (!isLauncherRuntime()) return;
   const params = new URLSearchParams();
   if (patch.label_skin !== undefined) params.set('skin', patch.label_skin ?? '');
   if (patch.label_skin_animated !== undefined) params.set('animated', patch.label_skin_animated ? '1' : '0');
-  if (patch.profile_frame !== undefined) params.set('frame', patch.profile_frame ?? 'muzicmania');
+  if (patch.profile_frame !== undefined) params.set('frame', patch.profile_frame ?? 'default');
+  if (patch.equipped_title !== undefined) params.set('title', patch.equipped_title ?? '');
   const target = `${window.location.origin}/launcher/profile?${params.toString()}`;
   try {
     (window.top || window).location.assign(target);

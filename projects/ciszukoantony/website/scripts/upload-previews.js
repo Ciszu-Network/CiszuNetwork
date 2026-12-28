@@ -34,7 +34,7 @@ function loadEnv() {
   if (process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.NEXT_PUBLIC_SUPABASE_URL) return;
   const candidates = [
     path.join(SCRIPT_DIR, '../.env.local'),
-    path.join(ROOT, 'projects/muzicmania/website/.env.local'),
+    path.join(ROOT, 'projects/ciszugames/muzicmania/website/.env.local'),
   ];
   for (const envPath of candidates) {
     if (!fs.existsSync(envPath)) continue;

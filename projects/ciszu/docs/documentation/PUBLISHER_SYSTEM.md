@@ -63,7 +63,7 @@ pnpm docs:sync            # md → website/public/docs/ (txt/md/docx/pdf)
 |---|---|---|---|---|
 | `ciszunetwork-website` | `projects/ciszu/website` | `pnpm --filter ciszunetwork-website build` | `.next` | Push `main` + paths `projects/ciszu/**` |
 | `ciszukoantony-website` | `projects/ciszukoantony/website` | `pnpm --filter ciszukoantony-website build` | `.next` | Push `main` + paths `projects/ciszukoantony/**` |
-| `muzicmania-website` | `projects/muzicmania/website` | `pnpm --filter muzicmania-website build` | `.next` | Push `main` + paths `projects/muzicmania/**` |
+| `muzicmania-website` | `projects/ciszugames/muzicmania/website` | `pnpm --filter muzicmania-website build` | `.next` | Push `main` + paths `projects/ciszugames/muzicmania/**` |
 | `ciszubot-website` | `projects/ciszubot/website` | `pnpm --filter ciszubot-website build` | `.next` | Push `main` + paths `projects/ciszubot/**` |
 | `ciszugamens-website` | `projects/ciszugamens/website` | `pnpm --filter ciszugamens-website build` | `.next` | Push `main` + paths `projects/ciszugamens/**` |
 

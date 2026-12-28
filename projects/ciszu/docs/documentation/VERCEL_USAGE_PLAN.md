@@ -88,7 +88,7 @@ Esto reduce las reescrituras de la home del bot de 1.440/día a 24/día por regi
   - `deploy-ciszunetwork-website.yml` solo con cambios de `projects/ciszu/website`, paquetes, shared y lockfiles/config raíz.
   - `deploy-ciszubot-website.yml` solo con cambios de `projects/ciszubot/website`, paquetes y raíz.
   - `deploy-ciszukoantony-website.yml` solo con cambios de `projects/ciszukoantony/website`, paquetes y raíz.
-  - `deploy-muzicmania-website.yml` solo con cambios de `projects/muzicmania/website`, paquetes y raíz.
+  - `deploy-muzicmania-website.yml` solo con cambios de `projects/ciszugames/muzicmania/website`, paquetes y raíz.
 - Un cambio de documentación ya no dispara ningún deploy.
 - Un cambio aislado de una web solo construye esa web.
 
@@ -557,8 +557,8 @@ dominios/multiproveedor y roadmap: **`HOSTING_ROADMAP_PLAN.md`**.
 
 ## 14. Relacionados
 
-- `projects/muzicmania/docs/documentation/STORE_ECONOMY_PLAN.md` — economía y tienda.
-- `projects/muzicmania/docs/documentation/STORE_ECONOMY_PHASE1_IMPLEMENTATION_PLAN.md` — implementación de tienda.
+- `projects/ciszugames/muzicmania/docs/documentation/STORE_ECONOMY_PLAN.md` — economía y tienda.
+- `projects/ciszugames/muzicmania/docs/documentation/STORE_ECONOMY_PHASE1_IMPLEMENTATION_PLAN.md` — implementación de tienda.
 - `HOSTING_ROADMAP_PLAN.md` — informe, simulación de métricas y roadmap de hosting.
 - `PROJECTS_SYSTEM.md` — estado vivo.
 - `TODO.md` — hoja de ruta de Ciszuko Antony.

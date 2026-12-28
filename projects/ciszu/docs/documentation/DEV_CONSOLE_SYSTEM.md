@@ -35,7 +35,7 @@ replica en la guía, en el AGENTS.md y en los scripts del perfil PowerShell.
 | **Ciszu Network** | `ciszunetwork-website` | 3000 | `projects/ciszu/website` | `http://localhost:3000` |
 | **Ciszuko Antony** | `ciszukoantony-website` | 3001 | `projects/ciszukoantony/website` | `http://localhost:3001` |
 | **CiszuBot** | `ciszubot-website` | 3002 | `projects/ciszubot/website` | `http://localhost:3002` |
-| **MuzicMania** | `muzicmania-website` | 3003 | `projects/muzicmania/website` | `http://localhost:3003` |
+| **MuzicMania** | `muzicmania-website` | 3003 | `projects/ciszugames/muzicmania/website` | `http://localhost:3003` |
 
 La consola resuelve la carpeta del portfolio por patrón en runtime
 (`Get-ChildItem projects -Directory | Where-Object { $_.Name -match 'antony' }`), igual que
@@ -454,3 +454,13 @@ Al tocar lógica del TUI, ejecutar siempre el runner antes de commitear.
 - Comandos del agente: `OPENCODE_SYSTEM.md`.
 
 _Última revisión: 10 nov 2026._ Relacionado: `DEBUGGING_SYSTEM.md`, `LOCAL_TESTING_PROTOCOLS.md`, `TESTING_SYSTEM.md`.
+
+## Subproyectos (27 dic 2026)
+
+`internal.projects` admite jerarquía mediante `meta.parentSlug` (sin migración destructiva):
+- `projects-create --by <id> --name X [--folder x] [--parent ciszugames]`
+- `projects-link --by <id> --name X [--folder x] [--parent ciszugames]`
+- `projects-move --by <id> --name <slug> --parent <padre|->`
+- `projects-list` devuelve `parent` y el menú PROYECTOS de la devcon muestra el árbol indentado; `projects-unlink` limpia también carpetas vacías padre. Ejemplo: MuzicMania puede registrarse con `--parent ciszugames` o moverse con `projects-move --name muzicmania --parent ciszugames`.
+
+_Última revisión: 27 dic 2026._

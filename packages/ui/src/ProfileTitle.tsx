@@ -6,9 +6,16 @@ export interface ProfileTitleDef {
   id: string;
   label: string;
   colors: string[];
-  style: 'outline' | 'gradient' | 'neon' | 'gold';
+  style: 'outline' | 'gradient' | 'neon' | 'gold' | 'solid' | 'rainbow';
   seasonal?: boolean;
   month?: number;
+  /** Etiqueta visible de animación (algunos estilos son animados por diseño). */
+  animated?: boolean;
+  /** Obtenido por rango staff o racha (no se compra en tienda). */
+  earned?: 'staff' | 'streak' | string;
+  staffRank?: string;
+  minStreak?: number;
+  isDefault?: boolean;
 }
 
 /**
@@ -67,7 +74,32 @@ const SEASONAL_TITLES: ProfileTitleDef[] = SEASONAL_TITLE_SEEDS.flatMap((seed) =
   { id: `title_${seed.slug}_b`, label: seed.b, colors: seed.colors, style: 'gold' as const, seasonal: true, month: seed.month },
 ]);
 
-export const PROFILE_TITLES: ProfileTitleDef[] = [...BASE_TITLES, ...SEASONAL_TITLES];
+export const DEFAULT_LABEL_SKIN_ID = 'default';
+
+/** Skins de nombre (label skins) por rango staff. Se otorgan al validar step-up. */
+export const STAFF_LABEL_SKINS: ProfileTitleDef[] = [
+  { id: 'title_staff_staff', label: 'Staff · Pulso Esmeralda', colors: ['#6ee7b7', '#10b981', '#22d3ee'], style: 'neon', earned: 'staff', staffRank: 'staff', animated: false },
+  { id: 'title_staff_mod', label: 'Mod · Guardián Carmesí', colors: ['#fde68a', '#fb923c', '#ef4444'], style: 'gradient', earned: 'staff', staffRank: 'mod', animated: false },
+  { id: 'title_staff_admin', label: 'Admin · Corona Cósmica', colors: ['#f0abfc', '#a855f7', '#22d3ee'], style: 'gradient', earned: 'staff', staffRank: 'admin', animated: true },
+  { id: 'title_staff_owner', label: 'Owner · Arcoíris', colors: ['#ff0040', '#ff8c00', '#ffe600', '#22d3ee', '#7c3aed', '#ff33cc'], style: 'rainbow', earned: 'staff', staffRank: 'owner', animated: true },
+];
+
+/** Skins de nombre de racha (1–1000). No se venden: se desbloquean jugando. */
+export const STREAK_LABEL_SKINS: ProfileTitleDef[] = [
+  { id: 'title_streak_1', label: 'Racha · Amarillo', colors: ['#fde047', '#facc15'], style: 'solid', earned: 'streak', minStreak: 1, animated: false },
+  { id: 'title_streak_10', label: 'Racha · Rojo', colors: ['#ff5a5a', '#ef4444'], style: 'solid', earned: 'streak', minStreak: 10, animated: false },
+  { id: 'title_streak_25', label: 'Racha · Naranja', colors: ['#fb923c', '#f97316'], style: 'solid', earned: 'streak', minStreak: 25, animated: false },
+  { id: 'title_streak_50', label: 'Racha · Rosa', colors: ['#f472b6', '#ec4899'], style: 'solid', earned: 'streak', minStreak: 50, animated: false },
+  { id: 'title_streak_100', label: 'Racha · Verde', colors: ['#4ade80', '#22c55e'], style: 'solid', earned: 'streak', minStreak: 100, animated: false },
+  { id: 'title_streak_200', label: 'Racha · Cian', colors: ['#22d3ee', '#06b6d4'], style: 'solid', earned: 'streak', minStreak: 200, animated: false },
+  { id: 'title_streak_350', label: 'Racha · Azul', colors: ['#60a5fa', '#3b82f6', '#22d3ee'], style: 'gradient', earned: 'streak', minStreak: 350, animated: true },
+  { id: 'title_streak_600', label: 'Racha · Índigo', colors: ['#818cf8', '#6366f1', '#a855f7'], style: 'gradient', earned: 'streak', minStreak: 600, animated: true },
+  { id: 'title_streak_1000', label: 'Racha · Morado', colors: ['#c084fc', '#a855f7', '#7c3aed'], style: 'gradient', earned: 'streak', minStreak: 1000, animated: true },
+];
+
+export const EARNED_LABEL_SKINS: ProfileTitleDef[] = [...STAFF_LABEL_SKINS, ...STREAK_LABEL_SKINS];
+
+export const PROFILE_TITLES: ProfileTitleDef[] = [...BASE_TITLES, ...SEASONAL_TITLES, ...EARNED_LABEL_SKINS];
 
 export type ProfileTitleId = string;
 export type ProfileTitleStyle = ProfileTitleDef['style'];
@@ -120,6 +152,47 @@ export function ProfileTitle({ title, className = '', size = 'md' }: ProfileTitl
       >
         <span aria-hidden="true" style={{ color: c1 }}>◆</span>
         <span className="truncate">{entry.label}</span>
+      </span>
+    );
+  }
+
+  if (entry.style === 'solid') {
+    return (
+      <span
+        className={base}
+        style={{ color: c1, borderColor: `${c2}88`, backgroundColor: `${c2}14`, textShadow: `0 0 10px ${c2}55` }}
+        data-profile-title={entry.id}
+      >
+        <span aria-hidden="true" style={{ color: c1 }}>●</span>
+        <span className="truncate">{entry.label}</span>
+      </span>
+    );
+  }
+
+  if (entry.style === 'rainbow') {
+    return (
+      <span
+        className={base}
+        style={{
+          borderColor: 'rgba(255,255,255,0.35)',
+          backgroundColor: 'rgba(255,255,255,0.06)',
+        }}
+        data-profile-title={entry.id}
+      >
+        <span aria-hidden="true">✦</span>
+        <span
+          className="truncate"
+          style={{
+            backgroundImage: 'linear-gradient(90deg,#ff0040,#ff8c00,#ffe600,#22d3ee,#7c3aed,#ff33cc,#ff0040)',
+            backgroundSize: '200% auto',
+            WebkitBackgroundClip: 'text',
+            backgroundClip: 'text',
+            color: 'transparent',
+            animation: entry.animated ? 'ciszu-label-rainbow 6s linear infinite' : undefined,
+          }}
+        >
+          {entry.label}
+        </span>
       </span>
     );
   }

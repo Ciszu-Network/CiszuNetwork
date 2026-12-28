@@ -113,7 +113,7 @@ export default function PlatformsSection({ dict }: PlatformsSectionProps) {
     },
   ] as const;
 
-  const widgetBotCode = `<img src="${TOP_GG_WIDGET_BOT}" alt="CiszuBot" />`;
+  const widgetBotCode = `<a href="${TOP_GG_BOT}">\n  <img src="${TOP_GG_WIDGET_BOT}" alt="CiszuBot" />\n</a>`;
   const widgetServerCode = `<img src="${TOP_GG_WIDGET_SERVER}" alt="Ciszugamens" />`;
 
   return (

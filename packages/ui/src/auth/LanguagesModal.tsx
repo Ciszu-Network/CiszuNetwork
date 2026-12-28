@@ -50,6 +50,10 @@ export default function LanguagesModal({
   onClose,
 }: LanguagesModalProps) {
   if (!open) return null;
+  const isEn = String(current || '').toLowerCase().startsWith('en');
+  const tx = isEn
+    ? { back: 'Back to preferences', close: 'Close language selector', unavailable: 'Unavailable' }
+    : { back: 'Volver a preferencias', close: 'Cerrar selector de idioma', unavailable: 'No disponible' };
 
   const handleOverlayClick = (e: React.MouseEvent) => {
     if (e.target === e.currentTarget) {
@@ -94,8 +98,8 @@ export default function LanguagesModal({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Volver a preferencias"
-              title="Volver a preferencias"
+              aria-label={tx.back}
+              title={tx.back}
               className="w-7 h-7 inline-flex items-center justify-center rounded-full text-xs transition-colors cursor-pointer"
               style={{ color: 'var(--ink-muted, rgba(255,255,255,0.7))' }}
               onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--hover, rgba(255,255,255,0.08))'; e.currentTarget.style.color = 'var(--ink, #fff)'; }}
@@ -111,7 +115,7 @@ export default function LanguagesModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Cerrar selector de idioma"
+            aria-label={tx.close}
             className="w-7 h-7 inline-flex items-center justify-center rounded-full text-xs transition-colors cursor-pointer"
             style={{ color: 'var(--ink-muted, rgba(255,255,255,0.7))' }}
             onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--hover, rgba(255,255,255,0.08))'; e.currentTarget.style.color = 'var(--ink, #fff)'; }}
@@ -174,7 +178,7 @@ export default function LanguagesModal({
                       color: 'var(--ink-faint, rgba(255,255,255,0.4))',
                     }}
                   >
-                    No disponible
+                    {tx.unavailable}
                   </span>
                 )}
                 {active && (

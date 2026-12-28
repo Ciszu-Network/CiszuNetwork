@@ -509,6 +509,7 @@ export function AccountSettingsSections({
         token?: string;
         expiresAt?: string;
         error?: string;
+        granted_items?: Array<Record<string, unknown>>;
       };
       if (!res.ok || result.success !== true || !result.token) {
         setElevMsg(result.error ?? 'No pudimos verificar el código.');
@@ -518,6 +519,9 @@ export function AccountSettingsSections({
       setElevatedUntil(Date.parse(result.expiresAt ?? '') || Date.now() + 45 * 60 * 1000);
       setElevCode('');
       setElevMsg('Sesión step-up activa.');
+      if (Array.isArray(result.granted_items) && result.granted_items.length > 0 && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('muzic:items-granted', { detail: { items: result.granted_items } }));
+      }
     } catch {
       setElevMsg('No pudimos verificar el código.');
     }

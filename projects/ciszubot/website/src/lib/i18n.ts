@@ -293,6 +293,10 @@ const es = {
     activityGuardTitle: 'Aviso rojo si vas a perder progreso al navegar',
     activityGuardOn: 'Protección de acciones activada',
     activityGuardOff: 'Protección de acciones desactivada',
+    decoTempo: 'Deco Tempo',
+    decoTempoDesc: 'Cambia isotipos, logotipos y decoración según la temporada activa. Funciona también sin iniciar sesión.',
+    decoTempoOn: 'Deco Tempo activado.',
+    decoTempoOff: 'Deco Tempo desactivado.',
     help: 'Ayuda y soporte',
   },
   feedbackFab: {
@@ -767,6 +771,7 @@ const es = {
     dualLogin: 'Dual Login:',
     checking: 'Comprobando sesión…',
     needLogin: 'Necesitas iniciar sesión con CISZU ID',
+    needLoginBody: 'Estás en CiszuBot con Discord (o sin sesión). La configuración de cuenta pertenece a CISZU ID. Inicia con tu CISZU ID para gestionarla; con ambas sesiones tendrás control total.',
     loginCta: 'Iniciar con CISZU ID',
   },
   authNotice: {
@@ -774,6 +779,15 @@ const es = {
     ariaLabel: 'Error de inicio de sesión',
     continueAsGuest: 'CONTINUAR COMO INVITADO',
     signIn: 'INICIAR SESIÓN',
+    register: 'REGISTRARSE',
+    ciszuIdRequired: 'CISZU ID requerido',
+    discordRequired: 'Discord requerido',
+    guestTitle: 'Invitado',
+    discordOnlyBody: 'Estás conectado con Discord, pero esta acción necesita tu cuenta CISZU ID. Inicia sesión con CISZU ID para continuar.',
+    ciszuOnlyBody: 'Estás conectado con CISZU ID. Para esta función necesitas conectar Discord OAuth.',
+    guestBody: 'Necesitas una cuenta para interactuar en esta sección.',
+    signInWithCiszu: 'Iniciar sesión con CISZU ID',
+    connectDiscord: 'Conectar Discord OAuth',
   },
   authRequired: {
     title: 'Inicia sesión para continuar',
@@ -2237,6 +2251,10 @@ const en = {
     activityGuardTitle: 'Red warning if you are about to lose progress',
     activityGuardOn: 'Action protection enabled',
     activityGuardOff: 'Action protection disabled',
+    decoTempo: 'Deco Tempo',
+    decoTempoDesc: 'Changes isotipos, logotypes and decorations with the active season. Works signed out too.',
+    decoTempoOn: 'Deco Tempo enabled.',
+    decoTempoOff: 'Deco Tempo disabled.',
     help: 'Help and support',
   },
   feedbackFab: {
@@ -2710,6 +2728,7 @@ const en = {
     dualLogin: 'Dual Login:',
     checking: 'Checking session…',
     needLogin: 'You need to sign in with CISZU ID',
+    needLoginBody: 'You are on CiszuBot with Discord (or signed out). Account settings belong to CISZU ID. Sign in with your CISZU ID to manage them; with both sessions you get full control.',
     loginCta: 'Sign in with CISZU ID',
   },
   authNotice: {
@@ -2717,6 +2736,15 @@ const en = {
     ariaLabel: 'Sign-in error',
     continueAsGuest: 'CONTINUE AS GUEST',
     signIn: 'SIGN IN',
+    register: 'SIGN UP',
+    ciszuIdRequired: 'CISZU ID required',
+    discordRequired: 'Discord required',
+    guestTitle: 'Guest',
+    discordOnlyBody: 'You are signed in with Discord, but this action needs your CISZU ID account. Sign in with CISZU ID to continue.',
+    ciszuOnlyBody: 'You are signed in with CISZU ID. This feature requires connecting Discord OAuth.',
+    guestBody: 'You need an account to interact in this section.',
+    signInWithCiszu: 'Sign in with CISZU ID',
+    connectDiscord: 'Connect Discord OAuth',
   },
   authRequired: {
     title: 'Sign in to continue',
@@ -4053,6 +4081,18 @@ export type Dict = DeepString<(typeof dict)['es-latam']>;
 
 export function getDict(lang: Lang): Dict {
   return dict[lang];
+}
+
+/** Evento global para que todos los componentes cliente reaccionen al
+ *  instante cuando cambia el idioma (sin esperar a una recarga). */
+export const LANG_CHANGE_EVENT = 'ciszubot-lang-change';
+
+/** Aplica el idioma en cookie + <html lang> y notifica a toda la UI cliente. */
+export function applySiteLang(lang: Lang): void {
+  if (typeof document === 'undefined') return;
+  document.cookie = `ciszubot_lang=${lang}; path=/; max-age=31536000; SameSite=Lax`;
+  document.documentElement.lang = lang;
+  window.dispatchEvent(new CustomEvent<Lang>(LANG_CHANGE_EVENT, { detail: lang }));
 }
 
 /** Lee y normaliza el idioma desde la cookie (acepta códigos antiguos 'es'/'en'). */

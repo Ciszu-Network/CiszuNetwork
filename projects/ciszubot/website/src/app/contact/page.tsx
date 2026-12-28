@@ -132,7 +132,8 @@ const DISCORD_IDS: Record<string, string> = {
 
 export default function ContactPage() {
   usePageTitle('CONTACT');
-  const { dict } = useClientI18n();
+  const { dict, lang } = useClientI18n();
+  const isEn = lang.startsWith('en');
   const t = dict.contactPage;
   const { } = useAppStore();
   const { toast } = useToast();
@@ -161,8 +162,8 @@ export default function ContactPage() {
         <PageReveal className="relative pt-12">
           <InfoHero
             icon="mail"
-            title="Contacto"
-            subtitle="Núcleo de Asistencia y Canales de Comunicación"
+            title={isEn ? 'Contact' : 'Contacto'}
+            subtitle={isEn ? 'Support Core & Communication Channels' : 'Núcleo de Asistencia y Canales de Comunicación'}
             theme={THEME}
           />
         </PageReveal>
@@ -188,7 +189,7 @@ export default function ContactPage() {
 
               <div className="pt-10 border-t border-white/5 space-y-6">
                 <CopyField label={t.emailPrimaryAria} value="soporte@ciszunetwork.com" icon={I.mail} theme="blue" />
-                <CopyField label={t.locationAria} value="Coro, Falcón" subValue="Venezuela" icon={I.map} theme="purple" />
+                <CopyField label={t.locationAria} value={t.locationCity} subValue={isEn ? 'Venezuela' : 'Venezuela'} icon={I.map} theme="purple" />
                 <CopyField label={t.whatsappDirectAria} value="+58 412 6858111" subValue="Venezuela" icon={I.phone} theme="green" showWhatsApp={true} />
 
                 <div className="space-y-4 pt-4">

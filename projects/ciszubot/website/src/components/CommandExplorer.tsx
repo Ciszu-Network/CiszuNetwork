@@ -15,11 +15,13 @@ import {
   type CommandInfo,
   type CommandCategory,
 } from '@/data/commands';
-import type { Dict } from '@/lib/i18n';
+import type { Dict, Lang } from '@/lib/i18n';
+import { COMMAND_DESCRIPTION_EN } from '@/data/command-descriptions-en';
 
 interface CommandExplorerProps {
   dict: Dict;
   prefix: string;
+  lang: Lang;
 }
 
 /**
@@ -30,7 +32,9 @@ interface CommandExplorerProps {
  * y los comandos relacionados (mismo patrón que los certificados de Ciszuko
  * Antony).
  */
-export default function CommandExplorer({ dict, prefix }: CommandExplorerProps) {
+export default function CommandExplorer({ dict, prefix, lang }: CommandExplorerProps) {
+  const isEn = lang.startsWith('en');
+  const descriptionOf = (cmd: CommandInfo) => (isEn ? (COMMAND_DESCRIPTION_EN[cmd.description] ?? cmd.description) : cmd.description);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<string>('all');
   const [selected, setSelected] = useState<CommandInfo | null>(null);
@@ -42,7 +46,7 @@ export default function CommandExplorer({ dict, prefix }: CommandExplorerProps) 
     const matchesQuery =
       !q ||
       cmd.name.toLowerCase().includes(q) ||
-      cmd.description.toLowerCase().includes(q) ||
+      descriptionOf(cmd).toLowerCase().includes(q) ||
       cmd.aliases.some((a) => a.toLowerCase().includes(q)) ||
       cmd.tags.some((tag) => tag.includes(q));
     return matchesCat && matchesQuery;
@@ -173,7 +177,7 @@ export default function CommandExplorer({ dict, prefix }: CommandExplorerProps) 
                         <Icon name={cmd.icon} style={cmd.icon === 'server' ? 'filled' : 'outline'} size={16} />
                       </span>
                     </div>
-                    <p className="text-sm text-muted mb-3 line-clamp-2">{cmd.description}</p>
+                    <p className="text-sm text-muted mb-3 line-clamp-2">{descriptionOf(cmd)}</p>
                     <p className="text-xs text-faint font-medium">
                       {dict.commandsSection.usage}:{' '}
                       <code className="text-ink bg-card border border-border px-1.5 py-0.5 rounded">{cmd.usage}</code>
@@ -243,7 +247,7 @@ export default function CommandExplorer({ dict, prefix }: CommandExplorerProps) 
               </span>
             </div>
 
-            <p className="text-sm text-muted leading-relaxed">{selected.description}</p>
+            <p className="text-sm text-muted leading-relaxed">{descriptionOf(selected)}</p>
 
             {/* Sintaxis correcta */}
             <div className="rounded-xl border border-border bg-card p-4">
@@ -327,7 +331,7 @@ export default function CommandExplorer({ dict, prefix }: CommandExplorerProps) 
                             {rel.name}
                           </span>
                           <span className="block text-[10px] text-faint mt-0.5 max-w-[200px] truncate">
-                            {rel.description}
+                            {descriptionOf(rel)}
                           </span>
                         </button>
                       );

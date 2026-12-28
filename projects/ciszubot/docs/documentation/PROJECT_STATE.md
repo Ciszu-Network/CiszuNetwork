@@ -1,8 +1,8 @@
 ﻿# PROJECT_STATE — Estado de CiszuBot
 
 Versión: 1.1.1
-Actualización: 2026-11-13
-Identificador: PROJECT_STATE_V1.1.1_2026_11_13_ciszunetwork
+Actualización: 2026-12-27
+Identificador: PROJECT_STATE_V1.1.2_2026_12_27_ciszunetwork
 
 > **Definición**: estado actual del proyecto **CiszuBot** (bot de Discord + landing web +
 > base de datos Supabase): componente, estado y notas. Documento vivo: se actualiza en cada
@@ -27,7 +27,7 @@ Identificador: PROJECT_STATE_V1.1.1_2026_11_13_ciszunetwork
 | Niveles | ✅ | rank/topxp — XP por mensaje (cooldown 60s), canal de nivel configurable |
 | Música | ✅ | play/skip/queue/stop/loop/pause/resume — @discordjs/voice + play-dl (requiere ffmpeg, ya en Dockerfile) |
 | Tickets | ✅ | setup tickets, botones ticket_create/ticket_close |
-| Bot lists API | ⛔ Top.gg denegado | Top.gg rechazó la verificación (13 nov 2026) porque el dashboard está caído por la pausa de Vercel. Código listo (`botlists.ts`, webhook `POST /api/votes` recompensa 500 monedas). Reintentar cuando `ciszubot.vercel.app` y el dashboard estén operativos; `DISCORDBOTLIST_TOKEN` sigue pendiente |
+| Bot lists API | ✅ Top.gg aceptado (27 dic 2026) | Bot aprobado y listado en Top.gg (`top.gg/bot/1395532235872141312`). `botlists.ts` publica stats vía AutoPoster y el webhook `POST /api/votes` (firma v1 HMAC o token v0, recompensa 500 monedas) está listo. Pendiente configurar `TOP_GG_TOKEN`, `TOP_GG_WEBHOOK_SECRET` y `TOPGG_REWARD_GUILD_ID` en el despliegue; `DISCORDBOTLIST_TOKEN` sigue pendiente |
 | Dashboard web | ✅ Build OK / ⛔ no accesible | OAuth Discord (cookie HMAC), `/dashboard` + `/dashboard/[guildId]` + API `/api/dashboard/[guildId]`. Requiere registrar callback `https://ciszubot.vercel.app/api/auth/discord/callback` en el Developer Portal y que Vercel vuelva a servir la web |
 | Producción Vercel | ⛔ Bloqueada | Las 4 URLs del ecosistema responden HTTP 402 `DEPLOYMENT_DISABLED` (13 nov 2026); sin nuevos deploys |
 | Env vars Vercel | ✅ Añadidas | DISCORD_BOT_TOKEN, DISCORD_CLIENT_ID, SUPABASE_SERVICE_ROLE_KEY, SESSION_SECRET, NEXT_PUBLIC_SITE_URL (producción) |
@@ -43,7 +43,7 @@ Identificador: PROJECT_STATE_V1.1.1_2026_11_13_ciszunetwork
 
 ## Notas técnicas (13 nov 2026)
 
-- **Top.gg (13 nov 2026)**: denegó la verificación de CiszuBot porque `ciszubot.vercel.app` y el dashboard están caídos por la pausa de Vercel (HTTP 402 `DEPLOYMENT_DISABLED`). Reintentar cuando la web esté operativa; el token de posting a Top.gg y `DISCORDBOTLIST_TOKEN` son bloqueos separados.
+- **Top.gg (27 dic 2026)**: CiszuBot quedó aceptado y listado en Top.gg. El código de posting de estadísticas (`@top-gg/sdk` AutoPoster) y el webhook de votos v1/v0 con recompensa ya estaban listos; solo falta colocar los secretos `TOP_GG_TOKEN`, `TOP_GG_WEBHOOK_SECRET` y `TOPGG_REWARD_GUILD_ID` en el despliegue. `DISCORDBOTLIST_TOKEN` sigue pendiente.
 - **Vercel (13 nov 2026)**: comprobadas las 4 webs; siguen pausadas (HTTP 402), por lo que no hay deploy ni validación online del dashboard/OAuth.
 - **Auditoría de seguridad (10 nov 2026)**: eliminado el fallback hardcodeado de `SESSION_SECRET`; las sesiones llevan expiración absoluta (7 días) y el state OAuth usa `crypto.randomBytes`. `POST /api/update-stats` exige `STATS_UPDATE_SECRET` y los webhooks de votos fallan cerrados si falta token. Tests del bot 81/81.
 - **Auditoría documental (10 nov 2026)**: fechas de revisión refrescadas; sin cambios funcionales adicionales en bot ni web. El bot reporta v3.4.0; Top.gg denegó la verificación el 13 nov 2026 por el dashboard caído.
@@ -60,4 +60,4 @@ Identificador: PROJECT_STATE_V1.1.1_2026_11_13_ciszunetwork
 - **Package Manager**: pnpm
 - **Backend**: Supabase (PostgreSQL + Auth + Storage)
 
-ÚLTIMA ACTUALIZACIÓN: 2026-11-13
+ÚLTIMA ACTUALIZACIÓN: 2026-12-27

@@ -172,7 +172,7 @@ export default function CiszukoAntonyPage() {
           </div>
           <div className="mt-6 flex flex-wrap gap-3">
             <Link
-              href="/projects/muzicmania"
+              href="/projects/ciszugames/muzicmania"
               className="inline-flex items-center gap-2 rounded-xl border border-[#ff33cc]/40 bg-[#ff33cc]/10 px-4 py-2.5 text-[10px] font-bold uppercase tracking-widest text-[#ff66dd] transition-all hover:bg-[#ff33cc]/20"
             >
               <Icon name="gamepad" size={13} />

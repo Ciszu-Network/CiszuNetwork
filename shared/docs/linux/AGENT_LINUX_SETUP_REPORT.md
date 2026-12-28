@@ -222,7 +222,7 @@ hacer backup antes y no usar ambos SO a la vez. Documentar la elección.
 
 ```bash
 cd "$CISZU_REPO"
-bash projects/muzicmania/launcher/build-linux.sh
+bash projects/ciszugames/muzicmania/launcher/build-linux.sh
 ```
 
 Esperado: `src-tauri/target/release/bundle/{deb,rpm,appimage}` con artefactos.
@@ -230,10 +230,10 @@ Esperado: `src-tauri/target/release/bundle/{deb,rpm,appimage}` con artefactos.
 Instalar y probar:
 
 ```bash
-sudo dnf install -y projects/muzicmania/launcher/src-tauri/target/release/bundle/rpm/*.rpm
+sudo dnf install -y projects/ciszugames/muzicmania/launcher/src-tauri/target/release/bundle/rpm/*.rpm
 muzicmania
-chmod +x projects/muzicmania/launcher/src-tauri/target/release/bundle/appimage/*.AppImage
-projects/muzicmania/launcher/src-tauri/target/release/bundle/appimage/*.AppImage
+chmod +x projects/ciszugames/muzicmania/launcher/src-tauri/target/release/bundle/appimage/*.AppImage
+projects/ciszugames/muzicmania/launcher/src-tauri/target/release/bundle/appimage/*.AppImage
 ```
 
 Pruebas: carga del juego, audio (codecs), teclado/ratón/mando, guardado local,
@@ -280,7 +280,7 @@ producción. Anotar warnings, no ocultarlos.
 - [ ] `dev start all` levanta 3000-3003; `dev status` los lista; `dev stop all` limpia.
 - [ ] `devcon`, `staffcon`, `customerscon` abren con pwsh (o se documenta el fallo exacto).
 - [ ] `opencode --version` y `opencode debug paths` OK; skills copiadas.
-- [ ] `bash projects/muzicmania/launcher/build-linux.sh` genera deb/rpm/AppImage.
+- [ ] `bash projects/ciszugames/muzicmania/launcher/build-linux.sh` genera deb/rpm/AppImage.
 - [ ] El RPM instala y el juego abre; pruebas mínimas pasadas.
 - [ ] `pnpm lint` y `pnpm test -- --run` sin fallos nuevos.
 - [ ] Nada de secretos en git (`git status` limpio de `.env*`).
@@ -295,7 +295,7 @@ producción. Anotar warnings, no ocultarlos.
 | `shared/powershell/{Microsoft.PowerShell_profile.ps1,CiszuNetwork.Profile.ps1,PlatformCompat.ps1}` | Windows + compat |
 | `shared/scripts/linux/{dev.sh,consoles.sh,console-run.ps1}` | dev CLI y consolas |
 | `shared/fastfetch/config.jsonc` | fastfetch |
-| `projects/muzicmania/launcher/build-linux.sh` | build Tauri |
+| `projects/ciszugames/muzicmania/launcher/build-linux.sh` | build Tauri |
 | `projects/ciszu/docs/documentation/LINUX_SYSTEM.md` | doc durable |
 | `projects/ciszu/docs/documentation/APP_ALTERNATIVES_PLAN.md` | apps y alternativas |
 

@@ -20,7 +20,7 @@ Instalar y dejar configuradas librerías auxiliares y motores de juego sin reesc
 
 ## 2. Cambios por proyecto
 
-### 2.1 MuzicMania (`projects/muzicmania/website`)
+### 2.1 MuzicMania (`projects/ciszugames/muzicmania/website`)
 
 **Nuevas dependencias:**
 

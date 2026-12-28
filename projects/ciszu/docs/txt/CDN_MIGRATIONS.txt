@@ -95,7 +95,7 @@ El programador elige por llamada:
   - public/logos/ — Logos personales
   - content/ — banners, buttons, intros, logos, mc_skin, media, stickers, thumbnails
 
-5.3 MuzicMania (projects/muzicmania)
+5.3 MuzicMania (projects/ciszugames/muzicmania)
   - content/music/ — Álbum genesis_neon y subálbumes (pesado)
   - content/logos/ — GIFs, imágenes, videos de logotipos
   - content/arrowskins/ — 384 SVGs de flechas

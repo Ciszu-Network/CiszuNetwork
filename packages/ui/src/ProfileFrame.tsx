@@ -10,6 +10,11 @@ export interface ProfileFrameDef {
   colors?: string[];
   seasonal?: boolean;
   month?: number;
+  /** Marco predeterminado global (blanco). Siempre primero y disponible para todos. */
+  isDefault?: boolean;
+  /** Marco obtenido por rango staff (no se compra en tienda). */
+  earned?: 'staff' | string;
+  staffRank?: string;
 }
 
 /**
@@ -24,6 +29,7 @@ export interface ProfileFrameDef {
  *   en la tienda durante su temporada.
  */
 const BASE_FRAMES: ProfileFrameDef[] = [
+  { id: 'default', label: 'Predeterminado', premium: false, isDefault: true, colors: ['#ffffff', '#e5e7eb', '#ffffff'], gradient: 'linear-gradient(135deg,#ffffff,#e5e7eb,#ffffff)' },
   { id: 'muzicmania', label: 'MuzicMania', premium: false, gradient: 'linear-gradient(135deg,#00f0ff,#7c3aed,#ff33cc)' },
   { id: 'aurora', label: 'Aurora', premium: false, gradient: 'linear-gradient(135deg,#6ee7b7,#22d3ee,#8b5cf6)' },
   { id: 'sunset', label: 'Atardecer', premium: false, gradient: 'linear-gradient(135deg,#fcd34d,#f97316,#f43f5e)' },
@@ -54,6 +60,12 @@ const BASE_FRAMES: ProfileFrameDef[] = [
   { id: 'oceanic', label: 'Abisal', premium: true, colors: ['#67e8f9', '#0ea5e9', '#1e3a8a'], gradient: 'linear-gradient(135deg,#cffafe,#22d3ee,#0284c7,#172554)' },
   { id: 'amethyst', label: 'Amatista', premium: true, colors: ['#ede9fe', '#a855f7', '#4c1d95'], gradient: 'linear-gradient(135deg,#f5f3ff,#c4b5fd,#8b5cf6,#3b0764)' },
   { id: 'obsidian', label: 'Obsidiana', premium: true, colors: ['#52525b', '#18181b', '#f4f4f5'], gradient: 'conic-gradient(from 60deg,#f4f4f5,#52525b,#09090b,#71717a,#f4f4f5)' },
+
+  // ── Marcos de rango staff (se otorgan con el primer step-up, no se venden) ──
+  { id: 'staff_staff', label: 'Marco Staff', premium: true, earned: 'staff', staffRank: 'staff', colors: ['#6ee7b7', '#10b981', '#22d3ee'], gradient: 'linear-gradient(135deg,#a7f3d0,#10b981,#0e7490)' },
+  { id: 'staff_mod', label: 'Marco Moderador', premium: true, earned: 'staff', staffRank: 'mod', colors: ['#fde68a', '#fb923c', '#ef4444'], gradient: 'linear-gradient(135deg,#fef3c7,#fb923c,#dc2626)' },
+  { id: 'staff_admin', label: 'Marco Admin', premium: true, earned: 'staff', staffRank: 'admin', colors: ['#f0abfc', '#a855f7', '#22d3ee'], gradient: 'conic-gradient(from 120deg,#f0abfc,#a855f7,#22d3ee,#f0abfc)' },
+  { id: 'staff_owner', label: 'Marco Owner', premium: true, earned: 'staff', staffRank: 'owner', colors: ['#ff0040', '#ffe600', '#22d3ee', '#a855f7'], gradient: 'conic-gradient(from 0deg,#ff0040,#ff8c00,#ffe600,#22d3ee,#7c3aed,#ff33cc,#ff0040)' },
 ];
 
 interface SeasonalFrameSeed {
@@ -115,8 +127,12 @@ export const ANIMATED_PROFILE_FRAMES = new Set<string>([
   'hologram',
   'celestial',
   'retro_arcade',
+  'staff_admin',
+  'staff_owner',
   ...SEASONAL_FRAME_SEEDS.map((seed) => `frame_${seed.slug}_b`),
 ]);
+
+export const DEFAULT_PROFILE_FRAME_ID = 'default';
 
 export function profileFrameEntry(frame?: string | null): ProfileFrameDef | undefined {
   return PROFILE_FRAMES.find((entry) => entry.id === frame);
@@ -154,7 +170,8 @@ export function ProfileFrame({
   padding = 3,
 }: ProfileFrameProps) {
   const entry = profileFrameEntry(frame);
-  const animated = ANIMATED_PROFILE_FRAMES.has(frame ?? '');
+  const resolvedFrame = entry ? entry.id : DEFAULT_PROFILE_FRAME_ID;
+  const animated = ANIMATED_PROFILE_FRAMES.has(resolvedFrame);
   return (
     <span
       className={`relative inline-flex shrink-0 rounded-full ${className}`}
@@ -163,8 +180,9 @@ export function ProfileFrame({
         backgroundImage: entry?.gradient ?? PROFILE_FRAMES[0].gradient,
         animation: animated ? 'ciszu-profile-frame-glow 2.8s ease-in-out infinite' : undefined,
       }}
-      data-profile-frame={frame ?? 'muzicmania'}
+      data-profile-frame={resolvedFrame}
       data-premium-frame={entry?.premium ? 'true' : undefined}
+      data-default-frame={entry?.isDefault ? 'true' : undefined}
       data-seasonal-frame={entry?.seasonal ? String(entry.month ?? '') : undefined}
     >
       {animated && <style>{FRAME_KEYFRAMES}</style>}

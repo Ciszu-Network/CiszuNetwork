@@ -6,10 +6,10 @@ launcher.
 
 La implementación canónica es MuzicMania:
 
-- `projects/muzicmania/launcher/src-tauri/splash/`
-- `projects/muzicmania/launcher/src-tauri/src/main.rs`
-- `projects/muzicmania/website/scripts/patch-nsis-lang.ps1`
-- `projects/muzicmania/launcher/build-installer.ps1`
+- `projects/ciszugames/muzicmania/launcher/src-tauri/splash/`
+- `projects/ciszugames/muzicmania/launcher/src-tauri/src/main.rs`
+- `projects/ciszugames/muzicmania/website/scripts/patch-nsis-lang.ps1`
+- `projects/ciszugames/muzicmania/launcher/build-installer.ps1`
 
 La plantilla no duplica esos archivos para evitar que se desincronicen. El generador copia
 la versión vigente, aplica la configuración del producto y deja una guía de adaptación.
@@ -133,6 +133,6 @@ instalarse.
 - `DESKTOP_SHELL_SYSTEM.md`
 - `INSTALLERS_SYSTEM.md`
 - `LAUNCHER_SYSTEM.md`
-- `projects/muzicmania/launcher/src-tauri/splash/`
+- `projects/ciszugames/muzicmania/launcher/src-tauri/splash/`
 - `shared/scripts/scaffold-desktop-shell.mjs`
 

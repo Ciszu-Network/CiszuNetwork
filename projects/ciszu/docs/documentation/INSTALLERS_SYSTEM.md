@@ -43,7 +43,7 @@ pnpm --filter muzicmania-website tauri build
 
 ### 2.2 Configuración del bundle
 
-En `projects/muzicmania/launcher/src-tauri/tauri.conf.json`:
+En `projects/ciszugames/muzicmania/launcher/src-tauri/tauri.conf.json`:
 
 ```json
 {
@@ -137,7 +137,7 @@ Posibles causas:
 
 ### 5.3 Firma disponible en el build
 
-`projects/muzicmania/launcher/build-installer.ps1` llama a
+`projects/ciszugames/muzicmania/launcher/build-installer.ps1` llama a
 `shared/scripts/sign-windows.ps1` antes y después de empaquetar. Variables:
 
 ```powershell
@@ -317,8 +317,8 @@ downloads/<launcherVersion>/<channel>/<windows10|windows11>/
   MuzicMania_Game-v<game>_Launcher-v<launcher>_<channel>_<os>_x64.exe
 ```
 
-- Se archiva el mismo artefacto en `projects/muzicmania/launcher/downloads/` y en
-  `projects/muzicmania/website/public/downloads/`. La raíz de `downloads/` solo contiene
+- Se archiva el mismo artefacto en `projects/ciszugames/muzicmania/launcher/downloads/` y en
+  `projects/ciszugames/muzicmania/website/public/downloads/`. La raíz de `downloads/` solo contiene
   `registry.json`, `latest.json` y carpetas `<version>/<canal>/<os>/`; no hay setups sueltos.
 - Las builds 2.3.1, 2.3.2, 2.4.0, 2.4.1 y 2.4.2 viven en el esquema nuevo; la 2.3.1 se migró en `2.3.1/beta/windows{10,11}/`, conservando su
   nombre remoto para el fallback de GitHub Releases.

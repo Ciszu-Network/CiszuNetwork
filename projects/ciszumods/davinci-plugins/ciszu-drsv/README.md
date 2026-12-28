@@ -1,9 +1,9 @@
-# Ciszu DRSV 2.3 — Ciszu DaVinci Resolve Sound Visualizator
+# Ciszu DRSV 2.4 — Ciszu DaVinci Resolve Sound Visualizator
 
 Visualizador musical nativo para **DaVinci Resolve / Fusion** en GPU (Fuse DCTL), parte de
 **CiszuMods → DaVinci Plugins** de Ciszu Network.
 
-**Versión:** 2.3.0 · **Autor:** Ciszuko Antony / Ciszu Network · **Licencia:** MIT
+**Versión:** 2.4.0 · **Autor:** Ciszuko Antony / Ciszu Network · **Licencia:** MIT
 
 ---
 
@@ -19,11 +19,42 @@ Visualizador musical nativo para **DaVinci Resolve / Fusion** en GPU (Fuse DCTL)
 
 > Tras instalar o actualizar hay que **reiniciar DaVinci Resolve**. En la página Edición se
 > recomienda buscar “Ciszu DRSV” en la biblioteca de efectos. Los clips creados con una versión
-> anterior conservan su plantilla guardada: añade un clip nuevo para ver los controles 2.3.
+> anterior conservan su plantilla guardada: añade un clip nuevo para ver los controles 2.4.
 
 ---
 
-## Novedades de la versión 2.3
+## Novedades de la versión 2.4
+
+### 1. Sin límites artificiales de posición, tamaño ni recorte
+
+- `Center X`, `Center Y`, `Size / Scale`, `Fill`, `Span`, `Stretch`, `Thickness`, `Offset`,
+  `Bounce`, `Rotation`, `Logo`, `Background` y `Watermark` permiten ahora rangos amplios
+  (sin los topes anteriores de ±100 / 4× / 128 columnas). El generador de plantillas propaga
+  `MinScale`, `MaxScale`, `MinAllowed` y `MaxAllowed` a cada `InstanceInput` del Macro.
+- **Dots:** se eliminó el radio mínimo forzado de 1,2 px y la separación mínima entre filas.
+  Los puntos subpíxel se dibujan con cobertura proporcional y las barras/gráfica/línea/puntos
+  usan margen de anti-alias en los bordes del `Span`, sin recortes laterales.
+- Hasta **512 columnas** y **256 filas** por capa (antes 128 / 64).
+
+### 2. Fondo, logo y efectos
+
+- **Bounce global** aplica siempre zoom al fondo; `Bounce Background` añade su impulso extra.
+- `Pulse: Affect Background` viene activado por defecto para que el pulse/flash/bounce se vea
+  sobre el fondo sin depender de un toggle manual.
+- **Carga de imágenes robusta** (`Background` / `Logo`): se intenta `Clip(mapped, false)` +
+  `GetFrame(0)` (forma oficial de Fusion), con respaldo `Open()/Close()`; `MapPath` verifica
+  que el archivo exista antes de usar la ruta mapeada; los fallos no se cachean de forma
+  permanente (se reintentan); los temporales de `ffmpeg` usan nombres únicos; los errores se
+  registran en consola y los controles de archivo disparan notificación inmediata.
+
+### 3. Plantillas regeneradas
+
+- `tools/gen_templates.py` copia los rangos al Macro (246 `InstanceInput` en Efecto, 245 en
+  Generador) y se regeneraron las plantillas de Edición y Fusión.
+
+---
+
+## Funciones de la versión 2.3 (mantenidas)
 
 ### 1. Rotación desactivable por elemento (apagada por defecto)
 
@@ -241,7 +272,7 @@ Los presets guardan y restauran también los controles nuevos de 2.2 y 2.3.
 - Marca de agua centrada **CISZU NETWORK** en GPU, con `Show`, `Opacity`, `Size`, `Rotation` y
   fade in/out independientes.
 - Panel **Ayuda / Créditos** en la primera pestaña del Inspector.
-- Metadatos y créditos en el Fuse: **Ciszu Network / Ciszuko Antony**, v2.3.0, URL y descripción.
+- Metadatos y créditos en el Fuse: **Ciszu Network / Ciszuko Antony**, v2.4.0, URL y descripción.
 
 ---
 
@@ -250,8 +281,8 @@ Los presets guardan y restauran también los controles nuevos de 2.2 y 2.3.
 ### Linux / macOS
 
 ```bash
-tar -xzf ciszu-drsv-2.3.0.tar.gz
-cd ciszu-drsv-2.3.0
+tar -xzf ciszu-drsv-2.4.0.tar.gz
+cd ciszu-drsv-2.4.0
 ./installer/install.sh
 ```
 
@@ -263,8 +294,8 @@ versión anterior (`CiszuMusicVisualizer` / `Visualizador Musical`). Después **
 ### Windows
 
 ```powershell
-tar -xzf .\ciszu-drsv-2.3.0.tar.gz
-cd .\ciszu-drsv-2.3.0
+tar -xzf .\ciszu-drsv-2.4.0.tar.gz
+cd .\ciszu-drsv-2.4.0
 powershell -ExecutionPolicy Bypass -File .\installer\install.ps1
 ```
 
@@ -272,7 +303,7 @@ El script Sync Timeline queda en `Fusion\Scripts\Utility\Ciszu DRSV - Sync Timel
 
 ### `.drfx` y manual
 
-`ciszu-drsv-2.3.0.drfx` contiene las plantillas (Efecto, Generador y Fusion Template); **no
+`ciszu-drsv-2.4.0.drfx` contiene las plantillas (Efecto, Generador y Fusion Template); **no
 incluye el Fuse**, que debe instalarse con el instalador completo o copiando `CiszuDRSV.fuse` a
 `Fusion/Fuses/Miscellaneous/`.
 
@@ -302,7 +333,7 @@ incluye el Fuse**, que debe instalarse con el instalador completo o copiando `Ci
 - Reinicia Resolve tras instalar o actualizar el Fuse/plantillas.
 - Los clips ya existentes en proyectos anteriores conservan la definición de macro con la que se
   crearon; añade un clip nuevo (Efectos/Generadores → Ciszu → Ciszu DRSV) para usar los controles
-  2.3 y la UI dinámica.
+  2.4 y la UI dinámica.
 - La UI dinámica oculta/desactiva controles dentro del MacroOperator de Edición y del Fuse en
   Fusión; el estado se refresca al cambiar el control padre o cargar un preset.
 - El Fuse no emite audio: lee muestras del audio de la timeline (o de un WAV/ruta manual) para
@@ -315,4 +346,4 @@ incluye el Fuse**, que debe instalarse con el instalador completo o copiando `Ci
 
 ---
 
-_Última revisión: 25 dic 2026. Proyecto oficial: `projects/ciszumods/davinci-plugins/ciszu-drsv`._
+_Última revisión: 27 dic 2026. Proyecto oficial: `projects/ciszumods/davinci-plugins/ciszu-drsv`._

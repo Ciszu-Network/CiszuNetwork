@@ -1,8 +1,8 @@
 # PROJECTS_SYSTEM — Sistema de Proyectos del Ecosistema (Ciszu Network)
 
-Versión: 2.5.21
+Versión: 2.5.22
 Actualización: 2026-12-27
-Identificador: PROJECTS_SYSTEM_V2.5.21_2026_12_27_ciszunetwork
+Identificador: PROJECTS_SYSTEM_V2.5.22_2026_12_27_ciszunetwork
 
 > **Definición**: documento maestro de los proyectos de Ciszu Network. Fusiona la vista
 > general (Projects), el estado detallado (Project State) y el historial cronológico
@@ -17,7 +17,9 @@ Identificador: PROJECTS_SYSTEM_V2.5.21_2026_12_27_ciszunetwork
 |---|---|---|---|---|
 | **CiszuNetwork Page** | `projects/ciszu/website` | Web principal Next.js 15 | ciszunetwork.vercel.app | `ciszunetwork-website` |
 | **Ciszuko Antony Portfolio** | `projects/ciszukoantony/website` | Portfolio personal Next.js 15 | ciszukoantony.vercel.app | `ciszukoantony-website` |
-| **MuzicMania** | `projects/muzicmania` | Juego de ritmo: web + Tauri desktop + mobile (placeholder) | muzicmania.vercel.app | `muzicmania-website` |
+| **MuzicMania** | `projects/ciszugames/muzicmania` (subproyecto web de Ciszugames en `/projects/ciszugames/muzicmania`) | Juego de ritmo: web + Tauri desktop + app Android APK beta; editor con record/espectrograma | muzicmania.vercel.app | `muzicmania-website` |
+| **Ciszugames** | `projects/ciszugames` + `/projects/ciszugames` | Proyecto paraguas de videojuegos: MuzicMania (activo), Roblox (descontinuado), CiszuCraft (Minecraft, descontinuado) | — (página en CiszuNetwork) | — |
+| **CiszuRoblox / CiszuCraft** | `projects/ciszugames/ciszuroblox`, `projects/ciszumods/ciszucraft` | Archivo de experiencias Roblox y mods Minecraft (CiszuCraft depende de CiszuMods) | — | — |
 | **CiszuBot** | `projects/ciszubot` | Bot Discord.js + landing Next.js 15 | ciszubot.vercel.app | `ciszubot-website`, `ciszubot` |
 | **CiszuGamens** | `projects/ciszugamens` | Comunidad gaming + Discord server + Landing Next.js 15 | ciszugamens.vercel.app (por crear) | `ciszugamens-website` |
 | **CiszuMods** | `projects/ciszumods` + `/projects/ciszumods` | Mods y plugins oficiales: DaVinci Plugins → Ciszu DRSV (Fuse GPU para Resolve/Fusion) | — (página en CiszuNetwork) | — |
@@ -66,7 +68,7 @@ de `ciszu.com`; la raíz de cada dominio FreeDomain redirige a `www.*`.
 - **Content:** arrowskins, logos, music (genesis_neon), particleskins
 - **Icons:** 5.194 SVGs en shared/icons/
 - **Estado:** ⏸️ Pausado en Vercel (HTTP 402 `DEPLOYMENT_DISABLED`, 13 nov 2026); código listo — REST corregido (schema muzicmania), auth Supabase, scoreboard cacheado
-- **Docs:** projects/muzicmania/docs/ multi-formato
+- **Docs:** projects/ciszugames/muzicmania/docs/ multi-formato
 
 ### 1.4 CiszuBot
 
@@ -265,7 +267,7 @@ Multi-formato (TXT/MD/DOCX/PDF) en los 5 proyectos + `documentation/` con los si
 - **Docs**: AGENTS.md con §1.1 de máquinas/rutas; estado movido a `PROJECTS_SYSTEM`/`STATUS_SYSTEM`; rutas corregidas en `GLOBAL_SYSTEM` y `LINUX_SYSTEM`; consolidación en un solo repo y `deploy` de ciszubot reubicado.
 - **Espacio**: `/` al 100% → ~4,2 GB libres (VSIX de VS Code, store pnpm huérfano, cachés npm/dnf/mozilla, journal).
 - **Apps**: OBS con perfil/escenas portados (fuentes Windows remapeadas a PipeWire/V4L2/Pulse/FT2) y VS Code con settings de Windows, Doki (fondo/chibi/wallpaper) y Python del sistema.
-- **Instaladores**: DEB/RPM reconstruidos con AppStream, licencia MIT e iconos 512; empaquetado Flatpak/Snap/AUR/DNF/DEB preparado en `projects/muzicmania/packaging/`. AppImage queda fuera de este pase.
+- **Instaladores**: DEB/RPM reconstruidos con AppStream, licencia MIT e iconos 512; empaquetado Flatpak/Snap/AUR/DNF/DEB preparado en `projects/ciszugames/muzicmania/packaging/`. AppImage queda fuera de este pase.
 - **Licencia**: ecosistema migrado a MIT/open source y eliminadas las cláusulas no comerciales contradictorias en webs, docs y metadatos.
 - **Ventanas MuzicMania**: corregidos maximize/drag/minimizado con capabilities de Tauri, flags del launcher y foco; KDE `FocusStealingPreventionLevel` ajustado a 0.
 - **Launcher Linux (26 nov)**: autostart XDG multiplataforma, opción “Iniciar con el sistema”, panel de información de instalación, logo del hub y estado/cuenta junto a Configuración; actualizaciones Linux descargan el paquete y lo abren con el instalador del sistema.
@@ -545,7 +547,7 @@ Multi-formato (TXT/MD/DOCX/PDF) en los 5 proyectos + `documentation/` con los si
 - **Iconos oficiales next.js/typescript en muzicmania**: sustituidos los dos SVGs de la
   sección "stack" de `information/page.tsx` (íconos alucinados por IA) por los SVGs oficiales
   descargados, subidos al CDN híbrido (`ciszu-cdn`, ruta
-  `projects/muzicmania/content/logos/images/tech/nextjs.svg|typescript.svg`, verificado
+  `projects/ciszugames/muzicmania/content/logos/images/tech/nextjs.svg|typescript.svg`, verificado
   HTTP 200) y resueltos con `resolveAssetPath` + `SmartImage`-compatible. `team/page.tsx`
   también corregido (definía los mismos íconos inline sin usarlos).
 - **Verificado**: `tsc --noEmit` + `eslint` en verde en ciszu, ciszubot y ciszukoa.
@@ -900,7 +902,7 @@ _Última revisión: 8 dic 2026._
 - **Debug del juego**: cheats de vida infinita, skins infinitas, score +100k/0, cambio de nivel y skip; `setDebugScore` en los tres motores.
 - **Validación**: `tsc` y ESLint de MuzicMania y `@ciszu/ui` en verde; `next build` correcto; APIs de tickets, personal staff, denuncias, strike automático e inventario probadas contra Supabase real y limpiadas.
 - **Launcher 2.6.17**: callback OAuth local resistente a favicon/robots y callbacks inválidos; release `launcher-v2.6.17-beta` con SHA256 `980E2A09…C766`, manifiesto beta y equipo actualizado.
-- **Banderas**: 250 PNG locales en `projects/muzicmania/website/public/flags/` y selector con búsqueda; `ciszukoantony/about` desbloqueado.
+- **Banderas**: 250 PNG locales en `projects/ciszugames/muzicmania/website/public/flags/` y selector con búsqueda; `ciszukoantony/about` desbloqueado.
 - **Kill switch**: pantalla 503 compartida con isotipo/martillo, tonos por web, motivo, cuenta atrás, footer de soporte y botón de actualizar; historial en `public.site_control_history`; desbloqueo por índice de lista.
 - **Step-up/staff**: reintento si el usuario no existe, negativa del owner capturada sin cerrar DEVCON y nombres capitalizados (RAFAEL → Rafael Menolascina).
 - **Launcher 2.6.18**: loader local del juego, fallback al navegador a los 30 s, reconectar/actualizar estado ya no abre una ventana blanca y los botones de conexión se ocultan online; callback OAuth con cuenta atrás y cierre real.
@@ -1317,7 +1319,7 @@ _Última revisión: 12 dic 2026._
 
 ## Historial — Sesión 26 dic 2026 (continuación: Prism Overture, temas de stage, rechart y complejidad)
 
-- **Segundo álbum Prism Overture:** 12 pistas originales en `projects/muzicmania/content/music/albums/prism_overture/` con estructura oficial completa (mp3/ogg/opus, cover/banner PNG+WebP, disc.svg, about/license/playlist md+txt, JSON por pista, portada y metadatos de álbum) y subidas al CDN; motor local `tools/music-ai/generate-prism-overture.js`.
+- **Segundo álbum Prism Overture:** 12 pistas originales en `projects/ciszugames/muzicmania/content/music/albums/prism_overture/` con estructura oficial completa (mp3/ogg/opus, cover/banner PNG+WebP, disc.svg, about/license/playlist md+txt, JSON por pista, portada y metadatos de álbum) y subidas al CDN; motor local `tools/music-ai/generate-prism-overture.js`.
 - **Música y visuales por modo:** temas de stage en `stageThemes.ts` + `StageBackdrop`/`GradientLogo`/`StageBrand`; cada modo (hub, solo, local, multijugador, Rhythmor, Twangies, eventos, historia) tiene gradiente de logotipo propio con dirección distinta, fondo propio y música distinta; pausa (`glass_pause`), opciones (`tuning_lantern`), resultados (`victory_horizon`) y game over (`silent_combo`) también. Reproductor global con cambio de pista y fallback de formatos.
 - **Rechart y niveles jugables:** charts JSON por complejidad (`easy`/`normal`/`hard`) para las 16 pistas (4 Genesis Neon + 12 Prism Overture) en `website/src/data/levels/charts/`, generados desde onsets reales del audio con holds; duraciones reales de Genesis Neon corregidas; `handleStartGame` conserva `endTime`; complejidad independiente de la dificultad con switch Fácil/Normal/Difícil y contador de flechas/holds en la tarjeta del track; todas las pistas nuevas son jugables.
 - **Validación:** `tsc --noEmit`, `eslint`, `build:vinext` OK; 48 JSON de charts; CDN 200. Sin commit/push todavía (se hará al cierre solicitado); `TODO.md` intacto.
@@ -1327,13 +1329,13 @@ _Última revisión: 12 dic 2026._
 
 - **Twangies y perfiles:** migración `20261226000004_muzicmania_cosmetics_xp_booster.sql` aplicada en Supabase; catálogo de 70 objetos activos con 20 marcos premium (`profile_frame`) y 20 títulos en `packages/ui` (`PROFILE_FRAMES`/`PROFILE_TITLES`), 10 skins nuevas de flechas, 9 de partículas y 3 potenciadores x2 EXP (30 min/2 h/8 h). Equipado desde tienda, inventario, modal de perfil y `/settings/profile` con validación de propiedad y sincronización de `profiles.profile_frame`/`equipped_title`; perfil público y `PublicProfileView` renderizan el título.
 - **Booster x2 EXP:** RPC `activate_xp_booster` + `/api/economy/booster`; el inventario activa y muestra vigencia; `submit_game_score_as` duplica la Ivoryexp ganada y `/api/scores/submit` informa multiplicador y XP.
-- **Editor profesional:** `projects/muzicmania/website/src/components/play/LevelStudio.tsx` + `src/components/play/editor/*` + `src/lib/editor/editorModel.ts`: barra de archivo/proyecto tipo escritorio (nuevo, abrir archivo, proyectos del usuario, guardar, guardar copia, guardar en PC, undo/redo, playtest, publicar), Preview inicial → Editor, herramientas de flechas/elementos, capas/z-index, keyframes, timelines de flechas/eventos, triggers hit/miss por flecha, complejidad, tema del usuario. Chart rico validado en `src/lib/levels/chartSchema.ts` y filtro NSFW/gore en `src/lib/contentPolicy.ts` (cliente + servidor `content_blocked`); `play/page.tsx` y `useEventsEngine`/`useGameEngine` reproducen eventos y triggers.
+- **Editor profesional:** `projects/ciszugames/muzicmania/website/src/components/play/LevelStudio.tsx` + `src/components/play/editor/*` + `src/lib/editor/editorModel.ts`: barra de archivo/proyecto tipo escritorio (nuevo, abrir archivo, proyectos del usuario, guardar, guardar copia, guardar en PC, undo/redo, playtest, publicar), Preview inicial → Editor, herramientas de flechas/elementos, capas/z-index, keyframes, timelines de flechas/eventos, triggers hit/miss por flecha, complejidad, tema del usuario. Chart rico validado en `src/lib/levels/chartSchema.ts` y filtro NSFW/gore en `src/lib/contentPolicy.ts` (cliente + servidor `content_blocked`); `play/page.tsx` y `useEventsEngine`/`useGameEngine` reproducen eventos y triggers.
 - **Validación:** `pnpm typecheck` (ui + 4 webs), `eslint` y `build:vinext` (MuzicMania) OK; SQL transaccional, E2E API y Playwright (editor, tienda, inventario, perfil, modal) OK; usuario/datos de prueba limpiados. Sin commit/push; `TODO.md` intacto.
 
 
 ## Historial — Sesión 26 dic 2026 (MuzicMania: temporadas mensuales, pase, eventos y moneda estacional)
 
-- **Implementación:** `projects/muzicmania/website/src/lib/seasons.ts` (12 temporadas), `seasonServer.ts`/`seasonPromo.ts`/`seasonClient.ts`/`seasonI18n.ts`; APIs `/api/season/{context,profile/[userId],pass/claim,event/complete,promo,convert,shop/purchase}`; páginas `/season-pass` y `/events`; componentes de hub, carrusel de noticias, decoraciones globales, branding y perfil; cambios en shop, invoice, tasks, promo, leaderboard, notifications/launcher, profile/settings, scores y play/library/information/changelog/home; launcher con `seasonal_decorations` y logos decorados; migración `20261226000005_muzicmania_season_system.sql` (tablas `season_*`, RPCs, 72 artículos, 72 misiones, 5 badges, paquetes `season_coins` y flag de promos); devcon actualizado en `scripts/features.mjs` + `dev_console.ps1`. Detalle en `projects/muzicmania/docs/documentation/SEASON_SYSTEM.md`.
+- **Implementación:** `projects/ciszugames/muzicmania/website/src/lib/seasons.ts` (12 temporadas), `seasonServer.ts`/`seasonPromo.ts`/`seasonClient.ts`/`seasonI18n.ts`; APIs `/api/season/{context,profile/[userId],pass/claim,event/complete,promo,convert,shop/purchase}`; páginas `/season-pass` y `/events`; componentes de hub, carrusel de noticias, decoraciones globales, branding y perfil; cambios en shop, invoice, tasks, promo, leaderboard, notifications/launcher, profile/settings, scores y play/library/information/changelog/home; launcher con `seasonal_decorations` y logos decorados; migración `20261226000005_muzicmania_season_system.sql` (tablas `season_*`, RPCs, 72 artículos, 72 misiones, 5 badges, paquetes `season_coins` y flag de promos); devcon actualizado en `scripts/features.mjs` + `dev_console.ps1`. Detalle en `projects/ciszugames/muzicmania/docs/documentation/SEASON_SYSTEM.md`.
 - **Validación:** `pnpm typecheck` (ui + 4 webs), ESLint, `build:vinext` de MuzicMania, E2E de API con usuario temporal y Playwright (público y con sesión) con limpieza total. Corrección colateral: `NotificationBell` usa nombre de canal Realtime único por instancia. Commit y push a `main` realizados al cierre de la sesión (26 dic 2026).
 
 
@@ -1380,9 +1382,29 @@ _Última revisión: 12 dic 2026._
 
 ## Historial — Sesión 27 dic 2026 (MuzicMania Mobile Android/iOS, teléfono y responsive)
 
-- **App móvil Tauri v2:** nuevo proyecto `projects/muzicmania/mobile/` con versión propia `1.0.0-beta` (`versionCode 10000`), separada del launcher `2.6.43` y del juego `2.1.1`; `src-tauri/` (Rust + shell SPA local), `src-tauri/gen/android` (Gradle/Kotlin), `ios/` (Swift/Info.plist/entitlements) y `versions/{android,ios}/1.0.0-beta/manifest.json`. Flujo boot/update → permisos → login (Google nativo Credential Manager/ASWebAuthenticationSession, CISZU ID+MFA, invitado) → hub → juego directo en modo teléfono con botón Atrás; sin barra de ventana ni modo web.
+- **App móvil Tauri v2:** nuevo proyecto `projects/ciszugames/muzicmania/mobile/` con versión propia `1.0.0-beta` (`versionCode 10000`), separada del launcher `2.6.43` y del juego `2.1.1`; `src-tauri/` (Rust + shell SPA local), `src-tauri/gen/android` (Gradle/Kotlin), `ios/` (Swift/Info.plist/entitlements) y `versions/{android,ios}/1.0.0-beta/manifest.json`. Flujo boot/update → permisos → login (Google nativo Credential Manager/ASWebAuthenticationSession, CISZU ID+MFA, invitado) → hub → juego directo en modo teléfono con botón Atrás; sin barra de ventana ni modo web.
 - **Juego táctil directo:** `/play` detecta `mobile=1&app=1`, oculta chrome web, fuerza modo táctil sin listeners de teclado ni edición de teclas, añade asistente de primera vez (tamaño 52/64/78, distribución, altura, vista previa), HUD móvil, safe-area para notch y oculta controles en pausa/carga.
 - **Servicios OS listos sin cuentas de consola:** plugin Android `MuzicMobilePlugin.kt` (Play Games Services v2, Credential Manager Google, POST_NOTIFICATIONS, notificaciones locales, Custom Tabs, share, Play In-App Review, hápticos) y plugin iOS `MuzicMobilePlugin.swift` (Game Center, UNUserNotificationCenter, SFSafariViewController, UIActivityViewController, SKStoreReviewController, hápticos); devuelven `configured=false` mientras falten IDs públicos de Play Console/Apple. Endpoints nuevos `/api/launcher/oauth/google`, `/api/mobile/achievements` (GET público/POST sync), `/api/download/mobile|android|ios`; migración `20261227000004_mobile_app_platform.sql` aplicada (presencia `client='mobile'`, tabla `muzicmania.mobile_achievements` con RLS); `parseUa` detecta `MuzicManiaMobile/<version>`; telemetría acepta `source='mobile'`.
 - **Web móvil:** `/mobile-bootstrap` canjea token de launcher por sesión Supabase y marca runtime móvil; modal «Disponible ya para teléfonos» en navegador móvil; `/download` con tarjetas Android (APK directo + Google Play) e iOS (App Store) y logos, botones activables por `mobile-downloads.json`, centro de versiones con filtros Android/iOS; `/reviews` con acceso a review de Google Play/App Store; perfil público con sección de logros Play Games/Game Center y botón Compartir (share nativo/web); navegador in-app `MobileBrowserHost`; responsive global en `@ciszu/ui/motion.css` con FABs/avisos/toasts/ads compactos y ajustes de paddings/radios/tipos en las 4 webs. Changelog `MZ-MOBILE-45` y doc `MOBILE_APP_SYSTEM.md`.
 - **Herramientas instaladas (Fedora):** JDK 17 Temurin en `~/.local/share/jdk-17`; Android SDK en `~/Android/Sdk` (cmdline-tools, platform-tools, platforms 35/36/37.0, build-tools 35/36/37, NDK 27.2.12479018); Rust targets Android + iOS; Android Studio 2026.2.3.7 en `~/.local/share/android-studio` (`~/.local/bin/android-studio`) y `scrcpy`; scripts `build-android.sh`, `run-android.sh`, `build-ios.sh`.
 - **Validación:** `tsc --noEmit` en `@ciszu/ui`, `@ciszunetwork/utils` y las 4 webs verde; ESLint en archivos tocados, Vitest (46 archivos / 459 tests) y `build:vinext` de las 4 webs verdes; APK debug Android compilado (`app-universal-debug.apk`, arm64, 153 MB, 6BF66439…AFD01) e inspeccionado con aapt2 (package `com.ciszunetwork.muzicmania`, versionName `1.0.0-beta`, minSdk 26, targetSdk 37, permisos POST_NOTIFICATIONS/VIBRATE); shell móvil verificado con Playwright (permisos → login → hub → logros → ajustes). `TODO.md` intacto.
+
+
+## Historial — Sesión 27 dic 2026 (jerarquía de proyectos, Ciszugames, Deco Tempo y editor RHYTHMOR)
+
+- **Jerarquía de proyectos:** Ciszugames pasa a ser proyecto paraguas de videojuegos con MuzicMania como subproyecto activo; la ficha web de MuzicMania se movió a `/projects/ciszugames/muzicmania` (la ruta antigua `/projects/muzicmania` redirige). Landing `/projects/ciszugames` con MuzicMania, archivo de Roblox (Extreme Hard Obby 99.99% Imposible y The Placement: COLLECT ALL COINS, descontinuados) y CiszuCraft/Minecraft (mod Booga Booga en CurseForge, descontinuado; CiszuMods es su proyecto padre). Catálogo `data/projects.ts` con `parentId`, `getProjectPath()` y subproyectos; sitemap, navbar y footer actualizados.
+- **CiszuMods:** retirado el logotipo inexistente de la página y de la card (fallback con icono); documentación de Ciszu DRSV y CiszuCraft actualizada en README.
+- **Devcon:** soporte de subproyectos en `console-guard.mts` (`projects-create|link --parent`, `projects-move`, árbol en `projects-list` con `meta.parentSlug`); menú PROYECTOS de `dev_console.ps1` con padre/mover.
+- **Deco Tempo multi-web:** `SeasonDivider` en `@ciszu/ui` aplica el degradado de la temporada activa a las líneas divisorias de header y footer en las 4 webs y vuelve al degradado base al apagar Deco Tempo. Auth con sesión activa redirige fuera de login/registro en las 4 webs (excepción de doble sesión en registro de CiszuBot; no re-login si ya hay sesión).
+- **MuzicMania:** cosméticos ganados por staff/racha y defaults blancos, notificaciones/modales de obtención, recompensas del pase/eventos, racha apagada si no se jugó hoy, misiones con reclamar todo y filtro potenciadores, biblioteca solo oficial, eventos como álbum, pase con un botón y flechas laterales/rueda, niveles con `uploadedBy`/`author`/`Sin autor declarado`/`Álbum no declarado`/filtro oficial-comunidad/Albumony con portadas, leaderboard comunitario, récords online, tienda/precios/anuncios, perfil completo en play, edición de niveles oficiales reales, editor con modo record, bot preview 100%, selector de flechas y espectrograma real, anuncio de fin de partida dentro de fullscreen y oculto para premium, y APK Android descargable. `TODO.md` intacto.
+- **Validación:** `tsc --noEmit` en `@ciszu/ui` y las 4 webs en verde. Sin commit/push. `TODO.md` intacto.
+
+
+## Historial — Sesión 27 dic 2026 (mudanza de carpetas, launcher 2.6.44 y Ciszu DRSV 2.4)
+
+- **Estructura:** las carpetas movidas quedaron consolidadas en `projects/ciszugames/muzicmania/`, `projects/ciszugames/ciszuroblox/` y `projects/ciszumods/ciszucraft/`; `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `tsconfig.base.json`, `vitest.config.mts`, workflows, scripts, tools, mobile/launcher/packaging y docs actualizados. Las claves de assets en el CDN (`projects/muzicmania/content/...`) se conservan sin cambios y `upload-cdn.js` mapea la nueva carpeta física a ese prefijo.
+- **Ciszu DRSV 2.4.0:** eliminados límites artificiales de X/Y/tamaño/span/fill/stretch/thickness/offset/bounce (rangos propagados a los `InstanceInput` del Macro), Dots sin radio mínimo ni separación forzada, hasta 512 columnas y 256 filas por capa, Bounce global siempre sobre el fondo, PulseOnBg activado por defecto y carga robusta de Background/Logo (`Clip(mapped,false)` + `GetFrame(0)`, `MapPath` verificado, reintentos, temporales únicos y aviso en consola); plantillas regeneradas, paquete `.drfx`/`.tar.gz` 2.4.0 en `dist/` y `public/ciszumods/`, instalado en Resolve de Fedora (pendiente reiniciar Resolve para cargarlo).
+- **Launcher 2.6.44-beta:** modal de perfil y páginas embebidas dentro del hub (cabecera/X/backdrop/Escape, sin salir del juego) compilado en Linux (DEB/RPM/AppImage), publicados DEB/RPM en `website/public/downloads/linux/x64/2.6.44/beta/`, espejo en `launcher/downloads/`, registro/latest y manifiesto firmado con la clave de política (`2.6.44` beta).
+- **Validación:** `pnpm typecheck`, ESLint, Vitest (46 archivos / 459 tests), `node --check` del launcher y build Tauri Linux OK; `TODO.md` intacto.
+
+_Última revisión: 27 dic 2026._

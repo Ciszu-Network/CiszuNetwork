@@ -10,7 +10,8 @@ import { INFO_THEME as THEME } from '@/components/layout/pageTheme';
 import HelpCenter from './HelpCenter';
 
 export default function HelpPage() {
-  const { dict: t } = useClientI18n();
+  const { dict: t, lang } = useClientI18n();
+  const isEn = lang.startsWith('en');
 
   return (
     <div className="relative min-h-screen pt-24 pb-20 px-4">
@@ -20,14 +21,14 @@ export default function HelpPage() {
           <InfoHero icon="help" title={t.helpPage.title} subtitle={t.helpPage.subtitle} theme={THEME} />
         </PageReveal>
 
-        <HelpCenter theme={THEME} />
+        <HelpCenter theme={THEME} lang={lang} />
 
         <InfoCtaRow
           theme={THEME}
           actions={[
-            { label: 'Abrir incidencia', href: '/support', icon: 'support' },
-            { label: 'Servidor de Discord', href: DISCORD_SERVER, icon: 'discord', external: true, variant: 'ghost' },
-            { label: 'Documentación', href: '/documentation', icon: 'policies', variant: 'ghost' },
+            { label: isEn ? 'Open a ticket' : 'Abrir incidencia', href: '/support', icon: 'support' },
+            { label: isEn ? 'Discord server' : 'Servidor de Discord', href: DISCORD_SERVER, icon: 'discord', external: true, variant: 'ghost' },
+            { label: isEn ? 'Documentation' : 'Documentación', href: '/documentation', icon: 'policies', variant: 'ghost' },
           ]}
         />
       </div>

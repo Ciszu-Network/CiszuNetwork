@@ -54,6 +54,8 @@ export type ProjectAccent = {
 
 export type Project = {
   id: string;
+  /** Proyecto padre cuando es un subproyecto (p. ej. MuzicMania → Ciszugames). */
+  parentId?: string;
   name: string;
   shortName: string;
   tagline: string;
@@ -89,8 +91,8 @@ export const PROJECTS: Project[] = [
     description:
       'Colección oficial de mods, plugins y herramientas propias de Ciszu Network. Debuta con DaVinci Plugins y Ciszu DRSV 2.3, un visualizador musical GPU con capas independientes, 10 tipos de visualización, círculo elástico irrompible, rotación opcional, logo con máscara circular y aro, fades in/out por elemento, presets y audio automático de la timeline.',
     longDescription:
-      'CiszuMods reúne las extensiones y utilidades creadas por Ciszuko Antony para potenciar herramientas reales del ecosistema. Su primera división, DaVinci Plugins, presenta Ciszu DRSV 2.3 (Ciszu DaVinci Resolve Sound Visualizator): un Fuse nativo de Fusion en GPU con hasta 4 capas visuales independientes (círculo elástico irrompible con suavizado y pliegues, barras, triángulos, cuadrados, gráfica, línea, puntos, radial, punto y texto), rotación opcional con enable desactivado por defecto en capas, fondo, logo y marca de agua, fades in/out con activación independiente por capa, fondo, logo, marca de agua y pulse, UI dinámica que oculta/desactiva controles según el tipo y estado del padre, fondo como última capa con rotación, bokeh y bounce opcional, logo con máscara circular (Circle Mask, Feather) y aro animable (Ring / Rodeo, Ring Width) que recibe pulse, bounce, rotación y fades, flash y pulse rediseñado con transparencia, fusión Screen por defecto, colores cíclicos y activación por elemento, viñeta opcional, presets estilo YouTube y personalizados, detección automática corregida del audio de la timeline (proyecto activo, offset relativo, SQLite + ffmpeg) y soporte de audio WAV, MP3, FLAC, OGG, M4A/AAC, OPUS y WMA. Incluye plantillas de Efecto, Generador y Fusión, instalador en un paso, .drfx, script Sync Timeline opcional, herramientas de generación en tools/ y audios de prueba.',
-    logo: 'projects/ciszumods/content/logos/ciszu-mods-logo.svg',
+      'CiszuMods reúne las extensiones y utilidades creadas por Ciszuko Antony para potenciar herramientas reales del ecosistema. Su primera división, DaVinci Plugins, presenta Ciszu DRSV 2.3 (Ciszu DaVinci Resolve Sound Visualizator): un Fuse nativo de Fusion en GPU con hasta 4 capas visuales independientes (círculo elástico irrompible con suavizado y pliegues, barras, triángulos, cuadrados, gráfica, línea, puntos, radial, punto y texto), rotación opcional con enable desactivado por defecto en capas, fondo, logo y marca de agua, fades in/out con activación independiente por capa, fondo, logo, marca de agua y pulse, UI dinámica que oculta/desactiva controles según el tipo y estado del padre, fondo como última capa con rotación, bokeh y bounce opcional, logo con máscara circular (Circle Mask, Feather) y aro animable (Ring / Rodeo, Ring Width) que recibe pulse, bounce, rotación y fades, flash y pulse rediseñado con transparencia, fusión Screen por defecto, colores cíclicos y activación por elemento, viñeta opcional, presets estilo YouTube y personalizados, detección automática corregida del audio de la timeline (proyecto activo, offset relativo, SQLite + ffmpeg) y soporte de audio WAV, MP3, FLAC, OGG, M4A/AAC, OPUS y WMA. Incluye plantillas de Efecto, Generador y Fusión, instalador en un paso, .drfx, script Sync Timeline opcional, herramientas de generación en tools/ y audios de prueba. CiszuMods es además el proyecto padre de CiszuCraft, la división de mods de Minecraft (mod Booga Booga en CurseForge, descontinuado y cancelado).',
+    logo: '',
     banner: 'projects/ciszumods/content/artwork/ciszu-drsv-preview.png',
     categories: ['Mods', 'Plugins', 'Herramientas'],
     status: 'Activo',
@@ -315,7 +317,78 @@ export const PROJECTS: Project[] = [
     keywords: ['bot', 'discord', 'comandos', 'moderacion', 'musica', 'economia', 'topgg', 'automatizacion'],
   },
   {
+    id: 'ciszugames',
+    name: 'Ciszugames',
+    shortName: 'Ciszugames',
+    tagline: 'Juegos, experiencias y mods del ecosistema',
+    kicker: 'Juegos · Experiencias · Mods',
+    description:
+      'Proyecto paraguas de videojuegos de Ciszu Network: reúne a MuzicMania como juego principal activo, los experimentos de Roblox (descontinuados) y CiszuCraft, la división de mods de Minecraft heredada de CiszuMods (descontinuada).',
+    longDescription:
+      'Ciszugames agrupa todo lo relacionado con videojuegos dentro del ecosistema. Su subproyecto activo es MuzicMania, juego de ritmo web y de escritorio. También conserva el archivo de dos experiencias de Roblox creadas por CiszukoAntony (Extreme Hard Obby 99.99% Imposible y The Placement: COLLECT ALL COINS), hoy en desuso y descontinuadas, y la división CiszuCraft para mods de Minecraft —incluido el mod Booga Booga publicado en CurseForge—, también descontinuada y cancelada. CiszuMods es el proyecto padre de CiszuCraft.',
+    logo: '',
+    categories: ['Juego', 'Gaming', 'Mods'],
+    status: 'Activo',
+    launched: '2026',
+    owner: 'Ciszu Network',
+    official: 'https://www.ciszu.run.place/projects/ciszugames',
+    accent: {
+      hex: '#22d3ee',
+      hex2: '#a855f7',
+      gradient: 'from-[#22d3ee] via-[#3b82f6] to-[#a855f7]',
+      surface: 'from-[#22d3ee]/20 via-transparent to-[#a855f7]/15',
+      text: 'text-[#67e8f9]',
+      chipBg: 'bg-[#22d3ee]/10',
+      chipBorder: 'border-[#22d3ee]/30',
+      border: 'border-[#22d3ee]/40',
+      glow: 'shadow-[0_0_45px_rgba(34,211,238,0.28)]',
+      solid: 'bg-[#22d3ee]',
+    },
+    stats: [
+      { icon: 'gamepad', value: '1', label: 'Juego activo: MuzicMania' },
+      { icon: 'box-archive', value: '2', label: 'Experiencias Roblox archivadas' },
+      { icon: 'terminal', value: '1', label: 'Mod de Minecraft archivado (Booga Booga)' },
+      { icon: 'stack', value: '3', label: 'Frentes: MuzicMania, Roblox y CiszuCraft' },
+    ],
+    features: [
+      {
+        icon: 'music',
+        title: 'MuzicMania (activo)',
+        desc: 'Juego de ritmo web, de escritorio y móvil; ahora vive como subproyecto oficial dentro de Ciszugames.',
+      },
+      {
+        icon: 'gamepad',
+        title: 'Roblox (descontinuado)',
+        desc: 'Extreme Hard Obby 99.99% Imposible y The Placement: COLLECT ALL COINS. El contenido maestro fue eliminado y ambos quedaron en desuso.',
+      },
+      {
+        icon: 'box-archive',
+        title: 'CiszuCraft · Minecraft (descontinuado)',
+        desc: 'Mod Booga Booga (inspirado en el juego de Roblox) publicado en CurseForge; proyecto cancelado. CiszuMods es su proyecto padre.',
+      },
+      {
+        icon: 'stack',
+        title: 'Subproyectos',
+        desc: 'Estructura de proyectos anidados: Ciszugames puede contener subproyectos como MuzicMania y divisiones como CiszuRoblox o CiszuCraft.',
+      },
+    ],
+    highlights: [
+      { icon: 'music', label: 'MuzicMania' },
+      { icon: 'gamepad', label: 'Roblox (archivo)' },
+      { icon: 'box-archive', label: 'CiszuCraft (archivo)' },
+      { icon: 'sparkles', label: 'CiszuMods → CiszuCraft' },
+    ],
+    stack: ['Next.js', 'Tauri', 'Roblox Studio', 'Minecraft Forge', 'CurseForge', 'Java'],
+    actions: [
+      { label: 'Explorar Ciszugames', href: '/projects/ciszugames', icon: 'gamepad' },
+      { label: 'MuzicMania', href: 'https://muzicmania.ciszu.run.place/', icon: 'music', external: true },
+      { label: 'CiszuMods', href: '/projects/ciszumods', icon: 'sparkles' },
+    ],
+    keywords: ['juegos', 'ciszugames', 'muzicmania', 'roblox', 'minecraft', 'ciszucraft', 'ciszumods', 'booga booga', 'experiencias'],
+  },
+  {
     id: 'muzicmania',
+    parentId: 'ciszugames',
     name: 'MuzicMania',
     shortName: 'MuzicMania',
     tagline: 'El juego de ritmo definitivo',
@@ -540,3 +613,10 @@ export const PROJECT_STACK_COUNT = new Set(PROJECTS.flatMap((project) => project
 
 export const getProject = (id: string): Project | undefined =>
   PROJECTS.find((project) => project.id === id);
+
+/** Ruta web del proyecto respetando subproyectos (p. ej. /projects/ciszugames/muzicmania). */
+export const getProjectPath = (project: Pick<Project, 'id' | 'parentId'>): string =>
+  project.parentId ? `/projects/${project.parentId}/${project.id}` : `/projects/${project.id}`;
+
+export const getSubprojects = (parentId: string): Project[] =>
+  PROJECTS.filter((project) => project.parentId === parentId);

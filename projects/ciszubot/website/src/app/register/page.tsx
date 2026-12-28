@@ -94,6 +94,31 @@ const REGISTER_BENEFITS = [
 
 const REGISTER_FOOTER = 'Crear tu cuenta es gratis. Usamos tus datos para personalizar anuncios y darte menos publicidad — consulta nuestras políticas en Ciszu Network.';
 
+const REGISTER_BENEFITS_EN = [
+  {
+    icon: <span className="w-full h-full text-neon-blue"><IconShield /></span>,
+    title: 'Fewer ads',
+    description: 'Registering removes footer ads and reduces the frequency of the rest. Less advertising, better experience.',
+  },
+  {
+    icon: <span className="w-full h-full text-neon-cyan"><IconCloud /></span>,
+    title: 'Save your data',
+    description: 'Your progress, preferences and settings are stored in the cloud and synced across all your devices.',
+  },
+  {
+    icon: <span className="w-full h-full text-neon-pink"><IconGift /></span>,
+    title: 'Rewards and future VIP',
+    description: 'Access to rewards and, soon, a VIP tier that removes ads completely.',
+  },
+  {
+    icon: <span className="w-full h-full text-neon-blue"><IconKey /></span>,
+    title: 'One CISZU ID',
+    description: 'One account for every website in the ecosystem: Ciszu Network, CiszukoAntony, MuzicMania and CiszuBot.',
+  },
+];
+
+const REGISTER_FOOTER_EN = 'Creating your account is free. We use your data to personalise ads and show you less advertising — see our policies on Ciszu Network.';
+
 const IconUser = () => (
   <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
     <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
@@ -115,7 +140,8 @@ const BOT_ISOTYPE = 'projects/ciszubot/content/logos/images/samples/circle/ciszu
 
 export default function RegisterPage() {
   usePageTitle('REGISTER');
-  const { dict } = useClientI18n();
+  const { dict, lang } = useClientI18n();
+  const isEn = lang.startsWith('en');
   const t = dict.registerPage;
   const router = useRouter();
   const { begin: beginActivity, end: endActivity } = useActivityGuard();
@@ -149,6 +175,12 @@ export default function RegisterPage() {
   const discordConnected = Boolean(discord);
   const ciszuConnected = Boolean(ciszuEmail);
   const bothConnected = discordConnected && ciszuConnected;
+
+  // Si ya existen ambas sesiones (CISZU ID + Discord), no permitir relogin aquí.
+  useEffect(() => {
+    if (!bothConnected) return;
+    router.replace('/dashboard');
+  }, [bothConnected, router]);
   const [form, setForm] = useState({
     username: '',
     display_name: '',
@@ -402,7 +434,7 @@ export default function RegisterPage() {
           ciszuHref="https://www.ciszu.run.place"
           appHref="/"
           title={t.brandIdUpper}
-          subtitle="Crea tu cuenta en CiszuBot con CISZU ID"
+          subtitle={isEn ? 'Create your CiszuBot account with CISZU ID' : 'Crea tu cuenta en CiszuBot con CISZU ID'}
         />
       </div>
 
@@ -502,9 +534,9 @@ export default function RegisterPage() {
                           {pending && (
                 <div className="space-y-4" data-testid="register-verification">
                   <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-center">
-                    <p className="text-sm font-black uppercase tracking-widest text-emerald-400">Cuenta creada · revisa tu correo</p>
+                    <p className="text-sm font-black uppercase tracking-widest text-emerald-400">{isEn ? 'Account created · check your email' : 'Cuenta creada · revisa tu correo'}</p>
                     <p className="mt-1.5 text-[11px] font-bold leading-relaxed text-gray-300">
-                      Enviamos tu código de verificación a <strong className="text-white">{pending.email}</strong>. Revisa tu bandeja de entrada y la carpeta de spam, e ingrésalo aquí abajo para activar tu cuenta.
+                      {isEn ? 'We sent your verification code to ' : 'Enviamos tu código de verificación a '}<strong className="text-white">{pending.email}</strong>{isEn ? '. Check your inbox and spam folder, then enter it below to activate your account.' : '. Revisa tu bandeja de entrada y la carpeta de spam, e ingrésalo aquí abajo para activar tu cuenta.'}
                     </p>
                   </div>
                   <TwoFactorGate
@@ -519,7 +551,7 @@ export default function RegisterPage() {
               )}
               <form onSubmit={handleSubmit} className={pending ? 'hidden' : 'space-y-5'}>
               <AuthField
-                label="Usuario"
+                label={isEn ? 'Username' : 'Usuario'}
                 name="username"
                 icon={<span className="w-full h-full text-neon-purple"><IconUser /></span>}
                 type="text"
@@ -530,7 +562,7 @@ export default function RegisterPage() {
                 value={form.username}
                 onChange={handleChange}
                 error={errors.username}
-                requirements={['Mínimo 3 caracteres', 'Máximo 20 caracteres', 'Sin espacios']}
+                requirements={isEn ? ['At least 3 characters', 'At most 20 characters', 'No spaces'] : ['Mínimo 3 caracteres', 'Máximo 20 caracteres', 'Sin espacios']}
               />
               <AuthField
                 label={t.displayNameLabel}
@@ -543,7 +575,7 @@ export default function RegisterPage() {
                 onChange={handleChange}
               />
               <AuthField
-                label="Email"
+                label={isEn ? 'Email' : 'Email'}
                 name="email"
                 icon={<span className="w-full h-full text-neon-purple"><IconMail /></span>}
                 type="email"
@@ -553,7 +585,7 @@ export default function RegisterPage() {
                 value={form.email}
                 onChange={handleChange}
                 error={errors.email}
-                requirements={['Formato de email válido (p. ej. nombre@dominio.com)']}
+                requirements={isEn ? ['Valid email format (e.g. name@domain.com)'] : ['Formato de email válido (p. ej. nombre@dominio.com)']}
               />
               <AuthField
                 label={t.passwordLabel}
@@ -567,7 +599,7 @@ export default function RegisterPage() {
                 value={form.password}
                 onChange={handleChange}
                 error={errors.password}
-                requirements={['Mínimo 8 caracteres', 'Mínimo 12 caracteres', 'Al menos 1 mayúscula', 'Al menos 1 minúscula', 'Al menos 1 número y 1 símbolo']}
+                requirements={isEn ? ['At least 8 characters', 'At least 12 characters', 'At least 1 uppercase letter', 'At least 1 lowercase letter', 'At least 1 number and 1 symbol'] : ['Mínimo 8 caracteres', 'Mínimo 12 caracteres', 'Al menos 1 mayúscula', 'Al menos 1 minúscula', 'Al menos 1 número y 1 símbolo']}
               />
               <PasswordStrengthBar password={form.password} />
               <AuthField
@@ -632,12 +664,12 @@ export default function RegisterPage() {
                 disabled={loading}
                 className="w-full py-3.5 rounded-xl btn-primary font-header font-black uppercase tracking-widest text-xs disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
               >
-                {loading ? 'Creando cuenta...' : 'Crear cuenta'}
+                {loading ? (isEn ? 'Creating account...' : 'Creando cuenta...') : (isEn ? 'Create account' : 'Crear cuenta')}
               </button>
 
               <p className="text-[10px] text-faint font-bold leading-relaxed px-1">
-                Al registrarte aceptas los{' '}
-                <a href="/terms" className="text-neon-blue hover:underline">{t.termsService}</a> y la{' '}
+                {isEn ? 'By signing up you accept the ' : 'Al registrarte aceptas los '}
+                <a href="/terms" className="text-neon-blue hover:underline">{t.termsService}</a>{isEn ? ' and the ' : ' y la '}
                 <a href="/privacy" className="text-neon-blue hover:underline">{t.privacyPolicy}</a>.
               </p>
             </form>
@@ -665,8 +697,8 @@ export default function RegisterPage() {
         <AuthBenefitsPanel
           badge="CISZU ID"
           title={t.whyCreate}
-          items={REGISTER_BENEFITS}
-          footerNote={REGISTER_FOOTER}
+          items={isEn ? REGISTER_BENEFITS_EN : REGISTER_BENEFITS}
+          footerNote={isEn ? REGISTER_FOOTER_EN : REGISTER_FOOTER}
           accent="#ff33cc"
           accentAlt="#38bdf8"
         />

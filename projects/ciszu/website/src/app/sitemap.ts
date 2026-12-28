@@ -36,7 +36,8 @@ const ROUTES = [
   'projects/ciszubot',
   'projects/ciszunetwork',
   'projects/ciszukoantony',
-  'projects/muzicmania',
+  'projects/ciszugames',
+  'projects/ciszugames/muzicmania',
   // Una URL por entrada del registro de cambios (página interna de detalle).
   ...CHANGELOG_DATA.map((item) => `changelog/${item.id}`),
 ];

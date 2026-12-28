@@ -2,7 +2,7 @@
   "id": "ciszu-drsv",
   "name": "Ciszu DRSV",
   "fullName": "Ciszu DaVinci Resolve Sound Visualizator",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "collection": "CiszuMods",
   "category": "DaVinci Plugins",
   "author": "Ciszuko Antony",
@@ -139,6 +139,13 @@
       "Círculo irrompible: corregido vm_atan2 (cuadrante izquierdo) y amplitud/bamboleo acotados al radio para mantener la línea siempre unida.",
       "Logo con máscara circular (Circle Mask, Circle Mask Feather) y aro animable (Ring / Rodeo, Ring Width) que recibe pulse, bounce, rotación, tinte y fades.",
       "Plantillas regeneradas (248 inputs totales, 246 InstanceInput en Efecto) y herramienta tools/gen_templates.py dentro del proyecto."
+    ],
+    "2.4.0": [
+      "Sin límites prácticos en X/Y, tamaño, span, fill, stretch, thickness, offset, bounce, rotation, logo, fondo y marca de agua: los InstanceInput del Macro heredan ahora los rangos reales del Fuse.",
+      "Puntos (Dots) sin radio mínimo artificial ni separación forzada: cobertura subpíxel proporcional y span real.",
+      "Fondo: Bounce global siempre afecta al fondo; Bounce Background suma impulso extra. Pulse afecta al fondo por defecto.",
+      "Carga de imágenes (Background/Logo): Clip(mapped,false)+GetFrame(0), MapPath con comprobación de archivo, reintentos sin caché permanente de fallos, temporales únicos y aviso en consola; notificación inmediata al elegir archivo.",
+      "Plantillas regeneradas con rangos MinScale/MaxScale/MinAllowed/MaxAllowed propagados (246 InstanceInput en Efecto)."
     ]
   },
   "fileSelectors": {

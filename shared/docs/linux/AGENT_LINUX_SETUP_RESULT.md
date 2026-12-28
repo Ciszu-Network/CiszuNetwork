@@ -122,16 +122,16 @@ ciszu-ai pair
 | `pnpm test -- --run` | OK: 40 archivos, 414 tests, 14,05 s |
 | `pnpm cdn:verify` | OK: 7.577 objetos del bucket `ciszu-cdn`, todos los mimetypes coinciden |
 | `dev start all` / `dev status` / `dev stop all` | OK; 3000–3003 respondieron 200 con las `.env.local` por app |
-| `bash projects/muzicmania/launcher/build-linux.sh` | OK: `.deb` 11,26 MiB, `.rpm` 11,27 MiB, `.AppImage` 119,19 MiB |
+| `bash projects/ciszugames/muzicmania/launcher/build-linux.sh` | OK: `.deb` 11,26 MiB, `.rpm` 11,27 MiB, `.AppImage` 119,19 MiB |
 | Instalar RPM | OK: `muzic-mania-2.4.2-1.x86_64`, binario `/usr/bin/muzicmania` |
 | Abrir RPM + AppImage | OK: ambos arrancan; solo warning deprecado de `libayatana-appindicator`. Audio, mando y guardado requieren prueba interactiva humana |
 
 Artefactos:
 
 ```text
-projects/muzicmania/launcher/src-tauri/target/release/bundle/deb/MuzicMania_2.4.2_amd64.deb       (11,26 MiB)
-projects/muzicmania/launcher/src-tauri/target/release/bundle/rpm/MuzicMania-2.4.2-1.x86_64.rpm   (11,27 MiB)
-projects/muzicmania/launcher/src-tauri/target/release/bundle/appimage/MuzicMania_2.4.2_amd64.AppImage (119,19 MiB)
+projects/ciszugames/muzicmania/launcher/src-tauri/target/release/bundle/deb/MuzicMania_2.4.2_amd64.deb       (11,26 MiB)
+projects/ciszugames/muzicmania/launcher/src-tauri/target/release/bundle/rpm/MuzicMania-2.4.2-1.x86_64.rpm   (11,27 MiB)
+projects/ciszugames/muzicmania/launcher/src-tauri/target/release/bundle/appimage/MuzicMania_2.4.2_amd64.AppImage (119,19 MiB)
 ```
 
 ## 8. Correcciones aplicadas al soporte Linux

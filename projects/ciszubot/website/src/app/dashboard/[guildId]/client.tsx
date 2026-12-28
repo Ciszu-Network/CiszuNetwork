@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Icon, Modal, useToast } from '@ciszu/ui';
-import { getDict, readCookieLang, INVITE_URL, type Dict } from '@/lib/i18n';
+import { INVITE_URL, type Dict } from '@/lib/i18n';
+import { useClientI18n } from '@/hooks/useClientI18n';
 import InviteLink from '@/components/dashboard/InviteLink';
 import type { GuildInfo } from '@/lib/discordGuild';
 import { SaveDock, type SaveStatus } from '@/components/dashboard/SaveDock';
@@ -544,10 +545,9 @@ export default function DashboardGuildClient({ guildId, guildName, guildIcon, us
   const router = useRouter();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [dict, setDict] = useState<Dict>(() => getDict('es-latam'));
-  useEffect(() => {
-    setDict(getDict(readCookieLang()));
-  }, []);
+  // Suscrito al cambio de idioma global: el diccionario se actualiza al
+  // instante sin esperar a recargar ni perder el estado del dashboard.
+  const { dict } = useClientI18n();
   const t = dict.guildPage;
   const mdLabels = {
     bold: t.mdBold,

@@ -91,7 +91,7 @@ deliveryVariants(asset)               // → variantes avif/webp/opus
 |---|---|
 | **CiszuNetwork** (`projects/ciszu/website`) | `public/images/` (banners, fondos, logos) · `public/icons/` · `public/logos/` |
 | **Ciszuko Antony** (`projects/ciszukoantony/website`) | `public/images/` (perfil, proyectos, galería) · `public/logos/` |
-| **MuzicMania** (`projects/muzicmania`) | `content/music/` (genesis_neon, prism_overture) · `content/logos/` · `content/arrowskins/` (384 SVGs) · `content/particleskins/` · `public/downloads/` (EXE v2.0.1) · `public/images/` · `public/fonts/` |
+| **MuzicMania** (`projects/ciszugames/muzicmania`) | `content/music/` (genesis_neon, prism_overture) · `content/logos/` · `content/arrowskins/` (384 SVGs) · `content/particleskins/` · `public/downloads/` (EXE v2.0.1) · `public/images/` · `public/fonts/` |
 | **CiszuBot** (`projects/ciszubot`) | `website/public/images/` · `website/public/icons/` |
 | **CiszuGamens** (`ciszugamens/`) | Multimedia de comunidad — pendiente de crear |
 
@@ -147,8 +147,8 @@ se desbloquea la capa de protección completa.
 
 **⚠️ Hallazgo de seguridad (Turnstile)**: las keys de MuzicMania están **hardcodeadas como
 fallback** en código además de `.env.local`:
-- `projects/muzicmania/website/src/components/layout/CloudflareGuard.tsx:22` — siteKey fallback (pública, poco riesgo)
-- `projects/muzicmania/website/src/app/api/verify-turnstile/route.ts:11` — **secretKey (¡en git!)** — pendiente eliminar al rotar
+- `projects/ciszugames/muzicmania/website/src/components/layout/CloudflareGuard.tsx:22` — siteKey fallback (pública, poco riesgo)
+- `projects/ciszugames/muzicmania/website/src/app/api/verify-turnstile/route.ts:11` — **secretKey (¡en git!)** — pendiente eliminar al rotar
 - Las 3 webs nuevas NO tienen fallback (error 500 claro si falta la env var).
 
 **Decisión usuario (12 ago 2026)**: las keys NO se rotan aún (repo privado); se rotarán
@@ -195,7 +195,7 @@ Límites verificados (jul-ago 2026, docs oficiales):
      esperaban a la verificación Turnstile (LCP 10.5s, RES 52). Ahora renderiza siempre `{children}`
      DETRÁS del overlay fijo (z-index 9999, fondo, `inert`+`aria-hidden`): gate cubre y bloquea,
      pero el navegador pinta la página desde el primer byte. Cambios: `packages/ui/src/CloudflareGuard.tsx`,
-     `projects/muzicmania/website/src/components/layout/CloudflareGuard.tsx`.
+     `projects/ciszugames/muzicmania/website/src/components/layout/CloudflareGuard.tsx`.
    - ⚡ **Rediseño visual del gate (12 ago 2026, 2º fix)**:
      - **Fondo = la página desenfocada** (`backdrop-filter: blur(14px)` + humo `rgba(2,4,12,0.55)`),
        NO negro sólido → FCP/LCP reales (los children se pintan desde el primer HTML).
@@ -299,8 +299,8 @@ conjunto de credenciales.
 ## 11. Archivos relacionados
 
 - `DOMAINS_SYSTEM.md` — cuándo/dónde comprar dominios (Porkbun/Cloudflare).
-- `projects/muzicmania/website/src/components/layout/CloudflareGuard.tsx` — wrapper fino del guard.
-- `projects/muzicmania/website/src/app/api/verify-turnstile/route.ts` — patrón de verificación.
+- `projects/ciszugames/muzicmania/website/src/components/layout/CloudflareGuard.tsx` — wrapper fino del guard.
+- `projects/ciszugames/muzicmania/website/src/app/api/verify-turnstile/route.ts` — patrón de verificación.
 - `asset-config.json` — `providers.fallback: cloudflare-r2`.
 - `packages/cdn/index.ts` — resolver de assets (`resolveIcon`, `assetResolver`, `deliveryVariants`).
 - `scripts/upload-cdn.js` — subida a Supabase Storage.

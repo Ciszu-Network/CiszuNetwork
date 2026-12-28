@@ -16,7 +16,7 @@ Identificador: GLOBAL_SYSTEM_V2.0.1_2026_11_25_ciszunetwork
 | Ciszu Network | `projects/ciszu/docs/documentation/` → `WORKFLOW_APP_PROTOCOLS.md` |
 | Ciszuko Antony | `projects/ciszukoantony/docs/documentation/` → `WORKFLOW_APP_PROTOCOLS.md` |
 | CiszuBot | `projects/ciszubot/docs/documentation/` → `WORKFLOW_APP_PROTOCOLS.md` |
-| MuzicMania | `projects/muzicmania/docs/documentation/` → `WORKFLOW_APP_PROTOCOLS.md` |
+| MuzicMania | `projects/ciszugames/muzicmania/docs/documentation/` → `WORKFLOW_APP_PROTOCOLS.md` |
 
 ## Flujo de trabajo diario
 

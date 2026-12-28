@@ -65,7 +65,7 @@ Identificador: CONTACTS_PROTOCOLS_V2.2.0_2026_10_27_ciszunetwork
 
 | Producto | Dónde se exponen los contactos |
 |---|---|
-| **MuzicMania** | `projects/muzicmania/website/src/config/navigation.tsx` y Footer |
+| **MuzicMania** | `projects/ciszugames/muzicmania/website/src/config/navigation.tsx` y Footer |
 | **CiszukoAntony** | `projects/ciszukoantony/website/src/config/navigation.tsx` + `src/data/socials.ts` (fuente canónica de las 12 redes) y `/musicboard` (música: reproductor, SoundCloud, YouTube Music, Spotify y playlists) |
 | **CiszuBot** | Página de invitación (OAuth2 scope `bot applications.commands`) — ver `AGENTS.md` |
 | **CiszuNetwork** | Página principal con redes |

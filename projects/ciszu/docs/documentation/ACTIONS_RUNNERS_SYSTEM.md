@@ -84,7 +84,7 @@ sistema para **independizarse del billing**: correr las mismas tareas localmente
 | `ciszunetwork-website` | `ciszunetworkpage` | `projects/ciszu/website` |
 | `ciszukoantony-website` | `ciszukoantonypage` | `projects/ciszukoantony/website` |
 | `ciszubot-website` | `ciszubot` | `projects/ciszubot/website` |
-| `muzicmania-website` | `muzicmania` | `projects/muzicmania/website` |
+| `muzicmania-website` | `muzicmania` | `projects/ciszugames/muzicmania/website` |
 
 > `packages/**` está escuchado por los 4 workflows de deploy: un cambio en `@ciszu/ui` o
 > `@ciszunetwork/*` re-despliega las 4 webs. Las 4 webs tienen script `lint` (`eslint .`).

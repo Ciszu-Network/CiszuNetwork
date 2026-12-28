@@ -44,12 +44,29 @@ export function ProfileName({
   let style: React.CSSProperties = {};
   if (titleDef) {
     const [c1, c2 = c1, c3 = c1] = titleDef.colors;
-    if (titleDef.style === 'outline') {
+    const animatedStyle = animated || Boolean(titleDef.animated);
+    if (titleDef.style === 'solid') {
+      style = {
+        color: c1,
+        textShadow: `0 0 10px ${c2}55`,
+        animation: animatedStyle ? 'ciszu-label-pulse 3s ease-in-out infinite' : undefined,
+      };
+    } else if (titleDef.style === 'rainbow') {
+      style = {
+        backgroundImage: 'linear-gradient(90deg,#ff0040,#ff8c00,#ffe600,#22d3ee,#7c3aed,#ff33cc,#ff0040)',
+        backgroundSize: '200% auto',
+        WebkitBackgroundClip: 'text',
+        backgroundClip: 'text',
+        color: 'transparent',
+        filter: 'drop-shadow(0 0 8px rgba(255,255,255,0.25))',
+        animation: animatedStyle ? 'ciszu-label-rainbow 6s linear infinite' : undefined,
+      };
+    } else if (titleDef.style === 'outline') {
       style = {
         color: c1,
         textShadow: `0 0 10px ${c2}66`,
         WebkitTextStroke: `0.6px ${c2}aa`,
-        animation: animated ? 'ciszu-label-pulse 3s ease-in-out infinite' : undefined,
+        animation: animatedStyle ? 'ciszu-label-pulse 3s ease-in-out infinite' : undefined,
       };
     } else if (titleDef.style === 'neon') {
       style = {
@@ -65,7 +82,7 @@ export function ProfileName({
         backgroundClip: 'text',
         color: 'transparent',
         filter: `drop-shadow(0 0 8px ${c2}88)`,
-        animation: animated ? 'ciszu-label-rainbow 5s linear infinite' : undefined,
+        animation: animatedStyle ? 'ciszu-label-rainbow 5s linear infinite' : undefined,
       };
     } else {
       style = {
@@ -75,7 +92,7 @@ export function ProfileName({
         backgroundClip: 'text',
         color: 'transparent',
         filter: `drop-shadow(0 0 6px ${c2}66)`,
-        animation: animated ? 'ciszu-label-rainbow 6s linear infinite' : undefined,
+        animation: animatedStyle ? 'ciszu-label-rainbow 6s linear infinite' : undefined,
       };
     }
   } else {

@@ -4,13 +4,19 @@ CiszuMods reúne los mods y plugins creados por Ciszuko Antony para Ciszu Networ
 
 ## DaVinci Plugins
 
-### Ciszu DRSV 2.3.0
+### Ciszu DRSV 2.4.0
 
 **Ciszu DaVinci Resolve Sound Visualizator** convierte el audio en un visualizador
 profesional dentro de DaVinci Resolve (Edición y Fusión) y Fusion Studio:
 
 - Hasta 4 capas visuales independientes, cada una con su propio tipo, colores, bounce,
   tamaño, rotación opcional, onda y posición. Por defecto solo la Capa 1 (círculo) está activa.
+- **Sin límites artificiales de X/Y/tamaño/span/fill/stretch/thickness/offset/bounce:**
+  rangos amplios propagados a los `InstanceInput` del Macro; Dots sin radio mínimo forzado ni
+  separación mínima; hasta 512 columnas y 256 filas por capa.
+- **Fondo y logo:** Bounce global siempre afecta al fondo (Bounce Background suma impulso);
+  Pulse afecta al fondo por defecto; carga de imágenes robusta con `Clip(mapped,false)`,
+  comprobación de archivo, reintentos y notificación inmediata al elegir archivo.
 - 10 tipos de visualización: círculo elástico irrompible, barras, triángulos, cuadrados,
   gráfica, línea, puntos, barras radiales, punto y texto reactivo.
 - **Rotación desactivable por elemento:** `Rotation: Enable` (apagado por defecto) en cada
@@ -21,7 +27,7 @@ profesional dentro de DaVinci Resolve (Edición y Fusión) y Fusion Studio:
 - **Logo con máscara circular y rodeo:** `Circle Mask (crop logo to circle)`,
   `Circle Mask Feather`, `Ring / Rodeo` y `Ring Width`; el pulse, bounce, rotación, tinte,
   opacidad y fades afectan al logo y al aro.
-- Fondo y logo por archivo (o entrada de imagen en Fusión) con selectores corregidos,
+- Fondo y logo por archivo (o entrada de imagen en Fusión) con carga robusta y selectores corregidos,
   opacidad, tamaño, estiramiento, rotación opcional, tinte, bounce, dim y bokeh/blur.
 - Fade in/out independiente (enables separados) por capa, fondo, logo, marca de agua y Pulse.
 - Flash/luces por umbral de bounce y Pulse rediseñado con transparencia, fusión Screen por
@@ -52,4 +58,4 @@ Guía completa: [`davinci-plugins/ciszu-drsv/README.md`](../davinci-plugins/cisz
 
 ---
 
-_Última revisión: 25 dic 2026._
+_Última revisión: 27 dic 2026._

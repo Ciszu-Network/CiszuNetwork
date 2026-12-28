@@ -269,7 +269,7 @@ Cambios aplicados:
 Compilar en Fedora:
 
 ```bash
-bash projects/muzicmania/launcher/build-linux.sh
+bash projects/ciszugames/muzicmania/launcher/build-linux.sh
 ```
 
 Artefactos: `src-tauri/target/release/bundle/{deb,rpm,appimage}`.
@@ -325,7 +325,7 @@ fastfetch --version
 # repo
 cd "$CISZU_REPO" && pnpm install && pnpm lint && pnpm test -- --run
 # tauri
-bash projects/muzicmania/launcher/build-linux.sh
+bash projects/ciszugames/muzicmania/launcher/build-linux.sh
 # opencode
 opencode --version && opencode debug paths
 # contenedores

@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { assetResolver } from '@ciszunetwork/cdn';
-import { SiteSearch, useZoomStatus, publishHeaderMode, useToast, LANGUAGE_OPTIONS, isLangAvailable, getLangLabel, LANG_BLOCKED_MESSAGE, SanctionNotice, SeasonLogo } from '@ciszu/ui';
+import { SiteSearch, useZoomStatus, publishHeaderMode, useToast, LANGUAGE_OPTIONS, isLangAvailable, getLangLabel, LANG_BLOCKED_MESSAGE, SanctionNotice, SeasonLogo, SeasonDivider, useSeason } from '@ciszu/ui';
 import type { SearchUserItem } from '@ciszu/ui';
 import { usePathname } from 'next/navigation';
 import { useAppStore } from '@/store';
@@ -114,9 +114,10 @@ const NAV_ITEMS: NavEntry[] = [
   { name: 'Projects', href: '/projects', icon: <IcoProjects />, keywords: ['ciszumods', 'ciszu drsv', 'davinci', 'fusion', 'ciszugamens', 'discord', 'whatsapp', 'telegram', 'ciszubot', 'muzicmania', 'ciszu network', 'ciszuko antony'], links: [
       { name: 'Todos los proyectos', href: '/projects', icon: <IcoProjects /> },
       { name: 'CiszuMods', href: '/projects/ciszumods', icon: <Sparkles className="w-4 h-4" /> },
+      { name: 'Ciszugames', href: '/projects/ciszugames', icon: <Gamepad2 className="w-4 h-4" /> },
       { name: 'Ciszugamens', href: '/projects/ciszugamens', icon: <Gamepad2 className="w-4 h-4" /> },
       { name: 'CiszuBot', href: '/projects/ciszubot', icon: <Bot className="w-4 h-4" /> },
-      { name: 'MuzicMania', href: '/projects/muzicmania', icon: <Music className="w-4 h-4" /> },
+      { name: 'MuzicMania', href: '/projects/ciszugames/muzicmania', icon: <Music className="w-4 h-4" /> },
       { name: 'Ciszu Network', href: '/projects/ciszunetwork', icon: <Building className="w-4 h-4" /> },
       { name: 'Ciszuko Antony', href: '/projects/ciszukoantony', icon: <User className="w-4 h-4" /> },
     ] },
@@ -211,9 +212,10 @@ const ALL_PAGES: { name: string; href: string; icon: React.ReactNode; keywords: 
   })),
   { name: 'Projects', href: '/projects', icon: <IcoProjects />, keywords: ['proyectos', 'projects', 'ecosistema', 'portfolio', 'apps'] },
   { name: 'CiszuMods', href: '/projects/ciszumods', icon: <Sparkles className="w-4 h-4" />, keywords: ['ciszumods', 'mods', 'plugins', 'davinci', 'resolve', 'fusion', 'ciszu drsv', 'visualizador'] },
+  { name: 'Ciszugames', href: '/projects/ciszugames', icon: <Gamepad2 className="w-4 h-4" />, keywords: ['ciszugames', 'juegos', 'roblox', 'minecraft', 'ciszucraft', 'muzicmania'] },
   { name: 'Ciszugamens', href: '/projects/ciszugamens', icon: <Gamepad2 className="w-4 h-4" />, keywords: ['ciszugamens', 'gamens', 'discord', 'servidor', 'comunidad'] },
   { name: 'CiszuBot', href: '/projects/ciszubot', icon: <Bot className="w-4 h-4" />, keywords: ['ciszubot', 'bot', 'discord', 'comandos'] },
-  { name: 'MuzicMania', href: '/projects/muzicmania', icon: <Music className="w-4 h-4" />, keywords: ['muzicmania', 'musica', 'juego', 'ritmo'] },
+  { name: 'MuzicMania', href: '/projects/ciszugames/muzicmania', icon: <Music className="w-4 h-4" />, keywords: ['muzicmania', 'musica', 'juego', 'ritmo'] },
   { name: 'Ciszu Network', href: '/projects/ciszunetwork', icon: <Building className="w-4 h-4" />, keywords: ['ciszu', 'network', 'compañia', 'marca'] },
   { name: 'Ciszuko Antony', href: '/projects/ciszukoantony', icon: <User className="w-4 h-4" />, keywords: ['ciszuko', 'antony', 'youtuber', 'streamer'] },
   // Legal (páginas propias indexadas en la búsqueda global).
@@ -229,6 +231,7 @@ const ALL_PAGES: { name: string; href: string; icon: React.ReactNode; keywords: 
 // muestra atenuado y bloqueado (toast de error al hacer click).
 
 export const NavbarContent = () => {
+  const { season, decorationsOn } = useSeason();
   const pathname = usePathname();
   const { isMenuOpen, setIsMenuOpen, theme, setTheme, language, setLanguage, searchQuery, setSearchQuery, sidebarView, setSidebarView, user } = useAppStore();
   // El idioma llega del store (hidratado en cliente por LangSync desde la cookie
@@ -421,7 +424,7 @@ export const NavbarContent = () => {
         }`}>
 
         {/* Animated Line Separator Bottom */}
-        <div className={`${floating ? 'hidden' : ''} absolute bottom-0 left-0 w-full h-[2px] animate-gradient-x bg-[length:200%_auto] bg-gradient-to-r from-brand-light via-brand-accent to-brand-light shadow-[0_0_10px_rgba(58,107,240,0.35)]`} />
+        <SeasonDivider season={season} decorationsOn={decorationsOn} className={`${floating ? 'hidden' : ''} absolute bottom-0 left-0 w-full h-[2px] animate-gradient-x bg-[length:200%_auto] bg-gradient-to-r from-brand-light via-brand-accent to-brand-light shadow-[0_0_10px_rgba(58,107,240,0.35)]`} />
 
         <div className="max-w-screen-xl mx-auto px-4">
           <div className={`flex items-center ${floating ? 'h-14' : 'h-[64px]'} gap-3`}>

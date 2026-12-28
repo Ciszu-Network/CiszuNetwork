@@ -280,14 +280,14 @@ export default function PreferencesPanel({ lang, isDark, userId, onSetLang, onTo
 
       {/* Deco Tempo: temporadas y logos (también para invitados) */}
       <div>
-        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-faint mb-1.5">Deco Tempo</p>
+        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-faint mb-1.5">{t.prefs.decoTempo}</p>
         <div className="flex items-center justify-between gap-3">
           <span className={rowLabel}>{isEs ? 'Decoración y logos de temporada' : 'Seasonal decorations & logos'}</span>
           <button
             onClick={() => {
               const next = !decorationsOn;
               setDecorationsOn(next);
-              toast(next ? (isEs ? 'Deco Tempo activado.' : 'Deco Tempo enabled.') : (isEs ? 'Deco Tempo desactivado.' : 'Deco Tempo disabled.'), 'info');
+              toast(next ? t.prefs.decoTempoOn : t.prefs.decoTempoOff, 'info');
             }}
             aria-label="Deco Tempo"
             aria-pressed={decorationsOn}
@@ -300,7 +300,7 @@ export default function PreferencesPanel({ lang, isDark, userId, onSetLang, onTo
           </button>
         </div>
         <p className="mt-1 text-[9px] font-bold leading-relaxed text-faint/80">
-          {isEs ? 'Cambia isotipos, logotipos y decoración según la temporada activa. Funciona también sin iniciar sesión.' : 'Changes isotipos, logotypes and decorations with the active season. Works signed out too.'}
+          {t.prefs.decoTempoDesc}
         </p>
       </div>
 

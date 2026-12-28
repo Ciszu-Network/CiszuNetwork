@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Icon, ScrollNavButton, CiszugamensLogo, SeasonLogo } from '@ciszu/ui';
+import { Icon, ScrollNavButton, CiszugamensLogo, SeasonLogo, SeasonDivider, useSeason } from '@ciszu/ui';
 import { Shield, Scale, ScrollText, Gavel, Award, LockKeyhole, FileCheck2 } from 'lucide-react';
 import { useAppStore } from '@/store';
 import { updatePreferences } from '@/lib/preferences';
@@ -106,6 +106,7 @@ interface FooterProps {
 }
 
 export default function Footer({ commandCount = 0 }: FooterProps) {
+  const { season, decorationsOn } = useSeason();
   // El idioma real se resuelve en cliente (Fase 3 §4.4); el SSR pinta la base.
   const { dict } = useClientI18n();
   const { setIsMenuOpen, setSidebarView } = useAppStore();
@@ -214,7 +215,7 @@ export default function Footer({ commandCount = 0 }: FooterProps) {
       {/* Scroll arrows flotantes (arriba / abajo) */}
       <ScrollNavButton accent="#00d4ff" accentAlt="#ff33cc" />
 
-      <div className="absolute top-0 left-0 w-full h-[2px] bg-[length:200%_auto] animate-gradient-x bg-gradient-to-r from-neon-blue via-neon-purple to-neon-pink" />
+      <SeasonDivider season={season} decorationsOn={decorationsOn} className="absolute top-0 left-0 w-full h-[2px] bg-[length:200%_auto] animate-gradient-x bg-gradient-to-r from-neon-blue via-neon-purple to-neon-pink" />
 
       <div className="max-w-screen-xl mx-auto">
         {/* Main Footer Layout Container (estilo MuzicMania) */}

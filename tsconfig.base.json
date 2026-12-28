@@ -32,7 +32,7 @@
         "./projects/ciszukoantony/*"
       ],
       "@muzicmania/*": [
-        "./projects/muzicmania/*"
+        "./projects/ciszugames/muzicmania/*"
       ]
     }
   },

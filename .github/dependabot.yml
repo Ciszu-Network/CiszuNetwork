@@ -13,7 +13,7 @@ updates:
     labels:
       - "dependencies"
   - package-ecosystem: "cargo"
-    directory: "/projects/muzicmania/launcher/src-tauri"
+    directory: "/projects/ciszugames/muzicmania/launcher/src-tauri"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5

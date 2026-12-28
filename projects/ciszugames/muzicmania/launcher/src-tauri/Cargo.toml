@@ -1,0 +1,56 @@
+[package]
+name = "muzicmania"
+version = "2.6.44"
+description = "MuzicMania 2.0 - Ecosistema Rítmico de Alto Rendimiento | Ciszu Network"
+authors = ["Ciszu Network <fplayersoffcial@gmail.com>"]
+license = "MIT"
+repository = "https://github.com/CiszukoAntony/MuzicMania"
+homepage = "https://muzicmania.ciszuko-antony.workers.dev"
+edition = "2021"
+rust-version = "1.94.0"
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+strip = "symbols"
+codegen-units = 1
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "unstable"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ed25519-dalek = "3"
+base64 = "0.22"
+dirs = "6"
+open = "5"
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = { version = "0.18", features = ["v3_24"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = [
+    "Foundation",
+    "UI_Shell",
+    "UI_Notifications",
+    "Data_Xml_Dom",
+    "Win32_Foundation",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+# Capa de datos local (⚠️ condicional, ver TOOLS_EVALUATION_PLAN §7/§11):
+# SeaORM para persistencia local Tauri. `--features local-db` habilita sqlite.
+sea-orm = { version = "2", default-features = false, features = ["sqlx-sqlite", "runtime-tokio-rustls"], optional = true }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"], optional = true }
+
+[features]
+default = []
+local-db = ["dep:sea-orm", "dep:tokio"]
+
+
+

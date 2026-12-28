@@ -244,7 +244,9 @@ Dependencias de producción: `@ciszunetwork/utils` (workspace), `@discordjs/voic
 | `SUPABASE_URL` | secreto | URL del proyecto Supabase |
 | `SUPABASE_SERVICE_ROLE_KEY` | secreto | Clave service_role (bypass RLS) |
 | `SENTRY_DSN` | secreto | DSN de Sentry |
-| `TOP_GG_TOKEN` | secreto | Token top.gg (webhook fail-closed sin token) |
+| `TOP_GG_TOKEN` | secreto | Token de posting de estadísticas top.gg (AutoPoster) |
+| `TOP_GG_WEBHOOK_SECRET` | secreto | Secreto de firma v1 del webhook de votos top.gg (fallback: token) |
+| `TOPGG_REWARD_GUILD_ID` | opcional | Guild preferido para acreditar la recompensa de voto (si no, busca un guild compartido) |
 | `DISCORDBOTLIST_TOKEN` / `DBL_WEBHOOK_SECRET` | secreto | Token/secreto de DiscordBotList (webhook fail-closed) |
 | `STATS_UPDATE_SECRET` | secreto | Autoriza `POST /api/update-stats` (`Authorization: Bearer …`); sin él, 401 |
 | `PORT` | opcional | Puerto del statsServer (5000 por defecto) |

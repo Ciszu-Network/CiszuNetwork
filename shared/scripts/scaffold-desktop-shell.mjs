@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const TEMPLATE_ROOT = path.join(ROOT, "shared", "templates", "desktop-shell");
 const MANIFEST_PATH = path.join(TEMPLATE_ROOT, "MANIFEST.json");
-const DEFAULT_SOURCE = "projects/muzicmania/launcher/src-tauri/splash";
+const DEFAULT_SOURCE = "projects/ciszugames/muzicmania/launcher/src-tauri/splash";
 
 const TEXT_EXTENSIONS = new Set([
   ".html",

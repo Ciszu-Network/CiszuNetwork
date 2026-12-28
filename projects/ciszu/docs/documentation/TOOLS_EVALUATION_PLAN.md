@@ -114,7 +114,7 @@ según requisitos futuros).
 - **Compatibilidad**: bindings nativos para Windows x64/ARM64; Tailwind 4 + PostCSS funcionan sin cambios
   (procesa CSS con Lightning CSS y JS/TS con SWC bajo el capó).
 - **Solapamiento**: ninguno — es el motor de build/dev del proyecto.
-- **Estado actual en el repo**: sólo `projects/muzicmania/website/next.config.ts` toca la clave `turbopack`
+- **Estado actual en el repo**: sólo `projects/ciszugames/muzicmania/website/next.config.ts` toca la clave `turbopack`
   (root). El resto usa el default de Next 15 (dev con Turbopack, build sin `--turbopack`).
 - **Veredicto**: ✅ **Usarlo**. En Next 15 activar `--turbopack` en build (o planificar Next 16 donde es default).
   Cero coste, cero riesgo, beneficio de build.

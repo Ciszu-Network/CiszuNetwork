@@ -47,17 +47,7 @@ export default function CiszuModsPage() {
 
         <header className="mb-16 grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
           <div>
-            <Floating className="w-fit" amplitude={6}>
-              <Image
-                src="/ciszumods/ciszu-mods-logo.svg"
-                alt="Logotipo de CiszuMods"
-                width={120}
-                height={120}
-                className="h-24 w-24 object-contain drop-shadow-[0_0_45px_rgba(34,211,238,0.45)]"
-                priority
-              />
-            </Floating>
-            <p className="mt-6 text-[10px] font-black uppercase tracking-[0.4em] text-[#67e8f9]">
+            <p className="text-[10px] font-black uppercase tracking-[0.4em] text-[#67e8f9]">
               {t.ciszumodsPage.kicker}
             </p>
             <h1 className="mt-3 bg-gradient-to-r from-[#22d3ee] via-[#59b4ff] to-[#ff33cc] bg-clip-text font-header text-4xl font-black uppercase tracking-tighter text-transparent md:text-6xl">

@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useZoomStatus, publishHeaderMode, useToast, LANGUAGE_OPTIONS, isLangAvailable, LANG_BLOCKED_MESSAGE, SanctionNotice, PresenceBadge, ProfileAvatar, SeasonLogo } from '@ciszu/ui';
+import { useZoomStatus, publishHeaderMode, useToast, LANGUAGE_OPTIONS, isLangAvailable, LANG_BLOCKED_MESSAGE, SanctionNotice, PresenceBadge, ProfileAvatar, SeasonLogo, SeasonDivider, useSeason } from '@ciszu/ui';
 import CdnImage from '@/components/shared/CdnImage';
 import { NAV_MAIN, SOCIALS, I, ALL_PAGES, SEARCH_INDEX, type NavGroup, type NavItem } from '@/config/navigation';
 import { useAppStore } from '@/store';
@@ -90,6 +90,7 @@ const searchCategoryOf = (href: string): string => {
 };
 
 export default function Navbar() {
+  const { season, decorationsOn } = useSeason();
   const pathname = usePathname();
   // El SSR pinta la base es-latam; el provider resuelve la cookie en cliente.
   const { lang, dict } = useI18n();
@@ -299,7 +300,7 @@ export default function Navbar() {
         }`}>
 
         {/* Animated gradient separator under the header */}
-        <div className={`${floating ? 'hidden' : ''} absolute bottom-0 left-0 w-full h-[2px] animate-gradient-x bg-[length:200%_auto] bg-gradient-to-r from-neon-blue via-neon-purple to-neon-blue shadow-[0_0_10px_rgba(61,106,223,0.3)]`} />
+        <SeasonDivider season={season} decorationsOn={decorationsOn} className={`${floating ? 'hidden' : ''} absolute bottom-0 left-0 w-full h-[2px] animate-gradient-x bg-[length:200%_auto] bg-gradient-to-r from-neon-blue via-neon-purple to-neon-blue shadow-[0_0_10px_rgba(61,106,223,0.3)]`} />
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className={`flex items-center justify-between ${floating ? 'h-14' : 'h-16'} gap-3`}>

@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon, LanguagesModal, LANGUAGE_OPTIONS, isLangAvailable, LANG_BLOCKED_MESSAGE, useToast, ProfileAvatar } from '@ciszu/ui';
 import AccountPresenceBadge from './AccountPresenceBadge';
 import { updatePreferences } from '@/lib/preferences';
+import { applySiteLang } from '@/lib/i18n';
+import { useClientI18n } from '@/hooks/useClientI18n';
 import InviteLink from './InviteLink';
 import OtherPlatformsPromo from './OtherPlatformsPromo';
 import QuickDocks from '@/components/molecules/QuickDocks';
@@ -183,7 +185,9 @@ function GuildAvatar({ guild, size = 32 }: { guild: ShellGuild; size?: number })
  *    a la izquierda; retraíble.
  */
 export default function DashboardShell({ guilds, lang, inviteUrl, me, footer, children }: Props) {
-  const t = L[lang];
+  const { lang: liveLang } = useClientI18n();
+  const activeLang: 'es' | 'en' = liveLang.startsWith('en') ? 'en' : 'es';
+  const t = L[activeLang];
   const router = useRouter();
   const pathname = usePathname() ?? '';
   const activeId = pathname.split('/')[2] || null;
@@ -199,7 +203,7 @@ export default function DashboardShell({ guilds, lang, inviteUrl, me, footer, ch
   const [accountOpen, setAccountOpen] = useState(false);
   const [warnId, setWarnId] = useState<string | null>(null);
   const [dark, setDark] = useState(false);
-  const [langCode, setLangCode] = useState('es-latam');
+  const [langCode, setLangCode] = useState<string>(liveLang);
   const [langOpen, setLangOpen] = useState(false);
   const serversRef = useRef<HTMLDivElement | null>(null);
   const accountRef = useRef<HTMLDivElement | null>(null);
@@ -214,6 +218,10 @@ export default function DashboardShell({ guilds, lang, inviteUrl, me, footer, ch
       /* noop */
     }
   }, []);
+
+  useEffect(() => {
+    setLangCode(liveLang);
+  }, [liveLang]);
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
@@ -267,10 +275,10 @@ export default function DashboardShell({ guilds, lang, inviteUrl, me, footer, ch
       } catch {
         /* noop */
       }
-      document.cookie = `ciszubot_lang=${code}; path=/; max-age=31536000`;
+      applySiteLang(code as 'es-latam' | 'es-es' | 'en-us' | 'en-uk');
       setLangCode(code);
       setLangOpen(false);
-      window.location.reload();
+      router.refresh();
     }
   };
 
@@ -775,7 +783,7 @@ export default function DashboardShell({ guilds, lang, inviteUrl, me, footer, ch
 
       {/* Fuera de la zona de configuración: secciones pre-QuickDocks + docks */}
       <footer className="mx-auto mt-12 w-full max-w-[1500px] px-2 sm:px-3">
-        <OtherPlatformsPromo lang={lang} />
+        <OtherPlatformsPromo lang={activeLang} />
         {footer}
       </footer>
       <QuickDocks />

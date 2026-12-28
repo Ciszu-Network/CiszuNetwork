@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { useFabStack, useFabRestore, FabDismissHint } from '@ciszu/ui';
-import { getDict, readCookieLang, type Dict } from '@/lib/i18n';
+import { useClientI18n } from '@/hooks/useClientI18n';
 
 interface FeedbackFabProps {
   storageKey?: string;
@@ -61,11 +61,7 @@ export default function FeedbackFab({
   const [dismissed, setDismissed] = useState(false);
   const [dismissHint, setDismissHint] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const [dict, setDict] = useState<Dict>(() => getDict('es-latam'));
-
-  useEffect(() => {
-    setDict(getDict(readCookieLang()));
-  }, []);
+  const { dict } = useClientI18n();
 
   useEffect(() => {
     if (typeof window === 'undefined') return;

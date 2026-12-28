@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import Image from 'next/image';
 import { assetResolver } from '@ciszunetwork/cdn';
-import { ScrollNavButton, useToast, SocialIcon, SeasonLogo } from '@ciszu/ui';
+import { ScrollNavButton, useToast, SocialIcon, SeasonLogo, SeasonDivider, useSeason } from '@ciszu/ui';
 import { useAppStore } from '@/store';
 import { getDict } from '@/lib/i18n';
 import { CISZU_NETWORK, CISZUKO_ANTONY, EXTERNAL_LINKS, GITHUB_REPO } from '@/config/site';
@@ -144,6 +144,7 @@ const FOOTER_SECTIONS = (dict: Record<string, any>): FooterColumn[] => [
     links: [
       { name: dict.nav.projects, href: '/projects', icon: <LayoutGrid className="w-4 h-4" /> },
       { name: 'CiszuMods', href: '/projects/ciszumods', icon: <Sparkles className="w-4 h-4" /> },
+      { name: 'Ciszugames', href: '/projects/ciszugames', icon: <Gamepad2 className="w-4 h-4" /> },
       { name: 'Ciszugamens', href: '/projects/ciszugamens', icon: <Gamepad2 className="w-4 h-4" /> },
       { name: dict.nav.ciszubot, href: '/projects/ciszubot', icon: <Bot className="w-4 h-4" /> },
       { name: dict.nav.muzicmania, href: EXTERNAL_LINKS.muzicmania, icon: <Music className="w-4 h-4" /> },
@@ -215,6 +216,7 @@ const IcoDiscord = () => (
 );
 
 export const Footer = () => {
+  const { season, decorationsOn } = useSeason();
   const { theme, setTheme, language, setIsMenuOpen, setSidebarView } = useAppStore();
   // Mismo patrón que Navbar: idioma del store hidratado en cliente (LangSync).
   const dict = getDict(language);
@@ -226,7 +228,7 @@ export const Footer = () => {
   return (
     <footer className="relative bg-black border-t-2 border-brand/20 pt-12 pb-6 px-4 md:px-8 overflow-hidden z-30">
       {/* Animated separator line Top of Footer */}
-      <div className="absolute top-0 left-0 w-full h-[2px] animate-gradient-x bg-[length:200%_auto] bg-gradient-to-r from-brand-light via-brand-accent to-brand-light shadow-[0_0_15px_rgba(58,107,240,0.45)]" />
+      <SeasonDivider season={season} decorationsOn={decorationsOn} className="absolute top-0 left-0 w-full h-[2px] animate-gradient-x bg-[length:200%_auto] bg-gradient-to-r from-brand-light via-brand-accent to-brand-light shadow-[0_0_15px_rgba(58,107,240,0.45)]" />
 
       {/* Floating scroll arrows */}
       <ScrollNavButton accent="#3a6bf0" accentAlt="#4a7dff" />

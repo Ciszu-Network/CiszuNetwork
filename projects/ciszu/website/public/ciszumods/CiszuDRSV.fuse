@@ -1,5 +1,5 @@
 --[[--
-CiszuDRSV.fuse — v2.3.0
+CiszuDRSV.fuse — v2.4.0
 Ciszu DRSV - Ciszu DaVinci Resolve Sound Visualizator
 Proyecto oficial de Ciszu Network (CiszuMods / DaVinci Plugins).
 Autor: Ciszuko Antony / Ciszu Network. Licencia MIT.
@@ -12,11 +12,11 @@ FuRegisterClass("CiszuDRSV", CT_SourceTool, {
   REGS_OpIconString         = "DRSV",
   REGS_Company              = "Ciszu Network",
   REGS_URL                  = "https://www.ciszu.run.place/projects/ciszumods/davinci-plugins/ciszu-drsv",
-  REGS_VersionString        = "2.3.0",
-  REGS_AboutDescription     = "Ciszu DRSV 2.3: visualizador musical GPU con capas independientes, 10 tipos, circulo elastico continuo, rotacion opcional por elemento, fades in/out independientes, pulse con fusion y por elemento, vineta, logo con mascara circular y rodeo, fondo con bounce/bokeh y audio automatico de timeline. Por Ciszuko Antony / Ciszu Network.",
-  REGS_OpToolTip            = "Ciszu DRSV 2.3 - Visualizador musical profesional para Fusion",
+  REGS_VersionString        = "2.4.0",
+  REGS_AboutDescription     = "Ciszu DRSV 2.4: visualizador musical GPU con capas independientes, 10 tipos, circulo elastico continuo, rotacion opcional por elemento, fades in/out independientes, pulse con fusion y por elemento, vineta, logo con mascara circular y rodeo, fondo con bounce/bokeh y audio automatico de timeline. Por Ciszuko Antony / Ciszu Network.",
+  REGS_OpToolTip            = "Ciszu DRSV 2.4 - Visualizador musical profesional para Fusion",
   REGS_Keyword              = "Ciszu,DRSV,audio,music,visualizer,waveform,spectrum,Fusion,Resolve,presets",
-  REG_Version               = 230,
+  REG_Version               = 240,
   REG_NoObjMatCtrls         = true,
   REG_NoMotionBlurCtrls     = true,
   REG_Source_GlobalCtrls    = true,
@@ -28,7 +28,7 @@ FuRegisterClass("CiszuDRSV", CT_SourceTool, {
 local TWO_PI = 2 * math.pi
 local NFFT = 1024
 local TEX_W = 512
-local MAX_COLS = 128
+local MAX_COLS = 512
 local MAX_LAYERS = 4
 local TEXTH_W = 256
 local TEXTH_H = 32
@@ -131,7 +131,7 @@ VMParams = [[
   float l_folds[4];
   float l_fade[4];
   float l_textlen[4];
-  float bands[128];
+  float bands[512];
 ]]
 
 VMSource = [[
@@ -351,9 +351,12 @@ __KERNEL__ void VMKernel(__CONSTANTREF__ VMParams *params, __TEXTURE2D__ src,
     // ---------------- Background / Cover (última capa, al fondo) ----------------
     if (params->bgUse > 0.5f && params->hasBg > 0.5f)
     {
-      float bb = 1.0f;
+      // Global Bounce siempre afecta al fondo; Bounce Background suma su
+      // propio impulso extra cuando está activado.
+      float bb = 1.0f + params->globalBounce * level * 0.16f;
       if (params->bgBounceOn > 0.5f)
         bb = 1.0f + (params->bgBounce * 0.22f + params->globalBounce * 0.16f) * level;
+      if (bb < 0.05f) bb = 0.05f;
       float sx = fmax(params->bgSize * params->bgStretchX * bb, 0.001f);
       float sy = fmax(params->bgSize * params->bgStretchY * bb, 0.001f);
       float ax = (ux - 0.5f) * (W / fmax(H, 0.001f));
@@ -435,13 +438,13 @@ __KERNEL__ void VMKernel(__CONSTANTREF__ VMParams *params, __TEXTURE2D__ src,
       float r2 = params->l_c2r[li], g2 = params->l_c2g[li], b2 = params->l_c2b[li];
       float rainbow = params->l_rainbow[li];
       float hueSpeed = params->l_hue[li];
-      float span = fmax(params->l_span[li], 0.01f);
+      float span = fmax(params->l_span[li], 0.000001f);
       int count = (int)_floor(params->l_count[li] + 0.5f);
-      if (count < 2) count = 2;
-      if (count > 128) count = 128;
+      if (count < 1) count = 1;
+      if (count > 512) count = 512;
       int rows = (int)_floor(params->l_rows[li] + 0.5f);
       if (rows < 1) rows = 1;
-      if (rows > 64) rows = 64;
+      if (rows > 256) rows = 256;
       float dxc = sux - cx;
       float dyc = suy - cy;
       float rotAng = lrot * itime * VM_TWO_PI;
@@ -521,7 +524,7 @@ __KERNEL__ void VMKernel(__CONSTANTREF__ VMParams *params, __TEXTURE2D__ src,
       {
         // Spectrum bars (1), triangles (2), squares (3)
         float x0 = cx - span * 0.5f;
-        if (drawx >= x0 && drawx <= x0 + span)
+        if (drawx >= x0 - aa && drawx <= x0 + span + aa)
         {
           float stepX = span / (float)count;
           int ci = (int)_floor((drawx - x0) / stepX);
@@ -605,7 +608,7 @@ __KERNEL__ void VMKernel(__CONSTANTREF__ VMParams *params, __TEXTURE2D__ src,
       {
         // Graph (waveform area + line)
         float x0 = cx - span * 0.5f;
-        if (drawx >= x0 && drawx <= x0 + span)
+        if (drawx >= x0 - aa && drawx <= x0 + span + aa)
         {
           float tu = (drawx - x0) / span;
           float4 wtex = _tex2DVecN(src, tu, 0.5f, 15);
@@ -632,7 +635,7 @@ __KERNEL__ void VMKernel(__CONSTANTREF__ VMParams *params, __TEXTURE2D__ src,
       {
         // Line / oscilloscope
         float x0 = cx - span * 0.5f;
-        if (drawx >= x0 && drawx <= x0 + span)
+        if (drawx >= x0 - aa && drawx <= x0 + span + aa)
         {
           float tu = (drawx - x0) / span;
           float4 wtex = _tex2DVecN(src, tu, 0.5f, 15);
@@ -656,7 +659,7 @@ __KERNEL__ void VMKernel(__CONSTANTREF__ VMParams *params, __TEXTURE2D__ src,
       {
         // Dots / FFT grid
         float x0 = cx - span * 0.5f;
-        if (drawx >= x0 && drawx <= x0 + span)
+        if (drawx >= x0 - aa && drawx <= x0 + span + aa)
         {
           float stepX = span / (float)count;
           int ci = (int)_floor((drawx - x0) / stepX);
@@ -669,8 +672,9 @@ __KERNEL__ void VMKernel(__CONSTANTREF__ VMParams *params, __TEXTURE2D__ src,
           int cnt = (int)_floor(band * (float)rows + 0.5f);
           if (cnt < 1) cnt = 1;
           if (cnt > rows) cnt = rows;
-          float rDot = fmax(lthick * 0.5f * minScale * bscale, aa * 1.2f);
-          float rowSpacing = fmax(lsize * minScale * bscale / (float)rows, rDot * 2.0f);
+          float rDot = lthick * 0.5f * minScale * bscale;
+          if (rDot < 0.0f) rDot = 0.0f;
+          float rowSpacing = fmax(lsize * minScale * bscale / (float)rows, 0.000001f);
           float cxDot = x0 + ((float)ci + 0.5f) * stepX;
           float phase = VM_TWO_PI * lwspd * itime;
           float waveY = lwave * minScale * 0.012f * _sinf(phase + (float)ci * 0.45f + (float)li * 0.8f);
@@ -685,7 +689,11 @@ __KERNEL__ void VMKernel(__CONSTANTREF__ VMParams *params, __TEXTURE2D__ src,
             float ddx = drawx - cxDot;
             float ddy = drawy - cyDot;
             float dd = _sqrtf(ddx * ddx + ddy * ddy);
-            float a = vm_clamp((rDot - dd) / (2.0f * aa) + 0.5f, 0.0f, 1.0f) * lalpha;
+            float cov = vm_clamp((rDot - dd) / (2.0f * aa) + 0.5f, 0.0f, 1.0f);
+            // Puntos subpíxel: la cobertura se atenúa de forma proporcional en
+            // lugar de forzar un radio mínimo de 1,2 px.
+            float tiny = vm_clamp(rDot / fmax(aa, 0.000001f), 0.0f, 1.0f);
+            float a = cov * tiny * lalpha;
             if (a > 0.0f)
             {
               float ucol = (float)ci / fmax((float)count - 1.0f, 1.0f);
@@ -1008,7 +1016,7 @@ local wav_cache = nil
 local wav_cache_path = nil
 local last_error = nil
 local last_audio_status = nil
-local img_cache = { bg = { path = nil, image = nil }, logo = { path = nil, image = nil } }
+local img_cache = { bg = { path = nil, image = nil, name = 'bg' }, logo = { path = nil, image = nil, name = 'logo' } }
 local img_err = {}
 local text_tex_cache = nil
 local text_tex_lens_cache = nil
@@ -1560,7 +1568,7 @@ local PRESET_DEFAULTS = {
   ["PulseFadeOutEnable"] = 1,
   ["PulseFadeOut"] = 1.0,
   ["PulseFadeOutStart"] = 1.0,
-  ["PulseOnBg"] = 0,
+  ["PulseOnBg"] = 1,
   ["PulseOnLogo"] = 1,
   ["PulseOnWatermark"] = 1,
   ["PulseOnL1"] = 1,
@@ -2262,56 +2270,112 @@ local function get_auto_timeline_db_audio(fps)
   return auto_db_path
 end
 
-local function load_image_path(entry, path)
-  path = trim(path)
-  if not path or path == "" then return nil end
-  if entry.path == path and entry.image ~= nil then return entry.image end
-  if entry.path == path and entry.failed then return nil end
+local img_retry_counter = 0
+
+local function clean_path(raw)
+  if type(raw) ~= "string" then return nil end
+  local s = string.match(raw, "^%s*(.-)%s*$")
+  if not s or s == "" then return nil end
+  if string.sub(s, 1, 1) == '"' and string.sub(s, -1) == '"' then
+    s = string.sub(s, 2, -2)
+  end
+  if string.sub(s, 1, 7) == "file://" then
+    s = string.sub(s, 8)
+  end
+  return s
+end
+
+local function image_dims(img)
+  if img == nil then return 0, 0 end
+  local w, h = 0, 0
+  pcall(function() w = img.Width or 0; h = img.Height or 0 end)
+  if (not w or w <= 0 or not h or h <= 0) and img.DataWindow then
+    pcall(function() w = img.DataWindow:Width(); h = img.DataWindow:Height() end)
+  end
+  return w or 0, h or 0
+end
+
+local function read_clip_frame(mapped)
+  if type(Clip) ~= "function" then return nil, "Clip no disponible" end
+  local ok, result, err = pcall(function()
+    local clip = Clip(mapped, false)
+    if not clip then return nil, "Clip devolvio nil" end
+    -- Forma oficial (OverlayVS.fuse): GetFrame directo sin Open().
+    local ok1, f1 = pcall(function() return clip:GetFrame(0) end)
+    if ok1 and f1 then
+      local w, h = image_dims(f1)
+      if w > 0 and h > 0 then return f1, nil end
+    end
+    -- Compatibilidad con versiones que requieren Open()/Close().
+    pcall(function() clip:Open() end)
+    local ok2, f2 = pcall(function() return clip:GetFrame(0) end)
+    pcall(function() clip:Close() end)
+    if ok2 and f2 then
+      local w, h = image_dims(f2)
+      if w > 0 and h > 0 then return f2, nil end
+    end
+    return nil, "imagen vacia"
+  end)
+  if ok and result then return result, nil end
+  return nil, err or result
+end
+
+local function load_image_path(entry, path, force)
+  if not entry then entry = {} end
+  path = clean_path(path)
+  if not path or path == "" then
+    entry.path = nil
+    entry.image = nil
+    entry.failed = false
+    return nil
+  end
+  if not force and entry.path == path and entry.image ~= nil then return entry.image end
+  if not force and entry.path == path and entry.failed then
+    img_retry_counter = img_retry_counter + 1
+    if (img_retry_counter % 30) ~= 0 then return nil end
+  end
+  entry.name = entry.name or "asset"
   local mapped = path
   if self and self.Comp and self.Comp.MapPath then
     local ok, mp = pcall(function() return self.Comp:MapPath(path) end)
-    if ok and mp then mapped = mp end
+    if ok and mp and mp ~= "" then mapped = mp end
   end
-  local img = nil
-  if type(Clip) == "function" then
-    local ok, res = pcall(function()
-      local clip = Clip(mapped, false)
-      if not clip then return nil end
-      clip:Open()
-      local frame = clip:GetFrame(0)
-      clip:Close()
-      return frame
-    end)
-    if ok then img = res end
+  -- Si MapPath no resuelve el archivo pero la ruta original sí existe, usar la original.
+  local exists = false
+  if type(io) == "table" and io.open then
+    local fh = io.open(mapped, "rb")
+    if fh then exists = true; fh:close() end
+    if not exists and mapped ~= path then
+      local fh2 = io.open(path, "rb")
+      if fh2 then exists = true; fh2:close(); mapped = path end
+    end
   end
+  local img, lastErr = read_clip_frame(mapped)
   if img == nil and type(io) == "table" and type(io.popen) == "function" then
-    -- Fallback: convertir formatos no soportados por Clip (SVG/GIF/etc.) con ffmpeg a PNG temporal.
-    local is_win = (package and package.config and string.sub(package.config, 1, 1) == "\\")
-    local tmp = is_win and (os.getenv("TEMP") or ".") .. "/ciszu-drsv_asset.png" or "/tmp/ciszu-drsv_asset.png"
-    local cmd = "ffmpeg -nostdin -y -v error -i " .. shell_quote(mapped) .. " -frames:v 1 " .. shell_quote(tmp) .. " 2>/dev/null"
+    -- Fallback: convertir formatos no soportados por Clip (SVG/GIF/WebP/etc.) con ffmpeg a PNG.
+    local is_win = (package and package.config and string.sub(package.config, 1, 1) == "\")
+    local tempdir = is_win and (os.getenv("TEMP") or ".") or "/tmp"
+    local tmp = tempdir .. "/ciszu-drsv_" .. tostring(entry.name) .. ".png"
+    local cmd = "ffmpeg -nostdin -y -v error -i " .. shell_quote(mapped) ..
+                " -frames:v 1 -pix_fmt rgba " .. shell_quote(tmp) .. " 2>/dev/null"
     local p = io.popen(cmd)
     if p then p:close() end
-    if type(Clip) == "function" then
-      local ok, res = pcall(function()
-        local clip = Clip(tmp, false)
-        if not clip then return nil end
-        clip:Open()
-        local frame = clip:GetFrame(0)
-        clip:Close()
-        return frame
-      end)
-      if ok then img = res end
-    end
+    img, lastErr = read_clip_frame(tmp)
   end
   if img ~= nil then
     entry.path = path
     entry.image = img
     entry.failed = false
+    entry.warned = false
     return img
   end
   entry.path = path
   entry.image = nil
   entry.failed = true
+  if not entry.warned then
+    entry.warned = true
+    print("Ciszu DRSV: no se pudo cargar imagen [" .. tostring(entry.name) .. "]: " .. tostring(path) .. " (" .. tostring(lastErr) .. ")")
+  end
   return nil
 end
 
@@ -2810,6 +2874,21 @@ function NotifyChanged(inp, param, time)
       end
       pcall(function() INPUTS["PresetLoadNow"]:SetSource(Number(0), time) end)
     end
+  elseif id == "BgFile" or id == "LogoFile" then
+    local raw = param and param.Value
+    if raw == nil then raw = "" end
+    local path = clean_path(tostring(raw))
+    local slot = (id == "BgFile") and img_cache.bg or img_cache.logo
+    if not path or path == "" then
+      slot.path = nil
+      slot.image = nil
+      slot.failed = false
+      slot.warned = false
+    else
+      slot.failed = false
+      slot.warned = false
+      load_image_path(slot, path, true)
+    end
   end
   pcall(function() update_ui(time or 0) end)
 end
@@ -2841,7 +2920,7 @@ function Create()
     TEC_Lines = 8,
     TEC_Wrap = true,
     TEC_ReadOnly = true,
-    INPS_DefaultText = "CISZU DRSV v2.3 — Ciszu DaVinci Resolve Sound Visualizator\nCiszuko Antony · Ciszu Network · CiszuMods → DaVinci Plugins\n\nDÓNDE ESTÁ LA HERRAMIENTA\n• Edición: Efectos → Ciszu → Ciszu DRSV (efecto) o Generadores → Ciszu → Ciszu DRSV.\n• Fusión: Add Tool → Fuses → Ciszu DRSV · Plantillas → Herramientas → Ciszu → Ciszu DRSV.\n\nAUDIO DE LA TIMELINE (AUTOMÁTICO)\n• Audio: Auto Timeline detecta el proyecto activo y la timeline (SQLite + ffmpeg), usa el audio de la pista sin subir un WAV ni ejecutar scripts y prioriza la detección en vivo sobre current.txt.\n• Opcional: Workspace → Scripts → «Ciszu DRSV - Sync Timeline» para mezclar pistas y ajustar la duración del clip.\n\nROTACIÓN, CAPAS Y CÍRCULO\n• La rotación está desactivada por defecto en capas, fondo, logo y marca de agua: activa «Rotation: Enable» y ajusta la velocidad en turns/s.\n• Círculo: onda elástica continua (nunca se rompe; solo se deforma), con «Circle: Smoothness» y «Circle: Folds / Lobes».\n• Hasta 4 capas independientes; tipos: círculo, barras, triángulos, cuadrados, gráfica, línea, puntos, radial, punto o texto.\n• Fade in/out independiente por capa, fondo, logo y marca de agua con enables separados y duración/inicio ajustables.\n\nFONDO, LOGO Y EFECTOS\n• Fondo como última capa con bounce opcional, rotación, bokeh/blur y selectores de archivo corregidos.\n• Logo: imagen o cover, con «Circle Mask» para recortarlo en círculo, «Circle Mask Feather», «Ring / Rodeo» y ancho de aro; el pulse, bounce, rotación y fades le afectan.\n• Pulse con transparencia, fusión Screen por defecto, colores cíclicos, fades propios y activación por elemento.\n• Flash, viñeta opcional y UI dinámica que oculta/desactiva controles según tipo y estado del padre.\n\nPRESETS Y NOTAS\n• 8 presets integrados + guardar/cargar presets con nombre en «Preset Name».\n• Un Fuse no emite sonido: se escucha desde la pista de audio de la timeline.\n• Versión 2.3.0 · Licencia MIT · https://www.ciszu.run.place/projects/ciszumods/davinci-plugins/ciszu-drsv",
+    INPS_DefaultText = "CISZU DRSV v2.4 — Ciszu DaVinci Resolve Sound Visualizator\nCiszuko Antony · Ciszu Network · CiszuMods → DaVinci Plugins\n\nDÓNDE ESTÁ LA HERRAMIENTA\n• Edición: Efectos → Ciszu → Ciszu DRSV (efecto) o Generadores → Ciszu → Ciszu DRSV.\n• Fusión: Add Tool → Fuses → Ciszu DRSV · Plantillas → Herramientas → Ciszu → Ciszu DRSV.\n\nAUDIO DE LA TIMELINE (AUTOMÁTICO)\n• Audio: Auto Timeline detecta el proyecto activo y la timeline (SQLite + ffmpeg), usa el audio de la pista sin subir un WAV ni ejecutar scripts y prioriza la detección en vivo sobre current.txt.\n• Opcional: Workspace → Scripts → «Ciszu DRSV - Sync Timeline» para mezclar pistas y ajustar la duración del clip.\n\nROTACIÓN, CAPAS Y CÍRCULO\n• La rotación está desactivada por defecto en capas, fondo, logo y marca de agua: activa «Rotation: Enable» y ajusta la velocidad en turns/s.\n• Círculo: onda elástica continua (nunca se rompe; solo se deforma), con «Circle: Smoothness» y «Circle: Folds / Lobes».\n• Hasta 4 capas independientes; tipos: círculo, barras, triángulos, cuadrados, gráfica, línea, puntos, radial, punto o texto.\n• Fade in/out independiente por capa, fondo, logo y marca de agua con enables separados y duración/inicio ajustables.\n\nFONDO, LOGO Y EFECTOS\n• Fondo como última capa con bounce opcional, rotación, bokeh/blur y selectores de archivo corregidos.\n• Logo: imagen o cover, con «Circle Mask» para recortarlo en círculo, «Circle Mask Feather», «Ring / Rodeo» y ancho de aro; el pulse, bounce, rotación y fades le afectan.\n• Pulse con transparencia, fusión Screen por defecto, colores cíclicos, fades propios y activación por elemento.\n• Flash, viñeta opcional y UI dinámica que oculta/desactiva controles según tipo y estado del padre.\n\nPRESETS Y NOTAS\n• 8 presets integrados + guardar/cargar presets con nombre en «Preset Name».\n• Un Fuse no emite sonido: se escucha desde la pista de audio de la timeline.\n• Versión 2.4.0 · Licencia MIT · https://www.ciszu.run.place/projects/ciszumods/davinci-plugins/ciszu-drsv",
   })
   local preset_attrs = {
     LINKID_DataType = "Number",
@@ -2925,7 +3004,7 @@ function Create()
     INP_MinScale = 0.0,
     INP_MaxScale = 3.0,
     INP_MinAllowed = 0.0,
-    INP_MaxAllowed = 100.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.35,
   })
   InShowWatermark = add_input("Watermark: Show", "ShowWatermark", {
@@ -3015,15 +3094,15 @@ function Create()
     INPID_InputControl = "ScrewControl",
     INP_MinScale = -1.0,
     INP_MaxScale = 1.0,
-    INP_MinAllowed = -100.0,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = -1000000000.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.04,
   })
   self:AddControlPage("Fondo y Logo")
   InBgFile = add_input("Background: Image File", "BgFile", {
     LINKID_DataType = "Text",
     INPID_InputControl = "FileControl",
-    INP_DoNotifyChanged = false,
+    INP_DoNotifyChanged = true,
     INP_External = false,
     FC_ClipBrowse = false,
     FCS_FilterString = "Images (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.tga *.exr *.svg *.gif)|*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.tga *.exr *.svg *.gif|All (*.*)|*.*|",
@@ -3065,8 +3144,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.05,
     INP_MaxScale = 4.0,
-    INP_MinAllowed = 0.001,
-    INP_MaxAllowed = 1000.0,
+    INP_MinAllowed = 0.000001,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 1.0,
   })
   InBgStretchX = add_input("Background: Stretch X", "BgStretchX", {
@@ -3074,8 +3153,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.2,
     INP_MaxScale = 4.0,
-    INP_MinAllowed = 0.001,
-    INP_MaxAllowed = 1000.0,
+    INP_MinAllowed = 0.000001,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 1.0,
   })
   InBgStretchY = add_input("Background: Stretch Y", "BgStretchY", {
@@ -3083,8 +3162,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.2,
     INP_MaxScale = 4.0,
-    INP_MinAllowed = 0.001,
-    INP_MaxAllowed = 1000.0,
+    INP_MinAllowed = 0.000001,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 1.0,
   })
   InBgOffsetX = add_input("Background: Offset X", "BgOffsetX", {
@@ -3092,8 +3171,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = -1.0,
     INP_MaxScale = 1.0,
-    INP_MinAllowed = -100.0,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = -1000000000.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.0,
   })
   InBgOffsetY = add_input("Background: Offset Y", "BgOffsetY", {
@@ -3101,8 +3180,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = -1.0,
     INP_MaxScale = 1.0,
-    INP_MinAllowed = -100.0,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = -1000000000.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.0,
   })
   InBgBounce = add_input("Background: Bounce Amount", "BgBounce", {
@@ -3111,7 +3190,7 @@ function Create()
     INP_MinScale = 0.0,
     INP_MaxScale = 3.0,
     INP_MinAllowed = 0.0,
-    INP_MaxAllowed = 100.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.5,
   })
   InBgRotEnable = add_input("Background: Rotation Enable", "BgRotEnable", {
@@ -3126,8 +3205,8 @@ function Create()
     INPID_InputControl = "ScrewControl",
     INP_MinScale = -1.0,
     INP_MaxScale = 1.0,
-    INP_MinAllowed = -100.0,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = -1000000000.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.04,
   })
   InBgBlur = add_input("Background: Blur / Bokeh (0 = off)", "BgBlur", {
@@ -3192,7 +3271,7 @@ function Create()
   InLogoFile = add_input("Logo: Image File", "LogoFile", {
     LINKID_DataType = "Text",
     INPID_InputControl = "FileControl",
-    INP_DoNotifyChanged = false,
+    INP_DoNotifyChanged = true,
     INP_External = false,
     FC_ClipBrowse = false,
     FCS_FilterString = "Images (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.tga *.exr *.svg *.gif)|*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.tga *.exr *.svg *.gif|All (*.*)|*.*|",
@@ -3218,8 +3297,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.02,
     INP_MaxScale = 2.0,
-    INP_MinAllowed = 0.001,
-    INP_MaxAllowed = 1000.0,
+    INP_MinAllowed = 0.000001,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.18,
   })
   InLogoX = add_input("Logo: Center X", "LogoX", {
@@ -3227,8 +3306,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.0,
     INP_MaxScale = 1.0,
-    INP_MinAllowed = -100.0,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = -1000000000.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.5,
   })
   InLogoY = add_input("Logo: Center Y", "LogoY", {
@@ -3236,8 +3315,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.0,
     INP_MaxScale = 1.0,
-    INP_MinAllowed = -100.0,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = -1000000000.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.5,
   })
   InLogoStretchX = add_input("Logo: Stretch X", "LogoStretchX", {
@@ -3245,8 +3324,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.2,
     INP_MaxScale = 4.0,
-    INP_MinAllowed = 0.001,
-    INP_MaxAllowed = 1000.0,
+    INP_MinAllowed = 0.000001,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 1.0,
   })
   InLogoStretchY = add_input("Logo: Stretch Y", "LogoStretchY", {
@@ -3254,8 +3333,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.2,
     INP_MaxScale = 4.0,
-    INP_MinAllowed = 0.001,
-    INP_MaxAllowed = 1000.0,
+    INP_MinAllowed = 0.000001,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 1.0,
   })
   InLogoRotEnable = add_input("Logo: Rotation Enable", "LogoRotEnable", {
@@ -3270,8 +3349,8 @@ function Create()
     INPID_InputControl = "ScrewControl",
     INP_MinScale = -1.0,
     INP_MaxScale = 1.0,
-    INP_MinAllowed = -100.0,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = -1000000000.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.04,
   })
   InLogoBounce = add_input("Logo: Bounce", "LogoBounce", {
@@ -3280,7 +3359,7 @@ function Create()
     INP_MinScale = 0.0,
     INP_MaxScale = 3.0,
     INP_MinAllowed = 0.0,
-    INP_MaxAllowed = 100.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.6,
   })
   InLogoFadeInEnable = add_input("Logo: Fade In Enable", "LogoFadeInEnable", {
@@ -3620,8 +3699,8 @@ function Create()
     INPID_InputControl = "ScrewControl",
     INP_MinScale = -1.0,
     INP_MaxScale = 1.0,
-    INP_MinAllowed = -100.0,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = -1000000000.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.12,
   })
   InPulseFadeInEnable = add_input("Pulse: Fade In Enable", "PulseFadeInEnable", {
@@ -3669,7 +3748,7 @@ function Create()
     LINKID_DataType = "Number",
     INPID_InputControl = "CheckboxControl",
     INP_Integer = true,
-    INP_Default = 0,
+    INP_Default = 1,
   })
   InPulseOnLogo = add_input("Pulse: Affect Logo", "PulseOnLogo", {
     LINKID_DataType = "Number",
@@ -3728,8 +3807,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.1,
     INP_MaxScale = 2.0,
-    INP_MinAllowed = 0.01,
-    INP_MaxAllowed = 5.0,
+    INP_MinAllowed = 0.000001,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.75,
   })
   InVignetteFeather = add_input("Vignette: Feather", "VignetteFeather", {
@@ -3737,7 +3816,7 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.0,
     INP_MaxScale = 1.0,
-    INP_MinAllowed = 0.01,
+    INP_MinAllowed = 0.000001,
     INP_MaxAllowed = 1.0,
     INP_Default = 0.5,
   })
@@ -3865,8 +3944,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.0,
     INP_MaxScale = 1.0,
-    INP_MinAllowed = -100.0,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = -1000000000.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.5,
   })
   InL1Y = add_input("Center Y", "L1Y", {
@@ -3874,8 +3953,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.0,
     INP_MaxScale = 1.0,
-    INP_MinAllowed = -100.0,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = -1000000000.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.5,
   })
   InL1Size = add_input("Size / Scale", "L1Size", {
@@ -3883,8 +3962,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.005,
     INP_MaxScale = 4.0,
-    INP_MinAllowed = 0.001,
-    INP_MaxAllowed = 1000.0,
+    INP_MinAllowed = 0.000001,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.17,
   })
   InL1Thickness = add_input("Thickness", "L1Thickness", {
@@ -3892,8 +3971,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.0005,
     INP_MaxScale = 0.5,
-    INP_MinAllowed = 1e-05,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = 1e-09,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.006,
   })
   InL1Fill = add_input("Fill / Width", "L1Fill", {
@@ -3901,18 +3980,18 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.05,
     INP_MaxScale = 2.0,
-    INP_MinAllowed = 0.001,
-    INP_MaxAllowed = 1000.0,
+    INP_MinAllowed = 0.000001,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.75,
   })
   InL1Count = add_input("Count (bars/dots)", "L1Count", {
     LINKID_DataType = "Number",
     INPID_InputControl = "SliderControl",
     INP_Integer = true,
-    INP_MinScale = 2.0,
-    INP_MaxScale = 128.0,
-    INP_MinAllowed = 2.0,
-    INP_MaxAllowed = 128.0,
+    INP_MinScale = 1.0,
+    INP_MaxScale = 512.0,
+    INP_MinAllowed = 1.0,
+    INP_MaxAllowed = 512.0,
     INP_Default = 32.0,
   })
   InL1Rows = add_input("Rows (dots)", "L1Rows", {
@@ -3920,9 +3999,9 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_Integer = true,
     INP_MinScale = 1.0,
-    INP_MaxScale = 32.0,
+    INP_MaxScale = 256.0,
     INP_MinAllowed = 1.0,
-    INP_MaxAllowed = 64.0,
+    INP_MaxAllowed = 256.0,
     INP_Default = 8.0,
   })
   InL1Span = add_input("Span / Width", "L1Span", {
@@ -3930,8 +4009,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.05,
     INP_MaxScale = 2.0,
-    INP_MinAllowed = 0.01,
-    INP_MaxAllowed = 1000.0,
+    INP_MinAllowed = 0.000001,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.9,
   })
   InL1Sharpness = add_input("Sharpness (0 round → 1 sharp)", "L1Sharpness", {
@@ -3974,8 +4053,8 @@ function Create()
     INPID_InputControl = "ScrewControl",
     INP_MinScale = -1.0,
     INP_MaxScale = 1.0,
-    INP_MinAllowed = -100.0,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = -1000000000.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.04,
   })
   InL1Wave = add_input("Wave / Internal Amplitude", "L1Wave", {
@@ -3984,7 +4063,7 @@ function Create()
     INP_MinScale = 0.0,
     INP_MaxScale = 4.0,
     INP_MinAllowed = 0.0,
-    INP_MaxAllowed = 100.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 1.0,
   })
   InL1WaveSpeed = add_input("Wave Speed", "L1WaveSpeed", {
@@ -3992,8 +4071,8 @@ function Create()
     INPID_InputControl = "ScrewControl",
     INP_MinScale = -3.0,
     INP_MaxScale = 3.0,
-    INP_MinAllowed = -100.0,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = -1000000000.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.7,
   })
   InL1Bounce = add_input("Bounce (layer)", "L1Bounce", {
@@ -4002,7 +4081,7 @@ function Create()
     INP_MinScale = 0.0,
     INP_MaxScale = 3.0,
     INP_MinAllowed = 0.0,
-    INP_MaxAllowed = 100.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.6,
   })
   InL1FadeInEnable = add_input("Fade: In Enable", "L1FadeInEnable", {
@@ -4173,8 +4252,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.0,
     INP_MaxScale = 1.0,
-    INP_MinAllowed = -100.0,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = -1000000000.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.5,
   })
   InL2Y = add_input("Center Y", "L2Y", {
@@ -4182,8 +4261,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.0,
     INP_MaxScale = 1.0,
-    INP_MinAllowed = -100.0,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = -1000000000.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.5,
   })
   InL2Size = add_input("Size / Scale", "L2Size", {
@@ -4191,8 +4270,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.005,
     INP_MaxScale = 4.0,
-    INP_MinAllowed = 0.001,
-    INP_MaxAllowed = 1000.0,
+    INP_MinAllowed = 0.000001,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.17,
   })
   InL2Thickness = add_input("Thickness", "L2Thickness", {
@@ -4200,8 +4279,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.0005,
     INP_MaxScale = 0.5,
-    INP_MinAllowed = 1e-05,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = 1e-09,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.006,
   })
   InL2Fill = add_input("Fill / Width", "L2Fill", {
@@ -4209,18 +4288,18 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.05,
     INP_MaxScale = 2.0,
-    INP_MinAllowed = 0.001,
-    INP_MaxAllowed = 1000.0,
+    INP_MinAllowed = 0.000001,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.75,
   })
   InL2Count = add_input("Count (bars/dots)", "L2Count", {
     LINKID_DataType = "Number",
     INPID_InputControl = "SliderControl",
     INP_Integer = true,
-    INP_MinScale = 2.0,
-    INP_MaxScale = 128.0,
-    INP_MinAllowed = 2.0,
-    INP_MaxAllowed = 128.0,
+    INP_MinScale = 1.0,
+    INP_MaxScale = 512.0,
+    INP_MinAllowed = 1.0,
+    INP_MaxAllowed = 512.0,
     INP_Default = 32.0,
   })
   InL2Rows = add_input("Rows (dots)", "L2Rows", {
@@ -4228,9 +4307,9 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_Integer = true,
     INP_MinScale = 1.0,
-    INP_MaxScale = 32.0,
+    INP_MaxScale = 256.0,
     INP_MinAllowed = 1.0,
-    INP_MaxAllowed = 64.0,
+    INP_MaxAllowed = 256.0,
     INP_Default = 8.0,
   })
   InL2Span = add_input("Span / Width", "L2Span", {
@@ -4238,8 +4317,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.05,
     INP_MaxScale = 2.0,
-    INP_MinAllowed = 0.01,
-    INP_MaxAllowed = 1000.0,
+    INP_MinAllowed = 0.000001,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.9,
   })
   InL2Sharpness = add_input("Sharpness (0 round → 1 sharp)", "L2Sharpness", {
@@ -4282,8 +4361,8 @@ function Create()
     INPID_InputControl = "ScrewControl",
     INP_MinScale = -1.0,
     INP_MaxScale = 1.0,
-    INP_MinAllowed = -100.0,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = -1000000000.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.04,
   })
   InL2Wave = add_input("Wave / Internal Amplitude", "L2Wave", {
@@ -4292,7 +4371,7 @@ function Create()
     INP_MinScale = 0.0,
     INP_MaxScale = 4.0,
     INP_MinAllowed = 0.0,
-    INP_MaxAllowed = 100.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 1.0,
   })
   InL2WaveSpeed = add_input("Wave Speed", "L2WaveSpeed", {
@@ -4300,8 +4379,8 @@ function Create()
     INPID_InputControl = "ScrewControl",
     INP_MinScale = -3.0,
     INP_MaxScale = 3.0,
-    INP_MinAllowed = -100.0,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = -1000000000.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.7,
   })
   InL2Bounce = add_input("Bounce (layer)", "L2Bounce", {
@@ -4310,7 +4389,7 @@ function Create()
     INP_MinScale = 0.0,
     INP_MaxScale = 3.0,
     INP_MinAllowed = 0.0,
-    INP_MaxAllowed = 100.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.6,
   })
   InL2FadeInEnable = add_input("Fade: In Enable", "L2FadeInEnable", {
@@ -4481,8 +4560,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.0,
     INP_MaxScale = 1.0,
-    INP_MinAllowed = -100.0,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = -1000000000.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.5,
   })
   InL3Y = add_input("Center Y", "L3Y", {
@@ -4490,8 +4569,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.0,
     INP_MaxScale = 1.0,
-    INP_MinAllowed = -100.0,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = -1000000000.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.5,
   })
   InL3Size = add_input("Size / Scale", "L3Size", {
@@ -4499,8 +4578,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.005,
     INP_MaxScale = 4.0,
-    INP_MinAllowed = 0.001,
-    INP_MaxAllowed = 1000.0,
+    INP_MinAllowed = 0.000001,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.17,
   })
   InL3Thickness = add_input("Thickness", "L3Thickness", {
@@ -4508,8 +4587,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.0005,
     INP_MaxScale = 0.5,
-    INP_MinAllowed = 1e-05,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = 1e-09,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.006,
   })
   InL3Fill = add_input("Fill / Width", "L3Fill", {
@@ -4517,18 +4596,18 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.05,
     INP_MaxScale = 2.0,
-    INP_MinAllowed = 0.001,
-    INP_MaxAllowed = 1000.0,
+    INP_MinAllowed = 0.000001,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.75,
   })
   InL3Count = add_input("Count (bars/dots)", "L3Count", {
     LINKID_DataType = "Number",
     INPID_InputControl = "SliderControl",
     INP_Integer = true,
-    INP_MinScale = 2.0,
-    INP_MaxScale = 128.0,
-    INP_MinAllowed = 2.0,
-    INP_MaxAllowed = 128.0,
+    INP_MinScale = 1.0,
+    INP_MaxScale = 512.0,
+    INP_MinAllowed = 1.0,
+    INP_MaxAllowed = 512.0,
     INP_Default = 32.0,
   })
   InL3Rows = add_input("Rows (dots)", "L3Rows", {
@@ -4536,9 +4615,9 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_Integer = true,
     INP_MinScale = 1.0,
-    INP_MaxScale = 32.0,
+    INP_MaxScale = 256.0,
     INP_MinAllowed = 1.0,
-    INP_MaxAllowed = 64.0,
+    INP_MaxAllowed = 256.0,
     INP_Default = 8.0,
   })
   InL3Span = add_input("Span / Width", "L3Span", {
@@ -4546,8 +4625,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.05,
     INP_MaxScale = 2.0,
-    INP_MinAllowed = 0.01,
-    INP_MaxAllowed = 1000.0,
+    INP_MinAllowed = 0.000001,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.9,
   })
   InL3Sharpness = add_input("Sharpness (0 round → 1 sharp)", "L3Sharpness", {
@@ -4590,8 +4669,8 @@ function Create()
     INPID_InputControl = "ScrewControl",
     INP_MinScale = -1.0,
     INP_MaxScale = 1.0,
-    INP_MinAllowed = -100.0,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = -1000000000.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.04,
   })
   InL3Wave = add_input("Wave / Internal Amplitude", "L3Wave", {
@@ -4600,7 +4679,7 @@ function Create()
     INP_MinScale = 0.0,
     INP_MaxScale = 4.0,
     INP_MinAllowed = 0.0,
-    INP_MaxAllowed = 100.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 1.0,
   })
   InL3WaveSpeed = add_input("Wave Speed", "L3WaveSpeed", {
@@ -4608,8 +4687,8 @@ function Create()
     INPID_InputControl = "ScrewControl",
     INP_MinScale = -3.0,
     INP_MaxScale = 3.0,
-    INP_MinAllowed = -100.0,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = -1000000000.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.7,
   })
   InL3Bounce = add_input("Bounce (layer)", "L3Bounce", {
@@ -4618,7 +4697,7 @@ function Create()
     INP_MinScale = 0.0,
     INP_MaxScale = 3.0,
     INP_MinAllowed = 0.0,
-    INP_MaxAllowed = 100.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.6,
   })
   InL3FadeInEnable = add_input("Fade: In Enable", "L3FadeInEnable", {
@@ -4789,8 +4868,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.0,
     INP_MaxScale = 1.0,
-    INP_MinAllowed = -100.0,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = -1000000000.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.5,
   })
   InL4Y = add_input("Center Y", "L4Y", {
@@ -4798,8 +4877,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.0,
     INP_MaxScale = 1.0,
-    INP_MinAllowed = -100.0,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = -1000000000.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.5,
   })
   InL4Size = add_input("Size / Scale", "L4Size", {
@@ -4807,8 +4886,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.005,
     INP_MaxScale = 4.0,
-    INP_MinAllowed = 0.001,
-    INP_MaxAllowed = 1000.0,
+    INP_MinAllowed = 0.000001,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.17,
   })
   InL4Thickness = add_input("Thickness", "L4Thickness", {
@@ -4816,8 +4895,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.0005,
     INP_MaxScale = 0.5,
-    INP_MinAllowed = 1e-05,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = 1e-09,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.006,
   })
   InL4Fill = add_input("Fill / Width", "L4Fill", {
@@ -4825,18 +4904,18 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.05,
     INP_MaxScale = 2.0,
-    INP_MinAllowed = 0.001,
-    INP_MaxAllowed = 1000.0,
+    INP_MinAllowed = 0.000001,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.75,
   })
   InL4Count = add_input("Count (bars/dots)", "L4Count", {
     LINKID_DataType = "Number",
     INPID_InputControl = "SliderControl",
     INP_Integer = true,
-    INP_MinScale = 2.0,
-    INP_MaxScale = 128.0,
-    INP_MinAllowed = 2.0,
-    INP_MaxAllowed = 128.0,
+    INP_MinScale = 1.0,
+    INP_MaxScale = 512.0,
+    INP_MinAllowed = 1.0,
+    INP_MaxAllowed = 512.0,
     INP_Default = 32.0,
   })
   InL4Rows = add_input("Rows (dots)", "L4Rows", {
@@ -4844,9 +4923,9 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_Integer = true,
     INP_MinScale = 1.0,
-    INP_MaxScale = 32.0,
+    INP_MaxScale = 256.0,
     INP_MinAllowed = 1.0,
-    INP_MaxAllowed = 64.0,
+    INP_MaxAllowed = 256.0,
     INP_Default = 8.0,
   })
   InL4Span = add_input("Span / Width", "L4Span", {
@@ -4854,8 +4933,8 @@ function Create()
     INPID_InputControl = "SliderControl",
     INP_MinScale = 0.05,
     INP_MaxScale = 2.0,
-    INP_MinAllowed = 0.01,
-    INP_MaxAllowed = 1000.0,
+    INP_MinAllowed = 0.000001,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.9,
   })
   InL4Sharpness = add_input("Sharpness (0 round → 1 sharp)", "L4Sharpness", {
@@ -4898,8 +4977,8 @@ function Create()
     INPID_InputControl = "ScrewControl",
     INP_MinScale = -1.0,
     INP_MaxScale = 1.0,
-    INP_MinAllowed = -100.0,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = -1000000000.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.04,
   })
   InL4Wave = add_input("Wave / Internal Amplitude", "L4Wave", {
@@ -4908,7 +4987,7 @@ function Create()
     INP_MinScale = 0.0,
     INP_MaxScale = 4.0,
     INP_MinAllowed = 0.0,
-    INP_MaxAllowed = 100.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 1.0,
   })
   InL4WaveSpeed = add_input("Wave Speed", "L4WaveSpeed", {
@@ -4916,8 +4995,8 @@ function Create()
     INPID_InputControl = "ScrewControl",
     INP_MinScale = -3.0,
     INP_MaxScale = 3.0,
-    INP_MinAllowed = -100.0,
-    INP_MaxAllowed = 100.0,
+    INP_MinAllowed = -1000000000.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.7,
   })
   InL4Bounce = add_input("Bounce (layer)", "L4Bounce", {
@@ -4926,7 +5005,7 @@ function Create()
     INP_MinScale = 0.0,
     INP_MaxScale = 3.0,
     INP_MinAllowed = 0.0,
-    INP_MaxAllowed = 100.0,
+    INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.6,
   })
   InL4FadeInEnable = add_input("Fade: In Enable", "L4FadeInEnable", {

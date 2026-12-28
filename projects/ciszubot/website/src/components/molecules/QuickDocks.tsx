@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { getDict, readCookieLang, type Dict } from '@/lib/i18n';
+import { useClientI18n } from '@/hooks/useClientI18n';
+import type { Dict } from '@/lib/i18n';
 
 type DockItem = {
   label: string;
@@ -343,11 +344,7 @@ export default function QuickDocks() {
       if (window.localStorage.getItem('quickdocks-open') === '0') setOpen(false);
     } catch { /* noop */ }
   }, []);
-  const [dict, setDict] = useState<Dict>(() => getDict('es-latam'));
-
-  useEffect(() => {
-    setDict(getDict(readCookieLang()));
-  }, []);
+  const { dict } = useClientI18n();
 
   const HOVER_COLORS: Record<string, string> = {
     cyan: '#68cfff', purple: '#4800ff', pink: '#ff33cc',

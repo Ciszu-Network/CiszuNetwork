@@ -107,6 +107,13 @@ export const PROJECT_SECTIONS = [
     color: '#22d3ee',
   },
   {
+    id: 'ciszugames',
+    title: 'Ciszugames',
+    desc: 'Videojuegos del ecosistema: MuzicMania activo, archivo de Roblox y CiszuCraft (Minecraft).',
+    icon: 'gamepad',
+    color: '#22d3ee',
+  },
+  {
     id: 'ciszugamens',
     title: 'Ciszugamens',
     desc: 'Servidor de la comunidad: Discord, WhatsApp y Telegram.',
@@ -119,13 +126,6 @@ export const PROJECT_SECTIONS = [
     desc: 'Bot inteligente de Discord del ecosistema: moderación, música y más.',
     icon: 'bot',
     color: '#5865F2',
-  },
-  {
-    id: 'muzicmania',
-    title: 'MuzicMania',
-    desc: 'Juego de ritmo definitivo en la web. Estética futurista, mecánicas adictivas.',
-    icon: 'music',
-    color: '#233f92',
   },
   {
     id: 'ciszunetwork',

@@ -27,6 +27,6 @@
   "shell": {
     "kind": "installer",
     "languages": ["1033", "1034"],
-    "source": "projects/muzicmania/launcher/src-tauri/splash"
+    "source": "projects/ciszugames/muzicmania/launcher/src-tauri/splash"
   }
 }

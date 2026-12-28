@@ -646,6 +646,81 @@ const CARDS: InfoHelpCard[] = [
   },
 ];
 
-export default function HelpCenter({ theme }: { theme: InfoTheme }) {
-  return <InfoHelpExplorer cards={CARDS} categories={CATEGORIES} copy={COPY} theme={theme} />;
+export default function HelpCenter({ theme, lang = 'es-latam' }: { theme: InfoTheme; lang?: string }) {
+  const isEn = lang.startsWith('en');
+  const copy: InfoHelpCopy = isEn
+    ? {
+        searchPlaceholder: 'Search help: commands, music, permissions...',
+        allCategories: 'All',
+        results: 'Showing {n} of {total} help entries',
+        emptyTitle: 'No results',
+        emptyHint: 'Try another command or change category.',
+        clear: 'Reset search',
+        stepsTitle: 'Quick steps',
+        open: 'Open help',
+        close: 'Close',
+      }
+    : COPY;
+  const translatedCategories: InfoHelpCategory[] = isEn
+    ? CATEGORIES.map((cat) => ({
+        ...cat,
+        label: ({ empezar: 'Getting started', comandos: 'Commands', servidor: 'Server', musica: 'Music', economia: 'Economy', niveles: 'Levels', moderacion: 'Moderation', soporte: 'Support' } as Record<string, string>)[cat.id] ?? cat.label,
+      }))
+    : CATEGORIES;
+  const translatedCards: InfoHelpCard[] = isEn
+    ? [
+        {
+          title: 'Invite CiszuBot to your server',
+          category: 'empezar',
+          icon: 'robot',
+          summary: 'Add the bot with the recommended permissions and start using it in minutes.',
+          detail: 'The official invite opens Discord so you can choose the server and authorise permissions. CiszuBot works with the cz! prefix and slash commands.',
+          steps: ['Open the invite link from this website or top.gg.', 'Choose the server and review the requested permissions.', 'Type /help or cz!help to confirm it responds.'],
+          tags: 'invite add bot server permissions discord',
+          cta: { label: 'Invite CiszuBot', href: INVITE_URL, external: true },
+        },
+        {
+          title: 'Vote and support CiszuBot',
+          category: 'empezar',
+          icon: 'heart',
+          summary: 'Vote on top.gg and help more servers discover the bot.',
+          detail: 'Votes on bot lists improve visibility and keep the project active. You can vote every day on top.gg.',
+          steps: ['Open the CiszuBot page on top.gg.', 'Press the vote button and sign in with Discord if asked.', 'Come back every 24 hours to renew your vote.'],
+          tags: 'vote top.gg support bot list',
+          cta: { label: 'Vote now', href: TOP_GG_BOT_VOTE, external: true },
+        },
+        {
+          title: 'Prefix cz! and slash commands',
+          category: 'comandos',
+          icon: 'terminal',
+          summary: 'Use classic commands with cz! or slash menus with / and autocomplete.',
+          detail: 'Classic commands use the cz! prefix (for example cz!play). Many have short aliases. Slash commands are written with / and show their options directly in Discord.',
+          steps: ['Type / in a channel and choose a command.', 'Or write cz!help to see categories.', 'Open the commands page to search for any command.'],
+          tags: 'prefix cz slash commands aliases usage',
+          cta: { label: 'View commands', href: '/commands' },
+        },
+        {
+          title: 'Configure the bot on your server',
+          category: 'servidor',
+          icon: 'settings',
+          summary: 'Set channels, modules, language and permissions from Discord or the dashboard.',
+          detail: 'Use /config or the web dashboard to enable or disable modules, choose log channels and set the server language. The bot respects Discord permissions and role hierarchy.',
+          steps: ['Sign in to the dashboard with DISCORD OAuth.', 'Pick your server and open the module you want to configure.', 'Save changes; the dashboard sends them to the bot automatically.'],
+          tags: 'config dashboard server modules channels language',
+          cta: { label: 'Open dashboard', href: '/dashboard' },
+        },
+        {
+          title: 'Get help or report a bug',
+          category: 'soporte',
+          icon: 'support',
+          summary: 'Reach the team through the support server or the ticket form.',
+          detail: 'For bugs, questions or suggestions, join the Discord support server or open a ticket from the Support page. Include clear steps and screenshots if possible.',
+          steps: ['Check the FAQ and documentation first.', 'Join the Discord support server or open a ticket.', 'Describe the issue with the command and server involved.'],
+          tags: 'support help bug report discord ticket',
+          cta: { label: 'Open support', href: '/support' },
+        },
+      ]
+    : CARDS;
+  return <InfoHelpExplorer cards={translatedCards} categories={translatedCategories} theme={theme} copy={copy} />;
 }
+

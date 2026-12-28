@@ -4,8 +4,8 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'projects/muzicmania/launcher/**'
-      - 'projects/muzicmania/packaging/**'
+      - 'projects/ciszugames/muzicmania/launcher/**'
+      - 'projects/ciszugames/muzicmania/packaging/**'
       - '.github/workflows/build-launcher.yml'
 
 permissions:
@@ -61,7 +61,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Compilar launcher
-        working-directory: projects/muzicmania/launcher
+        working-directory: projects/ciszugames/muzicmania/launcher
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then
@@ -72,7 +72,7 @@ jobs:
 
       - name: Parchear UI NSIS personalizada (Windows)
         if: runner.os == 'Windows'
-        working-directory: projects/muzicmania/launcher
+        working-directory: projects/ciszugames/muzicmania/launcher
         shell: pwsh
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File ../website/scripts/patch-nsis-lang.ps1
@@ -83,8 +83,8 @@ jobs:
           name: ${{ matrix.artifact }}
           if-no-files-found: error
           path: |
-            projects/muzicmania/launcher/src-tauri/target/release/bundle/nsis/*.exe
-            projects/muzicmania/launcher/src-tauri/target/release/nsis/x64/nsis-output.exe
-            projects/muzicmania/launcher/src-tauri/target/release/bundle/deb/*.deb
-            projects/muzicmania/launcher/src-tauri/target/release/bundle/rpm/*.rpm
-            projects/muzicmania/launcher/src-tauri/target/release/bundle/dmg/*.dmg
+            projects/ciszugames/muzicmania/launcher/src-tauri/target/release/bundle/nsis/*.exe
+            projects/ciszugames/muzicmania/launcher/src-tauri/target/release/nsis/x64/nsis-output.exe
+            projects/ciszugames/muzicmania/launcher/src-tauri/target/release/bundle/deb/*.deb
+            projects/ciszugames/muzicmania/launcher/src-tauri/target/release/bundle/rpm/*.rpm
+            projects/ciszugames/muzicmania/launcher/src-tauri/target/release/bundle/dmg/*.dmg

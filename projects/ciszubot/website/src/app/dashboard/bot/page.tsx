@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { Icon, LANGUAGE_OPTIONS, Modal, ProfileAvatar, useToast } from '@ciszu/ui';
@@ -8,7 +9,7 @@ import { useClientI18n } from '@/hooks/useClientI18n';
 import { usePageTitle } from '@/lib/usePageTitle';
 import InviteLink from '@/components/dashboard/InviteLink';
 import AccountPresenceBadge from '@/components/dashboard/AccountPresenceBadge';
-import { INVITE_URL } from '@/lib/i18n';
+import { INVITE_URL, applySiteLang, getDict } from '@/lib/i18n';
 import { updatePreferences, loadPreferences, savePreferences, syncPreferencesToProfile } from '@/lib/preferences';
 import { GuildPicker, NiceSelect, MultiSelect } from '@/components/dashboard/fields';
 import { BOT_ID } from '@/lib/botStatus';
@@ -38,6 +39,7 @@ interface HistoryEntry {
 export default function BotPreferencesPage() {
   usePageTitle('BOT PREFS');
   const { lang, dict } = useClientI18n();
+  const router = useRouter();
   const t = dict.botPrefs;
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -182,21 +184,22 @@ export default function BotPreferencesPage() {
     });
   }, [prefsQuery]);
 
-  const setLang = useCallback(    (code: string) => {
-      document.cookie = `ciszubot_lang=${code}; path=/; max-age=31536000`;
+  const setLang = useCallback((code: string) => {
       // Persistir también en las preferencias (localStorage) y en la cuenta
       // (ciszubot.profiles) para que no se pierda al cambiar de página/equipo.
+      const nextCode = code as 'es-latam' | 'es-es' | 'en-us' | 'en-uk';
       try {
-        const prefs = { ...loadPreferences(), lang: code as Parameters<typeof savePreferences>[0]['lang'] };
+        const prefs = { ...loadPreferences(), lang: nextCode };
         savePreferences(prefs);
         if (me?.id) void syncPreferencesToProfile(me.id, prefs);
       } catch {
         /* sin storage/sesión */
       }
-      toast(t.langSaved, 'success');
-      window.setTimeout(() => window.location.reload(), 350);
+      applySiteLang(nextCode);
+      toast(getDict(nextCode).botPrefs.langSaved, 'success');
+      router.refresh();
     },
-    [toast, t.langSaved, me]
+    [toast, me, router]
   );
 
   const toggleTheme = useCallback(() => {

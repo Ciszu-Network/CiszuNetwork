@@ -16,23 +16,24 @@ interface AuthWarningModalProps {
  * el bloqueo normal de invitado.
  */
 export default function AuthWarningModal({ isOpen, onClose, message }: AuthWarningModalProps) {
-  const { dict } = useClientI18n();
+  const { dict, lang } = useClientI18n();
   const user = useAppStore((state) => state.user);
   if (!isOpen) return null;
 
+  const isEn = lang.startsWith('en');
   const provider = user?.provider ?? null;
   const discordOnly = provider === 'discord';
   const ciszuOnly = provider === 'ciszu';
   const title = discordOnly
-    ? 'CISZU ID requerido'
+    ? dict.authNotice.ciszuIdRequired
     : ciszuOnly
-      ? 'Discord requerido'
-      : 'Invitado';
+      ? dict.authNotice.discordRequired
+      : dict.authNotice.guestTitle;
   const body = discordOnly
-    ? `Estás conectado con Discord${user?.name ? ` como ${user.name}` : ''}, pero esta acción necesita tu cuenta CISZU ID. Inicia sesión con CISZU ID para continuar.`
+    ? `${dict.authNotice.discordOnlyBody}${user?.name ? ` (${user.name})` : ''}`
     : ciszuOnly
-      ? message || 'Estás conectado con CISZU ID. Para esta función necesitas conectar Discord OAuth.'
-      : message || 'Necesitas una cuenta para interactuar en esta sección.';
+      ? message || dict.authNotice.ciszuOnlyBody
+      : message || dict.authNotice.guestBody;
 
   let nextPath = '/';
   try {
@@ -77,19 +78,19 @@ export default function AuthWarningModal({ isOpen, onClose, message }: AuthWarni
               href={`/login?next=${encodeURIComponent(nextPath)}`}
               className="flex h-12 items-center justify-center rounded-2xl bg-gradient-to-r from-neon-blue via-[#6600ff] to-neon-pink text-white font-header font-black uppercase tracking-widest text-[10px] hover:scale-105 active:scale-95 transition-all shadow-lg shadow-neon-pink/20"
             >
-              Iniciar sesión con CISZU ID
+              {dict.authNotice.signInWithCiszu}
             </Link>
           ) : ciszuOnly ? (
             <a
               href="/api/auth/discord"
               className="flex h-12 items-center justify-center rounded-2xl bg-[#5865F2] text-white font-header font-black uppercase tracking-widest text-[10px] hover:scale-105 active:scale-95 transition-all shadow-lg shadow-[#5865F2]/20"
             >
-              Conectar Discord OAuth
+              {dict.authNotice.connectDiscord}
             </a>
           ) : (
             <div className="flex gap-3">
               <Link href="/login" className="flex-1 h-12 bg-gradient-to-r from-neon-purple to-neon-pink text-white rounded-2xl font-header font-black uppercase tracking-widest text-[10px] flex items-center justify-center hover:scale-105 active:scale-95 transition-all shadow-lg shadow-neon-pink/20">{dict.authNotice.signIn}</Link>
-              <Link href="/register" className="flex-1 h-12 border border-white/20 text-white rounded-2xl font-header font-black uppercase tracking-widest text-[10px] flex items-center justify-center hover:bg-white/10 transition-all">REGISTRARSE</Link>
+              <Link href="/register" className="flex-1 h-12 border border-white/20 text-white rounded-2xl font-header font-black uppercase tracking-widest text-[10px] flex items-center justify-center hover:bg-white/10 transition-all">{dict.authNotice.register}</Link>
             </div>
           )}
         </div>

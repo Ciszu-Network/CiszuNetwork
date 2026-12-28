@@ -19,12 +19,14 @@ const STATUS_OPTIONS: Array<{ id: PresenceStatus; label: string; color: string }
   { id: 'offline', label: 'Desconectado', color: 'border-border bg-surface text-muted' },
 ];
 
-const DEVICE_OPTIONS: Array<{ id: PresenceDevice; label: string }> = [
-  { id: 'desktop', label: 'PC' },
-  { id: 'mobile', label: 'Teléfono' },
-  { id: 'tablet', label: 'Tablet' },
-  { id: 'other', label: 'Otro' },
-];
+function detectPresenceDevice(): PresenceDevice {
+  if (typeof navigator === 'undefined') return 'desktop';
+  const ua = navigator.userAgent || '';
+  const touchMac = /Macintosh/i.test(ua) && typeof navigator.maxTouchPoints === 'number' && navigator.maxTouchPoints > 1;
+  if (/iPad|Tablet|PlayBook|Silk/i.test(ua) || touchMac) return 'tablet';
+  if (/Mobi|Android|iPhone|iPod|Windows Phone/i.test(ua)) return 'mobile';
+  return 'desktop';
+}
 
 export function PresenceControl({
   getToken,
@@ -35,7 +37,8 @@ export function PresenceControl({
   className = '',
 }: PresenceControlProps) {
   const [status, setStatus] = useState<PresenceStatus>(initialStatus);
-  const [device, setDevice] = useState<PresenceDevice>(initialDevice);
+  const detectedDevice = detectPresenceDevice();
+  const [device, setDevice] = useState<PresenceDevice>(detectedDevice);
   const [privateAccount, setPrivateAccount] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -57,7 +60,7 @@ export function PresenceControl({
         };
         if (!alive || !response.ok) return;
         if (data.presence?.status) setStatus(data.presence.status);
-        if (data.presence?.device) setDevice(data.presence.device);
+        setDevice(detectedDevice);
         setPrivateAccount(Boolean(data.private));
       } catch {
         /* sin sesión o red: se mantiene el estado inicial */
@@ -86,7 +89,7 @@ export function PresenceControl({
       };
       if (!response.ok) throw new Error(data.error ?? 'No se pudo guardar el estado.');
       if (data.presence?.status) setStatus(data.presence.status);
-      if (data.presence?.device) setDevice(data.presence.device);
+      setDevice(detectedDevice);
       setPrivateAccount(Boolean(data.private));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudo guardar el estado.');
@@ -113,7 +116,7 @@ export function PresenceControl({
             key={option.id}
             type="button"
             disabled={busy || loading}
-            onClick={() => void save(option.id, device)}
+            onClick={() => void save(option.id, detectedDevice)}
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[9px] font-black uppercase tracking-widest transition-all disabled:opacity-40 ${status === option.id ? option.color : 'border-border bg-surface text-muted'}`}
           >
             <span className="h-2 w-2 rounded-full" style={{ backgroundColor: option.id === 'active' ? '#22c55e' : option.id === 'dnd' ? '#ef4444' : '#6b7280' }} />
@@ -122,20 +125,9 @@ export function PresenceControl({
         ))}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <span className="text-[8px] font-black uppercase tracking-widest text-muted">Dispositivo</span>
-        {DEVICE_OPTIONS.map((option) => (
-          <button
-            key={option.id}
-            type="button"
-            disabled={busy || loading}
-            onClick={() => void save(status, option.id)}
-            className={`rounded-lg border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition-all disabled:opacity-40 ${device === option.id ? 'border-cyan-400/40 bg-cyan-400/10 text-cyan-300' : 'border-border bg-surface text-muted'}`}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
+      <p className="mt-2 text-[8px] font-bold uppercase tracking-widest text-muted">
+        Dispositivo detectado automáticamente: {detectedDevice === 'desktop' ? 'PC' : detectedDevice === 'mobile' ? 'Teléfono' : detectedDevice === 'tablet' ? 'Tablet' : 'Otro'}
+      </p>
 
       {privateAccount && (
         <p className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-[9px] font-bold uppercase tracking-widest text-amber-600">

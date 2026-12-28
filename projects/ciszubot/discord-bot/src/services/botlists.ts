@@ -73,7 +73,7 @@ export function scheduleStatsPosting(client: Client): void {
  * Endpoint HTTP: POST /api/votes (ver statsServer.ts)
  */
 export function createTopGgWebhookHandler() {
-  const token = process.env.TOP_GG_TOKEN;
+  const token = process.env.TOP_GG_WEBHOOK_SECRET || process.env.TOP_GG_TOKEN;
   if (!token) return null;
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires

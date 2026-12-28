@@ -248,7 +248,7 @@ export function DebugProvider({ site, children }: { site: DebugSite; children: R
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ code: code.trim() }),
       });
-      const data = (await response.json().catch(() => ({}))) as { success?: boolean; token?: string; error?: string };
+      const data = (await response.json().catch(() => ({}))) as { success?: boolean; token?: string; error?: string; granted_items?: Array<Record<string, unknown>> };
       if (!response.ok || !data.success || !data.token) {
         return { ok: false, error: data.error ?? 'Código inválido o expirado.' };
       }
@@ -258,6 +258,9 @@ export function DebugProvider({ site, children }: { site: DebugSite; children: R
         window.sessionStorage.setItem(ELEVATION_KEY(site), data.token);
       } catch {
         /* noop */
+      }
+      if (Array.isArray(data.granted_items) && data.granted_items.length > 0 && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('muzic:items-granted', { detail: { items: data.granted_items } }));
       }
       await refresh();
       return { ok: true };

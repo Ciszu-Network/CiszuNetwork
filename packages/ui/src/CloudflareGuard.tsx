@@ -14,7 +14,7 @@
  *     storageKey="cf_verified_ciszu">  {children}  </CloudflareGuard>
  *
  * - La verificación server-side se hace en POST <verifyPath> de cada app
- *   (patrón: projects/muzicmania/website/src/app/api/verify-turnstile/route.ts).
+ *   (patrón: projects/ciszugames/muzicmania/website/src/app/api/verify-turnstile/route.ts).
  * - Si falta siteKey (env no configurada), NO bloquea: renderiza children directo
  *   (degradación segura; no romper producción).
  * - Persistencia por sesión: sessionStorage[storageKey] = 'true'.

@@ -18,11 +18,11 @@ que necesite instalar, mantener, actualizar o abrir una aplicación.
 
 La implementación de referencia es MuzicMania:
 
-- `projects/muzicmania/launcher/src-tauri/splash/`
-- `projects/muzicmania/launcher/src-tauri/src/main.rs`
-- `projects/muzicmania/website/scripts/patch-nsis-lang.ps1`
-- `projects/muzicmania/launcher/build-installer.ps1`
-- `projects/muzicmania/launcher/src-tauri/nsis-lang/`
+- `projects/ciszugames/muzicmania/launcher/src-tauri/splash/`
+- `projects/ciszugames/muzicmania/launcher/src-tauri/src/main.rs`
+- `projects/ciszugames/muzicmania/website/scripts/patch-nsis-lang.ps1`
+- `projects/ciszugames/muzicmania/launcher/build-installer.ps1`
+- `projects/ciszugames/muzicmania/launcher/src-tauri/nsis-lang/`
 
 La plantilla y el generador viven en:
 
@@ -398,7 +398,7 @@ shared/templates/desktop-shell/
 ├── config.schema.json
 ├── MANIFEST.json
 ├── adapters/web-adapter.js
-└── (referencia canónica en projects/muzicmania/launcher/src-tauri/splash)
+└── (referencia canónica en projects/ciszugames/muzicmania/launcher/src-tauri/splash)
 ```
 
 ### 12.2 Generación

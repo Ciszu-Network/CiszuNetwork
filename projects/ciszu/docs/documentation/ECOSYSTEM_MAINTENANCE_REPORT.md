@@ -70,10 +70,10 @@ Los valores son bajos porque no hay tráfico. La referencia real es el mes que p
 | Cambio | Archivos | Efecto |
 | --- | --- | --- |
 | ISR de changelogs 3600 → 86400 | `projects/*/website/src/app/changelog/[id]/page.tsx` (4) | ~24× menos ISR writes |
-| `/api/changelogs` 60 → 300 s (data cache y `s-maxage`) | `projects/muzicmania/website/src/app/api/changelogs/route.ts` | ~5× menos revalidaciones |
+| `/api/changelogs` 60 → 300 s (data cache y `s-maxage`) | `projects/ciszugames/muzicmania/website/src/app/api/changelogs/route.ts` | ~5× menos revalidaciones |
 | Telemetría por lotes (hasta 50 eventos, flush cada 5 min y al ocultar/cerrar) | `packages/ui/src/TelemetryTracker.tsx` | ~80 % menos invocaciones del endpoint |
 | Analítica de usuario solo con sesión | `packages/ui/src/GoogleScripts.tsx` | elimina una invocación por pageview anónimo |
-| Notificaciones: polling 30 → 120 s y pausa en pestaña oculta | `projects/muzicmania/website/src/components/layout/NotificationBell.tsx` | 75 % menos llamadas y menos carga en Supabase |
+| Notificaciones: polling 30 → 120 s y pausa en pestaña oculta | `projects/ciszugames/muzicmania/website/src/components/layout/NotificationBell.tsx` | 75 % menos llamadas y menos carga en Supabase |
 | Sentry: trazas y replays 100 % → 10 % | `sentry.server.config.ts`, `sentry.edge.config.ts`, `instrumentation-client.ts` (12 archivos) | menos CPU y cuota de Sentry |
 | `.vercelignore` excluye descargas locales, `.AppImage/.deb/.rpm` y `clones/` | `.vercelignore` | evita subir cientos de MB por deploy local |
 | `sea-orm` solo con SQLite (`default-features = false`) | `launcher/src-tauri/Cargo.toml` | elimina `sqlx-mysql` y `rsa` del grafo |

@@ -60,11 +60,12 @@ Monorepo pnpm con 4 webs Next.js, un bot de Discord, un juego de música y paque
 | ----------------- | ------------------------------------------- | ------------------------- | --------------------------------------------------------------------- |
 | **CiszuNetwork**  | `ciszunetwork.ciszuko-antony.workers.dev` · `www.ciszu.run.place` etc. · futuro `ciszu.com` (+ `network.ciszu.com`) | `projects/ciszu/`         | Web principal — marca, redes, ecosistema.**Centro de documentación**. |
 | **CiszukoAntony** | `ciszukoantony.ciszuko-antony.workers.dev` (piloto activo) · `antony.ciszu.*` · futuro `antony.ciszu.com` | `projects/ciszukoantony/` | Portfolio personal (logos, medios, música)                            |
-| **MuzicMania**    | `muzicmania.ciszuko-antony.workers.dev` · `muzicmania.ciszu.*` · futuro `muzicmania.ciszu.com` | `projects/muzicmania/`    | Juego de ritmo — scores en schema`muzicmania`, auth, app Tauri + NSIS |
+| **Ciszugames**    | sección en CiszuNetwork (`/projects/ciszugames`) | `projects/ciszugames/`    | Proyecto paraguas de videojuegos: MuzicMania + archivo Roblox (`ciszuroblox`) |
+| **MuzicMania**    | `muzicmania.ciszuko-antony.workers.dev` · `muzicmania.ciszu.*` · futuro `muzicmania.ciszu.com` | `projects/ciszugames/muzicmania/`    | Juego de ritmo — scores en schema`muzicmania`, auth, app Tauri + NSIS + móvil |
 | **CiszuBot**      | `ciszubot.ciszuko-antony.workers.dev` · `bot.ciszu.*` · futuro `bot.ciszu.com` | `projects/ciszubot/`      | Landing del bot + estado en vivo (`ciszubot.bot_status`)              |
 | **CiszuAI**       | (no website)                                | `projects/ciszuai/`       | Capa de IA: permisos de modelos Gemini para los agentes. Proyecto GCP `gen-lang-client-0885445248` |
 | **CiszuGamens**   | (solo Discord)                              | `projects/ciszugamens/`   | Comunidad gaming: reglas, guías y assets del servidor                 |
-| **CiszuMods**     | sección en CiszuNetwork (`/projects/ciszumods`) · sin web propia | `projects/ciszumods/` | Mods y plugins oficiales: DaVinci Plugins → Ciszu DRSV (visualizador musical GPU para Resolve/Fusion) |
+| **CiszuMods**     | sección en CiszuNetwork (`/projects/ciszumods`) · sin web propia | `projects/ciszumods/` | Mods y plugins oficiales: DaVinci Plugins → Ciszu DRSV (visualizador musical GPU para Resolve/Fusion) y CiszuCraft (`ciszucraft/`, mod Minecraft descontinuado) |
 | **CiszuPy**       | (PyPI)                                      | `projects/ciszupy/`       | CLI + librería Python (`pipx install ciszupy`)                        |
 
 > **Multi-PaaS (18 dic 2026, ampliado 23 dic 2026):** Cloudflare Workers + `vinext` es el hosting primario (piloto CiszukoAntony activo); la fachada gratuita FreeDomain.one/DNSExit (`ciszu.run.place`, `ciszu.work.gd`, `ciszu.linkpc.net`) se sirve con Cloudflare Pages `ciszu-facade` vía CNAME y raíces con redirect 301 verificados (`ciszu.run.place`, `ciszu.work.gd` y `ciszu.linkpc.net` en redirect.pizza Free con A `89.106.200.1`; el sitio Netlify `ciszu-roots-runplace` queda como respaldo); Vercel (`*.vercel.app`) queda como respaldo pausado (`VERCEL_PAUSED=true`) y **Netlify está registrado como PaaS por debajo de Vercel** (`domain > facade > cf > vercel > netlify`, deshabilitado hasta desplegar los sitios). Rutas completas, detalle de CNAME y modo `dynamic`/manual en `README.md` y `SITE_ROUTING_SYSTEM.md`.
@@ -149,7 +150,7 @@ Antes de codificar, lee el doc del área que tocas. Mapa por tipo de tarea:
   `SITE_ROUTING_SYSTEM` (routing multi-PaaS/dominio/fachada y pasos FreeDomain) ·
   `SEO_PLAN` (pipeline automatizado: Screaming Frog CLI + scripts `seo-*`, carpetas `website/seo/`)
   `TOOLS_EVALUATION_PLAN` (investigación de servicios/herramientas candidatas) ·
-  `STORE_ECONOMY_PLAN` + `STORE_ECONOMY_PHASE1_IMPLEMENTATION_PLAN` (en `projects/muzicmania/docs/documentation/`: MuziPoints, tienda, pagos cripto, edad 18+; fases 2–4 pendientes) ·
+  `STORE_ECONOMY_PLAN` + `STORE_ECONOMY_PHASE1_IMPLEMENTATION_PLAN` (en `projects/ciszugames/muzicmania/docs/documentation/`: MuziPoints, tienda, pagos cripto, edad 18+; fases 2–4 pendientes) ·
   `VERCEL_USAGE_PLAN` (límites, pausa por fair use, consumo CPU/ISR/build y prevención)
 - **Protocolos de contexto**: `GEOGRAPHIC_CONTEXT_PROTOCOLS` · `HISTORICAL_CONTEXT_PROTOCOLS` ·
   `TARGET_AUDIENCE_PROTOCOLS` · `HEALTH_AND_SAFETY_PROTOCOLS` · `SCHEDULE_PROTOCOLS` ·
@@ -212,7 +213,7 @@ de sesión (`tools/consoles/local-logs/`).
 | ---------------------- | --------------------------------- | ------------------------------------------- |
 | `ciszunetwork-website` | `projects/ciszu/website/`         | Next.js — web principal                     |
 | `ciszukoantony-website` | `projects/ciszukoantony/website/` | Next.js — portfolio                         |
-| `muzicmania-website`   | `projects/muzicmania/website/`    | Next.js + Tauri — juego                     |
+| `muzicmania-website`   | `projects/ciszugames/muzicmania/website/`    | Next.js + Tauri — juego                     |
 | `ciszubot-website`     | `projects/ciszubot/website/`      | Next.js — landing del bot                   |
 | `ciszubot`             | `projects/ciszubot/discord-bot/`  | Discord.js bot (TS, pnpm workspace, Docker) |
 | `@ciszunetwork/cdn`    | `packages/cdn/`                   | Asset resolver                              |
@@ -642,7 +643,7 @@ cambia de sesión, y con modelos más potentes el umbral efectivo es mayor. Regl
 
 ---
 
-_Última revisión: 16 dic 2026._ Fuente de verdad: `projects/ciszu/docs/documentation/`.
+_Última revisión: 27 dic 2026._ Fuente de verdad: `projects/ciszu/docs/documentation/`.
 Estándar de docs: `DOCUMENTATION_SYSTEM.md`. Operación diaria: `GLOBAL_SYSTEM.md`.
 Entorno híbrido: `LINUX_SYSTEM.md` y `shared/docs/linux/AGENT_LINUX_SETUP_REPORT.md`.
 

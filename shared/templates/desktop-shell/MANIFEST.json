@@ -2,10 +2,10 @@
   "name": "ciszu-desktop-shell",
   "version": "1.0.0",
   "reference": {
-    "splash": "projects/muzicmania/launcher/src-tauri/splash",
-    "rust": "projects/muzicmania/launcher/src-tauri/src/main.rs",
-    "nsisPatch": "projects/muzicmania/website/scripts/patch-nsis-lang.ps1",
-    "buildScript": "projects/muzicmania/launcher/build-installer.ps1"
+    "splash": "projects/ciszugames/muzicmania/launcher/src-tauri/splash",
+    "rust": "projects/ciszugames/muzicmania/launcher/src-tauri/src/main.rs",
+    "nsisPatch": "projects/ciszugames/muzicmania/website/scripts/patch-nsis-lang.ps1",
+    "buildScript": "projects/ciszugames/muzicmania/launcher/build-installer.ps1"
   },
   "common": ["logo.svg", "flags"],
   "installer": [
