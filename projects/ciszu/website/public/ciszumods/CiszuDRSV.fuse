@@ -2302,18 +2302,12 @@ local function read_clip_frame(mapped)
     if not clip then return nil, "Clip devolvio nil" end
     -- Forma oficial (OverlayVS.fuse): GetFrame directo sin Open().
     local ok1, f1 = pcall(function() return clip:GetFrame(0) end)
-    if ok1 and f1 then
-      local w, h = image_dims(f1)
-      if w > 0 and h > 0 then return f1, nil end
-    end
+    if ok1 and f1 then return f1, nil end
     -- Compatibilidad con versiones que requieren Open()/Close().
     pcall(function() clip:Open() end)
     local ok2, f2 = pcall(function() return clip:GetFrame(0) end)
     pcall(function() clip:Close() end)
-    if ok2 and f2 then
-      local w, h = image_dims(f2)
-      if w > 0 and h > 0 then return f2, nil end
-    end
+    if ok2 and f2 then return f2, nil end
     return nil, "imagen vacia"
   end)
   if ok and result then return result, nil end
