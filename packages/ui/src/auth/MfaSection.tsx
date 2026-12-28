@@ -18,6 +18,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { AccountSettingsSupabase } from './AccountSettingsPanel';
+import { SmartSaveConfirmModal } from '../smartSave/SmartSave';
 
 interface Factor {
   id: string;
@@ -75,6 +76,8 @@ export default function MfaSection({ supabase, siteName = 'CISZU ID', apiBase = 
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
   const [password, setPassword] = useState('');
   const [removeId, setRemoveId] = useState<string | null>(null);
+  const [smsPhoneOpen, setSmsPhoneOpen] = useState(false);
+  const [smsPhone, setSmsPhone] = useState('');
 
   const call = useCallback(
     async (path: string, body?: Record<string, unknown>, method: 'GET' | 'POST' = 'POST') => {
@@ -170,9 +173,9 @@ export default function MfaSection({ supabase, siteName = 'CISZU ID', apiBase = 
       await refresh();
     });
 
-  const startSms = () =>
+  const startSms = (rawPhone: string) =>
     run(async () => {
-      const phone = window.prompt('Teléfono con formato internacional (+58 412 000 0000):')?.trim();
+      const phone = rawPhone.trim();
       if (!phone) return;
       const data = await call('/sms/start', { phone });
       if (!data.success) throw new Error(String(data.error || 'No se pudo enviar el SMS.'));
@@ -359,7 +362,7 @@ export default function MfaSection({ supabase, siteName = 'CISZU ID', apiBase = 
 
           {/* SMS */}
           {!hasSms && !sms && (
-            <button type="button" className={ghost} onClick={startSms} disabled={busy || !status?.smsConfigured}>
+            <button type="button" className={ghost} onClick={() => { setSmsPhone(''); setSmsPhoneOpen(true); }} disabled={busy || !status?.smsConfigured}>
               Verificar teléfono por SMS {status?.smsConfigured ? '' : '(proveedor no configurado)'}
             </button>
           )}
@@ -424,6 +427,30 @@ export default function MfaSection({ supabase, siteName = 'CISZU ID', apiBase = 
           </div>
         </div>
       )}
+
+      <SmartSaveConfirmModal
+        open={smsPhoneOpen}
+        title="Verificar teléfono por SMS"
+        description={`Enviaremos un código de 6 dígitos al número indicado. Formato internacional, por ejemplo +58 412 000 0000. El número se guarda en tu cuenta (${siteName}).`}
+        confirmLabel="Enviar código"
+        busy={busy}
+        confirmDisabled={smsPhone.trim().length < 5}
+        onCancel={() => setSmsPhoneOpen(false)}
+        onConfirm={() => {
+          setSmsPhoneOpen(false);
+          void startSms(smsPhone);
+        }}
+      >
+        <input
+          className={input}
+          type="tel"
+          value={smsPhone}
+          onChange={(event) => setSmsPhone(event.target.value)}
+          placeholder="+58 412 000 0000"
+          autoComplete="tel"
+          aria-label="Teléfono con formato internacional"
+        />
+      </SmartSaveConfirmModal>
     </section>
   );
 }

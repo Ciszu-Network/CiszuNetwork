@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   CURRENCIES,
@@ -13,6 +13,7 @@ import {
 } from '@ciszunetwork/utils/currency';
 import { Icon } from './Icon';
 import { PaymentTrustBadges } from './PaymentTrustBadges';
+import { SmartSaveDock, useSmartSave } from './smartSave/SmartSave';
 
 export interface BillingPanelProps {
   site: string;
@@ -206,24 +207,16 @@ export function BillingPanel({
   showTrustBadges = true,
 }: BillingPanelProps) {
   const t = COPY[lang];
-  const [currency, setCurrency] = useState<CurrencyCode>('USD');
+  const [initialCurrency, setInitialCurrency] = useState<CurrencyCode>('USD');
+  const [currencyLoaded, setCurrencyLoaded] = useState(false);
   const [account, setAccount] = useState<AccountShape | null>(null);
   const [premium, setPremium] = useState<PremiumShape | null>(null);
   const [orders, setOrders] = useState<OrderShape[]>([]);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    const applyStored = (code: string) => setCurrency(normalizeCurrency(code));
-    applyStored(getStoredCurrency());
-    const onCurrency = (event: Event) => applyStored(String((event as CustomEvent).detail ?? 'USD'));
-    window.addEventListener('ciszu:currency-changed', onCurrency);
-    return () => window.removeEventListener('ciszu:currency-changed', onCurrency);
-  }, []);
+  const initialDraft = useMemo<{ currency: CurrencyCode }>(() => ({ currency: initialCurrency }), [initialCurrency]);
 
-  const changeCurrency = useCallback((next: string) => {
-    const code = normalizeCurrency(next);
-    setCurrency(code);
-    setStoredCurrency(code);
+  const readAuthToken = useCallback(() => {
     let token = bearerToken;
     if (!token && typeof window !== 'undefined') {
       for (const storage of [window.localStorage, window.sessionStorage]) {
@@ -244,14 +237,51 @@ export function BillingPanel({
         if (token) break;
       }
     }
-    if (token) {
-      void fetch('/api/auth/account/preferences', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ currency: code }),
-      }).catch(() => undefined);
-    }
+    return token;
   }, [bearerToken]);
+
+  const smartSave = useSmartSave<{ currency: CurrencyCode }>({
+    initial: initialDraft,
+    resetToken: currencyLoaded ? `1:${site}` : `0:${site}`,
+    storageKey: `ciszu-billing-save:${site}`,
+    autoSaveDefault: true,
+    guardLabel: `Facturación · ${siteName}`,
+    save: async (draft) => {
+      const token = readAuthToken();
+      if (token) {
+        const res = await fetch('/api/auth/account/preferences', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ currency: draft.currency }),
+        });
+        if (!res.ok) {
+          const body = (await res.json().catch(() => ({}))) as { error?: string };
+          throw new Error(body.error || 'No se pudo guardar la moneda.');
+        }
+      }
+    },
+    onSaved: async (draft) => {
+      setInitialCurrency(draft.currency);
+      setStoredCurrency(draft.currency);
+    },
+  });
+
+  const syncCurrencyDraft = smartSave.syncServer;
+
+  useEffect(() => {
+    const applyStored = (code: string) => setInitialCurrency(normalizeCurrency(code));
+    applyStored(getStoredCurrency());
+    setCurrencyLoaded(true);
+    const onCurrency = (event: Event) => {
+      const code = normalizeCurrency(String((event as CustomEvent).detail ?? 'USD'));
+      setInitialCurrency(code);
+      syncCurrencyDraft({ currency: code });
+    };
+    window.addEventListener('ciszu:currency-changed', onCurrency);
+    return () => window.removeEventListener('ciszu:currency-changed', onCurrency);
+  }, [syncCurrencyDraft]);
+
+  const currency = smartSave.value.currency;
 
   const applyPayload = useCallback((data: unknown) => {
     const payload = data as {
@@ -387,7 +417,7 @@ export function BillingPanel({
           <p className="text-[10px] font-black uppercase tracking-widest text-muted">{t.currency}</p>
           <select
             value={currency}
-            onChange={(event) => changeCurrency(event.target.value)}
+            onChange={(event) => smartSave.update({ currency: normalizeCurrency(event.target.value) })}
             className="mt-2 w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-ink outline-none"
           >
             {CURRENCIES.map((item) => (
@@ -515,6 +545,7 @@ export function BillingPanel({
       </p>
 
       {showTrustBadges && <PaymentTrustBadges lang={lang} compact />}
+      <SmartSaveDock state={smartSave} label={`Facturación · ${siteName}`} />
     </section>
   );
 }

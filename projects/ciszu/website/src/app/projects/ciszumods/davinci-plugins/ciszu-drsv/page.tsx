@@ -12,8 +12,8 @@ import { useDict } from '@/lib/useDict';
 
 const MODS_URL = '/projects/ciszumods';
 const DOWNLOAD_BASE = '/ciszumods';
-const INSTALLER_FILE = 'ciszu-drsv-2.4.2.tar.gz';
-const DRFX_FILE = 'ciszu-drsv-2.4.2.drfx';
+const INSTALLER_FILE = 'ciszu-drsv-2.4.3.tar.gz';
+const DRFX_FILE = 'ciszu-drsv-2.4.3.drfx';
 
 const FEATURE_ICONS = ['music', 'sparkles', 'star', 'image', 'globe', 'monitor', 'headset', 'settings', 'download'];
 
@@ -151,7 +151,7 @@ export default function CiszuDrsvPage() {
               />
               <div className="mt-4 grid grid-cols-2 gap-2 text-center">
                 <div className="rounded-xl border border-white/10 bg-black/40 px-3 py-2">
-                  <p className="font-header text-sm font-black text-white">248</p>
+                  <p className="font-header text-sm font-black text-white">249</p>
                   <p className="text-[8px] uppercase tracking-widest text-white/40">{page.statParams}</p>
                 </div>
                 <div className="rounded-xl border border-white/10 bg-black/40 px-3 py-2">
@@ -478,7 +478,7 @@ export default function CiszuDrsvPage() {
               </p>
               <pre className="overflow-x-auto font-mono text-[11px] leading-relaxed text-white/75">
 {`tar -xzf ${INSTALLER_FILE}
-cd ciszu-drsv-2.4.2
+cd ciszu-drsv-2.4.3
 ./installer/install.sh`}
               </pre>
             </div>
@@ -488,7 +488,7 @@ cd ciszu-drsv-2.4.2
               </p>
               <pre className="overflow-x-auto font-mono text-[11px] leading-relaxed text-white/75">
 {`tar -xzf ${INSTALLER_FILE}
-cd ciszu-drsv-2.4.2
+cd ciszu-drsv-2.4.3
 powershell -ExecutionPolicy Bypass -File .\\installer\\install.ps1`}
               </pre>
             </div>

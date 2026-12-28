@@ -296,8 +296,49 @@ export function CosmeticVisual({ item, compact = false, previewName }: { item: C
     const type = boosterTypeOf(item);
     const isXp = type === 'xp_booster';
     const isProtector = type === 'protector';
+    const isWishTicket = type === 'wish_ticket';
+    const isTrialTicket = type === 'trial_ticket';
     const minutes = Number(metadata?.duration_minutes ?? 0);
     const durationLabel = minutes >= 60 ? `${Math.round(minutes / 60)}h` : minutes > 0 ? `${minutes} min` : '';
+    if (isWishTicket || isTrialTicket) {
+      const ticketGradientId = `${gradientId}-ticket`;
+      const ticketColors = isWishTicket ? ['#f0abfc', '#facc15', '#22d3ee', '#f472b6'] : ['#38bdf8', '#a855f7', '#f472b6'];
+      return (
+        <div className="flex h-full w-full items-center justify-center" aria-hidden="true">
+          <div className="relative">
+            <svg viewBox="0 0 120 80" className="h-20 w-28 overflow-visible">
+              <defs>
+                <linearGradient id={ticketGradientId} x1="0" y1="0" x2="1" y2="1">
+                  {ticketColors.map((color, index) => (
+                    <stop key={color} offset={`${(index / Math.max(1, ticketColors.length - 1)) * 100}%`} stopColor={color} />
+                  ))}
+                </linearGradient>
+              </defs>
+              <circle cx="60" cy="40" r="34" fill={`url(#${ticketGradientId})`} opacity=".16" />
+              <g transform="rotate(-7 60 40)" style={{ filter: `drop-shadow(0 0 9px ${ticketColors[0]})` }}>
+                <path d="M18 24h72a8 8 0 0 1 8 8v5a7 7 0 0 0 0 14v5a8 8 0 0 1-8 8H18a8 8 0 0 1-8-8v-5a7 7 0 0 0 0-14v-5a8 8 0 0 1 8-8Z" fill={`url(#${ticketGradientId})`} stroke="#fff" strokeOpacity=".6" strokeWidth="2" />
+                <path d="M36 24v40" stroke="#fff" strokeOpacity=".55" strokeWidth="2" strokeDasharray="4 4" />
+                <path d="M10 24v40" stroke="#000" strokeOpacity=".1" strokeWidth="4" />
+                {isWishTicket ? (
+                  <>
+                    <path d="m66 30 4.2 8.6 9.4 1.4-6.8 6.6 1.6 9.4-8.4-4.4-8.4 4.4 1.6-9.4-6.8-6.6 9.4-1.4L66 30Z" fill="#fff" fillOpacity=".95" />
+                    <path d="M66 35.5v8M66 49.5h.01" stroke="#a855f7" strokeWidth="2.4" strokeLinecap="round" />
+                  </>
+                ) : (
+                  <>
+                    <circle cx="66" cy="40" r="11" fill="none" stroke="#fff" strokeWidth="3" />
+                    <path d="M66 34v6l4 2.5" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
+                  </>
+                )}
+              </g>
+            </svg>
+            <span className="absolute -right-2 -top-2 rounded-full border border-white/40 bg-black/65 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-white backdrop-blur-md">
+              {isWishTicket ? '24 h' : '+12 h'}
+            </span>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="flex h-full w-full items-center justify-center" aria-hidden="true">
         <div className="relative">

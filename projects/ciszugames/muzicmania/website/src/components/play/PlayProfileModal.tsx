@@ -8,7 +8,6 @@ import {
   ProfileFrame,
   ProfileName,
   SocialIcon,
-  useToast,
 } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
 import { useAppStore } from '@/store/useAppStore';
@@ -73,7 +72,6 @@ export default function PlayProfileModal({
 }: PlayProfileModalProps) {
   const user = useAppStore((state: { user: { id: string; username?: string | null; display_name?: string | null; avatar_url?: string | null } | null }) => state.user);
   const setUser = useAppStore((state: { setUser: (value: any) => void }) => state.setUser);
-  const { toast } = useToast();
   const [profile, setProfile] = useState<any>(null);
   const [role, setRole] = useState<string | null>(null);
   const [tags, setTags] = useState<string[]>([]);
@@ -150,8 +148,7 @@ export default function PlayProfileModal({
         ...(typeof patch.avatar_url === 'string' ? { avatar_url: patch.avatar_url } : {}),
       });
     }
-    toast('Perfil actualizado.', 'success');
-  }, [setUser, toast, user]);
+  }, [setUser, user]);
 
   const sortedBadges = useMemo(() => {
     return [...badges].sort((a, b) => {
@@ -400,7 +397,7 @@ export default function PlayProfileModal({
           open={customizeOpen}
           profile={profile}
           onClose={() => setCustomizeOpen(false)}
-          onSaved={(patch) => { setCustomizeOpen(false); handleSaved(patch); }}
+          onSaved={(patch) => handleSaved(patch)}
         />
       )}
     </>

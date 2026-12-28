@@ -363,8 +363,23 @@ export type { HobbyConfig, HobbyFeature } from './hobby/HobbyBlock';
 export { useSiteRouting } from './routing/SiteRouting';
 export type { SiteRoutingResponse } from './routing/SiteRouting';
 
-export { useSmartSave, SmartSaveDock, SmartSaveGuardModal } from './smartSave/SmartSave';
-export type { SmartSaveOptions, SmartSaveState, SmartSaveStatus, SmartSaveDockProps, SmartSaveGuardModalProps } from './smartSave/SmartSave';
+export {
+  useSmartSave,
+  SmartSaveDock,
+  SmartSaveGuardModal,
+  SmartSaveConfirmModal,
+  SmartSaveGuardProvider,
+  useSmartSaveLeaveGuard,
+} from './smartSave/SmartSave';
+export type {
+  SmartSaveOptions,
+  SmartSaveState,
+  SmartSaveStatus,
+  SmartSaveDockProps,
+  SmartSaveGuardModalProps,
+  SmartSaveConfirmModalProps,
+  SmartSaveGuardProviderProps,
+} from './smartSave/SmartSave';
 
 export { PublicProfileView } from './PublicProfileView';
 export type { PublicProfileData, PublicProfileViewProps } from './PublicProfileView';

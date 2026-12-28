@@ -3,7 +3,7 @@
 Visualizador musical nativo para **DaVinci Resolve / Fusion** en GPU (Fuse DCTL), parte de
 **CiszuMods → DaVinci Plugins** de Ciszu Network.
 
-**Versión:** 2.4.2 · **Autor:** Ciszuko Antony / Ciszu Network · **Licencia:** MIT
+**Versión:** 2.4.3 · **Autor:** Ciszuko Antony / Ciszu Network · **Licencia:** MIT
 
 ---
 
@@ -23,7 +23,74 @@ Visualizador musical nativo para **DaVinci Resolve / Fusion** en GPU (Fuse DCTL)
 
 ---
 
-## Corrección 2.4.2
+## Corrección 2.4.3
+
+### 1. Posiciones negativas reales (Center Y, Logo Y, Offset Y, X/Y)
+
+- **Causa raíz:** los `SliderControl` de `Center X/Y` (capas 1–4), `Logo: Center X/Y` y
+  `Background: Offset X/Y` tenían `INP_MinScale = 0.0` / `INP_MaxScale = 1.0` aunque
+  `INP_MinAllowed` fuera `-1e9`. En la UI de Fusion y en el `InstanceInput` del Macro de Edición
+  el slider no podía arrastrarse por debajo de 0, así que `Center Y` parecía quedarse en 0.
+  El kernel no recortaba `cy`, pero nunca recibía valores negativos desde la UI.
+- **Cambio:** los sliders de posición pasan a `MinScale = -2.0` / `MaxScale = 2.0` manteniendo
+  `MinAllowed = -1e9` / `MaxAllowed = 1e9` (se puede escribir cualquier valor fuera de rango).
+  El generador `tools/gen_templates.py` copia estos rangos al Macro y ahora avisa si un control
+  con `MinAllowed` negativo tiene `MinScale >= 0`. Comportamiento en `Center Y = 0.5` intacto.
+- El kernel dibuja con coordenadas reales (`cy` puede ser negativo): círculo, barras,
+  triángulos, cuadrados, gráfica, línea, dots, radial, punto, texto y logo pueden salir total o
+  parcialmente por abajo/arriba/lados.
+
+### 2. El fondo siempre queda debajo de capas, logo y marca de agua
+
+- **Causa raíz:** `vm_layer_over` llamaba a `vm_over(background, capa)` con el orden invertido.
+  `vm_over(a, b)` calcula `a + b * (1 - alpha_a)` (a over b), por lo que el fondo opaco
+  (`alpha = 1`) tapaba por completo las capas. El orden de dibujo del kernel ya era correcto
+  (fondo primero), pero la fórmula de composición lo ponía encima.
+- **Cambio:** `vm_layer_over` compone ahora `capa over destino` (`src over dst`) con
+  premultiplicado consistente. Fondo se dibuja primero; capas 1–4, logo, marca de agua y flash
+  se componen encima. Funciona igual con fondo opaco, fondo con alfa o generador transparente.
+
+### 3. Fondo aspect-aware: Contain / Cover / Stretch
+
+- **Causa raíz:** el fondo mapeaba la imagen directo al rectángulo de pantalla (`bx/bv` en
+  0..1) sin considerar `bgAspect`, deformando imágenes con relación de aspecto distinta a la
+  del proyecto.
+- **Cambio:** nuevos controles en `Fondo y Logo`:
+  - `Background: Fit Mode` (`BgFitMode`, por defecto **0 = Contain / Ajustar**): conserva la
+    relación de aspecto real de la imagen sin recortar (letterbox proporcional).
+  - **1 = Cover / Cubrir**: llena toda la pantalla manteniendo la proporción, con recorte
+    centrado proporcional (sin deformar).
+  - **2 = Stretch / Estirar (legacy)**: reproduce el estirado de versiones anteriores.
+- El Fuse calcula `bgAspect` desde las dimensiones reales de la imagen cargada (archivo o
+  entrada `Background`) y lo pasa por `VMParams` como `bgAspect`/`bgFitMode`.
+  `Size`, `Stretch X/Y`, `Offset X/Y`, `Rotation`, `Blur/Bokeh` y `Bounce` siguen funcionando
+  y se combinan con el modo de ajuste (con `Stretch` el resultado es idéntico a 2.4.2).
+
+### 4. Flash visible y funcional (fondo opaco o transparente)
+
+- **Causas raíz:** `Flash Enable` viene apagado por defecto; con umbral 0.35 y la fórmula
+  `over² * power * opacity`, niveles RMS típicos (~0.25–0.5) producían una mezcla de ~3–5 %
+  imperceptible. Además, sobre fondos transparentes la composición premultiplicada multiplicaba
+  el alfa por la intensidad dos veces. `Flash: Contrast Driven` usaba el color premultiplicado.
+- **Cambio:** el análisis de audio calcula un `flashDrive` que combina el nivel RMS con
+  detección de beats/onset (diferencia de RMS entre la ventana actual y la de un frame atrás).
+  El kernel usa un umbral efectivo más sensible (`threshold * 0.5`), curva de respuesta
+  `over * (0.55 + 0.45 * over)` y composición alfa/premult correcta para los 4 modos
+  (`Add`, `Screen`, `Alpha`, `Overlay`), tanto sobre fondo opaco como transparente/generador.
+  - Nuevo default de `Flash: Bounce Threshold`: `0.25` (sigue siendo ajustable 0–1).
+  - Se mantienen `Flash: Enable`, `Threshold`, `Power`, `Opacity/Mix`, `Color 1/2 RGB`,
+    `Color Cycle Speed`, `Blend Mode` y `Contrast Driven`.
+  - Para usarlo: activa `Flash: Enable`; sube `Power`/`Opacity` si quieres un destello más
+    fuerte. Con el audio de prueba `demo_pulso.wav` el flash responde en los ataques de bajo y
+    percusión y de forma sostenida con `demo_espectro.wav`.
+
+### 5. Plantillas regeneradas y empaquetado 2.4.3
+
+- Plantillas regeneradas con **249 inputs** en el Fuse (247 `InstanceInput` en Efecto, 246 en
+  Generador, incluidos los rangos negativos y `BgFitMode`).
+- Paquetes actualizados a `ciszu-drsv-2.4.3.drfx` y `ciszu-drsv-2.4.3.tar.gz`.
+
+## Corrección 2.4.2 (histórico)
 
 - Corregido un error de sintaxis Lua en `load_image_path` (escape de la barra invertida de Windows) que impedía que Fusion cargara el Fuse: el plugin aparecía sin controles y sin salida de video.
 - Se mantienen todas las mejoras de la versión 2.4.
@@ -234,11 +301,15 @@ rotación, amplitud, velocidad, opacidad, posición, sharpness, `Circle Smooth/F
 ### Fondo y logo por archivo o entrada
 
 - **Background:** `BgFile` o entrada de imagen `Background` en Fusión. Controles: `Use Background`
-  (off = transparente), `Bounce Background`, `Bounce Amount`, `Dim`, `Opacity`, `Size`,
-  `Stretch X/Y`, `Offset X/Y`, `Rotation`, `Blur/Bokeh` y fade in/out independientes.
+  (off = transparente), `Fit Mode` (Contain/Cover/Stretch; por defecto Contain aspect-aware),
+  `Bounce Background`, `Bounce Amount`, `Dim`, `Opacity`, `Size`, `Stretch X/Y`,
+  `Offset X/Y` (valores negativos permitidos), `Rotation`, `Blur/Bokeh` y fade in/out
+  independientes. `Contain` no recorta (letterbox proporcional); `Cover` llena la pantalla con
+  recorte centrado sin deformar; `Stretch` mantiene el comportamiento legacy.
 - **Logo:** `LogoFile` o entrada `Logo` en Fusión. Controles: `Show`, `Opacity`, `Size`,
-  `Center X/Y`, `Stretch X/Y`, `Rotation Enable/Rotation`, `Bounce`, `Tint RGB`,
-  `Circle Mask` + `Circle Mask Feather`, `Ring / Rodeo` + `Ring Width` y fade in/out independientes.
+  `Center X/Y` (negativos permitidos), `Stretch X/Y`, `Rotation Enable/Rotation`, `Bounce`,
+  `Tint RGB`, `Circle Mask` + `Circle Mask Feather`, `Ring / Rodeo` + `Ring Width` y fade
+  in/out independientes.
 - Formatos: PNG, JPG/JPEG, WebP, BMP, TIFF, TGA, EXR, GIF y SVG (con `ffmpeg` como respaldo para
   formatos que `Clip` no lea directamente).
 
@@ -258,8 +329,11 @@ M4A/AAC, FLAC, OGG, OPUS y WMA se convierten automáticamente con `ffmpeg` (o co
 
 ### Flash / Luces
 
-`Enable`, `Bounce Threshold`, `Power`, `Opacity/Mix`, `Color 1/2 RGB`, `Color Cycle Speed`,
-`Blend Mode` (Add, Screen, Alpha, Overlay) y `Contrast Driven`.
+`Enable` (por defecto 0; actívalo para el destello), `Bounce Threshold` (por defecto 0.25;
+umbral efectivo sensible), `Power`, `Opacity/Mix`, `Color 1/2 RGB`, `Color Cycle Speed`,
+`Blend Mode` (Add, Screen, Alpha, Overlay) y `Contrast Driven`. La intensidad combina nivel RMS
+y detección de beats/onset, y la composición es correcta sobre fondo opaco o transparente /
+generador (ver corrección 2.4.3).
 
 ### Presets integrados y personalizados
 
@@ -277,7 +351,7 @@ Los presets guardan y restauran también los controles nuevos de 2.2 y 2.3.
 - Marca de agua centrada **CISZU NETWORK** en GPU, con `Show`, `Opacity`, `Size`, `Rotation` y
   fade in/out independientes.
 - Panel **Ayuda / Créditos** en la primera pestaña del Inspector.
-- Metadatos y créditos en el Fuse: **Ciszu Network / Ciszuko Antony**, v2.4.2, URL y descripción.
+- Metadatos y créditos en el Fuse: **Ciszu Network / Ciszuko Antony**, v2.4.3, URL y descripción.
 
 ---
 
@@ -286,8 +360,8 @@ Los presets guardan y restauran también los controles nuevos de 2.2 y 2.3.
 ### Linux / macOS
 
 ```bash
-tar -xzf ciszu-drsv-2.4.2.tar.gz
-cd ciszu-drsv-2.4.2
+tar -xzf ciszu-drsv-2.4.3.tar.gz
+cd ciszu-drsv-2.4.3
 ./installer/install.sh
 ```
 
@@ -299,8 +373,8 @@ versión anterior (`CiszuMusicVisualizer` / `Visualizador Musical`). Después **
 ### Windows
 
 ```powershell
-tar -xzf .\ciszu-drsv-2.4.2.tar.gz
-cd .\ciszu-drsv-2.4.2
+tar -xzf .\ciszu-drsv-2.4.3.tar.gz
+cd .\ciszu-drsv-2.4.3
 powershell -ExecutionPolicy Bypass -File .\installer\install.ps1
 ```
 
@@ -308,7 +382,7 @@ El script Sync Timeline queda en `Fusion\Scripts\Utility\Ciszu DRSV - Sync Timel
 
 ### `.drfx` y manual
 
-`ciszu-drsv-2.4.2.drfx` contiene las plantillas (Efecto, Generador y Fusion Template); **no
+`ciszu-drsv-2.4.3.drfx` contiene las plantillas (Efecto, Generador y Fusion Template); **no
 incluye el Fuse**, que debe instalarse con el instalador completo o copiando `CiszuDRSV.fuse` a
 `Fusion/Fuses/Miscellaneous/`.
 
@@ -319,7 +393,8 @@ incluye el Fuse**, que debe instalarse con el instalador completo o copiando `Ci
 | `templates/Edit/Generators/Ciszu/CiszuDRSV.setting` + `.png` | `Fusion/Templates/Edit/Generators/Ciszu/` |
 | `templates/Fusion/Tools/Ciszu/CiszuDRSV.setting` + `.png` | `Fusion/Templates/Fusion/Tools/Ciszu/` |
 | `extras/ciszu_drsv_fit.py` | `Fusion/Scripts/Utility/Ciszu DRSV - Sync Timeline.py` |
-| `tools/gen_templates.py` | Herramienta de desarrollo: regenera las plantillas .setting desde el Fuse. |
+| `tools/gen_templates.py` | Herramienta de desarrollo: regenera las plantillas .setting desde el Fuse y valida rangos negativos. |
+| `tools/verify_fixes.py` | Verificación lógica de composición, rangos, ajuste de fondo y flash. |
 
 ---
 
@@ -331,6 +406,10 @@ incluye el Fuse**, que debe instalarse con el instalador completo o copiando `Ci
 - `demo_pulso.wav` — 8 s, mono 48 kHz (bajo, arpegio, hats).
 - `demo_pulso.flac` y `demo_pulso.m4a` — el mismo pulso en formatos no-WAV.
 
+Verificación lógica sin Resolve/Fusion: `python3 tools/verify_fixes.py` (orden de
+composición del kernel, rangos negativos en Fuse/plantilla, ajuste aspect-aware y respuesta del
+Flash sobre fondo opaco/transparente con el audio demo).
+
 ---
 
 ## Notas y límites
@@ -338,7 +417,7 @@ incluye el Fuse**, que debe instalarse con el instalador completo o copiando `Ci
 - Reinicia Resolve tras instalar o actualizar el Fuse/plantillas.
 - Los clips ya existentes en proyectos anteriores conservan la definición de macro con la que se
   crearon; añade un clip nuevo (Efectos/Generadores → Ciszu → Ciszu DRSV) para usar los controles
-  2.4 y la UI dinámica.
+  2.4.3 (rangos negativos, `Background: Fit Mode` y flash corregido).
 - La UI dinámica oculta/desactiva controles dentro del MacroOperator de Edición y del Fuse en
   Fusión; el estado se refresca al cambiar el control padre o cargar un preset.
 - El Fuse no emite audio: lee muestras del audio de la timeline (o de un WAV/ruta manual) para
@@ -351,4 +430,4 @@ incluye el Fuse**, que debe instalarse con el instalador completo o copiando `Ci
 
 ---
 
-_Última revisión: 27 dic 2026. Proyecto oficial: `projects/ciszumods/davinci-plugins/ciszu-drsv`._
+_Última revisión: 28 dic 2026. Proyecto oficial: `projects/ciszumods/davinci-plugins/ciszu-drsv`._

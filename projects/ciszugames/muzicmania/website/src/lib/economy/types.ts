@@ -45,6 +45,15 @@ export interface ShopItem {
   asset_key: string;
   metadata?: Record<string, unknown> | null;
   owned: boolean;
+  permanent_owned?: boolean;
+  is_trial?: boolean;
+  trial_expires_at?: string | null;
+  trial_enabled?: boolean;
+  trial_hours?: number;
+  trial_free?: boolean;
+  trial_tickets?: number;
+  trial_free_available?: boolean;
+  limited_until?: string | null;
   quantity?: number;
   autoUse?: boolean;
   equippedSlot: string | null;
@@ -85,6 +94,7 @@ export interface ShopPreferences {
   cart_persist: boolean;
   show_favorites_public: boolean;
   show_saved_public: boolean;
+  wish_ticket_item_id?: string | null;
 }
 
 export interface ShopOrderItem {

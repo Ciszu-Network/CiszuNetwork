@@ -86,11 +86,11 @@ export async function executeShopCheckout(opts: {
   }
 
   const [{ data: inventoryRows }, { data: wallet }, season] = await Promise.all([
-    admin.schema('muzicmania').from('user_inventory').select('item_id,quantity').eq('user_id', user.userId).in('item_id', itemIds),
+    admin.schema('muzicmania').from('user_inventory').select('item_id,quantity,acquired_via,trial_expires_at').eq('user_id', user.userId).in('item_id', itemIds),
     admin.schema('muzicmania').from('wallets').select('points').eq('user_id', user.userId).maybeSingle(),
     Promise.resolve(getSeasonForDate(new Date())),
   ]);
-  const owned = new Set<string>((inventoryRows ?? []).filter((row: any) => Number(row.quantity ?? 0) > 0).map((row: any) => String(row.item_id)));
+  const owned = new Set<string>((inventoryRows ?? []).filter((row: any) => Number(row.quantity ?? 0) > 0 && String(row.acquired_via ?? '') !== 'limited_trial').map((row: any) => String(row.item_id)));
   const { data: seasonWallet } = await admin.schema('muzicmania').from('season_wallets')
     .select('balance').eq('user_id', user.userId).eq('season_key', season.seasonKey).maybeSingle();
   const walletPoints = Number(wallet?.points ?? 0);

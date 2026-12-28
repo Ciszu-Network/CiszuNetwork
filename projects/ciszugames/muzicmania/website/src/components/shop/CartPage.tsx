@@ -7,6 +7,7 @@ import { useToast } from '@ciszu/ui';
 import { useAppStore } from '@/store/useAppStore';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useSeason } from '@/components/season/SeasonProvider';
+import { useSeasonMeta } from './ShopUi';
 import { useSeasonT } from '@/lib/seasonI18n';
 import { localized } from '@/lib/seasons';
 import { dispatchWalletUpdate, requestEconomyRefresh, useWalletBalance } from '@/lib/economy/useEconomy';
@@ -32,6 +33,7 @@ const DEFAULT_PREFS: ShopPreferences = {
   cart_persist: true,
   show_favorites_public: true,
   show_saved_public: true,
+  wish_ticket_item_id: null,
 };
 
 function cartLineKey(line: Pick<ShopCartLine, 'item_id' | 'currency'>) {
@@ -45,6 +47,7 @@ export default function CartPage() {
   const { user, isHydrated } = useAppStore();
   const userId = user?.id ?? null;
   const seasonCtx = useSeason();
+  const seasonMeta = useSeasonMeta();
   const { lang } = useSeasonT();
   const activeSeason = seasonCtx.data?.season;
   const coinName = activeSeason ? localized(activeSeason.currency.name, lang) : 'monedas de temporada';
@@ -457,6 +460,7 @@ export default function CartPage() {
           prefs={prefs}
           totals={cartTotals}
           coinName={coinName}
+          season={seasonMeta}
           selectedForWish={selectedForWish}
           onToggleSelect={toggleSelectWish}
           onSelectAll={selectAllWish}
@@ -476,6 +480,7 @@ export default function CartPage() {
           needs={insufficient.needs}
           itemName={insufficient.itemName}
           coinName={coinName}
+          season={seasonMeta}
           onClose={() => setInsufficient(null)}
           onBuyPackages={() => {
             setInsufficient(null);

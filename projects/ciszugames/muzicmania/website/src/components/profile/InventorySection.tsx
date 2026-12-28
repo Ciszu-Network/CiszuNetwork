@@ -4,10 +4,26 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { useToast, PromoCodeCard, HobbyGate, PROFILE_FRAMES } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
-import { equipItem, unequipItem, updateStreakAction, activateXpBooster, fetchXpBoosterStatus, type XpBoosterStatus } from '@/lib/economy/client';
+import { equipItem, unequipItem, updateStreakAction, activateXpBooster, fetchXpBoosterStatus, fetchShopPreferences, updateShopPreferences, grantTrialTicketFromBooster, type XpBoosterStatus } from '@/lib/economy/client';
 import { fetchShopInteractions, fetchShopItems, toggleShopInteraction } from '@/lib/economy/client';
 import type { ShopItem } from '@/lib/economy/types';
 import { CreatorLine, InteractionButtons, PriceDisplay, RarityBadge, type InteractionKind } from '@/components/shop/ShopBits';
+import { InventoryItemInfoModal } from '@/components/shop/ShopModals';
+import {
+  BoosterTypeIcon,
+  CategoryIcon,
+  CheckIcon,
+  ClockIcon,
+  RarityIcon,
+  ShopItemActionsMenu,
+  ShopModalShell,
+  ShopMultiFilterDropdown,
+  ShopSortDropdown,
+  TicketIcon,
+  TrialCountdown,
+  useSeasonMeta,
+} from '@/components/shop/ShopUi';
+import { boosterTypeOf } from '@/components/cosmetics/CosmeticVisual';
 import { requestEconomyRefresh, useWalletBalance } from '@/lib/economy/useEconomy';
 import { FREE_ARROW_SKINS, getSkinList } from '@/lib/arrowSkins';
 import { FREE_PARTICLE_SKINS, getParticleSkinList } from '@/lib/particleSkins';
@@ -25,6 +41,7 @@ interface InventoryItem {
   acquired_at: string;
   quantity?: number;
   auto_use?: boolean;
+  trial_expires_at?: string | null;
   synthetic?: boolean;
   item: {
     id: string;
@@ -58,28 +75,6 @@ const RARITY_META: Record<string, { label: string; weight: number; color: string
   epic: { label: 'Épico', weight: 3, color: '#c084fc' },
   legendary: { label: 'Legendario', weight: 4, color: '#fbbf24' },
 };
-
-function CategoryIcon({ category, size = 13 }: { category: string; size?: number }) {
-  const common = {
-    viewBox: '0 0 24 24',
-    width: size,
-    height: size,
-    fill: 'none',
-    stroke: 'currentColor',
-    strokeWidth: 2,
-    strokeLinecap: 'round' as const,
-    strokeLinejoin: 'round' as const,
-    'aria-hidden': true,
-  };
-  if (category === 'arrow_skin') return <svg {...common}><path d="M12 3l7 8h-4v10H9V11H5l7-8z" /></svg>;
-  if (category === 'particle_skin') return <svg {...common}><path d="M12 2l1.7 5.3L19 9l-5.3 1.7L12 16l-1.7-5.3L5 9l5.3-1.7L12 2z" /><circle cx="19" cy="17" r="1.5" /><circle cx="5" cy="18" r="1" /></svg>;
-  if (category === 'character_skin') return <svg {...common}><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" /></svg>;
-  if (category === 'profile_frame') return <svg {...common}><circle cx="12" cy="12" r="7" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4" /></svg>;
-  if (category === 'profile_banner') return <svg {...common}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 15l5-4 4 3 4-5 5 6" /></svg>;
-  if (category === 'title') return <svg {...common}><path d="M4 7h16M12 7v11M8 18h8" /></svg>;
-  if (category === 'booster') return <svg {...common}><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4.1 2-6 .5 2.5 2 4.5 4 6.5 2 2 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z" /></svg>;
-  return <svg {...common}><rect x="3" y="8" width="18" height="13" rx="2" /><path d="M12 8v13M3 12h18" /></svg>;
-}
 
 function ItemVisual({ entry, previewName }: { entry: InventoryItem; previewName?: string | null }) {
   return <CosmeticVisual item={entry.item} compact previewName={previewName} />;
@@ -191,145 +186,6 @@ function buildFreeItems(): InventoryItem[] {
   return entries;
 }
 
-function MultiFilterDropdown({
-  label,
-  options,
-  value,
-  onChange,
-  allLabel,
-}: {
-  label: string;
-  options: Array<{ id: string; label: string; color?: string }>;
-  value: string[];
-  onChange: (next: string[]) => void;
-  allLabel: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!open) return;
-    const handler = (event: MouseEvent) => {
-      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
-    };
-    const keyHandler = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', handler);
-    document.addEventListener('keydown', keyHandler);
-    return () => {
-      document.removeEventListener('mousedown', handler);
-      document.removeEventListener('keydown', keyHandler);
-    };
-  }, [open]);
-
-  const activeLabel = value.length === 0 ? allLabel : `${value.length} seleccionado(s)`;
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        onClick={() => setOpen((prev) => !prev)}
-        className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-black/45 px-3 py-2.5 text-[10px] font-black uppercase tracking-widest text-white/70 transition hover:border-white/25 hover:text-white"
-      >
-        <span className="text-white/35">{label}:</span>
-        {activeLabel}
-        <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="currentColor" strokeWidth={2.5} className={`transition-transform ${open ? 'rotate-180' : ''}`}><path d="m6 9 6 6 6-6" /></svg>
-      </button>
-      {open && (
-        <div role="listbox" aria-label={label} className="absolute left-0 top-full z-40 mt-2 w-64 rounded-2xl border border-white/10 bg-[#0a0a14] p-2 shadow-2xl">
-          <button
-            type="button"
-            onClick={() => onChange([])}
-            className={`flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-[10px] font-bold uppercase tracking-wider transition ${value.length === 0 ? 'bg-white/10 text-white' : 'text-white/45 hover:bg-white/5 hover:text-white'}`}
-          >
-            <span className="h-2 w-2 rounded-full bg-white/40" />
-            {allLabel}
-          </button>
-          {options.map((option) => {
-            const active = value.includes(option.id);
-            return (
-              <button
-                key={option.id}
-                type="button"
-                onClick={() => onChange(active ? value.filter((item) => item !== option.id) : [...value, option.id])}
-                className={`flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-[10px] font-bold uppercase tracking-wider transition ${active ? 'bg-white/10 text-white' : 'text-white/45 hover:bg-white/5 hover:text-white'}`}
-              >
-                <span
-                  className="grid h-4 w-4 shrink-0 place-items-center rounded border"
-                  style={active ? { borderColor: option.color ?? '#22d3ee', backgroundColor: option.color ?? '#22d3ee' } : { borderColor: 'rgba(255,255,255,0.25)' }}
-                >
-                  {active && (
-                    <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="#fff" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-                  )}
-                </span>
-                <span className="truncate">{option.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function SortDropdown({ value, onChange }: { value: string; onChange: (next: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement | null>(null);
-  const options = [
-    { id: 'category', label: 'Categoría y orden' },
-    { id: 'name-asc', label: 'Nombre A → Z' },
-    { id: 'name-desc', label: 'Nombre Z → A' },
-    { id: 'rarity-desc', label: 'Rareza (mayor primero)' },
-    { id: 'rarity-asc', label: 'Rareza (menor primero)' },
-    { id: 'price-desc', label: 'Valor (mayor primero)' },
-    { id: 'price-asc', label: 'Valor (menor primero)' },
-    { id: 'acquired-desc', label: 'Adquirido (más reciente)' },
-  ];
-  useEffect(() => {
-    if (!open) return;
-    const handler = (event: MouseEvent) => {
-      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [open]);
-  const active = options.find((option) => option.id === value) ?? options[0];
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-black/45 px-3 py-2.5 text-[10px] font-black uppercase tracking-widest text-white/70 transition hover:border-white/25 hover:text-white"
-      >
-        <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round"><path d="M3 6h18M6 12h12M9 18h6" /></svg>
-        {active.label}
-        <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="currentColor" strokeWidth={2.5} className={`transition-transform ${open ? 'rotate-180' : ''}`}><path d="m6 9 6 6 6-6" /></svg>
-      </button>
-      {open && (
-        <div className="absolute right-0 top-full z-40 mt-2 w-64 rounded-2xl border border-white/10 bg-[#0a0a14] p-2 shadow-2xl">
-          {options.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              onClick={() => {
-                onChange(option.id);
-                setOpen(false);
-              }}
-              className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-[10px] font-bold uppercase tracking-wider transition ${value === option.id ? 'bg-white/10 text-white' : 'text-white/45 hover:bg-white/5 hover:text-white'}`}
-            >
-              {option.label}
-              {value === option.id && (
-                <svg viewBox="0 0 24 24" width={11} height={11} fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" className="text-emerald-300"><path d="M20 6 9 17l-5-5" /></svg>
-              )}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 export default function InventorySection({
   userId,
   profileName,
@@ -370,6 +226,11 @@ export default function InventorySection({
   const [interactionCounts, setInteractionCounts] = useState<Record<string, { favorite_count: number; save_count: number; wish_count: number }>>({});
   const [shopLoading, setShopLoading] = useState(false);
   const [interactionBusy, setInteractionBusy] = useState<string | null>(null);
+  const [infoItem, setInfoItem] = useState<ShopItem | null>(null);
+  const [wishTicketTarget, setWishTicketTarget] = useState<string | null>(null);
+  const [ticketPickerOpen, setTicketPickerOpen] = useState(false);
+  const [ticketPickerBusy, setTicketPickerBusy] = useState<string | null>(null);
+  const seasonMeta = useSeasonMeta();
 
   const loadXpBooster = useCallback(async () => {
     if (!isOwnProfile) return;
@@ -386,7 +247,7 @@ export default function InventorySection({
 
   useEffect(() => {
     void loadXpBooster();
-    const timer = window.setInterval(() => setClock(Date.now()), 30_000);
+    const timer = window.setInterval(() => setClock(Date.now()), 1_000);
     return () => window.clearInterval(timer);
   }, [loadXpBooster]);
 
@@ -474,8 +335,13 @@ export default function InventorySection({
     if (!isOwnProfile) return;
     setShopLoading(true);
     try {
-      const [catalog, lists] = await Promise.all([fetchShopItems(), fetchShopInteractions()]);
+      const [catalog, lists, loadedPrefs] = await Promise.all([
+        fetchShopItems(),
+        fetchShopInteractions(),
+        fetchShopPreferences().catch(() => null),
+      ]);
       setShopItems(catalog.items);
+      setWishTicketTarget(loadedPrefs?.wish_ticket_item_id ?? null);
       let localSynthetic: { favorites: string[]; saves: string[]; wishes: string[] } = { favorites: [], saves: [], wishes: [] };
       try {
         const raw = window.localStorage.getItem('muzic_free_interactions');
@@ -775,11 +641,33 @@ export default function InventorySection({
   };
 
   const consumeBooster = async (entry: InventoryItem) => {
+    const kind = boosterTypeOf(entry.item);
+    if (kind === 'trial_ticket') {
+      setTicketPickerOpen(true);
+      return;
+    }
     setBusy(entry.item_id);
     try {
+      if (kind === 'wish_ticket') {
+        const result = await activateXpBooster(entry.item.slug, wishTicketTarget ?? undefined);
+        toast(
+          result.item_name
+            ? `Ticket Deseado usado: ${result.item_name} en prueba limitada por 24 h.`
+            : 'Ticket Deseado usado: prueba limitada por 24 h.',
+          'success',
+        );
+        if (wishTicketTarget) {
+          await updateShopPreferences({ wish_ticket_item_id: null }).catch(() => null);
+          setWishTicketTarget(null);
+        }
+        requestEconomyRefresh();
+        await load();
+        await loadShopState();
+        return;
+      }
       if (isXpBooster(entry.item)) {
         const result = await activateXpBooster(entry.item.slug);
-        setXpBooster(result.status);
+        if (result.status) setXpBooster(result.status);
         const minutes = Number(entry.item.metadata?.duration_minutes ?? 0);
         const label = minutes >= 60 ? `${Math.round(minutes / 60)} h` : `${minutes} min`;
         toast(`${entry.item.name} activado: x2 EXP durante ${label}.`, 'success');
@@ -790,15 +678,83 @@ export default function InventorySection({
       requestEconomyRefresh();
       await load();
     } catch (error) {
+      const code = (error as Error & { code?: string }).code ?? '';
       const message = error instanceof Error ? error.message : '';
       toast(
-        message === 'booster_not_owned' ? 'No tienes ese potenciador en el inventario.'
-          : message === 'streak_not_frozen' ? 'Tu racha no está congelada.'
-            : 'No se pudo usar el potenciador.',
+        code === 'booster_not_owned' || message === 'booster_not_owned' ? 'No tienes ese potenciador en el inventario.'
+          : code === 'no_wishes' ? 'Marca primero algún artículo como deseado.'
+            : code === 'already_owned' ? 'Ya posees el artículo deseado.'
+              : message === 'streak_not_frozen' ? 'Tu racha no está congelada.'
+                : 'No se pudo usar el potenciador.',
         'error',
       );
     } finally {
       setBusy(null);
+    }
+  };
+
+  const activateWishTicketFromList = async () => {
+    const booster = items.find((entry) => entry.item.category === 'booster' && boosterTypeOf(entry.item) === 'wish_ticket' && (entry.quantity ?? 0) > 0);
+    if (!booster || busy) return;
+    setBusy(booster.item_id);
+    try {
+      const result = await activateXpBooster(booster.item.slug, wishTicketTarget ?? undefined);
+      toast(
+        result.item_name
+          ? `Ticket Deseado usado: ${result.item_name} en prueba limitada por 24 h.`
+          : 'Ticket Deseado usado: prueba limitada por 24 h.',
+        'success',
+      );
+      if (wishTicketTarget) {
+        await updateShopPreferences({ wish_ticket_item_id: null }).catch(() => null);
+        setWishTicketTarget(null);
+      }
+      requestEconomyRefresh();
+      await load();
+      await loadShopState();
+    } catch (error) {
+      const code = (error as Error & { code?: string }).code ?? '';
+      toast(
+        code === 'booster_not_owned' ? 'No tienes Ticket Deseado en el inventario.'
+          : code === 'no_wishes' ? 'Marca primero algún artículo como deseado.'
+            : code === 'already_owned' ? 'Ya posees el artículo deseado.'
+              : 'No se pudo usar el Ticket Deseado.',
+        'error',
+      );
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const selectWishTicketTarget = async (item: ShopItem | null) => {
+    try {
+      const next = await updateShopPreferences({ wish_ticket_item_id: item?.id ?? null });
+      setWishTicketTarget(next.wish_ticket_item_id ?? null);
+      toast(item ? `${item.name} elegido como objetivo del Ticket Deseado.` : 'Objetivo eliminado.', 'success');
+    } catch {
+      toast('No se pudo guardar el objetivo.', 'error');
+    }
+  };
+
+  const redeemTrialTicketBooster = async (item: ShopItem) => {
+    if (ticketPickerBusy) return;
+    setTicketPickerBusy(item.id);
+    try {
+      const result = await grantTrialTicketFromBooster(item.id);
+      toast(`+1 ticket de prueba para ${item.name} (${Number(result.tickets_total ?? 0)}/100).`, 'success');
+      setTicketPickerOpen(false);
+      await load();
+      await loadShopState();
+    } catch (error) {
+      const code = (error as Error & { code?: string }).code ?? '';
+      toast(
+        code === 'booster_not_owned' ? 'No tienes Ticket de Prueba en el inventario.'
+          : code === 'ticket_limit_reached' ? 'Ese artículo ya tiene 100 tickets.'
+            : 'No se pudo canjear el Ticket de Prueba.',
+        'error',
+      );
+    } finally {
+      setTicketPickerBusy(null);
     }
   };
 
@@ -917,7 +873,7 @@ export default function InventorySection({
   };
 
   const selectedEntries = entries.filter((entry) => selected.has(entry.item_id));
-  const selectedBoosters = selectedEntries.filter((entry) => entry.item.category === 'booster' && !isXpBooster(entry.item));
+  const selectedBoosters = selectedEntries.filter((entry) => entry.item.category === 'booster' && !isXpBooster(entry.item) && ['protector', 'reactivator'].includes(boosterTypeOf(entry.item)));
 
   const bulkAutoUse = async (enabled: boolean) => {
     if (selectedBoosters.length === 0) return;
@@ -936,13 +892,57 @@ export default function InventorySection({
     }
   };
 
+  const toCatalogItem = useCallback((entry: InventoryItem): ShopItem => {
+    const counts = interactionCounts[entry.item.id];
+    const existing = shopItemsById.get(entry.item.id);
+    return {
+      ...(existing ?? {}),
+      id: entry.item.id,
+      slug: entry.item.slug,
+      name: entry.item.name,
+      description: entry.item.description,
+      category: entry.item.category as ShopItem['category'],
+      rarity: entry.item.rarity as ShopItem['rarity'],
+      price_points: entry.item.price_points,
+      asset_key: entry.item.asset_key,
+      metadata: entry.item.metadata ?? null,
+      owned: true,
+      is_trial: entry.acquired_via === 'limited_trial',
+      trial_expires_at: entry.trial_expires_at ?? null,
+      quantity: entry.quantity ?? 1,
+      equippedSlot: entry.equipped_slot,
+      is_favorite: shopLists.favorites.includes(entry.item.id),
+      is_saved: shopLists.saves.includes(entry.item.id),
+      is_wished: shopLists.wishes.includes(entry.item.id),
+      favorite_count: counts?.favorite_count ?? 0,
+      save_count: counts?.save_count ?? 0,
+      wish_count: counts?.wish_count ?? 0,
+    } as ShopItem;
+  }, [interactionCounts, shopItemsById, shopLists.favorites, shopLists.saves, shopLists.wishes]);
+
+  const wishTicketCount = useMemo(
+    () => items
+      .filter((entry) => entry.item.category === 'booster' && boosterTypeOf(entry.item) === 'wish_ticket')
+      .reduce((sum, entry) => sum + Number(entry.quantity ?? 0), 0),
+    [items],
+  );
+  const trialTicketCount = useMemo(
+    () => items
+      .filter((entry) => entry.item.category === 'booster' && boosterTypeOf(entry.item) === 'trial_ticket')
+      .reduce((sum, entry) => sum + Number(entry.quantity ?? 0), 0),
+    [items],
+  );
+
   const renderCard = (entry: InventoryItem, index: number) => {
     const equipped = isEquipped(entry);
     const categoryMeta = CATEGORY_META[entry.item.category] ?? { label: entry.item.category, color: '#94a3b8' };
-    const rarityMeta = RARITY_META[entry.item.rarity] ?? RARITY_META.common;
     const checked = selected.has(entry.item_id);
     const isBooster = entry.item.category === 'booster';
+    const boosterKind = isBooster ? boosterTypeOf(entry.item) : '';
     const xpBoosterItem = isBooster && isXpBooster(entry.item);
+    const supportsAuto = isBooster && !xpBoosterItem && !['wish_ticket', 'trial_ticket'].includes(boosterKind);
+    const trialActive = entry.acquired_via === 'limited_trial' && Boolean(entry.trial_expires_at);
+    const catalogItem = toCatalogItem(entry);
     const isSynthetic = Boolean(entry.synthetic);
     const isDefaultItem = isDefaultCosmetic(entry.item);
     const isAnimatedItem = isAnimatedCosmetic(entry.item);
@@ -972,9 +972,14 @@ export default function InventorySection({
             className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest backdrop-blur-md"
             style={{ color: categoryMeta.color, borderColor: `${categoryMeta.color}66`, backgroundColor: `${categoryMeta.color}1a` }}
           >
-            <CategoryIcon category={entry.item.category} size={10} />
+            {isBooster ? <BoosterTypeIcon type={boosterKind} size={10} /> : <CategoryIcon category={entry.item.category} size={10} />}
             {categoryMeta.label}
           </span>
+          {trialActive && (
+            <span className="absolute right-2 top-2 rounded-full border border-cyan-300/50 bg-black/75 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-cyan-200 backdrop-blur-md">
+              Prueba limitada
+            </span>
+          )}
           {isDefaultItem && (
             <span className="absolute bottom-2 left-2 rounded-full border border-white/35 bg-white/15 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-white backdrop-blur-md">
               Default
@@ -1009,63 +1014,47 @@ export default function InventorySection({
           )}
         </div>
         <div className="flex flex-1 flex-col p-3">
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="font-header text-[13px] font-black uppercase italic leading-tight tracking-tight text-white">{entry.item.name}</h3>
-            <span className="shrink-0 rounded-md border px-1.5 py-0.5 text-[7px] font-black uppercase tracking-widest" style={{ color: rarityMeta.color, borderColor: `${rarityMeta.color}55`, backgroundColor: `${rarityMeta.color}14` }}>
-              {rarityMeta.label}
-            </span>
+          <div className="flex flex-col items-center gap-1">
+            <h3 className="text-center font-header text-[13px] font-black uppercase italic leading-tight tracking-tight text-white">{entry.item.name}</h3>
+            <RarityBadge rarity={entry.item.rarity} />
           </div>
-          <p className="mt-1 line-clamp-2 text-[9px] leading-relaxed text-white/45">{entry.item.description || 'Objeto del inventario de MuzicMania.'}</p>
+          {trialActive && entry.trial_expires_at && (
+            <div className="mt-2 flex flex-col items-center gap-1 rounded-xl border border-cyan-300/25 bg-cyan-400/[0.06] px-2 py-1.5">
+              <span className="inline-flex items-center gap-1 text-[7px] font-black uppercase tracking-widest text-cyan-200">
+                <ClockIcon size={10} /> Objeto de prueba limitada
+              </span>
+              <TrialCountdown expiresAt={entry.trial_expires_at} onExpire={() => void load()} />
+            </div>
+          )}
+          <p className="mt-1 text-center line-clamp-2 text-[9px] leading-relaxed text-white/45">{entry.item.description || 'Objeto del inventario de MuzicMania.'}</p>
           {entry.item.category === 'title' && (
             <p className="mt-1 text-[7px] font-black uppercase tracking-widest text-white/30">
               {isDefaultItem ? 'Blanco normal · sin animación' : `${titleDef?.earned === 'streak' ? 'Recompensa de racha' : titleDef?.earned === 'staff' ? 'Rango staff' : 'Skin de nombre'}${isAnimatedItem ? ' · animado' : ' · estático'}`}
             </p>
           )}
-          <div className="mt-2 text-[8px] font-black uppercase tracking-widest text-white/35">
-            {isDefaultItem ? 'Incluido para todos · Predeterminado' : isSynthetic ? 'Incluido gratis' : titleDef?.earned ? 'Ganado · no se vende' : `Valor del objeto: ${Number(entry.item.price_points ?? 0).toLocaleString('es-VE')} Beatz`}
+          <div className="mt-2 text-center text-[8px] font-black uppercase tracking-widest text-white/35">
+            {isDefaultItem ? 'Incluido para todos · Predeterminado' : isSynthetic ? 'Incluido gratis' : titleDef?.earned ? 'Ganado · no se vende' : <span className="inline-flex items-center gap-1"><BeatzIcon size={11} /> Valor del objeto: {Number(entry.item.price_points ?? 0).toLocaleString('es-VE')} Beatz</span>}
           </div>
-          {isOwnProfile && (() => {
-            const isUuid = /^[0-9a-f-]{36}$/i.test(entry.item.id);
-            if (isSynthetic && entry.item.category === 'bundle') return null;
-            const counts = interactionCounts[entry.item.id];
-            const catalogItem: ShopItem = shopItemsById.get(entry.item.id) ?? ({
-              id: entry.item.id,
-              slug: entry.item.slug,
-              name: entry.item.name,
-              description: entry.item.description,
-              category: entry.item.category,
-              rarity: entry.item.rarity,
-              price_points: entry.item.price_points,
-              currency: 'beatz',
-              asset_key: entry.item.asset_key,
-              metadata: entry.item.metadata ?? null,
-              enabled: true,
-              owned: true,
-              is_favorite: shopLists.favorites.includes(entry.item.id),
-              is_saved: shopLists.saves.includes(entry.item.id),
-              is_wished: shopLists.wishes.includes(entry.item.id),
-              favorite_count: counts?.favorite_count ?? 0,
-              save_count: counts?.save_count ?? 0,
-              wish_count: counts?.wish_count ?? 0,
-            } as unknown as ShopItem);
-            return (
-              <div className="mt-2 flex items-center">
-                <InteractionButtons
-                  item={{
-                    ...catalogItem,
-                    owned: true,
-                    is_favorite: shopLists.favorites.includes(entry.item.id),
-                    is_saved: shopLists.saves.includes(entry.item.id),
-                    is_wished: shopLists.wishes.includes(entry.item.id),
-                  }}
-                  kinds={['favorite', 'save']}
-                  compact
-                  disabled={interactionBusy !== null}
-                  onToggle={(shopItem, kind) => void toggleItemList(shopItem, kind)}
-                />
-              </div>
-            );
-          })()}
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
+            {isOwnProfile && (
+              <InteractionButtons
+                item={{
+                  ...catalogItem,
+                  owned: entry.acquired_via !== 'limited_trial' || true,
+                  is_favorite: shopLists.favorites.includes(entry.item.id),
+                  is_saved: shopLists.saves.includes(entry.item.id),
+                  is_wished: shopLists.wishes.includes(entry.item.id),
+                }}
+                kinds={['favorite', 'save']}
+                compact
+                centered
+                disabled={interactionBusy !== null}
+                onToggle={(shopItem, kind) => void toggleItemList(shopItem, kind)}
+              />
+            )}
+            <ShopItemActionsMenu item={catalogItem} onInfo={() => setInfoItem(catalogItem)} />
+          </div>
+          <CreatorLine item={catalogItem} compact centered />
           {isBooster && (
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               {xpBoosterItem ? (
@@ -1077,8 +1066,15 @@ export default function InventorySection({
                 </>
               ) : (
                 <>
-                  <span className={`rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${entry.auto_use ? 'border-emerald-300/40 bg-emerald-400/10 text-emerald-300' : 'border-white/10 bg-white/5 text-white/40'}`}>
-                    Autouso: {entry.auto_use ? 'Activo' : 'Inactivo'}
+                  <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${
+                    supportsAuto && entry.auto_use ? 'border-emerald-300/40 bg-emerald-400/10 text-emerald-300' : 'border-white/10 bg-white/5 text-white/40'
+                  }`}>
+                    <BoosterTypeIcon type={boosterKind} size={10} />
+                    {boosterKind === 'wish_ticket'
+                      ? 'Ticket deseado · 24 h'
+                      : boosterKind === 'trial_ticket'
+                        ? 'Ticket de prueba · +12 h'
+                        : `Autouso: ${entry.auto_use ? 'Activo' : 'Inactivo'}`}
                   </span>
                   <span className="text-[7px] font-bold uppercase tracking-widest text-white/30">Cantidad: {entry.quantity ?? 1}</span>
                 </>
@@ -1122,12 +1118,24 @@ export default function InventorySection({
                   className={`rounded-lg border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest transition disabled:opacity-40 ${
                     xpBoosterItem
                       ? 'border-amber-300/40 bg-amber-400/15 text-amber-200 hover:bg-amber-400/25'
-                      : 'border-orange-300/35 bg-orange-400/10 text-orange-200 hover:bg-orange-400/20'
+                      : boosterKind === 'wish_ticket'
+                        ? 'border-fuchsia-300/40 bg-fuchsia-400/15 text-fuchsia-100 hover:bg-fuchsia-400/25'
+                        : boosterKind === 'trial_ticket'
+                          ? 'border-cyan-300/40 bg-cyan-400/15 text-cyan-100 hover:bg-cyan-400/25'
+                          : 'border-orange-300/35 bg-orange-400/10 text-orange-200 hover:bg-orange-400/20'
                   }`}
                 >
-                  {busy === entry.item_id ? '…' : xpBoosterItem ? 'Activar x2 EXP' : 'Usar'}
+                  {busy === entry.item_id || ticketPickerBusy === entry.item_id
+                    ? '…'
+                    : xpBoosterItem
+                      ? 'Activar x2 EXP'
+                      : boosterKind === 'wish_ticket'
+                        ? 'Usar Ticket Deseado'
+                        : boosterKind === 'trial_ticket'
+                          ? 'Canjear en artículo'
+                          : 'Usar'}
                 </button>
-                {!xpBoosterItem && (
+                {supportsAuto && (
                   <button
                     type="button"
                     disabled={busy !== null}
@@ -1272,6 +1280,37 @@ export default function InventorySection({
                 {list.length} artículo(s)
               </span>
             </div>
+            {kind === 'wishes' && (
+              <div className="rounded-2xl border border-fuchsia-400/25 bg-gradient-to-r from-fuchsia-500/10 via-purple-500/10 to-cyan-400/10 p-3">
+                <p className="flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.2em] text-fuchsia-200">
+                  <TicketIcon size={14} /> Ticket Deseado · 24 h de prueba limitada
+                </p>
+                <p className="mt-1 text-[9px] leading-relaxed text-white/45">
+                  Elige un deseo como objetivo o deja que se elija uno aleatorio. Necesitas tener un Ticket Deseado en tu inventario.
+                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <span className="rounded-full border border-white/15 bg-black/35 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-white/55">
+                    Tickets: {wishTicketCount}
+                  </span>
+                  <span className="rounded-full border border-emerald-300/30 bg-emerald-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-emerald-200">
+                    {wishTicketTarget ? `Objetivo: ${shopItemsById.get(wishTicketTarget)?.name ?? 'Deseo seleccionado'}` : 'Objetivo: aleatorio'}
+                  </span>
+                  {wishTicketTarget && (
+                    <button type="button" onClick={() => void selectWishTicketTarget(null)} className="text-[8px] font-black uppercase tracking-widest text-white/45 underline decoration-white/20 underline-offset-2 hover:text-white">
+                      Quitar selección
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={busy !== null || wishTicketCount <= 0 || list.length === 0}
+                    onClick={() => void activateWishTicketFromList()}
+                    className="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-fuchsia-300/45 bg-fuchsia-500/20 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-fuchsia-50 transition hover:bg-fuchsia-500/30 disabled:opacity-35"
+                  >
+                    <TicketIcon size={12} /> {busy !== null ? 'Usando…' : 'Usar Ticket Deseado'}
+                  </button>
+                </div>
+              </div>
+            )}
             {shopLoading ? (
               <p className="rounded-2xl border border-dashed border-white/10 p-8 text-center text-[10px] font-black uppercase tracking-widest text-white/35">Cargando {labels.title.toLowerCase()}…</p>
             ) : list.length === 0 ? (
@@ -1283,38 +1322,56 @@ export default function InventorySection({
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {list.map((item) => (
-                  <article key={item.id} className="flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-black/35">
+                {list.map((item) => {
+                  const selectedTarget = kind === 'wishes' && wishTicketTarget === item.id;
+                  return (
+                  <article key={item.id} className={`flex flex-col overflow-hidden rounded-2xl border transition ${selectedTarget ? 'border-emerald-300/55 bg-emerald-400/[0.06] shadow-[0_0_24px_-14px_rgba(52,211,153,0.8)]' : 'border-white/10 bg-black/35'}`}>
                     <div className="relative h-28 overflow-hidden border-b border-white/5 bg-gradient-to-br from-white/[0.05] via-transparent to-white/[0.02] p-2">
                       <CosmeticVisual item={{ ...item, metadata: item.metadata ?? null }} compact previewName={profileName} />
                     </div>
                     <div className="flex flex-1 flex-col p-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <h3 className="font-header text-[13px] font-black uppercase italic leading-tight tracking-tight text-white">{item.name}</h3>
+                      <div className="flex flex-col items-center gap-1">
+                        <h3 className="text-center font-header text-[13px] font-black uppercase italic leading-tight tracking-tight text-white">{item.name}</h3>
                         <RarityBadge rarity={item.rarity} />
                       </div>
-                      <div className="mt-1.5">
-                        <PriceDisplay item={item} size="sm" showDiscountReason={false} />
+                      <div className="mt-1.5 flex justify-center">
+                        <PriceDisplay item={item} size="sm" season={seasonMeta} showDiscountReason={false} />
                       </div>
-                      <CreatorLine item={item} compact />
-                      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
+                      <CreatorLine item={item} compact centered />
+                      <div className="mt-auto flex flex-wrap items-center justify-center gap-1.5 pt-3">
                         <Link
                           href={`/shop?item=${encodeURIComponent(item.slug)}`}
                           className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-white/65 transition hover:border-cyan-300/40 hover:text-cyan-200"
                         >
                           Ver en tienda
                         </Link>
+                        {kind === 'wishes' && (
+                          <button
+                            type="button"
+                            onClick={() => void selectWishTicketTarget(selectedTarget ? null : item)}
+                            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest transition ${
+                              selectedTarget
+                                ? 'border-emerald-300/60 bg-emerald-400/20 text-emerald-100'
+                                : 'border-white/10 text-white/50 hover:border-emerald-300/35 hover:text-emerald-200'
+                            }`}
+                          >
+                            {selectedTarget && <CheckIcon size={10} />} {selectedTarget ? 'Elegido' : 'Elegir para Ticket'}
+                          </button>
+                        )}
                         <InteractionButtons
                           item={item}
                           kinds={toggleKinds}
                           compact
+                          centered
                           disabled={interactionBusy !== null}
                           onToggle={(shopItem, toggleKind) => void toggleItemList(shopItem, toggleKind)}
                         />
+                        <ShopItemActionsMenu item={item} onInfo={() => setInfoItem(item)} />
                       </div>
                     </div>
                   </article>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -1344,21 +1401,31 @@ export default function InventorySection({
                   className="h-10 w-full rounded-xl border border-white/10 bg-black/45 pl-9 pr-3 text-[11px] font-bold text-white outline-none placeholder:text-white/25 focus:border-neon-cyan/60"
                 />
               </div>
-              <MultiFilterDropdown
+              <ShopMultiFilterDropdown
                 label="Categoría"
                 allLabel="Todas"
                 value={categoryFilter}
                 onChange={setCategoryFilter}
-                options={CATEGORY_ORDER.map((category) => ({ id: category, label: CATEGORY_META[category].label, color: CATEGORY_META[category].color }))}
+                options={CATEGORY_ORDER.map((category) => ({
+                  id: category,
+                  label: CATEGORY_META[category].label,
+                  color: CATEGORY_META[category].color,
+                  icon: <CategoryIcon category={category} size={13} />,
+                }))}
               />
-              <MultiFilterDropdown
+              <ShopMultiFilterDropdown
                 label="Rareza"
                 allLabel="Todas"
                 value={rarityFilter}
                 onChange={setRarityFilter}
-                options={Object.entries(RARITY_META).map(([id, meta]) => ({ id, label: meta.label, color: meta.color }))}
+                options={Object.entries(RARITY_META).map(([id, meta]) => ({
+                  id,
+                  label: meta.label,
+                  color: meta.color,
+                  icon: <RarityIcon rarity={id} size={13} />,
+                }))}
               />
-              <SortDropdown value={sortBy} onChange={setSortBy} />
+              <ShopSortDropdown value={sortBy} onChange={setSortBy} />
               {hasActiveFilters && (
                 <button
                   type="button"
@@ -1474,6 +1541,64 @@ export default function InventorySection({
             </div>
           )}
         </>
+      )}
+
+      {infoItem && (
+        <InventoryItemInfoModal
+          item={infoItem}
+          onClose={() => setInfoItem(null)}
+          onOpenInShop={(item) => {
+            window.location.href = `/shop?item=${encodeURIComponent(item.slug)}`;
+          }}
+        />
+      )}
+
+      {ticketPickerOpen && (
+        <ShopModalShell onClose={() => setTicketPickerOpen(false)} maxWidth="max-w-2xl" ariaLabel="Canjear Ticket de Prueba" zIndex={360}>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="inline-flex items-center gap-1.5 text-[8px] font-black uppercase tracking-[0.3em] text-cyan-300">
+                <TicketIcon size={12} /> Ticket de Prueba
+              </p>
+              <h3 className="mt-1 font-header text-2xl font-black uppercase italic text-white">Elige un artículo</h3>
+              <p className="mt-1 text-[9px] leading-relaxed text-white/45">
+                Tienes {trialTicketCount} Ticket de Prueba. Al canjearlo se añade 1 ticket al artículo elegido (máximo 100 por artículo). Luego úsalo desde «Probar» en Twangies.
+              </p>
+            </div>
+            <button type="button" onClick={() => setTicketPickerOpen(false)} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white" aria-label="Cerrar">✕</button>
+          </div>
+          <div className="mt-4 grid max-h-[55vh] gap-2 overflow-y-auto sm:grid-cols-2">
+            {shopItems
+              .filter((item) => item.trial_enabled && !(item.permanent_owned ?? (item.owned && !item.is_trial)))
+              .map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  disabled={ticketPickerBusy !== null}
+                  onClick={() => void redeemTrialTicketBooster(item)}
+                  className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-2.5 text-left transition hover:border-cyan-300/40 hover:bg-cyan-400/10 disabled:opacity-40"
+                >
+                  <div className="h-14 w-16 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black/40 p-1">
+                    <CosmeticVisual item={{ ...item, metadata: item.metadata ?? null }} compact />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-header text-sm font-black uppercase text-white">{item.name}</p>
+                    <p className="mt-0.5 inline-flex items-center gap-1 text-[8px] font-black uppercase tracking-widest text-cyan-200">
+                      <TicketIcon size={10} /> Tickets: {Number(item.trial_tickets ?? 0)} / 100
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-lg border border-cyan-300/35 bg-cyan-400/10 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-cyan-100">
+                    {ticketPickerBusy === item.id ? '…' : '+1 ticket'}
+                  </span>
+                </button>
+              ))}
+            {shopItems.filter((item) => item.trial_enabled).length === 0 && (
+              <p className="sm:col-span-2 rounded-2xl border border-dashed border-white/10 p-6 text-center text-[9px] font-black uppercase tracking-widest text-white/35">
+                No hay artículos con prueba limitada disponibles ahora.
+              </p>
+            )}
+          </div>
+        </ShopModalShell>
       )}
     </section>
   );

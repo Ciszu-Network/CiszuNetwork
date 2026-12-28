@@ -20,7 +20,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { isRememberEnabled, setRememberEnabled } from './rememberSession';
 import CiszuCheckbox from './CiszuCheckbox';
 import { performLogout } from './logout';
-import { useSmartSave, SmartSaveDock } from '../smartSave/SmartSave';
+import { useSmartSave, SmartSaveDock, SmartSaveConfirmModal, useSmartSaveLeaveGuard } from '../smartSave/SmartSave';
 import { useHobbyBlock } from '../hobby/HobbyBlock';
 import { Icon } from '../Icon';
 
@@ -125,6 +125,7 @@ interface AccountDraft {
   phone: string;
   currency: CurrencyCode;
   visibility: 'public' | 'friends' | 'private';
+  remember: boolean;
 }
 
 export function AccountSettingsSections({
@@ -139,6 +140,8 @@ export function AccountSettingsSections({
   const [user, setUser] = useState<UserInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<'disable-otp' | 'logout-all' | 'delete-account' | null>(null);
+  const requestLeave = useSmartSaveLeaveGuard();
   const hobby = useHobbyBlock();
   const promoBlocked = hobby.ready && hobby.isBlocked('promo');
   const getPresenceToken = useCallback(
@@ -330,6 +333,7 @@ export function AccountSettingsSections({
             /* sin rol */
           }
         }
+        if (!cancelled) setRemember(isRememberEnabled(site));
       } catch {
         /* sesión no disponible */
       } finally {
@@ -339,7 +343,6 @@ export function AccountSettingsSections({
         }
       }
       if (!cancelled) {
-        setRemember(isRememberEnabled(site));
         void loadStatus();
       }
     })();
@@ -446,11 +449,7 @@ export function AccountSettingsSections({
     }
   };
 
-  const changeRemember = (value: boolean) => {
-    setRememberEnabled(site, value);
-    setRemember(value);
-    setMsg(value ? 'Sesión recordada en este dispositivo.' : 'La sesión ya no se recordará en este dispositivo.');
-  };
+
 
   /** Vincula un proveedor (Google/GitHub/Microsoft) a la cuenta actual. */
   const linkProvider = async (provider: 'google' | 'azure' | 'github') => {
@@ -538,13 +537,18 @@ export function AccountSettingsSections({
     else await performLogout(supabase);
   };
 
-  /** Danger Zone: solicita la eliminación (15 días de suspensión, datos guardados). */
-  const requestDeletion = async () => {
+  const validateDeletion = () => {
     setDelMsg(null);
     if (!delPw || !delUser.trim() || delPhrase.trim().toUpperCase() !== 'ELIMINAR') {
       setDelMsg('Completa contraseña, tu usuario exacto y escribe ELIMINAR.');
-      return;
+      return false;
     }
+    return true;
+  };
+
+  /** Danger Zone: solicita la eliminación (15 días de suspensión, datos guardados). */
+  const requestDeletion = async () => {
+    if (!validateDeletion()) return;
     setDelBusy(true);
     try {
       const accountBase = apiBase.replace(/\/2fa$/, '/account');
@@ -565,6 +569,8 @@ export function AccountSettingsSections({
       }
       await supabase.auth.signOut().catch(() => {});
       window.location.href = '/';
+    } catch (error) {
+      setDelMsg(error instanceof Error ? error.message : 'No pudimos procesar la eliminación.');
     } finally {
       setDelBusy(false);
     }
@@ -584,59 +590,81 @@ export function AccountSettingsSections({
       phone,
       currency: currencyPref,
       visibility,
+      remember,
     }),
-    [accountAlerts, currencyPref, displayName, emailNotif, newsletter, otpReminder, phone, siteNotifs, smsEnabled, sponsorship, streakReminders, visibility],
+    [accountAlerts, currencyPref, displayName, emailNotif, newsletter, otpReminder, phone, remember, siteNotifs, smsEnabled, sponsorship, streakReminders, visibility],
   );
 
   const smartSave = useSmartSave<AccountDraft>({
     initial: initialDraft,
-    resetToken: `${user?.id ?? ''}:${settingsLoaded ? '1' : '0'}`,
+    resetToken: `${user?.id ?? ''}:${settingsLoaded ? '1' : '0'}:${view}`,
     storageKey: `ciszu-account-save:${site}`,
     autoSaveDefault: true,
-    save: async (draft) => {
+    guardLabel: `Configuración de cuenta · ${siteName}`,
+    save: async (draft, baseline) => {
       const cleanName = draft.displayName.trim();
-      if (cleanName.length < 2) throw new Error('El nombre display debe tener al menos 2 caracteres.');
+      const nameChanged = draft.displayName !== baseline.displayName;
+      const showName = !hideProfileName;
+      if (showName && nameChanged && cleanName.length < 2) {
+        throw new Error('El nombre display debe tener al menos 2 caracteres.');
+      }
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData.session?.access_token;
       if (!token) throw new Error('Sesión no disponible. Vuelve a iniciar sesión.');
-      const { error: authError } = await supabase.auth.updateUser({
-        data: {
-          display_name: cleanName,
-          phone: draft.phone.trim(),
-          email_notifications: draft.emailNotif,
-          otp_reminder: draft.otpReminder,
-        },
-      });
-      if (authError) throw new Error(authError.message);
-      const prefsBase = apiBase.replace(/\/2fa$/, '');
-      const prefsRes = await fetch(`${prefsBase}/account/preferences`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
-          sponsorship_enabled: draft.sponsorship,
-          account_alerts_enabled: draft.accountAlerts,
-          site_notifications_enabled: draft.siteNotifs,
-          newsletter_enabled: draft.newsletter,
-          sms_enabled: draft.smsEnabled,
-          streak_reminders_enabled: draft.streakReminders,
-          currency: draft.currency,
-        }),
-      });
-      if (!prefsRes.ok) {
-        const body = (await prefsRes.json().catch(() => ({}))) as { error?: string };
-        throw new Error(body.error || 'No se pudieron guardar las preferencias.');
+      const metaPatch: Record<string, unknown> = {};
+      if (showName && nameChanged) metaPatch.display_name = cleanName;
+      if (draft.phone.trim() !== baseline.phone.trim()) metaPatch.phone = draft.phone.trim();
+      if (draft.emailNotif !== baseline.emailNotif) metaPatch.email_notifications = draft.emailNotif;
+      if (draft.otpReminder !== baseline.otpReminder) metaPatch.otp_reminder = draft.otpReminder;
+      if (Object.keys(metaPatch).length > 0) {
+        const { error: authError } = await supabase.auth.updateUser({ data: metaPatch });
+        if (authError) throw new Error(authError.message);
       }
-      const accountBase = apiBase.replace(/\/2fa$/, '/account');
-      const privacyRes = await fetch(`${accountBase}/privacy`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ visibility: draft.visibility }),
-      });
-      if (!privacyRes.ok) {
-        const body = (await privacyRes.json().catch(() => ({}))) as { error?: string };
-        throw new Error(body.error || 'No se pudo guardar la privacidad.');
+      const prefsChanged =
+        draft.sponsorship !== baseline.sponsorship ||
+        draft.accountAlerts !== baseline.accountAlerts ||
+        draft.siteNotifs !== baseline.siteNotifs ||
+        draft.newsletter !== baseline.newsletter ||
+        draft.smsEnabled !== baseline.smsEnabled ||
+        draft.streakReminders !== baseline.streakReminders ||
+        draft.currency !== baseline.currency;
+      if (prefsChanged) {
+        const prefsBase = apiBase.replace(/\/2fa$/, '');
+        const prefsRes = await fetch(`${prefsBase}/account/preferences`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            sponsorship_enabled: draft.sponsorship,
+            account_alerts_enabled: draft.accountAlerts,
+            site_notifications_enabled: draft.siteNotifs,
+            newsletter_enabled: draft.newsletter,
+            sms_enabled: draft.smsEnabled,
+            streak_reminders_enabled: draft.streakReminders,
+            currency: draft.currency,
+          }),
+        });
+        if (!prefsRes.ok) {
+          const body = (await prefsRes.json().catch(() => ({}))) as { error?: string };
+          throw new Error(body.error || 'No se pudieron guardar las preferencias.');
+        }
       }
-      setStoredCurrency(draft.currency);
+      if (draft.visibility !== baseline.visibility) {
+        const accountBase = apiBase.replace(/\/2fa$/, '/account');
+        const privacyRes = await fetch(`${accountBase}/privacy`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ visibility: draft.visibility }),
+        });
+        if (!privacyRes.ok) {
+          const body = (await privacyRes.json().catch(() => ({}))) as { error?: string };
+          throw new Error(body.error || 'No se pudo guardar la privacidad.');
+        }
+      }
+      if (draft.remember !== baseline.remember) {
+        setRememberEnabled(site, draft.remember);
+        setMsg(draft.remember ? 'Sesión recordada en este dispositivo.' : 'La sesión ya no se recordará en este dispositivo.');
+      }
+      if (draft.currency !== baseline.currency) setStoredCurrency(draft.currency);
     },
     onSaved: async (draft) => {
       setDisplayName(draft.displayName.trim());
@@ -651,6 +679,7 @@ export function AccountSettingsSections({
       setStreakReminders(draft.streakReminders);
       setCurrencyPref(draft.currency);
       setVisibility(draft.visibility);
+      setRemember(draft.remember);
       setProfileMsg('Cambios guardados.');
       setNotifMsg('Cambios guardados.');
       setVisibilityMsg('Cambios guardados.');
@@ -786,7 +815,7 @@ export function AccountSettingsSections({
             OTP por correo (2FA): {otpEnabled === null ? '…' : otpEnabled ? 'ACTIVADO' : 'desactivado'}
           </span>
           {otpEnabled ? (
-            <button type="button" className={btnGhost} onClick={disableOtp} disabled={otpBusy}>
+            <button type="button" className={btnGhost} onClick={() => setConfirmAction('disable-otp')} disabled={otpBusy}>
               Desactivar OTP
             </button>
           ) : otpAskCode ? (
@@ -820,19 +849,37 @@ export function AccountSettingsSections({
 
       {view === 'devices' && (
         <>
-      <Section id="account-session" title="Sesión" description={`Las sesiones expiran por seguridad; puedes mantenerla recordada en este dispositivo.`}>
+      <Section id="account-session" title="Sesión" description={`Las sesiones expiran por seguridad; puedes mantenerla recordada en este dispositivo. Los cambios se confirman con la barra de guardado inteligente.`}>
         <CiszuCheckbox
           site={site}
-          checked={remember}
-          onChange={(e) => changeRemember(e.target.checked)}
+          checked={smartSave.value.remember}
+          onChange={(e) => smartSave.update({ remember: e.target.checked })}
           label="Recordar sesión en este dispositivo"
           labelClassName="text-xs font-bold text-ink"
         />
         <div className="flex flex-wrap gap-2 pt-1">
-          <button type="button" className={btnGhost} onClick={logout}>
+          <button
+            type="button"
+            className={btnGhost}
+            onClick={() =>
+              requestLeave(() => { void logout(); }, {
+                title: 'Cambios sin guardar antes de cerrar sesión',
+                description: 'Tienes cambios pendientes en la configuración. Si cierras sesión ahora se perderán.',
+              })
+            }
+          >
             Cerrar sesión
           </button>
-          <button type="button" className={btnGhost} onClick={logoutAll}>
+          <button
+            type="button"
+            className={btnGhost}
+            onClick={() =>
+              requestLeave(() => setConfirmAction('logout-all'), {
+                title: 'Cambios sin guardar antes de cerrar sesión',
+                description: 'Tienes cambios pendientes en la configuración. Si cierras todas las sesiones ahora se perderán.',
+              })
+            }
+          >
             Cerrar TODAS las sesiones
           </button>
         </div>
@@ -1053,7 +1100,7 @@ email: ${user.email}
 website: ${site} (${siteName})
 rol: ${myRole ?? 'usuario'}${myRole && ['owner', 'admin', 'mod', 'bot'].includes(myRole) ? ' [con permisos de staff]' : ''}
 otp: ${otpEnabled === null ? 'desconocido' : otpEnabled ? 'activado' : 'desactivado'}
-remember: ${remember ? 'on' : 'off'}
+remember: ${smartSave.value.remember ? 'on' : 'off'}
 build: ${typeof window !== 'undefined' ? window.location.host : ''}`}
           </pre>
         )}
@@ -1171,7 +1218,9 @@ build: ${typeof window !== 'undefined' ? window.location.host : ''}`}
               <button
                 type="button"
                 disabled={delBusy}
-                onClick={requestDeletion}
+                onClick={() => {
+                  if (validateDeletion()) setConfirmAction('delete-account');
+                }}
                 className="inline-flex items-center justify-center rounded-xl bg-red-500/90 px-4 py-2.5 font-header text-[11px] font-black uppercase tracking-widest text-white transition hover:bg-red-500 disabled:opacity-50"
               >
                 Eliminar mi cuenta
@@ -1196,8 +1245,55 @@ build: ${typeof window !== 'undefined' ? window.location.host : ''}`}
       </Section>
         </>
       )}
-      <div className="h-20" aria-hidden />
-      <SmartSaveDock state={smartSave} label={`Configuración de cuenta · ${siteName}`} />
+      <div className="h-24" aria-hidden />
+      <SmartSaveDock
+        state={smartSave}
+        label={`${
+          view === 'profile' ? 'Perfil'
+            : view === 'notifications' ? 'Notificaciones'
+              : view === 'privacy' ? 'Privacidad'
+                : view === 'devices' ? 'Dispositivos y sesión'
+                  : view === 'billing' ? 'Moneda y facturación'
+                    : view === 'security' ? 'Seguridad'
+                      : view === 'info' ? 'Información de la cuenta'
+                        : view === 'status' ? 'Estado de la cuenta'
+                          : 'Zona de peligro'
+        } · ${siteName}`}
+      />
+      <SmartSaveConfirmModal
+        open={Boolean(confirmAction)}
+        title={
+          confirmAction === 'disable-otp'
+            ? 'Desactivar OTP por correo'
+            : confirmAction === 'logout-all'
+              ? 'Cerrar todas las sesiones'
+              : 'Eliminar tu cuenta CISZU ID'
+        }
+        description={
+          confirmAction === 'disable-otp'
+            ? 'Los próximos inicios de sesión en esta web ya no pedirán el código por correo. Podrás volver a activarlo cuando quieras.'
+            : confirmAction === 'logout-all'
+              ? 'Se cerrará tu sesión en todos los dispositivos y webs del ecosistema. Tendrás que volver a iniciar sesión.'
+              : 'Tu cuenta entrará en suspensión de 15 días (desindexada y anonimizada públicamente; tus datos se conservan). Podrás recuperarla iniciando sesión dentro de ese plazo.'
+        }
+        confirmLabel={
+          confirmAction === 'disable-otp'
+            ? 'Desactivar OTP'
+            : confirmAction === 'logout-all'
+              ? 'Cerrar todas'
+              : 'Eliminar cuenta'
+        }
+        danger
+        busy={confirmAction === 'disable-otp' ? otpBusy : confirmAction === 'delete-account' ? delBusy : false}
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={() => {
+          const action = confirmAction;
+          setConfirmAction(null);
+          if (action === 'disable-otp') void disableOtp();
+          else if (action === 'logout-all') void logoutAll();
+          else if (action === 'delete-account') void requestDeletion();
+        }}
+      />
     </div>
   );
 }

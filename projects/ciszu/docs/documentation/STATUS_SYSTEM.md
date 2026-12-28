@@ -1016,4 +1016,13 @@ _Última revisión: 14 nov 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `STATISTICS
 - **Validación:** `pnpm typecheck` (ui + 4 webs), ESLint en archivos tocados, Vitest (46 archivos / 459 tests), `cargo check` y verificación en Resolve/Playwright. Pendiente: ToS de Firebase (manual) y API key owner para publicar 100 niveles (la ficha y la API pública ya consultan datos reales). `TODO.md` intacto.
 
 
+## Historial — Sesión 28 dic 2026 (Twangies 2.0, pruebas limitadas, SmartSave y DRSV 2.4.3)
+
+- **MuzicMania/Twangies:** barra sticky island en una fila, búsqueda y filtros multiselect con iconos SVG propios, agrupación «Todo/Tipo/Rareza», paginación 20/60 con bloques de 20 y dots, tarjetas/Detalle renovados con menú 3 puntos, modal de Convertir/Regalos, selector de moneda estacional y equipar desde la tienda; carrito con moneda por ítem y botón de carrito condicionado a AutoCartPay.
+- **Pruebas limitadas:** botón Probar y modal preview reactivo; prueba gratis 12 h, tickets por artículo hasta 100, retiro/notificación al expirar y etiqueta/contador en inventario; Ticket Deseado (24 h) seleccionable en deseados o aleatorio; booleans/migraciones 20261228000002–04 aplicadas y endpoints/API actualizados; descripciones estacionales corregidas.
+- **SmartSave:** dock y modales en portal con z-index alto, guardia global de cambios sin guardar (pestañas, navegación, logout) y confirmaciones modales; deshacer/rehacer/autoguardado/descartes reforzados; JSON de configuración restringido a Ciszubot; secciones de MuzicMania integradas.
+- **Ciszu DRSV 2.4.3:** rango Y negativo real, fondo siempre debajo y modo Contain/Cover sin deformar, Flash sensible y visible; artefactos 2.4.3 publicados e instalados.
+- **APK:** descarga Android corregida vía redirect absoluto a release GitHub `mobile-v1.0.0-beta`.
+- **Validación:** `pnpm typecheck`, ESLint, Vitest (459 tests), `build:vinext` MuzicMania/CiszuNetwork, DRSV `luajit`/`verify_fixes.py`, pruebas RPC de trials y expiración. `TODO.md` intacto.
+
 _Última revisión: 28 dic 2026._

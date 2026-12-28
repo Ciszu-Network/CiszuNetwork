@@ -18,6 +18,7 @@ import { themeForPhase, themeForMode, PAUSE_THEME, OPTIONS_THEME } from '@/lib/s
 import { StageBackdrop, StageBrand, GradientLogo } from '@/components/play/StageBackdrop';
 import { TRACKS_DATA, Track } from '@/data/tracks';
 import { isArrowSkinOwned, ArrowSkinColorType } from '@/lib/arrowSkins';
+import { FREE_PARTICLE_SKINS } from '@/lib/particleSkins';
 import { getGrade, GradeRank } from '@/lib/grades';
 import { ArrowSkinId, ChartNote, LevelConfig, LevelDifficulty, LevelEvent } from '@/types/level';
 import MainLayout from '@/components/templates/MainLayout';
@@ -999,6 +1000,9 @@ function PlayPageContent() {
             }
           } catch {}
         }
+        const particleKeys = rows
+          .map((row) => row.shop_items?.category === 'particle_skin' ? row.shop_items?.asset_key : null)
+          .filter((key): key is string => typeof key === 'string');
         const equippedParticle = rows.find((row) => Boolean(row.equipped_slot) && row.shop_items?.category === 'particle_skin');
         const equippedParticleKey = equippedParticle?.shop_items?.asset_key;
         if (typeof equippedParticleKey === 'string' && equippedParticleKey.length > 0) {
@@ -1007,9 +1011,13 @@ function PlayPageContent() {
         } else {
           try {
             const savedParticle = window.localStorage.getItem('muzic_particle_skin');
-            if (savedParticle) {
+            if (savedParticle && (savedParticle === 'default' || FREE_PARTICLE_SKINS.has(savedParticle) || particleKeys.includes(savedParticle))) {
               setCurrentParticleSkin(savedParticle);
               activeSetParticleSkin(savedParticle);
+            } else {
+              setCurrentParticleSkin('default');
+              activeSetParticleSkin('default');
+              window.localStorage.setItem('muzic_particle_skin', 'default');
             }
           } catch {}
         }

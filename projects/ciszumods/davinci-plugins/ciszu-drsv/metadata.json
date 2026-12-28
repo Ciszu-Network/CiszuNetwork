@@ -2,7 +2,7 @@
   "id": "ciszu-drsv",
   "name": "Ciszu DRSV",
   "fullName": "Ciszu DaVinci Resolve Sound Visualizator",
-  "version": "2.4.2",
+  "version": "2.4.3",
   "collection": "CiszuMods",
   "category": "DaVinci Plugins",
   "author": "Ciszuko Antony",
@@ -62,7 +62,8 @@
     "extras/build-package.sh",
     "README.md",
     "LICENSE",
-    "tools/gen_templates.py"
+    "tools/gen_templates.py",
+    "tools/verify_fixes.py"
   ],
   "audioSync": {
     "autoTimeline": true,
@@ -155,13 +156,20 @@
       "Corregida la carga de background y logo: Clip es cdata invocable en Fuse y la guarda type(Clip) ~= 'function' impedía cargar archivos; ahora se valida Clip ~= nil y se lee el frame con Clip(mapped,false)+GetFrame(0) (con fallback ffmpeg).",
       "El logo acepta dimensiones vía Width/Height o DataWindow; el bounce, flash y pulse afectan al fondo al quedar visible.",
       "Empaquetado 2.4.2 con plantillas, Fuse, .drfx y .tar.gz actualizados."
+    ],
+    "2.4.3": [
+      "Posiciones negativas reales: Center X/Y (L1-L4), Logo X/Y y Background Offset X/Y usan sliders MinScale -2..2 (MinAllowed ±1e9) y las plantillas propagan el rango; Center Y=0.5 se conserva y el kernel dibuja elementos fuera de cuadro total o parcialmente.",
+      "Fondo siempre debajo de todo: corregido vm_layer_over que componía con los argumentos invertidos (fondo opaco tapaba capas); ahora fondo primero y capas/logo/watermark/flash encima con premultiplicado consistente.",
+      "Fondo aspect-aware: nuevos BgFitMode (0 Contain por defecto sin recorte, 1 Cover con recorte centrado proporcional, 2 Stretch legacy) y bgAspect derivado de la imagen real; compatibles con Size/Stretch/Offset/Rotation/Blur/Bounce.",
+      "Flash corregido: flashDrive combina RMS + detección de beats/onset, umbral efectivo sensible (threshold*0.5, default 0.25), curva de respuesta visible y composición alfa/premult correcta en Add/Screen/Alpha/Overlay sobre fondo opaco o transparente.",
+      "Plantillas regeneradas (249 inputs; 247 InstanceInput en Efecto, 246 en Generador); gen_templates.py valida rangos negativos; empaquetado 2.4.3 con Fuse, .drfx y .tar.gz actualizados."
     ]
   },
   "fileSelectors": {
     "background": "FC_ClipBrowse=false",
     "logo": "FC_ClipBrowse=false"
   },
-  "inputs": 248,
+  "inputs": 249,
   "ui": {
     "dynamic": true,
     "hidesIncompatibleLayerControls": true,

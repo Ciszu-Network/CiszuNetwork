@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/config/supabase';
-import { Icon, PROFILE_FRAMES, PROFILE_TITLES, ProfileFrame, ProfileName, useToast } from '@ciszu/ui';
+import { Icon, PROFILE_FRAMES, PROFILE_TITLES, ProfileFrame, ProfileName, SmartSaveDock, useSmartSave, useToast } from '@ciszu/ui';
 import AvatarUploadModal from '@/components/profile/AvatarUploadModal';
 import { useT } from '@/hooks/useT';
 import { COUNTRIES } from '@/utils/countries';
@@ -33,6 +33,19 @@ const CARD = 'rounded-2xl border border-border bg-card/80 p-5 shadow-[0_20px_60p
 const LABEL = 'text-[10px] font-black uppercase tracking-[0.2em] text-muted';
 const INPUT = 'mt-1 w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm font-bold text-ink outline-none transition focus:border-neon-cyan/60';
 
+interface ProfileDraft {
+  displayName: string;
+  bio: string;
+  bannerUrl: string;
+  country: string;
+  labelSkin: string;
+  labelAnimated: boolean;
+  profileFrame: string;
+  equippedTitle: string;
+  languages: string[];
+  seasonDecorations: boolean;
+}
+
 export default function MuzicmaniaProfilePanel() {
   const t = useT();
   const router = useRouter();
@@ -44,39 +57,10 @@ export default function MuzicmaniaProfilePanel() {
   const [profileData, setProfileData] = useState<any>(null);
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
   const [isBannerModalOpen, setIsBannerModalOpen] = useState(false);
-  const [bio, setBio] = useState('');
-  const [isSavingBio, setIsSavingBio] = useState(false);
-  const [displayName, setDisplayName] = useState('');
-  const [bannerUrl, setBannerUrl] = useState('');
-  const [labelSkin, setLabelSkin] = useState('');
-  const [labelAnimated, setLabelAnimated] = useState(false);
-  const [profileFrame, setProfileFrame] = useState('default');
-  const [equippedTitle, setEquippedTitle] = useState('');
-  const [seasonDecorations, setSeasonDecorations] = useState(true);
   const [ownedFrames, setOwnedFrames] = useState<Set<string>>(() => new Set());
   const [ownedTitles, setOwnedTitles] = useState<Set<string>>(() => new Set());
   const [cosmeticsLoading, setCosmeticsLoading] = useState(false);
-  const [country, setCountry] = useState('');
-  const [languages, setLanguages] = useState<string[]>([]);
-  const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [loadError, setLoadError] = useState('');
-
-  const safeBannerUrl = (() => {
-    try {
-      const url = new URL(bannerUrl.trim());
-      return url.protocol === 'https:' ? url.toString() : '';
-    } catch {
-      return '';
-    }
-  })();
-  const safeAvatarUrl = (() => {
-    try {
-      const url = new URL(typeof profileData?.avatar_url === 'string' ? profileData.avatar_url.trim() : '');
-      return url.protocol === 'https:' ? url.toString() : '';
-    } catch {
-      return '';
-    }
-  })();
 
   useEffect(() => {
     if (isHydrated && !user) {
@@ -99,18 +83,8 @@ export default function MuzicmaniaProfilePanel() {
       if (data) {
         setLoadError('');
         setProfileData(data);
-        setBio(data.bio || '');
-        setDisplayName(data.display_name || '');
-        setBannerUrl(data.banner_url || '');
-        setLabelSkin(data.label_skin || '');
-        setLabelAnimated(Boolean(data.label_skin_animated));
-        setProfileFrame(data.profile_frame || 'default');
-        setEquippedTitle(data.equipped_title || '');
-        setSeasonDecorations(data.season_decorations !== false);
-        setCountry((data.country || '').toUpperCase());
-        setLanguages(Array.isArray(data.languages) ? data.languages : []);
       } else {
-        setLoadError('Tu perfil no existe todavía en MuzicMania.');
+        setLoadError('Tu perfil no existe todavía en Muzicmania.');
       }
     };
     void fetchProfile();
@@ -138,21 +112,85 @@ export default function MuzicmaniaProfilePanel() {
     return () => { alive = false; };
   }, [user?.id]);
 
+  const initialDraft = useMemo<ProfileDraft>(
+    () => ({
+      displayName: profileData?.display_name || '',
+      bio: profileData?.bio || '',
+      bannerUrl: profileData?.banner_url || '',
+      country: (profileData?.country || '').toUpperCase(),
+      labelSkin: profileData?.label_skin || '',
+      labelAnimated: Boolean(profileData?.label_skin_animated),
+      profileFrame: profileData?.profile_frame || 'default',
+      equippedTitle: profileData?.equipped_title || '',
+      languages: Array.isArray(profileData?.languages) ? profileData.languages.map(String) : [],
+      seasonDecorations: profileData?.season_decorations !== false,
+    }),
+    [profileData],
+  );
+
+  const smartSave = useSmartSave<ProfileDraft>({
+    initial: initialDraft,
+    resetToken: `${user?.id ?? ''}:${profileData ? '1' : '0'}`,
+    storageKey: 'muzic-profile-settings',
+    autoSaveDefault: true,
+    guardLabel: 'Perfil · MuzicMania',
+    save: async (draft, baseline) => {
+      const displayName = draft.displayName.trim();
+      if (displayName.length < 2) throw new Error('El nombre display debe tener al menos 2 caracteres.');
+      const banner = draft.bannerUrl.trim();
+      if (banner && !isTrustedImageUrl(banner)) throw new Error(t.pages.profileSettings.toastTrustedHost);
+      const { data: session } = await supabase.auth.getSession();
+      const response = await fetch('/api/profile/settings', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(session.session?.access_token ? { Authorization: `Bearer ${session.session.access_token}` } : {}),
+        },
+        body: JSON.stringify({
+          display_name: displayName,
+          bio: draft.bio,
+          banner_url: banner || null,
+          country: draft.country || null,
+          languages: draft.languages,
+          label_skin: draft.equippedTitle ? null : (draft.labelSkin || null),
+          label_skin_animated: draft.labelAnimated,
+          profile_frame: draft.profileFrame,
+          equipped_title: draft.equippedTitle || null,
+          season_decorations: draft.seasonDecorations,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || data.issue || data.error || 'No se pudo guardar.');
+      const serverPatch = (data.profile ?? {
+        display_name: displayName,
+        bio: draft.bio,
+        banner_url: banner || null,
+        country: draft.country || null,
+        languages: draft.languages,
+        label_skin: draft.equippedTitle ? null : (draft.labelSkin || null),
+        label_skin_animated: draft.labelAnimated,
+        profile_frame: draft.profileFrame,
+        equipped_title: draft.equippedTitle || null,
+        season_decorations: draft.seasonDecorations,
+      }) as Record<string, unknown>;
+      setProfileData((current: any) => ({ ...(current ?? {}), ...serverPatch }));
+      emitProfileCosmetic({
+        profile_frame: String(serverPatch.profile_frame ?? draft.profileFrame ?? 'default'),
+        equipped_title: (serverPatch.equipped_title as string | null | undefined) ?? (draft.equippedTitle || null),
+        label_skin: (serverPatch.label_skin as string | null | undefined) ?? (draft.equippedTitle ? null : (draft.labelSkin || null)),
+        label_skin_animated: Boolean(serverPatch.label_skin_animated ?? draft.labelAnimated),
+      }, user?.id ?? null);
+      if (user) setUser({ ...user, display_name: String(serverPatch.display_name ?? displayName) });
+      if (draft.seasonDecorations !== baseline.seasonDecorations) {
+        void seasonCtx.setDecorationsOn(draft.seasonDecorations);
+      }
+    },
+  });
+
   useEffect(() => {
     if (typeof window === 'undefined' || window.parent === window) return;
-    const dirty = Boolean(profileData) && (
-      displayName !== (profileData.display_name || '') ||
-      bio !== (profileData.bio || '') ||
-      bannerUrl !== (profileData.banner_url || '') ||
-      labelSkin !== (profileData.label_skin || '') ||
-      labelAnimated !== Boolean(profileData.label_skin_animated) ||
-      profileFrame !== (profileData.profile_frame || 'default') ||
-      equippedTitle !== (profileData.equipped_title || '') ||
-      country !== (profileData.country || '').toUpperCase() ||
-      JSON.stringify(languages) !== JSON.stringify(Array.isArray(profileData.languages) ? profileData.languages : [])
-    );
-    window.parent.postMessage({ type: 'muzic-dirty', dirty }, window.location.origin);
-  }, [bio, bannerUrl, country, displayName, equippedTitle, labelAnimated, labelSkin, languages, profileData, profileFrame]);
+    window.parent.postMessage({ type: 'muzic-dirty', dirty: Boolean(profileData) && smartSave.dirty }, window.location.origin);
+  }, [profileData, smartSave.dirty]);
 
   if (!isHydrated || !user) return null;
 
@@ -168,44 +206,31 @@ export default function MuzicmaniaProfilePanel() {
     );
   }
 
-  const saveProfile = async (patch: Record<string, unknown>, message: string) => {
-    setIsSavingProfile(true);
+  const draft = smartSave.value;
+  const usingCustomColor = draft.labelSkin.startsWith('#');
+  const previewSkin = draft.labelSkin === 'rainbow' || usingCustomColor ? draft.labelSkin : null;
+  const safeBannerUrl = (() => {
     try {
-      const { data: session } = await supabase.auth.getSession();
-      const response = await fetch('/api/profile/settings', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', ...(session.session?.access_token ? { Authorization: `Bearer ${session.session.access_token}` } : {}) },
-        body: JSON.stringify(patch),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || data.issue || data.error || 'No se pudo guardar.');
-      setProfileData((current: any) => ({ ...current, ...(data.profile ?? patch) }));
-      if ('label_skin' in patch || 'label_skin_animated' in patch || 'profile_frame' in patch || 'equipped_title' in patch) {
-        emitProfileCosmetic({
-          ...('label_skin' in patch ? { label_skin: (patch.label_skin as string | null | undefined) ?? null } : {}),
-          ...('label_skin_animated' in patch ? { label_skin_animated: Boolean(patch.label_skin_animated) } : {}),
-          ...('profile_frame' in patch ? { profile_frame: (patch.profile_frame as string | undefined) ?? 'default' } : {}),
-          ...('equipped_title' in patch ? { equipped_title: (patch.equipped_title as string | null | undefined) ?? null } : {}),
-        }, user?.id ?? null);
-      }
-      if (patch.display_name && user) setUser({ ...user, display_name: String(patch.display_name) });
-      toast(message, 'success');
-    } catch (cause) {
-      toast(cause instanceof Error ? cause.message : 'No se pudo guardar.', 'error');
-      throw cause;
-    } finally {
-      setIsSavingProfile(false);
+      const url = new URL(draft.bannerUrl.trim());
+      return url.protocol === 'https:' ? url.toString() : '';
+    } catch {
+      return '';
     }
-  };
-
-  const usingCustomColor = labelSkin.startsWith('#');
-  const previewSkin = labelSkin === 'rainbow' || usingCustomColor ? labelSkin : null;
+  })();
+  const safeAvatarUrl = (() => {
+    try {
+      const url = new URL(typeof profileData?.avatar_url === 'string' ? profileData.avatar_url.trim() : '');
+      return url.protocol === 'https:' ? url.toString() : '';
+    } catch {
+      return '';
+    }
+  })();
 
   return (
     <div className="space-y-6">
       <div>
         <h2 className="font-header text-2xl font-black uppercase italic tracking-tighter text-neon-blue">DATOS DE CUENTA</h2>
-        <p className="mt-1 text-[10px] font-bold uppercase tracking-widest text-muted">Configuración base de tu identidad.</p>
+        <p className="mt-1 text-[10px] font-bold uppercase tracking-widest text-muted">Configuración base de tu identidad. Los cambios se guardan con la barra de guardado inteligente.</p>
       </div>
 
       <div className={CARD}>
@@ -248,32 +273,16 @@ export default function MuzicmaniaProfilePanel() {
       <div className={CARD}>
         <div className="flex items-center justify-between gap-3">
           <label className={LABEL}>{t.pages.profileSettings.bioLabel}</label>
-          <span className="text-[9px] font-bold text-muted">{bio.length}/160</span>
+          <span className="text-[9px] font-bold text-muted">{draft.bio.length}/160</span>
         </div>
         <textarea
-          value={bio}
-          onChange={(event) => setBio(event.target.value)}
+          value={draft.bio}
+          onChange={(event) => smartSave.update({ bio: event.target.value })}
           maxLength={160}
           placeholder={t.pages.profileSettings.phBio}
           className="mt-3 h-24 w-full resize-none rounded-xl border border-border bg-black/40 px-5 py-3 text-sm font-bold text-ink outline-none placeholder:text-muted/50"
         />
-        <div className="mt-3 flex justify-end">
-          <button
-            type="button"
-            disabled={isSavingBio || bio === (profileData.bio || '')}
-            onClick={async () => {
-              setIsSavingBio(true);
-              try {
-                await saveProfile({ bio }, t.pages.profileSettings.toastBioSaved);
-              } finally {
-                setIsSavingBio(false);
-              }
-            }}
-            className="inline-flex items-center gap-2 rounded-xl border border-neon-blue/30 bg-neon-blue/10 px-5 py-2 text-[10px] font-black uppercase tracking-widest text-neon-blue transition hover:bg-neon-blue hover:text-black disabled:opacity-50"
-          >
-            <Icon name="check" size={15} /> {isSavingBio ? t.pages.profileSettings.saving : t.pages.profileSettings.saveBioBtn}
-          </button>
-        </div>
+        <p className="mt-2 text-[10px] text-muted">La biografía se guarda junto con el resto del perfil mediante la barra de guardado inteligente.</p>
       </div>
 
       <div className={`${CARD} space-y-5`}>
@@ -281,11 +290,11 @@ export default function MuzicmaniaProfilePanel() {
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-[9px] font-black uppercase tracking-widest text-muted">
             {t.pages.profileSettings.visibleName}
-            <input value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={40} className={INPUT} />
+            <input value={draft.displayName} onChange={(event) => smartSave.update({ displayName: event.target.value })} maxLength={40} className={INPUT} />
           </label>
           <label className="text-[9px] font-black uppercase tracking-widest text-muted">
             {t.pages.profileSettings.country}
-            <select value={country} onChange={(event) => setCountry(event.target.value)} className={INPUT}>
+            <select value={draft.country} onChange={(event) => smartSave.update({ country: event.target.value })} className={INPUT}>
               <option value="">{t.pages.profileSettings.noCountry}</option>
               {COUNTRIES.map((entry) => <option key={entry.code} value={entry.code.toUpperCase()}>{flagFor(entry.code)} {entry.name}</option>)}
             </select>
@@ -295,7 +304,7 @@ export default function MuzicmaniaProfilePanel() {
         <div className="block text-[9px] font-black uppercase tracking-widest text-muted">
           {t.pages.profileSettings.banner}
           <div className="mt-1 flex flex-col gap-2 sm:flex-row">
-            <input value={bannerUrl} onChange={(event) => setBannerUrl(event.target.value)} maxLength={500} placeholder="https://..." className="flex-1 rounded-xl border border-border bg-black/40 px-4 py-3 text-sm font-bold text-ink outline-none focus:border-neon-cyan/60" />
+            <input value={draft.bannerUrl} onChange={(event) => smartSave.update({ bannerUrl: event.target.value })} maxLength={500} placeholder="https://..." className="flex-1 rounded-xl border border-border bg-black/40 px-4 py-3 text-sm font-bold text-ink outline-none focus:border-neon-cyan/60" />
             <button
               type="button"
               onClick={() => setIsBannerModalOpen(true)}
@@ -320,10 +329,10 @@ export default function MuzicmaniaProfilePanel() {
           <div className="mt-3 rounded-xl border border-border bg-black/30 px-4 py-3">
             <p className={LABEL}>Vista previa</p>
             <ProfileName
-              name={displayName || user.display_name || user.username || 'Tu nombre'}
+              name={draft.displayName || user.display_name || user.username || 'Tu nombre'}
               skin={previewSkin}
-              title={equippedTitle || null}
-              animated={labelAnimated}
+              title={draft.equippedTitle || null}
+              animated={draft.labelAnimated}
               as="span"
               className="mt-1 block truncate font-header text-lg font-black italic tracking-tight text-white"
             />
@@ -334,9 +343,9 @@ export default function MuzicmaniaProfilePanel() {
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => { setEquippedTitle(''); setLabelSkin(''); setLabelAnimated(false); }}
+                onClick={() => smartSave.update({ equippedTitle: '', labelSkin: '', labelAnimated: false })}
                 className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${
-                  !equippedTitle && !previewSkin ? 'border-neon-cyan/60 bg-neon-cyan/10 text-neon-cyan' : 'border-border text-muted hover:border-white/25'
+                  !draft.equippedTitle && !previewSkin ? 'border-neon-cyan/60 bg-neon-cyan/10 text-neon-cyan' : 'border-border text-muted hover:border-white/25'
                 }`}
               >
                 <span className="rounded bg-white/10 px-1 py-0.5 text-[6px]">DEFAULT</span>
@@ -348,31 +357,31 @@ export default function MuzicmaniaProfilePanel() {
                   <button
                     key={title.id}
                     type="button"
-                    onClick={() => { setEquippedTitle(title.id); setLabelSkin(''); setLabelAnimated(animated); }}
+                    onClick={() => smartSave.update({ equippedTitle: title.id, labelSkin: '', labelAnimated: animated })}
                     className={`rounded-full border p-0.5 transition ${
-                      equippedTitle === title.id ? 'border-neon-cyan/70 bg-neon-cyan/10 ring-2 ring-neon-cyan/25' : 'border-border hover:border-white/30'
+                      draft.equippedTitle === title.id ? 'border-neon-cyan/70 bg-neon-cyan/10 ring-2 ring-neon-cyan/25' : 'border-border hover:border-white/30'
                     }`}
                     title={`Equipar skin ${title.label}${animated ? ' · animado' : ''}`}
                   >
-                    <ProfileName name={displayName || user.display_name || user.username || 'Tu nombre'} title={title.id} animated={animated} as="span" className="block max-w-[11rem] truncate px-2 py-1 font-header text-[11px] font-black italic tracking-tight text-white" />
+                    <ProfileName name={draft.displayName || user.display_name || user.username || 'Tu nombre'} title={title.id} animated={animated} as="span" className="block max-w-[11rem] truncate px-2 py-1 font-header text-[11px] font-black italic tracking-tight text-white" />
                     {animated && <span className="mx-1 rounded bg-fuchsia-400/20 px-1 py-0.5 text-[6px] font-black uppercase tracking-widest text-fuchsia-200">Animado</span>}
                   </button>
                 );
               })}
               <button
                 type="button"
-                onClick={() => { setEquippedTitle(''); setLabelSkin(usingCustomColor ? labelSkin : '#22d3ee'); setLabelAnimated(false); }}
+                onClick={() => smartSave.update({ equippedTitle: '', labelSkin: usingCustomColor ? draft.labelSkin : '#22d3ee', labelAnimated: false })}
                 className={`rounded-full border px-3 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${
-                  usingCustomColor && !equippedTitle ? 'border-neon-cyan/60 bg-neon-cyan/10 text-neon-cyan' : 'border-border text-muted hover:border-white/25'
+                  usingCustomColor && !draft.equippedTitle ? 'border-neon-cyan/60 bg-neon-cyan/10 text-neon-cyan' : 'border-border text-muted hover:border-white/25'
                 }`}
               >
                 {t.pages.profileSettings.skinCustom}
               </button>
-              {usingCustomColor && !equippedTitle && (
+              {usingCustomColor && !draft.equippedTitle && (
                 <input
                   type="color"
-                  value={labelSkin}
-                  onChange={(event) => setLabelSkin(event.target.value)}
+                  value={draft.labelSkin}
+                  onChange={(event) => smartSave.update({ labelSkin: event.target.value })}
                   aria-label="Color del nombre"
                   className="h-9 w-12 cursor-pointer rounded-xl border border-border bg-black/40"
                 />
@@ -384,9 +393,9 @@ export default function MuzicmaniaProfilePanel() {
               </p>
             )}
             <p className="mt-1 text-[9px] font-bold normal-case tracking-normal text-muted">{t.pages.profileSettings.skinHint}</p>
-            {equippedTitle && (
+            {draft.equippedTitle && (
               <label className="mt-2 flex items-center gap-2 text-[9px] font-black uppercase tracking-widest text-muted">
-                <input type="checkbox" checked={labelAnimated} onChange={(event) => setLabelAnimated(event.target.checked)} className="h-4 w-4 accent-cyan-400" />
+                <input type="checkbox" checked={draft.labelAnimated} onChange={(event) => smartSave.update({ labelAnimated: event.target.checked })} className="h-4 w-4 accent-cyan-400" />
                 Animado
               </label>
             )}
@@ -408,10 +417,10 @@ export default function MuzicmaniaProfilePanel() {
                   key={frame.id}
                   type="button"
                   disabled={!owned}
-                  onClick={() => setProfileFrame(frame.id)}
+                  onClick={() => smartSave.update({ profileFrame: frame.id })}
                   title={owned ? frame.label : `${frame.label} · bloqueado (cómpralo en Twangies)`}
                   className={`relative flex flex-col items-center gap-1 rounded-xl border p-2 text-[7px] font-black uppercase tracking-widest transition ${
-                    profileFrame === frame.id
+                    draft.profileFrame === frame.id
                       ? 'border-neon-cyan/60 bg-neon-cyan/10 text-neon-cyan'
                       : owned
                         ? 'border-border text-muted hover:border-white/25'
@@ -434,12 +443,16 @@ export default function MuzicmaniaProfilePanel() {
           <p className={LABEL}>{t.pages.profileSettings.languages}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {LANGUAGES.map((entry) => {
-              const active = languages.includes(entry.code);
+              const active = draft.languages.includes(entry.code);
               return (
                 <button
                   key={entry.code}
                   type="button"
-                  onClick={() => setLanguages((current) => active ? current.filter((code) => code !== entry.code) : [...current, entry.code])}
+                  onClick={() => smartSave.update({
+                    languages: active
+                      ? draft.languages.filter((code) => code !== entry.code)
+                      : [...draft.languages, entry.code],
+                  })}
                   className={`rounded-full border px-3 py-1 text-[9px] font-black uppercase tracking-widest ${
                     active ? 'border-neon-cyan/50 bg-neon-cyan/10 text-neon-cyan' : 'border-border text-muted'
                   }`}
@@ -457,52 +470,20 @@ export default function MuzicmaniaProfilePanel() {
             <p className="max-w-md text-[9px] font-bold normal-case tracking-normal text-muted">{st('decorationsHint')}</p>
             <button
               type="button"
-              disabled={isSavingProfile}
-              onClick={() => {
-                const next = !seasonDecorations;
-                setSeasonDecorations(next);
-                void seasonCtx.setDecorationsOn(next).then(() => {
-                  toast(st(next ? 'seasonalDecorationsOn' : 'seasonalDecorationsOff'), 'success');
-                });
-              }}
+              onClick={() => smartSave.update({ seasonDecorations: !draft.seasonDecorations })}
               className={`rounded-xl border px-4 py-2 text-[9px] font-black uppercase tracking-widest transition ${
-                seasonDecorations
+                draft.seasonDecorations
                   ? 'border-emerald-400/40 bg-emerald-400/15 text-emerald-200'
                   : 'border-border bg-white/5 text-muted hover:text-ink'
               }`}
             >
-              {seasonDecorations ? st('seasonalDecorationsOn') : st('seasonalDecorationsOff')}
+              {draft.seasonDecorations ? st('seasonalDecorationsOn') : st('seasonalDecorationsOff')}
             </button>
           </div>
         </div>
-
-        <div className="flex justify-end">
-          <button
-            type="button"
-            disabled={isSavingProfile || displayName.trim().length === 0}
-            onClick={() => {
-              if (bannerUrl && !isTrustedImageUrl(bannerUrl)) {
-                toast(t.pages.profileSettings.toastTrustedHost, 'error');
-                return;
-              }
-              void saveProfile({
-                display_name: displayName.trim(),
-                banner_url: bannerUrl || null,
-                country: country || null,
-                languages,
-                label_skin: equippedTitle ? null : (labelSkin || null),
-                label_skin_animated: labelAnimated,
-                profile_frame: profileFrame,
-                equipped_title: equippedTitle || null,
-                season_decorations: seasonDecorations,
-              }, t.pages.profileSettings.toastProfileSaved).catch(() => undefined);
-            }}
-            className="rounded-xl border border-neon-cyan/30 bg-neon-cyan/20 px-6 py-2.5 text-[10px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-neon-cyan hover:text-black disabled:opacity-50"
-          >
-            {isSavingProfile ? t.pages.profileSettings.saving : t.pages.profileSettings.saveProfileBtn}
-          </button>
-        </div>
       </div>
+
+      <SmartSaveDock state={smartSave} label="Perfil · MuzicMania" />
 
       <AvatarUploadModal
         isOpen={isAvatarModalOpen}
@@ -510,7 +491,7 @@ export default function MuzicmaniaProfilePanel() {
         userId={user.id}
         variant="avatar"
         onUploadSuccess={(url) => {
-          setProfileData({ ...profileData, avatar_url: url });
+          setProfileData((current: any) => ({ ...current, avatar_url: url }));
           setUser({ ...user, avatar_url: url });
           toast(t.pages.profileSettings.toastAvatarUpdated, 'success');
         }}
@@ -521,8 +502,8 @@ export default function MuzicmaniaProfilePanel() {
         userId={user.id}
         variant="banner"
         onUploadSuccess={(url) => {
-          setBannerUrl(url);
-          setProfileData({ ...profileData, banner_url: url });
+          setProfileData((current: any) => ({ ...current, banner_url: url }));
+          smartSave.syncServer({ bannerUrl: url });
           toast(t.pages.profileSettings.toastBannerSaved, 'success');
         }}
       />

@@ -1,9 +1,19 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ShopCartLine, ShopCurrency, ShopItem, ShopPreferences } from '@/lib/economy/types';
-import { CosmeticVisual } from '@/components/cosmetics/CosmeticVisual';
+import { CosmeticVisual, COSMETIC_CATEGORY_META } from '@/components/cosmetics/CosmeticVisual';
 import { CreatorLine, PriceDisplay, RarityBadge } from './ShopBits';
+import {
+  CategoryIcon,
+  CheckIcon,
+  CurrencyIcon,
+  ShopMultiFilterDropdown,
+  ShopSortDropdown,
+  type SeasonMeta,
+} from './ShopUi';
+import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
 
 export interface CartEntry {
   line: ShopCartLine;
@@ -42,6 +52,7 @@ export default function CartDrawer({
   prefs,
   totals,
   coinName,
+  season = null,
   selectedForWish,
   onToggleSelect,
   onSelectAll,
@@ -61,6 +72,7 @@ export default function CartDrawer({
   prefs: ShopPreferences;
   totals: { points: number; coins: number; count: number; units: number };
   coinName: string;
+  season?: SeasonMeta | null;
   selectedForWish: Set<string>;
   onToggleSelect: (entry: CartEntry) => void;
   onSelectAll: () => void;
@@ -76,11 +88,18 @@ export default function CartDrawer({
   inline?: boolean;
 }) {
   const [sort, setSort] = useState<'added' | 'name' | 'price_asc' | 'price_desc' | 'rarity'>('added');
-  const [filter, setFilter] = useState<string>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
 
   const categories = useMemo(() => Array.from(new Set(entries.map((entry) => entry.item.category))), [entries]);
+  const categoryOptions = useMemo(
+    () => categories.map((category) => {
+      const meta = COSMETIC_CATEGORY_META[category] ?? { label: category, color: '#94a3b8' };
+      return { id: category, label: meta.label, color: meta.color, icon: <CategoryIcon category={category} size={13} /> };
+    }),
+    [categories],
+  );
   const visible = useMemo(() => {
-    const list = entries.filter((entry) => filter === 'all' || entry.item.category === filter);
+    const list = entries.filter((entry) => categoryFilter.length === 0 || categoryFilter.includes(entry.item.category));
     const price = (entry: CartEntry) => entry.line.currency === 'COINS'
       ? Number(entry.item.price_coins ?? 0)
       : Number(entry.item.effective_price_points ?? entry.item.price_points);
@@ -92,9 +111,9 @@ export default function CartDrawer({
       if (sort === 'rarity') return (rarityWeight[b.item.rarity] ?? 0) - (rarityWeight[a.item.rarity] ?? 0);
       return String(a.line.added_at ?? '').localeCompare(String(b.line.added_at ?? ''));
     });
-  }, [entries, filter, sort]);
+  }, [categoryFilter, entries, sort]);
 
-  const eligibleWish = entries.filter((entry) => !entry.item.owned);
+  const eligibleWish = entries.filter((entry) => !(entry.item.permanent_owned ?? (entry.item.owned && !entry.item.is_trial)));
   const selectedCount = eligibleWish.filter((entry) => selectedForWish.has(lineKey(entry.line))).length;
   const allSelected = eligibleWish.length > 0 && selectedCount === eligibleWish.length;
 
@@ -123,7 +142,7 @@ export default function CartDrawer({
             checked={prefs.auto_cart_pay}
             onChange={(value) => onTogglePref('auto_cart_pay', value)}
             label="AutoCartPay"
-            hint="Activo: el botón de comprar paga al instante. Desactivado: primero se añade al carrito y se confirma aquí."
+            hint="Activo: el botón de comprar paga al instante y aparece el botón de carrito. Desactivado: primero se añade al carrito y se confirma aquí."
           />
           <Toggle
             checked={prefs.cart_persist}
@@ -134,29 +153,26 @@ export default function CartDrawer({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 border-b border-white/10 px-3 py-2.5">
-          <select
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-            className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/50 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest text-white/70 outline-none"
-            aria-label="Filtrar carrito por sección"
-          >
-            <option value="all">Todas las secciones ({entries.length})</option>
-            {categories.map((category) => (
-              <option key={category} value={category}>{category.replace('_', ' ')} ({entries.filter((entry) => entry.item.category === category).length})</option>
-            ))}
-          </select>
-          <select
+          <ShopMultiFilterDropdown
+            label="Categoría"
+            allLabel={`Todas (${entries.length})`}
+            value={categoryFilter}
+            onChange={setCategoryFilter}
+            options={categoryOptions}
+            triggerClassName="inline-flex h-9 items-center gap-2 rounded-xl border border-white/10 bg-black/50 px-2.5 text-[8px] font-black uppercase tracking-widest text-white/70 transition hover:border-white/25 hover:text-white"
+          />
+          <ShopSortDropdown
             value={sort}
-            onChange={(event) => setSort(event.target.value as typeof sort)}
-            className="rounded-lg border border-white/10 bg-black/50 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest text-white/70 outline-none"
-            aria-label="Ordenar carrito"
-          >
-            <option value="added">Orden de añadido</option>
-            <option value="name">Nombre A-Z</option>
-            <option value="price_asc">Precio: menor</option>
-            <option value="price_desc">Precio: mayor</option>
-            <option value="rarity">Rareza</option>
-          </select>
+            onChange={(value) => setSort(value as typeof sort)}
+            label="Ordenar carrito"
+            options={[
+              { id: 'added', label: 'Orden de añadido' },
+              { id: 'name', label: 'Nombre A-Z' },
+              { id: 'price_asc', label: 'Precio: menor' },
+              { id: 'price_desc', label: 'Precio: mayor' },
+              { id: 'rarity', label: 'Rareza' },
+            ]}
+          />
         </div>
 
         <div className="flex-1 overflow-y-auto p-3">
@@ -173,8 +189,9 @@ export default function CartDrawer({
                 const { line, item } = entry;
                 const key = lineKey(line);
                 const canCoins = Number(item.price_coins ?? 0) > 0;
-                const selectable = !item.owned;
+                const selectable = !(item.permanent_owned ?? (item.owned && !item.is_trial));
                 const checked = selectedForWish.has(key);
+                const categoryMeta = COSMETIC_CATEGORY_META[item.category] ?? { label: item.category, color: '#94a3b8' };
                 return (
                   <div key={key} data-cart-line={key} className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
                     <div className="flex gap-3">
@@ -188,16 +205,22 @@ export default function CartDrawer({
                           aria-label={`Seleccionar ${item.name} para deseados`}
                         />
                       </label>
-                      <div className="h-16 w-20 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black/40 p-1">
+                      <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black/40 p-1">
                         <CosmeticVisual item={{ ...item, metadata: item.metadata ?? null }} compact />
+                        <span
+                          className="absolute left-1 top-1 inline-flex items-center gap-0.5 rounded-full border px-1 py-0.5 text-[6px] font-black uppercase tracking-widest backdrop-blur-md"
+                          style={{ color: categoryMeta.color, borderColor: `${categoryMeta.color}66`, backgroundColor: `${categoryMeta.color}1a` }}
+                        >
+                          <CategoryIcon category={item.category} size={8} />
+                        </span>
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2">
-                          <p className="truncate font-header text-sm font-black uppercase leading-tight text-white">{item.name}</p>
+                          <p className="truncate text-center font-header text-sm font-black uppercase leading-tight text-white">{item.name}</p>
                           <RarityBadge rarity={item.rarity} />
                         </div>
                         <div className="mt-1.5">
-                          <PriceDisplay item={item} currency={line.currency} size="sm" showDiscountReason={false} />
+                          <PriceDisplay item={item} currency={line.currency} size="sm" showDiscountReason={false} season={season} coinName={coinName} />
                         </div>
                         <CreatorLine item={item} compact />
                       </div>
@@ -215,8 +238,12 @@ export default function CartDrawer({
                       )}
                       {canCoins && (
                         <div className="flex overflow-hidden rounded-lg border border-white/10">
-                          <button type="button" onClick={() => onCurrencyChange(entry, 'BEATZ')} className={`px-2 py-1 text-[7px] font-black uppercase tracking-widest ${line.currency === 'BEATZ' ? 'bg-cyan-400/20 text-cyan-100' : 'text-white/35'}`}>Beatz</button>
-                          <button type="button" onClick={() => onCurrencyChange(entry, 'COINS')} className={`px-2 py-1 text-[7px] font-black uppercase tracking-widest ${line.currency === 'COINS' ? 'bg-amber-400/20 text-amber-100' : 'text-white/35'}`}>Monedas</button>
+                          <button type="button" onClick={() => onCurrencyChange(entry, 'BEATZ')} className={`inline-flex items-center gap-1 px-2 py-1 text-[7px] font-black uppercase tracking-widest ${line.currency === 'BEATZ' ? 'bg-cyan-400/20 text-cyan-100' : 'text-white/35'}`}>
+                            {line.currency === 'BEATZ' && <CheckIcon size={9} />} <BeatzIcon size={10} /> Beatz
+                          </button>
+                          <button type="button" onClick={() => onCurrencyChange(entry, 'COINS')} className={`inline-flex items-center gap-1 px-2 py-1 text-[7px] font-black uppercase tracking-widest ${line.currency === 'COINS' ? 'bg-amber-400/20 text-amber-100' : 'text-white/35'}`} style={line.currency === 'COINS' && season ? { background: `linear-gradient(135deg, ${season.currency.color}33, ${season.currency.color2}22)` } : undefined}>
+                            {line.currency === 'COINS' && <CheckIcon size={9} />} <CurrencyIcon currency="COINS" season={season} size={10} /> {season?.currencyShort ?? coinName}
+                          </button>
                         </div>
                       )}
                       <button type="button" onClick={() => onViewItem(item)} className="rounded-lg border border-white/10 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-white/50 hover:border-cyan-300/35 hover:text-cyan-200">
@@ -258,8 +285,12 @@ export default function CartDrawer({
           <div className="flex items-end justify-between gap-3">
             <div>
               <p className="text-[8px] font-black uppercase tracking-widest text-white/35">Total del carrito</p>
-              {totals.points > 0 && <p className="font-header text-xl font-black text-white">{totals.points.toLocaleString()} Beatz</p>}
-              {totals.coins > 0 && <p className="font-header text-sm font-black text-amber-200">{totals.coins.toLocaleString()} {coinName}</p>}
+              {totals.points > 0 && <p className="inline-flex items-center gap-1.5 font-header text-xl font-black text-white"><BeatzIcon size={16} /> {totals.points.toLocaleString()} Beatz</p>}
+              {totals.coins > 0 && (
+                <p className="inline-flex items-center gap-1.5 font-header text-sm font-black text-amber-200">
+                  <CurrencyIcon currency="COINS" season={season} size={14} /> {totals.coins.toLocaleString()} {coinName}
+                </p>
+              )}
               {totals.points === 0 && totals.coins === 0 && <p className="font-header text-lg font-black text-white/40">0</p>}
             </div>
             <button
@@ -280,9 +311,11 @@ export default function CartDrawer({
     return <section aria-label="Carrito de compras">{panel}</section>;
   }
 
-  return (
-    <div className="fixed inset-0 z-[220] flex justify-end bg-black/70 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Carrito de compras" onClick={onClose}>
+  if (typeof document === 'undefined') return null;
+  return createPortal(
+    <div className="fixed inset-0 z-[330] flex justify-end bg-black/70 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Carrito de compras" onClick={onClose}>
       {panel}
-    </div>
+    </div>,
+    document.body,
   );
 }

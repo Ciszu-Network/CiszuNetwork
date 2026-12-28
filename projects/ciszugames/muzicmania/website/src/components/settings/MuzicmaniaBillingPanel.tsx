@@ -4,12 +4,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useAppStore } from '@/store/useAppStore';
 import { supabase } from '@/config/supabase';
-import { useToast } from '@ciszu/ui';
+import { SmartSaveConfirmModal, SmartSaveDock, useSmartSave, useToast } from '@ciszu/ui';
 import { BeatzCounter } from '@/components/economy/BeatzCounter';
 import { requestEconomyRefresh, useWalletBalance } from '@/lib/economy/useEconomy';
 import { clearShopCart, fetchShopCart, fetchShopOrders, fetchShopPreferences, updateShopPreferences } from '@/lib/economy/client';
 import type { ShopOrder, ShopPreferences } from '@/lib/economy/types';
-import { ConfirmModal } from '@/components/shop/ShopModals';
 
 interface Order {
   id: string;
@@ -117,10 +116,14 @@ export default function MuzicmaniaBillingPanel() {
   const [withdrawDestination, setWithdrawDestination] = useState('');
   const [withdrawMessage, setWithdrawMessage] = useState('');
   const [shopPrefs, setShopPrefs] = useState<ShopPreferences>({ auto_cart_pay: true, cart_persist: true, show_favorites_public: true, show_saved_public: true });
+  const [shopPrefsLoaded, setShopPrefsLoaded] = useState(false);
   const [shopOrders, setShopOrders] = useState<ShopOrder[]>([]);
-  const [shopPrefBusy, setShopPrefBusy] = useState('');
   const [cartCount, setCartCount] = useState(0);
   const [persistConfirmOpen, setPersistConfirmOpen] = useState(false);
+  const [confirmCancelPremium, setConfirmCancelPremium] = useState(false);
+  const [refundTarget, setRefundTarget] = useState<Order | null>(null);
+  const [refundReason, setRefundReason] = useState('');
+  const [confirmWithdrawal, setConfirmWithdrawal] = useState(false);
   const [orderFilter, setOrderFilter] = useState({ source: 'all', currency: 'all', q: '', from: '', to: '', sort: 'date_desc' });
 
   const load = useCallback(async () => {
@@ -160,12 +163,38 @@ export default function MuzicmaniaBillingPanel() {
       toast('No se pudo cargar la facturación.', 'error');
     } finally {
       setLoading(false);
+      setShopPrefsLoaded(true);
     }
   }, [toast, user]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  const initialShopDraft = useMemo(
+    () => ({ autoCartPay: shopPrefs.auto_cart_pay, cartPersist: shopPrefs.cart_persist }),
+    [shopPrefs.auto_cart_pay, shopPrefs.cart_persist],
+  );
+
+  const smartSave = useSmartSave<{ autoCartPay: boolean; cartPersist: boolean }>({
+    initial: initialShopDraft,
+    resetToken: `${user?.id ?? ''}:${shopPrefsLoaded ? '1' : '0'}`,
+    storageKey: 'muzic-shop-prefs',
+    autoSaveDefault: true,
+    guardLabel: 'Opciones de compra · Twangies',
+    save: async (draft) => {
+      if (!user) throw new Error('Inicia sesión para guardar las preferencias de la tienda.');
+      const next = await updateShopPreferences({
+        auto_cart_pay: draft.autoCartPay,
+        cart_persist: draft.cartPersist,
+      });
+      if (!draft.cartPersist) {
+        await clearShopCart().catch(() => undefined);
+        setCartCount(0);
+      }
+      setShopPrefs(next);
+    },
+  });
 
   const refundedOrders = useMemo(() => new Set(refunds.map((item) => item.order_id)), [refunds]);
 
@@ -193,41 +222,18 @@ export default function MuzicmaniaBillingPanel() {
     });
   }, [orderFilter, shopOrders]);
 
-  async function applyShopPref(key: keyof ShopPreferences, value: boolean) {
-    if (shopPrefBusy) return;
-    setShopPrefBusy(key);
-    try {
-      const next = await updateShopPreferences({ [key]: value });
-      setShopPrefs(next);
-      if (key === 'cart_persist' && !value) {
-        await clearShopCart();
-        setCartCount(0);
-      }
-      toast(
-        key === 'auto_cart_pay'
-          ? (value ? 'AutoCartPay activado: compra directa.' : 'AutoCartPay desactivado: el carrito será obligatorio para pagar.')
-          : (value ? 'Memoria del carrito activada.' : 'Memoria del carrito desactivada.'),
-        'success',
-      );
-    } catch {
-      toast('No se pudo guardar la preferencia de la tienda.', 'error');
-    } finally {
-      setShopPrefBusy('');
-    }
-  }
-
   async function handleCartPersistToggle(value: boolean) {
     if (value) {
-      await applyShopPref('cart_persist', true);
+      smartSave.update({ cartPersist: true });
       return;
     }
-    if (shopPrefBusy) return;
     const cart = await fetchShopCart().catch(() => ({ items: [] }));
     if (cart.items.length > 0) {
+      setCartCount(cart.items.length);
       setPersistConfirmOpen(true);
       return;
     }
-    await applyShopPref('cart_persist', false);
+    smartSave.update({ cartPersist: false });
   }
 
   async function redeemPromo() {
@@ -257,10 +263,9 @@ export default function MuzicmaniaBillingPanel() {
     }
   }
 
-  async function requestRefund(order: Order) {
+  async function requestRefund(order: Order, reason: string) {
     if (busy || refundedOrders.has(order.id)) return;
-    const reason = window.prompt('Motivo del reembolso (mínimo 5 caracteres):');
-    if (!reason || reason.trim().length < 5) return;
+    if (reason.trim().length < 5) return;
     setBusy(`refund:${order.id}`);
     try {
       const response = await apiFetch('/api/payments/refund', {
@@ -277,6 +282,21 @@ export default function MuzicmaniaBillingPanel() {
     } finally {
       setBusy('');
     }
+  }
+
+  function openWithdrawalConfirm() {
+    if (busy) return;
+    const amount = Number(withdrawAmount);
+    if (!Number.isFinite(amount) || amount < 100) {
+      setWithdrawMessage('El mínimo para retirar es 100 Beatz.');
+      return;
+    }
+    if (withdrawDestination.trim().length < 4) {
+      setWithdrawMessage('Escribe la cuenta o correo de destino.');
+      return;
+    }
+    setWithdrawMessage('');
+    setConfirmWithdrawal(true);
   }
 
   async function requestWithdrawal() {
@@ -320,7 +340,6 @@ export default function MuzicmaniaBillingPanel() {
 
   async function cancelPremiumSubscription() {
     if (busy) return;
-    if (!window.confirm('¿Cancelar tu suscripción Premium? Se aplicará de inmediato y no hay reembolsos. Si la beta sigue activa, recuperarás el free trial.')) return;
     setBusy('premium-cancel');
     try {
       const response = await apiFetch('/api/premium/cancel', { method: 'POST' });
@@ -382,17 +401,18 @@ export default function MuzicmaniaBillingPanel() {
             <label className="flex cursor-pointer items-start justify-between gap-3 rounded-2xl border border-white/10 bg-black/25 p-4">
               <span>
                 <span className="block text-[10px] font-black uppercase tracking-widest text-white">AutoCartPay</span>
-                <span className="mt-1 block text-[10px] leading-relaxed text-white/45">{shopPrefs.auto_cart_pay ? 'Activo: el botón Comprar paga directamente.' : 'Desactivado: el botón Comprar añade al carrito y se paga desde el carrito.'}</span>
+                <span className="mt-1 block text-[10px] leading-relaxed text-white/45">{smartSave.value.autoCartPay ? 'Activo: el botón Comprar paga directamente.' : 'Desactivado: el botón Comprar añade al carrito y se paga desde el carrito.'}</span>
               </span>
-              <input type="checkbox" checked={shopPrefs.auto_cart_pay} disabled={shopPrefBusy !== ''} onChange={(event) => void applyShopPref('auto_cart_pay', event.target.checked)} className="mt-1 h-5 w-5 accent-neon-cyan" aria-label="AutoCartPay" />
+              <input type="checkbox" checked={smartSave.value.autoCartPay} disabled={smartSave.status === 'saving'} onChange={(event) => smartSave.update({ autoCartPay: event.target.checked })} className="mt-1 h-5 w-5 accent-neon-cyan" aria-label="AutoCartPay" />
             </label>
             <label className="flex cursor-pointer items-start justify-between gap-3 rounded-2xl border border-white/10 bg-black/25 p-4">
               <span>
                 <span className="block text-[10px] font-black uppercase tracking-widest text-white">Memoria del carrito</span>
-                <span className="mt-1 block text-[10px] leading-relaxed text-white/45">{shopPrefs.cart_persist ? 'Los artículos pendientes se conservan al recargar o cambiar de página.' : 'El carrito se pierde al recargar o salir de la tienda.'}</span>
+                <span className="mt-1 block text-[10px] leading-relaxed text-white/45">{smartSave.value.cartPersist ? 'Los artículos pendientes se conservan al recargar o cambiar de página.' : 'El carrito se pierde al recargar o salir de la tienda.'}</span>
               </span>
-              <input type="checkbox" checked={shopPrefs.cart_persist} disabled={shopPrefBusy !== ''} onChange={(event) => void handleCartPersistToggle(event.target.checked)} className="mt-1 h-5 w-5 accent-neon-cyan" aria-label="Memoria del carrito" />
+              <input type="checkbox" checked={smartSave.value.cartPersist} disabled={smartSave.status === 'saving'} onChange={(event) => void handleCartPersistToggle(event.target.checked)} className="mt-1 h-5 w-5 accent-neon-cyan" aria-label="Memoria del carrito" />
             </label>
+            <p className="text-[9px] font-bold uppercase tracking-widest text-white/35 md:col-span-2">Los cambios se confirman con la barra de guardado inteligente (autoguardado, deshacer/rehacer y cancelar).</p>
           </div>
         </section>
 
@@ -444,7 +464,7 @@ export default function MuzicmaniaBillingPanel() {
                   {paidActive && (
                     <button
                       type="button"
-                      onClick={() => void cancelPremiumSubscription()}
+                      onClick={() => setConfirmCancelPremium(true)}
                       disabled={busy !== ''}
                       className="rounded-xl border border-rose-400/40 bg-rose-400/10 px-4 py-2.5 font-header text-[10px] font-black uppercase tracking-widest text-rose-200 disabled:opacity-50"
                     >
@@ -590,7 +610,7 @@ export default function MuzicmaniaBillingPanel() {
                       {refund && <p className="mt-1 text-[9px] text-amber-300">Reembolso: {STATUS_LABEL[refund.status] ?? refund.status}</p>}
                     </div>
                     {['fulfilled', 'paid'].includes(order.status) && !refund && (
-                      <button type="button" onClick={() => void requestRefund(order)} disabled={busy !== ''} className="rounded-xl border border-amber-300/30 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-amber-200 disabled:opacity-40">Solicitar reembolso</button>
+                      <button type="button" onClick={() => { setRefundReason(''); setRefundTarget(order); }} disabled={busy !== ''} className="rounded-xl border border-amber-300/30 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-amber-200 disabled:opacity-40">Solicitar reembolso</button>
                     )}
                   </article>
                 );
@@ -611,7 +631,7 @@ export default function MuzicmaniaBillingPanel() {
             <input value={withdrawDestination} onChange={(event) => setWithdrawDestination(event.target.value)} maxLength={200} placeholder="Correo PayPal o cuenta bancaria" className="rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-xs text-white outline-none md:col-span-2" />
           </div>
           <div className="mt-3 flex items-center gap-3">
-            <button type="button" onClick={() => void requestWithdrawal()} disabled={busy !== ''} className="rounded-xl bg-neon-cyan px-4 py-2 text-[9px] font-black uppercase tracking-widest text-black disabled:opacity-40">Enviar solicitud</button>
+            <button type="button" onClick={openWithdrawalConfirm} disabled={busy !== ''} className="rounded-xl bg-neon-cyan px-4 py-2 text-[9px] font-black uppercase tracking-widest text-black disabled:opacity-40">Enviar solicitud</button>
             {withdrawMessage && <span className="text-[10px] text-white/55">{withdrawMessage}</span>}
           </div>
           {withdrawals.length > 0 && (
@@ -637,19 +657,73 @@ export default function MuzicmaniaBillingPanel() {
           ))}
         </section>
 
-        {persistConfirmOpen && (
-          <ConfirmModal
-            title="Desactivar la memoria del carrito"
-            description="Tienes artículos pendientes en el carrito. Si desactivas la memoria del carrito, se perderán al salir o recargar la página. ¿Quieres desactivarla y vaciar el carrito ahora?"
-            confirmLabel="Desactivar y vaciar"
-            danger
-            onClose={() => setPersistConfirmOpen(false)}
-            onConfirm={() => {
-              setPersistConfirmOpen(false);
-              void applyShopPref('cart_persist', false);
-            }}
+        <SmartSaveDock state={smartSave} label="Opciones de compra · MuzicMania" />
+
+        <SmartSaveConfirmModal
+          open={persistConfirmOpen}
+          title="Desactivar la memoria del carrito"
+          description="Tienes artículos pendientes en el carrito. Si desactivas la memoria del carrito, se perderán al salir o recargar la página. ¿Quieres desactivarla y vaciar el carrito ahora?"
+          confirmLabel="Desactivar y vaciar"
+          danger
+          onCancel={() => setPersistConfirmOpen(false)}
+          onConfirm={() => {
+            setPersistConfirmOpen(false);
+            smartSave.update({ cartPersist: false });
+          }}
+        />
+
+        <SmartSaveConfirmModal
+          open={confirmCancelPremium}
+          title="Cancelar suscripción Premium"
+          description="Se aplicará de inmediato y no hay reembolsos. Si la beta sigue activa, recuperarás el free trial automáticamente."
+          confirmLabel="Cancelar suscripción"
+          danger
+          busy={busy === 'premium-cancel'}
+          onCancel={() => setConfirmCancelPremium(false)}
+          onConfirm={() => {
+            setConfirmCancelPremium(false);
+            void cancelPremiumSubscription();
+          }}
+        />
+
+        <SmartSaveConfirmModal
+          open={Boolean(refundTarget)}
+          title={`Solicitar reembolso · ${refundTarget ? refundTarget.id.slice(0, 8) : ''}`}
+          description="Indica el motivo del reembolso (mínimo 5 caracteres). El equipo revisará la solicitud antes de aprobarla."
+          confirmLabel="Enviar solicitud"
+          busy={Boolean(refundTarget && busy === `refund:${refundTarget.id}`)}
+          confirmDisabled={refundReason.trim().length < 5}
+          onCancel={() => { setRefundTarget(null); setRefundReason(''); }}
+          onConfirm={() => {
+            const order = refundTarget;
+            const reason = refundReason;
+            setRefundTarget(null);
+            setRefundReason('');
+            if (order) void requestRefund(order, reason);
+          }}
+        >
+          <textarea
+            value={refundReason}
+            onChange={(event) => setRefundReason(event.target.value)}
+            rows={3}
+            maxLength={400}
+            placeholder="Motivo del reembolso…"
+            className="w-full resize-none rounded-xl border border-white/15 bg-black/50 px-3 py-2.5 text-sm text-white outline-none placeholder:text-white/25 focus:border-cyan-400/60"
           />
-        )}
+        </SmartSaveConfirmModal>
+
+        <SmartSaveConfirmModal
+          open={confirmWithdrawal}
+          title="Confirmar solicitud de retiro"
+          description={`Se descontarán ${Number(withdrawAmount) || 0} Beatz y se enviará la solicitud por ${withdrawMethod === 'bank' ? 'cuenta bancaria' : 'PayPal'} a ${withdrawDestination.trim() || '—'}. El pago queda sujeto a revisión manual.`}
+          confirmLabel="Enviar solicitud"
+          busy={busy === 'withdraw'}
+          onCancel={() => setConfirmWithdrawal(false)}
+          onConfirm={() => {
+            setConfirmWithdrawal(false);
+            void requestWithdrawal();
+          }}
+        />
     </div>
   );
 }

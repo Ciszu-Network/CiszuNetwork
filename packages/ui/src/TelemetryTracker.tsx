@@ -3,6 +3,7 @@
 import { getMobileAppRuntime } from './mobileApp';
 import { useEffect, useState } from 'react';
 import CiszuCheckbox from './auth/CiszuCheckbox';
+import { SmartSaveDock, useSmartSave } from './smartSave/SmartSave';
 
 const FALLBACK_ENDPOINT = 'https://muzicmania.ciszuko-antony.workers.dev/api/telemetry/ingest';
 const ENDPOINT = (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_TELEMETRY_ENDPOINT) || FALLBACK_ENDPOINT;
@@ -196,7 +197,21 @@ export function TelemetryTracker({ app }: { app: string }) {
 
 export function TelemetryPreference({ site }: { site?: string }) {
   const [enabled, setEnabled] = useState(true);
-  useEffect(() => { setEnabled(isWebTelemetryEnabled()); }, []);
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => { setEnabled(isWebTelemetryEnabled()); setLoaded(true); }, []);
+  const smartSave = useSmartSave<{ enabled: boolean }>({
+    initial: { enabled },
+    resetToken: loaded ? '1' : '0',
+    storageKey: 'ciszu-telemetry-save',
+    autoSaveDefault: true,
+    guardLabel: 'Telemetría',
+    save: async (draft) => {
+      setWebTelemetryEnabled(draft.enabled);
+    },
+    onSaved: async (draft) => {
+      setEnabled(draft.enabled);
+    },
+  });
   return (
     <section className="rounded-2xl border border-border bg-card p-5">
       <h3 className="font-header text-sm font-black uppercase tracking-widest text-ink">Privacidad y telemetría</h3>
@@ -206,11 +221,12 @@ export function TelemetryPreference({ site }: { site?: string }) {
       <CiszuCheckbox
         site={site}
         className="mt-4"
-        checked={enabled}
-        onChange={(event) => { setEnabled(event.target.checked); setWebTelemetryEnabled(event.target.checked); }}
+        checked={smartSave.value.enabled}
+        onChange={(event) => smartSave.update({ enabled: event.target.checked })}
         label="Enviar telemetría web"
         labelClassName="text-xs font-bold text-ink"
       />
+      <SmartSaveDock state={smartSave} label="Telemetría web" />
     </section>
   );
 }

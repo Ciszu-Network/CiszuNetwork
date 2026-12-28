@@ -1,5 +1,5 @@
 --[[--
-CiszuDRSV.fuse — v2.4.2
+CiszuDRSV.fuse — v2.4.3
 Ciszu DRSV - Ciszu DaVinci Resolve Sound Visualizator
 Proyecto oficial de Ciszu Network (CiszuMods / DaVinci Plugins).
 Autor: Ciszuko Antony / Ciszu Network. Licencia MIT.
@@ -12,11 +12,11 @@ FuRegisterClass("CiszuDRSV", CT_SourceTool, {
   REGS_OpIconString         = "DRSV",
   REGS_Company              = "Ciszu Network",
   REGS_URL                  = "https://www.ciszu.run.place/projects/ciszumods/davinci-plugins/ciszu-drsv",
-  REGS_VersionString        = "2.4.2",
-  REGS_AboutDescription     = "Ciszu DRSV 2.4.2: visualizador musical GPU con capas independientes, 10 tipos, circulo elastico continuo, rotacion opcional por elemento, fades in/out independientes, pulse con fusion y por elemento, vineta, logo con mascara circular y rodeo, fondo con bounce/bokeh y audio automatico de timeline. Por Ciszuko Antony / Ciszu Network.",
-  REGS_OpToolTip            = "Ciszu DRSV 2.4.2 - Visualizador musical profesional para Fusion",
+  REGS_VersionString        = "2.4.3",
+  REGS_AboutDescription     = "Ciszu DRSV 2.4.3: visualizador musical GPU con capas independientes, 10 tipos, circulo elastico continuo, rotacion opcional por elemento, fades in/out independientes, pulse con fusion y por elemento, vineta, logo con mascara circular y rodeo, fondo aspect-aware (Contain/Cover/Stretch) con bounce/bokeh, flash con deteccion de beats y audio automatico de timeline. Por Ciszuko Antony / Ciszu Network.",
+  REGS_OpToolTip            = "Ciszu DRSV 2.4.3 - Visualizador musical profesional para Fusion",
   REGS_Keyword              = "Ciszu,DRSV,audio,music,visualizer,waveform,spectrum,Fusion,Resolve,presets",
-  REG_Version               = 242,
+  REG_Version               = 243,
   REG_NoObjMatCtrls         = true,
   REG_NoMotionBlurCtrls     = true,
   REG_Source_GlobalCtrls    = true,
@@ -47,6 +47,8 @@ VMParams = [[
   float bgSize;
   float bgStretchX;
   float bgStretchY;
+  float bgAspect;
+  float bgFitMode;
   float bgOffsetX;
   float bgOffsetY;
   float bgBounce;
@@ -75,6 +77,7 @@ VMParams = [[
   float watermarkSize;
   float watermarkRot;
   float flashEnable;
+  float flashDrive;
   float flashThreshold;
   float flashPower;
   float flashOpacity;
@@ -238,7 +241,9 @@ __DEVICE__ void vm_layer_over(float ar, float ag, float ab, float aa,
                               float *orr, float *ogg, float *obb, float *ooa)
 {
   float nr, ng, nb, na;
-  vm_over(ar, ag, ab, aa, col.x * alpha, col.y * alpha, col.z * alpha, alpha, &nr, &ng, &nb, &na);
+  // La capa nueva (col) se compone ENCIMA de lo ya dibujado (out): src over dst.
+  vm_over(col.x * alpha, col.y * alpha, col.z * alpha, alpha,
+          ar, ag, ab, aa, &nr, &ng, &nb, &na);
   *orr = nr; *ogg = ng; *obb = nb; *ooa = na;
 }
 
@@ -348,7 +353,7 @@ __KERNEL__ void VMKernel(__CONSTANTREF__ VMParams *params, __TEXTURE2D__ src,
     float sux = (ux - 0.5f) / globalZoom + 0.5f;
     float suy = (uy - ys * 0.5f) / globalZoom + ys * 0.5f;
 
-    // ---------------- Background / Cover (última capa, al fondo) ----------------
+    // ---------------- Background / Cover (se dibuja primero, debajo de todo) ----------------
     if (params->bgUse > 0.5f && params->hasBg > 0.5f)
     {
       // Global Bounce siempre afecta al fondo; Bounce Background suma su
@@ -359,6 +364,29 @@ __KERNEL__ void VMKernel(__CONSTANTREF__ VMParams *params, __TEXTURE2D__ src,
       if (bb < 0.05f) bb = 0.05f;
       float sx = fmax(params->bgSize * params->bgStretchX * bb, 0.001f);
       float sy = fmax(params->bgSize * params->bgStretchY * bb, 0.001f);
+      // Ajuste aspect-aware: conserva la relación de aspecto real de la imagen.
+      // 0 = Contain (Ajustar, sin recorte), 1 = Cover (Cubrir, recorte centrado
+      // proporcional), 2 = Stretch (legacy, estira al encuadre).
+      float screenAspect = W / fmax(H, 0.001f);
+      float imgAspect = fmax(params->bgAspect, 0.0001f);
+      int fitMode = (int)(params->bgFitMode + 0.5f);
+      float fitU = 1.0f;
+      float fitV = 1.0f;
+      if (fitMode == 0)
+      {
+        float s = fmin(screenAspect / imgAspect, 1.0f);
+        if (s < 0.0001f) s = 0.0001f;
+        fitU = (imgAspect * s) / fmax(screenAspect, 0.0001f);
+        fitV = s;
+      }
+      else if (fitMode == 1)
+      {
+        float s = fmax(screenAspect / imgAspect, 1.0f);
+        fitU = (imgAspect * s) / fmax(screenAspect, 0.0001f);
+        fitV = s;
+      }
+      float bgW = sx * fitU;
+      float bgH = sy * fitV;
       float ax = (ux - 0.5f) * (W / fmax(H, 0.001f));
       float ay = (uy / ys - 0.5f);
       float bang = params->bgRot * itime * VM_TWO_PI;
@@ -368,8 +396,8 @@ __KERNEL__ void VMKernel(__CONSTANTREF__ VMParams *params, __TEXTURE2D__ src,
       float bry = -ax * bsa + ay * bca;
       float nux = brx * (H / fmax(W, 0.001f));
       float nuy = bry;
-      float bx = (nux - params->bgOffsetX) / sx + 0.5f;
-      float bv = (nuy - params->bgOffsetY) / sy + 0.5f;
+      float bx = (nux - params->bgOffsetX) / bgW + 0.5f;
+      float bv = (nuy - params->bgOffsetY) / bgH + 0.5f;
       if (bx >= 0.0f && bx <= 1.0f && bv >= 0.0f && bv <= 1.0f)
       {
         float4 bcol;
@@ -923,63 +951,86 @@ __KERNEL__ void VMKernel(__CONSTANTREF__ VMParams *params, __TEXTURE2D__ src,
     // ---------------- Flash / Lights ----------------
     if (params->flashEnable > 0.5f)
     {
-      float th = params->flashThreshold;
-      float over = vm_clamp((level - th) / fmax(1.0f - th, 0.0001f), 0.0f, 1.0f);
-      float f = over * over * params->flashPower * params->flashOpacity;
+      float th = vm_clamp(params->flashThreshold, 0.0f, 1.0f);
+      // Umbral efectivo más sensible para niveles RMS reales + drive combinado
+      // con detección de beats/onset (flashDrive) desde el audio.
+      float effTh = th * 0.5f;
+      float drive = fmax(params->flashDrive, params->level);
+      float over = vm_clamp((drive - effTh) / fmax(1.0f - effTh, 0.08f), 0.0f, 1.0f);
+      float resp = over * (0.55f + 0.45f * over);
+      float f = resp * fmax(params->flashPower, 0.0f) * vm_clamp(params->flashOpacity, 0.0f, 1.0f);
       if (f > 0.0f)
       {
         float k = 0.5f + 0.5f * _sinf(VM_TWO_PI * params->flashHueSpeed * itime);
         float fr = params->flashC1[0] + (params->flashC2[0] - params->flashC1[0]) * k;
         float fg = params->flashC1[1] + (params->flashC2[1] - params->flashC1[1]) * k;
         float fb = params->flashC1[2] + (params->flashC2[2] - params->flashC1[2]) * k;
+        float da = vm_clamp(outA, 0.0f, 1.0f);
+        float sr = 0.0f, sg = 0.0f, sb = 0.0f;
+        if (da > 0.00001f)
+        {
+          sr = outR / da; sg = outG / da; sb = outB / da;
+        }
         if (params->flashContrast > 0.5f)
         {
-          float lum0 = vm_luma(outR, outG, outB);
+          float lum0 = vm_luma(sr, sg, sb);
           float cf = vm_clamp(_fabs(lum0 - 0.5f) * 2.0f, 0.0f, 1.0f);
           f *= (0.25f + 0.75f * cf);
         }
         f = vm_clamp(f, 0.0f, 1.0f);
         if (f > 0.0001f)
         {
-          float sr = outR, sg = outG, sb = outB;
-          float sa = outA;
-          if (sa > 0.00001f)
-          {
-            sr = outR / sa; sg = outG / sa; sb = outB / sa;
-          }
-          int blend = (int)params->flashBlend;
+          int blend = (int)(params->flashBlend + 0.5f);
+          float nr = outR, ng = outG, nb = outB;
+          float na = da;
           if (blend == 0)
           {
-            sr = sr + fr * f; sg = sg + fg * f; sb = sb + fb * f;
-            sa = 1.0f - (1.0f - sa) * (1.0f - f);
-          }
-          else if (blend == 1)
-          {
-            sr = 1.0f - (1.0f - sr) * (1.0f - fr * f);
-            sg = 1.0f - (1.0f - sg) * (1.0f - fg * f);
-            sb = 1.0f - (1.0f - sb) * (1.0f - fb * f);
-            sa = 1.0f - (1.0f - sa) * (1.0f - f);
-          }
-          else if (blend == 2)
-          {
-            sr = sr + (fr - sr) * f; sg = sg + (fg - sg) * f; sb = sb + (fb - sb) * f;
-            sa = sa + (1.0f - sa) * f;
+            // Add: suma luz sin perder el alfa existente.
+            nr = outR + fr * f;
+            ng = outG + fg * f;
+            nb = outB + fb * f;
+            na = da + (1.0f - da) * f;
           }
           else
           {
-            float orr = (sr < 0.5f) ? (2.0f * sr * fr) : (1.0f - 2.0f * (1.0f - sr) * (1.0f - fr));
-            float og = (sg < 0.5f) ? (2.0f * sg * fg) : (1.0f - 2.0f * (1.0f - sg) * (1.0f - fg));
-            float ob = (sb < 0.5f) ? (2.0f * sb * fb) : (1.0f - 2.0f * (1.0f - sb) * (1.0f - fb));
-            sr = sr + (orr - sr) * f; sg = sg + (og - sg) * f; sb = sb + (ob - sb) * f;
-            sa = 1.0f - (1.0f - sa) * (1.0f - f * 0.5f);
+            float ovR = fr, ovG = fg, ovB = fb;
+            if (blend == 1)
+            {
+              // Screen: screen(dst, flashColor) y luego mezcla por f.
+              ovR = 1.0f - (1.0f - sr) * (1.0f - fr);
+              ovG = 1.0f - (1.0f - sg) * (1.0f - fg);
+              ovB = 1.0f - (1.0f - sb) * (1.0f - fb);
+            }
+            else if (blend == 2)
+            {
+              // Alpha (Normal): color de flash directo.
+              ovR = fr; ovG = fg; ovB = fb;
+            }
+            else
+            {
+              // Overlay; sobre fondo transparente usa el color del flash.
+              if (da < 0.0001f)
+              {
+                ovR = fr; ovG = fg; ovB = fb;
+              }
+              else
+              {
+                ovR = (sr < 0.5f) ? (2.0f * sr * fr) : (1.0f - 2.0f * (1.0f - sr) * (1.0f - fr));
+                ovG = (sg < 0.5f) ? (2.0f * sg * fg) : (1.0f - 2.0f * (1.0f - sg) * (1.0f - fg));
+                ovB = (sb < 0.5f) ? (2.0f * sb * fb) : (1.0f - 2.0f * (1.0f - sb) * (1.0f - fb));
+              }
+            }
+            // Composición premultiplicada: flash (alpha f) sobre el resultado actual.
+            // Funciona igual con fondo opaco (da=1) o transparente/generador (da=0).
+            na = f + da * (1.0f - f);
+            nr = vm_clamp(ovR, 0.0f, 4.0f) * f + outR * (1.0f - f);
+            ng = vm_clamp(ovG, 0.0f, 4.0f) * f + outG * (1.0f - f);
+            nb = vm_clamp(ovB, 0.0f, 4.0f) * f + outB * (1.0f - f);
           }
-          sr = vm_clamp(sr, 0.0f, 4.0f);
-          sg = vm_clamp(sg, 0.0f, 4.0f);
-          sb = vm_clamp(sb, 0.0f, 4.0f);
-          outR = sr * sa;
-          outG = sg * sa;
-          outB = sb * sa;
-          outA = vm_clamp(sa, 0.0f, 1.0f);
+          outR = vm_clamp(nr, 0.0f, 4.0f);
+          outG = vm_clamp(ng, 0.0f, 4.0f);
+          outB = vm_clamp(nb, 0.0f, 4.0f);
+          outA = vm_clamp(na, 0.0f, 1.0f);
         }
       }
     }
@@ -1373,6 +1424,7 @@ local PRESET_DEFAULTS = {
   ["BgSize"] = 1.0,
   ["BgStretchX"] = 1.0,
   ["BgStretchY"] = 1.0,
+  ["BgFitMode"] = 0,
   ["BgOffsetX"] = 0.0,
   ["BgOffsetY"] = 0.0,
   ["BgBounce"] = 0.5,
@@ -1397,7 +1449,7 @@ local PRESET_DEFAULTS = {
   ["LogoTintG"] = 1.0,
   ["LogoTintB"] = 1.0,
   ["FlashEnable"] = 0,
-  ["FlashThreshold"] = 0.35,
+  ["FlashThreshold"] = 0.25,
   ["FlashPower"] = 1.2,
   ["FlashOpacity"] = 0.5,
   ["FlashColor1R"] = 1.0,
@@ -1612,6 +1664,7 @@ local PRESET_KEYS = {
   "BgSize",
   "BgStretchX",
   "BgStretchY",
+  "BgFitMode",
   "BgOffsetX",
   "BgOffsetY",
   "BgBounce",
@@ -2731,7 +2784,7 @@ update_ui = function(time)
 
   local usebg = (ui_val("UseBg", time) or 0) > 0.5
   ui_set("UseBg", true, false)
-  local bg_children = { "BgFile", "BgBounceOn", "BgDim", "BgOpacity", "BgSize", "BgStretchX", "BgStretchY", "BgOffsetX", "BgOffsetY", "BgRotEnable", "BgRot", "BgBlur", "BgFadeInEnable", "BgFadeOutEnable", "BgFadeIn", "BgFadeInStart", "BgFadeOut", "BgFadeOutStart" }
+  local bg_children = { "BgFile", "BgFitMode", "BgBounceOn", "BgDim", "BgOpacity", "BgSize", "BgStretchX", "BgStretchY", "BgOffsetX", "BgOffsetY", "BgRotEnable", "BgRot", "BgBlur", "BgFadeInEnable", "BgFadeOutEnable", "BgFadeIn", "BgFadeInStart", "BgFadeOut", "BgFadeOutStart" }
   for _, id in ipairs(bg_children) do
     local dis = not usebg
     if id == "BgRot" and (ui_val("BgRotEnable", time) or 0) <= 0.5 then dis = true end
@@ -2916,7 +2969,7 @@ function Create()
     TEC_Lines = 8,
     TEC_Wrap = true,
     TEC_ReadOnly = true,
-    INPS_DefaultText = "CISZU DRSV v2.4.2 — Ciszu DaVinci Resolve Sound Visualizator\nCiszuko Antony · Ciszu Network · CiszuMods → DaVinci Plugins\n\nDÓNDE ESTÁ LA HERRAMIENTA\n• Edición: Efectos → Ciszu → Ciszu DRSV (efecto) o Generadores → Ciszu → Ciszu DRSV.\n• Fusión: Add Tool → Fuses → Ciszu DRSV · Plantillas → Herramientas → Ciszu → Ciszu DRSV.\n\nAUDIO DE LA TIMELINE (AUTOMÁTICO)\n• Audio: Auto Timeline detecta el proyecto activo y la timeline (SQLite + ffmpeg), usa el audio de la pista sin subir un WAV ni ejecutar scripts y prioriza la detección en vivo sobre current.txt.\n• Opcional: Workspace → Scripts → «Ciszu DRSV - Sync Timeline» para mezclar pistas y ajustar la duración del clip.\n\nROTACIÓN, CAPAS Y CÍRCULO\n• La rotación está desactivada por defecto en capas, fondo, logo y marca de agua: activa «Rotation: Enable» y ajusta la velocidad en turns/s.\n• Círculo: onda elástica continua (nunca se rompe; solo se deforma), con «Circle: Smoothness» y «Circle: Folds / Lobes».\n• Hasta 4 capas independientes; tipos: círculo, barras, triángulos, cuadrados, gráfica, línea, puntos, radial, punto o texto.\n• Fade in/out independiente por capa, fondo, logo y marca de agua con enables separados y duración/inicio ajustables.\n\nFONDO, LOGO Y EFECTOS\n• Fondo como última capa con bounce opcional, rotación, bokeh/blur y selectores de archivo corregidos.\n• Logo: imagen o cover, con «Circle Mask» para recortarlo en círculo, «Circle Mask Feather», «Ring / Rodeo» y ancho de aro; el pulse, bounce, rotación y fades le afectan.\n• Pulse con transparencia, fusión Screen por defecto, colores cíclicos, fades propios y activación por elemento.\n• Flash, viñeta opcional y UI dinámica que oculta/desactiva controles según tipo y estado del padre.\n\nPRESETS Y NOTAS\n• 8 presets integrados + guardar/cargar presets con nombre en «Preset Name».\n• Un Fuse no emite sonido: se escucha desde la pista de audio de la timeline.\n• Versión 2.4.2 · Licencia MIT · https://www.ciszu.run.place/projects/ciszumods/davinci-plugins/ciszu-drsv",
+    INPS_DefaultText = "CISZU DRSV v2.4.3 — Ciszu DaVinci Resolve Sound Visualizator\nCiszuko Antony · Ciszu Network · CiszuMods → DaVinci Plugins\n\nDÓNDE ESTÁ LA HERRAMIENTA\n• Edición: Efectos → Ciszu → Ciszu DRSV (efecto) o Generadores → Ciszu → Ciszu DRSV.\n• Fusión: Add Tool → Fuses → Ciszu DRSV · Plantillas → Herramientas → Ciszu → Ciszu DRSV.\n\nAUDIO DE LA TIMELINE (AUTOMÁTICO)\n• Audio: Auto Timeline detecta el proyecto activo y la timeline (SQLite + ffmpeg), usa el audio de la pista sin subir un WAV ni ejecutar scripts y prioriza la detección en vivo sobre current.txt.\n• Opcional: Workspace → Scripts → «Ciszu DRSV - Sync Timeline» para mezclar pistas y ajustar la duración del clip.\n\nROTACIÓN, CAPAS Y CÍRCULO\n• La rotación está desactivada por defecto en capas, fondo, logo y marca de agua: activa «Rotation: Enable» y ajusta la velocidad en turns/s.\n• Círculo: onda elástica continua (nunca se rompe; solo se deforma), con «Circle: Smoothness» y «Circle: Folds / Lobes».\n• Hasta 4 capas independientes; tipos: círculo, barras, triángulos, cuadrados, gráfica, línea, puntos, radial, punto o texto.\n• Fade in/out independiente por capa, fondo, logo y marca de agua con enables separados y duración/inicio ajustables.\n\nFONDO, LOGO Y EFECTOS\n• Fondo como primera capa (siempre debajo de capas, logo y marca de agua), con bounce opcional, rotación, bokeh/blur y selectores de archivo corregidos.\n• Ajuste de fondo aspect-aware: «Background: Fit Mode» = Contain (Ajustar, por defecto, sin recorte), Cover (Cubrir, recorte centrado proporcional) y Stretch (legacy). Respeta la relación de aspecto real de la imagen y mantiene Size/Stretch/Offset/Rotation/Blur.\n• Posiciones Center X/Y, Logo X/Y y Offset X/Y aceptan valores negativos (arrastra el slider o escribe el valor) para sacar elementos fuera del encuadre.\n• Logo: imagen o cover, con «Circle Mask» para recortarlo en círculo, «Circle Mask Feather», «Ring / Rodeo» y ancho de aro; el pulse, bounce, rotación y fades le afectan.\n• Pulse con transparencia, fusión Screen por defecto, colores cíclicos, fades propios y activación por elemento.\n• Flash reactivo con nivel RMS + detección de beats/onset, umbral efectivo sensible y composición alfa/premult correcta (funciona sobre fondo opaco o transparente); ajusta Enable, Threshold, Power, Opacity, Colors, Hue Speed, Blend y Contrast.\n• Viñeta opcional y UI dinámica que oculta/desactiva controles según tipo y estado del padre.\n\nPRESETS Y NOTAS\n• 8 presets integrados + guardar/cargar presets con nombre en «Preset Name».\n• Un Fuse no emite sonido: se escucha desde la pista de audio de la timeline.\n• Versión 2.4.3 · Licencia MIT · https://www.ciszu.run.place/projects/ciszumods/davinci-plugins/ciszu-drsv",
   })
   local preset_attrs = {
     LINKID_DataType = "Number",
@@ -3110,6 +3163,16 @@ function Create()
     INP_DoNotifyChanged = true,
     INP_Default = 1,
   })
+  InBgFitMode = add_input("Background: Fit Mode (Contain / Cover / Stretch)", "BgFitMode", {
+    LINKID_DataType = "Number",
+    INPID_InputControl = "ComboControl",
+    INP_Integer = true,
+    INP_Default = 0,
+    CC_LabelPosition = "Horizontal",
+    { CCS_AddString = "Contain (Ajustar · sin recorte)" },
+    { CCS_AddString = "Cover (Cubrir · recorte centrado)" },
+    { CCS_AddString = "Stretch (Estirar · legacy)" },
+  })
   InBgBounceOn = add_input("Background: Bounce Background", "BgBounceOn", {
     LINKID_DataType = "Number",
     INPID_InputControl = "CheckboxControl",
@@ -3165,8 +3228,8 @@ function Create()
   InBgOffsetX = add_input("Background: Offset X", "BgOffsetX", {
     LINKID_DataType = "Number",
     INPID_InputControl = "SliderControl",
-    INP_MinScale = -1.0,
-    INP_MaxScale = 1.0,
+    INP_MinScale = -2.0,
+    INP_MaxScale = 2.0,
     INP_MinAllowed = -1000000000.0,
     INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.0,
@@ -3174,8 +3237,8 @@ function Create()
   InBgOffsetY = add_input("Background: Offset Y", "BgOffsetY", {
     LINKID_DataType = "Number",
     INPID_InputControl = "SliderControl",
-    INP_MinScale = -1.0,
-    INP_MaxScale = 1.0,
+    INP_MinScale = -2.0,
+    INP_MaxScale = 2.0,
     INP_MinAllowed = -1000000000.0,
     INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.0,
@@ -3300,8 +3363,8 @@ function Create()
   InLogoX = add_input("Logo: Center X", "LogoX", {
     LINKID_DataType = "Number",
     INPID_InputControl = "SliderControl",
-    INP_MinScale = 0.0,
-    INP_MaxScale = 1.0,
+    INP_MinScale = -2.0,
+    INP_MaxScale = 2.0,
     INP_MinAllowed = -1000000000.0,
     INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.5,
@@ -3309,8 +3372,8 @@ function Create()
   InLogoY = add_input("Logo: Center Y", "LogoY", {
     LINKID_DataType = "Number",
     INPID_InputControl = "SliderControl",
-    INP_MinScale = 0.0,
-    INP_MaxScale = 1.0,
+    INP_MinScale = -2.0,
+    INP_MaxScale = 2.0,
     INP_MinAllowed = -1000000000.0,
     INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.5,
@@ -3482,7 +3545,7 @@ function Create()
     INP_MaxScale = 1.0,
     INP_MinAllowed = 0.0,
     INP_MaxAllowed = 1.0,
-    INP_Default = 0.35,
+    INP_Default = 0.25,
   })
   InFlashPower = add_input("Flash: Power", "FlashPower", {
     LINKID_DataType = "Number",
@@ -3938,8 +4001,8 @@ function Create()
   InL1X = add_input("Center X", "L1X", {
     LINKID_DataType = "Number",
     INPID_InputControl = "SliderControl",
-    INP_MinScale = 0.0,
-    INP_MaxScale = 1.0,
+    INP_MinScale = -2.0,
+    INP_MaxScale = 2.0,
     INP_MinAllowed = -1000000000.0,
     INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.5,
@@ -3947,8 +4010,8 @@ function Create()
   InL1Y = add_input("Center Y", "L1Y", {
     LINKID_DataType = "Number",
     INPID_InputControl = "SliderControl",
-    INP_MinScale = 0.0,
-    INP_MaxScale = 1.0,
+    INP_MinScale = -2.0,
+    INP_MaxScale = 2.0,
     INP_MinAllowed = -1000000000.0,
     INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.5,
@@ -4246,8 +4309,8 @@ function Create()
   InL2X = add_input("Center X", "L2X", {
     LINKID_DataType = "Number",
     INPID_InputControl = "SliderControl",
-    INP_MinScale = 0.0,
-    INP_MaxScale = 1.0,
+    INP_MinScale = -2.0,
+    INP_MaxScale = 2.0,
     INP_MinAllowed = -1000000000.0,
     INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.5,
@@ -4255,8 +4318,8 @@ function Create()
   InL2Y = add_input("Center Y", "L2Y", {
     LINKID_DataType = "Number",
     INPID_InputControl = "SliderControl",
-    INP_MinScale = 0.0,
-    INP_MaxScale = 1.0,
+    INP_MinScale = -2.0,
+    INP_MaxScale = 2.0,
     INP_MinAllowed = -1000000000.0,
     INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.5,
@@ -4554,8 +4617,8 @@ function Create()
   InL3X = add_input("Center X", "L3X", {
     LINKID_DataType = "Number",
     INPID_InputControl = "SliderControl",
-    INP_MinScale = 0.0,
-    INP_MaxScale = 1.0,
+    INP_MinScale = -2.0,
+    INP_MaxScale = 2.0,
     INP_MinAllowed = -1000000000.0,
     INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.5,
@@ -4563,8 +4626,8 @@ function Create()
   InL3Y = add_input("Center Y", "L3Y", {
     LINKID_DataType = "Number",
     INPID_InputControl = "SliderControl",
-    INP_MinScale = 0.0,
-    INP_MaxScale = 1.0,
+    INP_MinScale = -2.0,
+    INP_MaxScale = 2.0,
     INP_MinAllowed = -1000000000.0,
     INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.5,
@@ -4862,8 +4925,8 @@ function Create()
   InL4X = add_input("Center X", "L4X", {
     LINKID_DataType = "Number",
     INPID_InputControl = "SliderControl",
-    INP_MinScale = 0.0,
-    INP_MaxScale = 1.0,
+    INP_MinScale = -2.0,
+    INP_MaxScale = 2.0,
     INP_MinAllowed = -1000000000.0,
     INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.5,
@@ -4871,8 +4934,8 @@ function Create()
   InL4Y = add_input("Center Y", "L4Y", {
     LINKID_DataType = "Number",
     INPID_InputControl = "SliderControl",
-    INP_MinScale = 0.0,
-    INP_MaxScale = 1.0,
+    INP_MinScale = -2.0,
+    INP_MaxScale = 2.0,
     INP_MinAllowed = -1000000000.0,
     INP_MaxAllowed = 1000000000.0,
     INP_Default = 0.5,
@@ -5132,6 +5195,7 @@ function Process(req)
   })
   local dpix = Pixel({ R = 0.5, G = 0, B = 0, A = 1 })
   local level = 0
+  local flashDrive = 0
   local bands = {}
   for i = 1, MAX_COLS do bands[i] = 0 end
   local cols = math.floor(read_num_param(InL1Count, req, 32) or 32)
@@ -5148,7 +5212,22 @@ function Process(req)
       dpix.R = 0.5 + 0.5 * s
       data_img:SetPixel(i, 0, dpix); data_img:SetPixel(i, 1, dpix)
     end
-    level = math.min(1.0, math.sqrt(sumSq / TEX_W) * 2.5)
+    local curRms = math.sqrt(sumSq / TEX_W)
+    level = math.min(1.0, curRms * 2.5)
+    -- Detección de beats/onset: compara el RMS de la ventana actual con la de
+    -- un frame atrás. Impulsa el Flash en ataques de bajo/percusión aunque el
+    -- nivel RMS sostenido quede por debajo del umbral.
+    local sumPrev = 0
+    local prevCenter = center - math.max(1, math.floor(w.rate / fps))
+    for i = 0, TEX_W - 1 do
+      local idx = prevCenter - winLen * 0.5 + (i / (TEX_W - 1)) * (winLen - 1)
+      local s = sample_avg(w, idx, groupSamples, loop) / 32768
+      sumPrev = sumPrev + s * s
+    end
+    local prevRms = math.sqrt(sumPrev / TEX_W)
+    local onset = math.max(0.0, curRms - prevRms) * 3.5
+    if onset > 1.0 then onset = 1.0 end
+    flashDrive = math.min(1.5, math.max(level, onset * 1.3))
     local samples = {}
     local half = NFFT * 0.5
     for i = 0, NFFT - 1 do
@@ -5188,6 +5267,7 @@ function Process(req)
       data_img:SetPixel(i, 0, dpix); data_img:SetPixel(i, 1, dpix)
     end
     level = live
+    flashDrive = live
     for c = 0, MAX_COLS - 1 do
       bands[c + 1] = math.min(1.0, live * (0.35 + 0.65 * math.abs(math.sin(c * 0.7 + t * 2.0))))
     end
@@ -5222,9 +5302,13 @@ function Process(req)
     IMG_Width = 1, IMG_Height = 1, IMG_XScale = 1, IMG_YScale = 1, IMAT_OriginalWidth = 1, IMAT_OriginalHeight = 1,
   })
   dummy:Fill(Pixel({R = 0, G = 0, B = 0, A = 0}))
-  local hasBg, hasLogo, logoAspect = 0, 0, 1
+  local hasBg, hasLogo, logoAspect, bgAspect = 0, 0, 1, 1
   local bgTex, logoTex = dummy, dummy
-  if bgimg ~= nil then hasBg = 1; bgTex = bgimg end
+  if bgimg ~= nil then
+    hasBg = 1; bgTex = bgimg
+    local bw, bh = image_dims(bgimg)
+    if bw > 0 and bh > 0 then bgAspect = bw / bh end
+  end
   if logoimg ~= nil then
     local lw, lh = image_dims(logoimg)
     hasLogo = 1; logoTex = logoimg
@@ -5275,6 +5359,8 @@ function Process(req)
     params.bgSize = read_num_param(InBgSize, req, 1)
     params.bgStretchX = read_num_param(InBgStretchX, req, 1)
     params.bgStretchY = read_num_param(InBgStretchY, req, 1)
+    params.bgAspect = bgAspect
+    params.bgFitMode = read_num_param(InBgFitMode, req, 0)
     params.bgOffsetX = read_num_param(InBgOffsetX, req, 0)
     params.bgOffsetY = read_num_param(InBgOffsetY, req, 0)
     params.bgBounce = read_num_param(InBgBounce, req, 0.5)
@@ -5328,7 +5414,8 @@ function Process(req)
       params.watermarkRot = 0
     end
     params.flashEnable = read_num_param(InFlashEnable, req, 0)
-    params.flashThreshold = read_num_param(InFlashThreshold, req, 0.35)
+    params.flashDrive = flashDrive
+    params.flashThreshold = read_num_param(InFlashThreshold, req, 0.25)
     params.flashPower = read_num_param(InFlashPower, req, 1.2)
     params.flashOpacity = read_num_param(InFlashOpacity, req, 0.5)
     params.flashC1[0] = read_num_param(InFlashColor1R, req, 1)

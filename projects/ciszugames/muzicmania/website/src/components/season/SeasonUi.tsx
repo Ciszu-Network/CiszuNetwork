@@ -28,10 +28,104 @@ export function currencyGlyph(icon: string | undefined | null): string {
 }
 
 export function SeasonCurrencyGlyph({ icon, size = 14 }: { icon?: string | null; size?: number }) {
+  const key = String(icon ?? '');
+  const common = {
+    viewBox: '0 0 24 24',
+    width: size,
+    height: size,
+    'aria-hidden': true,
+    className: 'inline-block shrink-0',
+  } as const;
+  if (key === 'chocolate') {
+    return (
+      <svg {...common} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinejoin="round">
+        <rect x="4" y="4" width="16" height="16" rx="2.5" />
+        <path d="M4 9.5h16M4 14.5h16M9.5 4v16M14.5 4v16" opacity=".75" />
+        <path d="M2.5 6.5c.8-.5 1.7-.5 2.5 0M2.5 12c.8-.5 1.7-.5 2.5 0M2.5 17.5c.8-.5 1.7-.5 2.5 0" opacity=".55" />
+      </svg>
+    );
+  }
+  if (key === 'bell') {
+    return (
+      <svg {...common} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+        <path d="M6.5 17.5h11c-1.2-1.4-1.7-3-1.7-5.4 0-2.5-1.4-4.6-3.8-4.6s-3.8 2.1-3.8 4.6c0 2.4-.5 4-1.7 5.4Z" />
+        <path d="M12 4.5v1.8M10 20h4" />
+      </svg>
+    );
+  }
+  if (key === 'heart') {
+    return (
+      <svg {...common} fill="currentColor" stroke="none">
+        <path d="M12 20.5s-7.4-4.6-7.4-10A4.4 4.4 0 0 1 12 7.7a4.4 4.4 0 0 1 7.4 2.8c0 5.4-7.4 10-7.4 10Z" />
+      </svg>
+    );
+  }
+  if (key === 'flower') {
+    return (
+      <svg {...common} fill="currentColor" stroke="none">
+        <circle cx="12" cy="6.5" r="3" /><circle cx="12" cy="17.5" r="3" />
+        <circle cx="6.5" cy="10" r="3" /><circle cx="17.5" cy="10" r="3" />
+        <circle cx="7.2" cy="16.2" r="3" /><circle cx="16.8" cy="16.2" r="3" />
+        <circle cx="12" cy="12" r="2.6" fill="#fff" fillOpacity=".45" />
+      </svg>
+    );
+  }
+  if (key === 'star') {
+    return (
+      <svg {...common} fill="currentColor" stroke="none">
+        <path d="m12 2.8 2.8 5.7 6.2 1-4.5 4.4 1.1 6.2L12 17.1l-5.6 3 1.1-6.2L3 9.5l6.2-1L12 2.8Z" />
+      </svg>
+    );
+  }
+  if (key === 'egg') {
+    return (
+      <svg {...common} fill="currentColor" stroke="none">
+        <path d="M12 3.5c3.6 0 6.4 5 6.4 9.2 0 4-2.8 7.3-6.4 7.3s-6.4-3.3-6.4-7.3C5.6 8.5 8.4 3.5 12 3.5Z" />
+      </svg>
+    );
+  }
+  if (key === 'shell') {
+    return (
+      <svg {...common} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 18.5a8 8 0 1 1 16 0H4Z" />
+        <path d="M12 10.5v8M8 12.5l2.5 6M16 12.5l-2.5 6M4 18.5h16" />
+      </svg>
+    );
+  }
+  if (key === 'ticket') {
+    return (
+      <svg {...common} fill="currentColor" stroke="none">
+        <path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2.5a2.5 2.5 0 0 0 0 5V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2.5a2.5 2.5 0 0 0 0-5V7Zm11 1v8" opacity=".95" />
+      </svg>
+    );
+  }
+  if (key === 'pencil') {
+    return (
+      <svg {...common} fill="currentColor" stroke="none">
+        <path d="m4.5 19.5.8-4.2L16.4 4.2a1.7 1.7 0 0 1 2.4 0l1 1a1.7 1.7 0 0 1 0 2.4L8.7 18.7l-4.2.8Z" />
+      </svg>
+    );
+  }
+  if (key === 'pumpkin') {
+    return (
+      <svg {...common} fill="currentColor" stroke="none">
+        <ellipse cx="12" cy="13" rx="8" ry="6.4" />
+        <path d="M12 6.6V4" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (key === 'leaf') {
+    return (
+      <svg {...common} fill="currentColor" stroke="none">
+        <path d="M4.5 19.5c.5-8 5.5-13.5 15-14.5-.5 9.5-5.5 14.5-14 15.5l-1-1Z" />
+      </svg>
+    );
+  }
   return (
-    <span aria-hidden="true" style={{ fontSize: size, lineHeight: 1 }} className="inline-block">
-      {currencyGlyph(icon)}
-    </span>
+    <svg {...common} fill="none" stroke="currentColor" strokeWidth={1.8}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 8v8M8 12h8" strokeLinecap="round" />
+    </svg>
   );
 }
 

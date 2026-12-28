@@ -223,15 +223,104 @@ export async function fetchXpBoosterStatus(): Promise<XpBoosterStatus> {
   return data as XpBoosterStatus;
 }
 
-export async function activateXpBooster(slug: string): Promise<{ ok: boolean; status: XpBoosterStatus; booster?: { name?: string; added_minutes?: number } }> {
+export async function activateXpBooster(slug: string, itemId?: string): Promise<{ ok: boolean; status?: XpBoosterStatus; booster?: { name?: string; added_minutes?: number }; kind?: string; item_id?: string; item_name?: string; item_slug?: string; expires_at?: string; hours_added?: number }> {
   const response = await apiFetch('/api/economy/booster', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ slug }),
+    body: JSON.stringify({ slug, ...(itemId ? { item_id: itemId } : {}) }),
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error ?? 'xp_booster_failed');
+  if (!response.ok) {
+    const error = new Error(data.error ?? 'xp_booster_failed') as Error & { payload?: Record<string, unknown> };
+    error.payload = data;
+    throw error;
+  }
   return data;
+}
+
+export interface ShopTrialResult {
+  ok: boolean;
+  item_id?: string;
+  item_name?: string;
+  expires_at?: string;
+  hours_added?: number;
+  tickets_left?: number;
+  free_claimed?: boolean;
+  free_used?: boolean;
+  tickets_used?: number;
+  tickets_added?: number;
+  tickets_total?: number;
+  booster_quantity_left?: number;
+}
+
+export async function claimShopTrial(itemId: string, tickets = 0): Promise<ShopTrialResult> {
+  const response = await apiFetch('/api/shop/trial', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ item_id: itemId, action: 'claim', tickets }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.message ?? data.error ?? 'trial_failed') as Error & { code?: string; payload?: Record<string, unknown> };
+    error.code = data.error ?? 'trial_failed';
+    error.payload = data;
+    throw error;
+  }
+  return data as ShopTrialResult;
+}
+
+export async function grantTrialTicketFromBooster(itemId: string): Promise<ShopTrialResult> {
+  const response = await apiFetch('/api/shop/trial', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ item_id: itemId, action: 'grant_ticket' }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.message ?? data.error ?? 'ticket_grant_failed') as Error & { code?: string; payload?: Record<string, unknown> };
+    error.code = data.error ?? 'ticket_grant_failed';
+    error.payload = data;
+    throw error;
+  }
+  return data as ShopTrialResult;
+}
+
+export async function followUser(userId: string, follow = true) {
+  const response = await apiFetch('/api/follow', {
+    method: follow ? 'POST' : 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ userId }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.error ?? 'follow_failed') as Error & { code?: string };
+    error.code = data.error ?? 'follow_failed';
+    throw error;
+  }
+  return data as { following: boolean };
+}
+
+export async function fileReport(input: {
+  target: string;
+  target_type?: 'user' | 'profile' | 'ticket' | 'review' | 'message' | 'score' | 'other';
+  target_ref?: string | null;
+  reason: 'spam' | 'harassment' | 'hate' | 'nudity' | 'impersonation' | 'cheating' | 'scam' | 'other';
+  explanation: string;
+  evidence_url?: string | null;
+}) {
+  const response = await apiFetch('/api/reports', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.message ?? data.error ?? 'report_failed') as Error & { code?: string; payload?: Record<string, unknown> };
+    error.code = data.error ?? 'report_failed';
+    error.payload = data;
+    throw error;
+  }
+  return data as { ok: boolean };
 }
 
 export async function createInvoice(packageId: string, idempotencyKey?: string, creatorCode?: string, currency = 'USD') {

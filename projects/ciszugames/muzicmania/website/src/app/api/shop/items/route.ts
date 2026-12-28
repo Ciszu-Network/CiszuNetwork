@@ -4,6 +4,7 @@ import { quoteDiscountTarget, resolveDiscountCandidates } from '@ciszunetwork/ut
 import { getSeasonForDate, isCreatedRecently, SEASON_NEW_WINDOWS } from '@/lib/seasons';
 import { fakeListPrice } from '@/lib/economy/pricing';
 import type { ShopCreator } from '@/lib/economy/types';
+import { expireTrials, trialMeta } from '@/lib/economy/trials';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -76,10 +77,16 @@ export async function GET(req: NextRequest) {
     .eq('enabled', true).order('sort_order');
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  let owned = new Map<string, { equippedSlot: string | null; quantity: number; autoUse: boolean }>();
+  let owned = new Map<string, { equippedSlot: string | null; quantity: number; autoUse: boolean; acquiredVia: string; trialExpiresAt: string | null }>();
+  let trialTickets = new Map<string, { quantity: number; freeClaimed: boolean }>();
   if (user) {
-    const { data: inventory } = await admin.schema('muzicmania').from('user_inventory')
-      .select('item_id,equipped_slot,quantity,auto_use').eq('user_id', user.userId);
+    await expireTrials(admin, user.userId);
+    const [{ data: inventory }, { data: tickets }] = await Promise.all([
+      admin.schema('muzicmania').from('user_inventory')
+        .select('item_id,equipped_slot,quantity,auto_use,acquired_via,trial_expires_at').eq('user_id', user.userId),
+      admin.schema('muzicmania').from('shop_item_trial_tickets')
+        .select('item_id,quantity,free_claimed').eq('user_id', user.userId),
+    ]);
     owned = new Map(
       (inventory ?? []).map((row: any) => [
         row.item_id,
@@ -87,8 +94,13 @@ export async function GET(req: NextRequest) {
           equippedSlot: row.equipped_slot,
           quantity: Number(row.quantity ?? 1),
           autoUse: Boolean(row.auto_use),
+          acquiredVia: String(row.acquired_via ?? ''),
+          trialExpiresAt: row.trial_expires_at ? String(row.trial_expires_at) : null,
         },
       ]),
+    );
+    trialTickets = new Map(
+      (tickets ?? []).map((row: any) => [String(row.item_id), { quantity: Number(row.quantity ?? 0), freeClaimed: Boolean(row.free_claimed) }]),
     );
   }
 
@@ -157,6 +169,11 @@ export async function GET(req: NextRequest) {
       });
       const meta = (item.metadata ?? {}) as Record<string, unknown>;
       const seasonal = meta.seasonal === true;
+      const trial = trialMeta(meta);
+      const invRow = owned.get(item.id);
+      const trialActive = Boolean(invRow && invRow.acquiredVia === 'limited_trial' && invRow.trialExpiresAt && Date.parse(invRow.trialExpiresAt) > nowMs);
+      const permanentOwned = Boolean(invRow && invRow.acquiredVia !== 'limited_trial' && invRow.quantity > 0);
+      const ticket = trialTickets.get(item.id);
       const priceCoins = seasonal ? Number(meta.price_coins ?? 0) : null;
       const basePoints = Number(item.price_points);
       const effectivePoints = Math.max(0, Math.round(quote.final_amount));
@@ -191,10 +208,19 @@ export async function GET(req: NextRequest) {
               discount_amount: quote.discount_amount,
             }
           : null,
-        owned: owned.has(item.id),
-        quantity: owned.get(item.id)?.quantity ?? 0,
-        autoUse: owned.get(item.id)?.autoUse ?? false,
-        equippedSlot: owned.get(item.id)?.equippedSlot ?? null,
+        owned: permanentOwned || trialActive,
+        permanent_owned: permanentOwned,
+        is_trial: trialActive,
+        trial_expires_at: trialActive ? invRow?.trialExpiresAt ?? null : null,
+        trial_enabled: trial.trialEnabled,
+        trial_hours: trial.trialHours,
+        trial_free: trial.trialFree,
+        trial_tickets: ticket?.quantity ?? 0,
+        trial_free_available: !ticket?.freeClaimed,
+        limited_until: seasonal ? season.endAt : (typeof meta.limited_until === 'string' ? meta.limited_until : null),
+        quantity: invRow?.quantity ?? 0,
+        autoUse: invRow?.autoUse ?? false,
+        equippedSlot: invRow?.equippedSlot ?? null,
         favorite_count: favoriteCounts.get(item.id) ?? 0,
         save_count: saveCounts.get(item.id) ?? 0,
         wish_count: wishCounts.get(item.id) ?? 0,

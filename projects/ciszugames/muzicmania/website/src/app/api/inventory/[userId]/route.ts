@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createRateLimiter } from '@ciszunetwork/utils';
 import { adminDb, clientIp, isUuid } from '../../support/_lib';
 import { isBotAccount } from '@/lib/botAccounts';
+import { expireTrials } from '@/lib/economy/trials';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,13 +15,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ user
   if (!limiter.allow(clientIp(req)).allowed) return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
 
   const admin = adminDb();
+  await expireTrials(admin, userId);
   if (await isBotAccount(admin, userId)) {
     return NextResponse.json({ inventory: [], bot: true }, { headers: { 'Cache-Control': 'private, no-store' } });
   }
   const { data: inventory, error } = await admin
     .schema('muzicmania')
     .from('user_inventory')
-    .select('item_id,acquired_via,equipped_slot,acquired_at,quantity,auto_use')
+    .select('item_id,acquired_via,equipped_slot,acquired_at,quantity,auto_use,trial_expires_at')
     .eq('user_id', userId)
     .order('acquired_at', { ascending: false });
 

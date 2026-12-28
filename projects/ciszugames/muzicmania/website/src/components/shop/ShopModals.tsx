@@ -1,11 +1,29 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { createPortal } from 'react-dom';
 import type { ShopCurrency, ShopItem } from '@/lib/economy/types';
-import { CosmeticVisual } from '@/components/cosmetics/CosmeticVisual';
-import { CreatorLine, InteractionButtons, PriceDisplay, RarityBadge, type InteractionKind } from './ShopBits';
+import { CosmeticVisual, COSMETIC_CATEGORY_META } from '@/components/cosmetics/CosmeticVisual';
+import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
+import { CartIcon, CreatorLine, InteractionButtons, PriceDisplay, RarityBadge, type InteractionKind } from './ShopBits';
+import {
+  CategoryIcon,
+  CheckIcon,
+  ClockIcon,
+  CurrencyIcon,
+  DiscountIcon,
+  LimitedTimeTag,
+  PlayIcon,
+  SeasonCurrencySelector,
+  ShopItemActionsMenu,
+  ShopModalShell,
+  TicketIcon,
+  TrialCountdown,
+  formatCountdown,
+  useNow,
+  type SeasonMeta,
+} from './ShopUi';
+import { useSeasonT } from '@/lib/seasonI18n';
 
 export interface InsufficientNeed {
   currency: ShopCurrency;
@@ -25,14 +43,10 @@ function ModalShell({
   maxWidth?: string;
   ariaLabel: string;
 }) {
-  if (typeof document === 'undefined') return null;
-  return createPortal(
-    <div className="fixed inset-0 z-[230] flex items-center justify-center bg-black/80 p-4 backdrop-blur-md" role="dialog" aria-modal="true" aria-label={ariaLabel} onClick={onClose}>
-      <div className={`max-h-[92vh] w-full overflow-y-auto rounded-3xl border border-white/10 bg-[#080812] p-5 shadow-[0_0_80px_-20px_rgba(168,85,247,0.6)] sm:p-6 ${maxWidth}`} onClick={(event) => event.stopPropagation()}>
-        {children}
-      </div>
-    </div>,
-    document.body,
+  return (
+    <ShopModalShell onClose={onClose} maxWidth={maxWidth} ariaLabel={ariaLabel} zIndex={340}>
+      {children}
+    </ShopModalShell>
   );
 }
 
@@ -42,6 +56,7 @@ export function QuantityModal({
   initialCurrency = 'BEATZ',
   balances,
   coinName = 'monedas de temporada',
+  season = null,
   onClose,
   onConfirm,
   onInsufficient,
@@ -51,6 +66,7 @@ export function QuantityModal({
   initialCurrency?: ShopCurrency;
   balances: { points: number | null; coins: number | null };
   coinName?: string;
+  season?: SeasonMeta | null;
   onClose: () => void;
   onConfirm: (quantity: number, currency: ShopCurrency) => void;
   onInsufficient?: (currency: ShopCurrency) => void;
@@ -65,6 +81,7 @@ export function QuantityModal({
     ? (balance === null ? 999 : Math.max(0, Math.min(999, Math.floor(balance / unit))))
     : 0;
   const [quantity, setQuantity] = useState(() => Math.max(1, Math.min(1, maxAffordable || 1)));
+  const resolvedCoinName = season?.currencyName ?? coinName;
 
   useEffect(() => {
     setQuantity((current) => {
@@ -85,28 +102,36 @@ export function QuantityModal({
           <CosmeticVisual item={{ ...item, metadata: item.metadata ?? null }} compact />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[8px] font-black uppercase tracking-[0.3em] text-fuchsia-300">Artículo acumulable</p>
-          <h3 className="mt-1 font-header text-xl font-black uppercase italic leading-tight text-white">{item.name}</h3>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <p className="inline-flex items-center gap-1.5 text-[8px] font-black uppercase tracking-[0.3em] text-fuchsia-300">
+              <CategoryIcon category={item.category} size={11} /> Artículo acumulable
+            </p>
+            <RarityBadge rarity={item.rarity} />
+          </div>
+          <h3 className="mt-1 text-center font-header text-xl font-black uppercase italic leading-tight text-white sm:text-left">{item.name}</h3>
           <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-white/45">{item.description}</p>
         </div>
         <button type="button" onClick={onClose} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white" aria-label="Cerrar">✕</button>
       </div>
 
       {allowCoins && (
-        <div className="mt-4 flex gap-2">
+        <div className="mt-4 grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={() => setCurrency('BEATZ')}
-            className={`flex-1 rounded-xl border px-3 py-2 text-[9px] font-black uppercase tracking-widest transition ${currency === 'BEATZ' ? 'border-cyan-300/60 bg-cyan-400/15 text-cyan-100' : 'border-white/10 bg-white/[0.03] text-white/40'}`}
+            className={`relative flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-[9px] font-black uppercase tracking-widest transition ${currency === 'BEATZ' ? 'border-emerald-300/60 bg-cyan-400/15 text-cyan-100' : 'border-white/10 bg-white/[0.03] text-white/40'}`}
           >
-            Pagar con Beatz
+            <BeatzIcon size={13} /> Pagar con Beatz
+            {currency === 'BEATZ' && <CheckIcon size={11} className="text-emerald-300" />}
           </button>
           <button
             type="button"
             onClick={() => setCurrency('COINS')}
-            className={`flex-1 rounded-xl border px-3 py-2 text-[9px] font-black uppercase tracking-widest transition ${currency === 'COINS' ? 'border-amber-300/60 bg-amber-400/15 text-amber-100' : 'border-white/10 bg-white/[0.03] text-white/40'}`}
+            className={`relative flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-[9px] font-black uppercase tracking-widest transition ${currency === 'COINS' ? 'border-emerald-300/60 text-white' : 'border-white/10 bg-white/[0.03] text-white/40'}`}
+            style={currency === 'COINS' && season ? { background: `linear-gradient(135deg, ${season.currency.color}2b, ${season.currency.color2}1c)` } : undefined}
           >
-            Pagar con {coinName}
+            {season ? <CurrencyIcon currency="COINS" season={season} size={13} /> : <TicketIcon size={13} />} Pagar con {resolvedCoinName}
+            {currency === 'COINS' && <CheckIcon size={11} className="text-emerald-300" />}
           </button>
         </div>
       )}
@@ -114,7 +139,10 @@ export function QuantityModal({
       <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
         <div className="flex items-center justify-between gap-2 text-[10px] font-bold text-white/55">
           <span>Precio por unidad</span>
-          <span className="font-black text-white">{currency === 'COINS' ? `${unit.toLocaleString()} ${coinName}` : `${unit.toLocaleString()} Beatz`}</span>
+          <span className="inline-flex items-center gap-1.5 font-black text-white">
+            {currency === 'COINS' ? <CurrencyIcon currency="COINS" season={season} size={13} /> : <BeatzIcon size={13} />}
+            {currency === 'COINS' ? `${unit.toLocaleString()} ${resolvedCoinName}` : `${unit.toLocaleString()} Beatz`}
+          </span>
         </div>
         <div className="mt-3 flex items-center justify-center gap-3">
           <button type="button" onClick={() => setQuantity((value) => clamp(value - 1))} disabled={withoutFunds || quantity <= 1} className="grid h-10 w-10 place-items-center rounded-xl border border-white/15 bg-white/5 text-xl font-black text-white transition hover:bg-white/10 disabled:opacity-30" aria-label="Restar una unidad">−</button>
@@ -146,7 +174,7 @@ export function QuantityModal({
         </div>
         {withoutFunds && (
           <div className="mt-3 rounded-xl border border-rose-400/30 bg-rose-500/10 p-3 text-[10px] font-bold text-rose-100">
-            No tienes saldo suficiente en {currency === 'COINS' ? coinName : 'Beatz'} para comprar este artículo.
+            No tienes saldo suficiente en {currency === 'COINS' ? resolvedCoinName : 'Beatz'} para comprar este artículo.
             {onInsufficient && (
               <button type="button" onClick={() => onInsufficient(currency)} className="ml-2 underline decoration-rose-300/60 hover:text-white">Ver opciones</button>
             )}
@@ -157,7 +185,10 @@ export function QuantityModal({
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-[8px] font-black uppercase tracking-widest text-white/35">Total</p>
-          <p className="font-header text-2xl font-black text-white">{currency === 'COINS' ? `${total.toLocaleString()} ${coinName}` : `${total.toLocaleString()} Beatz`}</p>
+          <p className="inline-flex items-center gap-1.5 font-header text-2xl font-black text-white">
+            {currency === 'COINS' ? <CurrencyIcon currency="COINS" season={season} size={18} /> : <BeatzIcon size={18} />}
+            {currency === 'COINS' ? `${total.toLocaleString()} ${resolvedCoinName}` : `${total.toLocaleString()} Beatz`}
+          </p>
         </div>
         <div className="flex gap-2">
           <button type="button" onClick={onClose} className="rounded-xl border border-white/15 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-white/60 transition hover:text-white">Cancelar</button>
@@ -179,6 +210,7 @@ export function InsufficientModal({
   needs,
   itemName,
   coinName = 'monedas de temporada',
+  season = null,
   onClose,
   onBuyPackages,
   onConvert,
@@ -186,6 +218,7 @@ export function InsufficientModal({
   needs: InsufficientNeed[];
   itemName?: string;
   coinName?: string;
+  season?: SeasonMeta | null;
   onClose: () => void;
   onBuyPackages: (currency: ShopCurrency) => void;
   onConvert: () => void;
@@ -203,7 +236,8 @@ export function InsufficientModal({
         <div className="mt-4 space-y-2 text-left">
           {needs.map((need) => (
             <div key={need.currency} className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
-              <p className="text-[11px] font-bold text-white">
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-bold text-white">
+                {need.currency === 'COINS' ? <CurrencyIcon currency="COINS" season={season} size={13} /> : <BeatzIcon size={13} />}
                 Te faltan <span className="font-black text-rose-300">{need.missing.toLocaleString()} {need.currency === 'COINS' ? coinName : 'Beatz'}</span>
               </p>
               <p className="mt-1 text-[9px] font-bold uppercase tracking-widest text-white/35">
@@ -218,14 +252,14 @@ export function InsufficientModal({
         </div>
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
           {hasBeatz && (
-            <button type="button" onClick={() => onBuyPackages('BEATZ')} className="rounded-xl border border-cyan-300/40 bg-cyan-400/15 px-4 py-3 text-[9px] font-black uppercase tracking-widest text-cyan-100 transition hover:bg-cyan-400/25">
-              Comprar Beatz
+            <button type="button" onClick={() => onBuyPackages('BEATZ')} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-cyan-300/40 bg-cyan-400/15 px-4 py-3 text-[9px] font-black uppercase tracking-widest text-cyan-100 transition hover:bg-cyan-400/25">
+              <BeatzIcon size={13} /> Comprar Beatz
             </button>
           )}
           {hasCoins && (
             <>
-              <button type="button" onClick={() => onBuyPackages('COINS')} className="rounded-xl border border-amber-300/40 bg-amber-400/15 px-4 py-3 text-[9px] font-black uppercase tracking-widest text-amber-100 transition hover:bg-amber-400/25">
-                Comprar {coinName}
+              <button type="button" onClick={() => onBuyPackages('COINS')} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300/40 bg-amber-400/15 px-4 py-3 text-[9px] font-black uppercase tracking-widest text-amber-100 transition hover:bg-amber-400/25">
+                <CurrencyIcon currency="COINS" season={season} size={13} /> Comprar {coinName}
               </button>
               <button type="button" onClick={onConvert} className="rounded-xl border border-fuchsia-300/35 bg-fuchsia-400/10 px-4 py-3 text-[9px] font-black uppercase tracking-widest text-fuchsia-100 transition hover:bg-fuchsia-400/20">
                 Convertir Beatz
@@ -279,86 +313,233 @@ export function ConfirmModal({
   );
 }
 
+function ItemModalInfoPanel({ item }: { item: ShopItem }) {
+  return (
+    <div className="mt-3 rounded-2xl border border-white/10 bg-black/40 p-3 text-[9px] leading-relaxed text-white/45">
+      <p className="font-black uppercase tracking-[0.25em] text-white/35">Información ampliada</p>
+      <dl className="mt-2 grid gap-1 sm:grid-cols-2">
+        <div><dt className="inline text-white/30">ID: </dt><dd className="inline font-mono text-white/60">{item.id}</dd></div>
+        <div><dt className="inline text-white/30">Slug: </dt><dd className="inline font-mono text-white/60">{item.slug}</dd></div>
+        <div><dt className="inline text-white/30">Categoría: </dt><dd className="inline text-white/60">{COSMETIC_CATEGORY_META[item.category]?.label ?? item.category}</dd></div>
+        <div><dt className="inline text-white/30">Rareza: </dt><dd className="inline text-white/60">{item.rarity}</dd></div>
+      </dl>
+    </div>
+  );
+}
+
 export function ItemDetailModal({
   item,
   balances,
   coinName = 'monedas de temporada',
+  season = null,
+  autoCartPay = true,
   busy = false,
+  interactionBusy = false,
   onClose,
   onBuy,
   onAddToCart,
   onEquip,
+  onTrial,
   onToggleInteraction,
 }: {
   item: ShopItem;
   balances: { points: number | null; coins: number | null };
   coinName?: string;
+  season?: SeasonMeta | null;
+  autoCartPay?: boolean;
   busy?: boolean;
+  interactionBusy?: boolean;
   onClose: () => void;
   onBuy: (item: ShopItem, currency: ShopCurrency) => void;
   onAddToCart: (item: ShopItem, currency: ShopCurrency) => void;
   onEquip: (item: ShopItem) => void;
+  onTrial: (item: ShopItem) => void;
   onToggleInteraction: (item: ShopItem, kind: InteractionKind) => void;
 }) {
-  const canCoins = Number(item.price_coins ?? 0) > 0;
+  const { t } = useSeasonT();
+  const now = useNow(1000);
+  const allowCoins = Number(item.price_coins ?? 0) > 0;
+  const [selectedCurrency, setSelectedCurrency] = useState<ShopCurrency>(allowCoins && item.seasonal ? 'COINS' : 'BEATZ');
+  const [showExtendedInfo, setShowExtendedInfo] = useState(false);
+  useEffect(() => {
+    setSelectedCurrency(allowCoins && item.seasonal ? 'COINS' : 'BEATZ');
+  }, [allowCoins, item.id, item.seasonal]);
+  const permanentOwned = Boolean(item.permanent_owned ?? (item.owned && !item.is_trial));
+  const trialActive = Boolean(item.is_trial && item.trial_expires_at && Date.parse(item.trial_expires_at) > now);
+  const equippable = item.category !== 'booster' && item.category !== 'bundle';
+  const trialEnabled = Boolean(item.trial_enabled) && !permanentOwned;
+  const categoryMeta = COSMETIC_CATEGORY_META[item.category] ?? { label: item.category, color: '#94a3b8' };
+  const currency = allowCoins ? selectedCurrency : 'BEATZ';
+  const resolvedCoinName = season?.currencyName ?? coinName;
+  const unit = currency === 'COINS'
+    ? Number(item.price_coins ?? 0)
+    : Math.max(0, Math.round(Number(item.effective_price_points ?? item.price_points)));
+  const listUnit = currency === 'COINS'
+    ? Number(item.list_price_coins ?? 0)
+    : Number(item.list_price_points ?? (item.base_price_points ?? item.price_points));
+  const hasDiscount = listUnit > unit;
+  const discountPercent = hasDiscount && listUnit > 0 ? Math.max(1, Math.round(((listUnit - unit) / listUnit) * 100)) : 0;
+  const acquired = String(item.acquisition ?? '');
+  const passLevel = Number(item.pass_level ?? 0);
+  const limitedUntil = item.seasonal ? (item.limited_until ?? season?.endAt ?? null) : item.limited_until ?? null;
+  const trialRemaining = trialActive && item.trial_expires_at ? Date.parse(item.trial_expires_at) - now : 0;
+
   return (
     <ModalShell onClose={onClose} maxWidth="max-w-2xl" ariaLabel={`Información de ${item.name}`}>
       <div className="flex items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <p className="text-[8px] font-black uppercase tracking-[0.3em] text-fuchsia-300">Información del artículo</p>
           <h3 className="mt-1 font-header text-2xl font-black uppercase italic leading-none text-white">{item.name}</h3>
         </div>
-        <button type="button" onClick={onClose} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white" aria-label="Cerrar">✕</button>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <ShopItemActionsMenu item={item} onInfo={() => setShowExtendedInfo((value) => !value)} />
+          <button type="button" onClick={onClose} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white" aria-label="Cerrar">✕</button>
+        </div>
       </div>
       <div className="mt-4 grid gap-5 sm:grid-cols-[220px_1fr]">
-        <div className="relative h-48 overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-white/[0.06] via-black/40 to-fuchsia-500/10 p-4">
-          <CosmeticVisual item={{ ...item, metadata: item.metadata ?? null }} />
+        <div className="relative h-52 overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-white/[0.06] via-black/40 to-fuchsia-500/10 p-4">
+          <div className="absolute inset-0 opacity-60" style={{ background: `radial-gradient(circle at 70% 20%, ${categoryMeta.color}33, transparent 55%)` }} />
+          <div className="relative h-full">
+            <CosmeticVisual item={{ ...item, metadata: item.metadata ?? null }} />
+          </div>
+          <span
+            className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest backdrop-blur-md"
+            style={{ color: categoryMeta.color, borderColor: `${categoryMeta.color}66`, backgroundColor: `${categoryMeta.color}1a` }}
+          >
+            <CategoryIcon category={item.category} size={10} /> {categoryMeta.label}
+          </span>
+          <span className="absolute right-2 top-2"><RarityBadge rarity={item.rarity} /></span>
+          {trialActive && (
+            <span className="absolute bottom-2 left-2 right-2 flex justify-center">
+              <TrialCountdown expiresAt={item.trial_expires_at} />
+            </span>
+          )}
         </div>
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-2">
             <RarityBadge rarity={item.rarity} size="md" />
             {item.is_stackable && <span className="rounded-full border border-cyan-300/40 bg-cyan-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-cyan-200">Acumulable</span>}
-            {item.owned && <span className="rounded-full border border-emerald-300/40 bg-emerald-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-emerald-200">En inventario{item.quantity && item.quantity > 1 ? ` x${item.quantity}` : ''}</span>}
+            {permanentOwned && <span className="rounded-full border border-emerald-300/40 bg-emerald-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-emerald-200">En inventario{item.quantity && item.quantity > 1 ? ` x${item.quantity}` : ''}</span>}
+            {item.equippedSlot && <span className="rounded-full border border-yellow-300/35 bg-yellow-300/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-yellow-200">Equipado</span>}
           </div>
-          <p className="mt-3 text-[11px] leading-relaxed text-white/55">{item.description}</p>
-          <CreatorLine item={item} />
-          <div className="mt-4 space-y-2">
-            <PriceDisplay item={item} currency="BEATZ" size="md" />
-            {canCoins && (
-              <PriceDisplay item={item} currency="COINS" size="sm" />
+          <p className="mt-3 text-center text-[11px] leading-relaxed text-white/55">{item.description}</p>
+          {item.seasonal && (
+            <p className="mt-1.5 flex items-center justify-center gap-1.5 text-center text-[8px] font-black uppercase tracking-widest" style={{ color: season?.colors.accent ?? '#fbbf24' }}>
+              <TicketIcon size={11} />
+              {acquired === 'pass_free'
+                ? t('acquisitionPassFree', { level: passLevel })
+                : acquired === 'pass_premium'
+                  ? t('acquisitionPassPremium', { level: passLevel })
+                  : t('acquisitionEvent')}
+            </p>
+          )}
+          <CreatorLine item={item} centered />
+          {showExtendedInfo && <ItemModalInfoPanel item={item} />}
+          {trialActive && item.trial_expires_at && (
+            <p className="mt-2 text-center text-[8px] font-black uppercase tracking-widest text-cyan-200">
+              Objeto de prueba limitada · quedan {formatCountdown(trialRemaining)}
+            </p>
+          )}
+
+          <div className="mt-4">
+            {item.seasonal && season ? (
+              <SeasonCurrencySelector item={item} value={currency} onChange={setSelectedCurrency} season={season} />
+            ) : (
+              <PriceDisplay item={item} currency="BEATZ" size="md" season={season} coinName={resolvedCoinName} />
             )}
           </div>
-          <div className="mt-4">
-            <InteractionButtons item={item} onToggle={onToggleInteraction} disabled={busy} />
+
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+            <InteractionButtons item={item} onToggle={onToggleInteraction} disabled={interactionBusy || busy} centered />
+            <ShopItemActionsMenu item={item} onInfo={() => setShowExtendedInfo((value) => !value)} />
           </div>
         </div>
       </div>
+
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
-        <p className="text-[9px] font-bold uppercase tracking-widest text-white/35">
-          Saldo: {(balances.points ?? 0).toLocaleString()} Beatz{canCoins ? ` · ${(balances.coins ?? 0).toLocaleString()} ${coinName}` : ''}
+        <p className="inline-flex flex-wrap items-center gap-1.5 text-[9px] font-bold uppercase tracking-widest text-white/35">
+          <BeatzIcon size={12} /> Saldo: {(balances.points ?? 0).toLocaleString()} Beatz
+          {allowCoins ? <>· {season ? <CurrencyIcon currency="COINS" season={season} size={12} /> : null} {(balances.coins ?? 0).toLocaleString()} {resolvedCoinName}</> : null}
         </p>
-        <div className="flex flex-wrap gap-2">
-          {item.owned && item.category !== 'booster' ? (
-            <button type="button" disabled={busy || Boolean(item.equippedSlot)} onClick={() => onEquip(item)} className="rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-white transition hover:border-cyan-300/40 disabled:opacity-50">
-              {item.equippedSlot ? 'Equipado' : 'Equipar'}
-            </button>
-          ) : (
-            <>
-              <button type="button" disabled={busy} onClick={() => onAddToCart(item, 'BEATZ')} className="rounded-xl border border-cyan-300/35 bg-cyan-400/10 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-cyan-100 transition hover:bg-cyan-400/20">
-                Añadir al carrito
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
+          <div className="flex flex-wrap justify-center gap-2 sm:justify-end">
+            {permanentOwned && equippable ? (
+              <button
+                type="button"
+                disabled={busy || Boolean(item.equippedSlot)}
+                onClick={() => onEquip(item)}
+                className="rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-white transition hover:border-cyan-300/40 disabled:opacity-50"
+              >
+                {item.equippedSlot ? 'Equipado' : 'Equipar'}
               </button>
-              <button type="button" disabled={busy} onClick={() => onBuy(item, 'BEATZ')} className="rounded-xl border border-fuchsia-300/40 bg-gradient-to-r from-cyan-400/20 via-fuchsia-500/20 to-amber-300/15 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-white transition hover:border-fuchsia-200">
-                Comprar con Beatz
-              </button>
-              {canCoins && (
-                <button type="button" disabled={busy} onClick={() => onBuy(item, 'COINS')} className="rounded-xl border border-amber-300/40 bg-amber-400/15 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-amber-100 transition hover:bg-amber-400/25">
-                  Comprar con monedas
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    if (autoCartPay) onBuy(item, currency);
+                    else onAddToCart(item, currency);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border px-4 py-2.5 text-[9px] font-black uppercase tracking-widest transition disabled:opacity-40"
+                  style={currency === 'COINS' && season
+                    ? { background: `linear-gradient(135deg, ${season.currency.color}, ${season.currency.color2})`, borderColor: `${season.currency.color}aa`, color: '#0b0b12' }
+                    : { borderColor: 'rgba(217,70,239,0.4)', background: 'linear-gradient(90deg, rgba(34,211,238,0.2), rgba(217,70,239,0.2), rgba(251,191,36,0.15))', color: '#fff' }}
+                >
+                  {currency === 'COINS' ? <CurrencyIcon currency="COINS" season={season} size={13} /> : <BeatzIcon size={13} />}
+                  {autoCartPay
+                    ? (currency === 'COINS' ? `${t('buyWithCoins', { currency: resolvedCoinName })}` : t('buyWithBeatz'))
+                    : 'Añadir al carrito'}
                 </button>
-              )}
-            </>
+                {autoCartPay && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onAddToCart(item, currency)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-300/35 bg-cyan-400/10 px-3 py-2.5 text-[9px] font-black uppercase tracking-widest text-cyan-100 transition hover:bg-cyan-400/20 disabled:opacity-40"
+                    title="Añadir al carrito"
+                  >
+                    <CartIcon size={14} /> Carrito
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+          {trialActive && equippable && !permanentOwned && (
+            <button
+              type="button"
+              disabled={busy || Boolean(item.equippedSlot)}
+              onClick={() => onEquip(item)}
+              className="w-full rounded-xl border border-cyan-300/35 bg-cyan-400/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-cyan-100 transition hover:bg-cyan-400/20 disabled:opacity-45 sm:w-auto"
+            >
+              {item.equippedSlot ? 'Equipado en prueba' : 'Equipar en prueba'}
+            </button>
+          )}
+          {trialEnabled && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onTrial(item)}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] px-4 py-2 text-[9px] font-black uppercase tracking-widest text-white/75 transition hover:border-cyan-300/45 hover:bg-cyan-400/10 hover:text-cyan-100 disabled:opacity-40 sm:w-auto"
+            >
+              <PlayIcon size={12} /> Probar · {Number(item.trial_hours ?? 12)} h
+              {Number(item.trial_tickets ?? 0) > 0 ? ` · ${Number(item.trial_tickets)} ticket(s)` : ''}
+            </button>
           )}
         </div>
       </div>
+
+      {(hasDiscount || limitedUntil) && (
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-white/10 bg-black/35 px-3 py-2">
+          {hasDiscount && (
+            <span className="inline-flex items-center gap-1 rounded-md border border-amber-300/45 bg-amber-400/20 px-2 py-1 text-[8px] font-black uppercase tracking-widest text-amber-100">
+              <DiscountIcon size={11} /> -{discountPercent}% REBAJA
+              <span className="line-through decoration-rose-300/80 opacity-60">{listUnit.toLocaleString()}</span>
+            </span>
+          )}
+          {limitedUntil && <LimitedTimeTag until={limitedUntil} />}
+        </div>
+      )}
     </ModalShell>
   );
 }
@@ -366,59 +547,182 @@ export function ItemDetailModal({
 export function ListsModal({
   kind,
   items,
+  season = null,
+  wishTicketId = null,
+  wishTicketCount = 0,
+  busy = false,
   onClose,
   onOpenItem,
   onRemove,
+  onSelectWishTicket,
+  onUseWishTicket,
 }: {
   kind: InteractionKind;
   items: ShopItem[];
+  season?: SeasonMeta | null;
+  wishTicketId?: string | null;
+  wishTicketCount?: number;
+  busy?: boolean;
   onClose: () => void;
   onOpenItem: (item: ShopItem) => void;
   onRemove: (item: ShopItem, kind: InteractionKind) => void;
+  onSelectWishTicket?: (item: ShopItem | null) => void;
+  onUseWishTicket?: () => void;
 }) {
   const title = kind === 'favorite' ? 'Favoritos' : kind === 'save' ? 'Guardados' : 'Deseados';
+  const eyebrow = kind === 'favorite' ? 'Tus favoritos' : kind === 'save' ? 'Para después' : 'Tu lista de deseados';
   const empty = kind === 'favorite'
     ? 'Aún no tienes favoritos. Marca como favorito un artículo que ya poseas.'
     : kind === 'save'
       ? 'No tienes artículos guardados. Pulsa el marcador en cualquier artículo para guardarlo.'
       : 'No tienes deseados. Marca con la estrella los artículos que quieras conseguir.';
+  const selectedWish = kind === 'wish' ? items.find((item) => item.id === wishTicketId) ?? null : null;
   return (
     <ModalShell onClose={onClose} maxWidth="max-w-3xl" ariaLabel={title}>
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-[8px] font-black uppercase tracking-[0.3em] text-fuchsia-300">Tu colección</p>
+          <p className="text-[8px] font-black uppercase tracking-[0.3em] text-fuchsia-300">{eyebrow}</p>
           <h3 className="mt-1 font-header text-2xl font-black uppercase italic text-white">{title} ({items.length})</h3>
         </div>
         <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white" aria-label="Cerrar">✕</button>
       </div>
+      {kind === 'wish' && (
+        <div className="mt-4 rounded-2xl border border-fuchsia-400/25 bg-gradient-to-r from-fuchsia-500/10 via-purple-500/10 to-cyan-400/10 p-3.5">
+          <p className="flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.2em] text-fuchsia-200">
+            <TicketIcon size={14} /> Ticket Deseado · 24 h de prueba limitada
+          </p>
+          <p className="mt-1 text-[10px] leading-relaxed text-white/50">
+            Elige un deseo como objetivo y usa tu Ticket Deseado para probarlo 24 horas. Si no eliges ninguno, se usará uno aleatorio de tu lista.
+          </p>
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <span className="rounded-full border border-white/15 bg-black/35 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-white/55">
+              Tickets Deseados: {wishTicketCount}
+            </span>
+            <span className="rounded-full border border-emerald-300/30 bg-emerald-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-emerald-200">
+              {selectedWish ? `Objetivo: ${selectedWish.name}` : 'Objetivo: aleatorio'}
+            </span>
+            {selectedWish && onSelectWishTicket && (
+              <button type="button" onClick={() => onSelectWishTicket(null)} className="text-[8px] font-black uppercase tracking-widest text-white/45 underline decoration-white/20 underline-offset-2 hover:text-white">
+                Quitar selección
+              </button>
+            )}
+            {onUseWishTicket && (
+              <button
+                type="button"
+                disabled={busy || wishTicketCount <= 0 || items.length === 0}
+                onClick={onUseWishTicket}
+                className="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-fuchsia-300/45 bg-fuchsia-500/20 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-fuchsia-50 transition hover:bg-fuchsia-500/30 disabled:opacity-35"
+              >
+                <TicketIcon size={12} /> {busy ? 'Usando…' : selectedWish ? 'Usar con objetivo' : 'Usar Ticket Deseado'}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       {items.length === 0 ? (
         <p className="mt-6 rounded-2xl border border-dashed border-white/10 p-8 text-center text-[10px] font-bold uppercase tracking-widest text-white/35">{empty}</p>
       ) : (
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          {items.map((item) => (
-            <div key={item.id} className="flex gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
-              <div className="h-16 w-20 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black/40 p-1">
-                <CosmeticVisual item={{ ...item, metadata: item.metadata ?? null }} compact />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="truncate font-header text-sm font-black uppercase text-white">{item.name}</p>
-                  <RarityBadge rarity={item.rarity} />
+          {items.map((item) => {
+            const selectedForTicket = kind === 'wish' && wishTicketId === item.id;
+            return (
+              <div key={item.id} className={`flex gap-3 rounded-2xl border p-3 transition ${selectedForTicket ? 'border-emerald-300/55 bg-emerald-400/[0.08] shadow-[0_0_24px_-14px_rgba(52,211,153,0.8)]' : 'border-white/10 bg-white/[0.03]'}`}>
+                <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black/40 p-1">
+                  <CosmeticVisual item={{ ...item, metadata: item.metadata ?? null }} compact />
+                  <span className="absolute left-1 top-1 text-white/60"><CategoryIcon category={item.category} size={9} /></span>
                 </div>
-                <PriceDisplay item={item} size="sm" showDiscountReason={false} />
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  <button type="button" onClick={() => onOpenItem(item)} className="rounded-lg border border-cyan-300/35 bg-cyan-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-cyan-100 hover:bg-cyan-400/20">
-                    Ver en tienda
-                  </button>
-                  <button type="button" onClick={() => onRemove(item, kind)} className="rounded-lg border border-white/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-white/45 hover:border-rose-300/35 hover:text-rose-200">
-                    Quitar
-                  </button>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="truncate text-center font-header text-sm font-black uppercase text-white">{item.name}</p>
+                    <RarityBadge rarity={item.rarity} />
+                  </div>
+                  <PriceDisplay item={item} size="sm" season={season} showDiscountReason={false} />
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    <button type="button" onClick={() => onOpenItem(item)} className="rounded-lg border border-cyan-300/35 bg-cyan-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-cyan-100 hover:bg-cyan-400/20">
+                      Ver en tienda
+                    </button>
+                    {kind === 'wish' && onSelectWishTicket && (
+                      <button
+                        type="button"
+                        onClick={() => onSelectWishTicket(selectedForTicket ? null : item)}
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest transition ${
+                          selectedForTicket
+                            ? 'border-emerald-300/60 bg-emerald-400/20 text-emerald-100'
+                            : 'border-white/10 text-white/50 hover:border-emerald-300/35 hover:text-emerald-200'
+                        }`}
+                      >
+                        {selectedForTicket && <CheckIcon size={10} />} {selectedForTicket ? 'Elegido' : 'Elegir para Ticket'}
+                      </button>
+                    )}
+                    <button type="button" onClick={() => onRemove(item, kind)} className="rounded-lg border border-white/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-white/45 hover:border-rose-300/35 hover:text-rose-200">
+                      Quitar
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </ModalShell>
   );
 }
+
+export function InventoryItemInfoModal({
+  item,
+  onClose,
+  onOpenInShop,
+}: {
+  item: ShopItem;
+  onClose: () => void;
+  onOpenInShop?: (item: ShopItem) => void;
+}) {
+  const now = useNow(1000);
+  const categoryMeta = COSMETIC_CATEGORY_META[item.category] ?? { label: item.category, color: '#94a3b8' };
+  const trialActive = Boolean(item.is_trial && item.trial_expires_at && Date.parse(item.trial_expires_at) > now);
+  return (
+    <ModalShell onClose={onClose} maxWidth="max-w-xl" ariaLabel={`Información de ${item.name}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[8px] font-black uppercase tracking-[0.3em] text-yellow-300">Información del objeto</p>
+          <h3 className="mt-1 font-header text-2xl font-black uppercase italic text-white">{item.name}</h3>
+        </div>
+        <button type="button" onClick={onClose} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white" aria-label="Cerrar">✕</button>
+      </div>
+      <div className="mt-4 grid gap-4 sm:grid-cols-[180px_1fr]">
+        <div className="relative h-40 overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.06] via-black/40 to-fuchsia-500/10 p-3">
+          <CosmeticVisual item={{ ...item, metadata: item.metadata ?? null }} compact />
+          <span
+            className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest backdrop-blur-md"
+            style={{ color: categoryMeta.color, borderColor: `${categoryMeta.color}66`, backgroundColor: `${categoryMeta.color}1a` }}
+          >
+            <CategoryIcon category={item.category} size={10} /> {categoryMeta.label}
+          </span>
+        </div>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <RarityBadge rarity={item.rarity} />
+            {trialActive && <TrialCountdown expiresAt={item.trial_expires_at} />}
+            {item.quantity && item.quantity > 1 ? (
+              <span className="rounded-full border border-cyan-300/35 bg-cyan-400/10 px-2 py-0.5 text-[8px] font-black uppercase tracking-widest text-cyan-200">x{item.quantity}</span>
+            ) : null}
+          </div>
+          <p className="mt-2 text-[10px] leading-relaxed text-white/55">{item.description}</p>
+          <CreatorLine item={item} compact />
+          <div className="mt-2"><PriceDisplay item={item} size="sm" showDiscountReason={false} /></div>
+          {onOpenInShop && /^[0-9a-f-]{36}$/i.test(item.id) && (
+            <button
+              type="button"
+              onClick={() => onOpenInShop(item)}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-fuchsia-300/35 bg-fuchsia-400/10 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-fuchsia-100 transition hover:bg-fuchsia-400/20"
+            >
+              <PlayIcon size={11} /> Ver en Twangies
+            </button>
+          )}
+        </div>
+      </div>
+    </ModalShell>
+  );
+}
+
+export { ItemModalInfoPanel };

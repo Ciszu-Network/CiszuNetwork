@@ -7,6 +7,7 @@ import {
   AccountSettingsSections,
   type AccountSettingsPanelProps,
 } from './AccountSettingsPanel';
+import { SmartSaveGuardProvider, useSmartSaveLeaveGuard } from '../smartSave/SmartSave';
 
 export type SettingsTab =
   | 'profile'
@@ -141,7 +142,7 @@ function DeviceSummary() {
   );
 }
 
-export default function SettingsDashboard({
+function SettingsDashboardInner({
   supabase,
   site,
   siteName = 'Ciszu Network',
@@ -161,6 +162,7 @@ export default function SettingsDashboard({
 }: SettingsDashboardProps) {
   const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [ready, setReady] = useState(false);
+  const requestLeave = useSmartSaveLeaveGuard();
 
   useEffect(() => {
     setTab(readInitialTab(initialTab));
@@ -176,7 +178,13 @@ export default function SettingsDashboard({
     }
   }, [tab, ready]);
 
-  const goTo = (next: SettingsTab) => setTab(next);
+  const goTo = (next: SettingsTab) => {
+    if (next === tab) return;
+    requestLeave(() => setTab(next), {
+      title: 'Cambios sin guardar en la configuración',
+      description: 'Si cambias de sección ahora, los cambios pendientes de la sección actual se perderán. ¿Quieres guardarlos o descartarlos?',
+    });
+  };
 
   const sectionProps: AccountSettingsPanelProps = {
     supabase,
@@ -377,7 +385,12 @@ export default function SettingsDashboard({
 
               <button
                 type="button"
-                onClick={() => void performLogout(supabase)}
+                onClick={() =>
+                  requestLeave(() => { void performLogout(supabase); }, {
+                    title: 'Cambios sin guardar antes de cerrar sesión',
+                    description: 'Tienes cambios pendientes en la configuración. Si cierras sesión ahora se perderán. ¿Quieres guardarlos o descartarlos?',
+                  })
+                }
                 className="flex w-full items-center gap-3 rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3 text-left font-header text-[11px] font-black uppercase tracking-widest text-red-400 transition hover:bg-red-500 hover:text-white"
               >
                 <Icon name="logout" size={15} />
@@ -398,6 +411,17 @@ export default function SettingsDashboard({
         </div>
       </div>
     </div>
+  );
+}
+
+export default function SettingsDashboard(props: SettingsDashboardProps) {
+  return (
+    <SmartSaveGuardProvider
+      title="Tienes cambios sin guardar"
+      description="Si cambias de sección o sales de la configuración ahora, los cambios pendientes se perderán. ¿Qué quieres hacer?"
+    >
+      <SettingsDashboardInner {...props} />
+    </SmartSaveGuardProvider>
   );
 }
 

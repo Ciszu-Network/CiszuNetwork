@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../../auth/2fa/_lib';
 import { isBotAccount } from '@/lib/botAccounts';
+import { expireTrials } from '@/lib/economy/trials';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -26,6 +27,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: 'invalid_body', issue: firstZodMessage(parsed.error) }, { status: 400 });
 
   const admin = adminClient() as any;
+  await expireTrials(admin, user.userId);
   if (await isBotAccount(admin, user.userId)) {
     return NextResponse.json({ error: 'bot_account_restricted', message: 'Las cuentas bot no pueden equipar cosméticos.' }, { status: 403 });
   }

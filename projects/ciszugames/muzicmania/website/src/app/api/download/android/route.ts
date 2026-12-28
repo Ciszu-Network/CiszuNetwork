@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
     if (!data.play.available || !data.play.url) {
       return NextResponse.json({ error: 'La ficha de Google Play aún no está publicada.' }, { status: 404 });
     }
-    return NextResponse.redirect(data.play.url, 307);
+    return NextResponse.redirect(new URL(data.play.url, request.url), 307);
   }
   if (format === 'apk') {
     const direct = data.direct;
@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
     }
     const headers: Record<string, string> = { 'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400' };
     if (direct.fileName) headers['Content-Disposition'] = `attachment; filename="${direct.fileName}"`;
-    return NextResponse.redirect(direct.url, 307);
+    return NextResponse.redirect(new URL(direct.url, request.url), 307);
   }
   return NextResponse.json({ error: 'Formato Android no soportado. Usa apk o play.' }, { status: 400 });
 }

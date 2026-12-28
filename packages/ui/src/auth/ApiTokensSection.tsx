@@ -10,6 +10,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AccountSettingsSupabase } from './AccountSettingsPanel';
+import { SmartSaveConfirmModal } from '../smartSave/SmartSave';
 
 interface TokenScope {
   id: string;
@@ -121,6 +122,7 @@ export default function ApiTokensSection({
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [confirmTokenAction, setConfirmTokenAction] = useState<{ kind: 'rollback' | 'delete'; token: TokenRow } | null>(null);
 
   // Crear
   const [createOpen, setCreateOpen] = useState(false);
@@ -351,7 +353,6 @@ export default function ApiTokensSection({
   };
 
   const rollback = async (token: TokenRow) => {
-    if (!window.confirm(`¿Revertir el último cambio del token «${token.name}»?`)) return;
     setBusy(`rollback:${token.id}`);
     setError(null);
     setMessage(null);
@@ -368,7 +369,6 @@ export default function ApiTokensSection({
   };
 
   const deleteToken = async (token: TokenRow) => {
-    if (!window.confirm(`¿Eliminar definitivamente el token «${token.name}»? Las integraciones que lo usen dejarán de funcionar.`)) return;
     setBusy(`delete:${token.id}`);
     setError(null);
     setMessage(null);
@@ -527,13 +527,13 @@ export default function ApiTokensSection({
                   <button type="button" className={smallBtn} disabled={busy !== null || token.status === 'expired'} onClick={() => openRenew(token)}>
                     Renovar
                   </button>
-                  <button type="button" className={smallBtn} disabled={busy !== null} onClick={() => void rollback(token)}>
+                  <button type="button" className={smallBtn} disabled={busy !== null} onClick={() => setConfirmTokenAction({ kind: 'rollback', token })}>
                     Rollback
                   </button>
                   <button type="button" className={smallBtn} disabled={busy !== null} onClick={() => openEdit(token)}>
                     Editar
                   </button>
-                  <button type="button" className={`${smallBtn} !text-rose-300`} disabled={busy !== null} onClick={() => void deleteToken(token)}>
+                  <button type="button" className={`${smallBtn} !text-rose-300`} disabled={busy !== null} onClick={() => setConfirmTokenAction({ kind: 'delete', token })}>
                     Eliminar
                   </button>
                 </div>
@@ -827,6 +827,27 @@ export default function ApiTokensSection({
           </div>
         </div>
       )}
+
+      <SmartSaveConfirmModal
+        open={Boolean(confirmTokenAction)}
+        title={confirmTokenAction?.kind === 'delete' ? 'Eliminar API token' : 'Revertir último cambio del token'}
+        description={
+          confirmTokenAction?.kind === 'delete'
+            ? `¿Eliminar definitivamente el token «${confirmTokenAction.token.name}»? Las integraciones que lo usen dejarán de funcionar.`
+            : `¿Revertir el último cambio del token «${confirmTokenAction?.token.name ?? ''}»?`
+        }
+        confirmLabel={confirmTokenAction?.kind === 'delete' ? 'Eliminar token' : 'Revertir'}
+        danger={confirmTokenAction?.kind === 'delete'}
+        busy={busy !== null}
+        onCancel={() => setConfirmTokenAction(null)}
+        onConfirm={() => {
+          const action = confirmTokenAction;
+          setConfirmTokenAction(null);
+          if (!action) return;
+          if (action.kind === 'delete') void deleteToken(action.token);
+          else void rollback(action.token);
+        }}
+      />
     </section>
   );
 }

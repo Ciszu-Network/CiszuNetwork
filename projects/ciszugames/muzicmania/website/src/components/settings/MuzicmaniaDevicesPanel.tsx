@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Icon } from '@ciszu/ui';
+import { useEffect, useMemo, useState } from 'react';
+import { Icon, SmartSaveConfirmModal, SmartSaveDock, useSmartSave, useSmartSaveLeaveGuard } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
 import { useAppStore } from '@/store';
 import { useT } from '@/hooks/useT';
@@ -40,8 +40,10 @@ export default function MuzicmaniaDevicesPanel() {
   const [location, setLocation] = useState<{ country?: string; region?: string; city?: string }>({});
   const [showIp, setShowIp] = useState(false);
   const [phone, setPhone] = useState('');
-  const [phoneBusy, setPhoneBusy] = useState(false);
+  const [phoneLoaded, setPhoneLoaded] = useState(false);
   const [phoneMsg, setPhoneMsg] = useState('');
+  const [confirmCloseAll, setConfirmCloseAll] = useState(false);
+  const [emailToRemove, setEmailToRemove] = useState<string | null>(null);
   const [device, setDevice] = useState({ browser: 'Navegador', os: 'Desconocido', mobile: false });
   const [devices, setDevices] = useState<DeviceRow[]>([]);
   const [emails, setEmails] = useState<EmailEntry[]>([]);
@@ -53,6 +55,7 @@ export default function MuzicmaniaDevicesPanel() {
   const [emailMsg, setEmailMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const requestLeave = useSmartSaveLeaveGuard();
 
   const apiFetch = async (path: string, init: RequestInit = {}) => {
     const { data: session } = await supabase.auth.getSession();
@@ -135,28 +138,34 @@ export default function MuzicmaniaDevicesPanel() {
       .eq('id', user.id)
       .maybeSingle()
       .then((result: { data: { phone?: string } | null }) => {
-        if (alive) setPhone(result.data?.phone || '');
+        if (!alive) return;
+        setPhone(result.data?.phone || '');
+        setPhoneLoaded(true);
       })
-      .catch(() => undefined);
+      .catch(() => { if (alive) setPhoneLoaded(true); });
     return () => {
       alive = false;
     };
   }, [user?.id]);
 
-  const savePhone = async () => {
-    if (!user?.id || phoneBusy) return;
-    setPhoneBusy(true);
-    setPhoneMsg('');
-    try {
-      const { error } = await supabase.from('profiles').update({ phone: phone.trim() || null }).eq('id', user.id);
-      if (error) throw error;
+  const initialPhoneDraft = useMemo(() => ({ phone }), [phone]);
+
+  const smartSave = useSmartSave<{ phone: string }>({
+    initial: initialPhoneDraft,
+    resetToken: `${user?.id ?? ''}:${phoneLoaded ? '1' : '0'}`,
+    storageKey: 'muzic-profile-devices',
+    autoSaveDefault: true,
+    guardLabel: 'Dispositivos y teléfono',
+    save: async (draft) => {
+      if (!user?.id) throw new Error(t.pages.profileSettings.toastNoSession);
+      const { error } = await supabase.from('profiles').update({ phone: draft.phone.trim() || null }).eq('id', user.id);
+      if (error) throw new Error(error.message || t.pages.profileSettings.toastSaveFailed);
+      setPhone(draft.phone.trim());
+    },
+    onSaved: async () => {
       setPhoneMsg(t.pages.profileSettings.toastPhoneSaved);
-    } catch (error) {
-      setPhoneMsg(error instanceof Error ? error.message : t.pages.profileSettings.toastSaveFailed);
-    } finally {
-      setPhoneBusy(false);
-    }
-  };
+    },
+  });
 
   const closeAll = async () => {
     setBusy(true);
@@ -273,8 +282,6 @@ export default function MuzicmaniaDevicesPanel() {
 
   const CARD = 'rounded-2xl border border-border bg-card/80 p-5 sm:p-6';
   const INPUT = 'w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-ink outline-none transition focus:border-neon-blue';
-  const GHOST = 'rounded-xl border border-border px-4 py-2.5 font-header text-[10px] font-black uppercase tracking-widest text-muted transition hover:text-ink disabled:opacity-50';
-  const PRIMARY = 'rounded-xl border border-neon-blue/40 bg-neon-blue/10 px-4 py-2.5 font-header text-[10px] font-black uppercase tracking-widest text-neon-blue transition hover:bg-neon-blue hover:text-black disabled:opacity-50';
 
   return (
     <div className="space-y-6">
@@ -318,7 +325,12 @@ export default function MuzicmaniaDevicesPanel() {
             <div className="mt-5 flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => void closeAll()}
+                onClick={() =>
+                  requestLeave(() => setConfirmCloseAll(true), {
+                    title: 'Cambios sin guardar antes de cerrar sesión',
+                    description: 'Tienes cambios pendientes en la configuración. Si cierras todas las sesiones ahora se perderán.',
+                  })
+                }
                 disabled={busy}
                 className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-2.5 font-header text-[10px] font-black uppercase tracking-widest text-red-300 disabled:opacity-50"
               >
@@ -386,7 +398,7 @@ export default function MuzicmaniaDevicesPanel() {
                       {!entry.primary && (
                         <button
                           type="button"
-                          onClick={() => void removeEmail(entry.email)}
+                          onClick={() => setEmailToRemove(entry.email)}
                           className="rounded-lg border border-border px-2 py-1 text-[9px] font-black uppercase tracking-widest text-muted hover:text-red-300"
                         >
                           {t.pages.profileSettings.removeBtn}
@@ -472,20 +484,13 @@ export default function MuzicmaniaDevicesPanel() {
                   {t.pages.profileSettings.phoneLabel}
                   <input
                     type="tel"
-                    value={phone}
-                    onChange={(event) => setPhone(event.target.value)}
+                    value={smartSave.value.phone}
+                    onChange={(event) => smartSave.update({ phone: event.target.value })}
                     placeholder="+58 412 000 0000"
                     className={`mt-1 ${INPUT}`}
                   />
                 </label>
-                <button
-                  type="button"
-                  onClick={() => void savePhone()}
-                  disabled={phoneBusy}
-                  className={`mt-2 ${PRIMARY}`}
-                >
-                  {phoneBusy ? t.pages.profileSettings.saving : t.pages.profileSettings.savePhoneBtn}
-                </button>
+                <p className="mt-2 text-[10px] text-muted">El teléfono se guarda con la barra de guardado inteligente (autoguardado, deshacer/rehacer y cancelar).</p>
                 {phoneMsg && <p className="mt-2 text-[11px] font-bold text-neon-cyan">{phoneMsg}</p>}
               </div>
             </div>
@@ -494,8 +499,37 @@ export default function MuzicmaniaDevicesPanel() {
           <p className="text-[10px] font-bold uppercase tracking-widest text-muted">
             {t.pages.profileSettings.onlyCurrentDevice}
           </p>
+          <SmartSaveDock state={smartSave} label="Dispositivos y teléfono · MuzicMania" />
         </>
       )}
+
+      <SmartSaveConfirmModal
+        open={confirmCloseAll}
+        title={t.pages.profileSettings.closeAllSessions}
+        description="Se cerrará tu sesión en todos los dispositivos y webs del ecosistema. Tendrás que volver a iniciar sesión."
+        confirmLabel={t.pages.profileSettings.closeAllSessions}
+        danger
+        busy={busy}
+        onCancel={() => setConfirmCloseAll(false)}
+        onConfirm={() => {
+          setConfirmCloseAll(false);
+          void closeAll();
+        }}
+      />
+
+      <SmartSaveConfirmModal
+        open={Boolean(emailToRemove)}
+        title={`${t.pages.profileSettings.removeBtn} ${emailToRemove ?? ''}`}
+        description="El correo secundario dejará de estar asociado a tu cuenta. Si lo necesitas de nuevo, tendrás que añadirlo y verificarlo otra vez."
+        confirmLabel={t.pages.profileSettings.removeBtn}
+        danger
+        onCancel={() => setEmailToRemove(null)}
+        onConfirm={() => {
+          const email = emailToRemove;
+          setEmailToRemove(null);
+          if (email) void removeEmail(email);
+        }}
+      />
     </div>
   );
 }

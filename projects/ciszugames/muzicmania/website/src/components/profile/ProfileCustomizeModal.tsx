@@ -11,7 +11,6 @@ import {
   SmartSaveDock,
   SmartSaveGuardModal,
   useSmartSave,
-  useToast,
 } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
 import AvatarUploadModal from './AvatarUploadModal';
@@ -57,8 +56,6 @@ export default function ProfileCustomizeModal({
   onClose,
   onSaved,
 }: ProfileCustomizeModalProps) {
-  const { toast } = useToast();
-  const [saving, setSaving] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [bannerOpen, setBannerOpen] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
@@ -130,9 +127,10 @@ export default function ProfileCustomizeModal({
 
   const smartSave = useSmartSave<ProfileDraft>({
     initial: initialDraft,
-    resetToken: `${open ? '1' : '0'}:${profile?.id ?? ''}:${profile?.updated_at ?? ''}`,
+    resetToken: `${open ? '1' : '0'}:${profile?.id ?? ''}`,
     storageKey: 'muzic-profile-customize',
     autoSaveDefault: true,
+    guardLabel: 'Perfil público',
     save: async (draft) => {
       if (draft.displayName.trim().length < 2) throw new Error('El nombre display debe tener al menos 2 caracteres.');
       const token = await getToken();
@@ -163,9 +161,6 @@ export default function ProfileCustomizeModal({
       });
       onSaved(data.profile ?? (draft as unknown as Record<string, unknown>));
     },
-    onSaved: async () => {
-      toast('Perfil actualizado.', 'success');
-    },
   });
 
   useEffect(() => {
@@ -181,6 +176,18 @@ export default function ProfileCustomizeModal({
     onClose();
   }, [onClose, smartSave.dirty]);
 
+  useEffect(() => {
+    if (!open) return;
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (avatarOpen || bannerOpen || confirmClose) return;
+      event.preventDefault();
+      requestClose();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [avatarOpen, bannerOpen, confirmClose, open, requestClose]);
+
   if (!open) return null;
 
   const draft = smartSave.value;
@@ -188,8 +195,14 @@ export default function ProfileCustomizeModal({
   const currentBanner = bannerUrl || (profile.banner_url as string | null);
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 p-4 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Modificar perfil">
-      <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-[2rem] border border-white/10 bg-[#080b12] p-6 pb-24 shadow-2xl md:p-8 custom-scrollbar">
+    <div
+      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Modificar perfil"
+      onClick={(event) => { if (event.target === event.currentTarget) requestClose(); }}
+    >
+      <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-[2rem] border border-white/10 bg-[#080b12] p-6 pb-28 shadow-2xl md:p-8 custom-scrollbar" onClick={(event) => event.stopPropagation()}>
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-[9px] font-black uppercase tracking-[0.3em] text-neon-cyan">Personalización</p>
@@ -399,12 +412,13 @@ export default function ProfileCustomizeModal({
         </div>
       </div>
 
-      <SmartSaveDock state={smartSave} label="Perfil" />
+      <SmartSaveDock state={smartSave} label="Perfil público" />
 
       <SmartSaveGuardModal
-        open={confirmClose || (smartSave.dirty && false)}
+        open={confirmClose}
         title="Cambios sin guardar en tu perfil"
         description="Tienes cambios pendientes en tu perfil. ¿Quieres guardarlos antes de cerrar?"
+        error={smartSave.error}
         onStay={() => setConfirmClose(false)}
         onDiscard={() => {
           smartSave.discard();

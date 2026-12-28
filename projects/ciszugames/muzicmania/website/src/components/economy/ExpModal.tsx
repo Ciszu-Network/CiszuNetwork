@@ -1,5 +1,7 @@
 'use client';
 
+import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { nextRankForLevel, rankForLevel } from '@/lib/ranks';
 import { IvoryExpIcon } from '@/components/icons/MuzicBrandIcons';
 
@@ -14,7 +16,13 @@ export interface ExpModalProps {
 
 /** Modal centrado reutilizable de EXP/rango del usuario. */
 export function ExpModal({ open, onClose, name, username, level, xp }: ExpModalProps) {
-  if (!open) return null;
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+  if (!open || typeof document === 'undefined') return null;
   const safeLevel = Math.max(1, Number(level ?? 1));
   const safeXp = Math.max(0, Number(xp ?? 0));
   const currentRank = rankForLevel(safeLevel);
@@ -24,9 +32,9 @@ export function ExpModal({ open, onClose, name, username, level, xp }: ExpModalP
     : 100;
   const remaining = nextRank ? Math.max(0, 100 - (safeXp % 100)) : 0;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[230] flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-[350] flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-label="Experiencia y rango"
@@ -95,7 +103,8 @@ export function ExpModal({ open, onClose, name, username, level, xp }: ExpModalP
           </p>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
