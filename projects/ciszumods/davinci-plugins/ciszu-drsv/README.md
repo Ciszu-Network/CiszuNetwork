@@ -3,7 +3,7 @@
 Visualizador musical nativo para **DaVinci Resolve / Fusion** en GPU (Fuse DCTL), parte de
 **CiszuMods → DaVinci Plugins** de Ciszu Network.
 
-**Versión:** 2.4.1 · **Autor:** Ciszuko Antony / Ciszu Network · **Licencia:** MIT
+**Versión:** 2.4.2 · **Autor:** Ciszuko Antony / Ciszu Network · **Licencia:** MIT
 
 ---
 
@@ -23,7 +23,7 @@ Visualizador musical nativo para **DaVinci Resolve / Fusion** en GPU (Fuse DCTL)
 
 ---
 
-## Corrección 2.4.1
+## Corrección 2.4.2
 
 - Corregido un error de sintaxis Lua en `load_image_path` (escape de la barra invertida de Windows) que impedía que Fusion cargara el Fuse: el plugin aparecía sin controles y sin salida de video.
 - Se mantienen todas las mejoras de la versión 2.4.
@@ -277,7 +277,7 @@ Los presets guardan y restauran también los controles nuevos de 2.2 y 2.3.
 - Marca de agua centrada **CISZU NETWORK** en GPU, con `Show`, `Opacity`, `Size`, `Rotation` y
   fade in/out independientes.
 - Panel **Ayuda / Créditos** en la primera pestaña del Inspector.
-- Metadatos y créditos en el Fuse: **Ciszu Network / Ciszuko Antony**, v2.4.1, URL y descripción.
+- Metadatos y créditos en el Fuse: **Ciszu Network / Ciszuko Antony**, v2.4.2, URL y descripción.
 
 ---
 
@@ -286,8 +286,8 @@ Los presets guardan y restauran también los controles nuevos de 2.2 y 2.3.
 ### Linux / macOS
 
 ```bash
-tar -xzf ciszu-drsv-2.4.1.tar.gz
-cd ciszu-drsv-2.4.1
+tar -xzf ciszu-drsv-2.4.2.tar.gz
+cd ciszu-drsv-2.4.2
 ./installer/install.sh
 ```
 
@@ -299,8 +299,8 @@ versión anterior (`CiszuMusicVisualizer` / `Visualizador Musical`). Después **
 ### Windows
 
 ```powershell
-tar -xzf .\ciszu-drsv-2.4.1.tar.gz
-cd .\ciszu-drsv-2.4.1
+tar -xzf .\ciszu-drsv-2.4.2.tar.gz
+cd .\ciszu-drsv-2.4.2
 powershell -ExecutionPolicy Bypass -File .\installer\install.ps1
 ```
 
@@ -308,7 +308,7 @@ El script Sync Timeline queda en `Fusion\Scripts\Utility\Ciszu DRSV - Sync Timel
 
 ### `.drfx` y manual
 
-`ciszu-drsv-2.4.1.drfx` contiene las plantillas (Efecto, Generador y Fusion Template); **no
+`ciszu-drsv-2.4.2.drfx` contiene las plantillas (Efecto, Generador y Fusion Template); **no
 incluye el Fuse**, que debe instalarse con el instalador completo o copiando `CiszuDRSV.fuse` a
 `Fusion/Fuses/Miscellaneous/`.
 

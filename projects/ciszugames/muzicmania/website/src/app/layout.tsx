@@ -143,6 +143,7 @@ export default function RootLayout({
                 </NuqsAdapter>
               </SiteMain>
               <HideOnEdit><PageFeedback website="muzicmania" /></HideOnEdit>
+              <ItemGrantNotifier />
               <HideOnEdit><Footer /></HideOnEdit>
               <HideOnEdit><CookiesBanner /></HideOnEdit>
               </AdBlockerGuard>
@@ -156,7 +157,6 @@ export default function RootLayout({
         <GlobalAdvisor site="muzicmania" />
         <MobileBrowserHost />
         <MobileAppModal />
-        <ItemGrantNotifier />
         <PwaRegister />
         <FabStackProvider>
           <HideOnEdit><InstallPdwaButton site="MuzicMania" accent="#00f0ff" accentAlt="#ff33cc" desktopAppHref="/download" /></HideOnEdit>

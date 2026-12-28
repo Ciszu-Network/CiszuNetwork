@@ -1,8 +1,8 @@
 # STATUS_SYSTEM — Estado del Ecosistema CISZU NETWORK
 
-Versión: 2.7.26
-Actualización: 2026-12-27
-Identificador: STATUS_SYSTEM_V2.7.26_2026_12_27_ciszunetwork
+Versión: 2.7.27
+Actualización: 2026-12-28
+Identificador: STATUS_SYSTEM_V2.7.27_2026_12_28_ciszunetwork
 
 > **Definición**: documento operativo de estado del monorepo. Se actualiza al cerrar cada
 > sesión de trabajo. Refleja la foto actual de proyectos, sistemas y scripts.
@@ -1006,5 +1006,14 @@ _Última revisión: 14 nov 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `STATISTICS
 - **Ciszu DRSV 2.4.1 (hotfix):** corregido el error de sintaxis Lua en `load_image_path` (escape de barra invertida de Windows) que impedía cargar el Fuse en Resolve (plugin sin controles ni salida); Fuse 2.4.1 reinstalado en `~/.local/share/DaVinciResolve/Fusion`, plantillas regeneradas y paquetes 2.4.1 publicados en `public/ciszumods/`.
 - **Firebase/GCP:** `identitytoolkit.googleapis.com` habilitada en `muzicmania-1779157973357`; `firebase projects:addfirebase` y `firebase:provisionFirebaseApp` devuelven `TOS_REQUIRED: [firebase]`. Aceptar los Términos de Firebase solo puede hacerse desde la consola (`https://console.firebase.google.com/?forceCheckTos=true`); una vez aceptados quedan pendientes crear apps/OAuth y descargar `google-services.json`/`GoogleService-Info.plist`.
 - **Validación:** `pnpm typecheck`, ESLint, Vitest (46 archivos / 459 tests), CI, Repo Guard, CodeQL y Deploy Cloudflare verdes; workflows de launcher y Android APK verificados.
+
+## Historial — Sesión 28 dic 2026 (DRSV 2.4.2, MuzicMania 500/overview, glib y Ciszubot)
+
+- **Ciszu DRSV 2.4.2:** corregida la carga de background/logo (`Clip` es cdata invocable en Fuse; se valida `Clip ~= nil` y se usa `Clip(mapped,false)+GetFrame(0)` con fallback ffmpeg; logo y entradas conectadas leen dimensiones con `image_dims`). Verificado en Resolve (logo 800×800 cargado, sin errores) y bounce/flash/pulse aplican al fondo visible. Plantillas, `.drfx`, `.tar.gz` y Fuse instalado a 2.4.2.
+- **MuzicMania:** corregido HTTP 500 global moviendo `ItemGrantNotifier` dentro de `<ToastProvider>`; nueva API pública `/api/public/overview` y ficha `/projects/ciszugames/muzicmania` dinámica (catálogo real de 2 álbumes/16 pistas, plays/likes/récords y leaderboard reales, temporada activa, fallback).
+- **Dependabot #170:** launcher con Tauri 2.13.1, `gtk` 0.19, `webkit2gtk` 3.1 y `glib` 0.22.11; `cargo check` verde.
+- **Ciszubot:** divisores header/footer con degradado estacional verificados en vivo (Navidad rojo/verde/amarillo); el degradado base solo se usa con Deco Tempo apagado.
+- **Validación:** `pnpm typecheck` (ui + 4 webs), ESLint en archivos tocados, Vitest (46 archivos / 459 tests), `cargo check` y verificación en Resolve/Playwright. Pendientes: ToS de Firebase (manual) y API key owner para publicar 100 niveles. `TODO.md` intacto.
+
 
 _Última revisión: 28 dic 2026._

@@ -394,9 +394,9 @@ export const PROJECTS: Project[] = [
     tagline: 'El juego de ritmo definitivo',
     kicker: 'Juego · Música',
     description:
-      'Juego de ritmo en la web con estética futurista, álbum original Genesis Neon y app de escritorio. Música compuesta y código programado desde cero.',
+      'Juego de ritmo en web, escritorio y móvil con dos álbumes originales (Genesis Neon y Prism Overture), temporadas mensuales, leaderboard global y tienda Twangies.',
     longDescription:
-      'MuzicMania convierte la música del ecosistema en un juego: cada pista es un nivel con dificultad propia, la biblioteca incluye el álbum original Genesis Neon y las puntuaciones compiten en un leaderboard global. Corre en el navegador con Next.js y Web Audio, y salta al escritorio con su app de Windows (Tauri + instalador NSIS) para partidas con mejor rendimiento. Cuentas, puntuaciones y logros viven en su propia base de datos.',
+      'MuzicMania convierte la música del ecosistema en un juego: cada pista es un nivel con dificultad propia, la biblioteca incluye los álbumes originales Genesis Neon (4 pistas) y Prism Overture (12 pistas), y las puntuaciones compiten en un leaderboard global real. Corre en el navegador con Next.js y Web Audio, salta al escritorio con su app Tauri para Windows, Linux y macOS, y llega al móvil con Android en beta e iOS en preparación. Cuentas, puntuaciones, niveles, temporadas, misiones y logros viven en su propia base de datos.',
     logo: 'projects/muzicmania/content/logos/images/not-outline/isotype/gradient/color/muzicmania_logo_isotipo_notoutline_degradado_color.png',
     categories: ['Juego', 'Música', 'Web'],
     status: 'Activo',
@@ -416,10 +416,10 @@ export const PROJECTS: Project[] = [
       solid: 'bg-[#ff33cc]',
     },
     stats: [
-      { icon: 'music', value: '1', label: 'Álbum original: Genesis Neon' },
-      { icon: 'music', value: '4', label: 'Pistas jugables verificadas' },
+      { icon: 'sparkles', value: '2', label: 'Álbumes originales' },
+      { icon: 'music', value: '16', label: 'Pistas jugables' },
       { icon: 'target', value: '4', label: 'Dificultades: Easy a Expert' },
-      { icon: 'trophy', value: 'Global', label: 'Leaderboard de puntuaciones' },
+      { icon: 'trophy', value: 'Global', label: 'Leaderboard real de jugadores' },
     ],
     features: [
       {
@@ -430,32 +430,32 @@ export const PROJECTS: Project[] = [
       {
         icon: 'music',
         title: 'Biblioteca propia',
-        desc: 'Álbum Genesis Neon con portadas, banners y audio original producido por Ciszuko Antony.',
+        desc: 'Dos álbumes originales (Genesis Neon y Prism Overture) con portadas, banners y audio producido por Ciszuko Antony.',
       },
       {
         icon: 'trophy',
         title: 'Récords globales',
-        desc: 'Tabla de líderes con la mejor puntuación y su jugador por cada pista.',
+        desc: 'Leaderboard global real con puntuaciones, precisión, nivel y récords por pista consultados en vivo.',
       },
       {
         icon: 'download',
-        title: 'App de escritorio',
-        desc: 'Instalador de Windows con Tauri y NSIS para jugar con mayor rendimiento.',
+        title: 'Apps y temporadas',
+        desc: 'Web, app de escritorio Tauri (Windows, Linux y macOS), móvil Android/iOS en evolución y temporadas mensuales con misiones y tienda.',
       },
     ],
     highlights: [
-      { icon: 'music', label: 'Genesis Neon' },
+      { icon: 'music', label: 'Prism Overture' },
       { icon: 'headset', label: 'Web Audio' },
       { icon: 'monitor', label: 'Tauri' },
-      { icon: 'download', label: 'NSIS' },
+      { icon: 'sparkles', label: 'Temporadas' },
     ],
-    stack: ['Next.js', 'React', 'TypeScript', 'Tailwind CSS', 'Web Audio', 'Supabase', 'Tauri'],
+    stack: ['Next.js', 'React', 'TypeScript', 'Tailwind CSS', 'Web Audio', 'Supabase', 'Tauri', 'Vite'],
     actions: [
       { label: 'Jugar ahora', href: 'https://muzicmania.ciszu.run.place/', icon: 'play', external: true },
       { label: 'Ver la biblioteca', href: 'https://muzicmania.ciszu.run.place/library', icon: 'music', external: true },
       { label: 'Descargar app', href: 'https://muzicmania.ciszu.run.place/download', icon: 'download', external: true },
     ],
-    keywords: ['juego', 'ritmo', 'musica', 'genesis neon', 'biblioteca', 'leaderboard', 'tauri', 'audio'],
+    keywords: ['juego', 'ritmo', 'musica', 'genesis neon', 'prism overture', 'biblioteca', 'leaderboard', 'tauri', 'audio'],
   },
   {
     id: 'ciszunetwork',

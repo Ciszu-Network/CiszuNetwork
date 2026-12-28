@@ -36,7 +36,7 @@ function Copy-InstalledFile([string]$Src, [string]$Dst) {
 
 $BackupDir = Join-Path $ResolveFusion ("CiszuDRSV-backup\" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 
-Write-Host 'Ciszu DRSV 2.4.1 — instalación para DaVinci Resolve'
+Write-Host 'Ciszu DRSV 2.4.2 — instalación para DaVinci Resolve'
 Write-Host "  Origen : $Root"
 Write-Host "  Destino: $ResolveFusion"
 

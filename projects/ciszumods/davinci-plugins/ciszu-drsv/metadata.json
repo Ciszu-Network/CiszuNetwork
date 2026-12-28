@@ -2,7 +2,7 @@
   "id": "ciszu-drsv",
   "name": "Ciszu DRSV",
   "fullName": "Ciszu DaVinci Resolve Sound Visualizator",
-  "version": "2.4.1",
+  "version": "2.4.2",
   "collection": "CiszuMods",
   "category": "DaVinci Plugins",
   "author": "Ciszuko Antony",
@@ -150,6 +150,11 @@
     "2.4.1": [
       "Corregido error de sintaxis Lua en load_image_path (cadena de barra invertida de Windows) que impedía cargar el Fuse en Resolve: el plugin no mostraba controles ni salida.",
       "Empaquetado 2.4.1 con el Fuse corregido."
+    ],
+    "2.4.2": [
+      "Corregida la carga de background y logo: Clip es cdata invocable en Fuse y la guarda type(Clip) ~= 'function' impedía cargar archivos; ahora se valida Clip ~= nil y se lee el frame con Clip(mapped,false)+GetFrame(0) (con fallback ffmpeg).",
+      "El logo acepta dimensiones vía Width/Height o DataWindow; el bounce, flash y pulse afectan al fondo al quedar visible.",
+      "Empaquetado 2.4.2 con plantillas, Fuse, .drfx y .tar.gz actualizados."
     ]
   },
   "fileSelectors": {

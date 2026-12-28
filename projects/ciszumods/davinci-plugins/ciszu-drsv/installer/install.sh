@@ -86,7 +86,7 @@ backup_item() {
   fi
 }
 
-echo "Ciszu DRSV 2.4.1 — instalación para DaVinci Resolve"
+echo "Ciszu DRSV 2.4.2 — instalación para DaVinci Resolve"
 echo "  Origen : $ROOT"
 echo "  Destino: $RESOLVE_FUSION"
 
