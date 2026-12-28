@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { assetResolver } from '@ciszunetwork/cdn';
@@ -48,12 +48,48 @@ const MODES_META = [
   { icon: 'download', key: 2 },
 ];
 
-export default function MuzicManiaContent({ overview }: { overview: MuzicmaniaOverview | null }) {
+export default function MuzicManiaContent() {
   const t = useDict();
   const language = useAppStore((state) => state.language);
   const locale = language.startsWith('en') ? 'en-US' : 'es-VE';
   const isEn = language.startsWith('en');
-  const [activeAlbumSlug, setActiveAlbumSlug] = useState<string>(overview?.albums[0]?.slug ?? '');
+  const [overview, setOverview] = useState<MuzicmaniaOverview | null>(null);
+  const [loadingOverview, setLoadingOverview] = useState(true);
+  const [overviewError, setOverviewError] = useState(false);
+  const [activeAlbumSlug, setActiveAlbumSlug] = useState<string>('');
+
+  const loadOverview = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const res = await fetch('/api/projects/muzicmania/overview', { cache: 'no-store', signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = (await res.json()) as MuzicmaniaOverview;
+      if (!data || !Array.isArray(data.tracks) || !Array.isArray(data.albums) || !Array.isArray(data.leaderboard)) {
+        throw new Error('overview inválido');
+      }
+      setOverview(data);
+      setOverviewError(false);
+      setActiveAlbumSlug((current) => current || data.albums[0]?.slug || '');
+    } catch {
+      if (signal?.aborted) return;
+      setOverviewError(true);
+    } finally {
+      if (!signal?.aborted) setLoadingOverview(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadOverview(controller.signal);
+    const timer = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        void loadOverview();
+      }
+    }, 60_000);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+    };
+  }, [loadOverview]);
 
   const activeAlbum = useMemo(() => {
     if (!overview || overview.albums.length === 0) return null;
@@ -378,17 +414,33 @@ export default function MuzicManiaContent({ overview }: { overview: MuzicmaniaOv
         ) : (
           <section className="mb-16 rounded-[2rem] border border-[#ff33cc]/25 bg-[#ff33cc]/5 p-8 text-center">
             <p className="mx-auto max-w-2xl text-sm leading-relaxed text-white/60">
-              {t.muzicmaniaPage.dataUnavailable}
+              {loadingOverview ? t.muzicmaniaPage.loadingData : t.muzicmaniaPage.dataUnavailable}
             </p>
-            <a
-              href={EXTERNAL_LINKS.muzicmania}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-5 inline-flex items-center gap-2 rounded-xl border border-[#ff33cc]/50 bg-[#ff33cc]/10 px-5 py-3 text-[10px] font-black uppercase tracking-widest text-[#ff66dd] transition-all hover:bg-[#ff33cc]/20"
-            >
-              <Icon name="external" size={13} />
-              {t.muzicmaniaPage.openInGame}
-            </a>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+              {overviewError && !loadingOverview ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOverviewError(false);
+                    setLoadingOverview(true);
+                    void loadOverview();
+                  }}
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-5 py-3 text-[10px] font-black uppercase tracking-widest text-white/70 transition-all hover:border-[#ff33cc]/50 hover:text-white"
+                >
+                  <Icon name="refresh" size={13} />
+                  {t.muzicmaniaPage.retry}
+                </button>
+              ) : null}
+              <a
+                href={EXTERNAL_LINKS.muzicmania}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#ff33cc]/50 bg-[#ff33cc]/10 px-5 py-3 text-[10px] font-black uppercase tracking-widest text-[#ff66dd] transition-all hover:bg-[#ff33cc]/20"
+              >
+                <Icon name="external" size={13} />
+                {t.muzicmaniaPage.openInGame}
+              </a>
+            </div>
           </section>
         )}
 
