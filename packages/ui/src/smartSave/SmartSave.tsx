@@ -142,13 +142,14 @@ export function SmartSaveGuardProvider({ children, title, description }: SmartSa
       if (anchor.hasAttribute('download')) return;
       if (anchor.dataset.smartSaveIgnore === 'true') return;
       const href = anchor.getAttribute('href') ?? '';
-      if (!href || href.startsWith('#') || href.startsWith('javascript:') || href.startsWith('mailto:') || href.startsWith('tel:')) return;
+      if (!href || href.startsWith('#')) return;
       let url: URL;
       try {
         url = new URL(href, window.location.href);
       } catch {
         return;
       }
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
       if (url.origin !== window.location.origin) return;
       if (url.pathname === window.location.pathname && url.search === window.location.search) return;
       const dirty = Array.from(entriesRef.current.values()).some((entry) => entry.isDirty());
