@@ -159,7 +159,7 @@ import UserNotifications
       invoke.resolve(["ok": false, "configured": true, "reason": "not_authenticated"])
       return
     }
-    GKLeaderboard.submitScore(args.score, context: 0, player: GKLocalPlayer.local, leaderboardIDs: [args.leaderboardId]) { error in
+    GKLeaderboard.submitScore(Int(args.score), context: 0, player: GKLocalPlayer.local, leaderboardIDs: [args.leaderboardId]) { error in
       DispatchQueue.main.async {
         invoke.resolve(["ok": error == nil, "configured": true])
       }
