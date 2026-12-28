@@ -60,6 +60,7 @@ projects/*/website/dev*.err.log
 *.zip
 *.wfp
 *.jar
+!projects/ciszugames/muzicmania/mobile/src-tauri/gen/android/gradle/wrapper/gradle-wrapper.jar
 *.mcpack
 *.mp4
 *.mp3
