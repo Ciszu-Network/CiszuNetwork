@@ -109,7 +109,9 @@ jobs:
 
       - name: Añadir plugin nativo y configuración iOS
         working-directory: projects/ciszugames/muzicmania/mobile
-        run: python3 scripts/prepare-ios-ci.py
+        run: |
+          python3 -m pip install --quiet pyyaml
+          python3 scripts/prepare-ios-ci.py
 
       - name: Compilar app para simulador (sin firma)
         working-directory: projects/ciszugames/muzicmania/mobile

@@ -12,6 +12,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parent.parent
 GEN = ROOT / "src-tauri" / "gen" / "apple"
 
@@ -71,7 +73,43 @@ else:
     target = info_path.parent / f"{info_path.parent.name}.entitlements"
     shutil.copy2(ROOT / "ios" / "MuzicMania.entitlements", target)
 
-# 6) Regenerar el proyecto Xcode con el plugin incluido
+# 6) El plugin Swift necesita el módulo Tauri que swift-rs compila dentro del
+# build de Cargo. Añadimos un script previo (después de Build Rust Code) que
+# enlaza ese directorio Modules en una ruta fija y SWIFT_INCLUDE_PATHS.
+project_yml = GEN / "project.yml"
+if project_yml.exists():
+    project = yaml.safe_load(project_yml.read_text(encoding="utf-8")) or {}
+    targets = project.get("targets") or {}
+    ios_targets = [key for key in targets if str(key).endswith("_iOS")]
+    if not ios_targets:
+        fail("No se encontró el target *_iOS en project.yml.")
+    target = targets[ios_targets[0]] or {}
+    settings = target.setdefault("settings", {}).setdefault("base", {})
+    include_paths = str(settings.get("SWIFT_INCLUDE_PATHS", ""))
+    if "$(SRCROOT)/TauriModule" not in include_paths:
+        settings["SWIFT_INCLUDE_PATHS"] = (include_paths + " $(SRCROOT)/TauriModule").strip()
+    scripts = target.setdefault("preBuildScripts", [])
+    link_script = (
+        "set -e\n"
+        "MODULE_DIR=$(find \"$SRCROOT/../../target\" -type d -path '*swift-rs/Tauri/*/Modules' 2>/dev/null | grep '/debug/' | head -1)\n"
+        "if [ -z \"$MODULE_DIR\" ]; then\n"
+        "  echo \"error: No se encontró el módulo Swift Tauri\" >&2\n"
+        "  exit 1\n"
+        "fi\n"
+        "ln -sfn \"$MODULE_DIR\" \"$SRCROOT/TauriModule\"\n"
+        "echo \"Tauri Swift module -> $MODULE_DIR\"\n"
+    )
+    if not any(isinstance(item, dict) and item.get("name") == "Link Tauri Swift module" for item in scripts):
+        scripts.append({
+            "name": "Link Tauri Swift module",
+            "basedOnDependencyAnalysis": False,
+            "script": link_script,
+        })
+    project_yml.write_text(yaml.safe_dump(project, sort_keys=False, allow_unicode=True), encoding="utf-8")
+else:
+    fail("No existe project.yml generado por xcodegen.")
+
+# 7) Regenerar el proyecto Xcode con el plugin incluido
 xcodegen = shutil.which("xcodegen")
 if xcodegen:
     subprocess.run([xcodegen, "generate"], cwd=GEN, check=True)
