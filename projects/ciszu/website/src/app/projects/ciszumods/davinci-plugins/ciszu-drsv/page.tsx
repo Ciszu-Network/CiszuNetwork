@@ -12,8 +12,8 @@ import { useDict } from '@/lib/useDict';
 
 const MODS_URL = '/projects/ciszumods';
 const DOWNLOAD_BASE = '/ciszumods';
-const INSTALLER_FILE = 'ciszu-drsv-2.4.3.tar.gz';
-const DRFX_FILE = 'ciszu-drsv-2.4.3.drfx';
+const INSTALLER_FILE = 'ciszu-drsv-2.4.4.tar.gz';
+const DRFX_FILE = 'ciszu-drsv-2.4.4.drfx';
 
 const FEATURE_ICONS = ['music', 'sparkles', 'star', 'image', 'globe', 'monitor', 'headset', 'settings', 'download'];
 
@@ -478,7 +478,7 @@ export default function CiszuDrsvPage() {
               </p>
               <pre className="overflow-x-auto font-mono text-[11px] leading-relaxed text-white/75">
 {`tar -xzf ${INSTALLER_FILE}
-cd ciszu-drsv-2.4.3
+cd ciszu-drsv-2.4.4
 ./installer/install.sh`}
               </pre>
             </div>
@@ -488,7 +488,7 @@ cd ciszu-drsv-2.4.3
               </p>
               <pre className="overflow-x-auto font-mono text-[11px] leading-relaxed text-white/75">
 {`tar -xzf ${INSTALLER_FILE}
-cd ciszu-drsv-2.4.3
+cd ciszu-drsv-2.4.4
 powershell -ExecutionPolicy Bypass -File .\\installer\\install.ps1`}
               </pre>
             </div>

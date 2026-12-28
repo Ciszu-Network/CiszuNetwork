@@ -37,6 +37,18 @@
             android:name="com.google.android.gms.games.APP_ID"
             android:value="@string/play_games_app_id" />
 
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="muzicmania" />
+
+        <service
+            android:name=".MuzicFirebaseMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
         <provider
           android:name="androidx.core.content.FileProvider"
           android:authorities="${applicationId}.fileprovider"

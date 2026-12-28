@@ -35,6 +35,8 @@ import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 import com.google.android.play.core.review.ReviewManagerFactory
+import com.google.firebase.FirebaseApp
+import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -174,6 +176,45 @@ class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
     info.put("notifications", granted)
     info.put("requested", true)
     invoke.resolve(info)
+  }
+
+  @Command
+  fun fcmToken(invoke: Invoke) {
+    val info = JSObject()
+    try {
+      val apps = FirebaseApp.getApps(activity)
+      val cached = MuzicFirebaseMessagingService.cachedToken(activity)
+      if (apps.isEmpty()) {
+        info.put("configured", false)
+        info.put("token", cached)
+        invoke.resolve(info)
+        return
+      }
+      FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+        try {
+          if (task.isSuccessful) {
+            val token = task.result?.trim().orEmpty()
+            if (token.isNotEmpty()) MuzicFirebaseMessagingService.saveToken(activity, token)
+            info.put("configured", true)
+            info.put("token", token.ifEmpty { cached })
+          } else {
+            info.put("configured", cached.isNotEmpty())
+            info.put("token", cached)
+            info.put("error", task.exception?.message ?: "fcm_token_failed")
+          }
+        } catch (error: Throwable) {
+          info.put("configured", cached.isNotEmpty())
+          info.put("token", cached)
+          info.put("error", error.message ?: "fcm_token_failed")
+        }
+        invoke.resolve(info)
+      }
+    } catch (error: Throwable) {
+      info.put("configured", false)
+      info.put("token", "")
+      info.put("error", error.message ?: "fcm_unavailable")
+      invoke.resolve(info)
+    }
   }
 
   @Command

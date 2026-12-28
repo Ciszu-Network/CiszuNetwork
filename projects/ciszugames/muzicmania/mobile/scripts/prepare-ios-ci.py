@@ -31,6 +31,12 @@ sources_dir = GEN / "Sources"
 sources_dir.mkdir(parents=True, exist_ok=True)
 shutil.copy2(ROOT / "ios" / "MuzicMobilePlugin.swift", sources_dir / "MuzicMobilePlugin.swift")
 
+# 1b) Copiar GoogleService-Info.plist si fue descargado (archivo gitignored)
+google_plist = ROOT / "ios" / "GoogleService-Info.plist"
+if google_plist.exists():
+    shutil.copy2(google_plist, sources_dir / "GoogleService-Info.plist")
+    print("[ios-ci] GoogleService-Info.plist copiado a Sources/")
+
 # 2) Localizar Info.plist y entitlements generados
 plist_files = sorted(GEN.rglob("Info.plist"))
 if not plist_files:

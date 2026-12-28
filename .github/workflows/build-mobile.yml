@@ -58,6 +58,17 @@ jobs:
       - name: Instalar dependencias JS
         run: pnpm install --frozen-lockfile
 
+      - name: Configurar Firebase (si existe el secret)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "${GOOGLE_SERVICES_JSON:-}" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > projects/ciszugames/muzicmania/mobile/src-tauri/gen/android/app/google-services.json
+            echo "google-services.json configurado desde secret."
+          else
+            echo "Sin GOOGLE_SERVICES_JSON: el APK se compila sin FCM."
+          fi
+
       - name: Compilar APK debug
         working-directory: projects/ciszugames/muzicmania/mobile
         run: bash scripts/build-android.sh apk debug

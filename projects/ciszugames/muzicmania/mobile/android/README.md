@@ -24,11 +24,27 @@ plantillas y notas específicas de Android.
   y el meta-data `com.google.android.gms.games.APP_ID` (ya presente).
   Sin ID configurado devuelven `configured=false` sin romper la app.
 - `syncNotifications`: canal `muzicmania` + notificaciones locales.
+- `fcmToken`: token FCM del dispositivo (Firebase Messaging). El shell lo registra en
+  `/api/launcher/push-token` y el backend puede enviar push con `sendMobilePush`
+  (`FIREBASE_SERVICE_ACCOUNT_BASE64` en el vault) usando FCM HTTP v1.
+- `MuzicFirebaseMessagingService`: guarda el token renovado y muestra notificaciones
+  FCM con la app cerrada/en segundo plano en el canal `muzicmania`.
 - `share`: hoja de compartir de Android.
 - `openInAppBrowser`: Chrome Custom Tabs (`androidx.browser`).
 - `requestReview`: Play In-App Review; `openStoreListing`: Play Store.
 - `haptic`: vibración en hub/juego; `MainActivity` + plugin gestionan Atrás
   (vuelve al hub si el WebView puede retroceder).
+
+## Firebase / FCM (configurado 28 dic 2026)
+- Proyecto Firebase `muzicmania-1779157973357` (apps Android/iOS/Web creadas).
+- `google-services.json` descargado en `src-tauri/gen/android/app/` (gitignored).
+  El plugin de Google Services se aplica solo si el archivo existe, así CI sin el
+  archivo sigue compilando; para APK con FCM, inyectar `GOOGLE_SERVICES_JSON` como
+  secret en GitHub Actions o copiar el archivo local antes de compilar.
+- SHA-1/SHA-256 debug registrados en Firebase (`F1:6D:...:64`, `A0:67:...:81`).
+- La cuenta de servicio `firebase-adminsdk-fbsvc@muzicmania-1779157973357.iam.gserviceaccount.com`
+  tiene clave guardada solo en el vault cifrado (`services/supabase/.env` →
+  `FIREBASE_SERVICE_ACCOUNT_BASE64`, `.env.age` verificado y fuera de Git).
 
 ## Compilar
 ```bash

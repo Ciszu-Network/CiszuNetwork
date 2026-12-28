@@ -1,5 +1,5 @@
 --[[--
-CiszuDRSV.fuse — v2.4.3
+CiszuDRSV.fuse — v2.4.4
 Ciszu DRSV - Ciszu DaVinci Resolve Sound Visualizator
 Proyecto oficial de Ciszu Network (CiszuMods / DaVinci Plugins).
 Autor: Ciszuko Antony / Ciszu Network. Licencia MIT.
@@ -12,11 +12,11 @@ FuRegisterClass("CiszuDRSV", CT_SourceTool, {
   REGS_OpIconString         = "DRSV",
   REGS_Company              = "Ciszu Network",
   REGS_URL                  = "https://www.ciszu.run.place/projects/ciszumods/davinci-plugins/ciszu-drsv",
-  REGS_VersionString        = "2.4.3",
-  REGS_AboutDescription     = "Ciszu DRSV 2.4.3: visualizador musical GPU con capas independientes, 10 tipos, circulo elastico continuo, rotacion opcional por elemento, fades in/out independientes, pulse con fusion y por elemento, vineta, logo con mascara circular y rodeo, fondo aspect-aware (Contain/Cover/Stretch) con bounce/bokeh, flash con deteccion de beats y audio automatico de timeline. Por Ciszuko Antony / Ciszu Network.",
-  REGS_OpToolTip            = "Ciszu DRSV 2.4.3 - Visualizador musical profesional para Fusion",
+  REGS_VersionString        = "2.4.4",
+  REGS_AboutDescription     = "Ciszu DRSV 2.4.4: visualizador musical GPU con capas independientes, 10 tipos, circulo elastico continuo, rotacion opcional por elemento, fades in/out independientes, pulse con fusion y por elemento, vineta, logo con mascara circular y rodeo, fondo aspect-aware (Contain/Cover/Stretch) con bounce/bokeh, flash con deteccion de beats y audio automatico de timeline. Por Ciszuko Antony / Ciszu Network.",
+  REGS_OpToolTip            = "Ciszu DRSV 2.4.4 - Visualizador musical profesional para Fusion",
   REGS_Keyword              = "Ciszu,DRSV,audio,music,visualizer,waveform,spectrum,Fusion,Resolve,presets",
-  REG_Version               = 243,
+  REG_Version               = 244,
   REG_NoObjMatCtrls         = true,
   REG_NoMotionBlurCtrls     = true,
   REG_Source_GlobalCtrls    = true,
@@ -366,7 +366,7 @@ __KERNEL__ void VMKernel(__CONSTANTREF__ VMParams *params, __TEXTURE2D__ src,
       float sy = fmax(params->bgSize * params->bgStretchY * bb, 0.001f);
       // Ajuste aspect-aware: conserva la relación de aspecto real de la imagen.
       // 0 = Contain (Ajustar, sin recorte), 1 = Cover (Cubrir, recorte centrado
-      // proporcional), 2 = Stretch (legacy, estira al encuadre).
+      // proporcional, por defecto), 2 = Stretch (legacy, estira al encuadre).
       float screenAspect = W / fmax(H, 0.001f);
       float imgAspect = fmax(params->bgAspect, 0.0001f);
       int fitMode = (int)(params->bgFitMode + 0.5f);
@@ -1424,7 +1424,7 @@ local PRESET_DEFAULTS = {
   ["BgSize"] = 1.0,
   ["BgStretchX"] = 1.0,
   ["BgStretchY"] = 1.0,
-  ["BgFitMode"] = 0,
+  ["BgFitMode"] = 1,
   ["BgOffsetX"] = 0.0,
   ["BgOffsetY"] = 0.0,
   ["BgBounce"] = 0.5,
@@ -2969,7 +2969,7 @@ function Create()
     TEC_Lines = 8,
     TEC_Wrap = true,
     TEC_ReadOnly = true,
-    INPS_DefaultText = "CISZU DRSV v2.4.3 — Ciszu DaVinci Resolve Sound Visualizator\nCiszuko Antony · Ciszu Network · CiszuMods → DaVinci Plugins\n\nDÓNDE ESTÁ LA HERRAMIENTA\n• Edición: Efectos → Ciszu → Ciszu DRSV (efecto) o Generadores → Ciszu → Ciszu DRSV.\n• Fusión: Add Tool → Fuses → Ciszu DRSV · Plantillas → Herramientas → Ciszu → Ciszu DRSV.\n\nAUDIO DE LA TIMELINE (AUTOMÁTICO)\n• Audio: Auto Timeline detecta el proyecto activo y la timeline (SQLite + ffmpeg), usa el audio de la pista sin subir un WAV ni ejecutar scripts y prioriza la detección en vivo sobre current.txt.\n• Opcional: Workspace → Scripts → «Ciszu DRSV - Sync Timeline» para mezclar pistas y ajustar la duración del clip.\n\nROTACIÓN, CAPAS Y CÍRCULO\n• La rotación está desactivada por defecto en capas, fondo, logo y marca de agua: activa «Rotation: Enable» y ajusta la velocidad en turns/s.\n• Círculo: onda elástica continua (nunca se rompe; solo se deforma), con «Circle: Smoothness» y «Circle: Folds / Lobes».\n• Hasta 4 capas independientes; tipos: círculo, barras, triángulos, cuadrados, gráfica, línea, puntos, radial, punto o texto.\n• Fade in/out independiente por capa, fondo, logo y marca de agua con enables separados y duración/inicio ajustables.\n\nFONDO, LOGO Y EFECTOS\n• Fondo como primera capa (siempre debajo de capas, logo y marca de agua), con bounce opcional, rotación, bokeh/blur y selectores de archivo corregidos.\n• Ajuste de fondo aspect-aware: «Background: Fit Mode» = Contain (Ajustar, por defecto, sin recorte), Cover (Cubrir, recorte centrado proporcional) y Stretch (legacy). Respeta la relación de aspecto real de la imagen y mantiene Size/Stretch/Offset/Rotation/Blur.\n• Posiciones Center X/Y, Logo X/Y y Offset X/Y aceptan valores negativos (arrastra el slider o escribe el valor) para sacar elementos fuera del encuadre.\n• Logo: imagen o cover, con «Circle Mask» para recortarlo en círculo, «Circle Mask Feather», «Ring / Rodeo» y ancho de aro; el pulse, bounce, rotación y fades le afectan.\n• Pulse con transparencia, fusión Screen por defecto, colores cíclicos, fades propios y activación por elemento.\n• Flash reactivo con nivel RMS + detección de beats/onset, umbral efectivo sensible y composición alfa/premult correcta (funciona sobre fondo opaco o transparente); ajusta Enable, Threshold, Power, Opacity, Colors, Hue Speed, Blend y Contrast.\n• Viñeta opcional y UI dinámica que oculta/desactiva controles según tipo y estado del padre.\n\nPRESETS Y NOTAS\n• 8 presets integrados + guardar/cargar presets con nombre en «Preset Name».\n• Un Fuse no emite sonido: se escucha desde la pista de audio de la timeline.\n• Versión 2.4.3 · Licencia MIT · https://www.ciszu.run.place/projects/ciszumods/davinci-plugins/ciszu-drsv",
+    INPS_DefaultText = "CISZU DRSV v2.4.4 — Ciszu DaVinci Resolve Sound Visualizator\nCiszuko Antony · Ciszu Network · CiszuMods → DaVinci Plugins\n\nDÓNDE ESTÁ LA HERRAMIENTA\n• Edición: Efectos → Ciszu → Ciszu DRSV (efecto) o Generadores → Ciszu → Ciszu DRSV.\n• Fusión: Add Tool → Fuses → Ciszu DRSV · Plantillas → Herramientas → Ciszu → Ciszu DRSV.\n\nAUDIO DE LA TIMELINE (AUTOMÁTICO)\n• Audio: Auto Timeline detecta el proyecto activo y la timeline (SQLite + ffmpeg), usa el audio de la pista sin subir un WAV ni ejecutar scripts y prioriza la detección en vivo sobre current.txt.\n• Opcional: Workspace → Scripts → «Ciszu DRSV - Sync Timeline» para mezclar pistas y ajustar la duración del clip.\n\nROTACIÓN, CAPAS Y CÍRCULO\n• La rotación está desactivada por defecto en capas, fondo, logo y marca de agua: activa «Rotation: Enable» y ajusta la velocidad en turns/s.\n• Círculo: onda elástica continua (nunca se rompe; solo se deforma), con «Circle: Smoothness» y «Circle: Folds / Lobes».\n• Hasta 4 capas independientes; tipos: círculo, barras, triángulos, cuadrados, gráfica, línea, puntos, radial, punto o texto.\n• Fade in/out independiente por capa, fondo, logo y marca de agua con enables separados y duración/inicio ajustables.\n\nFONDO, LOGO Y EFECTOS\n• Fondo como primera capa (siempre debajo de capas, logo y marca de agua), con bounce opcional, rotación, bokeh/blur y selectores de archivo corregidos.\n• Ajuste de fondo aspect-aware: «Background: Fit Mode» = Cover (Cubrir, por defecto, llena el encuadre sin deformar), Contain (Ajustar, sin recorte) y Stretch (legacy). Respeta la relación de aspecto real de la imagen y mantiene Size/Stretch/Offset/Rotation/Blur.\n• Lienzo a formato real de timeline: las plantillas fijan UseFrameFormatSettings para que el generador/efecto use todo el ancho y alto sin barras ni máscara global 1920x1080.\n• Posiciones Center X/Y, Logo X/Y y Offset X/Y aceptan valores negativos (arrastra el slider o escribe el valor) para sacar elementos fuera del encuadre.\n• Logo: imagen o cover, con «Circle Mask» para recortarlo en círculo, «Circle Mask Feather», «Ring / Rodeo» y ancho de aro; el pulse, bounce, rotación y fades le afectan.\n• Pulse con transparencia, fusión Screen por defecto, colores cíclicos, fades propios y activación por elemento.\n• Flash reactivo con nivel RMS + detección de beats/onset, umbral efectivo sensible y composición alfa/premult correcta (funciona sobre fondo opaco o transparente); ajusta Enable, Threshold, Power, Opacity, Colors, Hue Speed, Blend y Contrast.\n• Viñeta opcional y UI dinámica que oculta/desactiva controles según tipo y estado del padre.\n\nPRESETS Y NOTAS\n• 8 presets integrados + guardar/cargar presets con nombre en «Preset Name».\n• Un Fuse no emite sonido: se escucha desde la pista de audio de la timeline.\n• Versión 2.4.4 · Licencia MIT · https://www.ciszu.run.place/projects/ciszumods/davinci-plugins/ciszu-drsv",
   })
   local preset_attrs = {
     LINKID_DataType = "Number",
@@ -3167,7 +3167,7 @@ function Create()
     LINKID_DataType = "Number",
     INPID_InputControl = "ComboControl",
     INP_Integer = true,
-    INP_Default = 0,
+    INP_Default = 1,
     CC_LabelPosition = "Horizontal",
     { CCS_AddString = "Contain (Ajustar · sin recorte)" },
     { CCS_AddString = "Cover (Cubrir · recorte centrado)" },
@@ -5360,7 +5360,7 @@ function Process(req)
     params.bgStretchX = read_num_param(InBgStretchX, req, 1)
     params.bgStretchY = read_num_param(InBgStretchY, req, 1)
     params.bgAspect = bgAspect
-    params.bgFitMode = read_num_param(InBgFitMode, req, 0)
+    params.bgFitMode = read_num_param(InBgFitMode, req, 1)
     params.bgOffsetX = read_num_param(InBgOffsetX, req, 0)
     params.bgOffsetY = read_num_param(InBgOffsetY, req, 0)
     params.bgBounce = read_num_param(InBgBounce, req, 0.5)

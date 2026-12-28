@@ -3,7 +3,7 @@
 Visualizador musical nativo para **DaVinci Resolve / Fusion** en GPU (Fuse DCTL), parte de
 **CiszuMods → DaVinci Plugins** de Ciszu Network.
 
-**Versión:** 2.4.3 · **Autor:** Ciszuko Antony / Ciszu Network · **Licencia:** MIT
+**Versión:** 2.4.4 · **Autor:** Ciszuko Antony / Ciszu Network · **Licencia:** MIT
 
 ---
 
@@ -22,6 +22,24 @@ Visualizador musical nativo para **DaVinci Resolve / Fusion** en GPU (Fuse DCTL)
 > anterior conservan su plantilla guardada: añade un clip nuevo para ver los controles 2.4.
 
 ---
+
+## Corrección 2.4.4
+
+### Lienzo completo de la timeline (sin máscara/recorte global)
+
+- **Causa raíz:** las plantillas de Edición (Efecto/Generador) y de Fusión instanciaban el Fuse
+  `CiszuDRSV1` con `Inputs = {}`. Sin `UseFrameFormatSettings = 1`, el Fuse tomaba el tamaño por
+  defecto de sus controles globales (1920×1080) en lugar del formato real de la timeline. En una
+  timeline 720×720 el render quedaba como un lienzo 16:9 centrado: las bandas negras exteriores
+  recortaban fondo, capas, logo y efectos, aunque los manejadores del clip abarcaran todo el frame.
+- **Cambio:** `tools/gen_templates.py` añade `UseFrameFormatSettings = Input { Value = 1 }` (con
+  `Width = 1920`, `Height = 1080` como referencia) al Fuse interno en las plantillas de Efecto,
+  Generador y Fusión. El Fuse usa así `Width`/`Height` reales de la timeline y ya no existe un
+  límite de recorte global: los elementos pueden colocarse en cualquier parte del encuadre.
+- **Background:** `Background: Fit Mode` pasa a **Cover (1)** por defecto para cubrir el encuadre
+  sin deformar (recorte centrado proporcional). **Contain (0)** y **Stretch (2)** siguen disponibles.
+- **Nota:** los clips creados con plantillas anteriores conservan su definición guardada; hay que
+  añadir un clip nuevo para heredar la corrección 2.4.4.
 
 ## Corrección 2.4.3
 
@@ -88,7 +106,7 @@ Visualizador musical nativo para **DaVinci Resolve / Fusion** en GPU (Fuse DCTL)
 
 - Plantillas regeneradas con **249 inputs** en el Fuse (247 `InstanceInput` en Efecto, 246 en
   Generador, incluidos los rangos negativos y `BgFitMode`).
-- Paquetes actualizados a `ciszu-drsv-2.4.3.drfx` y `ciszu-drsv-2.4.3.tar.gz`.
+- Paquetes actualizados a `ciszu-drsv-2.4.4.drfx` y `ciszu-drsv-2.4.4.tar.gz`.
 
 ## Corrección 2.4.2 (histórico)
 
@@ -301,7 +319,7 @@ rotación, amplitud, velocidad, opacidad, posición, sharpness, `Circle Smooth/F
 ### Fondo y logo por archivo o entrada
 
 - **Background:** `BgFile` o entrada de imagen `Background` en Fusión. Controles: `Use Background`
-  (off = transparente), `Fit Mode` (Contain/Cover/Stretch; por defecto Contain aspect-aware),
+  (off = transparente), `Fit Mode` (Contain/Cover/Stretch; por defecto Cover aspect-aware),
   `Bounce Background`, `Bounce Amount`, `Dim`, `Opacity`, `Size`, `Stretch X/Y`,
   `Offset X/Y` (valores negativos permitidos), `Rotation`, `Blur/Bokeh` y fade in/out
   independientes. `Contain` no recorta (letterbox proporcional); `Cover` llena la pantalla con
@@ -333,7 +351,7 @@ M4A/AAC, FLAC, OGG, OPUS y WMA se convierten automáticamente con `ffmpeg` (o co
 umbral efectivo sensible), `Power`, `Opacity/Mix`, `Color 1/2 RGB`, `Color Cycle Speed`,
 `Blend Mode` (Add, Screen, Alpha, Overlay) y `Contrast Driven`. La intensidad combina nivel RMS
 y detección de beats/onset, y la composición es correcta sobre fondo opaco o transparente /
-generador (ver corrección 2.4.3).
+generador (ver correcciones 2.4.3 y 2.4.4).
 
 ### Presets integrados y personalizados
 
@@ -351,7 +369,7 @@ Los presets guardan y restauran también los controles nuevos de 2.2 y 2.3.
 - Marca de agua centrada **CISZU NETWORK** en GPU, con `Show`, `Opacity`, `Size`, `Rotation` y
   fade in/out independientes.
 - Panel **Ayuda / Créditos** en la primera pestaña del Inspector.
-- Metadatos y créditos en el Fuse: **Ciszu Network / Ciszuko Antony**, v2.4.3, URL y descripción.
+- Metadatos y créditos en el Fuse: **Ciszu Network / Ciszuko Antony**, v2.4.4, URL y descripción.
 
 ---
 
@@ -360,8 +378,8 @@ Los presets guardan y restauran también los controles nuevos de 2.2 y 2.3.
 ### Linux / macOS
 
 ```bash
-tar -xzf ciszu-drsv-2.4.3.tar.gz
-cd ciszu-drsv-2.4.3
+tar -xzf ciszu-drsv-2.4.4.tar.gz
+cd ciszu-drsv-2.4.4
 ./installer/install.sh
 ```
 
@@ -373,8 +391,8 @@ versión anterior (`CiszuMusicVisualizer` / `Visualizador Musical`). Después **
 ### Windows
 
 ```powershell
-tar -xzf .\ciszu-drsv-2.4.3.tar.gz
-cd .\ciszu-drsv-2.4.3
+tar -xzf .\ciszu-drsv-2.4.4.tar.gz
+cd .\ciszu-drsv-2.4.4
 powershell -ExecutionPolicy Bypass -File .\installer\install.ps1
 ```
 
@@ -382,7 +400,7 @@ El script Sync Timeline queda en `Fusion\Scripts\Utility\Ciszu DRSV - Sync Timel
 
 ### `.drfx` y manual
 
-`ciszu-drsv-2.4.3.drfx` contiene las plantillas (Efecto, Generador y Fusion Template); **no
+`ciszu-drsv-2.4.4.drfx` contiene las plantillas (Efecto, Generador y Fusion Template); **no
 incluye el Fuse**, que debe instalarse con el instalador completo o copiando `CiszuDRSV.fuse` a
 `Fusion/Fuses/Miscellaneous/`.
 
@@ -417,7 +435,7 @@ Flash sobre fondo opaco/transparente con el audio demo).
 - Reinicia Resolve tras instalar o actualizar el Fuse/plantillas.
 - Los clips ya existentes en proyectos anteriores conservan la definición de macro con la que se
   crearon; añade un clip nuevo (Efectos/Generadores → Ciszu → Ciszu DRSV) para usar los controles
-  2.4.3 (rangos negativos, `Background: Fit Mode` y flash corregido).
+  2.4.4 (lienzo a formato real de timeline, `Background: Fit Mode` Cover por defecto, rangos negativos y flash corregido).
 - La UI dinámica oculta/desactiva controles dentro del MacroOperator de Edición y del Fuse en
   Fusión; el estado se refresca al cambiar el control padre o cargar un preset.
 - El Fuse no emite audio: lee muestras del audio de la timeline (o de un WAV/ruta manual) para

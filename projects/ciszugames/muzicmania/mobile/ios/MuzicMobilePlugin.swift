@@ -237,6 +237,12 @@ import UserNotifications
     }
   }
 
+  @objc public func fcmToken(_ invoke: Invoke) throws {
+    // En iOS el push remoto FCM/APNs requiere Firebase + Apple Developer Program;
+    // hasta configurarlo se devuelve configured=false sin romper el shell.
+    invoke.resolve(["configured": false, "token": "", "platform": "ios"])
+  }
+
   @objc public func syncNotifications(_ invoke: Invoke) throws {
     struct Item: Decodable { let id: String; let title: String?; let body: String? }
     struct Args: Decodable { let items: [Item] }

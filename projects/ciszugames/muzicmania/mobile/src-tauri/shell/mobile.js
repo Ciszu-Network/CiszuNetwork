@@ -151,6 +151,7 @@
     if (command === 'mobile_show_achievements') return { shown: false, configured: false };
     if (command === 'mobile_request_review') return { requested: false };
     if (command === 'mobile_open_store') return { opened: false };
+    if (command === 'mobile_fcm_token') return { configured: false, token: '', platform: detectPlatformFromUa() };
     if (command === 'mobile_sync_notifications') return { posted: 0, enabled: true };
     if (command === 'mobile_share') {
       if (navigator.share) {
@@ -842,10 +843,32 @@
     if (unread > 0) { badge.classList.remove('hidden'); badge.textContent = unread > 99 ? '99+' : String(unread); }
     else badge.classList.add('hidden');
   }
+  async function syncPushToken(register) {
+    const s = state.session;
+    if (!s || s.guest || !s.launcher_token) return;
+    try {
+      const result = await invoke('mobile_fcm_token');
+      const token = String(result?.token || '').trim();
+      if (!token) return;
+      if (register === false || state.prefs.notifications === false) {
+        await apiRequest('DELETE', '/api/launcher/push-token', { token: s.launcher_token, body: { token } });
+        return;
+      }
+      await apiRequest('POST', '/api/launcher/push-token', {
+        token: s.launcher_token,
+        body: {
+          token,
+          platform: state.device?.platform || state.boot.platform || 'android',
+          app_version: state.boot.version || '',
+        },
+      });
+    } catch (_) { /* FCM opcional */ }
+  }
   function startNotifications() {
     if (state.notificationsTimer) clearInterval(state.notificationsTimer);
     state.notificationsTimer = null;
     if (!state.session || state.session.guest || !state.session.launcher_token) return;
+    void syncPushToken(true);
     void pollNotifications();
     state.notificationsTimer = setInterval(() => {
       if (document.visibilityState === 'visible') void pollNotifications();
@@ -939,6 +962,7 @@
     renderSettingsPermissions();
   }
   async function logout() {
+    await syncPushToken(false);
     setSession(null);
     state.notifications = [];
     if (state.notificationsTimer) clearInterval(state.notificationsTimer);
@@ -996,6 +1020,7 @@
       } catch (_) { /* noop */ }
     }
     renderSettings();
+    void syncPushToken(next);
     if (next) void pollNotifications();
   }
 

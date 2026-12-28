@@ -25,10 +25,44 @@ import { useHobbyBlock } from './hobby/HobbyBlock';
 import { isLauncherEntry } from './launcherEntry';
 
 const DISMISS_KEY = 'ciszu_adstatus_dismissed_v1';
+const DISMISS_MAX_AGE_MS = 24 * 3600_000;
 const FIRST_CHECK_MS = 8_000;
 const SECOND_CHECK_MS = 20_000;
 
 type AdState = 'checking' | 'hidden' | 'no-consent' | 'blocked' | 'waiting';
+
+function sharedCookieDomain(): string {
+  if (typeof window === 'undefined') return '';
+  const host = window.location.hostname.toLowerCase();
+  for (const domain of ['ciszu.run.place', 'ciszu.work.gd', 'ciszu.linkpc.net']) {
+    if (host === domain || host.endsWith(`.${domain}`)) return `; Domain=.${domain}`;
+  }
+  return '';
+}
+
+function readDismissedAt(): number {
+  let best = 0;
+  try {
+    const local = Number(localStorage.getItem(DISMISS_KEY) ?? '0');
+    if (Number.isFinite(local) && local > 0) best = local;
+  } catch { /* sin storage */ }
+  try {
+    const match = document.cookie.match(/(?:^|;\s*)ciszu_adstatus_dismissed_v1=([^;]+)/);
+    const cookie = match ? Number(decodeURIComponent(match[1])) : 0;
+    if (Number.isFinite(cookie) && cookie > 0 && cookie > best) best = cookie;
+  } catch { /* sin cookies */ }
+  return best;
+}
+
+function writeDismissedAt(now: number): void {
+  try {
+    localStorage.setItem(DISMISS_KEY, String(now));
+  } catch { /* sin storage */ }
+  try {
+    const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `${DISMISS_KEY}=${now}; Max-Age=86400; Path=/${sharedCookieDomain()}; SameSite=Lax${secure}`;
+  } catch { /* sin cookies */ }
+}
 
 function adsAreFilled(): boolean {
   try {
@@ -55,12 +89,8 @@ export default function AdStatusNotice({ donateHref, accent = '#22d3ee' }: AdSta
 
   useEffect(() => {
     if (adsBlockedByHobby || isLauncherEntry()) return;
-    try {
-      const d = Number(localStorage.getItem(DISMISS_KEY) ?? '0');
-      if (d && Date.now() - d < 24 * 3600_000) return; // cerrado hace menos de 24h
-    } catch {
-      /* sin storage */
-    }
+    const dismissedAt = readDismissedAt();
+    if (dismissedAt && Date.now() - dismissedAt < DISMISS_MAX_AGE_MS) return; // cerrado hace menos de 24h (compartido entre subdominios)
 
     if (getCookieConsent() === 'rejected') {
       setState('no-consent');
@@ -69,6 +99,7 @@ export default function AdStatusNotice({ donateHref, accent = '#22d3ee' }: AdSta
     }
 
     let cancelled = false;
+    let firstTimer: ReturnType<typeof setTimeout> | null = null;
     let secondTimer: ReturnType<typeof setTimeout> | null = null;
 
     // Sonda de red: si el script de AdSense está cortado es un adblocker y de
@@ -78,7 +109,7 @@ export default function AdStatusNotice({ donateHref, accent = '#22d3ee' }: AdSta
     })
       .then(() => {
         if (cancelled) return;
-        const firstTimer = setTimeout(() => {
+        firstTimer = setTimeout(() => {
           if (cancelled) return;
           if (adsAreFilled()) {
             setState('hidden');
@@ -94,7 +125,6 @@ export default function AdStatusNotice({ donateHref, accent = '#22d3ee' }: AdSta
             }
           }, SECOND_CHECK_MS - FIRST_CHECK_MS);
         }, FIRST_CHECK_MS);
-        return () => clearTimeout(firstTimer);
       })
       .catch(() => {
         if (!cancelled) setState('blocked');
@@ -102,6 +132,7 @@ export default function AdStatusNotice({ donateHref, accent = '#22d3ee' }: AdSta
 
     return () => {
       cancelled = true;
+      if (firstTimer) clearTimeout(firstTimer);
       if (secondTimer) clearTimeout(secondTimer);
     };
   }, [adsBlockedByHobby]);
@@ -109,11 +140,7 @@ export default function AdStatusNotice({ donateHref, accent = '#22d3ee' }: AdSta
   if (adsBlockedByHobby || isLauncherEntry() || !visible || state === 'hidden' || state === 'blocked' || state === 'checking') return null;
 
   const dismiss = () => {
-    try {
-      localStorage.setItem(DISMISS_KEY, String(Date.now()));
-    } catch {
-      /* sin storage */
-    }
+    writeDismissedAt(Date.now());
     setVisible(false);
   };
 
@@ -127,8 +154,8 @@ export default function AdStatusNotice({ donateHref, accent = '#22d3ee' }: AdSta
       role="status"
       aria-live="polite"
       data-ciszu-float="ad-status"
-      className="fixed bottom-4 left-4 z-[700] w-[300px] max-w-[calc(100vw-2rem)] rounded-2xl border bg-black/85 p-3.5 text-xs text-white/80 shadow-2xl backdrop-blur-md"
-      style={{ borderColor: `${accent}66` }}
+      className="pointer-events-auto fixed bottom-4 left-4 z-[700] w-[300px] max-w-[calc(100vw-2rem)] rounded-2xl border bg-black/85 p-3.5 text-xs text-white/80 shadow-2xl backdrop-blur-md"
+      style={{ borderColor: `${accent}66`, zIndex: 700, pointerEvents: 'auto' }}
     >
       <div className="flex items-start gap-2">
         <span aria-hidden className="mt-0.5 text-sm">

@@ -2,7 +2,7 @@
   "id": "ciszu-drsv",
   "name": "Ciszu DRSV",
   "fullName": "Ciszu DaVinci Resolve Sound Visualizator",
-  "version": "2.4.3",
+  "version": "2.4.4",
   "collection": "CiszuMods",
   "category": "DaVinci Plugins",
   "author": "Ciszuko Antony",
@@ -163,6 +163,11 @@
       "Fondo aspect-aware: nuevos BgFitMode (0 Contain por defecto sin recorte, 1 Cover con recorte centrado proporcional, 2 Stretch legacy) y bgAspect derivado de la imagen real; compatibles con Size/Stretch/Offset/Rotation/Blur/Bounce.",
       "Flash corregido: flashDrive combina RMS + detección de beats/onset, umbral efectivo sensible (threshold*0.5, default 0.25), curva de respuesta visible y composición alfa/premult correcta en Add/Screen/Alpha/Overlay sobre fondo opaco o transparente.",
       "Plantillas regeneradas (249 inputs; 247 InstanceInput en Efecto, 246 en Generador); gen_templates.py valida rangos negativos; empaquetado 2.4.3 con Fuse, .drfx y .tar.gz actualizados."
+    ],
+    "2.4.4": [
+      "Corrige el recorte global del generador/efecto: las plantillas fijan UseFrameFormatSettings = 1 (Width/Height de referencia 1920x1080) para que el Fuse use la resolución y aspecto reales de la timeline en lugar de un lienzo fijo 1920x1080.",
+      "Background: Fit Mode por defecto pasa a Cover (cubrir sin deformar) para llenar el encuadre; Contain (ajustar sin recorte) y Stretch siguen disponibles.",
+      "Plantillas Edit Efecto/Generador y Fusion regeneradas; paquetes 2.4.4, README y ayuda actualizados."
     ]
   },
   "fileSelectors": {

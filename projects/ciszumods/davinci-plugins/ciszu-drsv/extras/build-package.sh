@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # ============================================================================
 # build-package.sh — Genera los artefactos descargables de Ciszu DRSV:
-#   dist/ciszu-drsv-2.4.3.drfx     (plantilla Edición para Resolve)
-#   dist/ciszu-drsv-2.4.3.tar.gz   (paquete completo: Fuse + plantilla + extras)
+#   dist/ciszu-drsv-2.4.4.drfx     (plantilla Edición para Resolve)
+#   dist/ciszu-drsv-2.4.4.tar.gz   (paquete completo: Fuse + plantilla + extras)
 # Uso: ./extras/build-package.sh
 # ============================================================================
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-VERSION="2.4.3"
+VERSION="2.4.4"
 OUT="$ROOT/dist"
 STAGE="$OUT/ciszu-drsv-$VERSION"
 

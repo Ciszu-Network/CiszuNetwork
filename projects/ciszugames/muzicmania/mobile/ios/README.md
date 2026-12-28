@@ -22,7 +22,11 @@ pnpm --dir projects/ciszugames/muzicmania/mobile ios:init   # tauri ios init
 2. Fusiona `Info.plist.additions.xml` en `src-tauri/gen/apple/muzicmania_iOS/Info.plist`.
 3. Añade `MuzicMania.entitlements` al target y activa Game Center en App Store Connect.
 4. Rellena `GoogleIosClientId` / `AppStoreId` cuando existan las cuentas.
-5. `pnpm --dir projects/ciszugames/muzicmania/mobile ios:build` y archiva con Xcode Organizer.
+5. Firebase iOS: `GoogleService-Info.plist` descargado en esta carpeta (gitignored) y
+   copiado por `scripts/prepare-ios-ci.py` a `Sources/`; integrar Firebase Messaging/APNs
+   con Xcode/SPM cuando exista Apple Developer Program. El plugin Swift expone
+   `fcmToken` con `configured=false` hasta ese paso.
+6. `pnpm --dir projects/ciszugames/muzicmania/mobile ios:build` y archiva con Xcode Organizer.
 
 Sin Apple Developer Program ni Mac, el código queda listo pero no se puede
 firmar ni subir a TestFlight/App Store.

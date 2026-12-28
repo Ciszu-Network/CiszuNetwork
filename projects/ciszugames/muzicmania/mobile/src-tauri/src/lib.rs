@@ -229,6 +229,11 @@ fn mobile_open_store(app: AppHandle, target: Option<String>) -> Result<Value, St
 }
 
 #[tauri::command]
+fn mobile_fcm_token(app: AppHandle) -> Result<Value, String> {
+    plugin_call(&app, "fcmToken", json!({}))
+}
+
+#[tauri::command]
 fn mobile_sync_notifications(app: AppHandle, items: Vec<Value>) -> Result<Value, String> {
     plugin_call(&app, "syncNotifications", json!({ "items": items }))
 }
@@ -262,6 +267,7 @@ pub fn run() {
             mobile_open_in_app_browser,
             mobile_request_review,
             mobile_open_store,
+            mobile_fcm_token,
             mobile_sync_notifications,
             mobile_haptic,
         ])

@@ -7,6 +7,12 @@ plugins {
     id("rust")
 }
 
+// google-services.json está gitignored: en CI sin archivo el build sigue funcionando
+// y Firebase/FCM queda inactivo en runtime hasta que exista la configuración real.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 val tauriProperties = Properties().apply {
     val propFile = file("tauri.properties")
     if (propFile.exists()) {
@@ -85,6 +91,7 @@ dependencies {
     implementation("com.google.android.gms:play-services-games-v2:20.1.2")
     implementation("com.google.android.play:review:2.0.2")
     implementation("androidx.lifecycle:lifecycle-process:2.10.0")
+    implementation("com.google.firebase:firebase-messaging:26.0.3")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.1.4")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.0")
