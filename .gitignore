@@ -618,6 +618,8 @@ scripts/
 !projects/muzicmania/website/scripts/**
 !projects/muzicmania/launcher/scripts/
 !projects/muzicmania/launcher/scripts/**
+!projects/muzicmania/mobile/scripts/
+!projects/muzicmania/mobile/scripts/**
 
 deploy/
 
