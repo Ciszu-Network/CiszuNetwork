@@ -32,6 +32,8 @@ const writeJson = (file, value) => {
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, `${JSON.stringify(value, null, 4)}\n`, 'utf8');
 };
+const escapeRegExp = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 const sha256 = (file) =>
   new Promise((resolve, reject) => {
     const hash = createHash('sha256');
@@ -68,7 +70,7 @@ const findArtifact = ({ dir, ext }) => {
   // El bundle conserva builds antiguos (2.6.9, 2.6.42, ...): no ordenar por
   // nombre porque "2.6.9" queda después de "2.6.43". Buscar la versión exacta
   // y, si no aparece, usar el artefacto más reciente por fecha de modificación.
-  const versionPattern = new RegExp(`(?:^|[-_])${launcherVersion.replace(/\./g, '\\.')}(?:[-_.]|$)`);
+  const versionPattern = new RegExp(`(?:^|[-_])${escapeRegExp(launcherVersion)}(?:[-_.]|$)`);
   const matching = files.filter((file) => versionPattern.test(path.basename(file)));
   const pool = matching.length > 0 ? matching : files;
   return pool.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0] || null;

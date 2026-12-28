@@ -37,6 +37,18 @@ export function parsePbkdf2(stored: string): ParsedPbkdf2 | null {
   return { iterations, salt: saltPart, hash: hashPart };
 }
 
+/**
+ * Hash determinista con PBKDF2-SHA512 (100k) para secretos de alta entropía
+ * que deben poder buscarse por igualdad en base de datos (API tokens, códigos
+ * de recuperación). El `purpose` separa dominios para que un mismo valor no
+ * produzca el mismo hash en contextos distintos.
+ */
+export function hashPbkdf2Deterministic(value: string, purpose: string): string {
+  const salt = `ciszu:${purpose}:v1`;
+  const hash = pbkdf2Sync(value, salt, PBKDF2_ITERATIONS, PBKDF2_KEY_LEN, PBKDF2_DIGEST);
+  return `pbkdf2d$${PBKDF2_DIGEST}$${PBKDF2_ITERATIONS}$${hash.toString('base64url')}`;
+}
+
 export function hashPbkdf2(value: string): string {
   const salt = randomBytes(16);
   const hash = pbkdf2Sync(value, salt, PBKDF2_ITERATIONS, PBKDF2_KEY_LEN, PBKDF2_DIGEST);

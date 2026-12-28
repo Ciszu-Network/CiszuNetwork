@@ -1,5 +1,5 @@
 import { getAuthTicket, isPrivilegedUser } from '@ciszunetwork/utils/auth-tickets';
-import { resolveApiTokenRequest, tokenSatisfiesScope } from '@ciszunetwork/utils/api-tokens';
+import { resolveApiGrantRequest, tokenSatisfiesScope } from '@ciszunetwork/utils/api-tokens';
 import { createClient } from '@supabase/supabase-js';
 import { createHmac } from 'crypto';
 import {
@@ -232,7 +232,7 @@ export async function authenticate(request: Request): Promise<AuthedUser | null>
 
   // API token personal (`czak<letra>-...`): solo vale en su web y para sus scopes.
   if (token.startsWith('czak')) {
-    const resolved = await resolveApiTokenRequest(request, token, SITE);
+    const resolved = await resolveApiGrantRequest(request, token, SITE);
     if (!resolved) return null;
     return {
       userId: resolved.auth.userId,

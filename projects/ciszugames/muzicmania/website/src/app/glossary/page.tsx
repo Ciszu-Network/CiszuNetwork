@@ -3,7 +3,7 @@
 import MainLayout from '@/components/templates/MainLayout';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { MUZIC_TERMS, MUZIC_DIFFICULTIES, MUZIC_THEMES, MUZIC_RANKS } from '@/lib/muzicTerms';
-import { BeatzIcon, BeatBillIcon, BeatCoinIcon, IvoryExpIcon } from '@/components/icons/MuzicBrandIcons';
+import { BeatzIcon, BeatBillIcon, BeatCoinIcon, IvoryExpIcon, TwangiesIcon } from '@/components/icons/MuzicBrandIcons';
 
 const SECTIONS = [
   {
@@ -123,7 +123,7 @@ export default function GlossaryPage() {
 
         <div className="mt-8 text-center">
           <a href="/shop" className="inline-flex items-center gap-2 rounded-2xl border border-fuchsia-400/30 bg-fuchsia-500/10 px-5 py-3 text-[10px] font-black uppercase tracking-widest text-fuchsia-200 hover:bg-fuchsia-500/20">
-            <BeatzIcon size={18} /> Ir a Twangies
+            <TwangiesIcon size={18} /> Ir a Twangies
           </a>
         </div>
       </main>

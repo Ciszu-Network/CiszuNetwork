@@ -13,7 +13,7 @@ import {  useSearchParams } from 'next/navigation';
 import {  useAppStore } from '@/store';
 import { isPremiumAccount } from '@/lib/premiumStatus';
 import { usePremiumAccess } from '@/lib/premium/client';
-import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
+import { TwangiesIcon } from '@/components/icons/MuzicBrandIcons';
 import {  supabase } from '@/config/supabase';
 import { BeatzCounter } from '@/components/economy/BeatzCounter';
 import { MissionsModal } from '@/components/economy/MissionsPanel';
@@ -580,7 +580,7 @@ export const NavbarContent = () => {
                             {I.user} {dict.menu.myProfile}
                           </Link>
                           <Link href="/shop" prefetch={false} className="flex items-center gap-3 px-4 py-2 text-white/70 hover:text-fuchsia-300 hover:bg-white/5 rounded-lg transition-all font-header font-bold text-xs">
-                            <span className="inline-flex h-4 w-4 items-center justify-center">{I.shop}</span> Twangies
+                            <TwangiesIcon size={16} /> Twangies
                           </Link>
                           <Link href="/season-pass" prefetch={false} className="flex items-center gap-3 px-4 py-2 text-amber-200/85 hover:text-amber-100 hover:bg-amber-400/10 rounded-lg transition-all font-header font-bold text-xs">
                             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4V7Z" /><path d="M12 7v12" /></svg>

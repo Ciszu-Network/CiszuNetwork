@@ -17,7 +17,7 @@ import {
   randomInt,
   timingSafeEqual,
 } from 'node:crypto';
-import { hashPbkdf2, verifyPbkdf2 } from './pbkdf2';
+import { hashPbkdf2, hashPbkdf2Deterministic, verifyPbkdf2 } from './pbkdf2';
 import * as OTPAuth from 'otpauth';
 import QRCode from 'qrcode';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
@@ -138,9 +138,10 @@ export function decryptSecret(sealed: string): string {
 }
 
 export function hashRecoveryCode(code: string): string {
-  return createHmac('sha256', env('MFA_TICKET_SECRET'))
-    .update(`recovery:${normalizeRecoveryCode(code)}`)
-    .digest('hex');
+  return hashPbkdf2Deterministic(
+    `${env('MFA_TICKET_SECRET')}:${normalizeRecoveryCode(code)}`,
+    'mfa-recovery',
+  );
 }
 
 export function generateRecoveryCodes(count = RECOVERY_CODE_COUNT): string[] {

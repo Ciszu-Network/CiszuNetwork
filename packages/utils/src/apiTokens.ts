@@ -7,12 +7,13 @@
  *   czakc = Ciszu Network
  *   czakb = CiszuBot
  *
- * En base de datos solo se guarda el hash SHA-256; el valor completo se
+ * En base de datos solo se guarda un hash PBKDF2 determinista; el valor completo se
  * devuelve una única vez al crearlo. Cada token pertenece a un único website
  * y solo puede usarse contra las rutas permitidas para sus scopes.
  */
 
-import { createHash, randomBytes } from 'node:crypto';
+import { randomInt } from 'node:crypto';
+import { hashPbkdf2Deterministic } from './pbkdf2';
 
 export type ApiTokenWebsite = 'ciszunetwork' | 'ciszukoantony' | 'ciszubot' | 'muzicmania';
 
@@ -145,16 +146,18 @@ export function parseApiToken(raw: string): ParsedApiToken | null {
 }
 
 export function hashApiToken(raw: string): string {
-  return createHash('sha256').update(String(raw)).digest('hex');
+  // Token aleatorio de 48 bytes: PBKDF2 determinista (100k) evita hashes
+  // rápidos sobre credenciales y permite buscar por igualdad sin guardar el
+  // token en claro.
+  return hashPbkdf2Deterministic(String(raw), 'api-token');
 }
 
 const ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 
 export function generateApiToken(website: ApiTokenWebsite): { token: string; prefix: string; tokenPrefix: string; tokenHash: string } {
   const sitePrefix = API_TOKEN_PREFIXES[website];
-  const bytes = randomBytes(48);
   let body = '';
-  for (let i = 0; i < bytes.length; i += 1) body += ALPHABET[bytes[i] % ALPHABET.length];
+  for (let i = 0; i < 48; i += 1) body += ALPHABET[randomInt(0, ALPHABET.length)];
   const token = `${sitePrefix}-${body}`;
   return {
     token,
@@ -178,7 +181,9 @@ export function apiTokenScopeForRequest(
   searchParams?: URLSearchParams,
 ): string | string[] | null {
   const verb = String(method || 'GET').toUpperCase();
-  const path = pathname.replace(/\/+$/, '') || '/';
+  let path = String(pathname || '');
+  while (path.endsWith('/')) path = path.slice(0, -1);
+  if (!path) path = '/';
 
   if (path === '/api/account/api-tokens' || path.startsWith('/api/account/api-tokens/')) return null;
 
@@ -299,7 +304,7 @@ function ipFromRequest(request: Request): string {
 }
 
 /** Valida un Bearer `czak...` contra la tabla, su website y su estado. */
-export async function verifyApiToken(
+export async function verifyApiGrant(
   rawToken: string,
   expectedWebsite: ApiTokenWebsite,
   request?: Request,
@@ -352,7 +357,7 @@ export interface ResolvedApiTokenRequest {
  * Resuelve un token de API para una petición concreta: valida website,
  * estado, expiración y que la ruta esté permitida y cubierta por los scopes.
  */
-export async function resolveApiTokenRequest(
+export async function resolveApiGrantRequest(
   request: Request,
   rawToken: string,
   mfaOrWebsiteSite: string,
@@ -367,7 +372,7 @@ export async function resolveApiTokenRequest(
   }
   const requiredScope = apiTokenScopeForRequest(website, request.method || 'GET', url.pathname, url.searchParams);
   if (!requiredScope) return null;
-  const auth = await verifyApiToken(rawToken, website, request);
+  const auth = await verifyApiGrant(rawToken, website, request);
   if (!auth) return null;
   if (!tokenSatisfiesScope(auth.scopes, requiredScope)) return null;
   return { auth, requiredScope };

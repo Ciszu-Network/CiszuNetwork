@@ -57,7 +57,7 @@ Migración: `services/supabase/migrations/20261226000006_ciszu_api_tokens.sql`.
 | `website` | text | `ciszunetwork` / `ciszukoantony` / `ciszubot` / `muzicmania` |
 | `name` / `description` | text | Metadatos mostrados en Seguridad |
 | `token_prefix` | text | Prefijo corto visible |
-| `token_hash` | text | SHA-256 del token completo |
+| `token_hash` | text | PBKDF2-SHA512 determinista (100k iteraciones) del token completo |
 | `scopes` | text[] | Alcances concedidos (o `['all']`) |
 | `expires_at` | timestamptz nullable | `NULL` = nunca (requiere 2FA al crear/renovar) |
 | `paused_at` / `revoked_at` | timestamptz nullable | Estado del token |
@@ -105,9 +105,9 @@ Cada mutación guarda `snapshot_before`/`snapshot_after` para auditoría y rollb
 
 ### 4.3 Validación en peticiones
 
-`verifyApiToken` busca por `sha256(raw)` + `website`, comprueba que no esté revocado/pausado/expirado, actualiza `last_used_at`, `last_used_ip` y `use_count`, y devuelve `ApiTokenAuth` con scopes.
+`verifyApiGrant` busca por el hash PBKDF2 determinista de `raw` + `website`, comprueba que no esté revocado/pausado/expirado, actualiza `last_used_at`, `last_used_ip` y `use_count`, y devuelve `ApiTokenAuth` con scopes.
 
-`resolveApiTokenRequest`:
+`resolveApiGrantRequest`:
 
 1. Traduce el sitio MFA a website de tokens.
 2. Consulta `apiTokenScopeForRequest(website, method, pathname, searchParams)`.
@@ -198,7 +198,7 @@ La sección incluye:
 Los cuatro `src/app/api/auth/2fa/_lib.ts`:
 
 - Exportan `apiTokenAllows(user, required)`.
-- `authenticate(request)` detecta Bearer `czak...` y llama `resolveApiTokenRequest(request, token, SITE)`; devuelve `AuthedUser` con `apiToken` (id, website, scopes, name, prefix) o `null` si falla.
+- `authenticate(request)` detecta Bearer `czak...` y llama `resolveApiGrantRequest(request, token, SITE)`; devuelve `AuthedUser` con `apiToken` (id, website, scopes, name, prefix) o `null` si falla.
 - MuzicMania añade `optionalAuthenticate` para endpoints públicos (niveles/álbumes/oficial) que rechaza tokens inválidos/sin scope.
 - `packages/utils/src/supportTicketsServer.ts` y `supportServer.ts` aceptan API tokens con el mismo mecanismo para `support:write`, `contact:write` y `feedback:write`.
 

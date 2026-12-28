@@ -52,6 +52,18 @@ export function BeatzIcon({ size = 24, className, style, title = 'Beatz' }: Icon
   );
 }
 
+/** Tienda de Twangies: escaparate/bolsa de compras (no la gema de Beatz). */
+export function TwangiesIcon({ size = 24, className, style, title = 'Twangies' }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} className={className} style={style} role="img" aria-label={title} fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 9.5 4.6 4h14.8L21 9.5" />
+      <path d="M4 9.5V20h16V9.5" />
+      <path d="M3 9.5c0 1.3 1.05 2.3 2.35 2.3S7.7 10.8 7.7 9.5c0 1.3 1.05 2.3 2.35 2.3s2.35-1 2.35-2.3c0 1.3 1.05 2.3 2.35 2.3s2.35-1 2.35-2.3c0 1.3 1.05 2.3 2.35 2.3S21 10.8 21 9.5" />
+      <path d="M9.5 20v-5.5h5V20" />
+    </svg>
+  );
+}
+
 /** Moneda de Beatz: para paquetes pequeños y recompensas. */
 export function BeatCoinIcon({ size = 24, className, style, title = 'Beat Coin' }: IconProps) {
   return (

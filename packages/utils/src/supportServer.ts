@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { createRateLimiter } from './rateLimit';
 import { SUPPORT_SITES, sendContactSupportEmails, type SupportSiteKey } from './contactSupport';
-import { resolveApiTokenRequest } from './apiTokens';
+import { resolveApiGrantRequest } from './apiTokens';
 
 const URL_BASE = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://obwzzmbvkrcscqwptlqo.supabase.co';
 const ACTIVE_STATUSES = new Set(['pending', 'open', 'in_progress']);
@@ -52,7 +52,7 @@ async function optionalUser(request: Request, site: SupportSiteKey): Promise<{ i
   const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
   if (!token) return undefined;
   if (token.startsWith('czak')) {
-    const resolved = await resolveApiTokenRequest(request, token, site);
+    const resolved = await resolveApiGrantRequest(request, token, site);
     return resolved ? { id: resolved.auth.userId, email: undefined } : undefined;
   }
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;

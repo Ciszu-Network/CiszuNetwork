@@ -7,7 +7,7 @@ import StorePanel from '@/components/shop/StorePanel';
 import { useAppStore } from '@/store/useAppStore';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useToast } from '@ciszu/ui';
-import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
+import { TwangiesIcon } from '@/components/icons/MuzicBrandIcons';
 
 export default function ShopPage() {
   usePageTitle('SHOP');
@@ -22,7 +22,7 @@ export default function ShopPage() {
 
         <header className="relative mb-8 text-center">
           <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-3xl border border-fuchsia-400/30 bg-fuchsia-500/10 shadow-[0_0_60px_-15px_rgba(217,70,239,0.8)]">
-            <BeatzIcon size={54} />
+            <TwangiesIcon size={50} className="text-fuchsia-100" />
           </div>
           <p className="text-[10px] font-black uppercase tracking-[0.35em] text-fuchsia-300">MuzicMania Shop</p>
           <h1 className="mt-2 font-header text-4xl font-black uppercase italic tracking-tight text-white">Twangies</h1>

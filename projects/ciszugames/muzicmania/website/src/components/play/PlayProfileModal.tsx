@@ -13,6 +13,7 @@ import {
 import { supabase } from '@/config/supabase';
 import { useAppStore } from '@/store/useAppStore';
 import { nextRankForLevel, rankForLevel } from '@/lib/ranks';
+import { TwangiesIcon } from '@/components/icons/MuzicBrandIcons';
 import ProfileCustomizeModal from '@/components/profile/ProfileCustomizeModal';
 import { PROFILE_COSMETIC_EVENT, type ProfileCosmeticPatch } from '@/lib/profileCosmeticSync';
 
@@ -376,7 +377,7 @@ export default function PlayProfileModal({
                 )}
                 {onOpenShop && (
                   <button type="button" onClick={() => { onClose(); onOpenShop(); }} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-fuchsia-300/35 bg-fuchsia-400/10 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-fuchsia-100 transition hover:bg-fuchsia-400/20">
-                    <Icon name="star" size={13} /> Twangies
+                    <TwangiesIcon size={13} /> Twangies
                   </button>
                 )}
                 {onOpenLeaderboard && (

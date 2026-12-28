@@ -8,7 +8,7 @@
  *   node .github/scripts/deploy-facade.mjs --deploy   # ensambla y despliega en Cloudflare Pages
  *
  * Requiere builds previos (build:vinext) de las 4 webs en
- * projects/<web>/website/.cloudflare/output/v1/workers/default/assets.
+ * projects/<web>/website/.cloudflare/output/v1/workers/default/assets (MuzicMania en projects/ciszugames/muzicmania/website).
  */
 
 import fs from 'node:fs';
@@ -19,6 +19,13 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const WEBS = ['ciszu', 'ciszukoantony', 'ciszubot', 'muzicmania'];
+// MuzicMania vive anidada en projects/ciszugames; el resto en projects/<web>.
+const WEB_PROJECT_DIRS = {
+  ciszu: ['projects', 'ciszu'],
+  ciszukoantony: ['projects', 'ciszukoantony'],
+  ciszubot: ['projects', 'ciszubot'],
+  muzicmania: ['projects', 'ciszugames', 'muzicmania'],
+};
 const DIST = path.join(ROOT, '.opencode', 'temp', 'deepseek', 'facade-dist');
 const FACADE_WORKER = path.join(ROOT, 'projects', 'ciszu', 'facade', '_worker.js');
 const ACCOUNT_ID = '15998e7d30c91f76da162eadfd6748f2';
@@ -103,8 +110,7 @@ function assemble() {
   for (const web of WEBS) {
     const assetsDir = path.join(
       ROOT,
-      'projects',
-      web,
+      ...WEB_PROJECT_DIRS[web],
       'website',
       '.cloudflare',
       'output',

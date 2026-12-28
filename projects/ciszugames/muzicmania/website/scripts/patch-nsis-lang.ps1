@@ -4,11 +4,11 @@ $ErrorActionPreference = "Stop"
 $ProjectRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path))
 
 if (-not $NsisDir) {
-    $candidates = @(
-        "$ProjectRoot\launcher\src-tauri\target\x86_64-pc-windows-msvc\release\nsis\x64",
-        "$ProjectRoot\launcher\src-tauri\target\release\nsis\x64"
-    )
-    $NsisDir = $candidates | Where-Object { Test-Path (Join-Path $_ "installer.nsi") } | Select-Object -First 1
+    $targetRoot = Join-Path $ProjectRoot "launcher\src-tauri\target"
+    $found = Get-ChildItem -Path $targetRoot -Recurse -Filter "installer.nsi" -ErrorAction SilentlyContinue |
+        Where-Object { $_.DirectoryName -match '[\\/]release[\\/]nsis[\\/]' } |
+        Select-Object -First 1
+    if ($found) { $NsisDir = $found.DirectoryName }
 }
 
 if (-not $NsisDir -or -not (Test-Path (Join-Path $NsisDir "installer.nsi"))) {

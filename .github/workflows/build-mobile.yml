@@ -1,0 +1,128 @@
+name: Build mobile
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'projects/ciszugames/muzicmania/mobile/**'
+      - '.github/workflows/build-mobile.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-mobile-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  android:
+    name: Android APK (debug)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          dest: ~/setup-pnpm-${{ runner.name }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - name: Preparar Android SDK/NDK
+        run: |
+          set -e
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager)"
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-37" "build-tools;37.0.0" "ndk;27.2.12479018"
+          echo "NDK_HOME=$SDK/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Instalar dependencias JS
+        run: pnpm install --frozen-lockfile
+
+      - name: Compilar APK debug
+        working-directory: projects/ciszugames/muzicmania/mobile
+        run: bash scripts/build-android.sh apk debug
+
+      - name: Subir APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: muzicmania-android-apk
+          if-no-files-found: error
+          path: |
+            projects/ciszugames/muzicmania/mobile/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+            projects/ciszugames/muzicmania/mobile/src-tauri/gen/android/app/build/outputs/logs/**/*
+
+  ios:
+    name: iOS Simulator (debug, sin firma)
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      GOOGLE_MOBILE_SERVER_CLIENT_ID: ${{ vars.GOOGLE_MOBILE_SERVER_CLIENT_ID }}
+      GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          dest: ~/setup-pnpm-${{ runner.name }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+
+      - name: Instalar dependencias JS
+        run: pnpm install --frozen-lockfile
+
+      - name: Inicializar proyecto iOS
+        working-directory: projects/ciszugames/muzicmania/mobile
+        run: |
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+          bash scripts/tauri-bin.sh ios init --ci --skip-targets-install
+
+      - name: Añadir plugin nativo y configuración iOS
+        working-directory: projects/ciszugames/muzicmania/mobile
+        run: python3 scripts/prepare-ios-ci.py
+
+      - name: Compilar app para simulador (sin firma)
+        working-directory: projects/ciszugames/muzicmania/mobile
+        env:
+          CI: 'true'
+        run: bash scripts/tauri-bin.sh ios build --debug --target aarch64-sim --no-sign --ci
+
+      - name: Subir app de simulador
+        uses: actions/upload-artifact@v4
+        with:
+          name: muzicmania-ios-simulator
+          if-no-files-found: error
+          path: |
+            projects/ciszugames/muzicmania/mobile/src-tauri/target/**/debug/**/*.app
+            projects/ciszugames/muzicmania/mobile/src-tauri/gen/apple/build/**/*.app
+            projects/ciszugames/muzicmania/mobile/src-tauri/gen/apple/build/**/*.ipa

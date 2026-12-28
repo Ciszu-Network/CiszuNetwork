@@ -228,8 +228,13 @@
     } catch (_) { /* noop */ }
     startNotifications();
   }
+  function secureGuestNumber() {
+    const values = new Uint32Array(1);
+    crypto.getRandomValues(values);
+    return 100000 + Math.floor((values[0] / 4294967296) * 900000);
+  }
   function guestSession() {
-    const name = `Guest${Math.floor(100000 + Math.random() * 899999)}`;
+    const name = `Guest${secureGuestNumber()}`;
     return { guest: true, display_name: name, username: name.toLowerCase(), user_id: '', launcher_token: '', avatar_url: '' };
   }
   function sessionName() {
@@ -858,7 +863,7 @@
       const byId = new Map(local.map((item) => [String(item.id), item]));
       const fresh = [];
       for (const item of items) {
-        const id = String(item.id || item.created_at || Math.random());
+        const id = String(item.id || item.created_at || crypto.randomUUID());
         const existing = byId.get(id) || { ...item, id, read: seen.has(id) };
         byId.set(id, existing);
         if (!seen.has(id)) fresh.push(existing);
