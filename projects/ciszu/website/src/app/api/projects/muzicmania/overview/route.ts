@@ -16,26 +16,35 @@ export async function GET() {
       headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' },
     });
   }
-  try {
-    const res = await fetch(`${siteWorkerOrigin('muzicmania')}/api/public/overview`, {
-      headers: { accept: 'application/json' },
-      cache: 'no-store',
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = (await res.json()) as {
-      ok?: boolean;
-      tracks?: unknown[];
-      albums?: unknown[];
-      leaderboard?: unknown[];
-    };
-    if (!data || !Array.isArray(data.tracks) || !Array.isArray(data.albums) || !Array.isArray(data.leaderboard)) {
-      throw new Error('overview inválido');
+  const candidates = [
+    'https://muzicmania.ciszu.run.place/api/public/overview',
+    `${siteWorkerOrigin('muzicmania')}/api/public/overview`,
+  ];
+  const errors: string[] = [];
+  for (const url of candidates) {
+    try {
+      const res = await fetch(url, {
+        headers: { accept: 'application/json' },
+        cache: 'no-store',
+        redirect: 'manual',
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status} ${url}`);
+      const data = (await res.json()) as {
+        ok?: boolean;
+        tracks?: unknown[];
+        albums?: unknown[];
+        leaderboard?: unknown[];
+      };
+      if (!data || !Array.isArray(data.tracks) || !Array.isArray(data.albums) || !Array.isArray(data.leaderboard)) {
+        throw new Error(`overview inválido ${url}`);
+      }
+      cached = { at: Date.now(), data };
+      return NextResponse.json(data, {
+        headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' },
+      });
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : String(error));
     }
-    cached = { at: Date.now(), data };
-    return NextResponse.json(data, {
-      headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' },
-    });
-  } catch {
-    return NextResponse.json({ error: 'overview_unavailable' }, { status: 502 });
   }
+  return NextResponse.json({ error: 'overview_unavailable', detail: errors.join(' | ') }, { status: 502 });
 }
