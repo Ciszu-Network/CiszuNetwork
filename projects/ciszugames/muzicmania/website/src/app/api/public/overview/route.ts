@@ -15,6 +15,16 @@ const ALBUM_SLUGS: Record<string, string> = {
 const BOT_USERNAMES = new Set(['muzicmania', 'ciszubot', 'ciszunetwork', 'muzicmania_anticheat']);
 const TEST_USERNAME_RE = /^(localtest|e2emx|prodmx|promo\.admin|e2e)/i;
 
+function isPublicPlayer(profile: Record<string, unknown>): boolean {
+  const username = String(profile.username ?? '').trim();
+  const email = String(profile.email ?? '').trim().toLowerCase();
+  const role = String(profile.role ?? '').toLowerCase();
+  if (!username) return false;
+  if (role === 'bot' || BOT_USERNAMES.has(username.toLowerCase()) || email.startsWith('bot+')) return false;
+  if (TEST_USERNAME_RE.test(username) || email.endsWith('@example.com')) return false;
+  return true;
+}
+
 function toNumber(value: unknown): number {
   const n = Number(value ?? 0);
   return Number.isFinite(n) ? n : 0;
@@ -118,7 +128,8 @@ export async function GET() {
     if (!trackId || bestByTrack.has(trackId)) continue;
     const userId = String(row.user_id ?? '');
     const profile = profileById.get(userId);
-    const user = String(profile?.display_name ?? profile?.username ?? '').trim() || 'MuzicMania';
+    if (!profile || !isPublicPlayer(profile)) continue;
+    const user = String(profile.display_name ?? profile.username ?? '').trim() || 'MuzicMania';
     bestByTrack.set(trackId, {
       score: toNumber(row.score),
       accuracy: Math.round(toNumber(row.accuracy) * 10) / 10,
@@ -201,15 +212,13 @@ export async function GET() {
   });
 
   const leaderboardAll = profiles
-    .filter((profile) => {
-      const username = String(profile.username ?? '').trim();
-      const email = String(profile.email ?? '').trim().toLowerCase();
-      const role = String(profile.role ?? '').toLowerCase();
-      if (!username) return false;
-      if (role === 'bot' || BOT_USERNAMES.has(username.toLowerCase()) || email.startsWith('bot+')) return false;
-      if (TEST_USERNAME_RE.test(username) || email.endsWith('@example.com')) return false;
-      return toNumber(profile.highest_score) > 0 || toNumber(profile.xp) > 0 || toNumber(profile.games_played) > 0;
-    })
+    .filter((profile) => isPublicPlayer(profile))
+    .filter(
+      (profile) =>
+        toNumber(profile.highest_score) > 0 ||
+        toNumber(profile.xp) > 0 ||
+        toNumber(profile.games_played) > 0,
+    )
     .map((profile) => ({
       id: String(profile.id ?? ''),
       username: String(profile.username ?? ''),

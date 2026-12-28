@@ -46,5 +46,5 @@ export async function GET() {
       errors.push(error instanceof Error ? error.message : String(error));
     }
   }
-  return NextResponse.json({ error: 'overview_unavailable', detail: errors.join(' | ') }, { status: 502 });
+  return NextResponse.json({ error: 'overview_unavailable', attempts: errors.length }, { status: 502 });
 }
