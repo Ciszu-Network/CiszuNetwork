@@ -44,7 +44,7 @@ jobs:
             artifact: muzicmania-macos-x64
             bundles: app,dmg
           - name: macOS arm64
-            os: macos-15
+            os: macos-latest
             artifact: muzicmania-macos-arm64
             bundles: app,dmg
     runs-on: ${{ matrix.os }}
