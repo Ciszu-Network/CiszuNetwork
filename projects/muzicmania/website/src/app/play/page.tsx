@@ -59,7 +59,7 @@ import { BeatzCounter } from '@/components/economy/BeatzCounter';
 import { SeasonCurrencyCounter } from '@/components/season/SeasonUi';
 import { MissionsModal } from '@/components/economy/MissionsPanel';
 import { loadPreferences, updatePreferences, isLangAvailable, reloadAfterPrefChange } from '@/lib/preferences';
-import { useToast, useActivityGuard, useDebugMode, LANGUAGE_OPTIONS, PresenceBadge, ProfileAvatar, ProfileFrame, ProfileName, SettingsDashboard, isLauncherRuntime, isInternalMuzicmaniaUrl } from '@ciszu/ui';
+import { useToast, useActivityGuard, useDebugMode, LANGUAGE_OPTIONS, PresenceBadge, ProfileAvatar, ProfileFrame, ProfileName, SettingsDashboard, isLauncherRuntime, isInternalMuzicmaniaUrl, getMobileAppRuntime, openInAppBrowser } from '@ciszu/ui';
 // --- Icons Library ---
 const I = {
   play: <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>,
@@ -582,6 +582,18 @@ function PlayPageContent() {
   const [accountVerified, setAccountVerified] = useState(false);
   const [launcherRuntime, setLauncherRuntime] = useState(false);
   const [presentationMode, setPresentationMode] = useState<'game' | 'web'>('game');
+  const [mobileApp, setMobileApp] = useState(false);
+  const [mobilePlatform, setMobilePlatform] = useState<'android' | 'ios' | 'unknown'>('unknown');
+  const [touchLayout, setTouchLayout] = useState<'split' | 'right' | 'left'>(() => {
+    if (typeof window === 'undefined') return 'split';
+    try {
+      const saved = window.localStorage.getItem('touch_layout');
+      return saved === 'right' || saved === 'left' ? saved : 'split';
+    } catch {
+      return 'split';
+    }
+  });
+  const [showTouchSetup, setShowTouchSetup] = useState(false);
   const [gameViewer, setGameViewer] = useState<{ url: string; title: string } | null>(null);
   const [launcherMenuOpen, setLauncherMenuOpen] = useState(false);
   const [unsavedChanges, setUnsavedChanges] = useState(false);
@@ -612,26 +624,30 @@ function PlayPageContent() {
   }, [user?.id]);
 
   const openExternalUrl = useCallback((url: string) => {
+    if (mobileApp) {
+      openInAppBrowser(url);
+      return;
+    }
     if (launcherRuntime) {
       if (sendLauncherAction('open', url)) return;
       window.location.assign(`${window.location.origin}/launcher/open?url=${encodeURIComponent(url)}`);
       return;
     }
     window.open(url, '_blank', 'noopener,noreferrer');
-  }, [launcherRuntime]);
+  }, [launcherRuntime, mobileApp]);
 
   const navigateApp = useCallback((url: string, title = 'MuzicMania') => {
     if (!isInternalMuzicmaniaUrl(url)) {
       openExternalUrl(url);
       return;
     }
-    if (launcherRuntime) {
+    if (launcherRuntime || mobileApp) {
       setUnsavedChanges(false);
       setGameViewer({ url, title });
       return;
     }
     router.push(url);
-  }, [launcherRuntime, openExternalUrl, router]);
+  }, [launcherRuntime, mobileApp, openExternalUrl, router]);
 
   const closeGameViewer = useCallback(() => {
     if (unsavedChanges && !window.confirm('Hay cambios sin guardar en este visor. ¿Cerrarlo y descartarlos?')) {
@@ -1025,6 +1041,58 @@ function PlayPageContent() {
     };
   }, [isTouchDevice, gameState]);
 
+  // MuzicMania Mobile: la app abre /play con mobile=1&app=1. No hay modo web
+  // ni barra de ventana: el juego entra directo en modo teléfono.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const flag = params.get('mobile') === '1' && params.get('app') === '1';
+    let runtime = getMobileAppRuntime();
+    if (flag && !runtime.active) {
+      const stored = {
+        active: true,
+        platform: params.get('platform') === 'ios' ? 'ios' : 'android',
+        deviceType: params.get('device_type') === 'tablet' ? 'tablet' : 'mobile',
+        version: params.get('app_version') || '1.0.0-beta',
+        model: '',
+        osVersion: '',
+        deviceId: '',
+      };
+      try { window.localStorage.setItem('muzic_mobile_runtime', JSON.stringify(stored)); } catch { /* noop */ }
+      runtime = { ...runtime, active: true, platform: stored.platform as 'android' | 'ios', deviceType: stored.deviceType as 'mobile' | 'tablet', version: stored.version };
+    }
+    if (!runtime.active) return;
+    setMobileApp(true);
+    setMobilePlatform(runtime.platform === 'ios' ? 'ios' : runtime.platform === 'android' ? 'android' : 'unknown');
+    setIsTouchDevice(true);
+    setInputMode('touch');
+    setTactileControls(true);
+    document.body.dataset.muzicPresentation = 'game';
+    document.body.classList.add('mobile-app-mode');
+    document.documentElement.classList.add('mobile-app-mode');
+    try { window.localStorage.setItem('display_tactile', 'true'); } catch { /* noop */ }
+    try { (window as unknown as { CiszuTelemetry?: { track?: (type: string, props?: Record<string, unknown>) => void } }).CiszuTelemetry?.track?.('mobile_game_page', { platform: runtime.platform, app_version: runtime.version }); } catch { /* noop */ }
+    return () => {
+      document.body.classList.remove('mobile-app-mode');
+      document.documentElement.classList.remove('mobile-app-mode');
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!mobileApp || isBooting) return;
+    if (phase === 'welcome' || phase === 'disclaimer' || phase === 'intro') {
+      setPhase('hub');
+    }
+  }, [mobileApp, isBooting, phase]);
+
+  useEffect(() => {
+    if (!mobileApp || isBooting) return;
+    const params = new URLSearchParams(window.location.search);
+    const force = params.get('controls') === '1';
+    let configured = false;
+    try { configured = window.localStorage.getItem('muzic_mobile_controls_configured') === '1'; } catch { /* noop */ }
+    if (force || !configured) setShowTouchSetup(true);
+  }, [mobileApp, isBooting]);
+
   const screenFilter = useMemo(() => {
     let filter = '';
     if (colorblindMode === 'protanopia') filter = 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27%3E%3Cfilter id=%27cb%27%3E%3CfeColorMatrix type=%27matrix%27 values=%270.567 0.433 0 0 0 0.558 0.442 0 0 0 0 0.242 0.758 0 0 0 0 0 1 0%27/%3E%3C/filter%3E%3C/svg%3E#cb")';
@@ -1351,6 +1419,10 @@ function PlayPageContent() {
 
   const handleAcceptDisclaimer = () => {
     playGlobalMusic();
+    if (mobileApp) {
+      setPhase('hub');
+      return;
+    }
     const hasConfiguredKeys = localStorage.getItem('input_mode');
     const hasSeenIntro = localStorage.getItem('play_intro_seen');
 
@@ -1363,6 +1435,7 @@ function PlayPageContent() {
 
   const handleFinishIntro = () => {
     localStorage.setItem('play_intro_seen', 'true');
+    if (mobileApp) setShowTouchSetup(true);
     setPhase('hub');
   };
 
@@ -1399,9 +1472,29 @@ function PlayPageContent() {
     localStorage.setItem('input_mode', mode);
   };
 
+  const persistTouchSetup = () => {
+    try {
+      localStorage.setItem('touch_size', String(touchSize));
+      localStorage.setItem('touch_bottom', String(touchBottom));
+      localStorage.setItem('touch_layout', touchLayout);
+      localStorage.setItem('display_tactile', 'true');
+      localStorage.setItem('muzic_mobile_controls_configured', '1');
+    } catch { /* noop */ }
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get('controls') === '1') {
+        url.searchParams.delete('controls');
+        window.history.replaceState({}, '', url.toString());
+      }
+    } catch { /* noop */ }
+    setTactileControls(true);
+    setShowTouchSetup(false);
+    toast('Controles táctiles guardados.', 'success');
+  };
+
   // Listener para capturar y asignar la nueva tecla
   useEffect(() => {
-    if (editingKeyIndex === null) return;
+    if (mobileApp || editingKeyIndex === null) return;
     const handleKeyAssign = (e: KeyboardEvent) => {
       e.preventDefault();
       const newKeys = [...customKeys] as [string, string, string, string];
@@ -1412,7 +1505,7 @@ function PlayPageContent() {
     };
     window.addEventListener('keydown', handleKeyAssign, { once: true });
     return () => window.removeEventListener('keydown', handleKeyAssign);
-  }, [editingKeyIndex, customKeys]);
+  }, [editingKeyIndex, customKeys, mobileApp]);
 
   const [retryKey, setRetryKey] = useState(0);
 
@@ -2058,6 +2151,7 @@ function PlayPageContent() {
   const paginatedTracks = filteredTracks.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
 
   useEffect(() => {
+    if (mobileApp) return;
     const keysWASD: Record<string, number> = { KeyD: 0, KeyS: 1, KeyW: 2, KeyA: 3 };
     const keysArrows: Record<string, number> = { ArrowRight: 0, ArrowDown: 1, ArrowUp: 2, ArrowLeft: 3 };
     const keysCustom: Record<string, number> = { [customKeys[0]]: 0, [customKeys[1]]: 1, [customKeys[2]]: 2, [customKeys[3]]: 3 };
@@ -2119,7 +2213,7 @@ function PlayPageContent() {
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', handleBlur);
     };
-  }, [phase, inputMode, customKeys, activeTogglePause, activeHandleInput, activeHandleRelease, resumeCountdown, setResumeCountdown, handleResume, activeGameState.isPaused]);
+  }, [phase, inputMode, customKeys, activeTogglePause, activeHandleInput, activeHandleRelease, resumeCountdown, setResumeCountdown, handleResume, activeGameState.isPaused, mobileApp]);
 
   useEffect(() => {
     if (phase === 'game' && activeGameState.isPlaying && !activeGameState.isPaused && countdown === null && selectedTrack) {
@@ -3063,7 +3157,7 @@ function PlayPageContent() {
                             </div>
                             <div className="text-[7px] text-gray-500 font-bold truncate">{guestId || ('@' + guestName.toLowerCase())}</div>
                           </div>
-                          {!launcherSession && (
+                          {!launcherSession && !mobileApp && (
                           <div className="flex gap-1">
                             <Link href="/login" className="px-2.5 py-1 bg-gradient-to-r from-neon-cyan/30 to-neon-blue/30 border border-neon-cyan/40 rounded-lg text-[7px] font-black uppercase tracking-widest text-neon-cyan hover:from-neon-cyan/50 hover:to-neon-blue/50 transition-all shadow-lg shadow-neon-cyan/5 shrink-0">
                               {t.pages.play.loginBtn}
@@ -3112,6 +3206,18 @@ function PlayPageContent() {
                       >
                         <div className="w-3.5 h-3.5">{I.news}</div>
                       </button>
+                      {mobileApp && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (user?.username) setGameViewer({ url: `/profile/@${user.username}`, title: 'Logros' });
+                            else setShowTouchSetup(true);
+                          }}
+                          className="rounded-full border border-amber-300/35 bg-amber-400/10 px-2.5 py-0.5 text-[6.5px] font-black uppercase tracking-widest text-amber-200 hover:border-amber-200"
+                        >
+                          Logros
+                        </button>
+                      )}
                       {launcherRuntime && (
                         <div className="flex flex-wrap items-center gap-1">
                           <button type="button" onClick={() => setIsProfileOpen(true)} className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[6.5px] font-black uppercase tracking-widest text-white/55 hover:border-neon-cyan/40 hover:text-neon-cyan">Perfil</button>
@@ -4484,7 +4590,7 @@ function PlayPageContent() {
                 {/* --- DOCKS FLOTANTES HUD --- */}
 
                 {/* HUD Izquierdo - Dock Flotante */}
-                <div className="absolute left-6 top-6 bottom-20 flex flex-col justify-between w-64 pointer-events-none z-20">
+                <div data-play-hud="side" className={`${mobileApp ? 'hidden ' : ''}absolute left-6 top-6 bottom-20 flex flex-col justify-between w-64 pointer-events-none z-20`}>
                   {/* Now Playing & Level Info Integrated Dock */}
                   <div className="bg-black/70 backdrop-blur-md border border-white/10 p-5 rounded-[2rem] space-y-4 shadow-xl">
                    <div className="flex items-center gap-3 pointer-events-auto">
@@ -4574,7 +4680,7 @@ function PlayPageContent() {
                 </div>
 
                 {/* HUD Derecho - Dock Flotante */}
-                <div className="absolute right-6 top-6 bottom-20 flex flex-col justify-between w-64 pointer-events-none z-20">
+                <div data-play-hud="side" className={`${mobileApp ? 'hidden ' : ''}absolute right-6 top-6 bottom-20 flex flex-col justify-between w-64 pointer-events-none z-20`}>
                    {/* Accuracy & Hits Dock */}
                    <div className="bg-black/70 backdrop-blur-md border border-white/10 p-5 rounded-[2rem] space-y-4 shadow-xl">
                      <div>
@@ -4685,7 +4791,7 @@ function PlayPageContent() {
                 </div>
 
                 {/* Mobile HUD Overlay */}
-                <div className="md:hidden absolute top-4 left-4 flex gap-6 pointer-events-none z-30">
+                <div data-play-hud="mobile" className={`${mobileApp ? '' : 'md:hidden '}absolute top-4 left-4 flex gap-6 pointer-events-none z-30`}>
                   <div className="flex flex-col drop-shadow-md">
                     <span className="text-[9px] uppercase text-neon-cyan font-black tracking-widest">Partitura</span>
                     <span className="text-lg font-header font-black text-white">{activeGameState.score.toLocaleString()}</span>
@@ -4889,14 +4995,16 @@ function PlayPageContent() {
                     <div className="w-4 h-4">{I.pause}</div>
                   </button>
                 </div>
-                <div className="absolute top-4 right-4 z-[70] pointer-events-auto">
-                  <button onClick={toggleFullscreen} className="w-10 h-10 bg-white/10 backdrop-blur-xl border border-white/20 rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-all shadow-lg">
-                    <div className="w-4 h-4">{I.maximize}</div>
-                  </button>
-                </div>
+                {!mobileApp && (
+                  <div className="absolute top-4 right-4 z-[70] pointer-events-auto">
+                    <button onClick={toggleFullscreen} className="w-10 h-10 bg-white/10 backdrop-blur-xl border border-white/20 rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-all shadow-lg">
+                      <div className="w-4 h-4">{I.maximize}</div>
+                    </button>
+                  </div>
+                )}
 
                 {/* Barra de Vida */}
-                <div className={`absolute bottom-8 left-0 right-0 z-20 px-4 ${activeGameState.life <= 20 ? 'animate-glitch' : ''}`}>
+                <div className={`absolute ${mobileApp ? 'bottom-28' : 'bottom-8'} left-0 right-0 z-20 px-4 ${activeGameState.life <= 20 ? 'animate-glitch' : ''}`}>
                   <div className="flex items-center gap-2">
                     <div className={`w-4 h-4 text-red-400 shrink-0 drop-shadow-[0_0_6px_rgba(248,113,113,0.8)] ${activeGameState.life <= 20 ? 'animate-glitch' : ''}`}>
                       <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
@@ -5719,6 +5827,47 @@ function PlayPageContent() {
 
                   {configTab === 'controls' && (
                     <motion.div key="controls" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} className="space-y-6">
+                      {mobileApp && (
+                        <div className="bg-white/5 p-5 rounded-xl border border-white/5 space-y-5">
+                          <div>
+                            <div className="text-[10px] text-gray-400 uppercase font-black tracking-widest mb-3">Modo teléfono · controles táctiles</div>
+                            <p className="text-[9px] font-bold leading-relaxed text-white/45">En la app móvil no hay teclado: juegas siempre con botones táctiles. Configura su tamaño, distribución y altura.</p>
+                          </div>
+                          <div>
+                            <div className="text-[10px] text-gray-500 uppercase font-black tracking-widest mb-2">Tamaño</div>
+                            <div className="grid grid-cols-3 gap-2">
+                              {[{ label: 'Pequeño', size: 52 }, { label: 'Mediano', size: 64 }, { label: 'Grande', size: 78 }].map((opt) => (
+                                <button key={opt.size} type="button" onClick={() => setTouchSize(opt.size)} className={`py-3 text-[9px] font-black uppercase tracking-widest rounded-xl border transition-all ${touchSize === opt.size ? 'bg-neon-cyan/20 border-neon-cyan text-neon-cyan' : 'bg-white/5 border-transparent text-gray-400 hover:bg-white/10'}`}>
+                                  {opt.label} · {opt.size}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-[10px] text-gray-500 uppercase font-black tracking-widest mb-2">Distribución</div>
+                            <div className="grid grid-cols-3 gap-2">
+                              {[{ id: 'split', label: 'Izquierda / Derecha' }, { id: 'left', label: 'Juntas izquierda' }, { id: 'right', label: 'Juntas derecha' }].map((opt) => (
+                                <button key={opt.id} type="button" onClick={() => setTouchLayout(opt.id as 'split' | 'left' | 'right')} className={`py-3 px-2 text-[8px] font-black uppercase tracking-widest rounded-xl border transition-all ${touchLayout === opt.id ? 'bg-neon-purple/20 border-neon-purple text-neon-purple' : 'bg-white/5 border-transparent text-gray-400 hover:bg-white/10'}`}>
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="flex items-center justify-between text-[10px] text-gray-500 uppercase font-black tracking-widest mb-2">
+                              <span>Altura inferior</span><span className="text-neon-cyan">{touchBottom}px</span>
+                            </div>
+                            <input type="range" min={8} max={96} value={touchBottom} onChange={(event) => setTouchBottom(Number(event.target.value))} className="w-full accent-neon-cyan" aria-label="Altura de los controles táctiles" />
+                          </div>
+                          <button type="button" onClick={() => { setTactileControls(true); try { localStorage.setItem('display_tactile', 'true'); } catch { /* noop */ } toast('Controles táctiles activados.', 'success'); }} className="w-full py-3 text-[9px] font-black uppercase tracking-widest rounded-xl border bg-neon-purple/20 border-neon-purple text-neon-purple">
+                            Controles táctiles activados
+                          </button>
+                          <button type="button" onClick={() => setShowTouchSetup(true)} className="w-full py-3 text-[9px] font-black uppercase tracking-widest rounded-xl border border-neon-cyan/35 bg-neon-cyan/10 text-neon-cyan">
+                            Abrir asistente de controles
+                          </button>
+                        </div>
+                      )}
+                      {!mobileApp && (
                       <div className="bg-white/5 p-5 rounded-xl border border-white/5 space-y-4">
                         <div>
                           <div className="text-[10px] text-gray-500 uppercase font-black tracking-widest mb-3">{t.pages.play.inputType}</div>
@@ -5766,6 +5915,7 @@ function PlayPageContent() {
                           </button>
                         </div>
                       </div>
+                      )}
                     </motion.div>
                   )}
 
@@ -6768,64 +6918,64 @@ function PlayPageContent() {
           </AnimatePresence>
           </div>
         </div>
-      {isTouchDevice && tactileControls && phase === 'game' && (
-        <div data-touch-controls className="fixed inset-x-0 z-[150] pointer-events-none" style={{ bottom: touchBottom }}>
-          <div className="flex items-end justify-between px-4">
-            <div className="flex items-end gap-2">
-              <button
-                type="button"
-                aria-label={`Lane ${3}`}
-                onPointerDown={(e) => { e.preventDefault(); activeHandleInput(3); }}
-                onPointerUp={(e) => { e.preventDefault(); activeHandleRelease(3); }}
-                onPointerCancel={(e) => { e.preventDefault(); activeHandleRelease(3); }}
-                onPointerLeave={(e) => { activeHandleRelease(3); }}
-                style={{ width: touchSize, height: touchSize, borderColor: touchLaneColor(3), boxShadow: `0 0 18px ${touchLaneColor(3)}44` }}
-                className="pointer-events-auto mb-7 rounded-2xl border-2 border-cyan-400/40 bg-black/55 text-white/90 shadow-[0_0_18px_rgba(34,211,238,0.25)] backdrop-blur-md active:scale-95 active:bg-cyan-400/30 select-none touch-none"
-              >
-                <span className="text-2xl font-black">←</span>
-              </button>
-              <button
-                type="button"
-                aria-label={`Lane ${1}`}
-                onPointerDown={(e) => { e.preventDefault(); activeHandleInput(1); }}
-                onPointerUp={(e) => { e.preventDefault(); activeHandleRelease(1); }}
-                onPointerCancel={(e) => { e.preventDefault(); activeHandleRelease(1); }}
-                onPointerLeave={(e) => { activeHandleRelease(1); }}
-                style={{ width: touchSize, height: touchSize, borderColor: touchLaneColor(1), boxShadow: `0 0 18px ${touchLaneColor(1)}44` }}
-                className="pointer-events-auto rounded-2xl border-2 bg-black/55 text-white/90 backdrop-blur-md active:scale-95 active:bg-cyan-400/30 select-none touch-none"
-              >
-                <span className="text-2xl font-black">↓</span>
-              </button>
-            </div>
-            <div className="flex items-end gap-2">
-              <button
-                type="button"
-                aria-label={`Lane ${2}`}
-                onPointerDown={(e) => { e.preventDefault(); activeHandleInput(2); }}
-                onPointerUp={(e) => { e.preventDefault(); activeHandleRelease(2); }}
-                onPointerCancel={(e) => { e.preventDefault(); activeHandleRelease(2); }}
-                onPointerLeave={(e) => { activeHandleRelease(2); }}
-                style={{ width: touchSize, height: touchSize, borderColor: touchLaneColor(2), boxShadow: `0 0 18px ${touchLaneColor(2)}44` }}
-                className="pointer-events-auto rounded-2xl border-2 bg-black/55 text-white/90 backdrop-blur-md active:scale-95 active:bg-cyan-400/30 select-none touch-none"
-              >
-                <span className="text-2xl font-black">↑</span>
-              </button>
-              <button
-                type="button"
-                aria-label={`Lane ${0}`}
-                onPointerDown={(e) => { e.preventDefault(); activeHandleInput(0); }}
-                onPointerUp={(e) => { e.preventDefault(); activeHandleRelease(0); }}
-                onPointerCancel={(e) => { e.preventDefault(); activeHandleRelease(0); }}
-                onPointerLeave={(e) => { activeHandleRelease(0); }}
-                style={{ width: touchSize, height: touchSize, borderColor: touchLaneColor(0), boxShadow: `0 0 18px ${touchLaneColor(0)}44` }}
-                className="pointer-events-auto mb-7 rounded-2xl border-2 bg-black/55 text-white/90 backdrop-blur-md active:scale-95 active:bg-cyan-400/30 select-none touch-none"
-              >
-                <span className="text-2xl font-black">→</span>
-              </button>
-            </div>
+      {isTouchDevice && tactileControls && phase === 'game' && activeGameState.isPlaying && !activeGameState.isPaused && !isLoading && (() => {
+        const laneArrow = [3, 1, 2, 0].reduce<Record<number, string>>((acc, lane) => {
+          acc[lane] = lane === 3 ? '←' : lane === 1 ? '↓' : lane === 2 ? '↑' : '→';
+          return acc;
+        }, {});
+        const laneButton = (lane: number) => {
+          const stagger = touchLayout === 'split' && (lane === 3 || lane === 0);
+          return (
+            <button
+              key={lane}
+              type="button"
+              data-touch-lane={lane}
+              aria-label={`Lane ${lane}`}
+              onContextMenu={(e) => e.preventDefault()}
+              onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId); activeHandleInput(lane); }}
+              onPointerUp={(e) => { e.preventDefault(); activeHandleRelease(lane); }}
+              onPointerCancel={(e) => { e.preventDefault(); activeHandleRelease(lane); }}
+              onPointerLeave={(e) => { activeHandleRelease(lane); }}
+              style={{
+                width: touchSize,
+                height: touchSize,
+                minWidth: 44,
+                minHeight: 44,
+                marginBottom: stagger ? 24 : 0,
+                borderColor: touchLaneColor(lane),
+                boxShadow: `0 0 18px ${touchLaneColor(lane)}44`,
+                touchAction: 'none',
+              }}
+              className="pointer-events-auto flex items-center justify-center rounded-2xl border-2 bg-black/60 text-white/90 backdrop-blur-md active:scale-95 active:bg-cyan-400/30 select-none touch-none"
+            >
+              <span className="text-2xl font-black leading-none">{laneArrow[lane]}</span>
+            </button>
+          );
+        };
+        return (
+          <div
+            data-touch-controls
+            data-mobile-app={mobileApp ? 'true' : undefined}
+            className="fixed inset-x-0 z-[150] pointer-events-none"
+            style={{
+              bottom: `calc(${touchBottom}px + env(safe-area-inset-bottom, 0px))`,
+              paddingLeft: 'env(safe-area-inset-left, 0px)',
+              paddingRight: 'env(safe-area-inset-right, 0px)',
+            }}
+          >
+            {touchLayout === 'right' ? (
+              <div className="flex items-end justify-end gap-2 px-3">{[3, 1, 2, 0].map(laneButton)}</div>
+            ) : touchLayout === 'left' ? (
+              <div className="flex items-end justify-start gap-2 px-3">{[3, 1, 2, 0].map(laneButton)}</div>
+            ) : (
+              <div className="flex items-end justify-between px-3">
+                <div className="flex items-end gap-2">{[3, 1].map(laneButton)}</div>
+                <div className="flex items-end gap-2">{[2, 0].map(laneButton)}</div>
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        );
+      })()}
       {phase === 'game' && debugMode.features.cheats && (
         <div className="fixed left-1/2 top-20 z-[220] flex max-w-[96vw] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-2xl border border-emerald-400/30 bg-black/80 px-3 py-2 backdrop-blur-xl">
           <span className="text-[8px] font-black uppercase tracking-widest text-emerald-300">DEBUG CHEATS</span>
@@ -6857,6 +7007,77 @@ function PlayPageContent() {
           </button>
         </div>
       )}
+      {mobileApp && showTouchSetup && (
+        <div className="fixed inset-0 z-[240] flex items-center justify-center bg-black/88 p-3 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Configuración de controles táctiles">
+          <div className="max-h-[94dvh] w-full max-w-2xl overflow-y-auto rounded-[2rem] border border-cyan-400/35 bg-[#080b12] p-5 shadow-2xl sm:p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[8px] font-black uppercase tracking-[0.3em] text-cyan-300">Modo teléfono · {mobilePlatform === 'ios' ? 'iOS' : mobilePlatform === 'android' ? 'Android' : 'Móvil'}</p>
+                <h3 className="mt-1 font-header text-2xl font-black uppercase italic text-white">Configura tus controles</h3>
+                <p className="mt-1 text-[10px] font-bold leading-relaxed text-white/45">Elige cómo quieres los botones táctiles. No hay teclas ni teclado en la app móvil: jugarás siempre tocando estos botones.</p>
+              </div>
+              <button type="button" onClick={() => setShowTouchSetup(false)} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white" aria-label="Cerrar">✕</button>
+            </div>
+            <div className="mt-4 grid gap-4 md:grid-cols-2">
+              <div className="space-y-4">
+                <div>
+                  <div className="mb-2 text-[9px] font-black uppercase tracking-widest text-white/45">Tamaño del botón</div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[{ label: 'Pequeño', size: 52 }, { label: 'Mediano', size: 64 }, { label: 'Grande', size: 78 }].map((opt) => (
+                      <button key={opt.size} type="button" onClick={() => setTouchSize(opt.size)} className={`rounded-xl border py-2.5 text-[8px] font-black uppercase tracking-widest ${touchSize === opt.size ? 'border-cyan-300/60 bg-cyan-400/15 text-cyan-100' : 'border-white/10 bg-white/5 text-white/45'}`}>
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <div className="mb-2 text-[9px] font-black uppercase tracking-widest text-white/45">Posición</div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[{ id: 'split', label: 'Separados' }, { id: 'left', label: 'Izquierda' }, { id: 'right', label: 'Derecha' }].map((opt) => (
+                      <button key={opt.id} type="button" onClick={() => setTouchLayout(opt.id as 'split' | 'left' | 'right')} className={`rounded-xl border py-2.5 text-[8px] font-black uppercase tracking-widest ${touchLayout === opt.id ? 'border-fuchsia-300/60 bg-fuchsia-400/15 text-fuchsia-100' : 'border-white/10 bg-white/5 text-white/45'}`}>
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <div className="mb-2 flex items-center justify-between text-[9px] font-black uppercase tracking-widest text-white/45">
+                    <span>Altura inferior</span><span className="text-cyan-200">{touchBottom}px</span>
+                  </div>
+                  <input type="range" min={8} max={96} value={touchBottom} onChange={(event) => setTouchBottom(Number(event.target.value))} className="w-full accent-cyan-300" aria-label="Altura inferior de controles" />
+                </div>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-black/40 p-4">
+                <div className="mb-2 text-[8px] font-black uppercase tracking-widest text-white/35">Vista previa</div>
+                <div className="flex min-h-[150px] flex-col justify-end gap-2">
+                  {touchLayout === 'split' ? (
+                    <div className="flex items-end justify-between">
+                      <div className="flex items-end gap-2">
+                        {[3, 1].map((lane) => <span key={lane} className="grid place-items-center rounded-xl border-2 border-cyan-400/50 bg-black/60 font-black text-white" style={{ width: Math.min(touchSize, 52), height: Math.min(touchSize, 52) }}>{lane === 3 ? '←' : '↓'}</span>)}
+                      </div>
+                      <div className="flex items-end gap-2">
+                        {[2, 0].map((lane) => <span key={lane} className="grid place-items-center rounded-xl border-2 border-fuchsia-400/50 bg-black/60 font-black text-white" style={{ width: Math.min(touchSize, 52), height: Math.min(touchSize, 52) }}>{lane === 2 ? '↑' : '→'}</span>)}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className={`flex items-end gap-2 ${touchLayout === 'right' ? 'justify-end' : 'justify-start'}`}>
+                      {[3, 1, 2, 0].map((lane) => <span key={lane} className="grid place-items-center rounded-xl border-2 border-cyan-400/50 bg-black/60 font-black text-white" style={{ width: Math.min(touchSize, 52), height: Math.min(touchSize, 52) }}>{lane === 3 ? '←' : lane === 1 ? '↓' : lane === 2 ? '↑' : '→'}</span>)}
+                    </div>
+                  )}
+                </div>
+                <p className="mt-3 text-[8px] font-bold leading-relaxed text-white/35">Los botones respetan el notch y la zona segura del teléfono (safe-area).</p>
+              </div>
+            </div>
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <button type="button" onClick={() => setShowTouchSetup(false)} className="rounded-xl border border-white/15 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-white/55">Cancelar</button>
+              <button type="button" onClick={() => { if (mobileApp) { try { setTactileControls(true); localStorage.setItem('display_tactile', 'true'); } catch { /* noop */ } } persistTouchSetup(); }} className="rounded-xl border border-cyan-300/45 bg-gradient-to-r from-cyan-400/25 via-fuchsia-500/25 to-amber-300/20 px-5 py-2.5 text-[9px] font-black uppercase tracking-widest text-white">
+                Guardar y jugar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <AuthWarningModal isOpen={isAuthWarningOpen} onClose={() => setIsAuthWarningOpen(false)} />
 
       {launcherRuntime && presentationMode === 'web' && (

@@ -213,7 +213,7 @@ export default function GlobalAdvisor({ site, pollInterval = POLL_INTERVAL, disa
   if (queue.length === 0) return null;
 
   return (
-    <div className="fixed bottom-20 sm:bottom-14 left-1/2 -translate-x-1/2 z-[1100] flex w-full max-w-[min(94vw,32rem)] flex-col items-center gap-2 pointer-events-none px-2 sm:px-4">
+    <div data-ciszu-float="advisor" className="fixed bottom-20 sm:bottom-14 left-1/2 -translate-x-1/2 z-[1100] flex w-full max-w-[min(94vw,32rem)] flex-col items-center gap-2 pointer-events-none px-2 sm:px-4">
       {queue.map((a) => {
         const style = KIND_STYLES[a.kind] || KIND_STYLES.info;
         const verified = Boolean(a.sender_username);

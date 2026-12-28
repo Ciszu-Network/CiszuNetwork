@@ -1,0 +1,22 @@
+{
+  "_comment": "Plantilla NO funcional. Copiar a src-tauri/gen/android/app/google-services.json (ignorado por Git) solo cuando exista proyecto en Firebase/Google Cloud. Play Games Services v2 puede usarse sin google-services.json configurando PlayGamesSdk + App ID en Play Console.",
+  "project_info": {
+    "project_number": "",
+    "project_id": "",
+    "storage_bucket": ""
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "",
+        "android_client_info": {
+          "package_name": "com.ciszunetwork.muzicmania"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [{ "current_key": "" }],
+      "services": { "appinvite_service": { "other_platform_oauth_client": [] } }
+    }
+  ],
+  "configuration_version": "1"
+}

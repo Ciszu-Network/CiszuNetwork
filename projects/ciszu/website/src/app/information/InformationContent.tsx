@@ -15,6 +15,8 @@ import {
   type InfoLinkGroup,
   type InfoAccordionItem,
   type InfoStepGroup,
+  SeasonLogo,
+  SeasonInfoSection,
 } from '@ciszu/ui';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import PageAmbience from '@/components/layout/PageAmbience';
@@ -23,6 +25,7 @@ import ColorSwatches, { type ColorSwatch } from '@/components/molecules/ColorSwa
 import IconShowcase from './IconShowcase';
 import { CISZU_NETWORK, GITHUB_REPO } from '@/config/site';
 import { useDict } from '@/lib/useDict';
+import { useAppStore } from '@/store';
 import { fillTemplate, type Dict } from '@/lib/i18n';
 
 const THEME: InfoTheme = {
@@ -82,13 +85,7 @@ const ACCENTS = {
 
 type AccentKey = keyof typeof ACCENTS;
 
-/** Rutas reales de los logos en el CDN (mismas que usan navbar, footer y home). */
-const LOGO_ISOTYPE =
-  'projects/ciszu/content/logos/images/outline/isotype/gradient/color/ciszu_logo_isotipo_outline_degradado_zwhite_ccolor.svg';
-const LOGO_WORDMARK =
-  'projects/ciszu/content/logos/images/outline/logotype/color/ciszu_logotipo_outline_zcolor_cwhite_short.svg';
-const LOGO_MASTER =
-  'projects/ciszu/content/logos/images/outline/logotype/gradient/color/ciszu_logotipo_outline_zcolor_cwhite_full.svg';
+/** Ruta real del tagline en el CDN (los logos los resuelve SeasonLogo). */
 const LOGO_TAGLINE = 'projects/ciszu/content/logos/images/outline/tagline/tagline_white.svg';
 
 /** Tokens reales de `globals.scss` (paleta de marca y neones). */
@@ -412,6 +409,7 @@ const stepsOf = (t: Dict): InfoStepGroup[] => [
 const sectionsOf = (t: Dict) => [
   { id: 'hero', label: t.informationPage.navSections[0] },
   { id: 'identidad', label: t.informationPage.navSections[1] },
+  { id: 'temporada', label: 'Deco Tempo' },
   { id: 'color', label: t.informationPage.navSections[2] },
   { id: 'formatos', label: t.informationPage.navSections[3] },
   { id: 'proposito', label: t.informationPage.navSections[4] },
@@ -460,6 +458,7 @@ function SectionHeading({
 
 export default function InformationContent() {
   const t = useDict();
+  const language = useAppStore((state) => state.language);
   return (
     <div className="relative min-h-screen pt-24 pb-20 px-4">
       <PageAmbience />
@@ -505,8 +504,9 @@ export default function InformationContent() {
               <span className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-brand/15 blur-3xl transition-opacity duration-500 group-hover:opacity-100 sm:opacity-0" />
               <div className="relative flex flex-col items-center gap-6 sm:flex-row">
                 <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-black/30 p-3 transition-transform duration-300 group-hover:scale-105">
-                  <Image
-                    src={assetResolver.resolve(LOGO_ISOTYPE)}
+                  <SeasonLogo
+                    brand="ciszu"
+                    kind="isotipo"
                     alt={t.brandTerms.isotipoAlt}
                     width={112}
                     height={116}
@@ -536,8 +536,10 @@ export default function InformationContent() {
             <article className="group relative overflow-hidden rounded-2xl border border-white/10 bg-white/5 p-6 transition-all duration-300 hover:-translate-y-1 hover:border-neon-cyan/40 md:p-8">
               <div className="relative flex flex-col items-center gap-6">
                 <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-black/30 p-5 transition-transform duration-300 group-hover:scale-[1.02]">
-                  <Image
-                    src={assetResolver.resolve(LOGO_WORDMARK)}
+                  <SeasonLogo
+                    brand="ciszu"
+                    kind="logotipo"
+                    variant="short"
                     alt={t.brandTerms.logotipoAlt}
                     width={356}
                     height={108}
@@ -563,8 +565,10 @@ export default function InformationContent() {
             </span>
             <div className="relative flex flex-col items-center gap-8 lg:flex-row lg:gap-12">
               <div className="w-full max-w-md shrink-0 rounded-2xl border border-white/10 bg-black/30 p-5 transition-transform duration-300 group-hover:scale-[1.02]">
-                <Image
-                  src={assetResolver.resolve(LOGO_MASTER)}
+                <SeasonLogo
+                  brand="ciszu"
+                  kind="logotipo"
+                  variant="full"
                   alt={t.brandTerms.composicionAlt}
                   width={342}
                   height={183}
@@ -597,6 +601,9 @@ export default function InformationContent() {
             </div>
           </article>
         </section>
+
+        {/* ── Temporada (Deco Tempo) ───────────────────────────────────── */}
+        <SeasonInfoSection brand="ciszu" lang={language} />
 
         {/* ── Colorología ──────────────────────────────────────────────── */}
         <section id="color" className="scroll-mt-28">

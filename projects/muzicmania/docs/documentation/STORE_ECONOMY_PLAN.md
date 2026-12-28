@@ -1,13 +1,15 @@
 # STORE_ECONOMY_PLAN — Tienda, Beatz y economía de MuzicMania
 
-**Versión:** 1.1.0
-**Actualización:** 2026-12-16
-**Identificador:** STORE_ECONOMY_PLAN_V1.1.0_2026_12_16_muzicmania
+**Versión:** 1.3.0
+**Actualización:** 2026-12-27
+**Identificador:** STORE_ECONOMY_PLAN_V1.3.0_2026_12_27_muzicmania
 **Definición:** diseño de la tienda, la moneda virtual cerrada Beatz (Beatz), el ledger de movimientos, las compras con proveedor, las recompensas, los regalos, las donaciones a creadores y el programa de creadores de MuzicMania.
 
 **Estado (16 dic 2026):** fases 1–3 implementadas y desplegadas (wallet/ledger, tienda, paquetes, cosméticos, login diario, tareas, XP, regalos, donaciones internas y códigos de creador); la tienda opera con cobro cripto NOWPayments activo y 6 paquetes habilitados; tarjetas y PayPal (fase 4) siguen bloqueados por flags hasta proveedor aprobado. Las suscripciones Premium de MuzicMania tienen UI informativa sin checkout recurrente activo. Estado operativo completo en `MONETIZATION_MODELS_SYSTEM.md`.
 
 **Actualización (26 dic 2026):** catálogo ampliado a 70 objetos activos: 13 skins de flechas, 10 de partículas, 20 marcos de perfil (`profile_frame`), 20 títulos, 2 personajes y 5 potenciadores (2 de racha + 3 x2 EXP temporal de 30 min/2 h/8 h acumulables). Los marcos y títulos se equipan desde tienda, inventario o perfil con validación de propiedad; el booster x2 EXP se activa desde el inventario y multiplica la XP de las partidas mientras esté vigente (`profiles.xp_booster_until`). Migración `20261226000004_muzicmania_cosmetics_xp_booster.sql` aplicada; probado con E2E de API y Playwright.
+
+**Actualización (27 dic 2026, Twangies 2.0):** catálogo con precios atractivos (técnica del 9), promoción visual falsa (+35 %) cuando no hay rebaja real, artículos acumulables con cantidad máxima según saldo, carrito de compras con memoria y AutoCartPay, página propia `/cart` accesible desde Facturación, pedidos de tienda auditados (directos y por carrito), listas de favoritos/guardados/deseados dentro del inventario, creadores publicador/autor verificados y modal de saldo insuficiente con invitación a recargar o Premium. Detalle en §16.
 
 **Actualización (26 dic 2026, temporadas):** economía estacional con moneda propia por temporada (`season_wallets`/`season_ledger`, 12 monedas), 72 artículos exclusivos filtrados por mes, compra con Beatz o moneda estacional, conversión idempotente 1 moneda = 5 Beatz (compra) / 2 Beatz (venta), paquetes `point_packages.kind='season_coins'` (100/$0.99, 350+25/$2.99, 800+100/$5.99) con `product_type='season_package'` y fulfillment en moneda de temporada, y recompensas de temporada en misiones/pase/evento/promos. Detalle completo en `SEASON_SYSTEM.md`.
 
@@ -536,7 +538,56 @@ Todas las mutaciones requieren autenticación, rate limit y body validado con Zo
 | Proveedor caído | Orden pendiente, reintento de webhook, soporte manual auditado |
 | Datos de pago expuestos | No guardar tarjetas; solo ids de proveedor y metadatos mínimos |
 
-## 16. Relacionados
+## 16. Twangies 2.0 — precios, acumulables, carrito, interacciones y creadores (27 dic 2026)
+
+Migración local aplicada: `20261227000003_muzicmania_store_cart_creators.sql`. No hay secretos nuevos.
+
+### 16.1 Precios atractivos y promoción visual
+
+- **Técnica del 9:** `muzicmania.charm_price(n)` deja todos los precios actuales terminados en 9 (p. ej. 1500 → 1499, 850 → 799, 180 → 179, 420 → 399). Se aplicó a los 142 `shop_items.price_points` y a todos los `metadata.price_coins` estacionales; los paquetes en USD ya usaban centavos terminados en 99 (1,99 / 4,99 / 9,99 / 19,99 / 49,99 / 99,99 y 0,99 / 2,99 / 5,99).
+- **Promoción visual falsa:** cuando un artículo no tiene descuento real activo del sistema `public.discounts`, la API expone `list_price_points`/`list_price_coins` como precio de lista tachado ≈ +35 % (redondeado hacia arriba y terminado en 9, p. ej. 179 → 249) y `fake_promo=true`. El precio cobrado es siempre el del catálogo. Solo es un atractivo visual.
+- **Descuento real:** si existe una rebaja activa, `list_price_points` es el precio original del catálogo y el porcentaje se aplica sobre ese original; nunca se calcula sobre el precio falso. La UI muestra el precio original tachado, el final y el motivo/estado real del descuento.
+
+### 16.2 Artículos acumulables
+
+- `metadata.stackable=true` (o categoría `booster`) habilita cantidades > 1. La UI abre un modal con botones +/−, entrada editable, deslizador, botón «Máximo» calculado con el saldo disponible en Beatz o moneda de temporada (si el artículo permite ambas) y confirmación.
+- `muzicmania.purchase_shop_order` acepta líneas `{item_id, quantity, currency, price_points, price_coins, discount}`; valida stock/límites (1..999), saldo, propiedad única en no acumulables, temporada activa y precio máximo del catálogo; descuenta con `wallet_apply` o `season_wallet_apply` por línea en una sola transacción e incrementa `user_inventory.quantity`.
+- Los artículos no acumulables siguen siendo únicos; al obtenerlos se eliminan automáticamente de deseados (trigger `sync_wishlist_on_inventory`).
+
+### 16.3 Carrito de compras y AutoCartPay
+
+- **Tablas:** `shop_carts` (carrito persistente por cuenta), `shop_orders` y `shop_order_items` (pedidos con origen `direct`/`cart`, moneda `BEATZ`/`COINS`/`MIXED`, totales, artículos, cantidades, precios unitarios, lista y descuento).
+- **Preferencias en `profiles`:** `auto_cart_pay` (activo por defecto = compra directa como antes; desactivado = el botón de comprar añade al carrito y el pago se confirma desde el carrito), `cart_persist` (activo por defecto = el carrito se guarda en servidor y sobrevive recargas/páginas; desactivado = vive solo en memoria y al salir/recargar se pierde).
+- **UI:** botón de carrito junto al selector de moneda con badge por artículos distintos (no por unidades); panel lateral con filtros por sección, orden (añadido, nombre, precio, rareza), cambio de moneda por línea cuando el artículo lo permite, +/− de unidades, quitar, «Ver en tienda», total en Beatz y moneda de temporada, selección múltiple y botón para añadir seleccionados/todos a deseados, y confirmación de compra.
+- **Memoria y avisos:** al desactivar `cart_persist` con artículos pendientes se muestra un modal de confirmación (en el carrito y en Facturación) antes de vaciarlo; con la memoria apagada, salir con artículos muestra un modal de advertencia y recargar/cerrar usa el aviso del navegador.
+- **Facturación:** `/settings?tab=billing` permite configurar AutoCartPay y memoria del carrito, y muestra «Compras de la tienda» con origen (directa/carrito), fecha y hora, artículos, cantidades, precios, moneda y totales, con filtros por texto, origen, moneda y rango de fechas, y orden por fecha o total.
+
+### 16.4 Favoritos, guardados y deseados
+
+- **Tablas:** `item_favorites` (solo se permite si el artículo está en `user_inventory`; trigger `guard_item_favorite` + validación API), `item_saves` (con o sin posesión) e `item_wishes` (solo sin posesión; se quita al obtener el artículo). Los contadores son públicos en la API de catálogo; cada usuario ve sus propias marcas.
+- **API:** `GET/POST /api/shop/interactions`; `GET /api/shop/profile-favorites?userId=` solo devuelve la lista si el perfil es público (`account_privacy.visibility = public`) y `show_favorites_public=true`.
+- **Privacidad:** nuevas columnas `profiles.show_favorites_public` y `profiles.show_saved_public` (ambas `true` por defecto), configurables en Ajustes → Privacidad. Los favoritos se muestran en el perfil público solo si ambas condiciones se cumplen; los guardados no se muestran en el perfil (su contador siempre es público) y la opción controla la visibilidad de la lista. Los deseados tampoco se muestran en el perfil.
+- **UI:** 3 botones junto al carrito (favoritos, guardados, deseados) con contador y modal de lista con «Ver en tienda»; botones por artículo con contador y estados deshabilitados según corresponda (favorito requiere posesión; deseado requiere no poseerlo).
+
+### 16.5 Creadores de artículos
+
+- `shop_items` incorpora `publisher_user_id`, `publisher_name`, `publisher_verified`, `author_user_id`, `author_name`, `author_verified` (por defecto todos los artículos actuales son MuzicMania / MuzicMania, enlazados al perfil oficial `@muzicmania`). La API resuelve los perfiles y la UI muestra icono, nombre, verificación e hipervínculo tanto para publicador como para autor, dejando lista la estructura para futuras subidas de skins.
+
+### 16.6 Saldo insuficiente y marketing
+
+- Los botones de compra ya no se deshabilitan por falta de saldo: al pulsar se valida el saldo y, si falta, se abre un modal con el monto faltante en Beatz y/o moneda de temporada y accesos directos a comprar paquetes, comprar moneda de temporada, convertir Beatz u obtener Premium. El servidor también devuelve `insufficient_points`/`insufficient_coins` con `missing`, `required` y `balance` si la compra llega sin saldo.
+
+### 16.7 Accesos y documentación
+
+- En la tarjeta de perfil del header (dropdown de cuenta) se añadieron «Pase de temporada» (`/season-pass`) y «Eventos» (`/events`) justo debajo de Twangies.
+
+### 16.8 Página propia del carrito `/cart` y listas en el inventario (27 dic 2026)
+
+- **Ruta `/cart`:** `projects/muzicmania/website/src/app/cart/page.tsx` monta `MainLayout` + `CartPage` (`src/components/shop/CartPage.tsx`). Reutiliza `CartDrawer` en modo `inline` (misma UI de líneas, cantidades, moneda por línea, filtros, orden, AutoCartPay, memoria, deseados, totales y confirmación) sin overlay; carga catálogo, preferencias y carrito reales, guarda cambios con debounce y confirma con `checkoutShopCart`. Gestiona saldo insuficiente con `InsufficientModal` y el aviso de desactivar memoria con `ConfirmModal`; requiere sesión (los invitados ven acceso a login/tienda). Tras comprar muestra el resumen, refresca saldo/contexto estacional y recarga el catálogo.
+- **Acceso desde Facturación:** la tarjeta «Carrito y AutoCartPay» de `MuzicmaniaBillingPanel` incluye botones «Abrir carrito (N)» → `/cart` e «Ir a Twangies» → `/shop`; el contador se actualiza al cargar Facturación y se pone a 0 al desactivar la memoria del carrito.
+- **Inventario social:** `InventorySection` añade pestañas **Favoritos**, **Guardados** y **Deseados** (con contadores y búsqueda) para el propio perfil, además de la pestaña PROMO existente. Cada tarjeta de objeto no sintético del inventario incorpora `InteractionButtons` limitado a **favorito** y **guardado** para darlos/quitarlos sin salir del inventario. Las listas cargan `GET /api/shop/items` + `GET /api/shop/interactions`, muestran `CosmeticVisual`, rareza, precio y creadores, enlazan a `/shop?item=<slug>` y permiten quitar elementos o guardar/marcar deseos según las reglas del servidor (favorito solo con posesión, deseado solo sin posesión).
+
+## 17. Relacionados
 
 - `PAYMENTS_SYSTEM.md` — proveedores, NOWPayments, retiros y roadmap por edad.
 - `MONETIZATION_MODELS_SYSTEM.md` — estado de monetización, planes freemium, métodos de pago y cobro/retiro VE.
@@ -551,4 +602,4 @@ Todas las mutaciones requieren autenticación, rate limit y body validado con Zo
 
 ---
 
-_Última revisión: 16 dic 2026. Fases 1–3 implementadas y desplegadas; tienda cripto NOWPayments activa con 6 paquetes y 0 ventas registradas; fase 4 (tarjetas/PayPal) bloqueada por proveedor; suscripciones Premium sin checkout recurrente; la edad ya está cumplida (18 el 11 nov 2026)._
+_Última revisión: 27 dic 2026. Twangies 2.0 implementada (incluye página `/cart` y listas sociales en inventario): precios en 9, promoción visual +35 %, acumulables con modal de cantidad, carrito con AutoCartPay/memoria, pedidos de tienda en Facturación, favoritos/guardados/deseados, creadores por artículo y modal de saldo insuficiente. Fases 1–3 y 4 (tarjetas/PayPal) siguen según el estado de monetización._

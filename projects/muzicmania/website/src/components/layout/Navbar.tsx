@@ -558,6 +558,14 @@ export const NavbarContent = () => {
                           <Link href="/shop" prefetch={false} className="flex items-center gap-3 px-4 py-2 text-white/70 hover:text-fuchsia-300 hover:bg-white/5 rounded-lg transition-all font-header font-bold text-xs">
                             <BeatzIcon size={16} /> Twangies
                           </Link>
+                          <Link href="/season-pass" prefetch={false} className="flex items-center gap-3 px-4 py-2 text-amber-200/85 hover:text-amber-100 hover:bg-amber-400/10 rounded-lg transition-all font-header font-bold text-xs">
+                            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4V7Z" /><path d="M12 7v12" /></svg>
+                            Pase de temporada
+                          </Link>
+                          <Link href="/events" prefetch={false} className="flex items-center gap-3 px-4 py-2 text-rose-200/85 hover:text-rose-100 hover:bg-rose-400/10 rounded-lg transition-all font-header font-bold text-xs">
+                            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2Z" /></svg>
+                            Eventos
+                          </Link>
                           <Link href="/social" prefetch={false} className="flex items-center gap-3 px-4 py-2 text-violet-300 hover:text-violet-200 hover:bg-violet-400/10 rounded-lg transition-all font-header font-bold text-xs">
                             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.4 2.5 3.6 5.5 3.6 9S14.4 18.5 12 21c-2.4-2.5-3.6-5.5-3.6-9S9.6 5.5 12 3Z" /></svg>
                             VibeWave

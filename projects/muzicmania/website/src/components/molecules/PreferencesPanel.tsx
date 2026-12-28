@@ -17,10 +17,12 @@ import {
 } from '@/lib/preferences';
 import { useToast, getCookieConsent, setCookieConsent, clearCookieConsent, useCookieConsent, LanguagesModal, LANGUAGE_OPTIONS, markVoluntaryReload } from '@ciszu/ui';
 import { useT } from '@/hooks/useT';
+import { useSeason } from '@/components/season/SeasonProvider';
 
 export default function PreferencesPanel() {
   const { lang, setLang, darkMode, setDarkMode, user } = useAppStore();
   const t = useT();
+  const { decorationsOn, setDecorationsOn } = useSeason();
   const { toast } = useToast();
   const [zoom, setZoom] = useState<number>(100);
   const [muted, setMuted] = useState<boolean>(false);
@@ -258,6 +260,40 @@ export default function PreferencesPanel() {
           <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${muted ? 'left-4' : 'left-0.5'}`} />
         </span>
       </button>
+
+      {/* Deco Tempo: disponible también para invitados (localStorage) */}
+      <div>
+        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-white/40 mb-2">Deco Tempo</p>
+        <button
+          onClick={() => {
+            const next = !decorationsOn;
+            void setDecorationsOn(next);
+            toast(next ? '[SISTEMA]: Deco Tempo activado.' : '[SISTEMA]: Deco Tempo desactivado.', 'info');
+          }}
+          className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-lg border transition-all active:scale-95 ${
+            decorationsOn
+              ? 'bg-cyan-500/10 border-cyan-400/40 text-cyan-200 hover:bg-cyan-500/20'
+              : 'bg-white/5 border-white/10 text-white/80 hover:border-cyan-400/50 hover:text-cyan-200'
+          }`}
+          title={String(lang).toLowerCase().startsWith('es') ? 'Activa o desactiva las decoraciones y logos de temporada' : 'Toggle seasonal decorations and logos'}
+        >
+          <span className="flex items-center gap-2 font-header font-bold text-xs uppercase tracking-widest">
+            <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 2v20M4.93 4.93l14.14 14.14M2 12h20M19.07 4.93 4.93 19.07" />
+              <path d="m9 5 3 3 3-3M9 19l3-3 3 3M5 9l3 3-3 3M19 9l-3 3 3 3" />
+            </svg>
+            {String(lang).toLowerCase().startsWith('es') ? 'Decoraciones de temporada y logos' : 'Seasonal decorations & logos'}
+          </span>
+          <span className={`w-9 h-5 shrink-0 rounded-full relative transition-colors ${decorationsOn ? 'bg-cyan-400/70' : 'bg-white/15'}`}>
+            <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${decorationsOn ? 'left-4' : 'left-0.5'}`} />
+          </span>
+        </button>
+        <p className="mt-1.5 px-1 text-[9px] font-bold leading-relaxed text-white/35">
+          {String(lang).toLowerCase().startsWith('es')
+            ? 'Cambia decoración, isotipo y logotipo según la temporada activa. Funciona también sin iniciar sesión.'
+            : 'Changes decoration, isotipo and logotype with the active season. Works without signing in.'}
+        </p>
+      </div>
 
       {/* Cookies: rechazar en cualquier momento o reaparecer el aviso */}
       <div>

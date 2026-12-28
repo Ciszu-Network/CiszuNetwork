@@ -1,0 +1,49 @@
+{
+  "generatedAt": "2026-12-27T00:00:00.000Z",
+  "android": {
+    "platform": "android",
+    "version": "1.0.0-beta",
+    "versionCode": 10000,
+    "buildNumber": 1,
+    "channel": "beta",
+    "buildDate": "2026-12-27",
+    "minSdk": 26,
+    "targetSdk": 37,
+    "requirement": "Android 8.0+ (recomendado Android 13+ con 4 GB RAM)",
+    "architectures": ["arm64-v8a", "armeabi-v7a", "x86_64"],
+    "status": "development",
+    "notes": "Primera base móvil Android con launcher, hub y juego táctil. APK de depuración compilado localmente; publicación pendiente de firma y Google Play Console.",
+    "changelogUrl": "https://muzicmania.ciszu.run.place/changelog/mobile-v1.0.0-beta",
+    "releaseTag": "mobile-v1.0.0-beta",
+    "direct": {
+      "available": false,
+      "url": "",
+      "fileName": "MuzicMania_Mobile-v1.0.0-beta_beta_android_arm64.apk",
+      "size": 0,
+      "sha256": ""
+    },
+    "play": {
+      "available": false,
+      "url": "https://play.google.com/store/apps/details?id=com.ciszunetwork.muzicmania"
+    }
+  },
+  "ios": {
+    "platform": "ios",
+    "version": "1.0.0-beta",
+    "buildNumber": 1,
+    "channel": "beta",
+    "buildDate": "2026-12-27",
+    "minIos": "15.0",
+    "requirement": "iOS 15.0+ (recomendado iOS 17+; iPhone 11 o superior)",
+    "architectures": ["arm64"],
+    "status": "source_ready",
+    "notes": "Código y plugin nativo iOS listos (Game Center, notificaciones, compartir, navegador in-app y review). La compilación y firma requieren macOS + Xcode 16+ y Apple Developer Program.",
+    "changelogUrl": "https://muzicmania.ciszu.run.place/changelog/mobile-v1.0.0-beta",
+    "releaseTag": "mobile-v1.0.0-beta",
+    "appStore": {
+      "available": false,
+      "url": "",
+      "appStoreId": ""
+    }
+  }
+}

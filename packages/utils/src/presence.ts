@@ -1,6 +1,6 @@
 export type PresenceStatus = 'active' | 'dnd' | 'offline';
 export type PresenceDevice = 'desktop' | 'mobile' | 'tablet' | 'other';
-export type PresenceClient = 'web' | 'launcher';
+export type PresenceClient = 'web' | 'launcher' | 'mobile';
 
 export interface PresenceRow {
   user_id: string;
@@ -29,7 +29,7 @@ function normalizeDevice(value: unknown): PresenceDevice {
 }
 
 function normalizeClient(value: unknown): PresenceClient {
-  return value === 'launcher' ? 'launcher' : 'web';
+  return value === 'launcher' ? 'launcher' : value === 'mobile' ? 'mobile' : 'web';
 }
 
 async function isPrivateAccount(admin: any, userId: string): Promise<boolean> {

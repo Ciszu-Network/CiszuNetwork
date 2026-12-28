@@ -58,6 +58,7 @@ export function ScrollNavButton({
 
   return (
     <div
+      data-ciszu-float="scrollnav"
       className={`fixed right-3 sm:right-8 z-40 flex flex-col gap-2 sm:gap-3 ${className}`}
       style={{
         bottom: `calc(1rem + ${lift}px + env(safe-area-inset-bottom, 0px))`,

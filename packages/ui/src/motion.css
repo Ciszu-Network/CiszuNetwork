@@ -158,3 +158,171 @@
     animation: none !important;
   }
 }
+
+/* ── Deco Tempo (temporadas mensuales) ───────────────────────────────────── */
+.season-decor-layer {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 30;
+}
+.season-decor-symbol {
+  position: absolute;
+  top: -10vh;
+  line-height: 1;
+  opacity: 0.55;
+  user-select: none;
+  animation-name: season-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+.season-decor-layer.season-decor-bats .season-decor-symbol { animation-name: season-flutter; }
+.season-decor-layer.season-decor-hearts .season-decor-symbol,
+.season-decor-layer.season-decor-flowers .season-decor-symbol,
+.season-decor-layer.season-decor-petals .season-decor-symbol { animation-name: season-rise; }
+.season-decor-layer.season-decor-sun .season-decor-symbol { opacity: 0.35; animation-name: season-pulse-fall; }
+@keyframes season-fall {
+  0% { transform: translate3d(0, -10vh, 0) rotate(0deg); opacity: 0; }
+  10% { opacity: 0.55; }
+  50% { transform: translate3d(24px, 55vh, 0) rotate(180deg); }
+  90% { opacity: 0.45; }
+  100% { transform: translate3d(-18px, 112vh, 0) rotate(360deg); opacity: 0; }
+}
+@keyframes season-rise {
+  0% { transform: translate3d(0, 112vh, 0) scale(0.8); opacity: 0; }
+  12% { opacity: 0.5; }
+  50% { transform: translate3d(22px, 55vh, 0) scale(1.1); }
+  88% { opacity: 0.4; }
+  100% { transform: translate3d(-20px, -10vh, 0) scale(0.9); opacity: 0; }
+}
+@keyframes season-flutter {
+  0% { transform: translate3d(-12vw, 12vh, 0) rotate(-12deg); opacity: 0; }
+  12% { opacity: 0.6; }
+  50% { transform: translate3d(52vw, 42vh, 0) rotate(10deg); }
+  88% { opacity: 0.45; }
+  100% { transform: translate3d(112vw, 24vh, 0) rotate(-8deg); opacity: 0; }
+}
+@keyframes season-pulse-fall {
+  0% { transform: translate3d(0, -10vh, 0) scale(0.9); opacity: 0; }
+  15% { opacity: 0.35; }
+  50% { transform: translate3d(12px, 50vh, 0) scale(1.25); }
+  100% { transform: translate3d(-10px, 112vh, 0) scale(0.9); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .season-decor-symbol { animation: none !important; }
+}
+
+/* ── Mobile / teléfonos: elementos flotantes compactos y UI táctil ─────── */
+@media (max-width: 768px) {
+  html, body { overflow-x: hidden; }
+  [data-ciszu-float="pdwa"],
+  [data-ciszu-float="feedback"],
+  [data-muzic-chrome="floating"] {
+    transform: scale(0.78);
+    transform-origin: bottom left;
+    transition: transform .2s ease, bottom .45s cubic-bezier(.22, 1, .36, 1);
+  }
+  [data-ciszu-float="debug"],
+  [data-staff-dock="pill"] {
+    transform: scale(0.78);
+    transform-origin: top right;
+  }
+  [data-ciszu-float="toast"] {
+    bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px)) !important;
+    padding-left: 0.75rem !important;
+    padding-right: 0.75rem !important;
+  }
+  [data-ciszu-float="toast"] > div {
+    padding: 0.55rem 0.85rem !important;
+    font-size: 0.68rem !important;
+    line-height: 1.25 !important;
+    border-radius: 1rem !important;
+  }
+  [data-ciszu-float="advisor"] {
+    bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px)) !important;
+    max-width: calc(100vw - 0.75rem) !important;
+    padding-left: 0.35rem !important;
+    padding-right: 0.35rem !important;
+  }
+  [data-ciszu-float="advisor"] > div {
+    padding: 0.55rem 0.75rem !important;
+    border-radius: 1rem !important;
+    font-size: 0.68rem !important;
+  }
+  [data-ciszu-float="ad-status"] {
+    transform: scale(0.8);
+    transform-origin: bottom left;
+    max-width: calc(100vw - 1rem) !important;
+  }
+  [data-ciszu-float="scrollnav"] {
+    right: 0.5rem !important;
+    gap: 0.4rem !important;
+  }
+  [data-ciszu-float="scrollnav"] button {
+    width: 2rem !important;
+    height: 2rem !important;
+  }
+  [data-ciszu-float="scrollnav"] svg { width: 0.9rem !important; height: 0.9rem !important; }
+  [data-settings-fallback-actions] { transform: scale(0.85); transform-origin: top right; }
+  /* Evita zoom accidental en inputs y mejora el scroll táctil dentro de modales */
+  input, select, textarea { font-size: 16px; }
+  .fixed[role="dialog"] { overscroll-behavior: contain; }
+  .season-decor-symbol { font-size: 60% !important; }
+}
+
+/* Modo app móvil: sin chrome web, sin overscroll y fondo negro del juego */
+html.mobile-app-mode,
+body.mobile-app-mode {
+  background: #000 !important;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+body.mobile-app-mode input,
+body.mobile-app-mode textarea { -webkit-user-select: text; user-select: text; }
+body.mobile-app-mode [data-muzic-chrome],
+body.mobile-app-mode [data-ciszu-float] { display: none !important; }
+body.mobile-app-mode [data-play-root] {
+  height: 100dvh !important;
+  min-height: 100dvh !important;
+}
+
+/* ── Ajustes móviles globales para las 4 webs ─────────────────────────── */
+@media (max-width: 640px) {
+  .container { padding-left: 1rem !important; padding-right: 1rem !important; }
+  .px-10, .px-12, .px-16 { padding-left: 1.25rem !important; padding-right: 1.25rem !important; }
+  .p-10, .p-12, .p-16 { padding: 1.25rem !important; }
+  .py-16, .py-24 { padding-top: 2rem !important; padding-bottom: 2rem !important; }
+  .rounded-\[2\.5rem\], .rounded-\[3rem\], .rounded-\[3\.5rem\], .rounded-\[4rem\] { border-radius: 1.25rem !important; }
+  .text-5xl { font-size: 1.9rem !important; line-height: 1.1 !important; }
+  .text-6xl { font-size: 2.2rem !important; line-height: 1.05 !important; }
+  .text-7xl { font-size: 2.4rem !important; line-height: 1.05 !important; }
+  .gap-10 { gap: 1rem !important; }
+  .gap-12 { gap: 1.25rem !important; }
+  .space-y-16 > :not([hidden]) ~ :not([hidden]) { margin-top: 2rem !important; }
+  .space-y-24 > :not([hidden]) ~ :not([hidden]) { margin-top: 2.5rem !important; }
+  .min-h-screen { min-height: 100dvh !important; }
+  table { font-size: 0.65rem; }
+  img { max-width: 100%; height: auto; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  [data-play-hud="side"] { display: none !important; }
+  [data-play-hud="mobile"] { display: flex !important; }
+}
+@media (max-width: 900px) {
+  [data-play-root] .w-\[280px\] { width: 200px !important; }
+}
+
+@media (max-width: 768px) {
+  [data-ciszu-float="ad"] { transform: scale(0.78); transform-origin: bottom right; }
+  [data-ciszu-float="ad-pill"] { bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px)) !important; width: 94% !important; transform: translateX(-50%) scale(0.82); transform-origin: bottom center; }
+}
+@media (max-width: 900px) {
+  [data-play-root] .w-\[280px\] p { display: none; }
+  [data-play-root] .w-\[280px\] { width: 176px !important; }
+  [data-play-root] .w-\[280px\] button { padding-left: 0.5rem; padding-right: 0.5rem; }
+  [data-play-root] .grid-cols-3 { gap: 0.35rem; }
+}

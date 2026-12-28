@@ -6,7 +6,7 @@ import { isAllowedSiteOrigin, siteWorkerOrigin } from '@ciszunetwork/utils/site-
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const SOURCES = new Set(['launcher', 'installer', 'uninstaller', 'web', 'bot', 'game']);
+const SOURCES = new Set(['launcher', 'installer', 'uninstaller', 'web', 'bot', 'game', 'mobile']);
 const APPS = new Set(['muzicmania', 'ciszunetwork', 'ciszukoantony', 'ciszubot', 'ciszugamens']);
 const TAURI_ORIGINS = new Set(['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost']);
 

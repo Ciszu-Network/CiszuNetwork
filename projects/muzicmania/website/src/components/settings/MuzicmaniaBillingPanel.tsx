@@ -7,6 +7,9 @@ import { supabase } from '@/config/supabase';
 import { useToast } from '@ciszu/ui';
 import { BeatzCounter } from '@/components/economy/BeatzCounter';
 import { requestEconomyRefresh, useWalletBalance } from '@/lib/economy/useEconomy';
+import { clearShopCart, fetchShopCart, fetchShopOrders, fetchShopPreferences, updateShopPreferences } from '@/lib/economy/client';
+import type { ShopOrder, ShopPreferences } from '@/lib/economy/types';
+import { ConfirmModal } from '@/components/shop/ShopModals';
 
 interface Order {
   id: string;
@@ -113,17 +116,29 @@ export default function MuzicmaniaBillingPanel() {
   const [withdrawMethod, setWithdrawMethod] = useState<'bank' | 'paypal'>('paypal');
   const [withdrawDestination, setWithdrawDestination] = useState('');
   const [withdrawMessage, setWithdrawMessage] = useState('');
+  const [shopPrefs, setShopPrefs] = useState<ShopPreferences>({ auto_cart_pay: true, cart_persist: true, show_favorites_public: true, show_saved_public: true });
+  const [shopOrders, setShopOrders] = useState<ShopOrder[]>([]);
+  const [shopPrefBusy, setShopPrefBusy] = useState('');
+  const [cartCount, setCartCount] = useState(0);
+  const [persistConfirmOpen, setPersistConfirmOpen] = useState(false);
+  const [orderFilter, setOrderFilter] = useState({ source: 'all', currency: 'all', q: '', from: '', to: '', sort: 'date_desc' });
 
   const load = useCallback(async () => {
     if (!user) return;
     setLoading(true);
     try {
-      const [orderRes, withdrawRes, economyRes, premiumRes] = await Promise.all([
+      const [orderRes, withdrawRes, economyRes, premiumRes, shopPrefsData, shopOrdersData, shopCartData] = await Promise.all([
         apiFetch('/api/payments/orders'),
         apiFetch('/api/economy/withdraw'),
         apiFetch('/api/economy/me'),
         apiFetch('/api/premium/status'),
+        fetchShopPreferences().catch(() => null),
+        fetchShopOrders().catch(() => ({ orders: [] })),
+        fetchShopCart().catch(() => ({ items: [], persist: true })),
       ]);
+      if (shopPrefsData) setShopPrefs(shopPrefsData);
+      setCartCount(Array.isArray(shopCartData?.items) ? shopCartData.items.length : 0);
+      if (shopOrdersData?.orders) setShopOrders(shopOrdersData.orders);
       if (premiumRes.ok) {
         setPremiumState((await premiumRes.json().catch(() => null)) as typeof premiumState);
       }
@@ -153,6 +168,67 @@ export default function MuzicmaniaBillingPanel() {
   }, [load]);
 
   const refundedOrders = useMemo(() => new Set(refunds.map((item) => item.order_id)), [refunds]);
+
+  const filteredShopOrders = useMemo(() => {
+    const needle = orderFilter.q.trim().toLowerCase();
+    const list = shopOrders.filter((order) => {
+      if (orderFilter.source !== 'all' && order.source !== orderFilter.source) return false;
+      if (orderFilter.currency !== 'all' && order.currency !== orderFilter.currency) return false;
+      if (needle && !order.items.some((item) =>
+        item.item_name.toLowerCase().includes(needle) ||
+        item.item_slug.toLowerCase().includes(needle) ||
+        item.category.toLowerCase().includes(needle) ||
+        item.rarity.toLowerCase().includes(needle)
+      )) return false;
+      if (orderFilter.from && new Date(order.created_at).getTime() < new Date(orderFilter.from).getTime()) return false;
+      if (orderFilter.to && new Date(order.created_at).getTime() > new Date(orderFilter.to).getTime() + 86_400_000 - 1) return false;
+      return true;
+    });
+    const amount = (order: ShopOrder) => Number(order.total_points || 0) + Number(order.total_coins || 0);
+    return [...list].sort((a, b) => {
+      if (orderFilter.sort === 'date_asc') return Date.parse(a.created_at) - Date.parse(b.created_at);
+      if (orderFilter.sort === 'total_desc') return amount(b) - amount(a);
+      if (orderFilter.sort === 'total_asc') return amount(a) - amount(b);
+      return Date.parse(b.created_at) - Date.parse(a.created_at);
+    });
+  }, [orderFilter, shopOrders]);
+
+  async function applyShopPref(key: keyof ShopPreferences, value: boolean) {
+    if (shopPrefBusy) return;
+    setShopPrefBusy(key);
+    try {
+      const next = await updateShopPreferences({ [key]: value });
+      setShopPrefs(next);
+      if (key === 'cart_persist' && !value) {
+        await clearShopCart();
+        setCartCount(0);
+      }
+      toast(
+        key === 'auto_cart_pay'
+          ? (value ? 'AutoCartPay activado: compra directa.' : 'AutoCartPay desactivado: el carrito será obligatorio para pagar.')
+          : (value ? 'Memoria del carrito activada.' : 'Memoria del carrito desactivada.'),
+        'success',
+      );
+    } catch {
+      toast('No se pudo guardar la preferencia de la tienda.', 'error');
+    } finally {
+      setShopPrefBusy('');
+    }
+  }
+
+  async function handleCartPersistToggle(value: boolean) {
+    if (value) {
+      await applyShopPref('cart_persist', true);
+      return;
+    }
+    if (shopPrefBusy) return;
+    const cart = await fetchShopCart().catch(() => ({ items: [] }));
+    if (cart.items.length > 0) {
+      setPersistConfirmOpen(true);
+      return;
+    }
+    await applyShopPref('cart_persist', false);
+  }
 
   async function redeemPromo() {
     if (!promo.trim() || busy) return;
@@ -276,6 +352,50 @@ export default function MuzicmaniaBillingPanel() {
         <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">Historial de compras, códigos promocionales, reembolsos y solicitudes de retiro. Los retiros quedan en revisión manual antes de cualquier pago.</p>
       </div>
 
+        <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-[8px] font-black uppercase tracking-widest text-cyan-300">Twangies · Opciones de compra</p>
+              <h2 className="mt-1 font-header text-xl font-black uppercase tracking-tight text-white">Carrito y AutoCartPay</h2>
+              <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-white/45">Configura cómo se comporta la tienda en tu cuenta. AutoCartPay permite comprar al instante; si lo desactivas, los artículos primero se añaden al carrito y luego se confirman.</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/cart"
+                className="inline-flex items-center gap-2 rounded-xl border border-fuchsia-300/40 bg-gradient-to-r from-cyan-400/20 via-fuchsia-500/20 to-amber-300/15 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-white transition hover:border-fuchsia-200"
+              >
+                <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="9" cy="20" r="1.4" /><circle cx="18" cy="20" r="1.4" />
+                  <path d="M2.5 3.5h2.8l2.2 11.2h10.6l1.9-8.2H6.2" />
+                </svg>
+                Abrir carrito{cartCount > 0 ? ` (${cartCount})` : ''}
+              </Link>
+              <Link
+                href="/shop"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-white/65 transition hover:border-cyan-300/40 hover:text-cyan-100"
+              >
+                Ir a Twangies
+              </Link>
+            </div>
+          </div>
+          <div className="mt-4 grid gap-3 md:grid-cols-2">
+            <label className="flex cursor-pointer items-start justify-between gap-3 rounded-2xl border border-white/10 bg-black/25 p-4">
+              <span>
+                <span className="block text-[10px] font-black uppercase tracking-widest text-white">AutoCartPay</span>
+                <span className="mt-1 block text-[10px] leading-relaxed text-white/45">{shopPrefs.auto_cart_pay ? 'Activo: el botón Comprar paga directamente.' : 'Desactivado: el botón Comprar añade al carrito y se paga desde el carrito.'}</span>
+              </span>
+              <input type="checkbox" checked={shopPrefs.auto_cart_pay} disabled={shopPrefBusy !== ''} onChange={(event) => void applyShopPref('auto_cart_pay', event.target.checked)} className="mt-1 h-5 w-5 accent-neon-cyan" aria-label="AutoCartPay" />
+            </label>
+            <label className="flex cursor-pointer items-start justify-between gap-3 rounded-2xl border border-white/10 bg-black/25 p-4">
+              <span>
+                <span className="block text-[10px] font-black uppercase tracking-widest text-white">Memoria del carrito</span>
+                <span className="mt-1 block text-[10px] leading-relaxed text-white/45">{shopPrefs.cart_persist ? 'Los artículos pendientes se conservan al recargar o cambiar de página.' : 'El carrito se pierde al recargar o salir de la tienda.'}</span>
+              </span>
+              <input type="checkbox" checked={shopPrefs.cart_persist} disabled={shopPrefBusy !== ''} onChange={(event) => void handleCartPersistToggle(event.target.checked)} className="mt-1 h-5 w-5 accent-neon-cyan" aria-label="Memoria del carrito" />
+            </label>
+          </div>
+        </section>
+
         {premiumState && (() => {
           const ent = premiumState.entitlement;
           const planLabel = ent?.plan === 'business' ? 'Empresarial' : ent?.plan === 'vip' ? 'VIP' : 'Free';
@@ -347,7 +467,7 @@ export default function MuzicmaniaBillingPanel() {
           );
         })()}
 
-        <section className="grid gap-4 md:grid-cols-3">
+        <section className="grid gap-4 md:grid-cols-4">
           <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
             <p className="text-[8px] font-black uppercase tracking-widest text-white/35">Saldo actual</p>
             <div className="mt-3">
@@ -355,8 +475,12 @@ export default function MuzicmaniaBillingPanel() {
             </div>
           </div>
           <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
-            <p className="text-[8px] font-black uppercase tracking-widest text-white/35">Compras realizadas</p>
+            <p className="text-[8px] font-black uppercase tracking-widest text-white/35">Compras de Beatz</p>
             <p className="mt-2 font-header text-3xl font-black text-white">{orders.length}</p>
+          </div>
+          <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
+            <p className="text-[8px] font-black uppercase tracking-widest text-white/35">Pedidos de tienda</p>
+            <p className="mt-2 font-header text-3xl font-black text-white">{shopOrders.length}</p>
           </div>
           <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
             <p className="text-[8px] font-black uppercase tracking-widest text-white/35">Retiros pendientes</p>
@@ -376,6 +500,78 @@ export default function MuzicmaniaBillingPanel() {
             </div>
           </div>
           {promoMessage && <p className="mt-3 text-[10px] text-white/55">{promoMessage}</p>}
+        </section>
+
+        <section className="space-y-4 rounded-3xl border border-white/10 bg-white/[0.03] p-5">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-[8px] font-black uppercase tracking-widest text-fuchsia-300">Twangies</p>
+              <h2 className="mt-1 font-header text-xl font-black uppercase tracking-tight text-white">Compras de la tienda</h2>
+              <p className="mt-1 text-[10px] text-white/40">Pedidos directos y por carrito con sus artículos, cantidades, precios, moneda, fecha y hora.</p>
+            </div>
+            <span className="rounded-full border border-white/10 bg-black/30 px-3 py-1 text-[8px] font-black uppercase tracking-widest text-white/45">{filteredShopOrders.length} de {shopOrders.length}</span>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+            <input value={orderFilter.q} onChange={(event) => setOrderFilter((current) => ({ ...current, q: event.target.value }))} placeholder="Buscar artículo, rareza…" className="rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-[10px] text-white outline-none placeholder:text-white/20 sm:col-span-2" />
+            <select value={orderFilter.source} onChange={(event) => setOrderFilter((current) => ({ ...current, source: event.target.value }))} className="rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-[10px] text-white outline-none" aria-label="Filtrar por origen">
+              <option value="all">Todos los orígenes</option>
+              <option value="direct">Compra directa</option>
+              <option value="cart">Por carrito</option>
+            </select>
+            <select value={orderFilter.currency} onChange={(event) => setOrderFilter((current) => ({ ...current, currency: event.target.value }))} className="rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-[10px] text-white outline-none" aria-label="Filtrar por moneda">
+              <option value="all">Todas las monedas</option>
+              <option value="BEATZ">Beatz</option>
+              <option value="COINS">Moneda de temporada</option>
+              <option value="MIXED">Mixta</option>
+            </select>
+            <select value={orderFilter.sort} onChange={(event) => setOrderFilter((current) => ({ ...current, sort: event.target.value }))} className="rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-[10px] text-white outline-none" aria-label="Ordenar compras">
+              <option value="date_desc">Más recientes</option>
+              <option value="date_asc">Más antiguas</option>
+              <option value="total_desc">Mayor total</option>
+              <option value="total_asc">Menor total</option>
+            </select>
+            <input value={orderFilter.from} onChange={(event) => setOrderFilter((current) => ({ ...current, from: event.target.value }))} type="date" className="rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-[10px] text-white outline-none" aria-label="Desde fecha" />
+            <input value={orderFilter.to} onChange={(event) => setOrderFilter((current) => ({ ...current, to: event.target.value }))} type="date" className="rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-[10px] text-white outline-none" aria-label="Hasta fecha" />
+          </div>
+          {filteredShopOrders.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-white/10 p-6 text-center text-[10px] font-black uppercase tracking-widest text-white/30">{shopOrders.length === 0 ? 'Aún no hay compras en Twangies.' : 'No hay pedidos con esos filtros.'}</p>
+          ) : (
+            <div className="space-y-2.5">
+              {filteredShopOrders.map((order) => (
+                <article key={order.id} className="rounded-2xl border border-white/10 bg-black/30 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`rounded-full border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest ${order.source === 'cart' ? 'border-fuchsia-300/40 bg-fuchsia-400/15 text-fuchsia-100' : 'border-cyan-300/40 bg-cyan-400/15 text-cyan-100'}`}>{order.source === 'cart' ? 'Carrito' : 'Directa'}</span>
+                      <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-white/55">{order.currency === 'COINS' ? 'Moneda de temporada' : order.currency === 'MIXED' ? 'Beatz + temporada' : 'Beatz'}</span>
+                      <span className="font-mono text-[9px] text-white/30">#{order.id.slice(0, 8)}</span>
+                    </div>
+                    <p className="text-[9px] font-bold uppercase tracking-widest text-white/35">{dateLabel(order.created_at)}</p>
+                  </div>
+                  <div className="mt-3 space-y-1.5">
+                    {order.items.map((item) => (
+                      <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/5 bg-white/[0.02] px-3 py-2 text-[10px]">
+                        <span className="min-w-0 flex-1 truncate font-bold text-white/80">{item.item_name} <span className="text-white/35">×{item.quantity}</span></span>
+                        <span className="text-white/35">{item.category.replace('_', ' ')} · {item.rarity}</span>
+                        <span className="font-black text-white/75">
+                          {item.currency === 'COINS'
+                            ? `${(Number(item.unit_price_coins) * item.quantity).toLocaleString()} monedas`
+                            : `${(Number(item.unit_price_points) * item.quantity).toLocaleString()} Beatz`}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-2 text-[10px] font-black uppercase tracking-widest">
+                    <span className="text-white/35">{order.items.length} artículo(s) · {order.items.reduce((sum, item) => sum + Number(item.quantity || 0), 0)} unidad(es)</span>
+                    <span className="text-white">
+                      {Number(order.total_points) > 0 ? `${Number(order.total_points).toLocaleString()} Beatz` : ''}
+                      {Number(order.total_points) > 0 && Number(order.total_coins) > 0 ? ' + ' : ''}
+                      {Number(order.total_coins) > 0 ? `${Number(order.total_coins).toLocaleString()} monedas` : ''}
+                    </span>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
 
         <section className="space-y-3">
@@ -440,6 +636,20 @@ export default function MuzicmaniaBillingPanel() {
             </div>
           ))}
         </section>
+
+        {persistConfirmOpen && (
+          <ConfirmModal
+            title="Desactivar la memoria del carrito"
+            description="Tienes artículos pendientes en el carrito. Si desactivas la memoria del carrito, se perderán al salir o recargar la página. ¿Quieres desactivarla y vaciar el carrito ahora?"
+            confirmLabel="Desactivar y vaciar"
+            danger
+            onClose={() => setPersistConfirmOpen(false)}
+            onConfirm={() => {
+              setPersistConfirmOpen(false);
+              void applyShopPref('cart_persist', false);
+            }}
+          />
+        )}
     </div>
   );
 }

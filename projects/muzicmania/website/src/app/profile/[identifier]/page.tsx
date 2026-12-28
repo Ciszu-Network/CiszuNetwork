@@ -7,14 +7,17 @@ import { motion } from 'framer-motion';
 import { supabase } from '@/config/supabase';
 import MainLayout from '@/components/templates/MainLayout';
 import QuickDocks from '@/components/molecules/QuickDocks';
-import { Icon, PresenceBadge, ProfileAvatar, ProfileFrame, ProfileName, countryByCode, notifyLauncherProfile, useToast } from '@ciszu/ui';
+import { Icon, PresenceBadge, ProfileAvatar, ProfileFrame, ProfileName, countryByCode, notifyLauncherProfile, shareContent, useToast } from '@ciszu/ui';
 import { useAppStore } from '@/store/useAppStore';
 import Link from 'next/link';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { usePremiumAccess } from '@/lib/premium/client';
 import BadgesSection from '@/components/profile/BadgesSection';
+import MobileAchievementsSection from '@/components/profile/MobileAchievementsSection';
 import InventorySection from '@/components/profile/InventorySection';
 import ProfileSeasonSection from '@/components/season/ProfileSeasonSection';
+import { CosmeticVisual } from '@/components/cosmetics/CosmeticVisual';
+import { RarityBadge } from '@/components/shop/ShopBits';
 import { nextRankForLevel, rankForLevel } from '@/lib/ranks';
 import { IvoryExpIcon } from '@/components/icons/MuzicBrandIcons';
 import { RankIcon } from '@/components/profile/RankIcon';
@@ -60,6 +63,7 @@ export default function DynamicProfilePage() {
   const [expOpen, setExpOpen] = useState(false);
   const [verifiedAccount, setVerifiedAccount] = useState(false);
   const [bestSongs, setBestSongs] = useState<Array<{ rank: number; trackId: string; levelId?: string | null; title: string; difficulty: string; score: number; accuracy: number; createdAt?: string | null }>>([]);
+  const [favoriteItems, setFavoriteItems] = useState<Array<Record<string, any>>>([]);
   const [bestSongsLoading, setBestSongsLoading] = useState(true);
   const [previewMode, setPreviewMode] = useState(false);
   const [isBotAccount, setIsBotAccount] = useState(false);
@@ -162,6 +166,13 @@ export default function DynamicProfilePage() {
               })
               .catch(() => undefined)
               .finally(() => setBestSongsLoading(false));
+            fetch(`/api/shop/profile-favorites?userId=${encodeURIComponent(data.id)}`, { cache: 'no-store' })
+              .then((res) => (res.ok ? res.json() : null))
+              .then((payload: unknown) => {
+                const dataPayload = payload as { visible?: boolean; items?: Array<Record<string, any>> } | null;
+                setFavoriteItems(dataPayload?.visible && Array.isArray(dataPayload.items) ? dataPayload.items : []);
+              })
+              .catch(() => undefined);
             const bans = (banRes.data as Array<{ expires_at?: string | null }> | null) ?? [];
             const activeBan = bans.find((b) => !b.expires_at || Date.parse(b.expires_at) > Date.now());
             setBanInfo(activeBan ? { actor: 'staff' } : null);
@@ -459,6 +470,21 @@ export default function DynamicProfilePage() {
     }
   };
 
+  const shareProfile = async () => {
+    if (!profile) return;
+    const url = profile.username
+      ? `${window.location.origin}/profile/@${encodeURIComponent(profile.username)}`
+      : `${window.location.origin}/profile/${encodeURIComponent(profile.id)}`;
+    const result = await shareContent({
+      title: `${profile.display_name || profile.username || 'MuzicMania'} · MuzicMania`,
+      text: `Mira mi perfil de MuzicMania: @${profile.username || profile.display_name || 'jugador'}`,
+      url,
+    });
+    if (result === 'copied') toast('Enlace del perfil copiado.', 'success');
+    else if (result === 'failed') toast('No se pudo compartir el perfil.', 'error');
+    else toast('Perfil listo para compartir.', 'success');
+  };
+
   const handleProfileSaved = (patch: Record<string, unknown>) => {
     setProfile((current: any) => ({ ...current, ...patch }));
     if ('label_skin' in patch || 'label_skin_animated' in patch || 'profile_frame' in patch) {
@@ -573,6 +599,20 @@ export default function DynamicProfilePage() {
                       title="Copiar usuario"
                     >
                       <Icon name="copy" size={13} />
+                    </button>
+                  )}
+                  {!isBot && (
+                    <button
+                      type="button"
+                      onClick={() => void shareProfile()}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-[8px] font-black uppercase tracking-widest text-white/55 transition hover:border-neon-cyan/40 hover:text-neon-cyan"
+                      aria-label="Compartir perfil"
+                      title="Compartir perfil"
+                    >
+                      <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
+                      </svg>
+                      Compartir
                     </button>
                   )}
                 </div>
@@ -924,12 +964,46 @@ export default function DynamicProfilePage() {
           <StatCard label={t.pages.profile.globalRank} value={`#${profile.rank || '--'}`} color="text-neon-pink" icon={<Icon name="star" size={16} />} />
         </div>
 
+        {favoriteItems.length > 0 && (
+          <section className="mb-12 rounded-[2.5rem] border border-white/10 bg-white/[0.03] p-6 sm:p-8">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-[8px] font-black uppercase tracking-[0.3em] text-rose-300">Twangies · Perfil público</p>
+                <h2 className="mt-1 flex items-center gap-2 font-header text-2xl font-black uppercase italic tracking-tighter text-white">
+                  <Icon name="heart" size={22} className="text-rose-300" /> Artículos favoritos
+                </h2>
+              </div>
+              <span className="rounded-full border border-white/10 bg-black/30 px-3 py-1 text-[8px] font-black uppercase tracking-widest text-white/45">{favoriteItems.length} favorito(s)</span>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
+              {favoriteItems.map((item) => (
+                <Link
+                  key={String(item.id)}
+                  href={`/shop?item=${encodeURIComponent(String(item.slug))}`}
+                  prefetch={false}
+                  className="group overflow-hidden rounded-2xl border border-white/10 bg-black/40 transition hover:border-rose-300/45 hover:shadow-[0_0_25px_-10px_rgba(244,63,94,0.7)]"
+                >
+                  <div className="relative h-24 overflow-hidden border-b border-white/5 bg-gradient-to-br from-white/[0.05] to-fuchsia-500/10 p-2">
+                    <CosmeticVisual item={{ id: String(item.id), slug: String(item.slug), name: String(item.name), category: String(item.category), asset_key: String(item.asset_key), metadata: item.metadata ?? null }} compact />
+                    <span className="absolute right-2 top-2"><RarityBadge rarity={String(item.rarity)} /></span>
+                  </div>
+                  <div className="p-3">
+                    <p className="truncate font-header text-sm font-black uppercase text-white group-hover:text-rose-200">{String(item.name)}</p>
+                    <p className="mt-1 text-[8px] font-black uppercase tracking-widest text-white/35">Ver en tienda →</p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* Achievements & Activity */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
           <div className="lg:col-span-2 space-y-12">
             <ProfileSeasonSection userId={profile.id} isOwnProfile={isOwnProfile} />
             <InventorySection userId={profile.id} profileName={profile.display_name || profile.username} isOwnProfile={isOwnProfile} />
             <BadgesSection userId={profile.id} isOwnProfile={isOwnProfile} />
+            <MobileAchievementsSection userId={profile.id} />
 
             <section className="space-y-8">
               <div className="flex items-center justify-between">

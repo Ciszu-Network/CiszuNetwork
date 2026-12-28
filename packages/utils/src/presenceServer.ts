@@ -9,7 +9,7 @@ const limiter = createRateLimiter({ windowMs: 60_000, max: 120 });
 const updateSchema = z.object({
   status: z.enum(['active', 'dnd', 'offline']),
   device: z.enum(['desktop', 'mobile', 'tablet', 'other']),
-  client: z.enum(['web', 'launcher']).optional().default('web'),
+  client: z.enum(['web', 'launcher', 'mobile']).optional().default('web'),
 });
 
 function json(body: unknown, status = 200, cache = 'no-store'): Response {
@@ -44,6 +44,7 @@ async function userFrom(request: Request): Promise<string | null> {
 }
 
 function pickClient<T extends { client: PresenceClient }>(rows: T[], client?: string | null): T {
+  if (client === 'mobile') return rows.find((row) => row.client === 'mobile') ?? rows[0];
   if (client === 'launcher') return rows.find((row) => row.client === 'launcher') ?? rows[0];
   return rows.find((row) => row.client === 'web') ?? rows[0];
 }

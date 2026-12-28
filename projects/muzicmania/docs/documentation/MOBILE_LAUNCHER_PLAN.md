@@ -141,9 +141,19 @@ projects/muzicmania/launcher/
 
 ## 9. Estado
 
-Planificado. La implementación Android/iOS queda pendiente de Android Studio, Xcode,
-cuentas de desarrollador y firma. El launcher web compartido se mantiene listo para
-reutilizarse en Tauri mobile.
+**Base implementada (27 dic 2026)** en `projects/muzicmania/mobile/` como proyecto Tauri
+v2 independiente del launcher de escritorio. Incluye shell móvil local (boot/update,
+permisos, login Google nativo/CISZU ID+MFA/invitado, hub, ajustes, logros,
+notificaciones), juego directo en modo teléfono sin modo web/ventana, controles táctiles
+configurables, plugin nativo Android (`MuzicMobilePlugin.kt`) e iOS
+(`MuzicMobilePlugin.swift`) y APK debug Android compilado y verificado. La versión móvil
+es independiente (`1.0.0-beta`). Detalle completo, APIs, servicios OS y pendientes en
+`MOBILE_APP_SYSTEM.md`.
 
-_Última revisión: 10 nov 2026. Relacionados: `TAURI_SYSTEM`, `PROJECT_STATE`,
-`AUTH_SYSTEM`, `LOCAL_TESTING_PROTOCOLS`._
+Pendiente para publicar: cuentas Google Play Console / Apple Developer Program, firma
+release, ficha de tiendas, IDs de Google/Play Games/Game Center, compilación iOS en
+macOS/Xcode y push remoto FCM/APNs. Sin cuentas pagadas el código nativo queda listo y
+devuelve `configured=false` en los servicios que las requieren.
+
+_Última revisión: 27 dic 2026. Relacionados: `MOBILE_APP_SYSTEM`, `TAURI_SYSTEM`,
+`PROJECT_STATE`, `AUTH_SYSTEM`, `LOCAL_TESTING_PROTOCOLS`._

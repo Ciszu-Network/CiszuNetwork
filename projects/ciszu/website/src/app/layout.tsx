@@ -4,7 +4,7 @@ import Script from "next/script";
 import { IBM_Plex_Sans, IBM_Plex_Sans_Condensed } from "next/font/google";
 import { assetResolver } from "@ciszunetwork/cdn";
 import { buildSeoMetadata, seoJsonLdString } from "@ciszunetwork/utils/seo";
-import { PwaRegister, InstallPdwaButton, DebugProvider, CloudflareGuard, AntiCopyGuard, AdBlockerGuard, AdStatusNotice, PostHogAnalytics, GoogleAnalytics, GoogleScripts, AdsProvider, AdFloat, AdPill, FabStackProvider, ZoomWarning, DisclaimerProvider, DisclaimerStack, DisclaimerDebug, GlobalDisclaimer, GlobalAdvisor, LocalDevDisclaimer, ToastProvider, RedirectGuard, ActivityGuardProvider, StaffDock, AuthPendingGuard, PageFeedback, SecretBounceOverlay } from "@ciszu/ui";
+import { PwaRegister, InstallPdwaButton, DebugProvider, CloudflareGuard, AntiCopyGuard, AdBlockerGuard, AdStatusNotice, PostHogAnalytics, GoogleAnalytics, GoogleScripts, AdsProvider, AdFloat, AdPill, FabStackProvider, ZoomWarning, DisclaimerProvider, DisclaimerStack, DisclaimerDebug, GlobalDisclaimer, GlobalAdvisor, LocalDevDisclaimer, ToastProvider, RedirectGuard, ActivityGuardProvider, StaffDock, AuthPendingGuard, PageFeedback, SecretBounceOverlay, SeasonProvider, SeasonDecorations } from "@ciszu/ui";
 import Navbar from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { CookiesBanner } from "@/components/layout/CookiesBanner";
@@ -109,6 +109,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
 <DebugProvider site="ciszu">
         <LangSync />
         <BareGate fallback={<main className="m-0 p-0 min-h-screen">{children}</main>}>
+        <SeasonProvider site="ciszu">
         <AuthProvider>
           <ToastProvider>
           <ActivityGuardProvider>
@@ -121,6 +122,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
                 <AdStatusNotice donateHref="https://www.ciszu.run.place/donate" />
              <AdBlockerGuard site="ciszu" logo={ICON_SVG} title={SITE_NAME} accent="#22d3ee" accentAlt="#f472b6" donateHref="https://www.ciszu.run.place/donate">
                 <HideOnEdit><ZoomWarning /></HideOnEdit>
+                <HideOnEdit><SeasonDecorations /></HideOnEdit>
                 <HideOnEdit><Navbar /></HideOnEdit>
                 <HideOnEdit><DisclaimerStack headerHeight={64} /></HideOnEdit>
                 <DisclaimerDebug site="ciszu" />
@@ -137,6 +139,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
           </ToastProvider>
           <GlobalAdvisor site="ciszu" />
         </AuthProvider>
+        </SeasonProvider>
         </BareGate>
         <PwaRegister />
         <FabStackProvider>

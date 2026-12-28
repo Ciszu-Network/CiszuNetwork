@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useAppStore } from '@/store';
 import { useDict } from '@/lib/useDict';
 import { fillTemplate } from '@/lib/i18n';
-import { LanguagesModal, useToast, LANGUAGE_OPTIONS, isLangAvailable, getLangLabel, LANG_BLOCKED_MESSAGE, setCookieConsent, clearCookieConsent, useCookieConsent, markVoluntaryReload } from '@ciszu/ui';
+import { LanguagesModal, useToast, LANGUAGE_OPTIONS, isLangAvailable, getLangLabel, LANG_BLOCKED_MESSAGE, setCookieConsent, clearCookieConsent, useCookieConsent, markVoluntaryReload, useSeason } from '@ciszu/ui';
 import { Button } from '@/components/ui/AppButton';
 import {
   loadPreferences,
@@ -50,6 +50,7 @@ export default function PreferencesPanel() {
   const t = useDict();
   const { theme, setTheme, language, setLanguage, zoom, setZoom, tabMuted, setTabMuted, user } = useAppStore();
   const { toast } = useToast();
+  const { decorationsOn, setDecorationsOn } = useSeason();
   const [langOpen, setLangOpen] = useState(false);
 
   // Aplicar preferencias persistidas al montar
@@ -122,6 +123,7 @@ export default function PreferencesPanel() {
   };
 
   const isDark = theme === 'dark';
+  const isEs = String(language).toLowerCase().startsWith('es');
   // Clases adaptadas al tema claro/oscuro (mismos controles que el navbar).
   const surfaceBtn = isDark
     ? 'bg-white/5 border-white/10 text-white hover:border-brand-light/50 hover:text-brand-light'
@@ -278,6 +280,36 @@ export default function PreferencesPanel() {
           <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${tabMuted ? 'left-4' : 'left-0.5'}`} />
         </span>
       </Button>
+
+      {/* Deco Tempo: temporadas y logos (también para invitados) */}
+      <div>
+        <p className={sectionTitleCls}>Deco Tempo</p>
+        <Button
+          onPress={() => {
+            const next = !decorationsOn;
+            setDecorationsOn(next);
+            toast(next ? (isEs ? 'Deco Tempo activado.' : 'Deco Tempo enabled.') : (isEs ? 'Deco Tempo desactivado.' : 'Deco Tempo disabled.'), 'info');
+          }}
+          className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-lg border transition-all active:scale-95 ${
+            decorationsOn ? 'bg-cyan-500/10 border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/20' : surfaceBtn
+          }`}
+          variant="secondary"
+        >
+          <span className="flex items-center gap-2 font-header font-bold text-xs uppercase tracking-widest">
+            <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 2v20M4.93 4.93l14.14 14.14M2 12h20M19.07 4.93 4.93 19.07" />
+              <path d="m9 5 3 3 3-3M9 19l3-3 3 3M5 9l3 3-3 3M19 9l-3 3 3 3" />
+            </svg>
+            {isEs ? 'Decoración y logos de temporada' : 'Seasonal decorations & logos'}
+          </span>
+          <span className={`w-9 h-5 rounded-full relative transition-colors ${decorationsOn ? 'bg-cyan-500/70' : isDark ? 'bg-white/15' : 'bg-black/15'}`}>
+            <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${decorationsOn ? 'left-4' : 'left-0.5'}`} />
+          </span>
+        </Button>
+        <p className={`mt-1.5 px-1 text-[9px] font-bold leading-relaxed ${isDark ? 'text-white/35' : 'text-black/40'}`}>
+          {isEs ? 'Cambia isotipos, logotipos y decoración según la temporada activa. Funciona también sin iniciar sesión.' : 'Changes isotipos, logotypes and decorations with the active season. Works signed out too.'}
+        </p>
+      </div>
 
       {/* Cookies: rechazar en cualquier momento o reaparecer el aviso */}
       <div>

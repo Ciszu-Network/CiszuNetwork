@@ -1,5 +1,6 @@
 ﻿'use client';
 
+import { getMobileAppRuntime } from './mobileApp';
 import { useEffect, useState } from 'react';
 import CiszuCheckbox from './auth/CiszuCheckbox';
 
@@ -79,13 +80,24 @@ function payload(app: string, eventType: string, properties: Record<string, unkn
   if (!device) { device = id(); set(DEVICE_KEY, device, window.localStorage); }
   let session = get(SESSION_KEY, window.sessionStorage);
   if (!session) { session = id(); set(SESSION_KEY, session, window.sessionStorage); }
+  const runtime = getMobileAppRuntime();
+  const nativeDevice = (window as unknown as { __MUZIC_DEVICE__?: { osVersion?: string; model?: string; isTablet?: boolean } }).__MUZIC_DEVICE__;
+  const mobileActive = runtime.active;
   return {
-    event_id: id(), occurred_at: new Date().toISOString(), source: 'web', app, event_type: eventType,
-    user_id: userId(), device_id: device, session_id: session,
-    os: navigator.platform || '', arch: /arm|aarch/i.test(navigator.userAgent) ? 'arm64' : 'x64',
-    device_type: /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'mobile' : 'desktop',
+    event_id: id(), occurred_at: new Date().toISOString(), source: mobileActive ? 'mobile' : 'web', app, event_type: eventType,
+    user_id: userId(), device_id: mobileActive && runtime.deviceId ? runtime.deviceId : device, session_id: session,
+    os: mobileActive ? runtime.platform : navigator.platform || '',
+    os_version: mobileActive ? (nativeDevice?.osVersion || runtime.osVersion || '') : undefined,
+    arch: /arm|aarch/i.test(navigator.userAgent) ? 'arm64' : 'x64',
+    device_type: mobileActive ? runtime.deviceType : /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'mobile' : 'desktop',
+    app_version: mobileActive ? (runtime.version || '') : undefined,
     language: navigator.language || '', is_official: true, consent: true,
-    properties: { path: `${location.pathname}${location.search}`, referrer: document.referrer, ...properties },
+    properties: {
+      path: `${location.pathname}${location.search}`,
+      referrer: document.referrer,
+      ...(mobileActive ? { mobile_app: true, platform: runtime.platform, device_model: runtime.model || nativeDevice?.model || '' } : {}),
+      ...properties,
+    },
   };
 }
 

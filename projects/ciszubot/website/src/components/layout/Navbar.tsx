@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Icon, SmartImage, useZoomStatus, publishHeaderMode, useToast, LANGUAGE_OPTIONS, isLangAvailable, getLangLabel, LANG_BLOCKED_MESSAGE, markVoluntaryReload } from '@ciszu/ui'
+import { Icon, useZoomStatus, publishHeaderMode, useToast, LANGUAGE_OPTIONS, isLangAvailable, getLangLabel, LANG_BLOCKED_MESSAGE, markVoluntaryReload, SeasonLogo } from '@ciszu/ui'
 import { Menu, X, Search, ChevronDown } from 'lucide-react'
 import { useAppStore, type AppUser } from '@/store';
 
@@ -13,7 +13,7 @@ import { getGuestName, getGuestId } from '@/lib/guest';
 import { syncPreferencesToProfile, updatePreferences, loadPreferences } from '@/lib/preferences';
 import PreferencesPanel from '@/components/layout/PreferencesPanel';
 import { PreferencesModal, SanctionNotice, PresenceBadge, ProfileAvatar } from '@ciszu/ui';
-import { LOGO_ISOTIPO_CIRCLE, LOGO_LOGOTIPO, type Dict, type Lang } from '@/lib/i18n';
+import type { Dict, Lang } from '@/lib/i18n';
 import { useClientI18n } from '@/hooks/useClientI18n';
 import { SiteSearch } from '@ciszu/ui';
 import type { SearchUserItem } from '@ciszu/ui';
@@ -483,16 +483,20 @@ export default function Navbar({ account }: NavbarProps) {
       <div className="max-w-screen-xl mx-auto px-4">
         <div className={`flex items-center ${floating ? 'h-14' : 'h-[64px]'} gap-3`}>
           <Link href="/" className="hidden lg:flex items-center gap-2.5 shrink-0 group cursor-pointer">
-            <SmartImage
-              src={LOGO_ISOTIPO_CIRCLE}
+            <SeasonLogo
+              brand="ciszubot"
+              kind="isotipo"
+              variant="circle"
               alt="CiszuBot"
               width={36}
               height={36}
               className="group-hover:drop-shadow-[0_0_15px_rgba(0,212,255,0.8)] transition-all duration-300"
               fetchPriority="high"
             />
-            <SmartImage
-              src={LOGO_LOGOTIPO}
+            <SeasonLogo
+              brand="ciszubot"
+              kind="logotipo"
+              variant="full"
               alt="CiszuBot"
               width={150}
               height={30}

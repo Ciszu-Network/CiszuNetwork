@@ -408,7 +408,12 @@ consultar Supabase. Es un trade-off aceptado por el modelo de actualizaciones in
 **¿Soporta macOS o Linux?**
 Sí para desktop: `tauri.linux.conf.json` genera DEB/AppImage y `tauri.macos.conf.json`
 genera app/DMG. El instalador custom NSIS y el anclaje a taskbar siguen siendo Windows-only.
-Android/iOS aún no están implementados.
+
+**¿Y Android/iOS?**
+Tienen app propia en `projects/muzicmania/mobile/` (Tauri v2 mobile, versión independiente
+`1.0.0-beta`, flujo boot/update → login → hub → juego táctil directo). Ver
+`MOBILE_APP_SYSTEM.md`. El APK debug Android se compila y firma en local; publicar en
+Google Play/App Store requiere cuentas de desarrollador y firma release.
 
 **¿Dónde está el código del launcher?**
 En `launcher/src-tauri/` dentro del proyecto MuzicMania.

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Icon, SmartImage, ScrollNavButton, CiszugamensLogo } from '@ciszu/ui';
+import { Icon, ScrollNavButton, CiszugamensLogo, SeasonLogo } from '@ciszu/ui';
 import { Shield, Scale, ScrollText, Gavel, Award, LockKeyhole, FileCheck2 } from 'lucide-react';
 import { useAppStore } from '@/store';
 import { updatePreferences } from '@/lib/preferences';
@@ -18,8 +18,6 @@ import {
   FACEBOOK,
   GITHUB_REPO,
   INSTAGRAM,
-  LOGO_ISOTIPO_CIRCLE,
-  LOGO_LOGOTIPO,
   TOP_GG_BOT,
   X_SOCIAL,
   YOUTUBE,
@@ -225,15 +223,19 @@ export default function Footer({ commandCount = 0 }: FooterProps) {
           {/* LEFT: Brand & Community */}
           <div className="flex flex-col items-center text-center xl:w-2/5 border-b xl:border-b-0 xl:border-r border-border pb-8 xl:pb-0 xl:pr-10">
             <Link href="/" className="flex flex-col items-center gap-4 cursor-pointer group hover:scale-105 active:scale-95 transition-all duration-300 mb-6">
-              <SmartImage
-                src={LOGO_ISOTIPO_CIRCLE}
+              <SeasonLogo
+                brand="ciszubot"
+                kind="isotipo"
+                variant="circle"
                 alt="CiszuBot"
                 width={64}
                 height={64}
                 className="h-16 w-16 rounded-full ring-2 ring-neon-blue/40 shadow-[0_0_20px_rgba(0,212,255,0.4)] group-hover:drop-shadow-[0_0_20px_rgba(0,212,255,0.8)] transition-all duration-300"
               />
-              <SmartImage
-                src={LOGO_LOGOTIPO}
+              <SeasonLogo
+                brand="ciszubot"
+                kind="logotipo"
+                variant="full"
                 alt="CiszuBot"
                 width={160}
                 height={32}

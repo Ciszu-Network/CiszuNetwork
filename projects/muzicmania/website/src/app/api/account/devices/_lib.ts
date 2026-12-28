@@ -8,33 +8,40 @@ export interface DeviceInfo {
 
 /** Parsea el user agent sin librerías externas (mismo criterio que el cliente). */
 export function parseUa(ua: string): DeviceInfo {
-  const browser = /Edg\//.test(ua)
-    ? 'Microsoft Edge'
-    : /OPR\//.test(ua)
-      ? 'Opera'
-      : /Chrome\//.test(ua)
-        ? 'Google Chrome'
-        : /Firefox\//.test(ua)
-          ? 'Mozilla Firefox'
-          : /Safari\//.test(ua)
-            ? 'Safari'
-            : 'Navegador';
+  // App móvil MuzicMania: UA propio MuzicManiaMobile/<version> (<plataforma>)
+  const appMatch = ua.match(/MuzicManiaMobile\/([a-z0-9.\-]+)/i);
+  const browser = appMatch
+    ? `MuzicMania Mobile ${appMatch[1]}`
+    : /Edg\//.test(ua)
+      ? 'Microsoft Edge'
+      : /OPR\//.test(ua)
+        ? 'Opera'
+        : /Chrome\//.test(ua)
+          ? 'Google Chrome'
+          : /Firefox\//.test(ua)
+            ? 'Mozilla Firefox'
+            : /Safari\//.test(ua)
+              ? 'Safari'
+              : 'Navegador';
   const os = /Windows/i.test(ua)
     ? 'Windows'
-    : /Android/i.test(ua)
+    : /Android/i.test(ua) || /MuzicManiaMobile\/[^\s]+\s*\(android\)/i.test(ua)
       ? 'Android'
-      : /iPhone|iPad|iPod/i.test(ua)
+      : /iPhone|iPad|iPod/i.test(ua) || /MuzicManiaMobile\/[^\s]+\s*\(ios\)/i.test(ua)
         ? 'iOS'
         : /Mac OS X/i.test(ua)
           ? 'macOS'
           : /Linux/i.test(ua)
             ? 'Linux'
             : 'Desconocido';
-  const deviceType: DeviceInfo['deviceType'] = /iPad/i.test(ua)
-    ? 'tablet'
-    : /Mobi|Android|iPhone|iPod/i.test(ua)
-      ? 'mobile'
-      : 'desktop';
+  const tabletUa = /iPad/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua)) || /\btablet\b/i.test(ua);
+  const deviceType: DeviceInfo['deviceType'] = appMatch
+    ? (tabletUa ? 'tablet' : 'mobile')
+    : tabletUa
+      ? 'tablet'
+      : /Mobi|Android|iPhone|iPod/i.test(ua)
+        ? 'mobile'
+        : 'desktop';
   return { browser, os, deviceType };
 }
 

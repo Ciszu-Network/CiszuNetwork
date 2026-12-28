@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { assetResolver } from '@ciszunetwork/cdn';
-import { SiteSearch, useZoomStatus, publishHeaderMode, useToast, LANGUAGE_OPTIONS, isLangAvailable, getLangLabel, LANG_BLOCKED_MESSAGE, SanctionNotice } from '@ciszu/ui';
+import { SiteSearch, useZoomStatus, publishHeaderMode, useToast, LANGUAGE_OPTIONS, isLangAvailable, getLangLabel, LANG_BLOCKED_MESSAGE, SanctionNotice, SeasonLogo } from '@ciszu/ui';
 import type { SearchUserItem } from '@ciszu/ui';
 import { usePathname } from 'next/navigation';
 import { useAppStore } from '@/store';
@@ -428,20 +428,21 @@ export const NavbarContent = () => {
 
             {/* Logo */}
             <Link href="/" className="hidden lg:flex items-center gap-2.5 group shrink-0 cursor-pointer hover:scale-110 active:scale-95 transition-all duration-300">
-              <Image
-                src={assetResolver.resolve('projects/ciszu/content/logos/images/outline/isotype/gradient/color/ciszu_logo_isotipo_outline_degradado_zwhite_ccolor.svg')}
+              <SeasonLogo
+                brand="ciszu"
+                kind="isotipo"
                 alt={CISZU_NETWORK.name}
                 width={34}
                 height={34}
-                data-logo-white="true"
                 className="group-hover:drop-shadow-[0_0_15px_rgba(58,107,240,0.8)] transition-all duration-300"
               />
-              <Image
-                src={assetResolver.resolve('projects/ciszu/content/logos/images/outline/logotype/monochrome/ciszu_logotipo_outline_zwhite_cwhite_simple.svg')}
+              <SeasonLogo
+                brand="ciszu"
+                kind="logotipo"
+                variant="simple"
                 alt={CISZU_NETWORK.name}
                 width={100}
                 height={34}
-                data-logo-white="true"
                 className="hidden lg:block group-hover:drop-shadow-[0_0_10px_rgba(58,107,240,0.6)] transition-all duration-300"
               />
             </Link>

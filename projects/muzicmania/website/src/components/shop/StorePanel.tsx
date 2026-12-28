@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { formatMzP } from '@/lib/economy/format';
 import {
@@ -12,9 +12,25 @@ import {
   setStoredCurrency,
   type CurrencyCode,
 } from '@ciszunetwork/utils/currency';
-import { FlagIcon, IconSelect, PromoRedeemCard, currencyFlag } from '@ciszu/ui';
-import { createInvoice, equipItem, fetchOrder, fetchPackages, fetchShopItems, fetchTasks, giftPoints, purchaseItem } from '@/lib/economy/client';
-import type { PointPackage, ShopItem } from '@/lib/economy/types';
+import { FlagIcon, IconSelect, PromoRedeemCard, currencyFlag, useToast } from '@ciszu/ui';
+import {
+  checkoutShopCart,
+  clearShopCart,
+  createInvoice,
+  equipItem,
+  fetchOrder,
+  fetchPackages,
+  fetchShopCart,
+  fetchShopItems,
+  fetchShopPreferences,
+  fetchTasks,
+  giftPoints,
+  purchaseItem,
+  saveShopCart,
+  toggleShopInteraction,
+  updateShopPreferences,
+} from '@/lib/economy/client';
+import type { PointPackage, ShopCartLine, ShopCurrency, ShopItem, ShopPreferences } from '@/lib/economy/types';
 import { dispatchWalletUpdate, requestEconomyRefresh, useWalletBalance } from '@/lib/economy/useEconomy';
 import { isTauri } from '@/lib/isTauri';
 import { AgeGateModal } from './AgeGateModal';
@@ -29,16 +45,22 @@ import SeasonShopSection from './SeasonShopSection';
 import SeasonConvertSection from './SeasonConvertSection';
 import { SeasonCurrencyCounter, SeasonCurrencyGlyph } from '@/components/season/SeasonUi';
 import { localized } from '@/lib/seasons';
+import { CartIcon, CreatorLine, InfoIcon, InteractionButtons, PriceDisplay, RarityBadge, type InteractionKind } from './ShopBits';
+import CartDrawer, { type CartEntry } from './CartDrawer';
+import { ConfirmModal, InsufficientModal, ItemDetailModal, ListsModal, QuantityModal, type InsufficientNeed } from './ShopModals';
 
 type Tab = 'cosmetics' | 'seasonal' | 'convert' | 'packages' | 'boosters' | 'gifts';
 
 const TERMINAL_ORDER_STATUSES = new Set(['fulfilled', 'failed', 'expired', 'refunded']);
+const DEFAULT_PREFS: ShopPreferences = {
+  auto_cart_pay: true,
+  cart_persist: true,
+  show_favorites_public: true,
+  show_saved_public: true,
+};
+const RARITY_ORDER = ['common', 'rare', 'epic', 'legendary'] as const;
 
-const TAB_CONFIG: Array<{
-  id: Tab;
-  label: string;
-  icon: ReactNode;
-}> = [
+const TAB_CONFIG: Array<{ id: Tab; label: string; icon: ReactNode }> = [
   {
     id: 'cosmetics',
     label: 'Cosméticos',
@@ -48,21 +70,9 @@ const TAB_CONFIG: Array<{
       </svg>
     ),
   },
-  {
-    id: 'seasonal',
-    label: 'Temporada',
-    icon: <span aria-hidden="true">🎁</span>,
-  },
-  {
-    id: 'convert',
-    label: 'Convertir',
-    icon: <span aria-hidden="true">🔄</span>,
-  },
-  {
-    id: 'packages',
-    label: 'Comprar Beatz',
-    icon: <BeatzIcon size={14} />,
-  },
+  { id: 'seasonal', label: 'Temporada', icon: <span aria-hidden="true">🎁</span> },
+  { id: 'convert', label: 'Convertir', icon: <span aria-hidden="true">🔄</span> },
+  { id: 'packages', label: 'Comprar Beatz', icon: <BeatzIcon size={14} /> },
   {
     id: 'boosters',
     label: 'Potenciadores',
@@ -87,7 +97,6 @@ const TAB_CONFIG: Array<{
 function invoiceIdempotencyStorageKey(userId: string, packageId: string) {
   return `mz:invoice:${userId}:${packageId}`;
 }
-
 function getInvoiceIdempotencyKey(userId: string, packageId: string) {
   const storageKey = invoiceIdempotencyStorageKey(userId, packageId);
   const existing = window.sessionStorage.getItem(storageKey);
@@ -96,7 +105,6 @@ function getInvoiceIdempotencyKey(userId: string, packageId: string) {
   window.sessionStorage.setItem(storageKey, generated);
   return generated;
 }
-
 function clearInvoiceIdempotencyKeys(userId: string) {
   const prefix = `mz:invoice:${userId}:`;
   for (let index = window.sessionStorage.length - 1; index >= 0; index -= 1) {
@@ -104,12 +112,10 @@ function clearInvoiceIdempotencyKeys(userId: string) {
     if (key && key.startsWith(prefix)) window.sessionStorage.removeItem(key);
   }
 }
-
 function removeInvoiceIdempotencyKey(userId: string, productId: string | null | undefined) {
   if (!productId) return;
   window.sessionStorage.removeItem(invoiceIdempotencyStorageKey(userId, productId));
 }
-
 function shouldShowEmbeddedBeatzChip(): boolean {
   if (typeof window === 'undefined') return false;
   const params = new URLSearchParams(window.location.search);
@@ -119,23 +125,53 @@ function shouldShowEmbeddedBeatzChip(): boolean {
   if (params.get('header') === '0') return true;
   try {
     if (window.localStorage.getItem('ciszu_header_enabled') === '0') return true;
-  } catch {
-    /* storage no disponible */
-  }
+  } catch { /* storage no disponible */ }
   return false;
+}
+function cartLineKey(line: Pick<ShopCartLine, 'item_id' | 'currency'>) {
+  return `${line.item_id}:${line.currency}`;
+}
+function HeaderListIcon({ kind }: { kind: InteractionKind }) {
+  if (kind === 'favorite') {
+    return (
+      <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z" />
+      </svg>
+    );
+  }
+  if (kind === 'save') {
+    return (
+      <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2Z" />
+    </svg>
+  );
 }
 
 export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: string | null; onBack: () => void; onEquipArrow: (assetKey: string) => void }) {
   const { user: appUser } = useAppStore();
+  const { toast } = useToast();
   const seasonCtx = useSeason();
   const { t: st, lang } = useSeasonT();
   const activeSeason = seasonCtx.data?.season;
+  const coinName = activeSeason ? localized(activeSeason.currency.name, lang) : 'monedas de temporada';
+  const seasonBalance = Number(seasonCtx.data?.viewer?.wallet?.balance ?? 0);
+  const seasonWalletKnown = Boolean(seasonCtx.data?.viewer);
   const [tab, setTab] = useState<Tab>('cosmetics');
   const [cosmeticCategory, setCosmeticCategory] = useState<string>('all');
+  const [rarityFilter, setRarityFilter] = useState<string>('all');
+  const [groupBy, setGroupBy] = useState<'type' | 'rarity'>('type');
   const [packages, setPackages] = useState<PointPackage[]>([]);
   const [items, setItems] = useState<ShopItem[]>([]);
   const [flags, setFlags] = useState<{ crypto: boolean; card: boolean; paypal: boolean }>({ crypto: false, card: false, paypal: false });
   const [busy, setBusy] = useState<string | null>(null);
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [interactionBusy, setInteractionBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [paymentStatus, setPaymentStatus] = useState('');
   const [ageOpen, setAgeOpen] = useState(false);
@@ -150,7 +186,26 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
   const [giftAmount, setGiftAmount] = useState('10');
   const [giftMessage, setGiftMessage] = useState('');
 
+  const [prefs, setPrefs] = useState<ShopPreferences>(DEFAULT_PREFS);
+  const [prefsLoaded, setPrefsLoaded] = useState(false);
+  const [cart, setCart] = useState<ShopCartLine[]>([]);
+  const [cartLoaded, setCartLoaded] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [listsKind, setListsKind] = useState<InteractionKind | null>(null);
+  const [selectedItem, setSelectedItem] = useState<ShopItem | null>(null);
+  const [highlightItemId, setHighlightItemId] = useState<string | null>(null);
+  const [quantityState, setQuantityState] = useState<{ item: ShopItem; mode: 'buy' | 'cart'; currency: ShopCurrency } | null>(null);
+  const [insufficient, setInsufficient] = useState<{ needs: InsufficientNeed[]; itemName?: string } | null>(null);
+  const [persistConfirmOpen, setPersistConfirmOpen] = useState(false);
+  const [pendingNavHref, setPendingNavHref] = useState<string | null>(null);
+  const [selectedForWish, setSelectedForWish] = useState<Set<string>>(new Set());
+  const queryHandledRef = useRef(false);
+
   const displayPrice = (amountUsd: number) => formatLocalMoney(convertFromUsd(amountUsd, currency), currency);
+  const balances = useMemo(
+    () => ({ points: walletPoints, coins: seasonWalletKnown ? seasonBalance : null }),
+    [seasonBalance, seasonWalletKnown, walletPoints],
+  );
 
   const load = useCallback(async () => {
     if (!userId) return;
@@ -168,6 +223,73 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
   useEffect(() => {
     void load().catch(() => setError('No se pudo cargar la tienda.'));
   }, [load]);
+
+  useEffect(() => {
+    if (!userId) {
+      setPrefs(DEFAULT_PREFS);
+      setPrefsLoaded(true);
+      setCart([]);
+      setCartLoaded(true);
+      return;
+    }
+    let alive = true;
+    setPrefsLoaded(false);
+    setCartLoaded(false);
+    (async () => {
+      const loadedPrefs = await fetchShopPreferences().catch(() => null);
+      if (!alive) return;
+      const next = loadedPrefs ?? DEFAULT_PREFS;
+      setPrefs(next);
+      setPrefsLoaded(true);
+      if (next.cart_persist) {
+        const data = await fetchShopCart().catch(() => ({ items: [], persist: true }));
+        if (alive) setCart(Array.isArray(data.items) ? data.items : []);
+      } else if (alive) {
+        setCart([]);
+      }
+      if (alive) setCartLoaded(true);
+    })();
+    return () => { alive = false; };
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId || !prefsLoaded || !cartLoaded || !prefs.cart_persist) return;
+    const timer = setTimeout(() => { void saveShopCart(cart); }, 500);
+    return () => clearTimeout(timer);
+  }, [cart, cartLoaded, prefs.cart_persist, prefsLoaded, userId]);
+
+  useEffect(() => {
+    if (prefs.cart_persist || cart.length === 0) return;
+    const handler = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [cart.length, prefs.cart_persist]);
+
+  useEffect(() => {
+    if (items.length === 0) return;
+    setSelectedItem((current) => {
+      if (!current) return current;
+      return items.find((item) => item.id === current.id) ?? current;
+    });
+  }, [items]);
+
+  useEffect(() => {
+    if (queryHandledRef.current || items.length === 0 || typeof window === 'undefined') return;
+    queryHandledRef.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const slug = params.get('item');
+    if (!slug) return;
+    const found = items.find((item) => item.slug === slug);
+    if (!found) return;
+    setTab(found.seasonal ? 'seasonal' : found.category === 'booster' ? 'boosters' : 'cosmetics');
+    setSelectedItem(found);
+    params.delete('item');
+    const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
+    window.history.replaceState(null, '', nextUrl);
+  }, [items]);
 
   useEffect(() => {
     const applyStored = (code: string) => setCurrency(normalizeCurrency(code));
@@ -194,12 +316,10 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
       return;
     }
     if (!orderId) return;
-
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const deadline = Date.now() + 60_000;
     setPaymentStatus('Verificando el estado del pago...');
-
     const poll = async () => {
       try {
         const data = await fetchOrder(orderId);
@@ -246,13 +366,12 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
       }
       timer = setTimeout(() => { void poll(); }, 3000);
     };
-
     void poll();
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [load, refreshWallet, seasonCtx, userId]);
+  }, [load, packages, refreshWallet, seasonCtx, userId]);
 
   const buyPackage = async (pkg: PointPackage) => {
     if (!userId) {
@@ -315,25 +434,6 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
     }
   };
 
-  const buyItem = async (item: ShopItem) => {
-    setBusy(item.id);
-    setError('');
-    try {
-      const result = await purchaseItem(item.id);
-      dispatchWalletUpdate(result.points);
-      requestEconomyRefresh();
-      await load();
-      await refreshWallet();
-      if (item.category === 'booster') {
-        setPaymentStatus(`${item.name} añadido al inventario.`);
-      }
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'No se pudo comprar.');
-    } finally {
-      setBusy(null);
-    }
-  };
-
   const equip = async (item: ShopItem) => {
     setBusy(item.id);
     setError('');
@@ -382,6 +482,418 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
     }
   };
 
+  // ── Carrito, interacciones y preferencias ────────────────────────────────
+  const itemsById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
+  const cartEntries: CartEntry[] = useMemo(
+    () => cart
+      .map((line) => ({ line, item: itemsById.get(line.item_id) }))
+      .filter((entry): entry is CartEntry => Boolean(entry.item)),
+    [cart, itemsById],
+  );
+  const cartTotals = useMemo(() => cartEntries.reduce((acc, entry) => {
+    const unit = entry.line.currency === 'COINS'
+      ? Number(entry.item.price_coins ?? 0)
+      : Number(entry.item.effective_price_points ?? entry.item.price_points);
+    if (entry.line.currency === 'COINS') acc.coins += unit * entry.line.quantity;
+    else acc.points += unit * entry.line.quantity;
+    acc.count += 1;
+    acc.units += entry.line.quantity;
+    return acc;
+  }, { points: 0, coins: 0, count: 0, units: 0 }), [cartEntries]);
+
+  useEffect(() => {
+    if (prefs.cart_persist || cartEntries.length === 0) return;
+    const onClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const target = event.target as Element | null;
+      const anchor = target?.closest('a[href]') as HTMLAnchorElement | null;
+      if (!anchor || anchor.target === '_blank' || anchor.hasAttribute('download')) return;
+      const url = new URL(anchor.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setPendingNavHref(url.href);
+    };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, [cartEntries.length, prefs.cart_persist]);
+
+  const updateItemFlags = useCallback((itemId: string, patch: Partial<ShopItem>) => {
+    setItems((previous) => previous.map((item) => (item.id === itemId ? { ...item, ...patch } : item)));
+    setSelectedItem((current) => (current && current.id === itemId ? { ...current, ...patch } : current));
+  }, []);
+
+  const toggleInteraction = async (item: ShopItem, kind: InteractionKind) => {
+    if (interactionBusy) return;
+    if (kind === 'favorite' && !item.owned) {
+      toast('Solo puedes dar favorito a artículos que ya posees.', 'error');
+      return;
+    }
+    if (kind === 'wish' && item.owned) {
+      toast('Este artículo ya está en tu inventario.', 'error');
+      return;
+    }
+    setInteractionBusy(`${item.id}:${kind}`);
+    try {
+      const res = await toggleShopInteraction(item.id, kind);
+      const patch: Partial<ShopItem> = {
+        favorite_count: res.counts.favorite_count,
+        save_count: res.counts.save_count,
+        wish_count: res.counts.wish_count,
+        ...(kind === 'favorite' ? { is_favorite: res.enabled } : {}),
+        ...(kind === 'save' ? { is_saved: res.enabled } : {}),
+        ...(kind === 'wish' ? { is_wished: res.enabled } : {}),
+      };
+      updateItemFlags(item.id, patch);
+    } catch (cause) {
+      const code = cause instanceof Error ? cause.message : '';
+      const message = code === 'favorite_requires_ownership'
+        ? 'Solo puedes dar favorito a artículos que ya posees.'
+        : code === 'wish_requires_not_owned'
+          ? 'Este artículo ya está en tu inventario.'
+          : 'No se pudo guardar la interacción.';
+      toast(message, 'error');
+    } finally {
+      setInteractionBusy(null);
+    }
+  };
+
+  const updatePref = async (patch: Partial<ShopPreferences>) => {
+    try {
+      const next = await updateShopPreferences(patch);
+      setPrefs(next);
+      return true;
+    } catch {
+      toast('No se pudo guardar la preferencia.', 'error');
+      return false;
+    }
+  };
+
+  const togglePref = (key: 'auto_cart_pay' | 'cart_persist', value: boolean) => {
+    if (key === 'cart_persist' && !value && cartEntries.length > 0) {
+      setPersistConfirmOpen(true);
+      return;
+    }
+    void (async () => {
+      const ok = await updatePref({ [key]: value });
+      if (!ok) return;
+      if (key === 'cart_persist' && !value) {
+        setCart([]);
+        setSelectedForWish(new Set());
+        await clearShopCart();
+      }
+      toast(key === 'auto_cart_pay'
+        ? (value ? 'AutoCartPay activado: compra directa.' : 'AutoCartPay desactivado: usa el carrito para pagar.')
+        : (value ? 'Memoria del carrito activada.' : 'Memoria del carrito desactivada.'), 'success');
+    })();
+  };
+
+  const confirmPersistOff = async () => {
+    setPersistConfirmOpen(false);
+    const ok = await updatePref({ cart_persist: false });
+    if (!ok) return;
+    setCart([]);
+    setSelectedForWish(new Set());
+    await clearShopCart();
+    toast('Memoria del carrito desactivada. Los artículos pendientes se vaciaron.', 'success');
+  };
+
+  const currencyAllowed = (item: ShopItem, value: ShopCurrency): ShopCurrency =>
+    value === 'COINS' && Number(item.price_coins ?? 0) > 0 ? 'COINS' : 'BEATZ';
+
+  const addToCart = (item: ShopItem, quantity = 1, currencyValue: ShopCurrency = 'BEATZ', openCart = false) => {
+    if (item.owned && !item.is_stackable) return;
+    const safeCurrency = currencyAllowed(item, currencyValue);
+    const safeQty = item.is_stackable ? Math.max(1, Math.min(999, Math.trunc(quantity) || 1)) : 1;
+    setCart((previous) => {
+      const index = previous.findIndex((line) => line.item_id === item.id && line.currency === safeCurrency);
+      if (index >= 0) {
+        const next = [...previous];
+        const current = next[index];
+        next[index] = {
+          ...current,
+          quantity: item.is_stackable ? Math.min(999, current.quantity + safeQty) : 1,
+        };
+        return next;
+      }
+      return [...previous, {
+        item_id: item.id,
+        quantity: safeQty,
+        currency: safeCurrency,
+        added_at: new Date().toISOString(),
+      }];
+    });
+    toast(`${item.name}${safeQty > 1 ? ` x${safeQty}` : ''} añadido al carrito.`, 'success');
+    if (openCart) setCartOpen(true);
+  };
+
+  const purchaseDirect = async (item: ShopItem, quantity: number, currencyValue: ShopCurrency) => {
+    const safeCurrency = currencyAllowed(item, currencyValue);
+    const unit = safeCurrency === 'COINS' ? Number(item.price_coins ?? 0) : Number(item.effective_price_points ?? item.price_points);
+    const required = unit * quantity;
+    const knownBalance = safeCurrency === 'COINS' ? balances.coins : balances.points;
+    if (knownBalance !== null && knownBalance < required) {
+      setQuantityState(null);
+      setInsufficient({
+        itemName: `${item.name}${quantity > 1 ? ` x${quantity}` : ''}`,
+        needs: [{ currency: safeCurrency, missing: required - knownBalance, required, balance: knownBalance }],
+      });
+      return;
+    }
+    setCheckoutBusy(true);
+    setBusy(item.id);
+    setError('');
+    setPaymentStatus('');
+    try {
+      const result = await purchaseItem(item.id, undefined, { quantity, currency: safeCurrency, source: 'direct' });
+      dispatchWalletUpdate(result.points);
+      if (safeCurrency === 'COINS' || Number(result.total_coins ?? 0) > 0) await seasonCtx.refresh();
+      requestEconomyRefresh();
+      await refreshWallet();
+      setPaymentStatus(`${item.name}${quantity > 1 ? ` x${quantity}` : ''} añadido ${item.category === 'booster' ? 'al inventario' : 'a tu cuenta'}.`);
+      toast(`${item.name}${quantity > 1 ? ` x${quantity}` : ''} ✓`, 'success');
+      if (!item.is_stackable) {
+        setCart((previous) => previous.filter((line) => line.item_id !== item.id));
+      }
+      setQuantityState(null);
+      await load();
+    } catch (cause) {
+      const err = cause as Error & { payload?: Record<string, unknown> };
+      const payload = err.payload ?? {};
+      if (err.message === 'insufficient_points' || err.message === 'insufficient_coins') {
+        const needCurrency: ShopCurrency = err.message === 'insufficient_coins' ? 'COINS' : 'BEATZ';
+        const missing = Number(payload.missing ?? payload.missing_points ?? payload.missing_coins ?? 0);
+        const totalRequired = Number(payload.required ?? payload.required_points ?? payload.required_coins ?? required);
+        const balanceNow = Number(payload.balance ?? payload.balance_points ?? payload.balance_coins ?? 0);
+        setQuantityState(null);
+        setInsufficient({
+          itemName: `${item.name}${quantity > 1 ? ` x${quantity}` : ''}`,
+          needs: [{ currency: needCurrency, missing, required: totalRequired, balance: balanceNow }],
+        });
+      } else if (err.message === 'already_owned') {
+        toast('Ya posees este artículo.', 'error');
+        await load();
+      } else if (err.message === 'feature_locked_beta') {
+        setError('Los personajes están bloqueados durante la beta.');
+      } else {
+        setError('No se pudo completar la compra.');
+      }
+    } finally {
+      setCheckoutBusy(false);
+      setBusy(null);
+    }
+  };
+
+  const handleBuyClick = (item: ShopItem, currencyValue: ShopCurrency = 'BEATZ') => {
+    if (item.owned && !item.is_stackable) return;
+    const safeCurrency = currencyAllowed(item, currencyValue);
+    if (item.is_stackable) {
+      setQuantityState({ item, mode: prefs.auto_cart_pay ? 'buy' : 'cart', currency: safeCurrency });
+      return;
+    }
+    if (!prefs.auto_cart_pay) {
+      addToCart(item, 1, safeCurrency, true);
+      return;
+    }
+    void purchaseDirect(item, 1, safeCurrency);
+  };
+
+  const handleCartClick = (item: ShopItem, currencyValue: ShopCurrency = 'BEATZ', openCart = false) => {
+    if (item.owned && !item.is_stackable) return;
+    const safeCurrency = currencyAllowed(item, currencyValue);
+    if (item.is_stackable) {
+      setQuantityState({ item, mode: 'cart', currency: safeCurrency });
+      return;
+    }
+    addToCart(item, 1, safeCurrency, openCart);
+  };
+
+  const handleQuantityConfirm = (quantity: number, currencyValue: ShopCurrency) => {
+    if (!quantityState) return;
+    const { item, mode } = quantityState;
+    if (mode === 'cart') {
+      addToCart(item, quantity, currencyValue, true);
+      setQuantityState(null);
+    } else {
+      void purchaseDirect(item, quantity, currencyValue);
+    }
+  };
+
+  const updateCartQuantity = (entry: CartEntry, quantity: number) => {
+    const nextQty = entry.item.is_stackable ? Math.max(1, Math.min(999, Math.trunc(quantity) || 1)) : 1;
+    setCart((previous) => previous.map((line) => (
+      cartLineKey(line) === cartLineKey(entry.line) ? { ...line, quantity: nextQty } : line
+    )));
+  };
+
+  const removeCartEntry = (entry: CartEntry) => {
+    const key = cartLineKey(entry.line);
+    setCart((previous) => previous.filter((line) => cartLineKey(line) !== key));
+    setSelectedForWish((previous) => {
+      if (!previous.has(key)) return previous;
+      const next = new Set(previous);
+      next.delete(key);
+      return next;
+    });
+  };
+
+  const changeCartCurrency = (entry: CartEntry, nextCurrency: ShopCurrency) => {
+    if (nextCurrency === 'COINS' && Number(entry.item.price_coins ?? 0) <= 0) return;
+    const oldKey = cartLineKey(entry.line);
+    setCart((previous) => {
+      const targetKey = `${entry.line.item_id}:${nextCurrency}`;
+      const existing = previous.find((line) => cartLineKey(line) === targetKey);
+      const next: ShopCartLine[] = [];
+      for (const line of previous) {
+        if (cartLineKey(line) === oldKey) continue;
+        if (existing && cartLineKey(line) === targetKey) {
+          next.push({ ...line, quantity: entry.item.is_stackable ? Math.min(999, line.quantity + entry.line.quantity) : 1 });
+        } else {
+          next.push(line);
+        }
+      }
+      if (!existing) next.push({ ...entry.line, currency: nextCurrency });
+      return next;
+    });
+    setSelectedForWish((previous) => {
+      if (!previous.has(oldKey)) return previous;
+      const next = new Set(previous);
+      next.delete(oldKey);
+      next.add(`${entry.line.item_id}:${nextCurrency}`);
+      return next;
+    });
+  };
+
+  const toggleSelectWish = (entry: CartEntry) => {
+    if (entry.item.owned) return;
+    const key = cartLineKey(entry.line);
+    setSelectedForWish((previous) => {
+      const next = new Set(previous);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const selectAllWish = () => {
+    const eligible = cartEntries.filter((entry) => !entry.item.owned);
+    setSelectedForWish((previous) => {
+      const allSelected = eligible.length > 0 && eligible.every((entry) => previous.has(cartLineKey(entry.line)));
+      if (allSelected) return new Set();
+      return new Set(eligible.map((entry) => cartLineKey(entry.line)));
+    });
+  };
+
+  const addSelectedToWishes = async () => {
+    const selected = cartEntries.filter((entry) => !entry.item.owned && selectedForWish.has(cartLineKey(entry.line)));
+    if (selected.length === 0 || interactionBusy) return;
+    setInteractionBusy('wish-batch');
+    let added = 0;
+    for (const entry of selected) {
+      try {
+        const res = await toggleShopInteraction(entry.item.id, 'wish', true);
+        added += 1;
+        updateItemFlags(entry.item.id, {
+          is_wished: res.enabled,
+          wish_count: res.counts.wish_count,
+        });
+      } catch {
+        /* continúa con el resto */
+      }
+    }
+    setSelectedForWish(new Set());
+    setInteractionBusy(null);
+    toast(added > 0 ? `${added} artículo(s) añadidos a deseados.` : 'No se pudieron añadir los deseados.', added > 0 ? 'success' : 'error');
+  };
+
+  const checkoutCart = async () => {
+    if (cartEntries.length === 0 || checkoutBusy) return;
+    const needs: InsufficientNeed[] = [];
+    if (cartTotals.points > 0 && walletPoints !== null && walletPoints < cartTotals.points) {
+      needs.push({ currency: 'BEATZ', missing: cartTotals.points - walletPoints, required: cartTotals.points, balance: walletPoints });
+    }
+    if (cartTotals.coins > 0 && balances.coins !== null && balances.coins < cartTotals.coins) {
+      needs.push({ currency: 'COINS', missing: cartTotals.coins - balances.coins, required: cartTotals.coins, balance: balances.coins });
+    }
+    if (needs.length > 0) {
+      setInsufficient({ needs });
+      return;
+    }
+    setCheckoutBusy(true);
+    setError('');
+    setPaymentStatus('');
+    try {
+      const lines = cartEntries.map((entry) => ({
+        item_id: entry.item.id,
+        quantity: entry.line.quantity,
+        currency: entry.line.currency,
+      }));
+      const result = await checkoutShopCart(lines);
+      dispatchWalletUpdate(result.points);
+      if (Number(result.total_coins ?? 0) > 0 || result.currency === 'COINS' || result.currency === 'MIXED') {
+        await seasonCtx.refresh();
+      }
+      requestEconomyRefresh();
+      await refreshWallet();
+      setCart([]);
+      setSelectedForWish(new Set());
+      await clearShopCart();
+      const parts: string[] = [];
+      if (Number(result.total_points ?? 0) > 0) parts.push(`${Number(result.total_points).toLocaleString()} Beatz`);
+      if (Number(result.total_coins ?? 0) > 0) parts.push(`${Number(result.total_coins).toLocaleString()} ${coinName}`);
+      setPaymentStatus(`Compra completada · ${result.unit_count ?? cartTotals.units} unidad(es)${parts.length ? ` · ${parts.join(' + ')}` : ''}.`);
+      toast('Compra completada.', 'success');
+      setCartOpen(false);
+      await load();
+    } catch (cause) {
+      const err = cause as Error & { payload?: Record<string, unknown> };
+      const payload = err.payload ?? {};
+      if (err.message === 'insufficient_points' || err.message === 'insufficient_coins') {
+        const needCurrency: ShopCurrency = err.message === 'insufficient_coins' ? 'COINS' : 'BEATZ';
+        const totalRequired = Number(payload.required ?? payload.required_coins ?? payload.required_points ?? (needCurrency === 'COINS' ? cartTotals.coins : cartTotals.points));
+        const balanceNow = Number(payload.balance ?? payload.balance_coins ?? payload.balance_points ?? (needCurrency === 'COINS' ? balances.coins ?? 0 : walletPoints ?? 0));
+        setInsufficient({
+          needs: [{ currency: needCurrency, missing: Math.max(0, totalRequired - balanceNow), required: totalRequired, balance: balanceNow }],
+        });
+      } else if (err.message === 'already_owned') {
+        toast('Algún artículo ya está en tu inventario; actualizamos el carrito.', 'error');
+        await load();
+      } else {
+        setError('No se pudo completar la compra.');
+      }
+    } finally {
+      setCheckoutBusy(false);
+    }
+  };
+
+  const viewItemInStore = (item: ShopItem) => {
+    setCartOpen(false);
+    setListsKind(null);
+    setTab(item.seasonal ? 'seasonal' : item.category === 'booster' ? 'boosters' : 'cosmetics');
+    setSelectedItem(item);
+    setHighlightItemId(item.id);
+    setTimeout(() => {
+      setHighlightItemId((current) => (current === item.id ? null : current));
+    }, 2400);
+    setTimeout(() => {
+      document.querySelector(`[data-shop-item="${item.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 80);
+  };
+
+  const openInsufficientForCurrency = (currencyValue: ShopCurrency) => {
+    const balanceNow = currencyValue === 'COINS' ? (balances.coins ?? 0) : (balances.points ?? 0);
+    const unit = quantityState
+      ? (currencyValue === 'COINS' ? Number(quantityState.item.price_coins ?? 0) : Number(quantityState.item.effective_price_points ?? quantityState.item.price_points))
+      : 1;
+    const required = Math.max(unit, 1);
+    setQuantityState(null);
+    setInsufficient({
+      itemName: quantityState?.item.name,
+      needs: [{ currency: currencyValue, missing: Math.max(1, required - balanceNow), required, balance: balanceNow }],
+    });
+  };
+
   if (!userId) {
     return (
       <div className="flex min-h-[20rem] flex-col items-center justify-center gap-4">
@@ -393,6 +905,176 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
       </div>
     );
   }
+
+  const listItems = (kind: InteractionKind) => items.filter((item) => (
+    kind === 'favorite' ? item.is_favorite : kind === 'save' ? item.is_saved : item.is_wished
+  ));
+  const listCounts = {
+    favorite: items.filter((item) => item.is_favorite).length,
+    save: items.filter((item) => item.is_saved).length,
+    wish: items.filter((item) => item.is_wished).length,
+  };
+
+  const cosmeticItems = items.filter((item) => item.category !== 'booster' && item.category !== 'character_skin' && !item.seasonal);
+  const presentCategories = COSMETIC_CATEGORY_ORDER.filter((category) => cosmeticItems.some((item) => item.category === category));
+  const visibleCosmeticItems = cosmeticItems.filter((item) => (
+    (cosmeticCategory === 'all' || item.category === cosmeticCategory) &&
+    (rarityFilter === 'all' || item.rarity === rarityFilter)
+  ));
+
+  const renderCosmeticCard = (item: ShopItem) => {
+    const busyItem = busy === item.id || checkoutBusy;
+    const disabledInteractions = interactionBusy !== null;
+    const highlighted = highlightItemId === item.id;
+    const categoryMeta = COSMETIC_CATEGORY_META[item.category] ?? { label: item.category, color: '#94a3b8' };
+    return (
+      <div
+        key={item.id}
+        data-shop-item={item.id}
+        className={`flex flex-col overflow-hidden rounded-2xl border bg-black/40 transition ${highlighted ? 'border-cyan-300/70 shadow-[0_0_35px_-8px_rgba(34,211,238,0.8)]' : 'border-white/10 hover:border-white/25'}`}
+      >
+        <button type="button" onClick={() => setSelectedItem(item)} className="relative h-28 overflow-hidden border-b border-white/5 bg-gradient-to-br from-white/[0.05] via-transparent to-white/[0.02] text-left">
+          <div className="absolute inset-0 opacity-60" style={{ background: `radial-gradient(circle at 70% 20%, ${categoryMeta.color}22, transparent 55%)` }} />
+          <div className="relative h-full p-2">
+            <CosmeticVisual item={{ ...item, metadata: item.metadata ?? null }} />
+          </div>
+          <span
+            className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest backdrop-blur-md"
+            style={{ color: categoryMeta.color, borderColor: `${categoryMeta.color}66`, backgroundColor: `${categoryMeta.color}1a` }}
+          >
+            {categoryMeta.label}
+          </span>
+          <span className="absolute right-2 top-2">
+            <RarityBadge rarity={item.rarity} />
+          </span>
+          {item.owned && (
+            <span className="absolute bottom-2 right-2 rounded-full border border-emerald-300/35 bg-black/70 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-emerald-300 backdrop-blur-md">
+              En inventario{item.quantity && item.quantity > 1 ? ` x${item.quantity}` : ''}
+            </span>
+          )}
+          {item.is_stackable && (
+            <span className="absolute bottom-2 left-2 rounded-full border border-cyan-300/35 bg-black/70 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-cyan-200 backdrop-blur-md">
+              Acumulable
+            </span>
+          )}
+        </button>
+        <div className="flex flex-1 flex-col p-4">
+          <button type="button" onClick={() => setSelectedItem(item)} className="text-left">
+            <p className="font-header text-lg font-black leading-tight text-white hover:text-cyan-200">{item.name}</p>
+          </button>
+          <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-white/40">{item.description}</p>
+          <CreatorLine item={item} />
+          <div className="mt-2">
+            <PriceDisplay item={item} />
+          </div>
+          {item.owned && item.equippedSlot && (
+            <span className="mt-2 inline-flex w-fit rounded-full border border-yellow-300/35 bg-yellow-300/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-yellow-200">Equipado</span>
+          )}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <InteractionButtons item={item} onToggle={(target, kind) => void toggleInteraction(target, kind)} disabled={disabledInteractions} compact />
+            <button type="button" onClick={() => setSelectedItem(item)} className="rounded-lg border border-white/10 p-1.5 text-white/40 transition hover:border-white/25 hover:text-white" title="Ver información" aria-label={`Ver información de ${item.name}`}>
+              <InfoIcon size={13} />
+            </button>
+          </div>
+          <div className="mt-auto pt-3">
+            {item.owned && !item.is_stackable ? (
+              <button
+                type="button"
+                disabled={busy !== null || Boolean(item.equippedSlot)}
+                onClick={() => void equip(item)}
+                className="w-full rounded-xl border border-white/10 bg-white/5 py-2 text-[9px] font-black uppercase tracking-widest text-white transition hover:border-cyan-300/45 hover:bg-cyan-300/10 disabled:cursor-default disabled:opacity-60"
+              >
+                {busyItem ? 'Equipando…' : item.equippedSlot ? 'EQUIPADO' : 'EQUIPAR'}
+              </button>
+            ) : (
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  disabled={busy !== null || checkoutBusy}
+                  onClick={() => handleBuyClick(item)}
+                  className="min-w-0 flex-1 rounded-xl border border-fuchsia-400/25 bg-gradient-to-r from-cyan-400/15 via-fuchsia-500/15 to-amber-300/10 py-2 text-[9px] font-black uppercase tracking-widest text-white transition hover:border-fuchsia-300/50 disabled:opacity-40"
+                >
+                  {busyItem ? 'Comprando…' : prefs.auto_cart_pay ? 'COMPRAR' : 'AÑADIR AL CARRITO'}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy !== null || checkoutBusy}
+                  onClick={() => handleCartClick(item)}
+                  className="grid w-9 place-items-center rounded-xl border border-cyan-300/25 bg-cyan-400/10 text-cyan-200 transition hover:border-cyan-300/50 hover:bg-cyan-400/20 disabled:opacity-40"
+                  title="Añadir al carrito"
+                  aria-label={`Añadir ${item.name} al carrito`}
+                >
+                  <CartIcon size={14} />
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const renderBoosterCard = (item: ShopItem) => {
+    const busyItem = busy === item.id || checkoutBusy;
+    const highlighted = highlightItemId === item.id;
+    const xp = isXpBooster(item);
+    const meta = COSMETIC_CATEGORY_META.booster;
+    return (
+      <div key={item.id} data-shop-item={item.id} className={`flex flex-col overflow-hidden rounded-2xl border ${highlighted ? 'border-cyan-300/70 shadow-[0_0_35px_-8px_rgba(34,211,238,0.8)]' : xp ? 'border-amber-300/25 bg-amber-400/[0.05]' : 'border-orange-400/25 bg-orange-500/[0.06]'}`}>
+        <button type="button" onClick={() => setSelectedItem(item)} className="relative h-28 overflow-hidden border-b border-white/5 text-left">
+          <div className="absolute inset-0 opacity-70" style={{ background: `radial-gradient(circle at 70% 20%, ${xp ? '#fbbf24' : meta.color}28, transparent 55%)` }} />
+          <div className="relative h-full p-2">
+            <CosmeticVisual item={{ ...item, metadata: item.metadata ?? null }} />
+          </div>
+          <span className="absolute left-2 top-2 rounded-full border border-cyan-300/35 bg-black/70 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-cyan-200 backdrop-blur-md">
+            Acumulable
+          </span>
+          <span className="absolute right-2 top-2">
+            <RarityBadge rarity={item.rarity} />
+          </span>
+          {item.owned && (
+            <span className="absolute bottom-2 right-2 rounded-full border border-emerald-300/30 bg-black/70 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-emerald-300 backdrop-blur-md">
+              En inventario: x{item.quantity ?? 1}
+            </span>
+          )}
+        </button>
+        <div className="flex flex-1 flex-col p-4">
+          <button type="button" onClick={() => setSelectedItem(item)} className="text-left font-header text-lg font-black leading-tight text-white hover:text-amber-100">{item.name}</button>
+          <p className="mt-1 text-[10px] leading-relaxed text-white/45">{item.description}</p>
+          <CreatorLine item={item} />
+          <div className="mt-2">
+            <PriceDisplay item={item} />
+          </div>
+          <div className="mt-3">
+            <InteractionButtons item={item} onToggle={(target, kind) => void toggleInteraction(target, kind)} disabled={interactionBusy !== null} compact />
+          </div>
+          <div className="mt-3 flex gap-1.5">
+            <button
+              type="button"
+              disabled={busy !== null || checkoutBusy}
+              onClick={() => handleBuyClick(item)}
+              className={`min-w-0 flex-1 rounded-xl border py-2 text-[9px] font-black uppercase tracking-widest transition disabled:opacity-40 ${xp ? 'border-amber-300/35 bg-amber-400/15 text-amber-100 hover:bg-amber-400/25' : 'border-orange-300/30 bg-orange-400/15 text-orange-100 hover:bg-orange-400/25'}`}
+            >
+              {busyItem ? 'Comprando…' : prefs.auto_cart_pay ? (item.owned ? 'Comprar más' : 'Comprar') : 'Añadir al carrito'}
+            </button>
+            <button
+              type="button"
+              disabled={busy !== null || checkoutBusy}
+              onClick={() => handleCartClick(item)}
+              className="grid w-9 place-items-center rounded-xl border border-cyan-300/25 bg-cyan-400/10 text-cyan-200 transition hover:border-cyan-300/50 hover:bg-cyan-400/20 disabled:opacity-40"
+              title="Añadir al carrito"
+              aria-label={`Añadir ${item.name} al carrito`}
+            >
+              <CartIcon size={14} />
+            </button>
+            <button type="button" onClick={() => setSelectedItem(item)} className="grid w-9 place-items-center rounded-xl border border-white/10 text-white/40 transition hover:border-white/25 hover:text-white" title="Ver información" aria-label={`Ver información de ${item.name}`}>
+              <InfoIcon size={13} />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="w-full max-w-6xl">
@@ -432,6 +1114,45 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
               icon: <FlagIcon code={currencyFlag(item.code)} className="h-3.5 w-5" />,
             }))}
           />
+          <div className="flex items-center gap-1 rounded-2xl border border-white/10 bg-black/45 p-1">
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              className="relative grid h-8 w-8 place-items-center rounded-xl border border-fuchsia-300/30 bg-fuchsia-400/15 text-fuchsia-100 transition hover:border-fuchsia-200 hover:bg-fuchsia-400/25"
+              title="Abrir carrito"
+              aria-label={`Abrir carrito (${cartEntries.length} artículos)`}
+            >
+              <CartIcon size={15} />
+              {cartEntries.length > 0 && (
+                <span className="absolute -right-1.5 -top-1.5 grid min-h-4 min-w-4 place-items-center rounded-full border border-black bg-fuchsia-400 px-0.5 text-[7px] font-black leading-none text-black">
+                  {cartEntries.length > 99 ? '99+' : cartEntries.length}
+                </span>
+              )}
+            </button>
+            {(['favorite', 'save', 'wish'] as InteractionKind[]).map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                onClick={() => setListsKind(kind)}
+                title={kind === 'favorite' ? 'Favoritos (solo poseídos)' : kind === 'save' ? 'Guardados' : 'Deseados'}
+                aria-label={kind === 'favorite' ? 'Abrir favoritos' : kind === 'save' ? 'Abrir guardados' : 'Abrir deseados'}
+                className={`relative grid h-8 w-8 place-items-center rounded-xl border transition ${
+                  kind === 'favorite'
+                    ? 'border-rose-300/25 bg-rose-400/10 text-rose-200 hover:bg-rose-400/20'
+                    : kind === 'save'
+                      ? 'border-amber-300/25 bg-amber-400/10 text-amber-200 hover:bg-amber-400/20'
+                      : 'border-violet-300/25 bg-violet-400/10 text-violet-200 hover:bg-violet-400/20'
+                }`}
+              >
+                <HeaderListIcon kind={kind} />
+                {listCounts[kind] > 0 && (
+                  <span className="absolute -right-1 -top-1 grid min-h-3.5 min-w-3.5 place-items-center rounded-full border border-black bg-white px-0.5 text-[6px] font-black leading-none text-black">
+                    {listCounts[kind] > 99 ? '99+' : listCounts[kind]}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
           {profile && (
             <button
               type="button"
@@ -493,17 +1214,10 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
         </p>
       </div>
 
-      {tab === 'cosmetics' && (() => {
-        const cosmeticItems = items.filter((item) => item.category !== 'booster' && item.category !== 'character_skin' && !item.seasonal);
-        const presentCategories = COSMETIC_CATEGORY_ORDER.filter((category) =>
-          cosmeticItems.some((item) => item.category === category),
-        );
-        const visibleItems = cosmeticCategory === 'all'
-          ? cosmeticItems
-          : cosmeticItems.filter((item) => item.category === cosmeticCategory);
-        return (
-          <div className="space-y-4">
-            <div className="flex flex-wrap gap-1.5 rounded-2xl border border-white/10 bg-black/30 p-2">
+      {tab === 'cosmetics' && (
+        <div className="space-y-4">
+          <div className="space-y-2 rounded-2xl border border-white/10 bg-black/30 p-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setCosmeticCategory('all')}
@@ -540,100 +1254,101 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
                 );
               })}
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {visibleItems.map((item) => {
-                const basePoints = item.base_price_points ?? item.price_points;
-                const effectivePoints = item.effective_price_points ?? item.price_points;
-                const hasDiscount = effectivePoints < basePoints && item.discount;
-                const categoryMeta = COSMETIC_CATEGORY_META[item.category] ?? { label: item.category, color: '#94a3b8' };
-                const rarityMeta = COSMETIC_RARITY_META[item.rarity] ?? COSMETIC_RARITY_META.common;
-                const busyItem = busy === item.id;
+            <div className="flex flex-wrap items-center gap-1.5 border-t border-white/5 pt-2">
+              <span className="px-1 text-[7px] font-black uppercase tracking-[0.25em] text-white/30">Rareza</span>
+              <button
+                type="button"
+                onClick={() => setRarityFilter('all')}
+                className={`rounded-lg border px-2.5 py-1 text-[7px] font-black uppercase tracking-widest transition ${rarityFilter === 'all' ? 'border-white/25 bg-white/10 text-white' : 'border-transparent text-white/40 hover:text-white'}`}
+              >
+                Todas
+              </button>
+              {RARITY_ORDER.map((rarity) => {
+                const meta = COSMETIC_RARITY_META[rarity];
+                const count = cosmeticItems.filter((item) => item.rarity === rarity).length;
+                const active = rarityFilter === rarity;
                 return (
-                  <div key={item.id} className="flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-black/40 transition hover:border-white/20">
-                    <div className="relative h-28 overflow-hidden border-b border-white/5 bg-gradient-to-br from-white/[0.05] via-transparent to-white/[0.02]">
-                      <div className="absolute inset-0 opacity-60" style={{ background: `radial-gradient(circle at 70% 20%, ${categoryMeta.color}22, transparent 55%)` }} />
-                      <div className="relative h-full p-2">
-                        <CosmeticVisual item={{ ...item, metadata: item.metadata ?? null }} />
-                      </div>
-                      <span
-                        className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest backdrop-blur-md"
-                        style={{ color: categoryMeta.color, borderColor: `${categoryMeta.color}66`, backgroundColor: `${categoryMeta.color}1a` }}
-                      >
-                        {categoryMeta.label}
-                      </span>
-                      <span
-                        className="absolute right-2 top-2 rounded-md border px-1.5 py-0.5 text-[7px] font-black uppercase tracking-widest backdrop-blur-md"
-                        style={{ color: rarityMeta.color, borderColor: `${rarityMeta.color}55`, backgroundColor: `${rarityMeta.color}1a` }}
-                      >
-                        {rarityMeta.label}
-                      </span>
-                      {item.owned && (
-                        <span className="absolute bottom-2 right-2 rounded-full border border-emerald-300/35 bg-black/70 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-emerald-300 backdrop-blur-md">
-                          En inventario{item.quantity && item.quantity > 1 ? ` x${item.quantity}` : ''}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex flex-1 flex-col p-4">
-                      <p className="font-header text-lg font-black leading-tight text-white">{item.name}</p>
-                      <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-white/40">{item.description}</p>
-                      <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <p className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-400/35 bg-gradient-to-r from-blue-500/15 via-purple-500/15 to-fuchsia-500/15 px-2.5 py-1 text-[10px] font-black text-fuchsia-100">
-                          {hasDiscount ? (
-                            <>
-                              <span className="mr-1 line-through opacity-50">{formatMzP(basePoints)}</span>
-                              <span className="text-emerald-300">{formatMzP(effectivePoints)}</span>
-                            </>
-                          ) : (
-                            formatMzP(effectivePoints)
-                          )}
-                        </p>
-                        {item.owned && item.equippedSlot && (
-                          <span className="rounded-full border border-yellow-300/35 bg-yellow-300/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-yellow-200">Equipado</span>
-                        )}
-                      </div>
-                      {hasDiscount && item.discount && (
-                        <p className="mt-1 text-[8px] leading-relaxed text-emerald-300/70">
-                          -{item.discount.percent}% · {item.discount.state_label ?? item.discount.state}: {item.discount.reason}
-                        </p>
-                      )}
-                      <div className="mt-auto pt-3">
-                        {item.owned ? (
-                          <button
-                            type="button"
-                            disabled={busy !== null || Boolean(item.equippedSlot)}
-                            onClick={() => void equip(item)}
-                            className="w-full rounded-xl border border-white/10 bg-white/5 py-2 text-[9px] font-black uppercase tracking-widest text-white transition hover:border-cyan-300/45 hover:bg-cyan-300/10 disabled:cursor-default disabled:opacity-60"
-                          >
-                            {busyItem ? 'Equipando…' : item.equippedSlot ? 'EQUIPADO' : 'EQUIPAR'}
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={busy !== null || (walletPoints !== null && walletPoints < effectivePoints)}
-                            onClick={() => void buyItem(item)}
-                            className="w-full rounded-xl border border-fuchsia-400/25 bg-gradient-to-r from-cyan-400/15 via-fuchsia-500/15 to-amber-300/10 py-2 text-[9px] font-black uppercase tracking-widest text-white transition hover:border-fuchsia-300/50 disabled:opacity-40"
-                          >
-                            {busyItem ? 'Comprando…' : 'COMPRAR'}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
+                  <button
+                    key={rarity}
+                    type="button"
+                    onClick={() => setRarityFilter(rarity)}
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[7px] font-black uppercase tracking-widest transition ${active ? 'text-white' : 'border-transparent text-white/40 hover:text-white'}`}
+                    style={active ? { borderColor: `${meta.color}99`, backgroundColor: `${meta.color}24`, boxShadow: `0 0 14px ${meta.color}33` } : undefined}
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: meta.color }} />
+                    {meta.label} ({count})
+                  </button>
                 );
               })}
+              <span className="mx-1 hidden h-4 w-px bg-white/10 sm:block" />
+              <span className="px-1 text-[7px] font-black uppercase tracking-[0.25em] text-white/30">Secciones</span>
+              <select
+                value={groupBy}
+                onChange={(event) => setGroupBy(event.target.value as 'type' | 'rarity')}
+                className="rounded-lg border border-white/10 bg-black/50 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-white/65 outline-none"
+                aria-label="Agrupar secciones de la tienda"
+              >
+                <option value="type">Por tipo de accesorio</option>
+                <option value="rarity">Por rareza</option>
+              </select>
             </div>
           </div>
-        );
-      })()}
+
+          {(() => {
+            if (visibleCosmeticItems.length === 0) {
+              return <p className="rounded-2xl border border-dashed border-white/10 p-8 text-center text-[10px] font-black uppercase tracking-widest text-white/35">No hay artículos con esos filtros.</p>;
+            }
+            const groups = new Map<string, ShopItem[]>();
+            for (const item of visibleCosmeticItems) {
+              const key = groupBy === 'rarity' ? item.rarity : item.category;
+              const list = groups.get(key) ?? [];
+              list.push(item);
+              groups.set(key, list);
+            }
+            const orderedKeys = groupBy === 'rarity'
+              ? [...RARITY_ORDER]
+              : COSMETIC_CATEGORY_ORDER.filter((category) => groups.has(category));
+            return orderedKeys.filter((key) => groups.has(key)).map((key) => {
+              const groupItems = groups.get(key) ?? [];
+              const meta = groupBy === 'rarity'
+                ? COSMETIC_RARITY_META[key] ?? { label: key, color: '#94a3b8' }
+                : COSMETIC_CATEGORY_META[key] ?? { label: key, color: '#94a3b8' };
+              return (
+                <section key={key} className="space-y-3">
+                  <div className="flex items-center gap-3">
+                    <span className="inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-[9px] font-black uppercase tracking-[0.2em]" style={{ borderColor: `${meta.color}55`, backgroundColor: `${meta.color}14`, color: meta.color }}>
+                      {groupBy === 'rarity' && <span>{RARITY_STYLES_ICON[key] ?? '◆'}</span>}
+                      {meta.label}
+                      <span className="rounded-full bg-black/35 px-1.5 py-0.5 text-[7px] text-white/60">{groupItems.length}</span>
+                    </span>
+                    <span className="h-px flex-1 bg-gradient-to-r from-white/15 via-white/5 to-transparent" />
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    {groupItems.map(renderCosmeticCard)}
+                  </div>
+                </section>
+              );
+            });
+          })()}
+        </div>
+      )}
 
       {tab === 'seasonal' && (
         <SeasonShopSection
           items={items.filter((item) => item.seasonal)}
-          onPurchased={async () => {
-            await load().catch(() => undefined);
-            await seasonCtx.refresh();
-            await refreshWallet();
+          autoCartPay={prefs.auto_cart_pay}
+          onBuyNow={async (item, currencyValue, quantity) => {
+            if (quantity > 1 || item.is_stackable) {
+              await purchaseDirect(item, quantity, currencyValue);
+            } else {
+              await purchaseDirect(item, 1, currencyValue);
+            }
           }}
+          onAddToCart={(item, currencyValue, quantity) => addToCart(item, quantity, currencyValue, !prefs.auto_cart_pay)}
+          onOpenItem={(item) => setSelectedItem(item)}
+          onToggleInteraction={(item, kind) => void toggleInteraction(item, kind)}
+          onInsufficient={(need) => setInsufficient({ needs: [need] })}
+          balances={balances}
         />
       )}
 
@@ -680,11 +1395,11 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
             })}
           </div>
           {activeSeason && packages.some((pkg) => pkg.kind === 'season_coins') && (
-            <div className="mt-6">
+            <div className="mt-6" data-season-packages>
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="font-header text-base font-black uppercase italic tracking-tight text-white">
-                    {st('seasonalPackages')} · {localized(activeSeason.currency.name, lang)}
+                    {st('seasonalPackages')} · {coinName}
                   </h3>
                   <p className="text-[9px] font-bold text-white/45">{st('seasonalPackagesDesc')}</p>
                 </div>
@@ -755,77 +1470,36 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
         const boosterItems = items.filter((item) => item.category === 'booster');
         const xpBoosters = boosterItems.filter((item) => isXpBooster(item));
         const streakBoosters = boosterItems.filter((item) => !isXpBooster(item));
-        const renderBoosterCard = (item: ShopItem) => {
-          const basePoints = item.base_price_points ?? item.price_points;
-          const effectivePoints = item.effective_price_points ?? item.price_points;
-          const hasDiscount = effectivePoints < basePoints && item.discount;
-          const xp = isXpBooster(item);
-          const meta = COSMETIC_CATEGORY_META.booster;
-          const rarityMeta = COSMETIC_RARITY_META[item.rarity] ?? COSMETIC_RARITY_META.common;
-          return (
-            <div key={item.id} className={`flex flex-col overflow-hidden rounded-2xl border ${xp ? 'border-amber-300/25 bg-amber-400/[0.05]' : 'border-orange-400/25 bg-orange-500/[0.06]'}`}>
-              <div className="relative h-28 overflow-hidden border-b border-white/5">
-                <div className="absolute inset-0 opacity-70" style={{ background: `radial-gradient(circle at 70% 20%, ${xp ? '#fbbf24' : meta.color}28, transparent 55%)` }} />
-                <div className="relative h-full p-2">
-                  <CosmeticVisual item={{ ...item, metadata: item.metadata ?? null }} />
-                </div>
-                {item.owned && (
-                  <span className="absolute right-2 top-2 rounded-full border border-emerald-300/30 bg-black/70 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-emerald-300 backdrop-blur-md">
-                    En inventario: x{item.quantity ?? 1}
-                  </span>
-                )}
-              </div>
-              <div className="flex flex-1 flex-col p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="font-header text-lg font-black leading-tight text-white">{item.name}</p>
-                  <span className="shrink-0 rounded-md border px-1.5 py-0.5 text-[7px] font-black uppercase tracking-widest" style={{ color: rarityMeta.color, borderColor: `${rarityMeta.color}55`, backgroundColor: `${rarityMeta.color}14` }}>
-                    {rarityMeta.label}
-                  </span>
-                </div>
-                <p className="mt-1 text-[10px] leading-relaxed text-white/45">{item.description}</p>
-                <p className={`mt-2 inline-flex w-fit items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black ${xp ? 'border-amber-300/40 bg-amber-400/10 text-amber-100' : 'border-fuchsia-400/35 bg-gradient-to-r from-blue-500/15 via-purple-500/15 to-fuchsia-500/15 text-fuchsia-100'}`}>
-                  {hasDiscount ? (
-                    <>
-                      <span className="mr-1 line-through opacity-50">{formatMzP(basePoints)}</span>
-                      <span className="text-emerald-300">{formatMzP(effectivePoints)}</span>
-                    </>
-                  ) : (
-                    formatMzP(effectivePoints)
-                  )}
-                </p>
-                {hasDiscount && item.discount && (
-                  <p className="mt-1 text-[8px] leading-relaxed text-emerald-300/70">
-                    -{item.discount.percent}% · {item.discount.state_label ?? item.discount.state}: {item.discount.reason}
-                  </p>
-                )}
-                <button
-                  type="button"
-                  disabled={busy !== null || (walletPoints !== null && walletPoints < effectivePoints)}
-                  onClick={() => void buyItem(item)}
-                  className={`mt-3 w-full rounded-xl border py-2 text-[9px] font-black uppercase tracking-widest transition disabled:opacity-40 ${xp ? 'border-amber-300/35 bg-amber-400/15 text-amber-100 hover:bg-amber-400/25' : 'border-orange-300/30 bg-orange-400/15 text-orange-100 hover:bg-orange-400/25'}`}
-                >
-                  {busy === item.id ? 'Comprando…' : item.owned ? 'Comprar otro (+1)' : 'Comprar'}
-                </button>
-              </div>
-            </div>
-          );
-        };
+        const rarityFiltered = (list: ShopItem[]) => rarityFilter === 'all' ? list : list.filter((item) => item.rarity === rarityFilter);
+        const xpList = rarityFiltered(xpBoosters);
+        const streakList = rarityFiltered(streakBoosters);
         return (
           <div className="space-y-6">
             <div className="rounded-2xl border border-amber-300/25 bg-gradient-to-r from-amber-400/10 via-black/40 to-orange-500/10 p-4">
               <p className="flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.25em] text-amber-200">
                 <svg viewBox="0 0 24 24" width={14} height={14} fill="currentColor" aria-hidden="true"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z" /></svg>
-                Potenciador x2 EXP temporal
+                Potenciadores acumulables
               </p>
               <p className="mt-1.5 text-[10px] leading-relaxed text-white/50">
-                Multiplica por 2 toda la Ivoryexp que ganas al terminar partidas durante el tiempo indicado.
-                Se compra con Beatz, se acumula en el inventario y se activa manualmente; si ya tienes uno activo, el tiempo se suma.
+                Elige la cantidad máxima según tu saldo con los botones +/−, el deslizador o el botón «Máximo». Se guardan en tu inventario y puedes activarlos cuando quieras.
               </p>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {(['all', ...RARITY_ORDER] as const).map((rarity) => (
+                  <button
+                    key={rarity}
+                    type="button"
+                    onClick={() => setRarityFilter(rarity)}
+                    className={`rounded-lg border px-2.5 py-1 text-[7px] font-black uppercase tracking-widest transition ${rarityFilter === rarity ? 'border-amber-300/50 bg-amber-400/20 text-amber-100' : 'border-white/10 text-white/40 hover:text-white'}`}
+                  >
+                    {rarity === 'all' ? 'Todas las rarezas' : COSMETIC_RARITY_META[rarity].label}
+                  </button>
+                ))}
+              </div>
             </div>
             <div>
               <h3 className="mb-2 font-header text-sm font-black uppercase tracking-widest text-amber-200">x2 EXP</h3>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {xpBoosters.map(renderBoosterCard)}
+                {xpList.map(renderBoosterCard)}
               </div>
             </div>
             <div>
@@ -834,7 +1508,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
                 Los potenciadores de racha son acumulables e infinitos. Se guardan en tu inventario y puedes usarlos manualmente o activar el autouso.
               </div>
               <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {streakBoosters.map(renderBoosterCard)}
+                {streakList.map(renderBoosterCard)}
               </div>
             </div>
             {boosterItems.length === 0 && (
@@ -858,6 +1532,129 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
       <div className="mt-6 border-t border-white/5 pt-5">
         <PromoRedeemCard website="muzicmania" showHistory={false} storeMode className="mt-2" />
       </div>
+
+      <CartDrawer
+        open={cartOpen}
+        onClose={() => setCartOpen(false)}
+        entries={cartEntries}
+        prefs={prefs}
+        totals={cartTotals}
+        coinName={coinName}
+        selectedForWish={selectedForWish}
+        onToggleSelect={toggleSelectWish}
+        onSelectAll={selectAllWish}
+        onAddWishes={() => void addSelectedToWishes()}
+        onTogglePref={togglePref}
+        onQuantity={updateCartQuantity}
+        onRemove={removeCartEntry}
+        onCurrencyChange={changeCartCurrency}
+        onViewItem={viewItemInStore}
+        onCheckout={() => void checkoutCart()}
+        busy={checkoutBusy}
+      />
+
+      {quantityState && (
+        <QuantityModal
+          item={quantityState.item}
+          mode={quantityState.mode}
+          initialCurrency={quantityState.currency}
+          balances={balances}
+          coinName={coinName}
+          onClose={() => setQuantityState(null)}
+          onConfirm={handleQuantityConfirm}
+          onInsufficient={openInsufficientForCurrency}
+        />
+      )}
+
+      {insufficient && (
+        <InsufficientModal
+          needs={insufficient.needs}
+          itemName={insufficient.itemName}
+          coinName={coinName}
+          onClose={() => setInsufficient(null)}
+          onBuyPackages={(currencyValue) => {
+            setInsufficient(null);
+            setTab('packages');
+            if (currencyValue === 'COINS') {
+              setTimeout(() => {
+                document.querySelector('[data-season-packages]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }, 120);
+            }
+          }}
+          onConvert={() => {
+            setInsufficient(null);
+            setTab('convert');
+          }}
+        />
+      )}
+
+      {selectedItem && (
+        <ItemDetailModal
+          item={selectedItem}
+          balances={balances}
+          coinName={coinName}
+          busy={busy !== null || checkoutBusy}
+          onClose={() => setSelectedItem(null)}
+          onBuy={(item, currencyValue) => {
+            setSelectedItem(null);
+            handleBuyClick(item, currencyValue);
+          }}
+          onAddToCart={(item, currencyValue) => {
+            setSelectedItem(null);
+            handleCartClick(item, currencyValue, true);
+          }}
+          onEquip={(item) => { setSelectedItem(null); void equip(item); }}
+          onToggleInteraction={(item, kind) => void toggleInteraction(item, kind)}
+        />
+      )}
+
+      {listsKind && (
+        <ListsModal
+          kind={listsKind}
+          items={listItems(listsKind)}
+          onClose={() => setListsKind(null)}
+          onOpenItem={(item) => {
+            setListsKind(null);
+            viewItemInStore(item);
+          }}
+          onRemove={(item, kind) => void toggleInteraction(item, kind)}
+        />
+      )}
+
+      {persistConfirmOpen && (
+        <ConfirmModal
+          title="Desactivar la memoria del carrito"
+          description="Si desactivas la memoria del carrito, los artículos pendientes se perderán al salir o recargar la página. ¿Quieres desactivarla y vaciar el carrito ahora?"
+          confirmLabel="Desactivar y vaciar"
+          danger
+          onClose={() => setPersistConfirmOpen(false)}
+          onConfirm={() => void confirmPersistOff()}
+        />
+      )}
+
+      {pendingNavHref && (
+        <ConfirmModal
+          title="Vas a salir de la tienda"
+          description="La memoria del carrito está desactivada. Si sales ahora, los artículos pendientes se perderán y tendrás que añadirlos de nuevo."
+          confirmLabel="Salir y vaciar carrito"
+          danger
+          onClose={() => setPendingNavHref(null)}
+          onConfirm={() => {
+            const target = pendingNavHref;
+            setPendingNavHref(null);
+            setCart([]);
+            setSelectedForWish(new Set());
+            window.location.href = target;
+          }}
+        />
+      )}
     </div>
   );
 }
+
+const RARITY_STYLES_ICON: Record<string, string> = {
+  common: '◆',
+  rare: '★',
+  epic: '✦',
+  legendary: '♛',
+};

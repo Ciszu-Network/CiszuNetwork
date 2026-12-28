@@ -4,6 +4,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { useToast, PromoCodeCard, HobbyGate } from '@ciszu/ui';
 import { equipItem, unequipItem, updateStreakAction, activateXpBooster, fetchXpBoosterStatus, type XpBoosterStatus } from '@/lib/economy/client';
+import { fetchShopInteractions, fetchShopItems, toggleShopInteraction } from '@/lib/economy/client';
+import type { ShopItem } from '@/lib/economy/types';
+import { CreatorLine, InteractionButtons, PriceDisplay, RarityBadge, type InteractionKind } from '@/components/shop/ShopBits';
 import { requestEconomyRefresh, useWalletBalance } from '@/lib/economy/useEconomy';
 import { FREE_ARROW_SKINS, getSkinList } from '@/lib/arrowSkins';
 import { FREE_PARTICLE_SKINS, getParticleSkinList } from '@/lib/particleSkins';
@@ -286,7 +289,7 @@ export default function InventorySection({
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'items' | 'promo'>('items');
+  const [activeTab, setActiveTab] = useState<'items' | 'favorites' | 'saves' | 'wishes' | 'promo'>('items');
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
   const [rarityFilter, setRarityFilter] = useState<string[]>([]);
@@ -296,6 +299,10 @@ export default function InventorySection({
   const [localParticleSkin, setLocalParticleSkin] = useState('default');
   const [xpBooster, setXpBooster] = useState<XpBoosterStatus | null>(null);
   const [clock, setClock] = useState(() => Date.now());
+  const [shopItems, setShopItems] = useState<ShopItem[]>([]);
+  const [shopLists, setShopLists] = useState<{ favorites: string[]; saves: string[]; wishes: string[] }>({ favorites: [], saves: [], wishes: [] });
+  const [shopLoading, setShopLoading] = useState(false);
+  const [interactionBusy, setInteractionBusy] = useState<string | null>(null);
 
   const loadXpBooster = useCallback(async () => {
     if (!isOwnProfile) return;
@@ -382,6 +389,28 @@ export default function InventorySection({
   useEffect(() => {
     void load();
   }, [load]);
+
+  const loadShopState = useCallback(async () => {
+    if (!isOwnProfile) return;
+    setShopLoading(true);
+    try {
+      const [catalog, lists] = await Promise.all([fetchShopItems(), fetchShopInteractions()]);
+      setShopItems(catalog.items);
+      setShopLists({
+        favorites: lists.favorites ?? [],
+        saves: lists.saves ?? [],
+        wishes: lists.wishes ?? [],
+      });
+    } catch {
+      /* las listas sociales no bloquean el inventario */
+    } finally {
+      setShopLoading(false);
+    }
+  }, [isOwnProfile]);
+
+  useEffect(() => {
+    void loadShopState();
+  }, [loadShopState]);
 
   // Si el perfil equipa un marco/título desde el modal de personalización,
   // recarga el inventario para reflejar el estado equipado sin recargar la página.
@@ -475,6 +504,24 @@ export default function InventorySection({
     }
     return CATEGORY_ORDER.map((category) => ({ category, items: map.get(category) ?? [] })).filter((group) => group.items.length > 0);
   }, [categoryFilter, filtered, query, rarityFilter, sortBy]);
+
+  const shopItemsById = useMemo(() => new Map(shopItems.map((item) => [item.id, item])), [shopItems]);
+  const listItemsFor = useCallback(
+    (kind: 'favorites' | 'saves' | 'wishes') => {
+      const needle = query.trim().toLowerCase();
+      return (shopLists[kind] ?? [])
+        .map((id) => shopItemsById.get(id))
+        .filter((item): item is ShopItem => Boolean(item))
+        .filter((item) => {
+          if (!needle) return true;
+          return [item.name, item.description, item.slug, item.category, item.rarity]
+            .join(' ')
+            .toLowerCase()
+            .includes(needle);
+        });
+    },
+    [query, shopItemsById, shopLists],
+  );
 
   const hasActiveFilters = Boolean(query.trim()) || categoryFilter.length > 0 || rarityFilter.length > 0 || sortBy !== 'category';
   const clearFilters = () => {
@@ -592,6 +639,68 @@ export default function InventorySection({
     }
   };
 
+  const toggleItemList = async (item: ShopItem, kind: InteractionKind) => {
+    if (interactionBusy) return;
+    if (kind === 'favorite' && !item.owned) {
+      toast('Solo puedes dar favorito a artículos que ya posees.', 'error');
+      return;
+    }
+    if (kind === 'wish' && item.owned) {
+      toast('Este artículo ya está en tu inventario.', 'error');
+      return;
+    }
+    setInteractionBusy(`${item.id}:${kind}`);
+    try {
+      const res = await toggleShopInteraction(item.id, kind);
+      setShopItems((previous) => previous.map((entry) => (
+        entry.id === item.id
+          ? {
+              ...entry,
+              favorite_count: res.counts.favorite_count,
+              save_count: res.counts.save_count,
+              wish_count: res.counts.wish_count,
+              ...(kind === 'favorite' ? { is_favorite: res.enabled } : {}),
+              ...(kind === 'save' ? { is_saved: res.enabled } : {}),
+              ...(kind === 'wish' ? { is_wished: res.enabled } : {}),
+            }
+          : entry
+      )));
+      setShopLists((previous) => {
+        const key = kind === 'favorite' ? 'favorites' : kind === 'save' ? 'saves' : 'wishes';
+        const next = new Set(previous[key] ?? []);
+        if (res.enabled) next.add(item.id);
+        else next.delete(item.id);
+        return { ...previous, [key]: Array.from(next) };
+      });
+      toast(
+        kind === 'favorite'
+          ? (res.enabled ? 'Añadido a favoritos.' : 'Quitado de favoritos.')
+          : kind === 'save'
+            ? (res.enabled ? 'Guardado para después.' : 'Quitado de guardados.')
+            : (res.enabled ? 'Añadido a deseados.' : 'Quitado de deseados.'),
+        'success',
+      );
+    } catch (cause) {
+      const code = cause instanceof Error ? cause.message : '';
+      toast(
+        code === 'favorite_requires_ownership'
+          ? 'Solo puedes dar favorito a artículos que ya posees.'
+          : code === 'wish_requires_not_owned'
+            ? 'Este artículo ya está en tu inventario.'
+            : 'No se pudo guardar la interacción.',
+        'error',
+      );
+    } finally {
+      setInteractionBusy(null);
+    }
+  };
+
+  const listLabels = {
+    favorites: { title: 'Favoritos', empty: 'Todavía no marcaste favoritos.' },
+    saves: { title: 'Guardados', empty: 'No tienes artículos guardados para después.' },
+    wishes: { title: 'Deseados', empty: 'Tu lista de deseados está vacía.' },
+  } as const;
+
   const toggleSelect = (id: string) => {
     setSelected((prev) => {
       const next = new Set(prev);
@@ -691,6 +800,21 @@ export default function InventorySection({
           <div className="mt-2 text-[8px] font-black uppercase tracking-widest text-white/35">
             {isSynthetic ? 'Incluido gratis' : `Valor del objeto: ${Number(entry.item.price_points ?? 0).toLocaleString('es-VE')} Beatz`}
           </div>
+          {isOwnProfile && !isSynthetic && (() => {
+            const catalogItem = shopItemsById.get(entry.item.id);
+            if (!catalogItem) return null;
+            return (
+              <div className="mt-2 flex items-center">
+                <InteractionButtons
+                  item={{ ...catalogItem, owned: true }}
+                  kinds={['favorite', 'save']}
+                  compact
+                  disabled={interactionBusy !== null}
+                  onToggle={(shopItem, kind) => void toggleItemList(shopItem, kind)}
+                />
+              </div>
+            );
+          })()}
           {isBooster && (
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               {xpBoosterItem ? (
@@ -833,6 +957,23 @@ export default function InventorySection({
             <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke="currentColor" strokeWidth={2}><path d="M4 7h16v13H4z" /><path d="M8 7V4h8v3" /></svg>
             Objetos
           </button>
+          {([
+            { id: 'favorites' as const, label: 'Favoritos', count: shopLists.favorites.length, color: 'border-rose-300/35 bg-rose-400/15 text-rose-200', icon: 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z' },
+            { id: 'saves' as const, label: 'Guardados', count: shopLists.saves.length, color: 'border-amber-300/35 bg-amber-400/15 text-amber-200', icon: 'M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z' },
+            { id: 'wishes' as const, label: 'Deseados', count: shopLists.wishes.length, color: 'border-fuchsia-300/35 bg-fuchsia-400/15 text-fuchsia-200', icon: 'M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2Z' },
+          ]).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[9px] font-black uppercase tracking-widest transition ${
+                activeTab === tab.id ? `border ${tab.color}` : 'border border-transparent text-white/40 hover:bg-white/5 hover:text-white/70'
+              }`}
+            >
+              <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={tab.icon} /></svg>
+              {tab.label} ({tab.count})
+            </button>
+          ))}
           <button
             type="button"
             onClick={() => setActiveTab('promo')}
@@ -846,7 +987,78 @@ export default function InventorySection({
         </div>
       )}
 
-      {isOwnProfile && activeTab === 'promo' ? (
+      {isOwnProfile && (activeTab === 'favorites' || activeTab === 'saves' || activeTab === 'wishes') ? (() => {
+        const kind = activeTab;
+        const list = listItemsFor(kind);
+        const labels = listLabels[kind];
+        const toggleKinds: InteractionKind[] = kind === 'wishes' ? ['save', 'wish'] : ['favorite', 'save'];
+        return (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-black/25 p-3">
+              <div className="relative min-w-[220px] flex-1">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/35">
+                  <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+                </span>
+                <input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder={`Buscar en ${labels.title.toLowerCase()}…`}
+                  aria-label={`Buscar en ${labels.title}`}
+                  className="h-10 w-full rounded-xl border border-white/10 bg-black/45 pl-9 pr-3 text-[11px] font-bold text-white outline-none placeholder:text-white/25 focus:border-neon-cyan/60"
+                />
+              </div>
+              <span className="rounded-full border border-white/10 bg-black/30 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-white/45">
+                {list.length} artículo(s)
+              </span>
+            </div>
+            {shopLoading ? (
+              <p className="rounded-2xl border border-dashed border-white/10 p-8 text-center text-[10px] font-black uppercase tracking-widest text-white/35">Cargando {labels.title.toLowerCase()}…</p>
+            ) : list.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-white/10 p-8 text-center">
+                <p className="text-[10px] font-black uppercase tracking-widest text-white/45">{query.trim() ? 'Sin resultados en esta búsqueda.' : labels.empty}</p>
+                <Link href="/shop" className="mt-3 inline-flex rounded-xl border border-fuchsia-300/35 bg-fuchsia-400/10 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-fuchsia-100 transition hover:bg-fuchsia-400/20">
+                  Explorar Twangies
+                </Link>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {list.map((item) => (
+                  <article key={item.id} className="flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-black/35">
+                    <div className="relative h-28 overflow-hidden border-b border-white/5 bg-gradient-to-br from-white/[0.05] via-transparent to-white/[0.02] p-2">
+                      <CosmeticVisual item={{ ...item, metadata: item.metadata ?? null }} compact previewName={profileName} />
+                    </div>
+                    <div className="flex flex-1 flex-col p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="font-header text-[13px] font-black uppercase italic leading-tight tracking-tight text-white">{item.name}</h3>
+                        <RarityBadge rarity={item.rarity} />
+                      </div>
+                      <div className="mt-1.5">
+                        <PriceDisplay item={item} size="sm" showDiscountReason={false} />
+                      </div>
+                      <CreatorLine item={item} compact />
+                      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
+                        <Link
+                          href={`/shop?item=${encodeURIComponent(item.slug)}`}
+                          className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-white/65 transition hover:border-cyan-300/40 hover:text-cyan-200"
+                        >
+                          Ver en tienda
+                        </Link>
+                        <InteractionButtons
+                          item={item}
+                          kinds={toggleKinds}
+                          compact
+                          disabled={interactionBusy !== null}
+                          onToggle={(shopItem, toggleKind) => void toggleItemList(shopItem, toggleKind)}
+                        />
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })() : isOwnProfile && activeTab === 'promo' ? (
         <div className="space-y-3">
           <p className="text-[10px] leading-relaxed text-white/40">
             Aquí solo se canjean códigos <strong className="text-white/70">PROMO</strong> (un uso por cuenta).

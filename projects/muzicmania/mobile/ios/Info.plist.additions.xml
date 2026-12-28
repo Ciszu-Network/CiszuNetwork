@@ -1,0 +1,37 @@
+<!-- Añadir al Info.plist generado por `tauri ios init` -->
+<key>UISupportedInterfaceOrientations</key>
+<array>
+  <string>UIInterfaceOrientationLandscapeLeft</string>
+  <string>UIInterfaceOrientationLandscapeRight</string>
+</array>
+<key>UISupportedInterfaceOrientations~ipad</key>
+<array>
+  <string>UIInterfaceOrientationLandscapeLeft</string>
+  <string>UIInterfaceOrientationLandscapeRight</string>
+</array>
+<key>UIRequiresFullScreen</key>
+<true/>
+<key>UIStatusBarHidden</key>
+<true/>
+<key>UIViewControllerBasedStatusBarAppearance</key>
+<false/>
+<key>CFBundleURLTypes</key>
+<array>
+  <dict>
+    <key>CFBundleURLName</key>
+    <string>com.ciszunetwork.muzicmania</string>
+    <key>CFBundleURLSchemes</key>
+    <array>
+      <string>muzicmania</string>
+      <string>com.googleusercontent.apps</string>
+    </array>
+  </dict>
+</array>
+<key>NSMicrophoneUsageDescription</key>
+<string>MuzicMania usa el micrófono solo si eliges jugar con detección de audio.</string>
+<key>GoogleServerClientId</key>
+<string></string>
+<key>GoogleIosClientId</key>
+<string></string>
+<key>AppStoreId</key>
+<string></string>

@@ -11,22 +11,18 @@ import {
   InfoLinkGrid,
   InfoSteps,
   ScrollSpy,
+  SeasonLogo,
+  SeasonInfoSection,
   type InfoLinkGroup,
   type InfoTheme,
 } from '@ciszu/ui';
-import { useDict } from '@/components/providers/I18nProvider';
+import { useDict, useI18n } from '@/components/providers/I18nProvider';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import ColorSwatches, { type BrandColor } from '@/components/information/ColorSwatches';
 import PageAmbience from '@/components/layout/PageAmbience';
 import PageReveal from '@/components/layout/PageReveal';
 import IconShowcase from './IconShowcase';
 
-const ISOTYPE = assetResolver.resolve(
-  'projects/ciszukoantony/content/logos/images/outline/isotype/gradient/color/ciszuko_logo_isotipo_outline_degradado_zwhite_ccolor.png'
-);
-const LOGOTYPE = assetResolver.resolve(
-  'projects/ciszukoantony/content/logos/images/outline/logotype/gradient/color/ciszuko_logotipo_outline_degradado_color_full.png'
-);
 const CIRCLE = assetResolver.resolve(
   'projects/ciszukoantony/content/logos/images/samples/circle/circle_1_yt.png'
 );
@@ -448,6 +444,7 @@ function SectionHeading({
 
 export default function InformationPage() {
   const dict = useDict();
+  const { lang } = useI18n();
 
   return (
     <div className="relative min-h-screen pt-24 pb-20 px-4">
@@ -456,6 +453,7 @@ export default function InformationPage() {
         items={[
           { id: 'hero', label: 'Inicio' },
           { id: 'identidad', label: 'Identidad' },
+          { id: 'temporada', label: 'Deco Tempo' },
           { id: 'color', label: 'Colorología' },
           { id: 'formatos', label: 'Formatos' },
           { id: 'mision', label: 'Misión' },
@@ -509,12 +507,11 @@ export default function InformationPage() {
             <article className="group rounded-[2.5rem] border border-white/10 bg-white/5 p-8 transition-all duration-300 hover:-translate-y-1 hover:border-neon-blue/40 hover:bg-white/[0.07]">
               <div className="flex flex-col xl:flex-row items-center xl:items-start gap-7">
                 <div className="relative h-28 w-28 shrink-0 animate-float">
-                  <Image
-                    src={ISOTYPE}
+                  <SeasonLogo
+                    brand="ciszukoantony"
+                    kind="isotipo"
                     alt={dict.information.isotypeAlt}
-                    fill
-                    sizes="112px"
-                    className="object-contain drop-shadow-neon-blue"
+                    className="h-full w-full object-contain drop-shadow-neon-blue"
                   />
                 </div>
                 <div className="flex-1 space-y-4 text-center xl:text-left">
@@ -538,12 +535,12 @@ export default function InformationPage() {
             <article className="group rounded-[2.5rem] border border-white/10 bg-white/5 p-8 transition-all duration-300 hover:-translate-y-1 hover:border-neon-blue/40 hover:bg-white/[0.07]">
               <div className="flex flex-col items-center gap-7 text-center">
                 <div className="relative h-28 w-full max-w-[300px] shrink-0">
-                  <Image
-                    src={LOGOTYPE}
+                  <SeasonLogo
+                    brand="ciszukoantony"
+                    kind="logotipo"
+                    variant="full"
                     alt={dict.information.logotypeAlt}
-                    fill
-                    sizes="300px"
-                    className="object-contain"
+                    className="h-full w-full object-contain"
                   />
                 </div>
                 <div className="w-full space-y-4">
@@ -566,10 +563,10 @@ export default function InformationPage() {
             <div className="relative flex flex-col lg:flex-row items-center gap-10">
               <div className="flex flex-col items-center gap-4">
                 <div className="relative h-24 w-24 animate-float">
-                  <Image src={ISOTYPE} alt={dict.information.isotypeAlt} fill sizes="96px" className="object-contain" />
+                  <SeasonLogo brand="ciszukoantony" kind="isotipo" alt={dict.information.isotypeAlt} className="h-full w-full object-contain" />
                 </div>
                 <div className="relative h-14 w-64">
-                  <Image src={LOGOTYPE} alt={dict.information.logotypeAlt} fill sizes="256px" className="object-contain" />
+                  <SeasonLogo brand="ciszukoantony" kind="logotipo" variant="full" alt={dict.information.logotypeAlt} className="h-full w-full object-contain" />
                 </div>
                 <div className="relative h-14 w-14 overflow-hidden rounded-full ring-2 ring-brand/40">
                   <Image src={CIRCLE} alt={dict.information.avatarAlt} fill sizes="56px" className="object-cover" />
@@ -618,6 +615,8 @@ export default function InformationPage() {
             </div>
           </div>
         </section>
+
+        <SeasonInfoSection brand="ciszukoantony" lang={lang} className="space-y-10" />
 
         <section id="color" className="scroll-mt-28 space-y-10">
           <SectionHeading

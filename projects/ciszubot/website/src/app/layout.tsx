@@ -11,7 +11,7 @@ import { CookiesBanner } from "@/components/layout/CookiesBanner";
 import { LOGO_ISOTIPO_CIRCLE } from "@/lib/i18n";
 import { COMMANDS } from "@/data/commands";
 import { assetResolver } from "@ciszunetwork/cdn";
-import { PwaRegister, InstallPdwaButton, DebugProvider, CloudflareGuard, AntiCopyGuard, AdBlockerGuard, AdStatusNotice, PostHogAnalytics, GoogleAnalytics, GoogleScripts, AdsProvider, AdFloat, AdPill, FabStackProvider, ZoomWarning, DisclaimerProvider, DisclaimerStack, DisclaimerDebug, GlobalDisclaimer, GlobalAdvisor, LocalDevDisclaimer, ToastProvider, RedirectGuard, ActivityGuardProvider, StaffDock, AuthPendingGuard, PageFeedback, SecretBounceOverlay } from "@ciszu/ui";
+import { PwaRegister, InstallPdwaButton, DebugProvider, CloudflareGuard, AntiCopyGuard, AdBlockerGuard, AdStatusNotice, PostHogAnalytics, GoogleAnalytics, GoogleScripts, AdsProvider, AdFloat, AdPill, FabStackProvider, ZoomWarning, DisclaimerProvider, DisclaimerStack, DisclaimerDebug, GlobalDisclaimer, GlobalAdvisor, LocalDevDisclaimer, ToastProvider, RedirectGuard, ActivityGuardProvider, StaffDock, AuthPendingGuard, PageFeedback, SecretBounceOverlay, SeasonProvider, SeasonDecorations } from "@ciszu/ui";
 import QueryProvider from "@/components/layout/QueryProvider";
 import BotOfflineDisclaimer from "@/components/status/BotOfflineDisclaimer";
 import AuthProvider from "@/components/providers/AuthProvider";
@@ -114,6 +114,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
              <AdStatusNotice donateHref="https://bot.ciszu.run.place/donate" />
              <AdBlockerGuard site="ciszubot" logo={GUARD_LOGO} title="CiszuBot" accent="#38bdf8" accentAlt="#ff33cc" donateHref="https://bot.ciszu.run.place/donate">
             <AuthProvider>
+              <SeasonProvider site="ciszubot">
               <ToastProvider>
               <ActivityGuardProvider>
                <AdsWithUser site="ciszubot">
@@ -123,6 +124,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               <DisclaimerProvider>
               {/* BetaDisclaimer removido: ahora usa el sistema de push global (GlobalDisclaimer) */}
               <BotOfflineDisclaimer />
+              <HideOnEdit><SeasonDecorations /></HideOnEdit>
               <HideOnEdit><Navbar /></HideOnEdit>
               <HideOnEdit><ZoomWarning /></HideOnEdit>
               <HideOnEdit><DisclaimerStack headerHeight={64} /></HideOnEdit>
@@ -136,6 +138,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               </AdsWithUser>
               </ActivityGuardProvider>
               </ToastProvider>
+              </SeasonProvider>
             </AuthProvider>
             </AdBlockerGuard>
           </CloudflareGuard>

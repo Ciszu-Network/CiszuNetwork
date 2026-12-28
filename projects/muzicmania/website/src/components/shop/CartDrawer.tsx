@@ -1,0 +1,288 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import type { ShopCartLine, ShopCurrency, ShopItem, ShopPreferences } from '@/lib/economy/types';
+import { CosmeticVisual } from '@/components/cosmetics/CosmeticVisual';
+import { CreatorLine, PriceDisplay, RarityBadge } from './ShopBits';
+
+export interface CartEntry {
+  line: ShopCartLine;
+  item: ShopItem;
+}
+
+function lineKey(line: Pick<ShopCartLine, 'item_id' | 'currency'>) {
+  return `${line.item_id}:${line.currency}`;
+}
+
+function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange: (next: boolean) => void; label: string; hint: string }) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
+      <div className="min-w-0">
+        <p className="text-[8px] font-black uppercase tracking-widest text-white/70">{label}</p>
+        <p className="mt-0.5 text-[7px] leading-relaxed text-white/35">{hint}</p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={() => onChange(!checked)}
+        className={`relative h-5 w-9 shrink-0 rounded-full border transition ${checked ? 'border-emerald-300/50 bg-emerald-400/40' : 'border-white/15 bg-white/10'}`}
+      >
+        <span className={`absolute top-0.5 h-3.5 w-3.5 rounded-full bg-white shadow transition-all ${checked ? 'left-[18px]' : 'left-0.5'}`} />
+      </button>
+    </div>
+  );
+}
+
+export default function CartDrawer({
+  open,
+  onClose,
+  entries,
+  prefs,
+  totals,
+  coinName,
+  selectedForWish,
+  onToggleSelect,
+  onSelectAll,
+  onAddWishes,
+  onTogglePref,
+  onQuantity,
+  onRemove,
+  onCurrencyChange,
+  onViewItem,
+  onCheckout,
+  busy,
+  inline = false,
+}: {
+  open: boolean;
+  onClose: () => void;
+  entries: CartEntry[];
+  prefs: ShopPreferences;
+  totals: { points: number; coins: number; count: number; units: number };
+  coinName: string;
+  selectedForWish: Set<string>;
+  onToggleSelect: (entry: CartEntry) => void;
+  onSelectAll: () => void;
+  onAddWishes: () => void;
+  onTogglePref: (key: 'auto_cart_pay' | 'cart_persist', value: boolean) => void;
+  onQuantity: (entry: CartEntry, quantity: number) => void;
+  onRemove: (entry: CartEntry) => void;
+  onCurrencyChange: (entry: CartEntry, currency: ShopCurrency) => void;
+  onViewItem: (item: ShopItem) => void;
+  onCheckout: () => void;
+  busy: boolean;
+  /** Renderiza el carrito embebido en una página (sin overlay ni drawer). */
+  inline?: boolean;
+}) {
+  const [sort, setSort] = useState<'added' | 'name' | 'price_asc' | 'price_desc' | 'rarity'>('added');
+  const [filter, setFilter] = useState<string>('all');
+
+  const categories = useMemo(() => Array.from(new Set(entries.map((entry) => entry.item.category))), [entries]);
+  const visible = useMemo(() => {
+    const list = entries.filter((entry) => filter === 'all' || entry.item.category === filter);
+    const price = (entry: CartEntry) => entry.line.currency === 'COINS'
+      ? Number(entry.item.price_coins ?? 0)
+      : Number(entry.item.effective_price_points ?? entry.item.price_points);
+    const rarityWeight: Record<string, number> = { common: 1, rare: 2, epic: 3, legendary: 4 };
+    return [...list].sort((a, b) => {
+      if (sort === 'name') return a.item.name.localeCompare(b.item.name);
+      if (sort === 'price_asc') return price(a) - price(b);
+      if (sort === 'price_desc') return price(b) - price(a);
+      if (sort === 'rarity') return (rarityWeight[b.item.rarity] ?? 0) - (rarityWeight[a.item.rarity] ?? 0);
+      return String(a.line.added_at ?? '').localeCompare(String(b.line.added_at ?? ''));
+    });
+  }, [entries, filter, sort]);
+
+  const eligibleWish = entries.filter((entry) => !entry.item.owned);
+  const selectedCount = eligibleWish.filter((entry) => selectedForWish.has(lineKey(entry.line))).length;
+  const allSelected = eligibleWish.length > 0 && selectedCount === eligibleWish.length;
+
+  if (!open && !inline) return null;
+
+  const panel = (
+      <div
+        className={inline
+          ? 'mx-auto flex w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#070711] shadow-[0_20px_80px_-40px_rgba(217,70,239,0.7)]'
+          : 'flex h-full w-full max-w-[470px] flex-col border-l border-white/10 bg-[#070711] shadow-[-20px_0_80px_-30px_rgba(217,70,239,0.7)]'}
+        onClick={inline ? undefined : (event) => event.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3 border-b border-white/10 p-4">
+          <div>
+            <p className="text-[8px] font-black uppercase tracking-[0.3em] text-cyan-300">Twangies · Carrito</p>
+            <h2 className="mt-1 font-header text-2xl font-black uppercase italic text-white">Carrito ({totals.count})</h2>
+            <p className="text-[8px] font-black uppercase tracking-widest text-white/35">{totals.units} unidades · {totals.count} artículos</p>
+          </div>
+          {!inline && (
+            <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white" aria-label="Cerrar carrito">✕</button>
+          )}
+        </div>
+
+        <div className="space-y-2 border-b border-white/10 p-3">
+          <Toggle
+            checked={prefs.auto_cart_pay}
+            onChange={(value) => onTogglePref('auto_cart_pay', value)}
+            label="AutoCartPay"
+            hint="Activo: el botón de comprar paga al instante. Desactivado: primero se añade al carrito y se confirma aquí."
+          />
+          <Toggle
+            checked={prefs.cart_persist}
+            onChange={(value) => onTogglePref('cart_persist', value)}
+            label="Memoria del carrito"
+            hint="Conserva los artículos pendientes al recargar o cambiar de página. Si se desactiva, se pierden al salir."
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 border-b border-white/10 px-3 py-2.5">
+          <select
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+            className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/50 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest text-white/70 outline-none"
+            aria-label="Filtrar carrito por sección"
+          >
+            <option value="all">Todas las secciones ({entries.length})</option>
+            {categories.map((category) => (
+              <option key={category} value={category}>{category.replace('_', ' ')} ({entries.filter((entry) => entry.item.category === category).length})</option>
+            ))}
+          </select>
+          <select
+            value={sort}
+            onChange={(event) => setSort(event.target.value as typeof sort)}
+            className="rounded-lg border border-white/10 bg-black/50 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest text-white/70 outline-none"
+            aria-label="Ordenar carrito"
+          >
+            <option value="added">Orden de añadido</option>
+            <option value="name">Nombre A-Z</option>
+            <option value="price_asc">Precio: menor</option>
+            <option value="price_desc">Precio: mayor</option>
+            <option value="rarity">Rareza</option>
+          </select>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-3">
+          {entries.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-white/10 p-8 text-center">
+              <p className="text-[10px] font-black uppercase tracking-widest text-white/40">Tu carrito está vacío</p>
+              <p className="mt-1 text-[9px] font-bold text-white/25">Añade artículos desde la tienda para comprarlos juntos.</p>
+            </div>
+          ) : visible.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-white/10 p-6 text-center text-[9px] font-black uppercase tracking-widest text-white/35">No hay artículos en esa sección.</p>
+          ) : (
+            <div className="space-y-2.5">
+              {visible.map((entry) => {
+                const { line, item } = entry;
+                const key = lineKey(line);
+                const canCoins = Number(item.price_coins ?? 0) > 0;
+                const selectable = !item.owned;
+                const checked = selectedForWish.has(key);
+                return (
+                  <div key={key} data-cart-line={key} className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+                    <div className="flex gap-3">
+                      <label className={`mt-1 flex cursor-pointer items-center ${selectable ? '' : 'cursor-not-allowed opacity-30'}`} title={selectable ? 'Seleccionar para añadir a deseados' : 'Ya posees este artículo'}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={!selectable}
+                          onChange={() => onToggleSelect(entry)}
+                          className="h-3.5 w-3.5 accent-fuchsia-400"
+                          aria-label={`Seleccionar ${item.name} para deseados`}
+                        />
+                      </label>
+                      <div className="h-16 w-20 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black/40 p-1">
+                        <CosmeticVisual item={{ ...item, metadata: item.metadata ?? null }} compact />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="truncate font-header text-sm font-black uppercase leading-tight text-white">{item.name}</p>
+                          <RarityBadge rarity={item.rarity} />
+                        </div>
+                        <div className="mt-1.5">
+                          <PriceDisplay item={item} currency={line.currency} size="sm" showDiscountReason={false} />
+                        </div>
+                        <CreatorLine item={item} compact />
+                      </div>
+                    </div>
+
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-white/5 pt-2">
+                      {item.is_stackable ? (
+                        <div className="inline-flex items-center overflow-hidden rounded-lg border border-white/15">
+                          <button type="button" onClick={() => onQuantity(entry, line.quantity - 1)} disabled={line.quantity <= 1} className="grid h-7 w-7 place-items-center text-sm font-black text-white hover:bg-white/10 disabled:opacity-30" aria-label={`Restar ${item.name}`}>−</button>
+                          <span className="grid h-7 min-w-8 place-items-center px-1 text-[10px] font-black text-white">{line.quantity}</span>
+                          <button type="button" onClick={() => onQuantity(entry, line.quantity + 1)} disabled={line.quantity >= 999} className="grid h-7 w-7 place-items-center text-sm font-black text-white hover:bg-white/10 disabled:opacity-30" aria-label={`Sumar ${item.name}`}>+</button>
+                        </div>
+                      ) : (
+                        <span className="rounded-lg border border-white/10 bg-white/[0.02] px-2 py-1 text-[8px] font-black uppercase tracking-widest text-white/40">Artículo único</span>
+                      )}
+                      {canCoins && (
+                        <div className="flex overflow-hidden rounded-lg border border-white/10">
+                          <button type="button" onClick={() => onCurrencyChange(entry, 'BEATZ')} className={`px-2 py-1 text-[7px] font-black uppercase tracking-widest ${line.currency === 'BEATZ' ? 'bg-cyan-400/20 text-cyan-100' : 'text-white/35'}`}>Beatz</button>
+                          <button type="button" onClick={() => onCurrencyChange(entry, 'COINS')} className={`px-2 py-1 text-[7px] font-black uppercase tracking-widest ${line.currency === 'COINS' ? 'bg-amber-400/20 text-amber-100' : 'text-white/35'}`}>Monedas</button>
+                        </div>
+                      )}
+                      <button type="button" onClick={() => onViewItem(item)} className="rounded-lg border border-white/10 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-white/50 hover:border-cyan-300/35 hover:text-cyan-200">
+                        Ver en tienda
+                      </button>
+                      <button type="button" onClick={() => onRemove(entry)} className="ml-auto rounded-lg border border-rose-400/20 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-rose-300/80 hover:bg-rose-500/15" aria-label={`Quitar ${item.name}`}>
+                        Quitar
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-2.5 border-t border-white/10 bg-black/40 p-3">
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-fuchsia-400/20 bg-fuchsia-500/[0.06] p-2.5">
+            <label className="flex items-center gap-2 text-[8px] font-black uppercase tracking-widest text-white/55">
+              <input
+                type="checkbox"
+                checked={allSelected}
+                disabled={eligibleWish.length === 0}
+                onChange={onSelectAll}
+                className="h-3.5 w-3.5 accent-fuchsia-400"
+              />
+              Todos
+            </label>
+            <button
+              type="button"
+              disabled={selectedCount === 0}
+              onClick={onAddWishes}
+              className="ml-auto rounded-lg border border-fuchsia-300/35 bg-fuchsia-400/15 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-fuchsia-100 transition hover:bg-fuchsia-400/25 disabled:opacity-35"
+            >
+              Añadir deseados ({selectedCount})
+            </button>
+          </div>
+
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <p className="text-[8px] font-black uppercase tracking-widest text-white/35">Total del carrito</p>
+              {totals.points > 0 && <p className="font-header text-xl font-black text-white">{totals.points.toLocaleString()} Beatz</p>}
+              {totals.coins > 0 && <p className="font-header text-sm font-black text-amber-200">{totals.coins.toLocaleString()} {coinName}</p>}
+              {totals.points === 0 && totals.coins === 0 && <p className="font-header text-lg font-black text-white/40">0</p>}
+            </div>
+            <button
+              type="button"
+              disabled={busy || entries.length === 0}
+              onClick={onCheckout}
+              className="rounded-xl border border-fuchsia-300/40 bg-gradient-to-r from-cyan-400/25 via-fuchsia-500/25 to-amber-300/20 px-5 py-3 text-[9px] font-black uppercase tracking-widest text-white transition hover:border-fuchsia-200 disabled:opacity-40"
+            >
+              {busy ? 'Procesando…' : 'Confirmar compra'}
+            </button>
+          </div>
+          <p className="text-[7px] leading-relaxed text-white/25">Los artículos no acumulables solo pueden añadirse una vez. Si no tienes saldo, te mostraremos opciones para recargar.</p>
+        </div>
+      </div>
+  );
+
+  if (inline) {
+    return <section aria-label="Carrito de compras">{panel}</section>;
+  }
+
+  return (
+    <div className="fixed inset-0 z-[220] flex justify-end bg-black/70 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Carrito de compras" onClick={onClose}>
+      {panel}
+    </div>
+  );
+}

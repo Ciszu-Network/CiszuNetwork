@@ -1,5 +1,5 @@
 import { supabase } from '@/config/supabase';
-import type { EconomySnapshot, PointPackage, ShopItem } from './types';
+import type { EconomySnapshot, PointPackage, ShopCartLine, ShopCurrency, ShopItem, ShopOrder, ShopPreferences } from './types';
 
 async function apiFetch(input: string, init: RequestInit = {}) {
   const { data } = await supabase.auth.getSession();
@@ -28,18 +28,150 @@ export async function fetchPackages(): Promise<{ packages: PointPackage[]; flags
   return response.json();
 }
 
-export async function purchaseItem(itemId: string, idempotencyKey?: string) {
+export interface PurchaseItemOptions {
+  quantity?: number;
+  currency?: ShopCurrency;
+  source?: 'direct' | 'cart';
+}
+
+export interface ShopCheckoutResult {
+  ok?: boolean;
+  order_id?: string;
+  points: number;
+  season_balance?: number;
+  season_key?: string;
+  total_points?: number;
+  total_coins?: number;
+  item_count?: number;
+  unit_count?: number;
+  currency?: ShopCurrency | 'MIXED';
+  price_points?: number;
+  base_price_points?: number;
+  discount?: unknown;
+  message?: string;
+  missing?: number;
+  balance?: number;
+  required?: number;
+}
+
+export async function purchaseItem(itemId: string, idempotencyKey?: string, options: PurchaseItemOptions = {}) {
   const response = await apiFetch('/api/shop/purchase', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       item_id: itemId,
       idempotency_key: idempotencyKey ?? globalThis.crypto.randomUUID(),
+      quantity: options.quantity ?? 1,
+      currency: options.currency ?? 'BEATZ',
+      source: options.source ?? 'direct',
     }),
   });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.error ?? 'purchase_failed') as Error & { payload?: ShopCheckoutResult; status?: number };
+    error.payload = data;
+    error.status = response.status;
+    throw error;
+  }
+  return data as ShopCheckoutResult;
+}
+
+export async function checkoutShopCart(items: Array<Pick<ShopCartLine, 'item_id' | 'quantity' | 'currency'>>, idempotencyKey?: string) {
+  const response = await apiFetch('/api/shop/cart/checkout', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      items: items.map((line) => ({ item_id: line.item_id, quantity: line.quantity, currency: line.currency })),
+      idempotency_key: idempotencyKey ?? globalThis.crypto.randomUUID(),
+    }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.error ?? 'checkout_failed') as Error & { payload?: ShopCheckoutResult; status?: number };
+    error.payload = data;
+    error.status = response.status;
+    throw error;
+  }
+  return data as ShopCheckoutResult;
+}
+
+export async function toggleShopInteraction(itemId: string, type: 'favorite' | 'save' | 'wish', enabled?: boolean) {
+  const response = await apiFetch('/api/shop/interactions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ item_id: itemId, type, ...(typeof enabled === 'boolean' ? { enabled } : {}) }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error ?? 'interaction_failed');
+  return data as {
+    ok: boolean;
+    type: 'favorite' | 'save' | 'wish';
+    enabled: boolean;
+    counts: { favorite_count: number; save_count: number; wish_count: number };
+    owned: boolean;
+  };
+}
+
+export async function fetchShopInteractions(): Promise<{ favorites: string[]; saves: string[]; wishes: string[] }> {
+  const response = await apiFetch('/api/shop/interactions', { cache: 'no-store' });
+  if (!response.ok) throw new Error('interactions_load_failed');
+  return response.json();
+}
+
+export async function fetchShopPreferences(): Promise<ShopPreferences> {
+  const response = await apiFetch('/api/shop/preferences', { cache: 'no-store' });
+  if (!response.ok) throw new Error('shop_preferences_load_failed');
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error ?? 'purchase_failed');
-  return data as { points: number };
+  return data.preferences as ShopPreferences;
+}
+
+export async function updateShopPreferences(patch: Partial<ShopPreferences>): Promise<ShopPreferences> {
+  const response = await apiFetch('/api/shop/preferences', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error ?? 'shop_preferences_update_failed');
+  return data.preferences as ShopPreferences;
+}
+
+export async function fetchShopCart(): Promise<{ items: ShopCartLine[]; persist: boolean }> {
+  const response = await apiFetch('/api/shop/cart', { cache: 'no-store' });
+  if (!response.ok) return { items: [], persist: true };
+  return response.json();
+}
+
+export async function saveShopCart(items: ShopCartLine[]): Promise<void> {
+  await apiFetch('/api/shop/cart', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items: items.map((line) => ({ item_id: line.item_id, quantity: line.quantity, currency: line.currency })) }),
+  }).catch(() => undefined);
+}
+
+export async function clearShopCart(): Promise<void> {
+  await apiFetch('/api/shop/cart', { method: 'DELETE' }).catch(() => undefined);
+}
+
+export interface ShopOrdersQuery {
+  source?: string;
+  currency?: string;
+  q?: string;
+  from?: string;
+  to?: string;
+  sort?: string;
+}
+
+export async function fetchShopOrders(query: ShopOrdersQuery = {}): Promise<{ orders: ShopOrder[] }> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value) params.set(key, value);
+  }
+  const suffix = params.toString() ? `?${params.toString()}` : '';
+  const response = await apiFetch(`/api/shop/orders${suffix}`, { cache: 'no-store' });
+  if (!response.ok) throw new Error('shop_orders_load_failed');
+  return response.json();
 }
 
 export interface EquipItemResult {

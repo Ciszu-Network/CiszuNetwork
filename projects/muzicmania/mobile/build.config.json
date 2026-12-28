@@ -1,0 +1,33 @@
+{
+  "productName": "MuzicMania",
+  "mobileVersion": "1.0.0-beta",
+  "versionCode": 10000,
+  "buildNumber": 1,
+  "channel": "beta",
+  "buildDate": "2026-12-27",
+  "appId": "com.ciszunetwork.muzicmania",
+  "owner": "Ciszuko Antony · Ciszu Network",
+  "copyright": "© 2026 Ciszu Network — Ciszuko Antony. MIT License.",
+  "minAndroidSdk": 26,
+  "targetAndroidSdk": 37,
+  "minIosVersion": "15.0",
+  "webBase": "https://muzicmania.ciszu.run.place",
+  "apiBase": "https://muzicmania.ciszu.run.place",
+  "workerBase": "https://muzicmania.ciszuko-antony.workers.dev",
+  "changelogUrl": "https://muzicmania.ciszu.run.place/changelog/mobile-v1.0.0-beta",
+  "releaseTag": "mobile-v1.0.0-beta",
+  "store": {
+    "androidPackage": "com.ciszunetwork.muzicmania",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.ciszunetwork.muzicmania",
+    "appStoreUrl": "",
+    "appStoreId": ""
+  },
+  "google": {
+    "serverClientId": "",
+    "playGamesAppId": ""
+  },
+  "achievements": {
+    "namespace": "com.ciszunetwork.muzicmania.achievement",
+    "leaderboardNamespace": "com.ciszunetwork.muzicmania.leaderboard"
+  }
+}

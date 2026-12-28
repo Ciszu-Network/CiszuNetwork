@@ -12,14 +12,14 @@ export default function MuzicmaniaPrivacyPanel() {
   const t = useT();
   const { toast } = useToast();
   const user = useAppStore((state: any) => state.user);
-  const [profile, setProfile] = useState<{ birth_privacy?: string | null; show_online_status?: boolean | null; show_last_seen?: boolean | null } | null>(null);
+  const [profile, setProfile] = useState<{ birth_privacy?: string | null; show_online_status?: boolean | null; show_last_seen?: boolean | null; show_favorites_public?: boolean | null; show_saved_public?: boolean | null } | null>(null);
 
   useEffect(() => {
     if (!user?.id) return;
     let alive = true;
     supabase
       .from('profiles')
-      .select('birth_privacy, show_online_status, show_last_seen')
+      .select('birth_privacy, show_online_status, show_last_seen, show_favorites_public, show_saved_public')
       .eq('id', user.id)
       .maybeSingle()
       .then(({ data }: { data: typeof profile }) => { if (alive) setProfile(data ?? null); })
@@ -83,6 +83,35 @@ export default function MuzicmaniaPrivacyPanel() {
             onChange={(event) => void patch({ show_last_seen: event.target.checked }, 'Privacidad de conexión actualizada.')}
             className="h-5 w-5 accent-neon-purple"
             aria-label="Mostrar última conexión"
+          />
+        </div>
+      </div>
+
+      <div className={`${CARD} space-y-4`}>
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h3 className="font-header text-sm font-black uppercase tracking-widest text-ink">Mostrar favoritos en mi perfil</h3>
+            <p className="mt-1 text-[10px] font-bold text-muted">Si tu perfil es público y esta opción está activada, tus artículos favoritos (solo los que posees) aparecerán en tu perfil. El contador de favoritos siempre es público en la tienda.</p>
+          </div>
+          <input
+            type="checkbox"
+            checked={profile?.show_favorites_public !== false}
+            onChange={(event) => void patch({ show_favorites_public: event.target.checked }, 'Privacidad de favoritos actualizada.')}
+            className="h-5 w-5 accent-neon-purple"
+            aria-label="Mostrar favoritos en mi perfil"
+          />
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h3 className="font-header text-sm font-black uppercase tracking-widest text-ink">Lista de guardados pública</h3>
+            <p className="mt-1 text-[10px] font-bold text-muted">Controla si tu lista de guardados puede compartirse. Los guardados no se muestran en tu perfil; su contador siempre es público en cada artículo.</p>
+          </div>
+          <input
+            type="checkbox"
+            checked={profile?.show_saved_public !== false}
+            onChange={(event) => void patch({ show_saved_public: event.target.checked }, 'Privacidad de guardados actualizada.')}
+            className="h-5 w-5 accent-neon-purple"
+            aria-label="Lista de guardados pública"
           />
         </div>
       </div>

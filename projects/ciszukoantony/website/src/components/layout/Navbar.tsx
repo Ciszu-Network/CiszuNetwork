@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useZoomStatus, publishHeaderMode, useToast, LANGUAGE_OPTIONS, isLangAvailable, LANG_BLOCKED_MESSAGE, SanctionNotice, PresenceBadge, ProfileAvatar } from '@ciszu/ui';
+import { useZoomStatus, publishHeaderMode, useToast, LANGUAGE_OPTIONS, isLangAvailable, LANG_BLOCKED_MESSAGE, SanctionNotice, PresenceBadge, ProfileAvatar, SeasonLogo } from '@ciszu/ui';
 import CdnImage from '@/components/shared/CdnImage';
 import { NAV_MAIN, SOCIALS, I, ALL_PAGES, SEARCH_INDEX, type NavGroup, type NavItem } from '@/config/navigation';
 import { useAppStore } from '@/store';
@@ -304,14 +304,16 @@ export default function Navbar() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className={`flex items-center justify-between ${floating ? 'h-14' : 'h-16'} gap-3`}>
             <Link href="/" className="hidden lg:flex items-center gap-2 group shrink-0 active:scale-95 transition-all duration-300">
-              <CdnImage
-                src="projects/ciszukoantony/content/logos/images/outline/isotype/gradient/color/ciszuko_logo_isotipo_outline_degradado_zwhite_ccolor.png"
+              <SeasonLogo
+                brand="ciszukoantony"
+                kind="isotipo"
                 alt="Ciszuko" width={28} height={25}
-                data-logo-white="true"
                 className="drop-shadow-brand group-hover:drop-shadow-[0_0_15px_rgba(61,106,223,0.8)] transition-all duration-300"
               />
-              <CdnImage
-                src="projects/ciszukoantony/content/logos/images/outline/logotype/gradient/color/ciszuko_logotipo_outline_degradado_color_full.png"
+              <SeasonLogo
+                brand="ciszukoantony"
+                kind="logotipo"
+                variant="full"
                 alt={dict.nav.founderName} width={120} height={28}
                 className="hidden sm:block group-hover:drop-shadow-[0_0_15px_rgba(61,106,223,0.8)] transition-all duration-300"
               />

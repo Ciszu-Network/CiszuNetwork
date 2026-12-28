@@ -13,6 +13,8 @@ import { PwaRegister, InstallPdwaButton, DebugProvider, AdBlockerGuard, AdStatus
 import HideOnEdit from "@/components/layout/HideOnEdit";
 import SiteMain from "@/components/layout/SiteMain";
 import ChromeMode from "@/components/layout/ChromeMode";
+import MobileBrowserHost from "@/components/mobile/MobileBrowserHost";
+import MobileAppModal from "@/components/mobile/MobileAppModal";
 
 const exo2 = Exo_2({
   subsets: ["latin"],
@@ -151,6 +153,8 @@ export default function RootLayout({
           </SeasonProvider>
         </AuthProvider>
         <GlobalAdvisor site="muzicmania" />
+        <MobileBrowserHost />
+        <MobileAppModal />
         <PwaRegister />
         <FabStackProvider>
           <HideOnEdit><InstallPdwaButton site="MuzicMania" accent="#00f0ff" accentAlt="#ff33cc" desktopAppHref="/download" /></HideOnEdit>

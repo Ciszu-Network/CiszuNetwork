@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Icon, SmartImage, CopyWithButton } from '@ciszu/ui';
+import { Icon, CopyWithButton, SeasonLogo } from '@ciszu/ui';
 import {
   BOT_PREFIX,
   DISCORD_BOT_LIST_BOT,
@@ -9,8 +9,6 @@ import {
   DISBOARD_SERVER,
   GITHUB_REPO,
   INVITE_URL,
-  LOGO_ISOTIPO_CIRCLE,
-  LOGO_LOGOTIPO,
   TOP_GG_BOT,
   type Dict,
 } from '@/lib/i18n';
@@ -120,15 +118,19 @@ export default function HeroBanner({ dict, status, serverNow }: HeroBannerProps)
 
         {/* Logos reales del CDN */}
         <div className="flex flex-wrap items-center justify-center gap-6 md:gap-10 mb-6">
-          <SmartImage
-            src={LOGO_ISOTIPO_CIRCLE}
+          <SeasonLogo
+            brand="ciszubot"
+            kind="isotipo"
+            variant="circle"
             alt={dict.hero.isotipoAlt}
             width={128}
             height={128}
             className="w-24 h-24 md:w-32 md:h-32 rounded-full ring-2 ring-neon-blue/40 shadow-[0_0_35px_rgba(0,212,255,0.35)] animate-float object-contain"
           />
-          <SmartImage
-            src={LOGO_LOGOTIPO}
+          <SeasonLogo
+            brand="ciszubot"
+            kind="logotipo"
+            variant="full"
             alt={dict.hero.logotipoAlt}
             width={420}
             height={90}

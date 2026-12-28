@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -154,6 +154,7 @@ const InfoCard = ({ title, desc, icon, glowClass, iconClass }: { title: string; 
 
 interface ReleaseEntry {
   launcherVersion: string;
+  mobileVersion?: string;
   gameVersion: string;
   channel: string;
   os: string;
@@ -169,6 +170,21 @@ interface ReleaseEntry {
   changelogUrl: string;
   releaseTag: string;
   downloadUrl?: string;
+  available?: boolean;
+  storeUrl?: string;
+  storeAvailable?: boolean;
+}
+
+interface MobilePlatformInfo {
+  version: string;
+  channel: string;
+  requirement?: string;
+  notes?: string;
+  available: boolean;
+  direct?: { available: boolean; url: string; fileName?: string };
+  play?: { available: boolean; url: string };
+  appStore?: { available: boolean; url: string };
+  status?: string;
 }
 
 const FORMAT_META: Record<string, { label: string; distro: string; manager: string }> = {
@@ -179,10 +195,24 @@ const FORMAT_META: Record<string, { label: string; distro: string; manager: stri
   aur: { label: 'AUR', distro: 'Arch Linux · Manjaro', manager: 'yay / paru' },
   exe: { label: 'EXE', distro: 'Windows', manager: 'instalador' },
   msi: { label: 'MSI', distro: 'Windows', manager: 'instalador' },
+  apk: { label: 'APK', distro: 'Android · instalación directa', manager: 'APK firmado' },
+  aab: { label: 'AAB', distro: 'Android · Google Play', manager: 'App Bundle' },
+  play: { label: 'Google Play', distro: 'Android · Play Store', manager: 'Google Play' },
+  appstore: { label: 'App Store', distro: 'iOS · App Store', manager: 'App Store' },
 };
+
+const GooglePlayIcon = ({ className = 'w-5 h-5' }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+    <path fill="#34A853" d="M3.6 2.3 13.4 12l-9.8 9.7c-.4-.2-.6-.7-.6-1.2V3.5c0-.5.2-1 .6-1.2Z" />
+    <path fill="#4285F4" d="M3.6 2.3c.3-.2.8-.2 1.2.1l11.4 6.4-2.8 3.2L3.6 2.3Z" />
+    <path fill="#FBBC04" d="M16.2 8.8 20.4 11c.8.5.8 1.5 0 2l-4.2 2.2L13.4 12l2.8-3.2Z" />
+    <path fill="#EA4335" d="M3.6 21.7c.3.2.8.2 1.2-.1l11.4-6.4-2.8-3.2L3.6 21.7Z" />
+  </svg>
+);
 
 const entryFormat = (entry: ReleaseEntry) =>
   (entry.format || (entry.os.startsWith('windows') ? 'exe' : '')).toLowerCase();
+const isMobileOs = (os: string) => os === 'android' || os === 'ios';
 
 const formatLabel = (entry: ReleaseEntry) => FORMAT_META[entryFormat(entry)]?.label || entryFormat(entry).toUpperCase();
 
@@ -195,6 +225,7 @@ export default function DownloadPage() {
   const [fromLauncher, setFromLauncher] = useState(false);
   useEffect(() => { setFromLauncher(isLauncherEntry()); }, []);
   const [releases, setReleases] = useState<ReleaseEntry[]>([]);
+  const [mobileDownloads, setMobileDownloads] = useState<{ android?: MobilePlatformInfo; ios?: MobilePlatformInfo } | null>(null);
   const [releaseQuery, setReleaseQuery] = useState('');
   const [releaseChannel, setReleaseChannel] = useState('all');
   const [releaseOS, setReleaseOS] = useState('all');
@@ -210,12 +241,19 @@ export default function DownloadPage() {
         if (!cancelled && Array.isArray(data)) setReleases(data);
       })
       .catch(() => undefined);
+    fetch('/api/download/mobile', { cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (!cancelled && data) setMobileDownloads({ android: data.android, ios: data.ios });
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const latestBuild = releases.find((entry) => entry.channel === 'beta' && entry.status !== 'blocked_security' && entry.status !== 'blocked_support') || releases.find((entry) => entry.status === 'supported') || releases[0];
+  const desktopReleases = releases.filter((entry) => !isMobileOs(entry.os));
+  const latestBuild = desktopReleases.find((entry) => entry.channel === 'beta' && entry.status !== 'blocked_security' && entry.status !== 'blocked_support') || desktopReleases.find((entry) => entry.status === 'supported') || desktopReleases[0];
   const linuxBuilds = releases.filter((entry) => entry.os === 'linux' && entry.arch === 'x64');
   const latestLinuxEntry = (format: string) => linuxBuilds
     .filter((entry) => entryFormat(entry) === format)
@@ -243,7 +281,7 @@ export default function DownloadPage() {
         .includes(query);
       const matchesChannel = releaseChannel === 'all' || entry.channel === releaseChannel;
       const matchesOS = releaseOS === 'all'
-        || (releaseOS === 'linux' ? entry.os === 'linux' : entry.os.startsWith('windows'));
+        || (releaseOS === 'linux' ? entry.os === 'linux' : releaseOS === 'android' ? entry.os === 'android' : releaseOS === 'ios' ? entry.os === 'ios' : entry.os.startsWith('windows'));
       const matchesFormat = releaseFormat === 'all' || format === releaseFormat;
       const matchesArch = releaseArch === 'all' || entry.arch === releaseArch;
       return matchesQuery && matchesChannel && matchesOS && matchesFormat && matchesArch;
@@ -302,6 +340,14 @@ export default function DownloadPage() {
   };
 
   const downloadHref = (entry: ReleaseEntry) => {
+    if (entry.os === 'android') {
+      return entryFormat(entry) === 'play'
+        ? (entry.storeUrl || 'https://play.google.com/store/apps/details?id=com.ciszunetwork.muzicmania')
+        : `/api/download/android?format=apk`;
+    }
+    if (entry.os === 'ios') {
+      return entry.storeUrl || '/api/download/ios?format=appstore';
+    }
     if (entry.os === 'linux') {
       const params = new URLSearchParams({
         arch: entry.arch || 'x64',
@@ -664,53 +710,124 @@ export default function DownloadPage() {
             <div className="h-[1px] flex-grow bg-white/5" />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          <div id="mobile" className="grid grid-cols-1 gap-6 lg:grid-cols-2 scroll-mt-28">
             {/* ANDROID */}
-            <div className="bg-[#05050a]/40 border border-white/5 p-8 rounded-3xl flex flex-col md:flex-row gap-6 justify-between items-center relative overflow-hidden group">
-              <div className="absolute top-0 right-0 w-24 h-24 bg-neon-pink/5 blur-xl group-hover:bg-neon-pink/10 transition-all rounded-full pointer-events-none" />
-              <div className="flex gap-4 items-start">
-                <div className="w-12 h-12 text-gray-500 bg-white/5 border border-white/10 rounded-2xl flex items-center justify-center p-3 shrink-0">
-                  <AndroidIcon />
-                </div>
-                <div className="space-y-1">
-                  <h3 className="font-header font-black text-lg text-white uppercase italic">{t.pages.download.androidShield}</h3>
-                  <p className="text-gray-400 text-xs font-bold leading-relaxed max-w-md">
-                    {t.pages.download.androidDesc}
+            {(() => {
+              const android = mobileDownloads?.android;
+              const directAvailable = Boolean(android?.direct?.available && android?.direct?.url);
+              const playAvailable = Boolean(android?.play?.available && android?.play?.url);
+              return (
+                <div className="relative overflow-hidden rounded-3xl border border-emerald-400/25 bg-gradient-to-br from-emerald-500/10 via-[#05050a]/60 to-transparent p-6 sm:p-8">
+                  <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-emerald-400/10 blur-2xl pointer-events-none" />
+                  <div className="relative flex flex-wrap items-start justify-between gap-4">
+                    <div className="flex items-start gap-4">
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-emerald-400/25 bg-emerald-400/10 p-3 text-emerald-300">
+                        <AndroidIcon />
+                      </div>
+                      <div>
+                        <h3 className="font-header text-lg font-black uppercase italic text-white">Android · MuzicMania Mobile</h3>
+                        <p className="mt-1 text-[9px] font-black uppercase tracking-widest text-emerald-300">
+                          {android ? `v${android.version} · ${android.channel.toUpperCase()} · APK + Google Play` : 'APK directo + Google Play'}
+                        </p>
+                      </div>
+                    </div>
+                    <span className={`rounded-full border px-3 py-1 text-[8px] font-black uppercase tracking-widest ${directAvailable || playAvailable ? 'border-emerald-300/40 bg-emerald-400/15 text-emerald-200' : 'border-amber-300/30 bg-amber-400/10 text-amber-200'}`}>
+                      {directAvailable || playAvailable ? 'DISPONIBLE' : 'PRÓXIMAMENTE'}
+                    </span>
+                  </div>
+                  <p className="relative mt-4 text-xs font-bold leading-relaxed text-gray-300">
+                    Launcher móvil propio con hub, juego táctil directo, logros de Google Play Games, notificaciones y controles adaptados. {android?.notes || ''}
                   </p>
+                  <p className="relative mt-2 text-[9px] font-black uppercase tracking-widest text-gray-500">
+                    {android?.requirement || 'Android 8.0+ · recomendado Android 13+ · arm64/armv7/x86_64'}
+                  </p>
+                  <div className="relative mt-5 grid gap-2 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      disabled={!directAvailable}
+                      onClick={() => {
+                        if (!directAvailable) return;
+                        setIsDownloading('android-apk');
+                        window.location.href = '/api/download/android?format=apk';
+                      }}
+                      className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-3.5 font-header text-[10px] font-black uppercase tracking-widest transition-all ${directAvailable ? 'border-emerald-300/40 bg-emerald-400/15 text-emerald-100 hover:bg-emerald-400/25' : 'cursor-not-allowed border-white/10 bg-white/5 text-gray-500'}`}
+                    >
+                      {directAvailable ? <DownloadIcon /> : <LockBadge />}
+                      {directAvailable ? 'Descargar APK directo' : 'APK directo · Próximamente'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!playAvailable}
+                      onClick={() => {
+                        if (!playAvailable || !android?.play?.url) return;
+                        window.location.href = '/api/download/android?format=play';
+                      }}
+                      className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-3.5 font-header text-[10px] font-black uppercase tracking-widest transition-all ${playAvailable ? 'border-cyan-300/40 bg-cyan-400/15 text-cyan-100 hover:bg-cyan-400/25' : 'cursor-not-allowed border-white/10 bg-white/5 text-gray-500'}`}
+                    >
+                      {playAvailable ? <GooglePlayIcon /> : <LockBadge />}
+                      {playAvailable ? 'Google Play' : 'Google Play · Próximamente'}
+                    </button>
+                  </div>
                 </div>
-              </div>
-              <button 
-                onClick={() => handleUnsupportedOS('Android')}
-                className="w-full md:w-auto px-8 py-3.5 bg-white/5 hover:bg-white/10 text-gray-500 hover:text-white rounded-xl border border-white/10 font-header font-black text-xs uppercase tracking-widest shrink-0 transition-all cursor-pointer relative flex items-center justify-center gap-2"
-              >
-                <LockBadge />
-                {t.pages.download.buyAlpha}
-              </button>
-            </div>
+              );
+            })()}
 
             {/* IOS */}
-            <div className="bg-[#05050a]/40 border border-white/5 p-8 rounded-3xl flex flex-col md:flex-row gap-6 justify-between items-center relative overflow-hidden group">
-              <div className="absolute top-0 right-0 w-24 h-24 bg-neon-pink/5 blur-xl group-hover:bg-neon-pink/10 transition-all rounded-full pointer-events-none" />
-              <div className="flex gap-4 items-start">
-                <div className="w-12 h-12 text-gray-500 bg-white/5 border border-white/10 rounded-2xl flex items-center justify-center p-3 shrink-0">
-                  <AppleIcon />
-                </div>
-                <div className="space-y-1">
-                  <h3 className="font-header font-black text-lg text-white uppercase italic">{t.pages.download.iosEdition}</h3>
-                  <p className="text-gray-400 text-xs font-bold leading-relaxed max-w-md">
-                    {t.pages.download.iosDesc}
+            {(() => {
+              const ios = mobileDownloads?.ios;
+              const storeAvailable = Boolean(ios?.appStore?.available && ios?.appStore?.url);
+              return (
+                <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-white/[0.06] via-[#05050a]/60 to-transparent p-6 sm:p-8">
+                  <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+                  <div className="relative flex flex-wrap items-start justify-between gap-4">
+                    <div className="flex items-start gap-4">
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/20 bg-white/10 p-3 text-white">
+                        <AppleIcon />
+                      </div>
+                      <div>
+                        <h3 className="font-header text-lg font-black uppercase italic text-white">iOS · MuzicMania Mobile</h3>
+                        <p className="mt-1 text-[9px] font-black uppercase tracking-widest text-gray-400">
+                          {ios ? `v${ios.version} · ${ios.channel.toUpperCase()} · App Store` : 'App Store'}
+                        </p>
+                      </div>
+                    </div>
+                    <span className={`rounded-full border px-3 py-1 text-[8px] font-black uppercase tracking-widest ${storeAvailable ? 'border-emerald-300/40 bg-emerald-400/15 text-emerald-200' : 'border-amber-300/30 bg-amber-400/10 text-amber-200'}`}>
+                      {storeAvailable ? 'DISPONIBLE' : 'PRÓXIMAMENTE'}
+                    </span>
+                  </div>
+                  <p className="relative mt-4 text-xs font-bold leading-relaxed text-gray-300">
+                    Misma experiencia móvil en iPhone y iPad con Game Center, notificaciones, compartir nativo y navegador dentro de la app. {ios?.notes || ''}
                   </p>
+                  <p className="relative mt-2 text-[9px] font-black uppercase tracking-widest text-gray-500">
+                    {ios?.requirement || 'iOS 15.0+ · recomendado iOS 17+ · requiere macOS/Xcode para compilar'}
+                  </p>
+                  <div className="relative mt-5 grid gap-2 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      disabled={!storeAvailable}
+                      onClick={() => {
+                        if (!storeAvailable || !ios?.appStore?.url) return;
+                        window.location.href = '/api/download/ios?format=appstore';
+                      }}
+                      className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-3.5 font-header text-[10px] font-black uppercase tracking-widest transition-all ${storeAvailable ? 'border-white/40 bg-white/15 text-white hover:bg-white/25' : 'cursor-not-allowed border-white/10 bg-white/5 text-gray-500'}`}
+                    >
+                      {storeAvailable ? <AppleIcon /> : <LockBadge />}
+                      {storeAvailable ? 'Descargar en App Store' : 'App Store · Próximamente'}
+                    </button>
+                    <Link
+                      href="/changelog"
+                      className="inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/5 px-4 py-3.5 font-header text-[10px] font-black uppercase tracking-widest text-gray-300 transition-all hover:border-white/30 hover:text-white"
+                    >
+                      Ver cambios móviles
+                    </Link>
+                  </div>
                 </div>
-              </div>
-              <button 
-                onClick={() => handleUnsupportedOS('iOS')}
-                className="w-full md:w-auto px-8 py-3.5 bg-white/5 hover:bg-white/10 text-gray-500 hover:text-white rounded-xl border border-white/10 font-header font-black text-xs uppercase tracking-widest shrink-0 transition-all cursor-pointer relative flex items-center justify-center gap-2"
-              >
-                <LockBadge />
-                {t.pages.download.buyAlpha}
-              </button>
-            </div>
+              );
+            })()}
           </div>
+          <p className="text-[9px] font-bold uppercase tracking-widest text-gray-600">
+            Los botones se activan automáticamente cuando el APK firmado, Google Play o App Store estén publicados (registro en <span className="text-gray-400">mobile-downloads.json</span> y centro de versiones).
+          </p>
         </motion.section>
 
         {/* BENEFICIOS DE LA VERSIÓN DE ESCRITORIO */}
@@ -896,6 +1013,8 @@ export default function DownloadPage() {
                 <option value="all">Todos los OS</option>
                 <option value="linux">Linux</option>
                 <option value="windows">Windows</option>
+                <option value="android">Android</option>
+                <option value="ios">iOS</option>
               </select>
               <select
                 value={releaseFormat}
@@ -909,6 +1028,9 @@ export default function DownloadPage() {
                 <option value="flatpak">Flatpak</option>
                 <option value="exe">EXE</option>
                 <option value="msi">MSI</option>
+                <option value="apk">APK</option>
+                <option value="play">Google Play</option>
+                <option value="appstore">App Store</option>
               </select>
               <select
                 value={releaseArch}
@@ -967,6 +1089,7 @@ export default function DownloadPage() {
                         <td className="p-4 font-black text-white">
                           <span className="inline-flex items-center gap-2">
                             v{entry.launcherVersion}
+                            {isMobileOs(entry.os) && <span className="rounded border border-fuchsia-400/40 bg-fuchsia-400/10 px-1.5 py-0.5 text-[7px] text-fuchsia-300">MÓVIL</span>}
                             {isLatest && <span className="rounded border border-neon-cyan/40 bg-neon-cyan/10 px-1.5 py-0.5 text-[7px] text-neon-cyan">LATEST</span>}
                           </span>
                         </td>
@@ -983,6 +1106,7 @@ export default function DownloadPage() {
                         <td className="p-4 font-bold">
                           <span className={isLinux ? 'text-neon-cyan' : 'text-neon-blue'}>{formatLabel(entry)}</span>
                           <span className="block mt-1 text-[7px] text-gray-500">{FORMAT_META[format]?.distro || '—'}</span>
+                          {isMobileOs(entry.os) && entry.available === false && <span className="mt-1 block text-[7px] text-amber-400">PRÓXIMAMENTE</span>}
                         </td>
                         <td className="p-4 font-bold">{entry.arch || '—'}</td>
                         <td className="p-4 font-bold">{entry.buildDate || '—'}</td>
@@ -993,15 +1117,23 @@ export default function DownloadPage() {
                           ) : '—'}
                         </td>
                         <td className="p-4 text-right">
-                          <a
-                            href={downloadHref(entry)}
-                            download
-                            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-[9px] font-black transition-all ${isLinux ? 'border-neon-cyan/30 bg-neon-cyan/15 text-neon-cyan hover:border-neon-cyan hover:bg-neon-cyan hover:text-black' : 'border-neon-blue/30 bg-neon-blue/15 text-neon-blue hover:border-neon-blue hover:bg-neon-blue hover:text-black'}`}
-                            title={`SHA256: ${entry.sha256}`}
-                          >
-                            <DownloadIcon />
-                            {formatLabel(entry)}
-                          </a>
+                          {isMobileOs(entry.os) && entry.available === false ? (
+                            <span className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-[9px] font-black text-gray-500">
+                              <LockBadge /> Próximamente
+                            </span>
+                          ) : (
+                            <a
+                              href={downloadHref(entry)}
+                              target={isMobileOs(entry.os) ? '_blank' : undefined}
+                              rel={isMobileOs(entry.os) ? 'noreferrer' : undefined}
+                              download={isMobileOs(entry.os) ? undefined : true}
+                              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-[9px] font-black transition-all ${isMobileOs(entry.os) ? 'border-fuchsia-300/35 bg-fuchsia-400/15 text-fuchsia-100 hover:bg-fuchsia-400/25' : isLinux ? 'border-neon-cyan/30 bg-neon-cyan/15 text-neon-cyan hover:border-neon-cyan hover:bg-neon-cyan hover:text-black' : 'border-neon-blue/30 bg-neon-blue/15 text-neon-blue hover:border-neon-blue hover:bg-neon-blue hover:text-black'}`}
+                              title={entry.sha256 ? `SHA256: ${entry.sha256}` : formatLabel(entry)}
+                            >
+                              <DownloadIcon />
+                              {formatLabel(entry)}
+                            </a>
+                          )}
                         </td>
                       </tr>
                     );

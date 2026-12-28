@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Exo_2, Rajdhani } from "next/font/google";
 import { assetResolver } from "@ciszunetwork/cdn";
 import { buildSeoMetadata, seoJsonLdString } from "@ciszunetwork/utils/seo";
-import { PwaRegister, InstallPdwaButton, DebugProvider, CloudflareGuard, AntiCopyGuard, AdBlockerGuard, AdStatusNotice, PostHogAnalytics, GoogleAnalytics, GoogleScripts, AdsProvider, AdFloat, AdPill, FabStackProvider, ZoomWarning, DisclaimerProvider, DisclaimerStack, DisclaimerDebug, GlobalDisclaimer, GlobalAdvisor, LocalDevDisclaimer, ToastProvider, RedirectGuard, ActivityGuardProvider, StaffDock, AuthPendingGuard, PageFeedback, SecretBounceOverlay } from "@ciszu/ui";
+import { PwaRegister, InstallPdwaButton, DebugProvider, CloudflareGuard, AntiCopyGuard, AdBlockerGuard, AdStatusNotice, PostHogAnalytics, GoogleAnalytics, GoogleScripts, AdsProvider, AdFloat, AdPill, FabStackProvider, ZoomWarning, DisclaimerProvider, DisclaimerStack, DisclaimerDebug, GlobalDisclaimer, GlobalAdvisor, LocalDevDisclaimer, ToastProvider, RedirectGuard, ActivityGuardProvider, StaffDock, AuthPendingGuard, PageFeedback, SecretBounceOverlay, SeasonProvider, SeasonDecorations } from "@ciszu/ui";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import FeedbackFab from "@/components/layout/FeedbackFab";
@@ -104,6 +104,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <AntiCopyGuard />
 <DebugProvider site="ciszukoantony">
         <I18nProvider lang={lang}>
+        <SeasonProvider site="ciszukoantony">
         <AuthProvider>
           <DisclaimerProvider>
             <ToastProvider>
@@ -116,6 +117,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               <AdStatusNotice donateHref="https://antony.ciszu.run.place/donate" />
              <AdBlockerGuard site="ciszukoantony" logo={PROFILE_PIC} title={SITE_NAME} accent="#a78bfa" accentAlt="#ff33cc" donateHref="https://antony.ciszu.run.place/donate">
               {/* BetaDisclaimer removido: ahora usa el sistema de push global (GlobalDisclaimer) */}
+              <HideOnEdit><SeasonDecorations /></HideOnEdit>
               <HideOnEdit><Navbar /></HideOnEdit>
               <HideOnEdit><ZoomWarning /></HideOnEdit>
               <HideOnEdit><DisclaimerStack headerHeight={64} /></HideOnEdit>
@@ -132,6 +134,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             </ToastProvider>
           </DisclaimerProvider>
         </AuthProvider>
+        </SeasonProvider>
         <GlobalAdvisor site="ciszukoantony" />
         <PwaRegister />
         <FabStackProvider>

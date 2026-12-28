@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import Image from 'next/image';
 import { assetResolver } from '@ciszunetwork/cdn';
-import { ScrollNavButton, useToast, SocialIcon } from '@ciszu/ui';
+import { ScrollNavButton, useToast, SocialIcon, SeasonLogo } from '@ciszu/ui';
 import { useAppStore } from '@/store';
 import { getDict } from '@/lib/i18n';
 import { CISZU_NETWORK, CISZUKO_ANTONY, EXTERNAL_LINKS, GITHUB_REPO } from '@/config/site';
@@ -238,17 +238,18 @@ export const Footer = () => {
           {/* LEFT: Brand & Community */}
           <div className="flex flex-col items-center text-center xl:w-2/5 border-b xl:border-b-0 xl:border-r border-white/10 pb-8 xl:pb-0 xl:pr-10">
             <Link href="/" className="flex flex-col items-center gap-4 cursor-pointer group hover:scale-105 active:scale-95 transition-all duration-300 mb-6">
-              <Image
-                data-logo-white="true"
-                src={assetResolver.resolve('projects/ciszu/content/logos/images/outline/isotype/gradient/color/ciszu_logo_isotipo_outline_degradado_zwhite_ccolor.svg')}
+              <SeasonLogo
+                brand="ciszu"
+                kind="isotipo"
                 alt={CISZU_NETWORK.name}
                 width={72}
                 height={72}
                 className="drop-shadow-brand group-hover:drop-shadow-[0_0_25px_rgba(58,107,240,0.9)] transition-all duration-300"
               />
-              <Image
-                data-logo-white="true"
-                src={assetResolver.resolve('projects/ciszu/content/logos/images/outline/logotype/monochrome/ciszu_logotipo_outline_zwhite_cwhite_simple.svg')}
+              <SeasonLogo
+                brand="ciszu"
+                kind="logotipo"
+                variant="simple"
                 alt={CISZU_NETWORK.name}
                 width={200}
                 height={68}

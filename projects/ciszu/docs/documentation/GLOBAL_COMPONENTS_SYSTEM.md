@@ -1,8 +1,8 @@
 # GLOBAL_COMPONENTS_SYSTEM — Sistemas y Componentes Globales de las Webs (Ciszu Network)
 
-Versión: 1.2.0
-Actualización: 2026-12-13
-Identificador: GLOBAL_COMPONENTS_SYSTEM_V1.2.0_2026_12_13_ciszunetwork
+Versión: 1.3.0
+Actualización: 2026-12-27
+Identificador: GLOBAL_COMPONENTS_SYSTEM_V1.3.0_2026_12_27_ciszunetwork
 
 > **Definición**: documenta los **sistemas y componentes globales** que todas las webs de Ciszu
 > Network comparten (o deberían compartir): disclaimers, notificaciones/toasts, botones
@@ -379,6 +379,7 @@ UI**:
 | **Button / RichText / VinylDisc / ScrollSpy / FlagIcon / SocialIcon** | `src/*.tsx`                                 | Atoms portados desde los proyectos.                                                                                                             |
 | **CopyWithButton**                                                    | `CopyWithButton.tsx`                        | Botón copiar (sistema anti-copy).                                                                                                               |
 | **PresenceBadge / PresenceControl**                                   | `PresenceBadge.tsx` / `PresenceControl.tsx` | Estado de cuenta (activo, no molestar, desconectado), dispositivo y cliente (web/launcher) junto al avatar; selector en ajustes de cuenta.       |
+| **SeasonProvider / SeasonDecorations / SeasonLogo / SeasonInfoSection** | `season/*`                                  | Temporadas y Deco Tempo para Ciszu Network, CiszuBot y Ciszuko Antony: 12 temporadas, preferencia local, decoración global, logos estacionales y sección de Information. |
 
 ### 13.1 Estados de presencia (cuenta, servicio y dispositivo)
 
@@ -412,6 +413,40 @@ en `sessionStorage` (`isLauncherEntry`) para desactivar anuncios en las rutas in
   `#RRGGBB`). `label_skin_animated` activa el desplazamiento del degradado o un pulso suave;
   el rainbow del owner se fuerza animado. El username se muestra siempre en su formato
   original y con botón de copiar, nunca en mayúsculas forzadas.
+
+### 13.3 Temporadas y Deco Tempo multi-web (27 dic 2026)
+
+- **Núcleo compartido:** `packages/ui/src/season/` (`seasonData.ts`, `SeasonProvider.tsx`,
+  `SeasonDecorations.tsx`, `SeasonLogo.tsx`, `SeasonInfoSection.tsx`) exportado desde
+  `@ciszu/ui`. Replica las 12 temporadas mensuales UTC de MuzicMania (Año Nuevo, San Valentín,
+  Primavera, Pascua, Flores, Verano, Playa, Festival, Regreso a Clases, Halloween, Otoño y
+  Navidad) con su paleta y símbolos. En estas tres webs las temporadas son **solo decoración**
+  (Deco Tempo): sin eventos, pase ni monedas.
+- **Provider y preferencia local:** `SeasonProvider site="<web>"` se monta en el `layout.tsx`
+  de cada web (Ciszu Network, Ciszuko Antony y CiszuBot) envolviendo el árbol de la app y
+  `SeasonDecorations` se renderiza bajo `HideOnEdit`. La preferencia se guarda en
+  `localStorage` con la clave `ciszu_season_decorations:<site>` (`'1'`/`'0'`, activo por
+  defecto) y se sincroniza en vivo mediante el evento `ciszu-season-decorations`; funciona
+  también para invitados sin iniciar sesión. El toggle «Deco Tempo» está en el panel de
+  Preferencias locales (`PreferencesPanel`) de las 4 webs (en MuzicMania usa su provider con
+  perfil + localStorage; en las otras tres usa el provider compartido).
+- **Decoración:** `SeasonDecorations` aplica `html.season-decor-on`, `data-season-kind/slug`
+  y variables `--season-primary/secondary/accent`, y pinta la capa `season-decor-layer` con
+  símbolos animados; los estilos viven en `packages/ui/src/motion.css` (importado por las 4
+  webs). Respeta `prefers-reduced-motion`.
+- **Logos estacionales:** `SeasonLogo brand kind variant` resuelve el asset por temporada con
+  `resolveAssetPath` y cae al logo base si el estacional falta. Assets CDN (12 slugs cada uno):
+  - Ciszu: `projects/ciszu/content/logos/images/outline/isotype/season/<slug>/ciszu_logo_isotipo_outline_season_<slug>_color.svg`; logotipos `full`, `short` y `simple` en `.../outline/logotype/season/<slug>/ciszu_logotipo_outline_<variante>_season_<slug>_color.svg`.
+  - CiszuBot: isotipo circular `projects/ciszubot/content/logos/images/samples/circle/season/<slug>/ciszubot_logo_isotipo_circle_season_<slug>_color.png`, isotipo plano `.../not-outline/isotype/season/<slug>/ciszubot_logo_isotipo_season_<slug>_color.png` y logotipo `.../outline/logotype/season/<slug>/ciszubot_logotipo_outline_season_<slug>_color.svg`.
+  - Ciszuko Antony: isotipo `.../outline/isotype/season/<slug>/ciszuko_logo_isotipo_outline_season_<slug>_color.{svg,png}` y logotipo `.../outline/logotype/season/<slug>/ciszuko_logotipo_outline_full_season_<slug>_color.png`.
+  Los logos estacionales se aplican en Navbar, Footer, Home y `/information` de cada web; en
+  tema claro de Ciszu/Antony el filtro `data-logo-white` solo se aplica al logo base (sin
+  temporada activa) para no perder el color estacional.
+- **Information:** `SeasonInfoSection brand lang` añade la sección `#temporada` («Deco Tempo ·
+  Temporadas») con temporada activa, isotipo y logotipo estacionales, paleta, las 12
+  temporadas, botón para activar/desactivar Deco Tempo y nota de que son solo decoración.
+  Aparece en `/information` de Ciszu Network, CiszuBot y Ciszuko Antony, con ancla en el
+  ScrollSpy.
 
 ---
 
@@ -488,7 +523,7 @@ publishHeaderMode('island' | 'full');
 
 ---
 
-_Última revisión: 13 dic 2026. Mantener este documento vivo._
+_Última revisión: 27 dic 2026. Mantener este documento vivo._
 _Relacionados: UI_COMPONENTS_SYSTEM · STYLES_SYSTEM · AUTH_SYSTEM · PACKAGES_SYSTEM · GLOBAL_ADVISOR_SYSTEM · TODO.md_
 
 

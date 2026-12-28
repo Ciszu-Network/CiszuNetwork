@@ -7,7 +7,7 @@ import Script from 'next/script';
 import MainLayout from '@/components/templates/MainLayout';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import AuthWarningModal from '@/components/shared/AuthWarningModal';
-import { DebugTag, Icon, ProfileAvatar, useDebugMode } from '@ciszu/ui';
+import { DebugTag, Icon, ProfileAvatar, useDebugMode, detectUaPlatform, isMobileApp, isMobileBrowser, requestNativeReview } from '@ciszu/ui';
 import { useAppStore } from '@/store';
 import { supabase } from '@/config/supabase';
 import {
@@ -444,6 +444,8 @@ export default function ReviewsPage() {
   const [now, setNow] = useState(() => Date.now());
 
   const [myReview, setMyReview] = useState<ReviewRow | null>(null);
+  const [mobileReviewContext, setMobileReviewContext] = useState<{ mobile: boolean; app: boolean; platform: 'android' | 'ios' }>({ mobile: false, app: false, platform: 'android' });
+  const [mobileStore, setMobileStore] = useState<{ android?: { play?: { available: boolean; url: string } }; ios?: { appStore?: { available: boolean; url: string } } } | null>(null);
   const [likedIds, setLikedIds] = useState<Set<string>>(() => new Set());
 
   const [query, setQuery] = useState('');
@@ -524,6 +526,19 @@ export default function ReviewsPage() {
   useEffect(() => {
     void loadReviews();
   }, [loadReviews]);
+
+  useEffect(() => {
+    const mobile = isMobileBrowser();
+    const app = isMobileApp();
+    const platform = detectUaPlatform().platform === 'ios' ? 'ios' : 'android';
+    setMobileReviewContext({ mobile: mobile || app, app, platform });
+    if (mobile || app) {
+      fetch('/api/download/mobile', { cache: 'no-store' })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((data) => { if (data) setMobileStore({ android: data.android, ios: data.ios }); })
+        .catch(() => undefined);
+    }
+  }, []);
 
   useEffect(() => {
     if (userId) void loadMine(userId);
@@ -737,6 +752,57 @@ export default function ReviewsPage() {
             {SITE.subtitle}
           </p>
         </header>
+
+        {/* VALORAR APP MÓVIL (Google Play / App Store) */}
+        {mobileReviewContext.mobile && (
+          <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-cyan-400/25 bg-gradient-to-r from-cyan-400/10 via-transparent to-fuchsia-500/10 p-5 sm:p-6">
+            <div className="min-w-0 max-w-2xl">
+              <p className="text-[8px] font-black uppercase tracking-[0.3em] text-cyan-300">MuzicMania Mobile · {mobileReviewContext.platform === 'ios' ? 'iOS' : 'Android'}</p>
+              <h2 className="mt-1 font-header text-xl font-black uppercase italic tracking-tight text-white">Valora MuzicMania en {mobileReviewContext.platform === 'ios' ? 'App Store' : 'Google Play'}</h2>
+              <p className="mt-1 text-[11px] font-bold leading-relaxed text-white/45">
+                Tu reseña en la tienda ayuda a que más jugadores descubran MuzicMania. {mobileReviewContext.platform === 'ios' ? 'Disponible en App Store cuando se publique la ficha.' : 'Disponible en Google Play y con review nativa en la app.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {mobileReviewContext.app && (
+                <button
+                  type="button"
+                  onClick={() => void requestNativeReview()}
+                  className="rounded-xl border border-cyan-300/40 bg-cyan-400/15 px-4 py-3 text-[9px] font-black uppercase tracking-widest text-cyan-100 transition hover:bg-cyan-400/25"
+                >
+                  Valorar app
+                </button>
+              )}
+              {mobileReviewContext.platform === 'android' ? (
+                <button
+                  type="button"
+                  disabled={!mobileStore?.android?.play?.available}
+                  onClick={() => {
+                    if (mobileStore?.android?.play?.available && mobileStore.android.play.url) {
+                      window.location.href = '/api/download/android?format=play';
+                    }
+                  }}
+                  className={`rounded-xl border px-4 py-3 text-[9px] font-black uppercase tracking-widest transition ${mobileStore?.android?.play?.available ? 'border-emerald-300/40 bg-emerald-400/15 text-emerald-100 hover:bg-emerald-400/25' : 'cursor-not-allowed border-white/10 bg-white/5 text-white/35'}`}
+                >
+                  {mobileStore?.android?.play?.available ? 'Google Play' : 'Google Play · Próximamente'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={!mobileStore?.ios?.appStore?.available}
+                  onClick={() => {
+                    if (mobileStore?.ios?.appStore?.available && mobileStore.ios.appStore.url) {
+                      window.location.href = '/api/download/ios?format=appstore';
+                    }
+                  }}
+                  className={`rounded-xl border px-4 py-3 text-[9px] font-black uppercase tracking-widest transition ${mobileStore?.ios?.appStore?.available ? 'border-white/40 bg-white/15 text-white hover:bg-white/25' : 'cursor-not-allowed border-white/10 bg-white/5 text-white/35'}`}
+                >
+                  {mobileStore?.ios?.appStore?.available ? 'App Store' : 'App Store · Próximamente'}
+                </button>
+              )}
+            </div>
+          </section>
+        )}
 
         {/* RESUMEN */}
         <section className="relative overflow-hidden rounded-[3rem] border border-white/10 bg-black p-10">

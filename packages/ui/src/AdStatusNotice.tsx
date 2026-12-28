@@ -126,6 +126,7 @@ export default function AdStatusNotice({ donateHref, accent = '#22d3ee' }: AdSta
     <div
       role="status"
       aria-live="polite"
+      data-ciszu-float="ad-status"
       className="fixed bottom-4 left-4 z-[700] w-[300px] max-w-[calc(100vw-2rem)] rounded-2xl border bg-black/85 p-3.5 text-xs text-white/80 shadow-2xl backdrop-blur-md"
       style={{ borderColor: `${accent}66` }}
     >

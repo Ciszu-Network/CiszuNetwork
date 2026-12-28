@@ -34,6 +34,7 @@ import {
 } from '@ciszu/ui';
 import { mergeChangelogSources, type ChangelogItem } from '@ciszunetwork/utils/changelog';
 import { assetResolver } from '@ciszunetwork/cdn';
+import { SeasonLogo } from '@ciszu/ui';
 import PageAmbience from '@/components/layout/PageAmbience';
 import { AnimatedSection } from '@/components/shared/AnimatedSection';
 import QuickDocks from '@/components/molecules/QuickDocks';
@@ -217,10 +218,10 @@ export default function HomeContent() {
             aria-label={CISZU_NETWORK.name}
             className="group mb-6 flex items-center justify-center"
           >
-            <Image
-              src={assetResolver.resolve(
-                'projects/ciszu/content/logos/images/outline/logotype/gradient/color/ciszu_logotipo_outline_zcolor_cwhite_full.svg',
-              )}
+            <SeasonLogo
+              brand="ciszu"
+              kind="logotipo"
+              variant="full"
               alt={CISZU_NETWORK.name}
               width={420}
               height={227}

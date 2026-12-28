@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Icon, EcosystemSection, captureEvent } from '@ciszu/ui';
+import { Icon, EcosystemSection, captureEvent, SeasonLogo } from '@ciszu/ui';
 import { PROJECTS } from '@/data/projects';
 import { CERTIFICATES } from '@/data/certificates';
 import { CHANGELOG_DATA } from '@/data/changelog';
@@ -211,16 +211,19 @@ export default function HomeContent() {
 
         <div className="relative z-10 max-w-4xl mx-auto">
           <div className="flex items-center justify-center gap-4 md:gap-7 mb-8 flex-wrap">
-            <CdnImage
-              src="projects/ciszukoantony/content/logos/images/outline/isotype/gradient/color/ciszuko_logo_isotipo_outline_degradado_zwhite_ccolor.png"
+            <SeasonLogo
+              brand="ciszukoantony"
+              kind="isotipo"
               alt={dict.home.isotipoAlt}
               width={96}
               height={86}
               fetchPriority="high"
               className="animate-float drop-shadow-[0_0_25px_rgba(90,130,232,0.55)]"
             />
-            <CdnImage
-              src="projects/ciszukoantony/content/logos/images/outline/logotype/gradient/color/ciszuko_logotipo_outline_degradado_color_full.png"
+            <SeasonLogo
+              brand="ciszukoantony"
+              kind="logotipo"
+              variant="full"
               alt={dict.home.logotipoAlt}
               width={300}
               height={75}

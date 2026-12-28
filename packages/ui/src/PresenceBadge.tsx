@@ -2,10 +2,11 @@
 
 import React, { useEffect, useState } from 'react';
 import { isLauncherEntry } from './launcherEntry';
+import { isMobileApp } from './mobileApp';
 
 export type PresenceStatus = 'active' | 'dnd' | 'offline';
 export type PresenceDevice = 'desktop' | 'mobile' | 'tablet' | 'other';
-export type PresenceClient = 'web' | 'launcher';
+export type PresenceClient = 'web' | 'launcher' | 'mobile';
 
 export interface PresenceBadgeProps {
   userId?: string | null;
@@ -91,15 +92,17 @@ export function PresenceBadge({
 }: PresenceBadgeProps) {
   const [remote, setRemote] = useState<{ status: PresenceStatus; device: PresenceDevice; client: PresenceClient } | null>(null);
   const [fromLauncher, setFromLauncher] = useState<boolean | null>(null);
+  const [fromMobileApp, setFromMobileApp] = useState(false);
 
   useEffect(() => {
+    setFromMobileApp(isMobileApp());
     setFromLauncher(isLauncherEntry());
   }, []);
 
   useEffect(() => {
     if (status || !userId || fromLauncher === null) return;
     let alive = true;
-    const resolvedClient = client ?? (fromLauncher ? 'launcher' : 'web');
+    const resolvedClient = client ?? (fromMobileApp ? 'mobile' : fromLauncher ? 'launcher' : 'web');
     const params = new URLSearchParams({ user: userId, website });
     params.set('client', resolvedClient);
     fetch(`/api/presence?${params.toString()}`, { cache: 'no-store' })
@@ -114,13 +117,13 @@ export function PresenceBadge({
       })
       .catch(() => undefined);
     return () => { alive = false; };
-  }, [userId, website, client, status, fromLauncher]);
+  }, [userId, website, client, status, fromLauncher, fromMobileApp]);
 
   const effectiveStatus = status ?? remote?.status ?? 'offline';
   const effectiveDevice = device ?? remote?.device ?? 'desktop';
-  const effectiveClient = client ?? (fromLauncher ? 'launcher' : remote?.client ?? 'web');
+  const effectiveClient = client ?? (fromMobileApp ? 'mobile' : fromLauncher ? 'launcher' : remote?.client ?? 'web');
   const color = STATUS_COLOR[effectiveStatus];
-  const label = `${STATUS_LABEL[effectiveStatus]} · ${DEVICE_LABEL[effectiveDevice]}${effectiveClient === 'launcher' ? ' · Launcher' : ''}`;
+  const label = `${STATUS_LABEL[effectiveStatus]} · ${DEVICE_LABEL[effectiveDevice]}${effectiveClient === 'launcher' ? ' · Launcher' : effectiveClient === 'mobile' ? ' · App móvil' : ''}`;
   // Si el llamador ya posiciona el badge (absolute/fixed/sticky), no emitir
   // `relative`: en el CSS de Tailwind `.relative` queda después de `.absolute`
   // y lo anulaba, haciendo que el badge cayera debajo del avatar/header.
@@ -137,6 +140,10 @@ export function PresenceBadge({
       <span className="flex items-center justify-center" style={{ width: size * 0.62, height: size * 0.62 }}>
         {effectiveClient === 'launcher' ? (
           <span className="font-black leading-none" style={{ fontSize: size * 0.58 }}>M</span>
+        ) : effectiveClient === 'mobile' ? (
+          <svg viewBox="0 0 24 24" width={size * 0.62} height={size * 0.62} fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" aria-hidden="true">
+            <rect x="7" y="2" width="10" height="20" rx="2" /><path d="M11 18h2" />
+          </svg>
         ) : (
           <GlobeIcon size={size * 0.62} />
         )}

@@ -1,0 +1,16 @@
+{
+  "platform": "ios",
+  "version": "1.0.0-beta",
+  "buildNumber": 1,
+  "channel": "beta",
+  "buildDate": "2026-12-27",
+  "bundleId": "com.ciszunetwork.muzicmania",
+  "minIosVersion": "15.0",
+  "architectures": ["arm64"],
+  "status": "source_ready",
+  "artifacts": {
+    "ipa": { "available": false, "url": "", "size": 0, "sha256": "" },
+    "appStore": { "available": false, "url": "" }
+  },
+  "notes": "Código y proyecto iOS preparados. La compilación, firma y subida a TestFlight/App Store requieren macOS con Xcode 16+, Apple Developer Program y App Store Connect."
+}

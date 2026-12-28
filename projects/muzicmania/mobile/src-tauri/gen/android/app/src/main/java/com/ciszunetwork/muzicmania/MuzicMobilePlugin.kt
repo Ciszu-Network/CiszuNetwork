@@ -1,0 +1,502 @@
+package com.ciszunetwork.muzicmania
+
+import android.Manifest
+import android.app.Activity
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.view.HapticFeedbackConstants
+import android.view.WindowManager
+import android.webkit.WebView
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AppCompatActivity
+import androidx.browser.customtabs.CustomTabsIntent
+import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.credentials.CredentialManager
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialException
+import app.tauri.annotation.Command
+import app.tauri.annotation.TauriPlugin
+import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSArray
+import app.tauri.plugin.JSObject
+import app.tauri.plugin.Plugin
+import com.google.android.gms.games.PlayGames
+import com.google.android.gms.games.PlayGamesSdk
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
+import com.google.android.play.core.review.ReviewManagerFactory
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+@TauriPlugin
+class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
+  private var webView: WebView? = null
+  private val scope = CoroutineScope(Dispatchers.Main)
+
+  override fun load(webView: WebView) {
+    this.webView = webView
+  }
+
+  init {
+    val callback = object : OnBackPressedCallback(true) {
+      override fun handleOnBackPressed() {
+        val view = this@MuzicMobilePlugin.webView
+        if (view != null && view.canGoBack()) {
+          view.goBack()
+        } else {
+          this.isEnabled = false
+          this@MuzicMobilePlugin.activity.onBackPressed()
+          this.isEnabled = true
+        }
+      }
+    }
+    if (activity is AppCompatActivity) {
+      activity.onBackPressedDispatcher.addCallback(activity, callback)
+    }
+  }
+
+  private fun configString(name: String): String {
+    val id = activity.resources.getIdentifier(name, "string", activity.packageName)
+    return if (id != 0) activity.getString(id).trim() else ""
+  }
+
+  private fun playGamesConfigured(): Boolean {
+    val id = configString("play_games_app_id")
+    return id.isNotEmpty() && id != "0"
+  }
+
+  private fun googleClientId(): String = configString("google_server_client_id")
+
+  private fun screenMetrics(): Pair<Int, Int> {
+    return try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val bounds = activity.windowManager.currentWindowMetrics.bounds
+        bounds.width() to bounds.height()
+      } else {
+        @Suppress("DEPRECATION")
+        val metrics = android.util.DisplayMetrics()
+        @Suppress("DEPRECATION")
+        activity.windowManager.defaultDisplay.getRealMetrics(metrics)
+        metrics.widthPixels to metrics.heightPixels
+      }
+    } catch (_: Throwable) {
+      0 to 0
+    }
+  }
+
+  private fun packageVersion(): String {
+    return try {
+      val info = activity.packageManager.getPackageInfo(activity.packageName, 0)
+      info.versionName ?: "1.0.0-beta"
+    } catch (_: Throwable) {
+      "1.0.0-beta"
+    }
+  }
+
+  @Command
+  fun deviceInfo(invoke: Invoke) {
+    try {
+      val (width, height) = screenMetrics()
+      val config = activity.resources.configuration
+      val metrics = activity.resources.displayMetrics
+      val info = JSObject()
+      info.put("platform", "android")
+      info.put("osVersion", Build.VERSION.RELEASE ?: "")
+      info.put("sdkInt", Build.VERSION.SDK_INT)
+      info.put("model", Build.MODEL ?: "")
+      info.put("manufacturer", Build.MANUFACTURER ?: "")
+      info.put("brand", Build.BRAND ?: "")
+      info.put("device", Build.DEVICE ?: "")
+      info.put("product", Build.PRODUCT ?: "")
+      info.put("isTablet", config.smallestScreenWidthDp >= 600)
+      info.put("screenWidthPx", width)
+      info.put("screenHeightPx", height)
+      info.put("screenWidthDp", config.screenWidthDp)
+      info.put("screenHeightDp", config.screenHeightDp)
+      info.put("smallestWidthDp", config.smallestScreenWidthDp)
+      info.put("densityDpi", metrics.densityDpi)
+      info.put("density", metrics.density)
+      val abis = JSArray()
+      Build.SUPPORTED_ABIS.forEach { abis.put(it) }
+      info.put("abis", abis)
+      info.put("versionName", packageVersion())
+      info.put("installer", activity.packageManager.getInstallerPackageName(activity.packageName) ?: "sideload")
+      info.put("playGamesConfigured", playGamesConfigured())
+      info.put("googleSignInConfigured", googleClientId().isNotEmpty())
+      val notificationsEnabled = NotificationManagerCompat.from(activity).areNotificationsEnabled()
+      info.put("notificationsEnabled", notificationsEnabled)
+      val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        ContextCompat.checkSelfPermission(activity, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+      } else true
+      info.put("notificationPermissionGranted", permission)
+      invoke.resolve(info)
+    } catch (error: Throwable) {
+      invoke.reject(error.message ?: "device_info_failed", "device_info_failed")
+    }
+  }
+
+  @Command
+  fun permissionStatus(invoke: Invoke) {
+    val info = JSObject()
+    val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      ContextCompat.checkSelfPermission(activity, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    } else true
+    info.put("notifications", granted)
+    info.put("channel", "muzicmania")
+    invoke.resolve(info)
+  }
+
+  @Command
+  fun requestAppPermissions(invoke: Invoke) {
+    val args = invoke.getArgs()
+    val wantsNotifications = args.optBoolean("notifications", true)
+    if (wantsNotifications && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      val granted = ContextCompat.checkSelfPermission(activity, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+      if (!granted) {
+        ActivityCompat.requestPermissions(activity, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 9101)
+      }
+    }
+    val info = JSObject()
+    val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      ContextCompat.checkSelfPermission(activity, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    } else true
+    info.put("notifications", granted)
+    info.put("requested", true)
+    invoke.resolve(info)
+  }
+
+  @Command
+  fun googleSignIn(invoke: Invoke) {
+    val clientId = googleClientId()
+    if (clientId.isEmpty()) {
+      val info = JSObject()
+      info.put("configured", false)
+      info.put("cancelled", false)
+      info.put("idToken", "")
+      invoke.resolve(info)
+      return
+    }
+    scope.launch {
+      try {
+        val option = GetGoogleIdOption.Builder()
+          .setFilterByAuthorizedAccounts(false)
+          .setServerClientId(clientId)
+          .setAutoSelectEnabled(false)
+          .build()
+        val request = GetCredentialRequest.Builder()
+          .addCredentialOption(option)
+          .build()
+        val credentialManager = CredentialManager.create(activity)
+        val response = credentialManager.getCredential(context = activity, request = request)
+        val credential = response.credential
+        if (credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+          val googleCredential = try {
+            GoogleIdTokenCredential.createFrom(credential.data)
+          } catch (error: GoogleIdTokenParsingException) {
+            invoke.reject(error.message ?: "google_token_parse_failed", "google_token_parse_failed")
+            return@launch
+          }
+          val info = JSObject()
+          info.put("configured", true)
+          info.put("cancelled", false)
+          info.put("idToken", googleCredential.idToken)
+          info.put("email", googleCredential.id)
+          info.put("displayName", googleCredential.displayName ?: "")
+          info.put("avatarUrl", googleCredential.profilePictureUri?.toString() ?: "")
+          invoke.resolve(info)
+          return@launch
+        }
+        val info = JSObject()
+        info.put("configured", true)
+        info.put("cancelled", false)
+        info.put("idToken", "")
+        info.put("unsupportedCredential", true)
+        invoke.resolve(info)
+      } catch (error: GetCredentialException) {
+        val message = error.message ?: "google_sign_in_failed"
+        val info = JSObject()
+        info.put("configured", true)
+        info.put("cancelled", message.lowercase().contains("cancel"))
+        info.put("idToken", "")
+        info.put("error", message)
+        invoke.resolve(info)
+      } catch (error: Throwable) {
+        invoke.reject(error.message ?: "google_sign_in_failed", "google_sign_in_failed")
+      }
+    }
+  }
+
+  private fun ensurePlayGames(): Boolean {
+    if (!playGamesConfigured()) return false
+    try {
+      PlayGamesSdk.initialize(activity.applicationContext)
+      return true
+    } catch (_: Throwable) {
+      return false
+    }
+  }
+
+  @Command
+  fun playGamesSignIn(invoke: Invoke) {
+    if (!ensurePlayGames()) {
+      val info = JSObject()
+      info.put("configured", false)
+      info.put("authenticated", false)
+      invoke.resolve(info)
+      return
+    }
+    try {
+      val client = PlayGames.getGamesSignInClient(activity)
+      client.isAuthenticated.addOnCompleteListener { task ->
+        if (task.isSuccessful && task.result.isAuthenticated) {
+          val info = JSObject()
+          info.put("configured", true)
+          info.put("authenticated", true)
+          invoke.resolve(info)
+        } else {
+          client.signIn().addOnCompleteListener { signInTask ->
+            val info = JSObject()
+            info.put("configured", true)
+            info.put("authenticated", signInTask.isSuccessful && signInTask.result.isAuthenticated)
+            invoke.resolve(info)
+          }
+        }
+      }
+    } catch (error: Throwable) {
+      invoke.reject(error.message ?: "play_games_failed", "play_games_failed")
+    }
+  }
+
+  @Command
+  fun unlockAchievement(invoke: Invoke) {
+    val id = invoke.getArgs().optString("achievementId", "")
+    if (!ensurePlayGames() || id.isEmpty()) {
+      val info = JSObject()
+      info.put("ok", false)
+      info.put("configured", playGamesConfigured())
+      invoke.resolve(info)
+      return
+    }
+    try {
+      PlayGames.getAchievementsClient(activity).unlock(id)
+      val info = JSObject()
+      info.put("ok", true)
+      info.put("configured", true)
+      invoke.resolve(info)
+    } catch (error: Throwable) {
+      invoke.reject(error.message ?: "achievement_failed", "achievement_failed")
+    }
+  }
+
+  @Command
+  fun submitScore(invoke: Invoke) {
+    val args = invoke.getArgs()
+    val id = args.optString("leaderboardId", "")
+    val score = args.optLong("score", 0L)
+    if (!ensurePlayGames() || id.isEmpty()) {
+      val info = JSObject()
+      info.put("ok", false)
+      info.put("configured", playGamesConfigured())
+      invoke.resolve(info)
+      return
+    }
+    try {
+      PlayGames.getLeaderboardsClient(activity).submitScore(id, score)
+      val info = JSObject()
+      info.put("ok", true)
+      info.put("configured", true)
+      invoke.resolve(info)
+    } catch (error: Throwable) {
+      invoke.reject(error.message ?: "score_failed", "score_failed")
+    }
+  }
+
+  @Command
+  fun showAchievements(invoke: Invoke) {
+    if (!ensurePlayGames()) {
+      val info = JSObject()
+      info.put("shown", false)
+      info.put("configured", false)
+      invoke.resolve(info)
+      return
+    }
+    try {
+      PlayGames.getAchievementsClient(activity).achievementsIntent.addOnCompleteListener { task ->
+        if (task.isSuccessful) {
+          activity.startActivityForResult(task.result, 9102)
+          val info = JSObject()
+          info.put("shown", true)
+          info.put("configured", true)
+          invoke.resolve(info)
+        } else {
+          val info = JSObject()
+          info.put("shown", false)
+          info.put("configured", true)
+          invoke.resolve(info)
+        }
+      }
+    } catch (error: Throwable) {
+      invoke.reject(error.message ?: "achievements_ui_failed", "achievements_ui_failed")
+    }
+  }
+
+  @Command
+  fun share(invoke: Invoke) {
+    try {
+      val args = invoke.getArgs()
+      val title = args.optString("title", "")
+      val text = args.optString("text", "")
+      val url = args.optString("url", "")
+      val body = listOf(text, url).filter { it.isNotEmpty() }.joinToString("\n")
+      val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, title)
+        putExtra(Intent.EXTRA_TEXT, body)
+      }
+      activity.startActivity(Intent.createChooser(intent, title.ifEmpty { "Compartir" }))
+      val info = JSObject()
+      info.put("shared", true)
+      invoke.resolve(info)
+    } catch (error: Throwable) {
+      invoke.reject(error.message ?: "share_failed", "share_failed")
+    }
+  }
+
+  @Command
+  fun openInAppBrowser(invoke: Invoke) {
+    val url = invoke.getArgs().optString("url", "")
+    if (url.isEmpty()) {
+      invoke.reject("invalid_url", "invalid_url")
+      return
+    }
+    try {
+      val customTab = CustomTabsIntent.Builder()
+        .setShowTitle(true)
+        .setUrlBarHidingEnabled(true)
+        .build()
+      customTab.launchUrl(activity, Uri.parse(url))
+      val info = JSObject()
+      info.put("opened", true)
+      invoke.resolve(info)
+    } catch (error: Throwable) {
+      try {
+        activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        val info = JSObject()
+        info.put("opened", true)
+        invoke.resolve(info)
+      } catch (fallbackError: Throwable) {
+        invoke.reject(fallbackError.message ?: "browser_failed", "browser_failed")
+      }
+    }
+  }
+
+  @Command
+  fun requestReview(invoke: Invoke) {
+    try {
+      val manager = ReviewManagerFactory.create(activity)
+      manager.requestReviewFlow().addOnCompleteListener { task ->
+        if (task.isSuccessful) {
+          manager.launchReviewFlow(activity, task.result).addOnCompleteListener {
+            val info = JSObject()
+            info.put("requested", true)
+            invoke.resolve(info)
+          }
+        } else {
+          val info = JSObject()
+          info.put("requested", false)
+          invoke.resolve(info)
+        }
+      }
+    } catch (error: Throwable) {
+      invoke.reject(error.message ?: "review_failed", "review_failed")
+    }
+  }
+
+  @Command
+  fun openStoreListing(invoke: Invoke) {
+    val pkg = activity.packageName
+    val info = JSObject()
+    try {
+      val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg"))
+      activity.startActivity(market)
+      info.put("opened", true)
+      info.put("target", "play_store")
+      invoke.resolve(info)
+    } catch (_: Throwable) {
+      try {
+        activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$pkg")))
+        info.put("opened", true)
+        info.put("target", "play_store")
+        invoke.resolve(info)
+      } catch (error: Throwable) {
+        invoke.reject(error.message ?: "store_failed", "store_failed")
+      }
+    }
+  }
+
+  @Command
+  fun syncNotifications(invoke: Invoke) {
+    try {
+      val items = invoke.getArgs().optJSONArray("items")
+      val manager = NotificationManagerCompat.from(activity)
+      val notificationManager = activity.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        val channel = NotificationChannel(
+          "muzicmania",
+          "MuzicMania",
+          NotificationManager.IMPORTANCE_DEFAULT
+        ).apply { description = "Logros, amigos y avisos de MuzicMania" }
+        notificationManager.createNotificationChannel(channel)
+      }
+      var posted = 0
+      if (items != null && manager.areNotificationsEnabled()) {
+        for (index in 0 until items.length()) {
+          val item = items.optJSONObject(index) ?: continue
+          val id = item.optString("id", "")
+          val title = item.optString("title", "MuzicMania")
+          val body = item.optString("body", "")
+          if (id.isEmpty() || body.isEmpty()) continue
+          val notification = NotificationCompat.Builder(activity, "muzicmania")
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .build()
+          manager.notify(id.hashCode(), notification)
+          posted += 1
+        }
+      }
+      val info = JSObject()
+      info.put("posted", posted)
+      info.put("enabled", manager.areNotificationsEnabled())
+      invoke.resolve(info)
+    } catch (error: Throwable) {
+      invoke.reject(error.message ?: "notifications_failed", "notifications_failed")
+    }
+  }
+
+  @Command
+  fun haptic(invoke: Invoke) {
+    val kind = invoke.getArgs().optString("kind", "light")
+    val constant = when (kind) {
+      "heavy" -> HapticFeedbackConstants.LONG_PRESS
+      "medium" -> HapticFeedbackConstants.CONTEXT_CLICK
+      else -> HapticFeedbackConstants.KEYBOARD_TAP
+    }
+    activity.window.decorView.performHapticFeedback(constant)
+    invoke.resolve()
+  }
+}

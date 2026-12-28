@@ -14,7 +14,7 @@ import {
 } from '@/lib/preferences';
 import type { Lang } from '@/lib/i18n';
 import { getDict } from '@/lib/i18n';
-import { LanguagesModal, useToast, LANGUAGE_OPTIONS, isLangAvailable, LANG_BLOCKED_MESSAGE, setCookieConsent, clearCookieConsent, useCookieConsent, markVoluntaryReload } from '@ciszu/ui';
+import { LanguagesModal, useToast, LANGUAGE_OPTIONS, isLangAvailable, LANG_BLOCKED_MESSAGE, setCookieConsent, clearCookieConsent, useCookieConsent, markVoluntaryReload, useSeason } from '@ciszu/ui';
 
 interface PreferencesPanelProps {
   lang: Lang;
@@ -88,7 +88,9 @@ const IcoHelp = () => (
  */
 export default function PreferencesPanel({ lang, isDark, userId, onSetLang, onToggleTheme }: PreferencesPanelProps) {
   const { toast } = useToast();
+  const { decorationsOn, setDecorationsOn } = useSeason();
   const t = getDict(lang);
+  const isEs = String(lang).toLowerCase().startsWith('es');
   const [langOpen, setLangOpen] = useState(false);
   const [zoom, setZoomState] = useState<number>(100);
   const [muteTab, setMuteTabState] = useState<boolean>(false);
@@ -274,6 +276,32 @@ export default function PreferencesPanel({ lang, isDark, userId, onSetLang, onTo
         >
           {muteTab ? <IcoVolumeOff /> : <IcoVolume />}
         </button>
+      </div>
+
+      {/* Deco Tempo: temporadas y logos (también para invitados) */}
+      <div>
+        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-faint mb-1.5">Deco Tempo</p>
+        <div className="flex items-center justify-between gap-3">
+          <span className={rowLabel}>{isEs ? 'Decoración y logos de temporada' : 'Seasonal decorations & logos'}</span>
+          <button
+            onClick={() => {
+              const next = !decorationsOn;
+              setDecorationsOn(next);
+              toast(next ? (isEs ? 'Deco Tempo activado.' : 'Deco Tempo enabled.') : (isEs ? 'Deco Tempo desactivado.' : 'Deco Tempo disabled.'), 'info');
+            }}
+            aria-label="Deco Tempo"
+            aria-pressed={decorationsOn}
+            className={iconBtn(decorationsOn, 'bg-neon-cyan/15 border-neon-cyan/50 text-neon-cyan')}
+          >
+            <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 2v20M4.93 4.93l14.14 14.14M2 12h20M19.07 4.93 4.93 19.07" />
+              <path d="m9 5 3 3 3-3M9 19l3-3 3 3M5 9l3 3-3 3M19 9l-3 3 3 3" />
+            </svg>
+          </button>
+        </div>
+        <p className="mt-1 text-[9px] font-bold leading-relaxed text-faint/80">
+          {isEs ? 'Cambia isotipos, logotipos y decoración según la temporada activa. Funciona también sin iniciar sesión.' : 'Changes isotipos, logotypes and decorations with the active season. Works signed out too.'}
+        </p>
       </div>
 
       {/* Cookies: rechazar en cualquier momento o reaparecer el aviso */}

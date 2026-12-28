@@ -1272,7 +1272,7 @@ function AdFloating() {
 
   if (current && current.placement === 'corner' && current.type === 'particulares') {
     return (
-      <div className="fixed right-4 bottom-4 z-30 animate-ciszu-ad-pop pointer-events-none">
+      <div data-ciszu-float="ad" className="fixed right-4 bottom-4 z-30 animate-ciszu-ad-pop pointer-events-none">
         <div className="pointer-events-auto w-64">
           <AdBanner ad={current} />
           <AdTerms site={site} authenticated={authenticated} />
@@ -1291,7 +1291,7 @@ function AdFloating() {
 
   if (showHint && !current) {
     return (
-      <div className="fixed right-4 bottom-4 z-30 animate-ciszu-ad-rise">
+      <div data-ciszu-float="ad" className="fixed right-4 bottom-4 z-30 animate-ciszu-ad-rise">
         <button
           onClick={() => setFloatingActive(true)}
           className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest text-yellow-400 bg-yellow-500/10 border border-yellow-500/30 hover:bg-yellow-500/20 transition-all cursor-pointer"
@@ -1315,7 +1315,7 @@ function AdPillInner() {
   if (launcher) return null;
   if (current && current.placement === 'body' && current.type === 'optional') {
     return (
-      <div className="fixed left-1/2 -translate-x-1/2 bottom-4 z-30 w-[90%] max-w-xl animate-ciszu-ad-rise pointer-events-none">
+      <div data-ciszu-float="ad-pill" className="fixed left-1/2 -translate-x-1/2 bottom-4 z-30 w-[90%] max-w-xl animate-ciszu-ad-rise pointer-events-none">
         <div className="pointer-events-auto">
           <AdBanner ad={current} />
           <AdTerms site={site} authenticated={authenticated} />

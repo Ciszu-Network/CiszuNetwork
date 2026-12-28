@@ -9,6 +9,8 @@ import {
   InfoCardGrid,
   InfoCtaRow,
   ScrollSpy,
+  SeasonLogo,
+  SeasonInfoSection,
   type InfoLinkGroup,
   type InfoCardItem,
 } from '@ciszu/ui';
@@ -78,6 +80,7 @@ const ACCENTS: Record<
 const SECTIONS = [
   { id: 'hero', label: 'Inicio' },
   { id: 'identidad', label: 'Identidad' },
+  { id: 'temporada', label: 'Deco Tempo' },
   { id: 'color', label: 'Colorología' },
   { id: 'formatos', label: 'Formatos' },
   { id: 'mision', label: 'Misión' },
@@ -145,7 +148,7 @@ function NoteCard({ note }: { note: Note }) {
 }
 
 export default function InformationPage() {
-  const { dict } = useClientI18n();
+  const { lang, dict } = useClientI18n();
 
   const groups: InfoLinkGroup[] = LINK_GROUPS.map((group) => ({
     title: group.title,
@@ -219,8 +222,10 @@ export default function InformationPage() {
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <article className="group relative flex flex-col items-center gap-6 overflow-hidden rounded-3xl border border-border bg-card p-8 transition-all duration-300 hover:-translate-y-1 hover:border-neon-purple/40 sm:flex-row sm:items-start">
                 <span className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-neon-purple/10 opacity-0 blur-3xl transition-opacity duration-500 group-hover:opacity-100" />
-                <Image
-                  src={assetResolver.resolve(IDENTITY.isotype.src)}
+                <SeasonLogo
+                  brand="ciszubot"
+                  kind="isotipo"
+                  variant="plain"
                   alt={IDENTITY.isotype.alt}
                   width={128}
                   height={128}
@@ -241,8 +246,10 @@ export default function InformationPage() {
               <article className="group relative flex flex-col items-center gap-6 overflow-hidden rounded-3xl border border-border bg-card p-8 transition-all duration-300 hover:-translate-y-1 hover:border-neon-blue/40">
                 <span className="pointer-events-none absolute -left-10 -top-10 h-32 w-32 rounded-full bg-neon-blue/10 opacity-0 blur-3xl transition-opacity duration-500 group-hover:opacity-100" />
                 <div className="w-full rounded-2xl border border-border bg-white/5 p-5 transition-transform duration-300 group-hover:scale-[1.02]">
-                  <Image
-                    src={assetResolver.resolve(IDENTITY.logotype.src)}
+                  <SeasonLogo
+                    brand="ciszubot"
+                    kind="logotipo"
+                    variant="full"
                     alt={IDENTITY.logotype.alt}
                     width={280}
                     height={72}
@@ -310,6 +317,9 @@ export default function InformationPage() {
               </div>
             </article>
           </section>
+
+          {/* ── Temporada (Deco Tempo) ────────────────────────── */}
+          <SeasonInfoSection brand="ciszubot" lang={lang} />
 
           {/* ── Colorología ──────────────────────────────────── */}
           <section id="color" className="scroll-mt-28">

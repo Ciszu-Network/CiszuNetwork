@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { ScrollNavButton, useToast, CiszugamensLogo } from '@ciszu/ui';
+import { ScrollNavButton, useToast, CiszugamensLogo, SeasonLogo } from '@ciszu/ui';
 import CdnImage from '@/components/shared/CdnImage';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -110,13 +110,16 @@ export default function Footer() {
           {/* LEFT: Brand + socials with glow */}
           <div className="flex flex-col items-center text-center lg:w-[38%] gap-7 border-b lg:border-b-0 lg:border-r border-white/10 pb-8 lg:pb-0 lg:pr-8">
             <Link href="/" className="flex items-center justify-center gap-3 group active:scale-95 transition-all duration-300">
-              <CdnImage
-                src="projects/ciszukoantony/content/logos/images/outline/isotype/gradient/color/ciszuko_logo_isotipo_outline_degradado_zwhite_ccolor.png"
+              <SeasonLogo
+                brand="ciszukoantony"
+                kind="isotipo"
                 alt="Ciszuko" width={28} height={25}
                 className="drop-shadow-brand group-hover:drop-shadow-[0_0_15px_rgba(61,106,223,0.8)] transition-all duration-300"
               />
-              <CdnImage
-                src="projects/ciszukoantony/content/logos/images/outline/logotype/gradient/color/ciszuko_logotipo_outline_degradado_color_full.png"
+              <SeasonLogo
+                brand="ciszukoantony"
+                kind="logotipo"
+                variant="full"
                 alt={dict.footer.altFounder} width={140} height={32}
                 className="opacity-80 group-hover:opacity-100 group-hover:drop-shadow-[0_0_15px_rgba(61,106,223,0.8)] transition-all duration-300"
               />

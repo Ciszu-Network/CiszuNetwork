@@ -272,6 +272,7 @@ export function DebugDock() {
           setOpen(true);
           void debug.refresh();
         }}
+        data-ciszu-float="debug"
         className={`fixed right-3 top-[72px] z-[120] flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest shadow-lg backdrop-blur-md transition ${
           debug.authorized && debug.enabled
             ? 'border-emerald-400/60 bg-emerald-400/15 text-emerald-300'

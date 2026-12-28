@@ -6,6 +6,7 @@
  * desactivar anuncios y mostrar la UI de launcher.
  */
 const KEY = 'ciszu_launcher_entry';
+const MOBILE_RUNTIME_KEY = 'muzic_mobile_runtime';
 
 /**
  * true cuando la web corre dentro del launcher real (Tauri) o en el webview
@@ -16,8 +17,14 @@ export function isLauncherRuntime(): boolean {
   if (typeof window === 'undefined') return false;
   const runtime = window as unknown as {
     __MUZIC_LAUNCHER__?: boolean;
+    __MUZIC_MOBILE__?: unknown;
     __TAURI_INTERNALS__?: unknown;
   };
+  // La app móvil también usa Tauri por dentro, pero NO debe recibir la UI del
+  // launcher de escritorio (modo web/ventana, menú ESC, etc.).
+  try {
+    if (runtime.__MUZIC_MOBILE__ || window.localStorage.getItem(MOBILE_RUNTIME_KEY)) return false;
+  } catch { /* storage no disponible */ }
   if (runtime.__MUZIC_LAUNCHER__ || runtime.__TAURI_INTERNALS__) return true;
   try {
     const parent = window.parent as unknown as { __MUZIC_LAUNCHER__?: boolean };
@@ -75,6 +82,12 @@ export function isLauncherEntry(): boolean {
     try { sessionStorage.setItem(KEY, '1'); } catch { /* sin storage */ }
     return true;
   }
+  // App móvil (Tauri Android/iOS): cuenta como entrada de app (sin anuncios),
+  // sin activar la UI de launcher de escritorio (modo web/ventana).
+  try {
+    if (window.localStorage.getItem(MOBILE_RUNTIME_KEY)) return true;
+    if ((window as unknown as { __MUZIC_MOBILE__?: unknown }).__MUZIC_MOBILE__) return true;
+  } catch { /* storage no disponible */ }
   try {
     const query = new URLSearchParams(window.location.search).get('launcher');
     if (query === '1') {

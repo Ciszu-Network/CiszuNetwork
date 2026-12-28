@@ -373,3 +373,14 @@ export { TelemetryTracker, TelemetryPreference, trackWebEvent, setWebTelemetryEn
 
 export { default as StaffDock } from './auth/StaffDock';
 export { default as AuthPendingGuard } from './auth/AuthPendingGuard';
+
+export { SeasonProvider, useSeason } from './season/SeasonProvider';
+export { SeasonDecorations } from './season/SeasonDecorations';
+export { SeasonLogo, seasonLogoPath, baseSeasonLogoPath } from './season/SeasonLogo';
+export type { SeasonBrand, SeasonLogoKind, SeasonLogoVariant } from './season/SeasonLogo';
+export { SeasonInfoSection } from './season/SeasonInfoSection';
+export { SEASON_CORES, getActiveSeasonCore, getSeasonCoreBySlug, localizedSeasonText } from './season/seasonData';
+export type { SeasonCore, ActiveSeasonCore } from './season/seasonData';
+
+export { getMobileAppRuntime, isMobileApp, isMobileBrowser, detectUaPlatform, getMobileDeviceId, invokeMobileNative, openInAppBrowser, shareContent, requestNativeReview, getMobileAppVersionLabel } from './mobileApp';
+export type { MobileAppRuntime, MobilePlatform, MobileDeviceType, MobileBrowserDetail, SharePayload } from './mobileApp';

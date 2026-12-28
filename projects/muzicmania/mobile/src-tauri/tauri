@@ -1,0 +1,14 @@
+#!/usr/bin/env node
+// Puente para el BuildTask de Gradle (Tauri mobile): el proyecto móvil no es un
+// workspace npm propio, así que resolvemos el CLI de Tauri instalado en el
+// monorepo (projects/muzicmania/website) y lo ejecutamos desde la raíz móvil.
+const path = require('path');
+const { spawnSync } = require('child_process');
+const root = path.resolve(__dirname, '..');
+const cli = path.resolve(__dirname, '../../website/node_modules/@tauri-apps/cli/tauri.js');
+const result = spawnSync(process.execPath, [cli, ...process.argv.slice(2)], {
+  stdio: 'inherit',
+  cwd: root,
+  env: process.env,
+});
+process.exit(result.status === null ? 1 : result.status);

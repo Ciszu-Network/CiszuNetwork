@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Icon, SmartImage, CopyWithButton, CiszugamensLogo } from '@ciszu/ui';
+import { Icon, CopyWithButton, CiszugamensLogo, SeasonLogo } from '@ciszu/ui';
 import {
   DISCORD_BOT_LIST_BOT,
   DISCORD_BOT_LIST_BOT_VOTE,
@@ -9,7 +9,6 @@ import {
   DISCORD_SERVER,
   DISBOARD_SERVER,
   INVITE_URL,
-  LOGO_ISOTIPO_CIRCLE,
   TOP_GG_BOT,
   TOP_GG_BOT_VOTE,
   TOP_GG_SERVER,
@@ -316,8 +315,10 @@ export default function PlatformsSection({ dict }: PlatformsSectionProps) {
             <div className="absolute -top-16 -right-16 w-64 h-64 rounded-full bg-[#5865F2]/10 blur-[90px] pointer-events-none" />
             <div className="relative flex flex-col md:flex-row items-center justify-between gap-8">
               <div className="flex items-center gap-5 text-center md:text-left flex-col md:flex-row">
-                <SmartImage
-                  src={LOGO_ISOTIPO_CIRCLE}
+                <SeasonLogo
+                  brand="ciszubot"
+                  kind="isotipo"
+                  variant="circle"
                   alt="CiszuBot"
                   width={72}
                   height={72}
