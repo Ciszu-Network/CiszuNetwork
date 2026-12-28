@@ -4,7 +4,7 @@ CiszuMods reúne los mods y plugins creados por Ciszuko Antony para Ciszu Networ
 
 ## DaVinci Plugins
 
-### Ciszu DRSV 2.4.0
+### Ciszu DRSV 2.4.1
 
 **Ciszu DaVinci Resolve Sound Visualizator** convierte el audio en un visualizador
 profesional dentro de DaVinci Resolve (Edición y Fusión) y Fusion Studio:

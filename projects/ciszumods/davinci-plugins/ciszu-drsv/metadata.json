@@ -2,7 +2,7 @@
   "id": "ciszu-drsv",
   "name": "Ciszu DRSV",
   "fullName": "Ciszu DaVinci Resolve Sound Visualizator",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "collection": "CiszuMods",
   "category": "DaVinci Plugins",
   "author": "Ciszuko Antony",
@@ -146,6 +146,10 @@
       "Fondo: Bounce global siempre afecta al fondo; Bounce Background suma impulso extra. Pulse afecta al fondo por defecto.",
       "Carga de imágenes (Background/Logo): Clip(mapped,false)+GetFrame(0), MapPath con comprobación de archivo, reintentos sin caché permanente de fallos, temporales únicos y aviso en consola; notificación inmediata al elegir archivo.",
       "Plantillas regeneradas con rangos MinScale/MaxScale/MinAllowed/MaxAllowed propagados (246 InstanceInput en Efecto)."
+    ],
+    "2.4.1": [
+      "Corregido error de sintaxis Lua en load_image_path (cadena de barra invertida de Windows) que impedía cargar el Fuse en Resolve: el plugin no mostraba controles ni salida.",
+      "Empaquetado 2.4.1 con el Fuse corregido."
     ]
   },
   "fileSelectors": {

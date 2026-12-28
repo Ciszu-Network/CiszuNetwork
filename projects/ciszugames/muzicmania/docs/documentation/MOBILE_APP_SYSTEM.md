@@ -26,7 +26,7 @@ web/juego del launcher de PC:
    launcher se usa el botón **Atrás** del teléfono.
 
 La app móvil tiene **versión propia e independiente** del launcher de escritorio
-(`2.6.43`) y del juego (`2.1.1`): `mobileVersion = 1.0.0-beta`, `versionCode = 10000`,
+(`2.6.44`) y del juego (`2.1.1`): `mobileVersion = 1.0.0-beta`, `versionCode = 10000`,
 `buildNumber = 1`, canal `beta`.
 
 ## 2. Estructura del proyecto
@@ -34,6 +34,7 @@ La app móvil tiene **versión propia e independiente** del launcher de escritor
 ```text
 projects/ciszugames/muzicmania/mobile/
 ├── build.config.json                 # Versión móvil, IDs, bases web/API y tiendas
+├── package.json                      # Tauri CLI local (2.12.4) y scripts ios/android
 ├── versions/
 │   ├── android/1.0.0-beta/manifest.json
 │   └── ios/1.0.0-beta/manifest.json  # Estado, ABIs, formatos y artefactos
@@ -42,6 +43,7 @@ projects/ciszugames/muzicmania/mobile/
 │   ├── tauri-bin.sh                  # Localiza @tauri-apps/cli del monorepo
 │   ├── build-android.sh              # apk|aab debug|release [-t aarch64...]
 │   ├── build-ios.sh                  # Solo macOS/Xcode
+│   ├── prepare-ios-ci.py             # Inyecta plugin Swift, Info.plist y entitlements en CI
 │   ├── run-android.sh                # adb install + scrcpy para probar en teléfono
 │   └── tauri                         # Puente Node para el BuildTask de Gradle
 ├── src-tauri/
@@ -299,7 +301,19 @@ bash projects/ciszugames/muzicmania/mobile/scripts/build-android.sh apk debug -t
 bash projects/ciszugames/muzicmania/mobile/scripts/run-android.sh   # adb install + scrcpy
 bash projects/ciszugames/muzicmania/mobile/scripts/build-android.sh aab release  # requiere firma
 bash projects/ciszugames/muzicmania/mobile/scripts/build-ios.sh    # solo macOS + Xcode 16+
+pnpm --dir projects/ciszugames/muzicmania/mobile tauri ios init --ci   # genera gen/apple
+pnpm --dir projects/ciszugames/muzicmania/mobile tauri ios build --debug --target aarch64-sim --no-sign --ci
 ```
+
+CI (GitHub Actions):
+- `.github/workflows/build-mobile.yml`: compila **Android APK debug** (Ubuntu, SDK/NDK
+  27.2.12479018, `platforms;android-37.0`, `build-tools;37.0.0`, targets Rust Android) y
+  **iOS Simulator debug sin firma** (macOS, XcodeGen, `ios init`, `prepare-ios-ci.py` y
+  build con `aarch64-sim`). Se dispara por push a `main` en `mobile/**` o manualmente.
+- `.github/workflows/build-launcher.yml`: matriz Windows x64 + arm64, Linux x64 + arm64
+  y macOS x64 + arm64; sube DEB/RPM/NSIS/DMG como artefactos.
+- `gradle-wrapper.jar` se versiona (excepción en `.gitignore`) para que el wrapper de
+  Gradle funcione en un checkout limpio.
 El APK debug se genera en
 `projects/ciszugames/muzicmania/mobile/src-tauri/gen/android/app/build/outputs/apk/universal/debug/`.
 `vite`/Next/Vitest del monorepo no compilan el shell móvil: es HTML/CSS/JS estático
@@ -316,8 +330,12 @@ embebido por Tauri.
   HTTPS de MuzicMania/Supabase.
 - Pendiente para publicar en tiendas: cuentas de desarrollador (Play Console / Apple
   Developer), firma release y AAB/APK firmado, App Store Connect, IDs de Google/Play
-  Games/Game Center, compilación iOS en macOS/CI, FCM/APNs para push en segundo plano y
-  pruebas de rendimiento en teléfonos físicos de gama media.
+  Games/Game Center, configuración de Firebase/Google OAuth (el proyecto GCP
+  `muzicmania-1779157973357` ya tiene las APIs habilitadas; la consola exige que la
+  cuenta acepte manualmente los Términos de Firebase en
+  `https://console.firebase.google.com/?forceCheckTos=true` antes de `addFirebase`),
+  FCM/APNs para push en segundo plano y pruebas de rendimiento en teléfonos físicos de
+  gama media.
 - **APK directo activado (27 dic 2026):** el APK debug universal (153 MB, SHA256
   `6BF664397EBA5E4A76A2A1D14397ECBA9BB4CBD2DFDE89F574435EA2C11AFD01`) se copió a
   `projects/ciszugames/muzicmania/website/public/downloads/android/` (gitignored en `downloads/`) y
