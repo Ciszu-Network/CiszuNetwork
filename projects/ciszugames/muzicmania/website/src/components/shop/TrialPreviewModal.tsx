@@ -408,47 +408,38 @@ function CharacterPreviewStage({ item }: { item: ShopItem }) {
 export default function TrialPreviewModal({
   item,
   season,
-  freeAvailable,
   tickets,
   hours,
   trialExpiresAt,
-  boosterCount = 0,
   busy = false,
   interactionBusy = false,
   onClaim,
-  onGrantTicket,
   onToggleInteraction,
   onOpenInfo,
   onClose,
 }: {
   item: ShopItem;
   season?: SeasonMeta | null;
-  freeAvailable: boolean;
   tickets: number;
   hours: number;
   trialExpiresAt?: string | null;
-  boosterCount?: number;
   busy?: boolean;
   interactionBusy?: boolean;
   onClaim: (tickets: number) => void;
-  onGrantTicket: () => void;
   onToggleInteraction?: (item: ShopItem, kind: InteractionKind) => void;
   onOpenInfo?: () => void;
   onClose: () => void;
 }) {
   const now = useNow(1000);
   const maxTickets = Math.max(0, Math.min(100, tickets));
-  const [useTickets, setUseTickets] = useState(0);
+  const [useTickets, setUseTickets] = useState(1);
   useEffect(() => {
-    setUseTickets((current) => Math.min(current, maxTickets));
+    setUseTickets((current) => Math.max(1, Math.min(current, Math.max(1, maxTickets))));
   }, [maxTickets]);
   const permanentOwned = Boolean(item.permanent_owned ?? (item.owned && !item.is_trial));
   const active = Boolean(trialExpiresAt && Date.parse(trialExpiresAt) > now);
   const remaining = trialExpiresAt ? Date.parse(trialExpiresAt) - now : 0;
   const categoryMeta = COSMETIC_CATEGORY_META[item.category] ?? { label: item.category, color: '#94a3b8' };
-  const canFreeClaim = freeAvailable && item.trial_free !== false && !permanentOwned;
-  const canUseTickets = !permanentOwned && useTickets > 0 && useTickets <= maxTickets;
-  const canGrant = !permanentOwned && boosterCount > 0;
   const preview = item.category === 'arrow_skin'
     ? <ArrowPreviewStage item={item} />
     : item.category === 'particle_skin'
@@ -553,33 +544,12 @@ export default function TrialPreviewModal({
             <p className="mt-1 text-[10px] leading-relaxed text-white/50">
               {permanentOwned
                 ? 'Ya posees este artículo de forma permanente.'
-                : `Prueba gratis de ${hours} h una vez por artículo. Los tickets de prueba son acumulables hasta 100 por artículo y cada uno suma ${hours} h.`}
+                : `Cada ticket de prueba de este artículo suma ${hours} h de prueba limitada. Los tickets se obtienen con la rotación diaria de la tienda, un pase, un código o una recompensa; no se compran.`}
             </p>
           </div>
 
           {!permanentOwned && (
             <>
-              <div className="rounded-xl border border-white/10 bg-black/35 p-3">
-                <div className="flex items-center justify-between gap-2 text-[9px] font-black uppercase tracking-widest">
-                  <span className="inline-flex items-center gap-1.5 text-white/55"><PlayIcon size={11} /> Prueba gratis</span>
-                  {canFreeClaim ? (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/40 bg-emerald-400/15 px-2 py-0.5 text-emerald-200"><CheckIcon size={10} /> Disponible</span>
-                  ) : (
-                    <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-white/35">Usada</span>
-                  )}
-                </div>
-                {freeAvailable && item.trial_free !== false && (
-                  <button
-                    type="button"
-                    disabled={busy || !canFreeClaim}
-                    onClick={() => onClaim(0)}
-                    className="mt-2.5 w-full rounded-xl border border-emerald-300/45 bg-gradient-to-r from-emerald-400/25 via-cyan-400/15 to-fuchsia-400/15 py-2.5 text-[9px] font-black uppercase tracking-widest text-emerald-50 transition hover:brightness-110 disabled:opacity-40"
-                  >
-                    {busy ? 'Activando…' : active ? `Añadir prueba gratis · +${hours} h` : `Iniciar prueba gratis · ${hours} h`}
-                  </button>
-                )}
-              </div>
-
               <div className="rounded-xl border border-white/10 bg-black/35 p-3">
                 <div className="flex items-center justify-between gap-2 text-[9px] font-black uppercase tracking-widest">
                   <span className="inline-flex items-center gap-1.5 text-white/55"><TicketIcon size={12} /> Tickets de prueba</span>
@@ -609,17 +579,9 @@ export default function TrialPreviewModal({
                     </button>
                   </>
                 ) : (
-                  <p className="mt-2 text-[9px] font-bold uppercase tracking-widest text-white/35">No tienes tickets para este artículo.</p>
-                )}
-                {canGrant && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={onGrantTicket}
-                    className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-cyan-300/40 bg-cyan-400/10 py-2 text-[8px] font-black uppercase tracking-widest text-cyan-100 transition hover:bg-cyan-400/20 disabled:opacity-40"
-                  >
-                    <TicketIcon size={12} /> Convertir Ticket de Prueba en +1 ticket ({boosterCount})
-                  </button>
+                  <p className="mt-2 text-[10px] leading-relaxed text-white/45">
+                    No tienes tickets de prueba para este artículo. La tienda renueva un artículo por tipo cada 24 h; también pueden entregarse en pases, códigos o recompensas.
+                  </p>
                 )}
               </div>
 

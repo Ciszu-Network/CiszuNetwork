@@ -23,7 +23,7 @@ export async function GET(request: Request) {
       availableFactorTypes(user.userId, SITE).catch(() => []),
     ]);
     return NextResponse.json(
-      { ...result.body, enabled: enabled || mfaFactors.length > 0 },
+      { ...result.body, enabled: enabled || mfaFactors.length > 0, emailEnabled: enabled },
       { status: result.status },
     );
   } catch (err) {

@@ -27,7 +27,6 @@ import {
   fetchShopPreferences,
   fetchTasks,
   giftPoints,
-  grantTrialTicketFromBooster,
   purchaseItem,
   saveShopCart,
   toggleShopInteraction,
@@ -128,18 +127,6 @@ function removeInvoiceIdempotencyKey(userId: string, productId: string | null | 
   if (!productId) return;
   window.sessionStorage.removeItem(invoiceIdempotencyStorageKey(userId, productId));
 }
-function shouldShowEmbeddedBeatzChip(): boolean {
-  if (typeof window === 'undefined') return false;
-  const params = new URLSearchParams(window.location.search);
-  if (isTauri()) return true;
-  if (params.get('embed') === '1' || document.body.dataset.muzicEmbed === '1') return true;
-  if (document.body.dataset.muzicPresentation === 'game') return true;
-  if (params.get('header') === '0') return true;
-  try {
-    if (window.localStorage.getItem('ciszu_header_enabled') === '0') return true;
-  } catch { /* storage no disponible */ }
-  return false;
-}
 function cartLineKey(line: Pick<ShopCartLine, 'item_id' | 'currency'>) {
   return `${line.item_id}:${line.currency}`;
 }
@@ -228,6 +215,8 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
   const [expOpen, setExpOpen] = useState(false);
   const [showStoreChip, setShowStoreChip] = useState(false);
   const [stickyTop, setStickyTop] = useState(68);
+  const [topBarHeight, setTopBarHeight] = useState(52);
+  const topBarRef = useRef<HTMLDivElement | null>(null);
   const { points: walletPoints, refresh: refreshWallet } = useWalletBalance(userId);
   const [giftUser, setGiftUser] = useState('');
   const [giftAmount, setGiftAmount] = useState('10');
@@ -348,10 +337,64 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
   useEffect(() => {
     const applyStored = (code: string) => setCurrency(normalizeCurrency(code));
     applyStored(getStoredCurrency());
-    setShowStoreChip(shouldShowEmbeddedBeatzChip());
     const onCurrency = (event: Event) => applyStored(String((event as CustomEvent).detail ?? 'USD'));
     window.addEventListener('ciszu:currency-changed', onCurrency);
     return () => window.removeEventListener('ciszu:currency-changed', onCurrency);
+  }, []);
+
+  // Monedas en la barra de la tienda: mostrar siempre que el header global no
+  // esté visible (modo juego, launcher/Tauri, embebido, header desactivado) y
+  // reaccionar cuando el modo de presentación o el header cambian.
+  useEffect(() => {
+    const check = () => {
+      const params = new URLSearchParams(window.location.search);
+      const nav = document.querySelector('nav[data-muzic-chrome="navbar"]') as HTMLElement | null;
+      const style = nav ? window.getComputedStyle(nav) : null;
+      const rect = nav?.getBoundingClientRect();
+      const navHidden = !nav || !style || style.display === 'none' || style.visibility === 'hidden' || !rect || rect.width === 0 || rect.height === 0;
+      let forced = false;
+      try {
+        forced = isTauri()
+          || params.get('embed') === '1'
+          || params.get('header') === '0'
+          || document.body.dataset.muzicEmbed === '1'
+          || document.body.dataset.muzicPresentation === 'game'
+          || window.localStorage.getItem('ciszu_header_enabled') === '0';
+      } catch {
+        forced = Boolean(isTauri() || document.body.dataset.muzicPresentation === 'game');
+      }
+      setShowStoreChip(Boolean(navHidden || forced));
+    };
+    check();
+    const observer = typeof MutationObserver !== 'undefined'
+      ? new MutationObserver(check)
+      : null;
+    observer?.observe(document.body, { attributes: true, attributeFilter: ['class', 'data-muzic-embed', 'data-muzic-presentation', 'data-muzic-play-phase'] });
+    window.addEventListener('resize', check);
+    const timer = window.setInterval(check, 900);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', check);
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  // Alto real de la barra superior para apilar la segunda barra sticky debajo.
+  useEffect(() => {
+    const element = topBarRef.current;
+    if (!element) return;
+    const measure = () => setTopBarHeight(Math.max(1, Math.round(element.getBoundingClientRect().height)));
+    measure();
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(measure);
+      observer.observe(element);
+    }
+    window.addEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
   }, []);
 
   // La barra island queda debajo de los disclaimers sticky cuando el header está activo.
@@ -592,9 +635,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
   // ── Carrito, interacciones y preferencias ────────────────────────────────
   const itemsById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
   const wishTicketBooster = useMemo(() => items.find((item) => boosterTypeOf(item) === 'wish_ticket'), [items]);
-  const trialTicketBooster = useMemo(() => items.find((item) => boosterTypeOf(item) === 'trial_ticket'), [items]);
   const wishTicketCount = Number(wishTicketBooster?.quantity ?? 0);
-  const trialTicketBoosterCount = Number(trialTicketBooster?.quantity ?? 0);
 
   const cartEntries: CartEntry[] = useMemo(
     () => cart
@@ -868,17 +909,15 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
   const handleTrialClaim = async (item: ShopItem, tickets: number) => {
     setBusy(`trial:${item.id}`);
     try {
-      const result = await claimShopTrial(item.id, tickets);
+      const result = await claimShopTrial(item.id, Math.max(1, tickets));
       const hours = Number(result.hours_added ?? 0);
-      toast(tickets === 0
-        ? `Prueba gratis iniciada: ${hours} h de ${item.name}.`
-        : `Prueba ampliada +${hours} h de ${item.name}.`, 'success');
+      toast(`Prueba de ${item.name} activa: +${hours} h.`, 'success');
       requestEconomyRefresh();
       await load();
     } catch (cause) {
       const code = (cause as Error & { code?: string }).code ?? '';
       const message = code === 'no_trial_tickets'
-        ? 'No tienes tickets suficientes para esa cantidad.'
+        ? 'No tienes tickets de prueba disponibles para este artículo.'
         : code === 'already_owned'
           ? 'Ya posees este artículo.'
           : cause instanceof Error && cause.message
@@ -886,25 +925,6 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
             : 'No se pudo iniciar la prueba.';
       toast(message, 'error');
       if (code === 'already_owned') await load().catch(() => undefined);
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const handleGrantTrialTicket = async (item: ShopItem) => {
-    setBusy(`grant:${item.id}`);
-    try {
-      const result = await grantTrialTicketFromBooster(item.id);
-      toast(`+1 ticket de prueba para ${item.name} (${Number(result.tickets_total ?? 0)}/100).`, 'success');
-      await load();
-    } catch (cause) {
-      const code = (cause as Error & { code?: string }).code ?? '';
-      toast(
-        code === 'booster_not_owned' ? 'No tienes Ticket de Prueba en el inventario.'
-          : code === 'ticket_limit_reached' ? 'Este artículo ya tiene 100 tickets.'
-            : 'No se pudo convertir el Ticket de Prueba.',
-        'error',
-      );
     } finally {
       setBusy(null);
     }
@@ -1298,7 +1318,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
     const permanentOwned = Boolean(item.permanent_owned ?? (item.owned && !item.is_trial));
     const trialActive = Boolean(item.is_trial);
     const equippable = EQUIPPABLE_CATEGORIES.has(item.category);
-    const trialEnabled = Boolean(item.trial_enabled) && !permanentOwned;
+    const trialEnabled = Boolean(item.trial_enabled) && !permanentOwned && (Number(item.trial_tickets ?? 0) > 0 || trialActive);
 
     return (
       <article
@@ -1328,6 +1348,11 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
           <div className="absolute right-2 top-2 flex flex-col items-end gap-1">
             <RarityBadge rarity={item.rarity} />
             {item.is_new && <span className="season-new-badge">{st('new')}</span>}
+            {Boolean(item.trial_daily) && (
+              <span className="rounded-full border border-cyan-300/50 bg-black/75 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-cyan-200 backdrop-blur-md">
+                Ticket de prueba hoy
+              </span>
+            )}
           </div>
           <div className="absolute bottom-2 left-2 right-2 flex flex-wrap items-center gap-1">
             {trialActive && item.trial_expires_at && <TrialCountdown expiresAt={item.trial_expires_at} />}
@@ -1430,10 +1455,16 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
                     type="button"
                     disabled={busy !== null || checkoutBusy}
                     onClick={() => openTrial(item)}
-                    className="mt-1.5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] py-1.5 text-[8px] font-black uppercase tracking-widest text-white/75 transition hover:border-cyan-300/45 hover:bg-cyan-400/10 hover:text-cyan-100 disabled:opacity-40"
+                    className={`mt-1.5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border py-1.5 text-[8px] font-black uppercase tracking-widest transition disabled:opacity-40 ${
+                      Number(item.trial_tickets ?? 0) > 0
+                        ? 'border-cyan-300/45 bg-cyan-400/15 text-cyan-100 hover:bg-cyan-400/25'
+                        : 'border-white/15 bg-white/[0.04] text-white/60 hover:border-cyan-300/40 hover:text-cyan-100'
+                    }`}
                   >
-                    <PlayIcon size={11} /> Probar gratis · {Number(item.trial_hours ?? 12)} h
-                    {Number(item.trial_tickets ?? 0) > 0 ? ` · ${Number(item.trial_tickets)} ticket(s)` : ''}
+                    <PlayIcon size={11} />
+                    {Number(item.trial_tickets ?? 0) > 0
+                      ? `Probar con ticket · ${Number(item.trial_tickets)} disponible(s) · ${Number(item.trial_hours ?? 12)} h`
+                      : `Probar · sin ticket · ${Number(item.trial_hours ?? 12)} h`}
                   </button>
                 )}
               </>
@@ -1662,9 +1693,9 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
       />
 
       {/* Barra superior island sticky: todo en una fila */}
-      <div className="sticky z-40 mb-3" style={{ top: stickyTop }}>
-        <div className="rounded-2xl border border-white/10 bg-[#070711]/92 p-1.5 shadow-[0_18px_50px_-24px_rgba(217,70,239,0.8)] backdrop-blur-xl">
-          <div className="flex flex-nowrap items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div ref={topBarRef} className="sticky z-40 mb-3" style={{ top: stickyTop }}>
+        <div className="rounded-2xl border border-white/10 bg-[#070711]/92 p-0.5 shadow-[0_18px_50px_-24px_rgba(217,70,239,0.8)] backdrop-blur-xl">
+          <div className="flex flex-nowrap items-center gap-1 overflow-x-auto px-2 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <button
               type="button"
               onClick={onBack}
@@ -1702,7 +1733,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
             >
               <CartIcon size={15} />
               {cartEntries.length > 0 && (
-                <span className="absolute -right-1.5 -top-1.5 grid min-h-4 min-w-4 place-items-center rounded-full border border-black bg-fuchsia-400 px-0.5 text-[7px] font-black leading-none text-black">
+                <span className="absolute -right-1 -top-1 grid min-h-4 min-w-4 place-items-center rounded-full border border-black bg-fuchsia-400 px-0.5 text-[7px] font-black leading-none text-black">
                   {cartEntries.length > 99 ? '99+' : cartEntries.length}
                 </span>
               )}
@@ -1724,7 +1755,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
               >
                 <HeaderListIcon kind={kind} />
                 {listCounts[kind] > 0 && (
-                  <span className="absolute -right-1 -top-1 grid min-h-3.5 min-w-3.5 place-items-center rounded-full border border-black bg-white px-0.5 text-[6px] font-black leading-none text-black">
+                  <span className="absolute -right-0.5 -top-0.5 grid min-h-3.5 min-w-3.5 place-items-center rounded-full border border-black bg-white px-0.5 text-[6px] font-black leading-none text-black">
                     {listCounts[kind] > 99 ? '99+' : listCounts[kind]}
                   </span>
                 )}
@@ -1800,7 +1831,10 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
       )}
 
       {tab !== 'packages' && (
-        <div className="mb-3 space-y-2 rounded-2xl border border-white/10 bg-black/30 p-3">
+        <div
+          className="sticky z-30 mb-3 space-y-2 rounded-2xl border border-white/10 bg-[#070711]/92 p-3 shadow-[0_18px_50px_-30px_rgba(34,211,238,0.45)] backdrop-blur-xl"
+          style={{ top: stickyTop + topBarHeight + 8 }}
+        >
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-[220px] flex-1">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/35">
@@ -2090,15 +2124,12 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
         <TrialPreviewModal
           item={trialItem}
           season={seasonMeta}
-          freeAvailable={Boolean(trialItem.trial_free_available)}
           tickets={Number(trialItem.trial_tickets ?? 0)}
           hours={Number(trialItem.trial_hours ?? 12)}
           trialExpiresAt={trialItem.is_trial ? trialItem.trial_expires_at ?? null : null}
-          boosterCount={trialTicketBoosterCount}
-          busy={busy === `trial:${trialItem.id}` || busy === `grant:${trialItem.id}`}
+          busy={busy === `trial:${trialItem.id}`}
           interactionBusy={interactionBusy !== null}
           onClaim={(tickets) => void handleTrialClaim(trialItem, tickets)}
-          onGrantTicket={() => void handleGrantTrialTicket(trialItem)}
           onToggleInteraction={(target, kind) => void toggleInteraction(target, kind)}
           onOpenInfo={() => { setTrialItemId(null); setSelectedItem(trialItem); }}
           onClose={() => setTrialItemId(null)}

@@ -34,7 +34,7 @@ export const AUTH_CODE_TTL_MS = 3 * 60 * 60 * 1000;
 export const AUTH_CODE_MAX_ATTEMPTS = 3;
 
 /** Reenvíos permitidos (sin contar el envío inicial). */
-export const AUTH_CODE_MAX_RESENDS = 2;
+export const AUTH_CODE_MAX_RESENDS = 3;
 
 /** Suspensión temporal cuando se agotan los intentos o los reenvíos. */
 export const AUTH_CODE_SUSPENSION_MS = 30 * 60 * 1000;

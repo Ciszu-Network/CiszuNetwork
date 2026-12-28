@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { useToast, PromoCodeCard, HobbyGate, PROFILE_FRAMES } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
-import { equipItem, unequipItem, updateStreakAction, activateXpBooster, fetchXpBoosterStatus, fetchShopPreferences, updateShopPreferences, grantTrialTicketFromBooster, type XpBoosterStatus } from '@/lib/economy/client';
+import { equipItem, unequipItem, updateStreakAction, activateXpBooster, fetchXpBoosterStatus, fetchShopPreferences, updateShopPreferences, type XpBoosterStatus } from '@/lib/economy/client';
 import { fetchShopInteractions, fetchShopItems, toggleShopInteraction } from '@/lib/economy/client';
 import type { ShopItem } from '@/lib/economy/types';
 import { CreatorLine, InteractionButtons, PriceDisplay, RarityBadge, type InteractionKind } from '@/components/shop/ShopBits';
@@ -16,7 +16,6 @@ import {
   ClockIcon,
   RarityIcon,
   ShopItemActionsMenu,
-  ShopModalShell,
   ShopMultiFilterDropdown,
   ShopSortDropdown,
   TicketIcon,
@@ -31,6 +30,7 @@ import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
 import { CosmeticVisual, isXpBooster } from '@/components/cosmetics/CosmeticVisual';
 import { useSeasonT } from '@/lib/seasonI18n';
 import { isCreatedRecently, SEASON_NEW_WINDOWS } from '@/lib/seasons';
+import { SeasonCurrencyCounter } from '@/components/season/SeasonUi';
 import { DEFAULT_FRAME_ITEM, DEFAULT_LABEL_ITEM, isAnimatedCosmetic, isDefaultCosmetic, titleDefForItem } from '@/lib/cosmeticsCatalog';
 import { PROFILE_COSMETIC_EVENT, emitProfileCosmetic, type ProfileCosmeticPatch } from '@/lib/profileCosmeticSync';
 
@@ -228,8 +228,6 @@ export default function InventorySection({
   const [interactionBusy, setInteractionBusy] = useState<string | null>(null);
   const [infoItem, setInfoItem] = useState<ShopItem | null>(null);
   const [wishTicketTarget, setWishTicketTarget] = useState<string | null>(null);
-  const [ticketPickerOpen, setTicketPickerOpen] = useState(false);
-  const [ticketPickerBusy, setTicketPickerBusy] = useState<string | null>(null);
   const seasonMeta = useSeasonMeta();
 
   const loadXpBooster = useCallback(async () => {
@@ -401,8 +399,12 @@ export default function InventorySection({
         .map((entry) => `${entry.item.category}:${entry.item.asset_key}`),
     );
     const synths = freeItems.filter((entry) => !taken.has(`${entry.item.category}:${entry.item.asset_key}`));
-    // Los personajes están bloqueados durante la beta.
-    return [...items, ...synths].filter((entry) => entry.item.category !== 'character_skin');
+    // Los personajes están bloqueados durante la beta y el ticket de prueba
+    // genérico (que elegía artículo) quedó retirado del flujo actual.
+    return [...items, ...synths].filter((entry) => (
+      entry.item.category !== 'character_skin'
+      && !(entry.item.category === 'booster' && boosterTypeOf(entry.item) === 'trial_ticket')
+    ));
   }, [items, freeItems]);
 
   const isEquipped = useCallback((entry: InventoryItem) => {
@@ -642,10 +644,6 @@ export default function InventorySection({
 
   const consumeBooster = async (entry: InventoryItem) => {
     const kind = boosterTypeOf(entry.item);
-    if (kind === 'trial_ticket') {
-      setTicketPickerOpen(true);
-      return;
-    }
     setBusy(entry.item_id);
     try {
       if (kind === 'wish_ticket') {
@@ -736,27 +734,6 @@ export default function InventorySection({
     }
   };
 
-  const redeemTrialTicketBooster = async (item: ShopItem) => {
-    if (ticketPickerBusy) return;
-    setTicketPickerBusy(item.id);
-    try {
-      const result = await grantTrialTicketFromBooster(item.id);
-      toast(`+1 ticket de prueba para ${item.name} (${Number(result.tickets_total ?? 0)}/100).`, 'success');
-      setTicketPickerOpen(false);
-      await load();
-      await loadShopState();
-    } catch (error) {
-      const code = (error as Error & { code?: string }).code ?? '';
-      toast(
-        code === 'booster_not_owned' ? 'No tienes Ticket de Prueba en el inventario.'
-          : code === 'ticket_limit_reached' ? 'Ese artículo ya tiene 100 tickets.'
-            : 'No se pudo canjear el Ticket de Prueba.',
-        'error',
-      );
-    } finally {
-      setTicketPickerBusy(null);
-    }
-  };
 
   const toggleAuto = async (entry: InventoryItem) => {
     const next = !entry.auto_use;
@@ -926,12 +903,7 @@ export default function InventorySection({
       .reduce((sum, entry) => sum + Number(entry.quantity ?? 0), 0),
     [items],
   );
-  const trialTicketCount = useMemo(
-    () => items
-      .filter((entry) => entry.item.category === 'booster' && boosterTypeOf(entry.item) === 'trial_ticket')
-      .reduce((sum, entry) => sum + Number(entry.quantity ?? 0), 0),
-    [items],
-  );
+
 
   const renderCard = (entry: InventoryItem, index: number) => {
     const equipped = isEquipped(entry);
@@ -940,7 +912,7 @@ export default function InventorySection({
     const isBooster = entry.item.category === 'booster';
     const boosterKind = isBooster ? boosterTypeOf(entry.item) : '';
     const xpBoosterItem = isBooster && isXpBooster(entry.item);
-    const supportsAuto = isBooster && !xpBoosterItem && !['wish_ticket', 'trial_ticket'].includes(boosterKind);
+    const supportsAuto = isBooster && !xpBoosterItem && boosterKind !== 'wish_ticket';
     const trialActive = entry.acquired_via === 'limited_trial' && Boolean(entry.trial_expires_at);
     const catalogItem = toCatalogItem(entry);
     const isSynthetic = Boolean(entry.synthetic);
@@ -1072,9 +1044,7 @@ export default function InventorySection({
                     <BoosterTypeIcon type={boosterKind} size={10} />
                     {boosterKind === 'wish_ticket'
                       ? 'Ticket deseado · 24 h'
-                      : boosterKind === 'trial_ticket'
-                        ? 'Ticket de prueba · +12 h'
-                        : `Autouso: ${entry.auto_use ? 'Activo' : 'Inactivo'}`}
+                      : `Autouso: ${entry.auto_use ? 'Activo' : 'Inactivo'}`}
                   </span>
                   <span className="text-[7px] font-bold uppercase tracking-widest text-white/30">Cantidad: {entry.quantity ?? 1}</span>
                 </>
@@ -1120,20 +1090,16 @@ export default function InventorySection({
                       ? 'border-amber-300/40 bg-amber-400/15 text-amber-200 hover:bg-amber-400/25'
                       : boosterKind === 'wish_ticket'
                         ? 'border-fuchsia-300/40 bg-fuchsia-400/15 text-fuchsia-100 hover:bg-fuchsia-400/25'
-                        : boosterKind === 'trial_ticket'
-                          ? 'border-cyan-300/40 bg-cyan-400/15 text-cyan-100 hover:bg-cyan-400/25'
-                          : 'border-orange-300/35 bg-orange-400/10 text-orange-200 hover:bg-orange-400/20'
+                        : 'border-orange-300/35 bg-orange-400/10 text-orange-200 hover:bg-orange-400/20'
                   }`}
                 >
-                  {busy === entry.item_id || ticketPickerBusy === entry.item_id
+                  {busy === entry.item_id
                     ? '…'
                     : xpBoosterItem
                       ? 'Activar x2 EXP'
                       : boosterKind === 'wish_ticket'
                         ? 'Usar Ticket Deseado'
-                        : boosterKind === 'trial_ticket'
-                          ? 'Canjear en artículo'
-                          : 'Usar'}
+                        : 'Usar'}
                 </button>
                 {supportsAuto && (
                   <button
@@ -1192,12 +1158,15 @@ export default function InventorySection({
             <BeatzIcon size={12} /> Valor del inventario: {inventoryValue.toLocaleString('es-VE')} Beatz
           </span>
           {isOwnProfile && (
-            <span
-              className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-400/35 bg-gradient-to-r from-blue-500/15 via-purple-500/15 to-fuchsia-500/15 px-3 py-1.5 text-fuchsia-100"
-              title="Beatz disponibles ahora en tu cuenta."
-            >
-              <BeatzIcon size={12} /> Saldo actual: {walletPoints === null ? '…' : walletPoints.toLocaleString('es-VE')} Beatz
-            </span>
+            <>
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-400/35 bg-gradient-to-r from-blue-500/15 via-purple-500/15 to-fuchsia-500/15 px-3 py-1.5 text-fuchsia-100"
+                title="Beatz disponibles ahora en tu cuenta."
+              >
+                <BeatzIcon size={12} /> Saldo actual: {walletPoints === null ? '…' : walletPoints.toLocaleString('es-VE')} Beatz
+              </span>
+              <SeasonCurrencyCounter compact />
+            </>
           )}
         </div>
       </div>
@@ -1553,53 +1522,6 @@ export default function InventorySection({
         />
       )}
 
-      {ticketPickerOpen && (
-        <ShopModalShell onClose={() => setTicketPickerOpen(false)} maxWidth="max-w-2xl" ariaLabel="Canjear Ticket de Prueba" zIndex={360}>
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="inline-flex items-center gap-1.5 text-[8px] font-black uppercase tracking-[0.3em] text-cyan-300">
-                <TicketIcon size={12} /> Ticket de Prueba
-              </p>
-              <h3 className="mt-1 font-header text-2xl font-black uppercase italic text-white">Elige un artículo</h3>
-              <p className="mt-1 text-[9px] leading-relaxed text-white/45">
-                Tienes {trialTicketCount} Ticket de Prueba. Al canjearlo se añade 1 ticket al artículo elegido (máximo 100 por artículo). Luego úsalo desde «Probar» en Twangies.
-              </p>
-            </div>
-            <button type="button" onClick={() => setTicketPickerOpen(false)} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white" aria-label="Cerrar">✕</button>
-          </div>
-          <div className="mt-4 grid max-h-[55vh] gap-2 overflow-y-auto sm:grid-cols-2">
-            {shopItems
-              .filter((item) => item.trial_enabled && !(item.permanent_owned ?? (item.owned && !item.is_trial)))
-              .map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  disabled={ticketPickerBusy !== null}
-                  onClick={() => void redeemTrialTicketBooster(item)}
-                  className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-2.5 text-left transition hover:border-cyan-300/40 hover:bg-cyan-400/10 disabled:opacity-40"
-                >
-                  <div className="h-14 w-16 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black/40 p-1">
-                    <CosmeticVisual item={{ ...item, metadata: item.metadata ?? null }} compact />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-header text-sm font-black uppercase text-white">{item.name}</p>
-                    <p className="mt-0.5 inline-flex items-center gap-1 text-[8px] font-black uppercase tracking-widest text-cyan-200">
-                      <TicketIcon size={10} /> Tickets: {Number(item.trial_tickets ?? 0)} / 100
-                    </p>
-                  </div>
-                  <span className="shrink-0 rounded-lg border border-cyan-300/35 bg-cyan-400/10 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-cyan-100">
-                    {ticketPickerBusy === item.id ? '…' : '+1 ticket'}
-                  </span>
-                </button>
-              ))}
-            {shopItems.filter((item) => item.trial_enabled).length === 0 && (
-              <p className="sm:col-span-2 rounded-2xl border border-dashed border-white/10 p-6 text-center text-[9px] font-black uppercase tracking-widest text-white/35">
-                No hay artículos con prueba limitada disponibles ahora.
-              </p>
-            )}
-          </div>
-        </ShopModalShell>
-      )}
     </section>
   );
 }

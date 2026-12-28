@@ -15,7 +15,7 @@ import { usePhaserGameEngine } from '@/hooks/usePhaserGameEngine';
 import { useAppStore } from '@/store/useAppStore';
 import { getLevel, getChartSummary, CHART_COMPLEXITIES, LoadedLevel, type ChartComplexity } from '@/data/levels';
 import { themeForPhase, themeForMode, PAUSE_THEME, OPTIONS_THEME } from '@/lib/stageThemes';
-import { StageBackdrop, StageBrand, GradientLogo } from '@/components/play/StageBackdrop';
+import { StageBackdrop, GradientLogo } from '@/components/play/StageBackdrop';
 import { TRACKS_DATA, Track } from '@/data/tracks';
 import { isArrowSkinOwned, ArrowSkinColorType } from '@/lib/arrowSkins';
 import { FREE_PARTICLE_SKINS } from '@/lib/particleSkins';
@@ -522,7 +522,6 @@ function PlayPageContent() {
   const [isNewsOpen, setIsNewsOpen] = useState(false);
   const seasonCtx = useSeason();
   const { t: st } = useSeasonT();
-  const [isOtrosOpen, setIsOtrosOpen] = useState(false);
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
   const [isDifficultyOpen, setIsDifficultyOpen] = useState(false);
   const { musicVol, setMusicVol, sfxVol, setSfxVol, syncGlobalVolume, hitSound, setHitSound } = useAppStore();
@@ -1387,7 +1386,7 @@ function PlayPageContent() {
   }, [isBooting]);
 
   // --- MÚSICA DE STAGE (Prism Overture) + overlays de pausa/opciones ---
-  const optionsOverlayOpen = isConfigOpen || isOtrosOpen || isHelpOpen || isInfoOpen || isCreditsOpen
+  const optionsOverlayOpen = isConfigOpen || isHelpOpen || isInfoOpen || isCreditsOpen
     || isRedesOpen || isMissionsOpen || isInventarioOpen || isAuthWarningOpen || isLeaderboardOpen || isPlaylistModalOpen
     || isPassOpen || isAccountOpen || isProfileOpen || isPremiumOpen;
   const desiredStageTrack = optionsOverlayOpen
@@ -3226,19 +3225,22 @@ function PlayPageContent() {
                     <div className="grid grid-cols-3 gap-1 px-2.5">
                       {[
                         { id: 'premium', label: 'PREMIUM', icon: I.premium, color: 'text-amber-300', bg: 'bg-amber-400/10', border: 'border-amber-300/25', hoverBg: 'hover:bg-amber-400/20', onClick: () => { setHubSidebarView('main'); setIsPremiumOpen(true); } },
-                        { id: 'pase', label: st('pass').toUpperCase(), icon: I.ticket, color: 'text-cyan-300', bg: 'bg-cyan-300/10', border: 'border-cyan-300/25', hoverBg: 'hover:bg-cyan-300/20', onClick: () => { setHubSidebarView('main'); setPassFocusLevel(null); setIsPassOpen(true); } },
-                        { id: 'eventosHub', label: st('events').toUpperCase(), icon: I.trophy, color: 'text-orange-400', bg: 'bg-orange-500/10', border: 'border-orange-500/25', hoverBg: 'hover:bg-orange-500/20', onClick: () => { setPhase('eventos'); } },
                         { id: 'inventario', label: 'INVENTARIO', icon: I.backpack, color: 'text-yellow-500', bg: 'bg-yellow-500/10', border: 'border-yellow-500/20', hoverBg: 'hover:bg-yellow-500/20', onClick: () => { setHubSidebarView('main'); setInventoryInitialCategory(null); setIsInventarioOpen(true); } },
                         { id: 'ayuda', label: 'AYUDA', icon: I.help, color: 'text-neon-cyan', bg: 'bg-neon-cyan/10', border: 'border-neon-cyan/20', hoverBg: 'hover:bg-neon-cyan/20', onClick: () => { setHubSidebarView('main'); setIsHelpOpen(true); } },
                         { id: 'info', label: 'INFO', icon: I.about, color: 'text-neon-blue', bg: 'bg-neon-blue/10', border: 'border-neon-blue/20', hoverBg: 'hover:bg-neon-blue/20', onClick: () => { setHubSidebarView('main'); setIsInfoOpen(true); } },
                         { id: 'creditos', label: t.pages.play.creditsLabel, icon: I.starOutline, color: 'text-neon-pink', bg: 'bg-neon-pink/10', border: 'border-neon-pink/20', hoverBg: 'hover:bg-neon-pink/20', onClick: () => { setHubSidebarView('main'); setIsCreditsOpen(true); } },
                         { id: 'leaderboard', label: 'LEADERBOARD', icon: I.trophy, color: 'text-yellow-500', bg: 'bg-yellow-500/10', border: 'border-yellow-500/20', hoverBg: 'hover:bg-yellow-500/20', onClick: () => { setHubSidebarView('main'); setGameViewer({ url: '/leaderboard', title: 'Leaderboard' }); } },
-                        { id: 'forum', label: 'FORUM', icon: I.forum, color: 'text-neon-cyan', bg: 'bg-neon-cyan/10', border: 'border-neon-cyan/20', hoverBg: 'hover:bg-neon-cyan/20', onClick: () => { setHubSidebarView('main'); setGameViewer({ url: '/forum', title: 'Foro' }); } },
-                        { id: 'redes', label: 'REDES', icon: I.discord, color: 'text-neon-green', bg: 'bg-neon-green/10', border: 'border-neon-green/20', hoverBg: 'hover:bg-neon-green/20', onClick: () => { setHubSidebarView('main'); setIsRedesOpen(true); } },
                         { id: 'changelog', label: 'CAMBIOS', icon: I.clock, color: 'text-orange-500', bg: 'bg-orange-500/10', border: 'border-orange-500/20', hoverBg: 'hover:bg-orange-500/20', onClick: () => { setHubSidebarView('main'); setIsChangelogOpen(true); } },
-                        { id: 'noticias', label: st('news').toUpperCase(), icon: I.info, color: 'text-orange-300', bg: 'bg-orange-400/10', border: 'border-orange-400/20', hoverBg: 'hover:bg-orange-400/20', onClick: () => { setHubSidebarView('main'); setIsNewsOpen(true); } },
                         { id: 'config', label: 'CONFIG', icon: I.settings, color: 'text-violet-500', bg: 'bg-violet-500/10', border: 'border-violet-500/20', hoverBg: 'hover:bg-violet-500/20', onClick: () => { setHubSidebarView('main'); setIsConfigOpen(true); } },
-                        { id: 'otros', label: 'OTROS', icon: I.sliders, color: 'text-neon-purple', bg: 'bg-neon-purple/10', border: 'border-neon-purple/20', hoverBg: 'hover:bg-neon-purple/20', onClick: () => { setHubSidebarView('main'); setIsOtrosOpen(true); } },
+                        { id: 'equipo', label: 'EQUIPO', icon: I.user, color: 'text-neon-cyan', bg: 'bg-neon-cyan/10', border: 'border-neon-cyan/20', hoverBg: 'hover:bg-neon-cyan/20', onClick: () => { setHubSidebarView('main'); navigateApp('/team', 'Equipo'); } },
+                        { id: 'faq', label: 'FAQ', icon: I.help, color: 'text-neon-blue', bg: 'bg-neon-blue/10', border: 'border-neon-blue/20', hoverBg: 'hover:bg-neon-blue/20', onClick: () => { setHubSidebarView('main'); navigateApp('/faq', 'FAQ'); } },
+                        { id: 'reglas', label: 'REGLAS', icon: I.book, color: 'text-neon-pink', bg: 'bg-neon-pink/10', border: 'border-neon-pink/20', hoverBg: 'hover:bg-neon-pink/20', onClick: () => { setHubSidebarView('main'); navigateApp('/rules', 'Reglas'); } },
+                        { id: 'reviews', label: 'REVIEWS', icon: I.eye, color: 'text-neon-green', bg: 'bg-neon-green/10', border: 'border-neon-green/20', hoverBg: 'hover:bg-neon-green/20', onClick: () => { setHubSidebarView('main'); navigateApp('/reviews', 'Reviews'); } },
+                        { id: 'libreria', label: 'LIBRERÍA', icon: I.music, color: 'text-yellow-500', bg: 'bg-yellow-500/10', border: 'border-yellow-500/20', hoverBg: 'hover:bg-yellow-500/20', onClick: () => { setHubSidebarView('main'); navigateApp('/library', 'Librería'); } },
+                        { id: 'soporte', label: 'SOPORTE', icon: I.headphones, color: 'text-orange-500', bg: 'bg-orange-500/10', border: 'border-orange-500/20', hoverBg: 'hover:bg-orange-500/20', onClick: () => { setHubSidebarView('main'); navigateApp('/support', 'Soporte'); } },
+                        { id: 'contacto', label: 'CONTACTO', icon: I.contact, color: 'text-neon-purple', bg: 'bg-neon-purple/10', border: 'border-neon-purple/20', hoverBg: 'hover:bg-neon-purple/20', onClick: () => { setHubSidebarView('main'); navigateApp('/contact', 'Contacto'); } },
+                        { id: 'lineamientos', label: 'LINEAMIENTOS', icon: I.book, color: 'text-indigo-400', bg: 'bg-indigo-400/10', border: 'border-indigo-400/20', hoverBg: 'hover:bg-indigo-400/20', onClick: () => { setHubSidebarView('main'); navigateApp('/guidelines', 'Lineamientos'); } },
+                        { id: 'inicio', label: 'INICIO', icon: I.globe, color: 'text-neon-cyan', bg: 'bg-neon-cyan/10', border: 'border-neon-cyan/20', hoverBg: 'hover:bg-neon-cyan/20', onClick: () => { setHubSidebarView('main'); navigateApp('/', 'Inicio'); } },
                       ].map(opt => (
                         <button key={opt.id}
                           onMouseEnter={() => { setHubHoveredMode(null); setHubSelectedOption(opt.id); }}
@@ -3248,11 +3250,6 @@ function PlayPageContent() {
                         >
                           <div className={`w-3.5 h-3.5 ${opt.color} group-hover:scale-110 transition-transform`}>{opt.icon}</div>
                           <span className={`text-[6.5px] font-black uppercase tracking-wider ${opt.color} opacity-80 group-hover:opacity-100 transition-opacity text-center leading-tight`}>{opt.label}</span>
-                          {'badge' in opt && Number(opt.badge) > 0 && (
-                            <span className="absolute -right-1 -top-1 grid min-h-4 min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[7px] font-black leading-none text-white shadow-[0_0_8px_rgba(220,38,38,0.8)]">
-                              {Number(opt.badge) > 99 ? '99+' : Number(opt.badge)}
-                            </span>
-                          )}
                         </button>
                       ))}
                     </div>
@@ -3445,7 +3442,6 @@ function PlayPageContent() {
                   </div>
                    
                   <SeasonHubPanel
-                    onPlayEvent={() => { const key = seasonCtx.data?.season?.eventKey; if (key) startSeasonEventLevel(key); }}
                     onOpenPass={(level) => { setPassFocusLevel(level ?? null); setIsPassOpen(true); }}
                   />
 
@@ -3725,10 +3721,7 @@ function PlayPageContent() {
 
           {/* --- MULTIJUGADOR PHASE --- */}
           {phase === 'multijugador' && (
-            <motion.div key="multijugador" initial="hidden" animate="visible" exit="exit" variants={sectionVariants} className="w-full h-full flex flex-col items-center justify-center relative overflow-y-auto px-4 py-5">
-              <div className="pointer-events-none absolute right-4 top-3 z-20 hidden md:block">
-                <StageBrand theme={themeForPhase('multijugador')} />
-              </div>
+            <motion.div key="multijugador" initial="hidden" animate="visible" exit="exit" variants={sectionVariants} className="w-full h-full flex flex-col items-center justify-center relative overflow-y-auto px-4 py-3">
               <MultiplayerLobby
                 userId={user?.id ?? null}
                 onPlay={handleMultiplayerPlay}
@@ -3739,10 +3732,7 @@ function PlayPageContent() {
 
           {/* --- CREAR PHASE --- */}
           {phase === 'crear' && (
-            <motion.div key="crear" initial="hidden" animate="visible" exit="exit" variants={sectionVariants} className="relative w-full h-full overflow-y-auto px-4 py-5">
-              <div className="mx-auto mb-3 flex w-full max-w-6xl justify-end">
-                <StageBrand theme={themeForPhase('crear')} />
-              </div>
+            <motion.div key="crear" initial="hidden" animate="visible" exit="exit" variants={sectionVariants} className="relative w-full h-full overflow-y-auto px-4 py-3 flex flex-col items-center">
               <LevelStudio
                 userId={user?.id ?? null}
                 initialTab={studioParam === 'official' ? 'official' : 'mine'}
@@ -3755,10 +3745,7 @@ function PlayPageContent() {
 
           {/* --- TIENDA PHASE --- */}
           {phase === 'tienda' && (
-            <motion.div key="tienda" initial="hidden" animate="visible" exit="exit" variants={sectionVariants} className="relative w-full max-w-6xl">
-              <div className="mb-3 flex w-full justify-end">
-                <StageBrand theme={themeForPhase('tienda')} />
-              </div>
+            <motion.div key="tienda" initial="hidden" animate="visible" exit="exit" variants={sectionVariants} className="relative mx-auto w-full max-w-6xl px-4 py-3">
               <StorePanel
                 userId={user?.id ?? null}
                 onBack={() => setPhase('hub')}
@@ -3774,15 +3761,14 @@ function PlayPageContent() {
           {/* --- EVENTOS PHASE --- */}
           {phase === 'eventos' && (
             <motion.div key="eventos" initial="hidden" animate="visible" exit="exit" variants={sectionVariants}
-              className="flex-1 w-full h-full flex flex-col relative overflow-y-auto px-4 py-5"
+              className="flex-1 w-full h-full flex flex-col items-center relative overflow-y-auto px-4 py-3"
             >
-              <div className="mx-auto mb-3 flex w-full max-w-6xl items-center justify-between gap-3">
+              <div className="mx-auto mb-2 flex w-full max-w-6xl items-center justify-start gap-3">
                 <button onClick={() => setPhase('hub')}
                   className="flex items-center gap-2 px-3 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest text-gray-400 hover:text-white hover:bg-white/10 transition-all border border-transparent hover:border-white/10"
                 >
                   <div className="w-3.5 h-3.5">{I.arrowLeft}</div> {t.pages.play.backToMenu}
                 </button>
-                <StageBrand theme={themeForPhase('eventos')} />
               </div>
               <div className="mx-auto w-full max-w-6xl">
                 <EventsClient />
@@ -3795,9 +3781,6 @@ function PlayPageContent() {
             <motion.div key="historia" initial="hidden" animate="visible" exit="exit" variants={sectionVariants}
               className="flex-1 w-full h-full flex flex-col items-center justify-center relative overflow-hidden px-6"
             >
-              <div className="pointer-events-none absolute right-5 top-5 z-20 hidden sm:block">
-                <StageBrand theme={themeForPhase('historia')} />
-              </div>
               <div className="text-center">
                 <div className="w-20 h-20 mx-auto mb-4 rounded-full bg-white/5 border border-white/10 flex items-center justify-center">
                   <div className="w-10 h-10 text-gray-600">{I.lock}</div>
@@ -3917,10 +3900,6 @@ function PlayPageContent() {
                           <button onClick={() => { setIsMenuOpen(false); setIsProfileOpen(true); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-white hover:bg-white/5 transition-all">
                             <div className="w-4 h-4 text-neon-cyan">{I.user}</div>
                             PERFIL
-                          </button>
-                          <button onClick={() => { setIsOtrosOpen(true); setIsMenuOpen(false); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-white hover:bg-white/5 transition-all">
-                            <div className="w-4 h-4 text-neon-purple">{I.sliders}</div>
-                            OTROS
                           </button>
                           <button onClick={() => { setIsConfigOpen(true); setIsMenuOpen(false); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-white hover:bg-white/5 transition-all">
                             <div className="w-4 h-4 text-neon-purple">{I.settings}</div>
@@ -5330,9 +5309,6 @@ function PlayPageContent() {
           {/* --- RESULTS PHASE --- */}
           {phase === 'results' && selectedTrack && (
             <motion.div key="results" initial="hidden" animate="visible" exit="exit" variants={sectionVariants} className="max-w-5xl mx-auto w-full my-auto px-4 md:px-6">
-              <div className="mb-3 flex justify-end">
-                <StageBrand theme={themeForPhase('results')} />
-              </div>
               <AfterGameAd />
               <div className="bg-black/60 backdrop-blur-2xl border border-white/10 rounded-[2.5rem] p-6 md:p-8 shadow-2xl relative overflow-hidden">
                  <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[300px] h-[300px] blur-[100px] rounded-full -z-10"
@@ -7124,46 +7100,6 @@ function PlayPageContent() {
             )}
           </AnimatePresence>
 
-          {/* --- OTROS MODAL --- */}
-          <AnimatePresence>
-            {isOtrosOpen && (
-              <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-black/80 backdrop-blur-md"
-                onClick={() => setIsOtrosOpen(false)}
-              >
-                <motion.div initial={{ y: 50 }} animate={{ y: 0 }} exit={{ y: 50 }}
-                  className="bg-black border border-white/10 rounded-[2rem] max-w-sm w-full shadow-2xl relative p-8"
-                  onClick={(e: React.MouseEvent) => e.stopPropagation()}
-                >
-                  <button onClick={() => setIsOtrosOpen(false)} className="absolute top-6 right-6 text-gray-500 hover:text-white transition-colors">
-                    <div className="w-5 h-5">{I.circleX}</div>
-                  </button>
-                  <h3 className="text-lg font-header font-black text-white italic uppercase flex items-center gap-2 mb-6 justify-center">
-                    <div className="w-5 h-5 text-neon-purple">{I.sliders}</div> {t.pages.play.otherSections}
-                  </h3>
-                  <div className="grid grid-cols-2 gap-3">
-                    {[
-                      { href: '/team', icon: I.user, label: 'EQUIPO', color: 'hover:text-neon-cyan hover:border-neon-cyan/50' },
-                      { href: '/faq', icon: I.help, label: 'FAQ', color: 'hover:text-neon-blue hover:border-neon-blue/50' },
-                      { href: '/rules', icon: I.book, label: 'REGLAS', color: 'hover:text-neon-pink hover:border-neon-pink/50' },
-                      { href: '/reviews', icon: I.eye, label: 'REVIEWS', color: 'hover:text-neon-green hover:border-neon-green/50' },
-                      { href: '/library', icon: I.music, label: 'LIBRERÍA', color: 'hover:text-yellow-500 hover:border-yellow-500/50' },
-                      { href: '/support', icon: I.headphones, label: 'SOPORTE', color: 'hover:text-orange-500 hover:border-orange-500/50' },
-                      { href: '/contact', icon: I.contact, label: 'CONTACTO', color: 'hover:text-neon-purple hover:border-neon-purple/50' },
-                      { href: '/guidelines', icon: I.book, label: 'LINEAMIENTOS', color: 'hover:text-indigo-400 hover:border-indigo-400/50' },
-                      { href: '/', icon: I.globe, label: 'INICIO', color: 'hover:text-neon-cyan hover:border-neon-cyan/50' },
-                    ].map(item => (
-                      <Link key={item.label} href={item.href}
-                        className={`w-full p-4 rounded-2xl bg-white/5 border border-white/10 flex flex-col items-center justify-center gap-2 text-gray-400 ${item.color} transition-all hover:scale-105 hover:bg-white/10`}
-                      >
-                        <div className="w-6 h-6">{item.icon}</div>
-                        <span className="text-[7px] font-black uppercase tracking-widest">{item.label}</span>
-                      </Link>
-                    ))}
-                  </div>
-                </motion.div>
-              </div>
-            )}
-          </AnimatePresence>
           </div>
         </div>
       {isTouchDevice && tactileControls && phase === 'game' && activeGameState.isPlaying && !activeGameState.isPaused && !isLoading && (() => {

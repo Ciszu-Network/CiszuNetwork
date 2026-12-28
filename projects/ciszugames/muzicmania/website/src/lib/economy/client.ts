@@ -253,7 +253,7 @@ export interface ShopTrialResult {
   booster_quantity_left?: number;
 }
 
-export async function claimShopTrial(itemId: string, tickets = 0): Promise<ShopTrialResult> {
+export async function claimShopTrial(itemId: string, tickets = 1): Promise<ShopTrialResult> {
   const response = await apiFetch('/api/shop/trial', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -269,21 +269,6 @@ export async function claimShopTrial(itemId: string, tickets = 0): Promise<ShopT
   return data as ShopTrialResult;
 }
 
-export async function grantTrialTicketFromBooster(itemId: string): Promise<ShopTrialResult> {
-  const response = await apiFetch('/api/shop/trial', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ item_id: itemId, action: 'grant_ticket' }),
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const error = new Error(data.message ?? data.error ?? 'ticket_grant_failed') as Error & { code?: string; payload?: Record<string, unknown> };
-    error.code = data.error ?? 'ticket_grant_failed';
-    error.payload = data;
-    throw error;
-  }
-  return data as ShopTrialResult;
-}
 
 export async function followUser(userId: string, follow = true) {
   const response = await apiFetch('/api/follow', {

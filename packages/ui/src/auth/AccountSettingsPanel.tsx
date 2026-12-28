@@ -140,7 +140,7 @@ export function AccountSettingsSections({
   const [user, setUser] = useState<UserInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
-  const [confirmAction, setConfirmAction] = useState<'disable-otp' | 'logout-all' | 'delete-account' | null>(null);
+  const [confirmAction, setConfirmAction] = useState<'logout-all' | 'delete-account' | null>(null);
   const requestLeave = useSmartSaveLeaveGuard();
   const hobby = useHobbyBlock();
   const promoBlocked = hobby.ready && hobby.isBlocked('promo');
@@ -158,10 +158,6 @@ export function AccountSettingsSections({
   const [pwMsg, setPwMsg] = useState<string | null>(null);
 
   const [otpEnabled, setOtpEnabled] = useState<boolean | null>(null);
-  const [otpBusy, setOtpBusy] = useState(false);
-  const [otpCode, setOtpCode] = useState('');
-  const [otpAskCode, setOtpAskCode] = useState(false);
-  const [otpMsg, setOtpMsg] = useState<string | null>(null);
 
   const [remember, setRemember] = useState(false);
   const [emailNotif, setEmailNotif] = useState(true);
@@ -220,7 +216,8 @@ export function AccountSettingsSections({
   const loadStatus = useCallback(async () => {
     try {
       const status = await api('/status', { method: 'GET' });
-      if (typeof status.enabled === 'boolean') setOtpEnabled(status.enabled);
+      const emailEnabled = typeof status.emailEnabled === 'boolean' ? status.emailEnabled : status.enabled;
+      if (typeof emailEnabled === 'boolean') setOtpEnabled(emailEnabled);
     } catch {
       /* sin sesión o red */
     }
@@ -398,58 +395,6 @@ export function AccountSettingsSections({
     setNewPw2('');
     setPwMsg('Contraseña de esta web actualizada. Las demás webs mantienen la suya.');
   };
-
-  const toggleOtpOn = async () => {
-    setOtpMsg(null);
-    setOtpBusy(true);
-    try {
-      const gen = await api('/generate', { method: 'POST' });
-      if (gen.success === false) {
-        setOtpMsg(typeof gen.error === 'string' ? gen.error : 'No pudimos enviar la clave.');
-      } else {
-        setOtpAskCode(true);
-        setOtpMsg(`Te enviamos una clave C-XXX XXX a ${user?.email ?? 'tu email'}.`);
-      }
-    } finally {
-      setOtpBusy(false);
-    }
-  };
-
-  const confirmOtpOn = async () => {
-    setOtpMsg(null);
-    setOtpBusy(true);
-    try {
-      const res = await api('/enable', { method: 'POST', body: JSON.stringify({ code: otpCode }) });
-      if (res.success === true) {
-        setOtpEnabled(true);
-        setOtpAskCode(false);
-        setOtpCode('');
-        setOtpMsg('OTP activado: los próximos inicios de sesión pedirán la clave.');
-      } else {
-        setOtpMsg(typeof res.error === 'string' ? res.error : 'La clave no es correcta.');
-      }
-    } finally {
-      setOtpBusy(false);
-    }
-  };
-
-  const disableOtp = async () => {
-    setOtpMsg(null);
-    setOtpBusy(true);
-    try {
-      const res = await api('/disable', { method: 'POST' });
-      if (res.success === true) {
-        setOtpEnabled(false);
-        setOtpMsg('OTP desactivado en esta web.');
-      } else {
-        setOtpMsg(typeof res.error === 'string' ? res.error : 'No pudimos desactivar el OTP.');
-      }
-    } finally {
-      setOtpBusy(false);
-    }
-  };
-
-
 
   /** Vincula un proveedor (Google/GitHub/Microsoft) a la cuenta actual. */
   const linkProvider = async (provider: 'google' | 'azure' | 'github') => {
@@ -789,7 +734,7 @@ export function AccountSettingsSections({
 
       {view === 'security' && (
         <>
-      <Section id="account-security" title="Seguridad" description="Contraseña y verificación en dos pasos. El OTP por correo cuenta como 2FA: al activarlo y confirmar el primer código enviado a tu email queda guardado en esta cuenta.">
+      <Section id="account-security" title="Seguridad" description="Cambia la contraseña de esta web. Los métodos de verificación en dos pasos (OTP por correo, TOTP, passkeys, llave USB o SMS) se gestionan abajo en MFA.">
         <Field label="Contraseña actual">
           <input type="password" className={inputCls} value={curPw} onChange={(e) => setCurPw(e.target.value)} autoComplete="current-password" />
         </Field>
@@ -808,38 +753,14 @@ export function AccountSettingsSections({
           {pwMsg && <span className="text-[11px] font-bold text-muted">{pwMsg}</span>}
         </div>
 
-        <div className="h-px bg-border" />
-
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="text-xs font-bold text-ink">
-            OTP por correo (2FA): {otpEnabled === null ? '…' : otpEnabled ? 'ACTIVADO' : 'desactivado'}
-          </span>
-          {otpEnabled ? (
-            <button type="button" className={btnGhost} onClick={() => setConfirmAction('disable-otp')} disabled={otpBusy}>
-              Desactivar OTP
-            </button>
-          ) : otpAskCode ? (
-            <div className="flex w-full flex-wrap items-center gap-2">
-              <input
-                className={`${inputCls} max-w-[200px]`}
-                placeholder="C-123 434"
-                value={otpCode}
-                onChange={(e) => setOtpCode(e.target.value)}
-              />
-              <button type="button" className={btnPrimary} onClick={confirmOtpOn} disabled={otpBusy}>
-                Confirmar código
-              </button>
-            </div>
-          ) : (
-            <button type="button" className={btnGhost} onClick={toggleOtpOn} disabled={otpBusy}>
-              Activar OTP
-            </button>
-          )}
-        </div>
-        {otpMsg && <p className="text-[11px] font-bold text-muted">{otpMsg}</p>}
       </Section>
 
-      <MfaSection supabase={supabase} siteName={siteName} />
+      <MfaSection
+        supabase={supabase}
+        siteName={siteName}
+        emailOtpApiBase={apiBase}
+        onEmailOtpChange={setOtpEnabled}
+      />
 
       <Section id="account-api-tokens" title="API tokens" description="Crea tokens personales para usar las APIs de esta web con alcance limitado. Siempre requieren 2FA al crearse.">
         <ApiTokensSection supabase={supabase} site={site} siteName={siteName} />
@@ -1263,34 +1184,27 @@ build: ${typeof window !== 'undefined' ? window.location.host : ''}`}
       <SmartSaveConfirmModal
         open={Boolean(confirmAction)}
         title={
-          confirmAction === 'disable-otp'
-            ? 'Desactivar OTP por correo'
-            : confirmAction === 'logout-all'
-              ? 'Cerrar todas las sesiones'
-              : 'Eliminar tu cuenta CISZU ID'
+          confirmAction === 'logout-all'
+            ? 'Cerrar todas las sesiones'
+            : 'Eliminar tu cuenta CISZU ID'
         }
         description={
-          confirmAction === 'disable-otp'
-            ? 'Los próximos inicios de sesión en esta web ya no pedirán el código por correo. Podrás volver a activarlo cuando quieras.'
-            : confirmAction === 'logout-all'
-              ? 'Se cerrará tu sesión en todos los dispositivos y webs del ecosistema. Tendrás que volver a iniciar sesión.'
-              : 'Tu cuenta entrará en suspensión de 15 días (desindexada y anonimizada públicamente; tus datos se conservan). Podrás recuperarla iniciando sesión dentro de ese plazo.'
+          confirmAction === 'logout-all'
+            ? 'Se cerrará tu sesión en todos los dispositivos y webs del ecosistema. Tendrás que volver a iniciar sesión.'
+            : 'Tu cuenta entrará en suspensión de 15 días (desindexada y anonimizada públicamente; tus datos se conservan). Podrás recuperarla iniciando sesión dentro de ese plazo.'
         }
         confirmLabel={
-          confirmAction === 'disable-otp'
-            ? 'Desactivar OTP'
-            : confirmAction === 'logout-all'
-              ? 'Cerrar todas'
-              : 'Eliminar cuenta'
+          confirmAction === 'logout-all'
+            ? 'Cerrar todas'
+            : 'Eliminar cuenta'
         }
         danger
-        busy={confirmAction === 'disable-otp' ? otpBusy : confirmAction === 'delete-account' ? delBusy : false}
+        busy={confirmAction === 'delete-account' ? delBusy : false}
         onCancel={() => setConfirmAction(null)}
         onConfirm={() => {
           const action = confirmAction;
           setConfirmAction(null);
-          if (action === 'disable-otp') void disableOtp();
-          else if (action === 'logout-all') void logoutAll();
+          if (action === 'logout-all') void logoutAll();
           else if (action === 'delete-account') void requestDeletion();
         }}
       />

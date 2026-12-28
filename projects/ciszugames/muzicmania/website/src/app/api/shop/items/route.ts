@@ -5,6 +5,7 @@ import { getSeasonForDate, isCreatedRecently, SEASON_NEW_WINDOWS } from '@/lib/s
 import { fakeListPrice } from '@/lib/economy/pricing';
 import type { ShopCreator } from '@/lib/economy/types';
 import { expireTrials, trialMeta } from '@/lib/economy/trials';
+import { grantDailyTrialForUser } from '@/lib/economy/dailyTrials';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -72,20 +73,22 @@ function buildCreator(
 export async function GET(req: NextRequest) {
   const user = await authenticate(req);
   const admin = adminClient() as any;
+  if (user) await grantDailyTrialForUser(admin, user.userId);
   const { data: items, error } = await admin.schema('muzicmania').from('shop_items')
     .select('id,slug,name,description,category,rarity,price_points,asset_key,metadata,created_at,publisher_user_id,publisher_name,publisher_verified,author_user_id,author_name,author_verified')
     .eq('enabled', true).order('sort_order');
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   let owned = new Map<string, { equippedSlot: string | null; quantity: number; autoUse: boolean; acquiredVia: string; trialExpiresAt: string | null }>();
-  let trialTickets = new Map<string, { quantity: number; freeClaimed: boolean }>();
+  let trialTickets = new Map<string, { quantity: number; freeClaimed: boolean; dailyQuantity: number; dailyDay: string | null; dailyUsed: boolean }>();
+  const todayUtc = new Date().toISOString().slice(0, 10);
   if (user) {
     await expireTrials(admin, user.userId);
     const [{ data: inventory }, { data: tickets }] = await Promise.all([
       admin.schema('muzicmania').from('user_inventory')
         .select('item_id,equipped_slot,quantity,auto_use,acquired_via,trial_expires_at').eq('user_id', user.userId),
       admin.schema('muzicmania').from('shop_item_trial_tickets')
-        .select('item_id,quantity,free_claimed').eq('user_id', user.userId),
+        .select('item_id,quantity,free_claimed,daily_quantity,daily_day,daily_used').eq('user_id', user.userId),
     ]);
     owned = new Map(
       (inventory ?? []).map((row: any) => [
@@ -100,7 +103,13 @@ export async function GET(req: NextRequest) {
       ]),
     );
     trialTickets = new Map(
-      (tickets ?? []).map((row: any) => [String(row.item_id), { quantity: Number(row.quantity ?? 0), freeClaimed: Boolean(row.free_claimed) }]),
+      (tickets ?? []).map((row: any) => [String(row.item_id), {
+        quantity: Number(row.quantity ?? 0),
+        freeClaimed: Boolean(row.free_claimed),
+        dailyQuantity: Number(row.daily_quantity ?? 0),
+        dailyDay: row.daily_day ? String(row.daily_day).slice(0, 10) : null,
+        dailyUsed: Boolean(row.daily_used),
+      }]),
     );
   }
 
@@ -174,6 +183,10 @@ export async function GET(req: NextRequest) {
       const trialActive = Boolean(invRow && invRow.acquiredVia === 'limited_trial' && invRow.trialExpiresAt && Date.parse(invRow.trialExpiresAt) > nowMs);
       const permanentOwned = Boolean(invRow && invRow.acquiredVia !== 'limited_trial' && invRow.quantity > 0);
       const ticket = trialTickets.get(item.id);
+      const dailyAvailable = ticket && ticket.dailyDay === todayUtc && !ticket.dailyUsed
+        ? Math.max(0, Math.min(1, ticket.dailyQuantity))
+        : 0;
+      const totalTrialTickets = (ticket?.quantity ?? 0) + dailyAvailable;
       const priceCoins = seasonal ? Number(meta.price_coins ?? 0) : null;
       const basePoints = Number(item.price_points);
       const effectivePoints = Math.max(0, Math.round(quote.final_amount));
@@ -214,9 +227,10 @@ export async function GET(req: NextRequest) {
         trial_expires_at: trialActive ? invRow?.trialExpiresAt ?? null : null,
         trial_enabled: trial.trialEnabled,
         trial_hours: trial.trialHours,
-        trial_free: trial.trialFree,
-        trial_tickets: ticket?.quantity ?? 0,
-        trial_free_available: !ticket?.freeClaimed,
+        trial_free: false,
+        trial_tickets: totalTrialTickets,
+        trial_daily: dailyAvailable > 0,
+        trial_free_available: false,
         limited_until: seasonal ? season.endAt : (typeof meta.limited_until === 'string' ? meta.limited_until : null),
         quantity: invRow?.quantity ?? 0,
         autoUse: invRow?.autoUse ?? false,

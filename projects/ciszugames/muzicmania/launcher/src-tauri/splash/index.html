@@ -31,6 +31,8 @@
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
   <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
+  <symbol id="i-broom" viewBox="0 0 24 24"><path d="m14.5 3.5 6 6"/><path d="M12.5 6.5 17.5 11.5 9 20H4l-1.5 1.5V17l9.5-9.5Z"/><path d="m9 10 5 5M6.5 17 9 14.5"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8L12 2Z"/></symbol>
   <symbol id="i-shop" viewBox="0 0 24 24"><path d="M3 9.5 4.6 4h14.8L21 9.5"/><path d="M4 9.5V20h16V9.5"/><path d="M3 9.5c0 1.3 1.05 2.3 2.35 2.3S7.7 10.8 7.7 9.5c0 1.3 1.05 2.3 2.35 2.3s2.35-1 2.35-2.3c0 1.3 1.05 2.3 2.35 2.3s2.35-1 2.35-2.3c0 1.3 1.05 2.3 2.35 2.3S21 10.8 21 9.5"/><path d="M9.5 20v-5.5h5V20"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4M10 6l-6 6 6 6"/></symbol>
@@ -91,7 +93,10 @@
 </header>
 <div id="notifications-menu" class="notifications-menu hidden">
   <div class="notif-head">
-    <strong id="notif-title">Timbre</strong>
+    <div class="notif-head-copy">
+      <p id="notif-kicker" class="notif-kicker">Actividad de la cuenta</p>
+      <strong id="notif-title">Timbre</strong>
+    </div>
     <span id="notif-count">0</span>
     <button id="notif-close" type="button" aria-label="Cerrar">×</button>
   </div>
@@ -118,11 +123,30 @@
     </select>
   </div>
   <div class="notif-actions">
-    <button id="notif-read-all" type="button">Leer todo</button>
+    <button id="notif-read-all" type="button" class="notif-read-all"><svg class="icon"><use href="#i-broom"></use></svg><span id="notif-read-all-label">Marcar todo leído</span></button>
     <button id="notif-clear" type="button">Borrar</button>
     <button id="notif-clear-logs" type="button">Borrar logs</button>
   </div>
   <div id="notif-list" class="notif-list"></div>
+</div>
+<div id="notif-detail-modal" class="notif-detail-overlay hidden" role="dialog" aria-modal="true" aria-label="Detalle de la notificación">
+  <div class="notif-detail-card">
+    <div class="notif-detail-head">
+      <span id="notif-detail-icon" class="notif-icon"></span>
+      <div class="notif-detail-copy">
+        <p id="notif-detail-kind" class="notif-kind">Notificación</p>
+        <strong id="notif-detail-title"></strong>
+        <time id="notif-detail-time"></time>
+      </div>
+      <button id="notif-detail-close" type="button" aria-label="Cerrar">×</button>
+    </div>
+    <p id="notif-detail-body" class="notif-detail-body"></p>
+    <div class="notif-detail-actions">
+      <button id="notif-detail-extra" type="button" class="notif-btn primary hidden"></button>
+      <button id="notif-detail-read" type="button" class="notif-btn primary"></button>
+      <button id="notif-detail-close-2" type="button" class="notif-btn"><span id="notif-detail-close-label">Cerrar</span></button>
+    </div>
+  </div>
 </div>
 <div id="app">
   <section id="view-splash" class="view active">

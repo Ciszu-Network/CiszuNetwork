@@ -297,7 +297,10 @@ function SettingsDashboardInner({
         </header>
 
         <div className="relative flex flex-col items-start gap-6 lg:flex-row lg:gap-8">
-          <aside className="w-full shrink-0 lg:sticky lg:top-24 lg:w-72">
+          <aside
+            data-settings-sidebar="1"
+            className="w-full shrink-0 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:w-72 lg:overflow-y-auto lg:overscroll-contain lg:pr-1.5 lg:[scrollbar-width:thin] lg:[&::-webkit-scrollbar]:w-1.5 lg:[&::-webkit-scrollbar-track]:bg-transparent lg:[&::-webkit-scrollbar-thumb]:rounded-full lg:[&::-webkit-scrollbar-thumb]:bg-white/20"
+          >
             <div className="flex flex-col gap-1.5 rounded-2xl border border-border bg-card/70 p-3 backdrop-blur-xl">
               {MAIN_TABS.map((item) => {
                 const active = tab === item.id;

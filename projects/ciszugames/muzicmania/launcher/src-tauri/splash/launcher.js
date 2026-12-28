@@ -128,6 +128,7 @@ const I18N = {
     updateConnection: 'Actualizar conexión',
     accountSettings: 'Configuración de cuenta',
     notifications: 'Timbre',
+    notifKicker: 'Actividad de la cuenta',
     notifErrorTitle: 'Error del launcher',
     notifWarnTitle: 'Aviso del launcher',
     notifFriendTitle: 'Solicitud de amistad',
@@ -135,7 +136,7 @@ const I18N = {
     notifEmpty: 'No hay notificaciones con este filtro.',
     notifCleared: 'Notificaciones borradas.',
     notifLogsCleared: 'Logs locales borrados.',
-    notifReadAll: 'Leer todo',
+    notifReadAll: 'Marcar todo leído',
     notifClear: 'Borrar',
     notifClearLogs: 'Borrar logs',
     notifSearch: 'Buscar...',
@@ -147,8 +148,15 @@ const I18N = {
     notifAccount: 'Cuenta',
     notifOldest: 'Antiguas',
     notifNewest: 'Recientes',
-    notifOpen: 'Abrir',
-    notifMarkRead: 'Marcar visto',
+    notifOpen: 'Ver',
+    notifView: 'Ver',
+    notifMarkRead: 'Marcar como leído',
+    notifReadDone: 'Leído',
+    notifDetailTitle: 'Detalle de la notificación',
+    notifClose: 'Cerrar',
+    notifReadError: 'Error de red',
+    updateContinueOffline: 'Continuar en modo offline',
+    updateStay: 'Quedarme en esta versión',
     notifUpdateTitle: 'Actualización disponible',
     notifUpdateBody: 'La versión {version} está lista. Abre el actualizador para instalarla.',
     notifUpdateNow: 'Actualizar',
@@ -249,6 +257,7 @@ const I18N = {
     updateConnection: 'Refresh connection',
     accountSettings: 'Account settings',
     notifications: 'Timbre',
+    notifKicker: 'Account activity',
     notifErrorTitle: 'Launcher error',
     notifWarnTitle: 'Launcher warning',
     notifFriendTitle: 'Friend request',
@@ -268,8 +277,15 @@ const I18N = {
     notifAccount: 'Account',
     notifOldest: 'Oldest',
     notifNewest: 'Newest',
-    notifOpen: 'Open',
-    notifMarkRead: 'Mark read',
+    notifOpen: 'View',
+    notifView: 'View',
+    notifMarkRead: 'Mark as read',
+    notifReadDone: 'Read',
+    notifDetailTitle: 'Notification details',
+    notifClose: 'Close',
+    notifReadError: 'Network error',
+    updateContinueOffline: 'Continue offline',
+    updateStay: 'Stay on this version',
     notifUpdateTitle: 'Update available',
     notifUpdateBody: 'Version {version} is ready. Open the updater to install it.',
     notifUpdateNow: 'Update',
@@ -1250,6 +1266,8 @@ async function boot() {
 }
 
 function resetUpdateUi() {
+  state.updateFailed = false;
+  setText('update-skip', tr('updateStay') || 'Quedarme en esta versión');
   ['update-policy', 'update-version-list', 'update-block-reason', 'update-stay', 'update-switch-release',
     'update-nearest', 'update-latest', 'update-choose', 'update-install', 'update-retry', 'update-skip']
     .forEach((id) => $(id)?.classList.add('hidden'));
@@ -1343,6 +1361,7 @@ function renderVersionList(options, info) {
 }
 
 function showUpdateError(info) {
+  state.updateFailed = true;
   const blocked = Boolean(info?.mandatory);
   setText('update-title', blocked ? 'Actualización obligatoria' : 'No se pudo comprobar la actualización');
   setText('update-desc', blocked
@@ -1366,6 +1385,8 @@ async function startUpdateOption(option, info) {
   $('titlebar-update')?.classList.add('hidden');
   state.update = option;
   state.policy = info;
+  state.updateFailed = false;
+  state.forcedOffline = false;
   $('update-policy')?.classList.add('hidden');
   $('update-version-list')?.classList.add('hidden');
   $('update-install')?.classList.add('hidden');
@@ -1390,13 +1411,27 @@ async function startUpdateOption(option, info) {
     });
     await waitForDownload();
   } catch (error) {
+    state.updateFailed = true;
     setText('update-title', 'Error al descargar');
-    setText('update-desc', 'La descarga no pudo iniciarse. Reintenta o abre la descarga oficial.');
+    setText('update-desc', 'La descarga no pudo iniciarse. Reintenta o continúa en modo offline.');
     setText('update-note', String(error));
     $('update-retry')?.classList.remove('hidden');
     $('update-skip')?.classList.toggle('hidden', Boolean(info.mandatory));
+    if (!info.mandatory) setUpdateSkipLabel(tr('updateContinueOffline') || 'Continuar en modo offline');
     $('update-spinner')?.classList.add('hidden');
   }
+}
+
+function forceOfflineAfterUpdateError() {
+  state.forcedOffline = true;
+  state.online = false;
+  state.onlineResolved = true;
+  state.updateFailed = true;
+}
+
+function setUpdateSkipLabel(label) {
+  const skip = $('update-skip');
+  if (skip) skip.textContent = label;
 }
 
 async function continueAfterUpdateCheck() {
@@ -1489,11 +1524,11 @@ async function runUpdateFlow(fromBoot) {
   }
 
   if (info.error && !info.available) {
-    // El servidor de actualizaciones es independiente del juego: si falla la
-    // consulta de política y la versión NO está bloqueada, continuar al hub en
-    // lugar de dejar al usuario atrapado en la pantalla de error.
+    // Si la comprobación de actualización falla, nunca se entra en online:
+    // se continúa en modo offline con la versión instalada.
+    forceOfflineAfterUpdateError();
     setText('update-title', 'Sin comprobar actualizaciones');
-    setText('update-desc', 'No se pudo consultar el servidor de actualizaciones. Continuando con la versión instalada.');
+    setText('update-desc', 'No se pudo consultar el servidor de actualizaciones. Continuando en modo offline con la versión instalada.');
     setText('update-note', info.error || 'Error de red');
     setBar('update-bar', 100);
     setPct('update-pct', 100);
@@ -1567,13 +1602,15 @@ async function waitForDownload() {
       return;
     }
     if (status.state === 'error') {
+      state.updateFailed = true;
       setText('update-title', 'Error al descargar');
-      setText('update-desc', 'La descarga se interrumpió. Puedes reintentar o continuar en modo offline forzado.');
+      setText('update-desc', 'La descarga se interrumpió. Reintenta o continúa en modo offline; no se entrará en online sin actualizar.');
       setText('update-note', status.error || 'Error de red');
       setBar('update-bar', 100);
       setPct('update-pct', 100);
       $('update-spinner')?.classList.add('hidden');
       $('update-skip')?.classList.remove('hidden');
+      setUpdateSkipLabel(tr('updateContinueOffline') || 'Continuar en modo offline');
       $('update-retry')?.classList.remove('hidden');
       return;
     }
@@ -1583,6 +1620,11 @@ async function waitForDownload() {
 
 async function skipUpdate() {
   if (state.policy?.mandatory) return;
+  if (state.updateFailed) {
+    state.forcedOffline = true;
+    state.online = false;
+    state.onlineResolved = true;
+  }
   if (state.policy?.releaseAvailable) {
     await persistSettings({ release_prompted_version: state.policy.releaseVersion || '' });
   }
@@ -2320,7 +2362,7 @@ async function syncOnlineNotifications() {
       return {
         id: `server-${row.id}`,
         serverId: row.id,
-        kind: row.kind === 'security' ? 'error' : (row.kind === 'system' ? 'update' : 'account'),
+        kind: row.kind || 'system',
         title: row.title || tr('notifications'),
         message: row.body || '',
         time: Number.isFinite(parsed) ? parsed : Date.now(),
@@ -2334,7 +2376,7 @@ async function syncOnlineNotifications() {
       const sender = request.sender || {};
       state.serverNotifications.unshift({
         id: `friend-${request.id}`,
-        kind: 'account',
+        kind: 'friend',
         title: tr('notifFriendTitle'),
         message: `${sender.display_name || sender.username || tr('notifications')} · ${tr('notifFriendBody')}`,
         time: Date.parse(request.created_at) || Date.now(),
@@ -2391,10 +2433,32 @@ function formatNotifTime(ts) {
 
 function notificationIcon(kind) {
   if (kind === 'update') return 'i-download';
-  if (kind === 'account') return 'i-user';
-  if (kind === 'error') return 'i-info';
+  if (kind === 'account' || kind === 'friend') return 'i-user';
+  if (kind === 'social') return 'i-globe';
+  if (kind === 'achievement') return 'i-star';
+  if (kind === 'commerce') return 'i-shop';
+  if (kind === 'support') return 'i-help';
+  if (kind === 'security' || kind === 'error') return 'i-shield';
   if (kind === 'log') return 'i-monitor';
+  if (kind === 'system') return 'i-bell';
   return 'i-info';
+}
+
+function notificationKindLabel(kind) {
+  const labels = {
+    update: tr('notifUpdates'),
+    error: tr('notifErrors'),
+    log: tr('notifLogs'),
+    account: tr('notifAccount'),
+    social: 'Social',
+    friend: 'Amistad',
+    support: 'Soporte',
+    commerce: 'Compras',
+    security: 'Seguridad',
+    system: 'Sistema',
+    achievement: 'Logros',
+  };
+  return labels[kind] || String(kind || 'system');
 }
 
 function markNotificationRead(item) {
@@ -2508,7 +2572,7 @@ function renderNotifications() {
   for (const item of items) {
     const row = document.createElement('article');
     row.className = `notif-item${item.read ? '' : ' unread'}`;
-    row.dataset.kind = item.kind;
+    row.dataset.kind = item.kind || 'system';
     const icon = document.createElement('span');
     icon.className = 'notif-icon';
     icon.innerHTML = `<svg class="icon"><use href="#${notificationIcon(item.kind)}"></use></svg>`;
@@ -2521,45 +2585,110 @@ function renderNotifications() {
     const time = document.createElement('time');
     time.textContent = formatNotifTime(item.time);
     head.append(title, time);
+    const kicker = document.createElement('p');
+    kicker.className = 'notif-kind';
+    kicker.textContent = notificationKindLabel(item.kind);
     const message = document.createElement('p');
+    message.className = 'notif-message';
     message.textContent = item.message;
-    body.append(head, message);
     const actions = document.createElement('div');
     actions.className = 'notif-item-actions';
-    if (item.action === 'update') {
-      const open = document.createElement('button');
-      open.type = 'button';
-      open.textContent = tr('notifUpdateNow');
-      open.addEventListener('click', () => {
-        closeNotifications();
-        runUpdateFlow(false);
-      });
-      actions.appendChild(open);
-    } else if (item.href) {
-      const open = document.createElement('button');
-      open.type = 'button';
-      open.textContent = tr('notifOpen');
-      open.addEventListener('click', () => {
-        openExternal(item.href.startsWith('http') ? item.href : `${API_BASE}${item.href}`);
+    const view = document.createElement('button');
+    view.type = 'button';
+    view.className = 'notif-btn primary';
+    view.innerHTML = `<svg class="icon"><use href="#i-eye"></use></svg><span>${tr('notifView')}</span>`;
+    view.addEventListener('click', (event) => {
+      event.stopPropagation();
+      openNotificationDetail(item);
+    });
+    actions.appendChild(view);
+    const read = document.createElement('button');
+    read.type = 'button';
+    read.className = 'notif-btn';
+    if (item.read) {
+      read.disabled = true;
+      read.innerHTML = `<svg class="icon"><use href="#i-check"></use></svg><span>${tr('notifReadDone')}</span>`;
+    } else {
+      read.innerHTML = `<svg class="icon"><use href="#i-check"></use></svg><span>${tr('notifMarkRead')}</span>`;
+      read.addEventListener('click', (event) => {
+        event.stopPropagation();
         markNotificationRead(item);
       });
-      actions.appendChild(open);
     }
-    if (!item.read) {
-      const read = document.createElement('button');
-      read.type = 'button';
-      read.textContent = tr('notifMarkRead');
-      read.addEventListener('click', () => markNotificationRead(item));
-      actions.appendChild(read);
-    }
-    if (actions.childElementCount) body.appendChild(actions);
+    actions.appendChild(read);
+    body.append(kicker, head, message, actions);
     row.append(icon, body);
     row.addEventListener('click', (event) => {
       if (event.target.closest('button')) return;
-      if (!item.read) markNotificationRead(item);
+      openNotificationDetail(item);
     });
     list.appendChild(row);
   }
+}
+
+let activeNotificationDetail = null;
+
+function renderNotificationDetail(item) {
+  activeNotificationDetail = item;
+  const modal = $('notif-detail-modal');
+  const icon = $('notif-detail-icon');
+  const kind = $('notif-detail-kind');
+  const title = $('notif-detail-title');
+  const time = $('notif-detail-time');
+  const body = $('notif-detail-body');
+  const read = $('notif-detail-read');
+  if (!modal || !item) return;
+  modal.querySelector('.notif-detail-card')?.setAttribute('data-kind', item.kind || 'system');
+  if (icon) {
+    icon.className = 'notif-icon';
+    icon.innerHTML = `<svg class="icon"><use href="#${notificationIcon(item.kind)}"></use></svg>`;
+  }
+  if (kind) setText('notif-detail-kind', notificationKindLabel(item.kind));
+  if (title) setText('notif-detail-title', item.title || '');
+  if (time) {
+    const date = new Date(item.time || Date.now());
+    setText('notif-detail-time', date.toLocaleString(normalizeLanguage(state.settings?.language) === '1034' ? 'es' : 'en', { dateStyle: 'medium', timeStyle: 'short' }));
+  }
+  if (body) setText('notif-detail-body', item.message || '');
+  const extra = $('notif-detail-extra');
+  if (extra) {
+    if (item.action === 'update') {
+      extra.classList.remove('hidden');
+      setText('notif-detail-extra', tr('notifUpdateNow'));
+      extra.onclick = () => {
+        closeNotificationDetail();
+        closeNotifications();
+        runUpdateFlow(false);
+      };
+    } else {
+      extra.classList.add('hidden');
+      extra.onclick = null;
+    }
+  }
+  if (read) {
+    read.disabled = Boolean(item.read);
+    read.innerHTML = `<svg class="icon"><use href="#i-check"></use></svg><span>${item.read ? tr('notifReadDone') : tr('notifMarkRead')}</span>`;
+    read.onclick = () => {
+      if (!item.read) {
+        markNotificationRead(item);
+        renderNotificationDetail(item);
+      }
+    };
+  }
+}
+
+function openNotificationDetail(item) {
+  renderNotificationDetail(item);
+  const modal = $('notif-detail-modal');
+  if (!modal) return;
+  modal.classList.remove('hidden');
+  hideGameForOverlay();
+}
+
+function closeNotificationDetail() {
+  activeNotificationDetail = null;
+  $('notif-detail-modal')?.classList.add('hidden');
+  if (!state.notifOpen) restoreGameAfterOverlay();
 }
 
 function openNotifications() {
@@ -2575,15 +2704,19 @@ function openNotifications() {
 
 function closeNotifications() {
   state.notifOpen = false;
+  $('notif-detail-modal')?.classList.add('hidden');
+  activeNotificationDetail = null;
   restoreGameAfterOverlay();
   $('notifications-menu')?.classList.add('hidden');
 }
 
 function renderNotificationLabels() {
   setText('notif-title', tr('notifications'));
-  setText('notif-read-all', tr('notifReadAll'));
+  setText('notif-kicker', tr('notifKicker'));
+  setText('notif-read-all-label', tr('notifReadAll'));
   setText('notif-clear', tr('notifClear'));
   setText('notif-clear-logs', tr('notifClearLogs'));
+  setText('notif-detail-close-label', tr('notifClose'));
   const search = $('notif-search');
   if (search) search.placeholder = tr('notifSearch');
   const filter = $('notif-filter');
@@ -3201,9 +3334,15 @@ function bind() {
   $('notif-read-all')?.addEventListener('click', () => { markAllNotificationsRead(); });
   $('notif-clear')?.addEventListener('click', () => { clearNotifications(); });
   $('notif-clear-logs')?.addEventListener('click', () => { clearLauncherLogs(); });
+  $('notif-detail-close')?.addEventListener('click', closeNotificationDetail);
+  $('notif-detail-close-2')?.addEventListener('click', closeNotificationDetail);
+  $('notif-detail-modal')?.addEventListener('click', (event) => {
+    if (event.target === $('notif-detail-modal')) closeNotificationDetail();
+  });
   document.addEventListener('click', (event) => {
     if (!state.notifOpen) return;
     if ($('notifications-menu')?.contains(event.target) || $('titlebar-notifications')?.contains(event.target)) return;
+    if ($('notif-detail-modal')?.contains(event.target)) return;
     closeNotifications();
   });
   $('titlebar-settings')?.addEventListener('click', openSettings);
@@ -3515,6 +3654,10 @@ function bind() {
     }
     if (!$('launcher-menu')?.classList.contains('hidden')) {
       window.hideLauncherMenu();
+      return;
+    }
+    if ($('notif-detail-modal') && !$('notif-detail-modal').classList.contains('hidden')) {
+      closeNotificationDetail();
       return;
     }
     if (state.notifOpen) closeNotifications();

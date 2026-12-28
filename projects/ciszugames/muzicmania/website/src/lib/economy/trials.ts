@@ -94,6 +94,5 @@ export function trialMeta(metadata: Record<string, unknown> | null | undefined):
   const enabled = meta.trial_enabled === true;
   const rawHours = Number(meta.trial_hours ?? 12);
   const hours = Number.isFinite(rawHours) ? Math.max(1, Math.min(12, Math.floor(rawHours))) : 12;
-  const free = meta.trial_free !== false;
-  return { trialEnabled: enabled, trialHours: hours, trialFree: free };
+  return { trialEnabled: enabled, trialHours: hours, trialFree: false };
 }

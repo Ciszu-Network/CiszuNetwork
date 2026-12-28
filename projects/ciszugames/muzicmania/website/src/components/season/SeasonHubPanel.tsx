@@ -11,15 +11,13 @@ import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
 
 /** Franja de temporada dentro del hub: punto actual, próximos 3 niveles y accesos. */
 export default function SeasonHubPanel({
-  onPlayEvent,
   onOpenPass,
 }: {
-  onPlayEvent?: () => void;
   onOpenPass?: (level?: number) => void;
   /** Compatibilidad con layouts anteriores; Noticias vive ahora en la barra superior. */
   onOpenNews?: () => void;
 }) {
-  const { data, decorationsOn, setDecorationsOn } = useSeason();
+  const { data } = useSeason();
   const { t, lang } = useSeasonT();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -46,18 +44,6 @@ export default function SeasonHubPanel({
       window.location.assign(level ? `/season-pass?level=${level}` : '/season-pass');
     }
   };
-
-  const passIcon = (
-    <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v1.5a2.5 2.5 0 0 0 0 5V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1.5a2.5 2.5 0 0 0 0-5V9z" />
-      <path d="M13 7v10" strokeDasharray="2 3" />
-    </svg>
-  );
-  const playIcon = (
-    <svg viewBox="0 0 24 24" width={12} height={12} fill="currentColor" aria-hidden="true">
-      <polygon points="6 4 20 12 6 20 6 4" />
-    </svg>
-  );
 
   return (
     <div
@@ -209,51 +195,6 @@ export default function SeasonHubPanel({
             {t('viewFullPass')} ↗
           </Link>
         </div>
-      </div>
-
-      {/* Acciones centradas: Play Event · Season Pass · Tema de temporada */}
-      <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-        {onPlayEvent ? (
-          <button
-            type="button"
-            onClick={onPlayEvent}
-            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[7px] font-black uppercase tracking-widest text-black transition hover:brightness-110"
-            style={{ backgroundColor: season.colors.primary }}
-          >
-            {playIcon}
-            {t('playEvent')}
-          </button>
-        ) : null}
-        {onOpenPass ? (
-          <button
-            type="button"
-            onClick={() => onOpenPass(currentLevel)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-[7px] font-black uppercase tracking-widest text-white/80 transition hover:bg-white/10 hover:text-white"
-          >
-            {passIcon}
-            {t('hubPassButton')}
-          </button>
-        ) : null}
-        <button
-          type="button"
-          onClick={() => void setDecorationsOn(!decorationsOn)}
-          title={t('decorationsHint')}
-          aria-pressed={decorationsOn}
-          className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[7px] font-black uppercase tracking-widest transition"
-          style={decorationsOn ? {
-            backgroundImage: `linear-gradient(135deg, ${season.colors.primary}, ${season.colors.secondary}, ${season.colors.accent})`,
-            borderColor: `${season.colors.primary}aa`,
-            color: '#050508',
-            boxShadow: `0 0 16px -6px ${season.colors.primary}`,
-          } : {
-            borderColor: 'rgba(255,255,255,0.15)',
-            backgroundColor: 'rgba(255,255,255,0.05)',
-            color: 'rgba(255,255,255,0.42)',
-          }}
-        >
-          <SeasonCurrencyGlyph icon={season.currency.icon} size={12} />
-          {t('seasonalDecorations')}
-        </button>
       </div>
 
       <div className="mt-2 xl:hidden">

@@ -302,11 +302,16 @@ export default function DownloadPage() {
     if (!isArchAvailable(os, arch)) {
       const osName = os === 'w10' ? 'Windows 10' : 'Windows 11';
       const archName = arch === 'x86' ? '32 bits' : arch === 'x64' ? '64 bits' : 'ARM64';
-      toast(`[SISTEMA]: El instalador para ${osName} (${archName}) aún no ha sido compilado. Prueba con otra arquitectura.`, 'warning');
+      toast(
+        t.pages.download.notCompiledArch
+          .replace('{os}', osName)
+          .replace('{arch}', archName),
+        'warning',
+      );
       return;
     }
     setIsDownloading(`${os}-${arch}`);
-    toast('¡Gracias por descargar MuzicMania! Gracias por apoyar Ciszu Network.', 'success');
+    toast(t.pages.download.thanksToast, 'success');
     const url = new URL('/api/download/windows', window.location.origin);
     url.searchParams.set('os', os);
     url.searchParams.set('arch', arch);
@@ -316,7 +321,7 @@ export default function DownloadPage() {
   };
 
   const handleUnsupportedOS = (os: string) => {
-    toast(`[SISTEMA]: La descarga de MuzicMania para ${os} es una función beta cerrada y estará disponible próximamente.`, 'warning');
+    toast(t.pages.download.closedBetaNotice.replace('{os}', os), 'warning');
   };
 
   const handleDownloadLinux = (format: string, version?: string, channel?: string) => {
@@ -324,11 +329,11 @@ export default function DownloadPage() {
       ? linuxBuilds.find((item) => entryFormat(item) === format && item.launcherVersion === version && (!channel || item.channel === channel))
       : latestLinuxEntry(format);
     if (!entry) {
-      toast(`[SISTEMA]: El paquete Linux ${format.toUpperCase()} aún no ha sido compilado.`, 'warning');
+      toast(t.pages.download.linuxNotCompiled.replace('{format}', format.toUpperCase()), 'warning');
       return;
     }
     setIsDownloading(`linux-${format}`);
-    toast('¡Gracias por descargar MuzicMania! Gracias por apoyar a Ciszu Network.', 'success');
+    toast(t.pages.download.thanksToast, 'success');
     const url = new URL('/api/download/linux', window.location.origin);
     url.searchParams.set('arch', entry.arch || 'x64');
     url.searchParams.set('format', format);
@@ -507,7 +512,7 @@ export default function DownloadPage() {
                               className="py-2 px-4 bg-neon-blue/20 text-neon-blue rounded-lg font-header font-black uppercase tracking-widest text-[10px] hover:bg-neon-blue hover:text-black transition-all flex items-center gap-1.5 cursor-pointer border border-neon-blue/30 hover:border-neon-blue disabled:opacity-30 disabled:cursor-not-allowed"
                             >
                               <DownloadIcon />
-                              DESCARGAR
+                              {t.nav.download.toUpperCase()}
                             </button>
                           ) : (
                             <span className="text-[9px] font-black text-rose-700 uppercase tracking-widest">{t.pages.download.notCompiled}</span>
@@ -549,7 +554,7 @@ export default function DownloadPage() {
                               className="py-2 px-4 bg-neon-cyan/20 text-neon-cyan rounded-lg font-header font-black uppercase tracking-widest text-[10px] hover:bg-neon-cyan hover:text-black transition-all flex items-center gap-1.5 cursor-pointer border border-neon-cyan/30 hover:border-neon-cyan disabled:opacity-30 disabled:cursor-not-allowed"
                             >
                               <DownloadIcon />
-                              DESCARGAR
+                              {t.nav.download.toUpperCase()}
                             </button>
                           ) : (
                             <span className="text-[9px] font-black text-rose-700 uppercase tracking-widest">{t.pages.download.notCompiled}</span>
@@ -732,7 +737,7 @@ export default function DownloadPage() {
                       </div>
                     </div>
                     <span className={`rounded-full border px-3 py-1 text-[8px] font-black uppercase tracking-widest ${directAvailable || playAvailable ? 'border-emerald-300/40 bg-emerald-400/15 text-emerald-200' : 'border-amber-300/30 bg-amber-400/10 text-amber-200'}`}>
-                      {directAvailable || playAvailable ? 'DISPONIBLE' : 'PRÓXIMAMENTE'}
+                      {directAvailable || playAvailable ? t.pages.download.availableNow : t.pages.download.comingSoonBadge}
                     </span>
                   </div>
                   <p className="relative mt-4 text-xs font-bold leading-relaxed text-gray-300">
@@ -753,7 +758,7 @@ export default function DownloadPage() {
                       className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-3.5 font-header text-[10px] font-black uppercase tracking-widest transition-all ${directAvailable ? 'border-emerald-300/40 bg-emerald-400/15 text-emerald-100 hover:bg-emerald-400/25' : 'cursor-not-allowed border-white/10 bg-white/5 text-gray-500'}`}
                     >
                       {directAvailable ? <DownloadIcon /> : <LockBadge />}
-                      {directAvailable ? 'Descargar APK directo' : 'APK directo · Próximamente'}
+                      {directAvailable ? t.pages.download.downloadApk : t.pages.download.mobileApkSoon}
                     </button>
                     <button
                       type="button"
@@ -765,7 +770,7 @@ export default function DownloadPage() {
                       className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-3.5 font-header text-[10px] font-black uppercase tracking-widest transition-all ${playAvailable ? 'border-cyan-300/40 bg-cyan-400/15 text-cyan-100 hover:bg-cyan-400/25' : 'cursor-not-allowed border-white/10 bg-white/5 text-gray-500'}`}
                     >
                       {playAvailable ? <GooglePlayIcon /> : <LockBadge />}
-                      {playAvailable ? 'Google Play' : 'Google Play · Próximamente'}
+                      {playAvailable ? t.pages.download.downloadPlay : t.pages.download.mobilePlaySoon}
                     </button>
                   </div>
                 </div>
@@ -792,7 +797,7 @@ export default function DownloadPage() {
                       </div>
                     </div>
                     <span className={`rounded-full border px-3 py-1 text-[8px] font-black uppercase tracking-widest ${storeAvailable ? 'border-emerald-300/40 bg-emerald-400/15 text-emerald-200' : 'border-amber-300/30 bg-amber-400/10 text-amber-200'}`}>
-                      {storeAvailable ? 'DISPONIBLE' : 'PRÓXIMAMENTE'}
+                      {storeAvailable ? t.pages.download.availableNow : t.pages.download.comingSoonBadge}
                     </span>
                   </div>
                   <p className="relative mt-4 text-xs font-bold leading-relaxed text-gray-300">
@@ -812,7 +817,7 @@ export default function DownloadPage() {
                       className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-3.5 font-header text-[10px] font-black uppercase tracking-widest transition-all ${storeAvailable ? 'border-white/40 bg-white/15 text-white hover:bg-white/25' : 'cursor-not-allowed border-white/10 bg-white/5 text-gray-500'}`}
                     >
                       {storeAvailable ? <AppleIcon /> : <LockBadge />}
-                      {storeAvailable ? 'Descargar en App Store' : 'App Store · Próximamente'}
+                      {storeAvailable ? t.pages.download.downloadAppStore : t.pages.download.mobileAppStoreSoon}
                     </button>
                     <Link
                       href="/changelog"

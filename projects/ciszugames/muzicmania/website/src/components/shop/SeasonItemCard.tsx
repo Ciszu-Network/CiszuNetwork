@@ -116,7 +116,7 @@ export default function SeasonItemCard({
     : 0;
   const limitedUntil = item.limited_until ?? season.endAt;
   const trialRemaining = trialActive && item.trial_expires_at ? Date.parse(item.trial_expires_at) - now : 0;
-  const trialEnabled = Boolean(item.trial_enabled) && !permanentOwned;
+  const trialEnabled = Boolean(item.trial_enabled) && !permanentOwned && (Number(item.trial_tickets ?? 0) > 0 || trialActive);
 
   const buyLabel = autoCartPay
     ? (currency === 'COINS' ? `${t('buyWithCoins', { currency: season.currencyName })}` : t('buyWithBeatz'))
@@ -153,6 +153,11 @@ export default function SeasonItemCard({
         <div className="absolute right-2 top-2 flex flex-col items-end gap-1">
           <RarityBadge rarity={item.rarity} />
           {isNew && <span className="season-new-badge">{t('new')}</span>}
+          {Boolean(item.trial_daily) && (
+            <span className="rounded-full border border-cyan-300/55 bg-cyan-400/20 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-cyan-100 backdrop-blur-md">
+              Ticket de prueba hoy
+            </span>
+          )}
         </div>
         <div className="absolute bottom-2 left-2 flex flex-wrap items-center gap-1">
           {trialActive && <TrialCountdown expiresAt={item.trial_expires_at} />}
@@ -257,10 +262,16 @@ export default function SeasonItemCard({
                   type="button"
                   disabled={busy}
                   onClick={() => onTrial(item)}
-                  className="mt-1.5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] py-1.5 text-[8px] font-black uppercase tracking-widest text-white/75 transition hover:border-cyan-300/45 hover:bg-cyan-400/10 hover:text-cyan-100 disabled:opacity-40"
+                  className={`mt-1.5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border py-1.5 text-[8px] font-black uppercase tracking-widest transition disabled:opacity-40 ${
+                    Number(item.trial_tickets ?? 0) > 0
+                      ? 'border-cyan-300/45 bg-cyan-400/15 text-cyan-100 hover:bg-cyan-400/25'
+                      : 'border-white/15 bg-white/[0.04] text-white/60 hover:border-cyan-300/40 hover:text-cyan-100'
+                  }`}
                 >
-                  <PlayIcon size={11} /> Probar gratis · {Number(item.trial_hours ?? 12)} h
-                  {Number(item.trial_tickets ?? 0) > 0 ? ` · ${Number(item.trial_tickets)} ticket(s)` : ''}
+                  <PlayIcon size={11} />
+                  {Number(item.trial_tickets ?? 0) > 0
+                    ? `Probar con ticket · ${Number(item.trial_tickets)} disponible(s) · ${Number(item.trial_hours ?? 12)} h`
+                    : `Probar · sin ticket · ${Number(item.trial_hours ?? 12)} h`}
                 </button>
               )}
             </>

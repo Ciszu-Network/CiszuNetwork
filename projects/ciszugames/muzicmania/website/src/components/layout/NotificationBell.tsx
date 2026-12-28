@@ -6,6 +6,11 @@ import { useRouter } from 'next/navigation';
 import { Icon } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
 import { isUiSoundEnabled, playUiChime } from '@/lib/uiSound';
+import {
+  BroomIcon,
+  NotificationKindIcon,
+  notificationKindVisual,
+} from './notificationVisuals';
 
 interface NotificationRow {
   id: string;
@@ -26,16 +31,16 @@ interface FriendRequest {
   sender?: { username: string; display_name: string; avatar_url: string | null } | null;
 }
 
-const KIND_LABEL: Record<string, string> = {
-  all: 'Todas',
-  achievement: 'Logros',
-  social: 'Social',
-  friend: 'Amistad',
-  commerce: 'Compras',
-  security: 'Seguridad',
-  system: 'Sistema',
-  support: 'Soporte',
-};
+const FILTERS: Array<[string, string]> = [
+  ['all', 'Todas'],
+  ['achievement', 'Logros'],
+  ['social', 'Social'],
+  ['friend', 'Amistad'],
+  ['commerce', 'Compras'],
+  ['security', 'Seguridad'],
+  ['system', 'Sistema'],
+  ['support', 'Soporte'],
+];
 
 async function apiFetch(input: string, init: RequestInit = {}) {
   const { data } = await supabase.auth.getSession();
@@ -59,16 +64,6 @@ function timeAgo(value: string) {
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours} h`;
   return `${Math.floor(hours / 24)} d`;
-}
-
-function iconFor(kind: string) {
-  if (kind === 'achievement') return 'star';
-  if (kind === 'friend') return 'people';
-  if (kind === 'social') return 'people';
-  if (kind === 'security') return 'security';
-  if (kind === 'commerce') return 'money';
-  if (kind === 'support') return 'message';
-  return 'bell';
 }
 
 export default function NotificationBell({ userId }: { userId: string | null }) {
@@ -132,20 +127,33 @@ export default function NotificationBell({ userId }: { userId: string | null }) 
     const close = (event: MouseEvent) => {
       if (panelRef.current && !panelRef.current.contains(event.target as Node)) setOpen(false);
     };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
     document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', onKey);
+    };
   }, [open]);
 
   if (!userId) return null;
 
   const markRead = async (ids?: string[]) => {
-    await apiFetch('/api/notifications', {
+    const targetIds = ids?.length ? new Set(ids) : null;
+    const unreadTargets = targetIds
+      ? items.filter((row) => targetIds.has(row.id) && !row.read_at).length
+      : items.filter((row) => !row.read_at).length;
+    const response = await apiFetch('/api/notifications', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(ids?.length ? { ids } : { all: true }),
     });
-    setItems((rows) => rows.map((row) => ids?.includes(row.id) || !ids ? { ...row, read_at: new Date().toISOString() } : row));
-    setUnread((value) => ids?.length ? Math.max(0, value - ids.length) : 0);
+    if (!response.ok) return;
+    const now = new Date().toISOString();
+    setItems((rows) => rows.map((row) => (ids?.length ? (targetIds?.has(row.id) ? { ...row, read_at: row.read_at ?? now } : row) : { ...row, read_at: row.read_at ?? now })));
+    setUnread((value) => (ids?.length ? Math.max(0, value - unreadTargets) : 0));
   };
 
   const openItem = async (item: NotificationRow) => {
@@ -179,81 +187,134 @@ export default function NotificationBell({ userId }: { userId: string | null }) 
       >
         <Icon name="bell" size={17} />
         {unread > 0 && (
-          <span className="absolute -right-1 -top-1 grid min-h-4 min-w-4 place-items-center rounded-full bg-neon-pink px-1 text-[8px] font-black text-white">
+          <span className="absolute -right-1.5 -top-1.5 grid min-h-4 min-w-4 place-items-center rounded-full bg-neon-pink px-1 text-[8px] font-black text-white shadow-lg">
             {unread > 99 ? '99+' : unread}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="fixed right-3 top-[72px] z-[1500] flex h-[min(76vh,42rem)] w-[min(94vw,28rem)] flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#07070d]/98 shadow-2xl backdrop-blur-2xl sm:right-4">
-          <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
-            <div>
+        <div className="fixed right-2 top-[68px] z-[1500] flex h-[min(84vh,46rem)] w-[min(96vw,36rem)] flex-col overflow-hidden overflow-x-hidden rounded-3xl border border-white/15 bg-[#07070d]/98 shadow-[0_28px_90px_rgba(0,0,0,0.65)] backdrop-blur-2xl sm:right-4">
+          <div className="flex items-start justify-between gap-3 border-b border-white/10 px-4 py-3">
+            <div className="min-w-0">
               <p className="text-[8px] font-black uppercase tracking-[0.25em] text-neon-cyan">Actividad de la cuenta</p>
-              <p className="mt-1 text-[10px] text-white/40">Últimos 50 Timbres</p>
+              <p className="mt-1 flex items-center gap-2 font-header text-lg font-black uppercase italic leading-none text-white">
+                Notificaciones
+                {unread > 0 && (
+                  <span className="rounded-full border border-neon-pink/40 bg-neon-pink/15 px-2 py-0.5 text-[8px] font-black not-italic text-neon-pink">
+                    {unread > 99 ? '99+' : unread}
+                  </span>
+                )}
+              </p>
             </div>
-            <button type="button" onClick={() => setOpen(false)} className="text-white/40 hover:text-white" aria-label="Cerrar">✕</button>
+            <button type="button" onClick={() => setOpen(false)} className="grid h-8 w-8 place-items-center rounded-lg text-white/40 hover:bg-white/5 hover:text-white" aria-label="Cerrar">✕</button>
           </div>
 
-          <div className="border-b border-white/5 p-3">
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar en actividad…" className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-[11px] text-white outline-none placeholder:text-white/20" />
-            <div className="mt-2 flex gap-1 overflow-x-auto scrollbar-hide">
-              {Object.entries(KIND_LABEL).map(([value, label]) => (
-                <button key={value} type="button" onClick={() => setKind(value)} className={`shrink-0 rounded-lg px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest ${kind === value ? 'bg-neon-cyan text-black' : 'bg-white/5 text-white/35'}`}>{label}</button>
+          <div className="border-b border-white/10 p-3">
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Buscar en tus notificaciones…"
+              className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-[11px] text-white outline-none placeholder:text-white/25 focus:border-neon-cyan/50"
+            />
+            <div className="mt-2 flex flex-wrap gap-1">
+              {FILTERS.map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setKind(value)}
+                  className={`rounded-lg px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest transition ${
+                    kind === value ? 'bg-neon-cyan text-black' : 'bg-white/5 text-white/40 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  {label}
+                </button>
               ))}
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-2">
+          <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-2">
             {visibleRequests.map((request) => (
-              <div key={request.id} className="mb-2 rounded-2xl border border-neon-pink/25 bg-neon-pink/5 p-3">
-                <p className="text-[10px] font-black uppercase tracking-widest text-white">Solicitud de amistad</p>
-                <p className="mt-1 text-[11px] text-white/55">{request.sender?.display_name || request.sender?.username || 'Un jugador'} quiere conectar contigo.</p>
-                <div className="mt-2 flex gap-2">
-                  <button type="button" onClick={() => void resolveFriend(request, 'accept')} className="rounded-lg bg-emerald-300 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-black">Aceptar</button>
-                  <button type="button" onClick={() => void resolveFriend(request, 'reject')} className="rounded-lg border border-white/10 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-white/50">Rechazar</button>
+              <div key={request.id} className="mb-2 rounded-2xl border border-neon-pink/25 bg-gradient-to-br from-neon-pink/[0.08] to-transparent p-3">
+                <div className="flex items-start gap-2.5">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-fuchsia-300/35 bg-fuchsia-400/15 text-fuchsia-300">
+                    <Icon name="people" size={15} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[7px] font-black uppercase tracking-[0.2em] text-fuchsia-300">Solicitud de amistad</p>
+                    <p className="mt-1 text-[11px] font-bold text-white">
+                      {request.sender?.display_name || request.sender?.username || 'Un jugador'} quiere conectar contigo.
+                    </p>
+                    <div className="mt-2 flex gap-2">
+                      <button type="button" onClick={() => void resolveFriend(request, 'accept')} className="rounded-lg bg-emerald-300 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-black">Aceptar</button>
+                      <button type="button" onClick={() => void resolveFriend(request, 'reject')} className="rounded-lg border border-white/10 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-white/55">Rechazar</button>
+                    </div>
+                  </div>
                 </div>
               </div>
             ))}
+
             {loading && items.length === 0 ? (
-              <p className="py-10 text-center text-[9px] uppercase tracking-widest text-white/25">Cargando actividad…</p>
+              <p className="py-12 text-center text-[9px] uppercase tracking-widest text-white/25">Cargando actividad…</p>
             ) : items.length === 0 ? (
-              <p className="py-10 text-center text-[9px] uppercase tracking-widest text-white/25">Sin notificaciones en este filtro.</p>
-            ) : items.map((item) => (
-              <div
-                key={item.id}
-                className={`mb-1.5 flex w-full items-start gap-2 rounded-2xl border p-3 transition-colors ${item.read_at ? 'border-white/5 bg-white/[0.02]' : 'border-neon-cyan/25 bg-neon-cyan/[0.06]'}`}
-              >
-                <button
-                  type="button"
-                  onClick={() => void openItem(item)}
-                  className="flex min-w-0 flex-1 items-start gap-3 text-left"
+              <p className="py-12 text-center text-[9px] uppercase tracking-widest text-white/25">Sin notificaciones en este filtro.</p>
+            ) : items.map((item) => {
+              const visual = notificationKindVisual(item.kind);
+              return (
+                <article
+                  key={item.id}
+                  className={`mb-2 rounded-2xl border p-3 transition-colors ${
+                    item.read_at
+                      ? 'border-white/5 bg-white/[0.02]'
+                      : 'border-neon-cyan/25 bg-gradient-to-br from-neon-cyan/[0.08] to-transparent'
+                  }`}
                 >
-                  <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/5 text-white/60"><Icon name={iconFor(item.kind)} size={15} /></span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-black uppercase tracking-wide text-white">{item.title}</span>
-                      <span className="shrink-0 text-[8px] text-white/25">{timeAgo(item.created_at)}</span>
-                    </span>
-                    <span className="mt-1 block text-[10px] leading-relaxed text-white/45">{item.body}</span>
-                  </span>
-                  {!item.read_at && <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-neon-cyan" />}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void openItem(item)}
-                  className="shrink-0 self-center rounded-lg border border-neon-cyan/35 bg-neon-cyan/10 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-neon-cyan hover:text-black"
-                  title="Ver"
-                >
-                  Ver
-                </button>
-              </div>
-            ))}
+                  <div className="flex items-start gap-2.5">
+                    <NotificationKindIcon kind={item.kind} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className={`rounded-full border px-1.5 py-0.5 text-[6.5px] font-black uppercase tracking-widest ${visual.pill}`}>
+                          {visual.label}
+                        </span>
+                        <span className="ml-auto shrink-0 text-[8px] text-white/30">{timeAgo(item.created_at)}</span>
+                      </div>
+                      <p className="mt-1 text-[11px] font-black leading-snug text-white break-words">{item.title}</p>
+                      <p className="mt-1 text-[10px] leading-relaxed text-white/50 break-words">{item.body}</p>
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void openItem(item)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-neon-cyan/35 bg-neon-cyan/10 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-neon-cyan hover:text-black"
+                        >
+                          <Icon name="arrow-right" size={11} /> Ver
+                        </button>
+                        <button
+                          type="button"
+                          disabled={Boolean(item.read_at)}
+                          onClick={() => void markRead([item.id])}
+                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest text-white/55 transition hover:border-emerald-300/40 hover:text-emerald-200 disabled:cursor-default disabled:opacity-50"
+                        >
+                          <Icon name="check" size={11} /> {item.read_at ? 'Leído' : 'Marcar como leído'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
           </div>
 
           <div className="flex items-center justify-between gap-2 border-t border-white/10 p-3">
-            <button type="button" onClick={() => void markRead()} className="text-[8px] font-black uppercase tracking-widest text-white/35 hover:text-white">Marcar todo leído</button>
-            <Link href="/notifications" onClick={() => setOpen(false)} className="rounded-lg border border-neon-cyan/30 bg-neon-cyan/10 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-neon-cyan">Ver todas</Link>
+            <button
+              type="button"
+              onClick={() => void markRead()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-neon-cyan/30 bg-neon-cyan/10 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-neon-cyan hover:text-black"
+            >
+              <BroomIcon size={13} /> Marcar todo leído
+            </button>
+            <Link href="/notifications" onClick={() => setOpen(false)} className="rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-white/70 transition hover:border-white/30 hover:text-white">
+              Ver todas
+            </Link>
           </div>
         </div>
       )}

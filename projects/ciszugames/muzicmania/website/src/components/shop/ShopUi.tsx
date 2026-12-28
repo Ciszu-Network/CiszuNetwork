@@ -495,6 +495,20 @@ export function TrialCountdown({ expiresAt, className = '', onExpire }: { expire
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Portales de la tienda: dentro de [data-play-root] para seguir visibles en
+// pantalla completa / modo juego (los portales al body quedan fuera del
+// elemento fullscreen y desaparecen).
+// ─────────────────────────────────────────────────────────────────────────────
+export function shopPortalRoot(): Element {
+  const doc = globalThis.document;
+  if (!doc?.body) return null as unknown as Element;
+  const fullscreen = doc.fullscreenElement as Element | null;
+  const fromFullscreen = fullscreen?.closest?.('[data-play-root]') ?? null;
+  const playRoot = fromFullscreen ?? doc.querySelector('[data-play-root]');
+  return playRoot ?? doc.body;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Modal base (portal fixed, independiente de la página)
 // ─────────────────────────────────────────────────────────────────────────────
 export function ShopModalShell({
@@ -534,7 +548,7 @@ export function ShopModalShell({
         {children}
       </div>
     </div>,
-    document.body,
+    shopPortalRoot(),
   );
 }
 
@@ -671,7 +685,7 @@ export function ShopMultiFilterDropdown({
             );
           })}
         </div>,
-        document.body,
+        shopPortalRoot(),
       )}
     </div>
   );
@@ -733,7 +747,7 @@ export function ShopSortDropdown({
             </button>
           ))}
         </div>,
-        document.body,
+        shopPortalRoot(),
       )}
     </div>
   );
@@ -800,7 +814,7 @@ export function ShopOptionSelect<T extends string>({
             );
           })}
         </div>,
-        document.body,
+        shopPortalRoot(),
       )}
     </div>
   );
@@ -848,7 +862,7 @@ export function ShopGroupDropdown({ value, onChange }: { value: GroupByMode; onC
             </button>
           ))}
         </div>,
-        document.body,
+        shopPortalRoot(),
       )}
     </div>
   );
@@ -979,11 +993,14 @@ export function SeasonCurrencySelector({
   const allowCoins = Number(item.price_coins ?? 0) > 0;
   const effective = Math.max(0, Math.round(Number(item.effective_price_points ?? item.price_points)));
   const coins = Number(item.price_coins ?? 0);
-  const options: Array<{ id: ShopCurrency; label: string; price: number; icon: ReactNode; activeClass: string; style?: React.CSSProperties }> = [
+  const listPoints = Number(item.list_price_points ?? item.base_price_points ?? item.price_points ?? 0);
+  const listCoins = Number(item.list_price_coins ?? 0);
+  const options: Array<{ id: ShopCurrency; label: string; price: number; listPrice: number; icon: ReactNode; activeClass: string; style?: React.CSSProperties }> = [
     {
       id: 'BEATZ',
       label: 'Beatz',
       price: effective,
+      listPrice: listPoints > effective ? listPoints : 0,
       icon: <BeatzIcon size={compact ? 12 : 14} />,
       activeClass: 'border-emerald-300/60 bg-cyan-400/10 text-white',
     },
@@ -993,6 +1010,7 @@ export function SeasonCurrencySelector({
       id: 'COINS',
       label: season?.currencyName ?? 'Monedas de temporada',
       price: coins,
+      listPrice: listCoins > coins ? listCoins : 0,
       icon: <CurrencyIcon currency="COINS" season={season} size={compact ? 12 : 14} />,
       activeClass: 'border-emerald-300/60 text-white',
       style: season
@@ -1020,7 +1038,17 @@ export function SeasonCurrencySelector({
             <span className="shrink-0">{option.icon}</span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[7px] font-black uppercase tracking-widest opacity-70">{option.label}</span>
-              <span className={`block font-black tabular-nums ${compact ? 'text-[11px]' : 'text-[13px]'}`}>{option.price.toLocaleString()}</span>
+              <span className="flex flex-wrap items-baseline gap-x-1.5">
+                <span className={`font-black tabular-nums ${compact ? 'text-[11px]' : 'text-[13px]'}`}>{option.price.toLocaleString()}</span>
+                {option.listPrice > 0 && (
+                  <span
+                    className={`font-bold tabular-nums text-white/40 line-through decoration-rose-300/80 decoration-[1.5px] ${compact ? 'text-[8px]' : 'text-[10px]'}`}
+                    title="Precio original"
+                  >
+                    {option.listPrice.toLocaleString()}
+                  </span>
+                )}
+              </span>
             </span>
             {active && (
               <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-emerald-400 text-black shadow-[0_0_10px_rgba(52,211,153,0.8)]">
@@ -1319,7 +1347,7 @@ export function ShopItemActionsMenu({
             <ShieldIcon size={13} /> Denunciar cuentas
           </button>
         </div>,
-        document.body,
+        shopPortalRoot(),
       )}
       {reportMode && <ReportModal mode={reportMode} item={item} onClose={() => setReportMode(null)} />}
     </div>

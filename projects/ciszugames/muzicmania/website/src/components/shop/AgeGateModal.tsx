@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { declareAdult } from '@/lib/economy/client';
+import { shopPortalRoot } from './ShopUi';
 
 export function AgeGateModal({ open, onClose, onDeclared }: { open: boolean; onClose: () => void; onDeclared: () => void }) {
   const [birthDate, setBirthDate] = useState('');
@@ -37,6 +38,6 @@ export function AgeGateModal({ open, onClose, onDeclared }: { open: boolean; onC
         </div>
       </div>
     </div>,
-    document.body,
+    shopPortalRoot(),
   );
 }

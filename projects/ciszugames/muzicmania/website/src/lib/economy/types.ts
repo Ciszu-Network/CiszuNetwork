@@ -53,6 +53,7 @@ export interface ShopItem {
   trial_free?: boolean;
   trial_tickets?: number;
   trial_free_available?: boolean;
+  trial_daily?: boolean;
   limited_until?: string | null;
   quantity?: number;
   autoUse?: boolean;

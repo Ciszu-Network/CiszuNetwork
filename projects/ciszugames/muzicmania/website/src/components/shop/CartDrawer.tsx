@@ -12,6 +12,7 @@ import {
   ShopMultiFilterDropdown,
   ShopSortDropdown,
   type SeasonMeta,
+  shopPortalRoot,
 } from './ShopUi';
 import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
 
@@ -316,6 +317,6 @@ export default function CartDrawer({
     <div className="fixed inset-0 z-[330] flex justify-end bg-black/70 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Carrito de compras" onClick={onClose}>
       {panel}
     </div>,
-    document.body,
+    shopPortalRoot(),
   );
 }
