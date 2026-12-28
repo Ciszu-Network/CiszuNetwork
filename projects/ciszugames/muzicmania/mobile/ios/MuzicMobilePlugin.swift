@@ -15,8 +15,8 @@ import UserNotifications
 @objc public class MuzicMobilePlugin: Plugin {
   private weak var webView: WKWebView?
 
-  override public func load(webView: WKWebView) {
-    self.webView = webView
+  override public func load(webview: WKWebView) {
+    self.webView = webview
   }
 
   private func configString(_ key: String) -> String {
@@ -63,7 +63,7 @@ import UserNotifications
     }
   }
 
-  @objc public func requestPermissions(_ invoke: Invoke) throws {
+  @objc public func requestAppPermissions(_ invoke: Invoke) throws {
     UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { granted, _ in
       DispatchQueue.main.async {
         UIApplication.shared.registerForRemoteNotifications()
