@@ -862,6 +862,12 @@ importers:
         specifier: ^8.3.7
         version: 8.3.7(@types/node@25.9.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.108.1)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.0)
 
+  projects/ciszugames/muzicmania/mobile:
+    devDependencies:
+      '@tauri-apps/cli':
+        specifier: 2.12.4
+        version: 2.12.4
+
   projects/ciszugames/muzicmania/website:
     dependencies:
       '@ciszu/ui':

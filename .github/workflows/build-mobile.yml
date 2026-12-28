@@ -105,7 +105,7 @@ jobs:
         working-directory: projects/ciszugames/muzicmania/mobile
         run: |
           command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
-          bash scripts/tauri-bin.sh ios init --ci --skip-targets-install
+          pnpm tauri ios init --ci --skip-targets-install
 
       - name: Añadir plugin nativo y configuración iOS
         working-directory: projects/ciszugames/muzicmania/mobile
@@ -115,7 +115,7 @@ jobs:
         working-directory: projects/ciszugames/muzicmania/mobile
         env:
           CI: 'true'
-        run: bash scripts/tauri-bin.sh ios build --debug --target aarch64-sim --no-sign --ci
+        run: pnpm tauri ios build --debug --target aarch64-sim --no-sign --ci
 
       - name: Subir app de simulador
         uses: actions/upload-artifact@v4
