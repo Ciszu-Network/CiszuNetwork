@@ -8,6 +8,9 @@ use tauri::{AppHandle, Manager};
 use url::Url;
 
 const MOBILE_VERSION: &str = env!("MUZIC_MOBILE_VERSION");
+fn mobile_version_code() -> u32 {
+    env!("MUZIC_MOBILE_VERSION_CODE").parse().unwrap_or(10001)
+}
 const MOBILE_CHANNEL: &str = env!("MUZIC_MOBILE_CHANNEL");
 const MOBILE_BUILD_DATE: &str = env!("MUZIC_MOBILE_BUILD_DATE");
 const MOBILE_WEB_BASE: &str = env!("MUZIC_MOBILE_WEB_BASE");
@@ -65,6 +68,7 @@ fn plugin_call<T: DeserializeOwned>(
 fn mobile_boot() -> Value {
     json!({
         "version": MOBILE_VERSION,
+        "versionCode": mobile_version_code(),
         "channel": MOBILE_CHANNEL,
         "buildDate": MOBILE_BUILD_DATE,
         "releaseTag": MOBILE_RELEASE_TAG,
@@ -82,6 +86,7 @@ fn mobile_platform() -> Value {
         "platform": platform_name(),
         "mobile": cfg!(mobile),
         "version": MOBILE_VERSION,
+        "versionCode": mobile_version_code(),
     })
 }
 

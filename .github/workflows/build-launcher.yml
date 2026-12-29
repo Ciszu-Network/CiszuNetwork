@@ -2,11 +2,19 @@ name: Build launcher
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publicar los artefactos en GitHub Releases
+        type: boolean
+        default: false
   push:
     branches: [main]
+    tags:
+      - 'launcher-v*'
     paths:
       - 'projects/ciszugames/muzicmania/launcher/**'
       - 'projects/ciszugames/muzicmania/packaging/**'
+      - '.github/scripts/collect-launcher-assets.mjs'
       - '.github/workflows/build-launcher.yml'
 
 permissions:
@@ -114,6 +122,43 @@ jobs:
             projects/ciszugames/muzicmania/launcher/src-tauri/target/release/nsis/*/nsis-output.exe
             projects/ciszugames/muzicmania/launcher/src-tauri/target/release/bundle/deb/*.deb
             projects/ciszugames/muzicmania/launcher/src-tauri/target/release/bundle/rpm/*.rpm
+            projects/ciszugames/muzicmania/launcher/src-tauri/target/release/bundle/appimage/*.AppImage
             projects/ciszugames/muzicmania/launcher/src-tauri/target/release/bundle/dmg/*.dmg
             projects/ciszugames/muzicmania/launcher/src-tauri/target/release/bundle/macos/*.app
             projects/ciszugames/muzicmania/launcher/src-tauri/target/*/release/bundle/**
+
+  publish:
+    name: Publicar release oficial del launcher
+    needs: build
+    if: ${{ always() && (startsWith(github.ref, 'refs/tags/launcher-v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Descargar artefactos
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Preparar nombres canónicos
+        run: node .github/scripts/collect-launcher-assets.mjs artifacts dist
+
+      - name: Crear o actualizar GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./projects/ciszugames/muzicmania/launcher/build.config.json').launcherVersion")
+          GAME=$(node -p "require('./projects/ciszugames/muzicmania/launcher/build.config.json').gameVersion")
+          CHANNEL=$(node -p "require('./projects/ciszugames/muzicmania/launcher/build.config.json').channel")
+          TAG=$(node -p "require('./projects/ciszugames/muzicmania/launcher/build.config.json').releaseTag")
+          TITLE="Launcher ${VERSION} ${CHANNEL}"
+          NOTES="Release oficial Launcher ${VERSION} ${CHANNEL} (juego ${GAME}) para Windows, Linux y macOS. Assets generados por CI con nombres canónicos y SHA256SUMS.txt."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES"
+          else
+            gh release create "$TAG" dist/* --title "$TITLE" --notes "$NOTES"
+          fi

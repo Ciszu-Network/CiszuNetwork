@@ -9,40 +9,39 @@
   "minSdk": 26,
   "targetSdk": 37,
   "architectures": [
-    "arm64-v8a",
-    "armeabi-v7a",
-    "x86_64"
+    "arm64-v8a"
   ],
   "formats": [
     "apk",
     "aab",
     "play"
   ],
-  "status": "development",
+  "status": "beta",
   "artifacts": {
     "apk": {
-      "available": false,
-      "url": "",
-      "size": 0,
-      "sha256": ""
+      "available": true,
+      "url": "https://github.com/Ciszu-Network/CiszuNetwork/releases/download/mobile-v1.0.0-beta/MuzicMania_Mobile-v1.0.0-beta_beta_android_arm64.apk",
+      "size": 159575620,
+      "sha256": "6BF664397EBA5E4A76A2A1D14397ECBA9BB4CBD2DFDE89F574435EA2C11AFD01"
     },
     "play": {
       "available": false,
       "url": "https://play.google.com/store/apps/details?id=com.ciszunetwork.muzicmania"
     }
   },
-  "notes": "Primera base móvil Android (Tauri v2). APK de depuración local; publicación pendiente de firma y Google Play Console.",
-  "buildStatus": "debug_apk_built",
+  "notes": "Primera beta pública Android (Tauri v2), publicada como asset de GitHub Releases. Sustituida por 1.0.1-beta (misma firma debug para actualización directa).",
+  "buildStatus": "published_debug_apk",
   "debugArtifact": {
-    "name": "app-universal-debug.apk",
+    "name": "MuzicMania_Mobile-v1.0.0-beta_beta_android_arm64.apk",
     "path": "src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk",
-    "size": 161620421,
-    "sha256": "6BFCD8DE2270133709CCF7D320822E8E4B9597E9C55CB08ACEB6080DA6392A47",
+    "size": 159575620,
+    "sha256": "6BF664397EBA5E4A76A2A1D14397ECBA9BB4CBD2DFDE89F574435EA2C11AFD01",
     "targets": [
       "aarch64"
     ],
     "signedDebug": true,
-    "published": false,
-    "note": "APK debug local (firmado con debug keystore, 153 MB). No se publica en el repo ni en CDN; sirve para probar en teléfono/emulador con scripts/run-android.sh."
+    "published": true,
+    "releaseTag": "mobile-v1.0.0-beta",
+    "note": "APK debug arm64 inicial publicado en GitHub Releases (159,6 MB)."
   }
 }

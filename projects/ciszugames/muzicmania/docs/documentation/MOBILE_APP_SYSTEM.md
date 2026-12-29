@@ -1,11 +1,11 @@
 # MOBILE_APP_SYSTEM — App móvil Android/iOS de MuzicMania
 
-Versión: 1.0.0
-Actualización: 2026-12-27
-Identificador: MOBILE_APP_SYSTEM_V1.0.0_2026_12_27_muzicmania
+Versión: 1.0.1
+Actualización: 2026-12-29
+Identificador: MOBILE_APP_SYSTEM_V1.0.1_2026_12_29_muzicmania
 
 > **Definición**: arquitectura, flujo de usuario, servicios nativos, empaquetado y
-> distribución de **MuzicMania Mobile** (`1.0.0-beta`), la app Android/iOS basada en
+> distribución de **MuzicMania Mobile** (`1.0.1-beta`), la app Android/iOS basada en
 > Tauri v2 con launcher propio, hub, juego directo en modo teléfono, logros de
 > Google Play Games/Game Center, notificaciones, permisos y telemetría.
 
@@ -26,8 +26,8 @@ web/juego del launcher de PC:
    launcher se usa el botón **Atrás** del teléfono.
 
 La app móvil tiene **versión propia e independiente** del launcher de escritorio
-(`2.6.44`) y del juego (`2.1.1`): `mobileVersion = 1.0.0-beta`, `versionCode = 10000`,
-`buildNumber = 1`, canal `beta`.
+(`2.6.44`) y del juego (`2.1.1`): `mobileVersion = 1.0.1-beta`, `versionCode = 10001`,
+`buildNumber = 2`, canal `beta` (release `mobile-v1.0.1-beta`).
 
 ## 2. Estructura del proyecto
 
@@ -378,3 +378,36 @@ _Última revisión: 27 dic 2026._
 - **APK actualizado:** build debug universal arm64 (161.620.421 bytes, SHA256 `6BFCD8DE2270133709CCF7D320822E8E4B9597E9C55CB08ACEB6080DA6392A47`) copiado a `website/public/downloads/android/MuzicMania_Mobile-v1.0.0-beta_beta_android_arm64.apk` y reflejado en `mobile-downloads.json` y `versions/android/1.0.0-beta/manifest.json`.
 
 _Última revisión: 28 dic 2026._
+
+## 14. Actualización 29 dic 2026 — release 1.0.1-beta, icono/etiqueta y updater corregido
+
+- **Causa del fallo de actualización:** la app instalada (1.0.0-beta) comparaba solo
+  `latest.version` contra su versión; `mobile-downloads.json` seguía en `1.0.0-beta` y
+  el APK publicado en GitHub era anterior a los cambios de icono/etiqueta. Resultado:
+  `checkUpdate()` nunca detectaba una versión mayor y se quedaba la build vieja.
+- **Versión nueva:** `mobileVersion = 1.0.1-beta`, `versionCode = 10001`,
+  `buildNumber = 2`, `releaseTag = mobile-v1.0.1-beta`, `changelogUrl = .../changelog/mobile-v1.0.1-beta`.
+  Actualizados `build.config.json`, `package.json`, `src-tauri/tauri.conf.json`,
+  `build.gradle.kts`, `tauri.properties`, `build.rs`, `lib.rs` (expone `versionCode`),
+  `shell/mobile.js` (FALLBACK_CONFIG y comparación por versión o `versionCode`) y
+  `MuzicMobilePlugin.kt` (`deviceInfo.versionCode`).
+- **Etiqueta e icono:** `strings.xml` usa `MuzicMania Android` en `app_name` y
+  `main_activity_title`; el APK arm64 incluye los 12 `activity-alias` con iconos
+  estacionales y `application-label:'MuzicMania Android'`.
+- **APK oficial:** `MuzicMania_Mobile-v1.0.1-beta_beta_android_arm64.apk` (161.668.976
+  bytes, SHA256 `835496F6ACDB8640BC548CCA6FE691372F6FD595CA58C54C911AEDCEB984BC94`),
+  firmado con la misma clave debug que 1.0.0-beta (instalación directa sobre la app
+  existente, certificado SHA-256 `A06735B2…8281`). Publicado en GitHub Release
+  `mobile-v1.0.1-beta` y copiado a `website/public/downloads/android/` (ignorado por Git).
+- **API y registro:** `GET /api/download/mobile` acepta `version` y `versionCode`, calcula
+  `updateAvailable`/`mandatory` y devuelve `latest` con `direct.url`, `versionCode`,
+  `buildNumber` y notas; `mobile-downloads.json` y `versions/android/1.0.1-beta/manifest.json`
+  reflejan el asset real (el manifiesto 1.0.0 se corrigió con el asset y SHA reales).
+- **CI:** `.github/workflows/build-mobile.yml` ahora compila arm64, usa el secreto
+  `ANDROID_DEBUG_KEYSTORE_BASE64` (misma firma estable) y publica el APK al crear un
+  tag `mobile-v*` o ejecutar el workflow con `publish_release`. Changelog
+  `mobile-v1.0.1-beta` añadido y entrada 1.0.0 con id `mobile-v1.0.0-beta` para que su
+  URL corta funcione.
+
+_Última revisión: 29 dic 2026._ Relacionados: `MOBILE_LAUNCHER_PLAN`, `TAURI_SYSTEM`,
+`LAUNCHER_SYSTEM`, `INSTALLERS_SYSTEM`.

@@ -149,7 +149,7 @@ if ($Size -lt 1000000) {
 
 $WebsiteDownloads = Join-Path $WebsiteRoot "public\downloads"
 $WebsiteData = Join-Path $WebsiteRoot "src\data"
-$ManifestBuilder = Join-Path $RepoRoot "scripts\build-release-manifest.mjs"
+$ManifestBuilder = Join-Path $LauncherRoot "scripts\build-release-manifest.mjs"
 $ReleaseManifest = Join-Path $LauncherRoot "release-manifest.json"
 $ReleaseSignature = Join-Path $LauncherRoot "release-manifest.sig"
 $LauncherDownloads = Join-Path $LauncherRoot "downloads"

@@ -150,7 +150,8 @@ ciszunetwork-monorepo/
 
 ## 📥 Descargas e instalables
 
-> **Launcher MuzicMania 2.6.35 beta** (juego 2.1.1), publicado el 13 dic 2026.
+> **Launcher MuzicMania 2.6.44 beta** (juego 2.1.1) en Linux y **2.6.41 beta** en Windows ·
+> **MuzicMania Mobile 1.0.1-beta** (Android arm64, 29 dic 2026).
 > Descarga siempre desde **GitHub Releases** o desde la página oficial de descargas; no se
 > distribuyen binarios por otros canales. La página
 > [muzicmania.ciszu.run.place/download](https://muzicmania.ciszu.run.place/download) lista todas las
@@ -160,43 +161,58 @@ ciszunetwork-monorepo/
 
 | Producto | Componente | Versión | SO / plataforma | Formato | Descarga |
 | --- | --- | --- | --- | --- | --- |
-| **MuzicMania** | Launcher beta | **2.6.35** | Windows 10 x64 | NSIS `.exe` · 12,1 MB | [Descargar](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.35-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.35_beta_windows10_x64.exe) |
-| **MuzicMania** | Launcher beta | **2.6.35** | Windows 11 x64 | NSIS `.exe` · 12,1 MB | [Descargar](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.35-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.35_beta_windows11_x64.exe) |
+| **MuzicMania** | Launcher beta | **2.6.44** | Linux x64 | DEB · 12,3 MB | [Descargar](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.44-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.44_beta_linux_x64.deb) |
+| **MuzicMania** | Launcher beta | **2.6.44** | Linux x64 | RPM · 12,3 MB | [Descargar](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.44-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.44_beta_linux_x64.rpm) |
+| **MuzicMania** | Launcher beta | **2.6.44** | Linux x64 | AppImage · 115 MB | [Descargar](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.44-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.44_beta_linux_x64.AppImage) |
+| **MuzicMania** | Launcher beta | **2.6.41** | Windows 10 x64 | NSIS `.exe` · 12,1 MB | [Descargar](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.41-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.41_beta_windows10_x64.exe) |
+| **MuzicMania** | Launcher beta | **2.6.41** | Windows 11 x64 | NSIS `.exe` · 12,1 MB | [Descargar](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.41-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.41_beta_windows11_x64.exe) |
 | **MuzicMania** | Juego web | **2.1.1** | Navegador moderno (Windows, macOS, Linux, Android, iOS) | Web | [Jugar](https://muzicmania.ciszu.run.place/play) |
-| **MuzicMania** | App móvil Android | **1.0.0-beta** | Android 8.0+ (arm64) | APK directo (debug) | [Descargar APK](https://muzicmania.ciszu.run.place/api/download/android?format=apk) |
-| **CiszuPy** | CLI + librería | **0.1.1** | Windows, macOS y Linux (Python >=3.10) | wheel / sdist | [PyPI](https://pypi.org/project/ciszupy/) |
+| **MuzicMania** | App móvil Android | **1.0.1-beta** | Android 8.0+ (arm64-v8a) | APK directo (debug firmado) | [Descargar APK](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/mobile-v1.0.1-beta/MuzicMania_Mobile-v1.0.1-beta_beta_android_arm64.apk) |
+| **Ciszu DRSV** | Plugin DaVinci Resolve/Fusion | **2.4.4** | Windows, Linux, macOS | `.tar.gz` / `.drfx` / `.fuse` | [Release](https://github.com/Ciszu-Network/CiszuNetwork/releases/tag/ciszu-drsv-v2.4.4) |
+| **CiszuPy** | CLI + librería | **0.1.1** | Windows, macOS y Linux (Python >=3.10) | wheel / sdist | [PyPI](https://pypi.org/project/ciszupy/) · [Release](https://github.com/Ciszu-Network/CiszuNetwork/releases/tag/ciszupy-v0.1.1) |
 | **CiszuBot** | Bot alojado | **3.4.0** | Discord (Windows, macOS, Linux, Android, iOS) | Servicio 24/7 | [Web](https://bot.ciszu.run.place) |
 | **CiszuBot** | Autohospedaje | **3.4.0** | Linux, Windows o macOS (Node 24 + Docker) | Código fuente + Dockerfile | [Repositorio](https://github.com/Ciszu-Network/CiszuNetwork/tree/main/projects/ciszubot/discord-bot) |
 
 ### Matriz de soporte por sistema operativo
 
-| Sistema | Launcher | Juego web | CiszuPy | CiszuBot | Webs |
-| --- | --- | --- | --- | --- | --- |
-| Windows 10/11 x64 | ✅ 2.6.35 beta | ✅ | ✅ 0.1.1 | ✅ Discord | ✅ |
-| macOS (Intel / Apple Silicon) | — (usar web) | ✅ | ✅ 0.1.1 | ✅ Discord | ✅ |
-| Linux x64 | — (usar web) | ✅ | ✅ 0.1.1 | ✅ Discord | ✅ |
-| Android / iOS | — (usar web) | ✅ | — | ✅ Discord | ✅ |
+| Sistema | Launcher | Juego web | Móvil | CiszuPy | CiszuBot | Webs |
+| --- | --- | --- | --- | --- | --- | --- |
+| Windows 10/11 x64 | ✅ 2.6.41 beta | ✅ | ✅ Android APK | ✅ 0.1.1 | ✅ Discord | ✅ |
+| Linux x64 | ✅ 2.6.44 beta (DEB/RPM/AppImage) | ✅ | ✅ Android APK | ✅ 0.1.1 | ✅ Discord | ✅ |
+| macOS (Intel / Apple Silicon) | — (usar web) | ✅ | — (App Store pendiente) | ✅ 0.1.1 | ✅ Discord | ✅ |
+| Android | — | ✅ | ✅ 1.0.1-beta APK | — | ✅ Discord | ✅ |
 
-> El launcher nativo se compila para **Windows 10/11 x64** (NSIS, instalación para todos los
-> usuarios). Linux y macOS pueden jugar desde la web; el launcher para esos sistemas aún no se
-> publica. El manifiesto de actualización va firmado y el launcher valida la firma antes de
-> actualizar.
+> El launcher nativo se publica para **Windows 10/11 x64** (NSIS) y **Linux x64** (DEB, RPM y AppImage).
+> macOS puede jugar desde la web; el launcher para macOS aún no se publica. El manifiesto de
+> actualización va firmado y el launcher valida la firma antes de actualizar.
 
 ### Instalables por proyecto
 
 #### MuzicMania — launcher de escritorio
 
-- **Versión:** 2.6.35 beta · **juego:** 2.1.1 · **canal:** beta.
-- **SO:** Windows 10/11 x64. Usa WebView2 (incluido en Windows 11; en Windows 10 se instala el
-  runtime si falta).
-- **Formato:** instalador NSIS `.exe`, instalación para todos los usuarios y selector de idioma.
-- **Tamaño / SHA256:** 12.127.084 bytes · `EC6C57C333642A8C925F21513D73D0382CF95E71E8E0F2832179E8CAC4091FD9`.
-- **Descarga:** [Windows 10](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.35-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.35_beta_windows10_x64.exe) ·
-  [Windows 11](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.35-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.35_beta_windows11_x64.exe) ·
-  [Release](https://github.com/Ciszu-Network/CiszuNetwork/releases/tag/launcher-v2.6.35-beta) ·
-  [Changelog](https://muzicmania.vercel.app/changelog/launcher-v2.6.35-beta).
-- **Web (sin instalación):** [muzicmania.vercel.app/play](https://muzicmania.vercel.app/play).
-- **Móvil:** app Android beta con APK directo disponible en `/api/download/android?format=apk` (y página `/download`); iOS requiere compilar en macOS con Xcode 16+ y Apple Developer Program.
+- **Versión:** 2.6.44 beta (Linux) · 2.6.41 beta (Windows) · **juego:** 2.1.1 · **canal:** beta.
+- **Linux x64 (glibc 2.39+):** [DEB](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.44-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.44_beta_linux_x64.deb) (12.320.306 bytes · `E1E0FE96…4972`) ·
+  [RPM](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.44-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.44_beta_linux_x64.rpm) (12.325.587 bytes · `0B5ED4E7…7857`) ·
+  [AppImage](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.44-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.44_beta_linux_x64.AppImage) (115.001.848 bytes · `3F626191…F539`).
+- **Windows 10/11 x64:** instalador NSIS `.exe` (12.144.629 bytes · SHA256 `2D5DD17F…C1A5`):
+  [Windows 10](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.41-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.41_beta_windows10_x64.exe) ·
+  [Windows 11](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.41-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.41_beta_windows11_x64.exe).
+- **Release oficial Linux:** [launcher-v2.6.44-beta](https://github.com/Ciszu-Network/CiszuNetwork/releases/tag/launcher-v2.6.44-beta) · **Windows vigente:** [launcher-v2.6.41-beta](https://github.com/Ciszu-Network/CiszuNetwork/releases/tag/launcher-v2.6.41-beta) ·
+  [Todas las versiones](https://github.com/Ciszu-Network/CiszuNetwork/releases?q=launcher&expanded=true).
+- **Web (sin instalación):** [muzicmania.ciszu.run.place/play](https://muzicmania.ciszu.run.place/play).
+- **Móvil:** app Android 1.0.1-beta con APK arm64 directo en [mobile-v1.0.1-beta](https://github.com/Ciszu-Network/CiszuNetwork/releases/tag/mobile-v1.0.1-beta) y `/api/download/android?format=apk` (o página `/download`); iOS requiere compilar en macOS con Xcode 16+ y Apple Developer Program.
+
+#### MuzicMania — app móvil Android
+
+- **Versión:** 1.0.1-beta · `versionCode` 10001 · **canal:** beta.
+- **Archivo:** `MuzicMania_Mobile-v1.0.1-beta_beta_android_arm64.apk` · 161.668.976 bytes ·
+  SHA256 `835496F6ACDB8640BC548CCA6FE691372F6FD595CA58C54C911AEDCEB984BC94`.
+- **Firma:** debug estable (misma que 1.0.0-beta), por lo que instala como actualización directa sin desinstalar.
+- **Descarga:** [APK directo](https://github.com/Ciszu-Network/CiszuNetwork/releases/download/mobile-v1.0.1-beta/MuzicMania_Mobile-v1.0.1-beta_beta_android_arm64.apk) ·
+  [Release oficial](https://github.com/Ciszu-Network/CiszuNetwork/releases/tag/mobile-v1.0.1-beta) ·
+  [Changelog](https://muzicmania.ciszu.run.place/changelog/mobile-v1.0.1-beta).
+- **Actualización:** `GET /api/download/mobile` compara `version` y `versionCode`; la app
+  muestra la actualización obligatoria y descarga/instala el APK desde GitHub Releases.
 
 #### CiszuBot — bot de Discord
 
@@ -235,11 +251,17 @@ publican en npm; se instalan con `pnpm install` al trabajar dentro del monorepo.
 
 ### Verificación de integridad
 
-- **SHA256 del launcher 2.6.35:** `EC6C57C333642A8C925F21513D73D0382CF95E71E8E0F2832179E8CAC4091FD9`.
-- **Manifiesto firmado:** [releases-manifest.json](https://muzicmania.vercel.app/releases-manifest.json)
+- **Launcher 2.6.44 Linux:** DEB `E1E0FE964F2BA2DF5A37974F55378E0AD4923A0A1870075994B0059CDFEA4972` · RPM `0B5ED4E763C2C032D36B25A0E7B2FF47344E744C14A388EF35F335E089B87857` · AppImage `3F626191F08FB9F5048FB3975DB69E290A1FC3AD0648DF1E0B3F96774583F539`.
+- **Launcher 2.6.41 Windows:** SHA256 `2D5DD17F5FDF45A9FBC829832667D0A7240A57A9B58A40C8616573B39C53C1A5`.
+- **MuzicMania Mobile 1.0.1-beta:** SHA256 `835496F6ACDB8640BC548CCA6FE691372F6FD595CA58C54C911AEDCEB984BC94`.
+- **Manifiesto firmado:** [releases-manifest.json](https://muzicmania.ciszu.run.place/releases-manifest.json)
   y su firma `.sig`; el launcher valida la firma antes de actualizar.
-- **Release oficial:** [launcher-v2.6.35-beta](https://github.com/Ciszu-Network/CiszuNetwork/releases/tag/launcher-v2.6.35-beta).
-- No descargues instaladores de sitios no oficiales.
+- **Releases oficiales:** [launcher-v2.6.44-beta](https://github.com/Ciszu-Network/CiszuNetwork/releases/tag/launcher-v2.6.44-beta) ·
+  [mobile-v1.0.1-beta](https://github.com/Ciszu-Network/CiszuNetwork/releases/tag/mobile-v1.0.1-beta) ·
+  [ciszu-drsv-v2.4.4](https://github.com/Ciszu-Network/CiszuNetwork/releases/tag/ciszu-drsv-v2.4.4) ·
+  [ciszupy-v0.1.1](https://github.com/Ciszu-Network/CiszuNetwork/releases/tag/ciszupy-v0.1.1).
+- No descargues instaladores de sitios no oficiales. Todas las descargas publicadas se listan
+  en [GitHub Releases](https://github.com/Ciszu-Network/CiszuNetwork/releases).
 
 ---
 

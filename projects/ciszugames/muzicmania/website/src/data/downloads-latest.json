@@ -1,5 +1,5 @@
 {
-    "generatedAt": "2026-12-28T03:16:36.639Z",
+    "generatedAt": "2026-12-29T08:36:36.319Z",
     "launcherVersion": "2.6.44",
     "gameVersion": "2.1.1",
     "channel": "beta",
@@ -69,6 +69,23 @@
             "path": "linux/x64/2.6.44/beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.44_beta_linux_x64.rpm",
             "size": 12325587,
             "sha256": "0B5ED4E763C2C032D36B25A0E7B2FF47344E744C14A388EF35F335E089B87857",
+            "buildDate": "2026-12-27",
+            "changelogUrl": "https://muzicmania.ciszu.run.place/changelog/launcher-v2.6.44-beta",
+            "releaseTag": "launcher-v2.6.44-beta"
+        },
+        "linux_appimage": {
+            "launcherVersion": "2.6.44",
+            "gameVersion": "2.1.1",
+            "channel": "beta",
+            "os": "linux",
+            "osLabel": "Linux",
+            "arch": "x64",
+            "format": "appimage",
+            "minimumLinux": "glibc 2.39",
+            "fileName": "MuzicMania_Game-v2.1.1_Launcher-v2.6.44_beta_linux_x64.AppImage",
+            "path": "linux/x64/2.6.44/beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.44_beta_linux_x64.AppImage",
+            "size": 115001848,
+            "sha256": "3F626191F08FB9F5048FB3975DB69E290A1FC3AD0648DF1E0B3F96774583F539",
             "buildDate": "2026-12-27",
             "changelogUrl": "https://muzicmania.ciszu.run.place/changelog/launcher-v2.6.44-beta",
             "releaseTag": "launcher-v2.6.44-beta"

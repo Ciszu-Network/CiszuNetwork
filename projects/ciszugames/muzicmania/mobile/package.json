@@ -1,6 +1,6 @@
 {
   "name": "muzicmania-mobile",
-  "version": "1.0.0-beta",
+  "version": "1.0.1-beta",
   "private": true,
   "description": "MuzicMania Mobile (Tauri v2 Android/iOS)",
   "scripts": {

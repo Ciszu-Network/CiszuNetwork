@@ -156,9 +156,23 @@ class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
   private fun packageVersion(): String {
     return try {
       val info = activity.packageManager.getPackageInfo(activity.packageName, 0)
-      info.versionName ?: "1.0.0-beta"
+      info.versionName ?: "1.0.1-beta"
     } catch (_: Throwable) {
-      "1.0.0-beta"
+      "1.0.1-beta"
+    }
+  }
+
+  private fun packageVersionCode(): Int {
+    return try {
+      val info = activity.packageManager.getPackageInfo(activity.packageName, 0)
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        info.longVersionCode.toInt()
+      } else {
+        @Suppress("DEPRECATION")
+        info.versionCode
+      }
+    } catch (_: Throwable) {
+      10001
     }
   }
 
@@ -189,6 +203,7 @@ class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
       Build.SUPPORTED_ABIS.forEach { abis.put(it) }
       info.put("abis", abis)
       info.put("versionName", packageVersion())
+      info.put("versionCode", packageVersionCode())
       val installer = activity.packageManager.getInstallerPackageName(activity.packageName) ?: "sideload"
       info.put("installer", installer)
       info.put("storeInstalled", installer == "com.android.vending")

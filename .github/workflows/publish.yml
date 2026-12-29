@@ -16,6 +16,7 @@ jobs:
     permissions:
       id-token: write
       attestations: write  # Permiso necesario para firmar digitalmente en PyPI oficial
+      contents: write      # Adjuntar wheel/sdist al GitHub Release oficial
       
     steps:
       - name: Checkout repository
@@ -48,3 +49,9 @@ jobs:
         with:
           skip-existing: true
           packages-dir: projects/ciszupy/python-package/dist
+
+      - name: Adjuntar wheel y sdist al GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${GITHUB_REF_NAME:-${{ github.event.release.tag_name }}}" projects/ciszupy/python-package/dist/* --clobber

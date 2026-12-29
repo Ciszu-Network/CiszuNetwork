@@ -26,6 +26,23 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'mobile-v1.0.1-beta',
+    version: 'MOBILE V1.0.1 BETA',
+    code: 'MZ-MOBILE-46',
+    title: 'MuzicMania Mobile 1.0.1-beta: icono estacional, etiqueta Android y actualización corregida',
+    description: 'Nueva build oficial Android 1.0.1-beta con la etiqueta «MuzicMania Android», icono de app estacional activo, APK arm64 firmado con la misma clave que 1.0.0-beta y comprobación de actualizaciones corregida mediante versión y versionCode.',
+    date: '2026-12-29',
+    author: 'CiszukoAntony',
+    types: ['fix', 'build', 'ui'],
+    likes: 0,
+    details: [
+      { text: 'Versión móvil elevada a 1.0.1-beta (versionCode 10001, buildNumber 2) para que la app instalada detecte la actualización y descargue el nuevo APK desde GitHub Releases.', type: 'fix' },
+      { text: 'Etiqueta de lanzador y actividad «MuzicMania Android» e iconos estacionales por activity-alias verificados en el APK arm64.', type: 'ui' },
+      { text: 'API /api/download/mobile compara versión y versionCode instalados, devuelve updateAvailable/mandatory y la URL directa del APK; el shell móvil usa ambos valores y reinicia tras instalar.', type: 'fix' },
+      { text: 'APK arm64 1.0.1-beta (161.668.976 bytes, SHA256 835496F6…BC94) publicado en la release mobile-v1.0.1-beta y registrado en mobile-downloads.json y versions/android/1.0.1-beta/manifest.json.', type: 'build' },
+    ],
+  },
+  {
     id: 'muzicmania-v3-launch',
     version: 'MUZICMANIA V3.0',
     code: 'MZ-V3-00',
@@ -61,7 +78,7 @@ export const CHANGELOG_DATA: ChangelogItem[] = [
     ],
   },
   {
-    id: 'mobile-app-1-0-0-beta-2026-12-27',
+    id: 'mobile-v1.0.0-beta',
     version: 'MOBILE V1.0.0 BETA',
     code: 'MZ-MOBILE-45',
     title: 'MuzicMania Mobile: app Android e iOS con juego táctil directo',
@@ -72,6 +89,7 @@ export const CHANGELOG_DATA: ChangelogItem[] = [
     likes: 0,
     details: [
       { text: 'Proyecto móvil Tauri v2 en projects/ciszugames/muzicmania/mobile con versión propia 1.0.0-beta (independiente del launcher 2.6.44 y del juego 2.1.1), carpetas por OS (Android/iOS) y manifiestos de versión.', type: 'build' },
+      { text: 'Publicación 1.0.1-beta: etiqueta «MuzicMania Android», icono estacional, APK arm64 oficial en GitHub Releases y detección de actualización por versión/versionCode.', type: 'build' },
       { text: 'Flujo móvil: carga y actualización → permisos del sistema → login (Google nativo con Credential Manager / ASWebAuthenticationSession, CISZU ID con MFA o invitado) → hub del launcher → juego directo; volver al launcher con Atrás.', type: 'feat' },
       { text: 'Juego en modo teléfono: sin barra de ventana ni modo web, controles táctiles por primera vez (tamaño, distribución, altura), sin edición de teclas, HUD móvil, safe-area para notches y vibración.', type: 'feat' },
       { text: 'Servicios del OS listos sin cuentas de consola: Google Play Games Services en Android y Game Center en iOS (logros/leaderboards), notificaciones locales, permisos, compartir nativo, navegador in-app, review de tienda y hápticos; devuelven configured=false hasta configurar los IDs públicos.', type: 'feat' },

@@ -58,6 +58,7 @@ if (!['beta', 'release', 'testing'].includes(channel)) throw new Error(`channel 
 const artifacts = [
   { format: 'deb', dir: 'deb', ext: '.deb' },
   { format: 'rpm', dir: 'rpm', ext: '.rpm' },
+  { format: 'appimage', dir: 'appimage', ext: '.AppImage' },
 ];
 
 const findArtifact = ({ dir, ext }) => {
@@ -136,17 +137,6 @@ for (const artifact of artifacts) {
 if (newEntries.length === 0) throw new Error('No hay artefactos Linux para publicar');
 
 const formats = new Set(newEntries.map((entry) => entry.format));
-// AppImage queda fuera del flujo de publicación actual.
-registry = registry.filter(
-  (entry) =>
-    !(
-      entry.os === 'linux' &&
-      entry.arch === 'x64' &&
-      entry.launcherVersion === launcherVersion &&
-      entry.channel === channel &&
-      entry.format === 'appimage'
-    ),
-);
 registry = registry.filter(
   (entry) =>
     !(
@@ -178,15 +168,19 @@ latest.files = latest.files && typeof latest.files === 'object' ? latest.files :
 for (const entry of newEntries) {
   latest.files[`linux_${entry.format}`] = entry;
 }
-// AppImage queda fuera del canal Linux actual.
-delete latest.files.linux_appimage;
 for (const value of Object.values(latest.files)) {
   if (!value || !value.fileName) continue;
   const match = registry.find((entry) => entry.fileName === value.fileName);
   if (match) value.path = match.path;
 }
-latest.beta = registry.find((entry) => entry.channel === 'beta' && entry.os === 'linux') || latest.beta || {};
-latest.release = registry.find((entry) => entry.channel === 'release' && entry.os === 'linux') || latest.release || {};
+const preferredLinuxEntry = (entries, channel) => entries
+  .filter((entry) => entry.channel === channel && entry.os === 'linux')
+  .sort((left, right) => {
+    const weight = (format) => (format === 'deb' ? 0 : format === 'rpm' ? 1 : format === 'appimage' ? 2 : 9);
+    return weight(left.format || '') - weight(right.format || '');
+  })[0];
+latest.beta = preferredLinuxEntry(registry, 'beta') || latest.beta || {};
+latest.release = preferredLinuxEntry(registry, 'release') || latest.release || {};
 
 for (const root of [websiteDownloads, launcherDownloads]) {
   writeJson(path.join(root, 'registry.json'), registry);
@@ -195,31 +189,50 @@ for (const root of [websiteDownloads, launcherDownloads]) {
 writeJson(path.join(websiteData, 'downloads-registry.json'), registry);
 writeJson(path.join(websiteData, 'downloads-latest.json'), latest);
 
-// Regenera el manifiesto de descargas sin tocar la firma de produccion.
-const manifestBuilder = path.join(repoRoot, 'scripts', 'build-release-manifest.mjs');
+// Regenera y firma el manifiesto de descargas (si hay clave privada disponible).
+const manifestBuilder = path.join(launcherRoot, 'scripts', 'build-release-manifest.mjs');
 if (existsSync(manifestBuilder)) {
   const tempManifest = path.join(repoRoot, '.opencode', 'temp', 'muzic-releases-manifest.json');
   const tempSignature = path.join(repoRoot, '.opencode', 'temp', 'muzic-releases-manifest.sig');
+  const keyFile = process.env.MUZIC_RELEASE_POLICY_PRIVATE_KEY_FILE || '';
   mkdirSync(path.dirname(tempManifest), { recursive: true });
-  const result = spawnSync(
-    process.execPath,
-    [
-      manifestBuilder,
-      '--registry',
-      path.join(websiteData, 'downloads-registry.json'),
-      '--policy',
-      path.join(launcherRoot, 'release-policy.json'),
-      '--out',
-      tempManifest,
-      '--signature',
-      tempSignature,
-    ],
-    { stdio: 'inherit' },
-  );
+  const manifestArgs = [
+    manifestBuilder,
+    '--registry',
+    path.join(websiteData, 'downloads-registry.json'),
+    '--policy',
+    path.join(launcherRoot, 'release-policy.json'),
+    '--out',
+    tempManifest,
+    '--signature',
+    tempSignature,
+  ];
+  if (keyFile) manifestArgs.push('--key-file', keyFile);
+  const result = spawnSync(process.execPath, manifestArgs, { stdio: 'inherit' });
   if (result.status === 0 && existsSync(tempManifest)) {
-    copyFileSync(tempManifest, path.join(websiteData, 'releases-manifest.json'));
-    copyFileSync(tempManifest, path.join(websiteRoot, 'public', 'releases-manifest.json'));
-    console.warn('[downloads] manifiesto regenerado sin firma; firmar en Windows antes de publicar');
+    const manifestTargets = [
+      path.join(websiteData, 'releases-manifest.json'),
+      path.join(websiteRoot, 'public', 'releases-manifest.json'),
+      path.join(launcherRoot, 'release-manifest.json'),
+      path.join(launcherDownloads, 'releases-manifest.json'),
+    ];
+    const signatureTargets = [
+      path.join(websiteData, 'releases-manifest.sig'),
+      path.join(websiteData, 'releases-manifest.json.sig'),
+      path.join(websiteRoot, 'public', 'releases-manifest.sig'),
+      path.join(websiteRoot, 'public', 'releases-manifest.json.sig'),
+      path.join(launcherRoot, 'release-manifest.sig'),
+      path.join(launcherRoot, 'release-manifest.json.sig'),
+      path.join(launcherDownloads, 'releases-manifest.sig'),
+      path.join(launcherDownloads, 'releases-manifest.json.sig'),
+    ];
+    for (const target of manifestTargets) copyFileSync(tempManifest, target);
+    if (existsSync(tempSignature)) {
+      for (const target of signatureTargets) copyFileSync(tempSignature, target);
+    }
+    console.warn(keyFile
+      ? '[downloads] manifiesto regenerado y firmado con la clave de política'
+      : '[downloads] manifiesto regenerado sin firma (exporta MUZIC_RELEASE_POLICY_PRIVATE_KEY_FILE para firmar)');
   }
 }
 

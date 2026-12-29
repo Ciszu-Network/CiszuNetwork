@@ -2,8 +2,15 @@ name: Build mobile
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publicar el APK como release oficial
+        type: boolean
+        default: false
   push:
     branches: [main]
+    tags:
+      - 'mobile-v*'
     paths:
       - 'projects/ciszugames/muzicmania/mobile/**'
       - '.github/workflows/build-mobile.yml'
@@ -58,6 +65,19 @@ jobs:
       - name: Instalar dependencias JS
         run: pnpm install --frozen-lockfile
 
+      - name: Configurar keystore debug estable
+        env:
+          ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ -n "${ANDROID_DEBUG_KEYSTORE_BASE64:-}" ]; then
+            printf '%s' "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 -d > "$HOME/.android/debug.keystore"
+            chmod 600 "$HOME/.android/debug.keystore"
+            echo "Keystore debug configurado desde secret (misma firma que releases oficiales)."
+          else
+            echo "::warning::Sin ANDROID_DEBUG_KEYSTORE_BASE64: se usará el debug keystore del runner (puede no actualizar instalaciones existentes)."
+          fi
+
       - name: Configurar Firebase (si existe el secret)
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
@@ -71,7 +91,7 @@ jobs:
 
       - name: Compilar APK debug
         working-directory: projects/ciszugames/muzicmania/mobile
-        run: bash scripts/build-android.sh apk debug
+        run: bash scripts/build-android.sh apk debug -t aarch64
 
       - name: Subir APK
         uses: actions/upload-artifact@v4
@@ -135,7 +155,7 @@ jobs:
         working-directory: projects/ciszugames/muzicmania/mobile
         env:
           CI: 'true'
-        run: pnpm tauri ios build --debug --target x86_64 --no-sign --ci
+        run: pnpm tauri ios build --debug --target x86_64-sim --no-sign --ci
 
       - name: Subir app de simulador
         uses: actions/upload-artifact@v4
@@ -146,3 +166,46 @@ jobs:
             projects/ciszugames/muzicmania/mobile/src-tauri/target/**/debug/**/*.app
             projects/ciszugames/muzicmania/mobile/src-tauri/gen/apple/build/**/*.app
             projects/ciszugames/muzicmania/mobile/src-tauri/gen/apple/build/**/*.ipa
+
+  publish-android:
+    name: Publicar release oficial Android
+    needs: android
+    if: startsWith(github.ref, 'refs/tags/mobile-v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Descargar APK
+        uses: actions/download-artifact@v4
+        with:
+          name: muzicmania-android-apk
+          path: apk
+
+      - name: Crear o actualizar GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./projects/ciszugames/muzicmania/mobile/build.config.json').mobileVersion")
+          TAG=$(node -p "require('./projects/ciszugames/muzicmania/mobile/build.config.json').releaseTag")
+          APK=$(find apk -name '*.apk' -type f | head -n 1)
+          if [ -z "$APK" ]; then echo "No se encontró APK"; exit 1; fi
+          FILE="MuzicMania_Mobile-v${VERSION}_beta_android_arm64.apk"
+          cp "$APK" "dist-${FILE}"
+          SHA=$(sha256sum "dist-${FILE}" | cut -d' ' -f1 | tr 'a-f' 'A-F')
+          SIZE=$(stat -c %s "dist-${FILE}")
+          NOTES="Release oficial Android ${VERSION} de MuzicMania.
+
+          - APK arm64 firmado con la clave debug estable (actualización directa sobre releases anteriores).
+          - Archivo: ${FILE} (${SIZE} bytes).
+          - SHA256: ${SHA}
+          - Changelog: https://muzicmania.ciszu.run.place/changelog/${TAG}
+          - Verificación de actualización: /api/download/mobile compara version y versionCode."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "dist-${FILE}#${FILE}" --clobber
+            gh release edit "$TAG" --title "MuzicMania Mobile ${VERSION}" --notes "$NOTES"
+          else
+            gh release create "$TAG" "dist-${FILE}#${FILE}" --title "MuzicMania Mobile ${VERSION}" --notes "$NOTES"
+          fi

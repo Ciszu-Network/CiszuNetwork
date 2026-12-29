@@ -18,9 +18,10 @@
   };
 
   const FALLBACK_CONFIG = {
-    version: '1.0.0-beta',
+    version: '1.0.1-beta',
+    versionCode: 10001,
     channel: 'beta',
-    buildDate: '2026-12-27',
+    buildDate: '2026-12-29',
     appId: 'com.ciszunetwork.muzicmania',
     webBase: 'https://muzicmania.ciszu.run.place',
     platform: 'android',
@@ -377,10 +378,15 @@
   async function checkUpdate() {
     try {
       const platform = state.device?.platform || state.boot.platform || detectPlatformFromUa();
-      const response = await apiRequest('GET', `/api/download/mobile?platform=${encodeURIComponent(platform)}&version=${encodeURIComponent(state.boot.version)}&channel=${encodeURIComponent(state.boot.channel || 'beta')}`);
+      const currentVersion = state.boot.version || FALLBACK_CONFIG.version;
+      const currentCode = Number(state.boot.versionCode || state.device?.versionCode || FALLBACK_CONFIG.versionCode || 0);
+      const response = await apiRequest('GET', `/api/download/mobile?platform=${encodeURIComponent(platform)}&version=${encodeURIComponent(currentVersion)}&versionCode=${encodeURIComponent(currentCode)}&channel=${encodeURIComponent(state.boot.channel || 'beta')}`);
       const body = response.ok ? response.body : null;
       const latest = body && (body.latest || body.version || body.current) ? (body.latest || body) : null;
-      if (latest && latest.version && compareVersions(latest.version, state.boot.version) > 0) {
+      const latestCode = Number(latest?.versionCode || 0);
+      const newerVersion = Boolean(latest?.version) && compareVersions(latest.version, currentVersion) > 0;
+      const newerCode = currentCode > 0 && latestCode > currentCode;
+      if (latest && (newerVersion || newerCode)) {
         const artifact = latest.artifact || latest.download || null;
         const directUrl = (latest.direct && latest.direct.available ? latest.direct.url : '') || (artifact?.type === 'apk' ? artifact?.url : '') || (String(artifact?.url || '').match(/\.apk(?:$|\?)/i) ? artifact.url : '');
         const storeUrl = latest.storeUrl || (latest.play && latest.play.available ? latest.play.url : '') || (latest.appStore && latest.appStore.available ? latest.appStore.url : '') || '';

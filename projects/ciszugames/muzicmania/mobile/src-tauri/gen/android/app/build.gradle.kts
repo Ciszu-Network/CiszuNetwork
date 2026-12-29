@@ -29,8 +29,8 @@ android {
         minSdk = 26
         targetSdk = 37
         // Versión propia de MuzicMania Mobile (independiente del launcher y del juego)
-        versionCode = 10000
-        versionName = "1.0.0-beta"
+        versionCode = 10001
+        versionName = "1.0.1-beta"
     }
     buildTypes {
         getByName("debug") {

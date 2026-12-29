@@ -1,0 +1,47 @@
+{
+  "platform": "android",
+  "version": "1.0.1-beta",
+  "versionCode": 10001,
+  "buildNumber": 2,
+  "channel": "beta",
+  "buildDate": "2026-12-29",
+  "appId": "com.ciszunetwork.muzicmania",
+  "minSdk": 26,
+  "targetSdk": 37,
+  "architectures": [
+    "arm64-v8a"
+  ],
+  "formats": [
+    "apk",
+    "aab",
+    "play"
+  ],
+  "status": "beta",
+  "artifacts": {
+    "apk": {
+      "available": true,
+      "url": "https://github.com/Ciszu-Network/CiszuNetwork/releases/download/mobile-v1.0.1-beta/MuzicMania_Mobile-v1.0.1-beta_beta_android_arm64.apk",
+      "size": 161668976,
+      "sha256": "835496F6ACDB8640BC548CCA6FE691372F6FD595CA58C54C911AEDCEB984BC94"
+    },
+    "play": {
+      "available": false,
+      "url": "https://play.google.com/store/apps/details?id=com.ciszunetwork.muzicmania"
+    }
+  },
+  "notes": "Release oficial Android 1.0.1-beta: icono de app estacional y etiqueta «MuzicMania Android», hub y juego táctil, login OAuth/MFA, notificaciones y actualización corregida (versión 1.0.1-beta + versionCode 10001). APK debug arm64 firmado con la misma clave que 1.0.0-beta para actualizar sin desinstalar.",
+  "buildStatus": "published_debug_apk",
+  "debugArtifact": {
+    "name": "MuzicMania_Mobile-v1.0.1-beta_beta_android_arm64.apk",
+    "path": "src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk",
+    "size": 161668976,
+    "sha256": "835496F6ACDB8640BC548CCA6FE691372F6FD595CA58C54C911AEDCEB984BC94",
+    "targets": [
+      "aarch64"
+    ],
+    "signedDebug": true,
+    "published": true,
+    "releaseTag": "mobile-v1.0.1-beta",
+    "note": "APK debug arm64 (firmado con el debug keystore estable usado desde 1.0.0-beta) publicado como asset oficial de GitHub Releases y reflejado en mobile-downloads.json."
+  }
+}

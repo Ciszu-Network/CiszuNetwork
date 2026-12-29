@@ -429,6 +429,26 @@ por `local/index.html?guest=...`. Con cuenta online se muestra `display_name` y 
 _Última revisión: 27 dic 2026._ Relacionado: `DESKTOP_SHELL_SYSTEM.md`,
 `INSTALLERS_SYSTEM.md`, `RELEASE_POLICY_SYSTEM.md`, `AUTH_SYSTEM.md`, `FRONTEND_SYSTEM.md`.
 
+## 18. Actualización 29 dic 2026 — releases oficiales y manifiesto firmado
+
+- **Launcher 2.6.44 beta (Linux x64):** release oficial `launcher-v2.6.44-beta` creada con
+  DEB (12.320.306 bytes), RPM (12.325.587 bytes) y AppImage (115.001.848 bytes); el registro
+  de descargas incluye los tres formatos y el manifiesto firmado se regeneró con la clave
+  Ed25519 de producción (`release-policy.pub` verificado). Windows sigue en 2.6.41 beta hasta
+  que CI compile el instalador 2.6.44.
+- **Releases faltantes restaurados:** se crearon en GitHub Releases las etiquetas
+  `launcher-v2.6.28/27/26/24/23/22-beta` con sus instaladores Windows 10/11 locales (121
+  entradas del registro verificadas contra assets reales, 0 enlaces rotos). También se
+  adjuntaron wheel/sdist a `ciszupy-v0.1.1` y se publicó `ciszu-drsv-v2.4.4` con el paquete
+  completo, `.drfx`, `.fuse`, `.setting` e icono.
+- **Automatización:** `build-release-manifest.mjs` se movió a
+  `launcher/scripts/` (versionado, ya no depende de `scripts/` ignorado);
+  `publish-linux-downloads.mjs` firma y copia el manifiesto a todas sus rutas;
+  `.github/workflows/build-launcher.yml` añade trigger de tags `launcher-v*`, job `publish`
+  con nombres canónicos y `SHA256SUMS.txt`; `build-mobile.yml` publica APK arm64 con firma
+  estable (secreto `ANDROID_DEBUG_KEYSTORE_BASE64`); `publish.yml` adjunta los artefactos
+  de ciszupy al release. `build-installer.ps1` usa el manifiesto versionado.
+
 
 
 
