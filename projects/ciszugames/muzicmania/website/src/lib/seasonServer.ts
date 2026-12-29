@@ -18,6 +18,9 @@ import type {
   SeasonEventCompletion,
   SeasonViewerState,
   SeasonWalletRow,
+  NewsItem,
+  SeasonEventOverride,
+  PassRewardOverride,
 } from '@/lib/seasonTypes';
 
 function admin(): any {
@@ -108,6 +111,21 @@ export async function ensureSeasonNotifications(userId: string, season: ActiveSe
     }
     if (rows.length) {
       await db.schema('muzicmania').from('notifications').insert(rows);
+      void import('./mobilePush')
+        .then(({ sendMobilePush }) =>
+          Promise.all(
+            rows.map((row) => {
+              const payload = row as { title?: string; body?: string; href?: string; kind?: string };
+              return sendMobilePush(db as never, String(row.user_id), {
+                title: String(payload.title ?? ''),
+                body: String(payload.body ?? ''),
+                href: typeof payload.href === 'string' ? payload.href : null,
+                kind: typeof payload.kind === 'string' ? payload.kind : 'system',
+              });
+            }),
+          ),
+        )
+        .catch(() => undefined);
     }
   } catch {
     /* las notificaciones nunca deben romper la carga de la temporada */
@@ -202,6 +220,48 @@ function buildViewerState(raw: RawViewer, season: ActiveSeason, premium: boolean
   };
 }
 
+async function loadStudioContent(seasonKey: string): Promise<{
+  news: NewsItem[];
+  eventOverrides: SeasonEventOverride[];
+  passRewardOverrides: PassRewardOverride[];
+}> {
+  const db = admin();
+  const now = new Date().toISOString();
+  try {
+    const [newsRes, eventsRes, passRes] = await Promise.all([
+      db.schema('muzicmania').from('news_items')
+        .select('id,title,description,banner_url,changelog_slug,href,kind,starts_at,ends_at,enabled')
+        .eq('enabled', true).order('created_at', { ascending: false }).limit(20),
+      db.schema('muzicmania').from('season_event_overrides')
+        .select('id,season_key,event_key,title,description,banner_url,track_id,rewards,starts_at,ends_at,enabled')
+        .eq('enabled', true).eq('season_key', seasonKey).order('created_at', { ascending: false }).limit(12),
+      db.schema('muzicmania').from('season_pass_overrides')
+        .select('tier,level,patch').eq('season_key', seasonKey).order('level', { ascending: true }),
+    ]);
+    const withinWindow = (row: { starts_at?: string | null; ends_at?: string | null }) =>
+      (!row.starts_at || row.starts_at <= now) && (!row.ends_at || row.ends_at >= now);
+    return {
+      news: ((newsRes.data ?? []) as Array<Record<string, unknown>>).filter(withinWindow).map((row) => ({
+        id: String(row.id), title: String(row.title ?? ''), description: String(row.description ?? ''),
+        banner_url: (row.banner_url as string | null) ?? null, changelog_slug: (row.changelog_slug as string | null) ?? null,
+        href: (row.href as string | null) ?? null, kind: (row.kind as string | null) ?? 'news',
+        starts_at: (row.starts_at as string | null) ?? null, ends_at: (row.ends_at as string | null) ?? null,
+      })).filter((row) => row.title),
+      eventOverrides: ((eventsRes.data ?? []) as Array<Record<string, unknown>>).filter(withinWindow).map((row) => ({
+        id: String(row.id), season_key: String(row.season_key), event_key: (row.event_key as string | null) ?? null,
+        title: String(row.title ?? ''), description: String(row.description ?? ''), banner_url: (row.banner_url as string | null) ?? null,
+        track_id: (row.track_id as string | null) ?? null, rewards: (row.rewards as Record<string, unknown> | null) ?? null,
+        starts_at: (row.starts_at as string | null) ?? null, ends_at: (row.ends_at as string | null) ?? null,
+      })),
+      passRewardOverrides: ((passRes.data ?? []) as Array<Record<string, unknown>>)
+        .filter((row) => row.tier === 'free' || row.tier === 'premium')
+        .map((row) => ({ tier: row.tier as 'free' | 'premium', level: Number(row.level), patch: (row.patch as Record<string, unknown>) ?? {} })),
+    };
+  } catch {
+    return { news: [], eventOverrides: [], passRewardOverrides: [] };
+  }
+}
+
 export async function buildSeasonContext(
   userId: string | null,
   options: { ensureNotifications?: boolean; now?: Date } = {},
@@ -210,7 +270,10 @@ export async function buildSeasonContext(
   const season = getSeasonForDate(now);
   const upcoming = getUpcomingSeasons(now, 6).map((item) => toPublicSeason(item, now.getTime()));
   const recent = getRecentSeasons(now, 6).map((item) => toPublicSeason(item, now.getTime()));
-  const promoEnabled = await isSeasonPromoFlagEnabled();
+  const [promoEnabled, studioContent] = await Promise.all([
+    isSeasonPromoFlagEnabled(),
+    loadStudioContent(season.seasonKey),
+  ]);
 
   let viewer: SeasonViewerState | null = null;
   if (userId) {
@@ -236,6 +299,9 @@ export async function buildSeasonContext(
       promoCodesEnabled: promoEnabled,
       decorationsDefault: viewer ? viewer.decorations : true,
     },
+    news: studioContent.news,
+    eventOverrides: studioContent.eventOverrides,
+    passRewardOverrides: studioContent.passRewardOverrides,
   };
 }
 

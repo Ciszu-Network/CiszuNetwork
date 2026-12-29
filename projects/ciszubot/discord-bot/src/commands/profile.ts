@@ -30,15 +30,15 @@ const command: BotCommand = {
     const accountCreated = Math.floor(targetUser.createdTimestamp / 1000);
     const embed = new EmbedBuilder()
       .setColor('#8b5cf6')
-      .setTitle(`👤 Perfil de ${targetUser.username}`)
-      .setDescription('Información detallada del usuario')
+      .setTitle(tr(L, `👤 Perfil de ${targetUser.username}`, `👤 ${targetUser.username}'s profile`))
+      .setDescription(tr(L, 'Información detallada del usuario', 'Detailed user information'))
       .setThumbnail(targetUser.displayAvatarURL({ size: 256 }))
       .addFields(
-        { name: '📛 Nombre de usuario', value: targetUser.username, inline: true },
+        { name: tr(L, '📛 Nombre de usuario', '📛 Username'), value: targetUser.username, inline: true },
         { name: '🆔 ID', value: targetUser.id, inline: true },
-        { name: '📅 Cuenta creada', value: `<t:${accountCreated}:F>\n<t:${accountCreated}:R>`, inline: true },
-        { name: '🖼️ Avatar', value: `[Enlace al avatar](${targetUser.displayAvatarURL({ size: 1024 })})`, inline: true },
-        { name: '🤖 Es un bot', value: targetUser.bot ? 'Sí' : 'No', inline: true },
+        { name: tr(L, '📅 Cuenta creada', '📅 Account created'), value: `<t:${accountCreated}:F>\n<t:${accountCreated}:R>`, inline: true },
+        { name: tr(L, '🖼️ Avatar', '🖼️ Avatar'), value: tr(L, `[Enlace al avatar](${targetUser.displayAvatarURL({ size: 1024 })})`, `[Avatar link](${targetUser.displayAvatarURL({ size: 1024 })})`), inline: true },
+        { name: tr(L, '🤖 Es un bot', '🤖 Is a bot'), value: targetUser.bot ? tr(L, 'Sí', 'Yes') : tr(L, 'No', 'No'), inline: true },
       );
 
     if (guild) {
@@ -51,20 +51,20 @@ const command: BotCommand = {
             .map((r) => r.toString())
             .slice(0, 10);
           embed.addFields(
-            { name: '🏠 Se unió al servidor', value: `<t:${joined}:F>\n<t:${joined}:R>`, inline: true },
-            { name: '🎭 Apodo', value: member.nickname || 'Sin apodo', inline: true },
-            { name: '🏆 Rol más alto', value: member.roles.highest.toString(), inline: true },
+            { name: tr(L, '🏠 Se unió al servidor', '🏠 Joined the server'), value: `<t:${joined}:F>\n<t:${joined}:R>`, inline: true },
+            { name: tr(L, '🎭 Apodo', '🎭 Nickname'), value: member.nickname || tr(L, 'Sin apodo', 'No nickname'), inline: true },
+            { name: tr(L, '🏆 Rol más alto', '🏆 Highest role'), value: member.roles.highest.toString(), inline: true },
           );
           if (roles.length > 0) {
             embed.addFields({
-              name: `🎯 Roles (${member.roles.cache.size - 1})`,
+              name: tr(L, `🎯 Roles (${member.roles.cache.size - 1})`, `🎯 Roles (${member.roles.cache.size - 1})`),
               value: roles.join(', ') + (member.roles.cache.size > 11 ? '...' : ''),
               inline: false,
             });
           }
           embed.addFields({
-            name: '📱 Estado',
-            value: member.presence?.status || 'Desconectado',
+            name: tr(L, '📱 Estado', '📱 Status'),
+            value: member.presence?.status || tr(L, 'Desconectado', 'Offline'),
             inline: true,
           });
         }

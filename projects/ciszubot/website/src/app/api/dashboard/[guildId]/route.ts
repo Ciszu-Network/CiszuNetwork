@@ -54,6 +54,16 @@ const guildConfigPatchSchema = z.object({
   goodbye_message: z.string().max(500).optional(),
   autorole_ids: z.array(z.string().min(1)).optional(),
   logs_channel_id: z.string().min(1).nullable().optional(),
+  counters: z
+    .array(
+      z.object({
+        type: z.enum(['members', 'online', 'bots', 'humans', 'channels', 'roles']),
+        channel_id: z.string().max(32),
+        template: z.string().max(100).optional(),
+      }),
+    )
+    .max(20)
+    .optional(),
   tickets_enabled: z.boolean().optional(),
   tickets_category_id: z.string().min(1).nullable().optional(),
   tickets_role_id: z.string().min(1).nullable().optional(),
@@ -311,7 +321,7 @@ interface GuildConfig {
   goodbye_message: string;
   autorole_ids: string[] | string;
   logs_channel_id: string | null;
-  counters: unknown[] | string;
+  counters: { type: string; channel_id: string; template?: string }[] | string;
   tickets_enabled: boolean;
   tickets_category_id: string | null;
   tickets_role_id: string | null;
@@ -646,6 +656,18 @@ const parsed = await parseJsonBody(req, guildConfigPatchSchema);
     const rate = Number(body.xp_rate);
     if (rate >= 0.1 && rate <= 10) allowed.xp_rate = rate;
   }
+  if (body.counters !== undefined) {
+    const incoming = Array.isArray(body.counters) ? body.counters : [];
+    allowed.counters = incoming.slice(0, 20).map((entry) => {
+      const raw = entry as Record<string, unknown>;
+      const template = typeof raw.template === 'string' ? raw.template.trim().slice(0, 100) : undefined;
+      return {
+        type: String(raw.type ?? 'members').slice(0, 20),
+        channel_id: String(raw.channel_id ?? '').trim().slice(0, 32),
+        ...(template ? { template } : {}),
+      };
+    });
+  }
   if (body.autoposts !== undefined) {
     allowed.autoposts = Array.isArray(body.autoposts) ? body.autoposts.slice(0, 20) : [];
   }
@@ -966,6 +988,23 @@ const parsed = await parseJsonBody(req, guildConfigPatchSchema);
       });
   } catch (err) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'db_error' }, { status: 500 });
+  }
+
+  // Los contadores se aplican en Discord en cuanto el bot procesa la acción
+  // (normalmente < 5 s): así el canal nuevo/renombrado se actualiza al instante.
+  if (allowed.counters !== undefined) {
+    const list = allowed.counters as Array<{ channel_id?: string }>;
+    await db
+      .insert(ciszubotSchema.botActions)
+      .values({
+        guildId,
+        type: 'counter_sync',
+        channelId: typeof list[0]?.channel_id === 'string' ? list[0].channel_id : '',
+        content: '{}',
+        createdBy: userId,
+        source: 'dashboard',
+      })
+      .catch(() => undefined);
   }
 
   if (Object.keys(featurePatch).length > 0) {

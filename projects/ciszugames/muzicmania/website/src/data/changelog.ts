@@ -26,6 +26,26 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'muzicmania-v3-launch',
+    version: 'MUZICMANIA V3.0',
+    code: 'MZ-V3-00',
+    title: 'MuzicMania V3: modo teléfono, gráficos avanzados y estudio de contenido',
+    description: 'MuzicMania entra en su versión 3 con la app móvil renovada (icono de temporada, login OAuth en navegador, actualizaciones inteligentes y hub compacto), modo juego con pantalla completa automática, restricciones para invitados y gráficos configurables en PC y teléfono, además de nuevas herramientas de contenido en la devcon y en el panel de staff.',
+    date: '2026-12-28',
+    author: 'CiszukoAntony',
+    types: ['feat', 'ui', 'fix', 'build', 'add'],
+    likes: 0,
+    details: [
+      { text: 'Nueva app móvil V3: icono de app que cambia según la temporada (Android activity-alias + assets estacionales), hub centrado con JUGAR ONLINE / JUGAR OFFLINE, tarjetas compactas con iconos y reseña inteligente (review nativa o ficha de tienda en navegador).', type: 'feat' },
+      { text: 'Login móvil: Google nativo (Credential Manager / ASWebAuthenticationSession) con apertura automática cuando está configurado; Google, GitHub y Apple en el navegador con retorno mutuo muzicmania://oauth/callback cuando no hay OAuth nativo.', type: 'feat' },
+      { text: 'Actualizaciones móviles: detección de SO y tienda (Play Store / App Store), recomendación de migración para APK sideload, actualización obligatoria a la última versión, actualización automática desde tienda y reinicio de la app al terminar.', type: 'fix' },
+      { text: 'Modo juego: los disclaimers solo se muestran en la web con header activo (nunca en launcher ni en app móvil); pantalla completa automática al entrar en modo play desde launcher/móvil; invitados/offline no ven pase, eventos, misiones, tienda, inventario, Beatz ni monedas de temporada.', type: 'fix' },
+      { text: 'Gráficos PC y móvil: presets 1–5, bloqueo del preset 1 en teléfonos, opciones de blur, viñetas, degradados, flashes, animaciones, pulsos, partículas, FX/glow, glow de juego, fondo animado e iconos flotantes; controles táctiles clicables también en PC.', type: 'ui' },
+      { text: 'MuzicMania Studio en devcon y panel staff en la web: publicar/editar ítems (precios, monedas, descripción, descuento falso, evento, rareza, tipo, asset), crear eventos, noticias, misiones con filtros y recompensas, editar recompensas del pase y gestionar Beatz, monedas, artículos, nivel, misiones, badges y avisos de usuarios.', type: 'add' },
+      { text: 'Noticias y roadmap V3: el carrusel de novedades incluye el modo teléfono y contenido dinámico; el roadmap se reinicia en 19 % para la nueva etapa V3.', type: 'ui' },
+    ],
+  },
+  {
     id: 'launcher-v2.6.44-beta',
     version: 'LAUNCHER V2.6.44 BETA',
     code: 'L-2644-BETA',

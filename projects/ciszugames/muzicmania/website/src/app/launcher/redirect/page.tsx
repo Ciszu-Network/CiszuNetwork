@@ -40,10 +40,28 @@ function parseLoopback(raw: string): Handoff | null {
   return { action: `http://127.0.0.1:${port}/auth`, fields };
 }
 
+function parseMobileHandoff(raw: string): string | null {
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'muzicmania:') return null;
+    if (parsed.hostname !== 'oauth' || parsed.pathname !== '/callback') return null;
+    const session = parsed.searchParams.get('session');
+    const state = parsed.searchParams.get('state');
+    if (!session || !state) return null;
+    const clean = new URL('muzicmania://oauth/callback');
+    clean.searchParams.set('session', session);
+    clean.searchParams.set('state', state);
+    return clean.toString();
+  } catch {
+    return null;
+  }
+}
+
 export default function LauncherRedirectPage() {
   const [phase, setPhase] = useState<'redirecting' | 'waiting' | 'stalled' | 'error'>('redirecting');
   const [reason, setReason] = useState('oauth');
   const [handoff, setHandoff] = useState<Handoff | null>(null);
+  const [mobileTarget, setMobileTarget] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement | null>(null);
 
   useEffect(() => {
@@ -52,6 +70,18 @@ export default function LauncherRedirectPage() {
     const rawReason = params.get('reason') || 'oauth';
     setReason(rawReason);
 
+    const mobile = parseMobileHandoff(rawTarget);
+    if (mobile) {
+      setMobileTarget(mobile);
+      const goMobile = window.setTimeout(() => {
+        window.location.replace(mobile);
+      }, 650);
+      const stalledMobile = window.setTimeout(() => setPhase('stalled'), 5000);
+      return () => {
+        window.clearTimeout(goMobile);
+        window.clearTimeout(stalledMobile);
+      };
+    }
     const parsed = parseLoopback(rawTarget);
     if (!parsed) {
       setPhase('error');
@@ -95,7 +125,7 @@ export default function LauncherRedirectPage() {
 
         <p className="mt-5 text-[9px] font-black uppercase tracking-[0.3em] text-emerald-300">CISZU ID · LAUNCHER</p>
         <h1 className="mt-2 font-header text-xl font-black uppercase tracking-wide">
-          {phase === 'error' ? 'No se pudo volver al launcher' : 'Redirigiendo al launcher'}
+          {phase === 'error' ? 'No se pudo volver a la app' : mobileTarget ? 'Volviendo a MuzicMania Mobile' : 'Redirigiendo al launcher'}
         </h1>
 
         {phase !== 'error' ? (
@@ -113,11 +143,11 @@ export default function LauncherRedirectPage() {
             {phase === 'stalled' && (
               <div className="mt-5 rounded-xl border border-amber-400/25 bg-amber-400/5 p-4">
                 <p className="text-[11px] font-bold text-amber-200">
-                  El launcher no confirmó la conexión. Comprueba que siga abierto y vuelve a intentarlo.
+                  La app no confirmó la conexión. Comprueba que siga abierta y vuelve a intentarlo.
                 </p>
                 <button
                   type="button"
-                  onClick={() => formRef.current?.requestSubmit()}
+                  onClick={() => { if (mobileTarget) window.location.replace(mobileTarget); else formRef.current?.requestSubmit(); }}
                   className="mt-3 w-full rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-amber-200"
                 >
                   Reintentar

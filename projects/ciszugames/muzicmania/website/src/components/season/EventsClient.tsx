@@ -153,6 +153,49 @@ export default function EventsClient() {
         </div>
       </header>
 
+      {(data?.eventOverrides?.length ?? 0) > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-header text-lg font-black uppercase italic tracking-tight text-white">
+              {lang.startsWith('es') ? 'Eventos especiales' : 'Special events'}
+            </h2>
+            <span className="text-[8px] font-black uppercase tracking-widest text-white/35">
+              {data?.eventOverrides?.length} {lang.startsWith('es') ? 'evento(s)' : 'event(s)'}
+            </span>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {(data?.eventOverrides ?? []).map((event) => {
+              const rewards = (event.rewards ?? {}) as { xp?: number; beatz?: number; coins?: number };
+              return (
+                <article key={event.id} className="overflow-hidden rounded-2xl border border-orange-400/25 bg-black/45">
+                  {event.banner_url && (
+                    <img src={event.banner_url} alt="" className="h-28 w-full object-cover" />
+                  )}
+                  <div className="space-y-2 p-4">
+                    <span className="inline-flex rounded-full border border-orange-400/35 bg-orange-500/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-orange-200">
+                      {lang.startsWith('es') ? 'Evento especial' : 'Special event'}
+                    </span>
+                    <h3 className="font-header text-base font-black uppercase italic text-white">{event.title}</h3>
+                    <p className="text-[10px] font-bold leading-relaxed text-white/50">{event.description}</p>
+                    <div className="flex flex-wrap items-center gap-2 text-[8px] font-black uppercase tracking-widest text-white/55">
+                      {Number(rewards.xp ?? 0) > 0 && <span>+{Number(rewards.xp)} XP</span>}
+                      {Number(rewards.beatz ?? 0) > 0 && <span>+{Number(rewards.beatz)} Beatz</span>}
+                      {Number(rewards.coins ?? 0) > 0 && <span>+{Number(rewards.coins)} {season.currency.name[lang.startsWith('es') ? 'es' : 'en']}</span>}
+                    </div>
+                    <Link
+                      href={event.track_id ? `/play?level=${encodeURIComponent(event.track_id)}` : `/play?event=${encodeURIComponent(season.eventKey)}`}
+                      className="inline-flex rounded-xl border border-orange-400/35 bg-orange-500/10 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-orange-200 transition hover:bg-orange-500/20"
+                    >
+                      {lang.startsWith('es') ? 'Jugar evento' : 'Play event'} →
+                    </Link>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       <section className="overflow-hidden rounded-[2rem] border border-white/10 bg-black/40">
         <div className="flex items-center justify-between gap-2 border-b border-white/10 px-5 py-3">
           <div>

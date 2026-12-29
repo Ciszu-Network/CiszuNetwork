@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { useDisclaimer } from '@ciszu/ui';
+import { useDisclaimer, useHeaderChromeActive } from '@ciszu/ui';
 import { useSeason } from './SeasonProvider';
 import { useSeasonT } from '@/lib/seasonI18n';
 
@@ -15,10 +15,11 @@ export function SeasonDisclaimer() {
   const season = data?.season;
   const { t, lang } = useSeasonT();
   const { push, remove } = useDisclaimer();
+  const headerActive = useHeaderChromeActive();
   const pushedRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!season) return;
+    if (!season || !headerActive) return;
     const id = `season-disclaimer-${season.seasonKey}`;
     if (pushedRef.current === id) return;
     pushedRef.current = id;
@@ -39,7 +40,7 @@ export function SeasonDisclaimer() {
       remove(id);
       pushedRef.current = null;
     };
-  }, [season?.seasonKey]);
+  }, [season?.seasonKey, headerActive]);
 
   return null;
 }

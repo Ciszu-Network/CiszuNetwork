@@ -29,6 +29,12 @@
     <symbol id="i-controller" viewBox="0 0 24 24"><path d="M6 12h4M8 10v4M15 13h.01M18 11h.01"/><rect x="2" y="6" width="20" height="12" rx="4"/></symbol>
     <symbol id="i-store" viewBox="0 0 24 24"><path d="M4 9h16l-1 11H5L4 9Z"/><path d="M8 9V7a4 4 0 0 1 8 0v2"/></symbol>
     <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.84 1.236 1.84 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23a11.5 11.5 0 0 1 3-.405c1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-apple" viewBox="0 0 24 24"><path d="M17.05 20.28c-.98.95-2.05.86-3.08.41-1.09-.47-2.09-.49-3.24 0-1.44.62-2.2.45-3.06-.41C3.78 16.3 4.51 9.86 8.14 9.6c1.24.06 2.1.69 2.83.74 1.08-.2 2.12-.85 3.29-.77 1.4.11 2.45.67 3.15 1.68-2.88 1.73-2.2 5.5.26 6.62-.54 1.42-1.24 2.82-2.62 4.41ZM12.03 9.53c-.15-2.56 1.9-4.68 4.3-4.89.35 2.79-2.53 5.1-4.3 4.89Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></symbol>
+    <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="m3 3 18 18M8.5 8.5A8.5 8.5 0 0 1 21 10M3 10a8.5 8.5 0 0 1 2.2-1.5M6.5 13.5a5 5 0 0 1 5-1.3M10.5 17.5a2 2 0 0 1 1.5-.4M12 20h.01"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></symbol>
   </svg>
 
   <div id="app">
@@ -57,14 +63,22 @@
           <div class="update-row"><span id="update-current"></span><span id="update-latest"></span></div>
           <div class="progress"><i id="update-bar"></i></div>
           <p id="update-notes" class="screen-desc"></p>
+          <div id="update-recommend" class="update-recommend hidden">
+            <strong>Disponible en la tienda oficial</strong>
+            <p id="update-recommend-text">Estás usando una instalación manual. Te recomendamos cambiar a la tienda para recibir actualizaciones automáticas.</p>
+            <div class="row">
+              <button id="update-migrate-store" class="btn primary small" type="button"><svg class="icon"><use href="#i-store"></use></svg>Cambiar a tienda</button>
+              <button id="update-keep-apk" class="btn ghost small" type="button">Mantener APK</button>
+            </div>
+          </div>
+          <p id="update-mandatory-note" class="hint">Esta actualización es obligatoria para continuar.</p>
           <div class="row">
-            <button id="update-install" class="btn primary" type="button">Actualizar</button>
-            <button id="update-skip" class="btn ghost" type="button">Continuar</button>
+            <button id="update-install" class="btn primary" type="button"><svg class="icon"><use href="#i-download"></use></svg>Instalar y reiniciar</button>
+            <button id="update-store" class="btn primary hidden" type="button"><svg class="icon"><use href="#i-store"></use></svg>Actualizar desde tienda</button>
           </div>
         </div>
         <div class="row" id="update-actions">
           <button id="update-retry" class="btn" type="button"><svg class="icon"><use href="#i-refresh"></use></svg>Reintentar</button>
-          <button id="update-continue" class="btn primary" type="button">Continuar</button>
         </div>
       </div>
     </section>
@@ -109,7 +123,11 @@
           <p class="screen-desc">Usa tu cuenta de Google desde el selector del teléfono o entra con tu CISZU ID. También puedes jugar como invitado.</p>
         </div>
         <div class="login-card">
-          <button id="login-google" class="btn google wide" type="button"><svg class="icon"><use href="#i-google"></use></svg>Continuar con Google</button>
+          <div class="oauth-stack">
+            <button id="login-google" class="btn google wide" type="button"><svg class="icon"><use href="#i-google"></use></svg><span id="login-google-label">Continuar con Google</span></button>
+            <button id="login-github" class="btn wide" type="button"><svg class="icon"><use href="#i-github"></use></svg>Continuar con GitHub</button>
+            <button id="login-apple" class="btn apple wide hidden" type="button"><svg class="icon"><use href="#i-apple"></use></svg>Continuar con Apple</button>
+          </div>
           <p id="google-hint" class="hint"></p>
           <div class="divider"><span>o con CISZU ID</span></div>
           <form id="ciszu-form" class="login-form" autocomplete="on">
@@ -159,33 +177,30 @@
         </header>
 
         <div class="hub-body">
-          <section class="hub-hero">
-            <div class="hero-copy">
-              <p class="eyebrow" id="hub-kicker">BIENVENIDO DE VUELTA</p>
-              <h1 id="hub-welcome">Tu launcher móvil está listo.</h1>
-              <p class="hero-sub">Juega directo en pantalla completa con controles táctiles. Para volver al launcher, usa el botón Atrás del teléfono.</p>
-              <div class="hero-actions">
-                <button id="hub-play" class="btn primary play-btn" type="button"><svg class="icon"><use href="#i-play"></use></svg><span>JUGAR</span></button>
-                <button id="hub-achievements" class="btn" type="button"><svg class="icon"><use href="#i-trophy"></use></svg>Logros</button>
-                <button id="hub-profile" class="btn" type="button"><svg class="icon"><use href="#i-user"></use></svg>Perfil</button>
-                <button id="hub-controls" class="btn" type="button"><svg class="icon"><use href="#i-controller"></use></svg>Controles</button>
-              </div>
-              <p class="hero-note" id="hub-note">El juego se abrirá en modo teléfono: táctil, landscape y sin barra de ventana.</p>
+          <section class="hub-hero hub-hero-center">
+            <div class="hero-brand">
+              <img src="assets/isotipo.svg" alt="MuzicMania" class="hero-isotipo">
+              <img src="assets/logo.svg" alt="MuzicMania" class="hero-logotype">
             </div>
-            <div class="hub-visual">
-              <div class="orb orb-a"></div>
-              <div class="orb orb-b"></div>
-              <div class="lockup-stage">
-                <img src="assets/isotipo.svg" alt="" class="stage-isotipo">
-                <img src="assets/logo.svg" alt="MuzicMania" class="stage-logotype">
-              </div>
-              <div class="device-card">
-                <div class="device-row"><span>Dispositivo</span><strong id="device-model">—</strong></div>
-                <div class="device-row"><span>Sistema</span><strong id="device-os">—</strong></div>
-                <div class="device-row"><span>App móvil</span><strong id="device-version">—</strong></div>
-                <div class="device-row"><span>Pantalla</span><strong id="device-screen">—</strong></div>
-                <div class="device-row"><span>Servicios OS</span><strong id="device-services">—</strong></div>
-              </div>
+            <p class="eyebrow" id="hub-kicker">BIENVENIDO DE VUELTA</p>
+            <h1 id="hub-welcome">Tu launcher móvil está listo.</h1>
+            <p class="hero-sub">Elige cómo quieres jugar. Al entrar se activa la pantalla completa y los controles táctiles; vuelve con el botón Atrás.</p>
+            <div class="hero-actions hero-play-actions">
+              <button id="hub-play-online" class="btn primary play-main" type="button"><svg class="icon"><use href="#i-play"></use></svg><span>JUGAR ONLINE</span></button>
+              <button id="hub-play-offline" class="btn play-main" type="button"><svg class="icon"><use href="#i-wifi-off"></use></svg><span>JUGAR OFFLINE</span></button>
+            </div>
+            <div class="hero-quick">
+              <button id="hub-achievements" class="chip-btn" type="button"><svg class="icon"><use href="#i-trophy"></use></svg>Logros</button>
+              <button id="hub-profile" class="chip-btn" type="button"><svg class="icon"><use href="#i-user"></use></svg>Perfil</button>
+              <button id="hub-controls" class="chip-btn" type="button"><svg class="icon"><use href="#i-controller"></use></svg>Controles</button>
+            </div>
+            <p class="hero-note" id="hub-note">El juego se abrirá en modo teléfono: táctil, landscape y sin barra de ventana.</p>
+            <div class="hub-device-strip">
+              <span><b>Dispositivo</b> <em id="device-model">—</em></span>
+              <span><b>Sistema</b> <em id="device-os">—</em></span>
+              <span><b>App</b> <em id="device-version">—</em></span>
+              <span><b>Pantalla</b> <em id="device-screen">—</em></span>
+              <span><b>Servicios</b> <em id="device-services">—</em></span>
             </div>
           </section>
 
@@ -193,24 +208,24 @@
             <article class="hub-card">
               <div class="card-head"><span class="card-icon cyan"><svg class="icon"><use href="#i-trophy"></use></svg></span><h3>Logros y Play Games</h3></div>
               <p id="hub-achievements-summary">Sincroniza tus logros de MuzicMania con Google Play Games (Android) o Game Center (iOS).</p>
-              <button id="hub-achievements-cta" class="btn small" type="button">Ver logros</button>
+              <button id="hub-achievements-cta" class="btn small" type="button"><svg class="icon"><use href="#i-trophy"></use></svg>Ver logros</button>
             </article>
             <article class="hub-card">
               <div class="card-head"><span class="card-icon pink"><svg class="icon"><use href="#i-controller"></use></svg></span><h3>Modo teléfono</h3></div>
               <p>Controles táctiles grandes, vibración y pantalla completa. La primera vez configuras tamaño y posición de los botones.</p>
-              <button id="hub-controls-cta" class="btn small" type="button">Configurar controles</button>
+              <button id="hub-controls-cta" class="btn small" type="button"><svg class="icon"><use href="#i-controller"></use></svg>Configurar controles</button>
             </article>
             <article class="hub-card">
               <div class="card-head"><span class="card-icon yellow"><svg class="icon"><use href="#i-star"></use></svg></span><h3>Valorar MuzicMania</h3></div>
               <p>¿Te gusta el juego? Deja tu reseña en la tienda de tu teléfono cuando esté disponible.</p>
-              <button id="hub-review" class="btn small" type="button">Valorar app</button>
+              <button id="hub-review" class="btn small" type="button"><svg class="icon"><use href="#i-star"></use></svg>Valorar app</button>
             </article>
             <article class="hub-card">
               <div class="card-head"><span class="card-icon green"><svg class="icon"><use href="#i-store"></use></svg></span><h3>Comunidad</h3></div>
               <p>Tienda, pase de temporada, eventos, soporte y noticias abren dentro de la app sin salir del navegador del sistema.</p>
               <div class="row compact">
-                <button class="btn small" type="button" data-open-url="/shop">Tienda</button>
-                <button class="btn small" type="button" data-open-url="/support">Soporte</button>
+                <button class="btn small" type="button" data-open-url="/shop"><svg class="icon"><use href="#i-store"></use></svg>Tienda</button>
+                <button class="btn small" type="button" data-open-url="/support"><svg class="icon"><use href="#i-info"></use></svg>Soporte</button>
               </div>
             </article>
           </section>
@@ -255,7 +270,7 @@
             <h3>Cuenta y dispositivo</h3>
             <div class="setting-row"><div><strong id="settings-account-name">Invitado</strong><small id="settings-account-type">Sesión local</small></div><button id="settings-logout" class="btn small danger" type="button">Cerrar sesión</button></div>
             <div class="setting-row"><div><strong>Dispositivo</strong><small id="settings-device-info">—</small></div></div>
-            <div class="setting-row"><div><strong>Versión móvil</strong><small id="settings-version-info">1.0.0-beta · build 1</small></div><button id="settings-check-update" class="btn small" type="button">Buscar actualización</button></div>
+            <div class="setting-row"><div><strong>Versión móvil</strong><small id="settings-version-info">1.0.0-beta · build 1</small></div><button id="settings-check-update" class="btn small" type="button"><svg class="icon"><use href="#i-refresh"></use></svg>Buscar actualización</button></div>
             <div class="setting-row"><div><strong>Permisos</strong><small id="settings-permissions-info">—</small></div><button id="settings-permissions" class="btn small" type="button">Revisar</button></div>
           </article>
           <article class="settings-card">

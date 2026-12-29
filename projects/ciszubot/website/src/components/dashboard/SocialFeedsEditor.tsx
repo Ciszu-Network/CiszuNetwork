@@ -391,6 +391,21 @@ function FeedCard({
               serverEmojis: t.mdServerEmojis,
               discordEmojis: t.mdDiscordEmojis,
               search: t.mdSearch,
+              emptyPreview: t.mdEmptyPreview,
+              varMeanings: {
+                '{user}': t.mdVarUser,
+                '{guild}': t.mdVarGuild,
+                '{members}': t.mdVarMembers,
+                '{level}': t.mdVarLevel,
+                '{count}': t.mdVarCount,
+                '{inviter}': t.mdVarInviter,
+                '{account}': t.mdVarAccount,
+                '{platform}': t.mdVarPlatform,
+                '{title}': t.mdVarTitle,
+                '{url}': t.mdVarUrl,
+                '{author}': t.mdVarAuthor,
+                '{channel}': t.mdVarChannel,
+              },
             }}
           />
         </div>

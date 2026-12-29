@@ -6,6 +6,7 @@ import { useSeason } from './SeasonProvider';
 import { useSeasonT } from '@/lib/seasonI18n';
 import { formatSeasonRange, localized } from '@/lib/seasons';
 import { CHANGELOG_DATA } from '@/data/changelog';
+import { useAppStore } from '@/store/useAppStore';
 import { PromoCodeCard, SeasonCurrencyGlyph, SeasonNewBadge } from './SeasonUi';
 
 interface NewsSlide {
@@ -18,6 +19,7 @@ interface NewsSlide {
   href?: string;
   cta?: string;
   accent: string;
+  image?: string;
 }
 
 const SEEN_PREFIX = 'muzic_news_seen_v1';
@@ -48,6 +50,8 @@ export function markSeasonNewsSeen(seasonKey: string, promoCode: string): void {
 
 export default function SeasonNewsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { data, decorationsOn, setDecorationsOn } = useSeason();
+  const user = useAppStore((state: { user?: { id?: string } | null }) => state.user);
+  const registered = Boolean(user?.id);
   const { t, lang } = useSeasonT();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -70,6 +74,38 @@ export default function SeasonNewsModal({ open, onClose }: { open: boolean; onCl
         href: `/changelog/${latest.id}`,
         cta: es ? 'Ver changelog' : 'Read changelog',
         accent: season.colors.primary,
+      });
+    }
+    slides.push({
+      id: 'phone-mode',
+      icon: '📱',
+      eyebrow: 'MuzicMania V3',
+      title: es ? 'Nuevo modo teléfono' : 'New phone mode',
+      body: es
+        ? 'MuzicMania Mobile estrena launcher renovado, login con Google/GitHub/Apple en el navegador, actualizaciones desde la tienda y juego táctil a pantalla completa.'
+        : 'MuzicMania Mobile debuts a renewed launcher, Google/GitHub/Apple browser login, store updates and fullscreen touch gameplay.',
+      bullets: [
+        es ? 'Icono de app que cambia según la temporada' : 'App icon that changes with the season',
+        es ? 'Controles táctiles, modo offline y rendimiento en preset 1 para teléfonos' : 'Touch controls, offline mode and preset 1 performance on phones',
+        es ? 'Gráficos ajustables en PC: blur, viñetas, degradados, flashes, pulsos, partículas y FX' : 'Adjustable PC graphics: blur, vignette, gradients, flashes, pulses, particles and FX',
+      ],
+      href: '/download',
+      cta: es ? 'Descargar app' : 'Download app',
+      accent: season.colors.secondary,
+    });
+    for (const item of (data?.news ?? [])) {
+      if (!item.title) continue;
+      slides.push({
+        id: `news-${item.id}`,
+        icon: '📰',
+        eyebrow: item.kind === 'event' ? (es ? 'Evento' : 'Event') : (es ? 'Noticia' : 'News'),
+        title: item.title,
+        body: item.description || '',
+        bullets: [],
+        image: item.banner_url || undefined,
+        href: item.href || (item.changelog_slug ? `/changelog/${item.changelog_slug}` : '/changelog'),
+        cta: es ? 'Ver más' : 'Read more',
+        accent: season.colors.accent,
       });
     }
     slides.push({
@@ -137,8 +173,11 @@ export default function SeasonNewsModal({ open, onClose }: { open: boolean; onCl
       ],
       accent: season.colors.primary,
     });
+    if (!registered) {
+      return slides.filter((slide) => slide.id === 'update' || slide.id === 'phone-mode' || slide.id === 'decorations' || slide.id.startsWith('news-'));
+    }
     return slides;
-  }, [season, lang, t]);
+  }, [season, lang, t, data?.news, registered]);
 
   useEffect(() => {
     if (open) setIndex(0);
@@ -202,6 +241,11 @@ export default function SeasonNewsModal({ open, onClose }: { open: boolean; onCl
         </div>
 
         <div className="relative px-5 py-6 sm:px-8">
+          {slide.image && (
+            <div className="mb-4 overflow-hidden rounded-2xl border border-white/10 bg-black/40">
+              <img src={slide.image} alt="" className="max-h-52 w-full object-cover" />
+            </div>
+          )}
           <div className="flex items-start gap-4">
             <span
               className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border text-2xl"

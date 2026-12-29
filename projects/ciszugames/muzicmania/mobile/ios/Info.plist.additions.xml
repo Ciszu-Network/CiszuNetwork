@@ -30,7 +30,7 @@
 <key>NSMicrophoneUsageDescription</key>
 <string>MuzicMania usa el micrófono solo si eliges jugar con detección de audio.</string>
 <key>GoogleServerClientId</key>
-<string></string>
+<string>231298418565-kp03jh1rnn6j20p8q63vgmg93d3ms3fd.apps.googleusercontent.com</string>
 <key>GoogleIosClientId</key>
 <string></string>
 <key>AppStoreId</key>

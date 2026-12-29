@@ -1,6 +1,7 @@
 'use client';
 
 import { Icon } from '@ciszu/ui';
+import { useClientI18n } from '@/hooks/useClientI18n';
 
 export interface HelpCommand {
   name: string;
@@ -23,12 +24,13 @@ interface QuickHelpProps {
  * CSS puro (group-hover + focus-within): sin estado ni clics.
  */
 export function QuickHelp({ title, commands, note, label = '?' }: QuickHelpProps) {
+  const { dict } = useClientI18n();
   if (commands.length === 0) return null;
   return (
     <span className="group relative inline-flex align-middle">
       <button
         type="button"
-        aria-label={`Ayuda: ${title}`}
+        aria-label={`${dict.shell.helpAria}: ${title}`}
         className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-neon-blue/40 bg-neon-blue/10 text-[11px] font-black text-neon-blue transition hover:bg-neon-blue/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-neon-blue/50"
       >
         {label}

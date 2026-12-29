@@ -15,6 +15,7 @@ import SocialFeedsEditor, { type SocialFeed } from '@/components/dashboard/Socia
 import { ServerPremiumCard } from '@/components/dashboard/ServerPremiumCard';
 import { QuickHelp, HelpZone } from '@/components/dashboard/QuickHelp';
 import { NiceSelect, MultiSelect } from '@/components/dashboard/fields';
+import CounterRowEditor, { COUNTER_TYPES, type CounterRow } from '@/components/dashboard/CounterRowEditor';
 import { SECTION_HELP } from '@/lib/dashboardCommands';
 import useLiveBotStatus from '@/components/home/useLiveBotStatus';
 import { resolveBotStatus } from '@/lib/botStatus';
@@ -31,7 +32,7 @@ interface GuildConfig {
   goodbye_channel_id?: string | null;
   goodbye_message?: string;
   autorole_ids?: string[];
-  counters?: { type: string; channel_id: string }[];
+  counters?: { type: string; channel_id: string; template?: string }[];
   logs_channel_id?: string | null;
   tickets_enabled?: boolean;
   tickets_category_id?: string | null;
@@ -549,6 +550,47 @@ export default function DashboardGuildClient({ guildId, guildName, guildIcon, us
   // instante sin esperar a recargar ni perder el estado del dashboard.
   const { dict } = useClientI18n();
   const t = dict.guildPage;
+  const createCounterChannel = useCallback(
+    async (name: string): Promise<string | null> => {
+      try {
+        const res = await fetch(`/api/dashboard/${guildId}/channels`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, type: 2 }),
+        });
+        const json = (await res.json()) as { channel?: { id: string; name: string; type: number; parentId?: string | null; position?: number; nsfw?: boolean } };
+        if (!res.ok || !json.channel?.id) {
+          toast(t.statsCreateError, 'error');
+          return null;
+        }
+        const created = {
+          id: json.channel.id,
+          name: json.channel.name,
+          type: typeof json.channel.type === 'number' ? json.channel.type : 2,
+          parentId: json.channel.parentId ?? null,
+          position: json.channel.position ?? 0,
+          nsfw: Boolean(json.channel.nsfw),
+        };
+        queryClient.setQueryData<GuildInfo>(['guild-info', guildId], (previous) =>
+          previous
+            ? {
+                ...previous,
+                channels: [...previous.channels.filter((channel) => channel.id !== created.id), created].sort(
+                  (a, b) => a.position - b.position,
+                ),
+              }
+            : previous,
+        );
+        void queryClient.invalidateQueries({ queryKey: ['guild-info', guildId] });
+        toast(t.statsCreated, 'success');
+        return created.id;
+      } catch {
+        toast(t.statsCreateError, 'error');
+        return null;
+      }
+    },
+    [guildId, queryClient, t.statsCreateError, t.statsCreated, toast],
+  );
   const mdLabels = {
     bold: t.mdBold,
     italic: t.mdItalic,
@@ -565,6 +607,21 @@ export default function DashboardGuildClient({ guildId, guildName, guildIcon, us
     serverEmojis: t.mdServerEmojis,
     discordEmojis: t.mdDiscordEmojis,
     search: t.mdSearch,
+    emptyPreview: t.mdEmptyPreview,
+    varMeanings: {
+      '{user}': t.mdVarUser,
+      '{guild}': t.mdVarGuild,
+      '{members}': t.mdVarMembers,
+      '{level}': t.mdVarLevel,
+      '{count}': t.mdVarCount,
+      '{inviter}': t.mdVarInviter,
+      '{account}': t.mdVarAccount,
+      '{platform}': t.mdVarPlatform,
+      '{title}': t.mdVarTitle,
+      '{url}': t.mdVarUrl,
+      '{author}': t.mdVarAuthor,
+      '{channel}': t.mdVarChannel,
+    },
   };
 
   const [error, setError] = useState<string | null>(null);
@@ -2043,12 +2100,13 @@ export default function DashboardGuildClient({ guildId, guildName, guildIcon, us
                     key={f}
                     type="button"
                     onClick={() => setSubnavFilter(f)}
-                    className={`rounded-full border px-2 py-0.5 text-[8px] font-black uppercase tracking-widest transition ${
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[8px] font-black uppercase tracking-widest transition ${
                       subnavFilter === f
                         ? 'border-neon-blue/60 bg-neon-blue/10 text-neon-blue'
                         : 'border-white/15 text-white/45 hover:text-white'
                     }`}
                   >
+                    <Icon name={f === 'all' ? 'stack' : f === 'free' ? 'gift' : 'crown'} size={9} className="shrink-0" />
                     {f === 'all' ? searchUi.all : f === 'free' ? searchUi.free : searchUi.premium}
                   </button>
                 ))}
@@ -2073,7 +2131,7 @@ export default function DashboardGuildClient({ guildId, guildName, guildIcon, us
                     : 'border-white/10 bg-white/5 text-white/60 hover:border-white/25 hover:text-white'
                 }`}
               >
-                <Icon name={item.icon} size={16} className={`${item.colorClass} ${item.iconClass ?? ''}`.trim()} />
+                <Icon name={item.icon} size={16} className={`shrink-0 ${item.colorClass} ${item.iconClass ?? ''}`.trim()} />
                 {t[item.label]}
                 <span
                   className={`inline-flex items-center gap-0.5 whitespace-nowrap rounded-full border px-1.5 py-0.5 text-[7px] font-black uppercase tracking-widest ${
@@ -2356,27 +2414,103 @@ export default function DashboardGuildClient({ guildId, guildName, guildIcon, us
               </button>
             </div>
 
-            {/* Sub-opciones por opción (minijuegos, social, utilidad, misceláneo) */}
+            {/* Sub-opciones por opción (minijuegos, social, utilidad, misceláneo).
+                La configuración de cada sub-opción se despliega justo debajo de su
+                propia tarjeta, no al final de la sección. */}
             {SUB_TOGGLES[activeFeature.slug] && config.features?.[activeFeature.slug] !== false && (
               <div className="mt-4 grid gap-2">
                 <p className="text-[10px] font-black uppercase tracking-widest text-white/45">
-                  Sub-opciones
+                  {t.socialSubOptions}
                 </p>
-                {SUB_TOGGLES[activeFeature.slug].map(({ slug, labelKey, descKey }) => (
-                  <div
-                    key={slug}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/20 px-4 py-2.5"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-white/85">{t[labelKey]}</p>
-                      <p className="text-[10px] text-white/40">{t[descKey]}</p>
+                {SUB_TOGGLES[activeFeature.slug].map(({ slug, labelKey, descKey }) => {
+                  const subEnabled =
+                    slug === 'social_marriage'
+                      ? config.features?.[slug] !== false && config.marriage_enabled !== false
+                      : config.features?.[slug] !== false;
+                  return (
+                    <div key={slug} className="grid gap-2">
+                      <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/20 px-4 py-2.5">
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-white/85">{t[labelKey]}</p>
+                          <p className="text-[10px] text-white/40">{t[descKey]}</p>
+                        </div>
+                        <Toggle
+                          on={subEnabled}
+                          onChange={(v) =>
+                            slug === 'social_marriage'
+                              ? update({
+                                  features: { ...(config.features ?? {}), [slug]: v },
+                                  marriage_enabled: v,
+                                })
+                              : update({ features: { ...(config.features ?? {}), [slug]: v } })
+                          }
+                        />
+                      </div>
+
+                      {activeFeature.slug === 'social' && slug === 'social_afk' && subEnabled && (
+                        <div className="ml-2 grid gap-3 border-l-2 border-neon-blue/30 pl-4">
+                          <p className="text-[10px] font-black uppercase tracking-widest text-white/40">{t.socialAfk}</p>
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <Field label={t.afkRoleLabel}>
+                              {hasGuildData ? (
+                                <NiceSelect
+                                  value={config.afk_role_id ?? null}
+                                  options={roleOptions}
+                                  placeholder={t.pickRole}
+                                  onChange={(v) => update({ afk_role_id: v })}
+                                />
+                              ) : (
+                                <input
+                                  className={inputCls}
+                                  value={config.afk_role_id ?? ''}
+                                  onChange={(e) => update({ afk_role_id: e.target.value || null })}
+                                />
+                              )}
+                            </Field>
+                            <Field label={t.afkAutoLabel} hint={t.afkAutoHint}>
+                              <input
+                                type="number"
+                                min={0}
+                                max={1440}
+                                className={inputCls}
+                                value={config.afk_auto_minutes ?? 0}
+                                onChange={(e) => update({ afk_auto_minutes: Math.max(0, Number(e.target.value) || 0) })}
+                              />
+                            </Field>
+                          </div>
+                          <div className="flex items-center justify-between rounded-xl border border-white/10 bg-black/20 px-4 py-2.5">
+                            <p className="text-xs font-semibold text-white/80">{t.afkPrefixLabel}</p>
+                            <Toggle on={Boolean(config.afk_prefix_enabled)} onChange={(v) => update({ afk_prefix_enabled: v })} />
+                          </div>
+                        </div>
+                      )}
+
+                      {activeFeature.slug === 'social' && slug === 'social_marriage' && subEnabled && (
+                        <div className="ml-2 grid gap-3 border-l-2 border-neon-pink/30 pl-4">
+                          <p className="text-[10px] font-black uppercase tracking-widest text-white/40">{t.socialMarriage}</p>
+                          <div className="flex items-center justify-between rounded-xl border border-white/10 bg-black/20 px-4 py-2.5">
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-white/80">{t.marriageAdminPairsLabel}</p>
+                              <p className="text-[10px] text-white/40">{t.marriageAdminPairsHint}</p>
+                            </div>
+                            <Toggle
+                              on={config.marriage_allow_admin_pairs !== false}
+                              onChange={(v) => update({ marriage_allow_admin_pairs: v })}
+                            />
+                          </div>
+                          <Field label={t.marriageExcludedLabel} hint={t.marriageExcludedHint}>
+                            <MultiSelect
+                              values={config.marriage_excluded_role_ids ?? []}
+                              options={roleOptions}
+                              placeholder={t.pickRole}
+                              onChange={(v) => update({ marriage_excluded_role_ids: v })}
+                            />
+                          </Field>
+                        </div>
+                      )}
                     </div>
-                    <Toggle
-                      on={config.features?.[slug] !== false}
-                      onChange={(v) => update({ features: { ...(config.features ?? {}), [slug]: v } })}
-                    />
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 
@@ -2386,17 +2520,17 @@ export default function DashboardGuildClient({ guildId, guildName, guildIcon, us
               <div className="mt-4 grid gap-3 rounded-2xl border border-white/10 bg-black/20 p-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-xs font-bold text-white/85">Comando bump activo</p>
-                    <p className="text-[10px] text-white/40">Si se desactiva, `cz!bump` no responde en este servidor.</p>
+                    <p className="text-xs font-bold text-white/85">{t.bumpActiveLabel}</p>
+                    <p className="text-[10px] text-white/40">{t.bumpActiveHint}</p>
                   </div>
                   <Toggle on={config.bump_enabled !== false} onChange={(v) => update({ bump_enabled: v })} />
                 </div>
                 <label className="block">
-                  <span className="mb-1 block text-[9px] font-black uppercase tracking-widest text-white/40">Nombre del servidor (variable)</span>
+                  <span className="mb-1 block text-[9px] font-black uppercase tracking-widest text-white/40">{t.bumpServerNameLabel}</span>
                   <input className={inputCls} value={config.bump_server_name ?? ''} onChange={(e) => update({ bump_server_name: e.target.value })} placeholder="Ciszugamens" />
                 </label>
                 <label className="block">
-                  <span className="mb-1 block text-[9px] font-black uppercase tracking-widest text-white/40">Enlace de invitación del servidor</span>
+                  <span className="mb-1 block text-[9px] font-black uppercase tracking-widest text-white/40">{t.bumpServerLinkLabel}</span>
                   <input className={inputCls} value={config.bump_server_link ?? ''} onChange={(e) => update({ bump_server_link: e.target.value })} placeholder="https://discord.gg/..." />
                 </label>
                 <div className="grid gap-3 sm:grid-cols-3">
@@ -2415,9 +2549,9 @@ export default function DashboardGuildClient({ guildId, guildName, guildIcon, us
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" onClick={() => update({ bump_server_name: 'Ciszugamens', bump_server_link: 'https://discord.gg/W3kMtMMj6E', bump_disboard_url: 'https://disboard.org/es/server/1215544133142450187', bump_topgg_url: 'https://top.gg/es/discord/servers/871620279188504576', bump_dbl_url: 'https://discordbotlist.com/servers/ciszugamens', bump_enabled: true })} className="rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-white">
-                    Restaurar Ciszugamens
+                    {t.bumpRestore}
                   </button>
-                  <span className="self-center text-[9px] text-white/30">El nombre se sustituye automáticamente en el embed y los botones.</span>
+                  <span className="self-center text-[9px] text-white/30">{t.bumpNameHint}</span>
                 </div>
               </div>
             )}
@@ -2729,85 +2863,6 @@ export default function DashboardGuildClient({ guildId, guildName, guildIcon, us
               </div>
             )}
 
-            {/* Social: configuración ANIDADA bajo cada sub-opción (solo se
-                muestra lo que está activo: sin social → nada; sin AFK → sin
-                ajustes de AFK; sin casamiento → sin ajustes de casamiento). */}
-            {activeFeature.slug === 'social' && config.features?.['social'] !== false && (
-              <div className="mt-4 grid gap-3">
-                {config.features?.['social_afk'] !== false && (
-                  <div className="ml-2 grid gap-3 border-l-2 border-neon-blue/30 pl-4">
-                    <p className="text-[10px] font-black uppercase tracking-widest text-white/40">{t.socialAfk}</p>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <Field label={t.afkRoleLabel}>
-                        {hasGuildData ? (
-                          <NiceSelect
-                            value={config.afk_role_id ?? null}
-                            options={roleOptions}
-                            placeholder={t.pickRole}
-                            onChange={(v) => update({ afk_role_id: v })}
-                          />
-                        ) : (
-                          <input
-                            className={inputCls}
-                            value={config.afk_role_id ?? ''}
-                            onChange={(e) => update({ afk_role_id: e.target.value || null })}
-                          />
-                        )}
-                      </Field>
-                      <Field label={t.afkAutoLabel} hint={t.afkAutoHint}>
-                        <input
-                          type="number"
-                          min={0}
-                          max={1440}
-                          className={inputCls}
-                          value={config.afk_auto_minutes ?? 0}
-                          onChange={(e) => update({ afk_auto_minutes: Math.max(0, Number(e.target.value) || 0) })}
-                        />
-                      </Field>
-                    </div>
-                    <div className="flex items-center justify-between rounded-xl border border-white/10 bg-black/20 px-4 py-2.5">
-                      <p className="text-xs font-semibold text-white/80">{t.afkPrefixLabel}</p>
-                      <Toggle on={Boolean(config.afk_prefix_enabled)} onChange={(v) => update({ afk_prefix_enabled: v })} />
-                    </div>
-                  </div>
-                )}
-
-                {config.features?.['social_marriage'] !== false && (
-                  <div className="ml-2 grid gap-3 border-l-2 border-neon-pink/30 pl-4">
-                    <p className="text-[10px] font-black uppercase tracking-widest text-white/40">{t.socialMarriage}</p>
-                    <div className="flex items-center justify-between rounded-xl border border-white/10 bg-black/20 px-4 py-2.5">
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-white/80">{t.marriageToggleLabel}</p>
-                        <p className="text-[10px] text-white/40">{t.marriageToggleHint}</p>
-                      </div>
-                      <Toggle on={config.marriage_enabled !== false} onChange={(v) => update({ marriage_enabled: v })} />
-                    </div>
-                    {config.marriage_enabled !== false && (
-                      <>
-                        <div className="flex items-center justify-between rounded-xl border border-white/10 bg-black/20 px-4 py-2.5">
-                          <div className="min-w-0">
-                            <p className="text-xs font-semibold text-white/80">{t.marriageAdminPairsLabel}</p>
-                            <p className="text-[10px] text-white/40">{t.marriageAdminPairsHint}</p>
-                          </div>
-                          <Toggle
-                            on={config.marriage_allow_admin_pairs !== false}
-                            onChange={(v) => update({ marriage_allow_admin_pairs: v })}
-                          />
-                        </div>
-                        <Field label={t.marriageExcludedLabel} hint={t.marriageExcludedHint}>
-                          <MultiSelect
-                            values={config.marriage_excluded_role_ids ?? []}
-                            options={roleOptions}
-                            placeholder={t.pickRole}
-                            onChange={(v) => update({ marriage_excluded_role_ids: v })}
-                          />
-                        </Field>
-                      </>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
 
           </section>
           )}
@@ -5079,60 +5134,49 @@ export default function DashboardGuildClient({ guildId, guildName, guildIcon, us
               />
             </div>
             <p className="mb-5 text-xs text-white/45">{t.statsHint}</p>
-            <div className="grid gap-2">
-              {((config.counters ?? []) as { type: string; channel_id: string }[]).map((row, idx) => (
-                <div key={`${row.type}-${idx}`} className="flex flex-wrap items-center gap-2">
-                  <NiceSelect
-                    className="w-40"
-                    value={row.type}
-                    options={['members', 'bots', 'humans', 'channels', 'roles', 'online'].map((opt) => ({ id: opt, label: opt }))}
-                    onChange={(v) => {
-                      const next = (config.counters ?? []).map((r, i) => (i === idx ? { ...r, type: v } : r));
-                      update({ counters: next });
-                    }}
-                  />
-                  {hasGuildData ? (
-                    <NiceSelect
-                      className="w-56"
-                      value={row.channel_id || null}
-                      options={voiceChannelOptions}
-                      placeholder={t.pickVoice}
-                      onChange={(v) => {
-                        const next = (config.counters ?? []).map((r, i) => (i === idx ? { ...r, channel_id: v } : r));
-                        update({ counters: next });
-                      }}
-                    />
-                  ) : (
-                    <input
-                      className={`${inputCls} w-56`}
-                      placeholder={t.voiceChannelIdPlaceholder}
-                      value={row.channel_id}
-                      onChange={(e) => {
-                        const next = (config.counters ?? []).map((r, i) => (i === idx ? { ...r, channel_id: e.target.value } : r));
-                        update({ counters: next });
-                      }}
-                    />
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => update({ counters: (config.counters ?? []).filter((_, i) => i !== idx) })}
-                    className="rounded-lg border border-white/15 px-3 py-1.5 text-[10px] font-bold text-white/60 transition hover:border-red-400/50 hover:text-red-300"
-                  >
-                    {t.removeRow}
-                  </button>
-                </div>
+            <div className="grid gap-3">
+              {((config.counters ?? []) as CounterRow[]).length === 0 && (
+                <p className="rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-xs text-white/45">
+                  {t.statsNoRows}
+                </p>
+              )}
+              {((config.counters ?? []) as CounterRow[]).map((row, idx) => (
+                <CounterRowEditor
+                  key={`counter-${idx}`}
+                  row={row}
+                  t={t}
+                  channels={voiceChannelOptions}
+                  stats={{ members: guildData?.memberCount ?? null, channels: channels.length, roles: roles.length }}
+                  hasGuildData={hasGuildData}
+                  disabled={busy}
+                  onChange={(next) => {
+                    const nextCounters = ((config.counters ?? []) as CounterRow[]).map((entry, i) => (i === idx ? next : entry));
+                    update({ counters: nextCounters });
+                  }}
+                  onRemove={() => {
+                    const nextCounters = ((config.counters ?? []) as CounterRow[]).filter((_, i) => i !== idx);
+                    update({ counters: nextCounters });
+                  }}
+                  onCreate={(name) => createCounterChannel(name)}
+                />
               ))}
               <button
                 type="button"
-                disabled={!hasGuildData || voiceChannelOptions.length === 0}
-                onClick={() =>
+                disabled={busy}
+                onClick={() => {
+                  const existing = ((config.counters ?? []) as CounterRow[]).map((entry) => entry.type);
+                  const nextType = COUNTER_TYPES.find((entry) => !existing.includes(entry.id)) ?? COUNTER_TYPES[0];
                   update({
                     counters: [
-                      ...(config.counters ?? []),
-                      { type: 'members', channel_id: voiceChannelOptions[0]?.id ?? '' },
+                      ...((config.counters ?? []) as CounterRow[]),
+                      {
+                        type: nextType.id,
+                        channel_id: '',
+                        template: `${nextType.emoji} ${t[nextType.labelKey]}: {counter}`,
+                      },
                     ],
-                  })
-                }
+                  });
+                }}
                 className="w-fit rounded-lg border border-white/15 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-white/60 transition hover:border-neon-blue/60 hover:text-white disabled:opacity-40"
               >
                 + {t.addRow}
@@ -5680,7 +5724,7 @@ export default function DashboardGuildClient({ guildId, guildName, guildIcon, us
                         )}
                       </div>
                       <div className="mt-3 grid gap-3">
-                        <Field label={t.ticketsCatFormLabel} hint="Vacío = apertura directa">
+                        <Field label={t.ticketsCatFormLabel} hint={t.ticketsCatFormHint}>
                           <textarea
                             className={`${inputCls} min-h-[70px]`}
                             value={cat.form.join('\n')}
@@ -5720,14 +5764,14 @@ export default function DashboardGuildClient({ guildId, guildName, guildIcon, us
                             ...ticketCfg.categories,
                             {
                               id,
-                              label: 'Nueva categoría',
+                              label: t.ticketsDefaultCategory,
                               emoji: '🎫',
                               description: '',
                               discord_category_id: null,
                               role_ids: [],
                               grant_role_id: null,
                               form: [],
-                              welcome: '¡Hola {user}! Cuéntanos tu caso y el equipo te atenderá pronto.',
+                              welcome: t.ticketsDefaultWelcome,
                               color: '#00d4ff',
                             },
                           ],

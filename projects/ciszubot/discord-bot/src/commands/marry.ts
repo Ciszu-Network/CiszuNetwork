@@ -5,14 +5,29 @@ import { setProposal, getProposal, deleteProposal } from '../services/proposals'
 import { getGuildConfig } from '../services/configService';
 import { langOf, tr } from '../services/i18n';
 
+/**
+ * Preferencias del usuario de Discord. Se leen de `ciszubot.user_preferences`
+ * (id = snowflake de Discord); NUNCA de `ciszubot.profiles`, cuyo id es un
+ * UUID de CISZU ID (consultarlo con un snowflake lanzaba invalid input syntax
+ * for type uuid y rompía cz!marry).
+ */
+async function readUserSettings(userId: string): Promise<Record<string, unknown>> {
+  try {
+    const rows = await db
+      .select({ settings: ciszubotSchema.userPreferences.settings })
+      .from(ciszubotSchema.userPreferences)
+      .where(eq(ciszubotSchema.userPreferences.userId, userId))
+      .limit(1);
+    const settings = rows[0]?.settings;
+    return settings && typeof settings === 'object' ? (settings as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
 async function proposalsAllowed(userId: string): Promise<boolean> {
-  const rows = await db
-    .select({ settings: ciszubotSchema.profiles.settingsControls })
-    .from(ciszubotSchema.profiles)
-    .where(eq(ciszubotSchema.profiles.id, userId))
-    .limit(1);
-  const settings = rows[0]?.settings as Record<string, unknown> | undefined;
-  return settings?.marriageProposals !== false;
+  const settings = await readUserSettings(userId);
+  return settings.marriageProposals !== false;
 }
 
 async function findMarriage(guildId: string, userId: string) {
@@ -223,8 +238,10 @@ const divorce: BotCommand = {
       .where(eq(ciszubotSchema.marriages.id, marriage.id));
     const embed = new EmbedBuilder()
       .setColor('#6b7280')
-      .setTitle('💔 Divorcio')
-      .setDescription(`**${message.author.tag}** se divorció de <@${partnerId}>.`)
+      .setTitle(tr(L, '💔 Divorcio', '💔 Divorce'))
+      .setDescription(
+        tr(L, `**${message.author.tag}** se divorció de <@${partnerId}>.`, `**${message.author.tag}** divorced <@${partnerId}>.`),
+      )
       .setFooter({ text: `CiszuBot • ${message.author.tag}`, iconURL: message.author.displayAvatarURL() })
       .setTimestamp();
     await message.reply({ embeds: [embed] });
@@ -250,15 +267,21 @@ const partner: BotCommand = {
     const tag = mentioned?.tag ?? mentioned?.username ?? message.author.tag;
     const marriage = await findMarriage(message.guild.id, userId);
     if (!marriage) {
-      await message.reply(`💔 **${tag}** está soltero/a.`);
+      await message.reply(tr(L, `💔 **${tag}** está soltero/a.`, `💔 **${tag}** is single.`));
       return;
     }
     const partnerId = marriage.userId === userId ? marriage.partnerId : marriage.userId;
     const since = Math.floor(new Date(marriage.createdAt).getTime() / 1000);
     const embed = new EmbedBuilder()
       .setColor('#ff69b4')
-      .setTitle('💞 Pareja')
-      .setDescription(`**${tag}** está casado/a con <@${partnerId}> desde <t:${since}:D>.`)
+      .setTitle(tr(L, '💞 Pareja', '💞 Partner'))
+      .setDescription(
+        tr(
+          L,
+          `**${tag}** está casado/a con <@${partnerId}> desde <t:${since}:D>.`,
+          `**${tag}** is married to <@${partnerId}> since <t:${since}:D>.`,
+        ),
+      )
       .setFooter({ text: `CiszuBot • ${message.author.tag}`, iconURL: message.author.displayAvatarURL() })
       .setTimestamp();
     await message.reply({ embeds: [embed] });
@@ -289,22 +312,7 @@ const marrysettings: BotCommand = {
   async execute(message, args) {
     const L = await langOf(message);
     const sub = (args[0] ?? 'status').toLowerCase();
-    const rows = await db
-      .select({ settings: ciszubotSchema.profiles.settingsControls })
-      .from(ciszubotSchema.profiles)
-      .where(eq(ciszubotSchema.profiles.id, message.author.id))
-      .limit(1);
-    if (!rows[0]) {
-      await message.reply(
-        tr(
-          L,
-          '❌ Necesitas una cuenta CISZU ID vinculada para guardar esta preferencia.',
-          '❌ You need a linked CISZU ID account to save this preference.',
-        ),
-      );
-      return;
-    }
-    const settings = (rows[0].settings as Record<string, unknown>) ?? {};
+    const settings = await readUserSettings(message.author.id);
     const current = settings.marriageProposals !== false;
     if (sub === 'status') {
       await message.reply(
@@ -321,10 +329,25 @@ const marrysettings: BotCommand = {
       return;
     }
     const enabled = sub === 'on';
-    await db
-      .update(ciszubotSchema.profiles)
-      .set({ settingsControls: { ...settings, marriageProposals: enabled }, updatedAt: new Date() })
-      .where(eq(ciszubotSchema.profiles.id, message.author.id));
+    const nextSettings = { ...settings, marriageProposals: enabled };
+    try {
+      await db
+        .insert(ciszubotSchema.userPreferences)
+        .values({ userId: message.author.id, settings: nextSettings, updatedAt: new Date() })
+        .onConflictDoUpdate({
+          target: ciszubotSchema.userPreferences.userId,
+          set: { settings: nextSettings, updatedAt: new Date() },
+        });
+    } catch {
+      await message.reply(
+        tr(
+          L,
+          '❌ No pude guardar tu preferencia ahora mismo. Inténtalo de nuevo en unos segundos.',
+          '❌ I could not save your preference right now. Please try again in a few seconds.',
+        ),
+      );
+      return;
+    }
     await message.reply(
       tr(
         L,

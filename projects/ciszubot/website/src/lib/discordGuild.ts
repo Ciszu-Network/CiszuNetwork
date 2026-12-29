@@ -86,6 +86,12 @@ function computeBotPermissions(
 const guildInfoCache = new Map<string, { data: GuildInfo; at: number }>();
 const GUILD_INFO_TTL_MS = 60_000;
 
+/** Invalida la caché en memoria (tras crear/editar canales desde el dashboard). */
+export function invalidateGuildInfoCache(guildId?: string): void {
+  if (guildId) guildInfoCache.delete(guildId);
+  else guildInfoCache.clear();
+}
+
 export async function fetchGuildInfo(guildId: string): Promise<GuildInfo | null> {
   const cached = guildInfoCache.get(guildId);
   if (cached && Date.now() - cached.at < GUILD_INFO_TTL_MS) return cached.data;

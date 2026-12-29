@@ -22,6 +22,18 @@ async function runAction(client: Client, action: ActionRow): Promise<string> {
   const guild = client.guilds.cache.get(action.guild_id);
   if (!guild) return 'error: el bot no está en ese servidor';
 
+  // ─── Sincronización de canales contador (stats del servidor) ───
+  if (action.type === 'counter_sync') {
+    try {
+      const { syncGuildCounters } = await import('./counters');
+      const changed = await syncGuildCounters(guild);
+      return `ok:${changed}`;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return `error: ${message.slice(0, 200)}`;
+    }
+  }
+
   // ─── Acciones del manager de giveaways (payload JSON en content) ───
   if (action.type.startsWith('giveaway_')) {
     try {

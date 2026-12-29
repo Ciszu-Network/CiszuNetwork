@@ -488,6 +488,12 @@ export const auditLog = ciszubot.table(
   ]
 );
 
+export const userPreferences = ciszubot.table('user_preferences', {
+  userId: text('user_id').primaryKey(),
+  settings: jsonb('settings').notNull().default('{}'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const marriages = ciszubot.table(
   'marriages',
   {

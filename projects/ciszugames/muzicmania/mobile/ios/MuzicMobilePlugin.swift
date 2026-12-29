@@ -14,9 +14,18 @@ import UserNotifications
 
 @objc public class MuzicMobilePlugin: Plugin {
   private weak var webView: WKWebView?
+  private var authSession: ASWebAuthenticationSession?
 
   override public func load(webview: WKWebView) {
     self.webView = webview
+  }
+
+  private func jsQuote(_ value: String) -> String {
+    if let data = try? JSONSerialization.data(withJSONObject: [value], options: []),
+       let json = String(data: data, encoding: .utf8), json.count >= 2 {
+      return String(json.dropFirst().dropLast())
+    }
+    return "\"\""
   }
 
   private func configString(_ key: String) -> String {
@@ -47,7 +56,9 @@ import UserNotifications
       "buildNumber": build,
       "gameCenterAvailable": GKLocalPlayer.local.isAuthenticated,
       "googleSignInConfigured": !configString("GoogleServerClientId").isEmpty,
-      "notificationsEnabled": true
+      "notificationsEnabled": true,
+      "installer": "app_store",
+      "storeInstalled": true
     ])
   }
 
@@ -273,6 +284,72 @@ import UserNotifications
       UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
     invoke.resolve()
+  }
+
+
+  @objc public func setSeasonIcon(_ invoke: Invoke) throws {
+    struct Args: Decodable { let slug: String }
+    let args = try invoke.parseArgs(Args.self)
+    invoke.resolve(["supported": false, "applied": false, "slug": args.slug, "reason": "ios_static_icon"])
+  }
+
+  @objc public func openAuthBrowser(_ invoke: Invoke) throws {
+    struct Args: Decodable { let url: String; let callbackScheme: String? }
+    let args = try invoke.parseArgs(Args.self)
+    guard let url = URL(string: args.url) else {
+      invoke.resolve(["opened": false, "error": "invalid_url"])
+      return
+    }
+    DispatchQueue.main.async {
+      let session = ASWebAuthenticationSession(url: url, callbackURLScheme: args.callbackScheme ?? "muzicmania") { [weak self] callbackURL, error in
+        guard let self = self else { return }
+        DispatchQueue.main.async {
+          if let callbackURL = callbackURL {
+            let raw = callbackURL.absoluteString
+            let script = "window.__muzicOAuthCallback && window.__muzicOAuthCallback(\(self.jsQuote(raw)))"
+            self.webView?.evaluateJavaScript(script, completionHandler: nil)
+          } else if let error = error {
+            let script = "window.__muzicOAuthError && window.__muzicOAuthError(\(self.jsQuote(error.localizedDescription)))"
+            self.webView?.evaluateJavaScript(script, completionHandler: nil)
+          }
+        }
+      }
+      self.authSession = session
+      session.presentationContextProvider = self
+      session.prefersEphemeralWebBrowserSession = false
+      _ = session.start()
+      invoke.resolve(["opened": true])
+    }
+  }
+
+  @objc public func storeUpdate(_ invoke: Invoke) throws {
+    let appStoreId = configString("AppStoreId")
+    let urlString = appStoreId.isEmpty ? "https://apps.apple.com/" : "itms-apps://apps.apple.com/app/id\(appStoreId)"
+    if let url = URL(string: urlString) {
+      DispatchQueue.main.async {
+        UIApplication.shared.open(url)
+        invoke.resolve(["started": false, "via": "app_store"])
+      }
+    } else {
+      invoke.resolve(["started": false, "via": "app_store"])
+    }
+  }
+
+  @objc public func installUpdate(_ invoke: Invoke) throws {
+    let appStoreId = configString("AppStoreId")
+    let urlString = appStoreId.isEmpty ? "https://apps.apple.com/" : "itms-apps://apps.apple.com/app/id\(appStoreId)"
+    if let url = URL(string: urlString) {
+      DispatchQueue.main.async {
+        UIApplication.shared.open(url)
+        invoke.resolve(["started": false, "via": "app_store"])
+      }
+    } else {
+      invoke.resolve(["started": false, "via": "app_store"])
+    }
+  }
+
+  @objc public func restartApp(_ invoke: Invoke) throws {
+    invoke.resolve(["restarting": false, "reason": "ios_store_update"])
   }
 
   private func windowRootController() -> UIViewController? {

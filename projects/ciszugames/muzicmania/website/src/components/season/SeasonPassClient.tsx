@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { Icon, useToast } from '@ciszu/ui';
 import { useSeason } from './SeasonProvider';
 import { useSeasonT } from '@/lib/seasonI18n';
-import { buildPassRewards, formatCountdown, formatSeasonRange, localized, type PassReward, type SeasonConfig } from '@/lib/seasons';
+import { applyPassRewardOverrides, buildPassRewards, formatCountdown, formatSeasonRange, localized, type PassReward, type SeasonConfig } from '@/lib/seasons';
 import { claimAllSeasonPassRewards, claimSeasonPassReward } from '@/lib/seasonClient';
 import { requestEconomyRefresh, useWalletBalance } from '@/lib/economy/useEconomy';
 import { announceItemsGranted } from '@/lib/economy/itemGrantEvents';
@@ -149,7 +149,7 @@ export default function SeasonPassClient({
 
   const season = data?.season;
   const viewer = data?.viewer;
-  const rewards = useMemo(() => (season ? buildPassRewards(season as unknown as SeasonConfig) : []), [season]);
+  const rewards = useMemo(() => (season ? applyPassRewardOverrides(buildPassRewards(season as unknown as SeasonConfig), data?.passRewardOverrides) : []), [season, data?.passRewardOverrides]);
   const currentLevel = Math.min(100, Math.max(0, viewer?.progress.level ?? 0));
   const claimSet = useMemo(
     () => new Set((viewer?.passClaims ?? []).map((claim) => `${claim.tier}:${claim.level}`)),

@@ -28,6 +28,7 @@ import { handleTicketClaim, handleTicketClose } from '../services/tickets';
 import { scheduleActions } from '../services/actions';
 import { BOT_COLORS, BOT_FOOTER } from '../config/links';
 import { hasExternalEmoji, isNitroRoleExcluded, sendNitroWebhook } from '../services/nitro';
+import { syncAllCounters, syncGuildCounters } from '../services/counters';
 
 /**
  * Listeners del bot: XP/niveles (mensaje custom + roles), snipe, AFK,
@@ -307,33 +308,6 @@ async function handleGoodbye(member: GuildMember | PartialGuildMember): Promise<
       .setFooter({ text: `Miembros: ${guild.memberCount}` })
       .setTimestamp(),
   );
-}
-
-async function updateCounters(member: GuildMember | PartialGuildMember): Promise<void> {
-  const guild = member.guild;
-  if (!guild) return;
-  const cfg = await getGuildConfig(guild.id);
-  if (!cfg.counters || cfg.counters.length === 0) return;
-  await guild.members.fetch().catch(() => undefined);
-
-  const totals = {
-    members: guild.memberCount,
-    bots: guild.members.cache.filter((m) => m.user.bot).size,
-    humans: guild.memberCount - guild.members.cache.filter((m) => m.user.bot).size,
-    channels: guild.channels.cache.size,
-    roles: guild.roles.cache.size,
-    online: guild.members.cache.filter((m) => m.presence?.status !== 'offline').size,
-  };
-
-  for (const counter of cfg.counters) {
-    const channel = guild.channels.cache.get(counter.channel_id) as TextChannel | undefined;
-    if (!channel) continue;
-    const value = totals[counter.type as keyof typeof totals] ?? 0;
-    const name = channel.name.replace(/\d+.*$/, String(value));
-    if (channel.name !== name) {
-      await channel.setName(name).catch(() => undefined);
-    }
-  }
 }
 
 // ─── Invitaciones ───
@@ -683,13 +657,13 @@ export function registerListeners(client: Client): void {
 
   client.on(Events.GuildMemberAdd, (member) => {
     void handleWelcome(member);
-    void updateCounters(member);
+    void syncGuildCounters(member.guild).catch(() => undefined);
     void handleInviteJoin(member as GuildMember);
   });
 
   client.on(Events.GuildMemberRemove, (member) => {
     void handleGoodbye(member);
-    void updateCounters(member);
+    void syncGuildCounters(member.guild).catch(() => undefined);
   });
 
   client.on(Events.GuildBanAdd, (ban) => {
@@ -725,12 +699,30 @@ export function registerListeners(client: Client): void {
     inviteCache.get(invite.guild.id)?.delete(invite.code);
   });
 
+  client.on(Events.ChannelCreate, (channel) => {
+    if ('guild' in channel && channel.guild) void syncGuildCounters(channel.guild).catch(() => undefined);
+  });
+
+  client.on(Events.ChannelDelete, (channel) => {
+    if ('guild' in channel && channel.guild) void syncGuildCounters(channel.guild).catch(() => undefined);
+  });
+
+  client.on(Events.GuildRoleCreate, (role) => {
+    void syncGuildCounters(role.guild).catch(() => undefined);
+  });
+
+  client.on(Events.GuildRoleDelete, (role) => {
+    void syncGuildCounters(role.guild).catch(() => undefined);
+  });
+
   client.on(Events.GuildCreate, (guild) => {
     void resumeActiveGiveaways(guild);
     void refreshInvites(client, guild.id);
   });
 
   client.once(Events.ClientReady, (readyClient) => {
+    void syncAllCounters(readyClient);
+    setInterval(() => void syncAllCounters(readyClient), 5 * 60_000);
     for (const guild of readyClient.guilds.cache.values()) {
       void resumeActiveGiveaways(guild);
       void resumePolls(readyClient);

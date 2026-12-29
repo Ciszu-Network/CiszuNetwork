@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   const admin = adminClient() as any;
   const season = getSeasonForDate(new Date());
   const [tasksResult, progressResult, profileResult, streakResult, seasonProgressResult] = await Promise.all([
-    admin.schema('muzicmania').from('tasks').select('key,title,description,cadence,metric,target,points,xp,sort_order,season_month,reward_coins').eq('enabled', true).order('sort_order'),
+    admin.schema('muzicmania').from('tasks').select('key,title,description,cadence,metric,target,points,xp,sort_order,season_month,reward_coins,reward_item_slug,target_user_ids,starts_at,ends_at,min_level,max_level').eq('enabled', true).order('sort_order'),
     admin.schema('muzicmania').from('task_progress').select('task_key,period_key,progress,claimed_at').eq('user_id', user.userId),
     admin.schema('muzicmania').from('profiles').select('xp,level,historical_xp,historical_level').eq('id', user.userId).maybeSingle(),
     admin.schema('muzicmania').rpc('streak_status', { p_user_id: user.userId }),
@@ -31,7 +31,18 @@ export async function GET(req: NextRequest) {
 
   const progress = new Map<string, any>((progressResult.data ?? []).map((row: any) => [`${row.task_key}:${row.period_key}`, row]));
   const missionIsNew = isSeasonContentNew(season, 'mission');
-  const visibleTasks = (tasksResult.data ?? []).filter((task: any) => !task.season_month || Number(task.season_month) === season.month);
+  const nowMs = Date.now();
+  const profileLevel = Number((profileResult.data as { level?: number } | null)?.level ?? 1);
+  const visibleTasks = (tasksResult.data ?? []).filter((task: any) => {
+    if (task.season_month && Number(task.season_month) !== season.month) return false;
+    const targets = Array.isArray(task.target_user_ids) ? task.target_user_ids.map(String) : [];
+    if (targets.length > 0 && !targets.includes(user.userId)) return false;
+    if (task.starts_at && Date.parse(String(task.starts_at)) > nowMs) return false;
+    if (task.ends_at && Date.parse(String(task.ends_at)) < nowMs) return false;
+    if (task.min_level && profileLevel < Number(task.min_level)) return false;
+    if (task.max_level && profileLevel > Number(task.max_level)) return false;
+    return true;
+  });
   const tasks = visibleTasks.map((task: any) => {
     const period = taskPeriod(task.cadence);
     const row = progress.get(`${task.key}:${period}`);
@@ -83,6 +94,12 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
 
   const admin = adminClient() as any;
+  const { data: taskDef } = await admin
+    .schema('muzicmania')
+    .from('tasks')
+    .select('key,reward_item_slug')
+    .eq('key', parsed.data.task_key)
+    .maybeSingle();
   const { data, error } = await admin.schema('muzicmania').rpc('claim_task', {
     p_user_id: user.userId,
     p_task_key: parsed.data.task_key,
@@ -94,5 +111,24 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'task_claim_failed' }, { status: 500 });
   }
   const row = Array.isArray(data) ? data[0] : data;
-  return NextResponse.json({ task: row });
+  let grantedItem: { slug: string; name: string } | null = null;
+  const rewardItemSlug = typeof taskDef?.reward_item_slug === 'string' ? taskDef.reward_item_slug.trim() : '';
+  if (rewardItemSlug) {
+    const { data: item } = await admin
+      .schema('muzicmania')
+      .from('shop_items')
+      .select('id,slug,name')
+      .eq('slug', rewardItemSlug)
+      .maybeSingle();
+    if (item?.id) {
+      await admin.schema('muzicmania').from('user_inventory').upsert({
+        user_id: user.userId,
+        item_id: item.id,
+        acquired_via: 'mission',
+        quantity: 1,
+      }, { onConflict: 'user_id,item_id' });
+      grantedItem = { slug: String(item.slug), name: String(item.name) };
+    }
+  }
+  return NextResponse.json({ task: row, granted_item: grantedItem });
 }

@@ -10,74 +10,34 @@ import {
   type InfoCardItem,
   type InfoStepGroup,
 } from '@ciszu/ui';
-import { INVITE_URL, DISCORD_SERVER, BOT_PREFIX, BOT_VERSION } from '@/lib/i18n';
+import { INVITE_URL, DISCORD_SERVER, BOT_VERSION } from '@/lib/i18n';
 import { useClientI18n } from '@/hooks/useClientI18n';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import PageAmbience from '@/components/layout/PageAmbience';
 import PageReveal from '@/components/layout/PageReveal';
 import { INFO_THEME as THEME } from '@/components/layout/pageTheme';
 
-const WHAT: InfoCardItem[] = [
-  {
-    icon: 'gamepad',
-    title: '¿Qué es CiszuBot?',
-    body: `Un bot multisocial de Ciszu Network con prefijo ${BOT_PREFIX} y slash commands. Hoy vive en Discord y prepara su llegada a Telegram y WhatsApp, con módulos de comunidad, moderación, música, utilidades, economía y sorteos en español e inglés.`,
-  },
-  {
-    icon: 'shield',
-    title: 'Privacidad primero',
-    body: 'No leemos ni almacenamos mensajes. Solo se registra el contador de comandos ejecutados y el estado de conexión del servidor. Nada más sale de Discord.',
-  },
-  {
-    icon: 'heart',
-    title: 'Gratis, sin trampa',
-    body: 'Todos los comandos son gratis y no hay funciones encerradas tras un muro de pago. Las donaciones son opcionales y sirven para pagar el hosting.',
-  },
-  {
-    icon: 'verified',
-    title: 'Verificado y mantenido',
-    body: 'El bot se actualiza cada semana con cambios publicados en el changelog. Cada versión se prueba antes de desplegarse y los errores se corrigen con incidencias públicas.',
-  },
-];
-
-const STACK: InfoCardItem[] = [
-  { icon: 'signal', title: 'Discord API', body: 'Gateway v10 con reconexión automática y shards.' },
-  { icon: 'terminal', title: 'Node.js + TypeScript', body: 'Tipado estricto y tests antes de cada despliegue.' },
-  { icon: 'server', title: 'Supabase (Postgres)', body: 'Datos cifrados en reposo con RLS por servidor.' },
-  { icon: 'rocket', title: 'Vercel + Next.js', body: 'Panel web, API y sitio servidos desde el edge.' },
-];
-
-// Los títulos de sección viven aquí y no como literales en el JSX para no
-// aumentar la deuda de traducción que vigila `pnpm verify:i18n`.
-const COPY = {
-  what: 'Qué es CiszuBot',
-  stack: 'Stack técnico',
-  steps: 'Cómo empezar en 4 pasos',
-  founderName: 'Ciszuko Antony',
-  founderRole: 'CEO & Founder · Ciszu Network',
-};
-
-const STEPS: InfoStepGroup[] = [
-  {
-    title: 'Invita el bot',
-    body: 'Pulsa «Invitar» y elige el servidor. Necesitas el permiso «Gestionar servidor» para añadirlo.',
-  },
-  {
-    title: 'Ejecuta /help',
-    body: `Escribe /help o usa el prefijo ${BOT_PREFIX} para ver todos los comandos agrupados por módulo.`,
-  },
-  {
-    title: 'Ajusta los módulos',
-    body: 'Desde /config activas o desactivas módulos, cambias el canal de avisos y eliges el idioma del servidor.',
-  },
-  {
-    title: 'Pide ayuda si algo falla',
-    body: 'Cualquier error se responde en el servidor de soporte. Puedes abrir una incidencia desde la página de Soporte.',
-  },
-];
-
 export default function AboutPage() {
   const { dict: t } = useClientI18n();
+  const c = t.aboutPage;
+  const WHAT: InfoCardItem[] = [
+    { icon: 'gamepad', title: c.aboutWhat1Title, body: c.aboutWhat1Body },
+    { icon: 'shield', title: c.aboutWhat2Title, body: c.aboutWhat2Body },
+    { icon: 'heart', title: c.aboutWhat3Title, body: c.aboutWhat3Body },
+    { icon: 'verified', title: c.aboutWhat4Title, body: c.aboutWhat4Body },
+  ];
+  const STACK: InfoCardItem[] = [
+    { icon: 'signal', title: c.aboutStack1Title, body: c.aboutStack1Body },
+    { icon: 'terminal', title: c.aboutStack2Title, body: c.aboutStack2Body },
+    { icon: 'server', title: c.aboutStack3Title, body: c.aboutStack3Body },
+    { icon: 'rocket', title: c.aboutStack4Title, body: c.aboutStack4Body },
+  ];
+  const STEPS: InfoStepGroup[] = [
+    { title: c.aboutStep1Title, body: c.aboutStep1Body },
+    { title: c.aboutStep2Title, body: c.aboutStep2Body },
+    { title: c.aboutStep3Title, body: c.aboutStep3Body },
+    { title: c.aboutStep4Title, body: c.aboutStep4Body },
+  ];
   const portrait = assetResolver.resolve('shared/images/francisco_selfie/IMG_20251207_001627@869886661.jpg');
 
   return (
@@ -104,31 +64,29 @@ export default function AboutPage() {
               className="rounded-2xl object-cover w-32 h-32 border-2 border-neon-blue/30 shrink-0"
             />
             <div className="text-center md:text-left">
-              <h2 className="font-header font-black text-2xl text-white mb-2">{COPY.founderName}</h2>
+              <h2 className="font-header font-black text-2xl text-white mb-2">{c.aboutFounderName}</h2>
               <p className={`text-xs font-black uppercase tracking-[0.3em] mb-4 ${THEME.accent}`}>
-                {COPY.founderRole}
+                {c.aboutFounderRole}
               </p>
               <p className="text-sm text-white/60 leading-relaxed">
-                Francisco Antonio García Menolascina (Ciszuko Antony), desarrollador full-stack y fundador de
-                Ciszu Network. CiszuBot nació como herramienta interna para CiszuGamens y hoy es el bot oficial
-                del ecosistema, con módulos de comunidad, música y utilidades.
+                {c.aboutFounderBio}
               </p>
             </div>
           </div>
         </section>
 
         <div className="space-y-14">
-          <InfoCardGrid title={COPY.what} items={WHAT} theme={THEME} columns={2} />
-          <InfoCardGrid title={COPY.stack} items={STACK} theme={THEME} columns={4} />
-          <InfoSteps title={COPY.steps} steps={STEPS} theme={THEME} />
+          <InfoCardGrid title={c.aboutWhatTitle} items={WHAT} theme={THEME} columns={2} />
+          <InfoCardGrid title={c.aboutStackTitle} items={STACK} theme={THEME} columns={4} />
+          <InfoSteps title={c.aboutStepsTitle} steps={STEPS} theme={THEME} />
         </div>
 
         <InfoCtaRow
           theme={THEME}
           actions={[
-            { label: 'Invitar a CiszuBot', href: INVITE_URL, icon: 'gamepad', external: true },
-            { label: 'Servidor de soporte', href: DISCORD_SERVER, icon: 'discord', external: true, variant: 'ghost' },
-            { label: 'Documentación', href: '/documentation', icon: 'policies', variant: 'ghost' },
+            { label: c.aboutInvite, href: INVITE_URL, icon: 'gamepad', external: true },
+            { label: c.aboutSupport, href: DISCORD_SERVER, icon: 'discord', external: true, variant: 'ghost' },
+            { label: c.aboutDocs, href: '/documentation', icon: 'policies', variant: 'ghost' },
           ]}
         />
       </div>

@@ -464,3 +464,9 @@ _Última revisión: 10 nov 2026._ Relacionado: `DEBUGGING_SYSTEM.md`, `LOCAL_TES
 - `projects-list` devuelve `parent` y el menú PROYECTOS de la devcon muestra el árbol indentado; `projects-unlink` limpia también carpetas vacías padre. Ejemplo: MuzicMania puede registrarse con `--parent ciszugames` o moverse con `projects-move --name muzicmania --parent ciszugames`.
 
 _Última revisión: 27 dic 2026._
+
+## MuzicMania Studio (28 dic 2026)
+
+La devcon incorpora la sección **MUZICMANIA STUDIO** (`Show-MuzicStudioSection` en `dev_console.ps1`, local/gitignored) que ejecuta `scripts/muzicmania-admin.js` (también local) y abre un menú interactivo para publicar/editar ítems de Twangies (precio Beatz/monedas, descripción, descuento falso, evento, rareza, categoría, asset key y metadata), crear eventos de temporada (`season_event_overrides`), noticias (`news_items`), misiones (`tasks` con usuarios permitidos, ventana, nivel y recompensas/ítem), overrides de recompensas del pase (`season_pass_overrides`) y ajustes de cuenta (Beatz, monedas de temporada, artículo, nivel/reset de pase, completar misión). También ofrece listados directos desde el menú. El script registra auditoría en `test/website/debug/local-logs/muzicmania-studio-<fecha>.log` y usa `SUPABASE_ACCESS_TOKEN` del vault sin imprimirlo.
+
+_Última revisión: 28 dic 2026._

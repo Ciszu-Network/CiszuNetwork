@@ -116,6 +116,45 @@ export function useHeaderMode(): HeaderMode {
   return useSyncExternalStore(subscribeHeader, getHeaderSnapshot, () => INITIAL_HEADER);
 }
 
+/**
+ * Los disclaimers solo existen en la web con el header global activo.
+ * En launcher, app móvil, visor embebido, editor o fase de juego no se
+ * renderizan (aunque algún productor intente publicarlos).
+ */
+export function useHeaderChromeActive(): boolean {
+  const [active, setActive] = useState(false);
+  useEffect(() => {
+    const check = () => {
+      const body = document.body;
+      const hasHeader = Boolean(document.querySelector('[data-muzic-header="1"]'));
+      const suppressed =
+        document.documentElement.classList.contains('mobile-app-mode') ||
+        body.classList.contains('mobile-app-mode') ||
+        body.dataset.muzicPresentation === 'game' ||
+        body.dataset.muzicEmbed === '1' ||
+        body.dataset.muzicPlayPhase === 'game' ||
+        /^\/edit(\/|$)/.test(window.location.pathname);
+      setActive(hasHeader && !suppressed);
+    };
+    check();
+    const observer = new MutationObserver(check);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-muzic-presentation', 'data-muzic-embed', 'data-muzic-play-phase', 'data-muzic-header', 'class'],
+    });
+    window.addEventListener('resize', check);
+    const timer = window.setInterval(check, 1500);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', check);
+      window.clearInterval(timer);
+    };
+  }, []);
+  return active;
+}
+
 /* ------------------------------------------------------------------ *
  * Iconos centralizados (uno por tipo; el X es único y compartido)
  * ------------------------------------------------------------------ */
@@ -539,6 +578,7 @@ export function DisclaimerStack({ headerHeight = 64, zoomShift = 32 }: Disclaime
   const { items, remove } = useDisclaimer();
   const mode = useHeaderMode();
   const zoomActive = useZoomWarningActive();
+  const headerActive = useHeaderChromeActive();
 
   // Auto-cierre de temporales con fecha de culminación + tick de contador.
   const [, forceTick] = useState(0);
@@ -559,7 +599,7 @@ export function DisclaimerStack({ headerHeight = 64, zoomShift = 32 }: Disclaime
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, remove]);
 
-  if (items.length === 0) return null;
+  if (items.length === 0 || !headerActive) return null;
 
   const island = mode === 'island';
   const top = headerHeight + (island ? 14 : 0) + (zoomActive ? zoomShift : 0);
@@ -929,6 +969,7 @@ export function GlobalDisclaimer({ site, pollInterval, disabled = false }: Globa
   // En desarrollo: polling rápido (3s). En producción: 20s.
   const effectiveInterval = pollInterval ?? (process.env.NODE_ENV === 'development' ? 3000 : GD_POLL_INTERVAL);
   const { push, remove } = useDisclaimer();
+  const headerActive = useHeaderChromeActive();
   const seenRef = useRef<Set<number>>(new Set());
   const [rows, setRows] = useState<GlobalDisclaimerRow[]>([]);
   const [lang, setLang] = useState(() => currentSiteLang());
@@ -937,6 +978,10 @@ export function GlobalDisclaimer({ site, pollInterval, disabled = false }: Globa
   useEffect(() => {
     seenRef.current = gdLoadSeen(site);
     let cancelled = false;
+    if (!headerActive) {
+      setRows([]);
+      return () => { cancelled = true; };
+    }
 
     const poll = async () => {
       if (cancelled) return;
@@ -987,7 +1032,7 @@ export function GlobalDisclaimer({ site, pollInterval, disabled = false }: Globa
       if (document.visibilityState === 'visible') void poll();
     }, effectiveInterval);
     return () => { cancelled = true; window.clearInterval(iv); };
-  }, [site, effectiveInterval]);
+  }, [site, effectiveInterval, headerActive]);
 
   // Idioma en vivo: reacciona a cambios de <html lang> de las webs (LangSync/I18nProvider/Navbar).
   useEffect(() => {

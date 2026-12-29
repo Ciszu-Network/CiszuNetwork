@@ -294,6 +294,16 @@ export async function insertNotification(admin: Admin, userId: string, input: { 
       href: input.href ?? '/appeal',
       metadata: input.metadata ?? {},
     });
+    void import('./mobilePush')
+      .then(({ sendMobilePush }) =>
+        sendMobilePush(admin as never, userId, {
+          title: input.title,
+          body: input.body,
+          href: input.href ?? '/appeal',
+          kind: input.kind ?? 'security',
+        }),
+      )
+      .catch(() => undefined);
   } catch {
     /* la notificación nunca debe tumbar la moderación */
   }

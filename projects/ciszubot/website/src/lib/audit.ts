@@ -16,7 +16,8 @@ export interface AuditEntry {
     | 'bot_action_say'
     | 'bot_action_poll'
     | 'customcmd_create'
-    | 'customcmd_delete';
+    | 'customcmd_delete'
+    | 'dashboard_channel_create';
   actorId?: string | null;
   actorName?: string | null;
   target?: string | null;

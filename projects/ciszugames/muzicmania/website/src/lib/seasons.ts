@@ -642,6 +642,55 @@ export function buildPassRewards(season: ActiveSeason | SeasonConfig): PassLevel
   return rewards;
 }
 
+export interface PassRewardOverrideRow {
+  tier: 'free' | 'premium';
+  level: number;
+  patch: Record<string, unknown>;
+}
+
+/** Aplica overrides administrables (devcon/staff) sobre las recompensas del pase. */
+export function applyPassRewardOverrides(
+  rewards: PassLevelRewards[],
+  overrides: PassRewardOverrideRow[] | null | undefined,
+): PassLevelRewards[] {
+  if (!overrides || overrides.length === 0) return rewards;
+  const clone: PassLevelRewards[] = rewards.map((row) => ({
+    level: row.level,
+    free: row.free ? { ...row.free, label: { ...row.free.label } } : null,
+    premium: { ...row.premium, label: { ...row.premium.label } },
+  }));
+  for (const override of overrides) {
+    if (override.tier !== 'free' && override.tier !== 'premium') continue;
+    const row = clone.find((entry) => entry.level === Number(override.level));
+    if (!row) continue;
+    const base = override.tier === 'free' ? row.free : row.premium;
+    if (!base) continue;
+    const patch = override.patch || {};
+    const next: PassReward = { ...base, label: { ...base.label } };
+    if (patch.coins !== undefined) next.coins = Math.max(0, Number(patch.coins) || 0);
+    if (patch.beatz !== undefined) next.beatz = Math.max(0, Number(patch.beatz) || 0);
+    if (patch.xp !== undefined) next.xp = Math.max(0, Number(patch.xp) || 0);
+    const itemSlug = typeof patch.item_slug === 'string' ? patch.item_slug.trim() : '';
+    if (itemSlug) {
+      next.kind = 'item';
+      next.itemSlug = itemSlug;
+      next.itemSlugs = [itemSlug];
+    } else if (patch.item_slug === '' || patch.item_slugs !== undefined) {
+      delete next.itemSlug;
+      delete next.itemSlugs;
+      if (next.kind === 'item') next.kind = 'coins';
+    }
+    if (typeof patch.label_en === 'string' && patch.label_en.trim()) next.label.en = patch.label_en.trim();
+    if (typeof patch.label_es === 'string' && patch.label_es.trim()) next.label.es = patch.label_es.trim();
+    else if (typeof patch.label_en === 'string' && patch.label_en.trim()) next.label.es = patch.label_en.trim();
+    if (patch.kind && ['coins', 'beatz', 'item', 'xp'].includes(String(patch.kind))) {
+      next.kind = patch.kind as PassReward['kind'];
+    }
+    if (override.tier === 'free') row.free = next; else row.premium = next;
+  }
+  return clone;
+}
+
 export function parseSeasonKey(seasonKey: string): { year: number; month: number } | null {
   const match = /^(\d{4})-(\d{2})$/.exec(seasonKey);
   if (!match) return null;

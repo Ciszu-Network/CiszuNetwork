@@ -469,7 +469,7 @@ export default function Navbar({ account }: NavbarProps) {
         </svg>
       </div>
 
-      <nav className={`fixed z-50 transform-gpu will-change-transform [backface-visibility:hidden] transition-all duration-500 ease-out ${
+      <nav data-muzic-header="1" className={`fixed z-50 transform-gpu will-change-transform [backface-visibility:hidden] transition-all duration-500 ease-out ${
           floating
             ? 'top-3 inset-x-3 rounded-2xl bg-bg/60 backdrop-blur-2xl border border-border/80 shadow-[0_10px_40px_rgba(0,0,0,0.55)]'
             : `top-0 left-0 w-full bg-bg/85 backdrop-blur-2xl border-b border-border ${isZoomWarning ? 'mt-8' : 'mt-0'}`

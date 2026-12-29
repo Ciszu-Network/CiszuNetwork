@@ -44,7 +44,8 @@ jobs:
             artifact: muzicmania-macos-x64
             bundles: app,dmg
           - name: macOS arm64
-            os: macos-latest
+            os: macos-15-intel
+            target: aarch64-apple-darwin
             artifact: muzicmania-macos-arm64
             bundles: app,dmg
     runs-on: ${{ matrix.os }}
@@ -62,6 +63,12 @@ jobs:
           cache: pnpm
 
       - uses: dtolnay/rust-toolchain@stable
+        if: ${{ !matrix.target }}
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: ${{ matrix.target }}
+        with:
+          targets: ${{ matrix.target }}
 
       - name: Dependencias Linux
         if: runner.os == 'Linux'
@@ -84,6 +91,8 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then
             node ../website/node_modules/@tauri-apps/cli/tauri.js build --bundles "${{ matrix.bundles }}" --no-sign
+          elif [ -n "${{ matrix.target }}" ]; then
+            node ../website/node_modules/@tauri-apps/cli/tauri.js build --target "${{ matrix.target }}" --bundles "${{ matrix.bundles }}"
           else
             node ../website/node_modules/@tauri-apps/cli/tauri.js build --bundles "${{ matrix.bundles }}"
           fi
@@ -107,3 +116,4 @@ jobs:
             projects/ciszugames/muzicmania/launcher/src-tauri/target/release/bundle/rpm/*.rpm
             projects/ciszugames/muzicmania/launcher/src-tauri/target/release/bundle/dmg/*.dmg
             projects/ciszugames/muzicmania/launcher/src-tauri/target/release/bundle/macos/*.app
+            projects/ciszugames/muzicmania/launcher/src-tauri/target/*/release/bundle/**

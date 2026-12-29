@@ -1029,3 +1029,50 @@ body[data-muzic-embed="1"] {
 .light .pass-horizontal-scroll { scrollbar-color: rgba(30, 50, 96, 0.3) transparent; }
 .light .pass-horizontal-scroll::-webkit-scrollbar-track { background: rgba(30, 50, 96, 0.06); }
 .light .pass-horizontal-scroll::-webkit-scrollbar-thumb { background: rgba(30, 50, 96, 0.28); }
+
+/* ── Disclaimers: solo web con header activo; nunca en launcher/app/mobile ── */
+html.mobile-app-mode .disclaimer-stack,
+body.mobile-app-mode .disclaimer-stack,
+body[data-muzic-presentation="game"] .disclaimer-stack,
+body[data-muzic-embed="1"] .disclaimer-stack,
+body.mobile-app-mode [data-ciszu-float="advisor"],
+body[data-muzic-presentation="game"] [data-ciszu-float="advisor"] {
+  display: none !important;
+}
+
+/* ── Opciones gráficas del modo juego ─────────────────────────────────── */
+[data-play-root][data-gfx-blur="off"] [class*="backdrop-blur"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+[data-play-root][data-gfx-blur="off"] [class*="blur-["] {
+  filter: none !important;
+}
+[data-play-root][data-gfx-gradients="off"] [class*="bg-gradient-to"] {
+  background-image: none !important;
+  background-color: rgba(255, 255, 255, 0.07) !important;
+}
+[data-play-root][data-gfx-gradients="off"] [class*="bg-clip-text"] {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  background-image: none !important;
+}
+[data-play-root][data-gfx-animations="off"] *,
+[data-play-root][data-gfx-animations="off"] *::before,
+[data-play-root][data-gfx-animations="off"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+[data-play-root][data-gfx-pulse="off"] .animate-pulse,
+[data-play-root][data-gfx-pulse="off"] [class*="animate-pulse"] {
+  animation: none !important;
+}
+[data-play-root][data-gfx-fx="off"] [data-gfx-fx-layer],
+[data-play-root][data-gfx-particles="off"] [data-gfx-particles-layer] {
+  display: none !important;
+}
+[data-play-root][data-gfx-blur="off"] [data-gfx-blur-layer],
+[data-play-root][data-gfx-gradients="off"] [data-gfx-gradient-layer] {
+  background-image: none !important;
+}

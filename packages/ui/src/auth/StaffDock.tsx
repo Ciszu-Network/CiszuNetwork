@@ -16,9 +16,10 @@ import { useDebugMode } from '../debug/DebugProvider';
 import { DebugPanelBody } from '../debug/DebugDock';
 import { PromoStaffPanel } from '../promo/PromoStaffPanel';
 import { DiscountStaffPanel } from '../promo/DiscountStaffPanel';
+import { MuzicmaniaStaffPanel } from '../staff/MuzicmaniaStaffPanel';
 import { performLogout } from './logout';
 
-type Tab = 'staff' | 'promo' | 'discounts' | 'debug';
+type Tab = 'staff' | 'muzic' | 'promo' | 'discounts' | 'debug';
 
 export default function StaffDock() {
   const debug = useDebugMode();
@@ -276,7 +277,7 @@ export default function StaffDock() {
               </button>
             </div>
 
-            <div className="mb-4 grid grid-cols-4 gap-1.5">
+            <div className={`mb-4 grid ${debug.site === 'muzicmania' ? 'grid-cols-5' : 'grid-cols-4'} gap-1.5`}>
               <button
                 type="button"
                 onClick={() => setTab('staff')}
@@ -286,6 +287,17 @@ export default function StaffDock() {
               >
                 Staff
               </button>
+              {debug.site === 'muzicmania' && (
+                <button
+                  type="button"
+                  onClick={() => setTab('muzic')}
+                  className={`rounded-xl border px-2 py-2 text-[8px] font-black uppercase tracking-widest transition ${
+                    tab === 'muzic' ? 'border-emerald-400/60 bg-emerald-400/15 text-emerald-200' : 'border-white/10 bg-white/[0.03] text-white/45'
+                  }`}
+                >
+                  MuzicMania
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setTab('promo')}
@@ -509,6 +521,8 @@ export default function StaffDock() {
                   Cerrar sesión
                 </button>
               </div>
+            ) : tab === 'muzic' ? (
+              <MuzicmaniaStaffPanel site={debug.site} apiFetch={debug.apiFetch} />
             ) : tab === 'promo' ? (
               <PromoStaffPanel site={debug.site} apiFetch={debug.apiFetch} />
             ) : tab === 'discounts' ? (

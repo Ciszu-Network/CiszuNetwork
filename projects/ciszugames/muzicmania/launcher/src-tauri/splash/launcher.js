@@ -813,6 +813,10 @@ function openHubEmbed(path, title = 'MuzicMania') {
     return;
   }
   const url = `${API_BASE}${path}${path.includes('?') ? '&' : '?'}embed=1&launcher=1`;
+  try { window.hideLauncherMenu?.(); } catch { /* noop */ }
+  try { closeNotifications(); } catch { /* noop */ }
+  try { $('account-menu')?.classList.add('hidden'); } catch { /* noop */ }
+  try { $('settings-modal')?.classList.add('hidden'); } catch { /* noop */ }
   hubEmbedPath = path;
   hubEmbedOpen = true;
   state.hubEmbedUrl = url;
@@ -3634,6 +3638,9 @@ function bind() {
     if (event.target === $('settings-modal')) closeSettings();
   });
   document.addEventListener('keydown', (event) => {
+    // Otro handler (p. ej. el cierre del modal embebido con Escape) ya atendió
+    // la tecla: no disparar además el menú/atajo global.
+    if (event.defaultPrevented) return;
     const altMap = { F1: 'minimize', F2: 'hub', F3: 'maximize', F4: 'close', F5: 'notifications', F6: 'refresh', F7: 'profile', F8: 'downloads', F9: 'theme' };
     const ctrlMap = { H: 'hub', Q: 'close', N: 'notifications', M: 'minimize', X: 'maximize' };
     if (event.altKey && altMap[event.key]) {

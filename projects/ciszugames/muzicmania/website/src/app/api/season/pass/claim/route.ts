@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { createRateLimiter, parseJsonBody } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../../../auth/2fa/_lib';
 import { getMuzicPremiumState } from '@/lib/premium/server';
-import { buildPassRewards, getSeasonForDate } from '@/lib/seasons';
+import { applyPassRewardOverrides, buildPassRewards, getSeasonForDate } from '@/lib/seasons';
 import { buildSeasonContext } from '@/lib/seasonServer';
 
 export const runtime = 'nodejs';
@@ -43,9 +43,17 @@ export async function POST(req: NextRequest) {
     if (!premium) return NextResponse.json({ error: 'premium_required', message: 'Premium is required for the premium track.' }, { status: 403 });
   }
 
-  const rewards = buildPassRewards(season);
   const admin = adminClient() as any;
   const tier = parsed.data.tier;
+  const { data: overrideRows } = await admin
+    .schema('muzicmania')
+    .from('season_pass_overrides')
+    .select('tier,level,patch')
+    .eq('season_key', season.seasonKey);
+  const rewards = applyPassRewardOverrides(
+    buildPassRewards(season),
+    Array.isArray(overrideRows) ? overrideRows as Array<{ tier: 'free' | 'premium'; level: number; patch: Record<string, unknown> }> : [],
+  );
 
   const rewardPayload = (reward: { kind: string; coins?: number; beatz?: number; xp?: number; itemSlug?: string; label: { en: string } }) => ({
     kind: reward.kind,

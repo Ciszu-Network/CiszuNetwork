@@ -77,6 +77,16 @@ export async function notifyUser(
     href: input.href ?? '/support',
     metadata: input.metadata ?? {},
   });
+  void import('@/lib/mobilePush')
+    .then(({ sendMobilePush }) =>
+      sendMobilePush(admin as never, userId, {
+        title: input.title,
+        body: input.body,
+        href: input.href ?? '/support',
+        kind: input.kind ?? 'support',
+      }),
+    )
+    .catch(() => undefined);
 }
 
 export async function notifyStaff(input: { title: string; body: string; href?: string; metadata?: Record<string, unknown> }): Promise<void> {
@@ -104,6 +114,20 @@ export async function notifyStaff(input: { title: string; body: string; href?: s
       metadata: input.metadata ?? {},
     })),
   );
+  void import('@/lib/mobilePush')
+    .then(({ sendMobilePush }) =>
+      Promise.all(
+        allowed.map((userId) =>
+          sendMobilePush(admin as never, userId, {
+            title: input.title,
+            body: input.body,
+            href: input.href ?? '/support?tab=staff',
+            kind: 'support',
+          }),
+        ),
+      ),
+    )
+    .catch(() => undefined);
 }
 
 export async function getTicket(id: string) {

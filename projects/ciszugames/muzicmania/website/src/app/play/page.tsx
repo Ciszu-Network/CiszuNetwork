@@ -159,6 +159,44 @@ const I = {
    shield: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>,
 };
 
+type GraphicsPresetId = 'very_low' | 'low' | 'medium' | 'high' | 'ultra';
+
+const PHONE_UA_PATTERN = /Mobi|Android|iPhone|iPad|iPod/i;
+
+function detectPhoneGraphicsRuntime(): boolean {
+  if (typeof window === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  if (PHONE_UA_PATTERN.test(ua)) return true;
+  try {
+    return window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= 1024 && (navigator.maxTouchPoints || 0) > 0;
+  } catch {
+    return false;
+  }
+}
+
+const GRAPHICS_PRESETS: Record<GraphicsPresetId, {
+  glow: boolean; bg: boolean; floating: boolean; blur: boolean; vignette: boolean;
+  gradients: boolean; flashes: boolean; animations: boolean; pulse: boolean; particles: boolean; fx: boolean;
+}> = {
+  very_low: { glow: false, bg: false, floating: false, blur: false, vignette: false, gradients: false, flashes: false, animations: false, pulse: false, particles: false, fx: false },
+  low: { glow: false, bg: false, floating: false, blur: false, vignette: false, gradients: true, flashes: false, animations: true, pulse: false, particles: true, fx: false },
+  medium: { glow: true, bg: true, floating: true, blur: true, vignette: true, gradients: true, flashes: true, animations: true, pulse: true, particles: true, fx: true },
+  high: { glow: true, bg: true, floating: true, blur: true, vignette: true, gradients: true, flashes: true, animations: true, pulse: true, particles: true, fx: true },
+  ultra: { glow: true, bg: true, floating: true, blur: true, vignette: true, gradients: true, flashes: true, animations: true, pulse: true, particles: true, fx: true },
+};
+
+function storedGraphicsFlag(key: string, fallback: boolean): boolean {
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (raw === 'true') return true;
+    if (raw === 'false') return false;
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 type PlayPhase = 'loading' | 'welcome' | 'disclaimer' | 'intro' | 'hub' | 'local' | 'solo' | 'multijugador' | 'crear' | 'tienda' | 'eventos' | 'historia' | 'config' | 'inventario' | 'game' | 'results' | 'gameover';
 
 /**
@@ -1085,10 +1123,26 @@ function PlayPageContent() {
     }
   };
   // hitSound moved to useAppStore
-  const [graphicsQuality, setGraphicsQuality] = useState<'very_low' | 'low' | 'medium' | 'high' | 'ultra'>(() => { if (typeof window !== 'undefined') return (localStorage.getItem('graphics_quality') as any) || 'high'; return 'high'; });
-  const [disableGlow, setDisableGlow] = useState(() => { if (typeof window !== 'undefined') return localStorage.getItem('graphics_disable_glow') === 'true'; return false; });
-  const [disableBgEffects, setDisableBgEffects] = useState(() => { if (typeof window !== 'undefined') return localStorage.getItem('graphics_disable_bg') === 'true'; return false; });
-  const [disableFloatingIcons, setDisableFloatingIcons] = useState(() => { if (typeof window !== 'undefined') return localStorage.getItem('graphics_disable_floating') === 'true'; return false; });
+  const phoneGraphicsInitial = detectPhoneGraphicsRuntime();
+  const initialGraphicsQuality = (): GraphicsPresetId => {
+    if (phoneGraphicsInitial) return 'very_low';
+    if (typeof window === 'undefined') return 'high';
+    const saved = window.localStorage.getItem('graphics_quality') as GraphicsPresetId | null;
+    return saved && saved in GRAPHICS_PRESETS ? saved : 'high';
+  };
+  const [graphicsQuality, setGraphicsQuality] = useState<GraphicsPresetId>(initialGraphicsQuality);
+  const [graphicsLocked, setGraphicsLocked] = useState(phoneGraphicsInitial);
+  const [disableGlow, setDisableGlow] = useState(() => storedGraphicsFlag('graphics_disable_glow', !phoneGraphicsInitial ? false : true));
+  const [disableBgEffects, setDisableBgEffects] = useState(() => storedGraphicsFlag('graphics_disable_bg', !phoneGraphicsInitial ? false : true));
+  const [disableFloatingIcons, setDisableFloatingIcons] = useState(() => storedGraphicsFlag('graphics_disable_floating', !phoneGraphicsInitial ? false : true));
+  const [gfxBlur, setGfxBlur] = useState(() => storedGraphicsFlag('graphics_blur', !phoneGraphicsInitial));
+  const [gfxVignette, setGfxVignette] = useState(() => storedGraphicsFlag('graphics_vignette', !phoneGraphicsInitial));
+  const [gfxGradients, setGfxGradients] = useState(() => storedGraphicsFlag('graphics_gradients', !phoneGraphicsInitial));
+  const [gfxFlashes, setGfxFlashes] = useState(() => storedGraphicsFlag('graphics_flashes', !phoneGraphicsInitial));
+  const [gfxAnimations, setGfxAnimations] = useState(() => storedGraphicsFlag('graphics_animations', !phoneGraphicsInitial));
+  const [gfxPulse, setGfxPulse] = useState(() => storedGraphicsFlag('graphics_pulse', !phoneGraphicsInitial));
+  const [gfxParticles, setGfxParticles] = useState(() => storedGraphicsFlag('graphics_particles', !phoneGraphicsInitial));
+  const [gfxFx, setGfxFx] = useState(() => storedGraphicsFlag('graphics_fx', !phoneGraphicsInitial));
   const [showDebug, setShowDebug] = useState(() => { if (typeof window !== 'undefined') return localStorage.getItem('debug_enabled') === 'true'; return false; });
   const [debugInvincible, setDebugInvincible] = useState(false);
   const [debugShowFps, setDebugShowFps] = useState(() => { if (typeof window !== 'undefined') return localStorage.getItem('debug_show_fps') === 'true'; return true; });
@@ -1127,6 +1181,52 @@ function PlayPageContent() {
     if (typeof window === 'undefined') return 24;
     return Math.min(96, Math.max(8, Number(localStorage.getItem('touch_bottom')) || 24));
   });
+
+  const applyGraphicsPreset = (id: GraphicsPresetId, persist = true) => {
+    const p = GRAPHICS_PRESETS[id];
+    setGraphicsQuality(id);
+    setDisableGlow(!p.glow);
+    setDisableBgEffects(!p.bg);
+    setDisableFloatingIcons(!p.floating);
+    setGfxBlur(p.blur);
+    setGfxVignette(p.vignette);
+    setGfxGradients(p.gradients);
+    setGfxFlashes(p.flashes);
+    setGfxAnimations(p.animations);
+    setGfxPulse(p.pulse);
+    setGfxParticles(p.particles);
+    setGfxFx(p.fx);
+    if (persist) {
+      try {
+        localStorage.setItem('graphics_quality', id);
+        localStorage.setItem('graphics_disable_glow', String(!p.glow));
+        localStorage.setItem('graphics_disable_bg', String(!p.bg));
+        localStorage.setItem('graphics_disable_floating', String(!p.floating));
+        localStorage.setItem('graphics_blur', String(p.blur));
+        localStorage.setItem('graphics_vignette', String(p.vignette));
+        localStorage.setItem('graphics_gradients', String(p.gradients));
+        localStorage.setItem('graphics_flashes', String(p.flashes));
+        localStorage.setItem('graphics_animations', String(p.animations));
+        localStorage.setItem('graphics_pulse', String(p.pulse));
+        localStorage.setItem('graphics_particles', String(p.particles));
+        localStorage.setItem('graphics_fx', String(p.fx));
+      } catch {
+        /* almacenamiento no disponible */
+      }
+    }
+  };
+
+  const phoneGraphicsActive = mobileApp || detectPhoneGraphicsRuntime();
+  useEffect(() => {
+    if (phoneGraphicsActive) {
+      setGraphicsLocked(true);
+      applyGraphicsPreset('very_low', true);
+      setRenderer('canvas2d');
+      try { localStorage.setItem('renderer', 'canvas2d'); } catch { /* noop */ }
+    } else {
+      setGraphicsLocked(false);
+    }
+  }, [phoneGraphicsActive]);
 
   useEffect(() => {
     if (!isTouchDevice) return;
@@ -1210,6 +1310,47 @@ function PlayPageContent() {
     try { configured = window.localStorage.getItem('muzic_mobile_controls_configured') === '1'; } catch { /* noop */ }
     if (force || !configured) setShowTouchSetup(true);
   }, [mobileApp, isBooting]);
+
+  // Launcher y app móvil: nunca muestran welcome/disclaimer/recomendación de
+  // pantalla completa; entran directo al hub y la pantalla completa se activa
+  // automáticamente al entrar en modo play.
+  useEffect(() => {
+    if (isBooting || (!launcherRuntime && !mobileApp)) return;
+    if (phase === 'welcome' || phase === 'disclaimer' || phase === 'intro') {
+      setPhase('hub');
+    }
+    const target = gameContainerRef.current;
+    let cancelled = false;
+    const enterFullscreen = async () => {
+      if (cancelled) return;
+      try {
+        if (document.fullscreenElement) return;
+        if (target?.requestFullscreen) await target.requestFullscreen();
+        else await document.documentElement.requestFullscreen();
+      } catch {
+        /* el WebView puede impedir fullscreen sin gesto; se reintenta abajo */
+      }
+    };
+    void enterFullscreen();
+    const retry = () => { void enterFullscreen(); };
+    window.addEventListener('pointerdown', retry, { once: true });
+    window.addEventListener('keydown', retry, { once: true });
+    return () => {
+      cancelled = true;
+      window.removeEventListener('pointerdown', retry);
+      window.removeEventListener('keydown', retry);
+    };
+  }, [isBooting, launcherRuntime, mobileApp, phase]);
+
+  const isRegisteredPlayer = Boolean(user?.id || launcherSession);
+
+  useEffect(() => {
+    if (isRegisteredPlayer) return;
+    if (phase === 'tienda' || phase === 'eventos') setPhase('hub');
+    setIsMissionsOpen(false);
+    setIsPassOpen(false);
+    setIsInventarioOpen(false);
+  }, [isRegisteredPlayer, phase]);
 
   const screenFilter = useMemo(() => {
     let filter = '';
@@ -2709,6 +2850,14 @@ function PlayPageContent() {
           ref={gameContainerRef} 
           data-play-root="1"
           data-play-theme={darkMode ? 'dark' : 'light'}
+          data-gfx-blur={gfxBlur ? 'on' : 'off'}
+          data-gfx-vignette={gfxVignette ? 'on' : 'off'}
+          data-gfx-gradients={gfxGradients ? 'on' : 'off'}
+          data-gfx-flashes={gfxFlashes ? 'on' : 'off'}
+          data-gfx-animations={gfxAnimations ? 'on' : 'off'}
+          data-gfx-pulse={gfxPulse ? 'on' : 'off'}
+          data-gfx-particles={gfxParticles ? 'on' : 'off'}
+          data-gfx-fx={gfxFx ? 'on' : 'off'}
           className="w-full flex items-center justify-center bg-black relative" 
           style={{ height: isFullscreen || phase === 'game' ? '100vh' : 'calc(100vh - 80px)' }}
       >
@@ -2721,6 +2870,14 @@ function PlayPageContent() {
               @keyframes mr { 0%{transform:translateX(-50%)} 100%{transform:translateX(0)} }
               @keyframes stripIn { 0%{opacity:0} 100%{opacity:0.14} }
             `}</style>
+          {gfxVignette && (
+            <div
+              data-gfx-vignette-layer="1"
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-[2]"
+              style={{ background: 'radial-gradient(ellipse at center, transparent 48%, rgba(0,0,0,0.55) 100%)' }}
+            />
+          )}
           {/* Dynamic Animated Background */}
           <div className="absolute inset-0 pointer-events-none z-0">
             {(['solo', 'local', 'multijugador', 'crear', 'tienda', 'eventos', 'historia', 'results', 'gameover'] as const).includes(phase as any) && (
@@ -2732,8 +2889,8 @@ function PlayPageContent() {
                 transition={{ duration: 0.45 }}
                 className="absolute inset-0"
               >
-                <StageBackdrop theme={themeForPhase(phase)} disableAnimations={disableBgEffects} />
-                {!disableFloatingIcons && isMounted && (
+                <StageBackdrop theme={themeForPhase(phase)} disableAnimations={disableBgEffects || !gfxAnimations || !gfxFx} disableGradients={!gfxGradients} />
+                {!disableFloatingIcons && gfxParticles && isMounted && (
                   <div className="absolute inset-0 overflow-hidden pointer-events-none">
                     {noteData.slice(0, 32).map((n, i) => (
                       <motion.div
@@ -2754,7 +2911,7 @@ function PlayPageContent() {
               </motion.div>
             )}
             {phase === 'game' && <div className="absolute inset-0 bg-black/90 z-10 transition-colors duration-1000" />}
-            {phase === 'game' && !disableGlow && (
+            {phase === 'game' && !disableGlow && gfxFx && (
               <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[1200px] h-[1200px] rounded-full blur-[200px] animate-pulse transition-colors duration-1000"
                 style={selectedTrack && accentColors[selectedTrack.id] ? { backgroundColor: `${accentColors[selectedTrack.id]}1A` } : { backgroundColor: 'rgba(128,0,255,0.05)' }}
               />
@@ -3088,9 +3245,9 @@ function PlayPageContent() {
               className="flex-1 w-full h-full flex relative overflow-hidden bg-black"
             >
               {/* Fondo del stage (tema del modo activo) */}
-              <StageBackdrop theme={hubTheme} disableAnimations={disableBgEffects} />
+              <StageBackdrop theme={hubTheme} disableAnimations={disableBgEffects || !gfxAnimations || !gfxFx} disableGradients={!gfxGradients} />
 
-              {!disableFloatingIcons && (
+              {!disableFloatingIcons && gfxParticles && (
                 <div className="absolute inset-0 overflow-hidden pointer-events-none">
                   {isMounted && noteData.map((n, i) => {
                     const baseAnim = n.type === 'up' 
@@ -3171,7 +3328,7 @@ function PlayPageContent() {
                       { id: 'eventos', label: st('events').toUpperCase(), icon: I.trophy, desc: 'Eventos de temporada y recompensas exclusivas', soon: false },
                       { id: 'tienda', label: 'TWANGIES', icon: I.store, desc: 'Beatz, skins e inventario', soon: false },
                       { id: 'pase', label: st('pass').toUpperCase(), icon: I.ticket, desc: 'Pase de temporada: recompensas free y premium', soon: false },
-                    ].map(mode => (
+                    ].filter(mode => isRegisteredPlayer || !['eventos', 'tienda', 'pase'].includes(mode.id)).map(mode => (
                       <button
                         key={mode.id}
                         onMouseEnter={() => { setHubHoveredMode(mode.id); setHubSelectedOption(null); }}
@@ -3241,7 +3398,7 @@ function PlayPageContent() {
                         { id: 'contacto', label: 'CONTACTO', icon: I.contact, color: 'text-neon-purple', bg: 'bg-neon-purple/10', border: 'border-neon-purple/20', hoverBg: 'hover:bg-neon-purple/20', onClick: () => { setHubSidebarView('main'); navigateApp('/contact', 'Contacto'); } },
                         { id: 'lineamientos', label: 'LINEAMIENTOS', icon: I.book, color: 'text-indigo-400', bg: 'bg-indigo-400/10', border: 'border-indigo-400/20', hoverBg: 'hover:bg-indigo-400/20', onClick: () => { setHubSidebarView('main'); navigateApp('/guidelines', 'Lineamientos'); } },
                         { id: 'inicio', label: 'INICIO', icon: I.globe, color: 'text-neon-cyan', bg: 'bg-neon-cyan/10', border: 'border-neon-cyan/20', hoverBg: 'hover:bg-neon-cyan/20', onClick: () => { setHubSidebarView('main'); navigateApp('/', 'Inicio'); } },
-                      ].map(opt => (
+                      ].filter(opt => isRegisteredPlayer || opt.id !== 'inventario').map(opt => (
                         <button key={opt.id}
                           onMouseEnter={() => { setHubHoveredMode(null); setHubSelectedOption(opt.id); }}
                           onMouseLeave={() => { setHubSelectedOption(null); }}
@@ -3441,9 +3598,11 @@ function PlayPageContent() {
                     })()}
                   </div>
                    
-                  <SeasonHubPanel
-                    onOpenPass={(level) => { setPassFocusLevel(level ?? null); setIsPassOpen(true); }}
-                  />
+                  {isRegisteredPlayer && (
+                    <SeasonHubPanel
+                      onOpenPass={(level) => { setPassFocusLevel(level ?? null); setIsPassOpen(true); }}
+                    />
+                  )}
 
                   {/* Center - Preview Area */}
                   <div className="flex-1 flex flex-col items-center justify-center px-12 relative">
@@ -3744,7 +3903,7 @@ function PlayPageContent() {
           )}
 
           {/* --- TIENDA PHASE --- */}
-          {phase === 'tienda' && (
+          {phase === 'tienda' && isRegisteredPlayer && (
             <motion.div key="tienda" initial="hidden" animate="visible" exit="exit" variants={sectionVariants} className="relative mx-auto w-full max-w-6xl px-4 py-3">
               <StorePanel
                 userId={user?.id ?? null}
@@ -3759,7 +3918,7 @@ function PlayPageContent() {
           )}
 
           {/* --- EVENTOS PHASE --- */}
-          {phase === 'eventos' && (
+          {phase === 'eventos' && isRegisteredPlayer && (
             <motion.div key="eventos" initial="hidden" animate="visible" exit="exit" variants={sectionVariants}
               className="flex-1 w-full h-full flex flex-col items-center relative overflow-y-auto px-4 py-3"
             >
@@ -3836,36 +3995,44 @@ function PlayPageContent() {
                           transition={{ type: 'spring', damping: 25, stiffness: 200 }}
                           className="absolute left-0 top-full mt-2 w-56 max-h-[75vh] overflow-y-auto custom-scrollbar bg-black border border-white/10 rounded-2xl shadow-2xl py-2 z-50"
                         >
-                          <button onClick={() => { setIsMissionsOpen(true); setIsMenuOpen(false); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-yellow-200 hover:bg-white/5 transition-all">
-                            <div className="w-4 h-4 text-yellow-300">{I.missions}</div>
-                            <span className="flex-1 text-left">MISIONES</span>
-                            {pendingMissions > 0 && (
-                              <span className="grid min-h-4 min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[7px] font-black leading-none text-white">
-                                {pendingMissions > 99 ? '99+' : pendingMissions}
-                              </span>
-                            )}
-                          </button>
-                          <button onClick={() => { setPhase('tienda'); setIsMenuOpen(false); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-yellow-300 hover:bg-white/5 transition-all">
-                            <div className="w-4 h-4 text-yellow-500">{I.store}</div>
-                            TWANGIES
-                          </button>
+                          {isRegisteredPlayer && (
+                            <>
+                              <button onClick={() => { setIsMissionsOpen(true); setIsMenuOpen(false); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-yellow-200 hover:bg-white/5 transition-all">
+                                <div className="w-4 h-4 text-yellow-300">{I.missions}</div>
+                                <span className="flex-1 text-left">MISIONES</span>
+                                {pendingMissions > 0 && (
+                                  <span className="grid min-h-4 min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[7px] font-black leading-none text-white">
+                                    {pendingMissions > 99 ? '99+' : pendingMissions}
+                                  </span>
+                                )}
+                              </button>
+                              <button onClick={() => { setPhase('tienda'); setIsMenuOpen(false); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-yellow-300 hover:bg-white/5 transition-all">
+                                <div className="w-4 h-4 text-yellow-500">{I.store}</div>
+                                TWANGIES
+                              </button>
+                            </>
+                          )}
                           <button onClick={() => { setPhase('crear'); setIsMenuOpen(false); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-emerald-300 hover:bg-white/5 transition-all">
                             <div className="w-4 h-4 text-emerald-500">{I.customize}</div>
                             RHYTHMOR
                           </button>
-                          <button onClick={() => { setPhase('eventos'); setIsMenuOpen(false); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-orange-300 hover:bg-white/5 transition-all">
-                            <div className="w-4 h-4 text-orange-500">{I.trophy}</div>
-                            EVENTOS
-                          </button>
+                          {isRegisteredPlayer && (
+                            <button onClick={() => { setPhase('eventos'); setIsMenuOpen(false); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-orange-300 hover:bg-white/5 transition-all">
+                              <div className="w-4 h-4 text-orange-500">{I.trophy}</div>
+                              EVENTOS
+                            </button>
+                          )}
                           <button onClick={() => { setPhase('historia'); setIsMenuOpen(false); }} className="w-full flex items-center gap-3 px-3 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-white hover:bg-white/5 transition-all">
                             <div className="w-4 h-4 text-gray-400">{I.book}</div>
                             HISTORIA
                           </button>
                           <div className="h-px bg-white/5 mx-4 my-1" />
-                          <button onClick={() => { setIsInventarioOpen(true); setIsMenuOpen(false); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-white hover:bg-white/5 transition-all">
-                            <div className="w-4 h-4 text-yellow-500">{I.backpack}</div>
-                            INVENTARIO
-                          </button>
+                          {isRegisteredPlayer && (
+                            <button onClick={() => { setIsInventarioOpen(true); setIsMenuOpen(false); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-white hover:bg-white/5 transition-all">
+                              <div className="w-4 h-4 text-yellow-500">{I.backpack}</div>
+                              INVENTARIO
+                            </button>
+                          )}
                           <button onClick={() => { setIsHelpOpen(true); setIsMenuOpen(false); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-white hover:bg-white/5 transition-all">
                             <div className="w-4 h-4 text-neon-cyan">{I.help}</div>
                             AYUDA
@@ -6128,13 +6295,26 @@ function PlayPageContent() {
                             <div className="w-4 h-4">{I.smartphone}</div>
                             <span>{t.pages.play.touchControls}</span>
                           </div>
-                          <button onClick={() => { setTactileControls(!tactileControls); localStorage.setItem('display_tactile', String(!tactileControls)); }}
+                          <button onClick={() => {
+                              const next = !tactileControls;
+                              setTactileControls(next);
+                              localStorage.setItem('display_tactile', String(next));
+                              if (next) {
+                                setIsTouchDevice(true);
+                                if (mobileApp) setInputMode('touch');
+                              }
+                            }}
                             className={`w-full py-3 text-[9px] font-black uppercase tracking-widest rounded-xl border transition-all flex items-center justify-center gap-2 ${
                               tactileControls ? 'bg-neon-purple/20 border-neon-purple text-neon-purple' : 'bg-white/5 border-transparent text-gray-400 hover:bg-white/10'
                             }`}>
                             <div className="w-4 h-4">{I.smartphone}</div>
                             {tactileControls ? 'ACTIVADOS' : 'DESACTIVADOS'}
                           </button>
+                          {!mobileApp && (
+                            <p className="mt-2 text-[8px] font-bold uppercase tracking-widest text-white/35">
+                              En PC aparecen como botones táctiles clicables durante la partida.
+                            </p>
+                          )}
                         </div>
                       </div>
                       )}
@@ -6179,113 +6359,152 @@ function PlayPageContent() {
                           </button>
                         </div>
                         {/* Gráficos */}
-                        <div className="border-t border-white/5 pt-5">
-                          <div className="flex items-center gap-2 text-[10px] text-gray-500 uppercase font-black tracking-widest mb-3">
-                            <div className="w-4 h-4">{I.layers}</div>
-                            <span>{t.pages.play.graphicsQuality}</span>
+                        <div className="border-t border-white/5 pt-5 space-y-5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 text-[10px] text-gray-500 uppercase font-black tracking-widest">
+                              <div className="w-4 h-4">{I.layers}</div>
+                              <span>{t.pages.play.graphicsQuality}</span>
+                            </div>
+                            {graphicsLocked && (
+                              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-amber-200">
+                                <div className="w-3 h-3">{I.lock}</div>
+                                Teléfono · preset 1 bloqueado
+                              </span>
+                            )}
                           </div>
-                          <div className="space-y-4">
+                          {graphicsLocked && (
+                            <p className="rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-[9px] font-bold leading-relaxed text-white/50">
+                              En teléfonos se usa siempre el preset 1 (Ahorro) por rendimiento y estabilidad. Los demás niveles y efectos están bloqueados en este dispositivo.
+                            </p>
+                          )}
+                          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                            {([
+                              { id: 'very_low', label: '1 · Muy baja / Teléfono', desc: 'Sin blur, partículas, animaciones ni FX', icon: I.circle },
+                              { id: 'low', label: '2 · Baja', desc: 'Efectos mínimos para equipos modestos', icon: I.circle },
+                              { id: 'medium', label: '3 · Media', desc: 'Equilibrio entre rendimiento y acabados', icon: I.circle },
+                              { id: 'high', label: '4 · Alta', desc: 'Blur, partículas, pulsos y FX completos', icon: I.circle },
+                              { id: 'ultra', label: '5 · Ultra', desc: 'Máximo detalle visual en PC potente', icon: I.sparkles },
+                            ] as const).map((q) => {
+                              const locked = graphicsLocked && q.id !== 'very_low';
+                              const active = graphicsQuality === q.id;
+                              return (
+                                <button
+                                  key={q.id}
+                                  type="button"
+                                  disabled={locked}
+                                  onClick={() => { if (!locked) applyGraphicsPreset(q.id); }}
+                                  className={`rounded-xl border p-3 text-left transition-all ${
+                                    active
+                                      ? 'border-neon-cyan/60 bg-neon-cyan/15 text-neon-cyan'
+                                      : locked
+                                        ? 'cursor-not-allowed border-white/5 bg-white/[0.02] text-white/20'
+                                        : 'border-white/10 bg-white/5 text-gray-300 hover:border-white/25 hover:bg-white/10'
+                                  }`}
+                                >
+                                  <span className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest">
+                                    <span className="h-3 w-3">{locked ? I.lock : q.icon}</span>
+                                    {q.label}
+                                  </span>
+                                  <span className="mt-1 block text-[8px] font-bold leading-snug text-white/40">{q.desc}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              disabled={graphicsLocked}
+                              onClick={() => {
+                                if (graphicsLocked) return;
+                                setGraphicsAutoDetecting(true);
+                                setTimeout(() => {
+                                  const canvas = document.createElement('canvas');
+                                  const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+                                  const mem = (navigator as any).deviceMemory || 4;
+                                  const detected: GraphicsPresetId = !gl || mem < 2 ? 'very_low' : mem < 4 ? 'low' : mem < 8 ? 'medium' : 'high';
+                                  applyGraphicsPreset(detected);
+                                  setGraphicsAutoDetecting(false);
+                                }, 900);
+                              }}
+                              className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-white/10 px-3 py-2.5 text-[8px] font-black uppercase tracking-widest text-gray-400 transition hover:bg-white/5 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+                            >
+                              <span className="h-3 w-3">{graphicsAutoDetecting ? I.refresh : I.zap}</span>
+                              {graphicsAutoDetecting ? 'Detectando…' : 'Detectar automáticamente'}
+                            </button>
+                          </div>
+
+                          <div className="border-t border-white/5 pt-4">
+                            <p className="mb-3 text-[9px] font-black uppercase tracking-[0.25em] text-white/35">Efectos visuales individuales</p>
+                            <div className="grid gap-2 sm:grid-cols-2">
+                              {([
+                                { key: 'blur', label: 'Blur / cristal', desc: 'Desenfoque de paneles y fondos', icon: I.eye, on: gfxBlur, set: setGfxBlur, store: 'graphics_blur' },
+                                { key: 'vignette', label: 'Viñetas', desc: 'Oscurecimiento suave en bordes', icon: I.circle, on: gfxVignette, set: setGfxVignette, store: 'graphics_vignette' },
+                                { key: 'gradients', label: 'Degradados', desc: 'Fondos y superficies con gradiente', icon: I.layers, on: gfxGradients, set: setGfxGradients, store: 'graphics_gradients' },
+                                { key: 'flashes', label: 'Destellos / flashes', desc: 'Flases de acierto y eventos', icon: I.zap, on: gfxFlashes, set: setGfxFlashes, store: 'graphics_flashes' },
+                                { key: 'animations', label: 'Animaciones', desc: 'Transiciones y fondos animados', icon: I.refresh, on: gfxAnimations, set: setGfxAnimations, store: 'graphics_animations' },
+                                { key: 'pulse', label: 'Pulsos', desc: 'Latidos de luz y elementos pulsantes', icon: I.activity, on: gfxPulse, set: setGfxPulse, store: 'graphics_pulse' },
+                                { key: 'particles', label: 'Partículas', desc: 'Notas flotantes y partículas de fondo', icon: I.star, on: gfxParticles, set: setGfxParticles, store: 'graphics_particles' },
+                                { key: 'fx', label: 'Efectos FX / glow', desc: 'Brillos, neones y estelas', icon: I.sparkles, on: gfxFx, set: setGfxFx, store: 'graphics_fx' },
+                                { key: 'glow', label: 'Glow de juego', desc: 'Resplandor de pista y notas', icon: I.target, on: !disableGlow, set: (value: boolean) => setDisableGlow(!value), store: 'graphics_disable_glow', invert: true },
+                                { key: 'bg', label: 'Fondo animado', desc: 'Orbes y patrones del escenario', icon: I.grid, on: !disableBgEffects, set: (value: boolean) => setDisableBgEffects(!value), store: 'graphics_disable_bg', invert: true },
+                                { key: 'floating', label: 'Iconos flotantes', desc: 'Símbolos flotando en el menú', icon: I.star, on: !disableFloatingIcons, set: (value: boolean) => setDisableFloatingIcons(!value), store: 'graphics_disable_floating', invert: true },
+                              ] as const).map((fx) => (
+                                <div key={fx.key} className={`flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-black/25 px-3 py-2.5 ${graphicsLocked ? 'opacity-45' : ''}`}>
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-white/70">
+                                      <span className="h-3 w-3 text-neon-cyan">{fx.icon}</span>
+                                      {fx.label}
+                                    </div>
+                                    <p className="mt-0.5 text-[8px] font-bold leading-snug text-white/35">{fx.desc}</p>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    disabled={graphicsLocked}
+                                    aria-pressed={Boolean(fx.on)}
+                                    onClick={() => {
+                                      if (graphicsLocked) return;
+                                      const next = !fx.on;
+                                      fx.set(next);
+                                      try { const invert = Boolean((fx as { invert?: boolean }).invert); localStorage.setItem(fx.store, String(invert ? !next : next)); } catch { /* noop */ }
+                                    }}
+                                    className={`relative h-6 w-12 shrink-0 rounded-full border transition-all disabled:cursor-not-allowed ${fx.on ? 'border-neon-cyan bg-neon-cyan' : 'border-white/20 bg-white/10'}`}
+                                  >
+                                    <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-md transition-all ${fx.on ? 'left-[26px]' : 'left-[1px]'}`} />
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="border-t border-white/5 pt-4">
+                            <div className="mb-2 flex items-center gap-2 text-[10px] uppercase tracking-widest text-gray-500">
+                              <div className="w-4 h-4">{I.monitor}</div>
+                              <span>{t.pages.play.renderEngine}</span>
+                            </div>
                             <div className="flex flex-wrap gap-1.5">
                               {[
-                                { id: 'very_low', label: 'Muy Baja', icon: I.circle, color: 'text-gray-500' },
-                                { id: 'low', label: 'Baja', icon: I.circle, color: 'text-yellow-600' },
-                                { id: 'medium', label: 'Media', icon: I.circle, color: 'text-yellow-400' },
-                                { id: 'high', label: 'Alta', icon: I.circle, color: 'text-green-400' },
-                                { id: 'ultra', label: 'Ultra', icon: I.sparkles, color: 'text-neon-cyan' },
-                              ].map(q => (
-                                <button key={q.id} onClick={() => {
-                                  setGraphicsQuality(q.id as any);
-                                  localStorage.setItem('graphics_quality', q.id);
-                                  if (q.id === 'very_low') { setDisableGlow(true); setDisableBgEffects(true); setDisableFloatingIcons(true); }
-                                  else if (q.id === 'low') { setDisableGlow(true); setDisableBgEffects(true); setDisableFloatingIcons(false); }
-                                  else if (q.id === 'medium') { setDisableGlow(false); setDisableBgEffects(true); setDisableFloatingIcons(false); }
-                                  else if (q.id === 'high') { setDisableGlow(false); setDisableBgEffects(false); setDisableFloatingIcons(false); }
-                                  else { setDisableGlow(false); setDisableBgEffects(false); setDisableFloatingIcons(false); }
-                                }} className={`px-3 py-1.5 text-[9px] font-bold uppercase tracking-widest rounded-lg border transition-all flex items-center gap-1.5 ${
-                                  graphicsQuality === q.id ? 'bg-neon-cyan/20 border-neon-cyan text-neon-cyan' : 'bg-white/5 border-transparent text-gray-400 hover:bg-white/10'
-                                }`}>
-                                  <div className="w-3 h-3">{q.icon}</div>
-                                  {q.label}
+                                { id: 'canvas2d', label: 'Canvas 2D', icon: I.cpu },
+                                { id: 'pixi', label: 'Pixi.js', icon: I.layers },
+                                { id: 'phaser', label: 'Phaser', icon: I.gamepad },
+                              ].map((r) => (
+                                <button
+                                  key={r.id}
+                                  type="button"
+                                  disabled={graphicsLocked && r.id !== 'canvas2d'}
+                                  onClick={() => {
+                                    if (graphicsLocked && r.id !== 'canvas2d') return;
+                                    setRenderer(r.id as 'canvas2d' | 'pixi' | 'phaser');
+                                    try { localStorage.setItem('renderer', r.id); } catch { /* noop */ }
+                                  }}
+                                  className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[9px] font-bold uppercase tracking-widest transition-all disabled:cursor-not-allowed disabled:opacity-30 ${
+                                    renderer === r.id ? 'border-neon-purple bg-neon-purple/20 text-neon-purple' : 'border-transparent bg-white/5 text-gray-400 hover:bg-white/10'
+                                  }`}
+                                >
+                                  <span className="h-3 w-3">{r.icon}</span>
+                                  {r.label}
                                 </button>
                               ))}
                             </div>
-                            <button onClick={() => {
-                              setGraphicsAutoDetecting(true);
-                              setTimeout(() => {
-                                const canvas = document.createElement('canvas');
-                                const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
-                                const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
-                                const mem = (navigator as any).deviceMemory || 4;
-                                let detected: string;
-                                if (!gl || mem < 2) { detected = 'very_low'; setDisableGlow(true); setDisableBgEffects(true); setDisableFloatingIcons(true); }
-                                else if (isMobile || mem < 4) { detected = 'low'; setDisableGlow(true); setDisableBgEffects(true); setDisableFloatingIcons(false); }
-                                else if (mem < 8) { detected = 'medium'; setDisableGlow(false); setDisableBgEffects(true); setDisableFloatingIcons(false); }
-                                else { detected = 'high'; setDisableGlow(false); setDisableBgEffects(false); setDisableFloatingIcons(false); }
-                                setGraphicsQuality(detected as any);
-                                localStorage.setItem('graphics_quality', detected);
-                                localStorage.setItem('graphics_disable_glow', String(disableGlow));
-                                localStorage.setItem('graphics_disable_bg', String(disableBgEffects));
-                                localStorage.setItem('graphics_disable_floating', String(disableFloatingIcons));
-                                setGraphicsAutoDetecting(false);
-                              }, 1500);
-                            }} className="w-full py-2.5 text-[8px] font-black uppercase tracking-widest rounded-lg border border-white/10 text-gray-500 hover:text-white hover:bg-white/5 transition-all flex items-center justify-center gap-2">
-                              <div className="w-3 h-3">{graphicsAutoDetecting ? I.refresh : I.zap}</div>
-                              {graphicsAutoDetecting ? 'DETECTANDO...' : 'DETECTAR AUTOMÁTICAMENTE'}
-                            </button>
-                          </div>
-                          <div className="flex items-center gap-2 text-[10px] text-gray-500 uppercase font-black tracking-widest mb-2">
-                            <div className="w-4 h-4">{I.monitor}</div>
-                            <span>{t.pages.play.renderEngine}</span>
-                          </div>
-                           <div className="flex gap-1.5">
-                             {[
-                               { id: 'canvas2d', label: 'Canvas 2D', icon: I.cpu },
-                               { id: 'pixi', label: 'Pixi.js', icon: I.layers },
-                               { id: 'phaser', label: 'Phaser', icon: I.gamepad },
-                             ].map(r => (
-                              <button key={r.id} onClick={() => {
-                                setRenderer(r.id as any);
-                                localStorage.setItem('renderer', r.id);
-                              }} className={`px-3 py-1.5 text-[9px] font-bold uppercase tracking-widest rounded-lg border transition-all flex items-center gap-1.5 ${
-                                renderer === r.id ? 'bg-neon-purple/20 border-neon-purple text-neon-purple' : 'bg-white/5 border-transparent text-gray-400 hover:bg-white/10'
-                              }`}>
-                                <div className="w-3 h-3">{r.icon}</div>
-                                {r.label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                        {/* Toggles individuales */}
-                        <div className="border-t border-white/5 pt-5 space-y-3">
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2 text-[10px] text-gray-500 uppercase font-black tracking-widest">
-                              <div className="w-4 h-4">{I.sparkles}</div>
-                              <span>{t.pages.play.glowEffects}</span>
-                            </div>
-                            <button onClick={() => { setDisableGlow(!disableGlow); localStorage.setItem('graphics_disable_glow', String(!disableGlow)); }}
-                              className={`relative w-12 h-6 rounded-full transition-all border ${!disableGlow ? 'bg-neon-cyan border-neon-cyan' : 'bg-white/10 border-white/20'}`}>
-                              <div className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-md transition-all ${!disableGlow ? 'left-[26px]' : 'left-[1px]'}`} />
-                            </button>
-                          </div>
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2 text-[10px] text-gray-500 uppercase font-black tracking-widest">
-                              <div className="w-4 h-4">{I.grid}</div>
-                              <span>{t.pages.play.bgEffects}</span>
-                            </div>
-                            <button onClick={() => { setDisableBgEffects(!disableBgEffects); localStorage.setItem('graphics_disable_bg', String(!disableBgEffects)); }}
-                              className={`relative w-12 h-6 rounded-full transition-all border ${!disableBgEffects ? 'bg-neon-purple border-neon-purple' : 'bg-white/10 border-white/20'}`}>
-                              <div className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-md transition-all ${!disableBgEffects ? 'left-[26px]' : 'left-[1px]'}`} />
-                            </button>
-                          </div>
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2 text-[10px] text-gray-500 uppercase font-black tracking-widest">
-                              <div className="w-4 h-4">{I.star}</div>
-                              <span>{t.pages.play.floatingIcons}</span>
-                            </div>
-                            <button onClick={() => { setDisableFloatingIcons(!disableFloatingIcons); localStorage.setItem('graphics_disable_floating', String(!disableFloatingIcons)); }}
-                              className={`relative w-12 h-6 rounded-full transition-all border ${!disableFloatingIcons ? 'bg-neon-pink border-neon-pink' : 'bg-white/10 border-white/20'}`}>
-                              <div className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-md transition-all ${!disableFloatingIcons ? 'left-[26px]' : 'left-[1px]'}`} />
-                            </button>
                           </div>
                         </div>
                       </div>
@@ -6944,7 +7163,7 @@ function PlayPageContent() {
           </AnimatePresence>
 
           <MissionsModal
-            open={isMissionsOpen}
+            open={isMissionsOpen && isRegisteredPlayer}
             onClose={() => setIsMissionsOpen(false)}
             onOpenInventory={(category) => { setIsMissionsOpen(false); setInventoryInitialCategory(category ?? null); setIsInventarioOpen(true); }}
             onOpenShop={() => { setIsMissionsOpen(false); setPhase('tienda'); }}
@@ -7102,7 +7321,7 @@ function PlayPageContent() {
 
           </div>
         </div>
-      {isTouchDevice && tactileControls && phase === 'game' && activeGameState.isPlaying && !activeGameState.isPaused && !isLoading && (() => {
+      {tactileControls && phase === 'game' && activeGameState.isPlaying && !activeGameState.isPaused && !isLoading && (() => {
         const laneArrow = [3, 1, 2, 0].reduce<Record<number, string>>((acc, lane) => {
           acc[lane] = lane === 3 ? '←' : lane === 1 ? '↓' : lane === 2 ? '↑' : '→';
           return acc;
@@ -7414,7 +7633,7 @@ function PlayPageContent() {
         </div>
       )}
 
-      {isPassOpen && (
+      {isPassOpen && isRegisteredPlayer && (
         <div className="fixed inset-0 z-[175] flex items-center justify-center bg-black/80 p-3 backdrop-blur-md md:p-5" role="dialog" aria-modal="true" aria-label="Pase de temporada" onClick={() => { setIsPassOpen(false); setPassFocusLevel(null); }}>
           <div className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-[2rem] border border-white/10 bg-[#07070d] shadow-2xl" onClick={(event: React.MouseEvent) => event.stopPropagation()}>
             <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-4">
@@ -7457,7 +7676,7 @@ function PlayPageContent() {
       </div>
 
       {/* Acceso rápido a pantalla completa fuera del gameplay (sin header/footer) */}
-      {!isFullscreen && (
+      {!isFullscreen && !launcherRuntime && !mobileApp && (
         <button
           type="button"
           onClick={toggleFullscreen}

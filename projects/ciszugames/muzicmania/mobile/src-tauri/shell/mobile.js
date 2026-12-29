@@ -28,6 +28,22 @@
     copyright: '© 2026 Ciszu Network — Ciszuko Antony. MIT License.',
   };
 
+  const SEASONS_BY_MONTH = [
+    'new_year', 'valentine', 'spring', 'easter', 'flowers', 'summer',
+    'beach', 'festival', 'school', 'halloween', 'autumn', 'christmas',
+  ];
+  const SEASON_THEMES = {
+    new_year: ['#facc15', '#38bdf8'], valentine: ['#fb7185', '#f472b6'], spring: ['#86efac', '#f9a8d4'],
+    easter: ['#fde68a', '#c4b5fd'], flowers: ['#f472b6', '#fb923c'], summer: ['#38bdf8', '#fde047'],
+    beach: ['#22d3ee', '#f9a8d4'], festival: ['#c084fc', '#fb923c'], school: ['#f59e0b', '#22d3ee'],
+    halloween: ['#fb923c', '#a855f7'], autumn: ['#d97706', '#f59e0b'], christmas: ['#ef4444', '#22c55e'],
+  };
+
+  function seasonSlugNow() {
+    const month = new Date().getUTCMonth();
+    return SEASONS_BY_MONTH[Math.max(0, Math.min(11, month))] || 'christmas';
+  }
+
   const state = {
     boot: { ...FALLBACK_CONFIG },
     device: null,
@@ -45,6 +61,11 @@
     pendingStaffAccessToken: '',
     currentView: 'boot',
     booting: false,
+    oauthProviders: { google: true, github: true, apple: false },
+    oauthPending: null,
+    autoOAuthTried: false,
+    pendingUpdate: null,
+    updateRecommendationDismissed: false,
   };
 
   function $(id) { return document.getElementById(id); }
@@ -118,6 +139,7 @@
         density: devicePixelRatio || 1,
         versionName: FALLBACK_CONFIG.version,
         installer: 'preview',
+        storeInstalled: false,
         playGamesConfigured: false,
         googleSignInConfigured: false,
         notificationsEnabled: true,
@@ -145,6 +167,13 @@
       }
     }
     if (command === 'mobile_google_sign_in') return { configured: false, cancelled: false, idToken: '' };
+    if (command === 'mobile_set_season_icon') return { supported: false, applied: false, slug: args.slug || '' };
+    if (command === 'mobile_open_auth_browser') {
+      try { window.location.href = args.url; return { opened: true }; } catch (_) { return { opened: false }; }
+    }
+    if (command === 'mobile_store_update') return { started: false, via: 'store' };
+    if (command === 'mobile_install_update') return { started: false, via: 'apk' };
+    if (command === 'mobile_restart_app') { window.location.reload(); return { restarting: true }; }
     if (command === 'mobile_play_games_sign_in') return { configured: false, authenticated: false };
     if (command === 'mobile_unlock_achievement') return { ok: false, configured: false };
     if (command === 'mobile_submit_score') return { ok: false, configured: false };
@@ -263,6 +292,8 @@
     setText('hub-channel', String(state.boot.channel || 'beta').toUpperCase());
     setProgress(30, 'Cargando dispositivo…', 'Detectando modelo, pantalla y servicios del sistema.');
     await loadDeviceInfo();
+    await applySeasonBranding();
+    await fetchOAuthProviders();
     setProgress(58, 'Comprobando actualización…', 'Buscando una versión más reciente de la app.');
     const update = await checkUpdate();
     setProgress(84, 'Preparando sesión…', 'Revisando permisos y cuenta.');
@@ -310,6 +341,39 @@
     renderDeviceInfo();
   }
 
+  async function fetchOAuthProviders() {
+    try {
+      const response = await apiRequest('GET', '/api/launcher/oauth/providers');
+      if (response.ok && response.body && typeof response.body === 'object') {
+        const body = response.body;
+        state.oauthProviders = {
+          google: body.google !== false,
+          github: body.github !== false,
+          apple: Boolean(body.apple),
+        };
+      }
+    } catch (_) { /* por defecto Google/GitHub visibles */ }
+  }
+
+  async function applySeasonBranding() {
+    const slug = seasonSlugNow();
+    const theme = SEASON_THEMES[slug] || SEASON_THEMES.christmas;
+    document.documentElement.style.setProperty('--season-primary', theme[0]);
+    document.documentElement.style.setProperty('--season-secondary', theme[1]);
+    document.documentElement.dataset.season = slug;
+    const isotipo = `assets/season/${slug}/isotipo.svg`;
+    const logo = `assets/season/${slug}/logo.svg`;
+    document.querySelectorAll('img[src="assets/isotipo.svg"], img[src="assets/logo.svg"], .hero-isotipo, .hero-logotype, .brand-isotipo, .brand-logotype, .hub-isotipo, .hub-logotype, .stage-isotipo, .stage-logotype').forEach((img) => {
+      const isLogo = img.classList.contains('hero-logotype') || img.classList.contains('brand-logotype') || img.classList.contains('hub-logotype') || img.classList.contains('stage-logotype') || /logo\.svg/.test(img.getAttribute('src') || '');
+      img.src = isLogo ? logo : isotipo;
+    });
+    try {
+      const result = await invoke('mobile_set_season_icon', { slug });
+      state.device = state.device || {};
+      state.device.seasonIcon = Boolean(result && result.applied);
+    } catch (_) { /* icono estático si no está soportado */ }
+  }
+
   async function checkUpdate() {
     try {
       const platform = state.device?.platform || state.boot.platform || detectPlatformFromUa();
@@ -318,16 +382,27 @@
       const latest = body && (body.latest || body.version || body.current) ? (body.latest || body) : null;
       if (latest && latest.version && compareVersions(latest.version, state.boot.version) > 0) {
         const artifact = latest.artifact || latest.download || null;
-        const url = artifact?.url || latest.url || '';
-        const available = Boolean(url) || Boolean(latest.storeUrl);
+        const directUrl = (latest.direct && latest.direct.available ? latest.direct.url : '') || (artifact?.type === 'apk' ? artifact?.url : '') || (String(artifact?.url || '').match(/\.apk(?:$|\?)/i) ? artifact.url : '');
+        const storeUrl = latest.storeUrl || (latest.play && latest.play.available ? latest.play.url : '') || (latest.appStore && latest.appStore.available ? latest.appStore.url : '') || '';
+        const storeAvailable = Boolean(latest.storeAvailable && storeUrl);
+        const installer = state.device?.installer || '';
+        const fromStore = platform === 'ios'
+          ? state.device?.storeInstalled !== false
+          : installer === 'com.android.vending';
+        const sideloaded = !fromStore;
         const result = {
-          available,
+          available: true,
           version: latest.version,
           current: state.boot.version,
           notes: latest.notes || 'Nueva versión de MuzicMania Mobile disponible.',
-          url,
-          storeUrl: latest.storeUrl || '',
-          mandatory: Boolean(latest.mandatory),
+          url: directUrl || (artifact?.type !== 'appstore' ? artifact?.url || '' : '') || '',
+          storeUrl,
+          storeAvailable,
+          fromStore,
+          sideloaded,
+          migrateRecommended: storeAvailable && sideloaded,
+          mandatory: true,
+          platform,
         };
         saveJson(STORAGE.update, result);
         return result;
@@ -354,9 +429,66 @@
     if (!pb[3]) return -1;
     return pa[3].localeCompare(pb[3]);
   }
+
+  async function waitForVersionChange(previousVersion, timeoutMs) {
+    const started = Date.now();
+    while (Date.now() - started < (timeoutMs || 90000)) {
+      await sleep(1200);
+      try {
+        const info = await invoke('mobile_device_info');
+        if (info && info.versionName && compareVersions(info.versionName, previousVersion) > 0) {
+          await invoke('mobile_restart_app').catch(() => {});
+          return;
+        }
+      } catch (_) { /* sigue esperando */ }
+    }
+  }
+
+  async function startDirectUpdate(info) {
+    const install = $('update-install');
+    if (install) { install.disabled = true; install.textContent = 'Descargando…'; }
+    try {
+      const directUrl = info.url || info.directUrl || '';
+      if (directUrl) {
+        const result = await invoke('mobile_install_update', { url: directUrl });
+        if (result && result.started) {
+          setText('update-title', 'Descargando actualización');
+          setText('update-desc', 'El instalador del sistema se abrirá al terminar la descarga. Al instalar, la app se reiniciará automáticamente.');
+          void waitForVersionChange(info.current, 180000);
+          return;
+        }
+      }
+      // Sin APK directo: usar tienda o navegador.
+      if (info.storeUrl) await openInAppBrowser(info.storeUrl);
+    } catch (_) {
+      showToast('No se pudo iniciar la actualización.', 'error');
+      if (install) { install.disabled = false; install.textContent = 'Reintentar instalación'; }
+    }
+  }
+
+  async function startStoreUpdate(info) {
+    showToast('Buscando actualización en la tienda…', 'info');
+    try {
+      const result = await invoke('mobile_store_update');
+      if (result && result.started) {
+        setText('update-title', 'Actualizando desde la tienda');
+        setText('update-desc', 'La tienda está instalando la última versión. La app se reiniciará al finalizar.');
+        void waitForVersionChange(info.current, 180000);
+      } else {
+        setText('update-title', 'Actualiza desde la tienda');
+        setText('update-desc', 'Se abrió la ficha de la tienda. Instala la actualización y vuelve a abrir MuzicMania.');
+        const store = $('update-store');
+        if (store) { store.disabled = false; store.textContent = 'Abrir tienda'; }
+      }
+    } catch (_) {
+      if (info.storeUrl) await openInAppBrowser(info.storeUrl);
+    }
+  }
+
   function renderUpdate(info) {
-    setText('update-title', 'Nueva versión disponible');
-    setText('update-desc', `MuzicMania Mobile v${info.version} está lista para instalar.`);
+    state.pendingUpdate = info;
+    setText('update-title', `Actualización obligatoria v${info.version}`);
+    setText('update-desc', `MuzicMania Mobile v${info.version} es la última versión. Instálala para seguir usando la app.`);
     $('update-card')?.classList.remove('hidden');
     $('update-actions')?.classList.add('hidden');
     setText('update-current', `Actual: v${info.current}`);
@@ -365,16 +497,44 @@
     const bar = $('update-bar');
     if (bar) bar.style.width = '100%';
     const install = $('update-install');
+    const store = $('update-store');
+    const recommend = $('update-recommend');
+    const keep = $('update-keep-apk');
+    const migrate = $('update-migrate-store');
+    const canDirect = Boolean(info.url);
+    const fromStore = Boolean(info.fromStore);
+    const showRecommendation = Boolean(info.migrateRecommended && !state.updateRecommendationDismissed);
+    if (recommend) recommend.classList.toggle('hidden', !showRecommendation);
+    if (migrate) migrate.onclick = async () => { await openStoreListing(); };
+    if (keep) keep.onclick = () => {
+      state.updateRecommendationDismissed = true;
+      if (recommend) recommend.classList.add('hidden');
+      if (install && canDirect) install.classList.remove('hidden');
+      if (store) store.classList.add('hidden');
+    };
     if (install) {
-      install.textContent = info.storeUrl && !info.url ? 'Abrir tienda' : 'Descargar actualización';
-      install.onclick = async () => {
+      install.classList.toggle('hidden', fromStore && Boolean(info.storeAvailable) || (showRecommendation && Boolean(info.storeAvailable)));
+      install.disabled = false;
+      install.textContent = canDirect ? 'Instalar y reiniciar' : 'Abrir tienda';
+      install.onclick = () => {
         haptic('medium');
-        if (info.url) {
-          window.location.href = info.url;
-        } else if (info.storeUrl) {
-          await openInAppBrowser(info.storeUrl);
-        }
+        if (canDirect) void startDirectUpdate(info);
+        else if (info.storeUrl) void openInAppBrowser(info.storeUrl);
       };
+    }
+    if (store) {
+      const useStore = Boolean(info.storeAvailable && info.storeUrl) && (fromStore || showRecommendation || !canDirect);
+      store.classList.toggle('hidden', !useStore);
+      store.disabled = false;
+      store.textContent = fromStore ? 'Actualizar desde tienda' : 'Abrir tienda';
+      store.onclick = () => { haptic('medium'); if (fromStore) void startStoreUpdate(info); else void openInAppBrowser(info.storeUrl); };
+      if (fromStore && useStore) {
+        setText('update-desc', 'Estás instalado desde la tienda oficial. La actualización se aplicará automáticamente.');
+        setTimeout(() => { void startStoreUpdate(info); }, 700);
+      }
+    }
+    if (!canDirect && !info.storeUrl) {
+      setText('update-desc', 'No hay un paquete disponible para tu plataforma. Contacta a soporte.');
     }
   }
 
@@ -440,23 +600,76 @@
   /* ── Login ──────────────────────────────────────────────────────────── */
   function renderLogin() {
     const hint = $('google-hint');
-    const configured = state.device?.googleSignInConfigured;
+    const platform = state.device?.platform || state.boot.platform || detectPlatformFromUa();
+    const googleNative = Boolean(state.device?.googleSignInConfigured);
+    const providers = state.oauthProviders || { google: true, github: true, apple: false };
+    const googleBtn = $('login-google');
+    const githubBtn = $('login-github');
+    const appleBtn = $('login-apple');
+    if (googleBtn) googleBtn.classList.toggle('hidden', !providers.google && !googleNative);
+    if (githubBtn) githubBtn.classList.toggle('hidden', !providers.github);
+    if (appleBtn) appleBtn.classList.toggle('hidden', !(providers.apple || platform === 'ios'));
+    setText('login-google-label', googleNative ? 'Continuar con Google (cuenta del teléfono)' : 'Continuar con Google');
     if (hint) {
-      hint.textContent = configured === false
-        ? 'Google nativo estará disponible al configurar el Client ID de Google. Mientras tanto usa tu CISZU ID o entra como invitado.'
-        : '';
+      hint.textContent = googleNative
+        ? 'Se abrirá el selector de cuentas de Google del teléfono.'
+        : 'Google y GitHub se abren en el navegador y vuelven automáticamente a la app. También puedes usar tu CISZU ID.';
     }
     setText('boot-version', `MOBILE v${state.boot.version || FALLBACK_CONFIG.version}`);
+    if (!state.autoOAuthTried && state.currentView === 'login') {
+      if (googleNative) {
+        state.autoOAuthTried = true;
+        setTimeout(() => { void handleGoogleLogin(); }, 450);
+      } else if (providers.apple && platform === 'ios') {
+        state.autoOAuthTried = true;
+        setTimeout(() => { void handleBrowserOAuth('apple'); }, 450);
+      }
+    }
+  }
+
+  function mobileCallbackUrl() {
+    return 'muzicmania://oauth/callback';
+  }
+
+  async function handleBrowserOAuth(provider) {
+    haptic('medium');
+    const hint = $('google-hint');
+    const base = (state.boot.webBase || FALLBACK_CONFIG.webBase).replace(/\/+$/, '');
+    const platform = state.device?.platform || state.boot.platform || detectPlatformFromUa();
+    const stateToken = `${provider}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    state.oauthPending = { provider, state: stateToken };
+    const params = new URLSearchParams({
+      launcher: '1',
+      mobile: '1',
+      provider,
+      mobile_callback: mobileCallbackUrl(),
+      mobile_state: stateToken,
+      launcher_remember: '1',
+    });
+    if (platform === 'ios') params.set('platform', 'ios');
+    const target = `${base}/login?${params.toString()}`;
+    if (hint) hint.textContent = `Abriendo ${provider === 'github' ? 'GitHub' : provider === 'apple' ? 'Apple' : 'Google'} en el navegador…`;
+    try {
+      const result = await invoke('mobile_open_auth_browser', { url: target });
+      if (!result || result.opened === false) window.location.href = target;
+    } catch (_) {
+      window.location.href = target;
+    }
   }
 
   async function handleGoogleLogin() {
     haptic('medium');
     const hint = $('google-hint');
+    const nativeAvailable = Boolean(state.device?.googleSignInConfigured);
+    if (!nativeAvailable) {
+      await handleBrowserOAuth('google');
+      return;
+    }
     if (hint) hint.textContent = 'Abriendo selector de cuentas de Google…';
     try {
       const result = await invoke('mobile_google_sign_in');
       if (!result || result.configured === false) {
-        if (hint) hint.textContent = 'Google nativo aún no está configurado (falta Client ID). Usa tu CISZU ID o juega como invitado.';
+        await handleBrowserOAuth('google');
         return;
       }
       if (result.cancelled) {
@@ -478,6 +691,10 @@
       });
       if (!response.ok || !response.body?.session) {
         const error = response.body?.error || 'google_login_failed';
+        if (error === 'oauth_not_configured') {
+          await handleBrowserOAuth('google');
+          return;
+        }
         if (hint) hint.textContent = mapLoginError(error);
         return;
       }
@@ -485,6 +702,41 @@
     } catch (error) {
       if (hint) hint.textContent = 'No se pudo completar el inicio de sesión con Google.';
     }
+  }
+
+  function handleOAuthCallback(rawUrl) {
+    try {
+      const parsed = new URL(String(rawUrl || ''));
+      if (parsed.protocol !== 'muzicmania:' || parsed.hostname !== 'oauth') return false;
+      const rawSession = parsed.searchParams.get('session') || '';
+      const receivedState = parsed.searchParams.get('state') || '';
+      const pending = state.oauthPending;
+      if (!rawSession) {
+        const hint = $('google-hint');
+        if (hint) hint.textContent = 'El navegador no devolvió una sesión válida.';
+        return false;
+      }
+      if (pending && receivedState && receivedState !== pending.state) {
+        const hint = $('google-hint');
+        if (hint) hint.textContent = 'La verificación de seguridad no coincide. Inténtalo de nuevo.';
+        return false;
+      }
+      const session = JSON.parse(rawSession);
+      const provider = pending?.provider || 'oauth';
+      state.oauthPending = null;
+      completeLogin(session, provider);
+      return true;
+    } catch (_) {
+      const hint = $('google-hint');
+      if (hint) hint.textContent = 'No se pudo leer la sesión devuelta por el navegador.';
+      return false;
+    }
+  }
+
+  function handleOAuthError(message) {
+    const hint = $('google-hint');
+    if (hint) hint.textContent = String(message || 'No se pudo iniciar sesión en el navegador.');
+    state.oauthPending = null;
   }
 
   async function handleEmailLogin(event) {
@@ -610,7 +862,8 @@
       rate_limited: 'Demasiados intentos. Espera un momento.',
       invalid_staff_code: 'Código staff inválido.',
       staff_guard_required: 'Se requiere código staff ELEV-.',
-      oauth_not_configured: 'El acceso con Google aún no está configurado en el servidor.',
+      oauth_not_configured: 'El acceso con ese proveedor aún no está configurado en el servidor.',
+      google_account_unavailable: 'Google rechazó la creación de la cuenta. Intenta con otro método.',
       google_token_invalid: 'Google rechazó el token. Inténtalo de nuevo.',
       account_disabled: 'Esta cuenta está desactivada.',
     };
@@ -648,6 +901,20 @@
   }
 
   /* ── Hub ────────────────────────────────────────────────────────────── */
+  function updatePlayButtons() {
+    const onlineBtn = $('hub-play-online');
+    const offlineBtn = $('hub-play-offline');
+    const registered = Boolean(state.session && !state.session.guest);
+    if (onlineBtn) {
+      const canOnline = state.online && registered;
+      onlineBtn.disabled = !canOnline;
+      onlineBtn.classList.toggle('is-off', !state.online);
+      const label = onlineBtn.querySelector('span');
+      if (label) label.textContent = !state.online ? 'SIN INTERNET · SOLO OFFLINE' : registered ? 'JUGAR ONLINE' : 'INICIAR SESIÓN PARA JUGAR ONLINE';
+    }
+    if (offlineBtn) offlineBtn.classList.remove('hidden');
+  }
+
   function renderHub() {
     const s = state.session;
     const name = sessionName();
@@ -681,6 +948,7 @@
     setText('hub-achievements-cta', s && !s.guest ? 'Ver logros' : 'Inicia sesión para logros');
     renderDeviceInfo();
     renderNotificationBadge();
+    updatePlayButtons();
     if (s && !s.guest) {
       void syncPlatformAchievements();
     }
@@ -691,8 +959,12 @@
     if (pill) { pill.className = 'status-pill checking'; pill.textContent = 'Comprobando'; }
     setText('boot-status', 'Comprobando conexión…');
     try {
-      const response = await apiRequest('GET', '/api/site-routing?site=muzicmania');
-      state.online = Boolean(response.status >= 200 && response.status < 500);
+      if (navigator.onLine === false) {
+        state.online = false;
+      } else {
+        const response = await apiRequest('GET', '/api/site-routing?site=muzicmania');
+        state.online = Boolean(response.status >= 200 && response.status < 500);
+      }
     } catch (_) {
       state.online = Boolean(navigator.onLine);
     }
@@ -700,6 +972,7 @@
       pill.className = `status-pill ${state.online ? 'online' : 'offline'}`;
       pill.textContent = state.online ? 'Online' : 'Offline';
     }
+    updatePlayButtons();
   }
 
   async function openInAppBrowser(url) {
@@ -717,6 +990,17 @@
     const opts = options || {};
     haptic('medium');
     const s = state.session;
+    if (!opts.offline && (!s || s.guest)) {
+      showToast('Inicia sesión para jugar online. Puedes jugar offline como invitado.', 'info');
+      setView('login');
+      renderLogin();
+      return;
+    }
+    if (!opts.offline && !state.online) {
+      showToast('Sin conexión: solo está disponible el modo offline.', 'error');
+      updatePlayButtons();
+      return;
+    }
     const webBase = (state.boot.webBase || FALLBACK_CONFIG.webBase).replace(/\/+$/, '');
     const platform = state.device?.platform || state.boot.platform || 'android';
     const device = encodeURIComponent(state.device?.model || '');
@@ -726,13 +1010,19 @@
     params.set('app_version', state.boot.version || '');
     params.set('mobile', '1');
     if (opts.controls) params.set('controls', '1');
+    if (opts.offline) {
+      params.set('offline', '1');
+      if (!s?.guest) params.set('guest', guestSession().display_name);
+    }
     let hash = '';
-    if (s && !s.guest && s.launcher_token) {
+    if (!opts.offline && s && !s.guest && s.launcher_token) {
       hash = `#token=${encodeURIComponent(s.launcher_token)}&platform=${encodeURIComponent(platform)}&app_version=${version}&device=${device}`;
       if (opts.controls) hash += '&controls=1';
-    } else {
+    } else if (!opts.offline) {
       params.set('guest', s?.display_name || guestSession().display_name);
       hash = `#platform=${encodeURIComponent(platform)}&app_version=${version}&device=${device}${opts.controls ? '&controls=1' : ''}`;
+    } else {
+      hash = `#platform=${encodeURIComponent(platform)}&app_version=${version}&device=${device}&controls=1`;
     }
     try { window.CiszuTelemetry?.track('game_launch', { platform, controls: Boolean(opts.controls), mobile_app: true }); } catch (_) { /* noop */ }
     window.location.href = `${webBase}/mobile-bootstrap?${params.toString()}${hash}`;
@@ -1055,6 +1345,8 @@
     });
 
     $('login-google')?.addEventListener('click', () => void handleGoogleLogin());
+    $('login-github')?.addEventListener('click', () => void handleBrowserOAuth('github'));
+    $('login-apple')?.addEventListener('click', () => void handleBrowserOAuth('apple'));
     $('mfa-verify')?.addEventListener('click', () => void verifyMfa());
     $('mfa-send')?.addEventListener('click', () => void selectMfa(state.mfaMethod || 'email'));
     $('mfa-back')?.addEventListener('click', () => {
@@ -1068,7 +1360,8 @@
     $('login-open-web')?.addEventListener('click', () => void openInAppBrowser('/login'));
     $('login-in-app')?.addEventListener('click', () => void openInAppBrowser('/support'));
 
-    $('hub-play')?.addEventListener('click', () => void enterGame());
+    $('hub-play-online')?.addEventListener('click', () => void enterGame());
+    $('hub-play-offline')?.addEventListener('click', () => void enterGame({ offline: true }));
     $('hub-achievements')?.addEventListener('click', () => setView('achievements'));
     $('hub-achievements-cta')?.addEventListener('click', () => setView('achievements'));
     $('hub-profile')?.addEventListener('click', () => {
@@ -1140,6 +1433,21 @@
   function init() {
     loadPrefs();
     document.documentElement.lang = state.prefs.lang || 'es';
+    window.__muzicOAuthCallback = handleOAuthCallback;
+    window.__muzicOAuthError = handleOAuthError;
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && state.pendingUpdate) {
+        void invoke('mobile_device_info').then((info) => {
+          if (info && info.versionName && compareVersions(info.versionName, state.pendingUpdate.current) > 0) {
+            return invoke('mobile_restart_app');
+          }
+          return null;
+        }).catch(() => {});
+      }
+      if (document.visibilityState === 'visible' && state.currentView === 'hub') void checkConnectivity();
+    });
+    window.addEventListener('online', () => { state.online = true; updatePlayButtons(); });
+    window.addEventListener('offline', () => { state.online = false; updatePlayButtons(); });
     bindEvents();
     void boot();
   }

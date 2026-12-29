@@ -250,6 +250,15 @@ export default function LoginPage() {
         sessionStorage.setItem('ciszu_launcher_callback', callback);
         sessionStorage.setItem('ciszu_launcher_state', state);
       }
+      if (params.get('mobile') === '1') {
+        sessionStorage.setItem('ciszu_mobile_login', '1');
+        const mobileCallback = params.get('mobile_callback') || '';
+        const mobileState = params.get('mobile_state') || '';
+        if (/^muzicmania:\/\/oauth\/callback/.test(mobileCallback) && mobileState) {
+          sessionStorage.setItem('ciszu_mobile_callback', mobileCallback);
+          sessionStorage.setItem('ciszu_mobile_state', mobileState);
+        }
+      }
     } catch {}
     const normalized = String(provider).toLowerCase();
     // Google y GitHub pasan por el proxy propio (CISZU ID) del host activo.
@@ -265,7 +274,7 @@ export default function LoginPage() {
         : normalized.includes('apple')
           ? 'apple'
           : 'google';
-    const redirectTo = `${window.location.origin}/login${isLauncherLogin() ? '?launcher=1' : ''}`;
+    const redirectTo = `${window.location.origin}/login${isLauncherLogin() ? '?launcher=1' : ''}${isMobileLogin() ? '&mobile=1' : ''}`;
     const { error } = await supabase.auth.signInWithOAuth({
       provider: providerId as 'google' | 'apple' | 'azure' | 'discord',
       options: { redirectTo },
@@ -325,9 +334,20 @@ export default function LoginPage() {
 
   // Launcher de escritorio: reutiliza exactamente este login y devuelve la
   // sesión a Tauri mediante una navegación interceptada por el host.
+  const isMobileLogin = () => {
+    if (typeof window === 'undefined') return false;
+    if (new URLSearchParams(window.location.search).get('mobile') === '1') return true;
+    try {
+      return window.sessionStorage.getItem('ciszu_mobile_login') === '1';
+    } catch {
+      return false;
+    }
+  };
+
   const isLauncherLogin = () => {
     if (typeof window === 'undefined') return false;
     if (new URLSearchParams(window.location.search).get('launcher') === '1') return true;
+    if (isMobileLogin()) return true;
     try {
       return window.sessionStorage.getItem('ciszu_launcher') === '1';
     } catch {
@@ -346,7 +366,7 @@ export default function LoginPage() {
     const launcherRemember = params.get('launcher_remember');
     if (launcherRemember === '0') setRememberEnabled('muzicmania', false);
     if (launcherRemember === '1') setRememberEnabled('muzicmania', true);
-    if (params.get('launcher') === '1') {
+    if (params.get('launcher') === '1' || params.get('mobile') === '1') {
       try {
         sessionStorage.setItem('ciszu_launcher', '1');
       } catch {}
@@ -358,9 +378,20 @@ export default function LoginPage() {
           sessionStorage.setItem('ciszu_launcher_state', state);
         } catch {}
       }
+      if (params.get('mobile') === '1') {
+        try {
+          sessionStorage.setItem('ciszu_mobile_login', '1');
+          const mobileCallback = params.get('mobile_callback') || '';
+          const mobileState = params.get('mobile_state') || '';
+          if (/^muzicmania:\/\/oauth\/callback/.test(mobileCallback) && mobileState) {
+            sessionStorage.setItem('ciszu_mobile_callback', mobileCallback);
+            sessionStorage.setItem('ciszu_mobile_state', mobileState);
+          }
+        } catch {}
+      }
     }
     const provider = (params.get('provider') || '').toLowerCase();
-    if (provider !== 'google' && provider !== 'github') return;
+    if (provider !== 'google' && provider !== 'github' && provider !== 'apple') return;
     if (params.get('oauth_ticket') || params.get('oauth_error')) return;
     autoOAuthRef.current = true;
     params.delete('provider');
@@ -414,6 +445,20 @@ export default function LoginPage() {
         return null;
       }
     })();
+    try {
+      const mobileCallback = window.sessionStorage.getItem('ciszu_mobile_callback');
+      const mobileState = window.sessionStorage.getItem('ciszu_mobile_state');
+      if (mobileCallback && mobileState && /^muzicmania:\/\/oauth\/callback/.test(mobileCallback)) {
+        const target = new URL(mobileCallback);
+        target.searchParams.set('session', JSON.stringify(payload));
+        target.searchParams.set('state', mobileState);
+        const bridge = new URL('/launcher/redirect', window.location.origin);
+        bridge.searchParams.set('reason', 'oauth');
+        bridge.searchParams.set('target', target.toString());
+        window.location.href = bridge.toString();
+        return true;
+      }
+    } catch {}
     if (callback && launcherState && /^http:\/\/(127\.0\.0\.1|localhost):\d+\//.test(callback)) {
       const target = new URL(callback);
       target.searchParams.set('session', JSON.stringify(payload));

@@ -4,7 +4,7 @@
   "versionCode": 10000,
   "buildNumber": 1,
   "channel": "beta",
-  "buildDate": "2026-12-27",
+  "buildDate": "2026-12-28",
   "appId": "com.ciszunetwork.muzicmania",
   "minSdk": 26,
   "targetSdk": 37,
@@ -36,8 +36,8 @@
   "debugArtifact": {
     "name": "app-universal-debug.apk",
     "path": "src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk",
-    "size": 159575620,
-    "sha256": "6BF664397EBA5E4A76A2A1D14397ECBA9BB4CBD2DFDE89F574435EA2C11AFD01",
+    "size": 161620421,
+    "sha256": "6BFCD8DE2270133709CCF7D320822E8E4B9597E9C55CB08ACEB6080DA6392A47",
     "targets": [
       "aarch64"
     ],

@@ -125,6 +125,7 @@ export {
   GlobalDisclaimer,
   useDisclaimer,
   useHeaderMode,
+  useHeaderChromeActive,
   publishHeaderMode,
 } from './Disclaimer';
 export type {
@@ -401,3 +402,6 @@ export type { SeasonCore, ActiveSeasonCore } from './season/seasonData';
 
 export { getMobileAppRuntime, isMobileApp, isMobileBrowser, detectUaPlatform, getMobileDeviceId, invokeMobileNative, openInAppBrowser, shareContent, requestNativeReview, getMobileAppVersionLabel } from './mobileApp';
 export type { MobileAppRuntime, MobilePlatform, MobileDeviceType, MobileBrowserDetail, SharePayload } from './mobileApp';
+
+export { MuzicmaniaStaffPanel } from './staff/MuzicmaniaStaffPanel';
+export type { MuzicmaniaStaffPanelProps } from './staff/MuzicmaniaStaffPanel';

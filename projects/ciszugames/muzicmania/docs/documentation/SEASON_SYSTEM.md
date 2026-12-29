@@ -322,3 +322,13 @@ _Última revisión: 26 dic 2026._ Relacionado: `STORE_ECONOMY_PLAN.md`, `PROJECT
 - La pista del pase separa Free/Premium en una leyenda fija a la izquierda (con activación de Premium) en lugar de etiquetar cada tarjeta; las tarjetas muestran el nivel centrado, estado textual e iconos (Reclamado/Disponible/Bloqueado) y una lista ordenada de recompensas con preview de artículos desde `shop_items`.
 - Interacción en cascada: pase → nivel → recompensa específica → artículo (`ItemDetailModal` de tienda), con reclamo individual, botones de reclamar todo/solo Free/solo Premium y filtros con icono (disponible, no disponibles, monedas, Beatz, categorías de cosméticos, potenciadores).
 - Reclamar recompensas del pase notifica también las recompensas que no son artículos (los artículos los notifica el trigger `user_inventory_notify_granted`), y los artículos obtenidos abren el modal de detalle desde notificaciones web.
+
+## Actualización 28 dic 2026 — overrides de pase, noticias/eventos y misiones filtradas
+
+- **Overrides del pase:** tabla `muzicmania.season_pass_overrides (season_key, tier, level, patch jsonb)` con RLS; `applyPassRewardOverrides()` en `lib/seasons.ts` mezcla monedas/Beatz/XP/artículo/etiquetas y se usa en cliente (`SeasonPassClient`, `SeasonHubPanel`) y servidor (`/api/season/pass/claim`). Editable con `scripts/muzicmania-admin.js pass-set` y desde devcon.
+- **Noticias y eventos editables:** `news_items` alimenta slides adicionales del carrusel (`SeasonNewsModal`, con imagen/banner y enlace a changelog); `season_event_overrides` alimenta `/api/season/context` y la sección «Eventos especiales» de `/events`; `/api/season/context` devuelve `news`, `eventOverrides` y `passRewardOverrides` (con ventana starts_at/ends_at y enabled).
+- **Misiones:** `tasks` admite `target_user_ids`, `starts_at`, `ends_at`, `reward_item_slug`, `min_level`, `max_level`; `/api/economy/tasks` filtra por usuario, ventana y nivel, y al reclamar otorga el artículo si existe.
+- **Invitados:** en `/play` (launcher/móvil o sin sesión) no se muestran pase, eventos, misiones, tienda, inventario, Beatz ni monedas de temporada; el carrusel de noticias de invitado solo conserva actualización, modo teléfono, noticias generales y decoraciones.
+- **V3:** changelog `MUZICMANIA V3.0`, roadmap al 19 % y slide de modo teléfono en noticias. Migración local `20261228000007_muzicmania_v3_studio.sql` aplicada en Supabase.
+
+_Última revisión: 28 dic 2026._

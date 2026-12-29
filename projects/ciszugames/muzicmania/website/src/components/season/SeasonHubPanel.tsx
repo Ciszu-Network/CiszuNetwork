@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Icon } from '@ciszu/ui';
 import { useSeason } from './SeasonProvider';
 import { useSeasonT } from '@/lib/seasonI18n';
-import { buildPassRewards, formatCountdown, localized, type SeasonConfig } from '@/lib/seasons';
+import { applyPassRewardOverrides, buildPassRewards, formatCountdown, localized, type SeasonConfig } from '@/lib/seasons';
 import { PromoCodeCard, SeasonCurrencyGlyph, SeasonNewBadge, SeasonProgressBar } from './SeasonUi';
 import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
 
@@ -26,7 +26,7 @@ export default function SeasonHubPanel({
   }, []);
   const season = data?.season;
   const viewer = data?.viewer;
-  const rewards = useMemo(() => (season ? buildPassRewards(season as unknown as SeasonConfig) : []), [season]);
+  const rewards = useMemo(() => (season ? applyPassRewardOverrides(buildPassRewards(season as unknown as SeasonConfig), data?.passRewardOverrides) : []), [season, data?.passRewardOverrides]);
   if (!season) return null;
 
   const currentLevel = Math.min(100, Math.max(0, viewer?.progress.level ?? 0));

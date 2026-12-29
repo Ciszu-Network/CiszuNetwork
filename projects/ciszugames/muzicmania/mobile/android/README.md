@@ -18,7 +18,10 @@ plantillas y notas específicas de Android.
   ABI, instalador, flags de servicios.
 - `requestPermissions` / `permissionStatus`: permiso `POST_NOTIFICATIONS` (API 33+).
 - `googleSignIn`: Credential Manager con selector nativo de cuentas de Google.
-  Requiere `google_server_client_id` en `app/src/main/res/values/strings.xml`.
+  `google_server_client_id` ya está configurado en `app/src/main/res/values/strings.xml`
+  con el Web Client ID público del ecosistema (`GOOGLE_LOGIN_CLIENT_ID`); el backend
+  `/api/launcher/oauth/google` acepta esa audiencia. Si Google no entrega token, el
+  shell cae automáticamente al login OAuth en navegador.
 - `playGamesSignIn`, `unlockAchievement`, `submitScore`, `showAchievements`:
   Google Play Games Services v2. Requieren `play_games_app_id` (Play Console)
   y el meta-data `com.google.android.gms.games.APP_ID` (ya presente).
@@ -45,6 +48,10 @@ plantillas y notas específicas de Android.
 - La cuenta de servicio `firebase-adminsdk-fbsvc@muzicmania-1779157973357.iam.gserviceaccount.com`
   tiene clave guardada solo en el vault cifrado (`services/supabase/.env` →
   `FIREBASE_SERVICE_ACCOUNT_BASE64`, `.env.age` verificado y fuera de Git).
+- El secreto de GitHub `GOOGLE_SERVICES_JSON` ya está cargado para que el APK de CI
+  incluya FCM sin versionar `google-services.json`.
+- La tabla `muzicmania.mobile_push_tokens` (migración `20261228000005`) está aplicada;
+  `/api/launcher/push-token` registra tokens y `sendMobilePush` envía por FCM HTTP v1.
 
 ## Compilar
 ```bash

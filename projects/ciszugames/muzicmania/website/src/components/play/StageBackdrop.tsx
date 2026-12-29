@@ -158,10 +158,12 @@ function patternStyle(theme: StageTheme): CSSProperties | null {
 export function StageBackdrop({
   theme,
   disableAnimations = false,
+  disableGradients = false,
   subtle = false,
 }: {
   theme: StageTheme;
   disableAnimations?: boolean;
+  disableGradients?: boolean;
   subtle?: boolean;
 }) {
   const darkMode = useAppStore((state: { darkMode?: boolean }) => state.darkMode !== false);
@@ -186,9 +188,9 @@ export function StageBackdrop({
     <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
       <div
         className="absolute inset-0 transition-[background] duration-700"
-        style={{ background: `linear-gradient(${bg.angle}deg, ${bg.from} 0%, ${bg.via} 48%, ${bg.to} 100%)` }}
+        style={{ background: disableGradients ? bg.from : `linear-gradient(${bg.angle}deg, ${bg.from} 0%, ${bg.via} 48%, ${bg.to} 100%)` }}
       />
-      {pattern && <div className="absolute inset-0" style={pattern} />}
+      {pattern && !disableGradients && <div className="absolute inset-0" style={pattern} />}
 
       {/* Orbes de luz del stage */}
       <motion.div

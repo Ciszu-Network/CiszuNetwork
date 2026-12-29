@@ -218,7 +218,7 @@ export interface GuildConfig {
   goodbye_message: string;
   autorole_ids: string[];
   logs_channel_id: string | null;
-  counters: Array<{ type: string; channel_id: string }>;
+  counters: Array<{ type: string; channel_id: string; template?: string }>;
   tickets_enabled: boolean;
   tickets_category_id: string | null;
   tickets_role_id: string | null;

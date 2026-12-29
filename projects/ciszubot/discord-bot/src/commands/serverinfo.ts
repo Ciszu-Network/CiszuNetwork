@@ -2,8 +2,8 @@ import { ChannelType, EmbedBuilder, SlashCommandBuilder } from 'discord.js';
 import type { BotCommand } from '../types/command';
 import { langOf, tr } from '../services/i18n';
 
-const verificationLevels: Record<number, string> = {
-  0: 'Ninguno', 1: 'Bajo', 2: 'Medio', 3: 'Alto', 4: 'Muy Alto',
+const verificationLevels: Record<number, { es: string; en: string }> = {
+  0: { es: 'Ninguno', en: 'None' }, 1: { es: 'Bajo', en: 'Low' }, 2: { es: 'Medio', en: 'Medium' }, 3: { es: 'Alto', en: 'High' }, 4: { es: 'Muy Alto', en: 'Very High' },
 };
 
 const command: BotCommand = {
@@ -23,9 +23,9 @@ const command: BotCommand = {
     if (!guild) {
       const errorEmbed = new EmbedBuilder()
         .setColor('#8b5cf6')
-        .setTitle('❌ Error')
-        .setDescription('Este comando solo puede ser usado en un servidor.')
-        .addFields({ name: '📝 Uso correcto', value: 'Usa este comando dentro de un servidor de Discord.', inline: false })
+        .setTitle(tr(L, '❌ Error', '❌ Error'))
+        .setDescription(tr(L, 'Este comando solo puede ser usado en un servidor.', 'This command can only be used in a server.'))
+        .addFields({ name: tr(L, '📝 Uso correcto', '📝 Correct usage'), value: tr(L, 'Usa este comando dentro de un servidor de Discord.', 'Use this command inside a Discord server.'), inline: false })
         .setFooter({ text: 'CiszuBot', iconURL: message.client.user?.displayAvatarURL() })
         .setTimestamp();
       return message.reply({ embeds: [errorEmbed] });
@@ -45,25 +45,25 @@ const command: BotCommand = {
 
     const embed = new EmbedBuilder()
       .setColor('#8b5cf6')
-      .setTitle('🏠 Información del Servidor')
-      .setDescription(`Información detallada de **${guild.name}**`)
+      .setTitle(tr(L, '🏠 Información del Servidor', '🏠 Server Information'))
+      .setDescription(tr(L, `Información detallada de **${guild.name}**`, `Detailed information about **${guild.name}**`))
       .setThumbnail(guild.iconURL({ size: 256 }))
       .addFields(
-        { name: '📛 Nombre del servidor', value: guild.name, inline: true },
-        { name: '🆔 ID del servidor', value: guild.id, inline: true },
-        { name: '👑 Propietario', value: owner?.user.tag ?? 'Desconocido', inline: true },
-        { name: '📅 Creado el', value: `<t:${createdAt}:F>\n<t:${createdAt}:R>`, inline: true },
-        { name: '👥 Miembros', value: `**Total:** ${guild.memberCount}\n**Humanos:** ${humans}\n**Bots:** ${bots}`, inline: true },
-        { name: '📺 Canales', value: `**Total:** ${channels.size}\n**Texto:** ${textChannels}\n**Voz:** ${voiceChannels}\n**Categorías:** ${categories}`, inline: true },
-        { name: '🎭 Roles', value: guild.roles.cache.size.toString(), inline: true },
-        { name: '😀 Emojis', value: guild.emojis.cache.size.toString(), inline: true },
-        { name: '🔒 Nivel de verificación', value: verificationLevels[guild.verificationLevel] ?? 'Desconocido', inline: true },
+        { name: tr(L, '📛 Nombre del servidor', '📛 Server name'), value: guild.name, inline: true },
+        { name: tr(L, '🆔 ID del servidor', '🆔 Server ID'), value: guild.id, inline: true },
+        { name: tr(L, '👑 Propietario', '👑 Owner'), value: owner?.user.tag ?? tr(L, 'Desconocido', 'Unknown'), inline: true },
+        { name: tr(L, '📅 Creado el', '📅 Created on'), value: `<t:${createdAt}:F>\n<t:${createdAt}:R>`, inline: true },
+        { name: tr(L, '👥 Miembros', '👥 Members'), value: tr(L, `**Total:** ${guild.memberCount}\n**Humanos:** ${humans}\n**Bots:** ${bots}`, `**Total:** ${guild.memberCount}\n**Humans:** ${humans}\n**Bots:** ${bots}`), inline: true },
+        { name: tr(L, '📺 Canales', '📺 Channels'), value: tr(L, `**Total:** ${channels.size}\n**Texto:** ${textChannels}\n**Voz:** ${voiceChannels}\n**Categorías:** ${categories}`, `**Total:** ${channels.size}\n**Text:** ${textChannels}\n**Voice:** ${voiceChannels}\n**Categories:** ${categories}`), inline: true },
+        { name: tr(L, '🎭 Roles', '🎭 Roles'), value: guild.roles.cache.size.toString(), inline: true },
+        { name: tr(L, '😀 Emojis', '😀 Emojis'), value: guild.emojis.cache.size.toString(), inline: true },
+        { name: tr(L, '🔒 Nivel de verificación', '🔒 Verification level'), value: (verificationLevels[guild.verificationLevel]?.[L] ?? tr(L, 'Desconocido', 'Unknown')), inline: true },
       );
 
     if (guild.premiumTier > 0) {
       embed.addFields({
-        name: '💎 Boost',
-        value: `**Nivel:** ${guild.premiumTier}\n**Boosts:** ${guild.premiumSubscriptionCount}`,
+        name: tr(L, '💎 Boost', '💎 Boost'),
+        value: tr(L, `**Nivel:** ${guild.premiumTier}\n**Boosts:** ${guild.premiumSubscriptionCount}`, `**Tier:** ${guild.premiumTier}\n**Boosts:** ${guild.premiumSubscriptionCount}`),
         inline: true,
       });
     }

@@ -147,12 +147,12 @@ const { toast } = useToast();
                    </h3>
                    <p className="text-[10px] text-white/40 font-bold uppercase tracking-widest">{t.pages.changelog.statusDeploy}</p>
                 </div>
-                <div className="text-4xl font-header font-black text-neon-blue drop-shadow-neon-blue italic">89%</div>
+                <div className="text-4xl font-header font-black text-neon-blue drop-shadow-neon-blue italic">19%</div>
              </div>
              <div className="h-4 bg-black/60 rounded-full overflow-hidden border border-white/5 relative">
                 <motion.div 
                   initial={{ width: 0 }}
-                  animate={{ width: '89%' }}
+                  animate={{ width: '19%' }}
                   transition={{ duration: 2, ease: "easeOut" }}
                   className="h-full bg-gradient-to-r from-neon-blue via-neon-purple to-neon-pink shadow-[0_0_20px_rgba(0,180,255,0.4)]"
                 />
@@ -538,7 +538,7 @@ const { toast } = useToast();
                     <div className="w-2 h-2 rounded-full bg-neon-cyan animate-pulse" />
                     <span className="text-[10px] font-black text-white/60 tracking-widest uppercase">{t.pages.changelog.globalProgress}</span>
                  </div>
-                 <div className="text-neon-cyan font-black">89%</div>
+                 <div className="text-neon-cyan font-black">19%</div>
               </div>
            </div>
 
@@ -559,15 +559,15 @@ const { toast } = useToast();
 
                  <div className="space-y-4 relative z-10">
                     <div className="w-full bg-white/5 rounded-full h-1.5 mb-6 overflow-hidden">
-                       <div className="bg-neon-blue h-1.5 rounded-full w-[89%]" />
+                       <div className="bg-neon-blue h-1.5 rounded-full w-[19%]" />
                     </div>
 
                     <div className="space-y-3">
                        {[
-                         { text: 'Sistema de Autenticación Definitivo con Supabase Auth', done: true },
-                         { text: 'Lógica de Búsqueda y Filtrado Global en el Navbar', done: false },
-                         { text: 'Página Individual de Changelog Dinámica', done: true },
-                         { text: 'Optimización de métricas de rendimiento Core', done: true },
+                         { text: 'MuzicMania V3 · App móvil renovada y modo teléfono', done: true },
+                         { text: 'Gráficos configurables y bloqueo del preset 1 en teléfonos', done: true },
+                         { text: 'MuzicMania Studio en devcon y panel staff ampliado', done: true },
+                         { text: 'Roadmap V3 reiniciado al 19 % · nuevas oleadas de contenido', done: false },
                        ].map((task, i) => (
                           <div key={i} className="flex items-start gap-3 group/task">
                              <div className={`mt-0.5 w-5 h-5 rounded-md flex items-center justify-center shrink-0 border transition-all ${task.done ? 'bg-neon-blue/20 border-neon-blue text-neon-blue' : 'bg-white/5 border-white/10 text-white/20 group-hover/task:border-white/30'}`}>
@@ -599,10 +599,10 @@ const { toast } = useToast();
 
                     <div className="space-y-3">
                        {[
-                         { text: 'Lanzamiento de Sistema de Juego Interactivo (/play)', done: false },
-                         { text: 'Integración de Cloudflare y Protección Avanzada', done: false },
-                         { text: 'Sistema de Niveles y Leaderboards', done: false },
-                         { text: 'Soporte Nativo para Instalación PDWA', done: false },
+                         { text: 'Torneos y eventos comunitarios personalizados', done: false },
+                         { text: 'Publicación oficial en Google Play y App Store', done: false },
+                         { text: 'Marketplace de creadores y skins de la comunidad', done: false },
+                         { text: 'Modo historia y campaña cooperativa', done: false },
                        ].map((task, i) => (
                           <div key={i} className="flex items-start gap-3 group/task">
                              <div className="mt-0.5 w-5 h-5 rounded-md flex items-center justify-center shrink-0 border bg-white/5 border-white/10 text-white/20 group-hover/task:border-white/30 transition-all">

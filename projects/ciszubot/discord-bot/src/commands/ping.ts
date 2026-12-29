@@ -15,7 +15,7 @@ const command: BotCommand = {
 
   async execute(message, args) {
     const L = await langOf(message);
-    const sent = await message.reply('🏓 Calculando ping...');
+    const sent = await message.reply(tr(L, '🏓 Calculando ping...', '🏓 Calculating ping...'));
     const messageLatency = (sent as { createdTimestamp?: number }).createdTimestamp
       ? (sent as { createdTimestamp: number }).createdTimestamp - message.createdTimestamp
       : 0;
@@ -24,11 +24,11 @@ const command: BotCommand = {
     const embed = new EmbedBuilder()
       .setColor('#4f46e5')
       .setTitle('🏓 Pong!')
-      .setDescription('Aquí tienes la información de latencia del bot.')
+      .setDescription(tr(L, 'Aquí tienes la información de latencia del bot.', 'Here is the bot latency information.'))
       .addFields(
-        { name: '📨 Latencia de Mensaje', value: `${messageLatency}ms`, inline: true },
-        { name: '🌐 Latencia de API', value: `${apiLatency}ms`, inline: true },
-        { name: '📊 Estado', value: getStatusEmoji(messageLatency, apiLatency), inline: true },
+        { name: tr(L, '📨 Latencia de Mensaje', '📨 Message latency'), value: `${messageLatency}ms`, inline: true },
+        { name: tr(L, '🌐 Latencia de API', '🌐 API latency'), value: `${apiLatency}ms`, inline: true },
+        { name: tr(L, '📊 Estado', '📊 Status'), value: getStatusEmoji(messageLatency, apiLatency, L), inline: true },
       )
       .setFooter({
         text: tr(L, `CiszuBot • Solicitado por ${message.author.tag}`, `CiszuBot • Requested by ${message.author.tag}`),
@@ -44,12 +44,12 @@ const command: BotCommand = {
   },
 };
 
-function getStatusEmoji(messageLatency: number, apiLatency: number): string {
+function getStatusEmoji(messageLatency: number, apiLatency: number, lang: string): string {
   const avg = (messageLatency + apiLatency) / 2;
-  if (avg < 100) return '🟢 Excelente';
-  if (avg < 200) return '🟡 Bueno';
-  if (avg < 300) return '🟠 Regular';
-  return '🔴 Malo';
+  if (avg < 100) return tr(lang, '🟢 Excelente', '🟢 Excellent');
+  if (avg < 200) return tr(lang, '🟡 Bueno', '🟡 Good');
+  if (avg < 300) return tr(lang, '🟠 Regular', '🟠 Fair');
+  return tr(lang, '🔴 Malo', '🔴 Poor');
 }
 
 export default command;

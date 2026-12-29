@@ -247,6 +247,32 @@ fn mobile_haptic(app: AppHandle, kind: Option<String>) -> Result<Value, String> 
     )
 }
 
+
+#[tauri::command]
+fn mobile_set_season_icon(app: AppHandle, slug: String) -> Result<Value, String> {
+    plugin_call(&app, "setSeasonIcon", json!({ "slug": slug }))
+}
+
+#[tauri::command]
+fn mobile_open_auth_browser(app: AppHandle, url: String) -> Result<Value, String> {
+    plugin_call(&app, "openAuthBrowser", json!({ "url": url }))
+}
+
+#[tauri::command]
+fn mobile_store_update(app: AppHandle) -> Result<Value, String> {
+    plugin_call(&app, "storeUpdate", json!({}))
+}
+
+#[tauri::command]
+fn mobile_install_update(app: AppHandle, url: String) -> Result<Value, String> {
+    plugin_call(&app, "installUpdate", json!({ "url": url }))
+}
+
+#[tauri::command]
+fn mobile_restart_app(app: AppHandle) -> Result<Value, String> {
+    plugin_call(&app, "restartApp", json!({}))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -270,6 +296,11 @@ pub fn run() {
             mobile_fcm_token,
             mobile_sync_notifications,
             mobile_haptic,
+            mobile_set_season_icon,
+            mobile_open_auth_browser,
+            mobile_store_update,
+            mobile_install_update,
+            mobile_restart_app,
         ])
         .run(tauri::generate_context!())
         .expect("error while running MuzicMania Mobile");

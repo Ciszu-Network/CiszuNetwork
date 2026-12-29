@@ -29,102 +29,12 @@ export interface ShellMe {
 
 interface Props {
   guilds: ShellGuild[];
-  lang: 'es' | 'en';
   inviteUrl: string;
   me: ShellMe | null;
   /** Secciones pre-QuickDocks (fuera de la zona de configuración, ancho completo). */
   footer?: React.ReactNode;
   children: React.ReactNode;
 }
-
-const L: Record<'es' | 'en', Record<string, string>> = {
-  es: {
-    overview: 'Resumen',
-    servers: 'Servidores',
-    global: 'Global (sin servidor)',
-    select: 'Cambiar de servidor',
-    noServers: 'No administras ningún servidor con CiszuBot todavía.',
-    invite: 'Invitar a mi servidor',
-    menu: 'Servidores',
-    account: 'Cuenta',
-    profile: 'Perfil y configuración',
-    settings: 'Ajustes de cuenta',
-    language: 'Idioma',
-    theme: 'Tema',
-    dark: 'Oscuro',
-    light: 'Claro',
-    shortcuts: 'Atajos',
-    faq: 'Preguntas frecuentes',
-    help: 'Centro de ayuda',
-    support: 'Soporte',
-    inviteBtn: 'Invitar',
-    configure: 'Configurar',
-    notInvited: 'No invitado',
-    notInvitedMsg: 'Invita a CiszuBot a este servidor para poder configurarlo.',
-    collapse: 'Ocultar panel',
-    expand: 'Mostrar panel',
-    panel: 'Panel',
-    configuringIn: 'Configurando',
-    changeServer: 'Cambiar servidor',
-    accountHint: 'Gestiona tu cuenta',
-    signOut: 'Cerrar sesión',
-    botPrefs: 'Preferencias del bot',
-    changelog: 'Novedades',
-    stats: 'Estadísticas',
-    news: 'Redes y noticias',
-    verify: 'Sin verificar',
-    searchPlaceholder: 'Buscar…',
-    filterAll: 'Todos',
-    filterInvited: 'Invitados',
-    filterUnverified: 'Sin verificar',
-    sortAsc: 'A-Z',
-    sortDesc: 'Z-A',
-    noResults: 'Sin resultados.',
-  },
-  en: {
-    overview: 'Overview',
-    servers: 'Servers',
-    global: 'Global (no server)',
-    select: 'Switch server',
-    noServers: 'You do not manage any server with CiszuBot yet.',
-    invite: 'Invite to my server',
-    menu: 'Servers',
-    account: 'Account',
-    profile: 'Profile & settings',
-    settings: 'Account settings',
-    language: 'Language',
-    theme: 'Theme',
-    dark: 'Dark',
-    light: 'Light',
-    shortcuts: 'Shortcuts',
-    faq: 'FAQ',
-    help: 'Help center',
-    support: 'Support',
-    inviteBtn: 'Invite',
-    configure: 'Configure',
-    notInvited: 'Not invited',
-    notInvitedMsg: 'Invite CiszuBot to this server before configuring it.',
-    collapse: 'Hide panel',
-    expand: 'Show panel',
-    panel: 'Panel',
-    configuringIn: 'Configuring',
-    changeServer: 'Switch server',
-    accountHint: 'Manage your account',
-    signOut: 'Sign out',
-    botPrefs: 'Bot preferences',
-    changelog: 'Changelog',
-    stats: 'Statistics',
-    news: 'Social & news',
-    verify: 'Unverified',
-    searchPlaceholder: 'Search…',
-    filterAll: 'All',
-    filterInvited: 'Invited',
-    filterUnverified: 'Unverified',
-    sortAsc: 'A-Z',
-    sortDesc: 'Z-A',
-    noResults: 'No results.',
-  },
-};
 
 /** Gradientes únicos por opción (hover + seleccionado). */
 const ACCENTS: { hover: string; active: string; icon: string }[] = [
@@ -184,10 +94,9 @@ function GuildAvatar({ guild, size = 32 }: { guild: ShellGuild; size?: number })
  *  · Gradientes hover/selección únicos por opción; sidebar más ancho y pegado
  *    a la izquierda; retraíble.
  */
-export default function DashboardShell({ guilds, lang, inviteUrl, me, footer, children }: Props) {
-  const { lang: liveLang } = useClientI18n();
-  const activeLang: 'es' | 'en' = liveLang.startsWith('en') ? 'en' : 'es';
-  const t = L[activeLang];
+export default function DashboardShell({ guilds, inviteUrl, me, footer, children }: Props) {
+  const { lang: liveLang, dict } = useClientI18n();
+  const t = dict.shell;
   const router = useRouter();
   const pathname = usePathname() ?? '';
   const activeId = pathname.split('/')[2] || null;
@@ -783,7 +692,7 @@ export default function DashboardShell({ guilds, lang, inviteUrl, me, footer, ch
 
       {/* Fuera de la zona de configuración: secciones pre-QuickDocks + docks */}
       <footer className="mx-auto mt-12 w-full max-w-[1500px] px-2 sm:px-3">
-        <OtherPlatformsPromo lang={activeLang} />
+        <OtherPlatformsPromo />
         {footer}
       </footer>
       <QuickDocks />

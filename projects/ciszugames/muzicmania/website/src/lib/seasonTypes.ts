@@ -42,6 +42,37 @@ export interface SeasonViewerState {
   completedEventCount: number;
 }
 
+export interface NewsItem {
+  id: string;
+  title: string;
+  description: string;
+  banner_url?: string | null;
+  changelog_slug?: string | null;
+  href?: string | null;
+  kind?: string | null;
+  starts_at?: string | null;
+  ends_at?: string | null;
+}
+
+export interface SeasonEventOverride {
+  id: string;
+  season_key: string;
+  event_key?: string | null;
+  title: string;
+  description: string;
+  banner_url?: string | null;
+  track_id?: string | null;
+  rewards?: Record<string, unknown> | null;
+  starts_at?: string | null;
+  ends_at?: string | null;
+}
+
+export interface PassRewardOverride {
+  tier: 'free' | 'premium';
+  level: number;
+  patch: Record<string, unknown>;
+}
+
 export interface SeasonContextResponse {
   nowMs: number;
   season: PublicSeasonSummary;
@@ -52,6 +83,9 @@ export interface SeasonContextResponse {
     promoCodesEnabled: boolean;
     decorationsDefault: boolean;
   };
+  news?: NewsItem[];
+  eventOverrides?: SeasonEventOverride[];
+  passRewardOverrides?: PassRewardOverride[];
 }
 
 export interface ProfileSeasonStats {

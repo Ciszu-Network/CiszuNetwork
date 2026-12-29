@@ -25,21 +25,25 @@ const command: BotCommand = {
       .setColor(BOT_COLORS.success)
       .setTitle(tr(L, '📊 Estado de CiszuBot', '📊 CiszuBot status'))
       .setDescription(
-        `El bot está **en línea** y operativo. Estado en vivo disponible también en la web: ${LINKS.website}`,
+        tr(
+          L,
+          `El bot está **en línea** y operativo. Estado en vivo disponible también en la web: ${LINKS.website}`,
+          `The bot is **online** and operational. Live status is also available on the website: ${LINKS.website}`,
+        ),
       )
       .addFields(
         { name: tr(L, '🟢 Estado', '🟢 Status'), value: 'Online', inline: true },
-        { name: '🏠 Servidores', value: String(totalServers), inline: true },
-        { name: '👥 Usuarios', value: String(totalUsers), inline: true },
+        { name: tr(L, '🏠 Servidores', '🏠 Servers'), value: String(totalServers), inline: true },
+        { name: tr(L, '👥 Usuarios', '👥 Users'), value: String(totalUsers), inline: true },
         { name: tr(L, '⏱️ Uptime', '⏱️ Uptime'), value: uptime, inline: true },
-        { name: '🏓 Latencia API', value: `${Math.round(message.client.ws.ping)}ms`, inline: true },
+        { name: tr(L, '🏓 Latencia API', '🏓 API latency'), value: `${Math.round(message.client.ws.ping)}ms`, inline: true },
         { name: tr(L, '📦 Versión', '📦 Version'), value: config.version ?? 'v3.0.0', inline: true },
       )
-      .setFooter(BOT_FOOTER(`Solicitado por ${message.author.tag}`, message.client.user?.displayAvatarURL()))
+      .setFooter(BOT_FOOTER(tr(L, `Solicitado por ${message.author.tag}`, `Requested by ${message.author.tag}`), message.client.user?.displayAvatarURL()))
       .setTimestamp();
 
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Estado en vivo').setURL(LINKS.website),
+      new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(tr(L, 'Estado en vivo', 'Live status')).setURL(LINKS.website),
     );
 
     return message.reply({ embeds: [embed], components: [row] });

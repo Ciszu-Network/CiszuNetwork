@@ -100,14 +100,25 @@ export async function POST(req: NextRequest) {
     .maybeSingle();
   if (!(await isUserDnd(admin, recipient.id, 'muzicmania'))) {
     try {
+      const pushBody = `@${(sender as { username?: string } | null)?.username || 'un jugador'} quiere ser tu amigo.`;
       await admin.schema('muzicmania').from('notifications').insert({
         user_id: recipient.id,
         kind: 'friend',
         title: 'Solicitud de amistad',
-        body: `@${(sender as { username?: string } | null)?.username || 'un jugador'} quiere ser tu amigo.`,
+        body: pushBody,
         href: '/social?tab=requests',
         metadata: { sender_id: user.userId },
       });
+      void import('@/lib/mobilePush')
+        .then(({ sendMobilePush }) =>
+          sendMobilePush(admin as never, recipient.id, {
+            title: 'Solicitud de amistad',
+            body: pushBody,
+            href: '/social?tab=requests',
+            kind: 'friend',
+          }),
+        )
+        .catch(() => undefined);
     } catch {
       /* la notificación es opcional: la solicitud ya quedó creada */
     }
@@ -136,14 +147,26 @@ export async function PATCH(req: NextRequest) {
       if (!(await isUserDnd(admin, senderId, 'muzicmania'))) {
         const { data: me } = await admin.schema('muzicmania').from('profiles').select('username,display_name').eq('id', user.userId).maybeSingle();
         const myName = (me as { display_name?: string | null; username?: string | null } | null)?.display_name || (me as { username?: string | null } | null)?.username || 'Un jugador';
+        const acceptedBody = `${myName} aceptó tu solicitud de amistad. ¡Ya pueden chatear!`;
+        const acceptedHref = `/messages?with=${encodeURIComponent(user.userId)}`;
         await admin.schema('muzicmania').from('notifications').insert({
           user_id: senderId,
           kind: 'social',
           title: 'Solicitud aceptada',
-          body: `${myName} aceptó tu solicitud de amistad. ¡Ya pueden chatear!`,
-          href: `/messages?with=${encodeURIComponent(user.userId)}`,
+          body: acceptedBody,
+          href: acceptedHref,
           metadata: { action: 'friend_accepted', friend_id: user.userId },
         });
+        void import('@/lib/mobilePush')
+          .then(({ sendMobilePush }) =>
+            sendMobilePush(admin as never, senderId, {
+              title: 'Solicitud aceptada',
+              body: acceptedBody,
+              href: acceptedHref,
+              kind: 'social',
+            }),
+          )
+          .catch(() => undefined);
       }
     } catch {
       /* notificación opcional */

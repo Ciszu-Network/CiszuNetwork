@@ -248,3 +248,74 @@ h2, h3 { margin: 0; font-family: var(--header-font); font-weight: 900; text-tran
 .mfa-methods .btn.active { border-color: rgba(34, 211, 238, 0.6); background: rgba(34, 211, 238, 0.14); color: #cffafe; }
 .mfa-code-row { display: flex; gap: 6px; }
 .mfa-code-row input { flex: 1; min-height: 40px; border-radius: 12px; border: 1px solid var(--border); background: rgba(0, 0, 0, 0.35); color: #fff; padding: 8px 12px; font-size: 14px; outline: none; letter-spacing: 0.12em; }
+
+/* ── V3 móvil: hub compacto, login OAuth y actualizaciones ─────────────── */
+.oauth-stack { display: grid; gap: 8px; }
+.btn.apple { background: #fff; color: #111827; border-color: #fff; font-weight: 900; }
+.btn.apple .icon { fill: currentColor; stroke: none; }
+.btn .icon, .chip-btn .icon, .card-head .icon { pointer-events: none; }
+.update-recommend { border: 1px solid rgba(34,211,238,.35); background: rgba(34,211,238,.08); border-radius: 16px; padding: 12px; display: grid; gap: 8px; }
+.update-recommend strong { font-family: var(--header-font); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #a5f3fc; }
+.update-recommend p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.4; }
+.hub-hero-center { grid-template-columns: 1fr !important; text-align: center; align-items: center; justify-items: center; gap: 10px; padding: 18px 16px; }
+.hero-brand { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.hero-isotipo { height: 58px; width: auto; filter: drop-shadow(0 0 18px rgba(34,211,238,.35)); }
+.hero-logotype { height: 32px; width: auto; max-width: 46vw; object-fit: contain; }
+.hub-hero-center h1 { font-size: clamp(18px, 3.2vw, 28px); }
+.hub-hero-center .hero-sub { max-width: 58ch; font-size: 11px; }
+.hero-play-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 260px)); gap: 10px; margin-top: 6px; justify-content: center; width: 100%; }
+.play-main { min-height: 54px; padding: 10px 18px; border-radius: 18px; font-size: 13px; letter-spacing: .06em; }
+.play-main .icon { width: 20px; height: 20px; }
+#hub-play-online:disabled, #hub-play-online.is-off { opacity: .45; }
+.hero-quick { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.chip-btn { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 5px 10px; border-radius: 99px; border: 1px solid var(--border); background: rgba(255,255,255,.04); color: var(--muted); font-family: var(--header-font); font-size: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; }
+.chip-btn .icon { width: 12px; height: 12px; }
+.hub-device-strip { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; width: 100%; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.06); }
+.hub-device-strip span { display: inline-flex; gap: 4px; font-size: 9px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.hub-device-strip b { font-family: var(--header-font); font-size: 7px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.hub-device-strip em { font-style: normal; color: #fff; overflow: hidden; text-overflow: ellipsis; }
+.hub-body { gap: 8px; }
+.hub-grid { gap: 6px; }
+.hub-card { padding: 8px 9px; gap: 4px; border-radius: 14px; }
+.card-head h3 { font-size: 9px; }
+.card-icon { width: 24px; height: 24px; border-radius: 8px; }
+.card-icon .icon { width: 12px; height: 12px; }
+.hub-card p { font-size: 10px; line-height: 1.32; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.hub-card .btn.small { min-height: 28px; padding: 5px 8px; font-size: 8px; border-radius: 9px; }
+.hub-card .btn.small .icon { width: 11px; height: 11px; }
+.hub-footer { font-size: 8px; }
+.view { padding-left: calc(12px + var(--safe-left)); padding-right: calc(12px + var(--safe-right)); }
+.hub-shell { padding-left: calc(12px + var(--safe-left)); padding-right: calc(12px + var(--safe-right)); }
+.panel-screen, .login-card { padding: 14px; border-radius: 20px; }
+.login-brand h1 { font-size: clamp(20px, 4vw, 28px); }
+@media (max-height: 560px) and (orientation: landscape) {
+  .hero-brand { display: none; }
+  .hero-play-actions { grid-template-columns: repeat(2, minmax(0, 220px)); }
+  .hub-device-strip { display: none; }
+  .hub-hero-center { padding: 10px 12px; }
+}
+@media (max-width: 760px) {
+  .hub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hub-hero { grid-template-columns: 1fr; }
+  .hero-play-actions { grid-template-columns: 1fr; max-width: 340px; }
+  .hub-hero-center .hero-sub { display: none; }
+  .hub-device-strip { display: none; }
+  .login-shell { width: min(460px, 96vw); }
+}
+@media (max-width: 420px) {
+  .hub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hub-card p { -webkit-line-clamp: 2; }
+  .hub-top .account-chip span:last-child { max-width: 72px; }
+  .hero-isotipo { height: 46px; }
+  .hero-logotype { height: 26px; }
+  .hub-card .btn.small { width: 100%; justify-content: center; }
+  .hub-card .row.compact { display: grid; grid-template-columns: 1fr; }
+  .panel-screen, .login-card { width: min(96vw, 440px); }
+  .brand-lockup { gap: 8px; }
+  .brand-isotipo { height: 48px; }
+  .brand-logotype { height: 28px; display: block; max-width: 54vw; }
+  .settings-card { padding: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}

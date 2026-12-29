@@ -1,5 +1,4 @@
 import { redirect } from 'next/navigation';
-import { cookies } from 'next/headers';
 import { getSessionUserId, getGuildsForUser, isGuildAdmin, getBotGuildIds } from '@/lib/auth';
 import { db, ciszubotSchema, eq } from '@/lib/db';
 import { INVITE_URL } from '@/lib/i18n';
@@ -43,15 +42,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
     ? { id: userId, username: meRows[0].username ?? null, displayName: meRows[0].displayName ?? null, avatarUrl: meRows[0].avatarUrl ?? null }
     : null;
 
-  const store = await cookies();
-  const lang: 'es' | 'en' = (store.get('ciszubot_lang')?.value ?? '')
-    .toLowerCase()
-    .startsWith('en')
-    ? 'en'
-    : 'es';
-
   return (
-    <DashboardShell guilds={adminGuilds} lang={lang} inviteUrl={INVITE_URL} me={me} footer={<PreQuickDocks />}>
+    <DashboardShell guilds={adminGuilds} inviteUrl={INVITE_URL} me={me} footer={<PreQuickDocks />}>
       <BotOfflineModal />
       <InviteThanksModal />
       {children}

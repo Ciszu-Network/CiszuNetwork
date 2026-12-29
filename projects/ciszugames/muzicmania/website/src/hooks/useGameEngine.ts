@@ -6,6 +6,15 @@ import { getParticleSkin, ensureParticleSkin, ParticleSkin, ParticleSprite } fro
 import { useAppStore } from '@/store/useAppStore';
 import { createTrackAudio } from '@/utils/musicAssets';
 
+function gfxAllows(key: string): boolean {
+  try {
+    return window.localStorage.getItem(key) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+
 export interface GameNote {
   time: number;
   lane: number;
@@ -851,7 +860,7 @@ export const useGameEngine = (
       }
 
       // Flash / pulso / personaje de eventos del chart y de flechas concretas.
-      if (evState.flashColor && evState.flashUntil > elapsed) {
+      if (gfxAllows('graphics_flashes') && evState.flashColor && evState.flashUntil > elapsed) {
         const remaining = Math.max(0, Math.min(1, (evState.flashUntil - elapsed) / 0.35));
         ctx.save();
         ctx.globalAlpha = remaining * 0.45;
@@ -859,7 +868,7 @@ export const useGameEngine = (
         ctx.fillRect(0, 0, W, H);
         ctx.restore();
       }
-      if (evState.pulseUntil > elapsed) {
+      if (gfxAllows('graphics_pulse') && evState.pulseUntil > elapsed) {
         const pulse = Math.max(0, (evState.pulseUntil - elapsed) / 0.35) * Math.min(1, evState.pulseIntensity);
         ctx.save();
         ctx.globalAlpha = pulse * 0.12;
@@ -963,7 +972,7 @@ export const useGameEngine = (
           pressEffectRef.current.push({ lane: input.lane, time: Date.now() });
         }
 
-        if (judg === 'perfect') {
+        if (judg === 'perfect' && gfxAllows('graphics_particles')) {
           const playfieldWidth = 640;
           const laneW = playfieldWidth / 4;
           const startX = ((canvasRef.current?.width ?? 1920) - playfieldWidth) / 2;

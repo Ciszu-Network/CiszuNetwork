@@ -282,7 +282,7 @@ export default function PreferencesPanel({ lang, isDark, userId, onSetLang, onTo
       <div>
         <p className="text-[10px] font-black uppercase tracking-[0.2em] text-faint mb-1.5">{t.prefs.decoTempo}</p>
         <div className="flex items-center justify-between gap-3">
-          <span className={rowLabel}>{isEs ? 'Decoración y logos de temporada' : 'Seasonal decorations & logos'}</span>
+          <span className={rowLabel}>{t.shell.decoDesc}</span>
           <button
             onClick={() => {
               const next = !decorationsOn;

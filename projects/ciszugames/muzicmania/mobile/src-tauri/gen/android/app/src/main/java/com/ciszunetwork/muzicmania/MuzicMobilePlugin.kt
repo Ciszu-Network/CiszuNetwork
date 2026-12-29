@@ -2,14 +2,19 @@ package com.ciszunetwork.muzicmania
 
 import android.Manifest
 import android.app.Activity
+import android.app.DownloadManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.view.HapticFeedbackConstants
 import android.view.WindowManager
 import android.webkit.WebView
@@ -34,20 +39,55 @@ import com.google.android.gms.games.PlayGamesSdk
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory
+import com.google.android.play.core.appupdate.AppUpdateOptions
+import com.google.android.play.core.install.model.AppUpdateType
+import com.google.android.play.core.install.model.UpdateAvailability
 import com.google.android.play.core.review.ReviewManagerFactory
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 @TauriPlugin
 class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
   private var webView: WebView? = null
   private val scope = CoroutineScope(Dispatchers.Main)
+  private var installReceiver: BroadcastReceiver? = null
+
+  companion object {
+    private val SEASON_ALIASES = mapOf(
+      "new_year" to "SeasonNewYear",
+      "valentine" to "SeasonValentine",
+      "spring" to "SeasonSpring",
+      "easter" to "SeasonEaster",
+      "flowers" to "SeasonFlowers",
+      "summer" to "SeasonSummer",
+      "beach" to "SeasonBeach",
+      "festival" to "SeasonFestival",
+      "school" to "SeasonSchool",
+      "halloween" to "SeasonHalloween",
+      "autumn" to "SeasonAutumn",
+      "christmas" to "SeasonChristmas",
+    )
+    @Volatile private var activeInstance: MuzicMobilePlugin? = null
+
+    fun handleDeepLink(intent: Intent?) {
+      val data = intent?.data?.toString() ?: return
+      if (!data.startsWith("muzicmania://")) return
+      val plugin = activeInstance ?: return
+      val quoted = JSONObject.quote(data)
+      plugin.webView?.post {
+        plugin.webView?.evaluateJavascript("window.__muzicOAuthCallback && window.__muzicOAuthCallback($quoted)", null)
+      }
+    }
+  }
 
   override fun load(webView: WebView) {
     this.webView = webView
+    activeInstance = this
   }
 
   init {
@@ -66,6 +106,22 @@ class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
     if (activity is AppCompatActivity) {
       activity.onBackPressedDispatcher.addCallback(activity, callback)
     }
+  }
+
+  private fun resolveFields(invoke: Invoke, vararg fields: Pair<String, Any?>) {
+    val info = JSObject()
+    for ((key, value) in fields) {
+      when (value) {
+        null -> info.put(key, JSONObject.NULL)
+        is Boolean -> info.put(key, value)
+        is Int -> info.put(key, value)
+        is Long -> info.put(key, value)
+        is Double -> info.put(key, value)
+        is Float -> info.put(key, value.toDouble())
+        else -> info.put(key, value.toString())
+      }
+    }
+    invoke.resolve(info)
   }
 
   private fun configString(name: String): String {
@@ -133,7 +189,9 @@ class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
       Build.SUPPORTED_ABIS.forEach { abis.put(it) }
       info.put("abis", abis)
       info.put("versionName", packageVersion())
-      info.put("installer", activity.packageManager.getInstallerPackageName(activity.packageName) ?: "sideload")
+      val installer = activity.packageManager.getInstallerPackageName(activity.packageName) ?: "sideload"
+      info.put("installer", installer)
+      info.put("storeInstalled", installer == "com.android.vending")
       info.put("playGamesConfigured", playGamesConfigured())
       info.put("googleSignInConfigured", googleClientId().isNotEmpty())
       val notificationsEnabled = NotificationManagerCompat.from(activity).areNotificationsEnabled()
@@ -540,4 +598,155 @@ class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
     activity.window.decorView.performHapticFeedback(constant)
     invoke.resolve()
   }
+
+  @Command
+  fun setSeasonIcon(invoke: Invoke) {
+    val slug = invoke.getArgs().optString("slug", "")
+    val aliasName = SEASON_ALIASES[slug]
+    if (aliasName == null) {
+      resolveFields(invoke, "supported" to false, "applied" to false)
+      return
+    }
+    try {
+      val pm = activity.packageManager
+      val pkg = activity.packageName
+      for ((key, name) in SEASON_ALIASES) {
+        val component = ComponentName(pkg, "$pkg.$name")
+        val state = if (key == slug) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        pm.setComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
+      }
+      val info = JSObject()
+      info.put("supported", true)
+      info.put("applied", true)
+      info.put("slug", slug)
+      invoke.resolve(info)
+    } catch (error: Throwable) {
+      val info = JSObject()
+      info.put("supported", true)
+      info.put("applied", false)
+      info.put("error", error.message ?: "icon_switch_failed")
+      invoke.resolve(info)
+    }
+  }
+
+  @Command
+  fun openAuthBrowser(invoke: Invoke) {
+    val url = invoke.getArgs().optString("url", "")
+    if (url.isEmpty() || !url.startsWith("https://")) {
+      invoke.reject("invalid_url", "invalid_url")
+      return
+    }
+    try {
+      val intent = CustomTabsIntent.Builder().setShowTitle(true).setUrlBarHidingEnabled(true).build()
+      intent.launchUrl(activity, Uri.parse(url))
+      resolveFields(invoke, "opened" to true)
+    } catch (_: Throwable) {
+      try {
+        activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
+        resolveFields(invoke, "opened" to true)
+      } catch (error: Throwable) {
+        invoke.reject(error.message ?: "browser_failed", "browser_failed")
+      }
+    }
+  }
+
+  @Command
+  fun storeUpdate(invoke: Invoke) {
+    try {
+      val manager = AppUpdateManagerFactory.create(activity)
+      manager.appUpdateInfo.addOnCompleteListener { task ->
+        try {
+          if (task.isSuccessful) {
+            val info = task.result
+            val availability = info.updateAvailability()
+            if (availability == UpdateAvailability.UPDATE_AVAILABLE || availability == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS) {
+              manager.startUpdateFlowForResult(
+                info,
+                activity,
+                AppUpdateOptions.newBuilder(AppUpdateType.IMMEDIATE).build(),
+                9103
+              )
+              resolveFields(invoke, "started" to true, "via" to "play")
+              return@addOnCompleteListener
+            }
+          }
+        } catch (_: Throwable) { /* fallback a tienda */ }
+        try {
+          val pkg = activity.packageName
+          activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")))
+        } catch (_: Throwable) {
+          try { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=${activity.packageName}"))) } catch (_: Throwable) {}
+        }
+        resolveFields(invoke, "started" to false, "via" to "store")
+      }
+    } catch (_: Throwable) {
+      try {
+        val pkg = activity.packageName
+        activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")))
+        resolveFields(invoke, "started" to false, "via" to "store")
+      } catch (error: Throwable) {
+        invoke.reject(error.message ?: "store_update_failed", "store_update_failed")
+      }
+    }
+  }
+
+  @Command
+  fun installUpdate(invoke: Invoke) {
+    val url = invoke.getArgs().optString("url", "")
+    if (url.isEmpty() || !url.startsWith("https://")) {
+      invoke.reject("invalid_url", "invalid_url")
+      return
+    }
+    try {
+      val dm = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+      val request = DownloadManager.Request(Uri.parse(url))
+        .setTitle("MuzicMania update")
+        .setDescription("Descargando nueva versión de MuzicMania")
+        .setMimeType("application/vnd.android.package-archive")
+        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+        .setDestinationInExternalFilesDir(activity, Environment.DIRECTORY_DOWNLOADS, "muzicmania-update.apk")
+      val id = dm.enqueue(request)
+      try { installReceiver?.let { activity.unregisterReceiver(it) } } catch (_: Throwable) {}
+      val receiver = object : BroadcastReceiver() {
+        override fun onReceive(ctx: Context?, intent: Intent?) {
+          if (intent?.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
+          val doneId = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+          if (doneId != id) return
+          try {
+            val uri = dm.getUriForDownloadedFile(id)
+            val install = Intent(Intent.ACTION_VIEW).apply {
+              setDataAndType(uri, "application/vnd.android.package-archive")
+              addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            activity.startActivity(install)
+          } catch (_: Throwable) { /* el usuario puede reintentar */ }
+          try { activity.unregisterReceiver(this) } catch (_: Throwable) {}
+        }
+      }
+      installReceiver = receiver
+      val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        activity.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+      } else {
+        activity.registerReceiver(receiver, filter)
+      }
+      resolveFields(invoke, "started" to true, "downloadId" to id, "via" to "apk")
+    } catch (error: Throwable) {
+      invoke.reject(error.message ?: "update_download_failed", "update_download_failed")
+    }
+  }
+
+  @Command
+  fun restartApp(invoke: Invoke) {
+    try {
+      var intent = activity.packageManager.getLaunchIntentForPackage(activity.packageName)
+      if (intent == null) intent = Intent(activity, MainActivity::class.java)
+      intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+      activity.startActivity(intent)
+    } catch (_: Throwable) {}
+    try { resolveFields(invoke, "restarting" to true) } catch (_: Throwable) {}
+    activity.finishAffinity()
+    Runtime.getRuntime().exit(0)
+  }
+
 }
