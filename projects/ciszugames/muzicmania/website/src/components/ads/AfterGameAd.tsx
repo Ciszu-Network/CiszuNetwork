@@ -1,19 +1,20 @@
 'use client';
 
 /**
- * AfterGameAd — anuncio intrusivo de fin de partida (no premium).
+ * AfterGameAd — anuncio intrusivo de fin de partida.
  * Se muestra centrado dentro del juego (incluso en fullscreen, launcher y
- * móvil) sin salir del modo play. Premium no ve anuncios.
+ * móvil) sin salir del modo play. Premium/staff no ven anuncios salvo que
+ * staff active los anuncios obligatorios.
  */
 import { useEffect, useRef } from 'react';
 import { useAds } from '@ciszu/ui';
 
 export default function AfterGameAd() {
-  const { trigger, premium } = useAds();
+  const { trigger, adsSuppressed } = useAds();
   const shownRef = useRef(false);
 
   useEffect(() => {
-    if (premium) return;
+    if (adsSuppressed) return;
     shownRef.current = false;
     const attempts = window.setInterval(() => {
       if (shownRef.current) {
@@ -28,7 +29,7 @@ export default function AfterGameAd() {
     }, 250);
     const stop = window.setTimeout(() => window.clearInterval(attempts), 8000);
     return () => { window.clearInterval(attempts); window.clearTimeout(stop); };
-  }, [trigger, premium]);
+  }, [trigger, adsSuppressed]);
 
   return null;
 }

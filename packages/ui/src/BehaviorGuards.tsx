@@ -21,6 +21,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { clearIntentionalExit, isIntentionalExit } from './auth/intentionalExit';
+import { useOverlayPortalTarget } from './overlayRoot';
 
 const PREF_KEY = 'ciszu_preferences';
 
@@ -44,6 +45,7 @@ export function RedirectGuard({ disabled = false, debug = false }: { disabled?: 
         targetBlank: boolean;
     } | null>(null);
     const [remaining, setRemaining] = useState(3);
+    const portalTarget = useOverlayPortalTarget();
     const pendingRef = useRef<typeof pending>(null);
     pendingRef.current = pending;
 
@@ -192,7 +194,7 @@ export function RedirectGuard({ disabled = false, debug = false }: { disabled?: 
                 </div>
             </div>
         </div>,
-        document.body
+        portalTarget ?? document.body
     );
 }
 
@@ -219,6 +221,7 @@ export function ActivityGuardProvider({
 }) {
     const [active, setActive] = useState(false);
     const [pendingNav, setPendingNav] = useState<string | null>(null);
+    const portalTarget = useOverlayPortalTarget();
     const activities = useRef<Map<string, { onPause?: () => void }>>(new Map());
 
     const begin = useCallback((key: string, onPause?: () => void) => {
@@ -328,7 +331,7 @@ export function ActivityGuardProvider({
                             </div>
                         </div>
                     </div>,
-                    document.body
+                    portalTarget ?? document.body
                 )}
         </ActivityContext.Provider>
     );

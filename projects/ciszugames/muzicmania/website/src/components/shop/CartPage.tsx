@@ -40,6 +40,35 @@ function cartLineKey(line: Pick<ShopCartLine, 'item_id' | 'currency'>) {
   return `${line.item_id}:${line.currency}`;
 }
 
+function ArrowLeftIcon({ size = 12 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M19 12H5M11 6l-6 6 6 6" />
+    </svg>
+  );
+}
+function BillingIcon({ size = 12 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 4h16v16H4z" /><path d="M4 9h16M8 14h4M8 17h6" />
+    </svg>
+  );
+}
+function ShopIcon({ size = 12 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 8h16l-1 12H5L4 8Z" /><path d="M8 8V6a4 4 0 0 1 8 0v2" />
+    </svg>
+  );
+}
+function LoginIcon({ size = 12 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M10 17l5-5-5-5M15 12H3M21 3v18" />
+    </svg>
+  );
+}
+
 export default function CartPage() {
   usePageTitle('CART');
   const router = useRouter();
@@ -165,7 +194,13 @@ export default function CartPage() {
   const toggleInteraction = async (item: ShopItem, kind: InteractionKind) => {
     if (interactionBusy) return;
     if (kind === 'favorite' && !item.owned) {
-      toast('Solo puedes dar favorito a artículos que ya posees.', 'error');
+      toast(
+        item.is_favorite
+          ? 'El favorito se conserva hasta que vuelvas a poseer el artículo.'
+          : 'Solo puedes dar favorito a artículos que ya posees.',
+        'error',
+      );
+      if (item.is_favorite) await loadItems().catch(() => undefined);
       return;
     }
     setInteractionBusy(`${item.id}:${kind}`);
@@ -179,8 +214,19 @@ export default function CartPage() {
         ...(kind === 'save' ? { is_saved: res.enabled } : {}),
         ...(kind === 'wish' ? { is_wished: res.enabled } : {}),
       });
-    } catch {
-      toast('No se pudo guardar la interacción.', 'error');
+    } catch (cause) {
+      const code = cause instanceof Error ? cause.message : '';
+      toast(
+        code === 'favorite_locked_until_owned'
+          ? 'El favorito se conserva hasta que vuelvas a poseer el artículo.'
+          : code === 'favorite_requires_ownership'
+            ? 'Solo puedes dar favorito a artículos que ya posees.'
+            : 'No se pudo guardar la interacción.',
+        'error',
+      );
+      if (code === 'favorite_locked_until_owned' || code === 'favorite_requires_ownership') {
+        await loadItems().catch(() => undefined);
+      }
     } finally {
       setInteractionBusy(null);
     }
@@ -313,6 +359,37 @@ export default function CartPage() {
     toast(added > 0 ? `${added} artículo(s) añadidos a deseados.` : 'No se pudieron añadir los deseados.', added > 0 ? 'success' : 'error');
   };
 
+  const addSelectedToSaves = async () => {
+    const selected = cartEntries.filter((entry) => !entry.item.owned && selectedForWish.has(cartLineKey(entry.line)));
+    if (selected.length === 0 || interactionBusy) return;
+    setInteractionBusy('save-batch');
+    let saved = 0;
+    for (const entry of selected) {
+      try {
+        const res = await toggleShopInteraction(entry.item.id, 'save', true);
+        saved += 1;
+        updateItemFlags(entry.item.id, {
+          is_saved: res.enabled,
+          save_count: res.counts.save_count,
+        });
+      } catch {
+        /* continúa con el resto */
+      }
+    }
+    setSelectedForWish(new Set());
+    setInteractionBusy(null);
+    toast(saved > 0 ? `${saved} artículo(s) guardados para después.` : 'No se pudieron guardar los artículos.', saved > 0 ? 'success' : 'error');
+  };
+
+  const removeSelectedFromCart = () => {
+    const selectedKeys = new Set(selectedForWish);
+    if (selectedKeys.size === 0) return;
+    const removed = cartEntries.filter((entry) => selectedKeys.has(cartLineKey(entry.line))).length;
+    setCart((previous) => previous.filter((line) => !selectedKeys.has(cartLineKey(line))));
+    setSelectedForWish(new Set());
+    if (removed > 0) toast(`${removed} artículo(s) eliminados del carrito.`, 'success');
+  };
+
   const checkoutCart = async () => {
     if (cartEntries.length === 0 || checkoutBusy) return;
     const needs: InsufficientNeed[] = [];
@@ -350,6 +427,10 @@ export default function CartPage() {
       if (Number(result.total_coins ?? 0) > 0) parts.push(`${Number(result.total_coins).toLocaleString()} ${coinName}`);
       setPaymentStatus(`Compra completada · ${result.unit_count ?? cartTotals.units} unidad(es)${parts.length ? ` · ${parts.join(' + ')}` : ''}.`);
       toast('Compra completada.', 'success');
+      try {
+        window.dispatchEvent(new Event('muzic:notifications-refresh'));
+        window.dispatchEvent(new Event('ciszu:notifications-refresh'));
+      } catch { /* sin window */ }
       announceItemsGranted(cartEntries.map((entry) => ({
         id: entry.item.id,
         slug: entry.item.slug,
@@ -404,11 +485,11 @@ export default function CartPage() {
           El carrito de Twangies se guarda en tu cuenta para conservar los artículos y confirmar compras con tus Beatz y monedas de temporada.
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
-          <Link href="/login" className="rounded-xl border border-fuchsia-300/40 bg-fuchsia-400/15 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-fuchsia-100 hover:bg-fuchsia-400/25">
-            Iniciar sesión
+          <Link href="/login" className="inline-flex items-center gap-2 rounded-xl border border-fuchsia-300/40 bg-fuchsia-400/15 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-fuchsia-100 hover:bg-fuchsia-400/25">
+            <LoginIcon size={12} /> Iniciar sesión
           </Link>
-          <Link href="/shop" className="rounded-xl border border-white/15 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-white">
-            Ver tienda
+          <Link href="/shop" className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-white">
+            <ShopIcon size={12} /> Ver tienda
           </Link>
         </div>
       </div>
@@ -427,10 +508,10 @@ export default function CartPage() {
         </p>
         <div className="relative z-10 mt-4 flex flex-wrap items-center justify-center gap-2">
           <Link href="/shop" className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-white/70 transition hover:border-fuchsia-300/40 hover:text-white">
-            Seguir comprando
+            <ArrowLeftIcon size={12} /> Seguir comprando
           </Link>
           <Link href="/settings?tab=billing" className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-white/70 transition hover:border-cyan-300/40 hover:text-cyan-100">
-            Facturación
+            <BillingIcon size={12} /> Facturación
           </Link>
           {walletPoints !== null && (
             <span className="inline-flex items-center gap-1.5 rounded-xl border border-yellow-300/25 bg-yellow-300/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-yellow-100">
@@ -465,6 +546,8 @@ export default function CartPage() {
           onToggleSelect={toggleSelectWish}
           onSelectAll={selectAllWish}
           onAddWishes={() => void addSelectedToWishes()}
+          onAddSaves={() => void addSelectedToSaves()}
+          onRemoveSelected={removeSelectedFromCart}
           onTogglePref={togglePref}
           onQuantity={updateCartQuantity}
           onRemove={removeCartEntry}

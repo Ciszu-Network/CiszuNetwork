@@ -1,9 +1,11 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChartNote, EditorElement, EditorKeyframe, LevelEvent, NoteTriggerEvent, NoteTriggerType } from '@/types/level';
 import type { Track } from '@/data/tracks';
 import {
+  BACKGROUND_THEMES,
+  CHARACTER_OPTIONS,
   COMPLEXITY_LIST,
   COMPLEXITY_PRESETS,
   EASING_OPTIONS,
@@ -17,10 +19,28 @@ import {
 import type { PolicyScanResult } from '@/lib/contentPolicy';
 import { policyCategoryLabel } from '@/lib/contentPolicy';
 import { getSkinList } from '@/lib/arrowSkins';
+import { isValidImageUrl } from '@/lib/editor/imageUpload';
 import type { EditorTheme } from './editorTheme';
 import type { CommunityAlbumSummary } from '@/lib/communityTypes';
 import { albumVisibilityMeta } from '@/lib/communityTypes';
 import { trackCover } from '@/utils/musicAssets';
+import {
+  ColorField,
+  Field,
+  FileButton,
+  NumberInput,
+  SectionTitle,
+  SegmentedControl,
+  SelectMenu,
+  type SelectOption,
+} from './EditorUi';
+import {
+  DIFFICULTY_META,
+  ELEMENT_KIND_ICON,
+  EVENT_ICON,
+  EditorIcon,
+  type EditorIconName,
+} from './EditorIcons';
 
 export type RightPanelTab = 'inspector' | 'layers' | 'project';
 
@@ -41,8 +61,12 @@ interface EditorPanelProps {
   albums: CommunityAlbumSummary[];
   uploadingAudio: boolean;
   uploadingCover: boolean;
+  uploadingBackground: boolean;
   onUploadAudio: (file: File) => Promise<void>;
   onUploadCover: (file: File) => Promise<void>;
+  onUploadBackground: (file: File) => Promise<void>;
+  onUploadImage: (file: File) => Promise<string>;
+  onOpenSongLibrary: () => void;
   onRefreshAlbums: () => Promise<void> | void;
   onManageAlbums: () => void;
   onTabChange: (tab: RightPanelTab) => void;
@@ -66,36 +90,197 @@ interface EditorPanelProps {
   onDeleteKeyframe: (index: number) => void;
 }
 
-function Field({ label, children, theme, hint }: { label: string; children: React.ReactNode; theme: EditorTheme; hint?: string }) {
+const inputBase = 'w-full rounded-lg border px-2.5 py-1.5 text-[10px] font-bold outline-none transition';
+
+const TABS: Array<{ id: RightPanelTab; label: string; icon: EditorIconName }> = [
+  { id: 'inspector', label: 'Inspector', icon: 'sliders' },
+  { id: 'layers', label: 'Capas', icon: 'layers' },
+  { id: 'project', label: 'Proyecto', icon: 'project' },
+];
+
+const LANE_OPTIONS: Array<SelectOption<string>> = [
+  { value: '0', label: 'Carril 0 · ←', icon: 'arrow', color: '#ff33cc' },
+  { value: '1', label: 'Carril 1 · ↓', icon: 'arrow', color: '#68cfff' },
+  { value: '2', label: 'Carril 2 · ↑', icon: 'arrow', color: '#b400ff' },
+  { value: '3', label: 'Carril 3 · →', icon: 'arrow', color: '#59b4ff' },
+];
+
+const NOTE_TYPE_OPTIONS: Array<SelectOption<'tap' | 'hold' | 'mine'>> = [
+  { value: 'tap', label: 'Tap', description: 'Nota normal', icon: 'arrow', color: '#22d3ee' },
+  { value: 'hold', label: 'Hold', description: 'Nota mantenida', icon: 'hold', color: '#facc15' },
+  { value: 'mine', label: 'Mine', description: 'Mina a evitar', icon: 'mine', color: '#ff2244' },
+];
+
+const LICENSE_PRESETS = ['Original propia', 'CC0 1.0', 'CC BY 4.0', 'CC BY-SA 4.0', 'CC BY-ND 4.0', 'Dominio público'];
+
+const SHADER_OPTIONS = ['neon', 'bloom', 'retro', 'scanlines', 'glitch'];
+const PARTICLE_OPTIONS = ['aurora', 'confetti', 'ember', 'frost', 'galaxy', 'toxic', 'prism', 'void'];
+
+const SHADER_LABELS: Record<string, string> = {
+  neon: 'Neón', bloom: 'Bloom', retro: 'Retro', scanlines: 'Scanlines', glitch: 'Glitch',
+};
+const PARTICLE_LABELS: Record<string, string> = {
+  aurora: 'Aurora', confetti: 'Confeti', ember: 'Brasas', frost: 'Escarcha', galaxy: 'Galaxia', toxic: 'Tóxico', prism: 'Prisma', void: 'Vacío',
+};
+
+function AudioPreviewButton({ src, theme }: { src: string; theme: EditorTheme }) {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    return () => {
+      const audio = audioRef.current;
+      if (audio) { try { audio.pause(); } catch { /* noop */ } }
+    };
+  }, []);
+  useEffect(() => {
+    setPlaying(false);
+    const audio = audioRef.current;
+    if (audio) { try { audio.pause(); audio.currentTime = 0; } catch { /* noop */ } }
+  }, [src]);
+  const toggle = () => {
+    let audio = audioRef.current;
+    if (!audio) {
+      audio = new Audio(src);
+      audioRef.current = audio;
+      audio.addEventListener('ended', () => setPlaying(false));
+      audio.addEventListener('pause', () => setPlaying(false));
+    }
+    if (playing) {
+      audio.pause();
+      setPlaying(false);
+    } else {
+      void audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+    }
+  };
   return (
-    <label className="block">
-      <span className={`mb-1 block text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>{label}</span>
-      {children}
-      {hint && <span className={`mt-1 block text-[8px] leading-relaxed ${theme.faint}`}>{hint}</span>}
-    </label>
+    <button
+      type="button"
+      onClick={toggle}
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest transition ${theme.button}`}
+    >
+      <EditorIcon name={playing ? 'pause' : 'play'} size={10} />
+      {playing ? 'Pausar audio' : 'Escuchar audio'}
+    </button>
   );
 }
 
-const inputBase = 'w-full rounded-lg border px-2.5 py-1.5 text-[10px] font-bold outline-none transition';
+function ImageSourceField({
+  label,
+  icon,
+  value,
+  onChange,
+  onUpload,
+  theme,
+  hint,
+  previewClass = 'h-20 w-28',
+  allowUrl = true,
+}: {
+  label: string;
+  icon?: EditorIconName;
+  value: string;
+  onChange: (value: string) => void;
+  onUpload?: (file: File) => Promise<void>;
+  theme: EditorTheme;
+  hint?: string;
+  previewClass?: string;
+  allowUrl?: boolean;
+}) {
+  const [error, setError] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const [urlDraft, setUrlDraft] = useState(value);
+  const urlValid = isValidImageUrl(urlDraft);
 
-function NumberField({
-  label, value, onChange, theme, min, max, step = 1, suffix,
-}: { label: string; value: number; onChange: (value: number) => void; theme: EditorTheme; min?: number; max?: number; step?: number; suffix?: string }) {
+  useEffect(() => { setUrlDraft(value); setPreviewFailed(false); }, [value]);
+
+  const commitUrl = () => {
+    if (!urlValid) {
+      setError('La URL debe comenzar por https:// o ser una ruta local (/…).');
+      return;
+    }
+    setError('');
+    onChange(urlDraft.trim());
+  };
+
+  const handleFile = async (file: File) => {
+    if (!onUpload) return;
+    setError('');
+    setUploading(true);
+    try {
+      await onUpload(file);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No se pudo subir la imagen.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
   return (
-    <Field label={label} theme={theme}>
-      <div className="flex items-center gap-1">
-        <input
-          type="number"
-          value={Number.isFinite(value) ? Math.round(value * 1000) / 1000 : 0}
-          min={min}
-          max={max}
-          step={step}
-          onChange={(event) => onChange(Number(event.target.value))}
-          className={`${inputBase} ${theme.input}`}
-        />
-        {suffix && <span className={`text-[8px] font-bold uppercase ${theme.faint}`}>{suffix}</span>}
+    <div className="space-y-2">
+      <SectionTitle icon={icon ?? 'image'} title={label} theme={theme} hint={hint} />
+      <div className="flex items-start gap-2.5">
+        <div className={`relative ${previewClass} shrink-0 overflow-hidden rounded-xl border ${theme.borderSoft} bg-black/40`}>
+          {value && !previewFailed ? (
+            <img
+              src={value}
+              alt=""
+              className="h-full w-full object-cover"
+              onError={() => setPreviewFailed(true)}
+            />
+          ) : (
+            <span className={`grid h-full w-full place-items-center ${theme.faint}`}>
+              <EditorIcon name={previewFailed ? 'warning' : icon ?? 'image'} size={20} />
+            </span>
+          )}
+          {uploading && (
+            <span className="absolute inset-0 grid place-items-center bg-black/65 text-[7px] font-black uppercase tracking-widest text-cyan-200">
+              Subiendo…
+            </span>
+          )}
+        </div>
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {onUpload && (
+              <FileButton accept="image/*" onFile={(file) => void handleFile(file)} theme={theme} disabled={uploading} variant="primary">
+                <EditorIcon name="upload" size={11} /> {uploading ? 'Subiendo…' : 'Subir archivo'}
+              </FileButton>
+            )}
+            {value && (
+              <button
+                type="button"
+                onClick={() => { onChange(''); setUrlDraft(''); setError(''); }}
+                className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${theme.buttonDanger}`}
+              >
+                <EditorIcon name="trash" size={11} /> Quitar
+              </button>
+            )}
+            <span className={`text-[7px] font-bold uppercase tracking-widest ${theme.faint}`}>Cualquier formato de imagen</span>
+          </div>
+          {allowUrl && (
+            <div className="flex items-center gap-1">
+              <div className={`flex min-w-0 flex-1 items-center gap-1.5 rounded-lg border px-2 ${urlValid ? theme.input : 'border-rose-400/60 bg-rose-500/5'}`}>
+                <EditorIcon name="external" size={10} className="shrink-0 opacity-45" />
+                <input
+                  type="text"
+                  value={urlDraft}
+                  onChange={(event) => setUrlDraft(event.target.value)}
+                  onBlur={commitUrl}
+                  onKeyDown={(event) => { if (event.key === 'Enter') commitUrl(); }}
+                  placeholder="https://… o /ruta"
+                  className="min-w-0 flex-1 bg-transparent py-1.5 text-[9px] font-bold outline-none placeholder:opacity-35"
+                />
+                {urlDraft.trim() !== value && (
+                  <button type="button" onClick={commitUrl} className={`rounded border px-1.5 py-0.5 text-[7px] font-black uppercase ${theme.button}`}>Aplicar</button>
+                )}
+              </div>
+            </div>
+          )}
+          {!urlValid && <p className="text-[8px] font-bold text-rose-400">URL inválida: usa https:// o una ruta local.</p>}
+          {previewFailed && <p className="text-[8px] font-bold text-amber-400">No se pudo cargar la vista previa de la imagen.</p>}
+          {error && <p className="text-[8px] font-bold text-rose-400">{error}</p>}
+        </div>
       </div>
-    </Field>
+    </div>
   );
 }
 
@@ -105,27 +290,41 @@ function TriggerEditor({
   onChange,
   theme,
   accent,
+  icon,
 }: {
   title: string;
   triggers: NoteTriggerEvent[];
   onChange: (next: NoteTriggerEvent[]) => void;
   theme: EditorTheme;
   accent: string;
+  icon: EditorIconName;
 }) {
-  const add = () => {
-    onChange([...triggers, { type: 'pulse', data: 1, duration: 0.35 }]);
-  };
+  const add = () => onChange([...triggers, { type: 'pulse', data: 1, duration: 0.35 }]);
   const update = (index: number, patch: Partial<NoteTriggerEvent>) => {
     onChange(triggers.map((entry, i) => (i === index ? { ...entry, ...patch } : entry)));
   };
   const remove = (index: number) => onChange(triggers.filter((_, i) => i !== index));
+  const typeOptions: Array<SelectOption<NoteTriggerType>> = NOTE_TRIGGER_DEFS.map((def) => ({
+    value: def.type,
+    label: def.label,
+    icon: EVENT_ICON[def.type as keyof typeof EVENT_ICON] ?? 'sparkles',
+    color: EVENT_TYPE_MAP[def.type as keyof typeof EVENT_TYPE_MAP]?.color ?? '#22d3ee',
+  }));
   return (
     <div className={`rounded-xl border p-2.5 ${theme.cardSoft}`}>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-[8px] font-black uppercase tracking-widest" style={{ color: accent }}>{title} ({triggers.length})</span>
-        <button type="button" onClick={add} className={`rounded-md border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${theme.button}`}>+ Añadir</button>
+        <span className="inline-flex items-center gap-1.5 text-[8px] font-black uppercase tracking-widest" style={{ color: accent }}>
+          <EditorIcon name={icon} size={12} /> {title} ({triggers.length})
+        </span>
+        <button type="button" onClick={add} className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest ${theme.button}`}>
+          <EditorIcon name="plus" size={10} /> Añadir
+        </button>
       </div>
-      {triggers.length === 0 && <p className={`text-[8px] leading-relaxed ${theme.faint}`}>Sin efectos. Añade uno para que se dispare exactamente al {title.toLowerCase().includes('acierto') ? 'pulsar' : 'fallar'} esta flecha.</p>}
+      {triggers.length === 0 && (
+        <p className={`text-[8px] leading-relaxed ${theme.faint}`}>
+          Sin efectos. Añade uno para que se dispare exactamente al {title.toLowerCase().includes('acierto') ? 'pulsar' : 'fallar'} esta flecha.
+        </p>
+      )}
       <div className="space-y-2">
         {triggers.map((trigger, index) => {
           const def = NOTE_TRIGGER_MAP[trigger.type] ?? NOTE_TRIGGER_DEFS[0];
@@ -133,10 +332,10 @@ function TriggerEditor({
           return (
             <div key={index} className={`space-y-1.5 rounded-lg border p-2 ${theme.borderSoft}`}>
               <div className="flex items-center gap-1">
-                <select
+                <SelectMenu
                   value={trigger.type}
-                  onChange={(event) => {
-                    const nextType = event.target.value as NoteTriggerType;
+                  options={typeOptions}
+                  onChange={(nextType) => {
                     const nextDef = NOTE_TRIGGER_MAP[nextType] ?? NOTE_TRIGGER_DEFS[0];
                     update(index, {
                       type: nextType,
@@ -145,75 +344,103 @@ function TriggerEditor({
                       intensity: undefined,
                     });
                   }}
-                  className={`${inputBase} flex-1 text-[9px] ${theme.input}`}
-                >
-                  {NOTE_TRIGGER_DEFS.map((entry) => <option key={entry.type} value={entry.type}>{entry.label}</option>)}
-                </select>
-                <button type="button" onClick={() => remove(index)} aria-label="Eliminar efecto" className={`grid h-7 w-7 place-items-center rounded-md border ${theme.buttonDanger}`}>✕</button>
+                  theme={theme}
+                  className="flex-1"
+                  compact
+                  ariaLabel="Tipo de efecto"
+                />
+                <button type="button" onClick={() => remove(index)} aria-label="Eliminar efecto" className={`grid h-7 w-7 place-items-center rounded-md border ${theme.buttonDanger}`}>
+                  <EditorIcon name="trash" size={11} />
+                </button>
               </div>
               <div className="grid grid-cols-2 gap-1.5">
                 {numeric ? (
-                  <label className="block">
-                    <span className={`mb-0.5 block text-[6px] font-black uppercase tracking-widest ${theme.faint}`}>
-                      {trigger.type === 'camera_zoom' ? 'Zoom' : trigger.type === 'camera_shake' ? 'Fuerza' : 'Intensidad'}
-                    </span>
-                    <input
-                      type="number"
+                  <Field label={trigger.type === 'camera_zoom' ? 'Zoom' : trigger.type === 'camera_shake' ? 'Fuerza' : 'Intensidad'} theme={theme}>
+                    <NumberInput
                       step={trigger.type === 'camera_zoom' ? 0.01 : 0.1}
                       value={Number(trigger.intensity ?? trigger.data ?? def.defaultData ?? 1)}
-                      onChange={(event) => update(index, { intensity: Number(event.target.value), data: Number(event.target.value) })}
-                      className={`${inputBase} ${theme.input}`}
+                      onChange={(value) => update(index, { intensity: value, data: value })}
+                      theme={theme}
                     />
-                  </label>
+                  </Field>
                 ) : trigger.type === 'flash' ? (
-                  <label className="block">
-                    <span className={`mb-0.5 block text-[6px] font-black uppercase tracking-widest ${theme.faint}`}>Color</span>
-                    <input
-                      type="text"
-                      value={String(trigger.data ?? def.defaultData ?? '#ffffff')}
-                      onChange={(event) => update(index, { data: event.target.value })}
-                      placeholder="#ffffff"
-                      className={`${inputBase} ${theme.input}`}
-                    />
-                  </label>
+                  <Field label="Color" theme={theme}>
+                    <ColorField value={String(trigger.data ?? def.defaultData ?? '#ffffff')} onChange={(value) => update(index, { data: value })} theme={theme} />
+                  </Field>
                 ) : trigger.type === 'particle_effect' ? (
-                  <label className="block">
-                    <span className={`mb-0.5 block text-[6px] font-black uppercase tracking-widest ${theme.faint}`}>Partículas</span>
-                    <select value={String(trigger.data ?? def.defaultData ?? 'aurora')} onChange={(event) => update(index, { data: event.target.value })} className={`${inputBase} ${theme.input}`}>
-                      {['aurora', 'confetti', 'ember', 'frost', 'galaxy', 'toxic', 'prism'].map((name) => <option key={name} value={name}>{name}</option>)}
-                    </select>
-                  </label>
+                  <Field label="Partículas" theme={theme}>
+                    <SelectMenu
+                      value={String(trigger.data ?? def.defaultData ?? 'aurora')}
+                      options={PARTICLE_OPTIONS.map((name) => ({ value: name, label: PARTICLE_LABELS[name] ?? name, icon: 'particles', color: '#facc15' }))}
+                      onChange={(value) => update(index, { data: value })}
+                      theme={theme}
+                      compact
+                    />
+                  </Field>
                 ) : trigger.type === 'shader' ? (
-                  <label className="block">
-                    <span className={`mb-0.5 block text-[6px] font-black uppercase tracking-widest ${theme.faint}`}>Shader</span>
-                    <select value={String(trigger.data ?? def.defaultData ?? 'neon')} onChange={(event) => update(index, { data: event.target.value })} className={`${inputBase} ${theme.input}`}>
-                      {['neon', 'bloom', 'retro', 'scanlines', 'glitch'].map((name) => <option key={name} value={name}>{name}</option>)}
-                    </select>
-                  </label>
+                  <Field label="Shader" theme={theme}>
+                    <SelectMenu
+                      value={String(trigger.data ?? def.defaultData ?? 'neon')}
+                      options={SHADER_OPTIONS.map((name) => ({ value: name, label: SHADER_LABELS[name] ?? name, icon: 'shader', color: '#818cf8' }))}
+                      onChange={(value) => update(index, { data: value })}
+                      theme={theme}
+                      compact
+                    />
+                  </Field>
+                ) : trigger.type === 'character_change' ? (
+                  <Field label="Personaje" theme={theme}>
+                    <SelectMenu
+                      value={String(trigger.target ?? trigger.data ?? 'Neon Dancer')}
+                      options={CHARACTER_OPTIONS.map((entry) => ({ value: entry.id, label: entry.label, icon: 'person', color: entry.color, description: entry.description }))}
+                      onChange={(value) => update(index, { data: value, target: undefined })}
+                      theme={theme}
+                      compact
+                    />
+                  </Field>
+                ) : trigger.type === 'background_change' ? (
+                  <Field label="Fondo" theme={theme}>
+                    <div className="space-y-1">
+                      <SelectMenu
+                        value={String(trigger.target ?? trigger.data ?? 'aurora')}
+                        options={[
+                          ...BACKGROUND_THEMES.map((entry) => ({ value: entry.id, label: entry.label, icon: 'background', color: entry.from, description: 'Tema de escenario' })),
+                          ...(BACKGROUND_THEMES.some((entry) => entry.id === String(trigger.target ?? trigger.data)) ? [] : [{ value: String(trigger.target ?? trigger.data ?? '#0b1026'), label: String(trigger.target ?? trigger.data ?? '#0b1026'), icon: 'palette' as EditorIconName, color: '#fb923c' }]),
+                        ]}
+                        onChange={(value) => update(index, { data: value, target: undefined })}
+                        theme={theme}
+                        compact
+                      />
+                      <input
+                        type="text"
+                        value={String(trigger.target ?? trigger.data ?? '')}
+                        onChange={(event) => update(index, { data: event.target.value, target: undefined })}
+                        placeholder="#hex o tema"
+                        className={`w-full rounded-lg border px-2 py-1 text-[8px] font-bold outline-none ${theme.input}`}
+                      />
+                    </div>
+                  </Field>
                 ) : (
-                  <label className="block">
-                    <span className={`mb-0.5 block text-[6px] font-black uppercase tracking-widest ${theme.faint}`}>Valor</span>
+                  <Field label="Valor" theme={theme}>
                     <input
                       type="text"
                       value={String(trigger.data ?? trigger.target ?? def.defaultData ?? '')}
                       onChange={(event) => update(index, { data: event.target.value, target: undefined })}
-                      placeholder={trigger.type === 'character_change' ? 'Personaje' : trigger.type === 'background_change' ? '#color o tema' : 'Valor'}
+                      placeholder="Valor"
                       className={`${inputBase} ${theme.input}`}
                     />
-                  </label>
+                  </Field>
                 )}
-                <label className="block">
-                  <span className={`mb-0.5 block text-[6px] font-black uppercase tracking-widest ${theme.faint}`}>Duración (s)</span>
-                  <input
-                    type="number"
+                <Field label="Duración" theme={theme}>
+                  <NumberInput
                     min={0}
                     max={30}
                     step={0.05}
                     value={Number(trigger.duration ?? 0)}
-                    onChange={(event) => update(index, { duration: Number(event.target.value) })}
-                    className={`${inputBase} ${theme.input}`}
+                    onChange={(value) => update(index, { duration: value })}
+                    suffix="s"
+                    theme={theme}
                   />
-                </label>
+                </Field>
               </div>
             </div>
           );
@@ -238,29 +465,50 @@ function KeyframeEditor({
 }) {
   const frame = element.keyframes[index];
   if (!frame) return null;
+  const easingOptions: Array<SelectOption<NonNullable<EditorKeyframe['easing']>>> = EASING_OPTIONS.map((option) => ({
+    value: option.id,
+    label: option.label,
+    icon: 'wave',
+  }));
   return (
     <div className={`space-y-2 rounded-xl border p-2.5 ${theme.cardSoft}`}>
       <div className="flex items-center justify-between gap-2">
-        <span className={`text-[8px] font-black uppercase tracking-widest ${theme.accentText}`}>Keyframe #{index + 1}</span>
-        <button type="button" onClick={onDelete} className={`rounded-md border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${theme.buttonDanger}`}>Eliminar</button>
+        <span className={`inline-flex items-center gap-1.5 text-[8px] font-black uppercase tracking-widest ${theme.accentText}`}>
+          <EditorIcon name="keyframe" size={11} /> Keyframe #{index + 1}
+        </span>
+        <button type="button" onClick={onDelete} className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest ${theme.buttonDanger}`}>
+          <EditorIcon name="trash" size={10} /> Eliminar
+        </button>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <NumberField label="Tiempo" value={frame.time} min={0} step={0.01} suffix="s" theme={theme} onChange={(value) => onUpdate({ time: Math.max(0, value) })} />
-        <Field label="Easing" theme={theme}>
-          <select value={frame.easing ?? 'linear'} onChange={(event) => onUpdate({ easing: event.target.value as NonNullable<EditorKeyframe['easing']> })} className={`${inputBase} ${theme.input}`}>
-            {EASING_OPTIONS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-          </select>
+        <Field label="Tiempo" icon="clock" theme={theme}>
+          <NumberInput value={frame.time} min={0} step={0.01} suffix="s" theme={theme} onChange={(value) => onUpdate({ time: Math.max(0, value) })} />
         </Field>
-        <NumberField label="X" value={Number(frame.x ?? element.x)} theme={theme} onChange={(value) => onUpdate({ x: value })} />
-        <NumberField label="Y" value={Number(frame.y ?? element.y)} theme={theme} onChange={(value) => onUpdate({ y: value })} />
-        <NumberField label="Escala" value={Number(frame.scale ?? element.scale)} step={0.05} theme={theme} onChange={(value) => onUpdate({ scale: Math.max(0.05, value) })} />
-        <NumberField label="Rotación (°)" value={Number(frame.rotation ?? element.rotation)} theme={theme} onChange={(value) => onUpdate({ rotation: value })} />
-        <NumberField label="Opacidad (0-1)" value={Number(frame.opacity ?? element.opacity)} min={0} max={1} step={0.05} theme={theme} onChange={(value) => onUpdate({ opacity: Math.max(0, Math.min(1, value)) })} />
-        <Field label="Color" theme={theme}>
-          <div className="flex items-center gap-1">
-            <input type="color" value={/^#[0-9a-fA-F]{6}$/.test(String(frame.color ?? element.color)) ? String(frame.color ?? element.color) : '#22d3ee'} onChange={(event) => onUpdate({ color: event.target.value })} className="h-8 w-9 shrink-0 cursor-pointer rounded border border-white/10 bg-transparent" />
-            <input type="text" value={String(frame.color ?? element.color ?? '#22d3ee')} onChange={(event) => onUpdate({ color: event.target.value })} className={`${inputBase} ${theme.input}`} />
-          </div>
+        <Field label="Easing" icon="wave" theme={theme}>
+          <SelectMenu
+            value={(frame.easing ?? 'linear') as NonNullable<EditorKeyframe['easing']>}
+            options={easingOptions}
+            onChange={(value) => onUpdate({ easing: value })}
+            theme={theme}
+          />
+        </Field>
+        <Field label="X" icon="move" theme={theme}>
+          <NumberInput value={Number(frame.x ?? element.x)} theme={theme} onChange={(value) => onUpdate({ x: value })} />
+        </Field>
+        <Field label="Y" icon="move" theme={theme}>
+          <NumberInput value={Number(frame.y ?? element.y)} theme={theme} onChange={(value) => onUpdate({ y: value })} />
+        </Field>
+        <Field label="Escala" icon="maximize" theme={theme}>
+          <NumberInput value={Number(frame.scale ?? element.scale)} step={0.05} min={0.05} theme={theme} onChange={(value) => onUpdate({ scale: Math.max(0.05, value) })} />
+        </Field>
+        <Field label="Rotación" icon="refresh" theme={theme}>
+          <NumberInput value={Number(frame.rotation ?? element.rotation)} suffix="°" theme={theme} onChange={(value) => onUpdate({ rotation: value })} />
+        </Field>
+        <Field label="Opacidad" icon="eye" theme={theme}>
+          <NumberInput value={Number(frame.opacity ?? element.opacity)} min={0} max={1} step={0.05} theme={theme} onChange={(value) => onUpdate({ opacity: Math.max(0, Math.min(1, value)) })} />
+        </Field>
+        <Field label="Color" icon="palette" theme={theme}>
+          <ColorField value={String(frame.color ?? element.color ?? '#22d3ee')} onChange={(value) => onUpdate({ color: value })} theme={theme} />
         </Field>
       </div>
       <p className={`text-[8px] leading-relaxed ${theme.faint}`}>
@@ -281,7 +529,8 @@ function ContentFilterSummary({ policy, theme }: { policy: PolicyScanResult; the
   return (
     <div className={`rounded-xl border p-3 ${policy.ok ? 'border-emerald-400/25 bg-emerald-400/[0.06]' : 'border-rose-400/30 bg-rose-500/[0.08]'}`}>
       <div className="flex items-center justify-between gap-2">
-        <p className={`text-[8px] font-black uppercase tracking-widest ${policy.ok ? 'text-emerald-400' : 'text-rose-400'}`}>
+        <p className={`inline-flex items-center gap-1.5 text-[8px] font-black uppercase tracking-widest ${policy.ok ? 'text-emerald-400' : 'text-rose-400'}`}>
+          <EditorIcon name={policy.ok ? 'check' : 'warning'} size={12} />
           {policy.ok ? 'Filtro de contenido: permitido (SFW)' : `Filtro de contenido: ${policy.issues.length} bloqueo(s)`}
         </p>
         <span className={`text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>NSFW · Gore · Violencia</span>
@@ -292,9 +541,7 @@ function ContentFilterSummary({ policy, theme }: { policy: PolicyScanResult; the
             <div key={`${issue.field}-${index}`} className="rounded-lg border border-rose-400/20 bg-black/20 p-2">
               <p className="text-[8px] font-black uppercase tracking-widest text-rose-300">{issue.field}</p>
               <p className={`mt-0.5 break-words text-[9px] ${theme.muted}`}>“{issue.text}”</p>
-              <p className="mt-1 text-[8px] font-bold text-rose-400">
-                {issue.categories.map(policyCategoryLabel).join(' · ')}
-              </p>
+              <p className="mt-1 text-[8px] font-bold text-rose-400">{issue.categories.map(policyCategoryLabel).join(' · ')}</p>
               <p className={`text-[8px] ${theme.faint}`}>Coincidencias: {issue.terms.join(', ')}</p>
             </div>
           ))}
@@ -303,6 +550,541 @@ function ContentFilterSummary({ policy, theme }: { policy: PolicyScanResult; the
     </div>
   );
 }
+
+/* ────────────────────────────── Inspector tab ────────────────────────────── */
+
+function NoteInspector({
+  selectedNote,
+  project,
+  theme,
+  onUpdateNote,
+  onDeleteNote,
+}: {
+  selectedNote: { note: ChartNote; index: number };
+  project: EditorProjectState;
+  theme: EditorTheme;
+  onUpdateNote: EditorPanelProps['onUpdateNote'];
+  onDeleteNote: EditorPanelProps['onDeleteNote'];
+}) {
+  const note = selectedNote.note;
+  const index = selectedNote.index;
+  const skinOptions: SelectOption<string>[] = [
+    { value: '', label: 'Skin global / eventos', icon: 'skin' },
+    ...getSkinList().map((skin) => ({ value: skin.id, label: skin.name, icon: 'skin' as EditorIconName, description: skin.description })),
+  ];
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className={`flex items-center gap-1 text-[7px] font-black uppercase tracking-[0.25em] ${theme.faint}`}>
+            <EditorIcon name={note.type === 'mine' ? 'mine' : note.type === 'hold' ? 'hold' : 'arrow'} size={10} /> Inspector de flecha
+          </p>
+          <h3 className={`truncate font-header text-lg font-black uppercase italic ${theme.text}`}>
+            {note.type.toUpperCase()} · Carril {note.lane}
+          </h3>
+        </div>
+        <button type="button" onClick={() => onDeleteNote(index)} className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1 text-[7px] font-black uppercase tracking-widest ${theme.buttonDanger}`}>
+          <EditorIcon name="trash" size={10} /> Eliminar
+        </button>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="Tiempo" icon="clock" theme={theme}>
+          <NumberInput value={note.time} min={0} step={0.01} suffix="s" theme={theme} onChange={(value) => onUpdateNote(index, { time: Math.max(0, value) }, `note-${index}-time`)} />
+        </Field>
+        <Field label="Carril" icon="arrows" theme={theme}>
+          <SelectMenu
+            value={String(note.lane)}
+            options={LANE_OPTIONS}
+            onChange={(value) => onUpdateNote(index, { lane: Number(value) }, `note-${index}-lane`)}
+            theme={theme}
+          />
+        </Field>
+        <Field label="Tipo de nota" icon="sparkles" theme={theme}>
+          <SelectMenu
+            value={note.type}
+            options={NOTE_TYPE_OPTIONS}
+            onChange={(nextType) => {
+              onUpdateNote(index, {
+                type: nextType,
+                ...(nextType === 'hold' ? { endTime: Math.max(note.time + 0.3, note.time + (60 / Math.max(40, project.bpm)) * 2) } : { endTime: undefined }),
+              }, `note-${index}-type`);
+            }}
+            theme={theme}
+          />
+        </Field>
+        {note.type === 'hold' ? (
+          <Field label="Fin del hold" icon="clock" theme={theme}>
+            <NumberInput
+              value={Number(note.endTime ?? note.time + 0.5)}
+              min={note.time + 0.05}
+              step={0.01}
+              suffix="s"
+              theme={theme}
+              onChange={(value) => onUpdateNote(index, { endTime: Math.max(note.time + 0.05, value) }, `note-${index}-end`)}
+            />
+          </Field>
+        ) : (
+          <Field label="Skin específica" icon="skin" theme={theme}>
+            <SelectMenu
+              value={note.skin ?? ''}
+              options={skinOptions}
+              searchable
+              onChange={(value) => onUpdateNote(index, { skin: value || undefined }, `note-${index}-skin`)}
+              theme={theme}
+            />
+          </Field>
+        )}
+      </div>
+      {note.type === 'hold' && (
+        <Field label="Skin específica (opcional)" icon="skin" theme={theme}>
+          <SelectMenu
+            value={note.skin ?? ''}
+            options={skinOptions}
+            searchable
+            onChange={(value) => onUpdateNote(index, { skin: value || undefined }, `note-${index}-skin`)}
+            theme={theme}
+          />
+        </Field>
+      )}
+      <div className={`rounded-xl border p-2.5 ${theme.cardSoft}`}>
+        <p className={`flex items-center gap-1.5 text-[8px] font-black uppercase tracking-widest ${theme.faint}`}>
+          <EditorIcon name="sparkles" size={11} /> Eventos exactos de esta flecha
+        </p>
+        <p className={`mt-1 text-[8px] leading-relaxed ${theme.muted}`}>
+          Configura qué ocurre exactamente cuando el jugador pulsa esta flecha a tiempo o cuando la deja pasar. Se probará en el Playtest del editor.
+        </p>
+      </div>
+      <TriggerEditor
+        title="Eventos al acertar (hit)"
+        icon="check"
+        accent="#34d399"
+        triggers={note.hitEvents ?? []}
+        theme={theme}
+        onChange={(next) => onUpdateNote(index, { hitEvents: next.length > 0 ? next : undefined }, `note-${index}-hit`)}
+      />
+      <TriggerEditor
+        title="Eventos al fallar (miss)"
+        icon="close"
+        accent="#fb7185"
+        triggers={note.missEvents ?? []}
+        theme={theme}
+        onChange={(next) => onUpdateNote(index, { missEvents: next.length > 0 ? next : undefined }, `note-${index}-miss`)}
+      />
+    </div>
+  );
+}
+
+function EventInspector({
+  selectedEvent,
+  theme,
+  onUpdateEvent,
+  onDeleteEvent,
+}: {
+  selectedEvent: LevelEvent;
+  theme: EditorTheme;
+  onUpdateEvent: EditorPanelProps['onUpdateEvent'];
+  onDeleteEvent: EditorPanelProps['onDeleteEvent'];
+}) {
+  const def = EVENT_TYPE_MAP[selectedEvent.type] ?? EVENT_TYPE_DEFS[0];
+  const id = selectedEvent.id ?? '';
+  const typeOptions: Array<SelectOption<LevelEvent['type']>> = EVENT_TYPE_DEFS.map((entry) => ({
+    value: entry.type,
+    label: entry.label,
+    description: entry.hint,
+    icon: EVENT_ICON[entry.type],
+    color: entry.color,
+    badge: entry.group,
+  }));
+  const easingOptions: Array<SelectOption<NonNullable<LevelEvent['easing']>>> = EASING_OPTIONS.map((option) => ({
+    value: option.id,
+    label: option.label,
+    icon: 'wave',
+  }));
+  const characterOptions: SelectOption<string>[] = CHARACTER_OPTIONS.map((entry) => ({
+    value: entry.id,
+    label: entry.label,
+    description: entry.description,
+    icon: 'person',
+    color: entry.color,
+  }));
+  const backgroundOptions: SelectOption<string>[] = [
+    ...BACKGROUND_THEMES.map((entry) => ({ value: entry.id, label: entry.label, description: `Tema · ${entry.from}`, icon: 'background' as EditorIconName, color: entry.from })),
+    ...(BACKGROUND_THEMES.some((entry) => entry.id === String(selectedEvent.data)) || !String(selectedEvent.data)
+      ? []
+      : [{ value: String(selectedEvent.data), label: String(selectedEvent.data), description: 'Valor actual', icon: 'palette' as EditorIconName, color: '#fb923c' }]),
+  ];
+  const skinOptions: Array<SelectOption<string>> = getSkinList().map((skin) => ({
+    value: skin.id,
+    label: skin.name,
+    description: skin.description,
+    icon: 'skin',
+  }));
+  const shaderOptions: Array<SelectOption<string>> = SHADER_OPTIONS.map((name) => ({ value: name, label: SHADER_LABELS[name] ?? name, icon: 'shader', color: '#818cf8' }));
+  const particleOptions: Array<SelectOption<string>> = PARTICLE_OPTIONS.map((name) => ({ value: name, label: PARTICLE_LABELS[name] ?? name, icon: 'particles', color: '#facc15' }));
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className={`flex items-center gap-1 text-[7px] font-black uppercase tracking-[0.25em] ${theme.faint}`}>
+            <EditorIcon name={EVENT_ICON[selectedEvent.type] ?? 'events'} size={10} /> Inspector de evento
+          </p>
+          <h3 className={`flex items-center gap-2 truncate font-header text-lg font-black uppercase italic ${theme.text}`}>
+            <span style={{ color: def.color }}><EditorIcon name={EVENT_ICON[selectedEvent.type] ?? 'events'} size={17} /></span>
+            {def.label}
+          </h3>
+        </div>
+        <button type="button" onClick={() => onDeleteEvent(id)} className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1 text-[7px] font-black uppercase tracking-widest ${theme.buttonDanger}`}>
+          <EditorIcon name="trash" size={10} /> Eliminar
+        </button>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="Tipo de evento" icon="events" theme={theme}>
+          <SelectMenu
+            value={selectedEvent.type}
+            options={typeOptions}
+            searchable
+            onChange={(nextType) => {
+              const nextDef = EVENT_TYPE_MAP[nextType] ?? EVENT_TYPE_DEFS[0];
+              onUpdateEvent(id, { type: nextType, data: nextDef.defaultData, duration: nextDef.defaultDuration, label: nextDef.label }, `event-${id}-type`);
+            }}
+            theme={theme}
+          />
+        </Field>
+        <Field label="Tiempo" icon="clock" theme={theme}>
+          <NumberInput value={selectedEvent.time} min={0} step={0.01} suffix="s" theme={theme} onChange={(value) => onUpdateEvent(id, { time: Math.max(0, value) }, `event-${id}-time`)} />
+        </Field>
+        {def.dataKind === 'number' && (
+          <Field label="Dato / intensidad" icon="sliders" theme={theme}>
+            <NumberInput
+              value={Number(selectedEvent.data)}
+              step={selectedEvent.type === 'camera_zoom' || selectedEvent.type === 'speed_change' || selectedEvent.type === 'volume_change' ? 0.01 : 0.1}
+              theme={theme}
+              onChange={(value) => onUpdateEvent(id, { data: value }, `event-${id}-data`)}
+            />
+          </Field>
+        )}
+        {def.dataKind === 'color' && (
+          <Field label="Color" icon="palette" theme={theme}>
+            <ColorField value={String(selectedEvent.data)} onChange={(value) => onUpdateEvent(id, { data: value }, `event-${id}-data`)} theme={theme} />
+          </Field>
+        )}
+        {def.dataKind === 'shader' && (
+          <Field label="Shader" icon="shader" theme={theme}>
+            <SelectMenu value={String(selectedEvent.data)} options={shaderOptions} onChange={(value) => onUpdateEvent(id, { data: value }, `event-${id}-data`)} theme={theme} />
+          </Field>
+        )}
+        {def.dataKind === 'particle' && (
+          <Field label="Partículas" icon="particles" theme={theme}>
+            <SelectMenu value={String(selectedEvent.data)} options={particleOptions} onChange={(value) => onUpdateEvent(id, { data: value }, `event-${id}-data`)} theme={theme} />
+          </Field>
+        )}
+        {def.dataKind === 'skin' && (
+          <Field label="Skin de flechas" icon="skin" theme={theme}>
+            <SelectMenu value={String(selectedEvent.data)} options={skinOptions} searchable onChange={(value) => onUpdateEvent(id, { data: value }, `event-${id}-data`)} theme={theme} />
+          </Field>
+        )}
+        {def.dataKind === 'character' && (
+          <Field label="Personaje" icon="person" theme={theme}>
+            <SelectMenu
+              value={String(selectedEvent.data || 'Neon Dancer')}
+              options={characterOptions}
+              searchable
+              onChange={(value) => onUpdateEvent(id, { data: value }, `event-${id}-data`)}
+              theme={theme}
+            />
+          </Field>
+        )}
+        {def.dataKind === 'background' && (
+          <Field label="Fondo" icon="background" theme={theme}>
+            <div className="space-y-1.5">
+              <SelectMenu
+                value={String(selectedEvent.data || 'aurora')}
+                options={backgroundOptions}
+                onChange={(value) => onUpdateEvent(id, { data: value }, `event-${id}-data`)}
+                theme={theme}
+              />
+              <ColorField
+                value={/^#[0-9a-fA-F]{6}$/.test(String(selectedEvent.data)) ? String(selectedEvent.data) : '#0b1026'}
+                onChange={(value) => onUpdateEvent(id, { data: value }, `event-${id}-data`)}
+                theme={theme}
+              />
+            </div>
+          </Field>
+        )}
+        {(def.dataKind === 'text' || (def.dataKind !== 'number' && def.dataKind !== 'color' && def.dataKind !== 'shader' && def.dataKind !== 'particle' && def.dataKind !== 'skin' && def.dataKind !== 'character' && def.dataKind !== 'background')) && (
+          <Field label="Dato" icon="edit" theme={theme}>
+            <input
+              type="text"
+              value={String(selectedEvent.data)}
+              onChange={(event) => onUpdateEvent(id, { data: event.target.value }, `event-${id}-data`)}
+              className={`${inputBase} ${theme.input}`}
+            />
+          </Field>
+        )}
+        <Field label="Duración" icon="clock" theme={theme}>
+          <NumberInput value={Number(selectedEvent.duration ?? 0)} min={0} max={60} step={0.05} suffix="s" theme={theme} onChange={(value) => onUpdateEvent(id, { duration: Math.max(0, value) }, `event-${id}-dur`)} />
+        </Field>
+        <Field label="Easing" icon="wave" theme={theme}>
+          <SelectMenu
+            value={(selectedEvent.easing ?? 'linear') as NonNullable<LevelEvent['easing']>}
+            options={easingOptions}
+            onChange={(value) => onUpdateEvent(id, { easing: value }, `event-${id}-easing`)}
+            theme={theme}
+          />
+        </Field>
+        <Field label="Etiqueta" icon="edit" theme={theme}>
+          <input
+            type="text"
+            value={selectedEvent.label ?? ''}
+            maxLength={120}
+            onChange={(event) => onUpdateEvent(id, { label: event.target.value }, `event-${id}-label`)}
+            className={`${inputBase} ${theme.input}`}
+          />
+        </Field>
+      </div>
+      <div className={`rounded-xl border p-2.5 ${theme.cardSoft}`}>
+        <p className={`flex items-start gap-1.5 text-[8px] leading-relaxed ${theme.muted}`}>
+          <EditorIcon name="info" size={11} className="mt-0.5 shrink-0" /> {def.hint}
+        </p>
+        <p className={`mt-1 text-[8px] ${theme.faint}`}>ID: {id}</p>
+      </div>
+    </div>
+  );
+}
+
+function ElementInspector({
+  selectedElement,
+  selectedKeyframeIndex,
+  currentTime,
+  theme,
+  onUploadImage,
+  onUpdateElement,
+  onDeleteElement,
+  onDuplicateElement,
+  onAddKeyframe,
+  onSelectKeyframe,
+  onUpdateKeyframe,
+  onDeleteKeyframe,
+}: {
+  selectedElement: EditorElement;
+  selectedKeyframeIndex: number | null;
+  currentTime: number;
+  theme: EditorTheme;
+  onUploadImage: (file: File) => Promise<string>;
+  onUpdateElement: EditorPanelProps['onUpdateElement'];
+  onDeleteElement: EditorPanelProps['onDeleteElement'];
+  onDuplicateElement: EditorPanelProps['onDuplicateElement'];
+  onAddKeyframe: EditorPanelProps['onAddKeyframe'];
+  onSelectKeyframe: EditorPanelProps['onSelectKeyframe'];
+  onUpdateKeyframe: EditorPanelProps['onUpdateKeyframe'];
+  onDeleteKeyframe: EditorPanelProps['onDeleteKeyframe'];
+}) {
+  const id = selectedElement.id;
+  const kindOptions: Array<SelectOption<EditorElement['kind']>> = ELEMENT_KIND_DEFS.map((def) => ({
+    value: def.kind,
+    label: def.label,
+    icon: ELEMENT_KIND_ICON[def.kind],
+    color: def.defaultColor,
+  }));
+  const uploadImageValue = async (file: File) => {
+    const url = await onUploadImage(file);
+    onUpdateElement(id, { imageUrl: url }, `el-${id}-image`);
+  };
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className={`flex items-center gap-1 text-[7px] font-black uppercase tracking-[0.25em] ${theme.faint}`}>
+            <EditorIcon name={ELEMENT_KIND_ICON[selectedElement.kind] ?? 'shapes'} size={10} /> Inspector de capa
+          </p>
+          <h3 className={`flex items-center gap-2 truncate font-header text-lg font-black uppercase italic ${theme.text}`}>
+            <span style={{ color: selectedElement.color }}><EditorIcon name={ELEMENT_KIND_ICON[selectedElement.kind] ?? 'shapes'} size={17} /></span>
+            {selectedElement.name}
+          </h3>
+        </div>
+        <div className="flex shrink-0 gap-1">
+          <button type="button" onClick={() => onDuplicateElement(id)} title="Duplicar" className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest ${theme.button}`}>
+            <EditorIcon name="copy" size={10} /> Duplicar
+          </button>
+          <button type="button" onClick={() => onDeleteElement(id)} title="Eliminar" className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest ${theme.buttonDanger}`}>
+            <EditorIcon name="trash" size={10} /> Eliminar
+          </button>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="Nombre" icon="edit" theme={theme}>
+          <input
+            type="text"
+            value={selectedElement.name}
+            maxLength={80}
+            onChange={(event) => onUpdateElement(id, { name: event.target.value }, `el-${id}-name`)}
+            className={`${inputBase} ${theme.input}`}
+          />
+        </Field>
+        <Field label="Tipo" icon="shapes" theme={theme}>
+          <SelectMenu
+            value={selectedElement.kind}
+            options={kindOptions}
+            onChange={(nextKind) => {
+              const def = ELEMENT_KIND_DEFS.find((entry) => entry.kind === nextKind);
+              onUpdateElement(id, {
+                kind: nextKind,
+                ...(def?.defaultText !== undefined && !selectedElement.text ? { text: def.defaultText } : {}),
+              }, `el-${id}-kind`);
+            }}
+            theme={theme}
+          />
+        </Field>
+        {(selectedElement.kind === 'text' || selectedElement.kind === 'title') && (
+          <div className="col-span-2">
+            <Field label="Texto" icon="text" theme={theme}>
+              <textarea
+                value={selectedElement.text ?? ''}
+                rows={2}
+                maxLength={160}
+                onChange={(event) => onUpdateElement(id, { text: event.target.value }, `el-${id}-text`)}
+                className={`${inputBase} resize-none ${theme.input}`}
+              />
+            </Field>
+          </div>
+        )}
+        {selectedElement.kind === 'image' && (
+          <div className="col-span-2">
+            <ImageSourceField
+              label="Imagen de la capa"
+              icon="image"
+              value={selectedElement.imageUrl ?? ''}
+              onChange={(value) => onUpdateElement(id, { imageUrl: value }, `el-${id}-image`)}
+              onUpload={uploadImageValue}
+              theme={theme}
+              hint="Elige una URL https o sube cualquier archivo de imagen (PNG, JPG, WebP, GIF, SVG, AVIF…)."
+              previewClass="h-20 w-28"
+            />
+          </div>
+        )}
+        <Field label="Posición X" icon="move" theme={theme}>
+          <NumberInput value={selectedElement.x} step={1} theme={theme} onChange={(value) => onUpdateElement(id, { x: value }, `el-${id}-x`)} />
+        </Field>
+        <Field label="Posición Y" icon="move" theme={theme}>
+          <NumberInput value={selectedElement.y} step={1} theme={theme} onChange={(value) => onUpdateElement(id, { y: value }, `el-${id}-y`)} />
+        </Field>
+        <Field label="Ancho" icon="maximize" theme={theme}>
+          <NumberInput value={selectedElement.width} min={1} step={1} theme={theme} onChange={(value) => onUpdateElement(id, { width: Math.max(1, value) }, `el-${id}-w`)} />
+        </Field>
+        <Field label="Alto" icon="maximize" theme={theme}>
+          <NumberInput value={selectedElement.height} min={1} step={1} theme={theme} onChange={(value) => onUpdateElement(id, { height: Math.max(1, value) }, `el-${id}-h`)} />
+        </Field>
+        <Field label="Rotación" icon="refresh" theme={theme}>
+          <NumberInput value={selectedElement.rotation} step={1} suffix="°" theme={theme} onChange={(value) => onUpdateElement(id, { rotation: value }, `el-${id}-rot`)} />
+        </Field>
+        <Field label="Escala" icon="zoom" theme={theme}>
+          <NumberInput value={selectedElement.scale} min={0.05} step={0.05} theme={theme} onChange={(value) => onUpdateElement(id, { scale: Math.max(0.05, value) }, `el-${id}-scale`)} />
+        </Field>
+        <Field label="Opacidad" icon="eye" theme={theme}>
+          <NumberInput value={selectedElement.opacity} min={0} max={1} step={0.05} theme={theme} onChange={(value) => onUpdateElement(id, { opacity: Math.max(0, Math.min(1, value)) }, `el-${id}-opacity`)} />
+        </Field>
+        <Field label="Z-index (capa)" icon="layers" theme={theme}>
+          <NumberInput value={selectedElement.zIndex} step={1} theme={theme} onChange={(value) => onUpdateElement(id, { zIndex: Math.round(value) }, `el-${id}-z`)} />
+        </Field>
+        <Field label="Color" icon="palette" theme={theme}>
+          <ColorField value={selectedElement.color} onChange={(value) => onUpdateElement(id, { color: value }, `el-${id}-color`)} theme={theme} />
+        </Field>
+        {(selectedElement.kind === 'text' || selectedElement.kind === 'title') && (
+          <Field label="Tamaño de fuente" icon="text" theme={theme}>
+            <NumberInput
+              value={Number(selectedElement.fontSize ?? (selectedElement.kind === 'title' ? 58 : 34))}
+              min={6}
+              max={300}
+              step={1}
+              theme={theme}
+              onChange={(value) => onUpdateElement(id, { fontSize: Math.max(6, value) }, `el-${id}-font`)}
+            />
+          </Field>
+        )}
+        <Field label="Aparece en" icon="clock" theme={theme}>
+          <NumberInput
+            value={selectedElement.startTime}
+            min={0}
+            step={0.1}
+            suffix="s"
+            theme={theme}
+            onChange={(value) => onUpdateElement(id, { startTime: Math.max(0, Math.min(selectedElement.endTime, value || 0)) }, `el-${id}-start`)}
+          />
+        </Field>
+        <Field label="Desaparece en" icon="clock" theme={theme}>
+          <NumberInput
+            value={selectedElement.endTime}
+            min={selectedElement.startTime}
+            step={0.1}
+            suffix="s"
+            theme={theme}
+            onChange={(value) => onUpdateElement(id, { endTime: Math.max(selectedElement.startTime, value || 0) }, `el-${id}-end`)}
+          />
+        </Field>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => onUpdateElement(id, { visible: !selectedElement.visible })}
+          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest ${selectedElement.visible ? theme.activeChip : theme.chip}`}
+        >
+          <EditorIcon name={selectedElement.visible ? 'eye' : 'eyeOff'} size={11} /> {selectedElement.visible ? 'Visible' : 'Oculta'}
+        </button>
+        <button
+          type="button"
+          onClick={() => onUpdateElement(id, { locked: !selectedElement.locked })}
+          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest ${selectedElement.locked ? 'border-amber-400/50 bg-amber-400/15 text-amber-300' : theme.chip}`}
+        >
+          <EditorIcon name={selectedElement.locked ? 'lock' : 'unlock'} size={11} /> {selectedElement.locked ? 'Bloqueada' : 'Desbloqueada'}
+        </button>
+        <span className={`text-[8px] leading-6 ${theme.faint}`}>0 s en fin = visible siempre tras aparecer</span>
+      </div>
+
+      <div className={`space-y-2 rounded-xl border p-2.5 ${theme.cardSoft}`}>
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 text-[8px] font-black uppercase tracking-widest text-fuchsia-400">
+            <EditorIcon name="keyframe" size={11} /> Keyframes ({selectedElement.keyframes.length})
+          </span>
+          <button type="button" onClick={onAddKeyframe} className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest ${theme.buttonPrimary}`}>
+            <EditorIcon name="plus" size={10} /> En {currentTime.toFixed(2)}s
+          </button>
+        </div>
+        {selectedElement.keyframes.length === 0 ? (
+          <p className={`text-[8px] leading-relaxed ${theme.faint}`}>
+            Añade un keyframe en el tiempo actual para animar posición, escala, rotación, opacidad o color. Se interpolan entre keyframes con el easing del keyframe anterior.
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-1">
+            {selectedElement.keyframes.map((frame, index) => (
+              <button
+                key={`${index}-${frame.time}`}
+                type="button"
+                onClick={() => { onSelectKeyframe(index); }}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[8px] font-bold tabular-nums transition ${
+                  selectedKeyframeIndex === index ? 'border-fuchsia-400/60 bg-fuchsia-400/15 text-fuchsia-200' : theme.chip
+                }`}
+              >
+                <EditorIcon name="keyframe" size={9} /> {frame.time.toFixed(2)}s
+              </button>
+            ))}
+          </div>
+        )}
+        {selectedKeyframeIndex !== null && selectedElement.keyframes[selectedKeyframeIndex] && (
+          <KeyframeEditor
+            element={selectedElement}
+            index={selectedKeyframeIndex}
+            theme={theme}
+            onUpdate={(patch) => onUpdateKeyframe(selectedKeyframeIndex, patch, `kf-${id}-${selectedKeyframeIndex}`)}
+            onDelete={() => onDeleteKeyframe(selectedKeyframeIndex)}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ────────────────────────────── Main panel ────────────────────────────── */
 
 export default function EditorPanel({
   project,
@@ -321,8 +1103,12 @@ export default function EditorPanel({
   albums,
   uploadingAudio,
   uploadingCover,
+  uploadingBackground,
   onUploadAudio,
   onUploadCover,
+  onUploadBackground,
+  onUploadImage,
+  onOpenSongLibrary,
   onRefreshAlbums,
   onManageAlbums,
   onTabChange,
@@ -349,409 +1135,102 @@ export default function EditorPanel({
   const preset = COMPLEXITY_PRESETS[project.complexity] ?? COMPLEXITY_PRESETS.normal;
   const countHolds = project.notes.filter((note) => note.type === 'hold').length;
   const countMines = project.notes.filter((note) => note.type === 'mine').length;
-  const sortedElements = [...project.elements].sort((a, b) => b.zIndex - a.zIndex);
+  const sortedElements = useMemo(() => [...project.elements].sort((a, b) => b.zIndex - a.zIndex), [project.elements]);
+  const difficulty = DIFFICULTY_META[project.difficulty] ?? DIFFICULTY_META.Normal;
 
-  const tabs: Array<{ id: RightPanelTab; label: string }> = [
-    { id: 'inspector', label: 'Inspector' },
-    { id: 'layers', label: `Capas (${project.elements.length})` },
-    { id: 'project', label: 'Proyecto' },
-  ];
+  const albumOptions: SelectOption<string>[] = useMemo(() => {
+    const options: SelectOption<string>[] = [
+      { value: '', label: 'Álbum no declarado', description: 'El nivel queda sin álbum', icon: 'folder' },
+    ];
+    if (project.albumId && !albums.some((album) => album.id === project.albumId)) {
+      options.push({ value: project.albumId, label: 'Álbum actual', icon: 'folder' });
+    }
+    for (const album of albums.filter((entry) => entry.can_add || entry.id === project.albumId)) {
+      options.push({
+        value: album.id,
+        label: album.name,
+        description: albumVisibilityMeta(album.visibility).label,
+        icon: album.visibility === 'private' ? 'lock' : 'folder',
+      });
+    }
+    return options;
+  }, [albums, project.albumId]);
+
+  const licenseOptions: SelectOption<string>[] = LICENSE_PRESETS.map((item) => ({
+    value: item,
+    label: item,
+    icon: 'file',
+    color: '#94a3b8',
+  }));
+
+  const coverSrc = project.coverUrl || (track ? trackCover(track.id) : '');
 
   return (
-    <aside className={`flex max-h-[calc(56vh+196px)] min-h-[420px] flex-col overflow-hidden rounded-2xl border ${theme.border} ${theme.card} shadow-xl`}>
+    <aside className={`flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border ${theme.border} ${theme.card} shadow-xl`}>
       <div className={`flex shrink-0 items-center gap-1 border-b ${theme.borderSoft} p-1.5`}>
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => onTabChange(tab.id)}
-            className={`flex-1 rounded-lg border px-2 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${activeTab === tab.id ? theme.activeChip : `border-transparent ${theme.muted} hover:opacity-100`}`}
-          >
-            {tab.label}
-          </button>
-        ))}
+        {TABS.map((tab) => {
+          const count = tab.id === 'layers' ? project.elements.length : null;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => onTabChange(tab.id)}
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${
+                activeTab === tab.id ? theme.activeChip : `border-transparent ${theme.muted} hover:opacity-100`
+              }`}
+            >
+              <EditorIcon name={tab.icon} size={12} />
+              <span className="truncate">{tab.label}{count !== null ? ` (${count})` : ''}</span>
+            </button>
+          );
+        })}
       </div>
 
-      <div className={`${theme.scrollbar} flex-1 space-y-3 overflow-y-auto p-3`}>
+      <div className={`${theme.scrollbar} min-h-0 flex-1 space-y-3 overflow-y-auto p-3`}>
         {activeTab === 'inspector' && (
           <>
             {selectedNote && (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <p className={`text-[7px] font-black uppercase tracking-[0.25em] ${theme.faint}`}>Inspector de flecha</p>
-                    <h3 className={`font-header text-lg font-black uppercase italic ${theme.text}`}>
-                      {selectedNote.note.type.toUpperCase()} · Carril {selectedNote.note.lane}
-                    </h3>
-                  </div>
-                  <button type="button" onClick={() => onDeleteNote(selectedNote.index)} className={`rounded-lg border px-2.5 py-1 text-[7px] font-black uppercase tracking-widest ${theme.buttonDanger}`}>Eliminar</button>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <NumberField label="Tiempo" value={selectedNote.note.time} min={0} step={0.01} suffix="s" theme={theme} onChange={(value) => onUpdateNote(selectedNote.index, { time: Math.max(0, value) }, `note-${selectedNote.index}-time`)} />
-                  <Field label="Carril" theme={theme}>
-                    <select value={selectedNote.note.lane} onChange={(event) => onUpdateNote(selectedNote.index, { lane: Number(event.target.value) }, `note-${selectedNote.index}-lane`)} className={`${inputBase} ${theme.input}`}>
-                      {[0, 1, 2, 3].map((lane) => <option key={lane} value={lane}>Carril {lane} ({['←', '↓', '↑', '→'][lane]})</option>)}
-                    </select>
-                  </Field>
-                  <Field label="Tipo" theme={theme}>
-                    <select
-                      value={selectedNote.note.type}
-                      onChange={(event) => {
-                        const nextType = event.target.value as ChartNote['type'];
-                        onUpdateNote(selectedNote.index, {
-                          type: nextType,
-                          ...(nextType === 'hold' ? { endTime: Math.max(selectedNote.note.time + 0.3, selectedNote.note.time + (60 / Math.max(40, project.bpm)) * 2) } : { endTime: undefined }),
-                        }, `note-${selectedNote.index}-type`);
-                      }}
-                      className={`${inputBase} ${theme.input}`}
-                    >
-                      <option value="tap">Tap</option>
-                      <option value="hold">Hold</option>
-                      <option value="mine">Mine</option>
-                    </select>
-                  </Field>
-                  {selectedNote.note.type === 'hold' ? (
-                    <NumberField label="Fin del hold" value={Number(selectedNote.note.endTime ?? selectedNote.note.time + 0.5)} min={selectedNote.note.time + 0.05} step={0.01} suffix="s" theme={theme} onChange={(value) => onUpdateNote(selectedNote.index, { endTime: Math.max(selectedNote.note.time + 0.05, value) }, `note-${selectedNote.index}-end`)} />
-                  ) : (
-                    <Field label="Skin específica (opcional)" theme={theme}>
-                      <select value={selectedNote.note.skin ?? ''} onChange={(event) => onUpdateNote(selectedNote.index, { skin: event.target.value || undefined }, `note-${selectedNote.index}-skin`)} className={`${inputBase} ${theme.input}`}>
-                        <option value="">Skin global / eventos</option>
-                        {getSkinList().map((skin) => <option key={skin.id} value={skin.id}>{skin.name}</option>)}
-                      </select>
-                    </Field>
-                  )}
-                </div>
-                {selectedNote.note.type === 'hold' && (
-                  <Field label="Skin específica (opcional)" theme={theme}>
-                    <select value={selectedNote.note.skin ?? ''} onChange={(event) => onUpdateNote(selectedNote.index, { skin: event.target.value || undefined }, `note-${selectedNote.index}-skin`)} className={`${inputBase} ${theme.input}`}>
-                      <option value="">Skin global / eventos</option>
-                      {getSkinList().map((skin) => <option key={skin.id} value={skin.id}>{skin.name}</option>)}
-                    </select>
-                  </Field>
-                )}
-                <div className={`rounded-xl border p-2.5 ${theme.cardSoft}`}>
-                  <p className={`text-[8px] font-black uppercase tracking-widest ${theme.faint}`}>Eventos exactos de esta flecha</p>
-                  <p className={`mt-1 text-[8px] leading-relaxed ${theme.muted}`}>
-                    Configura qué ocurre exactamente cuando el jugador pulsa esta flecha a tiempo o cuando la deja pasar. Se probará en el Playtest del editor.
-                  </p>
-                </div>
-                <TriggerEditor title="Eventos al acertar (hit)" accent="#34d399" triggers={selectedNote.note.hitEvents ?? []} theme={theme} onChange={(next) => onUpdateNote(selectedNote.index, { hitEvents: next.length > 0 ? next : undefined }, `note-${selectedNote.index}-hit`)} />
-                <TriggerEditor title="Eventos al fallar (miss)" accent="#fb7185" triggers={selectedNote.note.missEvents ?? []} theme={theme} onChange={(next) => onUpdateNote(selectedNote.index, { missEvents: next.length > 0 ? next : undefined }, `note-${selectedNote.index}-miss`)} />
-                <p className={`text-[8px] leading-relaxed ${theme.faint}`}>Atajos: Supr elimina la flecha seleccionada; arrástrala en la timeline para cambiar tiempo/carril.</p>
-              </div>
+              <NoteInspector
+                selectedNote={selectedNote}
+                project={project}
+                theme={theme}
+                onUpdateNote={onUpdateNote}
+                onDeleteNote={onDeleteNote}
+              />
             )}
-
             {!selectedNote && selectedEvent && (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <p className={`text-[7px] font-black uppercase tracking-[0.25em] ${theme.faint}`}>Inspector de evento</p>
-                    <h3 className={`font-header text-lg font-black uppercase italic ${theme.text}`}>{EVENT_TYPE_MAP[selectedEvent.type]?.label ?? selectedEvent.type}</h3>
-                  </div>
-                  <button type="button" onClick={() => onDeleteEvent(selectedEvent.id ?? '')} className={`rounded-lg border px-2.5 py-1 text-[7px] font-black uppercase tracking-widest ${theme.buttonDanger}`}>Eliminar</button>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <Field label="Tipo" theme={theme}>
-                    <select
-                      value={selectedEvent.type}
-                      onChange={(event) => {
-                        const nextType = event.target.value as LevelEvent['type'];
-                        const def = EVENT_TYPE_MAP[nextType] ?? EVENT_TYPE_DEFS[0];
-                        onUpdateEvent(selectedEvent.id ?? '', { type: nextType, data: def.defaultData, duration: def.defaultDuration, label: def.label }, `event-${selectedEvent.id}-type`);
-                      }}
-                      className={`${inputBase} ${theme.input}`}
-                    >
-                      {EVENT_TYPE_DEFS.map((def) => <option key={def.type} value={def.type}>{def.label}</option>)}
-                    </select>
-                  </Field>
-                  <NumberField label="Tiempo" value={selectedEvent.time} min={0} step={0.01} suffix="s" theme={theme} onChange={(value) => onUpdateEvent(selectedEvent.id ?? '', { time: Math.max(0, value) }, `event-${selectedEvent.id}-time`)} />
-                  {(() => {
-                    const def = EVENT_TYPE_MAP[selectedEvent.type] ?? EVENT_TYPE_DEFS[0];
-                    if (def.dataKind === 'number') {
-                      return <NumberField label="Dato / intensidad" value={Number(selectedEvent.data)} step={selectedEvent.type === 'camera_zoom' || selectedEvent.type === 'speed_change' || selectedEvent.type === 'volume_change' ? 0.01 : 0.1} theme={theme} onChange={(value) => onUpdateEvent(selectedEvent.id ?? '', { data: value }, `event-${selectedEvent.id}-data`)} />;
-                    }
-                    if (def.dataKind === 'color') {
-                      return (
-                        <Field label="Color" theme={theme}>
-                          <div className="flex items-center gap-1">
-                            <input type="color" value={/^#[0-9a-fA-F]{6}$/.test(String(selectedEvent.data)) ? String(selectedEvent.data) : '#ffffff'} onChange={(event) => onUpdateEvent(selectedEvent.id ?? '', { data: event.target.value }, `event-${selectedEvent.id}-data`)} className="h-8 w-9 shrink-0 cursor-pointer rounded border border-white/10 bg-transparent" />
-                            <input type="text" value={String(selectedEvent.data)} onChange={(event) => onUpdateEvent(selectedEvent.id ?? '', { data: event.target.value }, `event-${selectedEvent.id}-data`)} className={`${inputBase} ${theme.input}`} />
-                          </div>
-                        </Field>
-                      );
-                    }
-                    if (def.dataKind === 'shader') {
-                      return (
-                        <Field label="Shader" theme={theme}>
-                          <select value={String(selectedEvent.data)} onChange={(event) => onUpdateEvent(selectedEvent.id ?? '', { data: event.target.value }, `event-${selectedEvent.id}-data`)} className={`${inputBase} ${theme.input}`}>
-                            {['neon', 'bloom', 'retro', 'scanlines', 'glitch'].map((name) => <option key={name} value={name}>{name}</option>)}
-                          </select>
-                        </Field>
-                      );
-                    }
-                    if (def.dataKind === 'particle') {
-                      return (
-                        <Field label="Partículas" theme={theme}>
-                          <select value={String(selectedEvent.data)} onChange={(event) => onUpdateEvent(selectedEvent.id ?? '', { data: event.target.value }, `event-${selectedEvent.id}-data`)} className={`${inputBase} ${theme.input}`}>
-                            {['aurora', 'confetti', 'ember', 'frost', 'galaxy', 'toxic', 'prism', 'void'].map((name) => <option key={name} value={name}>{name}</option>)}
-                          </select>
-                        </Field>
-                      );
-                    }
-                    if (def.dataKind === 'skin') {
-                      return (
-                        <Field label="Skin de flechas" theme={theme}>
-                          <select value={String(selectedEvent.data)} onChange={(event) => onUpdateEvent(selectedEvent.id ?? '', { data: event.target.value }, `event-${selectedEvent.id}-data`)} className={`${inputBase} ${theme.input}`}>
-                            {getSkinList().map((skin) => <option key={skin.id} value={skin.id}>{skin.name}</option>)}
-                          </select>
-                        </Field>
-                      );
-                    }
-                    return (
-                      <Field label={def.dataKind === 'character' ? 'Personaje' : def.dataKind === 'background' ? 'Fondo (#hex o tema)' : 'Dato'} theme={theme}>
-                        <input
-                          type="text"
-                          list={def.dataKind === 'character' ? 'editor-characters' : def.dataKind === 'background' ? 'editor-backgrounds' : undefined}
-                          value={String(selectedEvent.data)}
-                          onChange={(event) => onUpdateEvent(selectedEvent.id ?? '', { data: event.target.value }, `event-${selectedEvent.id}-data`)}
-                          className={`${inputBase} ${theme.input}`}
-                        />
-                      </Field>
-                    );
-                  })()}
-                  <NumberField label="Duración" value={Number(selectedEvent.duration ?? 0)} min={0} max={60} step={0.05} suffix="s" theme={theme} onChange={(value) => onUpdateEvent(selectedEvent.id ?? '', { duration: Math.max(0, value) }, `event-${selectedEvent.id}-dur`)} />
-                  <Field label="Easing" theme={theme}>
-                    <select value={selectedEvent.easing ?? 'linear'} onChange={(event) => onUpdateEvent(selectedEvent.id ?? '', { easing: event.target.value as LevelEvent['easing'] }, `event-${selectedEvent.id}-easing`)} className={`${inputBase} ${theme.input}`}>
-                      {EASING_OPTIONS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-                    </select>
-                  </Field>
-                  <Field label="Etiqueta" theme={theme}>
-                    <input type="text" value={selectedEvent.label ?? ''} maxLength={120} onChange={(event) => onUpdateEvent(selectedEvent.id ?? '', { label: event.target.value }, `event-${selectedEvent.id}-label`)} className={`${inputBase} ${theme.input}`} />
-                  </Field>
-                </div>
-                <datalist id="editor-characters">
-                  <option value="Neon Dancer" /><option value="Prism Pilot" /><option value="Ciszubot" /><option value="MuzicMania" />
-                </datalist>
-                <datalist id="editor-backgrounds">
-                  <option value="aurora" /><option value="sunset" /><option value="ocean" /><option value="galaxy" /><option value="toxic" /><option value="crimson" /><option value="neon" />
-                </datalist>
-                <div className={`rounded-xl border p-2.5 ${theme.cardSoft}`}>
-                  <p className={`text-[8px] leading-relaxed ${theme.muted}`}>{EVENT_TYPE_MAP[selectedEvent.type]?.hint}</p>
-                  <p className={`mt-1 text-[8px] ${theme.faint}`}>ID: {selectedEvent.id}</p>
-                </div>
-              </div>
+              <EventInspector selectedEvent={selectedEvent} theme={theme} onUpdateEvent={onUpdateEvent} onDeleteEvent={onDeleteEvent} />
             )}
-
             {!selectedNote && !selectedEvent && selectedElement && (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className={`text-[7px] font-black uppercase tracking-[0.25em] ${theme.faint}`}>Inspector de capa</p>
-                    <h3 className={`truncate font-header text-lg font-black uppercase italic ${theme.text}`}>{selectedElement.name}</h3>
-                  </div>
-                  <div className="flex shrink-0 gap-1">
-                    <button type="button" onClick={() => onDuplicateElement(selectedElement.id)} title="Duplicar" className={`rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest ${theme.button}`}>Duplicar</button>
-                    <button type="button" onClick={() => onDeleteElement(selectedElement.id)} title="Eliminar" className={`rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest ${theme.buttonDanger}`}>Eliminar</button>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <Field label="Nombre" theme={theme}>
-                    <input type="text" value={selectedElement.name} maxLength={80} onChange={(event) => onUpdateElement(selectedElement.id, { name: event.target.value }, `el-${selectedElement.id}-name`)} className={`${inputBase} ${theme.input}`} />
-                  </Field>
-                  <Field label="Tipo" theme={theme}>
-                    <select
-                      value={selectedElement.kind}
-                      onChange={(event) => {
-                        const nextKind = event.target.value as EditorElement['kind'];
-                        const def = ELEMENT_KIND_DEFS.find((entry) => entry.kind === nextKind);
-                        onUpdateElement(selectedElement.id, {
-                          kind: nextKind,
-                          ...(def?.defaultText !== undefined && !selectedElement.text ? { text: def.defaultText } : {}),
-                        }, `el-${selectedElement.id}-kind`);
-                      }}
-                      className={`${inputBase} ${theme.input}`}
-                    >
-                      {ELEMENT_KIND_DEFS.map((def) => <option key={def.kind} value={def.kind}>{def.label}</option>)}
-                    </select>
-                  </Field>
-                  {(selectedElement.kind === 'text' || selectedElement.kind === 'title') && (
-                    <div className="col-span-2">
-                      <Field label="Texto" theme={theme}>
-                        <textarea value={selectedElement.text ?? ''} rows={2} maxLength={160} onChange={(event) => onUpdateElement(selectedElement.id, { text: event.target.value }, `el-${selectedElement.id}-text`)} className={`${inputBase} resize-none ${theme.input}`} />
-                      </Field>
-                    </div>
-                  )}
-                  {selectedElement.kind === 'image' && (
-                    <div className="col-span-2">
-                      <Field label="URL de imagen (https o /ruta)" theme={theme} hint="Solo URLs https o rutas locales. El servidor valida el dominio y bloquea enlaces prohibidos.">
-                        <input type="url" value={selectedElement.imageUrl ?? ''} placeholder="https://…" onChange={(event) => onUpdateElement(selectedElement.id, { imageUrl: event.target.value }, `el-${selectedElement.id}-image`)} className={`${inputBase} ${theme.input}`} />
-                      </Field>
-                    </div>
-                  )}
-                  <NumberField label="Posición X" value={selectedElement.x} step={1} theme={theme} onChange={(value) => onUpdateElement(selectedElement.id, { x: value }, `el-${selectedElement.id}-x`)} />
-                  <NumberField label="Posición Y" value={selectedElement.y} step={1} theme={theme} onChange={(value) => onUpdateElement(selectedElement.id, { y: value }, `el-${selectedElement.id}-y`)} />
-                  <NumberField label="Ancho" value={selectedElement.width} min={1} step={1} theme={theme} onChange={(value) => onUpdateElement(selectedElement.id, { width: Math.max(1, value) }, `el-${selectedElement.id}-w`)} />
-                  <NumberField label="Alto" value={selectedElement.height} min={1} step={1} theme={theme} onChange={(value) => onUpdateElement(selectedElement.id, { height: Math.max(1, value) }, `el-${selectedElement.id}-h`)} />
-                  <NumberField label="Rotación (°)" value={selectedElement.rotation} step={1} theme={theme} onChange={(value) => onUpdateElement(selectedElement.id, { rotation: value }, `el-${selectedElement.id}-rot`)} />
-                  <NumberField label="Escala" value={selectedElement.scale} min={0.05} step={0.05} theme={theme} onChange={(value) => onUpdateElement(selectedElement.id, { scale: Math.max(0.05, value) }, `el-${selectedElement.id}-scale`)} />
-                  <NumberField label="Opacidad (0-1)" value={selectedElement.opacity} min={0} max={1} step={0.05} theme={theme} onChange={(value) => onUpdateElement(selectedElement.id, { opacity: Math.max(0, Math.min(1, value)) }, `el-${selectedElement.id}-opacity`)} />
-                  <NumberField label="Z-index (capa)" value={selectedElement.zIndex} step={1} theme={theme} onChange={(value) => onUpdateElement(selectedElement.id, { zIndex: Math.round(value) }, `el-${selectedElement.id}-z`)} />
-                  <Field label="Color" theme={theme}>
-                    <div className="flex items-center gap-1">
-                      <input type="color" value={/^#[0-9a-fA-F]{6}$/.test(selectedElement.color) ? selectedElement.color : '#22d3ee'} onChange={(event) => onUpdateElement(selectedElement.id, { color: event.target.value }, `el-${selectedElement.id}-color`)} className="h-8 w-9 shrink-0 cursor-pointer rounded border border-white/10 bg-transparent" />
-                      <input type="text" value={selectedElement.color} onChange={(event) => onUpdateElement(selectedElement.id, { color: event.target.value }, `el-${selectedElement.id}-color`)} className={`${inputBase} ${theme.input}`} />
-                    </div>
-                  </Field>
-                  {(selectedElement.kind === 'text' || selectedElement.kind === 'title') && (
-                    <NumberField label="Tamaño de fuente" value={Number(selectedElement.fontSize ?? (selectedElement.kind === 'title' ? 58 : 34))} min={6} max={300} step={1} theme={theme} onChange={(value) => onUpdateElement(selectedElement.id, { fontSize: Math.max(6, value) }, `el-${selectedElement.id}-font`)} />
-                  )}
-                  <NumberField label="Aparece en" value={selectedElement.startTime} min={0} step={0.1} suffix="s" theme={theme} onChange={(value) => onUpdateElement(selectedElement.id, { startTime: Math.max(0, Math.min(selectedElement.endTime, value || 0)) }, `el-${selectedElement.id}-start`)} />
-                  <NumberField label="Desaparece en" value={selectedElement.endTime} min={selectedElement.startTime} step={0.1} suffix="s" theme={theme} onChange={(value) => onUpdateElement(selectedElement.id, { endTime: Math.max(selectedElement.startTime, value || 0) }, `el-${selectedElement.id}-end`)} />
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => onUpdateElement(selectedElement.id, { visible: !selectedElement.visible })} className={`rounded-lg border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest ${selectedElement.visible ? theme.activeChip : theme.chip}`}>
-                    {selectedElement.visible ? 'Visible' : 'Oculta'}
-                  </button>
-                  <button type="button" onClick={() => onUpdateElement(selectedElement.id, { locked: !selectedElement.locked })} className={`rounded-lg border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest ${selectedElement.locked ? 'border-amber-400/50 bg-amber-400/15 text-amber-300' : theme.chip}`}>
-                    {selectedElement.locked ? 'Bloqueada' : 'Desbloqueada'}
-                  </button>
-                  <span className={`text-[8px] leading-6 ${theme.faint}`}>0 s en fin = visible siempre tras aparecer</span>
-                </div>
-
-                {/* Keyframes del elemento */}
-                <div className={`space-y-2 rounded-xl border p-2.5 ${theme.cardSoft}`}>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[8px] font-black uppercase tracking-widest" style={{ color: '#a855f7' }}>Keyframes ({selectedElement.keyframes.length})</span>
-                    <button type="button" onClick={onAddKeyframe} className={`rounded-md border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${theme.buttonPrimary}`}>+ En {currentTime.toFixed(2)}s</button>
-                  </div>
-                  {selectedElement.keyframes.length === 0 ? (
-                    <p className={`text-[8px] leading-relaxed ${theme.faint}`}>Añade un keyframe en el tiempo actual para animar posición, escala, rotación, opacidad o color. Se interpolan entre keyframes con el easing del keyframe anterior.</p>
-                  ) : (
-                    <div className="flex flex-wrap gap-1">
-                      {selectedElement.keyframes.map((frame, index) => (
-                        <button
-                          key={`${index}-${frame.time}`}
-                          type="button"
-                          onClick={() => { onSelectKeyframe(index); onSelectElement(selectedElement.id); }}
-                          className={`rounded-lg border px-2 py-1 text-[8px] font-bold tabular-nums transition ${selectedKeyframeIndex === index ? 'border-fuchsia-400/60 bg-fuchsia-400/15 text-fuchsia-200' : theme.chip}`}
-                        >
-                          ◆ {frame.time.toFixed(2)}s
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  {selectedKeyframeIndex !== null && selectedElement.keyframes[selectedKeyframeIndex] && (
-                    <KeyframeEditor
-                      element={selectedElement}
-                      index={selectedKeyframeIndex}
-                      theme={theme}
-                      onUpdate={(patch) => onUpdateKeyframe(selectedKeyframeIndex, patch, `kf-${selectedElement.id}-${selectedKeyframeIndex}`)}
-                      onDelete={() => onDeleteKeyframe(selectedKeyframeIndex)}
-                    />
-                  )}
-                </div>
-              </div>
+              <ElementInspector
+                selectedElement={selectedElement}
+                selectedKeyframeIndex={selectedKeyframeIndex}
+                currentTime={currentTime}
+                theme={theme}
+                onUploadImage={onUploadImage}
+                onUpdateElement={onUpdateElement}
+                onDeleteElement={onDeleteElement}
+                onDuplicateElement={onDuplicateElement}
+                onAddKeyframe={onAddKeyframe}
+                onSelectKeyframe={(index) => { onSelectKeyframe(index); if (index !== null) onSelectElement(selectedElement.id); }}
+                onUpdateKeyframe={onUpdateKeyframe}
+                onDeleteKeyframe={onDeleteKeyframe}
+              />
             )}
-
             {!selectedNote && !selectedEvent && !selectedElement && (
-              <div className="space-y-3">
-                <div>
-                  <p className={`text-[7px] font-black uppercase tracking-[0.25em] ${theme.faint}`}>Inspector de proyecto</p>
-                  <h3 className={`font-header text-lg font-black uppercase italic ${theme.text}`}>Ajustes del Melodevyl</h3>
-                </div>
-                <Field label="Título del nivel" theme={theme}>
-                  <input type="text" value={project.title} maxLength={120} onChange={(event) => onUpdateProject({ title: event.target.value }, 'proj-title')} className={`${inputBase} ${theme.input}`} />
-                </Field>
-                <Field label="Descripción" theme={theme}>
-                  <textarea value={project.description} rows={2} maxLength={600} onChange={(event) => onUpdateProject({ description: event.target.value }, 'proj-desc')} className={`${inputBase} resize-none ${theme.input}`} />
-                </Field>
-                <Field
-                  label="Autor / artista real"
-                  theme={theme}
-                  hint={
-                    !project.audioUrl
-                      ? 'La canción base es de MuzicMania: el autor se fija como MuzicMania.'
-                      : project.artistLocked
-                        ? 'Autor detectado automáticamente desde los metadatos del audio; no se puede cambiar.'
-                        : 'No se detectó autor en el audio: ingrésalo manualmente (obligatorio).'
-                  }
-                >
-                  <input
-                    type="text"
-                    value={project.audioUrl ? project.artist : 'MuzicMania'}
-                    maxLength={120}
-                    disabled={!project.audioUrl || project.artistLocked}
-                    onChange={(event) => onUpdateProject({ artist: event.target.value }, 'proj-artist')}
-                    placeholder="Sin autor declarado"
-                    className={`${inputBase} ${theme.input} disabled:cursor-not-allowed disabled:opacity-60`}
-                  />
-                  {project.audioUrl && project.artistLocked && (
-                    <span className={`mt-1 inline-flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.accentText}`}>
-                      🔒 Detectado automáticamente
-                    </span>
-                  )}
-                </Field>
-                <div className="grid grid-cols-2 gap-2">
-                  <Field label="Canción base" theme={theme}>
-                    <select
-                      value={project.trackId}
-                      disabled={project.official}
-                      onChange={(event) => {
-                        const next = tracks.find((item) => item.id === event.target.value);
-                        onUpdateProject({
-                          trackId: event.target.value,
-                          ...(next ? { bpm: next.bpm, difficulty: next.difficulty } : {}),
-                          ...(!project.audioUrl ? { artist: 'MuzicMania', artistLocked: true } : {}),
-                        });
-                      }}
-                      className={`${inputBase} ${theme.input} disabled:opacity-50`}
-                    >
-                      {tracks.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.artist}</option>)}
-                    </select>
-                  </Field>
-                  <Field label="Dificultad de juego" theme={theme}>
-                    <select value={project.difficulty} onChange={(event) => onUpdateProject({ difficulty: event.target.value as EditorProjectState['difficulty'] })} className={`${inputBase} ${theme.input}`}>
-                      {['Easy', 'Normal', 'Hard', 'Expert'].map((item) => <option key={item} value={item}>{item}</option>)}
-                    </select>
-                  </Field>
-                  <NumberField label="BPM" value={project.bpm} min={40} max={400} step={1} theme={theme} onChange={(value) => onUpdateProject({ bpm: Math.max(40, Math.min(400, value)) }, 'proj-bpm')} />
-                  <NumberField label="Offset" value={project.chartOffset} min={-30} max={30} step={0.01} suffix="s" theme={theme} onChange={(value) => onUpdateProject({ chartOffset: Math.max(-30, Math.min(30, value)) }, 'proj-offset')} />
-                </div>
-                <Field label="Etiquetas (separadas por coma)" theme={theme} hint="Máximo 12 etiquetas. Se filtran contra NSFW/gore/contenido prohibido.">
-                  <input
-                    type="text"
-                    value={project.tags.join(', ')}
-                    onChange={(event) => onUpdateProject({ tags: event.target.value.split(',').map((tag) => tag.trim()).filter(Boolean).slice(0, 12) }, 'proj-tags')}
-                    placeholder="synthwave, colaborativo, verano"
-                    className={`${inputBase} ${theme.input}`}
-                  />
-                </Field>
-                <div className={`rounded-xl border p-2.5 ${theme.cardSoft}`}>
-                  <p className={`text-[8px] font-black uppercase tracking-widest ${theme.faint}`}>Ayuda rápida</p>
-                  <ul className={`mt-1.5 space-y-1 text-[8px] leading-relaxed ${theme.muted}`}>
-                    <li>· Selecciona una capa en el lienzo para moverla arrastrando.</li>
-                    <li>· Usa las herramientas de flecha para pintar notas en el lienzo o en la timeline.</li>
-                    <li>· Clic derecho sobre nota/evento/keyframe los elimina.</li>
-                    <li>· Playtest: pulsa Play y las flechas caen; acierta con ← ↓ ↑ → para disparar sus eventos hit/miss.</li>
-                  </ul>
-                </div>
-                <button type="button" onClick={onGenerateSkeleton} className={`w-full rounded-xl border px-3 py-2 text-[8px] font-black uppercase tracking-widest transition ${theme.button}`}>
-                  ✨ Generar notas base según complejidad ({preset.label})
-                </button>
+              <div className="flex h-full min-h-[260px] flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-6 text-center">
+                <span className="grid h-12 w-12 place-items-center rounded-2xl border border-white/10 bg-white/[0.04] text-white/30">
+                  <EditorIcon name="cursor" size={22} />
+                </span>
+                <p className={`text-[11px] font-black uppercase tracking-[0.2em] ${theme.muted}`}>No hay nada seleccionado</p>
               </div>
             )}
           </>
         )}
 
         {activeTab === 'layers' && (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <p className={`text-[7px] font-black uppercase tracking-[0.25em] ${theme.faint}`}>Capas / Z-index</p>
-                <h3 className={`font-header text-lg font-black uppercase italic ${theme.text}`}>Elementos gráficos</h3>
-              </div>
-              <span className={`rounded-full border px-2 py-0.5 text-[8px] font-black ${theme.chip}`}>{project.elements.length}</span>
-            </div>
+          <div className="space-y-2.5">
+            <SectionTitle icon="layers" title="Capas / Z-index" hint={`${project.elements.length} elemento(s) gráfico(s)`} theme={theme} />
             {sortedElements.length === 0 ? (
               <div className={`rounded-xl border border-dashed p-4 text-center text-[9px] leading-relaxed ${theme.border} ${theme.faint}`}>
                 Sin capas todavía. Usa las herramientas de la barra izquierda (rectángulo, círculo, texto, título, imagen…) y haz clic en el lienzo.
@@ -767,7 +1246,9 @@ export default function EditorPanel({
                       onClick={() => onSelectElement(element.id)}
                       className={`flex cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-2 transition ${selected ? theme.activeChip : `${theme.cardSoft} ${theme.cardHover}`}`}
                     >
-                      <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg border text-[12px] ${theme.borderSoft}`} style={{ color: element.color }}>{def?.glyph ?? '◈'}</span>
+                      <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg border text-[12px] ${theme.borderSoft}`} style={{ color: element.color }}>
+                        <EditorIcon name={ELEMENT_KIND_ICON[element.kind] ?? 'shapes'} size={14} />
+                      </span>
                       <div className="min-w-0 flex-1">
                         <p className={`truncate text-[9px] font-black uppercase tracking-wider ${theme.text}`}>{element.name}</p>
                         <p className={`truncate text-[7px] font-bold uppercase tracking-widest ${theme.faint}`}>
@@ -775,10 +1256,18 @@ export default function EditorPanel({
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-0.5" onClick={(event) => event.stopPropagation()}>
-                        <button type="button" title="Subir capa" onClick={() => onMoveLayer(element.id, 1)} className={`grid h-6 w-6 place-items-center rounded border text-[9px] ${theme.button}`}>↑</button>
-                        <button type="button" title="Bajar capa" onClick={() => onMoveLayer(element.id, -1)} className={`grid h-6 w-6 place-items-center rounded border text-[9px] ${theme.button}`}>↓</button>
-                        <button type="button" title={element.visible ? 'Ocultar' : 'Mostrar'} onClick={() => onUpdateElement(element.id, { visible: !element.visible })} className={`grid h-6 w-6 place-items-center rounded border text-[9px] ${element.visible ? theme.button : theme.buttonDanger}`}>{element.visible ? '◉' : '○'}</button>
-                        <button type="button" title={element.locked ? 'Desbloquear' : 'Bloquear'} onClick={() => onUpdateElement(element.id, { locked: !element.locked })} className={`grid h-6 w-6 place-items-center rounded border text-[9px] ${element.locked ? 'border-amber-400/50 bg-amber-400/15 text-amber-300' : theme.button}`}>{element.locked ? '🔒' : '🔓'}</button>
+                        <button type="button" title="Subir capa" onClick={() => onMoveLayer(element.id, 1)} className={`grid h-6 w-6 place-items-center rounded border ${theme.button}`}>
+                          <EditorIcon name="chevronDown" size={10} className="rotate-180" />
+                        </button>
+                        <button type="button" title="Bajar capa" onClick={() => onMoveLayer(element.id, -1)} className={`grid h-6 w-6 place-items-center rounded border ${theme.button}`}>
+                          <EditorIcon name="chevronDown" size={10} />
+                        </button>
+                        <button type="button" title={element.visible ? 'Ocultar' : 'Mostrar'} onClick={() => onUpdateElement(element.id, { visible: !element.visible })} className={`grid h-6 w-6 place-items-center rounded border ${element.visible ? theme.button : theme.buttonDanger}`}>
+                          <EditorIcon name={element.visible ? 'eye' : 'eyeOff'} size={10} />
+                        </button>
+                        <button type="button" title={element.locked ? 'Desbloquear' : 'Bloquear'} onClick={() => onUpdateElement(element.id, { locked: !element.locked })} className={`grid h-6 w-6 place-items-center rounded border ${element.locked ? 'border-amber-400/50 bg-amber-400/15 text-amber-300' : theme.button}`}>
+                          <EditorIcon name={element.locked ? 'lock' : 'unlock'} size={10} />
+                        </button>
                       </div>
                     </div>
                   );
@@ -790,174 +1279,334 @@ export default function EditorPanel({
         )}
 
         {activeTab === 'project' && (
-          <div className="space-y-3">
+          <div className="space-y-4">
             <div>
-              <p className={`text-[7px] font-black uppercase tracking-[0.25em] ${theme.faint}`}>Resumen del proyecto</p>
+              <p className={`flex items-center gap-1.5 text-[7px] font-black uppercase tracking-[0.25em] ${theme.faint}`}>
+                <EditorIcon name="project" size={10} /> Proyecto musical
+              </p>
               <h3 className={`truncate font-header text-lg font-black uppercase italic ${theme.text}`}>{project.title || 'Sin título'}</h3>
               <p className={`text-[8px] font-bold uppercase tracking-widest ${theme.faint}`}>
-                {project.audioUrl ? (project.artist || 'Sin autor declarado') : 'MuzicMania'} · {project.audioUrl ? 'Audio propio' : track?.name ?? 'Canción'} · {project.bpm} BPM · {preset.label} · {Math.floor(duration / 60)}:{String(Math.floor(duration % 60)).padStart(2, '0')}
+                {project.audioUrl ? (project.artist || 'Sin autor declarado') : 'MuzicMania'} · {project.audioUrl ? 'Audio propio' : track?.name ?? 'Canción'} · {project.bpm} BPM · {preset.label}
               </p>
             </div>
+
             <div className="grid grid-cols-2 gap-1.5">
               {[
-                ['Notas', `${project.notes.length}`],
-                ['Holds', `${countHolds}`],
-                ['Minas', `${countMines}`],
-                ['Eventos', `${project.events.length}`],
-                ['Capas', `${project.elements.length}`],
-                ['Keyframes', `${project.elements.reduce((sum, el) => sum + el.keyframes.length, 0)}`],
-                ['Estado', project.id ? (project.status === 'published' ? 'Publicado' : 'Borrador') : 'Nuevo (sin guardar)'],
-                ['Cambios', dirty ? 'Sin guardar' : 'Guardado'],
-              ].map(([label, value]) => (
-                <div key={label} className={`rounded-xl border px-2.5 py-2 ${theme.cardSoft}`}>
-                  <p className={`text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>{label}</p>
-                  <p className={`mt-0.5 truncate text-[10px] font-black ${theme.text}`}>{value}</p>
+                { label: 'Notas', value: `${project.notes.length}`, icon: 'arrows' as EditorIconName },
+                { label: 'Holds', value: `${countHolds}`, icon: 'hold' as EditorIconName },
+                { label: 'Minas', value: `${countMines}`, icon: 'mine' as EditorIconName },
+                { label: 'Eventos', value: `${project.events.length}`, icon: 'events' as EditorIconName },
+                { label: 'Capas', value: `${project.elements.length}`, icon: 'layers' as EditorIconName },
+                { label: 'Keyframes', value: `${project.elements.reduce((sum, el) => sum + el.keyframes.length, 0)}`, icon: 'keyframe' as EditorIconName },
+                { label: 'Estado', value: project.id ? (project.status === 'published' ? 'Publicado' : 'Borrador') : 'Nuevo', icon: project.status === 'published' ? 'flag' as EditorIconName : 'file' as EditorIconName },
+                { label: 'Cambios', value: dirty ? 'Sin guardar' : 'Guardado', icon: dirty ? 'warning' as EditorIconName : 'check' as EditorIconName },
+              ].map((item) => (
+                <div key={item.label} className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 ${theme.cardSoft}`}>
+                  <span className={theme.accentText}><EditorIcon name={item.icon} size={12} /></span>
+                  <div className="min-w-0">
+                    <p className={`truncate text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>{item.label}</p>
+                    <p className={`truncate text-[10px] font-black ${theme.text}`}>{item.value}</p>
+                  </div>
                 </div>
               ))}
             </div>
 
-            <div className={`rounded-xl border p-3 ${theme.cardSoft}`}>
-              <p className={`mb-2 text-[8px] font-black uppercase tracking-widest ${theme.faint}`}>Complejidad del chart</p>
-              <div className="grid grid-cols-2 gap-1.5">
-                {COMPLEXITY_LIST.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => onApplyComplexity(item.id)}
-                    className={`rounded-xl border px-2.5 py-2 text-left transition ${project.complexity === item.id ? 'border-cyan-300/60 bg-cyan-400/10' : theme.chip}`}
-                  >
-                    <span className="block text-[9px] font-black uppercase tracking-widest" style={{ color: item.color }}>{item.label}</span>
-                    <span className={`mt-0.5 block text-[7px] font-bold uppercase tracking-wider ${theme.faint}`}>Snap {item.snapBeats} pulso(s)</span>
-                  </button>
-                ))}
+            <div className={`space-y-2.5 rounded-xl border p-3 ${theme.cardSoft}`}>
+              <SectionTitle icon="edit" title="Identidad del nivel" hint="Título, descripción y autor" theme={theme} />
+              <Field label="Título del nivel" icon="title" theme={theme}>
+                <input type="text" value={project.title} maxLength={120} onChange={(event) => onUpdateProject({ title: event.target.value }, 'proj-title')} className={`${inputBase} ${theme.input}`} />
+              </Field>
+              <Field label="Descripción" icon="text" theme={theme}>
+                <textarea value={project.description} rows={2} maxLength={600} onChange={(event) => onUpdateProject({ description: event.target.value }, 'proj-desc')} className={`${inputBase} resize-none ${theme.input}`} />
+              </Field>
+              <Field
+                label="Autor / artista real"
+                icon="person"
+                theme={theme}
+                hint={
+                  !project.audioUrl
+                    ? 'La canción base es de MuzicMania: el autor se fija como MuzicMania.'
+                    : project.artistLocked
+                      ? 'Autor detectado automáticamente desde los metadatos del audio; no se puede cambiar.'
+                      : 'No se detectó autor en el audio: ingrésalo manualmente (obligatorio).'
+                }
+              >
+                <div className="flex items-center gap-1">
+                  <input
+                    type="text"
+                    value={project.audioUrl ? project.artist : 'MuzicMania'}
+                    maxLength={120}
+                    disabled={!project.audioUrl || project.artistLocked}
+                    onChange={(event) => onUpdateProject({ artist: event.target.value }, 'proj-artist')}
+                    placeholder="Sin autor declarado"
+                    className={`${inputBase} ${theme.input} disabled:cursor-not-allowed disabled:opacity-60`}
+                  />
+                  {project.audioUrl && project.artistLocked && (
+                    <span className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1.5 text-[7px] font-black uppercase tracking-widest ${theme.activeChip}`}>
+                      <EditorIcon name="lock" size={10} /> Auto
+                    </span>
+                  )}
+                </div>
+              </Field>
+            </div>
+
+            <div className={`space-y-2.5 rounded-xl border p-3 ${theme.cardSoft}`}>
+              <SectionTitle icon="music" title="Canción base" hint="Oficial de MuzicMania o audio propio" theme={theme} />
+              <div className={`flex items-center gap-2.5 rounded-xl border p-2 ${theme.borderSoft} ${theme.dark ? 'bg-white/[0.02]' : 'bg-white'}`}>
+                <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black/40">
+                  {coverSrc ? (
+                    <img src={coverSrc} alt="" className="h-full w-full object-cover" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+                  ) : (
+                    <span className="grid h-full w-full place-items-center text-white/30"><EditorIcon name="music" size={20} /></span>
+                  )}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className={`truncate text-[10px] font-black uppercase tracking-wider ${theme.text}`}>{project.audioUrl ? (project.title || 'Audio propio') : track?.name ?? 'Sin canción'}</p>
+                  <p className={`truncate text-[7px] font-bold uppercase tracking-widest ${theme.faint}`}>
+                    {project.audioUrl ? `${project.artist || 'Sin autor'} · Audio propio · ${project.durationSec || 0}s` : track ? `${track.artist} · ${track.album} · ${track.bpm} BPM` : 'Selecciona una canción oficial'}
+                  </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-1">
+                    <span className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[6px] font-black uppercase tracking-widest ${theme.chip}`}>
+                      <EditorIcon name={DIFFICULTY_META[track?.difficulty ?? 'Normal'].icon} size={9} /> {track?.difficulty ?? project.difficulty}
+                    </span>
+                    {project.audioUrl && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-cyan-300/30 bg-cyan-400/10 px-1.5 py-0.5 text-[6px] font-black uppercase tracking-widest text-cyan-300">
+                        <EditorIcon name="upload" size={9} /> Propia
+                      </span>
+                    )}
+                  </div>
+                </div>
               </div>
-              <p className={`mt-2 text-[8px] leading-relaxed ${theme.muted}`}>{preset.description}</p>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={onOpenSongLibrary}
+                  disabled={project.official}
+                  title={project.official ? 'El track de un nivel oficial está fijado a su slot' : 'Abrir catálogo de canciones oficiales y subir audio propio'}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition disabled:opacity-40 ${theme.buttonPrimary}`}
+                >
+                  <EditorIcon name="music" size={12} /> Cambiar canción
+                </button>
+                <FileButton
+                  accept="audio/mpeg,audio/mp3,audio/ogg,audio/opus,audio/wav,audio/x-wav,audio/mp4,audio/m4a,audio/x-m4a,audio/aac"
+                  onFile={(file) => { void onUploadAudio(file); }}
+                  theme={theme}
+                  disabled={uploadingAudio}
+                >
+                  <EditorIcon name="upload" size={12} /> {uploadingAudio ? 'Subiendo audio…' : 'Subir mi canción'}
+                </FileButton>
+                {project.audioUrl && (
+                  <button
+                    type="button"
+                    onClick={() => onUpdateProject({ audioUrl: '', durationSec: track?.duration_sec ?? 0, artist: 'MuzicMania', artistLocked: true })}
+                    className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest ${theme.buttonDanger}`}
+                  >
+                    <EditorIcon name="trash" size={11} /> Quitar audio propio
+                  </button>
+                )}
+              </div>
+              {project.audioUrl && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <AudioPreviewButton src={project.audioUrl} theme={theme} />
+                  <span className={`text-[7px] font-bold uppercase tracking-widest ${theme.faint}`}>
+                    Formato: MP3, OGG, OPUS, WAV, M4A o AAC · máx. 25 MB
+                  </span>
+                </div>
+              )}
+              {!project.audioUrl && project.official && (
+                <p className={`text-[8px] leading-relaxed ${theme.faint}`}>Nivel oficial: la canción se corresponde con el slot oficial {project.officialSlot ?? project.trackId}.</p>
+              )}
+            </div>
+
+            <div className={`space-y-2.5 rounded-xl border p-3 ${theme.cardSoft}`}>
+              <SectionTitle icon="sliders" title="Dificultad y complejidad" hint="Ritmo, snap y densidad del chart" theme={theme} />
+              <div>
+                <p className={`mb-1.5 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>Dificultad de juego</p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(['Easy', 'Normal', 'Hard', 'Expert'] as const).map((diff) => {
+                    const meta = DIFFICULTY_META[diff];
+                    const active = project.difficulty === diff;
+                    return (
+                      <button
+                        key={diff}
+                        type="button"
+                        onClick={() => onUpdateProject({ difficulty: diff })}
+                        style={active ? { borderColor: `${meta.color}88`, backgroundColor: `${meta.color}1a`, color: meta.color } : undefined}
+                        className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition ${active ? '' : theme.chip}`}
+                      >
+                        <EditorIcon name={meta.icon} size={15} />
+                        <span className="min-w-0">
+                          <span className="block truncate text-[9px] font-black uppercase tracking-widest">{meta.label}</span>
+                          <span className="block text-[7px] font-bold uppercase tracking-wider opacity-60">{diff}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div>
+                <p className={`mb-1.5 flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
+                  <EditorIcon name="sparkles" size={10} /> Complejidad del chart (modelo complexity)
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {COMPLEXITY_LIST.map((item) => {
+                    const meta = DIFFICULTY_META[item.id === 'easy' ? 'Easy' : item.id === 'normal' ? 'Normal' : item.id === 'hard' ? 'Hard' : 'Expert'];
+                    const active = project.complexity === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => onApplyComplexity(item.id)}
+                        style={active ? { borderColor: `${meta.color}88`, backgroundColor: `${meta.color}1a` } : undefined}
+                        className={`rounded-xl border px-2.5 py-2 text-left transition ${active ? '' : theme.chip}`}
+                      >
+                        <span className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest" style={{ color: item.color }}>
+                          <EditorIcon name={meta.icon} size={13} /> {item.label}
+                        </span>
+                        <span className={`mt-0.5 block text-[7px] font-bold uppercase tracking-wider ${theme.faint}`}>Snap {item.snapBeats} · densidad {item.densityBeats}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className={`mt-1.5 text-[8px] leading-relaxed ${theme.muted}`}>{preset.description}</p>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Field label="BPM" icon="bpm" theme={theme}>
+                  <NumberInput value={project.bpm} min={40} max={400} step={1} theme={theme} onChange={(value) => onUpdateProject({ bpm: Math.max(40, Math.min(400, value)) }, 'proj-bpm')} />
+                </Field>
+                <Field label="Offset" icon="clock" theme={theme}>
+                  <NumberInput value={project.chartOffset} min={-30} max={30} step={0.01} suffix="s" theme={theme} onChange={(value) => onUpdateProject({ chartOffset: Math.max(-30, Math.min(30, value)) }, 'proj-offset')} />
+                </Field>
+              </div>
+              <button type="button" onClick={onGenerateSkeleton} className={`flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-[8px] font-black uppercase tracking-widest transition ${theme.button}`}>
+                <EditorIcon name="wand" size={12} /> Generar notas auto según complejidad ({preset.label})
+              </button>
+            </div>
+
+            <div className={`space-y-2.5 rounded-xl border p-3 ${theme.cardSoft}`}>
+              <SectionTitle icon="flag" title="Etiquetas" hint="Máximo 12, separadas por coma" theme={theme} />
+              <Field label="Tags del nivel" icon="list" theme={theme} hint="Se filtran contra NSFW/gore/contenido prohibido.">
+                <input
+                  type="text"
+                  value={project.tags.join(', ')}
+                  onChange={(event) => onUpdateProject({ tags: event.target.value.split(',').map((tag) => tag.trim()).filter(Boolean).slice(0, 12) }, 'proj-tags')}
+                  placeholder="synthwave, colaborativo, verano"
+                  className={`${inputBase} ${theme.input}`}
+                />
+              </Field>
+              {project.tags.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {project.tags.map((tag, index) => (
+                    <span key={`${tag}-${index}`} className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${theme.chip}`}>
+                      <EditorIcon name="flag" size={9} /> {tag}
+                      <button type="button" aria-label={`Quitar etiqueta ${tag}`} onClick={() => onUpdateProject({ tags: project.tags.filter((_, i) => i !== index) }, 'proj-tags')} className="ml-0.5 hover:text-rose-400">
+                        <EditorIcon name="close" size={8} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className={`space-y-2.5 rounded-xl border p-3 ${theme.cardSoft}`}>
+              <SectionTitle
+                icon="folder"
+                title="Álbum y publicación"
+                hint="Álbumes comunitarios"
+                theme={theme}
+                action={(
+                  <div className="flex items-center gap-1">
+                    <button type="button" onClick={onManageAlbums} className={`rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest ${theme.buttonPrimary}`}>Gestionar</button>
+                    <button type="button" onClick={() => void onRefreshAlbums()} className={`grid h-7 w-7 place-items-center rounded-lg border ${theme.button}`} title="Actualizar álbumes">
+                      <EditorIcon name="refresh" size={11} />
+                    </button>
+                  </div>
+                )}
+              />
+              <Field label="Álbum" icon="folder" theme={theme} hint="Sin álbum queda como “Álbum no declarado”.">
+                <SelectMenu
+                  value={project.albumId ?? ''}
+                  options={albumOptions}
+                  onChange={(value) => onUpdateProject({ albumId: value || null })}
+                  theme={theme}
+                />
+              </Field>
+              {!canOfficial && (
+                <p className={`text-[8px] leading-relaxed ${theme.faint}`}>
+                  Los niveles oficiales requieren permisos de staff con editor oficial; tus proyectos se guardan como borradores/publicaciones de comunidad.
+                </p>
+              )}
             </div>
 
             <div className={`space-y-3 rounded-xl border p-3 ${theme.cardSoft}`}>
-              <div className="flex items-center justify-between gap-2">
-                <p className={`text-[8px] font-black uppercase tracking-widest ${theme.faint}`}>Publicación comunitaria</p>
-                <div className="flex items-center gap-1">
-                  <button type="button" onClick={onManageAlbums} className={`rounded-md border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${theme.buttonPrimary}`}>Gestionar álbumes</button>
-                  <button type="button" onClick={() => void onRefreshAlbums()} className={`rounded-md border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${theme.button}`}>Actualizar</button>
-                </div>
-              </div>
-              <Field label="Álbum" theme={theme} hint="Sin álbum queda como “Álbum no declarado”. Los álbumes se crean y configuran en la pestaña ÁLBUMES.">
-                <select
-                  value={project.albumId ?? ''}
-                  onChange={(event) => onUpdateProject({ albumId: event.target.value || null })}
-                  className={`${inputBase} ${theme.input}`}
-                >
-                  <option value="">Álbum no declarado</option>
-                  {project.albumId && !albums.some((album) => album.id === project.albumId) && (
-                    <option value={project.albumId}>Álbum actual</option>
-                  )}
-                  {albums.filter((album) => album.can_add || album.id === project.albumId).map((album) => (
-                    <option key={album.id} value={album.id}>{album.name} · {albumVisibilityMeta(album.visibility).short}</option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Audio propio (opcional)" theme={theme} hint="MP3, OGG, OPUS, WAV, M4A o AAC · máximo 25 MB. Sin audio propio se usa la canción base seleccionada.">
-                {project.audioUrl && (
-                  <audio controls preload="metadata" src={project.audioUrl} className="mb-1.5 h-8 w-full" />
-                )}
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    type="file"
-                    accept="audio/mpeg,audio/mp3,audio/ogg,audio/opus,audio/wav,audio/x-wav,audio/mp4,audio/m4a,audio/x-m4a,audio/aac"
-                    disabled={uploadingAudio}
-                    onChange={(event) => {
-                      const file = event.target.files?.[0];
-                      if (file) void onUploadAudio(file);
-                      event.target.value = '';
-                    }}
-                    className={`min-w-0 flex-1 text-[8px] ${theme.muted} file:mr-2 file:rounded-md file:border-0 file:bg-white/10 file:px-2 file:py-1 file:text-[7px] file:font-black file:uppercase file:tracking-widest`}
+              <SectionTitle icon="image" title="Portada" hint="Imagen del nivel" theme={theme} />
+              <ImageSourceField
+                label="Portada del nivel"
+                icon="image"
+                value={project.coverUrl}
+                onChange={(value) => onUpdateProject({ coverUrl: value }, 'proj-cover')}
+                onUpload={onUploadCover}
+                theme={theme}
+                hint="PNG, JPG, WebP, GIF, SVG, AVIF… máximo 3 MB tras procesar."
+                previewClass="h-20 w-20"
+              />
+              {uploadingCover && <p className={`text-[8px] font-bold uppercase tracking-widest ${theme.accentText}`}>Subiendo portada…</p>}
+            </div>
+
+            <div className={`space-y-3 rounded-xl border p-3 ${theme.cardSoft}`}>
+              <ImageSourceField
+                label="Fondo del nivel"
+                icon="background"
+                value={project.backgroundUrl}
+                onChange={(value) => onUpdateProject({ backgroundUrl: value }, 'proj-background')}
+                onUpload={onUploadBackground}
+                theme={theme}
+                hint="Fondo propio para el escenario del nivel/editor: súbelo o pega una URL https con vista previa."
+                previewClass="h-20 w-36"
+              />
+              {uploadingBackground && <p className={`text-[8px] font-bold uppercase tracking-widest ${theme.accentText}`}>Subiendo fondo…</p>}
+            </div>
+
+            <div className={`space-y-2.5 rounded-xl border p-3 ${theme.cardSoft}`}>
+              <SectionTitle icon="file" title="Licencia y fuentes" hint="Solo música libre o propia" theme={theme} />
+              <Field label="Licencia" icon="file" theme={theme} hint="Solo se permite música libre o propia. No subas material con copyright.">
+                <div className="space-y-1.5">
+                  <SelectMenu
+                    value={LICENSE_PRESETS.includes(project.license) ? project.license : ''}
+                    options={licenseOptions}
+                    onChange={(value) => { if (value) onUpdateProject({ license: value }, 'proj-license'); }}
+                    placeholder={project.license || 'Elegir licencia predefinida…'}
+                    theme={theme}
                   />
-                  {project.audioUrl && (
-                    <button type="button" onClick={() => onUpdateProject({ audioUrl: '', durationSec: track?.duration_sec ?? 0, artist: 'MuzicMania', artistLocked: true })} className={`rounded-md border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${theme.buttonDanger}`}>Quitar</button>
-                  )}
-                </div>
-                {uploadingAudio && <span className={`mt-1 block text-[8px] font-bold uppercase tracking-widest ${theme.accentText}`}>Subiendo audio…</span>}
-                {Number(project.durationSec) > 0 && (
-                  <span className={`mt-1 block text-[8px] font-bold uppercase tracking-widest ${theme.faint}`}>
-                    Duración: {Math.floor(Number(project.durationSec) / 60)}:{String(Math.floor(Number(project.durationSec) % 60)).padStart(2, '0')}
-                  </span>
-                )}
-              </Field>
-              <Field label="Portada (opcional)" theme={theme} hint="PNG, JPG o WebP · máximo 3 MB.">
-                <div className="flex items-center gap-2">
-                  {(project.coverUrl || track) ? (
-                    <img src={project.coverUrl || (track ? trackCover(track.id) : '')} alt="" className="h-12 w-12 shrink-0 rounded-lg border border-white/10 object-cover" />
-                  ) : (
-                    <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border text-[8px] ${theme.faint} ${theme.borderSoft}`}>IMG</span>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      disabled={uploadingCover}
-                      onChange={(event) => {
-                        const file = event.target.files?.[0];
-                        if (file) void onUploadCover(file);
-                        event.target.value = '';
-                      }}
-                      className={`block w-full text-[8px] ${theme.muted} file:mr-2 file:rounded-md file:border-0 file:bg-white/10 file:px-2 file:py-1 file:text-[7px] file:font-black file:uppercase file:tracking-widest`}
-                    />
-                    {project.coverUrl && (
-                      <button type="button" onClick={() => onUpdateProject({ coverUrl: '' })} className={`mt-1 text-[7px] font-black uppercase tracking-widest ${theme.buttonDanger}`}>Quitar portada</button>
-                    )}
-                    {uploadingCover && <span className={`mt-1 block text-[8px] font-bold uppercase tracking-widest ${theme.accentText}`}>Subiendo portada…</span>}
-                  </div>
+                  <input
+                    type="text"
+                    value={project.license}
+                    maxLength={120}
+                    onChange={(event) => onUpdateProject({ license: event.target.value }, 'proj-license')}
+                    placeholder="Ej. CC BY 4.0, CC0, Original propia"
+                    className={`${inputBase} ${theme.input}`}
+                  />
                 </div>
               </Field>
-              <Field label="Licencia *" theme={theme} hint="Solo se permite música libre o propia. No subas material con copyright (OST, rips de YouTube, etc.).">
-                <input
-                  type="text"
-                  list="level-license-options"
-                  value={project.license}
-                  maxLength={120}
-                  onChange={(event) => onUpdateProject({ license: event.target.value }, 'proj-license')}
-                  placeholder="Ej. CC BY 4.0, CC0, Original propia"
-                  className={`${inputBase} ${theme.input}`}
-                />
-                <datalist id="level-license-options">
-                  <option value="Original propia" />
-                  <option value="CC0 1.0" />
-                  <option value="CC BY 4.0" />
-                  <option value="CC BY-SA 4.0" />
-                  <option value="CC BY-ND 4.0" />
-                  <option value="Dominio público" />
-                </datalist>
+              <Field label="URL de la fuente original (opcional)" icon="external" theme={theme}>
+                <input type="text" value={project.sourceUrl} maxLength={500} onChange={(event) => onUpdateProject({ sourceUrl: event.target.value }, 'proj-source')} placeholder="https://…" className={`${inputBase} ${theme.input}`} />
               </Field>
-              <div className="grid grid-cols-1 gap-2">
-                <Field label="URL de la fuente original (opcional)" theme={theme}>
-                  <input type="url" value={project.sourceUrl} maxLength={500} onChange={(event) => onUpdateProject({ sourceUrl: event.target.value }, 'proj-source')} placeholder="https://…" className={`${inputBase} ${theme.input}`} />
-                </Field>
-                <Field label="URL de la licencia (opcional)" theme={theme}>
-                  <input type="url" value={project.licenseUrl} maxLength={500} onChange={(event) => onUpdateProject({ licenseUrl: event.target.value }, 'proj-license-url')} placeholder="https://creativecommons.org/…" className={`${inputBase} ${theme.input}`} />
-                </Field>
-              </div>
+              <Field label="URL de la licencia (opcional)" icon="external" theme={theme}>
+                <input type="text" value={project.licenseUrl} maxLength={500} onChange={(event) => onUpdateProject({ licenseUrl: event.target.value }, 'proj-license-url')} placeholder="https://creativecommons.org/…" className={`${inputBase} ${theme.input}`} />
+              </Field>
             </div>
 
             <ContentFilterSummary policy={policy} theme={theme} />
 
             <div className={`rounded-xl border p-3 ${theme.cardSoft}`}>
-              <p className={`text-[8px] font-black uppercase tracking-widest ${theme.faint}`}>Atajos de teclado</p>
-              <div className={`mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[8px] ${theme.muted}`}>
-                <kbd className="font-mono">Espacio</kbd><span>Reproducir / pausar</span>
-                <kbd className="font-mono">Ctrl+Z / Ctrl+Y</kbd><span>Deshacer / rehacer</span>
-                <kbd className="font-mono">Ctrl+S</kbd><span>Guardar</span>
-                <kbd className="font-mono">Supr</kbd><span>Eliminar selección</span>
-                <kbd className="font-mono">V</kbd><span>Herramienta seleccionar</span>
-                <kbd className="font-mono">1 / 2 / 3</kbd><span>Tap / Hold / Mine</span>
-                <kbd className="font-mono">K</kbd><span>Keyframe en el playhead</span>
-              </div>
+              <SectionTitle icon="sparkles" title="Ayuda rápida" hint="Consejos del editor" theme={theme} />
+              <ul className={`mt-2 space-y-1.5 text-[8px] leading-relaxed ${theme.muted}`}>
+                <li className="flex items-start gap-1.5"><EditorIcon name="cursor" size={10} className="mt-0.5 shrink-0" /> Selecciona una capa en el lienzo para moverla arrastrando.</li>
+                <li className="flex items-start gap-1.5"><EditorIcon name="arrow" size={10} className="mt-0.5 shrink-0" /> Usa las herramientas de flecha para pintar notas en el lienzo o en la timeline.</li>
+                <li className="flex items-start gap-1.5"><EditorIcon name="trash" size={10} className="mt-0.5 shrink-0" /> Clic derecho sobre nota/evento/keyframe los elimina.</li>
+                <li className="flex items-start gap-1.5"><EditorIcon name="play" size={10} className="mt-0.5 shrink-0" /> Playtest: pulsa Play y las flechas caen; acierta con las teclas configuradas para disparar sus eventos hit/miss.</li>
+              </ul>
             </div>
-            {!canOfficial && (
-              <p className={`text-[8px] leading-relaxed ${theme.faint}`}>
-                Los niveles oficiales requieren permisos de staff con editor oficial; tus proyectos se guardan como borradores/publicaciones de comunidad.
-              </p>
-            )}
           </div>
         )}
       </div>

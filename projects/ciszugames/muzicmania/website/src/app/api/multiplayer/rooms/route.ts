@@ -15,6 +15,7 @@ const createSchema = z.object({
   level_id: z.string().uuid().optional(),
   level_title: z.string().trim().max(120).optional(),
   is_private: z.boolean().optional(),
+  code: z.string().trim().max(12).optional(),
 });
 
 type Row = Record<string, any>;
@@ -77,6 +78,12 @@ export async function POST(req: NextRequest) {
 
   const parsed = await parseJsonBody(req, createSchema);
   if (!parsed.success) return NextResponse.json({ error: 'invalid_body', issue: firstZodMessage(parsed.error) }, { status: 400 });
+  const requestedCode = parsed.data.code
+    ? parsed.data.code.toUpperCase().replace(/[^A-Z0-9]/g, '')
+    : '';
+  if (parsed.data.is_private === true && requestedCode && (requestedCode.length < 4 || requestedCode.length > 12)) {
+    return NextResponse.json({ error: 'invalid_code', message: 'El código debe tener entre 4 y 12 letras o números.' }, { status: 400 });
+  }
 
   try {
     const admin = adminClient() as any;
@@ -92,12 +99,13 @@ export async function POST(req: NextRequest) {
     if (existing?.room_id) return NextResponse.json({ error: 'already_in_room', room_id: existing.room_id }, { status: 409 });
 
     let room: Row | null = null;
-    for (let attempt = 0; attempt < 5 && !room; attempt += 1) {
+    const attempts = requestedCode ? 1 : 5;
+    for (let attempt = 0; attempt < attempts && !room; attempt += 1) {
       const { data, error } = await admin
         .schema('muzicmania')
         .from('multiplayer_rooms')
         .insert({
-          code: code(),
+          code: requestedCode || code(),
           host_id: user.userId,
           mode: parsed.data.mode,
           max_players: MODES[parsed.data.mode],
@@ -110,7 +118,9 @@ export async function POST(req: NextRequest) {
         .select('*')
         .maybeSingle();
       if (!error && data) room = data as Row;
-      else if (error && !String(error.message).includes('duplicate')) throw new Error(error.message);
+      else if (error && requestedCode && /duplicate|unique/i.test(String(error.message))) {
+        return NextResponse.json({ error: 'code_taken', message: 'Ese código ya está en uso. Elige otro diferente.' }, { status: 409 });
+      } else if (error && !String(error.message).includes('duplicate')) throw new Error(error.message);
     }
     if (!room) throw new Error('no_code_available');
 

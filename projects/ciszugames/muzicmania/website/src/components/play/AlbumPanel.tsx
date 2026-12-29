@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon, useToast } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
 import {
@@ -14,6 +14,15 @@ import {
 import type { CustomLevelSummary } from '@/lib/editor/editorModel';
 import { TRACKS_DATA } from '@/data/tracks';
 import { trackCover } from '@/utils/musicAssets';
+import {
+  UNDECLARED_UPLOADER,
+  complexityForDifficultyName,
+  complexityLabel,
+  isUndeclaredAlbumName,
+  resolveUploaderName,
+} from '@/lib/levels/levelMeta';
+import SadFaceIcon from './AlbumFallbackIcon';
+import { ConfirmDialog } from '@/components/shared/StudioControls';
 
 interface AlbumPanelProps {
   userId: string | null;
@@ -21,6 +30,25 @@ interface AlbumPanelProps {
   loading: boolean;
   onRefresh: () => Promise<void>;
   onCreateLevel?: (albumId: string) => void;
+  createSignal?: number;
+}
+
+const VISIBILITY_ICON: Record<AlbumVisibility, string> = {
+  open_public: 'globe',
+  closed_public: 'lock',
+  private: 'eye-off',
+};
+
+function levelAuthorOf(level: CustomLevelSummary): string {
+  if (level.official) return 'MuzicMania';
+  const author = (level.author ?? '').trim();
+  if (author && author !== 'Sin autor declarado' && author !== 'MuzicMania') return author;
+  return resolveUploaderName(level, UNDECLARED_UPLOADER);
+}
+
+function levelUploaderOf(level: CustomLevelSummary): string {
+  if (level.official) return 'MuzicMania';
+  return resolveUploaderName(level, UNDECLARED_UPLOADER);
 }
 
 async function authToken(): Promise<string | null> {
@@ -80,10 +108,15 @@ function AlbumCover({ album, size = 'h-24 w-24' }: { album: CommunityAlbumSummar
 function LevelCover({ level, size = 'h-10 w-10' }: { level: CustomLevelSummary; size?: string }) {
   const [failed, setFailed] = useState(false);
   const cover = level.cover_url || level.album?.cover_url || (TRACKS_DATA.some((track) => track.id === level.track_id) ? trackCover(level.track_id) : '');
+  const undeclaredAlbum = isUndeclaredAlbumName(level.album?.name);
   return (
     <span className={`relative ${size} shrink-0 overflow-hidden rounded-xl border border-white/10 bg-white/[0.04]`}>
       {cover && !failed ? (
         <img src={cover} alt="" className="h-full w-full object-cover" onError={() => setFailed(true)} />
+      ) : undeclaredAlbum ? (
+        <span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-rose-500/10 via-black to-neon-pink/10 text-rose-300/70">
+          <SadFaceIcon size={16} />
+        </span>
       ) : (
         <span className="flex h-full w-full items-center justify-center text-white/25">
           <Icon name="music" size={16} />
@@ -93,9 +126,11 @@ function LevelCover({ level, size = 'h-10 w-10' }: { level: CustomLevelSummary; 
   );
 }
 
-export default function AlbumPanel({ userId, albums, loading, onRefresh, onCreateLevel }: AlbumPanelProps) {
+export default function AlbumPanel({ userId, albums, loading, onRefresh, onCreateLevel, createSignal }: AlbumPanelProps) {
   const { toast } = useToast();
   const [busy, setBusy] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<CommunityAlbumSummary | null>(null);
 
   const [detailAlbum, setDetailAlbum] = useState<CommunityAlbumSummary | null>(null);
   const [detailLevels, setDetailLevels] = useState<CustomLevelSummary[]>([]);
@@ -113,13 +148,19 @@ export default function AlbumPanel({ userId, albums, loading, onRefresh, onCreat
   const [coverUploading, setCoverUploading] = useState(false);
   const [formError, setFormError] = useState('');
 
+  const filteredAlbums = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return albums;
+    return albums.filter((album) => [album.name, album.description, album.owner?.display_name, album.owner?.username]
+      .some((value) => String(value ?? '').toLowerCase().includes(q)));
+  }, [albums, query]);
   const mine = useMemo(
-    () => albums.filter((album) => userId && (album.user_id === userId || album.is_member)),
-    [albums, userId],
+    () => filteredAlbums.filter((album) => userId && (album.user_id === userId || album.is_member)),
+    [filteredAlbums, userId],
   );
   const others = useMemo(
-    () => albums.filter((album) => !userId || (album.user_id !== userId && !album.is_member)),
-    [albums, userId],
+    () => filteredAlbums.filter((album) => !userId || (album.user_id !== userId && !album.is_member)),
+    [filteredAlbums, userId],
   );
 
   const loadDetail = useCallback(async (album: CommunityAlbumSummary) => {
@@ -145,7 +186,7 @@ export default function AlbumPanel({ userId, albums, loading, onRefresh, onCreat
     }
   }, [toast]);
 
-  const openCreate = () => {
+  const openCreate = useCallback(() => {
     if (!userId) {
       toast('Inicia sesión para crear álbumes.', 'error');
       return;
@@ -157,7 +198,12 @@ export default function AlbumPanel({ userId, albums, loading, onRefresh, onCreat
     setCoverUrl('');
     setFormError('');
     setFormOpen(true);
-  };
+  }, [toast, userId]);
+
+  useEffect(() => {
+    if (!createSignal) return;
+    openCreate();
+  }, [createSignal, openCreate]);
 
   const openEdit = (album: CommunityAlbumSummary) => {
     setEditing(album);
@@ -226,12 +272,12 @@ export default function AlbumPanel({ userId, albums, loading, onRefresh, onCreat
   };
 
   const removeAlbum = async (album: CommunityAlbumSummary) => {
-    if (!window.confirm(`¿Eliminar el álbum «${album.name}»? Los niveles que contiene quedarán sin álbum.`)) return;
     setBusy(`delete:${album.id}`);
     try {
       const response = await apiFetch(`/api/albums/${album.id}`, { method: 'DELETE' });
       if (!response.ok) throw new Error(await errorText(response));
       toast('Álbum eliminado.', 'success');
+      setDeleteTarget(null);
       if (detailAlbum?.id === album.id) setDetailAlbum(null);
       await onRefresh();
     } catch (cause) {
@@ -301,24 +347,24 @@ export default function AlbumPanel({ userId, albums, loading, onRefresh, onCreat
             <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-white/45">{album.description || 'Sin descripción.'}</p>
             <p className="mt-1 text-[8px] font-bold uppercase tracking-widest text-white/25">{meta.description}</p>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              <button type="button" onClick={() => void loadDetail(album)} className="rounded-lg border border-neon-cyan/30 bg-neon-cyan/10 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-neon-cyan">
-                Abrir álbum
+              <button type="button" onClick={() => void loadDetail(album)} className="inline-flex items-center gap-1.5 rounded-lg border border-neon-cyan/30 bg-neon-cyan/10 px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-neon-cyan/20">
+                <Icon name="eye" size={9} /> Abrir álbum
               </button>
               {album.can_add && onCreateLevel && (
-                <button type="button" onClick={() => onCreateLevel(album.id)} className="rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-emerald-300">
-                  Crear nivel aquí
+                <button type="button" onClick={() => onCreateLevel(album.id)} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest text-emerald-300 transition hover:bg-emerald-400/20">
+                  <Icon name="add" size={9} /> Crear nivel aquí
                 </button>
               )}
               {album.can_edit && (
                 <>
-                  <button type="button" onClick={() => openEdit(album)} className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-white/60 hover:text-white">
-                    Editar
+                  <button type="button" onClick={() => openEdit(album)} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest text-white/60 transition hover:text-white">
+                    <Icon name="edit" size={9} /> Editar
                   </button>
-                  <button type="button" onClick={() => { setDetailAlbum(album); setMembersOpen(true); void loadDetail(album); }} className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-white/60 hover:text-white">
-                    Invitados
+                  <button type="button" onClick={() => { setDetailAlbum(album); setMembersOpen(true); void loadDetail(album); }} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest text-white/60 transition hover:text-white">
+                    <Icon name="people" size={9} /> Invitados
                   </button>
-                  <button type="button" disabled={busy !== null} onClick={() => void removeAlbum(album)} className="rounded-lg border border-red-400/20 bg-red-400/5 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-red-300/70 hover:bg-red-400/10 disabled:opacity-40">
-                    Eliminar
+                  <button type="button" disabled={busy !== null} onClick={() => setDeleteTarget(album)} className="inline-flex items-center gap-1.5 rounded-lg border border-red-400/20 bg-red-400/5 px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest text-red-300/70 transition hover:bg-red-400/10 disabled:opacity-40">
+                    <Icon name="delete" size={9} /> Eliminar
                   </button>
                 </>
               )}
@@ -338,10 +384,25 @@ export default function AlbumPanel({ userId, albums, loading, onRefresh, onCreat
             Grupos y playlists reales: abiertos, cerrados con invitados o privados. Crea un álbum y añade tus niveles.
           </p>
         </div>
-        <button type="button" onClick={openCreate} className="flex items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-emerald-300 transition hover:bg-emerald-400/20">
+        <button type="button" onClick={openCreate} className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-emerald-300 transition hover:bg-emerald-400/20">
           <Icon name="add" size={14} /> Crear álbum
         </button>
       </div>
+
+      <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/35 px-3 py-2 focus-within:border-neon-cyan/50">
+        <Icon name="search" size={13} className="shrink-0 text-white/30" />
+        <input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Buscar álbumes por nombre, descripción o creador…"
+          className="min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-white/25"
+        />
+        {query && (
+          <button type="button" onClick={() => setQuery('')} className="shrink-0 text-white/35 hover:text-white" aria-label="Limpiar búsqueda">
+            <Icon name="close" size={11} />
+          </button>
+        )}
+      </label>
 
       {!userId && (
         <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-6 text-center">
@@ -354,11 +415,11 @@ export default function AlbumPanel({ userId, albums, loading, onRefresh, onCreat
         <div className="grid gap-2 lg:grid-cols-2">
           {[0, 1, 2, 3].map((item) => <div key={item} className="h-32 animate-pulse rounded-2xl border border-white/10 bg-white/[0.04]" />)}
         </div>
-      ) : albums.length === 0 ? (
+      ) : filteredAlbums.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-8 text-center">
-          <Icon name="music" size={28} className="mx-auto mb-3 text-white/20" />
-          <p className="text-sm font-bold text-white/60">Todavía no hay álbumes comunitarios. Crea el primero.</p>
-          {userId && <button type="button" onClick={openCreate} className="mt-3 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-emerald-300">Crear álbum</button>}
+          <Icon name={query.trim() ? 'search' : 'music'} size={28} className="mx-auto mb-3 text-white/20" />
+          <p className="text-sm font-bold text-white/60">{query.trim() ? 'No hay álbumes que coincidan con la búsqueda.' : 'Todavía no hay álbumes comunitarios. Crea el primero.'}</p>
+          {userId && !query.trim() && <button type="button" onClick={openCreate} className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-emerald-300"><Icon name="add" size={12} /> Crear álbum</button>}
         </div>
       ) : (
         <div className="space-y-5">
@@ -394,15 +455,23 @@ export default function AlbumPanel({ userId, albums, loading, onRefresh, onCreat
                 <p className="mt-2 text-xs leading-relaxed text-white/60">{detailAlbum.description || 'Sin descripción.'}</p>
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {detailAlbum.can_add && onCreateLevel && (
-                    <button type="button" onClick={() => { const id = detailAlbum.id; setDetailAlbum(null); onCreateLevel(id); }} className="rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-emerald-300">Crear nivel en este álbum</button>
+                    <button type="button" onClick={() => { const id = detailAlbum.id; setDetailAlbum(null); onCreateLevel(id); }} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest text-emerald-300 transition hover:bg-emerald-400/20">
+                      <Icon name="add" size={9} /> Crear nivel en este álbum
+                    </button>
                   )}
                   {detailAlbum.can_edit && (
                     <>
-                      <button type="button" onClick={() => openEdit(detailAlbum)} className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-white/65">Editar álbum</button>
-                      <button type="button" onClick={() => setMembersOpen((value) => !value)} className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-white/65">Invitados ({detailMembers.length})</button>
+                      <button type="button" onClick={() => openEdit(detailAlbum)} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest text-white/65 transition hover:text-white">
+                        <Icon name="edit" size={9} /> Editar álbum
+                      </button>
+                      <button type="button" onClick={() => setMembersOpen((value) => !value)} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest text-white/65 transition hover:text-white">
+                        <Icon name="people" size={9} /> Invitados ({detailMembers.length})
+                      </button>
                     </>
                   )}
-                  <button type="button" onClick={() => { setDetailAlbum(null); setMembersOpen(false); }} className="ml-auto rounded-lg border border-white/10 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-white/55">Cerrar</button>
+                  <button type="button" onClick={() => { setDetailAlbum(null); setMembersOpen(false); }} className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest text-white/55 transition hover:text-white">
+                    <Icon name="close" size={9} /> Cerrar
+                  </button>
                 </div>
               </div>
             </div>
@@ -412,8 +481,8 @@ export default function AlbumPanel({ userId, albums, loading, onRefresh, onCreat
                 <p className="text-[9px] font-black uppercase tracking-widest text-white/60">Invitados con permiso para añadir niveles</p>
                 <div className="mt-2 flex gap-2">
                   <input value={memberQuery} onChange={(event) => setMemberQuery(event.target.value)} placeholder="@usuario" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white outline-none placeholder:text-white/25" />
-                  <button type="button" disabled={busy === 'member-add' || !memberQuery.trim()} onClick={() => void addMember()} className="rounded-xl border border-neon-cyan/35 bg-neon-cyan/10 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-neon-cyan disabled:opacity-40">
-                    {busy === 'member-add' ? 'Invitando…' : 'Invitar'}
+                  <button type="button" disabled={busy === 'member-add' || !memberQuery.trim()} onClick={() => void addMember()} className="inline-flex items-center gap-1.5 rounded-xl border border-neon-cyan/35 bg-neon-cyan/10 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-neon-cyan disabled:opacity-40">
+                    <Icon name="add" size={11} /> {busy === 'member-add' ? 'Invitando…' : 'Invitar'}
                   </button>
                 </div>
                 <div className="mt-2 space-y-1.5">
@@ -422,7 +491,7 @@ export default function AlbumPanel({ userId, albums, loading, onRefresh, onCreat
                   ) : detailMembers.map((member) => (
                     <div key={member.id} className="flex items-center justify-between gap-2 rounded-lg border border-white/10 px-2.5 py-1.5">
                       <span className="truncate text-[10px] font-bold text-white/70">{communityProfileName(member)} <span className="text-white/30">· @{member.username || 'usuario'}</span></span>
-                      <button type="button" disabled={busy === `member-remove:${member.id}`} onClick={() => void removeMember(member)} className="rounded-md border border-red-400/25 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-red-300/80 disabled:opacity-40">Quitar</button>
+                      <button type="button" disabled={busy === `member-remove:${member.id}`} onClick={() => void removeMember(member)} className="inline-flex items-center gap-1 rounded-md border border-red-400/25 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-red-300/80 disabled:opacity-40"><Icon name="remove" size={8} /> Quitar</button>
                     </div>
                   ))}
                 </div>
@@ -449,12 +518,23 @@ export default function AlbumPanel({ userId, albums, loading, onRefresh, onCreat
                             </span>
                           )}
                         </div>
-                        <p className="truncate text-[8px] font-bold uppercase tracking-widest text-white/35">
-                          {level.artist || 'Sin autor declarado'} · {level.difficulty} · {level.bpm} BPM · {level.plays} plays
+                        <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[8px] font-bold uppercase tracking-widest text-white/35">
+                          <span className="inline-flex items-center gap-1"><Icon name="music" size={8} /> {levelAuthorOf(level)}</span>
+                          <span>·</span>
+                          <span className="inline-flex items-center gap-1"><Icon name="person" size={8} /> {levelUploaderOf(level)}</span>
+                          <span>·</span>
+                          <span className="inline-flex items-center gap-1"><Icon name="gamepad" size={8} /> {level.difficulty || 'No declarado'}</span>
+                          <span>·</span>
+                          <span className="inline-flex items-center gap-1"><Icon name="timer" size={8} /> {Number(level.bpm) > 0 ? `${level.bpm} BPM` : 'BPM sin declarar'}</span>
+                          <span>·</span>
+                          <span className="inline-flex items-center gap-1"><Icon name="chart-bar" size={8} /> {complexityLabel(level.complexity ?? complexityForDifficultyName(level.difficulty), level.difficulty)}</span>
+                          <span>·</span>
+                          <span className="inline-flex items-center gap-1"><Icon name="play" size={8} /> {level.plays}</span>
                         </p>
                       </div>
-                      <p className="hidden shrink-0 text-[7px] font-bold uppercase tracking-widest text-white/25 sm:block">
-                        {Number(level.duration_sec || 0) > 0 ? `${Math.floor(Number(level.duration_sec) / 60)}:${String(Math.floor(Number(level.duration_sec) % 60)).padStart(2, '0')}` : ''}
+                      <p className="inline-flex shrink-0 items-center gap-1 text-[7px] font-bold uppercase tracking-widest text-white/25 sm:flex">
+                        <Icon name="clock" size={8} />
+                        {Number(level.duration_sec || 0) > 0 ? `${Math.floor(Number(level.duration_sec) / 60)}:${String(Math.floor(Number(level.duration_sec) % 60)).padStart(2, '0')}` : 'Sin declarar'}
                       </p>
                     </div>
                   ))}
@@ -487,7 +567,9 @@ export default function AlbumPanel({ userId, albums, loading, onRefresh, onCreat
                 <div className="grid gap-1.5 sm:grid-cols-3">
                   {ALBUM_VISIBILITY_OPTIONS.map((option) => (
                     <button key={option.id} type="button" onClick={() => setVisibility(option.id)} className={`rounded-xl border p-2.5 text-left transition ${visibility === option.id ? option.style : 'border-white/10 bg-white/[0.02] text-white/50 hover:border-white/20'}`}>
-                      <span className="block text-[9px] font-black uppercase tracking-widest">{option.label}</span>
+                      <span className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest">
+                        <Icon name={VISIBILITY_ICON[option.id]} size={11} /> {option.label}
+                      </span>
                       <span className="mt-1 block text-[8px] leading-snug text-white/40">{option.description}</span>
                     </button>
                   ))}
@@ -511,7 +593,7 @@ export default function AlbumPanel({ userId, albums, loading, onRefresh, onCreat
                       className="block w-full text-[9px] text-white/50 file:mr-2 file:rounded-lg file:border-0 file:bg-white/10 file:px-2.5 file:py-1.5 file:text-[8px] file:font-black file:uppercase file:tracking-widest file:text-white"
                     />
                     {coverUrl && (
-                      <button type="button" onClick={() => setCoverUrl('')} className="text-[8px] font-black uppercase tracking-widest text-red-300/70">Quitar portada</button>
+                      <button type="button" onClick={() => setCoverUrl('')} className="inline-flex items-center gap-1 text-[8px] font-black uppercase tracking-widest text-red-300/70"><Icon name="delete" size={9} /> Quitar portada</button>
                     )}
                   </div>
                 </div>
@@ -521,14 +603,30 @@ export default function AlbumPanel({ userId, albums, loading, onRefresh, onCreat
 
             {formError && <p className="mt-3 rounded-xl border border-rose-400/25 bg-rose-400/5 px-3 py-2 text-[10px] font-bold text-rose-300">{formError}</p>}
             <div className="mt-4 flex flex-wrap justify-end gap-2">
-              <button type="button" onClick={() => { setFormOpen(false); setEditing(null); }} className="rounded-xl border border-white/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-white/55">Cancelar</button>
-              <button type="button" disabled={busy === 'form' || coverUploading} onClick={() => void submitForm()} className="rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-emerald-300 disabled:opacity-40">
+              <button type="button" onClick={() => { setFormOpen(false); setEditing(null); }} className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-white/55 transition hover:text-white">
+                <Icon name="close" size={11} /> Cancelar
+              </button>
+              <button type="button" disabled={busy === 'form' || coverUploading} onClick={() => void submitForm()} className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-emerald-300 transition hover:bg-emerald-400/20 disabled:opacity-40">
+                <Icon name="check" size={11} />
                 {busy === 'form' ? 'Guardando…' : editing ? 'Guardar cambios' : 'Crear álbum'}
               </button>
             </div>
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="¿Eliminar este álbum?"
+        description={deleteTarget ? `«${deleteTarget.name}» se eliminará. Los niveles que contiene quedarán sin álbum.` : ''}
+        confirmLabel="Sí, eliminar álbum"
+        cancelLabel="Cancelar"
+        tone="danger"
+        icon="delete"
+        busy={busy === `delete:${deleteTarget?.id ?? ''}`}
+        onCancel={() => { if (!busy) setDeleteTarget(null); }}
+        onConfirm={() => { if (deleteTarget) void removeAlbum(deleteTarget); }}
+      />
     </div>
   );
 }

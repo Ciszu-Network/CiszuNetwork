@@ -4,11 +4,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { useToast } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
-import { TRACKS_DATA } from '@/data/tracks';
+import { TRACKS_DATA, type Track } from '@/data/tracks';
 import { trackCover, createTrackAudio } from '@/utils/musicAssets';
 import { useAppStore } from '@/store/useAppStore';
 import type { ChartNote, EditorElement, EditorKeyframe, LevelEvent } from '@/types/level';
 import {
+  COMPLEXITY_LIST,
   COMPLEXITY_PRESETS,
   ELEMENT_KIND_DEFS,
   EVENT_TYPE_MAP,
@@ -36,18 +37,51 @@ import {
   type EditorRecording,
 } from '@/lib/editor/editorModel';
 import { policyCategoryLabel } from '@/lib/contentPolicy';
+import { probeAudioMetadata } from '@/lib/audioMetadata';
+import {
+  DEFAULT_EDITOR_PREFS,
+  editorKeyMap,
+  keyLabel,
+  loadEditorPrefs,
+  matchesShortcut,
+  resolveEditorKeys,
+  saveEditorPrefs,
+  shortcutLabel,
+  type EditorLayoutTemplate,
+  type EditorPrefs,
+  type EditorShortcutId,
+  type EditorSpectrumType,
+  type EditorWindowId,
+} from '@/lib/editor/editorPrefs';
+import { uploadEditorImage } from '@/lib/editor/imageUpload';
 import EditorCanvas, { type EditorTool } from './EditorCanvas';
 import EditorTimeline, { noteKey, type TimelineTab } from './EditorTimeline';
 import EditorPanel, { type RightPanelTab } from './EditorPanel';
 import { editorTheme } from './editorTheme';
-import { probeAudioMetadata } from '@/lib/audioMetadata';
-import { getSkinList } from '@/lib/arrowSkins';
-import RecordStage, { type RecordPressFeedback } from './RecordStage';
-import EditorSpectrogram from './EditorSpectrogram';
 import AlbumPanel from '../AlbumPanel';
 import type { CommunityAlbumSummary } from '@/lib/communityTypes';
+import { EditorIcon, DIFFICULTY_META } from './EditorIcons';
+import { getArrowSkin } from '@/lib/arrowSkins';
+import { ConfirmModal, EditorModal, NumberInput, SectionTitle, SelectMenu, type SelectOption } from './EditorUi';
+import { ProjectsModal, SkinPickerModal, SongLibraryModal } from './EditorModals';
+import EditorConfigModal from './EditorConfigModal';
+import {
+  FloatingWindow,
+  clampRect,
+  layoutWindowRects,
+  type WindowRect,
+  type WindowRects,
+} from './EditorWindows';
+
+declare global {
+  interface Window {
+    __muzicEditorHasUnsaved?: () => boolean;
+  }
+}
 
 interface LevelEditorProps {
+  /** Oculta el editor mientras corre el playtest: pausa audio y atajos sin desmontar el estado. */
+  suspended?: boolean;
   userId: string | null;
   canOfficial: boolean;
   initialProject: EditorProjectState;
@@ -69,6 +103,8 @@ interface HistoryState {
   future: EditorProjectState[];
 }
 
+type EditorMode = 'preview' | 'editor' | 'record';
+
 function fingerprint(project: EditorProjectState): string {
   return JSON.stringify({
     id: project.id,
@@ -86,6 +122,7 @@ function fingerprint(project: EditorProjectState): string {
     albumId: project.albumId,
     audioUrl: project.audioUrl,
     coverUrl: project.coverUrl,
+    backgroundUrl: project.backgroundUrl,
     sourceUrl: project.sourceUrl,
     license: project.license,
     licenseUrl: project.licenseUrl,
@@ -135,10 +172,25 @@ async function authedFetch(input: string, init: RequestInit = {}) {
 
 async function readError(response: Response) {
   try {
-    const data = (await response.json()) as { error?: string; issue?: string; message?: string; issues?: Array<{ field: string; text: string; categories: string[] }> };
+    const data = (await response.json()) as { error?: string; issue?: string; message?: string; detail?: string };
     if (data.message && data.message !== data.error) return data.message;
-    return data.issue ?? data.error ?? 'Error del servidor';
+    if (data.issue) return data.issue;
+    if (data.error) {
+      const map: Record<string, string> = {
+        unauthorized: 'Inicia sesión para continuar.',
+        invalid_body: 'Los datos del proyecto no son válidos.',
+        invalid_chart: 'El chart tiene un formato inválido.',
+        upload_failed: data.detail ? `No se pudo subir el archivo: ${data.detail.slice(0, 140)}` : 'No se pudo subir el archivo al almacenamiento.',
+        invalid_file_type: 'Tipo de archivo no permitido.',
+        invalid_audio_file: 'El archivo no parece un audio válido.',
+        file_too_large: 'El archivo supera el tamaño máximo permitido.',
+        storage_unavailable: 'El almacenamiento de archivos no está disponible.',
+      };
+      return map[data.error] ?? data.error;
+    }
+    return 'Error del servidor';
   } catch {
+    if (response.status === 413) return 'El archivo es demasiado grande para el servidor.';
     return 'Error del servidor';
   }
 }
@@ -191,6 +243,7 @@ function probeAudioDuration(file: File): Promise<number> {
 }
 
 export default function LevelEditor({
+  suspended = false,
   userId,
   canOfficial,
   initialProject,
@@ -216,7 +269,27 @@ export default function LevelEditor({
   const lastCoalesceRef = useRef<{ key: string; at: number } | null>(null);
   const dirty = useMemo(() => fingerprint(project) !== savedFingerprint, [project, savedFingerprint]);
 
-  const [centerMode, setCenterMode] = useState<'preview' | 'editor'>('preview');
+  // Preferencias del editor
+  const [prefs, setPrefs] = useState<EditorPrefs>(() => ({ ...DEFAULT_EDITOR_PREFS, altKeys: [...DEFAULT_EDITOR_PREFS.altKeys] as EditorPrefs['altKeys'], windowsVisible: { ...DEFAULT_EDITOR_PREFS.windowsVisible }, shortcuts: { ...DEFAULT_EDITOR_PREFS.shortcuts } }));
+  const prefsLoadedRef = useRef(false);
+  useEffect(() => {
+    if (prefsLoadedRef.current) return;
+    prefsLoadedRef.current = true;
+    setPrefs(loadEditorPrefs());
+  }, []);
+  const setEditorPrefs = useCallback((next: EditorPrefs) => {
+    setPrefs(next);
+    try { saveEditorPrefs(next); } catch { /* noop */ }
+  }, []);
+  const patchPrefs = useCallback((patch: Partial<EditorPrefs>) => {
+    setPrefs((prev) => {
+      const next: EditorPrefs = { ...prev, ...patch };
+      try { saveEditorPrefs(next); } catch { /* noop */ }
+      return next;
+    });
+  }, []);
+
+  const [editorMode, setEditorMode] = useState<EditorMode>('editor');
   const [tool, setTool] = useState<EditorTool>('select');
   const [timelineTab, setTimelineTab] = useState<TimelineTab>('arrows');
   const [panelTab, setPanelTab] = useState<RightPanelTab>('inspector');
@@ -231,10 +304,22 @@ export default function LevelEditor({
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [selectedKeyframeIndex, setSelectedKeyframeIndex] = useState<number | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const busyRef = useRef<string | null>(null);
   const [saveMenuOpen, setSaveMenuOpen] = useState(false);
   const [albumsOpen, setAlbumsOpen] = useState(false);
   const [dropActive, setDropActive] = useState(false);
-  const [recordMode, setRecordMode] = useState(false);
+  const [projectsOpen, setProjectsOpen] = useState(false);
+  const [songLibraryOpen, setSongLibraryOpen] = useState(false);
+  const [skinPickerOpen, setSkinPickerOpen] = useState(false);
+  const [configOpen, setConfigOpen] = useState(false);
+  const [skeletonModalOpen, setSkeletonModalOpen] = useState(false);
+  const [skeletonComplexity, setSkeletonComplexity] = useState<EditorProjectState['complexity']>(initialProject.complexity);
+  const [unsavedOpen, setUnsavedOpen] = useState(false);
+  const pendingActionRef = useRef<(() => void) | null>(null);
+  const [autosaveBlocked, setAutosaveBlocked] = useState<string | null>(null);
+  const lastAutosaveFailRef = useRef<string>('');
+
+  // Grabación (modo aparte)
   const [isRecording, setIsRecording] = useState(false);
   const [recordPaused, setRecordPaused] = useState(false);
   const [recordedNotes, setRecordedNotes] = useState<ChartNote[]>([]);
@@ -243,14 +328,18 @@ export default function LevelEditor({
   const [recordFrom, setRecordFrom] = useState(0);
   const [recordTo, setRecordTo] = useState(0);
   const [selectedTakeId, setSelectedTakeId] = useState<string | null>(null);
-  const [livePresses, setLivePresses] = useState<RecordPressFeedback[]>([]);
+  const [livePresses, setLivePresses] = useState<Array<{ id: number; lane: number; at: number }>>([]);
   const pressIdRef = useRef(0);
-  const [previewSkin, setPreviewSkin] = useState('default');
-  const [botPreview, setBotPreview] = useState(true);
-  const [showSpectrogram, setShowSpectrogram] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const playOriginRef = useRef({ perf: 0, game: 0 });
+
+  // Ventanas flotantes
+  const workspaceRef = useRef<HTMLDivElement | null>(null);
+  const [workspaceSize, setWorkspaceSize] = useState({ width: 1180, height: 620 });
+  const [windowRects, setWindowRects] = useState<WindowRects>(() => layoutWindowRects(1180, 620, 'completo'));
+  const layoutDirtyRef = useRef(false);
+  const rectsInitializedRef = useRef(false);
 
   const duration = useMemo(
     () => Number(project.durationSec) > 0 ? Number(project.durationSec) : trackDurationOf(project.trackId, TRACKS_DATA),
@@ -261,6 +350,8 @@ export default function LevelEditor({
   const track = useMemo(() => TRACKS_DATA.find((item) => item.id === project.trackId), [project.trackId]);
   const policy = useMemo(() => projectPolicyScan(project), [project]);
   const preset = COMPLEXITY_PRESETS[project.complexity] ?? COMPLEXITY_PRESETS.normal;
+  const editorKeys = useMemo(() => resolveEditorKeys(prefs), [prefs]);
+  const keyMap = useMemo(() => editorKeyMap(prefs), [prefs]);
   const selectedElement = useMemo(
     () => project.elements.find((element) => element.id === selectedElementId) ?? null,
     [project.elements, selectedElementId],
@@ -304,7 +395,13 @@ export default function LevelEditor({
 
   useEffect(() => () => { onPreviewPlaybackChange?.(false); }, [onPreviewPlaybackChange]);
 
+  useEffect(() => {
+    if (!suspended) return;
+    pausePlayback();
+  }, [pausePlayback, suspended]);
+
   const togglePlayback = useCallback(() => {
+    if (suspended) return;
     if (isPlaying) {
       pausePlayback();
       return;
@@ -321,16 +418,15 @@ export default function LevelEditor({
         /* el reloj interno sigue funcionando */
       }
     }
-    // El BGM del stage sigue sonando mientras se edita; solo se pausa (con
-    // fade real desde useAppStore/play) cuando se reproduce el preview del nivel.
     onPreviewPlaybackChange?.(true);
     playOriginRef.current = { perf: performance.now(), game: start };
     setCurrentTime(start);
     setPlaybackKey((value) => value + 1);
     setIsPlaying(true);
-  }, [isPlaying, pausePlayback, onPreviewPlaybackChange]);
+  }, [isPlaying, pausePlayback, onPreviewPlaybackChange, suspended]);
 
   const startPlaybackAt = useCallback((fromTime: number) => {
+    if (suspended) return;
     const start = Math.max(0, Math.min(Math.max(0, durationRef.current - 0.05), fromTime));
     const audio = audioRef.current;
     if (audio) {
@@ -348,10 +444,10 @@ export default function LevelEditor({
     setCurrentTime(start);
     setPlaybackKey((value) => value + 1);
     setIsPlaying(true);
-  }, [onPreviewPlaybackChange]);
+  }, [onPreviewPlaybackChange, suspended]);
 
   useEffect(() => {
-    if (!isPlaying) return;
+    if (!isPlaying || suspended) return;
     let raf = 0;
     const tick = () => {
       const audio = audioRef.current;
@@ -370,7 +466,7 @@ export default function LevelEditor({
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [isPlaying, finishPlayback]);
+  }, [finishPlayback, isPlaying, suspended]);
 
   const seekTo = useCallback((time: number) => {
     const clamped = Math.max(0, Math.min(Math.max(0, durationRef.current - 0.01), time));
@@ -419,8 +515,7 @@ export default function LevelEditor({
     setRecordedNotes([]);
     setLivePresses([]);
     setSelectedTakeId(null);
-    setRecordMode(true);
-    setCenterMode('preview');
+    setEditorMode('record');
     if (audioRef.current) {
       try { audioRef.current.currentTime = from; } catch { /* noop */ }
     }
@@ -500,10 +595,10 @@ export default function LevelEditor({
 
   // Captura de flechas durante la grabación (timestamps exactos del audio).
   useEffect(() => {
-    if (!recordMode || !isRecording || recordPaused) return;
+    if (suspended || editorMode !== 'record' || !isRecording || recordPaused) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.repeat || isTypingTarget(event.target)) return;
-      const lane = ({ ArrowLeft: 0, KeyA: 0, ArrowDown: 1, KeyS: 1, ArrowUp: 2, KeyW: 2, KeyK: 2, ArrowRight: 3, KeyD: 3 } as Record<string, number>)[event.code];
+      const lane = keyMap[event.code];
       if (lane === undefined) return;
       event.preventDefault();
       event.stopPropagation();
@@ -513,12 +608,12 @@ export default function LevelEditor({
       recordedNotesRef.current = next;
       setRecordedNotes(next);
       pressIdRef.current += 1;
-      const feedback: RecordPressFeedback = { id: pressIdRef.current, lane, at: performance.now() };
+      const feedback = { id: pressIdRef.current, lane, at: performance.now() };
       setLivePresses((current) => [...current.filter((press) => performance.now() - press.at < 500).slice(-15), feedback]);
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [activeRecordTime, isRecording, recordMode, recordPaused]);
+  }, [activeRecordTime, editorMode, isRecording, keyMap, recordPaused, suspended]);
 
   // Auto-detener al alcanzar el final de la sección configurada.
   useEffect(() => {
@@ -567,18 +662,22 @@ export default function LevelEditor({
     setCurrentTime(0);
     currentTimeRef.current = 0;
     setPlaybackKey((value) => value + 1);
-    setCenterMode('preview');
+    setEditorMode('editor');
     setTimelineTab('arrows');
     setPanelTab('inspector');
     setTool('select');
     setSaveMenuOpen(false);
-    setRecordMode(false);
     setIsRecording(false);
     setRecordPaused(false);
     setRecordedNotes([]);
     recordedNotesRef.current = [];
     setSelectedTakeId(null);
     setLivePresses([]);
+    setAutosaveBlocked(null);
+    lastAutosaveFailRef.current = '';
+    setSkeletonModalOpen(false);
+    pendingActionRef.current = null;
+    setUnsavedOpen(false);
     if (audioRef.current) {
       try { audioRef.current.pause(); audioRef.current.currentTime = 0; } catch { /* noop */ }
     }
@@ -626,7 +725,12 @@ export default function LevelEditor({
       toast('El audio supera el límite de 25 MB.', 'error');
       return;
     }
+    if (!userId) {
+      toast('Inicia sesión para subir tu propia música.', 'error');
+      return;
+    }
     setBusy('upload-audio');
+    busyRef.current = 'upload-audio';
     try {
       const [durationSec, metadata] = await Promise.all([probeAudioDuration(file), probeAudioMetadata(file)]);
       const form = new FormData();
@@ -658,33 +762,54 @@ export default function LevelEditor({
     } catch (cause) {
       toast(cause instanceof Error ? cause.message : 'No se pudo subir el audio.', 'error');
     } finally {
+      busyRef.current = null;
       setBusy(null);
     }
-  }, [applyChange, pausePlayback, toast]);
+  }, [applyChange, pausePlayback, toast, userId]);
 
   const uploadCover = useCallback(async (file: File) => {
-    if (file.size > 3 * 1024 * 1024) {
-      toast('La portada supera el límite de 3 MB.', 'error');
+    if (!userId) {
+      toast('Inicia sesión para subir la portada.', 'error');
       return;
     }
+    busyRef.current = 'upload-cover';
     setBusy('upload-cover');
     try {
-      const form = new FormData();
-      form.set('file', file);
-      form.set('kind', 'cover');
-      form.set('purpose', 'level');
-      const response = await authedFetch('/api/community/upload?purpose=level', { method: 'POST', body: form });
-      if (!response.ok) throw new Error(await readError(response));
-      const data = (await response.json().catch(() => ({}))) as { url?: string };
-      if (!data.url) throw new Error('No se recibió la URL de la portada.');
-      applyChange({ coverUrl: data.url });
+      const result = await uploadEditorImage(file, 'cover');
+      applyChange({ coverUrl: result.url });
       toast('Portada subida.', 'success');
     } catch (cause) {
       toast(cause instanceof Error ? cause.message : 'No se pudo subir la portada.', 'error');
     } finally {
+      busyRef.current = null;
       setBusy(null);
     }
-  }, [applyChange, toast]);
+  }, [applyChange, toast, userId]);
+
+  const uploadBackground = useCallback(async (file: File) => {
+    if (!userId) {
+      toast('Inicia sesión para subir el fondo.', 'error');
+      return;
+    }
+    busyRef.current = 'upload-background';
+    setBusy('upload-background');
+    try {
+      const result = await uploadEditorImage(file, 'background');
+      applyChange({ backgroundUrl: result.url });
+      toast('Fondo del nivel subido.', 'success');
+    } catch (cause) {
+      toast(cause instanceof Error ? cause.message : 'No se pudo subir el fondo.', 'error');
+    } finally {
+      busyRef.current = null;
+      setBusy(null);
+    }
+  }, [applyChange, toast, userId]);
+
+  const uploadImageForElement = useCallback(async (file: File): Promise<string> => {
+    if (!userId) throw new Error('Inicia sesión para subir imágenes.');
+    const result = await uploadEditorImage(file, 'image');
+    return result.url;
+  }, [userId]);
 
   const applyComplexity = useCallback((complexity: EditorProjectState['complexity']) => {
     applyChange({
@@ -694,15 +819,25 @@ export default function LevelEditor({
     toast(`Complejidad ${COMPLEXITY_PRESETS[complexity].label}: snap de ${COMPLEXITY_PRESETS[complexity].snapBeats} pulso(s).`, 'success');
   }, [applyChange, toast]);
 
-  const generateSkeleton = useCallback(() => {
-    const current = projectRef.current;
-    if (current.notes.length > 0 && !window.confirm(`Esto reemplazará las ${current.notes.length} flechas actuales por un chart base de complejidad ${COMPLEXITY_PRESETS[current.complexity].label}. ¿Continuar?`)) return;
+  const generateSkeletonWith = useCallback((complexity: EditorProjectState['complexity']) => {
+    const current = { ...projectRef.current, complexity, difficulty: difficultyForComplexity(complexity) };
     const notes = generateSkeletonNotes(current, TRACKS_DATA);
-    applyChange({ notes });
+    applyChange({ notes, complexity, difficulty: current.difficulty });
     setSelectedNoteKey(null);
     setSelectedEventId(null);
-    toast(`Generadas ${notes.length} flechas base (${COMPLEXITY_PRESETS[current.complexity].label}).`, 'success');
+    setSkeletonModalOpen(false);
+    toast(`Generadas ${notes.length} flechas base (${COMPLEXITY_PRESETS[complexity].label}).`, 'success');
   }, [applyChange, toast]);
+
+  const generateSkeleton = useCallback(() => {
+    const current = projectRef.current;
+    if (current.notes.length === 0) {
+      generateSkeletonWith(current.complexity);
+      return;
+    }
+    setSkeletonComplexity(current.complexity);
+    setSkeletonModalOpen(true);
+  }, [generateSkeletonWith]);
 
   const updateElement = useCallback((id: string, patch: Partial<EditorElement>, coalesceKey?: string) => {
     applyChange((current) => ({
@@ -938,150 +1073,48 @@ export default function LevelEditor({
     }
   }, [deleteElement, deleteEvent, deleteKeyframe, deleteNote, selectedElement, selectedEvent, selectedKeyframeIndex, selectedNote]);
 
-  // ── Archivo / proyectos ────────────────────────────────────────────────────
-  const confirmDiscard = useCallback(() => {
-    if (!dirty) return true;
-    return window.confirm('Tienes cambios sin guardar. ¿Descartarlos y continuar?');
-  }, [dirty]);
-
-  const handleNewProject = useCallback(() => {
-    if (!confirmDiscard()) return;
-    resetProject(createEmptyProject(track));
-    toast('Nuevo proyecto en blanco.', 'success');
-  }, [confirmDiscard, resetProject, toast, track]);
-
-  const handleClose = useCallback(() => {
-    if (!confirmDiscard()) return;
-    pausePlayback();
-    onClose();
-  }, [confirmDiscard, onClose, pausePlayback]);
-
-  const loadDetail = useCallback((detail: CustomLevelDetail) => {
-    if (detail.official && !canOfficial) {
-      toast('No tienes permisos para editar niveles oficiales.', 'error');
-      return;
-    }
-    resetProject(projectFromLevelDetail(detail, TRACKS_DATA));
-    setCurrentTime(0);
-    toast(`Proyecto “${detail.title}” cargado.`, 'success');
-  }, [canOfficial, resetProject, toast]);
-
-  const handleOpenProjectById = useCallback(async (id: string) => {
-    if (!id) {
-      handleNewProject();
-      return;
-    }
-    if (id === projectRef.current.id) return;
-    if (!confirmDiscard()) return;
-    setBusy('load');
-    try {
-      const detail = await onLoadProject(id);
-      loadDetail(detail);
-    } catch (cause) {
-      toast(cause instanceof Error ? cause.message : 'No se pudo cargar el proyecto.', 'error');
-    } finally {
-      setBusy(null);
-    }
-  }, [confirmDiscard, handleNewProject, loadDetail, onLoadProject, toast]);
-
-  const handleImportFile = useCallback((file: File) => {
-    if (file.size > 3_000_000) {
-      toast('El archivo es demasiado grande (máximo 3 MB).', 'error');
-      return;
-    }
-    if (!confirmDiscard()) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = parseProjectFile(String(reader.result ?? ''), TRACKS_DATA);
-      if (result.error || !result.project) {
-        toast(result.error ?? 'No se pudo importar el archivo.', 'error');
-        return;
-      }
-      resetProject(result.project);
-      if (result.policy && !result.policy.ok) {
-        setPanelTab('project');
-        toast(`Archivo importado con ${result.policy.issues.length} alerta(s) de contenido. Revisa el filtro antes de guardar.`, 'error');
-      } else {
-        toast(`Archivo “${file.name}” importado.`, 'success');
-      }
-    };
-    reader.onerror = () => toast('No se pudo leer el archivo.', 'error');
-    reader.readAsText(file);
-  }, [confirmDiscard, resetProject, toast]);
-
-  const handleFileInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) handleImportFile(file);
-    event.target.value = '';
-  };
-
-  const exportToPc = useCallback((kind: 'project' | 'chart' = 'project') => {
-    const current = projectRef.current;
-    const base = slugifyFile(current.title || track?.name || 'melodevyl');
-    if (kind === 'project') {
-      downloadText(`${base}.melodevyl.json`, exportProjectFile(current, TRACKS_DATA));
-      toast('Proyecto descargado a tu PC (.melodevyl.json).', 'success');
-    } else {
-      const payload = buildLevelPayload(current, false);
-      downloadText(`${base}.chart.json`, JSON.stringify(payload, null, 2));
-      toast('Chart descargado a tu PC (.chart.json).', 'success');
-    }
-    setSaveMenuOpen(false);
-  }, [toast, track?.name]);
-
-  const saveToCloud = useCallback(async (options: { publish?: boolean; asCopy?: boolean; closeAfter?: boolean } = {}) => {
+  // ── Guardar en la nube (manual + autoguardado) ─────────────────────────────
+  const persistProject = useCallback(async (options: { publish?: boolean; asCopy?: boolean; closeAfter?: boolean; silent?: boolean } = {}): Promise<boolean> => {
     if (!userId) {
-      toast('Inicia sesión para guardar en la nube. Puedes descargar el archivo a tu PC.', 'error');
-      return;
+      if (!options.silent) toast('Inicia sesión para guardar en la nube. Puedes descargar el archivo a tu PC.', 'error');
+      return false;
     }
-    if (busy) return;
+    if (busyRef.current) return false;
     setSaveMenuOpen(false);
     const currentBase = projectRef.current;
+    const currentFp = fingerprint(currentBase);
     const baseForSave: EditorProjectState = options.asCopy
       ? { ...currentBase, id: null, status: 'draft', archived: false, official: false, officialSlot: null, publishedAt: null }
       : currentBase;
-    if (!baseForSave.title.trim()) {
-      toast('Ponle un título a tu nivel antes de guardar.', 'error');
-      setPanelTab('inspector');
-      return;
-    }
-    if (!baseForSave.trackId && !baseForSave.audioUrl) {
-      toast('Selecciona una canción base o sube un audio propio.', 'error');
-      return;
-    }
+    const fail = (message: string, tab?: RightPanelTab) => {
+      if (options.silent) {
+        setAutosaveBlocked(message);
+        lastAutosaveFailRef.current = currentFp;
+      } else {
+        toast(message, 'error');
+        if (tab) setPanelTab(tab);
+      }
+      return false;
+    };
+    if (!baseForSave.title.trim()) return fail('Ponle un título a tu nivel antes de guardar.', 'project');
+    if (!baseForSave.trackId && !baseForSave.audioUrl) return fail('Selecciona una canción base o sube un audio propio.', 'project');
     if (baseForSave.audioUrl) {
-      if (!baseForSave.artist.trim()) {
-        setPanelTab('project');
-        toast('Indica el autor real de la canción antes de guardar.', 'error');
-        return;
-      }
-      if (!baseForSave.license.trim()) {
-        setPanelTab('project');
-        toast('Indica la licencia del audio (CC0, CC BY, obra propia…).', 'error');
-        return;
-      }
+      if (!baseForSave.artist.trim()) return fail('Indica el autor real de la canción antes de guardar.', 'project');
+      if (!baseForSave.license.trim()) return fail('Indica la licencia del audio (CC0, CC BY, obra propia…).', 'project');
     }
     const scan = projectPolicyScan(baseForSave);
-    if (!scan.ok) {
-      setPanelTab('project');
-      toast(`Filtro de contenido: ${scan.categories.map(policyCategoryLabel).join(', ')}. Edita el texto marcado antes de guardar.`, 'error');
-      return;
-    }
+    if (!scan.ok) return fail(`Filtro de contenido: ${scan.categories.map(policyCategoryLabel).join(', ')}. Edita el texto marcado antes de guardar.`, 'project');
     const publishRequested = Boolean(options.publish);
-    if (publishRequested && baseForSave.notes.length === 0) {
-      toast('Añade al menos una flecha antes de publicar.', 'error');
-      return;
-    }
+    if (publishRequested && baseForSave.notes.length === 0) return fail('Añade al menos una flecha antes de publicar.', 'project');
     const targetPublished = publishRequested || baseForSave.status === 'published' || baseForSave.official;
-    if (targetPublished && baseForSave.notes.length === 0) {
-      toast('Un nivel publicado necesita al menos una flecha.', 'error');
-      return;
-    }
-    setBusy(options.publish ? 'publish' : options.asCopy ? 'copy' : 'save');
+    if (targetPublished && baseForSave.notes.length === 0) return fail('Un nivel publicado necesita al menos una flecha.', 'project');
+
+    const busyLabel = options.silent ? 'autosave' : options.publish ? 'publish' : options.asCopy ? 'copy' : 'save';
+    busyRef.current = busyLabel;
+    setBusy(busyLabel);
     try {
       const payload = buildLevelPayload({ ...baseForSave, official: baseForSave.official && canOfficial }, targetPublished);
       const payloadBase = { ...payload } as Record<string, unknown>;
-      // POST no acepta status en el esquema; PATCH sí.
       const id = baseForSave.id;
       let savedRow: Record<string, unknown> | null = null;
       if (!id || options.asCopy) {
@@ -1116,10 +1149,9 @@ export default function LevelEditor({
         };
         setHistory({ past: [], present: savedProject, future: [] });
         setSavedFingerprint(fingerprint(savedProject));
-        if (options.asCopy) {
-          setCurrentTime((value) => value);
+        if (!options.silent) {
+          toast(options.asCopy ? 'Copia guardada como proyecto nuevo en la nube.' : targetPublished ? 'Nivel publicado.' : 'Borrador guardado.', 'success');
         }
-        toast(options.asCopy ? 'Copia guardada como proyecto nuevo en la nube.' : targetPublished ? 'Nivel publicado.' : 'Borrador guardado.', 'success');
         if (targetPublished) window.dispatchEvent(new CustomEvent('muzic-level-published', { detail: { id: newId, title: baseForSave.title } }));
       } else {
         const response = await authedFetch(`/api/levels/${id}`, {
@@ -1139,20 +1171,214 @@ export default function LevelEditor({
         };
         setHistory((prev) => ({ ...prev, present: savedProject, future: [] }));
         setSavedFingerprint(fingerprint(savedProject));
-        toast(options.publish ? 'Nivel publicado.' : 'Cambios guardados.', 'success');
+        if (!options.silent) {
+          toast(options.publish ? 'Nivel publicado.' : 'Cambios guardados.', 'success');
+        }
         if (targetPublished) window.dispatchEvent(new CustomEvent('muzic-level-published', { detail: { id, title: baseForSave.title } }));
       }
-      await onSaved();
-      await onReloadProjects();
+      setAutosaveBlocked(null);
+      lastAutosaveFailRef.current = '';
+      if (!options.silent) {
+        try {
+          await onSaved();
+          await onReloadProjects();
+        } catch { /* refrescar biblioteca no debe invalidar el guardado */ }
+      }
       if (options.closeAfter) onClose();
+      return true;
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'No se pudo guardar el nivel.';
-      toast(message, 'error');
-      if (/filtro de contenido|content_blocked/i.test(message)) setPanelTab('project');
+      if (options.silent) {
+        setAutosaveBlocked(message);
+        lastAutosaveFailRef.current = currentFp;
+      } else {
+        toast(message, 'error');
+        if (/filtro de contenido|content_blocked/i.test(message)) setPanelTab('project');
+      }
+      return false;
     } finally {
+      busyRef.current = null;
       setBusy(null);
     }
-  }, [busy, canOfficial, onClose, onReloadProjects, onSaved, toast, userId]);
+  }, [canOfficial, onClose, onReloadProjects, onSaved, toast, userId]);
+
+  const saveToCloud = useCallback((options: { publish?: boolean; asCopy?: boolean; closeAfter?: boolean } = {}) => {
+    return persistProject(options);
+  }, [persistProject]);
+
+  // Autoguardado 1 s después de cada cambio.
+  useEffect(() => {
+    if (!prefs.autosave || !userId || !dirty || busy) return;
+    if (editorMode === 'record' && isRecording) return;
+    const currentFp = fingerprint(project);
+    if (lastAutosaveFailRef.current === currentFp) return;
+    const timer = window.setTimeout(() => {
+      if (busyRef.current) return;
+      void persistProject({ silent: true });
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [busy, dirty, editorMode, isRecording, persistProject, prefs.autosave, project, userId]);
+
+  // Estado de guardado expuesto para la confirmación de salida del playtest (play/page.tsx).
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const autosaveActive = Boolean(prefs.autosave);
+    const unsaved = dirty && !autosaveActive;
+    window.__muzicEditorHasUnsaved = () => dirty && !autosaveActive;
+    window.dispatchEvent(new CustomEvent('muzic-editor-state', {
+      detail: { unsaved, autosave: autosaveActive },
+    }));
+    return () => {
+      delete window.__muzicEditorHasUnsaved;
+    };
+  }, [dirty, prefs.autosave]);
+
+  // ── Salida / cambios sin guardar (modales propios, sin confirm del navegador) ──
+  const requestLeaveAction = useCallback((action: () => void) => {
+    if (!dirty) {
+      action();
+      return;
+    }
+    if (prefs.autosave && userId) {
+      void (async () => {
+        const ok = await persistProject({ silent: true });
+        if (ok) {
+          action();
+          return;
+        }
+        pendingActionRef.current = action;
+        setUnsavedOpen(true);
+      })();
+      return;
+    }
+    pendingActionRef.current = action;
+    setUnsavedOpen(true);
+  }, [dirty, persistProject, prefs.autosave, userId]);
+
+  const handleNewProject = useCallback(() => {
+    setProjectsOpen(false);
+    requestLeaveAction(() => {
+      resetProject(createEmptyProject(track));
+      toast('Nuevo proyecto en blanco.', 'success');
+    });
+  }, [requestLeaveAction, resetProject, toast, track]);
+
+  const handleClose = useCallback(() => {
+    if (editorMode === 'record') {
+      if (isRecording) stopRecording(false);
+      setEditorMode('editor');
+      return;
+    }
+    requestLeaveAction(() => {
+      pausePlayback();
+      onClose();
+    });
+  }, [editorMode, isRecording, onClose, pausePlayback, requestLeaveAction, stopRecording]);
+
+  const loadDetail = useCallback((detail: CustomLevelDetail) => {
+    if (detail.official && !canOfficial) {
+      toast('No tienes permisos para editar niveles oficiales.', 'error');
+      return;
+    }
+    resetProject(projectFromLevelDetail(detail, TRACKS_DATA));
+    setCurrentTime(0);
+    toast(`Proyecto “${detail.title}” cargado.`, 'success');
+  }, [canOfficial, resetProject, toast]);
+
+  const handleOpenProjectById = useCallback(async (id: string) => {
+    if (!id) {
+      handleNewProject();
+      return;
+    }
+    if (id === projectRef.current.id) {
+      setProjectsOpen(false);
+      return;
+    }
+    setProjectsOpen(false);
+    requestLeaveAction(() => {
+      void (async () => {
+        busyRef.current = 'load';
+        setBusy('load');
+        try {
+          const detail = await onLoadProject(id);
+          loadDetail(detail);
+        } catch (cause) {
+          toast(cause instanceof Error ? cause.message : 'No se pudo cargar el proyecto.', 'error');
+        } finally {
+          busyRef.current = null;
+          setBusy(null);
+        }
+      })();
+    });
+  }, [handleNewProject, loadDetail, onLoadProject, requestLeaveAction, toast]);
+
+  const handleImportFile = useCallback((file: File) => {
+    if (file.size > 3_000_000) {
+      toast('El archivo es demasiado grande (máximo 3 MB).', 'error');
+      return;
+    }
+    requestLeaveAction(() => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = parseProjectFile(String(reader.result ?? ''), TRACKS_DATA);
+        if (result.error || !result.project) {
+          toast(result.error ?? 'No se pudo importar el archivo.', 'error');
+          return;
+        }
+        resetProject(result.project);
+        if (result.policy && !result.policy.ok) {
+          setPanelTab('project');
+          toast(`Archivo importado con ${result.policy.issues.length} alerta(s) de contenido. Revisa el filtro antes de guardar.`, 'error');
+        } else {
+          toast(`Archivo “${file.name}” importado.`, 'success');
+        }
+      };
+      reader.onerror = () => toast('No se pudo leer el archivo.', 'error');
+      reader.readAsText(file);
+    });
+  }, [requestLeaveAction, resetProject, toast]);
+
+  const handleFileInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) handleImportFile(file);
+    event.target.value = '';
+  };
+
+  const handleUnsavedSaveAndLeave = useCallback(async () => {
+    const action = pendingActionRef.current;
+    if (!action) { setUnsavedOpen(false); return; }
+    const ok = await persistProject({ silent: false });
+    if (!ok) return;
+    pendingActionRef.current = null;
+    setUnsavedOpen(false);
+    action();
+  }, [persistProject]);
+
+  const handleUnsavedDiscard = useCallback(() => {
+    const action = pendingActionRef.current;
+    pendingActionRef.current = null;
+    setUnsavedOpen(false);
+    action?.();
+  }, []);
+
+  const handleUnsavedCancel = useCallback(() => {
+    pendingActionRef.current = null;
+    setUnsavedOpen(false);
+  }, []);
+
+  const exportToPc = useCallback((kind: 'project' | 'chart' = 'project') => {
+    const current = projectRef.current;
+    const base = slugifyFile(current.title || track?.name || 'melodevyl');
+    if (kind === 'project') {
+      downloadText(`${base}.melodevyl.json`, exportProjectFile(current, TRACKS_DATA));
+      toast('Proyecto descargado a tu PC (.melodevyl.json).', 'success');
+    } else {
+      const payload = buildLevelPayload(current, false);
+      downloadText(`${base}.chart.json`, JSON.stringify(payload, null, 2));
+      toast('Chart descargado a tu PC (.chart.json).', 'success');
+    }
+    setSaveMenuOpen(false);
+  }, [toast, track?.name]);
 
   const handlePlaytestSaveDraft = useCallback(async () => {
     if (!userId) {
@@ -1167,7 +1393,7 @@ export default function LevelEditor({
       return;
     }
     if (!current.title.trim()) {
-      setPanelTab('inspector');
+      setPanelTab('project');
       toast('Ponle un título a tu nivel antes de probarlo.', 'error');
       return;
     }
@@ -1176,79 +1402,64 @@ export default function LevelEditor({
       return;
     }
     if (dirty) {
-      await saveToCloud({ publish: false });
+      const ok = await saveToCloud({ publish: false });
+      if (!ok) return;
     }
     const detail = buildDraftDetail(projectRef.current, TRACKS_DATA, userId);
     pausePlayback();
     onPlaytest(detail);
   }, [dirty, onPlaytest, pausePlayback, saveToCloud, toast, userId]);
 
-  // Aviso al cerrar pestaña con cambios sin guardar.
+  // ── Atajos de teclado (configurables) ──────────────────────────────────────
   useEffect(() => {
-    if (!dirty) return;
-    const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [dirty]);
-
-  // Atajos de teclado (solo cuando no se está escribiendo en un campo).
-  useEffect(() => {
+    if (suspended) return;
+    const modalOpen = configOpen || skinPickerOpen || projectsOpen || songLibraryOpen || albumsOpen || skeletonModalOpen || unsavedOpen;
+    if (modalOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (isTypingTarget(event.target)) return;
-      const mod = event.ctrlKey || event.metaKey;
-      if (mod && event.code === 'KeyS') {
+      if (editorMode === 'record') return;
+      const shortcuts = prefs.shortcuts;
+      if (matchesShortcut(event, shortcuts.save)) {
         event.preventDefault();
-        void saveToCloud({ publish: false });
+        void persistProject({ publish: false });
         return;
       }
-      if (mod && event.code === 'KeyZ') {
-        event.preventDefault();
-        if (event.shiftKey) redo();
-        else undo();
-        return;
-      }
-      if (mod && event.code === 'KeyY') {
-        event.preventDefault();
-        redo();
-        return;
-      }
-      if (mod && event.code === 'KeyO') {
-        event.preventDefault();
-        fileInputRef.current?.click();
-        return;
-      }
-      if (mod) return;
-      if (event.code === 'Space') {
+      if (matchesShortcut(event, shortcuts.play)) {
         event.preventDefault();
         togglePlayback();
         return;
       }
-      if (event.code === 'Delete' || event.code === 'Backspace') {
+      if (editorMode !== 'editor') return;
+      if (matchesShortcut(event, shortcuts.undo)) {
+        event.preventDefault();
+        undo();
+        return;
+      }
+      if (matchesShortcut(event, shortcuts.redo)) {
+        event.preventDefault();
+        redo();
+        return;
+      }
+      if (matchesShortcut(event, shortcuts.delete)) {
         event.preventDefault();
         deleteSelection();
         return;
       }
+      if (matchesShortcut(event, shortcuts.select)) { setTool('select'); return; }
+      if (matchesShortcut(event, shortcuts.tap)) { setTool('tap'); return; }
+      if (matchesShortcut(event, shortcuts.hold)) { setTool('hold'); return; }
+      if (matchesShortcut(event, shortcuts.mine)) { setTool('mine'); setTimelineTab('arrows'); return; }
+      if (matchesShortcut(event, shortcuts.keyframe)) { addKeyframe(); return; }
       if (event.code === 'Escape') {
         setSaveMenuOpen(false);
-        return;
-      }
-      if (event.code === 'KeyV') {
-        setTool('select');
-        return;
-      }
-      if (event.code === 'Digit1') { setTool('tap'); setCenterMode('editor'); return; }
-      if (event.code === 'Digit2') { setTool('hold'); setCenterMode('editor'); return; }
-      if (event.code === 'Digit3') { setTool('mine'); setCenterMode('editor'); return; }
-      if (event.code === 'KeyK') {
-        addKeyframe();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [addKeyframe, deleteSelection, redo, saveToCloud, togglePlayback, undo]);
+  }, [
+    addKeyframe, albumsOpen, configOpen, deleteSelection, editorMode, persistProject, prefs.shortcuts,
+    projectsOpen, redo, saveMenuOpen, skeletonModalOpen, skinPickerOpen, songLibraryOpen, suspended, togglePlayback, undo, unsavedOpen,
+  ]);
 
   const stepTime = useCallback((direction: 1 | -1) => {
     const step = (60 / Math.max(40, projectRef.current.bpm)) * preset.snapBeats;
@@ -1261,22 +1472,172 @@ export default function LevelEditor({
 
   const chooseTool = useCallback((nextTool: EditorTool) => {
     setTool(nextTool);
-    if (nextTool !== 'select') setCenterMode('editor');
+    if (editorMode === 'preview') setEditorMode('editor');
     if (nextTool === 'mine') setTimelineTab('arrows');
+  }, [editorMode]);
+
+  // ── Ventanas flotantes: medición, plantillas y autoajuste ──────────────────
+  useEffect(() => {
+    if (suspended) return;
+    const el = workspaceRef.current;
+    if (!el || editorMode !== 'editor') return;
+    const measure = () => {
+      if (el.clientWidth <= 0 || el.clientHeight <= 0) return;
+      const w = Math.max(320, el.clientWidth);
+      const h = Math.max(360, el.clientHeight);
+      setWorkspaceSize((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
+    };
+    measure();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    observer?.observe(el);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [editorMode, suspended]);
+
+  useEffect(() => {
+    if (suspended || editorMode !== 'editor') return;
+    const { width, height } = workspaceSize;
+    if (!rectsInitializedRef.current) {
+      rectsInitializedRef.current = true;
+      setWindowRects(layoutWindowRects(width, height, prefs.template === 'libre' ? 'completo' : prefs.template));
+      return;
+    }
+    if (layoutDirtyRef.current || prefs.template === 'libre') {
+      const boundsHeight = width < 980 ? Math.max(height, 980) : height;
+      setWindowRects((prev) => {
+        const next = { ...prev };
+        for (const id of ['preview', 'timeline', 'inspector', 'tools'] as EditorWindowId[]) {
+          next[id] = clampRect(prev[id], { width, height: boundsHeight });
+        }
+        return next;
+      });
+    } else {
+      setWindowRects(layoutWindowRects(width, height, prefs.template));
+    }
+  }, [editorMode, prefs.template, suspended, workspaceSize.height, workspaceSize.width]);
+
+  const focusWindow = useCallback((id: EditorWindowId) => {
+    setWindowRects((prev) => {
+      const maxZ = Math.max(...Object.values(prev).map((rect) => rect.z));
+      if (prev[id].z === maxZ) return prev;
+      return { ...prev, [id]: { ...prev[id], z: maxZ + 1 } };
+    });
   }, []);
 
-  const activeToolLabel = useMemo(() => TOOL_SHORTCUTS.find((entry) => entry.tool === tool)?.label ?? tool, [tool]);
-  const projectOptions = useMemo(() => {
-    const map = new Map(ownedLevels.map((level) => [level.id, level.title]));
-    if (project.id && !map.has(project.id)) map.set(project.id, project.title || 'Proyecto actual');
-    return Array.from(map.entries()).map(([id, title]) => ({ id, title }));
-  }, [ownedLevels, project.id, project.title]);
+  const handleWindowChange = useCallback((id: EditorWindowId, rect: WindowRect) => {
+    layoutDirtyRef.current = true;
+    setWindowRects((prev) => ({ ...prev, [id]: rect }));
+  }, []);
 
+  const applyTemplate = useCallback((template: EditorLayoutTemplate) => {
+    if (template === 'libre') {
+      layoutDirtyRef.current = true;
+      return;
+    }
+    layoutDirtyRef.current = false;
+    setWindowRects(layoutWindowRects(workspaceSize.width, workspaceSize.height, template));
+    const visibility = template === 'preview-timeline'
+      ? { preview: true, timeline: true, inspector: false, tools: true }
+      : { preview: true, timeline: true, inspector: true, tools: true };
+    setPrefs((prev) => {
+      const next = { ...prev, template, windowsVisible: visibility };
+      try { saveEditorPrefs(next); } catch { /* noop */ }
+      return next;
+    });
+  }, [workspaceSize.height, workspaceSize.width]);
+
+  const autoAdjustWindows = useCallback(() => {
+    layoutDirtyRef.current = false;
+    const template: EditorLayoutTemplate = prefs.template === 'libre' ? 'completo' : prefs.template;
+    setWindowRects(layoutWindowRects(workspaceSize.width, workspaceSize.height, template));
+    toast('Ventanas autoajustadas al área de trabajo.', 'success');
+  }, [prefs.template, toast, workspaceSize.height, workspaceSize.width]);
+
+  const toggleWindowVisible = useCallback((id: EditorWindowId, value: boolean) => {
+    patchPrefs({ windowsVisible: { ...prefs.windowsVisible, [id]: value } });
+  }, [patchPrefs, prefs.windowsVisible]);
+
+  // ── Canciones ──────────────────────────────────────────────────────────────
+  const selectOfficialTrack = useCallback((nextTrack: Track) => {
+    pausePlayback();
+    setCurrentTime(0);
+    currentTimeRef.current = 0;
+    setSelectedNoteKey(null);
+    setPlaybackKey((value) => value + 1);
+    applyChange({
+      trackId: nextTrack.id,
+      bpm: nextTrack.bpm,
+      difficulty: nextTrack.difficulty,
+      complexity: complexityForDifficulty(nextTrack.difficulty),
+      durationSec: nextTrack.duration_sec,
+      audioUrl: '',
+      artist: 'MuzicMania',
+      artistLocked: true,
+    });
+    toast(`Canción oficial seleccionada: ${nextTrack.name}.`, 'success');
+  }, [applyChange, pausePlayback, toast]);
+
+  const projectOptionsForModal = useMemo<CustomLevelSummary[]>(() => {
+    const list = [...ownedLevels];
+    if (project.id && !list.some((level) => level.id === project.id)) {
+      list.unshift({
+        id: project.id,
+        user_id: userId ?? '',
+        title: project.title || 'Proyecto actual',
+        description: project.description,
+        track_id: project.trackId,
+        difficulty: project.difficulty,
+        bpm: project.bpm,
+        chart_offset: project.chartOffset,
+        status: project.status,
+        archived: project.archived,
+        plays: 0,
+        likes: 0,
+        created_at: project.createdAt ?? new Date().toISOString(),
+        updated_at: project.updatedAt ?? new Date().toISOString(),
+        published_at: project.publishedAt,
+        official: project.official,
+        official_slot: project.officialSlot,
+        artist: project.artist,
+        album_id: project.albumId,
+        audio_url: project.audioUrl || null,
+        cover_url: project.coverUrl || null,
+        duration_sec: project.durationSec,
+      });
+    }
+    return list;
+  }, [ownedLevels, project, userId]);
+
+  const activeToolLabel = useMemo(() => TOOL_SHORTCUTS.find((entry) => entry.tool === tool)?.label ?? tool, [tool]);
+  const shortcutIdByTool: Partial<Record<EditorTool, EditorShortcutId>> = {
+    select: 'select', tap: 'tap', hold: 'hold', mine: 'mine',
+  };
+  const previewSkinName = getArrowSkin(prefs.previewSkin)?.name ?? 'Clásica';
   const statusLabel = project.id ? (project.status === 'published' ? 'Publicado' : 'Borrador') : 'Nuevo sin guardar';
+  const selectedTake = selectedTakeId ? project.recordings.find((take) => take.id === selectedTakeId) ?? null : null;
+  const recordViewProject = useMemo<EditorProjectState>(() => ({
+    ...project,
+    notes: isRecording ? recordedNotes : selectedTake ? selectedTake.notes : project.notes,
+  }), [isRecording, project, recordedNotes, selectedTake]);
+
+  const takeOptions: SelectOption<string>[] = useMemo(() => [
+    { value: '', label: `Tomas guardadas (${project.recordings.length})…`, icon: 'record' },
+    ...project.recordings.map((take) => ({
+      value: take.id,
+      label: take.label,
+      description: `${take.notes.length} flechas`,
+      icon: 'save' as const,
+    })),
+  ], [project.recordings]);
+
+  const skeletonPreset = COMPLEXITY_PRESETS[skeletonComplexity] ?? COMPLEXITY_PRESETS.normal;
 
   return (
     <div
-      className={`space-y-2.5 rounded-[1.75rem] border p-2.5 md:p-3 ${theme.shell} ${theme.border}`}
+      className={`space-y-2 rounded-[1.5rem] border p-2 md:p-2.5 ${theme.shell} ${theme.border}`}
       onDragOver={(event) => { event.preventDefault(); setDropActive(true); }}
       onDragLeave={() => setDropActive(false)}
       onDrop={(event) => {
@@ -1295,495 +1656,877 @@ export default function LevelEditor({
         aria-hidden="true"
       />
 
-      {/* Barra de archivo / proyecto */}
-      <div className={`flex flex-wrap items-center gap-1.5 rounded-2xl border p-2 ${theme.card}`}>
-        <button
-          type="button"
-          onClick={handleClose}
-          title="Volver a la biblioteca de Melodevyls"
-          className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${theme.button}`}
-        >
-          <span aria-hidden="true">←</span> Salir
-        </button>
-        <div className="mx-1 hidden h-7 w-px bg-current opacity-15 sm:block" />
-        <div className="min-w-[150px] max-w-[260px] flex-1">
-          <div className="flex items-center gap-1.5">
-            <p className={`truncate text-[11px] font-black ${theme.text}`}>{project.title || 'Sin título'}</p>
-            <span className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[6px] font-black uppercase tracking-widest ${project.status === 'published' ? 'border-emerald-400/40 bg-emerald-400/10 text-emerald-500' : theme.chip}`}>
-              {statusLabel}
-            </span>
-            {dirty ? (
-              <span className="shrink-0 text-[7px] font-black uppercase tracking-widest text-amber-500" title="Cambios sin guardar">● Sin guardar</span>
-            ) : (
-              <span className="shrink-0 text-[7px] font-black uppercase tracking-widest text-emerald-500" title="Sin cambios pendientes">✓ Guardado</span>
-            )}
-          </div>
-          <p className={`truncate text-[7px] font-bold uppercase tracking-widest ${theme.faint}`}>
-            {project.audioUrl ? (project.artist || 'Sin autor declarado') : 'MuzicMania'} · {project.audioUrl ? 'Audio propio' : track?.name ?? 'Canción'} · {project.bpm} BPM · {preset.label} · {project.notes.length} flechas
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1">
-          <button type="button" title="Nuevo proyecto en blanco" onClick={handleNewProject} className={`rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${theme.button}`}>
-            ＋ Nuevo
-          </button>
-          <button type="button" title="Abrir archivo exacto (.json / .melodevyl)" onClick={() => fileInputRef.current?.click()} className={`rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${theme.button}`}>
-            📂 Abrir archivo
-          </button>
-          <label className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1 text-[8px] font-black uppercase tracking-widest ${theme.cardSoft}`}>
-            <span className={theme.faint}>Proyectos</span>
-            <select
-              aria-label="Cargar proyecto del usuario"
-              value={project.id ?? ''}
-              disabled={busy !== null || !userId}
-              onChange={(event) => void handleOpenProjectById(event.target.value)}
-              className={`max-w-[150px] rounded-lg border px-1.5 py-1 text-[8px] font-bold outline-none ${theme.input}`}
+      {/* ── MODO GRABACIÓN: interfaz normal del lienzo, sin toolbar/inspectores/timeline ── */}
+      {editorMode === 'record' ? (
+        <div className="space-y-2">
+          <div className={`flex flex-wrap items-center gap-2 rounded-2xl border p-2 ${theme.card}`}>
+            <button
+              type="button"
+              onClick={() => {
+                if (isRecording) stopRecording(false);
+                pausePlayback();
+                setEditorMode('editor');
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${theme.button}`}
             >
-              <option value="">＋ Nuevo / sin guardar</option>
-              {projectOptions.map((option) => (
-                <option key={option.id} value={option.id}>{option.title}</option>
-              ))}
-            </select>
-          </label>
-          <button type="button" title="Guardar en la nube (Ctrl+S)" disabled={busy !== null} onClick={() => void saveToCloud({ publish: false })} className={`rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition disabled:opacity-40 ${theme.button}`}>
-            {busy === 'save' ? 'Guardando…' : '💾 Guardar'}
-          </button>
-          <div className="relative">
-            <button type="button" title="Guardar como…" disabled={busy !== null} onClick={() => setSaveMenuOpen((value) => !value)} className={`rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition disabled:opacity-40 ${theme.button}`}>
-              Guardar como… ▾
+              <EditorIcon name="chevronRight" size={11} className="rotate-180" /> Volver al editor
             </button>
-            {saveMenuOpen && (
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-rose-400/40 bg-rose-500/15 text-rose-300">
+                <EditorIcon name="record" size={14} />
+              </span>
+              <div className="min-w-0">
+                <p className={`truncate text-[10px] font-black uppercase tracking-widest ${theme.text}`}>
+                  Modo grabación · {project.title || track?.name || 'Canción'}
+                </p>
+                <p className={`truncate text-[7px] font-bold uppercase tracking-widest ${theme.faint}`}>
+                  {isRecording ? (recordPaused ? 'Grabación en pausa' : 'Grabando · pulsa las flechas al ritmo') : 'Listo para grabar una toma'}
+                  {' '}· teclas {editorKeys.map((code) => keyLabel(code)).join(' / ')}
+                </p>
+              </div>
+            </div>
+            <span className={`rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${isRecording ? 'border-rose-400/40 bg-rose-500/15 text-rose-300' : theme.chip}`}>
+              {recordedNotes.length} flecha(s) en toma
+            </span>
+          </div>
+
+          <div className={`flex flex-wrap items-center gap-2 rounded-2xl border border-rose-400/25 p-2 ${theme.card}`}>
+            <label className={`inline-flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
+              Desde
+              <span className="w-[92px]">
+                <NumberInput value={recordFrom} min={0} max={Math.max(0, duration)} step={0.5} suffix="s" theme={theme} onChange={(value) => setRecordFrom(Math.max(0, value))} />
+              </span>
+            </label>
+            <label className={`inline-flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
+              Hasta
+              <span className="w-[92px]">
+                <NumberInput value={recordTo} min={0} max={Math.max(0, duration)} step={0.5} suffix="s" theme={theme} onChange={(value) => setRecordTo(Math.max(0, value))} />
+              </span>
+              <span className="opacity-60">(0 = final)</span>
+            </label>
+            {!isRecording ? (
+              <button
+                type="button"
+                onClick={startRecording}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/50 bg-rose-500/20 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-rose-200 transition hover:bg-rose-500/30"
+              >
+                <EditorIcon name="record" size={11} /> Grabar
+              </button>
+            ) : (
               <>
-                <div className="fixed inset-0 z-40" onClick={() => setSaveMenuOpen(false)} aria-hidden="true" />
-                <div className={`absolute left-0 top-full z-50 mt-1.5 w-64 overflow-hidden rounded-xl border p-1 shadow-2xl ${theme.card}`}>
-                  <button type="button" onClick={() => void saveToCloud({ publish: false, asCopy: true })} className={`block w-full rounded-lg px-2.5 py-2 text-left text-[9px] font-bold transition ${theme.cardHover} ${theme.text}`}>
-                    <span className="block">Guardar copia en la nube</span>
-                    <span className={`block text-[7px] font-normal ${theme.faint}`}>Crea un proyecto nuevo sin tocar el actual</span>
+                {recordPaused ? (
+                  <button type="button" onClick={resumeRecording} className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/50 bg-emerald-400/15 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-emerald-200">
+                    <EditorIcon name="play" size={11} /> Reanudar
                   </button>
-                  <button type="button" onClick={() => exportToPc('project')} className={`block w-full rounded-lg px-2.5 py-2 text-left text-[9px] font-bold transition ${theme.cardHover} ${theme.text}`}>
-                    <span className="block">Guardar en mi PC (.melodevyl.json)</span>
-                    <span className={`block text-[7px] font-normal ${theme.faint}`}>Proyecto completo con capas, keyframes y eventos</span>
+                ) : (
+                  <button type="button" onClick={pauseRecording} className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-400/15 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-amber-200">
+                    <EditorIcon name="pause" size={11} /> Pausar
                   </button>
-                  <button type="button" onClick={() => exportToPc('chart')} className={`block w-full rounded-lg px-2.5 py-2 text-left text-[9px] font-bold transition ${theme.cardHover} ${theme.text}`}>
-                    <span className="block">Exportar chart (.chart.json)</span>
-                    <span className={`block text-[7px] font-normal ${theme.faint}`}>Formato de intercambio / respaldo</span>
-                  </button>
-                </div>
+                )}
+                <button type="button" onClick={() => stopRecording(false)} className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[8px] font-black uppercase tracking-widest ${theme.button}`}>
+                  <EditorIcon name="stop" size={11} /> Detener y guardar
+                </button>
+                <button type="button" onClick={() => stopRecording(true)} className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[8px] font-black uppercase tracking-widest ${theme.buttonDanger}`}>
+                  <EditorIcon name="close" size={11} /> Descartar toma
+                </button>
               </>
             )}
+            {project.recordings.length > 0 && (
+              <>
+                <div className="w-[220px] max-w-full">
+                  <SelectMenu
+                    value={selectedTakeId ?? ''}
+                    options={takeOptions}
+                    onChange={(value) => setSelectedTakeId(value || null)}
+                    theme={theme}
+                    compact
+                    ariaLabel="Tomas guardadas del proyecto"
+                  />
+                </div>
+                {selectedTake && (
+                  <>
+                    <button type="button" onClick={() => applyTakeToChart(selectedTake)} className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[8px] font-black uppercase tracking-widest ${theme.buttonPrimary}`}>
+                      <EditorIcon name="check" size={11} /> Aplicar toma al chart
+                    </button>
+                    <button type="button" onClick={() => deleteTake(selectedTake.id)} className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest ${theme.buttonDanger}`}>
+                      <EditorIcon name="trash" size={11} /> Eliminar
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+            <span className={`ml-auto text-[7px] font-bold uppercase tracking-widest ${theme.faint}`}>
+              {formatTimePrecise(currentTime)} / {formatTimePrecise(duration)}
+            </span>
           </div>
-          <button type="button" title="Deshacer (Ctrl+Z)" disabled={history.past.length === 0} onClick={undo} className={`grid h-8 w-8 place-items-center rounded-xl border text-[11px] transition disabled:opacity-30 ${theme.button}`}>↶</button>
-          <button type="button" title="Rehacer (Ctrl+Y)" disabled={history.future.length === 0} onClick={redo} className={`grid h-8 w-8 place-items-center rounded-xl border text-[11px] transition disabled:opacity-30 ${theme.button}`}>↷</button>
-        </div>
 
-        <div className="ml-auto flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setPanelTab('project')}
-            title="Abrir filtro de contenido en el panel Proyecto"
-            className={`rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${policy.ok ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-500' : 'border-rose-400/40 bg-rose-500/15 text-rose-500'}`}
-          >
-            {policy.ok ? '✓ Contenido SFW' : `⚠ ${policy.issues.length} alerta(s)`}
-          </button>
-          <button type="button" disabled={busy !== null || (!track && !project.audioUrl)} title="Probar el nivel jugable con el chart actual" onClick={handlePlaytestSaveDraft} className={`rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition disabled:opacity-40 ${theme.button}`}>
-            🎮 Probar en juego
-          </button>
-          <button
-            type="button"
-            disabled={busy !== null || !userId}
-            title={userId ? 'Publicar nivel' : 'Inicia sesión para publicar'}
-            onClick={() => void saveToCloud({ publish: true })}
-            className={`rounded-xl border px-3 py-1.5 text-[8px] font-black uppercase tracking-widest transition disabled:opacity-40 ${theme.buttonPrimary}`}
-          >
-            {busy === 'publish' ? 'Publicando…' : 'Publicar'}
-          </button>
-          {!userId && (
-            <Link href="/login?redirect=/play" className={`rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest ${theme.button}`}>
-              Iniciar sesión
-            </Link>
-          )}
+          <div className={`relative flex min-h-[360px] flex-1 items-center justify-center rounded-2xl border p-2 ${theme.border} ${theme.card}`} style={{ height: 'clamp(420px, calc(100vh - 280px), 720px)' }}>
+            <EditorCanvas
+              project={recordViewProject}
+              tracks={TRACKS_DATA}
+              currentTime={currentTime}
+              isPlaying={false}
+              playbackKey={playbackKey}
+              centerMode="preview"
+              tool="select"
+              selectedElementId={null}
+              selectedNoteKey={null}
+              dark={darkMode}
+              previewSkin={prefs.previewSkin}
+              botMode={false}
+              keyMap={keyMap}
+              onSelectElement={() => undefined}
+              onSelectNote={() => undefined}
+              onBeginGesture={() => undefined}
+              onUpdateElement={() => undefined}
+              onPlaceElement={() => undefined}
+              onPlaceNote={() => undefined}
+            />
+            {livePresses.length > 0 && (
+              <div className="pointer-events-none absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-1.5">
+                {[0, 1, 2, 3].map((lane) => {
+                  const active = livePresses.some((press) => press.lane === lane && performance.now() - press.at < 260);
+                  return (
+                    <span
+                      key={lane}
+                      className={`grid h-7 w-7 place-items-center rounded-lg border text-[10px] font-black transition ${active ? 'scale-110 border-cyan-300 bg-cyan-400/20 text-cyan-100' : 'border-white/10 bg-black/40 text-white/30'}`}
+                    >
+                      {['←', '↓', '↑', '→'][lane]}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
-
-      {/* Barra de reproducción / vista */}
-      <div className={`flex flex-wrap items-center gap-2 rounded-2xl border px-3 py-2 ${theme.card}`}>
-        <div className={`flex overflow-hidden rounded-xl border ${theme.border}`}>
-          <button
-            type="button"
-            onClick={() => setCenterMode('preview')}
-            title="Modo preview: observa el escenario y las flechas"
-            className={`px-3 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${centerMode === 'preview' ? theme.activeChip : `${theme.muted} hover:opacity-100`}`}
-          >
-            👁 Preview
-          </button>
-          <button
-            type="button"
-            onClick={() => setCenterMode('editor')}
-            title="Modo editor: edita capas, eventos y flechas en el lienzo"
-            className={`border-l px-3 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${theme.border} ${centerMode === 'editor' ? theme.activeChip : `${theme.muted} hover:opacity-100`}`}
-          >
-            ✎ Editor
-          </button>
-          <button
-            type="button"
-            onClick={() => { setRecordMode((value) => !value); if (!recordMode) { setCenterMode('preview'); } else if (isRecording) stopRecording(true); }}
-            title="Modo grabación (record): pulsa flechas al ritmo del audio"
-            className={`border-l px-3 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${theme.border} ${recordMode ? 'bg-rose-500/20 text-rose-300' : `${theme.muted} hover:opacity-100`}`}
-          >
-            ● REC
-          </button>
-        </div>
-
-        <div className="flex items-center gap-1">
-          <button type="button" title="Volver al inicio (Inicio)" onClick={() => seekTo(0)} className={`grid h-8 w-8 place-items-center rounded-xl border text-[11px] ${theme.button}`}>⏮</button>
-          <button type="button" title="Retroceder un paso" onClick={() => stepTime(-1)} className={`grid h-8 w-8 place-items-center rounded-xl border text-[11px] ${theme.button}`}>◀</button>
-          <button
-            type="button"
-            title="Reproducir / Pausar (Espacio)"
-            onClick={togglePlayback}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-xl border px-3 text-[8px] font-black uppercase tracking-widest transition ${theme.buttonPrimary}`}
-          >
-            {isPlaying ? '⏸ Pausa' : '▶ Play'}
-          </button>
-          <button type="button" title="Avanzar un paso" onClick={() => stepTime(1)} className={`grid h-8 w-8 place-items-center rounded-xl border text-[11px] ${theme.button}`}>▶</button>
-          <button type="button" title="Detener y volver al inicio" onClick={() => { pausePlayback(); seekTo(0); }} className={`grid h-8 w-8 place-items-center rounded-xl border text-[11px] ${theme.button}`}>⏹</button>
-        </div>
-
-        <div className={`rounded-xl border px-2.5 py-1 text-[10px] font-black tabular-nums ${theme.cardSoft} ${theme.text}`}>
-          {formatTimePrecise(currentTime)} <span className={`text-[7px] font-bold ${theme.faint}`}>/ {formatTimePrecise(duration)}</span>
-        </div>
-        <span className={`hidden items-center gap-1 rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest sm:inline-flex ${theme.chip}`} style={{ color: preset.color }}>
-          {preset.short} · snap {preset.snapBeats} pulso(s)
-        </span>
-        <label className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest ${theme.cardSoft}`}>
-          <span className={theme.faint}>Flechas preview</span>
-          <select value={previewSkin} onChange={(event) => setPreviewSkin(event.target.value)} className={`rounded border px-1 py-0.5 text-[7px] font-bold outline-none ${theme.input}`}>
-            <option value="default">Clásica (por defecto)</option>
-            {getSkinList().map((skin) => <option key={skin.id} value={skin.id}>{skin.name}</option>)}
-          </select>
-        </label>
-        <button type="button" onClick={() => setBotPreview((value) => !value)} title="Bot de preview con 100% de precisión" className={`rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest transition ${botPreview ? 'border-cyan-400/50 bg-cyan-400/15 text-cyan-300' : theme.button}`}>
-          Bot preview {botPreview ? 'ON' : 'OFF'}
-        </button>
-        <button type="button" onClick={() => setShowSpectrogram((value) => !value)} title="Espectrograma del audio real" className={`rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest transition ${showSpectrogram ? 'border-fuchsia-400/50 bg-fuchsia-400/15 text-fuchsia-200' : theme.button}`}>
-          📊 Espectro
-        </button>
-        <span className={`text-[8px] font-bold uppercase tracking-widest ${theme.faint}`}>
-          {centerMode === 'editor' ? `Herramienta: ${activeToolLabel}` : 'Preview del escenario · pulsa Play para ver caer las flechas'}
-        </span>
-        {centerMode === 'preview' && (
-          <button type="button" onClick={() => setCenterMode('editor')} className={`ml-auto rounded-lg border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest transition ${theme.button}`}>
-            Pasar al editor ✎
-          </button>
-        )}
-      </div>
-
-      {recordMode && (
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-rose-400/30 bg-rose-500/[0.07] px-3 py-2">
-          <span className="inline-flex items-center gap-1.5 text-[8px] font-black uppercase tracking-widest text-rose-300">
-            <span className={`h-2 w-2 rounded-full ${isRecording ? (recordPaused ? 'bg-amber-300' : 'animate-pulse bg-rose-500') : 'bg-rose-400/50'}`} />
-            Modo record
-          </span>
-          <label className={`inline-flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
-            Desde
-            <input type="number" min={0} max={Math.max(0, duration)} step={0.5} value={recordFrom} onChange={(event) => setRecordFrom(Math.max(0, Number(event.target.value) || 0))} className={`w-16 rounded-lg border px-1.5 py-1 text-[8px] font-bold outline-none ${theme.input}`} />
-            s
-          </label>
-          <label className={`inline-flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
-            Hasta
-            <input type="number" min={0} max={Math.max(0, duration)} step={0.5} value={recordTo} onChange={(event) => setRecordTo(Math.max(0, Number(event.target.value) || 0))} className={`w-16 rounded-lg border px-1.5 py-1 text-[8px] font-bold outline-none ${theme.input}`} />
-            s <span className="opacity-60">(0 = final)</span>
-          </label>
-          {!isRecording ? (
-            <button type="button" onClick={startRecording} className="rounded-lg border border-rose-400/50 bg-rose-500/20 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-rose-200 transition hover:bg-rose-500/30">
-              ● Grabar
+      ) : (
+        <>
+          {/* Barra de archivo / proyecto */}
+          <div className={`flex flex-wrap items-center gap-1.5 rounded-2xl border p-1.5 ${theme.card}`}>
+            <button
+              type="button"
+              onClick={handleClose}
+              title="Volver a la biblioteca de Melodevyls"
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${theme.button}`}
+            >
+              <EditorIcon name="chevronRight" size={11} className="rotate-180" /> Salir
             </button>
-          ) : (
-            <>
-              {recordPaused ? (
-                <button type="button" onClick={resumeRecording} className="rounded-lg border border-emerald-400/50 bg-emerald-400/15 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-emerald-200">
-                  ▶ Reanudar
-                </button>
-              ) : (
-                <button type="button" onClick={pauseRecording} className="rounded-lg border border-amber-400/50 bg-amber-400/15 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-amber-200">
-                  ⏸ Pausar
-                </button>
-              )}
-              <button type="button" onClick={() => stopRecording(false)} className="rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-white">
-                ⏹ Detener y guardar
+            <div className="mx-0.5 hidden h-6 w-px bg-current opacity-15 sm:block" />
+            <div className="min-w-[140px] max-w-[250px] flex-1">
+              <div className="flex items-center gap-1.5">
+                <p className={`truncate text-[11px] font-black ${theme.text}`}>{project.title || 'Sin título'}</p>
+                <span className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[6px] font-black uppercase tracking-widest ${project.status === 'published' ? 'border-emerald-400/40 bg-emerald-400/10 text-emerald-500' : theme.chip}`}>
+                  {statusLabel}
+                </span>
+                {savingStatusNode(dirty, busy, prefs.autosave, autosaveBlocked)}
+              </div>
+              <p className={`truncate text-[7px] font-bold uppercase tracking-widest ${theme.faint}`}>
+                {project.audioUrl ? (project.artist || 'Sin autor declarado') : 'MuzicMania'} · {project.audioUrl ? 'Audio propio' : track?.name ?? 'Canción'} · {project.bpm} BPM · {preset.label} · {project.notes.length} flechas
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1">
+              <button type="button" title="Nuevo proyecto en blanco" onClick={handleNewProject} className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${theme.button}`}>
+                <EditorIcon name="plus" size={11} /> Nuevo
               </button>
-              <button type="button" onClick={() => stopRecording(true)} className="rounded-lg border border-rose-400/40 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-rose-300">
-                ✕ Descartar toma
+              <button type="button" title="Abrir archivo exacto (.json / .melodevyl)" onClick={() => fileInputRef.current?.click()} className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${theme.button}`}>
+                <EditorIcon name="folder" size={11} /> Abrir
               </button>
-            </>
-          )}
-          <span className={`text-[8px] font-bold uppercase tracking-widest ${theme.faint}`}>{isRecording ? recordedNotes.length : recordedNotes.length} flecha(s) en toma · teclas ← ↓ ↑ →</span>
-          {project.recordings.length > 0 && (
-            <>
-              <select
-                aria-label="Tomas guardadas del proyecto"
-                value={selectedTakeId ?? ''}
-                onChange={(event) => setSelectedTakeId(event.target.value || null)}
-                className={`max-w-[220px] rounded-lg border px-2 py-1 text-[8px] font-bold outline-none ${theme.input}`}
+              <button
+                type="button"
+                title="Lista de proyectos guardados"
+                disabled={busy !== null}
+                onClick={() => setProjectsOpen(true)}
+                className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition disabled:opacity-40 ${theme.button}`}
               >
-                <option value="">Tomas guardadas ({project.recordings.length})…</option>
-                {project.recordings.map((take) => (
-                  <option key={take.id} value={take.id}>{take.label} · {take.notes.length} flechas</option>
-                ))}
-              </select>
-              {selectedTakeId && (() => {
-                const take = project.recordings.find((item) => item.id === selectedTakeId);
-                if (!take) return null;
-                return (
-                  <button type="button" onClick={() => applyTakeToChart(take)} className={`rounded-lg border px-3 py-1.5 text-[8px] font-black uppercase tracking-widest ${theme.buttonPrimary}`}>
-                    ✓ Aplicar toma al chart
-                  </button>
-                );
-              })()}
-              {selectedTakeId && (
-                <button type="button" onClick={() => deleteTake(selectedTakeId)} className={`rounded-lg border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest ${theme.buttonDanger}`}>
-                  Eliminar toma
+                <EditorIcon name="project" size={11} /> Proyectos <EditorIcon name="chevronDown" size={9} />
+              </button>
+              <button
+                type="button"
+                title="Guardar en la nube"
+                disabled={busy !== null}
+                onClick={() => void saveToCloud({ publish: false })}
+                className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition disabled:opacity-40 ${theme.button}`}
+              >
+                <EditorIcon name="save" size={11} /> {busy === 'save' || busy === 'autosave' ? 'Guardando…' : 'Guardar'}
+              </button>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={prefs.autosave}
+                title="Autoguardado: guarda automáticamente 1 segundo después de cada cambio"
+                onClick={() => patchPrefs({ autosave: !prefs.autosave })}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-2 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${prefs.autosave ? theme.activeChip : theme.chip}`}
+              >
+                <span className={`relative h-4 w-7 rounded-full border transition ${prefs.autosave ? 'border-cyan-300/60 bg-cyan-400/60' : theme.dark ? 'border-white/15 bg-white/10' : 'border-slate-300 bg-slate-200'}`}>
+                  <span className={`absolute top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full bg-white transition-all ${prefs.autosave ? 'left-3.5' : 'left-0.5'}`} />
+                </span>
+                Auto {prefs.autosave ? 'ON' : 'OFF'}
+              </button>
+              <div className="relative">
+                <button type="button" title="Guardar como…" disabled={busy !== null} onClick={() => setSaveMenuOpen((value) => !value)} className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition disabled:opacity-40 ${theme.button}`}>
+                  <EditorIcon name="save" size={11} /> Guardar como <EditorIcon name="chevronDown" size={9} />
                 </button>
+                {saveMenuOpen && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setSaveMenuOpen(false)} aria-hidden="true" />
+                    <div className={`absolute left-0 top-full z-50 mt-1.5 w-64 overflow-hidden rounded-xl border p-1 shadow-2xl ${theme.card}`}>
+                      <button type="button" onClick={() => void saveToCloud({ publish: false, asCopy: true })} className={`flex w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left text-[9px] font-bold transition ${theme.cardHover} ${theme.text}`}>
+                        <EditorIcon name="copy" size={12} className="mt-0.5 shrink-0 opacity-60" />
+                        <span>
+                          <span className="block">Guardar copia en la nube</span>
+                          <span className={`block text-[7px] font-normal ${theme.faint}`}>Crea un proyecto nuevo sin tocar el actual</span>
+                        </span>
+                      </button>
+                      <button type="button" onClick={() => exportToPc('project')} className={`flex w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left text-[9px] font-bold transition ${theme.cardHover} ${theme.text}`}>
+                        <EditorIcon name="download" size={12} className="mt-0.5 shrink-0 opacity-60" />
+                        <span>
+                          <span className="block">Guardar en mi PC (.melodevyl.json)</span>
+                          <span className={`block text-[7px] font-normal ${theme.faint}`}>Proyecto completo con capas, keyframes y eventos</span>
+                        </span>
+                      </button>
+                      <button type="button" onClick={() => exportToPc('chart')} className={`flex w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left text-[9px] font-bold transition ${theme.cardHover} ${theme.text}`}>
+                        <EditorIcon name="file" size={12} className="mt-0.5 shrink-0 opacity-60" />
+                        <span>
+                          <span className="block">Exportar chart (.chart.json)</span>
+                          <span className={`block text-[7px] font-normal ${theme.faint}`}>Formato de intercambio / respaldo</span>
+                        </span>
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+              <button type="button" title="Deshacer" disabled={history.past.length === 0} onClick={undo} className={`grid h-7 w-7 place-items-center rounded-xl border transition disabled:opacity-30 ${theme.button}`}>
+                <EditorIcon name="undo" size={12} />
+              </button>
+              <button type="button" title="Rehacer" disabled={history.future.length === 0} onClick={redo} className={`grid h-7 w-7 place-items-center rounded-xl border transition disabled:opacity-30 ${theme.button}`}>
+                <EditorIcon name="redo" size={12} />
+              </button>
+            </div>
+
+            <div className="ml-auto flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setPanelTab('project')}
+                title="Abrir filtro de contenido en el panel Proyecto"
+                className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${policy.ok ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-500' : 'border-rose-400/40 bg-rose-500/15 text-rose-500'}`}
+              >
+                <EditorIcon name={policy.ok ? 'check' : 'warning'} size={11} /> {policy.ok ? 'Contenido SFW' : `${policy.issues.length} alerta(s)`}
+              </button>
+              <button
+                type="button"
+                disabled={busy !== null || (!track && !project.audioUrl)}
+                title="Probar el nivel jugable con el chart actual"
+                onClick={handlePlaytestSaveDraft}
+                className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition disabled:opacity-40 ${theme.button}`}
+              >
+                <EditorIcon name="gamepad" size={11} /> Probar
+              </button>
+              <button
+                type="button"
+                title="Configuración del editor"
+                onClick={() => setConfigOpen(true)}
+                className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${theme.button}`}
+              >
+                <EditorIcon name="settings" size={11} /> Config
+              </button>
+              <button
+                type="button"
+                disabled={busy !== null || !userId}
+                title={userId ? 'Publicar nivel' : 'Inicia sesión para publicar'}
+                onClick={() => void saveToCloud({ publish: true })}
+                className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-[8px] font-black uppercase tracking-widest transition disabled:opacity-40 ${theme.buttonPrimary}`}
+              >
+                <EditorIcon name="upload" size={11} /> {busy === 'publish' ? 'Publicando…' : 'Publicar'}
+              </button>
+              {!userId && (
+                <Link href="/login?redirect=/play" className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest ${theme.button}`}>
+                  <EditorIcon name="lock" size={11} /> Iniciar sesión
+                </Link>
               )}
-            </>
+            </div>
+          </div>
+
+          {/* Barra de reproducción / vista */}
+          <div className={`flex flex-wrap items-center gap-1.5 rounded-2xl border px-2.5 py-1.5 ${theme.card}`}>
+            <div className={`flex overflow-hidden rounded-xl border ${theme.border}`}>
+              <button
+                type="button"
+                onClick={() => { setEditorMode('preview'); pausePlayback(); }}
+                title="Modo preview: solo pantalla frontal sin toolbar, inspectores ni timeline"
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${editorMode === 'preview' ? theme.activeChip : `${theme.muted} hover:opacity-100`}`}
+              >
+                <EditorIcon name="eye" size={11} /> Preview
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditorMode('editor')}
+                title="Modo editor: edita capas, eventos y flechas"
+                className={`inline-flex items-center gap-1 border-l px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${theme.border} ${editorMode === 'editor' ? theme.activeChip : `${theme.muted} hover:opacity-100`}`}
+              >
+                <EditorIcon name="edit" size={11} /> Editor
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => { pausePlayback(); setEditorMode('record'); setCurrentTime(0); currentTimeRef.current = 0; setRecordPaused(false); }}
+              title="Modo grabación: interfaz aparte solo para grabar flechas"
+              className={`inline-flex items-center gap-1 rounded-xl border border-rose-400/35 bg-rose-500/10 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest text-rose-300 transition hover:bg-rose-500/20`}
+            >
+              <EditorIcon name="record" size={11} /> Grabar
+            </button>
+
+            <div className="flex items-center gap-0.5">
+              <button type="button" title="Volver al inicio" onClick={() => seekTo(0)} className={`grid h-7 w-7 place-items-center rounded-xl border ${theme.button}`}><EditorIcon name="skipBack" size={11} /></button>
+              <button type="button" title="Retroceder un paso" onClick={() => stepTime(-1)} className={`grid h-7 w-7 place-items-center rounded-xl border ${theme.button}`}><EditorIcon name="chevronRight" size={11} className="rotate-180" /></button>
+              <button
+                type="button"
+                title="Reproducir / Pausar"
+                onClick={togglePlayback}
+                className={`inline-flex h-7 items-center gap-1 rounded-xl border px-2.5 text-[8px] font-black uppercase tracking-widest transition ${theme.buttonPrimary}`}
+              >
+                <EditorIcon name={isPlaying ? 'pause' : 'play'} size={11} /> {isPlaying ? 'Pausa' : 'Play'}
+              </button>
+              <button type="button" title="Avanzar un paso" onClick={() => stepTime(1)} className={`grid h-7 w-7 place-items-center rounded-xl border ${theme.button}`}><EditorIcon name="chevronRight" size={11} /></button>
+              <button type="button" title="Detener y volver al inicio" onClick={() => { pausePlayback(); seekTo(0); }} className={`grid h-7 w-7 place-items-center rounded-xl border ${theme.button}`}><EditorIcon name="stop" size={11} /></button>
+            </div>
+
+            <div className={`rounded-xl border px-2 py-1 text-[10px] font-black tabular-nums ${theme.cardSoft} ${theme.text}`}>
+              {formatTimePrecise(currentTime)} <span className={`text-[7px] font-bold ${theme.faint}`}>/ {formatTimePrecise(duration)}</span>
+            </div>
+            <span className={`hidden items-center gap-1 rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest lg:inline-flex ${theme.chip}`} style={{ color: preset.color }}>
+              <EditorIcon name={DIFFICULTY_META[project.difficulty]?.icon ?? 'difficultyNormal'} size={10} /> {preset.short} · snap {preset.snapBeats}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSkinPickerOpen(true)}
+              title="Abrir inventario de flechas para la vista previa del editor"
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest transition ${theme.chip}`}
+            >
+              <EditorIcon name="skin" size={11} /> Flechas preview <span className="opacity-60">· {previewSkinName}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => patchPrefs({ botPreview: !prefs.botPreview })}
+              title="Bot de preview: al dar Play presiona las flechas; si está apagado no presiona y falla"
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest transition ${
+                prefs.botPreview ? 'border-cyan-400/50 bg-cyan-400/15 text-cyan-300' : theme.button
+              }`}
+            >
+              <EditorIcon name="gamepad" size={11} /> Bot preview {prefs.botPreview ? 'ON' : 'OFF'}
+            </button>
+            <span className={`hidden text-[8px] font-bold uppercase tracking-widest sm:inline ${theme.faint}`}>
+              {editorMode === 'editor' ? `Herramienta: ${activeToolLabel}` : 'Preview del escenario · pulsa Play para ver caer las flechas'}
+            </span>
+            {editorMode === 'preview' && (
+              <button type="button" onClick={() => setEditorMode('editor')} className={`ml-auto inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest transition ${theme.button}`}>
+                <EditorIcon name="edit" size={11} /> Ir al editor
+              </button>
+            )}
+          </div>
+
+          {!policy.ok && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-rose-400/35 bg-rose-500/10 px-3 py-1.5 text-[9px] font-bold text-rose-400">
+              <EditorIcon name="warning" size={12} />
+              <span className="font-black uppercase tracking-widest">Filtro NSFW/gore:</span>
+              <span>{policy.issues.map((issue) => `${issue.field} (${issue.categories.map(policyCategoryLabel).join(', ')})`).join(' · ')}</span>
+              <button type="button" onClick={() => setPanelTab('project')} className="ml-auto rounded-lg border border-rose-400/40 px-2 py-1 text-[8px] font-black uppercase tracking-widest">Revisar</button>
+            </div>
           )}
-        </div>
+
+          {/* ── MODO PREVIEW: solo pantalla frontal ── */}
+          {editorMode === 'preview' ? (
+            <div
+              className={`relative flex items-center justify-center overflow-hidden rounded-2xl border p-2 ${theme.border} ${theme.card}`}
+              style={{ height: 'clamp(460px, calc(100vh - 250px), 780px)' }}
+            >
+              <div className="relative flex h-full w-full flex-col items-center justify-center gap-2">
+                <div className="flex w-full shrink-0 flex-wrap items-center justify-between gap-2 px-1">
+                  <div className="flex min-w-0 items-center gap-2">
+                    {(project.coverUrl || track) && (
+                      <img
+                        src={project.coverUrl || (track ? trackCover(track.id) : '')}
+                        alt=""
+                        className="h-8 w-8 shrink-0 rounded-lg border border-white/10 object-cover"
+                        onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <p className={`truncate text-[10px] font-black uppercase tracking-wider ${theme.text}`}>{project.title || track?.name || 'Canción'}</p>
+                      <p className={`truncate text-[7px] font-bold uppercase tracking-widest ${theme.faint}`}>{project.artist || track?.artist || '—'} · {project.audioUrl ? 'Audio propio' : track?.name ?? 'Canción'}</p>
+                    </div>
+                  </div>
+                  <span className={`rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${theme.activeChip}`}>
+                    <EditorIcon name="eye" size={9} className="mr-1 inline" /> Preview · pantalla frontal
+                  </span>
+                </div>
+                <div className="relative flex min-h-0 w-full flex-1 items-center justify-center">
+                  <EditorCanvas
+                    project={project}
+                    tracks={TRACKS_DATA}
+                    currentTime={currentTime}
+                    isPlaying={isPlaying}
+                    playbackKey={playbackKey}
+                    centerMode="preview"
+                    tool={tool}
+                    selectedElementId={selectedElementId}
+                    selectedNoteKey={selectedNoteKey}
+                    dark={darkMode}
+                    previewSkin={prefs.previewSkin}
+                    botMode={prefs.botPreview}
+                    keyMap={keyMap}
+                    onSelectElement={selectElement}
+                    onSelectNote={selectNote}
+                    onBeginGesture={beginGesture}
+                    onUpdateElement={(id, patch) => updateElement(id, patch, `canvas-drag-${id}`)}
+                    onPlaceElement={addElement}
+                    onPlaceNote={addNote}
+                  />
+                </div>
+              </div>
+              {dropActive && (
+                <div className="pointer-events-none absolute inset-2 z-30 flex items-center justify-center rounded-2xl border-2 border-dashed border-cyan-400 bg-cyan-400/10 text-[11px] font-black uppercase tracking-widest text-cyan-300">
+                  Suelta tu archivo .melodevyl.json para abrirlo
+                </div>
+              )}
+            </div>
+          ) : (
+            /* ── MODO EDITOR: ventanas flotantes reubicables y redimensionables ── */
+            <div
+              ref={workspaceRef}
+              className={`custom-scrollbar relative w-full overflow-auto rounded-2xl border ${theme.border}`}
+              style={{
+                height: 'clamp(540px, calc(100vh - 250px), 780px)',
+                backgroundImage: project.backgroundUrl
+                  ? `linear-gradient(rgba(5,7,15,0.78), rgba(5,7,15,0.88)), url(${JSON.stringify(project.backgroundUrl)})`
+                  : undefined,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+                backgroundColor: theme.dark ? '#05060d' : '#e8edf7',
+              }}
+            >
+              <div
+                className="relative"
+                style={{
+                  width: '100%',
+                  height: workspaceSize.width < 980 ? Math.max(workspaceSize.height, 980) : '100%',
+                }}
+              >
+                <FloatingWindow
+                  id="tools"
+                  title="Herramientas"
+                  icon="grid"
+                  rect={windowRects.tools}
+                  bounds={{ width: workspaceSize.width, height: workspaceSize.width < 980 ? Math.max(workspaceSize.height, 980) : workspaceSize.height }}
+                  theme={theme}
+                  visible={prefs.windowsVisible.tools}
+                  onFocus={focusWindow}
+                  onChange={handleWindowChange}
+                  className="!rounded-2xl"
+                >
+                  <div className={`custom-scrollbar flex h-full flex-col gap-1 overflow-y-auto p-1.5`}>
+                    {(['transform', 'arrow', 'element'] as const).map((group) => (
+                      <React.Fragment key={group}>
+                        {group !== 'transform' && <div className={`my-0.5 h-px w-full shrink-0 ${theme.dark ? 'bg-white/10' : 'bg-slate-200'}`} />}
+                        {TOOL_SHORTCUTS.filter((entry) => entry.group === group).map((entry) => {
+                          const active = tool === entry.tool;
+                          return (
+                            <button
+                              key={entry.tool}
+                              type="button"
+                              title={`${entry.label}${shortcutIdByTool[entry.tool] ? ` (${shortcutLabel(prefs.shortcuts[shortcutIdByTool[entry.tool] as EditorShortcutId])})` : ''}`}
+                              onClick={() => chooseTool(entry.tool)}
+                              className={`flex w-full shrink-0 flex-col items-center gap-0.5 rounded-xl border px-1 py-1.5 transition ${
+                                active ? theme.activeChip : `border-transparent ${theme.muted} ${theme.cardHover}`
+                              }`}
+                            >
+                              <span className="text-[14px] leading-none" aria-hidden="true">{entry.glyph}</span>
+                              <span className="max-w-full truncate text-[6px] font-black uppercase tracking-wider">{entry.short}</span>
+                            </button>
+                          );
+                        })}
+                      </React.Fragment>
+                    ))}
+                  </div>
+                </FloatingWindow>
+
+                <FloatingWindow
+                  id="preview"
+                  title="Preview / Lienzo"
+                  icon="monitor"
+                  rect={windowRects.preview}
+                  bounds={{ width: workspaceSize.width, height: workspaceSize.width < 980 ? Math.max(workspaceSize.height, 980) : workspaceSize.height }}
+                  theme={theme}
+                  visible={prefs.windowsVisible.preview}
+                  onFocus={focusWindow}
+                  onChange={handleWindowChange}
+                  actions={(
+                    <span className={`rounded-full border px-1.5 py-0.5 text-[6px] font-black uppercase tracking-widest ${theme.chip}`}>
+                      {project.elements.length} capas · {project.events.length} eventos
+                    </span>
+                  )}
+                >
+                  <div className="flex h-full min-h-0 flex-col">
+                    <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 px-2 py-1.5">
+                      <div className="flex min-w-0 items-center gap-2">
+                        {(project.coverUrl || track) && (
+                          <img
+                            src={project.coverUrl || (track ? trackCover(track.id) : '')}
+                            alt=""
+                            className="h-7 w-7 shrink-0 rounded-lg border border-white/10 object-cover"
+                            onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <p className={`truncate text-[9px] font-black uppercase tracking-wider ${theme.text}`}>{project.title || track?.name || 'Canción'}</p>
+                          <p className={`truncate text-[7px] font-bold uppercase tracking-widest ${theme.faint}`}>
+                            {project.artist || track?.artist || '—'} · {project.audioUrl ? 'Audio propio' : track?.name ?? 'Canción'} · offset {project.chartOffset >= 0 ? '+' : ''}{project.chartOffset}s
+                          </p>
+                        </div>
+                      </div>
+                      <span className={`rounded-full border px-2 py-0.5 text-[6px] font-black uppercase tracking-widest ${theme.chip}`}>
+                        <EditorIcon name="edit" size={8} className="mr-1 inline" /> Editor
+                      </span>
+                    </div>
+                    <div className="relative flex min-h-0 w-full flex-1 items-center justify-center px-2">
+                      <EditorCanvas
+                        project={project}
+                        tracks={TRACKS_DATA}
+                        currentTime={currentTime}
+                        isPlaying={isPlaying}
+                        playbackKey={playbackKey}
+                        centerMode="editor"
+                        tool={tool}
+                        selectedElementId={selectedElementId}
+                        selectedNoteKey={selectedNoteKey}
+                        dark={darkMode}
+                        previewSkin={prefs.previewSkin}
+                        botMode={prefs.botPreview}
+                        keyMap={keyMap}
+                        onSelectElement={selectElement}
+                        onSelectNote={selectNote}
+                        onBeginGesture={beginGesture}
+                        onUpdateElement={(id, patch) => updateElement(id, patch, `canvas-drag-${id}`)}
+                        onPlaceElement={addElement}
+                        onPlaceNote={addNote}
+                      />
+                    </div>
+                    <div className={`flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-2 py-1.5 text-[7px] font-bold uppercase tracking-widest ${theme.borderSoft} ${theme.faint}`}>
+                      <span className="truncate">
+                        {selectedElement
+                          ? `Capa: ${selectedElement.name} · z ${selectedElement.zIndex} · ${selectedElement.keyframes.length} kf`
+                          : selectedNote
+                            ? `Flecha: ${selectedNote.note.type.toUpperCase()} · carril ${selectedNote.note.lane} · ${selectedNote.note.time.toFixed(2)}s`
+                            : selectedEvent
+                              ? `Evento: ${EVENT_TYPE_MAP[selectedEvent.type]?.label ?? selectedEvent.type} · ${selectedEvent.time.toFixed(2)}s`
+                              : 'Sin selección · elige herramienta o haz clic en un elemento'}
+                      </span>
+                      <span className="shrink-0">{project.bpm} BPM · offset {project.chartOffset}s</span>
+                    </div>
+                  </div>
+                </FloatingWindow>
+
+                <FloatingWindow
+                  id="inspector"
+                  title="Inspector / Proyecto"
+                  icon="sliders"
+                  rect={windowRects.inspector}
+                  bounds={{ width: workspaceSize.width, height: workspaceSize.width < 980 ? Math.max(workspaceSize.height, 980) : workspaceSize.height }}
+                  theme={theme}
+                  visible={prefs.windowsVisible.inspector}
+                  onFocus={focusWindow}
+                  onChange={handleWindowChange}
+                >
+                  <div className="flex h-full min-h-0">
+                    <EditorPanel
+                      project={project}
+                      tracks={TRACKS_DATA}
+                      duration={duration}
+                      currentTime={currentTime}
+                      selectedElement={selectedElement}
+                      selectedEvent={selectedEvent}
+                      selectedNote={selectedNote}
+                      selectedKeyframeIndex={selectedKeyframeIndex}
+                      activeTab={panelTab}
+                      theme={theme}
+                      policy={policy}
+                      canOfficial={canOfficial}
+                      dirty={dirty}
+                      albums={albums}
+                      uploadingAudio={busy === 'upload-audio'}
+                      uploadingCover={busy === 'upload-cover'}
+                      uploadingBackground={busy === 'upload-background'}
+                      onUploadAudio={uploadAudio}
+                      onUploadCover={uploadCover}
+                      onUploadBackground={uploadBackground}
+                      onUploadImage={uploadImageForElement}
+                      onOpenSongLibrary={() => setSongLibraryOpen(true)}
+                      onRefreshAlbums={onRefreshAlbums}
+                      onManageAlbums={() => setAlbumsOpen(true)}
+                      onTabChange={setPanelTab}
+                      onUpdateProject={updateProject}
+                      onGenerateSkeleton={generateSkeleton}
+                      onApplyComplexity={applyComplexity}
+                      onUpdateElement={updateElement}
+                      onDeleteElement={deleteElement}
+                      onDuplicateElement={duplicateElement}
+                      onMoveLayer={moveLayer}
+                      onSelectElement={selectElement}
+                      onSelectEvent={selectEvent}
+                      onSelectNote={selectNote}
+                      onUpdateNote={updateNote}
+                      onDeleteNote={deleteNote}
+                      onUpdateEvent={updateEvent}
+                      onDeleteEvent={deleteEvent}
+                      onSelectKeyframe={setSelectedKeyframeIndex}
+                      onAddKeyframe={addKeyframe}
+                      onUpdateKeyframe={updateKeyframe}
+                      onDeleteKeyframe={deleteKeyframe}
+                    />
+                  </div>
+                </FloatingWindow>
+
+                <FloatingWindow
+                  id="timeline"
+                  title="Timeline"
+                  icon="timeline"
+                  rect={windowRects.timeline}
+                  bounds={{ width: workspaceSize.width, height: workspaceSize.width < 980 ? Math.max(workspaceSize.height, 980) : workspaceSize.height }}
+                  theme={theme}
+                  visible={prefs.windowsVisible.timeline}
+                  onFocus={focusWindow}
+                  onChange={handleWindowChange}
+                >
+                  <div className="flex h-full min-h-0 flex-col">
+                    <EditorTimeline
+                      project={project}
+                      duration={duration}
+                      currentTime={currentTime}
+                      isPlaying={isPlaying}
+                      activeTab={timelineTab}
+                      tool={tool}
+                      pxPerSecond={pxPerSecond}
+                      selectedNoteKey={selectedNoteKey}
+                      selectedEventId={selectedEventId}
+                      selectedElement={selectedElement}
+                      selectedKeyframeIndex={selectedKeyframeIndex}
+                      theme={theme}
+                      onTabChange={setTimelineTab}
+                      onTimeChange={handleScrubTime}
+                      onSelectNote={selectNote}
+                      onAddNote={addNote}
+                      onMoveNote={moveNote}
+                      onUpdateNote={updateNote}
+                      onDeleteNote={deleteNote}
+                      onSelectEvent={selectEvent}
+                      onAddEvent={addEvent}
+                      onUpdateEvent={updateEvent}
+                      onDeleteEvent={deleteEvent}
+                      onSelectKeyframe={(index) => {
+                        setSelectedKeyframeIndex(index);
+                        if (index !== null) setTimelineTab('keyframes');
+                      }}
+                      onAddKeyframe={addKeyframe}
+                      onUpdateKeyframe={updateKeyframe}
+                      onDeleteKeyframe={deleteKeyframe}
+                      onBeginGesture={beginGesture}
+                      onZoomChange={setPxPerSecond}
+                      audioUrl={project.audioUrl}
+                      showSpectrum={prefs.showSpectrum}
+                      spectrumType={prefs.spectrumType}
+                      onToggleSpectrum={() => patchPrefs({ showSpectrum: !prefs.showSpectrum })}
+                      onSpectrumTypeChange={(type: EditorSpectrumType) => patchPrefs({ spectrumType: type, showSpectrum: true })}
+                      onCloseSpectrum={() => patchPrefs({ showSpectrum: false })}
+                    />
+                  </div>
+                </FloatingWindow>
+
+                {/* Si el usuario ocultó todas las ventanas, ofrecer restaurar */}
+                {!prefs.windowsVisible.preview && !prefs.windowsVisible.timeline && !prefs.windowsVisible.inspector && !prefs.windowsVisible.tools && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
+                    <EditorIcon name="window" size={28} className="text-white/35" />
+                    <p className="text-[10px] font-black uppercase tracking-widest text-white/60">Todas las ventanas están ocultas.</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        patchPrefs({ windowsVisible: { preview: true, timeline: true, inspector: true, tools: true } });
+                        autoAdjustWindows();
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[8px] font-black uppercase tracking-widest ${theme.buttonPrimary}`}
+                    >
+                      <EditorIcon name="auto" size={12} /> Restaurar plantilla completa
+                    </button>
+                  </div>
+                )}
+
+                {dropActive && (
+                  <div className="pointer-events-none absolute inset-2 z-50 flex items-center justify-center rounded-2xl border-2 border-dashed border-cyan-400 bg-cyan-400/10 text-[11px] font-black uppercase tracking-widest text-cyan-300">
+                    Suelta tu archivo .melodevyl.json para abrirlo
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </>
       )}
 
-      {!policy.ok && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-rose-400/35 bg-rose-500/10 px-3 py-2 text-[9px] font-bold text-rose-400">
-          <span className="font-black uppercase tracking-widest">Filtro NSFW/gore:</span>
-          <span>{policy.issues.map((issue) => `${issue.field} (${issue.categories.map(policyCategoryLabel).join(', ')})`).join(' · ')}</span>
-          <button type="button" onClick={() => setPanelTab('project')} className="ml-auto rounded-lg border border-rose-400/40 px-2 py-1 text-[8px] font-black uppercase tracking-widest">Revisar</button>
-        </div>
-      )}
+      {/* ── Modales ── */}
+      <ProjectsModal
+        open={projectsOpen}
+        onClose={() => setProjectsOpen(false)}
+        projects={projectOptionsForModal}
+        currentId={project.id}
+        currentTitle={project.title}
+        busy={busy !== null}
+        theme={theme}
+        onOpenProject={(id) => void handleOpenProjectById(id)}
+        onNewProject={handleNewProject}
+      />
 
-      {/* Espacio de trabajo: herramientas + lienzo + panel derecho */}
-      <div className="grid gap-2.5 xl:grid-cols-[68px_minmax(0,1fr)_336px]">
-        <aside className={`flex flex-row flex-wrap gap-1 rounded-2xl border p-1.5 xl:flex-col xl:flex-nowrap xl:overflow-y-auto ${theme.border} ${theme.card} ${theme.scrollbar}`}>
-          {(['transform', 'arrow', 'element'] as const).map((group) => (
-            <React.Fragment key={group}>
-              {group === 'arrow' && <div className={`my-1 h-px w-full ${theme.dark ? 'bg-white/10' : 'bg-slate-200'}`} />}
-              {group === 'element' && <div className={`my-1 h-px w-full ${theme.dark ? 'bg-white/10' : 'bg-slate-200'}`} />}
-              {TOOL_SHORTCUTS.filter((entry) => entry.group === group).map((entry) => {
-                const active = tool === entry.tool;
+      <SongLibraryModal
+        open={songLibraryOpen}
+        onClose={() => setSongLibraryOpen(false)}
+        theme={theme}
+        currentTrackId={project.trackId}
+        hasOwnAudio={Boolean(project.audioUrl)}
+        uploadingAudio={busy === 'upload-audio'}
+        onSelectTrack={selectOfficialTrack}
+        onUploadAudio={uploadAudio}
+      />
+
+      <SkinPickerModal
+        open={skinPickerOpen}
+        onClose={() => setSkinPickerOpen(false)}
+        theme={theme}
+        selectedSkin={prefs.previewSkin}
+        onSelectSkin={(skinId) => {
+          patchPrefs({ previewSkin: skinId });
+          toast('Skin de flechas aplicada solo a la vista previa del editor.', 'success');
+        }}
+      />
+
+      <EditorConfigModal
+        open={configOpen}
+        onClose={() => setConfigOpen(false)}
+        theme={theme}
+        prefs={prefs}
+        onChange={(next) => setEditorPrefs(next)}
+        onOpenSkinPicker={() => setSkinPickerOpen(true)}
+        onApplyTemplate={applyTemplate}
+        onAutoAdjust={autoAdjustWindows}
+      />
+
+      {/* Modal de confirmación para generar notas auto (reemplaza window.confirm) */}
+      <EditorModal
+        open={skeletonModalOpen}
+        onClose={() => setSkeletonModalOpen(false)}
+        title="Generar notas automáticas"
+        eyebrow="Reemplazar chart actual"
+        icon="wand"
+        theme={theme}
+        maxWidth="max-w-lg"
+        zIndex={465}
+        footer={(
+          <>
+            <button type="button" onClick={() => setSkeletonModalOpen(false)} className={`rounded-xl border px-3.5 py-2 text-[8px] font-black uppercase tracking-widest transition ${theme.button}`}>
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={() => generateSkeletonWith(skeletonComplexity)}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-[8px] font-black uppercase tracking-widest transition ${theme.buttonPrimary}`}
+            >
+              <EditorIcon name="sparkles" size={12} /> Generar y reemplazar {project.notes.length} flechas
+            </button>
+          </>
+        )}
+      >
+        <div className="space-y-3">
+          <p className={`text-[10px] leading-relaxed ${theme.muted}`}>
+            Esto reemplazará las <strong>{project.notes.length}</strong> flechas actuales por un chart base de complejidad{' '}
+            <strong style={{ color: skeletonPreset.color }}>{skeletonPreset.label}</strong>. Puedes deshacerlo con Ctrl+Z.
+          </p>
+          <div>
+            <SectionTitle icon="sparkles" title="Complejidad para las notas auto" theme={theme} />
+            <div className="mt-2 grid grid-cols-2 gap-1.5">
+              {COMPLEXITY_LIST.map((item) => {
+                const meta = DIFFICULTY_META[item.id === 'easy' ? 'Easy' : item.id === 'normal' ? 'Normal' : item.id === 'hard' ? 'Hard' : 'Expert'];
+                const active = skeletonComplexity === item.id;
                 return (
                   <button
-                    key={entry.tool}
+                    key={item.id}
                     type="button"
-                    title={`${entry.label}${entry.hint ? ` (${entry.hint})` : ''}`}
-                    onClick={() => chooseTool(entry.tool)}
-                    className={`flex w-[46px] shrink-0 flex-col items-center gap-0.5 rounded-xl border px-1 py-1.5 transition xl:w-full ${active ? theme.activeChip : `border-transparent ${theme.muted} ${theme.cardHover}`}`}
+                    onClick={() => setSkeletonComplexity(item.id)}
+                    style={active ? { borderColor: `${meta.color}88`, backgroundColor: `${meta.color}1a` } : undefined}
+                    className={`rounded-xl border px-2.5 py-2 text-left transition ${active ? '' : theme.chip}`}
                   >
-                    <span className="text-[15px] leading-none" aria-hidden="true">{entry.glyph}</span>
-                    <span className="max-w-full truncate text-[6px] font-black uppercase tracking-wider">{entry.short}</span>
+                    <span className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest" style={{ color: item.color }}>
+                      <EditorIcon name={meta.icon} size={13} /> {item.label}
+                    </span>
+                    <span className={`mt-0.5 block text-[7px] font-bold uppercase tracking-wider ${theme.faint}`}>Snap {item.snapBeats} · cada {item.densityBeats} pulso(s)</span>
                   </button>
                 );
               })}
-            </React.Fragment>
-          ))}
-        </aside>
-
-        <div className={`relative flex min-w-0 flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border p-2 ${theme.border} ${theme.card}`}>
-          <div className="flex w-full flex-wrap items-center justify-between gap-2 px-1">
-            <div className="flex min-w-0 items-center gap-2">
-              {(project.coverUrl || track) && (
-                <img
-                  src={project.coverUrl || (track ? trackCover(track.id) : '')}
-                  alt=""
-                  className="h-8 w-8 shrink-0 rounded-lg border border-white/10 object-cover"
-                  onError={(event) => { event.currentTarget.style.display = 'none'; }}
-                />
-              )}
-              <div className="min-w-0">
-                <p className={`truncate text-[10px] font-black uppercase tracking-wider ${theme.text}`}>{project.title || track?.name || 'Canción'}</p>
-                <p className={`truncate text-[7px] font-bold uppercase tracking-widest ${theme.faint}`}>{project.artist || track?.artist || '—'} · {project.audioUrl ? 'Audio propio' : track?.name ?? 'Canción'} · offset {project.chartOffset >= 0 ? '+' : ''}{project.chartOffset}s</p>
-              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className={`rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${centerMode === 'preview' ? theme.activeChip : theme.chip}`}>
-                {centerMode === 'preview' ? 'Centro: Preview' : 'Centro: Editor'}
-              </span>
-              <span className={`rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${theme.chip}`}>
-                {project.elements.length} capas · {project.events.length} eventos
-              </span>
-            </div>
-          </div>
-
-          <div className="relative flex w-full flex-1 items-center justify-center">
-            {recordMode ? (
-              (() => {
-                const selectedTake = selectedTakeId ? project.recordings.find((take) => take.id === selectedTakeId) : null;
-                const stageNotes = isRecording
-                  ? recordedNotes
-                  : selectedTake
-                    ? selectedTake.notes
-                    : project.notes;
-                return (
-                  <RecordStage
-                    notes={stageNotes}
-                    currentTime={currentTime}
-                    previewSkin={previewSkin}
-                    recording={isRecording}
-                    paused={recordPaused}
-                    presses={livePresses}
-                  />
-                );
-              })()
-            ) : (
-              <EditorCanvas
-                project={project}
-                tracks={TRACKS_DATA}
-                currentTime={currentTime}
-                isPlaying={isPlaying}
-                playbackKey={playbackKey}
-                centerMode={centerMode}
-                tool={tool}
-                selectedElementId={selectedElementId}
-                selectedNoteKey={selectedNoteKey}
-                dark={darkMode}
-                previewSkin={previewSkin}
-                botMode={centerMode === 'preview' && botPreview}
-                onSelectElement={selectElement}
-                onSelectNote={selectNote}
-                onBeginGesture={beginGesture}
-                onUpdateElement={(id, patch) => updateElement(id, patch, `canvas-drag-${id}`)}
-                onPlaceElement={addElement}
-                onPlaceNote={addNote}
-              />
-            )}
-            {centerMode === 'preview' && (
-              <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
-                <div className={`pointer-events-auto flex items-center gap-2 rounded-full border px-3 py-1.5 text-[8px] font-black uppercase tracking-widest shadow-xl backdrop-blur-md ${theme.card}`}>
-                  <span className={theme.muted}>Modo preview</span>
-                  <button type="button" onClick={() => setCenterMode('editor')} className={`rounded-full border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest transition ${theme.buttonPrimary}`}>
-                    Editar nivel ✎
-                  </button>
-                </div>
-              </div>
-            )}
-            {dropActive && (
-              <div className="pointer-events-none absolute inset-2 z-30 flex items-center justify-center rounded-2xl border-2 border-dashed border-cyan-400 bg-cyan-400/10 text-[11px] font-black uppercase tracking-widest text-cyan-300">
-                Suelta tu archivo .melodevyl.json para abrirlo
-              </div>
-            )}
-          </div>
-
-          <div className={`flex w-full flex-wrap items-center justify-between gap-2 border-t px-1 pt-2 text-[8px] font-bold uppercase tracking-widest ${theme.borderSoft} ${theme.faint}`}>
-            <span>
-              {selectedElement
-                ? `Capa seleccionada: ${selectedElement.name} · z ${selectedElement.zIndex} · ${selectedElement.keyframes.length} keyframes`
-                : selectedNote
-                  ? `Flecha seleccionada: ${selectedNote.note.type.toUpperCase()} · carril ${selectedNote.note.lane} · ${selectedNote.note.time.toFixed(2)}s`
-                  : selectedEvent
-                    ? `Evento seleccionado: ${EVENT_TYPE_MAP[selectedEvent.type]?.label ?? selectedEvent.type} · ${selectedEvent.time.toFixed(2)}s`
-                    : 'Sin selección · elige una herramienta o haz clic sobre un elemento'}
-            </span>
-            <span>{project.chartOffset !== 0 ? `Offset ${project.chartOffset}s` : 'Offset 0s'} · {project.bpm} BPM</span>
+            <p className={`mt-2 text-[8px] leading-relaxed ${theme.muted}`}>{skeletonPreset.description}</p>
           </div>
         </div>
+      </EditorModal>
 
-        <EditorPanel
-          project={project}
-          tracks={TRACKS_DATA}
-          duration={duration}
-          currentTime={currentTime}
-          selectedElement={selectedElement}
-          selectedEvent={selectedEvent}
-          selectedNote={selectedNote}
-          selectedKeyframeIndex={selectedKeyframeIndex}
-          activeTab={panelTab}
-          theme={theme}
-          policy={policy}
-          canOfficial={canOfficial}
-          dirty={dirty}
-          albums={albums}
-          uploadingAudio={busy === 'upload-audio'}
-          uploadingCover={busy === 'upload-cover'}
-          onUploadAudio={uploadAudio}
-          onUploadCover={uploadCover}
-          onRefreshAlbums={onRefreshAlbums}
-          onManageAlbums={() => setAlbumsOpen(true)}
-          onTabChange={setPanelTab}
-          onUpdateProject={updateProject}
-          onGenerateSkeleton={generateSkeleton}
-          onApplyComplexity={applyComplexity}
-          onUpdateElement={updateElement}
-          onDeleteElement={deleteElement}
-          onDuplicateElement={duplicateElement}
-          onMoveLayer={moveLayer}
-          onSelectElement={selectElement}
-          onSelectEvent={selectEvent}
-          onSelectNote={selectNote}
-          onUpdateNote={updateNote}
-          onDeleteNote={deleteNote}
-          onUpdateEvent={updateEvent}
-          onDeleteEvent={deleteEvent}
-          onSelectKeyframe={setSelectedKeyframeIndex}
-          onAddKeyframe={addKeyframe}
-          onUpdateKeyframe={updateKeyframe}
-          onDeleteKeyframe={deleteKeyframe}
-        />
-      </div>
-
-      {showSpectrogram && (
-        <EditorSpectrogram
-          audioUrl={project.audioUrl}
-          trackId={project.trackId}
-          currentTime={currentTime}
-          duration={duration}
-          onSeek={seekTo}
-          onClose={() => setShowSpectrogram(false)}
-        />
-      )}
-
-      {/* Timeline profesional */}
-      <EditorTimeline
-        project={project}
-        duration={duration}
-        currentTime={currentTime}
-        isPlaying={isPlaying}
-        activeTab={timelineTab}
-        tool={tool}
-        pxPerSecond={pxPerSecond}
-        selectedNoteKey={selectedNoteKey}
-        selectedEventId={selectedEventId}
-        selectedElement={selectedElement}
-        selectedKeyframeIndex={selectedKeyframeIndex}
+      <ConfirmModal
+        open={unsavedOpen}
+        title="Cambios sin guardar"
+        eyebrow="Salir del editor"
+        message={(
+          <>
+            <p>
+              Tienes cambios sin guardar en <strong>{project.title || 'este proyecto'}</strong>
+              {autosaveBlocked ? ` (el autoguardado no pudo completarse: ${autosaveBlocked})` : ''}.
+              ¿Quieres guardarlos antes de salir?
+            </p>
+            <p className={theme.faint}>Si el autoguardado está activo y el proyecto ya se guardó, no hace falta confirmar.</p>
+          </>
+        )}
+        cancelLabel="Cancelar"
+        thirdLabel={userId ? 'Guardar y salir' : undefined}
+        confirmLabel="Salir sin guardar"
+        danger
+        onCancel={handleUnsavedCancel}
+        onThird={handleUnsavedSaveAndLeave}
+        onConfirm={handleUnsavedDiscard}
         theme={theme}
-        onTabChange={setTimelineTab}
-        onTimeChange={handleScrubTime}
-        onSelectNote={selectNote}
-        onAddNote={addNote}
-        onMoveNote={moveNote}
-        onUpdateNote={updateNote}
-        onDeleteNote={deleteNote}
-        onSelectEvent={selectEvent}
-        onAddEvent={addEvent}
-        onUpdateEvent={updateEvent}
-        onDeleteEvent={deleteEvent}
-        onSelectKeyframe={(index) => {
-          setSelectedKeyframeIndex(index);
-          if (index !== null) setTimelineTab('keyframes');
-        }}
-        onAddKeyframe={addKeyframe}
-        onUpdateKeyframe={updateKeyframe}
-        onDeleteKeyframe={deleteKeyframe}
-        onBeginGesture={beginGesture}
-        onZoomChange={setPxPerSecond}
       />
 
       {albumsOpen && (
-        <div className="fixed inset-0 z-[230] flex items-center justify-center bg-black/75 p-3 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Gestionar álbumes" onClick={() => setAlbumsOpen(false)}>
-          <div className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-3xl border border-white/10 bg-card p-4 shadow-2xl" onClick={(event) => event.stopPropagation()}>
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <p className="text-[9px] font-black uppercase tracking-widest text-white/50">Álbumes comunitarios</p>
-              <button type="button" onClick={() => setAlbumsOpen(false)} className="rounded-xl border border-white/15 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-white/60">Cerrar</button>
-            </div>
-            <AlbumPanel userId={userId} albums={albums} loading={false} onRefresh={async () => { await onRefreshAlbums(); }} />
-          </div>
-        </div>
+        <EditorModal
+          open={albumsOpen}
+          onClose={() => setAlbumsOpen(false)}
+          title="Álbumes comunitarios"
+          eyebrow="Gestión de álbumes"
+          icon="folder"
+          theme={theme}
+          maxWidth="max-w-5xl"
+          zIndex={455}
+        >
+          <AlbumPanel userId={userId} albums={albums} loading={false} onRefresh={async () => { await onRefreshAlbums(); }} />
+        </EditorModal>
       )}
     </div>
   );
+}
+
+function savingStatusNode(dirty: boolean, busy: string | null, autosave: boolean, blocked: string | null) {
+  if (busy === 'autosave') {
+    return <span className="shrink-0 text-[7px] font-black uppercase tracking-widest text-cyan-500">↻ Autoguardando…</span>;
+  }
+  if (!dirty) {
+    return <span className="shrink-0 text-[7px] font-black uppercase tracking-widest text-emerald-500" title="Sin cambios pendientes">✓ Guardado</span>;
+  }
+  if (blocked) {
+    return <span className="shrink-0 text-[7px] font-black uppercase tracking-widest text-rose-500" title={blocked}>⚠ Auto pendiente</span>;
+  }
+  if (autosave) {
+    return <span className="shrink-0 text-[7px] font-black uppercase tracking-widest text-amber-500" title="Cambios pendientes; se guardarán automáticamente">● Auto en 1s</span>;
+  }
+  return <span className="shrink-0 text-[7px] font-black uppercase tracking-widest text-amber-500" title="Cambios sin guardar">● Sin guardar</span>;
 }

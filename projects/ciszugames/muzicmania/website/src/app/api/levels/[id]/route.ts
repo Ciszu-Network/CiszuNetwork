@@ -7,7 +7,12 @@ import { checkContentGuard, moderateContentForContext } from '@/lib/automodServe
 import { chartSchema, normalizeChart, scanLevelDocument } from '@/lib/levels/chartSchema';
 import { policyCategoryLabel } from '@/lib/contentPolicy';
 import { canAddLevelToAlbum, getCommunityAlbum, isCommunityBucketUrl, isHttpsUrl, isMuzicStaff, profilesByIds } from '@/lib/communityAlbums';
-import { MUZIC_LEVEL_AUTHOR, resolveLevelAuthor } from '@/lib/levels/levelMeta';
+import {
+  MUZIC_LEVEL_AUTHOR,
+  complexityForDifficultyName,
+  deletedAtOfChart,
+  resolveLevelAuthor,
+} from '@/lib/levels/levelMeta';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -35,6 +40,7 @@ const patchSchema = z
     license: z.string().trim().max(120).nullable().optional(),
     license_url: z.string().trim().max(500).nullable().optional(),
     duration_sec: z.number().int().min(0).max(3600).optional(),
+    restore: z.boolean().optional(),
   })
   .refine((value) => Object.keys(value).length > 0, { message: 'empty_update' });
 
@@ -111,10 +117,15 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     }
     const publisherMap = await profilesByIds(sb, [String(row.user_id)]);
     const publisher = publisherMap.get(String(row.user_id)) ?? null;
+    const uploader = row.official
+      ? MUZIC_LEVEL_AUTHOR
+      : (publisher?.display_name || publisher?.username || null);
     const enriched = {
       ...row,
-      author: resolveLevelAuthor(row),
-      uploaded_by: row.official ? 'MuzicMania' : (publisher?.display_name || publisher?.username || null),
+      complexity: (row.chart?.meta?.complexity as string | undefined) || complexityForDifficultyName(row.difficulty),
+      deleted_at: deletedAtOfChart(row.chart),
+      author: resolveLevelAuthor(row, { uploadedBy: uploader }),
+      uploaded_by: uploader,
       album,
       publisher,
     };
@@ -151,6 +162,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (!current) return NextResponse.json({ error: 'not_found' }, { status: 404 });
 
     const isOwner = current.user_id === user.userId;
+    const currentDeletedAt = deletedAtOfChart(current.chart);
+    const wantsRestore = parsed.data.restore === true;
     const needsOfficialAccess = current.official === true || parsed.data.official === true || parsed.data.official_slot !== undefined;
     let adminEditor = false;
     if (!isOwner || needsOfficialAccess) {
@@ -178,6 +191,37 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         return NextResponse.json({ error: 'automod_restricted', message: guard.message, sanction: guard.sanction ?? null }, { status: 403 });
       }
     }
+
+    if (wantsRestore) {
+      const chart: Row = current.chart && typeof current.chart === 'object'
+        ? { ...(current.chart as Row) }
+        : { formatVersion: '1.0', offset: Number(current.chart_offset ?? 0), notes: [] };
+      const meta = { ...((chart.meta && typeof chart.meta === 'object') ? chart.meta as Row : {}) };
+      const previousStatus = meta.deletedFromStatus === 'published' ? 'published' : 'draft';
+      const previousArchived = Boolean(meta.deletedFromArchived);
+      delete meta.deletedAt;
+      delete meta.deletedFromStatus;
+      delete meta.deletedFromArchived;
+      chart.meta = meta;
+      const restoreUpdate: Row = {
+        chart,
+        status: previousStatus,
+        archived: previousArchived,
+        updated_at: new Date().toISOString(),
+      };
+      let restoreQuery = sb.schema('muzicmania').from('custom_levels').update(restoreUpdate).eq('id', id);
+      if (!adminEditor) restoreQuery = restoreQuery.eq('user_id', user.userId);
+      const { data: restored, error: restoreError } = await restoreQuery
+        .select('id,user_id,title,description,track_id,difficulty,bpm,chart_offset,status,archived,official,official_slot,plays,likes,created_at,updated_at,published_at,artist,album_id,audio_url,cover_url,duration_sec,source_url,license,license_url')
+        .single();
+      if (restoreError) throw new Error(restoreError.message);
+      return NextResponse.json({ level: { ...(restored as Row), deleted_at: null }, restored: true });
+    }
+
+    if (currentDeletedAt) {
+      return NextResponse.json({ error: 'level_deleted', message: 'Este nivel está en la papelera. Recupéralo antes de editarlo.' }, { status: 409 });
+    }
+
     const effectiveTitle = parsed.data.title ?? current.title;
     const effectiveDescription = parsed.data.description ?? current.description;
     if (parsed.data.title !== undefined && String(effectiveTitle).trim().toLowerCase() !== String(current.title ?? '').trim().toLowerCase()) {
@@ -338,7 +382,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     const { data: current } = await sb
       .schema('muzicmania')
       .from('custom_levels')
-      .select('user_id,official')
+      .select('*')
       .eq('id', id)
       .maybeSingle();
     if (!current) return NextResponse.json({ error: 'not_found' }, { status: 404 });
@@ -358,15 +402,34 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
       if (!isOwner && !adminEditor) return NextResponse.json({ error: 'not_found' }, { status: 404 });
       if (current.official === true && !adminEditor) return NextResponse.json({ error: 'forbidden_official_editor' }, { status: 403 });
     }
-    let deleteQuery = sb
+
+    // Soft-delete: el nivel va a la papelera durante 10 días y luego se purga.
+    const chart: Row = current.chart && typeof current.chart === 'object'
+      ? { ...(current.chart as Row) }
+      : { formatVersion: '1.0', offset: Number(current.chart_offset ?? 0), notes: [] };
+    const existingMeta = chart.meta && typeof chart.meta === 'object' ? chart.meta as Row : {};
+    const alreadyDeletedAt = typeof existingMeta.deletedAt === 'string' && existingMeta.deletedAt ? existingMeta.deletedAt : null;
+    const deletedAt = alreadyDeletedAt ?? new Date().toISOString();
+    chart.meta = {
+      ...existingMeta,
+      deletedAt,
+      deletedFromStatus: existingMeta.deletedFromStatus ?? (current.status === 'published' ? 'published' : 'draft'),
+      deletedFromArchived: existingMeta.deletedFromArchived ?? Boolean(current.archived),
+    };
+    let trashQuery = sb
       .schema('muzicmania')
       .from('custom_levels')
-      .delete()
+      .update({
+        chart,
+        status: 'draft',
+        archived: true,
+        updated_at: new Date().toISOString(),
+      })
       .eq('id', id);
-    if (!adminEditor) deleteQuery = deleteQuery.eq('user_id', user.userId);
-    const { error } = await deleteQuery;
+    if (!adminEditor) trashQuery = trashQuery.eq('user_id', user.userId);
+    const { error } = await trashQuery;
     if (error) throw new Error(error.message);
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, softDeleted: true, deleted_at: deletedAt });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'delete_level_error' }, { status: 500 });
   }

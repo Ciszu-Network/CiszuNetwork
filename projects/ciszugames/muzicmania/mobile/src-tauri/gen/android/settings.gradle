@@ -1,3 +1,5 @@
 include ':app'
 
+rootProject.name = 'CiszuNetwork-Ciszugames-MuzicMania-Mobile-Android'
+
 apply from: 'tauri.settings.gradle'

@@ -2,6 +2,7 @@
 
 import type { FC, ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
+import { useOverlayPortalTarget } from './overlayRoot';
 
 export interface ModalProps {
   open: boolean;
@@ -34,13 +35,19 @@ export const Modal: FC<ModalProps> = ({
   size = 'md',
   className = '',
 }) => {
+  const portalTarget = useOverlayPortalTarget();
+  const container = typeof HTMLElement !== 'undefined' && portalTarget instanceof HTMLElement ? portalTarget : undefined;
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       {trigger ? <Dialog.Trigger asChild>{trigger}</Dialog.Trigger> : null}
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in" />
+      <Dialog.Portal container={container}>
+        <Dialog.Overlay
+          style={{ zIndex: 900 }}
+          className="fixed inset-0 z-[900] bg-black/70 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in"
+        />
         <Dialog.Content
-          className={`fixed left-1/2 top-1/2 z-50 w-[92vw] ${SIZE_CLASS[size]} -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-white/10 bg-[#0a0a0f] p-6 shadow-2xl shadow-neon-blue/20 outline-none ${className}`}
+          style={{ zIndex: 900 }}
+          className={`fixed left-1/2 top-1/2 z-[900] w-[92vw] ${SIZE_CLASS[size]} -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-white/10 bg-[#0a0a0f] p-6 shadow-2xl shadow-neon-blue/20 outline-none ${className}`}
         >
           <div className="mb-4 flex items-start justify-between gap-4">
             <div>

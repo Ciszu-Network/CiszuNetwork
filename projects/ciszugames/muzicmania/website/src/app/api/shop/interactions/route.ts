@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../../auth/2fa/_lib';
+import { expireTrials } from '@/lib/economy/trials';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -16,6 +17,7 @@ const TABLE = {
 export async function GET(req: NextRequest) {
   const user = await authenticate(req);
   const admin = adminClient() as any;
+  if (user) await expireTrials(admin, user.userId);
   const [fav, sav, wis, allFav, allSav, allWis] = await Promise.all([
     user ? admin.schema('muzicmania').from('item_favorites').select('item_id').eq('user_id', user.userId) : Promise.resolve({ data: [] }),
     user ? admin.schema('muzicmania').from('item_saves').select('item_id').eq('user_id', user.userId) : Promise.resolve({ data: [] }),
@@ -59,6 +61,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: 'invalid_body', issue: firstZodMessage(parsed.error) }, { status: 400 });
 
   const admin = adminClient() as any;
+  await expireTrials(admin, user.userId);
   const { data: item } = await admin.schema('muzicmania').from('shop_items')
     .select('id').eq('id', parsed.data.item_id).eq('enabled', true).maybeSingle();
   if (!item) return NextResponse.json({ error: 'item_not_found' }, { status: 404 });
@@ -74,6 +77,12 @@ export async function POST(req: NextRequest) {
 
   if (desired && parsed.data.type === 'favorite' && !owned) {
     return NextResponse.json({ error: 'favorite_requires_ownership', message: 'Solo puedes marcar como favorito un artículo que ya posees.' }, { status: 403 });
+  }
+  if (!desired && parsed.data.type === 'favorite' && currently && !owned) {
+    return NextResponse.json({
+      error: 'favorite_locked_until_owned',
+      message: 'Este favorito se conserva hasta que vuelvas a poseer el artículo. No puedes quitarlo por ahora.',
+    }, { status: 403 });
   }
   if (desired && parsed.data.type === 'wish' && owned) {
     return NextResponse.json({ error: 'wish_requires_not_owned', message: 'Este artículo ya está en tu inventario.' }, { status: 409 });

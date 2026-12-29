@@ -4,7 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ShopCartLine, ShopCurrency, ShopItem, ShopPreferences } from '@/lib/economy/types';
 import { CosmeticVisual, COSMETIC_CATEGORY_META } from '@/components/cosmetics/CosmeticVisual';
-import { CreatorLine, PriceDisplay, RarityBadge } from './ShopBits';
+import { CartIcon, CreatorLine, PriceDisplay, RarityBadge } from './ShopBits';
 import {
   CategoryIcon,
   CheckIcon,
@@ -23,6 +23,64 @@ export interface CartEntry {
 
 function lineKey(line: Pick<ShopCartLine, 'item_id' | 'currency'>) {
   return `${line.item_id}:${line.currency}`;
+}
+
+function StarIcon({ size = 12 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2Z" />
+    </svg>
+  );
+}
+function TrashIcon({ size = 12 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />
+    </svg>
+  );
+}
+function EyeIcon({ size = 12 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="2.5" />
+    </svg>
+  );
+}
+function CloseIcon({ size = 12 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" aria-hidden="true">
+      <path d="M6 6l12 12M18 6 6 18" />
+    </svg>
+  );
+}
+function MinusIcon({ size = 12 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" aria-hidden="true">
+      <path d="M5 12h14" />
+    </svg>
+  );
+}
+function PlusIcon({ size = 12 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" aria-hidden="true">
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+function ListCheckIcon({ size = 12 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M11 6h9M11 12h9M11 18h9" />
+    </svg>
+  );
+}
+function SaveIcon({ size = 12 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z" />
+    </svg>
+  );
 }
 
 function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange: (next: boolean) => void; label: string; hint: string }) {
@@ -58,6 +116,8 @@ export default function CartDrawer({
   onToggleSelect,
   onSelectAll,
   onAddWishes,
+  onAddSaves,
+  onRemoveSelected,
   onTogglePref,
   onQuantity,
   onRemove,
@@ -78,6 +138,8 @@ export default function CartDrawer({
   onToggleSelect: (entry: CartEntry) => void;
   onSelectAll: () => void;
   onAddWishes: () => void;
+  onAddSaves?: () => void;
+  onRemoveSelected: () => void;
   onTogglePref: (key: 'auto_cart_pay' | 'cart_persist', value: boolean) => void;
   onQuantity: (entry: CartEntry, quantity: number) => void;
   onRemove: (entry: CartEntry) => void;
@@ -134,7 +196,7 @@ export default function CartDrawer({
             <p className="text-[8px] font-black uppercase tracking-widest text-white/35">{totals.units} unidades · {totals.count} artículos</p>
           </div>
           {!inline && (
-            <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white" aria-label="Cerrar carrito">✕</button>
+            <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white" aria-label="Cerrar carrito"><CloseIcon size={13} /></button>
           )}
         </div>
 
@@ -196,14 +258,14 @@ export default function CartDrawer({
                 return (
                   <div key={key} data-cart-line={key} className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
                     <div className="flex gap-3">
-                      <label className={`mt-1 flex cursor-pointer items-center ${selectable ? '' : 'cursor-not-allowed opacity-30'}`} title={selectable ? 'Seleccionar para añadir a deseados' : 'Ya posees este artículo'}>
+                      <label className={`mt-1 flex cursor-pointer items-center ${selectable ? '' : 'cursor-not-allowed opacity-30'}`} title={selectable ? 'Seleccionar para guardar, desear o eliminar' : 'Ya posees este artículo'}>
                         <input
                           type="checkbox"
                           checked={checked}
                           disabled={!selectable}
                           onChange={() => onToggleSelect(entry)}
                           className="h-3.5 w-3.5 accent-fuchsia-400"
-                          aria-label={`Seleccionar ${item.name} para deseados`}
+                          aria-label={`Seleccionar ${item.name} para acciones del carrito`}
                         />
                       </label>
                       <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black/40 p-1">
@@ -230,9 +292,9 @@ export default function CartDrawer({
                     <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-white/5 pt-2">
                       {item.is_stackable ? (
                         <div className="inline-flex items-center overflow-hidden rounded-lg border border-white/15">
-                          <button type="button" onClick={() => onQuantity(entry, line.quantity - 1)} disabled={line.quantity <= 1} className="grid h-7 w-7 place-items-center text-sm font-black text-white hover:bg-white/10 disabled:opacity-30" aria-label={`Restar ${item.name}`}>−</button>
+                          <button type="button" onClick={() => onQuantity(entry, line.quantity - 1)} disabled={line.quantity <= 1} className="grid h-7 w-7 place-items-center text-white hover:bg-white/10 disabled:opacity-30" aria-label={`Restar ${item.name}`}><MinusIcon size={11} /></button>
                           <span className="grid h-7 min-w-8 place-items-center px-1 text-[10px] font-black text-white">{line.quantity}</span>
-                          <button type="button" onClick={() => onQuantity(entry, line.quantity + 1)} disabled={line.quantity >= 999} className="grid h-7 w-7 place-items-center text-sm font-black text-white hover:bg-white/10 disabled:opacity-30" aria-label={`Sumar ${item.name}`}>+</button>
+                          <button type="button" onClick={() => onQuantity(entry, line.quantity + 1)} disabled={line.quantity >= 999} className="grid h-7 w-7 place-items-center text-white hover:bg-white/10 disabled:opacity-30" aria-label={`Sumar ${item.name}`}><PlusIcon size={11} /></button>
                         </div>
                       ) : (
                         <span className="rounded-lg border border-white/10 bg-white/[0.02] px-2 py-1 text-[8px] font-black uppercase tracking-widest text-white/40">Artículo único</span>
@@ -247,11 +309,11 @@ export default function CartDrawer({
                           </button>
                         </div>
                       )}
-                      <button type="button" onClick={() => onViewItem(item)} className="rounded-lg border border-white/10 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-white/50 hover:border-cyan-300/35 hover:text-cyan-200">
-                        Ver en tienda
+                      <button type="button" onClick={() => onViewItem(item)} className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-white/50 hover:border-cyan-300/35 hover:text-cyan-200">
+                        <EyeIcon size={10} /> Ver en tienda
                       </button>
-                      <button type="button" onClick={() => onRemove(entry)} className="ml-auto rounded-lg border border-rose-400/20 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-rose-300/80 hover:bg-rose-500/15" aria-label={`Quitar ${item.name}`}>
-                        Quitar
+                      <button type="button" onClick={() => onRemove(entry)} className="ml-auto inline-flex items-center gap-1 rounded-lg border border-rose-400/20 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-rose-300/80 hover:bg-rose-500/15" aria-label={`Quitar ${item.name}`}>
+                        <TrashIcon size={10} /> Quitar
                       </button>
                     </div>
                   </div>
@@ -263,7 +325,7 @@ export default function CartDrawer({
 
         <div className="space-y-2.5 border-t border-white/10 bg-black/40 p-3">
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-fuchsia-400/20 bg-fuchsia-500/[0.06] p-2.5">
-            <label className="flex items-center gap-2 text-[8px] font-black uppercase tracking-widest text-white/55">
+            <label className="inline-flex items-center gap-1.5 text-[8px] font-black uppercase tracking-widest text-white/55">
               <input
                 type="checkbox"
                 checked={allSelected}
@@ -271,16 +333,34 @@ export default function CartDrawer({
                 onChange={onSelectAll}
                 className="h-3.5 w-3.5 accent-fuchsia-400"
               />
-              Todos
+              <ListCheckIcon size={11} /> Todos
             </label>
-            <button
-              type="button"
-              disabled={selectedCount === 0}
-              onClick={onAddWishes}
-              className="ml-auto rounded-lg border border-fuchsia-300/35 bg-fuchsia-400/15 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-fuchsia-100 transition hover:bg-fuchsia-400/25 disabled:opacity-35"
-            >
-              Añadir deseados ({selectedCount})
-            </button>
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+              <button
+                type="button"
+                disabled={selectedCount === 0}
+                onClick={onAddWishes}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-fuchsia-300/35 bg-fuchsia-400/15 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-fuchsia-100 transition hover:bg-fuchsia-400/25 disabled:opacity-35"
+              >
+                <StarIcon size={11} /> Añadir deseados ({selectedCount})
+              </button>
+              <button
+                type="button"
+                disabled={selectedCount === 0 || !onAddSaves}
+                onClick={onAddSaves}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300/35 bg-amber-400/15 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-amber-100 transition hover:bg-amber-400/25 disabled:opacity-35"
+              >
+                <SaveIcon size={11} /> Guardar seleccionados ({selectedCount})
+              </button>
+              <button
+                type="button"
+                disabled={selectedCount === 0}
+                onClick={onRemoveSelected}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-400/35 bg-rose-500/15 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-rose-200 transition hover:bg-rose-500/25 disabled:opacity-35"
+              >
+                <TrashIcon size={11} /> Eliminar seleccionados ({selectedCount})
+              </button>
+            </div>
           </div>
 
           <div className="flex items-end justify-between gap-3">
@@ -298,9 +378,9 @@ export default function CartDrawer({
               type="button"
               disabled={busy || entries.length === 0}
               onClick={onCheckout}
-              className="rounded-xl border border-fuchsia-300/40 bg-gradient-to-r from-cyan-400/25 via-fuchsia-500/25 to-amber-300/20 px-5 py-3 text-[9px] font-black uppercase tracking-widest text-white transition hover:border-fuchsia-200 disabled:opacity-40"
+              className="inline-flex items-center gap-2 rounded-xl border border-fuchsia-300/40 bg-gradient-to-r from-cyan-400/25 via-fuchsia-500/25 to-amber-300/20 px-5 py-3 text-[9px] font-black uppercase tracking-widest text-white transition hover:border-fuchsia-200 disabled:opacity-40"
             >
-              {busy ? 'Procesando…' : 'Confirmar compra'}
+              <CartIcon size={13} /> {busy ? 'Procesando…' : 'Confirmar compra'}
             </button>
           </div>
           <p className="text-[7px] leading-relaxed text-white/25">Los artículos no acumulables solo pueden añadirse una vez. Si no tienes saldo, te mostraremos opciones para recargar.</p>

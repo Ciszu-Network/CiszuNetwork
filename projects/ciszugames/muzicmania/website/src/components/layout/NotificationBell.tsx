@@ -1,9 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Icon } from '@ciszu/ui';
+import { Icon, isPlayOverlayTarget, useOverlayPortalTarget } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
 import { isUiSoundEnabled, playUiChime } from '@/lib/uiSound';
 import {
@@ -71,6 +72,8 @@ function timeAgo(value: string) {
 
 export default function NotificationBell({ userId }: { userId: string | null }) {
   const router = useRouter();
+  const portalTarget = useOverlayPortalTarget();
+  const inPlayTree = isPlayOverlayTarget(portalTarget);
   const channelSuffixRef = useRef<string>(Math.random().toString(36).slice(2, 10));
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationRow[]>([]);
@@ -81,6 +84,7 @@ export default function NotificationBell({ userId }: { userId: string | null }) 
   const [loading, setLoading] = useState(false);
   const [detailItem, setDetailItem] = useState<ShopItem | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const panelContentRef = useRef<HTMLDivElement | null>(null);
   const previousUnreadRef = useRef<number | null>(null);
 
   const load = useCallback(async () => {
@@ -112,7 +116,10 @@ export default function NotificationBell({ userId }: { userId: string | null }) 
       if (document.visibilityState === 'visible') void load();
     }, 300_000);
     const onVisible = () => { if (document.visibilityState === 'visible') void load(); };
+    const onRefresh = () => { void load(); };
     document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('muzic:notifications-refresh', onRefresh);
+    window.addEventListener('ciszu:notifications-refresh', onRefresh);
     const channel = supabase
       .channel(`notifications-${userId}-${channelSuffixRef.current}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'muzicmania', table: 'notifications', filter: `user_id=eq.${userId}` }, () => {
@@ -122,6 +129,8 @@ export default function NotificationBell({ userId }: { userId: string | null }) 
     return () => {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('muzic:notifications-refresh', onRefresh);
+      window.removeEventListener('ciszu:notifications-refresh', onRefresh);
       void supabase.removeChannel(channel);
     };
   }, [load, userId]);
@@ -129,7 +138,10 @@ export default function NotificationBell({ userId }: { userId: string | null }) 
   useEffect(() => {
     if (!open) return;
     const close = (event: MouseEvent) => {
-      if (panelRef.current && !panelRef.current.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (panelRef.current?.contains(target)) return;
+      if (panelContentRef.current?.contains(target)) return;
+      setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setOpen(false);
@@ -168,8 +180,27 @@ export default function NotificationBell({ userId }: { userId: string | null }) 
       setOpen(false);
       return;
     }
-    if (item.href) router.push(item.href);
+    if (item.href) {
+      if (inPlayTree) {
+        const bridge = (window as unknown as { __muzicOpenViewer?: (url: string, title?: string) => void }).__muzicOpenViewer;
+        if (typeof bridge === 'function') bridge(item.href, item.title || 'Notificación');
+        else router.push(item.href);
+      } else {
+        router.push(item.href);
+      }
+    }
     setOpen(false);
+  };
+
+  const openPlayOrNavigate = (href: string, title: string) => {
+    if (inPlayTree) {
+      const bridge = (window as unknown as { __muzicOpenViewer?: (url: string, title?: string) => void }).__muzicOpenViewer;
+      if (typeof bridge === 'function') {
+        bridge(href, title);
+        return;
+      }
+    }
+    router.push(href);
   };
 
   const resolveFriend = async (request: FriendRequest, action: 'accept' | 'reject') => {
@@ -203,8 +234,15 @@ export default function NotificationBell({ userId }: { userId: string | null }) 
         )}
       </button>
 
-      {open && (
-        <div className="fixed right-2 top-[68px] z-[1500] flex h-[min(84vh,46rem)] w-[min(96vw,36rem)] flex-col overflow-hidden overflow-x-hidden rounded-3xl border border-white/15 bg-[#07070d]/98 shadow-[0_28px_90px_rgba(0,0,0,0.65)] backdrop-blur-2xl sm:right-4">
+      {open && (() => {
+        const target = portalTarget ?? (typeof document !== 'undefined' ? document.body : null);
+        if (!target) return null;
+        const panel = (
+        <div
+          ref={panelContentRef}
+          className={`fixed ${inPlayTree ? 'right-2 top-3 sm:right-4' : 'right-2 top-[68px] sm:right-4'} z-[1500] flex h-[min(84vh,46rem)] w-[min(96vw,36rem)] flex-col overflow-hidden overflow-x-hidden rounded-3xl border border-white/15 bg-[#07070d]/98 shadow-[0_28px_90px_rgba(0,0,0,0.65)] backdrop-blur-2xl`}
+          style={{ zIndex: 1500 }}
+        >
           <div className="flex items-start justify-between gap-3 border-b border-white/10 px-4 py-3">
             <div className="min-w-0">
               <p className="text-[8px] font-black uppercase tracking-[0.25em] text-neon-cyan">Actividad de la cuenta</p>
@@ -322,19 +360,31 @@ export default function NotificationBell({ userId }: { userId: string | null }) 
             >
               <BroomIcon size={13} /> Marcar todo leído
             </button>
-            <Link href="/notifications" onClick={() => setOpen(false)} className="rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-white/70 transition hover:border-white/30 hover:text-white">
-              Ver todas
-            </Link>
+            {inPlayTree ? (
+              <button
+                type="button"
+                onClick={() => { setOpen(false); openPlayOrNavigate('/notifications', 'Notificaciones'); }}
+                className="rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-white/70 transition hover:border-white/30 hover:text-white"
+              >
+                Ver todas
+              </button>
+            ) : (
+              <Link href="/notifications" onClick={() => setOpen(false)} className="rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-white/70 transition hover:border-white/30 hover:text-white">
+                Ver todas
+              </Link>
+            )}
           </div>
         </div>
-      )}
+        );
+        return createPortal(panel, target);
+      })()}
       {detailItem && (
         <InventoryItemInfoModal
           item={detailItem}
           onClose={() => setDetailItem(null)}
           onOpenInShop={(item) => {
             setDetailItem(null);
-            router.push(`/shop?item=${encodeURIComponent(item.slug)}`);
+            openPlayOrNavigate(`/shop?item=${encodeURIComponent(item.slug)}`, 'Twangies');
           }}
         />
       )}

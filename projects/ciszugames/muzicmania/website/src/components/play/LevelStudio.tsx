@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Icon, useDebugMode, useToast } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
@@ -10,6 +10,7 @@ import { trackCover } from '@/utils/musicAssets';
 import type { LevelDifficulty } from '@/types/level';
 import { donateToCreator } from '@/lib/economy/client';
 import {
+  COMPLEXITY_PRESETS,
   complexityForDifficulty,
   createEmptyProject,
   projectFromLevelDetail,
@@ -17,8 +18,20 @@ import {
   type CustomLevelSummary,
   type EditorProjectState,
 } from '@/lib/editor/editorModel';
+import {
+  LEVEL_TRASH_RETENTION_DAYS,
+  UNDECLARED_ALBUM,
+  UNDECLARED_DATA,
+  UNDECLARED_UPLOADER,
+  complexityForDifficultyName,
+  complexityLabel,
+  isUndeclaredAlbumName,
+  resolveUploaderName,
+} from '@/lib/levels/levelMeta';
 import LevelEditor from './editor/LevelEditor';
 import AlbumPanel from './AlbumPanel';
+import SadFaceIcon from './AlbumFallbackIcon';
+import { ConfirmDialog, PromptDialog, StudioSelect } from '@/components/shared/StudioControls';
 import type { CommunityAlbumSummary } from '@/lib/communityTypes';
 
 export type { CustomLevelDetail, CustomLevelSummary } from '@/lib/editor/editorModel';
@@ -29,12 +42,22 @@ interface LevelStudioProps {
   onPlay: (level: CustomLevelDetail, options?: { playtest?: boolean }) => void;
   onBack: () => void;
   onEditorPreviewChange?: (playing: boolean) => void;
+  suspended?: boolean;
 }
 
 type Tab = 'mine' | 'albums' | 'explore' | 'official' | 'admin';
 
 const DIFFICULTIES: LevelDifficulty[] = ['Easy', 'Normal', 'Hard', 'Expert'];
+const DIFFICULTY_LABEL: Record<string, string> = { Easy: 'Fácil', Normal: 'Normal', Hard: 'Difícil', Expert: 'Experto' };
 const STATUS_LABEL = { draft: 'BORRADOR', published: 'PUBLICADO' } as const;
+
+const TAB_META: Record<Tab, { label: string; icon: string }> = {
+  mine: { label: 'MIS MELODEVYLS', icon: 'music' },
+  albums: { label: 'ÁLBUMES', icon: 'stack' },
+  explore: { label: 'EXPLORAR MELODEVYLS', icon: 'globe' },
+  official: { label: 'MELODEVYLS OFICIALES', icon: 'shield' },
+  admin: { label: 'ADMIN', icon: 'admin-panel-settings' },
+};
 
 async function getToken() {
   const { data } = await supabase.auth.getSession();
@@ -71,44 +94,84 @@ function trackOf(trackId: string): Track | undefined {
 }
 
 function formatDate(value: string | null) {
-  if (!value) return '—';
+  if (!value) return 'Sin declarar';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString('es-VE', { day: '2-digit', month: 'short', year: 'numeric' });
+  return Number.isNaN(date.getTime()) ? 'Sin declarar' : date.toLocaleDateString('es-VE', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
-function LevelStatus({ level }: { level: CustomLevelSummary }) {
+function formatDuration(seconds?: number | null) {
+  const value = Number(seconds);
+  if (!Number.isFinite(value) || value <= 0) return 'Duración sin declarar';
+  return `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, '0')}`;
+}
+
+function authorLabelOf(level: CustomLevelSummary): string {
+  if (level.official) return 'MuzicMania';
+  const author = (level.author ?? '').trim();
+  if (author && author !== 'Sin autor declarado' && author !== 'MuzicMania') return author;
+  const uploader = resolveUploaderName(level, '');
+  if (uploader) return uploader;
+  if (level.audio_url) {
+    const declared = (level.artist ?? '').trim();
+    if (declared) return declared;
+  }
+  return UNDECLARED_UPLOADER;
+}
+
+function uploaderLabelOf(level: CustomLevelSummary): string {
+  if (level.official) return 'MuzicMania';
+  return resolveUploaderName(level, UNDECLARED_UPLOADER);
+}
+
+function daysUntilPurge(deletedAt?: string | null): number | null {
+  if (!deletedAt) return null;
+  const stamp = Date.parse(deletedAt);
+  if (!Number.isFinite(stamp)) return null;
+  const elapsed = Date.now() - stamp;
+  const remaining = LEVEL_TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000 - elapsed;
+  if (remaining <= 0) return 0;
+  return Math.ceil(remaining / (24 * 60 * 60 * 1000));
+}
+
+function StatusBadge({ level, deleted }: { level: CustomLevelSummary; deleted: boolean }) {
+  const published = level.status === 'published';
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <span className={`rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${
-        level.status === 'published'
-          ? 'border-emerald-400/40 bg-emerald-400/10 text-emerald-500'
-          : 'border-amber-400/35 bg-amber-400/10 text-amber-500'
-      }`}>
-        {STATUS_LABEL[level.status]}
-      </span>
+    <div className="flex flex-wrap items-center justify-end gap-1.5">
+      {deleted ? (
+        <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/40 bg-rose-500/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-rose-300">
+          <Icon name="delete" size={8} /> BORRADO
+        </span>
+      ) : (
+        <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${
+          published
+            ? 'border-emerald-400/40 bg-emerald-400/10 text-emerald-400'
+            : 'border-amber-400/35 bg-amber-400/10 text-amber-300'
+        }`}>
+          <Icon name={published ? 'check' : 'edit'} size={8} />
+          {STATUS_LABEL[level.status]}
+        </span>
+      )}
       {level.official && (
-        <span className="rounded-full border border-neon-purple/30 bg-neon-purple/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-neon-purple">
-          MUZICMANIA OFICIAL
+        <span className="inline-flex items-center gap-1 rounded-full border border-neon-purple/30 bg-neon-purple/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-neon-purple">
+          <Icon name="shield" size={8} /> MUZICMANIA OFICIAL
         </span>
       )}
-      {level.archived && (
-        <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-white/40">
-          ARCHIVADO
+      {level.archived && !deleted && (
+        <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-white/45">
+          <Icon name="archive" size={8} /> ARCHIVADO
         </span>
       )}
-      <span className="rounded-full border border-white/10 bg-black/30 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-white/40">
-        {level.difficulty}
-      </span>
     </div>
   );
 }
 
-function TrackThumb({ trackId, coverUrl, size = 'h-12 w-12' }: { trackId?: string; coverUrl?: string | null; size?: string }) {
+function TrackThumb({ trackId, coverUrl, albumName, size = 'h-14 w-14' }: { trackId?: string; coverUrl?: string | null; albumName?: string | null; size?: string }) {
   const [failed, setFailed] = useState(false);
   const knownTrack = trackId ? trackOf(trackId) : undefined;
   const src = coverUrl || (knownTrack ? trackCover(knownTrack.id) : '');
+  const undeclaredAlbum = isUndeclaredAlbumName(albumName);
   return (
-    <span className={`relative ${size} shrink-0 overflow-hidden rounded-xl border border-white/10 bg-white/5`}>
+    <span className={`relative ${size} shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04]`}>
       {src && !failed ? (
         <img
           src={src}
@@ -116,6 +179,10 @@ function TrackThumb({ trackId, coverUrl, size = 'h-12 w-12' }: { trackId?: strin
           className="h-full w-full object-cover"
           onError={() => setFailed(true)}
         />
+      ) : undeclaredAlbum ? (
+        <span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-rose-500/10 via-black to-neon-pink/10 text-rose-300/70">
+          <SadFaceIcon size={22} />
+        </span>
       ) : (
         <span className="flex h-full w-full items-center justify-center text-white/25">
           <Icon name="music" size={18} />
@@ -125,7 +192,40 @@ function TrackThumb({ trackId, coverUrl, size = 'h-12 w-12' }: { trackId?: strin
   );
 }
 
-export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBack, onEditorPreviewChange }: LevelStudioProps) {
+function DetailChip({ icon, label, value, tone = 'default', title }: { icon?: string; label: string; value: React.ReactNode; tone?: 'default' | 'muted' | 'amber' | 'rose' | 'emerald'; title?: string }) {
+  const toneClass = tone === 'amber'
+    ? 'border-amber-400/25 bg-amber-400/[0.06] text-amber-200/90'
+    : tone === 'rose'
+      ? 'border-rose-400/25 bg-rose-400/[0.05] text-rose-200/90'
+      : tone === 'emerald'
+        ? 'border-emerald-400/25 bg-emerald-400/[0.06] text-emerald-200/90'
+        : tone === 'muted'
+          ? 'border-white/10 bg-white/[0.02] text-white/35'
+          : 'border-white/10 bg-black/35 text-white/60';
+  return (
+    <span title={title ?? `${label}: ${typeof value === 'string' || typeof value === 'number' ? value : label}`} className={`inline-flex min-w-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-[8px] font-bold uppercase tracking-widest ${toneClass}`}>
+      {icon ? <Icon name={icon} size={9} className="shrink-0 opacity-75" /> : null}
+      <span className="shrink-0 opacity-55">{label}</span>
+      <span className="truncate text-white/80 normal-case tracking-normal">{value}</span>
+    </span>
+  );
+}
+
+function AlbumChip({ level }: { level: CustomLevelSummary }) {
+  const name = level.album?.name?.trim();
+  const undeclared = isUndeclaredAlbumName(name);
+  return (
+    <span className={`inline-flex min-w-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-[8px] font-bold uppercase tracking-widest ${
+      undeclared ? 'border-rose-400/25 bg-rose-400/[0.05] text-rose-200/90' : 'border-white/10 bg-black/35 text-white/60'
+    }`} title={`Álbum: ${name || UNDECLARED_ALBUM}`}>
+      {undeclared ? <SadFaceIcon size={10} className="shrink-0 text-rose-300/80" /> : <Icon name="stack" size={9} className="shrink-0 opacity-70" />}
+      <span className="shrink-0 opacity-55">ÁLBUM</span>
+      <span className="truncate text-white/80 normal-case tracking-normal">{name || UNDECLARED_ALBUM}</span>
+    </span>
+  );
+}
+
+export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBack, onEditorPreviewChange, suspended = false }: LevelStudioProps) {
   const { toast } = useToast();
   const debug = useDebugMode();
   const canOfficial = debug.features.officialEditor && Boolean(userId);
@@ -140,12 +240,19 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [difficulty, setDifficulty] = useState<'all' | LevelDifficulty>('all');
+  const [showPublished, setShowPublished] = useState(true);
+  const [showDrafts, setShowDrafts] = useState(true);
   const [showArchived, setShowArchived] = useState(false);
+  const [showDeleted, setShowDeleted] = useState(false);
   const [likedLevels, setLikedLevels] = useState<Set<string>>(new Set());
+  const [albumCreateTick, setAlbumCreateTick] = useState(0);
 
   const [editorProject, setEditorProject] = useState<EditorProjectState | null>(null);
   const [editorKey, setEditorKey] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<CustomLevelSummary | null>(null);
+  const [donateTarget, setDonateTarget] = useState<CustomLevelSummary | null>(null);
+  const [donateBusy, setDonateBusy] = useState(false);
 
   const loadOwnedLevels = useCallback(async () => {
     if (!userId) {
@@ -176,23 +283,15 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
     }
   }, [userId]);
 
-  const loadLevels = useCallback(async () => {
-    if (tab === 'albums') {
-      setLoading(false);
-      return;
-    }
-    if ((tab === 'mine' && !userId) || (tab === 'official' && !canOfficial) || (tab === 'admin' && !canAdmin)) {
+  const loadMineLevels = useCallback(async () => {
+    if (!userId) {
       setLevels([]);
       return;
     }
     setLoading(true);
     setError('');
     try {
-      const params = new URLSearchParams({ scope: tab });
-      if (tab === 'explore' && query.trim()) params.set('q', query.trim());
-      if (difficulty !== 'all') params.set('difficulty', difficulty);
-      if ((tab === 'mine' || tab === 'admin') && showArchived) params.set('archived', '1');
-      const response = await (tab === 'mine' ? authedFetch(`/api/levels?${params}`) : fetch(`/api/levels?${params}`));
+      const response = await authedFetch('/api/levels?scope=mine&state=all');
       if (!response.ok) throw new Error(await readError(response));
       const data = (await response.json()) as { levels?: CustomLevelSummary[] };
       setLevels(Array.isArray(data.levels) ? data.levels : []);
@@ -202,12 +301,43 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
     } finally {
       setLoading(false);
     }
-  }, [tab, userId, canOfficial, canAdmin, query, difficulty, showArchived]);
+  }, [userId]);
+
+  const loadBrowseLevels = useCallback(async () => {
+    if (tab === 'albums' || tab === 'mine') {
+      setLoading(false);
+      return;
+    }
+    if ((tab === 'official' && !canOfficial) || (tab === 'admin' && !canAdmin)) {
+      setLevels([]);
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      const params = new URLSearchParams({ scope: tab });
+      if (tab === 'explore' && query.trim()) params.set('q', query.trim());
+      if (difficulty !== 'all') params.set('difficulty', difficulty);
+      const response = await fetch(`/api/levels?${params}`);
+      if (!response.ok) throw new Error(await readError(response));
+      const data = (await response.json()) as { levels?: CustomLevelSummary[] };
+      setLevels(Array.isArray(data.levels) ? data.levels : []);
+    } catch (cause) {
+      setLevels([]);
+      setError(cause instanceof Error ? cause.message : 'No se pudieron cargar los niveles.');
+    } finally {
+      setLoading(false);
+    }
+  }, [tab, canOfficial, canAdmin, query, difficulty]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => { void loadLevels(); }, tab === 'explore' ? 300 : 0);
+    if (tab === 'mine') {
+      void loadMineLevels();
+      return;
+    }
+    const timer = window.setTimeout(() => { void loadBrowseLevels(); }, tab === 'explore' ? 300 : 0);
     return () => window.clearTimeout(timer);
-  }, [loadLevels, tab]);
+  }, [tab, loadMineLevels, loadBrowseLevels]);
 
   useEffect(() => {
     void loadOwnedLevels();
@@ -218,8 +348,12 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
   }, [loadAlbums]);
 
   const refreshLibrary = useCallback(async () => {
-    await Promise.all([loadLevels(), loadOwnedLevels(), loadAlbums()]);
-  }, [loadLevels, loadOwnedLevels, loadAlbums]);
+    await Promise.all([
+      tab === 'mine' ? loadMineLevels() : loadBrowseLevels(),
+      loadOwnedLevels(),
+      loadAlbums(),
+    ]);
+  }, [tab, loadMineLevels, loadBrowseLevels, loadOwnedLevels, loadAlbums]);
 
   const fetchDetail = useCallback(async (id: string) => {
     const response = await authedFetch(`/api/levels/${id}`);
@@ -261,8 +395,6 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
     });
   };
 
-  // Carga el chart oficial REAL del track (archivo generado de MuzicMania) para
-  // que owner/admin pueda editarlo tal cual, con su audio y notas originales.
   const openOfficialReal = (track: Track) => {
     if (!canOfficial) return;
     const loaded = getLevel(track.id, 'normal') ?? getLevel(track.id, 'hard');
@@ -334,19 +466,25 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
     }
   };
 
-  const deleteLevel = async (level: CustomLevelSummary) => {
-    if (!window.confirm(`¿Eliminar "${level.title}"? Esta acción no se puede deshacer.`)) return;
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    const target = deleteTarget;
     setSaving(true);
     try {
-      const response = await authedFetch(`/api/levels/${level.id}`, { method: 'DELETE' });
+      const response = await authedFetch(`/api/levels/${target.id}`, { method: 'DELETE' });
       if (!response.ok) throw new Error(await readError(response));
-      toast('Nivel eliminado.', 'success');
+      toast(`"${target.title}" se movió a Borrados. Podrás recuperarlo durante ${LEVEL_TRASH_RETENTION_DAYS} días.`, 'success');
+      setDeleteTarget(null);
       await refreshLibrary();
     } catch (cause) {
       toast(cause instanceof Error ? cause.message : 'No se pudo eliminar el nivel.', 'error');
     } finally {
       setSaving(false);
     }
+  };
+
+  const restoreLevel = (level: CustomLevelSummary) => {
+    void patchLevel(level.id, { restore: true }, 'Nivel recuperado.');
   };
 
   const likeLevel = async (level: CustomLevelSummary) => {
@@ -370,24 +508,28 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
     }
   };
 
-  const donateLevel = async (level: CustomLevelSummary) => {
+  const openDonate = (level: CustomLevelSummary) => {
     if (!userId) {
       toast('Inicia sesión para apoyar al creador.', 'error');
       return;
     }
-    const value = window.prompt('¿Cuántos Beatz quieres donar?', '50');
-    if (!value) return;
-    const amount = Number(value);
-    if (!Number.isInteger(amount) || amount < 1) {
-      toast('Cantidad inválida.', 'error');
-      return;
-    }
+    setDonateTarget(level);
+  };
+
+  const confirmDonate = async (rawValue: string) => {
+    if (!donateTarget) return;
+    const amount = Number(rawValue);
+    if (!Number.isInteger(amount) || amount < 1) return;
+    setDonateBusy(true);
     try {
-      await donateToCreator(level.id, amount);
+      await donateToCreator(donateTarget.id, amount);
       toast(`Donaste ${amount} Beatz al creador.`, 'success');
+      setDonateTarget(null);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'donation_failed';
       toast(message === 'self_donation' ? 'No puedes donar a tu propio nivel.' : message === 'insufficient_points' ? 'No tienes Beatz suficientes.' : 'No se pudo completar la donación.', 'error');
+    } finally {
+      setDonateBusy(false);
     }
   };
 
@@ -401,6 +543,51 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
       setSaving(false);
     }
   };
+
+  const difficultyOptions = useMemo(() => [
+    { value: 'all', label: 'Todas las dificultades', icon: 'sort', description: 'Sin filtrar por dificultad' },
+    ...DIFFICULTIES.map((item) => ({
+      value: item,
+      label: DIFFICULTY_LABEL[item] ?? item,
+      icon: 'star',
+      description: item,
+      color: item === 'Easy' ? '#34d399' : item === 'Normal' ? '#38bdf8' : item === 'Hard' ? '#f97316' : '#f43f5e',
+    })),
+  ], []);
+
+  const ownedStats = useMemo(() => {
+    const counts = { published: 0, draft: 0, archived: 0, deleted: 0 };
+    for (const level of levels) {
+      if (level.deleted_at) counts.deleted += 1;
+      else if (level.archived) counts.archived += 1;
+      else if (level.status === 'published') counts.published += 1;
+      else counts.draft += 1;
+    }
+    return counts;
+  }, [levels]);
+
+  const visibleLevels = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const matchesDifficulty = (level: CustomLevelSummary) => difficulty === 'all' || level.difficulty === difficulty;
+    const matchesQuery = (level: CustomLevelSummary) => {
+      if (!q) return true;
+      return [level.title, level.description, level.author, level.artist, level.album?.name, level.publisher?.display_name, level.publisher?.username]
+        .some((value) => String(value ?? '').toLowerCase().includes(q));
+    };
+    if (tab !== 'mine') {
+      return levels.filter((level) => !level.deleted_at && matchesDifficulty(level));
+    }
+    return levels.filter((level) => {
+      const deleted = Boolean(level.deleted_at);
+      if (deleted ? !showDeleted : level.archived ? !showArchived : level.status === 'published' ? !showPublished : !showDrafts) return false;
+      return matchesDifficulty(level) && matchesQuery(level);
+    });
+  }, [tab, levels, query, difficulty, showPublished, showDrafts, showArchived, showDeleted]);
+
+  const tabs = useMemo<Tab[]>(
+    () => ['mine', 'albums', 'explore', ...(canOfficial ? ['official' as Tab] : []), ...(canAdmin ? ['admin' as Tab] : [])],
+    [canOfficial, canAdmin],
+  );
 
   if (editorProject) {
     return (
@@ -422,6 +609,7 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
           onSaved={refreshLibrary}
           onPlaytest={(draft) => onPlay(draft, { playtest: true })}
           onPreviewPlaybackChange={onEditorPreviewChange}
+          suspended={suspended}
         />
       </div>
     );
@@ -430,12 +618,22 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
   return (
     <div className="w-full max-w-6xl">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <button type="button" onClick={onBack} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-white/60 transition hover:bg-white/10 hover:text-white">
+        <button type="button" onClick={onBack} className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-white/60 transition hover:bg-white/10 hover:text-white">
           <Icon name="chevronRight" size={13} className="rotate-180" /> Volver al menú
         </button>
-        <button type="button" onClick={() => openNew()} className="flex items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-emerald-300 transition hover:bg-emerald-400/20">
-          <Icon name="add" size={14} /> Crear nivel
-        </button>
+        {tab === 'albums' ? (
+          <button type="button" onClick={() => setAlbumCreateTick((value) => value + 1)} className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-emerald-300 transition hover:bg-emerald-400/20">
+            <Icon name="add" size={14} /> Crear álbum
+          </button>
+        ) : tab === 'explore' ? (
+          <button type="button" onClick={() => setTab('mine')} className="inline-flex items-center gap-2 rounded-xl border border-neon-cyan/40 bg-neon-cyan/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-neon-cyan/20">
+            <Icon name="edit" size={14} /> Editar en Melodevyls
+          </button>
+        ) : (
+          <button type="button" onClick={() => openNew()} className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-emerald-300 transition hover:bg-emerald-400/20">
+            <Icon name="add" size={14} /> Crear Melodevyl
+          </button>
+        )}
       </div>
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -444,47 +642,93 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
           <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.18em] text-white/35">Editor profesional de Melodevyls: preview, timelines, capas, keyframes y eventos por flecha.</p>
         </div>
         <div className="flex flex-wrap rounded-xl border border-white/10 bg-black/35 p-1">
-          {(['mine', 'albums', 'explore', ...(canOfficial ? ['official'] : []), ...(canAdmin ? ['admin'] : [])] as Tab[]).map((item) => (
-            <button key={item} type="button" onClick={() => setTab(item)} className={`rounded-lg px-3 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${tab === item ? 'bg-white/10 text-white' : 'text-white/35 hover:text-white'}`}>
-              {item === 'mine' ? 'MIS MELODEVYLS' : item === 'albums' ? 'ÁLBUMES' : item === 'explore' ? 'EXPLORAR MELODEVYLS' : item === 'official' ? 'MELODEVYLS OFICIALES' : 'ADMIN'}
-            </button>
-          ))}
+          {tabs.map((item) => {
+            const meta = TAB_META[item];
+            const active = tab === item;
+            return (
+              <button
+                key={item}
+                type="button"
+                onClick={() => setTab(item)}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${active ? 'bg-white/10 text-white' : 'text-white/35 hover:text-white'}`}
+              >
+                <Icon name={meta.icon} size={12} className={active ? 'text-neon-cyan' : 'opacity-70'} />
+                {meta.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
       <div className={`${tab === 'albums' ? 'hidden' : ''} mb-3 flex flex-wrap items-center gap-2`}>
-        {tab === 'explore' && (
-          <label className="flex min-w-[13rem] flex-1 items-center gap-2 rounded-xl border border-white/10 bg-black/35 px-3 py-2">
-            <Icon name="search" size={13} className="text-white/30" />
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por título o descripción…" className="min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-white/25" />
+        {(tab === 'mine' || tab === 'explore') && (
+          <label className="flex min-w-[13rem] flex-1 items-center gap-2 rounded-xl border border-white/10 bg-black/35 px-3 py-2 focus-within:border-neon-cyan/50">
+            <Icon name="search" size={13} className="shrink-0 text-white/30" />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={tab === 'mine' ? 'Buscar mis Melodevyls por título, álbum o autor…' : 'Buscar por título o descripción…'}
+              className="min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-white/25"
+            />
+            {query && (
+              <button type="button" onClick={() => setQuery('')} className="shrink-0 text-white/35 hover:text-white" aria-label="Limpiar búsqueda">
+                <Icon name="close" size={11} />
+              </button>
+            )}
           </label>
         )}
         {tab !== 'official' && (
-          <select value={difficulty} onChange={(event) => setDifficulty(event.target.value as typeof difficulty)} className="rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-white/60 outline-none">
-            <option value="all">Todas las dificultades</option>
-            {DIFFICULTIES.map((item) => <option key={item} value={item}>{item}</option>)}
-          </select>
-        )}
-        {(tab === 'mine' || tab === 'admin') && userId && (
-          <button type="button" onClick={() => setShowArchived((value) => !value)} className={`rounded-xl border px-3 py-2 text-[8px] font-black uppercase tracking-widest transition ${showArchived ? 'border-amber-400/40 bg-amber-400/10 text-amber-300' : 'border-white/10 bg-black/35 text-white/40 hover:text-white'}`}>
-            {showArchived ? 'Ocultar archivados' : 'Ver archivados'}
-          </button>
+          <StudioSelect
+            value={difficulty}
+            onChange={(value) => setDifficulty(value as typeof difficulty)}
+            options={difficultyOptions}
+            ariaLabel="Filtrar por dificultad"
+            buttonClassName="flex min-w-[11.5rem] items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-left text-[8px] font-black uppercase tracking-widest text-white/60 outline-none transition hover:border-white/25 hover:text-white"
+            zIndex={80}
+          />
         )}
       </div>
+
+      {tab === 'mine' && userId && (
+        <div className="mb-3 flex flex-wrap items-center gap-1.5">
+          {([
+            { key: 'published', label: 'Ver publicados', icon: 'check', active: showPublished, set: setShowPublished, count: ownedStats.published, activeClass: 'border-emerald-400/40 bg-emerald-400/10 text-emerald-300' },
+            { key: 'draft', label: 'Ver borradores', icon: 'edit', active: showDrafts, set: setShowDrafts, count: ownedStats.draft, activeClass: 'border-amber-400/40 bg-amber-400/10 text-amber-300' },
+            { key: 'archived', label: 'Ver archivados', icon: 'archive', active: showArchived, set: setShowArchived, count: ownedStats.archived, activeClass: 'border-white/25 bg-white/10 text-white/75' },
+            { key: 'deleted', label: 'Ver borrados', icon: 'delete', active: showDeleted, set: setShowDeleted, count: ownedStats.deleted, activeClass: 'border-rose-400/40 bg-rose-500/10 text-rose-300' },
+          ] as Array<{ key: string; label: string; icon: string; active: boolean; set: (value: (current: boolean) => boolean) => void; count: number; activeClass: string }>).map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              aria-pressed={item.active}
+              onClick={() => item.set((value) => !value)}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[8px] font-black uppercase tracking-widest transition ${
+                item.active ? item.activeClass : 'border-white/10 bg-black/35 text-white/35 hover:text-white/70'
+              }`}
+            >
+              <Icon name={item.icon} size={11} />
+              {item.label}
+              <span className={`rounded-full px-1.5 py-0.5 text-[7px] ${item.active ? 'bg-black/30' : 'bg-white/5'}`}>{item.count}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {error && <p className="mb-3 rounded-xl border border-red-400/20 bg-red-400/5 px-3 py-2 text-[10px] text-red-300">{error}</p>}
 
       {tab === 'albums' ? (
-        <AlbumPanel userId={userId} albums={albums} loading={albumsLoading} onRefresh={loadAlbums} onCreateLevel={openNewForAlbum} />
+        <AlbumPanel userId={userId} albums={albums} loading={albumsLoading} onRefresh={loadAlbums} onCreateLevel={openNewForAlbum} createSignal={albumCreateTick} />
       ) : tab === 'mine' && !userId ? (
-        <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-8 text-center">
+        <div className="rounded-3xl border border-dashed border-white/10 bg-white/[0.02] p-8 text-center">
           <Icon name="lock" size={28} className="mx-auto mb-3 text-white/20" />
           <p className="text-sm font-bold text-white/60">Inicia sesión para crear y gestionar tus niveles.</p>
-          <Link href="/login" className="mt-3 inline-flex rounded-xl border border-neon-cyan/40 bg-neon-cyan/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-neon-cyan">Iniciar sesión</Link>
+          <Link href="/login" className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-neon-cyan/40 bg-neon-cyan/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-neon-cyan">
+            <Icon name="key" size={11} /> Iniciar sesión
+          </Link>
         </div>
       ) : loading ? (
         <div className="grid gap-2 sm:grid-cols-2">
-          {[0, 1, 2, 3].map((item) => <div key={item} className="h-24 animate-pulse rounded-2xl border border-white/10 bg-white/[0.04]" />)}
+          {[0, 1, 2, 3].map((item) => <div key={item} className="h-32 animate-pulse rounded-2xl border border-white/10 bg-white/[0.04]" />)}
         </div>
       ) : tab === 'official' ? (
         <div className="grid gap-2 sm:grid-cols-2">
@@ -493,26 +737,34 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
             return (
               <article key={track.id} className="rounded-2xl border border-neon-purple/20 bg-black/40 p-3">
                 <div className="flex gap-3">
-                  <TrackThumb trackId={track.id} />
+                  <TrackThumb trackId={track.id} size="h-14 w-14" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <h3 className="truncate font-header text-sm font-black uppercase text-white">{track.name}</h3>
                         <p className="truncate text-[9px] font-bold uppercase tracking-widest text-white/35">Nivel oficial · {level ? `${level.bpm} BPM` : 'chart base'}</p>
                       </div>
-                      <span className="rounded-full border border-neon-purple/30 bg-neon-purple/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-neon-purple">MUZICMANIA OFICIAL</span>
+                      <span className="inline-flex items-center gap-1 rounded-full border border-neon-purple/30 bg-neon-purple/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-neon-purple">
+                        <Icon name="shield" size={8} /> MUZICMANIA OFICIAL
+                      </span>
                     </div>
                     <div className="mt-2 flex flex-wrap gap-1.5">
-                      <button type="button" disabled={saving} onClick={() => openOfficialReal(track)} className="rounded-lg border border-neon-purple/45 bg-neon-purple/20 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-neon-purple disabled:opacity-40">
-                        Cargar chart oficial real (editable)
+                      <button type="button" disabled={saving} onClick={() => openOfficialReal(track)} className="inline-flex items-center gap-1.5 rounded-lg border border-neon-purple/45 bg-neon-purple/20 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-neon-purple disabled:opacity-40">
+                        <Icon name="download" size={9} /> Cargar chart oficial real (editable)
                       </button>
                       {level ? (
                         <>
-                          <button type="button" disabled={saving} onClick={() => void openEdit(level.id)} className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-white/60 hover:text-white disabled:opacity-40">Editar override guardado</button>
-                          <button type="button" disabled={saving} onClick={() => void playLevel(level)} className="rounded-lg border border-neon-cyan/30 bg-neon-cyan/10 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-neon-cyan disabled:opacity-40">Probar</button>
+                          <button type="button" disabled={saving} onClick={() => void openEdit(level.id)} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-white/60 hover:text-white disabled:opacity-40">
+                            <Icon name="edit" size={9} /> Editar override guardado
+                          </button>
+                          <button type="button" disabled={saving} onClick={() => void playLevel(level)} className="inline-flex items-center gap-1.5 rounded-lg border border-neon-cyan/30 bg-neon-cyan/10 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-neon-cyan disabled:opacity-40">
+                            <Icon name="play" size={9} /> Probar
+                          </button>
                         </>
                       ) : (
-                        <button type="button" onClick={() => openNewOfficial(track)} className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-white/55">Crear vacío</button>
+                        <button type="button" onClick={() => openNewOfficial(track)} className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-white/55">
+                          <Icon name="add" size={9} /> Crear vacío
+                        </button>
                       )}
                     </div>
                   </div>
@@ -521,61 +773,142 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
             );
           })}
         </div>
-      ) : levels.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-8 text-center">
-          <Icon name="music" size={28} className="mx-auto mb-3 text-white/20" />
-          <p className="text-sm font-bold text-white/60">{tab === 'mine' ? (showArchived ? 'No tienes niveles archivados.' : 'Todavía no has creado un nivel.') : 'No hay niveles que coincidan con la búsqueda.'}</p>
-          {tab === 'mine' && <button type="button" onClick={() => openNew()} className="mt-3 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-emerald-300">Crear el primero</button>}
+      ) : visibleLevels.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-white/10 bg-white/[0.02] p-8 text-center">
+          <Icon name={tab === 'mine' && showDeleted && !showPublished && !showDrafts && !showArchived ? 'delete' : 'music'} size={28} className="mx-auto mb-3 text-white/20" />
+          <p className="text-sm font-bold text-white/60">
+            {tab === 'mine'
+              ? (query.trim() || difficulty !== 'all'
+                ? 'No hay Melodevyls que coincidan con la búsqueda o el filtro.'
+                : showDeleted && !showPublished && !showDrafts && !showArchived
+                  ? 'No tienes niveles borrados.'
+                  : 'No tienes Melodevyls que mostrar con esos filtros.')
+              : 'No hay niveles que coincidan con la búsqueda.'}
+          </p>
+          {tab === 'mine' && <button type="button" onClick={() => openNew()} className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-emerald-300"><Icon name="add" size={12} /> Crear el primero</button>}
         </div>
       ) : (
         <div className="grid gap-2 sm:grid-cols-2">
-          {levels.map((level) => {
-            const track = trackOf(level.track_id);
-            const artistLabel = level.author || (level.audio_url ? (level.artist || 'Sin autor declarado') : 'MuzicMania');
-            const albumLabel = level.album?.name || 'Álbum no declarado';
+          {visibleLevels.map((level) => {
+            const deleted = Boolean(level.deleted_at);
+            const uploaderLabel = uploaderLabelOf(level);
+            const authorLabel = authorLabelOf(level);
+            const albumName = level.album?.name?.trim();
+            const undeclaredAlbum = isUndeclaredAlbumName(albumName);
+            const complexityKey = (level.complexity && level.complexity in COMPLEXITY_PRESETS)
+              ? level.complexity as keyof typeof COMPLEXITY_PRESETS
+              : (level.difficulty ? complexityForDifficultyName(level.difficulty) : null);
+            const complexityText = complexityKey
+              ? (COMPLEXITY_PRESETS[complexityKey]?.label ?? complexityLabel(complexityKey, level.difficulty))
+              : 'Complejidad no declarada';
+            const bpmValue = Number(level.bpm) > 0 ? `${Number(level.bpm)} BPM` : 'BPM sin declarar';
+            const difficultyValue = level.difficulty ? (DIFFICULTY_LABEL[level.difficulty] ?? level.difficulty) : 'Dificultad no declarada';
+            const purgeDays = deleted ? daysUntilPurge(level.deleted_at) : null;
             return (
-              <article key={level.id} className="rounded-2xl border border-white/10 bg-black/40 p-3 transition hover:border-white/20">
+              <article key={level.id} className={`rounded-2xl border p-3 transition ${deleted ? 'border-rose-400/20 bg-rose-500/[0.03]' : 'border-white/10 bg-black/40 hover:border-white/20'}`}>
                 <div className="flex gap-3">
-                  <TrackThumb trackId={level.track_id} coverUrl={level.cover_url || level.album?.cover_url} />
+                  <div className="relative">
+                    <TrackThumb trackId={level.track_id} coverUrl={level.cover_url || level.album?.cover_url} albumName={albumName} size="h-16 w-16" />
+                    {level.official && (
+                      <span className="absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-full border border-neon-purple/40 bg-black text-neon-purple" title="MuzicMania oficial">
+                        <Icon name="shield" size={9} />
+                      </span>
+                    )}
+                  </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <h3 className="truncate font-header text-sm font-black uppercase text-white">{level.title}</h3>
-                        <p className="truncate text-[9px] font-bold uppercase tracking-widest text-white/35">{artistLabel} · {albumLabel} · {level.bpm} BPM · {level.plays} plays</p>
+                        <p className="mt-0.5 inline-flex flex-wrap items-center gap-1.5 text-[8px] font-bold uppercase tracking-widest text-white/35">
+                          <span className="inline-flex items-center gap-1"><Icon name="person" size={9} /> {uploaderLabel}</span>
+                          <span className="opacity-40">·</span>
+                          <span className="inline-flex items-center gap-1"><Icon name="music" size={9} /> {authorLabel}</span>
+                        </p>
                       </div>
-                      <LevelStatus level={level} />
+                      <StatusBadge level={level} deleted={deleted} />
                     </div>
-                    <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-white/40">{level.description || 'Sin descripción.'}</p>
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <button type="button" disabled={saving} onClick={() => void playLevel(level)} className="rounded-lg border border-neon-cyan/30 bg-neon-cyan/10 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-neon-cyan disabled:opacity-40">
-                        <Icon name="play" size={9} className="mr-1 inline" /> Probar
-                      </button>
-                      {tab === 'explore' && (
+
+                    <p className="mt-1.5 line-clamp-2 text-[10px] leading-relaxed text-white/40">{level.description?.trim() || 'Sin descripción.'}</p>
+
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      <DetailChip icon="timer" label="BPM" value={bpmValue} tone={Number(level.bpm) > 0 ? 'default' : 'muted'} />
+                      <DetailChip icon="gamepad" label="Dificultad" value={difficultyValue} tone={level.difficulty ? 'default' : 'muted'} />
+                      <DetailChip icon="chart-bar" label="Complejidad" value={complexityText} tone={complexityKey ? 'default' : 'muted'} />
+                      <DetailChip icon="clock" label="Duración" value={formatDuration(level.duration_sec)} tone={Number(level.duration_sec) > 0 ? 'default' : 'muted'} />
+                      <AlbumChip level={level} />
+                      <DetailChip icon="person" label="Subido por" value={uploaderLabel} tone={uploaderLabel === UNDECLARED_UPLOADER ? 'muted' : 'default'} />
+                      <DetailChip icon="music" label="Autor" value={authorLabel} tone={authorLabel === UNDECLARED_UPLOADER ? 'muted' : 'default'} />
+                      <DetailChip icon="play" label="Plays" value={Number(level.plays ?? 0).toLocaleString('es-VE')} />
+                      <DetailChip icon="heart" label="Likes" value={Number(level.likes ?? 0).toLocaleString('es-VE')} />
+                      <DetailChip icon="file-text" label="Licencia" value={level.license?.trim() || 'Licencia no declarada'} tone={level.license?.trim() ? 'default' : 'muted'} />
+                      <DetailChip icon="calendar" label="Publicado" value={level.published_at ? formatDate(level.published_at) : 'Sin declarar'} tone={level.published_at ? 'default' : 'muted'} />
+                      <DetailChip icon="update" label="Actualizado" value={formatDate(level.updated_at)} tone={level.updated_at ? 'default' : 'muted'} />
+                    </div>
+
+                    {deleted && (
+                      <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-rose-400/25 bg-rose-500/10 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest text-rose-200">
+                        <Icon name="clock" size={10} />
+                        {purgeDays === 0
+                          ? 'Se eliminará permanentemente hoy'
+                          : `Se eliminará permanentemente en ${purgeDays ?? LEVEL_TRASH_RETENTION_DAYS} día${(purgeDays ?? LEVEL_TRASH_RETENTION_DAYS) === 1 ? '' : 's'}`}
+                      </p>
+                    )}
+
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                      {deleted ? (
+                        <button type="button" disabled={saving} onClick={() => restoreLevel(level)} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/35 bg-emerald-400/10 px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest text-emerald-300 transition hover:bg-emerald-400/20 disabled:opacity-40">
+                          <Icon name="refresh" size={10} /> Recuperar
+                        </button>
+                      ) : (
                         <>
-                          <button type="button" disabled={likedLevels.has(level.id)} onClick={() => void likeLevel(level)} className="rounded-lg border border-neon-pink/25 bg-neon-pink/10 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-neon-pink disabled:opacity-50">
-                            <Icon name="heart" size={9} className="mr-1 inline" /> {level.likes} {likedLevels.has(level.id) ? 'GUSTADO' : 'LIKE'}
+                          <button type="button" disabled={saving} onClick={() => void playLevel(level)} className="inline-flex items-center gap-1.5 rounded-lg border border-neon-cyan/30 bg-neon-cyan/10 px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-neon-cyan/20 disabled:opacity-40">
+                            <Icon name="play" size={10} /> Probar
                           </button>
-                          {level.user_id !== userId && (
-                            <button type="button" disabled={saving} onClick={() => void donateLevel(level)} className="rounded-lg border border-yellow-400/25 bg-yellow-400/5 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-yellow-300 disabled:opacity-40">
-                              Donar Beatz
-                            </button>
+                          {tab === 'explore' && (
+                            <>
+                              <button type="button" disabled={likedLevels.has(level.id)} onClick={() => void likeLevel(level)} className="inline-flex items-center gap-1.5 rounded-lg border border-neon-pink/25 bg-neon-pink/10 px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest text-neon-pink transition hover:bg-neon-pink/20 disabled:opacity-50">
+                                <Icon name="heart" size={10} /> {level.likes} {likedLevels.has(level.id) ? 'GUSTADO' : 'LIKE'}
+                              </button>
+                              {level.user_id !== userId && (
+                                <button type="button" disabled={saving} onClick={() => openDonate(level)} className="inline-flex items-center gap-1.5 rounded-lg border border-yellow-400/25 bg-yellow-400/5 px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest text-yellow-300 transition hover:bg-yellow-400/10 disabled:opacity-40">
+                                  <Icon name="money" size={10} /> Donar Beatz
+                                </button>
+                              )}
+                            </>
+                          )}
+                          {(tab === 'mine' || tab === 'admin') && (
+                            <>
+                              <button type="button" disabled={saving} onClick={() => void openEdit(level.id)} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest text-white/60 transition hover:text-white disabled:opacity-40">
+                                <Icon name="edit" size={10} /> Editar
+                              </button>
+                              {!level.archived && (
+                                <button
+                                  type="button"
+                                  disabled={saving}
+                                  onClick={() => void patchLevel(level.id, { status: level.status === 'published' ? 'draft' : 'published' }, level.status === 'published' ? 'Nivel despublicado.' : 'Nivel publicado.')}
+                                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest transition disabled:opacity-40 ${
+                                    level.status === 'published'
+                                      ? 'border-amber-400/25 bg-amber-400/5 text-amber-300/80 hover:bg-amber-400/10'
+                                      : 'border-emerald-400/25 bg-emerald-400/10 text-emerald-300 hover:bg-emerald-400/20'
+                                  }`}
+                                >
+                                  <Icon name={level.status === 'published' ? 'eye-off' : 'eye'} size={10} />
+                                  {level.status === 'published' ? 'Despublicar' : 'Publicar'}
+                                </button>
+                              )}
+                              <button type="button" disabled={saving} onClick={() => void patchLevel(level.id, { archived: !level.archived }, level.archived ? 'Nivel restaurado.' : 'Nivel archivado.')} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/25 bg-amber-400/5 px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest text-amber-300/80 transition hover:bg-amber-400/10 disabled:opacity-40">
+                                <Icon name={level.archived ? 'refresh' : 'archive'} size={10} />
+                                {level.archived ? 'Restaurar' : 'Archivar'}
+                              </button>
+                              <button type="button" disabled={saving} onClick={() => setDeleteTarget(level)} className="inline-flex items-center gap-1.5 rounded-lg border border-red-400/20 bg-red-400/5 px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest text-red-300/70 transition hover:bg-red-400/10 disabled:opacity-40">
+                                <Icon name="delete" size={10} /> Eliminar
+                              </button>
+                            </>
                           )}
                         </>
                       )}
-                      {(tab === 'mine' || tab === 'admin') && (
-                        <>
-                          <button type="button" disabled={saving} onClick={() => void openEdit(level.id)} className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-white/55 hover:text-white disabled:opacity-40">Editar</button>
-                          <button type="button" disabled={saving} onClick={() => void patchLevel(level.id, { status: level.status === 'published' ? 'draft' : 'published' }, level.status === 'published' ? 'Nivel despublicado.' : 'Nivel publicado.')} className="rounded-lg border border-emerald-400/25 bg-emerald-400/5 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-emerald-300/80 hover:bg-emerald-400/10 disabled:opacity-40">
-                            {level.status === 'published' ? 'Despublicar' : 'Publicar'}
-                          </button>
-                          <button type="button" disabled={saving} onClick={() => void patchLevel(level.id, { archived: !level.archived }, level.archived ? 'Nivel restaurado.' : 'Nivel archivado.')} className="rounded-lg border border-amber-400/25 bg-amber-400/5 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-amber-300/80 hover:bg-amber-400/10 disabled:opacity-40">
-                            {level.archived ? 'Restaurar' : 'Archivar'}
-                          </button>
-                          <button type="button" disabled={saving} onClick={() => void deleteLevel(level)} className="rounded-lg border border-red-400/20 bg-red-400/5 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-red-300/70 hover:bg-red-400/10 disabled:opacity-40">Eliminar</button>
-                        </>
-                      )}
                     </div>
-                    {tab === 'mine' && <p className="mt-1.5 text-[7px] font-bold uppercase tracking-widest text-white/20">Actualizado {formatDate(level.updated_at)}</p>}
+                    {tab === 'mine' && !deleted && <p className="mt-1.5 text-[7px] font-bold uppercase tracking-widest text-white/20">Actualizado {formatDate(level.updated_at)}</p>}
                   </div>
                 </div>
               </article>
@@ -583,6 +916,40 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
           })}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="¿Eliminar este Melodevyl?"
+        description={deleteTarget ? `"${deleteTarget.title}" se moverá a Borrados. Podrás recuperarlo durante ${LEVEL_TRASH_RETENTION_DAYS} días; después se eliminará permanentemente.` : ''}
+        confirmLabel="Sí, eliminar"
+        cancelLabel="Cancelar"
+        tone="danger"
+        icon="delete"
+        busy={saving}
+        onCancel={() => { if (!saving) setDeleteTarget(null); }}
+        onConfirm={confirmDelete}
+      />
+
+      <PromptDialog
+        open={Boolean(donateTarget)}
+        title="Donar Beatz al creador"
+        description={donateTarget ? `Apoya "${donateTarget.title}". Indica cuántos Beatz quieres donar.` : ''}
+        label="Cantidad de Beatz"
+        initialValue="50"
+        placeholder="50"
+        inputType="number"
+        confirmLabel="Donar"
+        icon="money"
+        tone="amber"
+        busy={donateBusy}
+        validate={(value) => {
+          const amount = Number(value);
+          if (!Number.isInteger(amount) || amount < 1) return 'Escribe una cantidad entera mayor que 0.';
+          return null;
+        }}
+        onCancel={() => { if (!donateBusy) setDonateTarget(null); }}
+        onConfirm={confirmDonate}
+      />
     </div>
   );
 }

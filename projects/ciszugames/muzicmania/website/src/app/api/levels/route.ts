@@ -7,7 +7,44 @@ import { checkContentGuard, moderateContentForContext } from '@/lib/automodServe
 import { chartSchema, normalizeChart, scanLevelDocument } from '@/lib/levels/chartSchema';
 import { policyCategoryLabel } from '@/lib/contentPolicy';
 import { canAddLevelToAlbum, getCommunityAlbum, isCommunityBucketUrl, isHttpsUrl, isMuzicStaff, profilesByIds } from '@/lib/communityAlbums';
-import { MUZIC_LEVEL_AUTHOR, resolveLevelAuthor } from '@/lib/levels/levelMeta';
+import {
+  LEVEL_TRASH_RETENTION_MS,
+  MUZIC_LEVEL_AUTHOR,
+  complexityForDifficultyName,
+  resolveLevelAuthor,
+} from '@/lib/levels/levelMeta';
+
+const LEVEL_LIST_COLUMNS = [
+  'id', 'user_id', 'title', 'description', 'track_id', 'difficulty', 'bpm', 'chart_offset',
+  'status', 'archived', 'official', 'official_slot', 'plays', 'likes', 'created_at',
+  'updated_at', 'published_at', 'artist', 'album_id', 'audio_url', 'cover_url',
+  'duration_sec', 'source_url', 'license', 'license_url',
+  'complexity:chart->meta->>complexity',
+  'deleted_at:chart->meta->>deletedAt',
+].join(',');
+
+async function purgeExpiredDeletedLevels(sb: any, userId?: string): Promise<void> {
+  try {
+    let query = sb
+      .schema('muzicmania')
+      .from('custom_levels')
+      .select('id,deleted_at:chart->meta->>deletedAt')
+      .limit(500);
+    if (userId) query = query.eq('user_id', userId);
+    const { data } = await query;
+    const cutoff = Date.now() - LEVEL_TRASH_RETENTION_MS;
+    const expired = ((data ?? []) as Row[])
+      .filter((row) => {
+        const stamp = row.deleted_at ? Date.parse(String(row.deleted_at)) : NaN;
+        return Number.isFinite(stamp) && stamp <= cutoff;
+      })
+      .map((row) => String(row.id));
+    if (expired.length === 0) return;
+    await sb.schema('muzicmania').from('custom_levels').delete().in('id', expired);
+  } catch {
+    /* la limpieza oportunista nunca bloquea la biblioteca */
+  }
+}
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -70,6 +107,8 @@ export async function GET(req: NextRequest) {
   const difficulty = url.searchParams.get('difficulty');
   const track = safeQuery(url.searchParams.get('track'));
   const includeArchived = url.searchParams.get('archived') === '1';
+  const state = url.searchParams.get('state') ?? '';
+  const includeAllMine = scope === 'mine' && (state === 'all' || includeArchived);
   let publicViewer: Awaited<ReturnType<typeof optionalAuthenticate>>['user'] = null;
   if (scope === 'public' || scope === 'official') {
     const optional = await optionalAuthenticate(req);
@@ -80,7 +119,7 @@ export async function GET(req: NextRequest) {
   let query = sb
     .schema('muzicmania')
     .from('custom_levels')
-    .select('id,user_id,title,description,track_id,difficulty,bpm,chart_offset,status,archived,official,official_slot,plays,likes,created_at,updated_at,published_at,artist,album_id,audio_url,cover_url,duration_sec,source_url,license,license_url');
+    .select(LEVEL_LIST_COLUMNS);
 
   if (scope === 'admin') {
     const user = await authenticate(req);
@@ -95,12 +134,14 @@ export async function GET(req: NextRequest) {
     if (!debug.authorized || !debug.features.officialEditor || (debug.staff?.role !== 'owner' && debug.staff?.role !== 'admin')) {
       return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     }
+    await purgeExpiredDeletedLevels(sb);
     query = query.order('updated_at', { ascending: false });
   } else if (scope === 'mine') {
     const user = await authenticate(req);
     if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    await purgeExpiredDeletedLevels(sb, user.userId);
     query = query.eq('user_id', user.userId).order('updated_at', { ascending: false });
-    if (!includeArchived) query = query.eq('archived', false);
+    if (!includeAllMine) query = query.eq('archived', false);
   } else if (scope === 'official') {
     query = query.eq('official', true).eq('status', 'published').eq('archived', false).order('updated_at', { ascending: false });
   } else {
@@ -111,9 +152,17 @@ export async function GET(req: NextRequest) {
   if (difficulty && ['Easy', 'Normal', 'Hard', 'Expert'].includes(difficulty)) query = query.eq('difficulty', difficulty);
   if (track) query = query.eq('track_id', track);
 
-  const { data, error } = await query.limit(80);
+  const { data, error } = await query.limit(scope === 'mine' && state === 'all' ? 200 : 80);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   let rows = (data ?? []) as Row[];
+  if (scope === 'mine') {
+    // Sin `state=all`/`archived=1` también se ocultan los niveles en papelera
+    // (aunque su `archived` sea true). Con `state=all` se devuelven todos
+    // para que el preeditor pueda filtrar publicados/borradores/archivados/borrados.
+    if (!includeAllMine) rows = rows.filter((row) => !row.deleted_at);
+  } else {
+    rows = rows.filter((row) => !row.deleted_at);
+  }
   const db = sb.schema('muzicmania');
   const albumIds = Array.from(new Set(rows.map((row) => row.album_id).filter(Boolean))) as string[];
   const albumMap = new Map<string, Row>();
@@ -136,11 +185,15 @@ export async function GET(req: NextRequest) {
   const publisherMap = await profilesByIds(sb, rows.map((row) => String(row.user_id)));
   const enriched = rows.map((row) => {
     const publisher = publisherMap.get(String(row.user_id)) ?? null;
-    const uploader = publisher?.display_name || publisher?.username || null;
+    const uploader = row.official
+      ? MUZIC_LEVEL_AUTHOR
+      : (publisher?.display_name || publisher?.username || null);
     return {
       ...row,
-      author: resolveLevelAuthor(row),
-      uploaded_by: row.official ? 'MuzicMania' : uploader,
+      complexity: row.complexity || complexityForDifficultyName(row.difficulty),
+      deleted_at: row.deleted_at ?? null,
+      author: resolveLevelAuthor(row, { uploadedBy: uploader }),
+      uploaded_by: uploader,
       album: row.album_id ? albumMap.get(String(row.album_id)) ?? null : null,
       publisher,
     };

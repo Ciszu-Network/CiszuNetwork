@@ -30,6 +30,8 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
+import { isPlayOverlayTarget, useOverlayPortalTarget } from './overlayRoot';
 
 export type ToastType = 'info' | 'success' | 'warning' | 'error';
 
@@ -71,6 +73,8 @@ export function ToastProvider({
 }: ToastProviderProps) {
   const [toasts, setToasts] = useState<ToastData[]>([]);
   const idRef = useRef(0);
+  const portalTarget = useOverlayPortalTarget();
+  const inPlayTree = isPlayOverlayTarget(portalTarget);
 
   const toast = useCallback(
     (message: string, type: ToastType = 'info') => {
@@ -88,46 +92,50 @@ export function ToastProvider({
 
   const value = useMemo<ToastContextValue>(() => ({ toast }), [toast]);
 
+  const stack = (
+    <div
+      aria-live="polite"
+      {...(inPlayTree ? { 'data-ciszu-play-toast': '1' } : { 'data-ciszu-float': 'toast' })}
+      className={`fixed bottom-24 sm:bottom-10 left-1/2 z-[1000] flex -translate-x-1/2 flex-col items-center gap-2 px-2 pointer-events-none ${viewportClassName}`}
+    >
+      {toasts.map((t) => {
+        const style = TYPE_STYLES[t.type];
+        return (
+          <div
+            key={t.id}
+            className="animate-fade-in-up pointer-events-auto flex max-w-[94vw] items-start sm:items-center gap-2.5 sm:gap-3 rounded-2xl sm:rounded-full border bg-[#05050a]/95 px-4 py-2.5 shadow-[0_4px_30px_rgba(0,0,0,0.4)] backdrop-blur-md sm:px-6 sm:py-3"
+            style={{ borderColor: style.border, boxShadow: `0 4px 30px ${style.shadow}` }}
+          >
+            <span
+              className="h-2 w-2 shrink-0 animate-pulse rounded-full"
+              style={{ background: style.color }}
+            />
+            <span
+              className="text-[10px] font-bold uppercase tracking-wider sm:tracking-widest sm:text-xs [overflow-wrap:anywhere]"
+              style={{ color: style.color }}
+            >
+              {t.message}
+            </span>
+            <button
+              type="button"
+              aria-label="Cerrar aviso"
+              onClick={() => setToasts((prev) => prev.filter((x) => x.id !== t.id))}
+              className="ml-1 shrink-0 rounded-full p-1 text-white/50 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
+            >
+              <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div
-        aria-live="polite"
-        data-ciszu-float="toast"
-        className={`fixed bottom-24 sm:bottom-10 left-1/2 z-[1000] flex -translate-x-1/2 flex-col items-center gap-2 px-2 pointer-events-none ${viewportClassName}`}
-      >
-        {toasts.map((t) => {
-          const style = TYPE_STYLES[t.type];
-          return (
-            <div
-              key={t.id}
-              className="animate-fade-in-up pointer-events-auto flex max-w-[94vw] items-start sm:items-center gap-2.5 sm:gap-3 rounded-2xl sm:rounded-full border bg-[#05050a]/95 px-4 py-2.5 shadow-[0_4px_30px_rgba(0,0,0,0.4)] backdrop-blur-md sm:px-6 sm:py-3"
-              style={{ borderColor: style.border, boxShadow: `0 4px 30px ${style.shadow}` }}
-            >
-              <span
-                className="h-2 w-2 shrink-0 animate-pulse rounded-full"
-                style={{ background: style.color }}
-              />
-              <span
-                className="text-[10px] font-bold uppercase tracking-wider sm:tracking-widest sm:text-xs [overflow-wrap:anywhere]"
-                style={{ color: style.color }}
-              >
-                {t.message}
-              </span>
-              <button
-                type="button"
-                aria-label="Cerrar aviso"
-                onClick={() => setToasts((prev) => prev.filter((x) => x.id !== t.id))}
-                className="ml-1 shrink-0 rounded-full p-1 text-white/50 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
-              >
-                <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round">
-                  <path d="M18 6 6 18M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-          );
-        })}
-      </div>
+      {portalTarget ? createPortal(stack, portalTarget) : stack}
     </ToastContext.Provider>
   );
 }

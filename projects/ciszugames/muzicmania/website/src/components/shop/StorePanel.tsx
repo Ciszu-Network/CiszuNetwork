@@ -351,29 +351,51 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
       const nav = document.querySelector('nav[data-muzic-chrome="navbar"]') as HTMLElement | null;
       const style = nav ? window.getComputedStyle(nav) : null;
       const rect = nav?.getBoundingClientRect();
-      const navHidden = !nav || !style || style.display === 'none' || style.visibility === 'hidden' || !rect || rect.width === 0 || rect.height === 0;
+      const fullscreen = document.fullscreenElement;
+      const navOutsideFullscreen = Boolean(fullscreen && (!nav || !fullscreen.contains(nav)));
+      const navHidden = Boolean(
+        !nav
+        || !style
+        || style.display === 'none'
+        || style.visibility === 'hidden'
+        || !rect
+        || rect.width === 0
+        || rect.height === 0
+        || navOutsideFullscreen,
+      );
       let forced = false;
       try {
-        forced = isTauri()
+        forced = Boolean(
+          isTauri()
           || params.get('embed') === '1'
           || params.get('header') === '0'
           || document.body.dataset.muzicEmbed === '1'
           || document.body.dataset.muzicPresentation === 'game'
-          || window.localStorage.getItem('ciszu_header_enabled') === '0';
+          || document.body.classList.contains('mobile-app-mode')
+          || document.body.classList.contains('is-fullscreen')
+          || window.localStorage.getItem('ciszu_header_enabled') === '0',
+        );
       } catch {
-        forced = Boolean(isTauri() || document.body.dataset.muzicPresentation === 'game');
+        forced = Boolean(
+          isTauri()
+          || document.body.dataset.muzicPresentation === 'game'
+          || document.body.classList.contains('mobile-app-mode'),
+        );
       }
-      setShowStoreChip(Boolean(navHidden || forced));
+      const next = Boolean(navHidden || forced);
+      setShowStoreChip((previous) => (previous === next ? previous : next));
     };
     check();
     const observer = typeof MutationObserver !== 'undefined'
       ? new MutationObserver(check)
       : null;
     observer?.observe(document.body, { attributes: true, attributeFilter: ['class', 'data-muzic-embed', 'data-muzic-presentation', 'data-muzic-play-phase'] });
+    document.addEventListener('fullscreenchange', check);
     window.addEventListener('resize', check);
     const timer = window.setInterval(check, 900);
     return () => {
       observer?.disconnect();
+      document.removeEventListener('fullscreenchange', check);
       window.removeEventListener('resize', check);
       window.clearInterval(timer);
     };
@@ -398,11 +420,12 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
   }, []);
 
   // La barra island queda debajo de los disclaimers sticky cuando el header está activo.
+  // Sin header (play fullscreen, launcher, móvil, embebido) se pega arriba.
   useEffect(() => {
     const measure = () => {
       const headerHidden = showStoreChip || document.body.dataset.muzicPresentation === 'game';
       if (headerHidden) {
-        setStickyTop(8);
+        setStickyTop(6);
         return;
       }
       const stack = document.querySelector('.disclaimer-stack') as HTMLElement | null;
@@ -681,7 +704,13 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
     if (interactionBusy) return;
     const permanentOwned = Boolean(item.permanent_owned ?? (item.owned && !item.is_trial));
     if (kind === 'favorite' && !item.owned) {
-      toast('Solo puedes dar favorito a artículos que ya posees.', 'error');
+      toast(
+        item.is_favorite
+          ? 'El favorito se conserva hasta que vuelvas a poseer el artículo.'
+          : 'Solo puedes dar favorito a artículos que ya posees.',
+        'error',
+      );
+      if (item.is_favorite) await load().catch(() => undefined);
       return;
     }
     if (kind === 'wish' && permanentOwned) {
@@ -704,10 +733,15 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
       const code = cause instanceof Error ? cause.message : '';
       const message = code === 'favorite_requires_ownership'
         ? 'Solo puedes dar favorito a artículos que ya posees.'
-        : code === 'wish_requires_not_owned'
-          ? 'Este artículo ya está en tu inventario.'
-          : 'No se pudo guardar la interacción.';
+        : code === 'favorite_locked_until_owned'
+          ? 'El favorito se conserva hasta que vuelvas a poseer el artículo.'
+          : code === 'wish_requires_not_owned'
+            ? 'Este artículo ya está en tu inventario.'
+            : 'No se pudo guardar la interacción.';
       toast(message, 'error');
+      if (code === 'favorite_locked_until_owned' || code === 'favorite_requires_ownership') {
+        await load().catch(() => undefined);
+      }
     } finally {
       setInteractionBusy(null);
     }
@@ -808,6 +842,10 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
       await refreshWallet();
       setPaymentStatus(`${item.name}${quantity > 1 ? ` x${quantity}` : ''} añadido ${item.category === 'booster' ? 'al inventario' : 'a tu cuenta'}.`);
       toast(`${item.name}${quantity > 1 ? ` x${quantity}` : ''} ✓`, 'success');
+      try {
+        window.dispatchEvent(new Event('muzic:notifications-refresh'));
+        window.dispatchEvent(new Event('ciszu:notifications-refresh'));
+      } catch { /* sin window */ }
       announceItemsGranted({
         id: item.id,
         slug: item.slug,
@@ -1054,6 +1092,37 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
     toast(added > 0 ? `${added} artículo(s) añadidos a deseados.` : 'No se pudieron añadir los deseados.', added > 0 ? 'success' : 'error');
   };
 
+  const addSelectedToSaves = async () => {
+    const selected = cartEntries.filter((entry) => !(entry.item.permanent_owned ?? (entry.item.owned && !entry.item.is_trial)) && selectedForWish.has(cartLineKey(entry.line)));
+    if (selected.length === 0 || interactionBusy) return;
+    setInteractionBusy('save-batch');
+    let saved = 0;
+    for (const entry of selected) {
+      try {
+        const res = await toggleShopInteraction(entry.item.id, 'save', true);
+        saved += 1;
+        updateItemFlags(entry.item.id, {
+          is_saved: res.enabled,
+          save_count: res.counts.save_count,
+        });
+      } catch {
+        /* continúa con el resto */
+      }
+    }
+    setSelectedForWish(new Set());
+    setInteractionBusy(null);
+    toast(saved > 0 ? `${saved} artículo(s) guardados para después.` : 'No se pudieron guardar los artículos.', saved > 0 ? 'success' : 'error');
+  };
+
+  const removeSelectedFromCart = () => {
+    const selectedKeys = new Set(selectedForWish);
+    if (selectedKeys.size === 0) return;
+    const removed = cartEntries.filter((entry) => selectedKeys.has(cartLineKey(entry.line))).length;
+    setCart((previous) => previous.filter((line) => !selectedKeys.has(cartLineKey(line))));
+    setSelectedForWish(new Set());
+    if (removed > 0) toast(`${removed} artículo(s) eliminados del carrito.`, 'success');
+  };
+
   const checkoutCart = async () => {
     if (cartEntries.length === 0 || checkoutBusy) return;
     const needs: InsufficientNeed[] = [];
@@ -1091,6 +1160,10 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
       if (Number(result.total_coins ?? 0) > 0) parts.push(`${Number(result.total_coins).toLocaleString()} ${coinName}`);
       setPaymentStatus(`Compra completada · ${result.unit_count ?? cartTotals.units} unidad(es)${parts.length ? ` · ${parts.join(' + ')}` : ''}.`);
       toast('Compra completada.', 'success');
+      try {
+        window.dispatchEvent(new Event('muzic:notifications-refresh'));
+        window.dispatchEvent(new Event('ciszu:notifications-refresh'));
+      } catch { /* sin window */ }
       announceItemsGranted(cartEntries.map((entry) => ({
         id: entry.item.id,
         slug: entry.item.slug,
@@ -1675,7 +1748,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
   ];
 
   return (
-    <div className="w-full max-w-6xl">
+    <div className={`w-full max-w-6xl ${showStoreChip ? 'pb-28' : 'pb-10'}`}>
       <style>{`
         @keyframes shopCardIn {
           from { opacity: 0; transform: translateY(10px); }
@@ -1692,107 +1765,111 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
         xp={profile?.xp}
       />
 
-      {/* Barra superior island sticky: todo en una fila */}
-      <div ref={topBarRef} className="sticky z-40 mb-3" style={{ top: stickyTop }}>
+      {/* Barra superior island sticky: todo en una fila. Los botones hacen scroll horizontal
+          y el bloque de moneda/saldo queda fijo a la derecha (siempre visible). */}
+      <div ref={topBarRef} className={`sticky z-40 ${showStoreChip ? 'mb-2' : 'mb-3'}`} style={{ top: stickyTop }}>
         <div className="rounded-2xl border border-white/10 bg-[#070711]/92 p-0.5 shadow-[0_18px_50px_-24px_rgba(217,70,239,0.8)] backdrop-blur-xl">
-          <div className="flex flex-nowrap items-center gap-1 overflow-x-auto px-2 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <button
-              type="button"
-              onClick={onBack}
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 text-[8px] font-black uppercase tracking-widest text-white/60 transition hover:border-white/25 hover:text-white"
-              title="Volver"
-            >
-              <ChevronLeftIcon size={12} /> Volver
-            </button>
-            <span className="mx-0.5 h-6 w-px shrink-0 bg-white/10" />
-            {tabButtons.map((entry) => (
+          <div className={`flex items-center gap-1 px-2 ${showStoreChip ? 'py-1.5' : 'py-2'}`}>
+            <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <button
-                key={entry.id}
                 type="button"
-                onClick={() => setTab(entry.id)}
-                className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-[8px] font-black uppercase tracking-widest transition ${
-                  tab === entry.id
-                    ? 'bg-gradient-to-r from-fuchsia-500/25 via-purple-500/20 to-yellow-400/15 text-yellow-200 ring-1 ring-yellow-300/30'
-                    : 'text-white/45 hover:bg-white/5 hover:text-white/80'
-                }`}
-                title={entry.label}
+                onClick={onBack}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 text-[8px] font-black uppercase tracking-widest text-white/60 transition hover:border-white/25 hover:text-white ${showStoreChip ? 'h-8' : 'h-9'}`}
+                title="Volver"
               >
-                {entry.icon}
-                {entry.label}
-                {entry.badge}
+                <ChevronLeftIcon size={12} /> Volver
               </button>
-            ))}
-            <span className="mx-0.5 h-6 w-px shrink-0 bg-white/10" />
+              <span className="mx-0.5 h-6 w-px shrink-0 bg-white/10" />
+              {tabButtons.map((entry) => (
+                <button
+                  key={entry.id}
+                  type="button"
+                  onClick={() => setTab(entry.id)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-[8px] font-black uppercase tracking-widest transition ${showStoreChip ? 'h-8' : 'h-9'} ${
+                    tab === entry.id
+                      ? 'bg-gradient-to-r from-fuchsia-500/25 via-purple-500/20 to-yellow-400/15 text-yellow-200 ring-1 ring-yellow-300/30'
+                      : 'text-white/45 hover:bg-white/5 hover:text-white/80'
+                  }`}
+                  title={entry.label}
+                >
+                  {entry.icon}
+                  {entry.label}
+                  {entry.badge}
+                </button>
+              ))}
+              <span className="mx-0.5 h-6 w-px shrink-0 bg-white/10" />
 
-            <button
-              type="button"
-              onClick={() => setCartOpen(true)}
-              className="relative grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-fuchsia-300/30 bg-fuchsia-400/15 text-fuchsia-100 transition hover:border-fuchsia-200 hover:bg-fuchsia-400/25"
-              title="Abrir carrito"
-              aria-label={`Abrir carrito (${cartEntries.length} artículos)`}
-            >
-              <CartIcon size={15} />
-              {cartEntries.length > 0 && (
-                <span className="absolute -right-1 -top-1 grid min-h-4 min-w-4 place-items-center rounded-full border border-black bg-fuchsia-400 px-0.5 text-[7px] font-black leading-none text-black">
-                  {cartEntries.length > 99 ? '99+' : cartEntries.length}
-                </span>
-              )}
-            </button>
-            {(['favorite', 'save', 'wish'] as InteractionKind[]).map((kind) => (
               <button
-                key={kind}
                 type="button"
-                onClick={() => setListsKind(kind)}
-                title={kind === 'favorite' ? 'Favoritos (solo poseídos)' : kind === 'save' ? 'Guardados' : 'Deseados'}
-                aria-label={kind === 'favorite' ? 'Abrir favoritos' : kind === 'save' ? 'Abrir guardados' : 'Abrir deseados'}
-                className={`relative grid h-9 w-9 shrink-0 place-items-center rounded-xl border transition ${
-                  kind === 'favorite'
-                    ? 'border-rose-300/25 bg-rose-400/10 text-rose-200 hover:bg-rose-400/20'
-                    : kind === 'save'
-                      ? 'border-amber-300/25 bg-amber-400/10 text-amber-200 hover:bg-amber-400/20'
-                      : 'border-violet-300/25 bg-violet-400/10 text-violet-200 hover:bg-violet-400/20'
-                }`}
+                onClick={() => setCartOpen(true)}
+                className={`relative grid shrink-0 place-items-center rounded-xl border border-fuchsia-300/30 bg-fuchsia-400/15 text-fuchsia-100 transition hover:border-fuchsia-200 hover:bg-fuchsia-400/25 ${showStoreChip ? 'h-8 w-8' : 'h-9 w-9'}`}
+                title="Abrir carrito"
+                aria-label={`Abrir carrito (${cartEntries.length} artículos)`}
               >
-                <HeaderListIcon kind={kind} />
-                {listCounts[kind] > 0 && (
-                  <span className="absolute -right-0.5 -top-0.5 grid min-h-3.5 min-w-3.5 place-items-center rounded-full border border-black bg-white px-0.5 text-[6px] font-black leading-none text-black">
-                    {listCounts[kind] > 99 ? '99+' : listCounts[kind]}
+                <CartIcon size={15} />
+                {cartEntries.length > 0 && (
+                  <span className="absolute -right-1 -top-1 grid min-h-4 min-w-4 place-items-center rounded-full border border-black bg-fuchsia-400 px-0.5 text-[7px] font-black leading-none text-black">
+                    {cartEntries.length > 99 ? '99+' : cartEntries.length}
                   </span>
                 )}
               </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => setQuickModal('convert')}
-              title={st('conversion')}
-              aria-label="Abrir convertir monedas"
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-cyan-300/25 bg-cyan-400/10 px-2.5 text-[8px] font-black uppercase tracking-widest text-cyan-200 transition hover:bg-cyan-400/20"
-            >
-              <ConvertIcon size={13} /> {st('conversion')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setQuickModal('gifts')}
-              title="Regalos"
-              aria-label="Abrir regalos"
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-pink-300/25 bg-pink-400/10 px-2.5 text-[8px] font-black uppercase tracking-widest text-pink-200 transition hover:bg-pink-400/20"
-            >
-              <GiftIcon size={13} /> Regalos
-            </button>
-            <Link
-              href="/settings?tab=billing"
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 text-[8px] font-black uppercase tracking-widest text-white/60 transition hover:border-cyan-300/35 hover:text-cyan-200"
-            >
-              <BillingIcon size={13} /> Facturación
-            </Link>
+              {(['favorite', 'save', 'wish'] as InteractionKind[]).map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  onClick={() => setListsKind(kind)}
+                  title={kind === 'favorite' ? 'Favoritos (solo poseídos)' : kind === 'save' ? 'Guardados' : 'Deseados'}
+                  aria-label={kind === 'favorite' ? 'Abrir favoritos' : kind === 'save' ? 'Abrir guardados' : 'Abrir deseados'}
+                  className={`relative grid shrink-0 place-items-center rounded-xl border transition ${showStoreChip ? 'h-8 w-8' : 'h-9 w-9'} ${
+                    kind === 'favorite'
+                      ? 'border-rose-300/25 bg-rose-400/10 text-rose-200 hover:bg-rose-400/20'
+                      : kind === 'save'
+                        ? 'border-amber-300/25 bg-amber-400/10 text-amber-200 hover:bg-amber-400/20'
+                        : 'border-violet-300/25 bg-violet-400/10 text-violet-200 hover:bg-violet-400/20'
+                  }`}
+                >
+                  <HeaderListIcon kind={kind} />
+                  {listCounts[kind] > 0 && (
+                    <span className="absolute -right-0.5 -top-0.5 grid min-h-3.5 min-w-3.5 place-items-center rounded-full border border-black bg-white px-0.5 text-[6px] font-black leading-none text-black">
+                      {listCounts[kind] > 99 ? '99+' : listCounts[kind]}
+                    </span>
+                  )}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setQuickModal('convert')}
+                title={`${st('conversion')} · Convertir monedas`}
+                aria-label="Convertir monedas"
+                className={`grid shrink-0 place-items-center rounded-xl border border-cyan-300/25 bg-cyan-400/10 text-cyan-200 transition hover:bg-cyan-400/20 ${showStoreChip ? 'h-8 w-8' : 'h-9 w-9'}`}
+              >
+                <ConvertIcon size={14} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setQuickModal('gifts')}
+                title="Regalos"
+                aria-label="Abrir regalos"
+                className={`grid shrink-0 place-items-center rounded-xl border border-pink-300/25 bg-pink-400/10 text-pink-200 transition hover:bg-pink-400/20 ${showStoreChip ? 'h-8 w-8' : 'h-9 w-9'}`}
+              >
+                <GiftIcon size={14} />
+              </button>
+              <Link
+                href="/settings?tab=billing"
+                title="Facturación"
+                aria-label="Ir a facturación"
+                className={`grid shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.03] text-white/60 transition hover:border-cyan-300/35 hover:text-cyan-200 ${showStoreChip ? 'h-8 w-8' : 'h-9 w-9'}`}
+              >
+                <BillingIcon size={14} />
+              </Link>
+            </div>
 
-            <span className="min-w-2 flex-1" />
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1.5 pl-1">
               <ShopOptionSelect<CurrencyCode>
                 value={currency}
                 onChange={changeCurrency}
                 ariaLabel="Moneda"
-                triggerClassName="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-white/10 bg-black/40 px-2.5 text-[9px] font-black uppercase tracking-widest text-white/80 transition hover:border-white/25"
+                triggerClassName={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/10 bg-black/40 px-2.5 text-[9px] font-black uppercase tracking-widest text-white/80 transition hover:border-white/25 ${showStoreChip ? 'h-8' : 'h-9'}`}
                 options={CURRENCIES.map((item) => ({
                   value: item.code,
                   label: item.code,
@@ -1803,7 +1880,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
               {showStoreChip && (
                 <>
                   <SeasonCurrencyCounter compact />
-                  <BeatzCounter points={walletPoints} loading={walletPoints === null} showPlus onPlusClick={() => setTab('packages')} />
+                  <BeatzCounter points={walletPoints} loading={walletPoints === null} showPlus size="sm" onPlusClick={() => setTab('packages')} />
                 </>
               )}
             </div>
@@ -1832,8 +1909,8 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
 
       {tab !== 'packages' && (
         <div
-          className="sticky z-30 mb-3 space-y-2 rounded-2xl border border-white/10 bg-[#070711]/92 p-3 shadow-[0_18px_50px_-30px_rgba(34,211,238,0.45)] backdrop-blur-xl"
-          style={{ top: stickyTop + topBarHeight + 8 }}
+          className={`sticky z-30 space-y-2 rounded-2xl border border-white/10 bg-[#070711]/92 shadow-[0_18px_50px_-30px_rgba(34,211,238,0.45)] backdrop-blur-xl ${showStoreChip ? 'mb-2 p-2' : 'mb-3 p-3'}`}
+          style={{ top: stickyTop + topBarHeight + (showStoreChip ? 4 : 8) }}
         >
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-[220px] flex-1">
@@ -2013,6 +2090,8 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
         onToggleSelect={toggleSelectWish}
         onSelectAll={selectAllWish}
         onAddWishes={() => void addSelectedToWishes()}
+        onAddSaves={() => void addSelectedToSaves()}
+        onRemoveSelected={removeSelectedFromCart}
         onTogglePref={togglePref}
         onQuantity={updateCartQuantity}
         onRemove={removeCartEntry}

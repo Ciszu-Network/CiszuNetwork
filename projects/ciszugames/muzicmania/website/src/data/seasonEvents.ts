@@ -75,7 +75,10 @@ const BASE_TRACKS: SeasonEventTrack[] = SEASON_CONFIGS.map((config) => {
   const start = buildActiveSeason(config, new Date().getUTCFullYear());
   const id = config.song.trackId;
   const duration = EVENT_DURATIONS[id] ?? 50;
-  const prefix = `projects/muzicmania/content/music/albums/seasonal_events/${id}/${id}`;
+  const baseDir = `projects/muzicmania/content/music/albums/seasonal_events/${id}`;
+  const audioPath = resolveAssetPath(`${baseDir}/${id}.ogg`);
+  const coverPath = resolveAssetPath(`${baseDir}/cover.png`);
+  const bannerPath = resolveAssetPath(`${baseDir}/banner.png`);
   return {
     id,
     name: config.song.title.en,
@@ -94,7 +97,8 @@ const BASE_TRACKS: SeasonEventTrack[] = SEASON_CONFIGS.map((config) => {
     hexColor: config.colors.primary,
     hexColor2: config.colors.secondary,
     grad: GRAD_BY_MONTH[config.month - 1],
-    url: resolveAssetPath(`${prefix}.ogg`),
+    url: audioPath,
+    cover_url: coverPath,
     description: config.song.description.en,
     copyright: `© ${start.year} CiszukoAntony Music · MuzicMania Seasonal Events`,
     release_date: `${start.year}-${String(config.month).padStart(2, '0')}-01`,
@@ -104,9 +108,9 @@ const BASE_TRACKS: SeasonEventTrack[] = SEASON_CONFIGS.map((config) => {
     seasonSlug: config.id,
     month: config.month,
     seasonalEvent: true,
-    audioOgg: resolveAssetPath(`${prefix}.ogg`),
-    coverPath: resolveAssetPath(`${prefix}/cover.png`),
-    bannerPath: resolveAssetPath(`${prefix}/banner.png`),
+    audioOgg: audioPath,
+    coverPath,
+    bannerPath,
   };
 });
 
@@ -116,6 +120,10 @@ export function eventTrackForSeason(season: ActiveSeason): SeasonEventTrack {
   const base = BASE_TRACKS.find((track) => track.month === season.month) ?? BASE_TRACKS[11];
   return {
     ...base,
+    name: season.song.title.en,
+    description: season.song.description.en,
+    bpm: season.song.bpm,
+    difficulty: season.song.difficulty,
     eventKey: season.eventKey,
     release_date: `${season.year}-${String(season.month).padStart(2, '0')}-01`,
     copyright: `© ${season.year} CiszukoAntony Music · MuzicMania Seasonal Events`,

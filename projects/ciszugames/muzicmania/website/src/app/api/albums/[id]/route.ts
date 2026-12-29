@@ -17,6 +17,7 @@ import {
   publicAlbum,
   type CommunityAlbumRow,
 } from '@/lib/communityAlbums';
+import { MUZIC_LEVEL_AUTHOR, complexityForDifficultyName, resolveLevelAuthor } from '@/lib/levels/levelMeta';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -77,11 +78,20 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       members: canEdit
         ? members.map((memberId) => memberProfiles.get(memberId) ?? { id: memberId, username: null, display_name: null, avatar_url: null })
         : [],
-      levels: levels.map((level: any) => ({
-        ...level,
-        publisher: profiles.get(String(level.user_id)) ?? null,
-        album: { id: album.id, name: album.name, visibility: album.visibility },
-      })),
+      levels: levels.map((level: any) => {
+        const publisher = profiles.get(String(level.user_id)) ?? null;
+        const uploadedBy = level.official
+          ? MUZIC_LEVEL_AUTHOR
+          : (publisher?.display_name || publisher?.username || null);
+        return {
+          ...level,
+          complexity: complexityForDifficultyName(level.difficulty),
+          uploaded_by: uploadedBy,
+          author: resolveLevelAuthor(level, { uploadedBy }),
+          publisher,
+          album: { id: album.id, name: album.name, visibility: album.visibility, cover_url: album.cover_url ?? null },
+        };
+      }),
     }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'album_load_failed' }, { status: 500 });

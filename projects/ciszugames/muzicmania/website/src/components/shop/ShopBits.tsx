@@ -245,6 +245,9 @@ export function InteractionButtons({
   kinds?: InteractionKind[];
   centered?: boolean;
 }) {
+  const favoriteActive = Boolean(item.is_favorite);
+  const favoriteOwned = Boolean(item.owned);
+  const favoriteLocked = !favoriteOwned && favoriteActive;
   const buttons: Array<{
     kind: InteractionKind;
     active: boolean;
@@ -255,10 +258,14 @@ export function InteractionButtons({
   }> = [
     {
       kind: 'favorite',
-      active: Boolean(item.is_favorite),
+      active: favoriteActive,
       count: Number(item.favorite_count ?? 0),
-      title: item.owned ? 'Favorito (solo artículos en tu inventario)' : 'Los favoritos requieren tener el artículo en tu inventario',
-      disabled: Boolean(item.permanent_owned ?? (item.owned && !item.is_trial)),
+      title: favoriteLocked
+        ? 'Favorito conservado: vuelve a poseer el artículo para poder quitarlo'
+        : favoriteOwned
+          ? 'Favorito (artículo en tu inventario)'
+          : 'Los favoritos requieren tener el artículo en tu inventario',
+      disabled: !favoriteOwned,
       activeClass: 'border-rose-400/60 bg-rose-500/25 text-rose-100 shadow-[0_0_14px_rgba(244,63,94,0.35)]',
     },
     {
@@ -293,8 +300,12 @@ export function InteractionButtons({
             event.stopPropagation();
             onToggle(item, button.kind);
           }}
-          className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[8px] font-black transition disabled:cursor-not-allowed disabled:opacity-35 ${
+          className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[8px] font-black transition ${
             button.active ? button.activeClass : 'border-white/10 bg-white/[0.03] text-white/45 hover:border-white/25 hover:text-white'
+          } ${
+            disabled || button.disabled
+              ? `cursor-not-allowed ${button.active ? 'opacity-70' : 'opacity-35'}`
+              : ''
           }`}
         >
           <InteractionIcon kind={button.kind} filled={button.active} />

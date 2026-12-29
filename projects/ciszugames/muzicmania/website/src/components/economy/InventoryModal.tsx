@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { createPortal } from 'react-dom';
+import { useOverlayPortalTarget } from '@ciszu/ui';
 import InventorySection from '@/components/profile/InventorySection';
 
 export function InventoryModal({
@@ -14,10 +16,15 @@ export function InventoryModal({
   userId: string | null;
   onEquipArrow?: (assetKey: string) => void;
 }) {
+  const portalTarget = useOverlayPortalTarget();
   if (!open) return null;
-  return (
+  const target = portalTarget ?? (typeof document !== 'undefined' ? document.body : null);
+  if (!target) return null;
+  const content = (
     <div
-      className="fixed inset-0 z-[220] flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-[950] flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+      style={{ zIndex: 950 }}
+      {...{ 'data-inventory-modal': '1' }}
       role="dialog"
       aria-modal="true"
       aria-label="Inventario"
@@ -67,4 +74,5 @@ export function InventoryModal({
       </div>
     </div>
   );
+  return createPortal(content, target);
 }

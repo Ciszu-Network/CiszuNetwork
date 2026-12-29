@@ -440,8 +440,17 @@ export default function Navbar({ account }: NavbarProps) {
         : 'border-transparent text-muted hover:text-neon-blue hover:border-neon-blue/40 hover:bg-neon-blue/10 hover:shadow-[0_0_10px_rgba(0,212,255,0.2)]'
     }`;
 
-  const linkLabelCls = (href: string) =>
-    `max-w-0 overflow-hidden transition-all duration-300 group-hover:max-w-[100px] ${isActive(href) ? 'max-w-[100px]' : ''}`;
+  // Como en MuzicMania: el texto del enlace activo queda en flujo; el resto se
+  // muestra como tooltip absoluto al hover para no ensanchar el header ni
+  // colisionar con los botones de la derecha (Invitar, Telegram, WhatsApp...).
+  const navLabelCls = (href: string) => {
+    const active = isActive(href);
+    return `whitespace-nowrap transition-all duration-300 ${
+      active
+        ? 'opacity-100 ml-1.5 inline'
+        : 'opacity-0 group-hover:opacity-100 absolute top-full left-1/2 -translate-x-1/2 mt-2 px-3 py-1.5 bg-[#0a0a14]/98 backdrop-blur-2xl border border-white/10 rounded-lg text-xs font-bold pointer-events-none z-50 shadow-xl'
+    }`;
+  };
 
   const infoGroupActive = INFO_PAGES.some((sub) => isActive(sub.href));
   const infoActiveHref = infoGroupActive
@@ -503,7 +512,7 @@ export default function Navbar({ account }: NavbarProps) {
               alt="CiszuBot"
               width={150}
               height={30}
-              className="hidden lg:block h-[30px] w-auto group-hover:drop-shadow-[0_0_15px_rgba(0,212,255,0.8)] transition-all duration-300"
+              className="hidden xl:block h-[30px] w-auto group-hover:drop-shadow-[0_0_15px_rgba(0,212,255,0.8)] transition-all duration-300"
               fetchPriority="high"
             />
           </Link>
@@ -519,11 +528,7 @@ export default function Navbar({ account }: NavbarProps) {
                 }>
                   <span className="shrink-0">{renderIcon(link.icon, 16)}</span>
                   <span className="sr-only">{dict.nav[link.key]}</span>
-                  <span className={`whitespace-nowrap transition-all duration-300 ${
-                    active
-                      ? 'opacity-100 ml-1.5 inline'
-                      : 'opacity-0 group-hover:opacity-100 absolute top-full left-1/2 -translate-x-1/2 mt-2 px-3 py-1.5 bg-[#0a0a14]/98 backdrop-blur-2xl border border-white/10 rounded-lg text-xs font-bold pointer-events-none z-50 shadow-xl'
-                  }`}>
+                  <span className={navLabelCls(link.href)}>
                     {dict.nav[link.key]}
                   </span>
                 </Link>
@@ -554,7 +559,7 @@ export default function Navbar({ account }: NavbarProps) {
                 className={linkCls(infoActiveHref)}
               >
                 <span className="flex items-center justify-center shrink-0"><Icon name="info" size={16} /></span>
-                <span className={linkLabelCls(infoActiveHref)}>{dict.nav.information}</span>
+                <span className={navLabelCls(infoActiveHref)}>{dict.nav.information}</span>
                 <ChevronDown className={
                   `w-3 h-3 transition-transform duration-200 ${openDropdown === 'Information' ? 'rotate-180' : ''}`
                 } />

@@ -19,7 +19,14 @@ export async function GET(req: NextRequest) {
     if (error) throw new Error(error.message);
     const levels: Record<string, any> = {};
     for (const row of data ?? []) {
-      if (row.official_slot) levels[row.official_slot] = row;
+      if (row.official_slot) {
+        levels[row.official_slot] = {
+          ...row,
+          author: 'MuzicMania',
+          uploaded_by: 'MuzicMania',
+          complexity: typeof row.chart?.meta?.complexity === 'string' ? row.chart.meta.complexity : undefined,
+        };
+      }
     }
     return NextResponse.json({ levels }, { headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=900' } });
   } catch (error) {

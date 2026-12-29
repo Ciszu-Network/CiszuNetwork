@@ -21,12 +21,16 @@ import {
   personLabel,
   personName,
   presenceLabel,
+  socialAction,
   socialApiFetch,
   useSocialData,
   type ChatMessageRow,
   type GroupInfo,
+  type SocialConfirmRequest,
   type SocialPerson,
+  type SocialPromptRequest,
 } from './socialShared';
+import { ConfirmDialog, PromptDialog } from '@/components/shared/StudioControls';
 
 type TabId = 'global' | 'blog' | 'friends' | 'followers' | 'following' | 'groups';
 type ActiveChat =
@@ -114,6 +118,14 @@ export default function SocialHub({ userId, fullPage = false }: { userId: string
   const [groupError, setGroupError] = useState('');
   const [floatDate, setFloatDate] = useState('');
   const [floatVisible, setFloatVisible] = useState(false);
+  const [promptRequest, setPromptRequest] = useState<SocialPromptRequest | null>(null);
+  const [confirmRequest, setConfirmRequest] = useState<SocialConfirmRequest | null>(null);
+  const [leaveGroupTarget, setLeaveGroupTarget] = useState<GroupInfo | null>(null);
+  const [dialogBusy, setDialogBusy] = useState(false);
+  const channelInstanceRef = useRef('');
+  if (!channelInstanceRef.current) {
+    channelInstanceRef.current = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  }
 
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -277,7 +289,7 @@ export default function SocialHub({ userId, fullPage = false }: { userId: string
     if (typeof navigator !== 'undefined' && navigator.onLine === false) setConnection('offline');
 
     const channel = supabase
-      .channel(`messaging-v2-${userId}-${reconnectKey}`)
+      .channel(`messaging-v2-${userId}-${reconnectKey}-${channelInstanceRef.current}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'muzicmania', table: 'chat_messages' }, (payload: { new: Record<string, any> }) => {
         const row = payload.new as ChatMessageRow;
         if (!row || row.sender_id === userId) return;
@@ -610,7 +622,7 @@ export default function SocialHub({ userId, fullPage = false }: { userId: string
   };
 
   const leaveGroup = async (group: GroupInfo) => {
-    if (typeof window !== 'undefined' && !window.confirm(`¿Salir del grupo "${group.name}"?`)) return;
+    setDialogBusy(true);
     try {
       const response = await socialApiFetch('/api/groups', {
         method: 'DELETE',
@@ -622,9 +634,54 @@ export default function SocialHub({ userId, fullPage = false }: { userId: string
       if (Array.isArray(body.groups)) setGroups(body.groups);
       if (activeChatRef.current?.kind === 'group' && activeChatRef.current.group.id === group.id) setActiveChat(null);
       setListNotice('Saliste del grupo.');
+      setLeaveGroupTarget(null);
       void refresh();
     } catch (cause) {
       setListNotice(cause instanceof Error ? cause.message : 'No se pudo salir del grupo.');
+    } finally {
+      setDialogBusy(false);
+    }
+  };
+
+  const submitPersonPrompt = async (value: string) => {
+    if (!promptRequest) return;
+    setDialogBusy(true);
+    try {
+      if (promptRequest.kind === 'nickname') {
+        await socialAction(promptRequest.person.id, 'nickname', value);
+        setListNotice(value.trim() ? 'Apodo guardado.' : 'Apodo eliminado.');
+      } else {
+        await socialAction(promptRequest.person.id, 'report', value);
+        setListNotice('Reporte enviado al equipo de moderación.');
+      }
+      setPromptRequest(null);
+      setCardNotice('');
+      await handleChanged();
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : 'No se pudo completar la acción.';
+      setCardNotice(message);
+      setListNotice(message);
+      toast(message, 'error');
+    } finally {
+      setDialogBusy(false);
+    }
+  };
+
+  const submitPersonConfirm = async () => {
+    if (!confirmRequest) return;
+    setDialogBusy(true);
+    try {
+      await socialAction(confirmRequest.person.id, 'block');
+      setListNotice('Usuario bloqueado.');
+      toast('Usuario bloqueado.', 'success');
+      setConfirmRequest(null);
+      await handleChanged();
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : 'No se pudo bloquear.';
+      setListNotice(message);
+      toast(message, 'error');
+    } finally {
+      setDialogBusy(false);
     }
   };
 
@@ -701,6 +758,8 @@ export default function SocialHub({ userId, fullPage = false }: { userId: string
           await handleChanged();
         },
         onNotice: setCardNotice,
+        onPrompt: setPromptRequest,
+        onConfirm: setConfirmRequest,
       }).filter((item) => item.label !== 'Enviar mensaje')
     : [];
 
@@ -757,6 +816,8 @@ export default function SocialHub({ userId, fullPage = false }: { userId: string
           onOpenChat: (person) => openDm(person, tab),
           onChanged: handleChanged,
           onNotice: setListNotice,
+          onPrompt: setPromptRequest,
+          onConfirm: setConfirmRequest,
         })
       : [];
     const groupActions = activeChat.kind === 'group'
@@ -775,7 +836,7 @@ export default function SocialHub({ userId, fullPage = false }: { userId: string
           {
             label: 'Salir del grupo',
             danger: true,
-            onSelect: () => leaveGroup((activeChat as { kind: 'group'; group: GroupInfo }).group),
+            onSelect: () => setLeaveGroupTarget((activeChat as { kind: 'group'; group: GroupInfo }).group),
           },
         ]
       : [];
@@ -1203,7 +1264,7 @@ export default function SocialHub({ userId, fullPage = false }: { userId: string
                     <ActionMenu
                       items={[
                         { label: 'Abrir chat', onSelect: () => openGroup(group) },
-                        { label: 'Salir del grupo', danger: true, onSelect: () => leaveGroup(group) },
+                        { label: 'Salir del grupo', danger: true, onSelect: () => setLeaveGroupTarget(group) },
                       ]}
                     />
                   </div>
@@ -1439,6 +1500,45 @@ export default function SocialHub({ userId, fullPage = false }: { userId: string
           </div>
         </div>
       )}
+      <PromptDialog
+        open={Boolean(promptRequest)}
+        title={promptRequest?.title ?? ''}
+        description={promptRequest?.description}
+        label={promptRequest?.label}
+        initialValue={promptRequest?.initialValue ?? ''}
+        confirmLabel={promptRequest?.confirmLabel ?? 'Guardar'}
+        icon={promptRequest?.kind === 'report' ? 'flag' : 'edit'}
+        tone={promptRequest?.kind === 'report' ? 'danger' : 'cyan'}
+        busy={dialogBusy}
+        validate={(value) => {
+          if (promptRequest?.kind === 'report' && value.trim().length < 3) return 'Describe el motivo con al menos 3 caracteres.';
+          return null;
+        }}
+        onCancel={() => { if (!dialogBusy) setPromptRequest(null); }}
+        onConfirm={submitPersonPrompt}
+      />
+      <ConfirmDialog
+        open={Boolean(confirmRequest)}
+        title={confirmRequest?.title ?? ''}
+        description={confirmRequest?.description}
+        confirmLabel={confirmRequest?.confirmLabel ?? 'Confirmar'}
+        tone="danger"
+        icon="shield"
+        busy={dialogBusy}
+        onCancel={() => { if (!dialogBusy) setConfirmRequest(null); }}
+        onConfirm={submitPersonConfirm}
+      />
+      <ConfirmDialog
+        open={Boolean(leaveGroupTarget)}
+        title={leaveGroupTarget ? `¿Salir del grupo "${leaveGroupTarget.name}"?` : '¿Salir del grupo?'}
+        description="Dejarás de recibir mensajes de este grupo."
+        confirmLabel="Sí, salir del grupo"
+        tone="danger"
+        icon="logout"
+        busy={dialogBusy}
+        onCancel={() => { if (!dialogBusy) setLeaveGroupTarget(null); }}
+        onConfirm={() => { if (leaveGroupTarget) void leaveGroup(leaveGroupTarget); }}
+      />
     </>
   );
 

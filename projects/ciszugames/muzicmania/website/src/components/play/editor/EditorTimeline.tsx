@@ -18,6 +18,11 @@ import {
 } from '@/lib/editor/editorModel';
 import type { EditorTool } from './EditorCanvas';
 import type { EditorTheme } from './editorTheme';
+import type { EditorSpectrumType } from '@/lib/editor/editorPrefs';
+import EditorSpectrogram from './EditorSpectrogram';
+import { EditorIcon } from './EditorIcons';
+import { EVENT_GROUP_ICON, EVENT_ICON, SPECTRUM_ICON } from './EditorIcons';
+import { SelectMenu, Slider, type SelectOption } from './EditorUi';
 
 export type TimelineTab = 'arrows' | 'events' | 'keyframes';
 
@@ -51,14 +56,20 @@ interface EditorTimelineProps {
   onDeleteKeyframe: (index: number) => void;
   onBeginGesture: () => void;
   onZoomChange: (px: number) => void;
+  audioUrl?: string | null;
+  showSpectrum?: boolean;
+  spectrumType?: EditorSpectrumType;
+  onToggleSpectrum?: () => void;
+  onSpectrumTypeChange?: (type: EditorSpectrumType) => void;
+  onCloseSpectrum?: () => void;
 }
 
 export const noteKey = (note: Pick<ChartNote, 'time' | 'lane'>) => `${note.time.toFixed(3)}:${note.lane}`;
 
-const RULER_HEIGHT = 30;
-const LANE_ROW_HEIGHT = 38;
-const EVENT_ROW_HEIGHT = 34;
-const KEYFRAME_ROW_HEIGHT = 30;
+const RULER_HEIGHT = 28;
+const LANE_ROW_HEIGHT = 32;
+const EVENT_ROW_HEIGHT = 30;
+const KEYFRAME_ROW_HEIGHT = 26;
 const LEFT_PAD = 18;
 const RIGHT_PAD = 48;
 
@@ -92,6 +103,12 @@ export default function EditorTimeline({
   onDeleteKeyframe,
   onBeginGesture,
   onZoomChange,
+  audioUrl,
+  showSpectrum = false,
+  spectrumType = 'heat',
+  onToggleSpectrum,
+  onSpectrumTypeChange,
+  onCloseSpectrum,
 }: EditorTimelineProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [addEventType, setAddEventType] = useState<LevelEvent['type']>('pulse');
@@ -276,21 +293,22 @@ export default function EditorTimeline({
   ];
 
   return (
-    <section className={`overflow-hidden rounded-2xl border ${theme.border} ${theme.card} shadow-xl`}>
+    <section className={`flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border ${theme.border} ${theme.card} shadow-xl`}>
       {/* Cabecera de controles de timeline */}
       <div className={`flex flex-wrap items-center gap-2 border-b ${theme.borderSoft} px-3 py-2`}>
         <div className="flex items-center gap-1 rounded-xl border border-inherit p-0.5" style={{ borderColor: theme.dark ? 'rgba(255,255,255,0.1)' : '#cbd5e1' }}>
           {([
-            { id: 'arrows' as const, label: 'Flechas', count: project.notes.length },
-            { id: 'events' as const, label: 'Eventos', count: project.events.length },
-            { id: 'keyframes' as const, label: 'Keyframes', count: selectedElement?.keyframes.length ?? 0 },
+            { id: 'arrows' as const, label: 'Flechas', count: project.notes.length, icon: 'arrows' as const },
+            { id: 'events' as const, label: 'Eventos', count: project.events.length, icon: 'events' as const },
+            { id: 'keyframes' as const, label: 'Keyframes', count: selectedElement?.keyframes.length ?? 0, icon: 'keyframe' as const },
           ]).map((entry) => (
             <button
               key={entry.id}
               type="button"
               onClick={() => onTabChange(entry.id)}
-              className={`rounded-lg border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest transition ${activeTab === entry.id ? theme.activeChip : `border-transparent ${theme.muted} hover:opacity-100`}`}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest transition ${activeTab === entry.id ? theme.activeChip : `border-transparent ${theme.muted} hover:opacity-100`}`}
             >
+              <EditorIcon name={entry.icon} size={11} />
               {entry.label} <span className="opacity-60">({entry.count})</span>
             </button>
           ))}
@@ -303,22 +321,29 @@ export default function EditorTimeline({
 
         {activeTab === 'events' && (
           <div className="flex items-center gap-1">
-            <select
-              aria-label="Tipo de evento a añadir"
+            <SelectMenu
               value={addEventType}
-              onChange={(event) => setAddEventType(event.target.value as LevelEvent['type'])}
-              className={`rounded-lg border px-2 py-1 text-[8px] font-bold outline-none ${theme.input}`}
-            >
-              {EVENT_TYPE_DEFS.map((def) => (
-                <option key={def.type} value={def.type}>{def.label}</option>
-              ))}
-            </select>
+              options={EVENT_TYPE_DEFS.map((def): SelectOption<LevelEvent['type']> => ({
+                value: def.type,
+                label: def.label,
+                description: def.hint,
+                icon: EVENT_ICON[def.type],
+                color: def.color,
+                badge: def.group,
+              }))}
+              onChange={(value) => setAddEventType(value)}
+              theme={theme}
+              compact
+              searchable
+              className="w-[170px]"
+              ariaLabel="Tipo de evento a añadir"
+            />
             <button
               type="button"
               onClick={() => onAddEvent(addEventType, currentTime)}
-              className={`rounded-lg border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest transition ${theme.button}`}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest transition ${theme.button}`}
             >
-              + Evento
+              <EditorIcon name="plus" size={10} /> Evento
             </button>
           </div>
         )}
@@ -326,32 +351,74 @@ export default function EditorTimeline({
           <button
             type="button"
             onClick={onAddKeyframe}
-            className={`rounded-lg border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest transition ${theme.buttonPrimary}`}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest transition ${theme.buttonPrimary}`}
           >
-            + Keyframe aquí
+            <EditorIcon name="plus" size={10} /> Keyframe aquí
           </button>
         )}
 
         <div className="flex items-center gap-1">
+          {onToggleSpectrum && (
+            <div className={`flex items-center gap-0.5 rounded-xl border p-0.5 ${theme.border}`}>
+              <button
+                type="button"
+                onClick={onToggleSpectrum}
+                title="Mostrar/ocultar espectro del audio"
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest transition ${
+                  showSpectrum ? 'border-fuchsia-400/50 bg-fuchsia-400/15 text-fuchsia-200 border-solid' : `border-transparent ${theme.muted} hover:opacity-100`
+                }`}
+              >
+                <EditorIcon name="spectrum" size={11} /> Espectro
+              </button>
+              {showSpectrum && onSpectrumTypeChange && (['heat', 'wave', 'bars'] as EditorSpectrumType[]).map((spectrumOption) => (
+                <button
+                  key={spectrumOption}
+                  type="button"
+                  onClick={() => onSpectrumTypeChange(spectrumOption)}
+                  title={spectrumOption === 'heat' ? 'Espectrograma' : spectrumOption === 'wave' ? 'Onda de volumen' : 'Barras de energía'}
+                  className={`grid h-6 w-6 place-items-center rounded-md border transition ${
+                    spectrumType === spectrumOption ? theme.activeChip : `border-transparent ${theme.muted} hover:opacity-100`
+                  }`}
+                >
+                  <EditorIcon name={SPECTRUM_ICON[spectrumOption]} size={11} />
+                </button>
+              ))}
+            </div>
+          )}
           <button type="button" aria-label="Alejar timeline" onClick={() => onZoomChange(Math.max(12, Math.round(pxPerSecond - 10)))} className={`grid h-7 w-7 place-items-center rounded-lg border text-xs ${theme.button}`}>−</button>
-          <input
-            type="range"
+          <Slider
+            value={pxPerSecond}
             min={12}
             max={240}
             step={1}
-            value={pxPerSecond}
-            onChange={(event) => onZoomChange(Number(event.target.value))}
-            aria-label="Zoom de timeline"
-            className="h-1 w-20 accent-cyan-400"
+            onChange={onZoomChange}
+            theme={theme}
+            ariaLabel="Zoom de timeline"
+            className="w-20"
           />
           <button type="button" aria-label="Acercar timeline" onClick={() => onZoomChange(Math.min(240, Math.round(pxPerSecond + 10)))} className={`grid h-7 w-7 place-items-center rounded-lg border text-xs ${theme.button}`}>＋</button>
         </div>
       </div>
 
-      <div className="flex min-h-[218px]">
+      {showSpectrum && (
+        <div className={`shrink-0 border-b px-3 py-2 ${theme.borderSoft}`}>
+          <EditorSpectrogram
+            audioUrl={audioUrl}
+            trackId={project.trackId}
+            currentTime={currentTime}
+            duration={duration}
+            type={spectrumType}
+            compact
+            onSeek={onTimeChange}
+            onClose={onCloseSpectrum}
+          />
+        </div>
+      )}
+
+      <div className="flex min-h-0 flex-1">
         {/* Columna fija de etiquetas */}
         <div className={`w-[104px] shrink-0 border-r ${theme.borderSoft} ${theme.labelBg}`}>
-          <div className={`flex h-[30px] items-center justify-between border-b ${theme.borderSoft} px-2 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
+          <div className={`flex h-[28px] items-center justify-between border-b ${theme.borderSoft} px-2 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
             <span>{activeTab === 'arrows' ? 'Carriles' : activeTab === 'events' ? 'Grupos' : 'Propiedades'}</span>
           </div>
           {activeTab === 'arrows' && (
@@ -372,9 +439,23 @@ export default function EditorTimeline({
             </>
           )}
           {activeTab === 'events' && EVENT_GROUPS.map((group) => (
-            <div key={group.id} style={{ height: EVENT_ROW_HEIGHT }} className={`flex items-center gap-1.5 border-b ${theme.borderSoft} px-2`}>
-              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: group.color }} />
-              <span className={`truncate text-[8px] font-black uppercase tracking-wider ${theme.muted}`}>{group.label}</span>
+            <div key={group.id} style={{ height: EVENT_ROW_HEIGHT }} className={`flex items-center gap-1 border-b ${theme.borderSoft} px-1.5`}>
+              <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md border border-white/10" style={{ color: group.color }}>
+                <EditorIcon name={EVENT_GROUP_ICON[group.id] ?? 'events'} size={11} />
+              </span>
+              <span className={`min-w-0 flex-1 truncate text-[7px] font-black uppercase tracking-wider ${theme.muted}`}>{group.label}</span>
+              <button
+                type="button"
+                title={`Añadir evento de ${group.label} en el tiempo actual`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  const def = EVENT_TYPE_DEFS.find((entry) => entry.group === group.id) ?? EVENT_TYPE_DEFS[0];
+                  onAddEvent(def.type, snapTime(currentTime, project.bpm, snapBeats));
+                }}
+                className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border ${theme.button}`}
+              >
+                <EditorIcon name="plus" size={9} />
+              </button>
             </div>
           ))}
           {activeTab === 'keyframes' && (
@@ -405,7 +486,7 @@ export default function EditorTimeline({
           <div className="relative" style={{ width: contentWidth, minWidth: '100%' }}>
             {/* Regla temporal */}
             <div
-              className={`relative h-[30px] cursor-ew-resize select-none border-b ${theme.borderSoft} ${theme.ruler}`}
+              className={`relative h-[28px] cursor-ew-resize select-none border-b ${theme.borderSoft} ${theme.ruler}`}
               onPointerDown={handleRulerPointerDown}
               onPointerMove={handleRulerPointerMove}
             >
@@ -609,6 +690,7 @@ export default function EditorTimeline({
                               boxShadow: selected ? `0 0 14px ${def.color}` : `0 0 8px ${def.color}44`,
                             }}
                           >
+                            <EditorIcon name={EVENT_ICON[event.type] ?? 'events'} size={10} className="pointer-events-none shrink-0" />
                             <span className="pointer-events-none truncate">{width >= 58 ? `${def.label}: ${String(event.data)}` : def.label}</span>
                             {event.duration !== undefined && event.duration > 0 && (
                               <>
@@ -749,7 +831,7 @@ export default function EditorTimeline({
         <div className={`hidden w-[188px] shrink-0 border-l ${theme.borderSoft} p-2.5 xl:block`}>
           {activeTab === 'arrows' && (
             <div className="space-y-2">
-              <p className={`text-[8px] font-black uppercase tracking-[0.2em] ${theme.faint}`}>Nota seleccionada</p>
+              <p className={`flex items-center gap-1.5 text-[8px] font-black uppercase tracking-[0.2em] ${theme.faint}`}><EditorIcon name="arrows" size={11} /> Nota seleccionada</p>
               {selectedNoteKey ? (() => {
                 const note = project.notes.find((entry) => noteKey(entry) === selectedNoteKey);
                 if (!note) return <p className={`text-[9px] ${theme.faint}`}>Selección inválida.</p>;
@@ -779,10 +861,13 @@ export default function EditorTimeline({
           )}
           {activeTab === 'events' && (
             <div className="space-y-2">
-              <p className={`text-[8px] font-black uppercase tracking-[0.2em] ${theme.faint}`}>Evento seleccionado</p>
+              <p className={`flex items-center gap-1.5 text-[8px] font-black uppercase tracking-[0.2em] ${theme.faint}`}><EditorIcon name="events" size={11} /> Evento seleccionado</p>
               {selectedEvent ? (
                 <div className="space-y-1.5 text-[9px]">
-                  <p className={`font-black uppercase ${theme.text}`}>{EVENT_TYPE_MAP[selectedEvent.type]?.label ?? selectedEvent.type}</p>
+                  <p className={`flex items-center gap-1.5 font-black uppercase ${theme.text}`}>
+                    <EditorIcon name={EVENT_ICON[selectedEvent.type] ?? 'events'} size={12} />
+                    {EVENT_TYPE_MAP[selectedEvent.type]?.label ?? selectedEvent.type}
+                  </p>
                   <p className={`tabular-nums ${theme.muted}`}>t = {selectedEvent.time.toFixed(3)} s</p>
                   <p className={`${theme.muted}`}>Dato: <span className="font-bold">{String(selectedEvent.data)}</span></p>
                   {selectedEvent.duration !== undefined && <p className={`tabular-nums ${theme.muted}`}>Duración: {selectedEvent.duration}s</p>}
@@ -796,7 +881,7 @@ export default function EditorTimeline({
           )}
           {activeTab === 'keyframes' && (
             <div className="space-y-2">
-              <p className={`text-[8px] font-black uppercase tracking-[0.2em] ${theme.faint}`}>Keyframe</p>
+              <p className={`flex items-center gap-1.5 text-[8px] font-black uppercase tracking-[0.2em] ${theme.faint}`}><EditorIcon name="keyframe" size={11} /> Keyframe</p>
               {selectedElement && selectedKeyframeIndex !== null && selectedElement.keyframes[selectedKeyframeIndex] ? (() => {
                 const frame = selectedElement.keyframes[selectedKeyframeIndex];
                 return (

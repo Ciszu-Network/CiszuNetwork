@@ -2,17 +2,20 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Icon, Modal, useToast } from '@ciszu/ui';
+import { Icon, Modal, isPlayOverlayTarget, useOverlayPortalTarget, useToast } from '@ciszu/ui';
 import { CosmeticVisual } from '@/components/cosmetics/CosmeticVisual';
 import { ITEMS_GRANTED_EVENT, type GrantedItemPayload } from '@/lib/economy/itemGrantEvents';
 
 /**
  * Escucha las adquisiciones de artículos (compra, pase, evento, staff, racha)
  * y muestra el modal de obtención + toast. La notificación persistente la crea
- * el trigger de base de datos en `muzicmania.notifications`.
+ * el servidor (API de compra/checkout o RPC correspondiente) en
+ * `muzicmania.notifications`; aquí además se avisa a la campana para refrescar.
  */
 export default function ItemGrantNotifier() {
   const { toast } = useToast();
+  const portalTarget = useOverlayPortalTarget();
+  const inPlay = isPlayOverlayTarget(portalTarget);
   const [items, setItems] = useState<GrantedItemPayload[]>([]);
 
   useEffect(() => {
@@ -35,6 +38,10 @@ export default function ItemGrantNotifier() {
       for (const item of incoming) {
         toast(`¡Obtuviste ${item.name}! Revisa tu inventario.`, 'success');
       }
+      try {
+        window.dispatchEvent(new Event('muzic:notifications-refresh'));
+        window.dispatchEvent(new Event('ciszu:notifications-refresh'));
+      } catch { /* sin window */ }
     };
     window.addEventListener(ITEMS_GRANTED_EVENT, handler as EventListener);
     return () => window.removeEventListener(ITEMS_GRANTED_EVENT, handler as EventListener);
@@ -86,13 +93,26 @@ export default function ItemGrantNotifier() {
           >
             Cerrar
           </button>
-          <Link
-            href="/inventory"
-            onClick={() => setItems([])}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-yellow-300/35 bg-yellow-300/15 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-yellow-100 hover:bg-yellow-300/25"
-          >
-            <Icon name="box-archive" size={12} /> Ir al inventario
-          </Link>
+          {inPlay ? (
+            <button
+              type="button"
+              onClick={() => {
+                setItems([]);
+                window.dispatchEvent(new Event('muzic-open-inventory'));
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-yellow-300/35 bg-yellow-300/15 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-yellow-100 hover:bg-yellow-300/25"
+            >
+              <Icon name="box-archive" size={12} /> Ir al inventario
+            </button>
+          ) : (
+            <Link
+              href="/inventory"
+              onClick={() => setItems([])}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-yellow-300/35 bg-yellow-300/15 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-yellow-100 hover:bg-yellow-300/25"
+            >
+              <Icon name="box-archive" size={12} /> Ir al inventario
+            </Link>
+          )}
         </div>
       </div>
     </Modal>

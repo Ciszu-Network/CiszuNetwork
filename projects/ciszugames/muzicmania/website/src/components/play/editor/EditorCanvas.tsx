@@ -48,6 +48,7 @@ interface EditorCanvasProps {
   dark: boolean;
   previewSkin?: string;
   botMode?: boolean;
+  keyMap?: Record<string, number>;
   onSelectElement: (id: string | null) => void;
   onSelectNote: (key: string | null) => void;
   onBeginGesture: () => void;
@@ -64,6 +65,12 @@ const PLAYFIELD_TOP = 26;
 const PLAYFIELD_BOTTOM = 694;
 const PIXELS_PER_SECOND = 420;
 const HIT_TOLERANCE = 0.22;
+const DEFAULT_KEY_MAP: Record<string, number> = {
+  ArrowLeft: 0, KeyA: 0,
+  ArrowDown: 1, KeyS: 1,
+  ArrowUp: 2, KeyW: 2, KeyK: 2,
+  ArrowRight: 3, KeyD: 3, KeyL: 3,
+};
 
 const BG_THEMES: Record<string, [string, string, string]> = {
   aurora: ['#062033', '#07122c', '#180a38'],
@@ -339,7 +346,7 @@ function drawElementShape(
       ctx.setLineDash([8, 6]);
       ctx.stroke();
       ctx.setLineDash([]);
-      drawTextBlock(ctx, 'IMAGEN URL', 0, 0, 18, resolved.color, false, w);
+      drawTextBlock(ctx, 'IMAGEN', 0, 0, 18, resolved.color, false, w);
     } else {
       let image = images.get(url);
       if (!image) {
@@ -375,6 +382,8 @@ function drawBackground(
   bgValue: string | null,
   accent: string,
   pulse: number,
+  backgroundUrl?: string,
+  images?: Map<string, HTMLImageElement | 'error'>,
 ) {
   const { from, to, accent: resolvedAccent } = resolveBackground(bgValue, track);
   const grad = ctx.createLinearGradient(0, 0, STAGE_WIDTH, STAGE_HEIGHT);
@@ -383,6 +392,29 @@ function drawBackground(
   grad.addColorStop(1, to);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, STAGE_WIDTH, STAGE_HEIGHT);
+
+  const imageUrl = (backgroundUrl || '').trim() || (/^https?:\/\//i.test(bgValue ?? '') || (bgValue ?? '').startsWith('/') ? String(bgValue) : '');
+  if (imageUrl && images) {
+    let image = images.get(`bg:${imageUrl}`);
+    if (!image) {
+      const img = new Image();
+      img.onload = () => images.set(`bg:${imageUrl}`, img);
+      img.onerror = () => images.set(`bg:${imageUrl}`, 'error');
+      images.set(`bg:${imageUrl}`, img);
+      image = img;
+    }
+    if (image !== 'error' && image.complete && image.naturalWidth > 0) {
+      const ratio = Math.max(STAGE_WIDTH / image.naturalWidth, STAGE_HEIGHT / image.naturalHeight);
+      const dw = image.naturalWidth * ratio;
+      const dh = image.naturalHeight * ratio;
+      ctx.save();
+      ctx.globalAlpha = 0.9;
+      ctx.drawImage(image, (STAGE_WIDTH - dw) / 2, (STAGE_HEIGHT - dh) / 2, dw, dh);
+      ctx.fillStyle = 'rgba(3,6,15,0.42)';
+      ctx.fillRect(0, 0, STAGE_WIDTH, STAGE_HEIGHT);
+      ctx.restore();
+    }
+  }
 
   // Orbes de luz
   const orbColor = track?.hexColor2 ?? resolvedAccent ?? accent;
@@ -487,6 +519,7 @@ export default function EditorCanvas({
   dark,
   previewSkin = 'default',
   botMode = false,
+  keyMap,
   onSelectElement,
   onSelectNote,
   onBeginGesture,
@@ -513,8 +546,8 @@ export default function EditorCanvas({
     offsetX: number;
     offsetY: number;
   } | null>(null);
-  const useStateRef = useRef({ project, tracks, currentTime, isPlaying, playbackKey, centerMode, tool, selectedElementId, selectedNoteKey, dark, previewSkin, botMode });
-  useStateRef.current = { project, tracks, currentTime, isPlaying, playbackKey, centerMode, tool, selectedElementId, selectedNoteKey, dark, previewSkin, botMode };
+  const useStateRef = useRef({ project, tracks, currentTime, isPlaying, playbackKey, centerMode, tool, selectedElementId, selectedNoteKey, dark, previewSkin, botMode, keyMap });
+  useStateRef.current = { project, tracks, currentTime, isPlaying, playbackKey, centerMode, tool, selectedElementId, selectedNoteKey, dark, previewSkin, botMode, keyMap };
   const callbackRef = useRef({ onSelectElement, onSelectNote, onBeginGesture, onUpdateElement, onPlaceElement, onPlaceNote });
   callbackRef.current = { onSelectElement, onSelectNote, onBeginGesture, onUpdateElement, onPlaceElement, onPlaceNote };
 
@@ -535,7 +568,7 @@ export default function EditorCanvas({
     const onKeyDown = (event: KeyboardEvent) => {
       const state = useStateRef.current;
       if (!state.isPlaying || isTypingTarget(event.target)) return;
-      const lane = ({ ArrowLeft: 0, KeyA: 0, ArrowDown: 1, KeyS: 1, ArrowUp: 2, KeyW: 2, KeyK: 2, ArrowRight: 3, KeyD: 3 } as Record<string, number>)[event.code];
+      const lane = (state.keyMap && Object.keys(state.keyMap).length > 0 ? state.keyMap : DEFAULT_KEY_MAP)[event.code];
       if (lane === undefined) return;
       event.preventDefault();
       const nowTs = performance.now();
@@ -637,7 +670,7 @@ export default function EditorCanvas({
       ctx.scale(eventState.zoom, eventState.zoom);
       ctx.translate(-STAGE_WIDTH / 2, -STAGE_HEIGHT / 2 - eventState.bounce * 18);
 
-      drawBackground(ctx, track, eventState.background, bg.accent, eventState.pulse);
+      drawBackground(ctx, track, eventState.background, bg.accent, eventState.pulse, p.backgroundUrl, imagesRef.current);
 
       if (eventState.character) drawCharacter(ctx, eventState.character);
 
@@ -1026,7 +1059,7 @@ export default function EditorCanvas({
       onPointerCancel={handlePointerUp}
       onPointerLeave={handlePointerLeave}
       className="block h-auto w-auto max-w-full rounded-2xl border border-white/10 shadow-2xl"
-      style={{ maxHeight: '56vh', cursor, touchAction: 'none', background: '#03040a' }}
+      style={{ maxHeight: '100%', maxWidth: '100%', cursor, touchAction: 'none', background: '#03040a' }}
       aria-label="Lienzo del editor de niveles"
     />
   );

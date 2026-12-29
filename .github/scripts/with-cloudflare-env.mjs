@@ -72,6 +72,33 @@ if (overridesRaw && overridesRaw.trim()) {
   }
 }
 
+// Rotación de claves Supabase (legacy anon/service_role -> publishable/secret):
+// el env JSON histórico puede seguir trayendo los nombres legacy; se normalizan
+// aquí para que build, runtime y .env.cloudflare-secrets usen las claves nuevas.
+const legacyService = String(process.env.SUPABASE_SECRET_KEY || envMap.SUPABASE_SECRET_KEY || '').trim();
+const legacyPublishable = String(
+  process.env.SUPABASE_PUBLISHABLE_KEY ||
+    envMap.SUPABASE_PUBLISHABLE_KEY ||
+    envMap.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    '',
+).trim();
+if (legacyService) {
+  envMap.SUPABASE_SECRET_KEY = legacyService;
+  envMap.SUPABASE_SERVICE_ROLE_KEY = legacyService;
+  envMap.VITE_SUPABASE_SERVICE_ROLE_KEY = legacyService;
+}
+if (legacyPublishable) {
+  envMap.SUPABASE_PUBLISHABLE_KEY = legacyPublishable;
+  envMap.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = legacyPublishable;
+  envMap.NEXT_PUBLIC_SUPABASE_ANON_KEY = legacyPublishable;
+  envMap.SUPABASE_ANON_KEY = legacyPublishable;
+  envMap.VITE_SUPABASE_ANON_KEY = legacyPublishable;
+}
+// Rotación Turnstile: el workflow pasa el secreto nuevo por sitio; si está
+// presente sustituye el valor histórico del JSON de Cloudflare.
+const turnstileOverride = String(process.env.TURNSTILE_SECRET_KEY || '').trim();
+if (turnstileOverride) envMap.TURNSTILE_SECRET_KEY = turnstileOverride;
+
 const envPath = path.resolve(websiteDir, '.env.production.local');
 const quote = (value) => {
   const s = String(value ?? '');

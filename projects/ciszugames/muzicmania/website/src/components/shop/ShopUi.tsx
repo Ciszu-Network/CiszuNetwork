@@ -306,6 +306,9 @@ export function ChevronRightIcon({ size = 14 }: IconProps) {
 export function SortIcon({ size = 13 }: IconProps) {
   return <SvgBase size={size}><path d="M4 6h16M7 12h10M10 18h4" /></SvgBase>;
 }
+export function FilterIcon({ size = 13, className }: IconProps) {
+  return <SvgBase size={size} className={className}><path d="M3 5h18l-7 8v6l-4-2v-4L3 5Z" /></SvgBase>;
+}
 export function FollowIcon({ size = 13 }: IconProps) {
   return <SvgBase size={size}><circle cx="10" cy="8" r="3.5" /><path d="M3.5 20c.5-4 3-6 6.5-6 1.2 0 2.3.2 3.2.7M18 9v6M15 12h6" /></SvgBase>;
 }
@@ -503,8 +506,12 @@ export function shopPortalRoot(): Element {
   const doc = globalThis.document;
   if (!doc?.body) return null as unknown as Element;
   const fullscreen = doc.fullscreenElement as Element | null;
-  const fromFullscreen = fullscreen?.closest?.('[data-play-root]') ?? null;
-  const playRoot = fromFullscreen ?? doc.querySelector('[data-play-root]');
+  if (fullscreen && fullscreen !== doc.documentElement && fullscreen !== doc.body) {
+    // En /play el elemento fullscreen es [data-play-root] (o un hijo suyo).
+    // Cualquier portal debe colgar del árbol fullscreen para seguir visible.
+    return fullscreen;
+  }
+  const playRoot = doc.querySelector('[data-play-root]');
   return playRoot ?? doc.body;
 }
 
@@ -638,6 +645,7 @@ export function ShopMultiFilterDropdown({
         onClick={() => setOpen((prev) => !prev)}
         className={triggerClassName ?? 'inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-black/45 px-3 text-[10px] font-black uppercase tracking-widest text-white/70 transition hover:border-white/25 hover:text-white'}
       >
+        <FilterIcon size={12} className="text-white/40" />
         <span className="text-white/35">{label}:</span>
         {activeLabel}
         <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="currentColor" strokeWidth={2.5} className={`transition-transform ${open ? 'rotate-180' : ''}`}><path d="m6 9 6 6 6-6" /></svg>

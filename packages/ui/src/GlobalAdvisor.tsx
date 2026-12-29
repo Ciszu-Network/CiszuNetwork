@@ -20,6 +20,8 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { isPlayOverlayTarget, useOverlayPortalTarget } from './overlayRoot';
 
 export interface Announcement {
   id: number;
@@ -105,6 +107,8 @@ function persistSeen(site: string, ids: Set<number>) {
 
 export default function GlobalAdvisor({ site, pollInterval = POLL_INTERVAL, disabled = false }: GlobalAdvisorProps) {
   const [queue, setQueue] = useState<Announcement[]>([]);
+  const portalTarget = useOverlayPortalTarget();
+  const inPlayTree = isPlayOverlayTarget(portalTarget);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const seenIdsRef = useRef<Set<number>>(new Set());
   const mountedRef = useRef(true);
@@ -212,8 +216,11 @@ export default function GlobalAdvisor({ site, pollInterval = POLL_INTERVAL, disa
 
   if (queue.length === 0) return null;
 
-  return (
-    <div data-ciszu-float="advisor" className="fixed bottom-20 sm:bottom-14 left-1/2 -translate-x-1/2 z-[1100] flex w-full max-w-[min(94vw,32rem)] flex-col items-center gap-2 pointer-events-none px-2 sm:px-4">
+  const content = (
+    <div
+      {...(inPlayTree ? { 'data-ciszu-play-advisor': '1' } : { 'data-ciszu-float': 'advisor' })}
+      className="fixed bottom-20 sm:bottom-14 left-1/2 -translate-x-1/2 z-[1100] flex w-full max-w-[min(94vw,32rem)] flex-col items-center gap-2 pointer-events-none px-2 sm:px-4"
+    >
       {queue.map((a) => {
         const style = KIND_STYLES[a.kind] || KIND_STYLES.info;
         const verified = Boolean(a.sender_username);
@@ -269,4 +276,6 @@ export default function GlobalAdvisor({ site, pollInterval = POLL_INTERVAL, disa
       })}
     </div>
   );
+
+  return portalTarget ? createPortal(content, portalTarget) : content;
 }

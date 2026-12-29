@@ -52,11 +52,17 @@ jobs:
         env:
           CLOUDFLARE_ENV_JSON: ${{ secrets.CLOUDFLARE_ENV_CISZUNETWORK }}
           CLOUDFLARE_ENV_OVERRIDES_JSON: ${{ secrets.CLOUDFLARE_ENV_OVERRIDES_CISZUNETWORK }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY_CISZUNETWORK }}
         run: node .github/scripts/with-cloudflare-env.mjs projects/ciszu/website pnpm --filter ciszunetwork-website run build:vinext
       - name: Build CiszukoAntony with Cloudflare env
         env:
           CLOUDFLARE_ENV_JSON: ${{ secrets.CLOUDFLARE_ENV_CISZUKOANTONY }}
           CLOUDFLARE_ENV_OVERRIDES_JSON: ${{ secrets.CLOUDFLARE_ENV_OVERRIDES_CISZUKOANTONY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY_CISZUKOANTONY }}
         run: |
           pnpm --filter ciszukoantony-website run sync:certificates
           node .github/scripts/with-cloudflare-env.mjs projects/ciszukoantony/website pnpm --filter ciszukoantony-website run build:vinext
@@ -64,11 +70,17 @@ jobs:
         env:
           CLOUDFLARE_ENV_JSON: ${{ secrets.CLOUDFLARE_ENV_CISZUBOT }}
           CLOUDFLARE_ENV_OVERRIDES_JSON: ${{ secrets.CLOUDFLARE_ENV_OVERRIDES_CISZUBOT }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY_CISZUBOT }}
         run: node .github/scripts/with-cloudflare-env.mjs projects/ciszubot/website pnpm --filter ciszubot-website run build:vinext
       - name: Build MuzicMania with Cloudflare env
         env:
           CLOUDFLARE_ENV_JSON: ${{ secrets.CLOUDFLARE_ENV_MUZICMANIA }}
           CLOUDFLARE_ENV_OVERRIDES_JSON: ${{ secrets.CLOUDFLARE_ENV_OVERRIDES_MUZICMANIA }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY_MUZICMANIA }}
         run: node .github/scripts/with-cloudflare-env.mjs projects/ciszugames/muzicmania/website pnpm --filter muzicmania-website run build:vinext
 
       - name: Deploy Ciszunetwork Worker

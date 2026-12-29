@@ -824,9 +824,11 @@ export default function InventorySection({
       toast(
         code === 'favorite_requires_ownership'
           ? 'Solo puedes dar favorito a artículos que ya posees.'
-          : code === 'wish_requires_not_owned'
-            ? 'Este artículo ya está en tu inventario.'
-            : 'No se pudo guardar la interacción.',
+          : code === 'favorite_locked_until_owned'
+            ? 'El favorito se conserva: vuelve a conseguir el artículo para poder quitarlo.'
+            : code === 'wish_requires_not_owned'
+              ? 'Este artículo ya está en tu inventario.'
+              : 'No se pudo guardar la interacción.',
         'error',
       );
     } finally {
@@ -884,6 +886,7 @@ export default function InventorySection({
       asset_key: entry.item.asset_key,
       metadata: entry.item.metadata ?? null,
       owned: true,
+      permanent_owned: entry.acquired_via !== 'limited_trial',
       is_trial: entry.acquired_via === 'limited_trial',
       trial_expires_at: entry.trial_expires_at ?? null,
       quantity: entry.quantity ?? 1,
@@ -1012,7 +1015,8 @@ export default function InventorySection({
               <InteractionButtons
                 item={{
                   ...catalogItem,
-                  owned: entry.acquired_via !== 'limited_trial' || true,
+                  owned: true,
+                  permanent_owned: entry.acquired_via !== 'limited_trial',
                   is_favorite: shopLists.favorites.includes(entry.item.id),
                   is_saved: shopLists.saves.includes(entry.item.id),
                   is_wished: shopLists.wishes.includes(entry.item.id),
@@ -1302,6 +1306,11 @@ export default function InventorySection({
                       <div className="flex flex-col items-center gap-1">
                         <h3 className="text-center font-header text-[13px] font-black uppercase italic leading-tight tracking-tight text-white">{item.name}</h3>
                         <RarityBadge rarity={item.rarity} />
+                        {kind === 'favorites' && !item.owned && (
+                          <span className="mt-1 rounded-full border border-cyan-300/35 bg-cyan-400/10 px-2 py-0.5 text-center text-[7px] font-black uppercase tracking-widest text-cyan-100">
+                            Favorito conservado · vuelve a tener el artículo para quitarlo
+                          </span>
+                        )}
                       </div>
                       <div className="mt-1.5 flex justify-center">
                         <PriceDisplay item={item} size="sm" season={seasonMeta} showDiscountReason={false} />

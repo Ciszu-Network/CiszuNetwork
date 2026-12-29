@@ -97,6 +97,8 @@ export {
 export type { CookieConsent } from './cookieConsent';
 // Toast: sistema de notificación unificado (stack centrado inferior, colores por tipo)
 export { default as ToastProvider, useToast, useToastOptional } from './Toast';
+// Portal de overlays globales: dentro de [data-play-root] en modo juego/fullscreen
+export { useOverlayPortalTarget, resolveOverlayRoot, isPlayOverlayTarget } from './overlayRoot';
 export type { ToastProviderProps, ToastType, ToastData, ToastContextValue } from './Toast';
 // Atoms portados desde los proyectos (librería de componentes reales)
 export { default as Button } from './Button';

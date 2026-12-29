@@ -1,5 +1,6 @@
 import com.android.build.api.dsl.ApplicationExtension
 import org.gradle.api.DefaultTask
+import org.gradle.api.GradleException
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.configure
@@ -35,11 +36,15 @@ open class RustPlugin : Plugin<Project> {
                         abiFilters += abiList
                     }
                 }
-                defaultArchList.forEachIndexed { index, arch ->
+                archList.forEach { arch ->
+                    val abiIndex = defaultArchList.indexOf(arch)
+                    if (abiIndex < 0) {
+                        throw GradleException("Arquitectura desconocida en archList: $arch")
+                    }
                     create(arch) {
                         dimension = "abi"
                         ndk {
-                            abiFilters.add(defaultAbiList[index])
+                            abiFilters.add(defaultAbiList[abiIndex])
                         }
                     }
                 }

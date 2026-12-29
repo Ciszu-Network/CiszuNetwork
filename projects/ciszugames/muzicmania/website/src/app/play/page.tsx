@@ -2,7 +2,6 @@
 
 import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useQueryState } from 'nuqs';
 import AfterGameAd from '@/components/ads/AfterGameAd';
 import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
@@ -45,7 +44,6 @@ import SeasonIsotipo from '@/components/brand/SeasonIsotipo';
 import SeasonLogotype from '@/components/brand/SeasonLogotype';
 import SeasonNewsModal, { isSeasonNewsPending, markSeasonNewsSeen } from '@/components/season/SeasonNewsModal';
 import SeasonPassClient from '@/components/season/SeasonPassClient';
-import PlayProfileModal from '@/components/play/PlayProfileModal';
 import EventsClient from '@/components/season/EventsClient';
 import { getSeasonEventLevel } from '@/data/seasonEvents';
 import { getSeasonByEventKey, getSeasonForDate } from '@/lib/seasons';
@@ -157,6 +155,8 @@ const I = {
     refreshCw: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>,
    trash: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>,
    shield: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>,
+   sad: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 16c1-1.5 2.4-2 4-2s3 .5 4 2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>,
+   swords: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" y1="19" x2="19" y2="13"/><line x1="16" y1="16" x2="20" y2="20"/><line x1="19" y1="21" x2="21" y2="19"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/><line x1="5" y1="14" x2="9" y2="18"/><line x1="7" y1="17" x2="4" y2="20"/><line x1="3" y1="19" x2="5" y2="21"/></svg>,
 };
 
 type GraphicsPresetId = 'very_low' | 'low' | 'medium' | 'high' | 'ultra';
@@ -199,6 +199,21 @@ function storedGraphicsFlag(key: string, fallback: boolean): boolean {
 
 type PlayPhase = 'loading' | 'welcome' | 'disclaimer' | 'intro' | 'hub' | 'local' | 'solo' | 'multijugador' | 'crear' | 'tienda' | 'eventos' | 'historia' | 'config' | 'inventario' | 'game' | 'results' | 'gameover';
 
+interface LocalDuelAttempt {
+  score: number;
+  accuracy: number;
+  maxCombo: number;
+  grade: string;
+}
+
+interface LocalDuelState {
+  track: Track;
+  turn: 1 | 2;
+  p1: LocalDuelAttempt | null;
+  p2: LocalDuelAttempt | null;
+  finished: boolean;
+}
+
 /**
  * Acciones del launcher desde el webview del juego. El script inyectado por
  * Tauri expone __muzicLauncherAction y escribe la acción en el hash; el
@@ -230,7 +245,6 @@ const formatTime = (time: number) => {
 };
 
 function PlayPageContent() {
-  const router = useRouter();
   const [trackParam] = useQueryState('track');
   const [levelParam] = useQueryState('level');
   const [studioParam] = useQueryState('studio');
@@ -255,6 +269,9 @@ function PlayPageContent() {
   const activeEventKeyRef = useRef<string | null>(null);
   const eventStartedForRef = useRef<string | null>(null);
   const playtestTrackIdRef = useRef<string | null>(null);
+  const playtestRestartRef = useRef<{ track: Track; level: LoadedLevel } | null>(null);
+  const localDuelRef = useRef<LocalDuelState | null>(null);
+  const returnPhaseRef = useRef<'solo' | 'local'>('solo');
   const levelStartedForRef = useRef<string | null>(null);
   const newsAutoOpenedRef = useRef(false);
   const titleTrack = TRACKS_DATA.find((track) => track.id === 'prism_overture') ?? TRACKS_DATA[3]; // Prism Overture - tema principal del menú
@@ -458,9 +475,11 @@ function PlayPageContent() {
   const communitySelectorTracks = useMemo<Array<Track & { official?: boolean; uploadedBy?: string; albumCover?: string | null }>>(() => communityLevels.map((level) => {
     const base = level.track_id ? TRACKS_DATA.find((item) => item.id === level.track_id) : undefined;
     const durationSec = Number(level.duration_sec) > 0 ? Number(level.duration_sec) : (base?.duration_sec ?? 180);
-    const artist = !level.audio_url ? 'MuzicMania' : (level.author || level.artist || 'Sin autor declarado');
+    const uploadedBy = level.official ? 'MuzicMania' : (level.uploaded_by || level.publisher?.display_name || level.publisher?.username || 'Sin declarar');
+    const artist = level.official
+      ? 'MuzicMania'
+      : (level.author || level.artist || (uploadedBy !== 'Sin declarar' ? uploadedBy : '') || 'Sin autor declarado');
     const albumName = level.album?.name?.trim() || 'Álbum no declarado';
-    const uploadedBy = level.official ? 'MuzicMania' : (level.publisher?.display_name || level.publisher?.username || 'Sin declarar');
     const cover = level.album?.cover_url || level.cover_url || base?.cover_url;
     return {
       ...(base ?? {
@@ -533,7 +552,9 @@ function PlayPageContent() {
     for (const track of communitySelectorTracks) {
       const name = track.album?.trim() || 'Álbum no declarado';
       const existing = map.get(name);
-      const cover = track.albumCover || track.cover_url || existing?.cover || trackCover(track.id.replace(/^community_/, ''));
+      const cover = name === 'Álbum no declarado'
+        ? ''
+        : (track.albumCover || track.cover_url || existing?.cover || trackCover(track.id.replace(/^community_/, '')));
       if (!existing) map.set(name, { name, cover, group: 'community' });
       else if (!existing.cover && cover) existing.cover = cover;
     }
@@ -554,7 +575,6 @@ function PlayPageContent() {
   const [isPassOpen, setIsPassOpen] = useState(false);
   const [passFocusLevel, setPassFocusLevel] = useState<number | null>(null);
   const [isAccountOpen, setIsAccountOpen] = useState(false);
-  const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isPremiumOpen, setIsPremiumOpen] = useState(false);
   const [isChangelogOpen, setIsChangelogOpen] = useState(false);
   const [isNewsOpen, setIsNewsOpen] = useState(false);
@@ -706,6 +726,13 @@ function PlayPageContent() {
   const [presentationMode, setPresentationMode] = useState<'game' | 'web'>('game');
   const [mobileApp, setMobileApp] = useState(false);
   const [mobilePlatform, setMobilePlatform] = useState<'android' | 'ios' | 'unknown'>('unknown');
+  const [playtestActive, setPlaytestActive] = useState(false);
+  const [playtestEnteredFromEditor, setPlaytestEnteredFromEditor] = useState(false);
+  const [playtestUnsaved, setPlaytestUnsaved] = useState(false);
+  const [playtestExitConfirm, setPlaytestExitConfirm] = useState(false);
+  const [studioMounted, setStudioMounted] = useState(false);
+  const [localPlayMode, setLocalPlayMode] = useState<'solo' | 'versus'>('solo');
+  const [localDuel, setLocalDuel] = useState<LocalDuelState | null>(null);
   const [touchLayout, setTouchLayout] = useState<'split' | 'right' | 'left'>(() => {
     if (typeof window === 'undefined') return 'split';
     try {
@@ -717,6 +744,7 @@ function PlayPageContent() {
   });
   const [showTouchSetup, setShowTouchSetup] = useState(false);
   const [gameViewer, setGameViewer] = useState<{ url: string; title: string } | null>(null);
+  const [playConfirm, setPlayConfirm] = useState<{ title: string; message: string; confirmLabel?: string; onConfirm: () => void } | null>(null);
   const [launcherMenuOpen, setLauncherMenuOpen] = useState(false);
   const [unsavedChanges, setUnsavedChanges] = useState(false);
   useEffect(() => {
@@ -780,16 +808,30 @@ function PlayPageContent() {
       openExternalUrl(url);
       return;
     }
-    if (launcherRuntime || mobileApp) {
-      setUnsavedChanges(false);
-      setGameViewer({ url, title });
-      return;
-    }
-    router.push(url);
-  }, [launcherRuntime, mobileApp, openExternalUrl, router]);
+    setUnsavedChanges(false);
+    setGameViewer({ url, title });
+  }, [openExternalUrl]);
+
+  const openProfileInPlay = useCallback(() => {
+    if (!user) return;
+    const url = user.username
+      ? `/profile/@${encodeURIComponent(user.username)}`
+      : `/profile/${encodeURIComponent(user.id)}`;
+    setUnsavedChanges(false);
+    setGameViewer({ url, title: 'Perfil' });
+  }, [user]);
 
   const closeGameViewer = useCallback(() => {
-    if (unsavedChanges && !window.confirm('Hay cambios sin guardar en este visor. ¿Cerrarlo y descartarlos?')) {
+    if (unsavedChanges) {
+      setPlayConfirm({
+        title: 'Cerrar visor',
+        message: 'Hay cambios sin guardar en este visor. ¿Cerrarlo y descartarlos?',
+        confirmLabel: 'Cerrar y descartar',
+        onConfirm: () => {
+          setGameViewer(null);
+          setUnsavedChanges(false);
+        },
+      });
       return;
     }
     setGameViewer(null);
@@ -798,7 +840,17 @@ function PlayPageContent() {
 
   const applyPresentation = useCallback((mode: 'game' | 'web') => {
     if (mode === presentationMode) return true;
-    if (unsavedChanges && !window.confirm('Hay cambios sin guardar. ¿Cambiar de modo y descartarlos?')) {
+    if (unsavedChanges) {
+      setPlayConfirm({
+        title: 'Cambiar de modo',
+        message: 'Hay cambios sin guardar. ¿Cambiar de modo y descartarlos?',
+        confirmLabel: 'Cambiar y descartar',
+        onConfirm: () => {
+          setGameViewer(null);
+          setLauncherMenuOpen(false);
+          setPresentationMode(mode);
+        },
+      });
       return false;
     }
     setGameViewer(null);
@@ -817,6 +869,29 @@ function PlayPageContent() {
     };
   }, [phase]);
 
+  // Mantener el editor montado mientras se prueba un nivel (volver al editor
+  // conserva el proyecto y su historial) y desmontarlo al salir del estudio.
+  useEffect(() => {
+    if (phase === 'crear') {
+      setStudioMounted(true);
+    } else if (phase === 'hub' || phase === 'solo' || phase === 'local' || phase === 'multijugador' || phase === 'tienda' || phase === 'eventos' || phase === 'historia') {
+      setStudioMounted(false);
+      setPlaytestActive(false);
+      playtestTrackIdRef.current = null;
+    }
+  }, [phase]);
+
+  // Estado de cambios sin guardar del editor (lo publica LevelEditor para
+  // confirmar con modal propio antes de salir de una prueba).
+  useEffect(() => {
+    const onEditorState = (event: Event) => {
+      const detail = (event as CustomEvent<{ unsaved?: boolean }>).detail;
+      if (detail && typeof detail.unsaved === 'boolean') setPlaytestUnsaved(detail.unsaved);
+    };
+    window.addEventListener('muzic-editor-state', onEditorState as EventListener);
+    return () => window.removeEventListener('muzic-editor-state', onEditorState as EventListener);
+  }, []);
+
   useEffect(() => {
     if (!launcherRuntime) {
       delete document.body.dataset.muzicPresentation;
@@ -832,12 +907,24 @@ function PlayPageContent() {
   }, [launcherRuntime, presentationMode]);
 
   useEffect(() => {
+    (window as unknown as { __muzicOpenViewer?: (url: string, title?: string) => void }).__muzicOpenViewer = (url, title) => {
+      if (isInternalMuzicmaniaUrl(url)) setGameViewer({ url, title: title || 'MuzicMania' });
+    };
+    const onOpenInventory = () => {
+      setInventoryInitialCategory(null);
+      setIsInventarioOpen(true);
+    };
+    window.addEventListener('muzic-open-inventory', onOpenInventory);
+    return () => {
+      delete (window as unknown as { __muzicOpenViewer?: (url: string, title?: string) => void }).__muzicOpenViewer;
+      window.removeEventListener('muzic-open-inventory', onOpenInventory);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!launcherRuntime) return;
     (window as unknown as { __muzicSetPresentation?: (mode: string) => void }).__muzicSetPresentation = (mode) => {
       if (mode === 'web' || mode === 'game') applyPresentation(mode);
-    };
-    (window as unknown as { __muzicOpenViewer?: (url: string, title?: string) => void }).__muzicOpenViewer = (url, title) => {
-      if (isInternalMuzicmaniaUrl(url)) setGameViewer({ url, title: title || 'MuzicMania' });
     };
     (window as unknown as { __muzicSetPresence?: (status: string) => Promise<void> }).__muzicSetPresence = async (status) => {
       if (!['active', 'dnd', 'offline'].includes(status)) return;
@@ -852,7 +939,6 @@ function PlayPageContent() {
     };
     return () => {
       delete (window as unknown as { __muzicSetPresentation?: (mode: string) => void }).__muzicSetPresentation;
-      delete (window as unknown as { __muzicOpenViewer?: (url: string, title?: string) => void }).__muzicOpenViewer;
       delete (window as unknown as { __muzicSetPresence?: (status: string) => Promise<void> }).__muzicSetPresence;
     };
   }, [applyPresentation, launcherRuntime]);
@@ -1529,7 +1615,7 @@ function PlayPageContent() {
   // --- MÚSICA DE STAGE (Prism Overture) + overlays de pausa/opciones ---
   const optionsOverlayOpen = isConfigOpen || isHelpOpen || isInfoOpen || isCreditsOpen
     || isRedesOpen || isMissionsOpen || isInventarioOpen || isAuthWarningOpen || isLeaderboardOpen || isPlaylistModalOpen
-    || isPassOpen || isAccountOpen || isProfileOpen || isPremiumOpen;
+    || isPassOpen || isAccountOpen || isPremiumOpen;
   const desiredStageTrack = optionsOverlayOpen
     ? OPTIONS_THEME.trackId
     : phase === 'game'
@@ -1771,6 +1857,7 @@ function PlayPageContent() {
   const handleStartGame = (trackOverride?: Track | null, levelOverride?: LoadedLevel | null, options?: { playtest?: boolean }): boolean => {
     const track = trackOverride || selectedTrack;
     if (!track) return false;
+    if (phase === 'solo' || phase === 'local') returnPhaseRef.current = phase;
     if (!levelOverride && track.id.startsWith('community_')) {
       void startCommunityLevelById(track.id.slice('community_'.length));
       return true;
@@ -1782,6 +1869,11 @@ function PlayPageContent() {
     setMultiplayerStandings(null);
     skipSaveRef.current = false;
     playtestTrackIdRef.current = options?.playtest ? track.id : null;
+    setPlaytestActive(Boolean(options?.playtest));
+    if (options?.playtest) {
+      localDuelRef.current = null;
+      setLocalDuel(null);
+    }
     
     // Clear any stale timers from previous games
     if (loadingTimeoutRef.current) { clearTimeout(loadingTimeoutRef.current); loadingTimeoutRef.current = null; }
@@ -1802,6 +1894,7 @@ function PlayPageContent() {
       setIsLoading(false);
       return false;
     }
+    if (options?.playtest) playtestRestartRef.current = { track, level };
     setCurrentLevel(null as any);
     setRetryKey(k => k + 1);
 
@@ -1926,12 +2019,14 @@ function PlayPageContent() {
     const durationSec = Number(level.duration_sec) > 0
       ? Number(level.duration_sec)
       : (baseTrack?.duration_sec ?? base?.config.durationSec ?? 180);
-    const artist = !audioUrl ? 'MuzicMania' : (level.author || level.artist || 'Sin autor declarado');
-    const albumName = level.album?.name?.trim() || 'Álbum no declarado';
     const isOwnLevel = Boolean(level.user_id && user?.id && level.user_id === user.id);
     const uploadedBy = level.official
       ? 'MuzicMania'
-      : (level.publisher?.display_name || level.publisher?.username || (isOwnLevel ? (user?.display_name || user?.username || 'Tú') : 'Sin declarar'));
+      : (level.uploaded_by || level.publisher?.display_name || level.publisher?.username || (isOwnLevel ? (user?.display_name || user?.username || 'Tú') : 'Sin declarar'));
+    const artist = level.official
+      ? 'MuzicMania'
+      : (level.author || level.artist || (uploadedBy !== 'Sin declarar' ? uploadedBy : '') || 'Sin autor declarado');
+    const albumName = level.album?.name?.trim() || 'Álbum no declarado';
     const licenseLabel = level.license ? `Licencia: ${level.license}` : 'Contenido comunitario';
     const communityTrack: Track = baseTrack
       ? {
@@ -2049,6 +2144,43 @@ function PlayPageContent() {
     }
   }
 
+  const startTrackFromSelector = (track: Track) => {
+    returnPhaseRef.current = phase === 'local' ? 'local' : 'solo';
+    if (phase === 'local' && localPlayMode === 'versus') {
+      const duel: LocalDuelState = { track, turn: 1, p1: null, p2: null, finished: false };
+      localDuelRef.current = duel;
+      setLocalDuel(duel);
+    } else {
+      localDuelRef.current = null;
+      setLocalDuel(null);
+    }
+    return handleStartGame(track);
+  };
+
+  const startLocalDuelNextTurn = () => {
+    const duel = localDuelRef.current;
+    if (!duel) return;
+    returnPhaseRef.current = 'local';
+    handleStartGame(duel.track);
+  };
+
+  const restartLocalDuel = () => {
+    const duel = localDuelRef.current;
+    if (!duel) return;
+    const next: LocalDuelState = { ...duel, turn: 1, p1: null, p2: null, finished: false };
+    localDuelRef.current = next;
+    setLocalDuel(next);
+    returnPhaseRef.current = 'local';
+    handleStartGame(duel.track);
+  };
+
+  const leaveLocalDuel = () => {
+    localDuelRef.current = null;
+    setLocalDuel(null);
+    activeStopGame();
+    setPhase('local');
+  };
+
   // Apertura directa de un nivel comunitario desde la librería: /play?level=<id>.
   useEffect(() => {
     if (!levelParam || isBooting || !storeHydrated) return;
@@ -2159,8 +2291,69 @@ function PlayPageContent() {
       })();
     }
     activeStopGame();
+    if (playtestTrackIdRef.current) {
+      playtestTrackIdRef.current = null;
+      setPlaytestActive(false);
+      setPhase('crear');
+      return;
+    }
+    if (localDuelRef.current) {
+      localDuelRef.current = null;
+      setLocalDuel(null);
+    }
     playGlobalMusic();
-    setPhase('solo');
+    setPhase(returnPhaseRef.current);
+  };
+
+  const stopPlaytestRuntime = () => {
+    gameActiveRef.current = false;
+    activeStopGame();
+    if (loadingTimeoutRef.current) { clearTimeout(loadingTimeoutRef.current); loadingTimeoutRef.current = null; }
+    if (countdownIntervalRef.current) { clearInterval(countdownIntervalRef.current); countdownIntervalRef.current = null; }
+    if (gameFinishedTimeoutRef.current) { clearTimeout(gameFinishedTimeoutRef.current); gameFinishedTimeoutRef.current = null; }
+  };
+
+  const handleReturnToEditor = () => {
+    stopPlaytestRuntime();
+    playtestTrackIdRef.current = null;
+    setPlaytestActive(false);
+    setPhase('crear');
+  };
+
+  const handleRetryPlaytest = () => {
+    const snapshot = playtestRestartRef.current;
+    if (!snapshot) {
+      handleReturnToEditor();
+      return;
+    }
+    handleStartGame(snapshot.track, snapshot.level, { playtest: true });
+  };
+
+  const editorHasUnsavedChanges = () => {
+    try {
+      const bridge = (window as unknown as { __muzicEditorHasUnsaved?: () => boolean }).__muzicEditorHasUnsaved;
+      if (typeof bridge === 'function') return Boolean(bridge());
+    } catch { /* noop */ }
+    return playtestUnsaved;
+  };
+
+  const exitPlaytestForGood = () => {
+    stopPlaytestRuntime();
+    playtestTrackIdRef.current = null;
+    playtestRestartRef.current = null;
+    setPlaytestActive(false);
+    setPlaytestExitConfirm(false);
+    setStudioMounted(false);
+    playGlobalMusic();
+    setPhase('hub');
+  };
+
+  const requestExitPlaytest = () => {
+    if (editorHasUnsavedChanges()) {
+      setPlaytestExitConfirm(true);
+      return;
+    }
+    exitPlaytestForGood();
   };
 
   const toggleFullscreen = () => {
@@ -2223,6 +2416,20 @@ function PlayPageContent() {
     }
     const isFail = activeGameState.life <= 0;
     const isPlaytest = Boolean(selectedTrack && playtestTrackIdRef.current === selectedTrack.id);
+    const activeDuel = localDuelRef.current;
+    if (activeDuel && !isPlaytest) {
+      const attempt: LocalDuelAttempt = {
+        score: activeGameState.score,
+        accuracy: activeGameState.accuracy,
+        maxCombo: activeGameState.maxCombo,
+        grade: getGrade(activeGameState.accuracy).rank,
+      };
+      const nextDuel: LocalDuelState = activeDuel.turn === 1
+        ? { ...activeDuel, p1: attempt, turn: 2, finished: false }
+        : { ...activeDuel, p2: attempt, finished: true };
+      localDuelRef.current = nextDuel;
+      setLocalDuel(nextDuel);
+    }
 
     const saveScore = async () => {
       if (!isPlaytest && isFail) {
@@ -2408,12 +2615,17 @@ function PlayPageContent() {
   const selectedIsCommunity = Boolean(selectedTrack && selectedTrack.id.startsWith('community_'));
   const displayAuthor = selectedTrack
     ? (selectedIsCommunity
-        ? (currentLevel?.config.artist || selectedTrack.artist || 'Sin autor declarado')
+        ? (currentLevel?.config.artist
+          || selectedTrack.artist
+          || (selectedTrack as { uploadedBy?: string }).uploadedBy
+          || 'Sin autor declarado')
         : 'MuzicMania')
     : 'MuzicMania';
   const displayUploader = selectedTrack
     ? (selectedIsCommunity
-        ? (currentLevel?.config.uploadedBy || 'Sin declarar')
+        ? (currentLevel?.config.uploadedBy
+          || (selectedTrack as { uploadedBy?: string }).uploadedBy
+          || (user?.id && selectedTrack.id.startsWith('community_') ? (user.display_name || user.username || 'Tú') : 'Sin declarar'))
         : 'MuzicMania')
     : 'MuzicMania';
 
@@ -2661,7 +2873,7 @@ function PlayPageContent() {
               {track.name}
             </h3>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
-              <div className="w-2.5 h-2.5">{I.album}</div>
+              <div className="w-2.5 h-2.5">{track.album === 'Álbum no declarado' ? I.sad : I.album}</div>
               <button
                 onClick={(e) => { e.stopPropagation(); setSelectedAlbums([track.album]); }}
                 className="text-[8px] text-gray-600 font-bold uppercase tracking-wider hover:text-neon-cyan transition-colors"
@@ -2712,7 +2924,7 @@ function PlayPageContent() {
 
           <div className="flex items-center gap-3 shrink-0 ml-2 border-l border-white/10 pl-3">
             <button
-              onClick={(e) => { e.stopPropagation(); handleStartGame(track); }}
+              onClick={(e) => { e.stopPropagation(); startTrackFromSelector(track); }}
               className={`w-10 h-10 flex items-center justify-center rounded-full border-2 transition-all hover:scale-110 active:scale-90 ${
                 isSelected
                   ? 'border-neon-cyan text-neon-cyan bg-neon-cyan/10 shadow-[0_0_15px_rgba(0,212,255,0.3)]'
@@ -2919,6 +3131,27 @@ function PlayPageContent() {
           </div>
 
           <div className="relative z-10 w-full h-full flex flex-col overflow-x-hidden overflow-y-auto scrollbar-hide">
+            {/* El editor se mantiene montado durante la prueba para volver sin
+                perder el proyecto; se oculta mientras corre el juego. */}
+            {(phase === 'crear' || (studioMounted && playtestActive)) && (
+              <motion.div
+                key="crear"
+                initial="hidden"
+                animate="visible"
+                variants={sectionVariants}
+                aria-hidden={phase !== 'crear'}
+                className={`relative w-full h-full overflow-y-auto px-4 py-3 flex-col items-center ${phase === 'crear' ? 'flex' : 'hidden'}`}
+              >
+                <LevelStudio
+                  userId={user?.id ?? null}
+                  initialTab={studioParam === 'official' ? 'official' : 'mine'}
+                  onPlay={handleStartCustomLevel}
+                  onBack={() => setPhase('hub')}
+                  onEditorPreviewChange={setEditorPreviewActive}
+                  suspended={phase !== 'crear'}
+                />
+              </motion.div>
+            )}
             <AnimatePresence mode="wait">
           
           {/* --- WELCOME PHASE --- */}
@@ -3322,12 +3555,13 @@ function PlayPageContent() {
                     {[
                       { id: 'historia', label: t.pages.play.storyMode, icon: I.book, desc: 'Descubre la historia de MuzicMania', locked: true, lockReason: 'beta', pronto: true, soon: false },
                       { id: 'solo', label: 'MODO SOLO', icon: I.music, desc: 'Juega partidas individuales con 4 dificultades y canciones variadas', soon: false },
-                      { id: 'local', label: 'MODO LOCAL', icon: I.monitor, desc: 'Juega con tus Melodevyls y configuración guardados en tu cuenta, sin restricciones online', soon: false },
+                      { id: 'local', label: 'MODO LOCAL', icon: I.monitor, desc: 'Juega solo o versus 1v1 (máximo 2 jugadores) con tus Melodevyls guardados en tu cuenta', soon: false },
                       { id: 'multijugador', label: 'MULTIJUGADOR', icon: I.radio, desc: 'Salas online, chat y modos 1v1/duos/tríos', soon: false },
                       { id: 'crear', label: 'RHYTHMOR', icon: I.customize, desc: 'Crea y comparte tus propios Melodevyls', soon: false },
                       { id: 'eventos', label: st('events').toUpperCase(), icon: I.trophy, desc: 'Eventos de temporada y recompensas exclusivas', soon: false },
                       { id: 'tienda', label: 'TWANGIES', icon: I.store, desc: 'Beatz, skins e inventario', soon: false },
                       { id: 'pase', label: st('pass').toUpperCase(), icon: I.ticket, desc: 'Pase de temporada: recompensas free y premium', soon: false },
+                      { id: 'config', label: 'CONFIG', icon: I.settings, desc: 'Ajusta la configuración del juego, audio, controles y apariencia', soon: false },
                     ].filter(mode => isRegisteredPlayer || !['eventos', 'tienda', 'pase'].includes(mode.id)).map(mode => (
                       <button
                         key={mode.id}
@@ -3340,6 +3574,7 @@ function PlayPageContent() {
                             setHubError({title:'EN DESARROLLO',desc:'Esta funcionalidad aún está en desarrollo y estará disponible próximamente'}); return;
                           }
                           if (mode.id === 'pase') { setPassFocusLevel(null); setIsPassOpen(true); return; }
+                          if (mode.id === 'config') { setIsConfigOpen(true); return; }
                           setPhase(mode.id as PlayPhase);
                         }}
                         className={`group flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-left ${
@@ -3355,6 +3590,7 @@ function PlayPageContent() {
                           mode.id === 'crear' ? 'text-emerald-500 bg-emerald-500/10' :
                           mode.id === 'eventos' ? 'text-orange-500 bg-orange-500/10' :
                           mode.id === 'pase' ? 'text-cyan-300 bg-cyan-300/10' :
+                          mode.id === 'config' ? 'text-violet-500 bg-violet-500/10' :
                           'text-gray-500 bg-white/5'
                         } group-hover:scale-110 transition-transform`}>
                           {mode.icon}
@@ -3388,7 +3624,6 @@ function PlayPageContent() {
                         { id: 'creditos', label: t.pages.play.creditsLabel, icon: I.starOutline, color: 'text-neon-pink', bg: 'bg-neon-pink/10', border: 'border-neon-pink/20', hoverBg: 'hover:bg-neon-pink/20', onClick: () => { setHubSidebarView('main'); setIsCreditsOpen(true); } },
                         { id: 'leaderboard', label: 'LEADERBOARD', icon: I.trophy, color: 'text-yellow-500', bg: 'bg-yellow-500/10', border: 'border-yellow-500/20', hoverBg: 'hover:bg-yellow-500/20', onClick: () => { setHubSidebarView('main'); setGameViewer({ url: '/leaderboard', title: 'Leaderboard' }); } },
                         { id: 'changelog', label: 'CAMBIOS', icon: I.clock, color: 'text-orange-500', bg: 'bg-orange-500/10', border: 'border-orange-500/20', hoverBg: 'hover:bg-orange-500/20', onClick: () => { setHubSidebarView('main'); setIsChangelogOpen(true); } },
-                        { id: 'config', label: 'CONFIG', icon: I.settings, color: 'text-violet-500', bg: 'bg-violet-500/10', border: 'border-violet-500/20', hoverBg: 'hover:bg-violet-500/20', onClick: () => { setHubSidebarView('main'); setIsConfigOpen(true); } },
                         { id: 'equipo', label: 'EQUIPO', icon: I.user, color: 'text-neon-cyan', bg: 'bg-neon-cyan/10', border: 'border-neon-cyan/20', hoverBg: 'hover:bg-neon-cyan/20', onClick: () => { setHubSidebarView('main'); navigateApp('/team', 'Equipo'); } },
                         { id: 'faq', label: 'FAQ', icon: I.help, color: 'text-neon-blue', bg: 'bg-neon-blue/10', border: 'border-neon-blue/20', hoverBg: 'hover:bg-neon-blue/20', onClick: () => { setHubSidebarView('main'); navigateApp('/faq', 'FAQ'); } },
                         { id: 'reglas', label: 'REGLAS', icon: I.book, color: 'text-neon-pink', bg: 'bg-neon-pink/10', border: 'border-neon-pink/20', hoverBg: 'hover:bg-neon-pink/20', onClick: () => { setHubSidebarView('main'); navigateApp('/rules', 'Reglas'); } },
@@ -3397,7 +3632,6 @@ function PlayPageContent() {
                         { id: 'soporte', label: 'SOPORTE', icon: I.headphones, color: 'text-orange-500', bg: 'bg-orange-500/10', border: 'border-orange-500/20', hoverBg: 'hover:bg-orange-500/20', onClick: () => { setHubSidebarView('main'); navigateApp('/support', 'Soporte'); } },
                         { id: 'contacto', label: 'CONTACTO', icon: I.contact, color: 'text-neon-purple', bg: 'bg-neon-purple/10', border: 'border-neon-purple/20', hoverBg: 'hover:bg-neon-purple/20', onClick: () => { setHubSidebarView('main'); navigateApp('/contact', 'Contacto'); } },
                         { id: 'lineamientos', label: 'LINEAMIENTOS', icon: I.book, color: 'text-indigo-400', bg: 'bg-indigo-400/10', border: 'border-indigo-400/20', hoverBg: 'hover:bg-indigo-400/20', onClick: () => { setHubSidebarView('main'); navigateApp('/guidelines', 'Lineamientos'); } },
-                        { id: 'inicio', label: 'INICIO', icon: I.globe, color: 'text-neon-cyan', bg: 'bg-neon-cyan/10', border: 'border-neon-cyan/20', hoverBg: 'hover:bg-neon-cyan/20', onClick: () => { setHubSidebarView('main'); navigateApp('/', 'Inicio'); } },
                       ].filter(opt => isRegisteredPlayer || opt.id !== 'inventario').map(opt => (
                         <button key={opt.id}
                           onMouseEnter={() => { setHubHoveredMode(null); setHubSelectedOption(opt.id); }}
@@ -3424,7 +3658,7 @@ function PlayPageContent() {
                     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                       {user ? (
                         <div className="flex items-center gap-2.5 rounded-xl border border-white/[0.08] bg-gradient-to-r from-neon-cyan/[0.08] to-neon-purple/[0.05] px-3 py-1.5 transition-all group/account cursor-pointer hover:border-neon-cyan/20"
-                          onClick={() => setIsProfileOpen(true)}
+                          onClick={openProfileInPlay}
                         >
                           <div className="relative shrink-0">
                             <ProfileFrame frame={profileMeta.profile_frame} padding={2} className="group-hover/account:scale-110 transition-transform">
@@ -3570,7 +3804,7 @@ function PlayPageContent() {
                       )}
                       {launcherRuntime && (
                         <div className="flex flex-wrap items-center gap-1">
-                          <button type="button" onClick={() => setIsProfileOpen(true)} className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[6.5px] font-black uppercase tracking-widest text-white/55 hover:border-neon-cyan/40 hover:text-neon-cyan">Perfil</button>
+                          <button type="button" onClick={openProfileInPlay} className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[6.5px] font-black uppercase tracking-widest text-white/55 hover:border-neon-cyan/40 hover:text-neon-cyan">Perfil</button>
                           <button type="button" onClick={() => navigateApp('/support', 'Soporte')} className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[6.5px] font-black uppercase tracking-widest text-white/55 hover:border-neon-cyan/40 hover:text-neon-cyan">Soporte</button>
                           <button type="button" onClick={() => navigateApp('/credits', 'Créditos')} className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[6.5px] font-black uppercase tracking-widest text-white/55 hover:border-neon-cyan/40 hover:text-neon-cyan">Créditos</button>
                           <button type="button" onClick={() => applyPresentation('web')} className="rounded-full border border-neon-cyan/35 bg-neon-cyan/10 px-2 py-0.5 text-[6.5px] font-black uppercase tracking-widest text-neon-cyan hover:bg-neon-cyan hover:text-black">
@@ -3653,11 +3887,13 @@ function PlayPageContent() {
                       const previews: Record<string,{icon:React.ReactNode,title:string,color:string,bg:string,desc:string,stats:{label:string,value:string}[]}> = {
                         historia: {icon:I.book,title: t.pages.play.storyMode,color:'from-gray-500 via-white to-gray-600',bg:'from-white/5 to-white/5',desc:'Sumérgete en la historia de MuzicMania. Descubre secretos, desbloquea canciones y avanza por capítulos.',stats:[{label:'CAPÍTULOS',value:'Sin definir'},{label:'SECRETOS',value:'Por descubrir'},{label:'CANON',value:'Historia principal'}]},
                         solo: {icon:I.music,title:'MODO SOLO',color:'from-neon-cyan via-white to-neon-blue',bg:'from-neon-cyan/20 to-neon-blue/20',desc:'Demuestra tu habilidad rítmica en partidas individuales. Elige entre 4 dificultades y completa cada canción al ritmo perfecto.',stats:[{label:'ESTILO',value:'Individual'},{label:'PRECISIÓN',value:'Descripción'},{label:'SUPERVIVENCIA',value:'Descripción'}]},
-                        local: {icon:I.monitor,title:'MODO LOCAL',color:'from-neon-cyan via-white to-neon-purple',bg:'from-neon-cyan/20 to-neon-purple/20',desc:'Juega con tus niveles y configuración guardados en tu cuenta. Sin restricciones online; es un modo más del hub.',stats:[{label:'ESTILO',value:'Individual'},{label:'DATOS',value:'Cuenta'},{label:'ESTADO',value:'Sin restricciones'}]},
+                        local: {icon:I.monitor,title:'MODO LOCAL',color:'from-neon-cyan via-white to-neon-purple',bg:'from-neon-cyan/20 to-neon-purple/20',desc:'Juega con tus Melodevyls y configuración guardados en tu cuenta. Dentro del modo local eliges jugar solo o versus 1v1 (máximo dos jugadores).',stats:[{label:'MODOS',value:'Solo · Versus 1v1'},{label:'JUGADORES',value:'Máximo 2'},{label:'ESTADO',value:'Sin restricciones'}]},
                         multijugador: {icon:I.radio,title:'MULTIJUGADOR',color:'from-neon-pink via-white to-neon-purple',bg:'from-neon-pink/20 to-neon-purple/20',desc:'Compite en tiempo real contra otros jugadores. Sube en el ranking global y conviértete en leyenda.',stats:[{label:'ESTILO',value:'Competitivo'},{label:'MODOS',value:'1v1 · Duos · Tríos'},{label:'ESTADO',value:'ONLINE'}]},
                         crear: {icon:I.customize,title:'RHYTHMOR',color:'from-emerald-500 via-white to-teal-500',bg:'from-emerald-500/20 to-teal-500/20',desc:'Diseña tus propios Melodevyls con Rhythmor. Comparte tus creaciones con la comunidad.',stats:[{label:'EDITOR',value:'Rhythmor'},{label:'PUBLICAR',value:'Comparte con la comunidad'},{label:'SELECTORES',value:'Aparece en selectores'}]},
                         eventos: {icon:I.trophy,title:'EVENTOS',color:'from-orange-500 via-white to-red-500',bg:'from-orange-500/20 to-red-500/20',desc:'Participa en eventos por tiempo limitado. Consigue recompensas exclusivas y compite por el podio.',stats:[{label:'RECOMPENSAS',value:'Por definir'},{label:'DURACIÓN',value:'Tiempo limitado'},{label:'PODIO',value:'Próximamente'}]},
                         tienda: {icon:I.store,title:'TWANGIES',color:'from-yellow-500 via-white to-purple-500',bg:'from-yellow-500/20 to-purple-500/20',desc:'La tienda de MuzicMania: compra Beatz, cosméticos, regalos y cosméticos con tu moneda preferida.',stats:[{label:'MONEDA',value:'Beatz'},{label:'PAGO',value:'Moneda local'},{label:'OFERTAS',value:'Próximamente'}]},
+                        pase: {icon:I.ticket,title:st('seasonPass').toUpperCase(),color:'from-cyan-300 via-white to-neon-blue',bg:'from-cyan-300/20 to-neon-blue/20',desc:'Pase de temporada: recompensas free y premium.',stats:[{label:'RECOMPENSAS',value:'Gratis y Premium'},{label:'TEMPORADA',value:seasonCtx.data?.season?.name?.es ?? seasonCtx.data?.season?.name?.en ?? 'Actual'},{label:'PROGRESO',value:'Niveles y recompensas'}]},
+                        config: {icon:I.settings,title:t.pages.play.settingsLabel,color:'from-violet-400 via-white to-fuchsia-500',bg:'from-violet-500/20 to-fuchsia-500/20',desc:'Ajusta la configuración del juego, audio, controles y apariencia.',stats:[{label:'AUDIO',value:'Música y efectos'},{label:'CONTROLES',value:'Teclado y táctil'},{label:'APARIENCIA',value:'Temas y efectos'}]},
                       };
                       const p = previews[hubHoveredMode] || previews.solo;
                       return (
@@ -3666,7 +3902,7 @@ function PlayPageContent() {
                         >
                           <div className="text-center max-w-lg">
                             <div className={`w-24 h-24 mx-auto mb-5 rounded-3xl bg-gradient-to-br ${p.bg} border border-white/10 flex items-center justify-center`}>
-                              <div className={`w-12 h-12`} style={{color: hubHoveredMode === 'historia' ? '#6b7280' : hubHoveredMode === 'crear' ? '#10b981' : hubHoveredMode === 'eventos' ? '#f97316' : hubHoveredMode === 'tienda' ? '#eab308' : hubHoveredMode === 'multijugador' ? '#ec4899' : '#00d4ff'}}>{p.icon}</div>
+                              <div className={`w-12 h-12`} style={{color: hubHoveredMode === 'historia' ? '#6b7280' : hubHoveredMode === 'crear' ? '#10b981' : hubHoveredMode === 'eventos' ? '#f97316' : hubHoveredMode === 'tienda' ? '#eab308' : hubHoveredMode === 'multijugador' ? '#ec4899' : hubHoveredMode === 'config' ? '#a78bfa' : hubHoveredMode === 'pase' ? '#67e8f9' : '#00d4ff'}}>{p.icon}</div>
                             </div>
                             <h2 className={`text-3xl md:text-4xl font-header font-black uppercase tracking-tighter bg-gradient-to-r ${p.color} bg-clip-text text-transparent`}>
                               {p.title}
@@ -3692,11 +3928,21 @@ function PlayPageContent() {
                     <AnimatePresence>
                     {hubSelectedOption && (() => {
                       const optionPreviews: Record<string,{icon:React.ReactNode,title:string,color:string,desc:string}> = {
+                        premium: {icon:I.premium,title:'PREMIUM',color:'text-amber-300',desc:'Desbloquea beneficios exclusivos, cosméticos y ventajas de MuzicMania Premium'},
                         inventario: {icon:I.backpack,title:'INVENTARIO',color:'text-yellow-500',desc:'Gestiona tus skins, efectos y objetos coleccionables'},
                         ayuda: {icon:I.help,title:'AYUDA',color:'text-neon-cyan',desc:'Guía de controles, puntuación y mecánicas del juego'},
                         info: {icon:I.about,title:'INFORMACIÓN',color:'text-neon-blue',desc:'Información general sobre MuzicMania'},
-                        creditos: {icon:I.starOutline,title: t.pages.play.creditsLabel,color:'text-neon-pink',desc:'Conoce al equipo detrás de MuzicMania'},
+                        creditos: {icon:I.starOutline,title: t.pages.play.creditsLabel,color:'text-neon-pink',desc:'Créditos y agradecimientos del proyecto MuzicMania'},
                         leaderboard: {icon:I.trophy,title:'LEADERBOARD',color:'text-yellow-500',desc:'Clasificación global de los mejores jugadores'},
+                        equipo: {icon:I.user,title:'EQUIPO',color:'text-neon-cyan',desc:'Conoce al equipo detrás de MuzicMania'},
+                        faq: {icon:I.help,title:'FAQ',color:'text-neon-blue',desc:'Preguntas frecuentes sobre MuzicMania'},
+                        reglas: {icon:I.book,title:'REGLAS',color:'text-neon-pink',desc:'Normas de convivencia y uso de la plataforma'},
+                        reviews: {icon:I.eye,title:'REVIEWS',color:'text-neon-green',desc:'Reseñas y opiniones de la comunidad'},
+                        libreria: {icon:I.music,title:'LIBRERÍA',color:'text-yellow-500',desc:'Explora canciones, álbumes y niveles de la comunidad'},
+                        soporte: {icon:I.headphones,title:'SOPORTE',color:'text-orange-500',desc:'Ayuda y soporte técnico de MuzicMania'},
+                        contacto: {icon:I.contact,title:'CONTACTO',color:'text-neon-purple',desc:'Canales de contacto oficiales de Ciszu Network'},
+                        lineamientos: {icon:I.book,title:'LINEAMIENTOS',color:'text-indigo-400',desc:'Lineamientos de integración y estándares de la comunidad'},
+                        config: {icon:I.settings,title: t.pages.play.settingsLabel,color:'text-neon-purple',desc:'Ajusta la configuración del juego, audio, controles y apariencia'},
                         forum: {icon:I.forum,title:'FORUM',color:'text-neon-cyan',desc:'Comunidad, discusiones y contenido del equipo'},
                         redes: {icon:I.discord,title:'REDES',color:'text-neon-green',desc:'Síguenos en todas las plataformas'},
                         changelog: {icon:I.clock,title:'CHANGELOG',color:'text-orange-500',desc: t.pages.play.latestUpdates2 + ' y cambios del juego'},
@@ -3705,7 +3951,6 @@ function PlayPageContent() {
                         pase: {icon:I.starOutline,title: st('seasonPass').toUpperCase(),color:'text-cyan-300',desc: st('passPreviewDesc', { season: seasonCtx.data?.season?.name?.en ?? '' })},
                         eventosHub: {icon:I.trophy,title: st('events').toUpperCase(),color:'text-orange-400',desc: st('eventsMenuNote')},
                         otros: {icon:I.sliders,title:'OTROS',color:'text-neon-purple',desc:'Enlaces rápidos a otras secciones de la plataforma'},
-                        config: {icon:I.settings,title: t.pages.play.settingsLabel,color:'text-neon-purple',desc:'Ajusta la configuración del juego, audio, controles y apariencia'},
                       };
                       const op = optionPreviews[hubSelectedOption];
                       if (!op) return null;
@@ -3726,8 +3971,8 @@ function PlayPageContent() {
                                   const primaryType = item.types[0];
                                   const tagCfg = primaryType ? CHANGELOG_TAGS[primaryType] : null;
                                   return (
-                                    <Link key={item.id} href={`/changelog/${item.id}`}
-                                      className="group block bg-black/60 border border-white/5 hover:border-orange-500/30 rounded-xl p-3 transition-all hover:bg-orange-500/[0.04]"
+                                    <button key={item.id} type="button" onClick={() => navigateApp(`/changelog/${item.id}`, 'Cambios')}
+                                      className="group block w-full text-left bg-black/60 border border-white/5 hover:border-orange-500/30 rounded-xl p-3 transition-all hover:bg-orange-500/[0.04]"
                                     >
                                       <div className="flex items-start gap-3">
                                         <div className={`w-8 h-8 shrink-0 rounded-lg flex items-center justify-center text-[10px] ${tagCfg?.color || 'text-orange-400'} ${tagCfg ? `bg-gradient-to-br ${tagCfg.gradient}/20` : 'bg-orange-500/10'} border border-white/5`}>
@@ -3753,14 +3998,14 @@ function PlayPageContent() {
                                         </div>
                                         <div className="w-3 h-3 text-gray-600 group-hover:text-orange-400 transition-colors shrink-0 mt-1">{I.arrowRight}</div>
                                       </div>
-                                    </Link>
+                                    </button>
                                   );
                                 })}
                               </div>
                               <div className="flex flex-wrap items-center justify-center gap-2 mt-3">
-                                <Link href="/changelog"
+                                <button type="button" onClick={() => navigateApp('/changelog', 'Cambios')}
                                   className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-white/5 border border-white/10 rounded-xl text-[7px] font-black uppercase tracking-widest text-gray-500 hover:text-white hover:bg-white/10 transition-all"
-                                ><div className="w-2.5 h-2.5">{I.clock}</div> {t.pages.play.viewFullHistory} <div className="w-2.5 h-2.5">{I.arrowRight}</div></Link>
+                                ><div className="w-2.5 h-2.5">{I.clock}</div> {t.pages.play.viewFullHistory} <div className="w-2.5 h-2.5">{I.arrowRight}</div></button>
                                 <button type="button" onClick={() => { setHubSelectedOption(null); setIsNewsOpen(true); }}
                                   className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-orange-500/10 border border-orange-400/30 rounded-xl text-[7px] font-black uppercase tracking-widest text-orange-200 hover:bg-orange-500/20 transition-all"
                                 ><div className="w-2.5 h-2.5">{I.info}</div> {st('news')}</button>
@@ -3805,13 +4050,13 @@ function PlayPageContent() {
                         <div className="flex flex-wrap items-center gap-x-1 gap-y-0 mt-0.5">
                           <svg viewBox="0 0 24 24" className="w-2 h-2 shrink-0 text-gray-500" fill="none" stroke="currentColor" strokeWidth={2}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                           <span className="text-gray-500 font-black uppercase text-[6px] tracking-wider">{t.pages.play.authorLabel}</span>
-                          <Link href="/profile/@ciszukoantony" className="text-white font-bold text-[7px] tracking-wider hover:text-neon-blue">{t.pages.play.creatorName}</Link>
+                          <button type="button" onClick={() => navigateApp('/profile/@ciszukoantony', 'Perfil')} className="text-white font-bold text-[7px] tracking-wider hover:text-neon-blue">{t.pages.play.creatorName}</button>
                           <svg viewBox="0 0 24 24" className="w-2 h-2 text-blue-400 shrink-0" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>
                         </div>
                         <div className="flex flex-wrap items-center gap-x-1 gap-y-0">
                           <svg viewBox="0 0 24 24" className="w-2 h-2 shrink-0 text-gray-500" fill="none" stroke="currentColor" strokeWidth={2}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                           <span className="text-gray-500 font-black uppercase text-[6px] tracking-wider">{t.pages.play.uploadedByLabel}</span>
-                          <Link href="/profile/@muzicmania" className="text-white font-bold text-[7px] tracking-wider hover:text-neon-cyan">MuzicMania</Link>
+                          <button type="button" onClick={() => navigateApp('/profile/@muzicmania', 'Perfil')} className="text-white font-bold text-[7px] tracking-wider hover:text-neon-cyan">MuzicMania</button>
                           <svg viewBox="0 0 24 24" className="w-2 h-2 text-blue-400 shrink-0" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>
                         </div>
                       </div>
@@ -3837,9 +4082,9 @@ function PlayPageContent() {
                       <button onClick={() => handleExternalLink('https://x.com/CiszukoAntony')} title={t.pages.play.ariaTwitter} className="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-gray-400 hover:text-white hover:border-white/50 transition-all shadow-lg hover:scale-110">
                         <div className="w-5 h-5">{I.x}</div>
                       </button>
-                      <Link href="/" title="Inicio" className="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-gray-400 hover:text-neon-cyan hover:border-neon-cyan/50 transition-all shadow-lg hover:scale-110">
+                      <button type="button" onClick={() => navigateApp('/', 'Inicio')} title="Inicio" className="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-gray-400 hover:text-neon-cyan hover:border-neon-cyan/50 transition-all shadow-lg hover:scale-110">
                         <div className="w-5 h-5">{I.globe}</div>
-                      </Link>
+                      </button>
                     </div>
                   </div>
                    
@@ -3885,19 +4130,6 @@ function PlayPageContent() {
                 userId={user?.id ?? null}
                 onPlay={handleMultiplayerPlay}
                 onBack={() => setPhase('hub')}
-              />
-            </motion.div>
-          )}
-
-          {/* --- CREAR PHASE --- */}
-          {phase === 'crear' && (
-            <motion.div key="crear" initial="hidden" animate="visible" exit="exit" variants={sectionVariants} className="relative w-full h-full overflow-y-auto px-4 py-3 flex flex-col items-center">
-              <LevelStudio
-                userId={user?.id ?? null}
-                initialTab={studioParam === 'official' ? 'official' : 'mine'}
-                onPlay={handleStartCustomLevel}
-                onBack={() => setPhase('hub')}
-                onEditorPreviewChange={setEditorPreviewActive}
               />
             </motion.div>
           )}
@@ -3966,8 +4198,40 @@ function PlayPageContent() {
                   </button>
                   <div className="w-px h-5 bg-white/10" />
                   <span className={`px-3 py-1.5 rounded-lg border text-[8px] font-black uppercase tracking-widest ${phase === 'local' ? 'border-neon-cyan/30 bg-neon-cyan/10 text-neon-cyan' : 'border-white/10 bg-white/5 text-gray-500'}`}>
-                    {phase === 'local' ? 'MODO LOCAL · CUENTA' : 'MODO SOLO'}
+                    {phase === 'local' ? `MODO LOCAL · ${localPlayMode === 'versus' ? 'VERSUS 1v1' : 'SOLO'}` : 'MODO SOLO'}
                   </span>
+                  {phase === 'local' && (
+                    <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-black/40 p-1" role="group" aria-label="Modo de juego local">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLocalPlayMode('solo');
+                          localDuelRef.current = null;
+                          setLocalDuel(null);
+                        }}
+                        aria-pressed={localPlayMode === 'solo'}
+                        className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[8px] font-black uppercase tracking-widest transition ${
+                          localPlayMode === 'solo' ? 'bg-neon-cyan/20 text-neon-cyan' : 'text-gray-500 hover:text-white'
+                        }`}
+                      >
+                        <span className="h-3 w-3">{I.user}</span> Solo
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLocalPlayMode('versus');
+                          localDuelRef.current = null;
+                          setLocalDuel(null);
+                        }}
+                        aria-pressed={localPlayMode === 'versus'}
+                        className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[8px] font-black uppercase tracking-widest transition ${
+                          localPlayMode === 'versus' ? 'bg-neon-pink/20 text-neon-pink' : 'text-gray-500 hover:text-white'
+                        }`}
+                      >
+                        <span className="h-3 w-3">{I.swords}</span> Versus 1v1
+                      </button>
+                    </div>
+                  )}
                   <GradientLogo theme={themeForPhase(phase)} variant="logotipo" className="hidden w-24 shrink-0 md:inline-block" />
                   {phase === 'local' && (
                     <button
@@ -4064,7 +4328,7 @@ function PlayPageContent() {
                             CHANGELOG
                           </button>
                           <div className="h-px bg-white/5 mx-4 my-1" />
-                          <button onClick={() => { setIsMenuOpen(false); setIsProfileOpen(true); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-white hover:bg-white/5 transition-all">
+                          <button onClick={() => { setIsMenuOpen(false); openProfileInPlay(); }} className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-white hover:bg-white/5 transition-all">
                             <div className="w-4 h-4 text-neon-cyan">{I.user}</div>
                             PERFIL
                           </button>
@@ -4284,15 +4548,15 @@ function PlayPageContent() {
 
                   <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-black/35 p-1" role="group" aria-label="Origen">
                     {([
-                      ['all', 'TODOS'],
-                      ['official', 'OFICIAL'],
-                      ['community', 'COMUNIDAD'],
-                    ] as Array<[typeof originFilter, string]>).map(([value, label]) => (
+                      ['all', 'TODOS', I.grid],
+                      ['official', 'OFICIAL', I.verified],
+                      ['community', 'COMUNIDAD', I.user],
+                    ] as Array<[typeof originFilter, string, React.ReactNode]>).map(([value, label, icon]) => (
                       <button
                         key={value}
                         type="button"
                         onClick={() => { setOriginFilter(value); setCurrentPage(1); }}
-                        className={`rounded-lg px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${
+                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${
                           originFilter === value
                             ? value === 'official'
                               ? 'bg-neon-purple/25 text-neon-purple'
@@ -4302,6 +4566,7 @@ function PlayPageContent() {
                             : 'text-gray-500 hover:text-white'
                         }`}
                       >
+                        <span className="h-2.5 w-2.5 shrink-0">{icon}</span>
                         {label}
                       </button>
                     ))}
@@ -4387,9 +4652,9 @@ function PlayPageContent() {
                                   </div>
                                   <span className="h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-white/10 bg-white/5">
                                     {item.cover ? (
-                                      <img src={item.cover} alt="" className="h-full w-full object-cover" />
+                                      <img src={item.cover} alt="" className="h-full w-full object-cover" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
                                     ) : (
-                                      <span className="grid h-full w-full place-items-center text-gray-500">{I.album}</span>
+                                      <span className={`grid h-full w-full place-items-center ${album === 'Álbum no declarado' ? 'text-amber-300' : 'text-gray-500'}`}>{album === 'Álbum no declarado' ? I.sad : I.album}</span>
                                     )}
                                   </span>
                                   <span className="min-w-0 flex-1">
@@ -4442,7 +4707,7 @@ function PlayPageContent() {
                                    return (
                                      <div className="mb-2 flex items-center gap-3">
                                        <span className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-white/5">
-                                         {albumInfo?.cover ? <img src={albumInfo.cover} alt={`Portada de ${album}`} className="h-full w-full object-cover" /> : <span className="grid h-full w-full place-items-center text-gray-500">{I.album}</span>}
+                                         {albumInfo?.cover ? <img src={albumInfo.cover} alt={`Portada de ${album}`} className="h-full w-full object-cover" /> : <span className={`grid h-full w-full place-items-center ${album === 'Álbum no declarado' ? 'text-amber-300' : 'text-gray-500'}`}>{album === 'Álbum no declarado' ? I.sad : I.album}</span>}
                                        </span>
                                        <span className="min-w-0">
                                          <span className={`block text-[7px] font-black uppercase tracking-widest ${albumInfo?.group === 'official' ? 'text-neon-purple' : 'text-emerald-300/70'}`}>
@@ -4779,7 +5044,7 @@ function PlayPageContent() {
                                </div>
                              </div>
                              <Button 
-                               onClick={() => handleStartGame(selectedTrack)}
+                               onClick={() => selectedTrack && startTrackFromSelector(selectedTrack)}
                               className={`w-full py-5 text-xl font-header font-black italic bg-gradient-to-r from-green-500 via-green-400 to-purple-600 text-white shadow-xl transform hover:scale-[1.02] active:scale-90 transition-all rounded-2xl group relative overflow-hidden border-0`}
                             >
                               <div className="absolute inset-0 bg-white/10 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700" />
@@ -4809,7 +5074,7 @@ function PlayPageContent() {
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.6, ease: 'easeOut' }}
                             className="text-3xl md:text-5xl font-header font-black uppercase tracking-[0.15em] text-transparent bg-clip-text bg-gradient-to-r from-neon-blue via-white to-neon-purple mb-6 drop-shadow-[0_0_20px_rgba(0,212,255,0.5)]"
-                          >{t.pages.play.soloMode}</motion.div>
+                          >{phase === 'local' ? 'MODO LOCAL' : t.pages.play.soloMode}</motion.div>
                           <motion.div
                             className="mb-4"
                             whileHover={{ scale: 1.08 }}
@@ -5314,6 +5579,21 @@ function PlayPageContent() {
                       </motion.div>
 
                       {/* Buttons */}
+                      {playtestActive ? (
+                        <motion.div initial={{y:20,opacity:0}} animate={{y:0,opacity:1}} transition={{delay:0.2}}
+                          className="flex flex-col md:flex-row gap-4 justify-center"
+                        >
+                          <Button onClick={handleReturnToEditor} className="!bg-neon-cyan text-black border-none font-black px-8 py-4 text-base hover:scale-105 active:scale-95 transition-all shadow-[0_0_30px_rgba(0,212,255,0.45)] flex items-center gap-3">
+                            <div className="w-5 h-5">{I.arrowLeft}</div> Volver al editor
+                          </Button>
+                          <Button onClick={handleRetryPlaytest} className="!bg-yellow-500 text-black border-none font-black px-8 py-4 text-base hover:scale-105 active:scale-95 transition-all shadow-[0_0_30px_rgba(234,179,8,0.45)] flex items-center gap-3">
+                            <div className="w-5 h-5">{I.refresh}</div> Reintentar prueba
+                          </Button>
+                          <Button onClick={requestExitPlaytest} variant="outline" className="!bg-red-600 text-white border-none font-black px-8 py-4 text-base hover:scale-105 active:scale-95 transition-all shadow-[0_0_30px_rgba(220,38,38,0.45)] flex items-center gap-3">
+                            <div className="w-5 h-5">{I.stop}</div> Salir
+                          </Button>
+                        </motion.div>
+                      ) : (
                       <motion.div initial={{y:20,opacity:0}} animate={{y:0,opacity:1}} transition={{delay:0.2}}
                         className="flex flex-col md:flex-row gap-4 justify-center"
                       >
@@ -5330,6 +5610,7 @@ function PlayPageContent() {
                           <div className="w-5 h-5">{I.stop}</div> ABORTAR
                         </Button>
                       </motion.div>
+                      )}
                     </div>
                    </div>
                 )}
@@ -5461,14 +5742,33 @@ function PlayPageContent() {
               </div>
 
               <div className="flex flex-col md:flex-row justify-center gap-6 pt-8">
-                <Button onClick={() => handleStartGame(selectedTrack)} size="lg" className="!bg-white text-black font-black px-12 py-5 text-lg hover:scale-105 transition-all flex items-center gap-3">
-                  <div className="w-5 h-5">{I.refresh}</div>
-                  {t.pages.play.retrySim}
-                </Button>
-                <Button onClick={handleAbortGame} variant="outline" size="lg" className="border-white/20 text-white font-black px-12 py-5 text-lg hover:bg-white/5 transition-all flex items-center gap-3">
-                  <div className="w-5 h-5">{I.menu}</div>
-                  {t.pages.play.backToMenu}
-                </Button>
+                {playtestActive ? (
+                  <>
+                    <Button onClick={handleReturnToEditor} size="lg" className="!bg-neon-cyan text-black font-black px-8 py-5 text-lg hover:scale-105 transition-all flex items-center gap-3">
+                      <div className="w-5 h-5">{I.arrowLeft}</div>
+                      Volver al editor
+                    </Button>
+                    <Button onClick={handleRetryPlaytest} variant="outline" size="lg" className="border-white/20 text-white font-black px-8 py-5 text-lg hover:bg-white/5 transition-all flex items-center gap-3">
+                      <div className="w-5 h-5">{I.refresh}</div>
+                      Reintentar prueba
+                    </Button>
+                    <Button onClick={requestExitPlaytest} variant="outline" size="lg" className="border-red-400/45 text-red-300 font-black px-8 py-5 text-lg hover:bg-red-500/15 transition-all flex items-center gap-3">
+                      <div className="w-5 h-5">{I.stop}</div>
+                      Salir
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button onClick={() => handleStartGame(selectedTrack)} size="lg" className="!bg-white text-black font-black px-12 py-5 text-lg hover:scale-105 transition-all flex items-center gap-3">
+                      <div className="w-5 h-5">{I.refresh}</div>
+                      {t.pages.play.retrySim}
+                    </Button>
+                    <Button onClick={handleAbortGame} variant="outline" size="lg" className="border-white/20 text-white font-black px-12 py-5 text-lg hover:bg-white/5 transition-all flex items-center gap-3">
+                      <div className="w-5 h-5">{I.menu}</div>
+                      {t.pages.play.backToMenu}
+                    </Button>
+                  </>
+                )}
               </div>
             </motion.div>
           )}
@@ -5477,6 +5777,72 @@ function PlayPageContent() {
           {phase === 'results' && selectedTrack && (
             <motion.div key="results" initial="hidden" animate="visible" exit="exit" variants={sectionVariants} className="max-w-5xl mx-auto w-full my-auto px-4 md:px-6">
               <AfterGameAd />
+              {localDuel && (
+                <div className="mb-4 rounded-[2rem] border border-neon-pink/25 bg-black/65 p-4 shadow-2xl backdrop-blur-2xl">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <p className="inline-flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.25em] text-neon-pink">
+                      <span className="h-3.5 w-3.5">{I.swords}</span> Versus 1v1 · {localDuel.track.name}
+                    </p>
+                    <p className="text-[8px] font-black uppercase tracking-widest text-white/40">
+                      {localDuel.finished ? 'Duelo finalizado' : localDuel.p1 ? 'Turno de Jugador 2' : 'Turno de Jugador 1'}
+                    </p>
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {([1, 2] as const).map((player) => {
+                      const attempt = player === 1 ? localDuel.p1 : localDuel.p2;
+                      const activeTurn = !localDuel.finished && localDuel.turn === player;
+                      return (
+                        <div
+                          key={player}
+                          className={`rounded-2xl border p-3 transition ${
+                            activeTurn
+                              ? 'border-neon-cyan/45 bg-neon-cyan/10'
+                              : player === 1
+                                ? 'border-neon-cyan/20 bg-white/[0.03]'
+                                : 'border-neon-pink/20 bg-white/[0.03]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className={`inline-flex items-center gap-1.5 text-[8px] font-black uppercase tracking-widest ${player === 1 ? 'text-neon-cyan' : 'text-neon-pink'}`}>
+                              <span className="h-3 w-3">{I.user}</span> Jugador {player}
+                            </span>
+                            {attempt && <span className="rounded-full border border-white/10 bg-black/40 px-2 py-0.5 text-[8px] font-black text-white/65">Rango {attempt.grade}</span>}
+                          </div>
+                          {attempt ? (
+                            <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+                              <div>
+                                <p className="text-[7px] font-black uppercase tracking-widest text-white/35">Puntos</p>
+                                <p className="font-header text-lg font-black text-white">{attempt.score.toLocaleString('es-VE')}</p>
+                              </div>
+                              <div>
+                                <p className="text-[7px] font-black uppercase tracking-widest text-white/35">Precisión</p>
+                                <p className="font-header text-lg font-black text-white">{attempt.accuracy}%</p>
+                              </div>
+                              <div>
+                                <p className="text-[7px] font-black uppercase tracking-widest text-white/35">Combo</p>
+                                <p className="font-header text-lg font-black text-white">{attempt.maxCombo}x</p>
+                              </div>
+                            </div>
+                          ) : (
+                            <p className="mt-2 text-[9px] font-black uppercase tracking-widest text-white/35">
+                              {activeTurn ? 'Esperando su turno…' : 'Pendiente'}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {localDuel.finished && localDuel.p1 && localDuel.p2 && (
+                    <p className="mt-3 text-center text-[10px] font-black uppercase tracking-[0.25em] text-amber-200">
+                      {localDuel.p1.score === localDuel.p2.score
+                        ? '¡Empate!'
+                        : localDuel.p1.score > localDuel.p2.score
+                          ? '¡Gana Jugador 1!'
+                          : '¡Gana Jugador 2!'}
+                    </p>
+                  )}
+                </div>
+              )}
               <div className="bg-black/60 backdrop-blur-2xl border border-white/10 rounded-[2.5rem] p-6 md:p-8 shadow-2xl relative overflow-hidden">
                  <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[300px] h-[300px] blur-[100px] rounded-full -z-10"
                    style={accentColors[selectedTrack.id] ? { backgroundColor: `${accentColors[selectedTrack.id]}33` } : { backgroundColor: 'rgba(128,0,255,0.2)' }}
@@ -5575,25 +5941,61 @@ function PlayPageContent() {
 
                    {/* Buttons */}
                    <div className="flex flex-wrap gap-2 shrink-0 w-full md:w-auto">
-                     {isFullscreen && (
-                       <Button
-                         onClick={() => { try { void document.exitFullscreen().catch(() => {}); } catch { /* noop */ } }}
-                         variant="outline"
-                         size="lg"
-                         className="border-neon-cyan/40 text-neon-cyan font-black px-4 py-3 text-xs hover:bg-neon-cyan/10 transition-all flex items-center gap-2 flex-1 md:flex-initial"
-                       >
-                         <div className="w-4 h-4">{I.minimize}</div>
-                         SALIR DE PANTALLA COMPLETA
-                       </Button>
+                     {localDuel ? (
+                       localDuel.finished ? (
+                         <>
+                           <Button onClick={restartLocalDuel} variant="outline" size="lg" className="border-neon-pink/45 text-neon-pink font-black px-4 py-3 text-xs hover:bg-neon-pink/10 transition-all flex items-center gap-2 flex-1 md:flex-initial">
+                             <div className="w-4 h-4">{I.refresh}</div>
+                             Reintentar versus
+                           </Button>
+                           <Button onClick={leaveLocalDuel} size="lg" className="!bg-white text-black font-black px-4 py-3 text-xs shadow-[0_0_30px_rgba(255,255,255,0.4)] hover:scale-105 transition-all flex items-center gap-2 flex-1 md:flex-initial">
+                             <div className="w-4 h-4">{I.album}</div>
+                             Cambiar canción
+                           </Button>
+                         </>
+                       ) : (
+                         <>
+                           <Button onClick={startLocalDuelNextTurn} size="lg" className="!bg-cyan-400 text-black font-black px-4 py-3 text-xs shadow-[0_0_30px_rgba(34,211,238,0.4)] hover:scale-105 transition-all flex items-center gap-2 flex-1 md:flex-initial">
+                             <div className="w-4 h-4">{I.play}</div>
+                             Jugar turno de Jugador 2
+                           </Button>
+                           <Button onClick={restartLocalDuel} variant="outline" size="lg" className="border-white/20 text-white font-black px-4 py-3 text-xs hover:bg-white/5 transition-all flex items-center gap-2 flex-1 md:flex-initial">
+                             <div className="w-4 h-4">{I.refresh}</div>
+                             Reiniciar versus
+                           </Button>
+                           <Button onClick={leaveLocalDuel} variant="outline" size="lg" className="border-red-400/45 text-red-300 font-black px-4 py-3 text-xs hover:bg-red-500/15 transition-all flex items-center gap-2 flex-1 md:flex-initial">
+                             <div className="w-4 h-4">{I.stop}</div>
+                             Salir del versus
+                           </Button>
+                         </>
+                       )
+                     ) : playtestActive ? (
+                       <>
+                         <Button onClick={handleReturnToEditor} variant="outline" size="lg" className="border-neon-cyan/45 text-neon-cyan font-black px-4 py-3 text-xs hover:bg-neon-cyan/10 transition-all flex items-center gap-2 flex-1 md:flex-initial">
+                           <div className="w-4 h-4">{I.arrowLeft}</div>
+                           Volver al editor
+                         </Button>
+                         <Button onClick={handleRetryPlaytest} variant="outline" size="lg" className="border-white/20 text-white font-black px-4 py-3 text-xs hover:bg-white/5 transition-all flex items-center gap-2 flex-1 md:flex-initial">
+                           <div className="w-4 h-4">{I.refresh}</div>
+                           Reintentar prueba
+                         </Button>
+                         <Button onClick={requestExitPlaytest} variant="outline" size="lg" className="border-red-400/45 text-red-300 font-black px-4 py-3 text-xs hover:bg-red-500/15 transition-all flex items-center gap-2 flex-1 md:flex-initial">
+                           <div className="w-4 h-4">{I.stop}</div>
+                           Salir
+                         </Button>
+                       </>
+                     ) : (
+                       <>
+                         <Button onClick={() => handleStartGame(selectedTrack)} variant="outline" size="lg" className="border-white/20 text-white font-black px-4 py-3 text-xs hover:bg-white/5 transition-all flex items-center gap-2 flex-1 md:flex-initial">
+                           <div className="w-4 h-4">{I.refresh}</div>
+                           REINTENTAR
+                         </Button>
+                         <Button onClick={handleAbortGame} size="lg" className="!bg-white text-black font-black px-4 py-3 text-xs shadow-[0_0_30px_rgba(255,255,255,0.4)] hover:scale-105 transition-all flex items-center gap-2 flex-1 md:flex-initial">
+                           <div className="w-4 h-4">{I.album}</div>
+                           {t.pages.play.selectLabel}
+                         </Button>
+                       </>
                      )}
-                     <Button onClick={() => handleStartGame(selectedTrack)} variant="outline" size="lg" className="border-white/20 text-white font-black px-4 py-3 text-xs hover:bg-white/5 transition-all flex items-center gap-2 flex-1 md:flex-initial">
-                       <div className="w-4 h-4">{I.refresh}</div>
-                       REINTENTAR
-                     </Button>
-                     <Button onClick={handleAbortGame} size="lg" className="!bg-white text-black font-black px-4 py-3 text-xs shadow-[0_0_30px_rgba(255,255,255,0.4)] hover:scale-105 transition-all flex items-center gap-2 flex-1 md:flex-initial">
-                       <div className="w-4 h-4">{I.album}</div>
-                       {t.pages.play.selectLabel}
-                     </Button>
                    </div>
                  </div>
               </div>
@@ -7481,6 +7883,102 @@ function PlayPageContent() {
         </div>
       )}
 
+      <AnimatePresence>
+        {playConfirm && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[310] flex items-center justify-center bg-black/85 p-4 backdrop-blur-md"
+            role="dialog"
+            aria-modal="true"
+            aria-label={playConfirm.title}
+            onClick={() => setPlayConfirm(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.92, y: 16 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.92, y: 16 }}
+              className="w-full max-w-md rounded-[2rem] border border-white/10 bg-[#090b11] p-6 text-center shadow-2xl"
+              onClick={(event: React.MouseEvent) => event.stopPropagation()}
+            >
+              <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl border border-amber-300/35 bg-amber-400/10 text-amber-300">
+                <div className="h-7 w-7">{I.about}</div>
+              </div>
+              <h3 className="font-header text-xl font-black uppercase italic text-white">{playConfirm.title}</h3>
+              <p className="mt-2 text-[11px] font-bold leading-relaxed text-white/55">{playConfirm.message}</p>
+              <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={() => setPlayConfirm(null)}
+                  className="flex-1 rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-[9px] font-black uppercase tracking-widest text-white/70 transition hover:bg-white/10 hover:text-white"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const action = playConfirm.onConfirm;
+                    setPlayConfirm(null);
+                    action();
+                  }}
+                  className="flex-1 rounded-xl border border-amber-300/45 bg-amber-400/20 px-4 py-3 text-[9px] font-black uppercase tracking-widest text-amber-100 transition hover:bg-amber-400/35"
+                >
+                  {playConfirm.confirmLabel ?? 'Continuar'}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {playtestExitConfirm && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[300] flex items-center justify-center bg-black/85 p-4 backdrop-blur-md"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Cambios sin guardar en el editor"
+          >
+            <motion.div
+              initial={{ scale: 0.92, y: 16 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.92, y: 16 }}
+              className="w-full max-w-md overflow-hidden rounded-[2rem] border border-amber-300/30 bg-[#090b11] p-6 text-center shadow-2xl"
+            >
+              <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl border border-amber-300/35 bg-amber-400/10 text-amber-300">
+                <div className="h-7 w-7">{I.about}</div>
+              </div>
+              <p className="text-[8px] font-black uppercase tracking-[0.3em] text-amber-300">Editor · Cambios sin guardar</p>
+              <h3 className="mt-1 font-header text-xl font-black uppercase italic text-white">¿Salir de la prueba?</h3>
+              <p className="mt-2 text-[11px] font-bold leading-relaxed text-white/55">
+                Tienes cambios sin guardar en el editor. Si sales ahora se perderán.
+                Vuelve al editor o guarda antes de salir.
+              </p>
+              <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={() => setPlaytestExitConfirm(false)}
+                  className="flex-1 rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-[9px] font-black uppercase tracking-widest text-white/70 transition hover:bg-white/10 hover:text-white"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={exitPlaytestForGood}
+                  className="flex-1 rounded-xl border border-red-400/45 bg-red-500/20 px-4 py-3 text-[9px] font-black uppercase tracking-widest text-red-200 transition hover:bg-red-500/35"
+                >
+                  Salir y descartar
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <AuthWarningModal isOpen={isAuthWarningOpen} onClose={() => setIsAuthWarningOpen(false)} />
 
       {launcherRuntime && presentationMode === 'web' && (
@@ -7513,7 +8011,6 @@ function PlayPageContent() {
                   <h3 className="truncate font-header text-sm font-black uppercase italic text-white">{gameViewer.title}</h3>
                 </div>
                 <div className="flex items-center gap-2">
-                  <button type="button" onClick={() => openExternalUrl(gameViewer.url)} className="rounded-xl border border-white/10 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-white/55 hover:text-white">Abrir en navegador</button>
                   <button type="button" onClick={closeGameViewer} className="rounded-xl border border-white/10 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-white/55 hover:text-white">Cerrar</button>
                 </div>
               </div>
@@ -7601,18 +8098,6 @@ function PlayPageContent() {
       </AnimatePresence>
 
       <MultiplayerGameChat roomId={multiplayerChatRoom} userId={user?.id ?? null} />
-
-      <PlayProfileModal
-        open={isProfileOpen}
-        onClose={() => setIsProfileOpen(false)}
-        onOpenAccount={() => setIsAccountOpen(true)}
-        onOpenInventory={() => { setInventoryInitialCategory(null); setIsInventarioOpen(true); }}
-        onOpenMissions={() => setIsMissionsOpen(true)}
-        onOpenPass={() => { setPassFocusLevel(null); setIsPassOpen(true); }}
-        onOpenShop={() => setPhase('tienda')}
-        onOpenLeaderboard={() => setGameViewer({ url: '/leaderboard', title: 'Leaderboard' })}
-        onOpenSocial={() => setGameViewer({ url: '/social', title: 'VibeWave' })}
-      />
 
       {isAccountOpen && user && (
         <div className="fixed inset-0 z-[175] flex items-center justify-center bg-black/80 p-3 backdrop-blur-md md:p-5" role="dialog" aria-modal="true" aria-label="Configuración de cuenta" onClick={() => setIsAccountOpen(false)}>

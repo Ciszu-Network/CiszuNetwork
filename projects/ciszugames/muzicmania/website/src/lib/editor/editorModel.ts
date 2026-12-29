@@ -39,6 +39,9 @@ export interface CustomLevelSummary {
   artist?: string;
   author?: string;
   uploaded_by?: string | null;
+  complexity?: string | null;
+  deleted_at?: string | null;
+  tags?: string[] | null;
   album_id?: string | null;
   audio_url?: string | null;
   cover_url?: string | null;
@@ -93,6 +96,7 @@ export interface EditorProjectState {
   albumId: string | null;
   audioUrl: string;
   coverUrl: string;
+  backgroundUrl: string;
   sourceUrl: string;
   license: string;
   licenseUrl: string;
@@ -201,7 +205,7 @@ export const ELEMENT_KIND_DEFS: ElementKindDef[] = [
   { kind: 'arrow', label: 'Flecha gráfica', glyph: '➤', defaultWidth: 140, defaultHeight: 140, defaultColor: '#ff33cc' },
   { kind: 'text', label: 'Texto', glyph: 'T', defaultWidth: 320, defaultHeight: 70, defaultColor: '#ffffff', defaultText: 'Texto del nivel' },
   { kind: 'title', label: 'Título', glyph: 'H1', defaultWidth: 520, defaultHeight: 110, defaultColor: '#00e5ff', defaultText: 'TÍTULO DEL NIVEL' },
-  { kind: 'image', label: 'Imagen (URL)', glyph: '🖼', defaultWidth: 220, defaultHeight: 160, defaultColor: '#94a3b8' },
+  { kind: 'image', label: 'Imagen', glyph: '🖼', defaultWidth: 220, defaultHeight: 160, defaultColor: '#94a3b8' },
 ];
 
 export type EventDataKind = 'number' | 'text' | 'color' | 'character' | 'background' | 'skin' | 'shader' | 'particle';
@@ -247,6 +251,35 @@ export const EVENT_GROUPS: Array<{ id: EventTypeDef['group']; label: string; col
   { id: 'ritmo', label: 'Ritmo', color: '#e879f9' },
   { id: 'notas', label: 'Notas', color: '#2dd4bf' },
 ];
+
+export const CHARACTER_OPTIONS: Array<{ id: string; label: string; description: string; color: string }> = [
+  { id: 'Neon Dancer', label: 'Neon Dancer', description: 'Anfitriona neón clásica de MuzicMania', color: '#22d3ee' },
+  { id: 'Prism Pilot', label: 'Prism Pilot', description: 'Piloto prismático del escenario', color: '#a855f7' },
+  { id: 'Ciszubot', label: 'Ciszubot', description: 'Mascota robótica de Ciszu Network', color: '#ff33cc' },
+  { id: 'MuzicMania', label: 'MuzicMania', description: 'Presentador oficial del juego', color: '#facc15' },
+  { id: 'Autumn', label: 'Autumn', description: 'Anfitriona del evento de otoño', color: '#fb923c' },
+  { id: 'Beach', label: 'Beach', description: 'Anfitriona del evento de verano', color: '#38bdf8' },
+  { id: 'Christmas', label: 'Christmas', description: 'Anfitrión del evento navideño', color: '#f87171' },
+  { id: 'Easter', label: 'Easter', description: 'Anfitrión del evento de Pascua', color: '#facc15' },
+  { id: 'Festival', label: 'Festival', description: 'Anfitrión del evento de festival', color: '#f472b6' },
+  { id: 'Flowers', label: 'Flowers', description: 'Anfitriona del evento floral', color: '#f9a8d4' },
+  { id: 'Halloween', label: 'Halloween', description: 'Anfitrión del evento de Halloween', color: '#f97316' },
+  { id: 'New Year', label: 'New Year', description: 'Anfitrión de año nuevo', color: '#fde047' },
+  { id: 'School', label: 'School', description: 'Anfitrión del evento escolar', color: '#60a5fa' },
+  { id: 'Spring', label: 'Spring', description: 'Anfitriona de primavera', color: '#34d399' },
+  { id: 'Summer', label: 'Summer', description: 'Anfitriona de verano', color: '#fbbf24' },
+  { id: 'Valentine', label: 'Valentine', description: 'Anfitriona de San Valentín', color: '#fb7185' },
+];
+
+export const BACKGROUND_THEMES = [
+  { id: 'aurora', label: 'Aurora', from: '#062033', to: '#180a38' },
+  { id: 'sunset', label: 'Atardecer', from: '#2a1206', to: '#2a0820' },
+  { id: 'ocean', label: 'Océano', from: '#041a2a', to: '#081a34' },
+  { id: 'galaxy', label: 'Galaxia', from: '#100a2e', to: '#290b37' },
+  { id: 'toxic', label: 'Tóxico', from: '#071a10', to: '#132004' },
+  { id: 'crimson', label: 'Carmesí', from: '#25060b', to: '#1a0514' },
+  { id: 'neon', label: 'Neón', from: '#06152e', to: '#1b0733' },
+] as const;
 
 export interface NoteTriggerDef {
   type: NoteTriggerType;
@@ -349,6 +382,7 @@ export function createEmptyProject(track: Track | undefined): EditorProjectState
     albumId: null,
     audioUrl: '',
     coverUrl: '',
+    backgroundUrl: '',
     sourceUrl: '',
     license: '',
     licenseUrl: '',
@@ -434,6 +468,7 @@ export function projectFromLevelDetail(level: CustomLevelDetail, tracks: Track[]
     albumId: level.album_id ?? level.album?.id ?? null,
     audioUrl: level.audio_url || '',
     coverUrl: level.cover_url || '',
+    backgroundUrl: typeof meta.backgroundUrl === 'string' ? meta.backgroundUrl : '',
     sourceUrl: level.source_url || '',
     license: level.license || '',
     licenseUrl: level.license_url || '',
@@ -615,6 +650,7 @@ export function buildChartData(project: EditorProjectState): ChartData {
       ...(project.tags.length > 0 ? { tags: project.tags } : {}),
       ...(project.recordings.length > 0 ? { recordings: project.recordings.slice(-12) } : {}),
       artistLocked: project.artistLocked,
+      ...(project.backgroundUrl.trim() ? { backgroundUrl: project.backgroundUrl.trim() } : {}),
       editorVersion: '2.0',
       snapBeats: preset.snapBeats,
     },
@@ -646,6 +682,7 @@ export function exportProjectFile(project: EditorProjectState, tracks: Track[]):
     album_id: project.albumId,
     audio_url: project.audioUrl || null,
     cover_url: project.coverUrl || null,
+    background_url: project.backgroundUrl || null,
     source_url: project.sourceUrl || null,
     license: project.license || null,
     license_url: project.licenseUrl || null,
@@ -757,6 +794,7 @@ export function parseProjectFile(text: string, tracks: Track[]): ImportedProject
     albumId: null,
     audioUrl: String(raw.audio_url ?? source.audio_url ?? ''),
     coverUrl: String(raw.cover_url ?? source.cover_url ?? ''),
+    backgroundUrl: String(raw.background_url ?? source.background_url ?? meta.backgroundUrl ?? ''),
     sourceUrl: String(raw.source_url ?? source.source_url ?? ''),
     license: String(raw.license ?? source.license ?? ''),
     licenseUrl: String(raw.license_url ?? source.license_url ?? ''),

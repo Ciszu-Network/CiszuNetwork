@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../../../auth/2fa/_lib';
 import { executeShopCheckout } from '@/lib/economy/shopCheckout';
+import { createPurchaseNotification } from '../../_lib/purchaseNotifications';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -37,5 +38,27 @@ export async function POST(req: NextRequest) {
     source: 'cart',
     idempotencyKey: parsed.data.idempotency_key || `cart:${user.userId}:${globalThis.crypto.randomUUID()}`,
   });
+  if (result.status === 200) {
+    const body = result.body as {
+      order_id?: string | null;
+      idempotent?: boolean;
+      lines?: Array<{
+        item_id?: string;
+        slug?: string;
+        name?: string;
+        category?: string;
+        quantity?: number;
+      }>;
+    };
+    const notificationCreated = await createPurchaseNotification({
+      admin,
+      userId: user.userId,
+      orderId: body.order_id ?? null,
+      lines: body.lines ?? [],
+      source: 'cart',
+      idempotent: Boolean(body.idempotent),
+    });
+    return NextResponse.json({ ...body, notification_created: notificationCreated }, { status: 200 });
+  }
   return NextResponse.json(result.body, { status: result.status });
 }

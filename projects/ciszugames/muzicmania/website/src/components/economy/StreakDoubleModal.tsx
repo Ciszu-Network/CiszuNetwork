@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useOverlayPortalTarget } from '@ciszu/ui';
 import { useAppStore } from '@/store/useAppStore';
 import { useStreak } from '@/lib/economy/useEconomy';
 import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
@@ -14,6 +16,7 @@ export function StreakDoubleModal({ userId: userIdProp }: { userId?: string | nu
   const { user } = useAppStore();
   const userId = userIdProp ?? user?.id ?? null;
   const { streak, act } = useStreak(userId);
+  const portalTarget = useOverlayPortalTarget();
   const [busy, setBusy] = useState<'accept' | 'decline' | null>(null);
   const [error, setError] = useState('');
 
@@ -31,9 +34,13 @@ export function StreakDoubleModal({ userId: userIdProp }: { userId?: string | nu
     }
   };
 
-  return (
+  const target = portalTarget ?? (typeof document !== 'undefined' ? document.body : null);
+  if (!target) return null;
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-[240] flex items-center justify-center bg-black/85 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-[950] flex items-center justify-center bg-black/85 p-4 backdrop-blur-md"
+      style={{ zIndex: 950 }}
       role="dialog"
       aria-modal="true"
       aria-label="Doble o nada"
@@ -76,7 +83,8 @@ export function StreakDoubleModal({ userId: userIdProp }: { userId?: string | nu
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    target,
   );
 }
 

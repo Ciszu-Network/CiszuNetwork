@@ -20,9 +20,12 @@
  */
 
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { getCookieConsent } from './cookieConsent';
 import { useHobbyBlock } from './hobby/HobbyBlock';
 import { isLauncherEntry } from './launcherEntry';
+import { useAdsSafe } from './Ads';
+import { isPlayOverlayTarget, useOverlayPortalTarget } from './overlayRoot';
 
 const DISMISS_KEY = 'ciszu_adstatus_dismissed_v1';
 const DISMISS_MAX_AGE_MS = 24 * 3600_000;
@@ -86,9 +89,13 @@ export default function AdStatusNotice({ donateHref, accent = '#22d3ee' }: AdSta
   const [visible, setVisible] = useState(false);
   const hobby = useHobbyBlock();
   const adsBlockedByHobby = !hobby.ready || hobby.isBlocked('ads');
+  const ads = useAdsSafe();
+  const portalTarget = useOverlayPortalTarget();
+  const inPlayTree = isPlayOverlayTarget(portalTarget);
+  const adsSuppressed = Boolean(ads?.adsSuppressed);
 
   useEffect(() => {
-    if (adsBlockedByHobby || isLauncherEntry()) return;
+    if (adsBlockedByHobby || adsSuppressed || isLauncherEntry()) return;
     const dismissedAt = readDismissedAt();
     if (dismissedAt && Date.now() - dismissedAt < DISMISS_MAX_AGE_MS) return; // cerrado hace menos de 24h (compartido entre subdominios)
 
@@ -135,9 +142,9 @@ export default function AdStatusNotice({ donateHref, accent = '#22d3ee' }: AdSta
       if (firstTimer) clearTimeout(firstTimer);
       if (secondTimer) clearTimeout(secondTimer);
     };
-  }, [adsBlockedByHobby]);
+  }, [adsBlockedByHobby, adsSuppressed]);
 
-  if (adsBlockedByHobby || isLauncherEntry() || !visible || state === 'hidden' || state === 'blocked' || state === 'checking') return null;
+  if (adsBlockedByHobby || adsSuppressed || isLauncherEntry() || !visible || state === 'hidden' || state === 'blocked' || state === 'checking') return null;
 
   const dismiss = () => {
     writeDismissedAt(Date.now());
@@ -149,11 +156,11 @@ export default function AdStatusNotice({ donateHref, accent = '#22d3ee' }: AdSta
       ? 'Los anuncios están desactivados porque rechazaste las cookies de publicidad. Si las activas, apoyas el mantenimiento del proyecto.'
       : 'Los anuncios todavía no se muestran: Google AdSense está revisando estas webs (aprobación y tráfico pendientes). Aparecerán automáticamente cuando Google los apruebe.';
 
-  return (
+  const content = (
     <div
       role="status"
       aria-live="polite"
-      data-ciszu-float="ad-status"
+      {...(inPlayTree ? { 'data-ciszu-play-adstatus': '1' } : { 'data-ciszu-float': 'ad-status' })}
       className="pointer-events-auto fixed bottom-4 left-4 z-[700] w-[300px] max-w-[calc(100vw-2rem)] rounded-2xl border bg-black/85 p-3.5 text-xs text-white/80 shadow-2xl backdrop-blur-md"
       style={{ borderColor: `${accent}66`, zIndex: 700, pointerEvents: 'auto' }}
     >
@@ -183,4 +190,7 @@ export default function AdStatusNotice({ donateHref, accent = '#22d3ee' }: AdSta
       </div>
     </div>
   );
+
+  const target = portalTarget ?? (typeof document !== 'undefined' ? document.body : null);
+  return target ? createPortal(content, target) : content;
 }

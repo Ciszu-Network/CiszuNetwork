@@ -2,13 +2,260 @@
 // Puente para el BuildTask de Gradle (Tauri mobile): el proyecto móvil no es un
 // workspace npm propio, así que resolvemos el CLI de Tauri instalado en el
 // monorepo (projects/ciszugames/muzicmania/website) y lo ejecutamos desde la raíz móvil.
+//
+// Además, cuando Gradle llama a `tauri android android-studio-script` desde
+// Android Studio (botón Run) sin haber iniciado `tauri android dev/build`, el
+// CLI exige un servidor de opciones local. Levantamos uno mínimo con las mismas
+// opciones que usaría el CLI para que el botón Run funcione de forma autónoma.
 const path = require('path');
-const { spawnSync } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const http = require('http');
+const crypto = require('crypto');
+const { spawn } = require('child_process');
+
 const root = path.resolve(__dirname, '..');
 const cli = path.resolve(__dirname, '../../website/node_modules/@tauri-apps/cli/tauri.js');
-const result = spawnSync(process.execPath, [cli, ...process.argv.slice(2)], {
-  stdio: 'inherit',
-  cwd: root,
-  env: process.env,
+const args = process.argv.slice(2);
+
+const isAndroidStudioScript = args[0] === 'android' && args[1] === 'android-studio-script';
+
+// Android Studio (lanzado desde el menú) puede no heredar el PATH del shell.
+const home = os.homedir();
+if (!process.env.ANDROID_HOME) {
+  process.env.ANDROID_HOME = path.join(home, 'Android/Sdk');
+}
+if (!process.env.ANDROID_SDK_ROOT) {
+  process.env.ANDROID_SDK_ROOT = process.env.ANDROID_HOME;
+}
+if (!process.env.NDK_HOME) {
+  process.env.NDK_HOME = path.join(process.env.ANDROID_HOME, 'ndk/27.2.12479018');
+}
+const extraPath = [
+  path.join(home, '.cargo/bin'),
+  path.join(home, '.local/share/fnm/aliases/default/bin'),
+  path.join(home, '.local/bin'),
+  path.join(process.env.ANDROID_HOME, 'platform-tools'),
+  path.join(process.env.ANDROID_HOME, 'cmdline-tools/latest/bin'),
+];
+process.env.PATH = [...extraPath, process.env.PATH || ''].join(':');
+
+const androidDir = path.join(__dirname, 'gen/android');
+const optionsDir = path.join(androidDir, '.tauri');
+const optionsFile = path.join(optionsDir, 'cli-options-server.json');
+
+const encodeOsString = (value) => ({ Unix: Array.from(Buffer.from(String(value), 'utf8')) });
+
+function buildOptions(token) {
+  const ndkBin = path.join(
+    process.env.NDK_HOME,
+    'toolchains/llvm/prebuilt/linux-x86_64/bin',
+  );
+  const linker = (triple) => path.join(ndkBin, `${triple}26-clang`);
+  const rustflags = '-Clink-arg=-landroid -Clink-arg=-llog -Clink-arg=-lOpenSLES';
+  const cargoTargetVars = {
+    CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER: linker('x86_64-linux-android'),
+    CARGO_TARGET_X86_64_LINUX_ANDROID_RUSTFLAGS: rustflags,
+    CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER: linker('aarch64-linux-android'),
+    CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS: rustflags,
+  };
+  // El script de Android Studio de Tauri CLI no llama a configure_cargo:
+  // replicamos las variables que el CLI pasaría al IDE al usar --open.
+  Object.assign(process.env, cargoTargetVars);
+  const vars = {
+    CARGO_TERM_PROGRESS_WHEN: 'never',
+    PATH: process.env.PATH,
+    RUST_LOG_STYLE: 'always',
+    TAURI_ANDROID_PACKAGE_UNESCAPED: 'com.ciszunetwork.muzicmania',
+    TAURI_ANDROID_PROJECT_PATH: androidDir,
+    TAURI_CLI_VERBOSITY: process.env.TAURI_CLI_VERBOSITY || '0',
+    WRY_ANDROID_KOTLIN_FILES_OUT_DIR: path.join(
+      androidDir,
+      'app/src/main/java/com/ciszunetwork/muzicmania/generated',
+    ),
+    WRY_ANDROID_LIBRARY: 'muzicmania_mobile_lib',
+    WRY_ANDROID_PACKAGE: 'com.ciszunetwork.muzicmania',
+    ...cargoTargetVars,
+  };
+  return {
+    dev: false,
+    features: ['tauri/custom-protocol', 'tauri/custom-protocol'],
+    args: ['--lib'],
+    noise_level: 'Polite',
+    vars: Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, encodeOsString(v)])),
+    config: [],
+    target_device: null,
+  };
+}
+
+function encodeFrame(opcode, payload) {
+  const len = payload.length;
+  let header;
+  if (len < 126) {
+    header = Buffer.from([0x80 | opcode, len]);
+  } else if (len < 65536) {
+    header = Buffer.alloc(4);
+    header[0] = 0x80 | opcode;
+    header[1] = 126;
+    header.writeUInt16BE(len, 2);
+  } else {
+    header = Buffer.alloc(10);
+    header[0] = 0x80 | opcode;
+    header[1] = 127;
+    header.writeBigUInt64BE(BigInt(len), 2);
+  }
+  return Buffer.concat([header, payload]);
+}
+
+function attachWebSocket(socket, getOptions, token) {
+  let buffer = Buffer.alloc(0);
+  const sendJson = (obj) => socket.write(encodeFrame(0x1, Buffer.from(JSON.stringify(obj))));
+
+  socket.on('data', (chunk) => {
+    buffer = Buffer.concat([buffer, chunk]);
+    while (buffer.length >= 2) {
+      const opcode = buffer[0] & 0x0f;
+      const masked = Boolean(buffer[1] & 0x80);
+      let len = buffer[1] & 0x7f;
+      let offset = 2;
+      if (len === 126) {
+        if (buffer.length < 4) return;
+        len = buffer.readUInt16BE(2);
+        offset = 4;
+      } else if (len === 127) {
+        if (buffer.length < 10) return;
+        len = Number(buffer.readBigUInt64BE(2));
+        offset = 10;
+      }
+      const maskLen = masked ? 4 : 0;
+      if (buffer.length < offset + maskLen + len) return;
+      const mask = masked ? buffer.subarray(offset, offset + 4) : null;
+      offset += maskLen;
+      const payload = Buffer.from(buffer.subarray(offset, offset + len));
+      if (mask) {
+        for (let i = 0; i < payload.length; i += 1) payload[i] ^= mask[i % 4];
+      }
+      buffer = buffer.subarray(offset + len);
+
+      if (opcode === 0x8) {
+        socket.end();
+        return;
+      }
+      if (opcode === 0x9) {
+        socket.write(encodeFrame(0xa, payload));
+        continue;
+      }
+      if (opcode !== 0x1) continue;
+
+      let message;
+      try {
+        message = JSON.parse(payload.toString('utf8'));
+      } catch {
+        sendJson({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'parse error' } });
+        continue;
+      }
+      const requests = Array.isArray(message) ? message : [message];
+      for (const request of requests) {
+        if (request.method === 'options' && Array.isArray(request.params) && request.params[0] === token) {
+          sendJson({ jsonrpc: '2.0', id: request.id, result: getOptions() });
+        } else if (request.id !== undefined) {
+          sendJson({
+            jsonrpc: '2.0',
+            id: request.id,
+            error: { code: -32601, message: 'method not found' },
+          });
+        }
+      }
+    }
+  });
+  socket.on('error', () => {});
+}
+
+function startOptionsServer() {
+  const token = crypto.randomBytes(16).toString('hex');
+  const options = buildOptions(token);
+  const server = http.createServer((_req, res) => {
+    res.writeHead(426);
+    res.end();
+  });
+  server.on('upgrade', (req, socket) => {
+    const key = req.headers['sec-websocket-key'];
+    if (!key) {
+      socket.destroy();
+      return;
+    }
+    const accept = crypto
+      .createHash('sha1')
+      .update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+      .digest('base64');
+    socket.write(
+      'HTTP/1.1 101 Switching Protocols\r\n' +
+        'Upgrade: websocket\r\n' +
+        'Connection: Upgrade\r\n' +
+        `Sec-WebSocket-Accept: ${accept}\r\n\r\n`,
+    );
+    attachWebSocket(socket, () => options, token);
+  });
+
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      fs.mkdirSync(optionsDir, { recursive: true });
+      const gitignore = path.join(optionsDir, '.gitignore');
+      if (!fs.existsSync(gitignore)) fs.writeFileSync(gitignore, '*\n');
+      if (fs.existsSync(optionsFile)) fs.unlinkSync(optionsFile);
+      const contents = JSON.stringify({ addr: `127.0.0.1:${port}`, token });
+      fs.writeFileSync(optionsFile, contents, { mode: 0o600 });
+      resolve({ server, contents });
+    });
+  });
+}
+
+async function main() {
+  let stub = null;
+  if (isAndroidStudioScript && !fs.existsSync(optionsFile)) {
+    stub = await startOptionsServer();
+  }
+
+  const child = spawn(process.execPath, [cli, ...args], {
+    stdio: 'inherit',
+    cwd: root,
+    env: process.env,
+  });
+
+  const cleanup = () => {
+    if (!stub) return;
+    try {
+      if (fs.existsSync(optionsFile) && fs.readFileSync(optionsFile, 'utf8') === stub.contents) {
+        fs.unlinkSync(optionsFile);
+      }
+    } catch {}
+    try {
+      stub.server.close();
+    } catch {}
+  };
+
+  const forward = (signal) => {
+    try {
+      child.kill(signal);
+    } catch {}
+  };
+  process.on('SIGINT', () => forward('SIGINT'));
+  process.on('SIGTERM', () => forward('SIGTERM'));
+
+  child.on('error', (error) => {
+    cleanup();
+    console.error(error);
+    process.exit(1);
+  });
+  child.on('close', (code) => {
+    cleanup();
+    process.exit(code === null ? 1 : code);
+  });
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
 });
-process.exit(result.status === null ? 1 : result.status);

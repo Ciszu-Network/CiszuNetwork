@@ -4,6 +4,25 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { supabase } from '@/config/supabase';
 import { ProfileAvatar } from '@ciszu/ui';
+import { ConfirmDialog, PromptDialog } from '@/components/shared/StudioControls';
+
+export interface SocialPromptRequest {
+  kind: 'nickname' | 'report';
+  person: SocialPerson;
+  title: string;
+  description?: string;
+  label: string;
+  initialValue?: string;
+  confirmLabel: string;
+}
+
+export interface SocialConfirmRequest {
+  kind: 'block';
+  person: SocialPerson;
+  title: string;
+  description: string;
+  confirmLabel: string;
+}
 
 export interface SocialPerson {
   id: string;
@@ -402,8 +421,10 @@ export function buildPersonActions(options: {
   onBlocked?: (person: SocialPerson) => void;
   onChanged?: () => void | Promise<void>;
   onNotice?: (message: string) => void;
+  onPrompt?: (request: SocialPromptRequest) => void;
+  onConfirm?: (request: SocialConfirmRequest) => void;
 }): MenuItem[] {
-  const { person, onOpenChat, onBlocked, onChanged, onNotice } = options;
+  const { person, onOpenChat, onBlocked, onChanged, onNotice, onPrompt, onConfirm } = options;
   const notify = (message: string) => {
     onNotice?.(message);
   };
@@ -430,9 +451,15 @@ export function buildPersonActions(options: {
       label: person.nickname ? 'Cambiar apodo' : 'Agregar apodo',
       icon: <span className="text-xs">🏷️</span>,
       onSelect: () => {
-        const next = typeof window !== 'undefined' ? window.prompt('Apodo visible solo para ti:', person.nickname ?? '') : null;
-        if (next === null) return;
-        void run(() => socialAction(person.id, 'nickname', next), next.trim() ? 'Apodo guardado.' : 'Apodo eliminado.');
+        onPrompt?.({
+          kind: 'nickname',
+          person,
+          title: person.nickname ? 'Cambiar apodo' : 'Agregar apodo',
+          description: 'Apodo visible solo para ti.',
+          label: 'Apodo',
+          initialValue: person.nickname ?? '',
+          confirmLabel: 'Guardar apodo',
+        });
       },
     },
     {
@@ -473,10 +500,19 @@ export function buildPersonActions(options: {
       icon: <span className="text-xs">🚫</span>,
       danger: !person.blocked,
       onSelect: () => {
-        if (!person.blocked && typeof window !== 'undefined' && !window.confirm(`¿Bloquear a ${personName(person)}?`)) return;
-        void socialAction(person.id, person.blocked ? 'unblock' : 'block')
+        if (!person.blocked) {
+          onConfirm?.({
+            kind: 'block',
+            person,
+            title: `¿Bloquear a ${personName(person)}?`,
+            description: 'No podrá intercambiar mensajes contigo mientras esté bloqueado.',
+            confirmLabel: 'Sí, bloquear',
+          });
+          return;
+        }
+        void socialAction(person.id, 'unblock')
           .then(async () => {
-            notify(person.blocked ? 'Usuario desbloqueado.' : 'Usuario bloqueado.');
+            notify('Usuario desbloqueado.');
             onBlocked?.(person);
             await onChanged?.();
           })
@@ -488,9 +524,14 @@ export function buildPersonActions(options: {
       icon: <span className="text-xs">🚩</span>,
       danger: true,
       onSelect: () => {
-        const reason = typeof window !== 'undefined' ? window.prompt(`Motivo del reporte contra ${personName(person)}:`) : null;
-        if (reason === null) return;
-        void run(() => socialAction(person.id, 'report', reason), 'Reporte enviado al equipo de moderación.');
+        onPrompt?.({
+          kind: 'report',
+          person,
+          title: `Reportar a ${personName(person)}`,
+          description: 'Cuéntanos el motivo. El equipo de moderación revisará el reporte.',
+          label: 'Motivo del reporte',
+          confirmLabel: 'Enviar reporte',
+        });
       },
     },
     {
@@ -540,9 +581,54 @@ export function PersonRow({
   onNotice?: (message: string) => void;
   onBlocked?: (person: SocialPerson) => void;
 }) {
-  const actions = buildPersonActions({ person, onOpenChat, onChanged, onNotice, onBlocked });
   const [profileOpen, setProfileOpen] = useState(false);
+  const [promptRequest, setPromptRequest] = useState<SocialPromptRequest | null>(null);
+  const [confirmRequest, setConfirmRequest] = useState<SocialConfirmRequest | null>(null);
+  const [dialogBusy, setDialogBusy] = useState(false);
+  const actions = buildPersonActions({
+    person,
+    onOpenChat,
+    onChanged,
+    onNotice,
+    onBlocked,
+    onPrompt: setPromptRequest,
+    onConfirm: setConfirmRequest,
+  });
   const profilePath = person.username ? `/profile/@${encodeURIComponent(person.username)}` : '/social';
+  const submitPrompt = async (value: string) => {
+    if (!promptRequest) return;
+    setDialogBusy(true);
+    try {
+      if (promptRequest.kind === 'nickname') {
+        await socialAction(promptRequest.person.id, 'nickname', value);
+        onNotice?.(value.trim() ? 'Apodo guardado.' : 'Apodo eliminado.');
+      } else {
+        await socialAction(promptRequest.person.id, 'report', value);
+        onNotice?.('Reporte enviado al equipo de moderación.');
+      }
+      setPromptRequest(null);
+      await onChanged?.();
+    } catch (cause) {
+      onNotice?.(cause instanceof Error ? cause.message : 'No se pudo completar la acción.');
+    } finally {
+      setDialogBusy(false);
+    }
+  };
+  const submitConfirm = async () => {
+    if (!confirmRequest) return;
+    setDialogBusy(true);
+    try {
+      await socialAction(confirmRequest.person.id, 'block');
+      onNotice?.('Usuario bloqueado.');
+      onBlocked?.(confirmRequest.person);
+      setConfirmRequest(null);
+      await onChanged?.();
+    } catch (cause) {
+      onNotice?.(cause instanceof Error ? cause.message : 'No se pudo bloquear.');
+    } finally {
+      setDialogBusy(false);
+    }
+  };
   return (
     <div className="relative flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-2.5 transition hover:border-neon-cyan/30 hover:bg-white/[0.05]">
       <button type="button" onClick={() => setProfileOpen((value) => !value)} className="relative shrink-0" title="Ver opciones de perfil">
@@ -577,6 +663,34 @@ export function PersonRow({
         </button>
       )}
       <ActionMenu items={actions} />
+      <PromptDialog
+        open={Boolean(promptRequest)}
+        title={promptRequest?.title ?? ''}
+        description={promptRequest?.description}
+        label={promptRequest?.label}
+        initialValue={promptRequest?.initialValue ?? ''}
+        confirmLabel={promptRequest?.confirmLabel ?? 'Guardar'}
+        icon={promptRequest?.kind === 'report' ? 'flag' : 'edit'}
+        tone={promptRequest?.kind === 'report' ? 'danger' : 'cyan'}
+        busy={dialogBusy}
+        validate={(value) => {
+          if (promptRequest?.kind === 'report' && value.trim().length < 3) return 'Describe el motivo con al menos 3 caracteres.';
+          return null;
+        }}
+        onCancel={() => { if (!dialogBusy) setPromptRequest(null); }}
+        onConfirm={submitPrompt}
+      />
+      <ConfirmDialog
+        open={Boolean(confirmRequest)}
+        title={confirmRequest?.title ?? ''}
+        description={confirmRequest?.description}
+        confirmLabel={confirmRequest?.confirmLabel ?? 'Confirmar'}
+        tone="danger"
+        icon="shield"
+        busy={dialogBusy}
+        onCancel={() => { if (!dialogBusy) setConfirmRequest(null); }}
+        onConfirm={submitConfirm}
+      />
       {profileOpen && (
         <div className="absolute left-12 top-full z-40 mt-1 w-60 rounded-2xl border border-white/15 bg-[#0b0b16] p-3 shadow-2xl">
           <div className="flex items-center gap-2.5">

@@ -4,8 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Icon, ProfileAvatar, useDebugMode, useToast } from '@ciszu/ui';
 import RoomBadgeLineup from './RoomBadgeLineup';
+import SadFaceIcon from './AlbumFallbackIcon';
+import { PromptDialog, StudioSelect, type StudioOption } from '@/components/shared/StudioControls';
 import { supabase } from '@/config/supabase';
 import { TRACKS_DATA } from '@/data/tracks';
+import { trackCover } from '@/utils/musicAssets';
+import { UNDECLARED_ALBUM, UNDECLARED_UPLOADER, isUndeclaredAlbumName, resolveUploaderName } from '@/lib/levels/levelMeta';
 import type { CustomLevelDetail, CustomLevelSummary } from './LevelStudio';
 
 let lastAccessToken = '';
@@ -32,9 +36,22 @@ function leaveRoomKeepalive(roomId: string) {
 }
 
 type Mode = '1v1' | 'duo' | 'trio';
-type SongChoice =
-  | { kind: 'static'; trackId: string; title: string; subtitle: string }
-  | { kind: 'custom'; id: string; title: string; subtitle: string };
+type SongOrigin = 'official' | 'community';
+interface SongChoice {
+  kind: 'static' | 'custom';
+  trackId?: string;
+  id?: string;
+  title: string;
+  subtitle: string;
+  artist?: string;
+  cover?: string | null;
+  album?: string;
+  difficulty?: string;
+  bpm?: number;
+  durationSec?: number;
+  plays?: number;
+  origin: SongOrigin;
+}
 
 interface RoomPlayer {
   user_id: string;
@@ -70,19 +87,66 @@ interface ChatMessage {
   placeholder?: boolean;
 }
 
-const MODES: { id: Mode; label: string; players: number; hint: string }[] = [
-  { id: '1v1', label: '1 VS 1', players: 2, hint: 'Duelo directo' },
-  { id: 'duo', label: 'DUOS 2V2', players: 4, hint: 'Dos parejas' },
-  { id: 'trio', label: 'TRÍOS 3V3', players: 6, hint: 'Dos equipos de tres' },
+const MODES: { id: Mode; label: string; players: number; hint: string; icon: string; accent: string }[] = [
+  { id: '1v1', label: '1 VS 1', players: 2, hint: 'Duelo directo', icon: 'target', accent: 'text-neon-cyan' },
+  { id: 'duo', label: 'DUOS 2V2', players: 4, hint: 'Dos parejas', icon: 'users', accent: 'text-neon-purple' },
+  { id: 'trio', label: 'TRÍOS 3V3', players: 6, hint: 'Dos equipos de tres', icon: 'crown', accent: 'text-neon-pink' },
 ];
 
+const DIFFICULTY_LABEL: Record<string, string> = { Easy: 'Fácil', Normal: 'Normal', Hard: 'Difícil', Expert: 'Experto' };
+
+function songKey(song: SongChoice): string {
+  return song.kind === 'static' ? `static:${song.trackId}` : `custom:${song.id}`;
+}
+
 function songOf(room: Room): SongChoice | null {
-  if (room.level_id) return { kind: 'custom', id: room.level_id, title: room.level_title ?? 'Nivel online', subtitle: 'Nivel de la comunidad' };
+  if (room.level_id) {
+    return {
+      kind: 'custom', id: room.level_id, title: room.level_title ?? 'Nivel online',
+      subtitle: 'Nivel de la comunidad', origin: 'community',
+    };
+  }
   if (room.track_id) {
     const track = TRACKS_DATA.find((item) => item.id === room.track_id);
-    return track ? { kind: 'static', trackId: track.id, title: track.name, subtitle: track.artist } : null;
+    return track ? {
+      kind: 'static', trackId: track.id, title: track.name, subtitle: track.artist, artist: track.artist, origin: 'official',
+      cover: track.cover_url || trackCover(track.id), album: track.album, difficulty: track.difficulty, bpm: track.bpm, durationSec: track.duration_sec,
+    } : null;
   }
   return null;
+}
+
+function enrichSong(song: SongChoice | null, songs: SongChoice[]): SongChoice | null {
+  if (!song) return null;
+  const found = songs.find((item) => songKey(item) === songKey(song));
+  return found ? { ...song, ...found, title: found.title || song.title } : song;
+}
+
+function formatSongDuration(seconds?: number): string {
+  const value = Number(seconds);
+  if (!Number.isFinite(value) || value <= 0) return 'Duración sin declarar';
+  return `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, '0')}`;
+}
+
+function SongCover({ song, size = 'h-14 w-14' }: { song: SongChoice; size?: string }) {
+  const [failed, setFailed] = useState(false);
+  const cover = song.cover || (song.kind === 'static' && song.trackId ? trackCover(song.trackId) : '');
+  const undeclared = isUndeclaredAlbumName(song.album);
+  return (
+    <span className={`relative ${size} shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04]`}>
+      {cover && !failed ? (
+        <img src={cover} alt="" className="h-full w-full object-cover" onError={() => setFailed(true)} />
+      ) : undeclared ? (
+        <span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-rose-500/10 via-black to-neon-pink/10 text-rose-300/70">
+          <SadFaceIcon size={20} />
+        </span>
+      ) : (
+        <span className="flex h-full w-full items-center justify-center text-white/25">
+          <Icon name="music" size={18} />
+        </span>
+      )}
+    </span>
+  );
 }
 
 export default function MultiplayerLobby({
@@ -98,9 +162,12 @@ export default function MultiplayerLobby({
   const [room, setRoom] = useState<Room | null>(null);
   const [mode, setMode] = useState<Mode>('1v1');
   const [songs, setSongs] = useState<SongChoice[]>([]);
+  const [songsLoading, setSongsLoading] = useState(true);
   const [selected, setSelected] = useState<SongChoice | null>(null);
   const [joinCode, setJoinCode] = useState('');
   const [roomPrivacy, setRoomPrivacy] = useState<'public' | 'private'>('public');
+  const [privateCode, setPrivateCode] = useState('');
+  const [codePromptOpen, setCodePromptOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -109,6 +176,15 @@ export default function MultiplayerLobby({
   const { toast } = useToast();
   const [chatTab, setChatTab] = useState<'match' | 'global'>('match');
   const [globalMessages, setGlobalMessages] = useState<ChatMessage[]>([]);
+
+  // Stage de selección de canción
+  const [songPickerOpen, setSongPickerOpen] = useState(false);
+  const [songQuery, setSongQuery] = useState('');
+  const [songOrigin, setSongOrigin] = useState<'all' | SongOrigin>('all');
+  const [songDifficulty, setSongDifficulty] = useState('all');
+  const [songAlbum, setSongAlbum] = useState('all');
+  const [songSelectBusy, setSongSelectBusy] = useState<string | null>(null);
+
   const startedRef = useRef<string | null>(null);
   const roomRef = useRef<Room | null>(null);
   roomRef.current = room;
@@ -167,10 +243,6 @@ export default function MultiplayerLobby({
     const roomId = room?.id;
     if (!roomId) return;
     let cancelled = false;
-    // Polling = heartbeat: el servidor actualiza last_seen y limpia salas
-    // abandonadas. Si la sala desaparece o nos sacan, volvemos a la lista.
-    // En espera se refresca cada 1,5 s para que el inicio del host llegue
-    // casi al instante (antes eran 10 s y parecía que no arrancaba).
     const tick = async () => {
       if (cancelled) return;
       try {
@@ -204,7 +276,6 @@ export default function MultiplayerLobby({
     };
   }, [room?.id, room?.status, userId, loadRoom, loadRooms]);
 
-  // Al salir de la página/desloguear: abandonar la sala si no estamos jugando.
   useEffect(() => {
     const leaveIfNotPlaying = () => {
       const current = roomRef.current;
@@ -236,35 +307,59 @@ export default function MultiplayerLobby({
   }, [userId]);
 
   useEffect(() => {
-    if (!userId) return;
+    if (!userId) { setSongsLoading(false); return; }
     let alive = true;
+    setSongsLoading(true);
     Promise.all([
       apiFetch('/api/levels?scope=public', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { levels: [] })).catch(() => ({ levels: [] })),
-      apiFetch('/api/levels?scope=official', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { levels: {} })).catch(() => ({ levels: {} })),
+      apiFetch('/api/levels?scope=official', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { levels: [] })).catch(() => ({ levels: [] })),
     ]).then(([publicData, officialData]) => {
       if (!alive) return;
-      const custom = ((publicData as { levels?: CustomLevelSummary[] }).levels ?? []).map((level) => ({
-        kind: 'custom' as const,
-        id: level.id,
-        title: level.title,
-        subtitle: `${level.difficulty} · ${level.bpm} BPM`,
-      }));
-      const official = Object.values((officialData as { levels?: Record<string, CustomLevelSummary> }).levels ?? {}).map((level) => ({
-        kind: 'custom' as const,
-        id: level.id,
-        title: level.title,
-        subtitle: `Oficial · ${level.difficulty}`,
-      }));
-      const staticSongs = TRACKS_DATA.map((track) => ({
-        kind: 'static' as const,
+      const publicRows = Array.isArray((publicData as { levels?: CustomLevelSummary[] }).levels)
+        ? (publicData as { levels: CustomLevelSummary[] }).levels
+        : [];
+      const officialRaw = (officialData as { levels?: CustomLevelSummary[] | Record<string, CustomLevelSummary> }).levels;
+      const officialRows = Array.isArray(officialRaw) ? officialRaw : (officialRaw ? Object.values(officialRaw) : []);
+      const mapCustom = (level: CustomLevelSummary, origin: SongOrigin): SongChoice => {
+        const base = level.track_id ? TRACKS_DATA.find((item) => item.id === level.track_id) : undefined;
+        const uploader = resolveUploaderName(level, UNDECLARED_UPLOADER);
+        const author = level.official ? 'MuzicMania' : (level.author || uploader);
+        const cover = level.cover_url || level.album?.cover_url || (base ? (base.cover_url || trackCover(base.id)) : '');
+        return {
+          kind: 'custom',
+          id: level.id,
+          title: level.title,
+          subtitle: `${author} · ${DIFFICULTY_LABEL[level.difficulty] ?? level.difficulty ?? 'Sin declarar'}`,
+          artist: author,
+          cover: cover || null,
+          album: level.album?.name || UNDECLARED_ALBUM,
+          difficulty: level.difficulty,
+          bpm: Number(level.bpm) || base?.bpm,
+          durationSec: Number(level.duration_sec) > 0 ? Number(level.duration_sec) : base?.duration_sec,
+          plays: Number(level.plays ?? 0),
+          origin: level.official ? 'official' : origin,
+        };
+      };
+      const custom = publicRows.map((level) => mapCustom(level, 'community'));
+      const official = officialRows.map((level) => mapCustom(level, 'official'));
+      const staticSongs: SongChoice[] = TRACKS_DATA.map((track) => ({
+        kind: 'static',
         trackId: track.id,
         title: track.name,
-        subtitle: `${track.artist} · ${track.difficulty}`,
+        subtitle: `${track.artist} · ${DIFFICULTY_LABEL[track.difficulty] ?? track.difficulty}`,
+        artist: track.artist,
+        cover: track.cover_url || trackCover(track.id),
+        album: track.album,
+        difficulty: track.difficulty,
+        bpm: track.bpm,
+        durationSec: track.duration_sec,
+        plays: track.plays,
+        origin: 'official',
       }));
-      const unique = [...staticSongs, ...official, ...custom].filter((song, index, list) => list.findIndex((item) => (item.kind === 'custom' ? item.id : item.trackId) === (song.kind === 'custom' ? song.id : song.trackId)) === index);
+      const unique = [...official, ...staticSongs, ...custom].filter((song, index, list) => list.findIndex((item) => songKey(item) === songKey(song)) === index);
       setSongs(unique);
-      setSelected((current) => current ?? unique[0] ?? null);
-    });
+      setSelected((current) => (current ? (unique.find((item) => songKey(item) === songKey(current)) ?? current) : unique[0] ?? null));
+    }).finally(() => { if (alive) setSongsLoading(false); });
     return () => { alive = false; };
   }, [userId]);
 
@@ -332,7 +427,6 @@ export default function MultiplayerLobby({
         }
         return;
       }
-      // Nivel comunitario/oficial: reintenta la carga antes de rendirse.
       let level: CustomLevelDetail | null = null;
       for (let attempt = 0; attempt < 3 && !cancelled && !level; attempt += 1) {
         try {
@@ -392,13 +486,18 @@ export default function MultiplayerLobby({
         body: JSON.stringify({
           mode,
           is_private: roomPrivacy === 'private',
+          ...(roomPrivacy === 'private' && privateCode ? { code: privateCode } : {}),
           ...(selected.kind === 'static' ? { track_id: selected.trackId, level_title: selected.title } : { level_id: selected.id, level_title: selected.title }),
         }),
       });
-      const data = (await response.json().catch(() => ({}))) as { room?: Room; error?: string; room_id?: string };
+      const data = (await response.json().catch(() => ({}))) as { room?: Room; error?: string; room_id?: string; message?: string };
       if (!response.ok) {
         if (data.room_id) { const { room: next } = await loadRoom(data.room_id); if (next) setRoom(next); return; }
-        throw new Error(data.error ?? 'No se pudo crear la sala.');
+        if (data.error === 'code_taken') {
+          setCodePromptOpen(true);
+          throw new Error('Ese código ya está en uso. Elige otro diferente.');
+        }
+        throw new Error(data.message ?? data.error ?? 'No se pudo crear la sala.');
       }
       if (data.room) setRoom(data.room);
     } catch (cause) {
@@ -505,21 +604,224 @@ export default function MultiplayerLobby({
     await load;
   };
 
-  const selectedSong = room ? songOf(room) : selected;
+  const selectedSong = room ? enrichSong(songOf(room), songs) : selected;
   const me = room?.players.find((player) => player.user_id === userId);
   const isHost = room?.host_id === userId;
   const allReady = Boolean(room && room.players.length === room.max_players && room.players.every((player) => player.ready));
 
-  const modeLabel = useMemo(() => MODES.find((item) => item.id === room?.mode)?.label ?? '', [room?.mode]);
+  const modeMeta = useMemo(() => MODES.find((item) => item.id === room?.mode) ?? null, [room?.mode]);
+
+  /* ── Stage de selección de canción ────────────────────────────────── */
+  const albumOptions = useMemo<StudioOption[]>(() => {
+    const names = Array.from(new Set(songs.map((song) => song.album?.trim() || UNDECLARED_ALBUM))).sort((a, b) => a.localeCompare(b));
+    return [
+      { value: 'all', label: 'Todos los Albumony', icon: 'stack', description: 'Sin filtrar por álbum' },
+      ...names.map((name) => ({
+        value: name,
+        label: name,
+        icon: isUndeclaredAlbumName(name) ? <SadFaceIcon size={12} /> : 'stack',
+        description: isUndeclaredAlbumName(name) ? 'Sin álbum declarado' : 'Albumony',
+      })),
+    ];
+  }, [songs]);
+
+  const difficultyOptions = useMemo<StudioOption[]>(() => [
+    { value: 'all', label: 'Todas las dificultades', icon: 'sort', description: 'Sin filtrar por dificultad' },
+    ...Object.entries(DIFFICULTY_LABEL).map(([value, label]) => ({
+      value,
+      label,
+      icon: 'star',
+      description: value,
+      color: value === 'Easy' ? '#34d399' : value === 'Normal' ? '#38bdf8' : value === 'Hard' ? '#f97316' : '#f43f5e',
+    })),
+  ], []);
+
+  const pickerSongs = useMemo(() => {
+    const q = songQuery.trim().toLowerCase();
+    return songs.filter((song) => {
+      if (songOrigin !== 'all' && song.origin !== songOrigin) return false;
+      if (songDifficulty !== 'all' && song.difficulty !== songDifficulty) return false;
+      const album = song.album?.trim() || UNDECLARED_ALBUM;
+      if (songAlbum !== 'all' && album !== songAlbum) return false;
+      if (!q) return true;
+      return [song.title, song.subtitle, song.album, song.artist, song.difficulty, song.bpm]
+        .some((value) => String(value ?? '').toLowerCase().includes(q));
+    });
+  }, [songs, songQuery, songOrigin, songDifficulty, songAlbum]);
+
+  const chooseSong = async (song: SongChoice) => {
+    setSongSelectBusy(songKey(song));
+    try {
+      if (room) {
+        if (!isHost || room.status !== 'waiting') return;
+        await action({
+          action: 'level',
+          ...(song.kind === 'static' ? { track_id: song.trackId } : { level_id: song.id }),
+          level_title: song.title,
+        });
+      } else {
+        setSelected(song);
+      }
+      setSongPickerOpen(false);
+    } finally {
+      setSongSelectBusy(null);
+    }
+  };
+
+  const confirmPrivateCode = (raw: string) => {
+    const clean = raw.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+    setPrivateCode(clean);
+    setRoomPrivacy('private');
+    setCodePromptOpen(false);
+    setError('');
+  };
+
+  if (songPickerOpen) {
+    return (
+      <div className="w-full max-w-6xl">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setSongPickerOpen(false)}
+            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-white/60 transition hover:bg-white/10 hover:text-white"
+          >
+            <Icon name="chevronRight" size={13} className="rotate-180" />
+            {room ? 'Volver a la sala' : 'Volver al lobby'}
+          </button>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-neon-cyan/30 bg-neon-cyan/10 px-3 py-1 text-[7px] font-black uppercase tracking-widest text-neon-cyan">
+            <Icon name="music" size={10} /> Stage de selección
+          </span>
+        </div>
+
+        <div className="mb-4 rounded-3xl border border-white/10 bg-gradient-to-br from-neon-cyan/[0.08] via-black/60 to-neon-pink/[0.08] p-5">
+          <p className="text-[8px] font-black uppercase tracking-[0.3em] text-neon-cyan/80">Multijugador · Canción</p>
+          <h2 className="mt-1 font-header text-3xl font-black uppercase italic tracking-tighter text-white sm:text-4xl">Elegir canción</h2>
+          <p className="mt-1 max-w-2xl text-[10px] font-bold uppercase tracking-widest text-white/40">
+            Explora el catálogo oficial y los Melodevyls de la comunidad. Elige una canción para la sala y pulsa «Seleccionar».
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <label className="flex min-w-[13rem] flex-1 items-center gap-2 rounded-xl border border-white/10 bg-black/45 px-3 py-2.5 focus-within:border-neon-cyan/55">
+              <Icon name="search" size={13} className="shrink-0 text-white/30" />
+              <input
+                value={songQuery}
+                onChange={(event) => setSongQuery(event.target.value)}
+                placeholder="Buscar canción, artista o Albumony…"
+                className="min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-white/25"
+              />
+              {songQuery && <button type="button" onClick={() => setSongQuery('')} className="text-white/35 hover:text-white" aria-label="Limpiar búsqueda"><Icon name="close" size={11} /></button>}
+            </label>
+            <StudioSelect value={songDifficulty} onChange={setSongDifficulty} options={difficultyOptions} ariaLabel="Filtrar por dificultad" buttonClassName="flex min-w-[11rem] items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/45 px-3 py-2.5 text-left text-[9px] font-black uppercase tracking-widest text-white/70 outline-none hover:border-white/25 hover:text-white" />
+            <StudioSelect value={songAlbum} onChange={setSongAlbum} options={albumOptions} searchable ariaLabel="Filtrar por álbum" align="right" buttonClassName="flex min-w-[11rem] max-w-[16rem] items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/45 px-3 py-2.5 text-left text-[9px] font-black uppercase tracking-widest text-white/70 outline-none hover:border-white/25 hover:text-white" />
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-1 rounded-xl border border-white/10 bg-black/35 p-1">
+            {([
+              ['all', 'TODOS', 'stack'],
+              ['official', 'OFICIAL', 'shield'],
+              ['community', 'COMUNIDAD', 'globe'],
+            ] as Array<['all' | SongOrigin, string, string]>).map(([value, label, icon]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setSongOrigin(value)}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-[8px] font-black uppercase tracking-widest transition ${
+                  songOrigin === value
+                    ? value === 'official'
+                      ? 'bg-neon-purple/20 text-neon-purple'
+                      : value === 'community'
+                        ? 'bg-emerald-400/15 text-emerald-300'
+                        : 'bg-white/10 text-white'
+                    : 'text-white/35 hover:text-white'
+                }`}
+              >
+                <Icon name={icon} size={12} /> {label}
+              </button>
+            ))}
+            <span className="ml-auto px-2 text-[8px] font-black uppercase tracking-widest text-white/30">{pickerSongs.length} canciones</span>
+          </div>
+        </div>
+
+        {songsLoading ? (
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {[0, 1, 2, 3, 4, 5].map((item) => <div key={item} className="h-32 animate-pulse rounded-2xl border border-white/10 bg-white/[0.04]" />)}
+          </div>
+        ) : pickerSongs.length === 0 ? (
+          <div className="rounded-3xl border border-dashed border-white/10 bg-white/[0.02] p-10 text-center">
+            <Icon name="music" size={28} className="mx-auto mb-3 text-white/20" />
+            <p className="text-sm font-bold text-white/55">No hay canciones que coincidan con los filtros.</p>
+          </div>
+        ) : (
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {pickerSongs.map((song) => {
+              const key = songKey(song);
+              const isCurrent = selectedSong ? songKey(selectedSong) === key : false;
+              const albumName = song.album?.trim() || UNDECLARED_ALBUM;
+              const undeclared = isUndeclaredAlbumName(albumName);
+              return (
+                <article
+                  key={key}
+                  className={`rounded-2xl border p-3 transition ${isCurrent ? 'border-neon-cyan/50 bg-neon-cyan/[0.06]' : 'border-white/10 bg-black/40 hover:border-white/25'}`}
+                >
+                  <div className="flex gap-3">
+                    <SongCover song={song} size="h-16 w-16" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="truncate font-header text-sm font-black uppercase text-white">{song.title}</h3>
+                          <p className="truncate text-[8px] font-bold uppercase tracking-widest text-white/40">{song.subtitle}</p>
+                        </div>
+                        <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[6px] font-black uppercase tracking-widest ${song.origin === 'official' ? 'border-neon-purple/30 bg-neon-purple/10 text-neon-purple' : 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300'}`}>
+                          {song.origin === 'official' ? 'OFICIAL' : 'COMUNIDAD'}
+                        </span>
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        <span className={`inline-flex min-w-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[7px] font-bold uppercase tracking-widest ${undeclared ? 'border-rose-400/25 bg-rose-400/[0.05] text-rose-200/85' : 'border-white/10 bg-black/35 text-white/55'}`}>
+                          {undeclared ? <SadFaceIcon size={9} /> : <Icon name="stack" size={9} />}
+                          <span className="truncate normal-case tracking-normal">{undeclared ? 'Álbum no declarado' : albumName}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-black/35 px-1.5 py-0.5 text-[7px] font-bold uppercase tracking-widest text-white/55">
+                          <Icon name="star" size={9} /> {song.difficulty ? (DIFFICULTY_LABEL[song.difficulty] ?? song.difficulty) : 'Sin declarar'}
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-black/35 px-1.5 py-0.5 text-[7px] font-bold uppercase tracking-widest text-white/55">
+                          <Icon name="timer" size={9} /> {song.bpm ? `${song.bpm} BPM` : 'BPM sin declarar'}
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-black/35 px-1.5 py-0.5 text-[7px] font-bold uppercase tracking-widest text-white/55">
+                          <Icon name="clock" size={9} /> {formatSongDuration(song.durationSec)}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={songSelectBusy !== null || (Boolean(room) && (!isHost || room?.status !== 'waiting'))}
+                        onClick={() => void chooseSong(song)}
+                        className={`mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-[8px] font-black uppercase tracking-widest transition disabled:opacity-40 ${
+                          isCurrent
+                            ? 'border-neon-cyan/50 bg-neon-cyan/15 text-neon-cyan'
+                            : 'border-emerald-400/35 bg-emerald-400/10 text-emerald-300 hover:bg-emerald-400/20'
+                        }`}
+                      >
+                        <Icon name={isCurrent ? 'check' : 'music'} size={11} />
+                        {songSelectBusy === key ? 'Seleccionando…' : isCurrent ? 'Seleccionada · Seleccionar' : 'Seleccionar'}
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   if (!room) {
     return (
       <div className="w-full max-w-6xl">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <button type="button" onClick={onBack} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-white">
+          <button type="button" onClick={onBack} className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-white/60 transition hover:text-white">
             <Icon name="chevronRight" size={13} className="rotate-180" /> Volver al menú
           </button>
-          <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-[7px] font-black uppercase tracking-widest text-emerald-300">ONLINE · SALAS</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-[7px] font-black uppercase tracking-widest text-emerald-300">
+            <Icon name="signal" size={10} /> ONLINE · SALAS
+          </span>
         </div>
 
         <div className="mb-4 text-center">
@@ -534,7 +836,7 @@ export default function MultiplayerLobby({
             <div className="rounded-2xl border border-white/10 bg-black/40 p-4">
               <div className="flex flex-wrap items-end gap-2">
                 <label className="min-w-[12rem] flex-1 text-[8px] font-black uppercase tracking-widest text-white/45">
-                  Entrar con código de sala
+                  <span className="inline-flex items-center gap-1.5"><Icon name="key" size={11} /> Entrar con código de sala</span>
                   <input
                     value={joinCode}
                     onChange={(event) => setJoinCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12))}
@@ -548,23 +850,25 @@ export default function MultiplayerLobby({
                   type="button"
                   disabled={busy || !userId || joinCode.trim().length < 4}
                   onClick={() => void joinByCode()}
-                  className="rounded-xl border border-neon-cyan/40 bg-neon-cyan/10 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-neon-cyan/20 disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-neon-cyan/40 bg-neon-cyan/10 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-neon-cyan/20 disabled:opacity-40"
                 >
-                  {busy ? 'Buscando…' : 'Unirse con código'}
+                  <Icon name="arrow-right" size={12} /> {busy ? 'Buscando…' : 'Unirse con código'}
                 </button>
               </div>
-              <p className="mt-2 text-[8px] font-bold uppercase tracking-widest text-white/25">
-                Las salas privadas solo aparecen aquí al escribir su código.
+              <p className="mt-2 inline-flex items-center gap-1.5 text-[8px] font-bold uppercase tracking-widest text-white/25">
+                <Icon name="lock" size={10} /> Las salas privadas solo aparecen aquí al escribir su código.
               </p>
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-black/40 p-4">
-              <div className="mb-3 flex items-center justify-between">
+              <div className="mb-3 flex items-center justify-between gap-2">
                 <div>
                   <h3 className="font-header text-lg font-black uppercase italic tracking-tight text-white">Salas públicas</h3>
                   <p className="text-[8px] font-bold uppercase tracking-widest text-white/30">Lista visible para todos los jugadores</p>
                 </div>
-                <button type="button" onClick={() => void loadRooms()} className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest text-neon-cyan hover:bg-white/10">Actualizar</button>
+                <button type="button" onClick={() => void loadRooms()} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-white/10">
+                  <Icon name="refresh" size={11} /> Actualizar
+                </button>
               </div>
               {loading ? (
                 <p className="py-8 text-center text-[9px] uppercase tracking-widest text-white/25">Cargando salas…</p>
@@ -574,21 +878,33 @@ export default function MultiplayerLobby({
                 </p>
               ) : (
                 <div className="grid gap-2 sm:grid-cols-2">
-                  {rooms.map((item) => (
-                    <button key={item.id} type="button" disabled={busy || !userId} onClick={() => void join(item)} className="group rounded-xl border border-white/10 bg-white/[0.02] p-3 text-left transition hover:border-neon-cyan/45 hover:bg-neon-cyan/[0.05] disabled:opacity-45">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-header text-sm font-black uppercase text-white">{MODES.find((m) => m.id === item.mode)?.label}</span>
-                        <span className="rounded-full border border-white/10 bg-black/40 px-2 py-0.5 text-[8px] font-black text-neon-cyan">{item.players.length}/{item.max_players}</span>
-                      </div>
-                      <p className="mt-1.5 truncate text-[9px] font-bold text-white/45">{item.level_title ?? 'Canción pendiente'}</p>
-                      <div className="mt-2 flex items-center justify-between gap-2">
-                        <span className="text-[8px] font-black uppercase tracking-widest text-white/30">{item.status === 'playing' ? 'En partida' : 'Esperando jugadores'}</span>
-                        <span className="inline-flex items-center gap-1 text-[8px] font-black uppercase tracking-widest text-neon-cyan group-hover:text-white">
-                          Unirse <Icon name="chevronRight" size={10} />
-                        </span>
-                      </div>
-                    </button>
-                  ))}
+                  {rooms.map((item) => {
+                    const itemMode = MODES.find((m) => m.id === item.mode);
+                    return (
+                      <button key={item.id} type="button" disabled={busy || !userId} onClick={() => void join(item)} className="group rounded-xl border border-white/10 bg-white/[0.02] p-3 text-left transition hover:border-neon-cyan/45 hover:bg-neon-cyan/[0.05] disabled:opacity-45">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 font-header text-sm font-black uppercase text-white">
+                            <Icon name={itemMode?.icon ?? 'gamepad'} size={13} className={itemMode?.accent ?? 'text-neon-cyan'} />
+                            {itemMode?.label}
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-black/40 px-2 py-0.5 text-[8px] font-black text-neon-cyan">
+                            <Icon name="users" size={9} /> {item.players.length}/{item.max_players}
+                          </span>
+                        </div>
+                        <p className="mt-1.5 flex items-center gap-1.5 truncate text-[9px] font-bold text-white/45">
+                          <Icon name="music" size={10} /> {item.level_title ?? 'Canción pendiente'}
+                        </p>
+                        <div className="mt-2 flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1 text-[8px] font-black uppercase tracking-widest text-white/30">
+                            <Icon name={item.status === 'playing' ? 'play' : 'clock'} size={9} /> {item.status === 'playing' ? 'En partida' : 'Esperando jugadores'}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-[8px] font-black uppercase tracking-widest text-neon-cyan group-hover:text-white">
+                            Unirse <Icon name="chevronRight" size={10} />
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -596,7 +912,9 @@ export default function MultiplayerLobby({
 
           <div className="space-y-4">
             <div className="rounded-2xl border border-white/10 bg-black/40 p-4">
-              <h3 className="font-header text-lg font-black uppercase italic tracking-tight text-white">Crear sala</h3>
+              <h3 className="inline-flex items-center gap-1.5 font-header text-lg font-black uppercase italic tracking-tight text-white">
+                <Icon name="add" size={15} /> Crear sala
+              </h3>
               <p className="mt-0.5 text-[8px] font-bold uppercase tracking-widest text-white/30">Elige visibilidad, modo y canción</p>
 
               <div className="mt-3 grid grid-cols-2 gap-2">
@@ -605,47 +923,75 @@ export default function MultiplayerLobby({
                   onClick={() => setRoomPrivacy('public')}
                   className={`rounded-xl border p-3 text-left transition ${roomPrivacy === 'public' ? 'border-neon-cyan/60 bg-neon-cyan/10' : 'border-white/10 bg-white/[0.02] hover:border-white/25'}`}
                 >
-                  <span className="block font-header text-xs font-black uppercase text-white">Pública</span>
+                  <span className="flex items-center gap-1.5 font-header text-xs font-black uppercase text-white"><Icon name="globe" size={13} className="text-neon-cyan" /> Pública</span>
                   <span className="mt-0.5 block text-[7px] font-bold uppercase tracking-widest text-white/35">Aparece en la lista</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setRoomPrivacy('private')}
+                  onClick={() => {
+                    setCodePromptOpen(true);
+                    setError('');
+                  }}
                   className={`rounded-xl border p-3 text-left transition ${roomPrivacy === 'private' ? 'border-amber-300/60 bg-amber-300/10' : 'border-white/10 bg-white/[0.02] hover:border-white/25'}`}
                 >
-                  <span className="block font-header text-xs font-black uppercase text-white">Privada</span>
-                  <span className="mt-0.5 block text-[7px] font-bold uppercase tracking-widest text-white/35">Solo con código</span>
+                  <span className="flex items-center gap-1.5 font-header text-xs font-black uppercase text-white"><Icon name="lock" size={13} className="text-amber-300" /> Privada</span>
+                  <span className="mt-0.5 block text-[7px] font-bold uppercase tracking-widest text-white/35">
+                    {roomPrivacy === 'private' && privateCode ? `Código: ${privateCode}` : 'Solo con código · pulsa para definirlo'}
+                  </span>
                 </button>
               </div>
 
               <div className="mt-3 grid gap-2">
                 {MODES.map((item) => (
                   <button key={item.id} type="button" onClick={() => setMode(item.id)} className={`rounded-xl border p-2.5 text-left transition ${mode === item.id ? 'border-neon-cyan/60 bg-neon-cyan/10' : 'border-white/10 bg-white/[0.02] hover:border-white/25'}`}>
-                    <span className="block font-header text-sm font-black text-white">{item.label}</span>
-                    <span className="mt-0.5 block text-[8px] font-bold uppercase tracking-widest text-white/35">{item.players} jugadores · {item.hint}</span>
+                    <span className="flex items-center gap-1.5 font-header text-sm font-black uppercase text-white">
+                      <Icon name={item.icon} size={14} className={item.accent} /> {item.label}
+                    </span>
+                    <span className="mt-0.5 flex items-center gap-1 text-[8px] font-bold uppercase tracking-widest text-white/35">
+                      <Icon name="users" size={9} /> {item.players} jugadores · {item.hint}
+                    </span>
                   </button>
                 ))}
               </div>
 
-              <label className="mt-3 block text-[8px] font-black uppercase tracking-widest text-white/40">
-                Canción
-                <select value={selected ? (selected.kind === 'static' ? `static:${selected.trackId}` : `custom:${selected.id}`) : ''} onChange={(event) => {
-                  const [kind, id] = event.target.value.split(':');
-                  const choice = songs.find((song) => (kind === 'static' && song.kind === 'static' && song.trackId === id) || (kind === 'custom' && song.kind === 'custom' && song.id === id));
-                  if (choice) setSelected(choice);
-                }} className="mt-1 w-full min-w-0 rounded-xl border border-white/10 bg-black/50 px-3 py-2.5 text-xs text-white outline-none focus:border-neon-cyan/60">
-                  {songs.map((song) => <option key={song.kind === 'static' ? `s:${song.trackId}` : `c:${song.id}`} value={song.kind === 'static' ? `static:${song.trackId}` : `custom:${song.id}`}>{song.title} · {song.subtitle}</option>)}
-                </select>
-              </label>
+              <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.02] p-2.5">
+                <p className="mb-1.5 inline-flex items-center gap-1.5 text-[8px] font-black uppercase tracking-widest text-white/45">
+                  <Icon name="music" size={11} /> Canción
+                </p>
+                {selected ? (
+                  <div className="flex items-center gap-2.5">
+                    <SongCover song={selected} size="h-12 w-12" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-header text-xs font-black uppercase text-white">{selected.title}</p>
+                      <p className="truncate text-[8px] font-bold uppercase tracking-widest text-white/40">{selected.album || UNDECLARED_ALBUM} · {selected.difficulty || 'Sin declarar'}</p>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-[9px] font-bold uppercase tracking-widest text-white/30">Sin canción seleccionada</p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSongPickerOpen(true)}
+                  className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-neon-purple/40 bg-neon-purple/10 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-neon-purple transition hover:bg-neon-purple/20"
+                >
+                  <Icon name="music" size={12} /> {selected ? 'Cambiar canción' : 'Elegir canción'}
+                </button>
+              </div>
 
-              <button type="button" disabled={busy || !userId || !selected} onClick={() => void createRoom()} className="mt-3 w-full rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-emerald-300 transition hover:bg-emerald-400/20 disabled:opacity-40">
-                {busy ? 'Creando…' : roomPrivacy === 'private' ? 'Crear sala privada' : 'Crear sala pública'}
+              <button
+                type="button"
+                disabled={busy || !userId || !selected}
+                onClick={() => void createRoom()}
+                className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-emerald-300 transition hover:bg-emerald-400/20 disabled:opacity-40"
+              >
+                <Icon name={roomPrivacy === 'private' ? 'lock' : 'globe'} size={12} />
+                {busy ? 'Creando…' : roomPrivacy === 'private' ? `Crear sala privada${privateCode ? ` · ${privateCode}` : ''}` : 'Crear sala pública'}
               </button>
               {!userId && <p className="mt-2 text-[10px] font-bold text-amber-300">Inicia sesión para crear o unirte a salas.</p>}
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-black/40 p-4 text-[9px] leading-relaxed text-white/40">
-              <p className="mb-1.5 font-black uppercase tracking-widest text-white/60">Cómo funciona</p>
+              <p className="mb-1.5 inline-flex items-center gap-1.5 font-black uppercase tracking-widest text-white/60"><Icon name="info" size={11} /> Cómo funciona</p>
               1. Entra a una sala pública, usa un código privado o crea la tuya.<br />
               2. Comparte el código si es privada.<br />
               3. Todos marcan listo y el host inicia.<br />
@@ -654,6 +1000,25 @@ export default function MultiplayerLobby({
           </div>
         </div>
         {error && <p className="mt-3 rounded-xl border border-red-400/25 bg-red-400/10 px-3 py-2 text-[10px] font-bold text-red-300">{error}</p>}
+        <PromptDialog
+          open={codePromptOpen}
+          title="Código de sala privada"
+          description="Elige el código que compartirás con tus amigos. Solo podrán entrar quienes lo conozcan."
+          label="Código (4 a 12 letras/números)"
+          initialValue={privateCode}
+          placeholder="EJ. RITMO2026"
+          confirmLabel="Usar este código"
+          icon="lock"
+          tone="amber"
+          maxLength={12}
+          validate={(value) => {
+            const clean = value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+            if (clean.length < 4 || clean.length > 12) return 'El código debe tener entre 4 y 12 caracteres (letras y números).';
+            return null;
+          }}
+          onCancel={() => setCodePromptOpen(false)}
+          onConfirm={confirmPrivateCode}
+        />
       </div>
     );
   }
@@ -661,42 +1026,47 @@ export default function MultiplayerLobby({
   return (
     <div className="w-full max-w-6xl">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <button type="button" onClick={() => void action({ action: 'leave' })} className="flex items-center gap-2 rounded-xl border border-red-400/20 bg-red-400/5 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-red-300/70">
+        <button type="button" onClick={() => void action({ action: 'leave' })} className="inline-flex items-center gap-2 rounded-xl border border-red-400/20 bg-red-400/5 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-red-300/70">
           <Icon name="chevronRight" size={13} className="rotate-180" /> Salir de la sala
         </button>
         <div className="flex flex-wrap items-center gap-2">
-          <span className={`rounded-full border px-3 py-1 text-[8px] font-black uppercase tracking-widest ${room.is_private ? 'border-amber-300/40 bg-amber-300/10 text-amber-200' : 'border-emerald-400/35 bg-emerald-400/10 text-emerald-300'}`}>
+          <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[8px] font-black uppercase tracking-widest ${room.is_private ? 'border-amber-300/40 bg-amber-300/10 text-amber-200' : 'border-emerald-400/35 bg-emerald-400/10 text-emerald-300'}`}>
+            <Icon name={room.is_private ? 'lock' : 'globe'} size={10} />
             {room.is_private ? 'Privada · solo con código' : 'Pública'}
           </span>
           <button
             type="button"
             onClick={() => { void navigator.clipboard?.writeText(room.code).then(() => toast('Código copiado.', 'success')).catch(() => undefined); }}
             title="Copiar código de sala"
-            className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[8px] font-black uppercase tracking-widest text-white/70 transition hover:border-neon-cyan/50 hover:text-neon-cyan"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[8px] font-black uppercase tracking-widest text-white/70 transition hover:border-neon-cyan/50 hover:text-neon-cyan"
           >
-            Código {room.code} · copiar
+            <Icon name="copy" size={10} /> Código {room.code} · copiar
           </button>
-          <span className="rounded-full border border-neon-cyan/30 bg-neon-cyan/10 px-3 py-1 text-[8px] font-black uppercase tracking-widest text-neon-cyan">{modeLabel}</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-neon-cyan/30 bg-neon-cyan/10 px-3 py-1 text-[8px] font-black uppercase tracking-widest text-neon-cyan">
+            <Icon name={modeMeta?.icon ?? 'gamepad'} size={10} /> {modeMeta?.label ?? ''}
+          </span>
         </div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
         <div className="rounded-2xl border border-white/10 bg-black/40 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-[8px] font-black uppercase tracking-widest text-white/35">Canción</p>
-              <p className="font-header text-lg font-black text-white">{selectedSong?.title ?? 'Sin canción'}</p>
-              <p className="text-[9px] text-white/35">{selectedSong?.subtitle ?? 'El host debe elegir una'}</p>
+            <div className="flex min-w-0 items-center gap-3">
+              {selectedSong ? <SongCover song={selectedSong} size="h-14 w-14" /> : null}
+              <div className="min-w-0">
+                <p className="inline-flex items-center gap-1.5 text-[8px] font-black uppercase tracking-widest text-white/35"><Icon name="music" size={10} /> Canción</p>
+                <p className="truncate font-header text-lg font-black text-white">{selectedSong?.title ?? 'Sin canción'}</p>
+                <p className="truncate text-[9px] text-white/35">{selectedSong?.subtitle ?? 'El host debe elegir una'}</p>
+              </div>
             </div>
             {isHost && room.status === 'waiting' && (
-              <select value={selectedSong ? (selectedSong.kind === 'static' ? `static:${selectedSong.trackId}` : `custom:${selectedSong.id}`) : ''} onChange={(event) => {
-                const [kind, id] = event.target.value.split(':');
-                const choice = songs.find((song) => (kind === 'static' && song.kind === 'static' && song.trackId === id) || (kind === 'custom' && song.kind === 'custom' && song.id === id));
-                if (!choice) return;
-                void action({ action: 'level', ...(choice.kind === 'static' ? { track_id: choice.trackId } : { level_id: choice.id }), level_title: choice.title });
-              }} className="max-w-[15rem] rounded-xl border border-white/10 bg-black/50 px-2 py-2 text-[9px] text-white outline-none">
-                {songs.map((song) => <option key={song.kind === 'static' ? `s:${song.trackId}` : `c:${song.id}`} value={song.kind === 'static' ? `static:${song.trackId}` : `custom:${song.id}`}>{song.title}</option>)}
-              </select>
+              <button
+                type="button"
+                onClick={() => setSongPickerOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-neon-purple/40 bg-neon-purple/10 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-neon-purple transition hover:bg-neon-purple/20"
+              >
+                <Icon name="music" size={12} /> Cambiar canción
+              </button>
             )}
           </div>
 
@@ -712,7 +1082,9 @@ export default function MultiplayerLobby({
                   <p className="truncate text-[10px] font-bold text-white">{player.profile?.display_name || player.profile?.username || player.user_id.slice(0, 8)}</p>
                   <p className="text-[8px] font-black uppercase tracking-widest text-white/30">{room.mode === '1v1' ? (player.user_id === room.host_id ? 'HOST' : 'RIVAL') : `EQUIPO ${player.team + 1}`}{player.user_id === userId ? ' · TÚ' : ''}{room.status !== 'waiting' ? ` · ${Number(player.score ?? 0).toLocaleString('es-VE')} PTS` : ''}</p>
                 </div>
-                <span className={`text-[8px] font-black uppercase tracking-widest ${player.ready ? 'text-emerald-300' : 'text-white/25'}`}>{player.ready ? 'LISTO' : 'ESPERA'}</span>
+                <span className={`inline-flex items-center gap-1 text-[8px] font-black uppercase tracking-widest ${player.ready ? 'text-emerald-300' : 'text-white/25'}`}>
+                  <Icon name={player.ready ? 'check' : 'clock'} size={9} /> {player.ready ? 'LISTO' : 'ESPERA'}
+                </span>
               </div>
             ))}
             {Array.from({ length: Math.max(0, room.max_players - room.players.length) }).map((_, index) => (
@@ -722,17 +1094,17 @@ export default function MultiplayerLobby({
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
             {me && room.status === 'waiting' && (
-              <button type="button" disabled={busy} onClick={() => void action({ action: 'ready', ready: !me.ready })} className={`rounded-xl border px-4 py-2 text-[9px] font-black uppercase tracking-widest ${me.ready ? 'border-amber-400/40 bg-amber-400/10 text-amber-300' : 'border-emerald-400/40 bg-emerald-400/10 text-emerald-300'}`}>
-                {me.ready ? 'Quitar listo' : 'Estoy listo'}
+              <button type="button" disabled={busy} onClick={() => void action({ action: 'ready', ready: !me.ready })} className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-[9px] font-black uppercase tracking-widest ${me.ready ? 'border-amber-400/40 bg-amber-400/10 text-amber-300' : 'border-emerald-400/40 bg-emerald-400/10 text-emerald-300'}`}>
+                <Icon name={me.ready ? 'close' : 'check'} size={12} /> {me.ready ? 'Quitar listo' : 'Estoy listo'}
               </button>
             )}
             {isHost && room.status === 'waiting' && (
-              <button type="button" disabled={busy || !allReady} onClick={() => void action({ action: 'start' })} className="rounded-xl border border-neon-cyan/40 bg-neon-cyan/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-neon-cyan disabled:opacity-35">
-                Iniciar partida {allReady ? '' : `(${room.players.filter((p) => p.ready).length}/${room.max_players} listos)`}
+              <button type="button" disabled={busy || !allReady} onClick={() => void action({ action: 'start' })} className="inline-flex items-center gap-1.5 rounded-xl border border-neon-cyan/40 bg-neon-cyan/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-neon-cyan disabled:opacity-35">
+                <Icon name="play" size={12} /> Iniciar partida {allReady ? '' : `(${room.players.filter((p) => p.ready).length}/${room.max_players} listos)`}
               </button>
             )}
-            {room.status === 'playing' && <span className="text-[9px] font-black uppercase tracking-widest text-emerald-300">{starting || startedRef.current !== room.id ? 'Iniciando partida…' : 'Partida en curso…'}</span>}
-            {room.status === 'finished' && <span className="text-[9px] font-black uppercase tracking-widest text-amber-300">Resultados de la sala listos</span>}
+            {room.status === 'playing' && <span className="inline-flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-emerald-300"><Icon name="play" size={11} /> {starting || startedRef.current !== room.id ? 'Iniciando partida…' : 'Partida en curso…'}</span>}
+            {room.status === 'finished' && <span className="inline-flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-amber-300"><Icon name="trophy" size={11} /> Resultados de la sala listos</span>}
           </div>
           {error && <p className="mt-2 text-[10px] text-red-300">{error}</p>}
         </div>
@@ -765,8 +1137,8 @@ export default function MultiplayerLobby({
                 </p>
               </div>
               <div className="flex gap-1 rounded-lg border border-white/10 bg-black/40 p-0.5">
-                <button type="button" onClick={() => setChatTab('match')} className={`rounded-md px-2 py-1.5 text-[7px] font-black uppercase tracking-widest ${chatTab === 'match' ? 'bg-neon-cyan/15 text-neon-cyan' : 'text-white/35 hover:text-white/60'}`}>Sala</button>
-                <button type="button" onClick={() => setChatTab('global')} className={`rounded-md px-2 py-1.5 text-[7px] font-black uppercase tracking-widest ${chatTab === 'global' ? 'bg-neon-cyan/15 text-neon-cyan' : 'text-white/35 hover:text-white/60'}`}>Global</button>
+                <button type="button" onClick={() => setChatTab('match')} className={`inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-[7px] font-black uppercase tracking-widest ${chatTab === 'match' ? 'bg-neon-cyan/15 text-neon-cyan' : 'text-white/35 hover:text-white/60'}`}><Icon name="message" size={9} /> Sala</button>
+                <button type="button" onClick={() => setChatTab('global')} className={`inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-[7px] font-black uppercase tracking-widest ${chatTab === 'global' ? 'bg-neon-cyan/15 text-neon-cyan' : 'text-white/35 hover:text-white/60'}`}><Icon name="globe" size={9} /> Global</button>
               </div>
             </div>
             {chatTab === 'match' && (

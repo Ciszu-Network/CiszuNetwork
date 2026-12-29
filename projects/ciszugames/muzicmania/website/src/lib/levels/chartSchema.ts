@@ -87,12 +87,24 @@ const elementSchema = z.object({
   keyframes: z.array(keyframeSchema).max(120),
 });
 
+const recordingSchema = z.object({
+  id: z.string().trim().min(1).max(80),
+  label: z.string().trim().max(80),
+  start: z.number().min(0).max(3600),
+  end: z.number().min(0).max(3600),
+  createdAt: z.string().max(40),
+  notes: z.array(noteSchema).max(5000),
+});
+
 const metaSchema = z.object({
   complexity: z.enum(['easy', 'normal', 'hard', 'expert']).optional(),
   safeForWork: z.boolean().optional(),
   tags: z.array(z.string().trim().min(1).max(30)).max(12).optional(),
   editorVersion: z.string().trim().max(20).optional(),
   snapBeats: z.number().min(0.0625).max(8).optional(),
+  artistLocked: z.boolean().optional(),
+  backgroundUrl: z.string().trim().max(500).optional(),
+  recordings: z.array(recordingSchema).max(24).optional(),
 });
 
 export const chartSchema = z.object({
@@ -215,6 +227,9 @@ export function normalizeChart(raw: unknown, fallbackOffset = 0): ChartData | nu
         ...(data.meta.tags ? { tags: Array.from(new Set(data.meta.tags)) } : {}),
         ...(data.meta.editorVersion ? { editorVersion: data.meta.editorVersion } : {}),
         ...(data.meta.snapBeats !== undefined ? { snapBeats: data.meta.snapBeats } : {}),
+        ...(data.meta.artistLocked !== undefined ? { artistLocked: data.meta.artistLocked } : {}),
+        ...(data.meta.backgroundUrl ? { backgroundUrl: data.meta.backgroundUrl } : {}),
+        ...(data.meta.recordings && data.meta.recordings.length > 0 ? { recordings: data.meta.recordings } : {}),
       },
     } : {}),
   };

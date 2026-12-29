@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useToastOptional } from '../Toast';
 
 export interface MuzicmaniaStaffPanelProps {
@@ -29,9 +29,11 @@ interface PanelData {
 const inputCls = 'w-full rounded-lg border border-white/10 bg-black/50 px-2.5 py-1.5 text-[10px] text-white outline-none focus:border-emerald-400/60';
 const btnCls = 'rounded-lg border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest disabled:opacity-40';
 
-export function MuzicmaniaStaffPanel({ apiFetch }: MuzicmaniaStaffPanelProps) {
+export function MuzicmaniaStaffPanel({ site, apiFetch }: MuzicmaniaStaffPanelProps) {
   const toastCtx = useToastOptional();
   const [query, setQuery] = useState('');
+  const [adsFlag, setAdsFlag] = useState<{ enabled: boolean; reason?: string | null } | null>(null);
+  const [adsBusy, setAdsBusy] = useState(false);
   const [data, setData] = useState<PanelData | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -50,6 +52,49 @@ export function MuzicmaniaStaffPanel({ apiFetch }: MuzicmaniaStaffPanelProps) {
     setMessage(text);
     toastCtx?.toast(text, type);
   }, [toastCtx]);
+
+  useEffect(() => {
+    if (site && site !== 'muzicmania') return;
+    let alive = true;
+    apiFetch('/api/staff/ads')
+      .then(async (response) => {
+        if (!response.ok) return null;
+        return (await response.json().catch(() => null)) as { success?: boolean; mandatoryAds?: boolean; reason?: string | null } | null;
+      })
+      .then((payload) => {
+        if (!alive) return;
+        if (!payload?.success) {
+          setAdsFlag((previous) => previous ?? { enabled: false });
+          return;
+        }
+        setAdsFlag({ enabled: Boolean(payload.mandatoryAds), reason: payload.reason ?? '' });
+      })
+      .catch(() => {
+        if (alive) setAdsFlag((previous) => previous ?? { enabled: false });
+      });
+    return () => { alive = false; };
+  }, [site, apiFetch]);
+
+  const toggleMandatoryAds = useCallback(async () => {
+    setAdsBusy(true);
+    try {
+      const next = !adsFlag?.enabled;
+      const response = await apiFetch('/api/staff/ads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: next }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as { success?: boolean; mandatoryAds?: boolean; error?: string; message?: string };
+      if (!response.ok || !payload.success) throw new Error(payload.message || payload.error || 'No se pudo actualizar el flag de anuncios.');
+      setAdsFlag({ enabled: Boolean(payload.mandatoryAds), reason: '' });
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('ciszu:ads:refresh'));
+      notify(`Anuncios obligatorios ${payload.mandatoryAds ? 'activados' : 'desactivados'}.`, 'success');
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'No se pudo actualizar el flag de anuncios.', 'error');
+    } finally {
+      setAdsBusy(false);
+    }
+  }, [adsFlag?.enabled, apiFetch, notify]);
 
   const load = useCallback(async (ref?: string) => {
     const target = (ref ?? query).trim();
@@ -289,6 +334,28 @@ export function MuzicmaniaStaffPanel({ apiFetch }: MuzicmaniaStaffPanelProps) {
             </section>
           </div>
         </>
+      )}
+
+      {(!site || site === 'muzicmania') && (
+        <section className="rounded-xl border border-yellow-400/20 bg-black/30 p-3" data-staff-ads-flags="1">
+          <p className="text-[9px] font-black uppercase tracking-widest text-yellow-300">Anuncios obligatorios</p>
+          <p className="mt-1 text-[8px] leading-relaxed text-white/45">
+            Los usuarios staff y premium no ven anuncios ni indicadores (pill «Próximo anuncio», avisos ni flotantes) salvo que este flag global esté activo.
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={adsBusy || adsFlag === null}
+              onClick={() => void toggleMandatoryAds()}
+              className={`${btnCls} ${adsFlag?.enabled ? 'border-red-400/40 bg-red-400/10 text-red-200' : 'border-emerald-400/40 bg-emerald-400/10 text-emerald-200'}`}
+            >
+              {adsFlag === null ? 'Cargando…' : adsBusy ? 'Guardando…' : adsFlag.enabled ? 'Desactivar anuncios obligatorios' : 'Activar anuncios obligatorios'}
+            </button>
+            <span className={`rounded-full border px-2 py-1 text-[8px] font-black uppercase tracking-widest ${adsFlag?.enabled ? 'border-emerald-400/40 bg-emerald-400/10 text-emerald-200' : 'border-white/10 bg-white/5 text-white/40'}`}>
+              {adsFlag?.enabled ? 'Activo' : 'Inactivo'}
+            </span>
+          </div>
+        </section>
       )}
 
       {message && <p className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-[9px] font-bold text-emerald-200">{message}</p>}

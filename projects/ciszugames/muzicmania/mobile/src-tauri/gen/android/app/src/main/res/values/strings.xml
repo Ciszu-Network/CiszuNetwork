@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name">MuzicMania</string>
-    <string name="main_activity_title">MuzicMania</string>
+    <string name="app_name">MuzicMania Android</string>
+    <string name="main_activity_title">MuzicMania Android</string>
     <!-- IDs públicos de Google (no son secretos). Se completan al crear la app en Google Cloud / Play Console. -->
     <string name="google_server_client_id">231298418565-kp03jh1rnn6j20p8q63vgmg93d3ms3fd.apps.googleusercontent.com</string>
     <string name="play_games_app_id">0</string>
