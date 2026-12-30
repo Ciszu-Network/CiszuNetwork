@@ -26,6 +26,25 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'launcher-v2.6.45-beta',
+    version: 'LAUNCHER V2.6.45 BETA',
+    code: 'L-2645-BETA',
+    title: 'Launcher 2.6.45 beta: sesión compartida en paneles, fullscreen estable y mejor carga del hub',
+    description: 'El launcher comparte la sesión de Supabase con los paneles embebidos del hub sin volver a pedir login, mantiene el guard de Cloudflare una sola vez por sesión, estabiliza el fullscreen al entrar a jugar online y acelera la carga de assets del hub. El editor Rhythmor incorpora zoom y paneo de mesa de trabajo con las nuevas herramientas Lupa y Mano.',
+    date: '2026-12-29',
+    author: 'CiszukoAntony',
+    types: ['fix', 'ui', 'perf', 'build'],
+    likes: 0,
+    details: [
+      { text: 'Paneles embebidos del launcher (perfil, ajustes y páginas): reciben la sesión del launcher por postMessage y la aplican sin recargar; el token del launcher no sale del proceso nativo.', type: 'fix' },
+      { text: 'Cloudflare Guard: con sesión iniciada en el launcher no se vuelve a pedir Turnstile en cada panel; en invitado se verifica una sola vez por ejecución.', type: 'fix' },
+      { text: 'Fullscreen online: se elimina el requestFullscreen automático dentro del webview del launcher, el contenedor usa 100vh estable y el botón de pantalla completa alterna el maximizado nativo de Tauri.', type: 'fix' },
+      { text: 'Assets del hub: el boot ya no espera las portadas del CDN, se añaden preconnect a Supabase, preload de logos estacionales y priority en isotipo/logotipo para reducir la carga inicial.', type: 'perf' },
+      { text: 'Editor Rhythmor: zoom con rueda del ratón, controles −/%/+ y restablecer (25%–500%), paneo de la mesa de trabajo y herramientas Lupa (Z) y Mano (H) con atajos configurables.', type: 'ui' },
+      { text: 'Nueva versión 2.6.45-beta con paquetes RPM/DEB/AppImage para Linux x64.', type: 'build' },
+    ],
+  },
+  {
     id: 'mobile-v1.0.2-beta',
     version: 'MOBILE V1.0.2 BETA',
     code: 'MZ-MOBILE-47',

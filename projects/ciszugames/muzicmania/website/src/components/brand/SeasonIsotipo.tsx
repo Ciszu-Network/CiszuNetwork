@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { resolveAssetPath } from '@ciszunetwork/cdn';
 import { useSeason } from '@/components/season/SeasonProvider';
+import { getSeasonForDate } from '@/lib/seasons';
 
 const BASE_ISOTIPO = resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/isotype/color/muzicmania_logo_isotipo_notoutline_color_ztransparent_cpurple.svg');
 /** Fallback histórico (si el isotipo nuevo no está disponible en el CDN). */
@@ -39,7 +40,9 @@ export default function SeasonIsotipo({
   slug?: string | null;
 }) {
   const { data, decorationsOn } = useSeason();
-  const activeSlug = slug ?? (decorationsOn ? data?.season?.slug : null);
+  // Si el contexto de temporada aún carga, usar la temporada del calendario
+  // evita pedir primero el logo base y luego el estacional (doble carga CDN).
+  const activeSlug = slug ?? (decorationsOn ? data?.season?.slug ?? getSeasonForDate().slug : null);
   const wantedSrc = activeSlug ? seasonalIsotipoSrc(activeSlug) : BASE_ISOTIPO;
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   useEffect(() => {

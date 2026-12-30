@@ -1398,13 +1398,20 @@ function PlayPageContent() {
   }, [mobileApp, isBooting]);
 
   // Launcher y app móvil: nunca muestran welcome/disclaimer/recomendación de
-  // pantalla completa; entran directo al hub y la pantalla completa se activa
-  // automáticamente al entrar en modo play.
+  // pantalla completa; entran directo al hub.
   useEffect(() => {
     if (isBooting || (!launcherRuntime && !mobileApp)) return;
     if (phase === 'welcome' || phase === 'disclaimer' || phase === 'intro') {
       setPhase('hub');
     }
+  }, [isBooting, launcherRuntime, mobileApp, phase]);
+
+  // Solo la app móvil intenta el fullscreen del documento al entrar. En el
+  // launcher de escritorio la ventana ya la gestiona Tauri: pedir fullscreen
+  // dentro del webview hijo descolocaba la pantalla (saltos de altura y
+  // pérdida del titlebar/fullscreen al entrar a jugar online).
+  useEffect(() => {
+    if (isBooting || !mobileApp) return;
     const target = gameContainerRef.current;
     let cancelled = false;
     const enterFullscreen = async () => {
@@ -1426,7 +1433,7 @@ function PlayPageContent() {
       window.removeEventListener('pointerdown', retry);
       window.removeEventListener('keydown', retry);
     };
-  }, [isBooting, launcherRuntime, mobileApp, phase]);
+  }, [isBooting, mobileApp, phase]);
 
   const isRegisteredPlayer = Boolean(user?.id || launcherSession);
 
@@ -1470,8 +1477,15 @@ function PlayPageContent() {
 
   useEffect(() => {
     let cancelled = false;
-    const covers = TRACKS_DATA.slice(0, 4).map((track) => trackCover(track.id));
-    const assets = Array.from(new Set([...covers, '/pwa/icon-512.png']));
+    // Las portadas del CDN se precalientan en segundo plano sin bloquear la
+    // entrada al hub: si el CDN tarda, el hub abre igual y las imágenes
+    // terminan de cargar en la caché.
+    for (const track of TRACKS_DATA.slice(0, 4)) {
+      const image = new Image();
+      image.decoding = 'async';
+      image.src = trackCover(track.id);
+    }
+    const assets = Array.from(new Set(['/pwa/icon-512.png']));
     const total = assets.length + 1;
     let done = 0;
     const bump = () => {
@@ -1497,14 +1511,14 @@ function PlayPageContent() {
     const fonts = (document.fonts?.ready ?? Promise.resolve()).then(() => bump());
     Promise.all([fonts, ...assets.map(loadImage)])
       .then(() => new Promise<void>((resolve) => {
-        window.setTimeout(resolve, Math.max(0, 1100 - (Date.now() - startedAt)));
+        window.setTimeout(resolve, Math.max(0, 420 - (Date.now() - startedAt)));
       }))
       .then(() => {
         if (cancelled) return;
         setBootProgress(100);
         window.setTimeout(() => {
           if (!cancelled) setIsBooting(false);
-        }, 280);
+        }, 180);
       });
     return () => {
       cancelled = true;
@@ -2357,6 +2371,12 @@ function PlayPageContent() {
   };
 
   const toggleFullscreen = () => {
+    if (launcherRuntime) {
+      // En el launcher el fullscreen del documento rompe los límites del
+      // webview hijo; se alterna el maximize nativo de la ventana Tauri.
+      sendLauncherAction('maximize');
+      return;
+    }
     if (!document.fullscreenElement) {
       gameContainerRef.current?.requestFullscreen().catch(err => {
         console.error(`Error attempting to enable full-screen mode: ${err.message}`);
@@ -3071,10 +3091,10 @@ function PlayPageContent() {
           data-gfx-particles={gfxParticles ? 'on' : 'off'}
           data-gfx-fx={gfxFx ? 'on' : 'off'}
           className="w-full flex items-center justify-center bg-black relative" 
-          style={{ height: isFullscreen || phase === 'game' ? '100vh' : 'calc(100vh - 80px)' }}
+          style={{ height: isFullscreen || phase === 'game' || launcherRuntime ? '100vh' : 'calc(100vh - 80px)' }}
       >
         <div 
-          className={`relative flex flex-col overflow-hidden bg-black transition-all duration-300 w-full h-full max-w-[1920px] mx-auto ${!isFullscreen ? 'md:rounded-[2rem] md:border border-white/5 md:shadow-2xl' : ''}`}
+          className={`relative flex flex-col overflow-hidden bg-black transition-all duration-300 w-full h-full max-w-[1920px] mx-auto ${!isFullscreen && !launcherRuntime ? 'md:rounded-[2rem] md:border border-white/5 md:shadow-2xl' : ''}`}
           style={{ filter: screenFilter }}
         >
                <style>{`
@@ -3860,9 +3880,9 @@ function PlayPageContent() {
                           }}
                           className="cursor-pointer relative season-logo-wrap"
                         >
-                          <SeasonIsotipo width={112} height={112} className="w-20 h-auto md:w-28 object-contain" />
+                          <SeasonIsotipo width={112} height={112} priority className="w-20 h-auto md:w-28 object-contain" />
                         </motion.div>
-                        <GradientLogo theme={hubTheme} variant="logotipo" className="w-44 md:w-56" />
+                        <GradientLogo theme={hubTheme} variant="logotipo" priority className="w-44 md:w-56" />
                       </motion.div>
                       <motion.p 
                         className="text-[10px] text-gray-600 font-bold uppercase tracking-[0.3em] mt-4"
@@ -6144,8 +6164,12 @@ function PlayPageContent() {
                           onClick={toggleFullscreen}
                           className="w-full py-4 text-sm font-black uppercase tracking-widest rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/20 text-white transition-all flex items-center justify-center gap-3"
                         >
-                          <div className="w-4 h-4">{isFullscreen ? I.minimize : I.maximize}</div>
-                          {isFullscreen ? 'SALIR DE PANTALLA COMPLETA' : 'ACTIVAR PANTALLA COMPLETA'}
+                          <div className="w-4 h-4">{isFullscreen && !launcherRuntime ? I.minimize : I.maximize}</div>
+                          {launcherRuntime
+                            ? 'MAXIMIZAR / RESTAURAR VENTANA'
+                            : isFullscreen
+                              ? 'SALIR DE PANTALLA COMPLETA'
+                              : 'ACTIVAR PANTALLA COMPLETA'}
                         </button>
                       </div>
                       {/* Language - full list, only EN-US usable */}

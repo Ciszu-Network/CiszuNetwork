@@ -1044,6 +1044,46 @@ fn launcher_web_session(token: &str) -> Option<serde_json::Value> {
     value.get("session").cloned()
 }
 
+/// Devuelve la sesión web de Supabase del launcher para inyectarla en los
+/// paneles embebidos (iframe) del hub. El token del launcher no sale del
+/// proceso nativo; el panel recibe la sesión por postMessage.
+#[tauri::command]
+async fn launcher_embed_session(app: tauri::AppHandle) -> Option<serde_json::Value> {
+    let token = app
+        .state::<LauncherState>()
+        .0
+        .lock()
+        .unwrap()
+        .as_ref()
+        .map(|session| {
+            if session.guest {
+                String::new()
+            } else {
+                session.launcher_token.clone()
+            }
+        })
+        .unwrap_or_default();
+    if token.is_empty() {
+        return None;
+    }
+    tauri::async_runtime::spawn_blocking(move || launcher_web_session(&token))
+        .await
+        .ok()
+        .flatten()
+}
+
+fn launcher_web_session_script(token: &str) -> String {
+    match launcher_web_session(token) {
+        Some(session) => {
+            let json = serde_json::to_string(&session).unwrap_or_default();
+            format!(
+                "window.__MUZIC_LAUNCHER__ = true; try {{ localStorage.setItem('sb-obwzzmbvkrcscqwptlqo-auth-token', JSON.stringify({json})); }} catch (e) {{}}"
+            )
+        }
+        None => "window.__MUZIC_LAUNCHER__ = true;".to_string(),
+    }
+}
+
 #[tauri::command]
 fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) -> Result<(), String> {
     if POLICY_BLOCKED.load(Ordering::SeqCst) {
@@ -1086,16 +1126,7 @@ fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) -> Result<()
     // Puente de sesión: el launcher ya está autenticado. Se pide una sesión web
     // de Supabase y se inyecta en el localStorage del webview del juego antes
     // de que arranque, para no volver a pedir login.
-    let web_session = launcher_web_session(&launcher_token);
-    let session_script = match web_session {
-        Some(session) => {
-            let json = serde_json::to_string(&session).unwrap_or_default();
-            format!(
-                "window.__MUZIC_LAUNCHER__ = true; try {{ localStorage.setItem('sb-obwzzmbvkrcscqwptlqo-auth-token', JSON.stringify({json})); }} catch (e) {{}}"
-            )
-        }
-        None => "window.__MUZIC_LAUNCHER__ = true;".to_string(),
-    };
+    let session_script = launcher_web_session_script(&launcher_token);
     if !launcher_token.is_empty() && !session_script.contains("localStorage") {
         append_launcher_log("warn", "play_online_web_session_missing", "rust");
     }
@@ -1293,16 +1324,7 @@ fn launcher_open_embed(app: tauri::AppHandle, url: String) -> Result<(), String>
         .as_ref()
         .map(|session| session.launcher_token.clone())
         .unwrap_or_default();
-    let session = launcher_web_session(&token);
-    let session_script = match session {
-        Some(session) => {
-            let json = serde_json::to_string(&session).unwrap_or_default();
-            format!(
-                "window.__MUZIC_LAUNCHER__ = true; try {{ localStorage.setItem('sb-obwzzmbvkrcscqwptlqo-auth-token', JSON.stringify({json})); }} catch (e) {{}}"
-            )
-        }
-        None => "window.__MUZIC_LAUNCHER__ = true;".to_string(),
-    };
+    let session_script = launcher_web_session_script(&token);
     let _ = launcher.eval("window.hideOnlineLoading && window.hideOnlineLoading();");
     let _ = launcher.set_title("MuzicMania — Web");
     let _ = launcher.set_resizable(true);
@@ -4493,6 +4515,7 @@ fn main() {
             open_url,
             launcher_ready,
             launcher_open_embed,
+            launcher_embed_session,
             launcher_online_close,
             launcher_hide_game,
             launcher_show_game,

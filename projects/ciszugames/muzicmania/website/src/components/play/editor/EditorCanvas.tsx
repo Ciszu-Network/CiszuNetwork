@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Track } from '@/data/tracks';
 import type { ChartNote, EditorElement, LevelEvent, NoteTriggerEvent } from '@/types/level';
 import {
@@ -21,6 +21,8 @@ import { getArrowSkin, type ArrowState } from '@/lib/arrowSkins';
 
 export type EditorTool =
   | 'select'
+  | 'zoom'
+  | 'hand'
   | 'tap'
   | 'hold'
   | 'mine'
@@ -34,6 +36,16 @@ export type EditorTool =
   | 'text'
   | 'title'
   | 'image';
+
+export interface CanvasView {
+  zoom: number;
+  x: number;
+  y: number;
+}
+
+export const DEFAULT_CANVAS_VIEW: CanvasView = { zoom: 1, x: 0, y: 0 };
+const MIN_CANVAS_ZOOM = 0.25;
+const MAX_CANVAS_ZOOM = 5;
 
 interface EditorCanvasProps {
   project: EditorProjectState;
@@ -49,6 +61,11 @@ interface EditorCanvasProps {
   previewSkin?: string;
   botMode?: boolean;
   keyMap?: Record<string, number>;
+  /** Vista (zoom/pan) del lienzo. Si se pasa, el estado vive en el padre. */
+  view?: CanvasView;
+  onViewChange?: (view: CanvasView) => void;
+  /** Habilita rueda del ratón, lupa y mano para mover la mesa de trabajo. */
+  allowViewControls?: boolean;
   onSelectElement: (id: string | null) => void;
   onSelectNote: (key: string | null) => void;
   onBeginGesture: () => void;
@@ -522,6 +539,9 @@ export default function EditorCanvas({
   previewSkin = 'default',
   botMode = false,
   keyMap,
+  view: controlledView,
+  onViewChange,
+  allowViewControls = false,
   onSelectElement,
   onSelectNote,
   onBeginGesture,
@@ -530,6 +550,14 @@ export default function EditorCanvas({
   onPlaceNote,
 }: EditorCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const [internalView, setInternalView] = useState<CanvasView>(DEFAULT_CANVAS_VIEW);
+  const view = controlledView ?? internalView;
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
+  const [isPanning, setIsPanning] = useState(false);
+  const panDragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
   const imagesRef = useRef<Map<string, HTMLImageElement | 'error'>>(new Map());
   const hitSetRef = useRef<Set<string>>(new Set());
   const missedSetRef = useRef<Set<string>>(new Set());
@@ -552,6 +580,84 @@ export default function EditorCanvas({
   useStateRef.current = { project, tracks, currentTime, isPlaying, playbackKey, centerMode, tool, selectedElementId, selectedNoteKey, dark, previewSkin, botMode, keyMap };
   const callbackRef = useRef({ onSelectElement, onSelectNote, onBeginGesture, onUpdateElement, onPlaceElement, onPlaceNote });
   callbackRef.current = { onSelectElement, onSelectNote, onBeginGesture, onUpdateElement, onPlaceElement, onPlaceNote };
+
+  useLayoutEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const sync = () => {
+      setViewportSize((prev) => (
+        prev.width === el.clientWidth && prev.height === el.clientHeight
+          ? prev
+          : { width: el.clientWidth, height: el.clientHeight }
+      ));
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const updateView = useCallback((next: CanvasView) => {
+    const normalized: CanvasView = {
+      zoom: Math.max(MIN_CANVAS_ZOOM, Math.min(MAX_CANVAS_ZOOM, next.zoom)),
+      x: next.x,
+      y: next.y,
+    };
+    viewRef.current = normalized;
+    if (onViewChange) onViewChange(normalized);
+    else setInternalView(normalized);
+  }, [onViewChange]);
+
+  const setZoomAt = useCallback((nextZoom: number, clientX: number, clientY: number) => {
+    const el = viewportRef.current;
+    if (!el || !allowViewControls) return;
+    const width = el.clientWidth;
+    const height = el.clientHeight;
+    if (!width || !height) return;
+    const current = viewRef.current;
+    const zoom = Math.max(MIN_CANVAS_ZOOM, Math.min(MAX_CANVAS_ZOOM, nextZoom));
+    if (Math.abs(zoom - current.zoom) < 0.0005) return;
+    const fit = Math.min(width / STAGE_WIDTH, height / STAGE_HEIGHT);
+    const rect = el.getBoundingClientRect();
+    const px = clientX - rect.left - width / 2;
+    const py = clientY - rect.top - height / 2;
+    const oldScale = fit * current.zoom;
+    const newScale = fit * zoom;
+    const stageX = (px - current.x) / oldScale;
+    const stageY = (py - current.y) / oldScale;
+    updateView({
+      zoom,
+      x: px - stageX * newScale,
+      y: py - stageY * newScale,
+    });
+  }, [allowViewControls, updateView]);
+
+  const zoomAtCenter = useCallback((factor: number) => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    setZoomAt(viewRef.current.zoom * factor, rect.left + el.clientWidth / 2, rect.top + el.clientHeight / 2);
+  }, [setZoomAt]);
+
+  useEffect(() => {
+    if (!allowViewControls) return;
+    const el = viewportRef.current;
+    if (!el) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? el.clientHeight : 1;
+      const delta = Math.max(-240, Math.min(240, event.deltaY * unit));
+      setZoomAt(viewRef.current.zoom * Math.exp(-delta * 0.0015), event.clientX, event.clientY);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [allowViewControls, setZoomAt]);
+
+  const fitScale = viewportSize.width > 0 && viewportSize.height > 0
+    ? Math.min(viewportSize.width / STAGE_WIDTH, viewportSize.height / STAGE_HEIGHT)
+    : 1;
+  const canvasScale = fitScale * view.zoom;
 
   // Limpieza de estado de playtest al iniciar una reproducción nueva.
   useEffect(() => {
@@ -883,7 +989,7 @@ export default function EditorCanvas({
       }
 
       // Fantasma de herramienta (modo editor): indicación visual de dónde se coloca.
-      if (mode === 'editor' && activeTool !== 'select' && hoverRef.current) {
+      if (mode === 'editor' && activeTool !== 'select' && activeTool !== 'hand' && activeTool !== 'zoom' && hoverRef.current) {
         const hover = hoverRef.current;
         ctx.save();
         ctx.globalAlpha = 0.55;
@@ -963,6 +1069,24 @@ export default function EditorCanvas({
 
   const handlePointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const state = useStateRef.current;
+    if (allowViewControls && (event.button === 1 || state.tool === 'hand')) {
+      event.preventDefault();
+      try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* noop */ }
+      panDragRef.current = {
+        startX: event.clientX,
+        startY: event.clientY,
+        origX: viewRef.current.x,
+        origY: viewRef.current.y,
+      };
+      setIsPanning(true);
+      return;
+    }
+    if (allowViewControls && state.tool === 'zoom') {
+      event.preventDefault();
+      const factor = event.altKey ? 1 / 1.3 : 1.3;
+      setZoomAt(viewRef.current.zoom * factor, event.clientX, event.clientY);
+      return;
+    }
     if (state.centerMode !== 'editor') {
       return;
     }
@@ -1020,6 +1144,15 @@ export default function EditorCanvas({
   };
 
   const handlePointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const pan = panDragRef.current;
+    if (pan) {
+      updateView({
+        zoom: viewRef.current.zoom,
+        x: pan.origX + (event.clientX - pan.startX),
+        y: pan.origY + (event.clientY - pan.startY),
+      });
+      return;
+    }
     const point = toLogical(event);
     hoverRef.current = point;
     const drag = dragRef.current;
@@ -1035,6 +1168,12 @@ export default function EditorCanvas({
   };
 
   const handlePointerUp = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (panDragRef.current) {
+      panDragRef.current = null;
+      setIsPanning(false);
+      try { event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* noop */ }
+      return;
+    }
     if (dragRef.current) {
       dragRef.current = null;
       try { event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* noop */ }
@@ -1046,23 +1185,75 @@ export default function EditorCanvas({
   };
 
   const cursor = useMemo(() => {
+    if (allowViewControls && tool === 'hand') return isPanning ? 'grabbing' : 'grab';
+    if (allowViewControls && tool === 'zoom') return 'zoom-in';
     if (centerMode !== 'editor') return 'default';
     return tool === 'select' ? 'move' : 'crosshair';
-  }, [centerMode, tool]);
+  }, [allowViewControls, centerMode, isPanning, tool]);
 
   return (
-    <canvas
-      ref={canvasRef}
-      width={STAGE_WIDTH}
-      height={STAGE_HEIGHT}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerUp}
-      onPointerLeave={handlePointerLeave}
-      className="block h-auto w-auto max-w-full rounded-2xl border border-white/10 shadow-2xl"
-      style={{ maxHeight: '100%', maxWidth: '100%', cursor, touchAction: 'none', background: '#03040a' }}
-      aria-label="Lienzo del editor de niveles"
-    />
+    <div
+      ref={viewportRef}
+      className="relative flex h-full w-full items-center justify-center overflow-hidden"
+    >
+      <canvas
+        ref={canvasRef}
+        width={STAGE_WIDTH}
+        height={STAGE_HEIGHT}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onPointerLeave={handlePointerLeave}
+        onContextMenu={(event) => { if (allowViewControls) event.preventDefault(); }}
+        className="block shrink-0 rounded-xl border border-white/10 shadow-2xl"
+        style={{
+          width: STAGE_WIDTH,
+          height: STAGE_HEIGHT,
+          maxWidth: 'none',
+          maxHeight: 'none',
+          transform: `translate(${view.x}px, ${view.y}px) scale(${canvasScale})`,
+          transformOrigin: 'center center',
+          cursor,
+          touchAction: 'none',
+          background: '#03040a',
+        }}
+        aria-label="Lienzo del editor de niveles"
+      />
+      {allowViewControls && (
+        <div
+          className="absolute right-2 top-2 z-20 flex items-center gap-1 rounded-xl border border-white/10 bg-black/75 p-1 text-[9px] font-black uppercase tracking-widest text-white/80 shadow-lg backdrop-blur"
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          <button
+            type="button"
+            title="Alejar (rueda del ratón)"
+            aria-label="Alejar lienzo"
+            onClick={() => zoomAtCenter(1 / 1.25)}
+            className="grid h-6 w-6 place-items-center rounded-lg border border-white/10 bg-white/5 leading-none hover:bg-white/15"
+          >
+            −
+          </button>
+          <button
+            type="button"
+            title="Restablecer zoom y posición"
+            aria-label="Restablecer vista del lienzo"
+            onClick={() => updateView({ zoom: 1, x: 0, y: 0 })}
+            className="min-w-[46px] rounded-lg px-1.5 py-1 tabular-nums hover:bg-white/10"
+          >
+            {Math.round(view.zoom * 100)}%
+          </button>
+          <button
+            type="button"
+            title="Acercar (rueda del ratón)"
+            aria-label="Acercar lienzo"
+            onClick={() => zoomAtCenter(1.25)}
+            className="grid h-6 w-6 place-items-center rounded-lg border border-white/10 bg-white/5 leading-none hover:bg-white/15"
+          >
+            +
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

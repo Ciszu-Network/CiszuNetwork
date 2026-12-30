@@ -1118,3 +1118,12 @@ _Última revisión: 28 dic 2026._
 - **Modales:** `EditorModal`, `SelectMenu` y `StudioModal` portalizan con `useOverlayPortalTarget()` dentro de `[data-play-root]`/fullscreen; Proyectos, Config, canciones, skins y confirmaciones ya no salen de play.
 - **Portadas:** añadido `block` a los wrappers de miniaturas en LevelStudio (`TrackThumb`), EventsClient (`EventCover`), AlbumPanel, MultiplayerLobby y previews del editor para que respeten `h-* w-*` y no crezcan al tamaño natural.
 - **Validación:** TSC, ESLint y `build:vinext` verdes; fallback de sanitizado probado sin sharp. `TODO.md` intacto.
+
+
+## Historial — Sesión 29 dic 2026 (launcher: sesión/guard en paneles, fullscreen y assets; editor: zoom/pan con lupa y mano)
+
+- **Launcher/Paneles:** puente `postMessage` para inyectar la sesión Supabase en los iframes del hub y guard Cloudflare único por sesión del launcher (`launcher_embed_session`, `muzic_launcher_guard_verified`, `muzic-launcher-embed-ready`); `CloudflareGuard` y `AuthProvider` adaptados.
+- **Fullscreen online:** sin `requestFullscreen` automático en el launcher; altura `100vh` estable y botón de pantalla completa → maximize nativo.
+- **Assets del hub:** boot sin esperar portadas remotas, preconnect/Preload de logos estacionales, `priority` y fallback de temporada por fecha; preloads locales en el launcher.
+- **Editor:** viewport con zoom por rueda/botones, pan y nuevas herramientas Lupa (`Z`) y Mano (`H`) con atajos configurables; iconos y persistencia de vista entre preview/editor.
+- **Validación:** tsc, ESLint, `build:vinext`, `cargo check`, `node --check` y prueba Playwright local de zoom/pan verdes.

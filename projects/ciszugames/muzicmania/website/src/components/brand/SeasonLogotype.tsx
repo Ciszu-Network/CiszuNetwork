@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { resolveAssetPath } from '@ciszunetwork/cdn';
 import { useSeason } from '@/components/season/SeasonProvider';
+import { getSeasonForDate } from '@/lib/seasons';
 
 const BASE_LOGOTYPE = resolveAssetPath('projects/muzicmania/content/logos/images/not-outline/logotype/gradient/color/muzicmania_logotipo_degradado_color.svg');
 /** Fallback histórico (si el logotipo de temporada no está disponible en el CDN). */
@@ -41,7 +42,7 @@ export default function SeasonLogotype({
   style?: React.CSSProperties;
 }) {
   const { data, decorationsOn } = useSeason();
-  const activeSlug = slug ?? (decorationsOn ? data?.season?.slug : null);
+  const activeSlug = slug ?? (decorationsOn ? data?.season?.slug ?? getSeasonForDate().slug : null);
   const wantedSrc = activeSlug ? seasonalLogotypeSrc(activeSlug) : BASE_LOGOTYPE;
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   useEffect(() => {

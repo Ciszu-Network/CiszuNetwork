@@ -42,12 +42,14 @@ export function GradientLogo({
   className = '',
   style,
   opacity = 1,
+  priority = false,
 }: {
   theme: StageTheme;
   variant?: 'isotipo' | 'logotipo';
   className?: string;
   style?: CSSProperties;
   opacity?: number;
+  priority?: boolean;
 }) {
   const { data, decorationsOn } = useSeason();
   const seasonalSlug = variant === 'logotipo' && decorationsOn ? data?.season?.slug : null;
@@ -58,6 +60,7 @@ export function GradientLogo({
         width={600}
         height={120}
         slug={seasonalSlug}
+        priority={priority}
         className={`${className} h-auto object-contain`}
         style={{ ...style, opacity }}
       />

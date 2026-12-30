@@ -804,6 +804,14 @@ let hubEmbedOpen = false;
 let hubEmbedPath = '';
 let pendingEmbedPath = '';
 let pendingEmbedTitle = '';
+let hubEmbedSessionPromise = null;
+
+function requestEmbedSession() {
+  if (!hubEmbedSessionPromise) {
+    hubEmbedSessionPromise = invoke('launcher_embed_session').catch(() => null);
+  }
+  return hubEmbedSessionPromise;
+}
 
 function openHubEmbed(path, title = 'MuzicMania') {
   if (!state.online || state.forcedOffline) {
@@ -820,6 +828,8 @@ function openHubEmbed(path, title = 'MuzicMania') {
   hubEmbedPath = path;
   hubEmbedOpen = true;
   state.hubEmbedUrl = url;
+  hubEmbedSessionPromise = null;
+  void requestEmbedSession();
   const frame = $('hub-embed-frame');
   if (frame) frame.src = url;
   const titleElement = $('hub-embed-title');
@@ -836,6 +846,7 @@ function closeHubEmbed() {
   if (!hubEmbedOpen) return;
   hubEmbedOpen = false;
   hubEmbedPath = '';
+  hubEmbedSessionPromise = null;
   const frame = $('hub-embed-frame');
   if (frame) frame.src = 'about:blank';
   $('hub-embed')?.classList.add('hidden');
@@ -3593,6 +3604,44 @@ function bind() {
       }
     } catch {
       /* la página salió del origen permitido; el iframe no se controla */
+    }
+  });
+
+  // Puente de sesión/guard para los paneles embebidos: el iframe avisa que su
+  // documento está listo y el launcher responde con la sesión del usuario y el
+  // estado de verificación Cloudflare de esta sesión del launcher.
+  window.addEventListener('message', (event) => {
+    if (!hubEmbedOpen) return;
+    const frame = $('hub-embed-frame');
+    if (!frame || event.source !== frame.contentWindow) return;
+    let expectedOrigin = '';
+    try { expectedOrigin = new URL(API_BASE).origin; } catch { return; }
+    if (!expectedOrigin || event.origin !== expectedOrigin) return;
+    const data = event.data && typeof event.data === 'object' ? event.data : null;
+    if (!data) return;
+    if (data.type === 'muzic-launcher-embed-ready') {
+      const source = event.source;
+      const sessionPromise = hubEmbedSessionPromise || Promise.resolve(null);
+      sessionPromise.then((rawSession) => {
+        if (!hubEmbedOpen) return;
+        const currentFrame = $('hub-embed-frame');
+        if (!currentFrame || currentFrame.contentWindow !== source) return;
+        const session = rawSession && rawSession.access_token ? rawSession : null;
+        // Con sesión del launcher el usuario ya pasó el login/CAPTCHA: no se le
+        // vuelve a pedir Turnstile en cada panel. Sin sesión (invitado) el guard
+        // se muestra una vez por ejecución y se recuerda en sessionStorage.
+        let verified = Boolean(session);
+        if (!verified) {
+          try { verified = sessionStorage.getItem('muzic_launcher_guard_verified') === '1'; } catch { /* noop */ }
+        }
+        try {
+          source.postMessage({ type: 'muzic-launcher-session', session, verified }, expectedOrigin);
+        } catch { /* noop */ }
+      });
+      return;
+    }
+    if (data.type === 'muzic-launcher-guard-verified') {
+      try { sessionStorage.setItem('muzic_launcher_guard_verified', '1'); } catch { /* noop */ }
     }
   });
 

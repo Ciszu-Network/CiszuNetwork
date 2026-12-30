@@ -13,6 +13,7 @@ export type EditorIconName =
   | 'person' | 'background' | 'shader' | 'particles' | 'flash' | 'pulse' | 'bounce' | 'speed'
   | 'bpm' | 'volume' | 'zoom' | 'shake' | 'skin' | 'text' | 'title' | 'shapes' | 'grid' | 'move'
   | 'cursor' | 'clock' | 'refresh' | 'external' | 'sliders' | 'layout' | 'maximize' | 'minimize'
+  | 'hand'
   | 'wand' | 'flag' | 'list' | 'heart' | 'bolt' | 'diamond' | 'circle' | 'triangle' | 'star'
   | 'window' | 'auto' | 'keyboard' | 'monitor' | 'sun' | 'moon' | 'puzzle' | 'gamepad' | 'arrow'
   | 'hold' | 'mine' | 'undo' | 'redo' | 'wave' | 'bars' | 'spectrum' | 'difficultyEasy'
@@ -79,6 +80,7 @@ const P: Record<EditorIconName, React.ReactNode> = {
   grid: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
   move: <><path d="M12 2v20M2 12h20" /><path d="m9 5 3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3" /></>,
   cursor: <path d="m4 3 7 17 2.5-6.5L20 11Z" />,
+  hand: <><path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11" /><path d="M11 11V4.5a1.5 1.5 0 0 1 3 0V11" /><path d="M14 11V6a1.5 1.5 0 0 1 3 0v6" /><path d="M17 10.5V8a1.5 1.5 0 0 1 3 0v6.5a7 7 0 0 1-7 7h-1.2a6 6 0 0 1-4.8-2.4l-3.3-4.4a1.6 1.6 0 0 1 2.5-2l1.8 1.8" /></>,
   clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
   refresh: <><path d="M20 11a8 8 0 0 0-14-5L4 8" /><path d="M4 4v4h4" /><path d="M4 13a8 8 0 0 0 14 5l2-2" /><path d="M20 20v-4h-4" /></>,
   external: <><path d="M14 3h7v7" /><path d="M10 14 21 3" /><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5" /></>,

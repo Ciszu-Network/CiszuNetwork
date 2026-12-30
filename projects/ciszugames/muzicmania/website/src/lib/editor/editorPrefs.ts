@@ -16,6 +16,8 @@ export type EditorShortcutId =
   | 'redo'
   | 'delete'
   | 'select'
+  | 'zoom'
+  | 'hand'
   | 'tap'
   | 'hold'
   | 'mine'
@@ -56,6 +58,8 @@ export const DEFAULT_EDITOR_SHORTCUTS: Record<EditorShortcutId, EditorShortcutBi
   redo: { code: 'KeyY', ctrl: true },
   delete: { code: 'Delete' },
   select: { code: 'KeyV' },
+  zoom: { code: 'KeyZ' },
+  hand: { code: 'KeyH' },
   tap: { code: 'Digit1' },
   hold: { code: 'Digit2' },
   mine: { code: 'Digit3' },
@@ -69,6 +73,8 @@ export const EDITOR_SHORTCUT_META: Array<{ id: EditorShortcutId; label: string; 
   { id: 'redo', label: 'Rehacer', hint: 'Reaplica el último cambio deshecho', icon: 'redo' },
   { id: 'delete', label: 'Eliminar selección', hint: 'Borra nota, evento, capa o keyframe', icon: 'trash' },
   { id: 'select', label: 'Herramienta seleccionar', hint: 'Mueve capas y selecciona', icon: 'cursor' },
+  { id: 'zoom', label: 'Herramienta lupa', hint: 'Acerca y aleja el lienzo', icon: 'zoom' },
+  { id: 'hand', label: 'Herramienta mano', hint: 'Arrastra para mover el lienzo', icon: 'hand' },
   { id: 'tap', label: 'Pincel TAP', hint: 'Coloca notas normales', icon: 'arrow' },
   { id: 'hold', label: 'Pincel HOLD', hint: 'Coloca notas mantenidas', icon: 'hold' },
   { id: 'mine', label: 'Pincel MINE', hint: 'Coloca minas', icon: 'mine' },

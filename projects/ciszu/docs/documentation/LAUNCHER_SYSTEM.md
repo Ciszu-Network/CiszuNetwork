@@ -455,8 +455,4 @@ _Última revisión: 27 dic 2026._ Relacionado: `DESKTOP_SHELL_SYSTEM.md`,
   (IPA arm64 sin firma): los targets de simulador en Intel fallaban al archivar con `ARCHS`
   nulo y el runner `macos-latest` arm64 quedaba en cola.
 
-
-
-
-
-
+- **Launcher 2.6.45 beta (Linux x64):** build oficial con DEB (12.431.104 bytes, SHA256 `30BF60B1…3E43`), RPM (12.436.586 bytes, SHA256 `84E1D27B…9B31`) y AppImage (115.096.056 bytes, SHA256 `54921761…A53A`); incluye sesión compartida por `postMessage` en los paneles embebidos del hub (`launcher_embed_session`), guard Cloudflare único por sesión del launcher, fullscreen online estable con maximizado nativo, precarga de assets del hub y zoom/paneo del editor Rhythmor con Lupa (`Z`) y Mano (`H`). Manifiesto regenerado y firmado; Windows vigente sigue en 2.6.41 beta hasta nueva build.

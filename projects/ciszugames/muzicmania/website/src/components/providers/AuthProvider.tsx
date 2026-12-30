@@ -25,6 +25,25 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
     return () => window.removeEventListener('ciszu-auth-escape', handler);
   }, []);
 
+  // Puente de sesión de los paneles embebidos en el launcher de escritorio:
+  // el launcher manda la sesión de Supabase por postMessage y el iframe la
+  // aplica al instante (sin volver a pedir login ni recargar).
+  useEffect(() => {
+    const onLauncherSession = (event: Event) => {
+      const detail = (event as CustomEvent<{ session?: { access_token?: string; refresh_token?: string } | null }>).detail;
+      const session = detail?.session;
+      if (session?.access_token && session.refresh_token) {
+        void supabase.auth
+          .setSession({ access_token: session.access_token, refresh_token: session.refresh_token })
+          .catch(() => undefined);
+      } else if (session === null) {
+        void supabase.auth.signOut().catch(() => undefined);
+      }
+    };
+    window.addEventListener('muzic-launcher-session', onLauncherSession);
+    return () => window.removeEventListener('muzic-launcher-session', onLauncherSession);
+  }, []);
+
 useEffect(() => {
     // 1. Suscribirse PRIMERO a los cambios de auth: la detección de sesión en
     // la URL (magic link / OAuth) puede emitir SIGNED_IN antes de que termine

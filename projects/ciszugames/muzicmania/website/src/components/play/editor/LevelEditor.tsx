@@ -54,13 +54,13 @@ import {
   type EditorWindowId,
 } from '@/lib/editor/editorPrefs';
 import { uploadEditorImage } from '@/lib/editor/imageUpload';
-import EditorCanvas, { type EditorTool } from './EditorCanvas';
+import EditorCanvas, { DEFAULT_CANVAS_VIEW, type CanvasView, type EditorTool } from './EditorCanvas';
 import EditorTimeline, { noteKey, type TimelineTab } from './EditorTimeline';
 import EditorPanel, { type RightPanelTab } from './EditorPanel';
 import { editorTheme } from './editorTheme';
 import AlbumPanel from '../AlbumPanel';
 import type { CommunityAlbumSummary } from '@/lib/communityTypes';
-import { EditorIcon, DIFFICULTY_META } from './EditorIcons';
+import { EditorIcon, DIFFICULTY_META, type EditorIconName } from './EditorIcons';
 import { getArrowSkin } from '@/lib/arrowSkins';
 import { ConfirmModal, EditorModal, NumberInput, SectionTitle, SelectMenu, type SelectOption } from './EditorUi';
 import { ProjectsModal, SkinPickerModal, SongLibraryModal } from './EditorModals';
@@ -134,8 +134,10 @@ function fingerprint(project: EditorProjectState): string {
   });
 }
 
-const TOOL_SHORTCUTS: Array<{ tool: EditorTool; glyph: string; label: string; short: string; hint: string; group: 'transform' | 'arrow' | 'element' }> = [
+const TOOL_SHORTCUTS: Array<{ tool: EditorTool; glyph: string; icon?: EditorIconName; label: string; short: string; hint: string; group: 'transform' | 'arrow' | 'element' }> = [
   { tool: 'select', glyph: '⌖', label: 'Seleccionar / Mover', short: 'Mover', hint: 'V', group: 'transform' },
+  { tool: 'zoom', glyph: '⌕', icon: 'zoom', label: 'Lupa (zoom)', short: 'Lupa', hint: 'Z', group: 'transform' },
+  { tool: 'hand', glyph: '✥', icon: 'hand', label: 'Mano (arrastrar lienzo)', short: 'Mano', hint: 'H', group: 'transform' },
   { tool: 'tap', glyph: '↗', label: 'Pincel TAP', short: 'TAP', hint: '1', group: 'arrow' },
   { tool: 'hold', glyph: '⇢', label: 'Pincel HOLD', short: 'HOLD', hint: '2', group: 'arrow' },
   { tool: 'mine', glyph: '✕', label: 'Pincel MINE', short: 'MINE', hint: '3', group: 'arrow' },
@@ -291,6 +293,7 @@ export default function LevelEditor({
 
   const [editorMode, setEditorMode] = useState<EditorMode>('editor');
   const [tool, setTool] = useState<EditorTool>('select');
+  const [canvasView, setCanvasView] = useState<CanvasView>(() => ({ ...DEFAULT_CANVAS_VIEW }));
   const [timelineTab, setTimelineTab] = useState<TimelineTab>('arrows');
   const [panelTab, setPanelTab] = useState<RightPanelTab>('inspector');
   const [pxPerSecond, setPxPerSecond] = useState(64);
@@ -1446,6 +1449,8 @@ export default function LevelEditor({
         return;
       }
       if (matchesShortcut(event, shortcuts.select)) { setTool('select'); return; }
+      if (matchesShortcut(event, shortcuts.zoom)) { setTool('zoom'); return; }
+      if (matchesShortcut(event, shortcuts.hand)) { setTool('hand'); return; }
       if (matchesShortcut(event, shortcuts.tap)) { setTool('tap'); return; }
       if (matchesShortcut(event, shortcuts.hold)) { setTool('hold'); return; }
       if (matchesShortcut(event, shortcuts.mine)) { setTool('mine'); setTimelineTab('arrows'); return; }
@@ -1613,7 +1618,7 @@ export default function LevelEditor({
 
   const activeToolLabel = useMemo(() => TOOL_SHORTCUTS.find((entry) => entry.tool === tool)?.label ?? tool, [tool]);
   const shortcutIdByTool: Partial<Record<EditorTool, EditorShortcutId>> = {
-    select: 'select', tap: 'tap', hold: 'hold', mine: 'mine',
+    select: 'select', zoom: 'zoom', hand: 'hand', tap: 'tap', hold: 'hold', mine: 'mine',
   };
   const previewSkinName = getArrowSkin(prefs.previewSkin)?.name ?? 'Clásica';
   const statusLabel = project.id ? (project.status === 'published' ? 'Publicado' : 'Borrador') : 'Nuevo sin guardar';
@@ -2075,6 +2080,9 @@ export default function LevelEditor({
                     previewSkin={prefs.previewSkin}
                     botMode={prefs.botPreview}
                     keyMap={keyMap}
+                    view={canvasView}
+                    onViewChange={setCanvasView}
+                    allowViewControls
                     onSelectElement={selectElement}
                     onSelectNote={selectNote}
                     onBeginGesture={beginGesture}
@@ -2140,7 +2148,9 @@ export default function LevelEditor({
                                 active ? theme.activeChip : `border-transparent ${theme.muted} ${theme.cardHover}`
                               }`}
                             >
-                              <span className="text-[14px] leading-none" aria-hidden="true">{entry.glyph}</span>
+                              {entry.icon
+                                ? <EditorIcon name={entry.icon} size={14} />
+                                : <span className="text-[14px] leading-none" aria-hidden="true">{entry.glyph}</span>}
                               <span className="max-w-full truncate text-[6px] font-black uppercase tracking-wider">{entry.short}</span>
                             </button>
                           );
@@ -2203,6 +2213,9 @@ export default function LevelEditor({
                         previewSkin={prefs.previewSkin}
                         botMode={prefs.botPreview}
                         keyMap={keyMap}
+                        view={canvasView}
+                        onViewChange={setCanvasView}
+                        allowViewControls
                         onSelectElement={selectElement}
                         onSelectNote={selectNote}
                         onBeginGesture={beginGesture}

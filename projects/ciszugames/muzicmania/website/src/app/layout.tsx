@@ -8,7 +8,8 @@ import "./globals.scss";
 import "@ciszu/ui/motion.css";
 import AuthProvider from "@/components/providers/AuthProvider";
 import AdsWithUser from "@/components/providers/AdsWithUser";
-import { assetResolver } from "@ciszunetwork/cdn";
+import { assetResolver, resolveAssetPath } from "@ciszunetwork/cdn";
+import { getSeasonForDate } from "@/lib/seasons";
 import { PwaRegister, InstallPdwaButton, DebugProvider, AdBlockerGuard, AdStatusNotice, PostHogAnalytics, GoogleAnalytics, GoogleScripts, AdsProvider, AdFloat, AdPill, FabStackProvider, ZoomWarning, DisclaimerProvider, DisclaimerStack, DisclaimerDebug, GlobalDisclaimer, GlobalAdvisor, LocalDevDisclaimer, ToastProvider, RedirectGuard, ActivityGuardProvider, StaffDock, AuthPendingGuard, PageFeedback, SecretBounceOverlay } from "@ciszu/ui";
 import HideOnEdit from "@/components/layout/HideOnEdit";
 import SiteMain from "@/components/layout/SiteMain";
@@ -28,6 +29,16 @@ const rajdhani = Rajdhani({
   weight: ["400", "700"],
   variable: "--font-rajdhani",
 });
+
+// Logos estacionales del hub: se precargan en el head para que el isotipo y
+// logotipo aparezcan de inmediato (antes se pedían al CDN tras hidratar).
+const activeSeasonSlug = getSeasonForDate().slug;
+const hubIsotipoPreload = resolveAssetPath(
+  `projects/muzicmania/content/logos/images/not-outline/isotype/season/${activeSeasonSlug}/muzicmania_logo_isotipo_notoutline_season_${activeSeasonSlug}_color.svg`
+);
+const hubLogotipoPreload = resolveAssetPath(
+  `projects/muzicmania/content/logos/images/not-outline/logotype/season/${activeSeasonSlug}/muzicmania_logotipo_notoutline_season_${activeSeasonSlug}_color.svg`
+);
 
 
 export const viewport = {
@@ -96,6 +107,12 @@ export default function RootLayout({
         <script
           suppressHydrationWarning
           dangerouslySetInnerHTML={{
+            __html: `(function(){try{var p=new URLSearchParams(window.location.search);if(window.parent===window||p.get('embed')!=='1'||p.get('launcher')!=='1')return;var KEY='sb-obwzzmbvkrcscqwptlqo-auth-token';var state=window.__MUZIC_LAUNCHER_EMBED__={pending:true,verified:false,sessionApplied:false};var notify=function(){try{window.dispatchEvent(new CustomEvent('muzic-launcher-embed'));}catch(e){}};var allowed=function(origin){return origin==='tauri://localhost'||origin==='http://tauri.localhost'||origin==='https://tauri.localhost'||/^http:\\/\\/localhost(:\\d+)?$/.test(origin);};var emitSession=function(session){try{window.dispatchEvent(new CustomEvent('muzic-launcher-session',{detail:{session:session||null}}));}catch(e){}};window.addEventListener('message',function(event){try{var data=event.data;if(!data||typeof data!=='object'||event.source!==window.parent||!allowed(String(event.origin||'')))return;if(data.type==='muzic-launcher-session'){try{if(data.session&&data.session.access_token){var raw=JSON.stringify(data.session);if(localStorage.getItem(KEY)!==raw)localStorage.setItem(KEY,raw);sessionStorage.removeItem(KEY);state.sessionApplied=true;}else if(data.session===null){localStorage.removeItem(KEY);sessionStorage.removeItem(KEY);}}catch(e){}if(data.verified){try{sessionStorage.setItem('cf_verified','true');}catch(e){}}state.pending=false;state.verified=Boolean(data.verified);notify();emitSession(data.session||null);return;}if(data.type==='muzic-launcher-guard-verified'){state.verified=true;try{sessionStorage.setItem('cf_verified','true');}catch(e){}notify();}}catch(e){}});window.parent.postMessage({type:'muzic-launcher-embed-ready'},'*');}catch(e){}})();`,
+          }}
+        />
+        <script
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{
             __html: `(function(){try{var t=JSON.parse(localStorage.getItem('ciszu_preferences')||'{}');if(t&&t.theme==='light')document.documentElement.classList.add('light');}catch(e){}})();`,
           }}
         />
@@ -112,6 +129,10 @@ export default function RootLayout({
           }}
         />
         <GoogleScripts />
+        <link rel="preconnect" href="https://obwzzmbvkrcscqwptlqo.supabase.co" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://obwzzmbvkrcscqwptlqo.supabase.co" />
+        <link rel="preload" as="image" href={hubIsotipoPreload} />
+        <link rel="preload" as="image" href={hubLogotipoPreload} />
       </head>
       <body className="min-h-screen font-sans flex flex-col">
         <AntiCopyGuard />
