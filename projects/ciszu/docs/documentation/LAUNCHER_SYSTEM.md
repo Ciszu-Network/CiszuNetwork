@@ -451,8 +451,9 @@ _Última revisión: 27 dic 2026._ Relacionado: `DESKTOP_SHELL_SYSTEM.md`,
 - **macOS en CI:** `build-launcher.yml` compila `app` y crea el DMG con
   `hdiutil create -srcfolder` (copia app + symlink `/Applications`), evitando el fallo
   intermitente de `bundle_dmg.sh` (`hdiutil: couldn't eject ... Resource busy`). El job
-  iOS Simulator vuelve a `macos-latest` arm64 con `--target aarch64-sim` (configuración
-  verificada en verde; el runner Intel fallaba al archivar simulador con `ARCHS` nulo).
+  iOS de `build-mobile.yml` compila en `macos-15-intel` con `--target aarch64 --no-sign`
+  (IPA arm64 sin firma): los targets de simulador en Intel fallaban al archivar con `ARCHS`
+  nulo y el runner `macos-latest` arm64 quedaba en cola.
 
 
 

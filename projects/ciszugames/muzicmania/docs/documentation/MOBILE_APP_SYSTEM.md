@@ -309,8 +309,9 @@ pnpm --dir projects/ciszugames/muzicmania/mobile tauri ios build --debug --targe
 CI (GitHub Actions):
 - `.github/workflows/build-mobile.yml`: compila **Android APK debug** (Ubuntu, SDK/NDK
   27.2.12479018, `platforms;android-37.0`, `build-tools;37.0.0`, targets Rust Android) y
-  **iOS Simulator debug sin firma** (macOS, XcodeGen, `ios init`, `prepare-ios-ci.py` y
-  build con `aarch64-sim`). Se dispara por push a `main` en `mobile/**` o manualmente.
+  **iOS debug sin firma arm64** (`macos-15-intel`, XcodeGen, `ios init`, `prepare-ios-ci.py`
+  y build con `--target aarch64 --no-sign`). Se dispara por push a `main` en `mobile/**` o
+  manualmente.
 - `.github/workflows/build-launcher.yml`: matriz Windows x64 + arm64, Linux x64 + arm64
   y macOS x64 + arm64; sube DEB/RPM/NSIS/DMG como artefactos.
 - `gradle-wrapper.jar` se versiona (excepción en `.gitignore`) para que el wrapper de
@@ -437,11 +438,12 @@ _Última revisión: 28 dic 2026._
   (#122); `openInAppBrowser` valida URLs, se elimina `window.location.href` con datos DOM,
   las notificaciones se renderizan con DOM API/`textContent` y los botones dejan de leer
   `data-open-url` (#121). `tar` sube a `8.2.3` en `pnpm-lock.yaml` (alerta #171).
-- **Workflows:** `build-mobile.yml` vuelve a `macos-latest` arm64 con
-  `--target aarch64-sim` (el runner Intel archivaba con `ARCHS` nulo); job iOS renombrado
-  `iOS Simulator (debug, arm64, sin firma)`. `build-launcher.yml` compila `app` en macOS y
-  crea el DMG con `hdiutil create -srcfolder` (app + symlink `/Applications`), evitando
-  `bundle_dmg.sh` y el error intermitente `hdiutil: couldn't eject ... Resource busy`.
+- **Workflows:** `build-mobile.yml` compila iOS en `macos-15-intel` con
+  `--target aarch64 --no-sign` (IPA/arm64 sin firma); los targets de simulador en Intel
+  archivaban con `ARCHS` nulo y `macos-latest` arm64 quedaba en cola de runner.
+  `build-launcher.yml` compila `app` en macOS y crea el DMG con `hdiutil create -srcfolder`
+  (app + symlink `/Applications`), evitando `bundle_dmg.sh` y el error intermitente
+  `hdiutil: couldn't eject ... Resource busy`.
 - **Versión y APK:** `mobileVersion = 1.0.2-beta`, `versionCode = 10002`, `buildNumber = 3`,
   `releaseTag = mobile-v1.0.2-beta`; APK arm64 `161.770.820` bytes, SHA-256
   `52E0A5E069248EE9DDAE82FBA46BD7B3E0E593698517B13A2EE16D10EE367A76`, etiqueta

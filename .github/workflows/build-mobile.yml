@@ -103,8 +103,8 @@ jobs:
             projects/ciszugames/muzicmania/mobile/src-tauri/gen/android/app/build/outputs/logs/**/*
 
   ios:
-    name: iOS Simulator (debug, arm64, sin firma)
-    runs-on: macos-latest
+    name: iOS (debug, arm64, sin firma)
+    runs-on: macos-15-intel
     timeout-minutes: 90
     env:
       GOOGLE_MOBILE_SERVER_CLIENT_ID: ${{ vars.GOOGLE_MOBILE_SERVER_CLIENT_ID }}
@@ -127,7 +127,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+          targets: aarch64-apple-ios
 
       - name: Instalar dependencias JS
         run: pnpm install --frozen-lockfile
@@ -151,13 +151,13 @@ jobs:
           python3 -m pip install --quiet pyyaml
           python3 scripts/prepare-ios-ci.py
 
-      - name: Compilar app para simulador (sin firma)
+      - name: Compilar app iOS (sin firma)
         working-directory: projects/ciszugames/muzicmania/mobile
         env:
           CI: 'true'
-        run: pnpm tauri ios build --debug --target aarch64-sim --no-sign --ci
+        run: pnpm tauri ios build --debug --target aarch64 --no-sign --ci
 
-      - name: Subir app de simulador
+      - name: Subir app de iOS
         uses: actions/upload-artifact@v4
         with:
           name: muzicmania-ios-simulator
