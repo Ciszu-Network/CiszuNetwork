@@ -27,7 +27,7 @@ fn main() {
     let source = fs::read_to_string("../build.config.json").unwrap_or_default();
     let mobile_version = value_from_json(&source, "mobileVersion")
         .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string());
-    let version_code = number_from_json(&source, "versionCode").unwrap_or(10001);
+    let version_code = number_from_json(&source, "versionCode").unwrap_or(10002);
     let channel = value_from_json(&source, "channel").unwrap_or_else(|| "beta".to_string());
     let build_date = value_from_json(&source, "buildDate").unwrap_or_else(|| "unknown".to_string());
     let web_base = value_from_json(&source, "webBase")

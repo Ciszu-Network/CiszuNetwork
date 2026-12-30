@@ -6,6 +6,7 @@ import android.app.DownloadManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.BroadcastReceiver
+import android.content.ClipData
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -15,6 +16,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.provider.Settings
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import android.view.HapticFeedbackConstants
 import android.view.WindowManager
 import android.webkit.WebView
@@ -25,6 +30,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialException
@@ -49,15 +55,43 @@ import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.File
+import java.security.KeyStore
+import java.security.MessageDigest
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 @TauriPlugin
 class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
   private var webView: WebView? = null
   private val scope = CoroutineScope(Dispatchers.Main)
   private var installReceiver: BroadcastReceiver? = null
+  private var activeDownloadId: Long = -1L
+  private var pendingUpdateUrl: String? = null
+  private var pendingUpdateSha256: String = ""
+  private var awaitingInstallPermission: Boolean = false
+  private var pendingInstallAfterPermission: File? = null
+  private var installerLaunched: Boolean = false
 
   companion object {
+    private const val UPDATE_FILE_NAME = "muzicmania-update.apk"
+    private const val SECURE_PREFS = "muzic_mobile_secure"
+    private const val SECURE_KEY_ALIAS = "muzic_mobile_session"
+    private val UPDATE_ALLOWED_HOSTS = setOf(
+      "github.com",
+      "objects.githubusercontent.com",
+      "release-assets.githubusercontent.com",
+      "muzicmania.ciszu.run.place",
+      "muzicmania.ciszu.work.gd",
+      "muzicmania.ciszu.linkpc.net",
+      "muzicmania.ciszu.com",
+      "muzicmania.vercel.app",
+      "muzicmania.ciszuko-antony.workers.dev",
+    )
     private val SEASON_ALIASES = mapOf(
       "new_year" to "SeasonNewYear",
       "valentine" to "SeasonValentine",
@@ -88,6 +122,50 @@ class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
   override fun load(webView: WebView) {
     this.webView = webView
     activeInstance = this
+    cleanupUpdateApks()
+  }
+
+  override fun onResume(activity: AppCompatActivity) {
+    super.onResume(activity)
+    if (installerLaunched) {
+      installerLaunched = false
+      cleanupUpdateApks()
+    }
+    if (!awaitingInstallPermission) return
+    if (canInstallPackages()) {
+      awaitingInstallPermission = false
+      val pendingFile = pendingInstallAfterPermission
+      pendingInstallAfterPermission = null
+      if (pendingFile != null && pendingFile.exists()) {
+        launchInstaller(pendingFile)
+        return
+      }
+      val url = pendingUpdateUrl
+      val sha256 = pendingUpdateSha256
+      pendingUpdateUrl = null
+      pendingUpdateSha256 = ""
+      if (!url.isNullOrEmpty()) {
+        try {
+          enqueueUpdateDownload(url, sha256)
+          notifyUpdateEvent("downloading", "Descargando la nueva versión…")
+        } catch (error: Throwable) {
+          notifyUpdateEvent("error", error.message ?: "No se pudo iniciar la descarga.")
+        }
+      }
+    } else {
+      awaitingInstallPermission = false
+      val hadFile = pendingInstallAfterPermission != null
+      pendingInstallAfterPermission = null
+      pendingUpdateUrl = null
+      pendingUpdateSha256 = ""
+      if (hadFile) cleanupUpdateApks()
+      notifyUpdateEvent("error", "Permiso denegado: activa «Instalar apps desconocidas» para MuzicMania.")
+    }
+  }
+
+  override fun onDestroy(activity: AppCompatActivity) {
+    unregisterInstallReceiver()
+    super.onDestroy(activity)
   }
 
   init {
@@ -156,9 +234,9 @@ class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
   private fun packageVersion(): String {
     return try {
       val info = activity.packageManager.getPackageInfo(activity.packageName, 0)
-      info.versionName ?: "1.0.1-beta"
+      info.versionName ?: "1.0.2-beta"
     } catch (_: Throwable) {
-      "1.0.1-beta"
+      "1.0.2-beta"
     }
   }
 
@@ -172,7 +250,7 @@ class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
         info.versionCode
       }
     } catch (_: Throwable) {
-      10001
+      10002
     }
   }
 
@@ -705,50 +783,373 @@ class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
     }
   }
 
+  private fun updateDownloadsDir(): File {
+    val base = activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: activity.filesDir
+    if (!base.exists()) base.mkdirs()
+    return base
+  }
+
+  private fun updateApkFile(): File = File(updateDownloadsDir(), UPDATE_FILE_NAME)
+
+  private fun cleanupUpdateApks() {
+    try {
+      val base = activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+      val dirs = listOfNotNull(base, activity.filesDir, File(activity.filesDir, "updates"))
+      for (dir in dirs) {
+        if (!dir.isDirectory) continue
+        dir.listFiles()?.forEach { file ->
+          if (file.isFile && file.name.endsWith(".apk") && (file.name == UPDATE_FILE_NAME || file.name.startsWith("muzicmania-update"))) {
+            file.delete()
+          }
+        }
+      }
+      File(activity.filesDir, "updates").delete()
+    } catch (_: Throwable) { /* limpieza best-effort */ }
+  }
+
+  private fun canInstallPackages(): Boolean {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      activity.packageManager.canRequestPackageInstalls()
+    } else true
+  }
+
+  private fun requestInstallPermission(): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+    awaitingInstallPermission = true
+    val packageUri = Uri.parse("package:${activity.packageName}")
+    val intents = listOf(
+      Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, packageUri),
+      Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES),
+    )
+    for (intent in intents) {
+      try {
+        activity.startActivity(intent)
+        return true
+      } catch (_: Throwable) { /* siguiente intent */ }
+    }
+    awaitingInstallPermission = false
+    return false
+  }
+
+  private fun unregisterInstallReceiver() {
+    try {
+      installReceiver?.let { activity.applicationContext.unregisterReceiver(it) }
+    } catch (_: Throwable) { /* ya desregistrado */ }
+    installReceiver = null
+  }
+
+  private fun isDownloadActive(id: Long): Boolean {
+    if (id <= 0L) return false
+    return try {
+      val dm = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+      dm.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
+        if (!cursor.moveToFirst()) return false
+        val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+        status == DownloadManager.STATUS_PENDING || status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PAUSED
+      }
+    } catch (_: Throwable) { false }
+  }
+
+  private fun notifyUpdateEvent(state: String, message: String = "") {
+    val view = webView ?: return
+    val payload = JSONObject().put("state", state).put("message", message).toString()
+    view.post {
+      try {
+        view.evaluateJavascript("window.__muzicUpdateEvent && window.__muzicUpdateEvent($payload)", null)
+      } catch (_: Throwable) { /* webview no disponible */ }
+    }
+  }
+
+  private fun sha256Matches(file: File, expected: String): Boolean {
+    return try {
+      val digest = MessageDigest.getInstance("SHA-256")
+      file.inputStream().use { input ->
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+          val read = input.read(buffer)
+          if (read <= 0) break
+          digest.update(buffer, 0, read)
+        }
+      }
+      val actual = digest.digest().joinToString("") { "%02x".format(it) }
+      actual.equals(expected.lowercase(), ignoreCase = true)
+    } catch (_: Throwable) { false }
+  }
+
+  private fun validateUpdateApk(file: File): String? {
+    return try {
+      val pm = activity.packageManager
+      val archive = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        pm.getPackageArchiveInfo(file.absolutePath, PackageManager.PackageInfoFlags.of(0))
+      } else {
+        @Suppress("DEPRECATION")
+        pm.getPackageArchiveInfo(file.absolutePath, 0)
+      } ?: return "El archivo descargado no es un APK válido."
+      if (archive.packageName != activity.packageName) {
+        return "El APK descargado no pertenece a MuzicMania."
+      }
+      val archiveCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        archive.longVersionCode
+      } else {
+        @Suppress("DEPRECATION")
+        archive.versionCode.toLong()
+      }
+      if (archiveCode <= packageVersionCode().toLong()) {
+        return "El APK descargado no es una versión más reciente."
+      }
+      null
+    } catch (_: Throwable) {
+      "No se pudo validar el APK descargado."
+    }
+  }
+
+  private fun launchInstaller(file: File) {
+    try {
+      val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", file)
+      val install = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(uri, "application/vnd.android.package-archive")
+        clipData = ClipData.newRawUri("apk", uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+      for (installerPackage in listOf("com.android.packageinstaller", "com.google.android.packageinstaller")) {
+        try {
+          activity.grantUriPermission(installerPackage, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (_: Throwable) { /* instalador alternativo */ }
+      }
+      installerLaunched = true
+      activity.startActivity(install)
+      notifyUpdateEvent("installing", "Confirma la instalación en el diálogo del sistema.")
+    } catch (error: Throwable) {
+      installerLaunched = false
+      notifyUpdateEvent("error", "No se pudo abrir el instalador: ${error.message ?: "error desconocido"}")
+    }
+  }
+
+  private fun handleDownloadComplete(id: Long, expectedSha256: String) {
+    activeDownloadId = -1L
+    unregisterInstallReceiver()
+    scope.launch {
+      try {
+        val result = withContext(Dispatchers.IO) {
+          val dm = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+          var failure: String? = null
+          dm.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
+            if (!cursor.moveToFirst()) {
+              failure = "La descarga ya no está disponible."
+            } else {
+              val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+              if (status != DownloadManager.STATUS_SUCCESSFUL) {
+                val reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+                failure = "La descarga falló (código $reason)."
+              }
+            }
+          }
+          if (failure != null) return@withContext failure
+          val file = updateApkFile()
+          if (!file.exists() || file.length() <= 0L) {
+            return@withContext "El APK descargado está vacío o no existe."
+          }
+          if (expectedSha256.isNotEmpty() && !sha256Matches(file, expectedSha256)) {
+            return@withContext "El APK descargado no coincide con el SHA-256 esperado."
+          }
+          validateUpdateApk(file)
+        }
+        if (result != null) {
+          cleanupUpdateApks()
+          notifyUpdateEvent("error", result)
+          return@launch
+        }
+        val file = updateApkFile()
+        if (!file.exists() || file.length() <= 0L) {
+          cleanupUpdateApks()
+          notifyUpdateEvent("error", "El APK descargado está vacío o no existe.")
+          return@launch
+        }
+        if (!canInstallPackages()) {
+          pendingInstallAfterPermission = file
+          if (requestInstallPermission()) {
+            notifyUpdateEvent("permission", "Activa «Instalar apps desconocidas» para instalar la actualización.")
+          } else {
+            pendingInstallAfterPermission = null
+            cleanupUpdateApks()
+            notifyUpdateEvent("error", "No se pudo solicitar permiso para instalar apps desconocidas.")
+          }
+          return@launch
+        }
+        launchInstaller(file)
+      } catch (error: Throwable) {
+        cleanupUpdateApks()
+        notifyUpdateEvent("error", error.message ?: "No se pudo instalar la actualización.")
+      }
+    }
+  }
+
+  private fun enqueueUpdateDownload(url: String, sha256: String): Long {
+    cleanupUpdateApks()
+    val dm = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+    val file = updateApkFile()
+    if (file.exists()) file.delete()
+    val request = DownloadManager.Request(Uri.parse(url))
+      .setTitle("MuzicMania update")
+      .setDescription("Descargando nueva versión de MuzicMania")
+      .setMimeType("application/vnd.android.package-archive")
+      .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+      .setAllowedOverMetered(true)
+      .setAllowedOverRoaming(true)
+      .setDestinationInExternalFilesDir(activity, Environment.DIRECTORY_DOWNLOADS, UPDATE_FILE_NAME)
+    val id = dm.enqueue(request)
+    activeDownloadId = id
+    pendingUpdateSha256 = sha256
+    unregisterInstallReceiver()
+    val receiver = object : BroadcastReceiver() {
+      override fun onReceive(ctx: Context?, intent: Intent?) {
+        if (intent?.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
+        val doneId = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+        if (doneId != id) return
+        handleDownloadComplete(doneId, sha256)
+      }
+    }
+    installReceiver = receiver
+    val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+    try {
+      ContextCompat.registerReceiver(activity.applicationContext, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
+    } catch (_: Throwable) {
+      try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+          activity.applicationContext.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+        } else {
+          activity.applicationContext.registerReceiver(receiver, filter)
+        }
+      } catch (_: Throwable) { /* sin receptor: se reintentará al pulsar */ }
+    }
+    return id
+  }
+
   @Command
   fun installUpdate(invoke: Invoke) {
-    val url = invoke.getArgs().optString("url", "")
-    if (url.isEmpty() || !url.startsWith("https://")) {
-      invoke.reject("invalid_url", "invalid_url")
+    val url = invoke.getArgs().optString("url", "").trim()
+    val sha256 = invoke.getArgs().optString("sha256", "").trim().lowercase()
+    val uri = try { Uri.parse(url) } catch (_: Throwable) { null }
+    val host = uri?.host?.lowercase() ?: ""
+    if (uri?.scheme != "https" || host.isEmpty() || host !in UPDATE_ALLOWED_HOSTS) {
+      invoke.reject("URL de actualización no válida.", "invalid_url")
+      return
+    }
+    if (activeDownloadId > 0L && isDownloadActive(activeDownloadId)) {
+      resolveFields(invoke, "started" to true, "resumed" to true, "downloadId" to activeDownloadId, "via" to "apk")
+      return
+    }
+    if (!canInstallPackages()) {
+      pendingUpdateUrl = url
+      pendingUpdateSha256 = sha256
+      if (awaitingInstallPermission) {
+        resolveFields(invoke, "started" to false, "needsPermission" to true, "via" to "apk")
+        return
+      }
+      if (requestInstallPermission()) {
+        notifyUpdateEvent("permission", "Activa «Instalar apps desconocidas» para MuzicMania.")
+        resolveFields(invoke, "started" to false, "needsPermission" to true, "via" to "apk")
+      } else {
+        pendingUpdateUrl = null
+        pendingUpdateSha256 = ""
+        invoke.reject("No se pudo abrir los permisos de instalación.", "permission_failed")
+      }
       return
     }
     try {
-      val dm = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-      val request = DownloadManager.Request(Uri.parse(url))
-        .setTitle("MuzicMania update")
-        .setDescription("Descargando nueva versión de MuzicMania")
-        .setMimeType("application/vnd.android.package-archive")
-        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-        .setDestinationInExternalFilesDir(activity, Environment.DIRECTORY_DOWNLOADS, "muzicmania-update.apk")
-      val id = dm.enqueue(request)
-      try { installReceiver?.let { activity.unregisterReceiver(it) } } catch (_: Throwable) {}
-      val receiver = object : BroadcastReceiver() {
-        override fun onReceive(ctx: Context?, intent: Intent?) {
-          if (intent?.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
-          val doneId = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
-          if (doneId != id) return
-          try {
-            val uri = dm.getUriForDownloadedFile(id)
-            val install = Intent(Intent.ACTION_VIEW).apply {
-              setDataAndType(uri, "application/vnd.android.package-archive")
-              addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            activity.startActivity(install)
-          } catch (_: Throwable) { /* el usuario puede reintentar */ }
-          try { activity.unregisterReceiver(this) } catch (_: Throwable) {}
-        }
-      }
-      installReceiver = receiver
-      val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        activity.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
-      } else {
-        activity.registerReceiver(receiver, filter)
-      }
+      val id = enqueueUpdateDownload(url, sha256)
       resolveFields(invoke, "started" to true, "downloadId" to id, "via" to "apk")
     } catch (error: Throwable) {
-      invoke.reject(error.message ?: "update_download_failed", "update_download_failed")
+      invoke.reject(error.message ?: "No se pudo iniciar la descarga.", "update_download_failed")
     }
+  }
+
+  private fun validSecretKey(key: String): Boolean =
+    key.isNotEmpty() && key.length <= 64 && key.all { it.isLetterOrDigit() || it == '_' || it == '-' }
+
+  private fun secretPreferences() = activity.getSharedPreferences(SECURE_PREFS, Context.MODE_PRIVATE)
+
+  private fun secretCipherKey(): SecretKey {
+    val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+    (store.getKey(SECURE_KEY_ALIAS, null) as? SecretKey)?.let { return it }
+    val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+    generator.init(
+      KeyGenParameterSpec.Builder(
+        SECURE_KEY_ALIAS,
+        KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+      )
+        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+        .build(),
+    )
+    return generator.generateKey()
+  }
+
+  private fun encryptSecret(value: String): String {
+    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+    cipher.init(Cipher.ENCRYPT_MODE, secretCipherKey())
+    val ciphertext = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+    val payload = cipher.iv + ciphertext
+    return Base64.encodeToString(payload, Base64.NO_WRAP)
+  }
+
+  private fun decryptSecret(encoded: String): String {
+    val payload = Base64.decode(encoded, Base64.NO_WRAP)
+    if (payload.size <= 12) throw IllegalArgumentException("invalid_secret")
+    val iv = payload.copyOfRange(0, 12)
+    val ciphertext = payload.copyOfRange(12, payload.size)
+    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+    cipher.init(Cipher.DECRYPT_MODE, secretCipherKey(), GCMParameterSpec(128, iv))
+    return String(cipher.doFinal(ciphertext), Charsets.UTF_8)
+  }
+
+  @Command
+  fun secureStore(invoke: Invoke) {
+    val args = invoke.getArgs()
+    val key = args.optString("key", "").trim()
+    val value = args.optString("value", "")
+    if (!validSecretKey(key)) {
+      invoke.reject("Clave de almacén inválida.", "invalid_secret_key")
+      return
+    }
+    try {
+      if (value.isEmpty()) {
+        secretPreferences().edit().remove(key).apply()
+      } else {
+        secretPreferences().edit().putString(key, encryptSecret(value)).apply()
+      }
+      resolveFields(invoke, "stored" to true)
+    } catch (error: Throwable) {
+      invoke.reject(error.message ?: "No se pudo guardar el secreto.", "secure_store_failed")
+    }
+  }
+
+  @Command
+  fun secureLoad(invoke: Invoke) {
+    val key = invoke.getArgs().optString("key", "").trim()
+    if (!validSecretKey(key)) {
+      invoke.reject("Clave de almacén inválida.", "invalid_secret_key")
+      return
+    }
+    try {
+      val raw = secretPreferences().getString(key, "") ?: ""
+      val value = if (raw.isEmpty()) "" else try { decryptSecret(raw) } catch (_: Throwable) {
+        secretPreferences().edit().remove(key).apply()
+        ""
+      }
+      resolveFields(invoke, "value" to value)
+    } catch (_: Throwable) {
+      resolveFields(invoke, "value" to "")
+    }
+  }
+
+  @Command
+  fun secureClear(invoke: Invoke) {
+    val key = invoke.getArgs().optString("key", "").trim()
+    if (validSecretKey(key)) {
+      try { secretPreferences().edit().remove(key).apply() } catch (_: Throwable) {}
+    }
+    resolveFields(invoke, "cleared" to true)
   }
 
   @Command

@@ -259,8 +259,8 @@ importers:
         specifier: ^1.108.1
         version: 1.108.1
       tar:
-        specifier: ^8.0.5
-        version: 8.0.5
+        specifier: ^8.1.4
+        version: 8.2.3
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
@@ -8799,8 +8799,8 @@ packages:
     resolution: {integrity: sha512-uxc/zpqFg6x7C8vOE7lh6Lbda8eEL9zmVm/PLeTPBRhh1xCgdWaQ+J1CUieGpIfm2HdtsUpRv+HshiasBMcc6A==}
     engines: {node: '>=6'}
 
-  tar@8.0.5:
-    resolution: {integrity: sha512-iYroSHv/iVs5Bfy7uXCZVTye64oecqEETP3jvxksDcJlf8E3hreHYyhT+Qu7b+JgniditLaQbk4ZujNAnPEX9w==}
+  tar@8.2.3:
+    resolution: {integrity: sha512-we+Kl9CewW7UKfWyucbG0RaTM19pAroyV7nb1+/nW39rv04rj3Re08IAdsSACxGDbQLWbwTDuToWT0nWVJHBeQ==}
     engines: {node: '>=22'}
 
   term-size@2.2.1:
@@ -17562,7 +17562,7 @@ snapshots:
 
   tapable@2.3.3: {}
 
-  tar@8.0.5: {}
+  tar@8.2.3: {}
 
   term-size@2.2.1: {}
 

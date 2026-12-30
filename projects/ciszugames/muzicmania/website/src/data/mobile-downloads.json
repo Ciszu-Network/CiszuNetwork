@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-29T08:20:00.000Z",
+  "generatedAt": "2026-12-30T00:06:00.000Z",
   "android": {
     "platform": "android",
-    "version": "1.0.1-beta",
-    "versionCode": 10001,
-    "buildNumber": 2,
+    "version": "1.0.2-beta",
+    "versionCode": 10002,
+    "buildNumber": 3,
     "channel": "beta",
     "buildDate": "2026-12-29",
     "minSdk": 26,
@@ -14,15 +14,15 @@
       "arm64-v8a"
     ],
     "status": "beta",
-    "notes": "Beta Android 1.0.1: icono de app estacional y etiqueta «MuzicMania Android», hub y juego táctil, login OAuth/MFA, notificaciones y comprobación de actualizaciones corregida (versión + versionCode). APK directo firmado con la misma clave que 1.0.0-beta para instalar encima sin desinstalar; Google Play pendiente de firma release y consola.",
-    "changelogUrl": "https://muzicmania.ciszu.run.place/changelog/mobile-v1.0.1-beta",
-    "releaseTag": "mobile-v1.0.1-beta",
+    "notes": "Beta Android 1.0.2: actualización directa corregida (descarga con DownloadManager, permiso de instalación de apps desconocidas, validación SHA-256 y del paquete, instalador FileProvider y limpieza del APK anterior), sesión guardada en Keystore/Keychain en lugar de localStorage, hardening de URLs y enlaces internos, y correcciones de seguridad CodeQL/Dependabot. APK arm64 firmado con la misma clave debug que 1.0.0/1.0.1-beta para instalar encima sin desinstalar; Google Play pendiente de firma release y consola.",
+    "changelogUrl": "https://muzicmania.ciszu.run.place/changelog/mobile-v1.0.2-beta",
+    "releaseTag": "mobile-v1.0.2-beta",
     "direct": {
       "available": true,
-      "url": "https://github.com/Ciszu-Network/CiszuNetwork/releases/download/mobile-v1.0.1-beta/MuzicMania_Mobile-v1.0.1-beta_beta_android_arm64.apk",
-      "fileName": "MuzicMania_Mobile-v1.0.1-beta_beta_android_arm64.apk",
-      "size": 161668976,
-      "sha256": "835496F6ACDB8640BC548CCA6FE691372F6FD595CA58C54C911AEDCEB984BC94"
+      "url": "https://github.com/Ciszu-Network/CiszuNetwork/releases/download/mobile-v1.0.2-beta/MuzicMania_Mobile-v1.0.2-beta_beta_android_arm64.apk",
+      "fileName": "MuzicMania_Mobile-v1.0.2-beta_beta_android_arm64.apk",
+      "size": 161770820,
+      "sha256": "52E0A5E069248EE9DDAE82FBA46BD7B3E0E593698517B13A2EE16D10EE367A76"
     },
     "play": {
       "available": false,

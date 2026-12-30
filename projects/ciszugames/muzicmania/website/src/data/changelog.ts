@@ -26,6 +26,25 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'mobile-v1.0.2-beta',
+    version: 'MOBILE V1.0.2 BETA',
+    code: 'MZ-MOBILE-47',
+    title: 'MuzicMania Mobile 1.0.2-beta: instalación de actualizaciones, sesión segura y hardening',
+    description: 'Nueva build oficial Android 1.0.2-beta que descarga el APK, solicita el permiso de instalar apps desconocidas, valida SHA-256 y paquete, abre el instalador con FileProvider y elimina el APK anterior. La sesión pasa a Keystore/Keychain, se eliminan los sinks DOM inseguros y se corrigen las alertas CodeQL/Dependabot y los workflows iOS/macOS.',
+    date: '2026-12-29',
+    author: 'CiszukoAntony',
+    types: ['fix', 'sec', 'build', 'ci'],
+    likes: 0,
+    details: [
+      { text: 'Updater Android nativo: DownloadManager en directorio propio, permiso Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES con reanudación automática al volver, verificación SHA-256 del APK y del paquete/versión, instalador FileProvider con permiso de lectura concedido y limpieza de APKs antiguos al instalar o reiniciar.', type: 'fix' },
+      { text: 'Versión móvil elevada a 1.0.2-beta (versionCode 10002, buildNumber 3) con APK arm64 firmado con la misma clave debug que 1.0.0/1.0.1-beta para actualizar directamente desde la app instalada.', type: 'build' },
+      { text: 'Sesión móvil: el launcher_token ya no se guarda en localStorage; se cifra con Android Keystore (AES-GCM) o Keychain iOS mediante comandos nativos, con migración automática del almacenamiento anterior.', type: 'sec' },
+      { text: 'Seguridad: parser semver lineal acotado en /api/download/mobile (CodeQL #123), URLs internas validadas y notificaciones/botones sin reinterpretar texto DOM como HTML (CodeQL #121), y eliminación del acceso a oauthPending en datos persistidos (CodeQL #122). Se actualiza tar a 8.2.3 (Dependabot #171).', type: 'sec' },
+      { text: 'CI: iOS Simulator vuelve a macos-latest arm64 con --target aarch64-sim; el launcher macOS crea el DMG con hdiutil create en lugar de bundle_dmg.sh para evitar el fallo de eject ocupado.', type: 'ci' },
+      { text: 'APK arm64 1.0.2-beta (161.770.820 bytes, SHA256 52E0A5E0…7A76) publicado en la release mobile-v1.0.2-beta y registrado en mobile-downloads.json y versions/android/1.0.2-beta/manifest.json.', type: 'build' },
+    ],
+  },
+  {
     id: 'mobile-v1.0.1-beta',
     version: 'MOBILE V1.0.1 BETA',
     code: 'MZ-MOBILE-46',

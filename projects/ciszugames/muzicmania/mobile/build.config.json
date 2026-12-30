@@ -1,8 +1,8 @@
 {
   "productName": "MuzicMania",
-  "mobileVersion": "1.0.1-beta",
-  "versionCode": 10001,
-  "buildNumber": 2,
+  "mobileVersion": "1.0.2-beta",
+  "versionCode": 10002,
+  "buildNumber": 3,
   "channel": "beta",
   "buildDate": "2026-12-29",
   "appId": "com.ciszunetwork.muzicmania",
@@ -14,8 +14,8 @@
   "webBase": "https://muzicmania.ciszu.run.place",
   "apiBase": "https://muzicmania.ciszu.run.place",
   "workerBase": "https://muzicmania.ciszuko-antony.workers.dev",
-  "changelogUrl": "https://muzicmania.ciszu.run.place/changelog/mobile-v1.0.1-beta",
-  "releaseTag": "mobile-v1.0.1-beta",
+  "changelogUrl": "https://muzicmania.ciszu.run.place/changelog/mobile-v1.0.2-beta",
+  "releaseTag": "mobile-v1.0.2-beta",
   "store": {
     "androidPackage": "com.ciszunetwork.muzicmania",
     "playStoreUrl": "https://play.google.com/store/apps/details?id=com.ciszunetwork.muzicmania",

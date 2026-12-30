@@ -8,6 +8,7 @@
     update: 'muzic_mobile_update_v1',
     seenNotifications: 'muzic_mobile_seen_notifications_v1',
   };
+  const SECURE_TOKEN_KEY = 'launcher_token';
 
   const DEFAULT_PREFS = {
     lang: 'es',
@@ -18,8 +19,8 @@
   };
 
   const FALLBACK_CONFIG = {
-    version: '1.0.1-beta',
-    versionCode: 10001,
+    version: '1.0.2-beta',
+    versionCode: 10002,
     channel: 'beta',
     buildDate: '2026-12-29',
     appId: 'com.ciszunetwork.muzicmania',
@@ -64,6 +65,7 @@
     booting: false,
     oauthProviders: { google: true, github: true, apple: false },
     oauthPending: null,
+    oauthProvider: '',
     autoOAuthTried: false,
     pendingUpdate: null,
     updateRecommendationDismissed: false,
@@ -169,11 +171,12 @@
     }
     if (command === 'mobile_google_sign_in') return { configured: false, cancelled: false, idToken: '' };
     if (command === 'mobile_set_season_icon') return { supported: false, applied: false, slug: args.slug || '' };
-    if (command === 'mobile_open_auth_browser') {
-      try { window.location.href = args.url; return { opened: true }; } catch (_) { return { opened: false }; }
-    }
+    if (command === 'mobile_open_auth_browser') return { opened: false };
     if (command === 'mobile_store_update') return { started: false, via: 'store' };
     if (command === 'mobile_install_update') return { started: false, via: 'apk' };
+    if (command === 'mobile_secure_store') return { stored: true };
+    if (command === 'mobile_secure_load') return { value: '' };
+    if (command === 'mobile_secure_clear') return { cleared: true };
     if (command === 'mobile_restart_app') { window.location.reload(); return { restarting: true }; }
     if (command === 'mobile_play_games_sign_in') return { configured: false, authenticated: false };
     if (command === 'mobile_unlock_achievement') return { ok: false, configured: false };
@@ -190,7 +193,9 @@
       return { shared: false };
     }
     if (command === 'mobile_open_in_app_browser') {
-      try { window.open(args.url, '_blank', 'noopener,noreferrer'); return { opened: true }; } catch (_) { return { opened: false }; }
+      const target = safeHttpUrl(args.url);
+      if (!target) return { opened: false };
+      try { window.open(target, '_blank', 'noopener,noreferrer'); return { opened: true }; } catch (_) { return { opened: false }; }
     }
     if (command === 'mobile_haptic') return null;
     return null;
@@ -233,9 +238,36 @@
   }
 
   /* ── Sesión ─────────────────────────────────────────────────────────── */
-  function loadStoredSession() {
+  function sessionMeta(session) {
+    if (!session || typeof session !== 'object') return session;
+    const { launcher_token, ...meta } = session;
+    return meta;
+  }
+  async function secureTokenSave(token) {
+    try {
+      if (token) await invoke('mobile_secure_store', { key: SECURE_TOKEN_KEY, value: token });
+      else await invoke('mobile_secure_clear', { key: SECURE_TOKEN_KEY });
+    } catch (_) { /* sin almacén seguro: el token queda solo en memoria */ }
+  }
+  async function secureTokenLoad() {
+    try {
+      const result = await invoke('mobile_secure_load', { key: SECURE_TOKEN_KEY });
+      return String(result?.value || '');
+    } catch (_) {
+      return '';
+    }
+  }
+  async function loadStoredSession() {
     const stored = loadJson(STORAGE.session, null);
-    if (stored && !stored.guest && stored.user_id) return stored;
+    if (stored && !stored.guest && stored.user_id) {
+      const legacyToken = String(stored.launcher_token || '');
+      if (legacyToken) {
+        await secureTokenSave(legacyToken);
+        saveJson(STORAGE.session, sessionMeta(stored));
+      }
+      const token = legacyToken || await secureTokenLoad();
+      return { ...sessionMeta(stored), launcher_token: token };
+    }
     const guest = loadJson(STORAGE.guest, null);
     if (guest && guest.guest) return guest;
     return null;
@@ -245,14 +277,17 @@
     if (!session) {
       saveJson(STORAGE.session, null);
       saveJson(STORAGE.guest, null);
+      void secureTokenSave('');
       return;
     }
     if (session.guest) {
       saveJson(STORAGE.guest, session);
       saveJson(STORAGE.session, null);
+      void secureTokenSave('');
     } else {
-      saveJson(STORAGE.session, session);
+      saveJson(STORAGE.session, sessionMeta(session));
       saveJson(STORAGE.guest, null);
+      void secureTokenSave(String(session.launcher_token || ''));
     }
     try {
       window.CiszuTelemetry?.configure({ userId: () => (state.session && !state.session.guest ? state.session.user_id : null) });
@@ -299,7 +334,7 @@
     const update = await checkUpdate();
     setProgress(84, 'Preparando sesión…', 'Revisando permisos y cuenta.');
     setText('boot-version', `MOBILE v${state.boot.version || FALLBACK_CONFIG.version}`);
-    state.session = loadStoredSession();
+    state.session = await loadStoredSession();
     setProgress(100, 'Listo', 'MuzicMania Mobile preparado.');
     await sleep(260);
     setupTelemetry();
@@ -400,8 +435,12 @@
           available: true,
           version: latest.version,
           current: state.boot.version,
+          currentCode,
+          latestCode,
           notes: latest.notes || 'Nueva versión de MuzicMania Mobile disponible.',
           url: directUrl || (artifact?.type !== 'appstore' ? artifact?.url || '' : '') || '',
+          sha256: String(latest.direct?.sha256 || ''),
+          size: Number(latest.direct?.size || 0),
           storeUrl,
           storeAvailable,
           fromStore,
@@ -436,13 +475,15 @@
     return pa[3].localeCompare(pb[3]);
   }
 
-  async function waitForVersionChange(previousVersion, timeoutMs) {
+  async function waitForVersionChange(previousVersion, timeoutMs, previousCode) {
     const started = Date.now();
     while (Date.now() - started < (timeoutMs || 90000)) {
-      await sleep(1200);
+      await sleep(1500);
       try {
         const info = await invoke('mobile_device_info');
-        if (info && info.versionName && compareVersions(info.versionName, previousVersion) > 0) {
+        const newerVersion = Boolean(info && info.versionName) && compareVersions(info.versionName, previousVersion) > 0;
+        const newerCode = Number(previousCode || 0) > 0 && Boolean(info) && Number(info.versionCode || 0) > Number(previousCode || 0);
+        if (newerVersion || newerCode) {
           await invoke('mobile_restart_app').catch(() => {});
           return;
         }
@@ -450,24 +491,80 @@
     }
   }
 
+  function setUpdateButtonLabel(label, disabled) {
+    const install = $('update-install');
+    if (!install) return;
+    install.disabled = Boolean(disabled);
+    if (label) install.textContent = label;
+  }
+
+  window.__muzicUpdateEvent = function (detail) {
+    const event = detail && typeof detail === 'object' ? detail : {};
+    const phase = String(event.state || '');
+    if (phase === 'permission') {
+      setText('update-title', 'Permiso para instalar apps');
+      setText('update-desc', 'Activa «Instalar apps desconocidas» para MuzicMania en Ajustes. Al volver, la descarga continuará automáticamente.');
+      setUpdateButtonLabel('Permiso pendiente…', true);
+      return;
+    }
+    if (phase === 'downloading') {
+      setText('update-title', 'Descargando actualización');
+      setText('update-desc', 'La descarga está en curso. El instalador del sistema se abrirá al terminar y el APK anterior se eliminará.');
+      setUpdateButtonLabel('Descargando…', true);
+      if (state.pendingUpdate) void waitForVersionChange(state.pendingUpdate.current, 180000, state.pendingUpdate.currentCode);
+      return;
+    }
+    if (phase === 'installing') {
+      setText('update-title', 'Instalando actualización');
+      setText('update-desc', 'Confirma la instalación en el diálogo del sistema. MuzicMania se reiniciará al terminar.');
+      setUpdateButtonLabel('Instalando…', true);
+      return;
+    }
+    if (phase === 'error') {
+      const message = String(event.message || 'No se pudo descargar o instalar la actualización.');
+      showToast(message, 'error');
+      setText('update-title', 'Actualización pendiente');
+      setText('update-desc', message);
+      setUpdateButtonLabel('Reintentar instalación', false);
+    }
+  };
+
   async function startDirectUpdate(info) {
     const install = $('update-install');
-    if (install) { install.disabled = true; install.textContent = 'Descargando…'; }
+    if (install) { install.disabled = true; install.textContent = 'Preparando…'; }
     try {
       const directUrl = info.url || info.directUrl || '';
       if (directUrl) {
-        const result = await invoke('mobile_install_update', { url: directUrl });
+        const result = await invoke('mobile_install_update', { url: directUrl, sha256: info.sha256 || '' });
+        if (result && result.needsPermission) {
+          setText('update-title', 'Permiso para instalar apps');
+          setText('update-desc', 'Activa «Instalar apps desconocidas» para MuzicMania. Al volver a la app, la descarga continuará automáticamente.');
+          if (install) { install.disabled = true; install.textContent = 'Permiso pendiente…'; }
+          return;
+        }
         if (result && result.started) {
-          setText('update-title', 'Descargando actualización');
-          setText('update-desc', 'El instalador del sistema se abrirá al terminar la descarga. Al instalar, la app se reiniciará automáticamente.');
-          void waitForVersionChange(info.current, 180000);
+          setText('update-title', result.resumed ? 'Descarga en curso' : 'Descargando actualización');
+          setText('update-desc', 'La descarga está en curso. El instalador del sistema se abrirá al terminar. Después de instalar, el APK anterior se eliminará.');
+          if (install) { install.disabled = true; install.textContent = 'Descargando…'; }
+          void waitForVersionChange(info.current, 180000, info.currentCode);
+          return;
+        }
+        if (result && result.installing) {
+          setText('update-title', 'Instalando actualización');
+          setText('update-desc', 'Confirma la instalación en el diálogo del sistema. MuzicMania se reiniciará al terminar.');
+          if (install) { install.disabled = true; install.textContent = 'Instalando…'; }
+          void waitForVersionChange(info.current, 180000, info.currentCode);
           return;
         }
       }
       // Sin APK directo: usar tienda o navegador.
       if (info.storeUrl) await openInAppBrowser(info.storeUrl);
-    } catch (_) {
-      showToast('No se pudo iniciar la actualización.', 'error');
+      else showToast('No se pudo iniciar la actualización.', 'error');
+    } catch (error) {
+      const message = typeof error === 'string' ? error : (error && error.message ? String(error.message) : '');
+      showToast(message || 'No se pudo iniciar la actualización.', 'error');
+      setText('update-title', 'No se pudo iniciar la actualización');
+      setText('update-desc', message || 'Revisa tu conexión e inténtalo de nuevo.');
       if (install) { install.disabled = false; install.textContent = 'Reintentar instalación'; }
     }
   }
@@ -643,7 +740,8 @@
     const base = (state.boot.webBase || FALLBACK_CONFIG.webBase).replace(/\/+$/, '');
     const platform = state.device?.platform || state.boot.platform || detectPlatformFromUa();
     const stateToken = `${provider}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-    state.oauthPending = { provider, state: stateToken };
+    state.oauthPending = { state: stateToken };
+    state.oauthProvider = provider;
     const params = new URLSearchParams({
       launcher: '1',
       mobile: '1',
@@ -728,8 +826,9 @@
         return false;
       }
       const session = JSON.parse(rawSession);
-      const provider = pending?.provider || 'oauth';
+      const provider = state.oauthProvider || 'oauth';
       state.oauthPending = null;
+      state.oauthProvider = '';
       completeLogin(session, provider);
       return true;
     } catch (_) {
@@ -743,6 +842,7 @@
     const hint = $('google-hint');
     if (hint) hint.textContent = String(message || 'No se pudo iniciar sesión en el navegador.');
     state.oauthPending = null;
+    state.oauthProvider = '';
   }
 
   async function handleEmailLogin(event) {
@@ -981,8 +1081,35 @@
     updatePlayButtons();
   }
 
+  function safeHttpUrl(value) {
+    const raw = String(value || '').trim();
+    if (!raw) return '';
+    if (!/^https?:\/\//i.test(raw)) return '';
+    try {
+      const parsed = new URL(raw);
+      return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function resolveInAppUrl(value) {
+    const raw = String(value || '').trim();
+    if (!raw) return '';
+    if (/^https?:\/\//i.test(raw)) return safeHttpUrl(raw);
+    if (raw.startsWith('/') && !raw.startsWith('//')) return raw;
+    return '';
+  }
+
   async function openInAppBrowser(url) {
-    const target = /^https?:\/\//.test(url) ? url : `${(state.boot.webBase || FALLBACK_CONFIG.webBase).replace(/\/+$/, '')}${url.startsWith('/') ? url : '/' + url}`;
+    const safe = resolveInAppUrl(url);
+    if (!safe) {
+      showToast('Enlace no válido.', 'error');
+      return;
+    }
+    const target = /^https?:\/\//i.test(safe)
+      ? safe
+      : `${(state.boot.webBase || FALLBACK_CONFIG.webBase).replace(/\/+$/, '')}${safe}`;
     haptic('light');
     try {
       const result = await invoke('mobile_open_in_app_browser', { url: target });
@@ -1209,23 +1336,33 @@
   function renderNotificationList() {
     const list = $('notif-list');
     if (!list) return;
+    list.textContent = '';
     if (!state.notifications.length) {
-      list.innerHTML = '<p class="loading-line">Sin notificaciones por ahora.</p>';
+      const empty = document.createElement('p');
+      empty.className = 'loading-line';
+      empty.textContent = 'Sin notificaciones por ahora.';
+      list.appendChild(empty);
       return;
     }
-    list.innerHTML = state.notifications.map((item) => `<button type="button" class="notif-item ${item.read ? '' : 'unread'}" data-notif-id="${escapeHtml(item.id)}" data-notif-href="${escapeHtml(item.href || '')}">
-      <strong>${escapeHtml(item.title || 'MuzicMania')}</strong>
-      <p>${escapeHtml(item.body || '')}</p>
-      <time>${escapeHtml((item.created_at || '').slice(0, 16).replace('T', ' '))}</time>
-    </button>`).join('');
-    list.querySelectorAll('[data-notif-id]').forEach((button) => {
+    state.notifications.forEach((item) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = `notif-item ${item.read ? '' : 'unread'}`;
+      const title = document.createElement('strong');
+      title.textContent = String(item.title || 'MuzicMania');
+      const body = document.createElement('p');
+      body.textContent = String(item.body || '');
+      const time = document.createElement('time');
+      time.textContent = String(item.created_at || '').slice(0, 16).replace('T', ' ');
+      button.append(title, body, time);
+      const id = String(item.id || '');
+      const href = String(item.href || '');
       button.addEventListener('click', () => {
-        const id = button.getAttribute('data-notif-id');
-        const href = button.getAttribute('data-notif-href');
         markNotificationRead(id);
         $('notifications-panel')?.classList.add('hidden');
         if (href) void openInAppBrowser(href);
       });
+      list.appendChild(button);
     });
   }
   function markNotificationRead(id) {
@@ -1381,9 +1518,8 @@
     $('hub-settings')?.addEventListener('click', () => setView('settings'));
     $('hub-account')?.addEventListener('click', () => setView('settings'));
     $('hub-notifications')?.addEventListener('click', openNotificationsPanel);
-    document.querySelectorAll('[data-open-url]').forEach((button) => {
-      button.addEventListener('click', () => void openInAppBrowser(button.getAttribute('data-open-url')));
-    });
+    $('hub-shop')?.addEventListener('click', () => void openInAppBrowser('/shop'));
+    $('hub-support')?.addEventListener('click', () => void openInAppBrowser('/support'));
     document.querySelectorAll('[data-back]').forEach((button) => {
       button.addEventListener('click', () => setView(button.getAttribute('data-back') || 'hub'));
     });

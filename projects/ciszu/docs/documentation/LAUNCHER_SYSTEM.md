@@ -448,6 +448,11 @@ _Última revisión: 27 dic 2026._ Relacionado: `DESKTOP_SHELL_SYSTEM.md`,
   con nombres canónicos y `SHA256SUMS.txt`; `build-mobile.yml` publica APK arm64 con firma
   estable (secreto `ANDROID_DEBUG_KEYSTORE_BASE64`); `publish.yml` adjunta los artefactos
   de ciszupy al release. `build-installer.ps1` usa el manifiesto versionado.
+- **macOS en CI:** `build-launcher.yml` compila `app` y crea el DMG con
+  `hdiutil create -srcfolder` (copia app + symlink `/Applications`), evitando el fallo
+  intermitente de `bundle_dmg.sh` (`hdiutil: couldn't eject ... Resource busy`). El job
+  iOS Simulator vuelve a `macos-latest` arm64 con `--target aarch64-sim` (configuración
+  verificada en verde; el runner Intel fallaba al archivar simulador con `ARCHS` nulo).
 
 
 

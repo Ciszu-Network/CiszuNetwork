@@ -1,11 +1,11 @@
 # MOBILE_APP_SYSTEM — App móvil Android/iOS de MuzicMania
 
-Versión: 1.0.1
+Versión: 1.0.2
 Actualización: 2026-12-29
-Identificador: MOBILE_APP_SYSTEM_V1.0.1_2026_12_29_muzicmania
+Identificador: MOBILE_APP_SYSTEM_V1.0.2_2026_12_29_muzicmania
 
 > **Definición**: arquitectura, flujo de usuario, servicios nativos, empaquetado y
-> distribución de **MuzicMania Mobile** (`1.0.1-beta`), la app Android/iOS basada en
+> distribución de **MuzicMania Mobile** (`1.0.2-beta`), la app Android/iOS basada en
 > Tauri v2 con launcher propio, hub, juego directo en modo teléfono, logros de
 > Google Play Games/Game Center, notificaciones, permisos y telemetría.
 
@@ -26,8 +26,8 @@ web/juego del launcher de PC:
    launcher se usa el botón **Atrás** del teléfono.
 
 La app móvil tiene **versión propia e independiente** del launcher de escritorio
-(`2.6.44`) y del juego (`2.1.1`): `mobileVersion = 1.0.1-beta`, `versionCode = 10001`,
-`buildNumber = 2`, canal `beta` (release `mobile-v1.0.1-beta`).
+(`2.6.44`) y del juego (`2.1.1`): `mobileVersion = 1.0.2-beta`, `versionCode = 10002`,
+`buildNumber = 3`, canal `beta` (release `mobile-v1.0.2-beta`).
 
 ## 2. Estructura del proyecto
 
@@ -36,7 +36,8 @@ projects/ciszugames/muzicmania/mobile/
 ├── build.config.json                 # Versión móvil, IDs, bases web/API y tiendas
 ├── package.json                      # Tauri CLI local (2.12.4) y scripts ios/android
 ├── versions/
-│   ├── android/1.0.0-beta/manifest.json
+│   ├── android/1.0.1-beta/manifest.json
+│   ├── android/1.0.2-beta/manifest.json
 │   └── ios/1.0.0-beta/manifest.json  # Estado, ABIs, formatos y artefactos
 ├── scripts/
 │   ├── android-env.sh                # JAVA_HOME / ANDROID_HOME / NDK_HOME
@@ -166,10 +167,10 @@ Dependencias Gradle añadidas: `androidx.credentials:credentials:1.3.0`,
 `com.google.android.play:review:2.0.2`, `kotlinx-coroutines-android`.
 
 AndroidManifest: `INTERNET`, `ACCESS_NETWORK_STATE`, `POST_NOTIFICATIONS`, `VIBRATE`,
-GLES 2.0, `screenOrientation="sensorLandscape"`, `shortEdges` para cutouts,
-`enableOnBackInvokedCallback`, meta-data `com.google.android.gms.games.APP_ID`.
-Versión Android: `versionCode 10000`, `versionName "1.0.0-beta"`, minSdk 26,
-compile/targetSdk 37.
+`REQUEST_INSTALL_PACKAGES`, GLES 2.0, `screenOrientation="sensorLandscape"`, `shortEdges`
+para cutouts, `enableOnBackInvokedCallback`, meta-data
+`com.google.android.gms.games.APP_ID`. Versión Android actual: `versionCode 10002`,
+`versionName "1.0.2-beta"`, minSdk 26, compile/targetSdk 37.
 
 ### 4.2 iOS (`ios/MuzicMobilePlugin.swift`)
 - Game Center: `GKLocalPlayer.authenticateHandler`, `GKAchievement.report`,
@@ -408,6 +409,50 @@ _Última revisión: 28 dic 2026._
   tag `mobile-v*` o ejecutar el workflow con `publish_release`. Changelog
   `mobile-v1.0.1-beta` añadido y entrada 1.0.0 con id `mobile-v1.0.0-beta` para que su
   URL corta funcione.
+
+## 15. Actualización 29 dic 2026 — release 1.0.2-beta, updater nativo, sesión segura y seguridad
+
+- **Causa del fallo del botón de actualización:** la app 1.0.0/1.0.1 descargaba el APK
+  con `DownloadManager` pero no pedía el permiso de «instalar apps desconocidas», abría
+  el instalador con la URI de descarga sin `FileProvider`, silenciaba errores del receptor
+  y no limpiaba el APK anterior. Se reescribió `installUpdate` en `MuzicMobilePlugin.kt`:
+  - valida URL HTTPS contra hosts permitidos y descarga a `files/Download/muzicmania-update.apk`;
+  - comprueba `canRequestPackageInstalls()` y abre `Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES`
+    (con `onResume` que reanuda la descarga o el instalador automáticamente al conceder permiso);
+  - al completar, verifica estado de `DownloadManager`, SHA-256 esperado (`sha256` que envía
+    `/api/download/mobile`), paquete y `versionCode` mayor con `PackageManager.getPackageArchiveInfo`;
+  - instala con `FileProvider` (`file_paths.xml` añade `external-files-path` `Download/`),
+    `ClipData` y permiso de lectura para los instaladores de Android;
+  - emite eventos `window.__muzicUpdateEvent` (`permission`, `downloading`, `installing`,
+    `error`) para que la UI muestre el estado real y bloquee/rehabilite el botón;
+  - limpia `muzicmania-update*.apk` al arrancar (`load`), antes de cada descarga y al
+    volver/cancelar el instalador; tras instalar, la nueva versión elimina el APK anterior en
+    su primer arranque.
+- **Sesión segura:** `launcher_token` deja de guardarse en claro en `localStorage`. Se
+  cifra con Android Keystore (AES-GCM) en `mobile_secure_store`/`mobile_secure_load`/
+  `mobile_secure_clear` y se guarda en Keychain en iOS; `mobile.js` persiste solo metadatos
+  en `localStorage` y migra automáticamente tokens antiguos.
+- **Seguridad CodeQL/Dependabot:** `semverParts` de `/api/download/mobile` pasa a parser
+  lineal acotado sin regex (alerta #123); `oauthPending` ya no alimenta `provider` persistido
+  (#122); `openInAppBrowser` valida URLs, se elimina `window.location.href` con datos DOM,
+  las notificaciones se renderizan con DOM API/`textContent` y los botones dejan de leer
+  `data-open-url` (#121). `tar` sube a `8.2.3` en `pnpm-lock.yaml` (alerta #171).
+- **Workflows:** `build-mobile.yml` vuelve a `macos-latest` arm64 con
+  `--target aarch64-sim` (el runner Intel archivaba con `ARCHS` nulo); job iOS renombrado
+  `iOS Simulator (debug, arm64, sin firma)`. `build-launcher.yml` compila `app` en macOS y
+  crea el DMG con `hdiutil create -srcfolder` (app + symlink `/Applications`), evitando
+  `bundle_dmg.sh` y el error intermitente `hdiutil: couldn't eject ... Resource busy`.
+- **Versión y APK:** `mobileVersion = 1.0.2-beta`, `versionCode = 10002`, `buildNumber = 3`,
+  `releaseTag = mobile-v1.0.2-beta`; APK arm64 `161.770.820` bytes, SHA-256
+  `52E0A5E069248EE9DDAE82FBA46BD7B3E0E593698517B13A2EE16D10EE367A76`, etiqueta
+  `MuzicMania Android`, misma firma debug `A06735B2…8281` (instalación directa sobre
+  1.0.0/1.0.1-beta). Publicado en GitHub Release `mobile-v1.0.2-beta`, copiado a
+  `website/public/downloads/android/`, registrado en `mobile-downloads.json`,
+  `versions/android/1.0.2-beta/manifest.json` y changelog `mobile-v1.0.2-beta`.
+- **Validación:** APK compilado con Gradle/Tauri (`assembleUniversalDebug`),
+  `aapt2`/`apksigner` confirman versión/etiqueta/firma; `pnpm --filter muzicmania-website
+  exec tsc --noEmit`, ESLint de `route.ts`/`changelog.ts`, `node --check mobile.js` y YAML
+  de workflows verdes. `TODO.md` intacto.
 
 _Última revisión: 29 dic 2026._ Relacionados: `MOBILE_LAUNCHER_PLAN`, `TAURI_SYSTEM`,
 `LAUNCHER_SYSTEM`, `INSTALLERS_SYSTEM`.

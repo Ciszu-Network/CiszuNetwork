@@ -9,7 +9,7 @@ use url::Url;
 
 const MOBILE_VERSION: &str = env!("MUZIC_MOBILE_VERSION");
 fn mobile_version_code() -> u32 {
-    env!("MUZIC_MOBILE_VERSION_CODE").parse().unwrap_or(10001)
+    env!("MUZIC_MOBILE_VERSION_CODE").parse().unwrap_or(10002)
 }
 const MOBILE_CHANNEL: &str = env!("MUZIC_MOBILE_CHANNEL");
 const MOBILE_BUILD_DATE: &str = env!("MUZIC_MOBILE_BUILD_DATE");
@@ -269,8 +269,31 @@ fn mobile_store_update(app: AppHandle) -> Result<Value, String> {
 }
 
 #[tauri::command]
-fn mobile_install_update(app: AppHandle, url: String) -> Result<Value, String> {
-    plugin_call(&app, "installUpdate", json!({ "url": url }))
+fn mobile_install_update(
+    app: AppHandle,
+    url: String,
+    sha256: Option<String>,
+) -> Result<Value, String> {
+    plugin_call(
+        &app,
+        "installUpdate",
+        json!({ "url": url, "sha256": sha256.unwrap_or_default() }),
+    )
+}
+
+#[tauri::command]
+fn mobile_secure_store(app: AppHandle, key: String, value: String) -> Result<Value, String> {
+    plugin_call(&app, "secureStore", json!({ "key": key, "value": value }))
+}
+
+#[tauri::command]
+fn mobile_secure_load(app: AppHandle, key: String) -> Result<Value, String> {
+    plugin_call(&app, "secureLoad", json!({ "key": key }))
+}
+
+#[tauri::command]
+fn mobile_secure_clear(app: AppHandle, key: String) -> Result<Value, String> {
+    plugin_call(&app, "secureClear", json!({ "key": key }))
 }
 
 #[tauri::command]
@@ -305,6 +328,9 @@ pub fn run() {
             mobile_open_auth_browser,
             mobile_store_update,
             mobile_install_update,
+            mobile_secure_store,
+            mobile_secure_load,
+            mobile_secure_clear,
             mobile_restart_app,
         ])
         .run(tauri::generate_context!())

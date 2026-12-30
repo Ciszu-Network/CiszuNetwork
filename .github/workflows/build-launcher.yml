@@ -50,12 +50,12 @@ jobs:
           - name: macOS x64
             os: macos-15-intel
             artifact: muzicmania-macos-x64
-            bundles: app,dmg
+            bundles: app
           - name: macOS arm64
             os: macos-15-intel
             target: aarch64-apple-darwin
             artifact: muzicmania-macos-arm64
-            bundles: app,dmg
+            bundles: app
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -104,6 +104,35 @@ jobs:
           else
             node ../website/node_modules/@tauri-apps/cli/tauri.js build --bundles "${{ matrix.bundles }}"
           fi
+
+      - name: Crear DMG (macOS)
+        if: runner.os == 'macOS'
+        working-directory: projects/ciszugames/muzicmania/launcher
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./build.config.json').launcherVersion")
+          if [ -n "${{ matrix.target }}" ]; then
+            TARGET_DIR="src-tauri/target/${{ matrix.target }}/release"
+            DMG_ARCH="aarch64"
+          else
+            TARGET_DIR="src-tauri/target/release"
+            DMG_ARCH="x64"
+          fi
+          APP="$TARGET_DIR/bundle/macos/MuzicMania.app"
+          if [ ! -d "$APP" ]; then
+            echo "No se encontró la app empaquetada: $APP" >&2
+            exit 1
+          fi
+          DMG_DIR="$TARGET_DIR/bundle/dmg"
+          mkdir -p "$DMG_DIR"
+          STAGE="$RUNNER_TEMP/muzicmania-dmg"
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE"
+          cp -R "$APP" "$STAGE/MuzicMania.app"
+          ln -s /Applications "$STAGE/Applications"
+          hdiutil create -quiet -volname "MuzicMania" -srcfolder "$STAGE" -ov -format UDZO "$DMG_DIR/MuzicMania_${VERSION}_${DMG_ARCH}.dmg"
+          rm -rf "$STAGE"
 
       - name: Parchear UI NSIS personalizada (Windows)
         if: runner.os == 'Windows'

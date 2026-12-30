@@ -1,0 +1,47 @@
+{
+  "platform": "android",
+  "version": "1.0.2-beta",
+  "versionCode": 10002,
+  "buildNumber": 3,
+  "channel": "beta",
+  "buildDate": "2026-12-29",
+  "appId": "com.ciszunetwork.muzicmania",
+  "minSdk": 26,
+  "targetSdk": 37,
+  "architectures": [
+    "arm64-v8a"
+  ],
+  "formats": [
+    "apk",
+    "aab",
+    "play"
+  ],
+  "status": "beta",
+  "artifacts": {
+    "apk": {
+      "available": true,
+      "url": "https://github.com/Ciszu-Network/CiszuNetwork/releases/download/mobile-v1.0.2-beta/MuzicMania_Mobile-v1.0.2-beta_beta_android_arm64.apk",
+      "size": 161770820,
+      "sha256": "52E0A5E069248EE9DDAE82FBA46BD7B3E0E593698517B13A2EE16D10EE367A76"
+    },
+    "play": {
+      "available": false,
+      "url": "https://play.google.com/store/apps/details?id=com.ciszunetwork.muzicmania"
+    }
+  },
+  "notes": "Release oficial Android 1.0.2-beta: actualización directa con descarga, permiso de instalación, verificación SHA-256/paquete, instalador FileProvider y limpieza del APK anterior; storage seguro de sesión (Keystore Android/Keychain iOS); fixes de seguridad CodeQL/Dependabot y de workflows iOS/macOS. APK debug arm64 firmado con la misma clave que 1.0.0/1.0.1-beta para actualizar sin desinstalar.",
+  "buildStatus": "published_debug_apk",
+  "debugArtifact": {
+    "name": "MuzicMania_Mobile-v1.0.2-beta_beta_android_arm64.apk",
+    "path": "src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk",
+    "size": 161770820,
+    "sha256": "52E0A5E069248EE9DDAE82FBA46BD7B3E0E593698517B13A2EE16D10EE367A76",
+    "targets": [
+      "aarch64"
+    ],
+    "signedDebug": true,
+    "published": true,
+    "releaseTag": "mobile-v1.0.2-beta",
+    "note": "APK debug arm64 (firmado con la misma clave debug estable) publicado como asset oficial de GitHub Releases y reflejado en mobile-downloads.json."
+  }
+}

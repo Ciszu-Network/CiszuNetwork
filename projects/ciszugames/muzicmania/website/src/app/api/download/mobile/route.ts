@@ -68,9 +68,45 @@ function platformPayload(platform: 'android' | 'ios') {
 }
 
 function semverParts(value: string): [number, number, number, string] {
-  const match = String(value || '').match(/(\d+)\.(\d+)\.(\d+)(?:-([a-z0-9.]+))?/i);
-  if (!match) return [0, 0, 0, ''];
-  return [Number(match[1]), Number(match[2]), Number(match[3]), (match[4] || '').toLowerCase()];
+  const text = String(value || '').slice(0, 64).toLowerCase();
+  let index = 0;
+  while (index < text.length) {
+    const code = text.charCodeAt(index);
+    if (code >= 48 && code <= 57) break;
+    index += 1;
+  }
+  const readNumber = (): number | null => {
+    const start = index;
+    while (index < text.length) {
+      const code = text.charCodeAt(index);
+      if (code < 48 || code > 57) break;
+      index += 1;
+    }
+    if (index === start || index - start > 6) return null;
+    return Number(text.slice(start, index));
+  };
+  const major = readNumber();
+  if (major === null || text.charAt(index) !== '.') return [0, 0, 0, ''];
+  index += 1;
+  const minor = readNumber();
+  if (minor === null || text.charAt(index) !== '.') return [0, 0, 0, ''];
+  index += 1;
+  const patch = readNumber();
+  if (patch === null) return [0, 0, 0, ''];
+  let suffix = '';
+  if (text.charAt(index) === '-') {
+    index += 1;
+    const start = index;
+    while (index < text.length) {
+      const code = text.charCodeAt(index);
+      const digit = code >= 48 && code <= 57;
+      const letter = code >= 97 && code <= 122;
+      if (!digit && !letter && code !== 46) break;
+      index += 1;
+    }
+    suffix = text.slice(start, index);
+  }
+  return [major, minor, patch, suffix];
 }
 
 function compareSemver(left: string, right: string): number {

@@ -10,6 +10,7 @@ import Tauri
 import GameKit
 import StoreKit
 import SafariServices
+import Security
 import UserNotifications
 
 @objc public class MuzicMobilePlugin: Plugin {
@@ -39,7 +40,7 @@ import UserNotifications
     let scale = screen.scale
     let isTablet = device.userInterfaceIdiom == .pad
     let bundle = Bundle.main
-    let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0-beta"
+    let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.2-beta"
     let build = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
     invoke.resolve([
       "platform": "ios",
@@ -350,6 +351,71 @@ import UserNotifications
 
   @objc public func restartApp(_ invoke: Invoke) throws {
     invoke.resolve(["restarting": false, "reason": "ios_store_update"])
+  }
+
+  private func keychainService() -> String {
+    Bundle.main.bundleIdentifier ?? "com.ciszunetwork.muzicmania"
+  }
+
+  @objc public func secureStore(_ invoke: Invoke) throws {
+    struct Args: Decodable { let key: String; let value: String }
+    let args = try invoke.parseArgs(Args.self)
+    guard !args.key.isEmpty, args.key.count <= 64, let data = args.value.data(using: .utf8) else {
+      invoke.resolve(["stored": false])
+      return
+    }
+    let base: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: keychainService(),
+      kSecAttrAccount as String: args.key
+    ]
+    SecItemDelete(base as CFDictionary)
+    if args.value.isEmpty {
+      invoke.resolve(["stored": true])
+      return
+    }
+    var add = base
+    add[kSecValueData as String] = data
+    add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+    let status = SecItemAdd(add as CFDictionary, nil)
+    invoke.resolve(["stored": status == errSecSuccess])
+  }
+
+  @objc public func secureLoad(_ invoke: Invoke) throws {
+    struct Args: Decodable { let key: String }
+    let args = try invoke.parseArgs(Args.self)
+    guard !args.key.isEmpty, args.key.count <= 64 else {
+      invoke.resolve(["value": ""])
+      return
+    }
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: keychainService(),
+      kSecAttrAccount as String: args.key,
+      kSecReturnData as String: true,
+      kSecMatchLimit as String: kSecMatchLimitOne
+    ]
+    var item: CFTypeRef?
+    let status = SecItemCopyMatching(query as CFDictionary, &item)
+    var value = ""
+    if status == errSecSuccess, let data = item as? Data {
+      value = String(data: data, encoding: .utf8) ?? ""
+    }
+    invoke.resolve(["value": value])
+  }
+
+  @objc public func secureClear(_ invoke: Invoke) throws {
+    struct Args: Decodable { let key: String }
+    let args = try invoke.parseArgs(Args.self)
+    if !args.key.isEmpty && args.key.count <= 64 {
+      let query: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: keychainService(),
+        kSecAttrAccount as String: args.key
+      ]
+      SecItemDelete(query as CFDictionary)
+    }
+    invoke.resolve(["cleared": true])
   }
 
   private func windowRootController() -> UIViewController? {
