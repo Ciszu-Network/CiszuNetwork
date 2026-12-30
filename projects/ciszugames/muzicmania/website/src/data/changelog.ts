@@ -41,7 +41,7 @@ export const CHANGELOG_DATA: ChangelogItem[] = [
       { text: 'Sesión móvil: el launcher_token ya no se guarda en localStorage; se cifra con Android Keystore (AES-GCM) o Keychain iOS mediante comandos nativos, con migración automática del almacenamiento anterior.', type: 'sec' },
       { text: 'Seguridad: parser semver lineal acotado en /api/download/mobile (CodeQL #123), URLs internas validadas y notificaciones/botones sin reinterpretar texto DOM como HTML (CodeQL #121), y eliminación del acceso a oauthPending en datos persistidos (CodeQL #122). Se actualiza tar a 8.2.3 (Dependabot #171).', type: 'sec' },
       { text: 'CI: iOS Simulator vuelve a macos-latest arm64 con --target aarch64-sim; el launcher macOS crea el DMG con hdiutil create en lugar de bundle_dmg.sh para evitar el fallo de eject ocupado.', type: 'ci' },
-      { text: 'APK arm64 1.0.2-beta (161.770.820 bytes, SHA256 52E0A5E0…7A76) publicado en la release mobile-v1.0.2-beta y registrado en mobile-downloads.json y versions/android/1.0.2-beta/manifest.json.', type: 'build' },
+      { text: 'APK arm64 1.0.2-beta (161.708.576 bytes, SHA256 5FDB6EC2…D7A3) publicado en la release mobile-v1.0.2-beta y registrado en mobile-downloads.json y versions/android/1.0.2-beta/manifest.json.', type: 'build' },
     ],
   },
   {

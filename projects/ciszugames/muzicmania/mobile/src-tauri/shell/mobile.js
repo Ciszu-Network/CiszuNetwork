@@ -989,11 +989,10 @@
       label_skin: session.label_skin || '',
       label_skin_animated: Boolean(session.label_skin_animated),
       profile_frame: session.profile_frame || 'muzicmania',
-      provider: provider || 'ciszu',
       logged_in_at: new Date().toISOString(),
     };
     setSession(normalized);
-    try { window.CiszuTelemetry?.track('login_success', { provider: normalized.provider }); } catch (_) { /* noop */ }
+    try { window.CiszuTelemetry?.track('login_success', { provider: provider || 'ciszu' }); } catch (_) { /* noop */ }
     haptic('heavy');
     setView('hub');
     void checkConnectivity();

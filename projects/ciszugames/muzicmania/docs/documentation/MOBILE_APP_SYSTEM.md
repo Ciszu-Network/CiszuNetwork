@@ -445,8 +445,8 @@ _Última revisión: 28 dic 2026._
   (app + symlink `/Applications`), evitando `bundle_dmg.sh` y el error intermitente
   `hdiutil: couldn't eject ... Resource busy`.
 - **Versión y APK:** `mobileVersion = 1.0.2-beta`, `versionCode = 10002`, `buildNumber = 3`,
-  `releaseTag = mobile-v1.0.2-beta`; APK arm64 `161.770.820` bytes, SHA-256
-  `52E0A5E069248EE9DDAE82FBA46BD7B3E0E593698517B13A2EE16D10EE367A76`, etiqueta
+  `releaseTag = mobile-v1.0.2-beta`; APK arm64 `161.708.576` bytes, SHA-256
+  `5FDB6EC2E269C3AE3CFBEB8C9D2CB26C535060964179C964F4F9D9325797D7A3`, etiqueta
   `MuzicMania Android`, misma firma debug `A06735B2…8281` (instalación directa sobre
   1.0.0/1.0.1-beta). Publicado en GitHub Release `mobile-v1.0.2-beta`, copiado a
   `website/public/downloads/android/`, registrado en `mobile-downloads.json`,
@@ -454,7 +454,10 @@ _Última revisión: 28 dic 2026._
 - **Validación:** APK compilado con Gradle/Tauri (`assembleUniversalDebug`),
   `aapt2`/`apksigner` confirman versión/etiqueta/firma; `pnpm --filter muzicmania-website
   exec tsc --noEmit`, ESLint de `route.ts`/`changelog.ts`, `node --check mobile.js` y YAML
-  de workflows verdes. `TODO.md` intacto.
+  de workflows verdes. Probado en emulador Android (`Medium_Phone_API_37.0`): app 1.0.1
+  detecta 1.0.2, `installUpdate` abre `ACTION_MANAGE_UNKNOWN_APP_SOURCES`, al conceder se
+  reanuda la descarga, se verifica SHA-256/paquete y se limpia el APK; `mobile_secure_store/load/clear`
+  cifra y recupera el token en Keystore. `TODO.md` intacto.
 
 _Última revisión: 29 dic 2026._ Relacionados: `MOBILE_LAUNCHER_PLAN`, `TAURI_SYSTEM`,
 `LAUNCHER_SYSTEM`, `INSTALLERS_SYSTEM`.

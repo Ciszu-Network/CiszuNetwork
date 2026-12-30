@@ -53,6 +53,9 @@ alias pn='pnpm'
 alias ll='ls -lah --color=auto'
 alias ..='cd ..'
 alias q='exit'
+alias ls='eza --icons'
+alias cat='bat --paging=never'
+eval "$(zoxide init zsh)"
 
 # --- Perfil corporativo -----------------------------------------------------
 ciszu() {
