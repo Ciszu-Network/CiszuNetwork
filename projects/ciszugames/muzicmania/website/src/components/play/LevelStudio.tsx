@@ -171,7 +171,7 @@ function TrackThumb({ trackId, coverUrl, albumName, size = 'h-14 w-14' }: { trac
   const src = coverUrl || (knownTrack ? trackCover(knownTrack.id) : '');
   const undeclaredAlbum = isUndeclaredAlbumName(albumName);
   return (
-    <span className={`relative ${size} shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04]`}>
+    <span className={`relative block ${size} shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04]`}>
       {src && !failed ? (
         <img
           src={src}

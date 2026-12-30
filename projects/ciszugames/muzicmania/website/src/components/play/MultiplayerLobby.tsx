@@ -133,7 +133,7 @@ function SongCover({ song, size = 'h-14 w-14' }: { song: SongChoice; size?: stri
   const cover = song.cover || (song.kind === 'static' && song.trackId ? trackCover(song.trackId) : '');
   const undeclared = isUndeclaredAlbumName(song.album);
   return (
-    <span className={`relative ${size} shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04]`}>
+    <span className={`relative block ${size} shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04]`}>
       {cover && !failed ? (
         <img src={cover} alt="" className="h-full w-full object-cover" onError={() => setFailed(true)} />
       ) : undeclared ? (

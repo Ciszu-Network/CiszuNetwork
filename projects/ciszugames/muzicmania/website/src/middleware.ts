@@ -156,6 +156,9 @@ function unavailableResponse(blocked: BlockedPath): Response {
  */
 const CSP = buildCsp({
   imgSrc: [
+    // URLs https arbitrarias: el editor de niveles permite portadas/fondos/capas
+    // por URL y las miniaturas de usuario pueden vivir en hosts externos.
+    'https:',
     'https://cdn.discordapp.com',
     'https://www.google.com',
     'https://www.google.co.ve',

@@ -172,9 +172,9 @@ export async function POST(req: NextRequest) {
       try {
         const { sanitizeUploadedImage } = await import('@/lib/imageAutomod');
         sanitized = await sanitizeUploadedImage(Buffer.from(bytes), detectedMime, 'cover');
-      } catch (cause) {
+      } catch {
         return jsonError('image_processing_unavailable', 500, {
-          message: `No se pudo procesar la imagen en el servidor: ${cause instanceof Error ? cause.message : 'error desconocido'}`,
+          message: 'No se pudo procesar la imagen en el servidor. Inténtalo de nuevo.',
         });
       }
       if (!sanitized) {

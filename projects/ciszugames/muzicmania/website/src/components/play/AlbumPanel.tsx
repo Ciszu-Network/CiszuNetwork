@@ -23,6 +23,7 @@ import {
 } from '@/lib/levels/levelMeta';
 import SadFaceIcon from './AlbumFallbackIcon';
 import { ConfirmDialog } from '@/components/shared/StudioControls';
+import { normalizeEditorImage } from '@/lib/editor/imageUpload';
 
 interface AlbumPanelProps {
   userId: string | null;
@@ -93,7 +94,7 @@ function AlbumCover({ album, size = 'h-24 w-24' }: { album: CommunityAlbumSummar
   const [failed, setFailed] = useState(false);
   const hasCover = Boolean(album.cover_url) && !failed;
   return (
-    <span className={`relative ${size} shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04]`}>
+    <span className={`relative block ${size} shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04]`}>
       {hasCover ? (
         <img src={album.cover_url || ''} alt="" className="h-full w-full object-cover" onError={() => setFailed(true)} />
       ) : (
@@ -220,8 +221,10 @@ export default function AlbumPanel({ userId, albums, loading, onRefresh, onCreat
     setFormError('');
     try {
       if (file.size > 3 * 1024 * 1024) throw new Error('La portada supera 3 MB.');
+      const normalized = await normalizeEditorImage(file);
+      if (normalized.size > 3 * 1024 * 1024) throw new Error('La portada supera 3 MB tras convertirla.');
       const body = new FormData();
-      body.set('file', file);
+      body.set('file', normalized);
       body.set('kind', 'cover');
       body.set('purpose', 'album');
       const response = await apiFetch('/api/community/upload?purpose=album', { method: 'POST', body });

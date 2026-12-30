@@ -351,6 +351,7 @@ function drawElementShape(
       let image = images.get(url);
       if (!image) {
         const img = new Image();
+        img.referrerPolicy = 'no-referrer';
         img.onload = () => images.set(url, img);
         img.onerror = () => images.set(url, 'error');
         images.set(url, img);
@@ -398,6 +399,7 @@ function drawBackground(
     let image = images.get(`bg:${imageUrl}`);
     if (!image) {
       const img = new Image();
+      img.referrerPolicy = 'no-referrer';
       img.onload = () => images.set(`bg:${imageUrl}`, img);
       img.onerror = () => images.set(`bg:${imageUrl}`, 'error');
       images.set(`bg:${imageUrl}`, img);

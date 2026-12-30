@@ -1110,3 +1110,11 @@ _Última revisión: 28 dic 2026._
 - **Seguridad:** parser semver lineal (#123), `oauthPending` sin datos persistidos (#122), URLs internas validadas y DOM sin reinterpretación HTML (#121), `tar` actualizado a 8.2.3 (#171). TSC/ESLint/JS syntax verdes.
 - **Workflows:** iOS en `macos-15-intel` con `--target aarch64 --no-sign` (IPA arm64 sin firma; evita cola arm64 y el fallo `ARCHS` del simulador en Intel); launcher macOS crea DMG con `hdiutil create -srcfolder` (sin `bundle_dmg.sh`); job publish Android conserva assets existentes.
 - **APK/release:** `MuzicMania_Mobile-v1.0.2-beta_beta_android_arm64.apk` (161.708.576 bytes, SHA256 `5FDB6EC2…D7A3`, versionCode 10002, firma debug `A06735B2…8281`), release `mobile-v1.0.2-beta`, manifiesto `versions/android/1.0.2-beta/manifest.json` y changelog. Validado en emulador (`Medium_Phone_API_37.0`): detección 1.0.1→1.0.2, permiso `ACTION_MANAGE_UNKNOWN_APP_SOURCES` + reanudación automática, descarga/hash/validación/limpieza y secure store Keystore. `build-launcher` 52642599373 verde (6/6, macOS x64/arm64 con DMG propio). `TODO.md` intacto.
+
+
+## Historial — Sesión 29 dic 2026 (editor Rhythmor: imágenes, modales dentro de play y portadas)
+
+- **Imágenes del editor:** corregido `image_processing_unavailable`/`linuxnull-x64` en Cloudflare con fallback puro JS en `imageAutomod.ts` (magic bytes, formato y dimensiones PNG/JPEG/WebP sin sharp) y normalización PNG de portadas de álbum; CSP ahora permite `https:` en `img-src` para URLs externas del editor y previews con `referrerPolicy="no-referrer"`. Oculto el campo «Tipo» para capas de imagen.
+- **Modales:** `EditorModal`, `SelectMenu` y `StudioModal` portalizan con `useOverlayPortalTarget()` dentro de `[data-play-root]`/fullscreen; Proyectos, Config, canciones, skins y confirmaciones ya no salen de play.
+- **Portadas:** añadido `block` a los wrappers de miniaturas en LevelStudio (`TrackThumb`), EventsClient (`EventCover`), AlbumPanel, MultiplayerLobby y previews del editor para que respeten `h-* w-*` y no crezcan al tamaño natural.
+- **Validación:** TSC, ESLint y `build:vinext` verdes; fallback de sanitizado probado sin sharp. `TODO.md` intacto.

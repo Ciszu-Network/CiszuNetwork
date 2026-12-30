@@ -119,7 +119,7 @@ export function ProjectsModal({
                       : `${theme.cardSoft} ${theme.cardHover} disabled:opacity-45`
                   }`}
                 >
-                  <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black/40">
+                  <span className="relative block h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black/40">
                     {cover ? (
                       <img
                         src={cover}

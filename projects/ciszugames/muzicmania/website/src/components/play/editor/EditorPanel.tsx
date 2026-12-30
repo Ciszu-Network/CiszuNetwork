@@ -224,6 +224,7 @@ function ImageSourceField({
             <img
               src={value}
               alt=""
+              referrerPolicy="no-referrer"
               className="h-full w-full object-cover"
               onError={() => setPreviewFailed(true)}
             />
@@ -913,7 +914,7 @@ function ElementInspector({
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <Field label="Nombre" icon="edit" theme={theme}>
+        <Field label="Nombre" icon="edit" theme={theme} className={selectedElement.kind === 'image' ? 'col-span-2' : ''}>
           <input
             type="text"
             value={selectedElement.name}
@@ -922,20 +923,22 @@ function ElementInspector({
             className={`${inputBase} ${theme.input}`}
           />
         </Field>
-        <Field label="Tipo" icon="shapes" theme={theme}>
-          <SelectMenu
-            value={selectedElement.kind}
-            options={kindOptions}
-            onChange={(nextKind) => {
-              const def = ELEMENT_KIND_DEFS.find((entry) => entry.kind === nextKind);
-              onUpdateElement(id, {
-                kind: nextKind,
-                ...(def?.defaultText !== undefined && !selectedElement.text ? { text: def.defaultText } : {}),
-              }, `el-${id}-kind`);
-            }}
-            theme={theme}
-          />
-        </Field>
+        {selectedElement.kind !== 'image' && (
+          <Field label="Tipo" icon="shapes" theme={theme}>
+            <SelectMenu
+              value={selectedElement.kind}
+              options={kindOptions}
+              onChange={(nextKind) => {
+                const def = ELEMENT_KIND_DEFS.find((entry) => entry.kind === nextKind);
+                onUpdateElement(id, {
+                  kind: nextKind,
+                  ...(def?.defaultText !== undefined && !selectedElement.text ? { text: def.defaultText } : {}),
+                }, `el-${id}-kind`);
+              }}
+              theme={theme}
+            />
+          </Field>
+        )}
         {(selectedElement.kind === 'text' || selectedElement.kind === 'title') && (
           <div className="col-span-2">
             <Field label="Texto" icon="text" theme={theme}>
@@ -1353,7 +1356,7 @@ export default function EditorPanel({
             <div className={`space-y-2.5 rounded-xl border p-3 ${theme.cardSoft}`}>
               <SectionTitle icon="music" title="Canción base" hint="Oficial de MuzicMania o audio propio" theme={theme} />
               <div className={`flex items-center gap-2.5 rounded-xl border p-2 ${theme.borderSoft} ${theme.dark ? 'bg-white/[0.02]' : 'bg-white'}`}>
-                <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black/40">
+                <span className="relative block h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black/40">
                   {coverSrc ? (
                     <img src={coverSrc} alt="" className="h-full w-full object-cover" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
                   ) : (

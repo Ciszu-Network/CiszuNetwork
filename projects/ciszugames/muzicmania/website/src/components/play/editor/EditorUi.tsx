@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useOverlayPortalTarget } from '@ciszu/ui';
 import type { EditorTheme } from './editorTheme';
 import { EditorIcon, type EditorIconName } from './EditorIcons';
 
@@ -32,6 +33,7 @@ export function EditorModal({
   zIndex?: number;
   closeOnBackdrop?: boolean;
 }) {
+  const portalTarget = useOverlayPortalTarget();
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
@@ -45,6 +47,7 @@ export function EditorModal({
   }, [open, onClose]);
 
   if (!open || typeof document === 'undefined') return null;
+  const target = portalTarget ?? document.body;
 
   return createPortal(
     <div
@@ -88,7 +91,7 @@ export function EditorModal({
         )}
       </div>
     </div>,
-    document.body,
+    target,
   );
 }
 
@@ -199,6 +202,7 @@ export function SelectMenu<T extends string = string>({
   const [rect, setRect] = useState<{ left: number; top: number; width: number; maxHeight: number; openUp: boolean } | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const portalTarget = useOverlayPortalTarget();
   const current = options.find((option) => option.value === value);
   const listId = useId();
 
@@ -364,7 +368,7 @@ export function SelectMenu<T extends string = string>({
             );
           })}
         </div>,
-        document.body,
+        portalTarget ?? document.body,
       )}
     </div>
   );

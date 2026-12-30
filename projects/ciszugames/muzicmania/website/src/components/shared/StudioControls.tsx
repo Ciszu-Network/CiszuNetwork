@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Icon } from '@ciszu/ui';
+import { Icon, useOverlayPortalTarget } from '@ciszu/ui';
 
 /* ── Modal base (portal al layout de la app, sin diálogos nativos) ─────── */
 
@@ -31,6 +31,7 @@ export function StudioModal({
   zIndex?: number;
   tone?: 'cyan' | 'danger' | 'amber' | 'emerald' | 'purple';
 }) {
+  const portalTarget = useOverlayPortalTarget();
   useEffect(() => {
     if (!open || typeof window === 'undefined') return;
     const onKey = (event: KeyboardEvent) => {
@@ -86,7 +87,7 @@ export function StudioModal({
       </div>
     </div>
   );
-  return typeof document !== 'undefined' ? createPortal(content, document.body) : null;
+  return typeof document !== 'undefined' ? createPortal(content, portalTarget ?? document.body) : null;
 }
 
 export function ConfirmDialog({

@@ -28,7 +28,7 @@ function EventCover({
   const [failed, setFailed] = useState(false);
   const cover = track.coverPath || track.cover_url || '';
   return (
-    <span className={`relative ${size} shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-black ${className}`}>
+    <span className={`relative block ${size} shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-black ${className}`}>
       {cover && !failed ? (
         <img src={cover} alt={`Portada de ${track.name}`} className="h-full w-full object-cover" onError={() => setFailed(true)} />
       ) : (
