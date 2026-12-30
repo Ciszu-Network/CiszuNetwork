@@ -28,6 +28,59 @@ export interface ProfileFrameDef {
  * - Los marcos `seasonal` (24, 2 por temporada mensual) solo están disponibles
  *   en la tienda durante su temporada.
  */
+const EXTRA_PROFILE_FRAMES: ProfileFrameDef[] = [
+  { id: 'frame_x_carmesi_anillo', label: 'Anillo Carmesí', premium: true, colors: ["#ff8fa3","#e11d48","#7f1d1d"], gradient: 'conic-gradient(from 0deg,#ff8fa3,#e11d48,#7f1d1d,#ff8fa3)' },
+  { id: 'frame_x_coral_anillo', label: 'Anillo Coral', premium: true, colors: ["#ffd6c2","#fb7185","#f97316"], gradient: 'conic-gradient(from 23deg,#ffd6c2,#fb7185,#f97316,#ffd6c2)' },
+  { id: 'frame_x_ambar_anillo', label: 'Anillo Ámbar', premium: true, colors: ["#fff3c4","#f59e0b","#b45309"], gradient: 'conic-gradient(from 46deg,#fff3c4,#f59e0b,#b45309,#fff3c4)' },
+  { id: 'frame_x_oro_anillo', label: 'Anillo Oro', premium: true, colors: ["#fff7cc","#facc15","#a16207"], gradient: 'conic-gradient(from 69deg,#fff7cc,#facc15,#a16207,#fff7cc)' },
+  { id: 'frame_x_esmeralda_anillo', label: 'Anillo Esmeralda', premium: true, colors: ["#d1fae5","#34d399","#047857"], gradient: 'conic-gradient(from 92deg,#d1fae5,#34d399,#047857,#d1fae5)' },
+  { id: 'frame_x_turquesa_anillo', label: 'Anillo Turquesa', premium: true, colors: ["#ccfbf1","#2dd4bf","#0f766e"], gradient: 'conic-gradient(from 115deg,#ccfbf1,#2dd4bf,#0f766e,#ccfbf1)' },
+  { id: 'frame_x_cian_anillo', label: 'Anillo Cian', premium: true, colors: ["#cffafe","#22d3ee","#0e7490"], gradient: 'conic-gradient(from 138deg,#cffafe,#22d3ee,#0e7490,#cffafe)' },
+  { id: 'frame_x_azul_anillo', label: 'Anillo Azul', premium: true, colors: ["#dbeafe","#60a5fa","#1d4ed8"], gradient: 'conic-gradient(from 161deg,#dbeafe,#60a5fa,#1d4ed8,#dbeafe)' },
+  { id: 'frame_x_indigo_anillo', label: 'Anillo Índigo', premium: true, colors: ["#e0e7ff","#818cf8","#4338ca"], gradient: 'conic-gradient(from 184deg,#e0e7ff,#818cf8,#4338ca,#e0e7ff)' },
+  { id: 'frame_x_violeta_anillo', label: 'Anillo Violeta', premium: true, colors: ["#ede9fe","#a855f7","#6b21a8"], gradient: 'conic-gradient(from 207deg,#ede9fe,#a855f7,#6b21a8,#ede9fe)' },
+  { id: 'frame_x_magenta_anillo', label: 'Anillo Magenta', premium: true, colors: ["#fae8ff","#e879f9","#a21caf"], gradient: 'conic-gradient(from 230deg,#fae8ff,#e879f9,#a21caf,#fae8ff)' },
+  { id: 'frame_x_rosa_anillo', label: 'Anillo Rosa', premium: true, colors: ["#fce7f3","#f472b6","#9d174d"], gradient: 'conic-gradient(from 253deg,#fce7f3,#f472b6,#9d174d,#fce7f3)' },
+  { id: 'frame_x_blanco_anillo', label: 'Anillo Blanco', premium: true, colors: ["#ffffff","#e2e8f0","#94a3b8"], gradient: 'conic-gradient(from 276deg,#ffffff,#e2e8f0,#94a3b8,#ffffff)' },
+  { id: 'frame_x_obsidiana_anillo', label: 'Anillo Obsidiana', premium: true, colors: ["#f4f4f5","#52525b","#18181b"], gradient: 'conic-gradient(from 299deg,#f4f4f5,#52525b,#18181b,#f4f4f5)' },
+  { id: 'frame_x_carmesi_prisma', label: 'Prisma Carmesí', premium: true, colors: ["#ff8fa3","#e11d48","#7f1d1d"], gradient: 'linear-gradient(58deg,#7f1d1d,#ff8fa3,#e11d48,#ff8fa3)' },
+  { id: 'frame_x_coral_prisma', label: 'Prisma Coral', premium: true, colors: ["#ffd6c2","#fb7185","#f97316"], gradient: 'linear-gradient(75deg,#f97316,#ffd6c2,#fb7185,#ffd6c2)' },
+  { id: 'frame_x_ambar_prisma', label: 'Prisma Ámbar', premium: true, colors: ["#fff3c4","#f59e0b","#b45309"], gradient: 'linear-gradient(92deg,#b45309,#fff3c4,#f59e0b,#fff3c4)' },
+  { id: 'frame_x_oro_prisma', label: 'Prisma Oro', premium: true, colors: ["#fff7cc","#facc15","#a16207"], gradient: 'linear-gradient(109deg,#a16207,#fff7cc,#facc15,#fff7cc)' },
+  { id: 'frame_x_esmeralda_prisma', label: 'Prisma Esmeralda', premium: true, colors: ["#d1fae5","#34d399","#047857"], gradient: 'linear-gradient(126deg,#047857,#d1fae5,#34d399,#d1fae5)' },
+  { id: 'frame_x_turquesa_prisma', label: 'Prisma Turquesa', premium: true, colors: ["#ccfbf1","#2dd4bf","#0f766e"], gradient: 'linear-gradient(143deg,#0f766e,#ccfbf1,#2dd4bf,#ccfbf1)' },
+  { id: 'frame_x_cian_prisma', label: 'Prisma Cian', premium: true, colors: ["#cffafe","#22d3ee","#0e7490"], gradient: 'linear-gradient(160deg,#0e7490,#cffafe,#22d3ee,#cffafe)' },
+  { id: 'frame_x_azul_prisma', label: 'Prisma Azul', premium: true, colors: ["#dbeafe","#60a5fa","#1d4ed8"], gradient: 'linear-gradient(177deg,#1d4ed8,#dbeafe,#60a5fa,#dbeafe)' },
+  { id: 'frame_x_indigo_prisma', label: 'Prisma Índigo', premium: true, colors: ["#e0e7ff","#818cf8","#4338ca"], gradient: 'linear-gradient(14deg,#4338ca,#e0e7ff,#818cf8,#e0e7ff)' },
+  { id: 'frame_x_violeta_prisma', label: 'Prisma Violeta', premium: true, colors: ["#ede9fe","#a855f7","#6b21a8"], gradient: 'linear-gradient(31deg,#6b21a8,#ede9fe,#a855f7,#ede9fe)' },
+  { id: 'frame_x_magenta_prisma', label: 'Prisma Magenta', premium: true, colors: ["#fae8ff","#e879f9","#a21caf"], gradient: 'linear-gradient(48deg,#a21caf,#fae8ff,#e879f9,#fae8ff)' },
+  { id: 'frame_x_rosa_prisma', label: 'Prisma Rosa', premium: true, colors: ["#fce7f3","#f472b6","#9d174d"], gradient: 'linear-gradient(65deg,#9d174d,#fce7f3,#f472b6,#fce7f3)' },
+  { id: 'frame_x_blanco_prisma', label: 'Prisma Blanco', premium: true, colors: ["#ffffff","#e2e8f0","#94a3b8"], gradient: 'linear-gradient(82deg,#94a3b8,#ffffff,#e2e8f0,#ffffff)' },
+  { id: 'frame_x_obsidiana_prisma', label: 'Prisma Obsidiana', premium: true, colors: ["#f4f4f5","#52525b","#18181b"], gradient: 'linear-gradient(99deg,#18181b,#f4f4f5,#52525b,#f4f4f5)' },
+  { id: 'frame_x_carmesi_onda', label: 'Onda Carmesí', premium: true, colors: ["#ff8fa3","#e11d48","#7f1d1d"], gradient: 'conic-gradient(from 284deg,#ff8fa3,#e11d48,#7f1d1d,#ff8fa3)' },
+  { id: 'frame_x_coral_onda', label: 'Onda Coral', premium: true, colors: ["#ffd6c2","#fb7185","#f97316"], gradient: 'conic-gradient(from 307deg,#ffd6c2,#fb7185,#f97316,#ffd6c2)' },
+  { id: 'frame_x_ambar_onda', label: 'Onda Ámbar', premium: true, colors: ["#fff3c4","#f59e0b","#b45309"], gradient: 'conic-gradient(from 330deg,#fff3c4,#f59e0b,#b45309,#fff3c4)' },
+  { id: 'frame_x_oro_onda', label: 'Onda Oro', premium: true, colors: ["#fff7cc","#facc15","#a16207"], gradient: 'conic-gradient(from 353deg,#fff7cc,#facc15,#a16207,#fff7cc)' },
+  { id: 'frame_x_esmeralda_onda', label: 'Onda Esmeralda', premium: true, colors: ["#d1fae5","#34d399","#047857"], gradient: 'conic-gradient(from 16deg,#d1fae5,#34d399,#047857,#d1fae5)' },
+  { id: 'frame_x_turquesa_onda', label: 'Onda Turquesa', premium: true, colors: ["#ccfbf1","#2dd4bf","#0f766e"], gradient: 'conic-gradient(from 39deg,#ccfbf1,#2dd4bf,#0f766e,#ccfbf1)' },
+  { id: 'frame_x_cian_onda', label: 'Onda Cian', premium: true, colors: ["#cffafe","#22d3ee","#0e7490"], gradient: 'conic-gradient(from 62deg,#cffafe,#22d3ee,#0e7490,#cffafe)' },
+  { id: 'frame_x_azul_onda', label: 'Onda Azul', premium: true, colors: ["#dbeafe","#60a5fa","#1d4ed8"], gradient: 'conic-gradient(from 85deg,#dbeafe,#60a5fa,#1d4ed8,#dbeafe)' },
+  { id: 'frame_x_indigo_onda', label: 'Onda Índigo', premium: true, colors: ["#e0e7ff","#818cf8","#4338ca"], gradient: 'conic-gradient(from 108deg,#e0e7ff,#818cf8,#4338ca,#e0e7ff)' },
+  { id: 'frame_x_violeta_onda', label: 'Onda Violeta', premium: true, colors: ["#ede9fe","#a855f7","#6b21a8"], gradient: 'conic-gradient(from 131deg,#ede9fe,#a855f7,#6b21a8,#ede9fe)' },
+  { id: 'frame_x_magenta_onda', label: 'Onda Magenta', premium: true, colors: ["#fae8ff","#e879f9","#a21caf"], gradient: 'conic-gradient(from 154deg,#fae8ff,#e879f9,#a21caf,#fae8ff)' },
+  { id: 'frame_x_rosa_onda', label: 'Onda Rosa', premium: true, colors: ["#fce7f3","#f472b6","#9d174d"], gradient: 'conic-gradient(from 177deg,#fce7f3,#f472b6,#9d174d,#fce7f3)' },
+  { id: 'frame_x_blanco_onda', label: 'Onda Blanco', premium: true, colors: ["#ffffff","#e2e8f0","#94a3b8"], gradient: 'conic-gradient(from 200deg,#ffffff,#e2e8f0,#94a3b8,#ffffff)' },
+  { id: 'frame_x_obsidiana_onda', label: 'Onda Obsidiana', premium: true, colors: ["#f4f4f5","#52525b","#18181b"], gradient: 'conic-gradient(from 223deg,#f4f4f5,#52525b,#18181b,#f4f4f5)' },
+  { id: 'frame_x_carmesi_estela', label: 'Estela Carmesí', premium: true, colors: ["#ff8fa3","#e11d48","#7f1d1d"], gradient: 'linear-gradient(174deg,#7f1d1d,#ff8fa3,#e11d48,#ff8fa3)' },
+  { id: 'frame_x_coral_estela', label: 'Estela Coral', premium: true, colors: ["#ffd6c2","#fb7185","#f97316"], gradient: 'linear-gradient(11deg,#f97316,#ffd6c2,#fb7185,#ffd6c2)' },
+  { id: 'frame_x_ambar_estela', label: 'Estela Ámbar', premium: true, colors: ["#fff3c4","#f59e0b","#b45309"], gradient: 'linear-gradient(28deg,#b45309,#fff3c4,#f59e0b,#fff3c4)' },
+  { id: 'frame_x_oro_estela', label: 'Estela Oro', premium: true, colors: ["#fff7cc","#facc15","#a16207"], gradient: 'linear-gradient(45deg,#a16207,#fff7cc,#facc15,#fff7cc)' },
+  { id: 'frame_x_esmeralda_estela', label: 'Estela Esmeralda', premium: true, colors: ["#d1fae5","#34d399","#047857"], gradient: 'linear-gradient(62deg,#047857,#d1fae5,#34d399,#d1fae5)' },
+  { id: 'frame_x_turquesa_estela', label: 'Estela Turquesa', premium: true, colors: ["#ccfbf1","#2dd4bf","#0f766e"], gradient: 'linear-gradient(79deg,#0f766e,#ccfbf1,#2dd4bf,#ccfbf1)' },
+  { id: 'frame_x_cian_estela', label: 'Estela Cian', premium: true, colors: ["#cffafe","#22d3ee","#0e7490"], gradient: 'linear-gradient(96deg,#0e7490,#cffafe,#22d3ee,#cffafe)' },
+  { id: 'frame_x_azul_estela', label: 'Estela Azul', premium: true, colors: ["#dbeafe","#60a5fa","#1d4ed8"], gradient: 'linear-gradient(113deg,#1d4ed8,#dbeafe,#60a5fa,#dbeafe)' },
+];
+
 const BASE_FRAMES: ProfileFrameDef[] = [
   { id: 'default', label: 'Predeterminado', premium: false, isDefault: true, colors: ['#ffffff', '#e5e7eb', '#ffffff'], gradient: 'linear-gradient(135deg,#ffffff,#e5e7eb,#ffffff)' },
   { id: 'muzicmania', label: 'MuzicMania', premium: false, gradient: 'linear-gradient(135deg,#00f0ff,#7c3aed,#ff33cc)' },
@@ -38,6 +91,9 @@ const BASE_FRAMES: ProfileFrameDef[] = [
   { id: 'prism', label: 'Prisma', premium: false, gradient: 'linear-gradient(135deg,#e879f9,#67e8f9,#bef264)' },
   { id: 'monochrome', label: 'Monocromo', premium: false, gradient: 'linear-gradient(135deg,#ffffff,#a1a1aa,#3f3f46)' },
   { id: 'royal', label: 'Royal', premium: false, gradient: 'linear-gradient(135deg,#fcd34d,#a855f7,#d946ef)' },
+
+  // ── Marcos extra de catálogo (50) ────────────────────────────────────────
+  ...EXTRA_PROFILE_FRAMES,
 
   // ── Marcos premium de Twangies (20) ──────────────────────────────────────
   { id: 'neon_pulse', label: 'Pulso Neón', premium: true, colors: ['#00f0ff', '#ff33cc', '#7c3aed'], gradient: 'conic-gradient(from 210deg,#00f0ff,#7c3aed,#ff33cc,#00f0ff)' },
@@ -130,6 +186,14 @@ export const ANIMATED_PROFILE_FRAMES = new Set<string>([
   'staff_admin',
   'staff_owner',
   ...SEASONAL_FRAME_SEEDS.map((seed) => `frame_${seed.slug}_b`),
+  'frame_x_carmesi_anillo',
+  'frame_x_azul_anillo',
+  'frame_x_carmesi_prisma',
+  'frame_x_azul_prisma',
+  'frame_x_carmesi_onda',
+  'frame_x_azul_onda',
+  'frame_x_carmesi_estela',
+  'frame_x_azul_estela',
 ]);
 
 export const DEFAULT_PROFILE_FRAME_ID = 'default';

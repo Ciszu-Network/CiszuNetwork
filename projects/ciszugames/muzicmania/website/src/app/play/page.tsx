@@ -18,6 +18,7 @@ import { StageBackdrop, GradientLogo } from '@/components/play/StageBackdrop';
 import { TRACKS_DATA, Track } from '@/data/tracks';
 import { isArrowSkinOwned, ArrowSkinColorType } from '@/lib/arrowSkins';
 import { FREE_PARTICLE_SKINS } from '@/lib/particleSkins';
+import { defaultSkinLoadout, sanitizeLoadout, sanitizePalettes, type SkinLoadout, type SkinPalette } from '@/lib/skinPalettes';
 import { getGrade, GradeRank } from '@/lib/grades';
 import { ArrowSkinId, ChartNote, LevelConfig, LevelDifficulty, LevelEvent } from '@/types/level';
 import MainLayout from '@/components/templates/MainLayout';
@@ -52,10 +53,11 @@ import { isTauri } from '@/lib/isTauri';
 import { setLauncherVip } from '@/lib/launcherVip';
 import { usePremiumAccess } from '@/lib/premium/client';
 import { isTrustedImageUrl } from '@/lib/trustedImageHosts';
-import { fetchEconomy } from '@/lib/economy/client';
+import { fetchEconomy, fetchSkinStyle } from '@/lib/economy/client';
 import { requestEconomyRefresh, useMissionSummary, useStreak, useWalletBalance } from '@/lib/economy/useEconomy';
 import { announceItemsGranted } from '@/lib/economy/itemGrantEvents';
 import { PROFILE_COSMETIC_EVENT, readCachedProfileCosmetics, type ProfileCosmeticPatch } from '@/lib/profileCosmeticSync';
+import NotificationBell from '@/components/layout/NotificationBell';
 import { BeatzCounter } from '@/components/economy/BeatzCounter';
 import { SeasonCurrencyCounter } from '@/components/season/SeasonUi';
 import { MissionsModal } from '@/components/economy/MissionsPanel';
@@ -63,41 +65,41 @@ import { loadPreferences, updatePreferences, isLangAvailable, reloadAfterPrefCha
 import { useToast, useActivityGuard, useDebugMode, LANGUAGE_OPTIONS, PresenceBadge, ProfileAvatar, ProfileFrame, ProfileName, SettingsDashboard, isLauncherRuntime, isInternalMuzicmaniaUrl, getMobileAppRuntime, openInAppBrowser } from '@ciszu/ui';
 // --- Icons Library ---
 const I = {
-  play: <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>,
-  missions: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.4 2.4 4.6-5"/></svg>,
-  zap: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>,
-  refresh: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>,
-  stop: <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>,
-  info: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>,
-  trophy: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg>,
-  stats: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>,
-  star: <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>,
-  pause: <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>,
-  maximize: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>,
-  album: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>,
-  settings: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>,
-  volume: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>,
-  x: <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>,
-  music: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>,
-  flame: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.5 4 6.5 2 2 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>,
-  disc: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>,
-  terminal: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>,
-  cpu: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/></svg>,
-  gamepad: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><line x1="15" y1="13" x2="15.01" y2="13"/><line x1="18" y1="11" x2="18.01" y2="11"/><rect x="2" y="6" width="20" height="12" rx="2"/></svg>,
-  search: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>,
-  filter: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>,
-  heart: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>,
-  store: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>,
-  chevronUp: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="18 15 12 9 6 15"/></svg>,
-   chevronDown: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"/></svg>,
-   chevronRight: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>,
-  history: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>,
-  sun: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>,
-  calendar: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>,
-  keyboard: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"/><line x1="6" y1="8" x2="6" y2="8"/><line x1="10" y1="8" x2="10" y2="8"/><line x1="14" y1="8" x2="14" y2="8"/><line x1="18" y1="8" x2="18" y2="8"/><line x1="6" y1="12" x2="6" y2="12"/><line x1="10" y1="12" x2="10" y2="12"/><line x1="14" y1="12" x2="14" y2="12"/><line x1="18" y1="12" x2="18" y2="12"/><line x1="7" y1="16" x2="17" y2="16"/></svg>,
-  target: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>,
+  play: <svg viewBox="0 0 24 24" className="w-full h-full" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>,
+  missions: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.4 2.4 4.6-5"/></svg>,
+  zap: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>,
+  refresh: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>,
+  stop: <svg viewBox="0 0 24 24" className="w-full h-full" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>,
+  info: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>,
+  trophy: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg>,
+  stats: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>,
+  star: <svg viewBox="0 0 24 24" className="w-full h-full" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>,
+  pause: <svg viewBox="0 0 24 24" className="w-full h-full" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>,
+  maximize: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>,
+  album: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>,
+  settings: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>,
+  volume: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>,
+  x: <svg viewBox="0 0 24 24" className="w-full h-full" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>,
+  music: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>,
+  flame: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.5 4 6.5 2 2 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>,
+  disc: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>,
+  terminal: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>,
+  cpu: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/></svg>,
+  gamepad: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><line x1="15" y1="13" x2="15.01" y2="13"/><line x1="18" y1="11" x2="18.01" y2="11"/><rect x="2" y="6" width="20" height="12" rx="2"/></svg>,
+  search: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>,
+  filter: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>,
+  heart: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>,
+  store: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>,
+  chevronUp: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="18 15 12 9 6 15"/></svg>,
+   chevronDown: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"/></svg>,
+   chevronRight: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>,
+  history: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>,
+  sun: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>,
+  calendar: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>,
+  keyboard: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"/><line x1="6" y1="8" x2="6" y2="8"/><line x1="10" y1="8" x2="10" y2="8"/><line x1="14" y1="8" x2="14" y2="8"/><line x1="18" y1="8" x2="18" y2="8"/><line x1="6" y1="12" x2="6" y2="12"/><line x1="10" y1="12" x2="10" y2="12"/><line x1="14" y1="12" x2="14" y2="12"/><line x1="18" y1="12" x2="18" y2="12"/><line x1="7" y1="16" x2="17" y2="16"/></svg>,
+  target: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>,
   fileText: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>,
-  arrowRight: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>,
+  arrowRight: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>,
   help: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>,
   discord: <svg viewBox="0 0 24 24" className="w-full h-full" fill="currentColor"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 11.721 11.721 0 0 0-.617-1.25.077.077 0 0 0-.079-.037 19.736 19.736 0 0 0-4.885 1.515.069.069 0 0 0-.032.027C.533 9.048-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.23 10.23 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03z"/></svg>,
   instagram: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>,
@@ -105,58 +107,58 @@ const I = {
   tiktok: <svg viewBox="0 0 24 24" className="w-full h-full" fill="currentColor"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 2.89 3.5 2.53 1.53-.3 2.7-1.67 2.68-3.23.03-4.32.01-8.64.02-12.96z"/></svg>,
   youtube: <svg viewBox="0 0 24 24" className="w-full h-full" fill="currentColor"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>,
   arrowLeft: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>,
-  user: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>,
-  menu: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>,
-  clock: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>,
-  eye: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>,
-  circleX: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>,
-  sort: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M11 5h10"/><path d="M11 9h7"/><path d="M11 13h4"/><path d="M3 17l3 3 3-3"/><path d="M6 14v6"/></svg>,
-  about: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>,
-   verified: <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>,
-   news: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9h4"/><path d="M10 6h8v4h-8V6ZM18 14h-8M15 18h-5"/></svg>,
-   ticket: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v1.5a2.5 2.5 0 0 0 0 5V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1.5a2.5 2.5 0 0 0 0-5V9z"/><path d="M13 7v10" strokeDasharray="2 3"/></svg>,
-   premium: <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18l1-11-5.5 4L12 4 7.5 11 2 7l1 11Zm0 2h18v2H3v-2Z"/></svg>,
-   close: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>,
-    upload: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>,
-    lock: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>,
-   headphones: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>,
-   radio: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>,
-   circle: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/></svg>,
-   eyeOff: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>,
-   minimize: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg>,
-   sliders: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>,
-   monitor: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>,
-   contrast: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 0 1 0 20V2z"/></svg>,
-   moon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>,
-   smartphone: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>,
-   sparkles: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l1.5 4.5L18 8l-4.5 1.5L12 14l-1.5-4.5L6 8l4.5-1.5L12 2z"/><path d="M18 14l1.5 2.5L22 18l-2.5 1.5L18 22l-1.5-2.5L14 18l2.5-1.5L18 14z"/><path d="M6 14l-1.5 2.5L2 18l2.5 1.5L6 22l1.5-2.5L10 18l-2.5-1.5L6 14z"/></svg>,
-   palette: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="13.5" cy="6.5" r="0.5" fill="currentColor"/><circle cx="17.5" cy="10.5" r="0.5" fill="currentColor"/><circle cx="8.5" cy="7.5" r="0.5" fill="currentColor"/><circle cx="6.5" cy="12.5" r="0.5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.5-.5 1.5-1.5 0-.4-.15-.75-.4-1.02-.25-.27-.4-.62-.4-1.02 0-.93.62-1.5 1.5-1.5H17c3.31 0 6-2.69 6-6 0-5.5-4.5-10-11-10z"/></svg>,
-    accessibility: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="4" r="2"/><path d="M21 10h-4l-2 12-3-6-3 6-2-12H3"/></svg>,
-   check: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>,
-   book: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>,
-   customize: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>,
-   starOutline: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>,
-    backpack: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M4 11a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8z"/><path d="M7 8V6a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2"/><path d="M8 14h8"/><path d="M8 17h4"/></svg>,
-   globe: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>,
-   forum: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>,
-   contact: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>,
-   mic: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>,
-   toggleLeft: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="5" width="22" height="14" rx="7"/><circle cx="8" cy="12" r="3"/></svg>,
-   toggleRight: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="5" width="22" height="14" rx="7"/><circle cx="16" cy="12" r="3"/></svg>,
-   activity: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>,
-   layers: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>,
-   grid: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>,
-   wifi: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>,
-   monitorSpeaker: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/><path d="M17 10l-3 3-3-3"/></svg>,
-   bug: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M4 8h16"/><path d="M4 12h16"/><path d="M6 8v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"/><path d="M8 16v2"/><path d="M16 16v2"/></svg>,
-   fingerprint: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .13-4.07-.43-6"/></svg>,
-   disc3: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 8a4 4 0 0 0-4 4"/><path d="M12 4a8 8 0 0 0-8 8"/></svg>,
-   gauge: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33"/><path d="M18.2 9.2l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06"/><path d="M4.6 19.4l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06"/><path d="M6.2 9.2l-.06-.06a2 2 0 0 0-2.83 2.83l.06.06"/><path d="M12 2v4"/><path d="M2 12h4"/><path d="M18 12h4"/><path d="M12 18v4"/></svg>,
-    refreshCw: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>,
-   trash: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>,
-   shield: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>,
-   sad: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 16c1-1.5 2.4-2 4-2s3 .5 4 2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>,
-   swords: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" y1="19" x2="19" y2="13"/><line x1="16" y1="16" x2="20" y2="20"/><line x1="19" y1="21" x2="21" y2="19"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/><line x1="5" y1="14" x2="9" y2="18"/><line x1="7" y1="17" x2="4" y2="20"/><line x1="3" y1="19" x2="5" y2="21"/></svg>,
+  user: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>,
+  menu: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>,
+  clock: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>,
+  eye: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>,
+  circleX: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>,
+  sort: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M11 5h10"/><path d="M11 9h7"/><path d="M11 13h4"/><path d="M3 17l3 3 3-3"/><path d="M6 14v6"/></svg>,
+  about: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>,
+   verified: <svg viewBox="0 0 24 24" className="w-full h-full" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>,
+   news: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9h4"/><path d="M10 6h8v4h-8V6ZM18 14h-8M15 18h-5"/></svg>,
+   ticket: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v1.5a2.5 2.5 0 0 0 0 5V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1.5a2.5 2.5 0 0 0 0-5V9z"/><path d="M13 7v10" strokeDasharray="2 3"/></svg>,
+   premium: <svg viewBox="0 0 24 24" className="w-full h-full" fill="currentColor"><path d="M3 18h18l1-11-5.5 4L12 4 7.5 11 2 7l1 11Zm0 2h18v2H3v-2Z"/></svg>,
+   close: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>,
+    upload: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>,
+    lock: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>,
+   headphones: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>,
+   radio: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>,
+   circle: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/></svg>,
+   eyeOff: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>,
+   minimize: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg>,
+   sliders: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>,
+   monitor: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>,
+   contrast: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 0 1 0 20V2z"/></svg>,
+   moon: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>,
+   smartphone: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>,
+   sparkles: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l1.5 4.5L18 8l-4.5 1.5L12 14l-1.5-4.5L6 8l4.5-1.5L12 2z"/><path d="M18 14l1.5 2.5L22 18l-2.5 1.5L18 22l-1.5-2.5L14 18l2.5-1.5L18 14z"/><path d="M6 14l-1.5 2.5L2 18l2.5 1.5L6 22l1.5-2.5L10 18l-2.5-1.5L6 14z"/></svg>,
+   palette: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="13.5" cy="6.5" r="0.5" fill="currentColor"/><circle cx="17.5" cy="10.5" r="0.5" fill="currentColor"/><circle cx="8.5" cy="7.5" r="0.5" fill="currentColor"/><circle cx="6.5" cy="12.5" r="0.5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.5-.5 1.5-1.5 0-.4-.15-.75-.4-1.02-.25-.27-.4-.62-.4-1.02 0-.93.62-1.5 1.5-1.5H17c3.31 0 6-2.69 6-6 0-5.5-4.5-10-11-10z"/></svg>,
+    accessibility: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="4" r="2"/><path d="M21 10h-4l-2 12-3-6-3 6-2-12H3"/></svg>,
+   check: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>,
+   book: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>,
+   customize: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>,
+   starOutline: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>,
+    backpack: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M4 11a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8z"/><path d="M7 8V6a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2"/><path d="M8 14h8"/><path d="M8 17h4"/></svg>,
+   globe: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>,
+   forum: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>,
+   contact: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>,
+   mic: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>,
+   toggleLeft: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="5" width="22" height="14" rx="7"/><circle cx="8" cy="12" r="3"/></svg>,
+   toggleRight: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="5" width="22" height="14" rx="7"/><circle cx="16" cy="12" r="3"/></svg>,
+   activity: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>,
+   layers: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>,
+   grid: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>,
+   wifi: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>,
+   monitorSpeaker: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/><path d="M17 10l-3 3-3-3"/></svg>,
+   bug: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M4 8h16"/><path d="M4 12h16"/><path d="M6 8v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"/><path d="M8 16v2"/><path d="M16 16v2"/></svg>,
+   fingerprint: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .13-4.07-.43-6"/></svg>,
+   disc3: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 8a4 4 0 0 0-4 4"/><path d="M12 4a8 8 0 0 0-8 8"/></svg>,
+   gauge: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33"/><path d="M18.2 9.2l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06"/><path d="M4.6 19.4l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06"/><path d="M6.2 9.2l-.06-.06a2 2 0 0 0-2.83 2.83l.06.06"/><path d="M12 2v4"/><path d="M2 12h4"/><path d="M18 12h4"/><path d="M12 18v4"/></svg>,
+    refreshCw: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>,
+   trash: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>,
+   shield: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>,
+   sad: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 16c1-1.5 2.4-2 4-2s3 .5 4 2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>,
+   swords: <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" y1="19" x2="19" y2="13"/><line x1="16" y1="16" x2="20" y2="20"/><line x1="19" y1="21" x2="21" y2="19"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/><line x1="5" y1="14" x2="9" y2="18"/><line x1="7" y1="17" x2="4" y2="20"/><line x1="3" y1="19" x2="5" y2="21"/></svg>,
 };
 
 type GraphicsPresetId = 'very_low' | 'low' | 'medium' | 'high' | 'ultra';
@@ -317,6 +319,8 @@ function PlayPageContent() {
     setDarkMode
   } = useAppStore();
   const t = useT();
+  const isEsLocale = lang === 'es-latam' || lang === 'es-es' || lang === 'es';
+  const tx = (esText: string, enText: string) => (isEsLocale ? esText : enText);
   const debugMode = useDebugMode();
   const [selectedTrack, setSelectedTrack] = useState<Track | null>(null);
   const [selectedComplexity, setSelectedComplexity] = useState<ChartComplexity>('normal');
@@ -726,6 +730,7 @@ function PlayPageContent() {
   const [presentationMode, setPresentationMode] = useState<'game' | 'web'>('game');
   const [mobileApp, setMobileApp] = useState(false);
   const [mobilePlatform, setMobilePlatform] = useState<'android' | 'ios' | 'unknown'>('unknown');
+  const [phoneWebMode, setPhoneWebMode] = useState(false);
   const [playtestActive, setPlaytestActive] = useState(false);
   const [playtestEnteredFromEditor, setPlaytestEnteredFromEditor] = useState(false);
   const [playtestUnsaved, setPlaytestUnsaved] = useState(false);
@@ -1018,6 +1023,7 @@ function PlayPageContent() {
   const [currentLevel, setCurrentLevel] = useState<LoadedLevel | null>(null);
   const [currentArrowSkin, setCurrentArrowSkin] = useState<ArrowSkinId>('default');
   const [currentParticleSkin, setCurrentParticleSkin] = useState<string>('default');
+  const [skinStyle, setSkinStyle] = useState<{ loadout: SkinLoadout; palettes: SkinPalette[] }>(() => ({ loadout: defaultSkinLoadout(), palettes: [] }));
   const [ownedSkinKeys, setOwnedSkinKeys] = useState<string[]>([]);
   const [debugAllSkins, setDebugAllSkins] = useState(false);
   const [economyLoaded, setEconomyLoaded] = useState(false);
@@ -1055,7 +1061,7 @@ function PlayPageContent() {
   const [micVolume, setMicVolume] = useState(() => { if (typeof window !== 'undefined') return Number(localStorage.getItem('audio_mic_vol')) || 80; return 80; });
   const [renderer, setRenderer] = useState<'canvas2d' | 'pixi' | 'phaser'>(() => { if (typeof window !== 'undefined') return (localStorage.getItem('renderer') as any) || 'canvas2d'; return 'canvas2d'; });
 
-  const { gameState, startGame, stopGame, togglePause, handleInput, handleRelease, setShowHitZones, setShowEarlyLate: setShowEarlyLateEngine, setMsPrecision, setArrowSkin, setParticleSkin, setScrollSpeed, setAudioOffset, setInvincible, setDebugScore } = useGameEngine(
+  const { gameState, startGame, stopGame, togglePause, handleInput, handleRelease, setShowHitZones, setShowEarlyLate: setShowEarlyLateEngine, setMsPrecision, setArrowSkin, setSkinLoadout, setParticleSkin, setScrollSpeed, setAudioOffset, setInvincible, setDebugScore } = useGameEngine(
     canvasRef,
     currentLevel?.config ?? null,
     currentLevel?.chart ?? null,
@@ -1087,11 +1093,16 @@ function PlayPageContent() {
   const activeHandleRelease = renderer === 'pixi' ? pixiGame.handleRelease : renderer === 'phaser' ? phaserGame.handleRelease : handleRelease;
   const activeSetShowHitZones = renderer === 'pixi' ? pixiGame.setShowHitZones : renderer === 'phaser' ? phaserGame.setShowHitZones : setShowHitZones;
   const activeSetArrowSkin = renderer === 'pixi' ? pixiGame.setArrowSkin : renderer === 'phaser' ? phaserGame.setArrowSkin : setArrowSkin;
+  const activeSetSkinLoadout = renderer === 'pixi' ? pixiGame.setSkinLoadout : renderer === 'phaser' ? phaserGame.setSkinLoadout : setSkinLoadout;
   const activeSetParticleSkin = renderer === 'pixi' ? pixiGame.setParticleSkin : renderer === 'phaser' ? phaserGame.setParticleSkin : setParticleSkin;
   const activeSetScrollSpeed = renderer === 'pixi' ? pixiGame.setScrollSpeed : renderer === 'phaser' ? phaserGame.setScrollSpeed : setScrollSpeed;
   const activeSetAudioOffset = renderer === 'pixi' ? pixiGame.setAudioOffset : renderer === 'phaser' ? phaserGame.setAudioOffset : setAudioOffset;
   const activeSetInvincible = renderer === 'pixi' ? pixiGame.setInvincible : renderer === 'phaser' ? phaserGame.setInvincible : setInvincible;
   const activeSetDebugScore = renderer === 'pixi' ? pixiGame.setDebugScore : renderer === 'phaser' ? phaserGame.setDebugScore : setDebugScore;
+
+  useEffect(() => {
+    activeSetSkinLoadout(skinStyle.loadout, skinStyle.palettes);
+  }, [activeSetSkinLoadout, skinStyle]);
 
   useEffect(() => {
     setOwnedSkinKeys([]);
@@ -1100,6 +1111,12 @@ function PlayPageContent() {
     activeSetArrowSkin('default');
     if (!user?.id) { setEconomyLoaded(true); return; }
     let alive = true;
+    fetchSkinStyle()
+      .then((style) => {
+        if (!alive) return;
+        setSkinStyle({ loadout: sanitizeLoadout(style.loadout), palettes: sanitizePalettes(style.palettes) });
+      })
+      .catch(() => {});
     fetchEconomy()
       .then((snapshot) => {
         if (!alive) return;
@@ -1176,11 +1193,21 @@ function PlayPageContent() {
         activeSetParticleSkin(key);
       }
     };
+    const skinStyleHandler = (event: Event) => {
+      const detail = (event as CustomEvent<{ loadout?: unknown; palettes?: unknown }>).detail;
+      if (!detail) return;
+      setSkinStyle({
+        loadout: sanitizeLoadout(detail.loadout),
+        palettes: sanitizePalettes(detail.palettes),
+      });
+    };
     window.addEventListener('muzic-arrow-skin', handler as EventListener);
     window.addEventListener('muzic-particle-skin', particleHandler as EventListener);
+    window.addEventListener('muzic-skin-style', skinStyleHandler as EventListener);
     return () => {
       window.removeEventListener('muzic-arrow-skin', handler as EventListener);
       window.removeEventListener('muzic-particle-skin', particleHandler as EventListener);
+      window.removeEventListener('muzic-skin-style', skinStyleHandler as EventListener);
     };
   }, [activeSetArrowSkin, activeSetParticleSkin]);
 
@@ -1302,6 +1329,7 @@ function PlayPageContent() {
     }
   };
 
+  const phoneMode = mobileApp || phoneWebMode;
   const phoneGraphicsActive = mobileApp || detectPhoneGraphicsRuntime();
   useEffect(() => {
     if (phoneGraphicsActive) {
@@ -1388,14 +1416,37 @@ function PlayPageContent() {
     }
   }, [mobileApp, isBooting, phase]);
 
+  // Navegador de teléfono (no app): entrar en modo teléfono real (táctil,
+  // sin atajos de teclado de PC, HUD móvil) detectando UA y puntero táctil.
   useEffect(() => {
-    if (!mobileApp || isBooting) return;
+    const detect = () => {
+      const ua = navigator.userAgent || '';
+      const uaPhone = PHONE_UA_PATTERN.test(ua);
+      let coarse = false;
+      try { coarse = window.matchMedia('(pointer: coarse)').matches; } catch { /* noop */ }
+      const narrowTouch = (navigator.maxTouchPoints || 0) > 0 && window.innerWidth <= 1024;
+      const phone = uaPhone || (coarse && narrowTouch);
+      setPhoneWebMode(phone);
+      if (!phone) return;
+      setIsTouchDevice(true);
+      setInputMode('touch');
+      setTactileControls(true);
+      setMobilePlatform(/iPhone|iPad|iPod/i.test(ua) ? 'ios' : /Android/i.test(ua) ? 'android' : 'unknown');
+      try { window.localStorage.setItem('display_tactile', 'true'); } catch { /* noop */ }
+    };
+    detect();
+    window.addEventListener('resize', detect, { passive: true });
+    return () => window.removeEventListener('resize', detect);
+  }, []);
+
+  useEffect(() => {
+    if (!phoneMode || isBooting) return;
     const params = new URLSearchParams(window.location.search);
     const force = params.get('controls') === '1';
     let configured = false;
     try { configured = window.localStorage.getItem('muzic_mobile_controls_configured') === '1'; } catch { /* noop */ }
     if (force || !configured) setShowTouchSetup(true);
-  }, [mobileApp, isBooting]);
+  }, [phoneMode, isBooting]);
 
   // Launcher y app móvil: nunca muestran welcome/disclaimer/recomendación de
   // pantalla completa; entran directo al hub.
@@ -1778,7 +1829,7 @@ function PlayPageContent() {
 
   const handleAcceptDisclaimer = () => {
     playGlobalMusic();
-    if (mobileApp) {
+    if (phoneMode) {
       setPhase('hub');
       return;
     }
@@ -1794,7 +1845,7 @@ function PlayPageContent() {
 
   const handleFinishIntro = () => {
     localStorage.setItem('play_intro_seen', 'true');
-    if (mobileApp) setShowTouchSetup(true);
+    if (phoneMode) setShowTouchSetup(true);
     setPhase('hub');
   };
 
@@ -1853,7 +1904,7 @@ function PlayPageContent() {
 
   // Listener para capturar y asignar la nueva tecla
   useEffect(() => {
-    if (mobileApp || editingKeyIndex === null) return;
+    if (phoneMode || editingKeyIndex === null) return;
     const handleKeyAssign = (e: KeyboardEvent) => {
       e.preventDefault();
       const newKeys = [...customKeys] as [string, string, string, string];
@@ -2690,7 +2741,7 @@ function PlayPageContent() {
   const paginatedTracks = filteredTracks.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
 
   useEffect(() => {
-    if (mobileApp) return;
+    if (phoneMode) return;
     const keysWASD: Record<string, number> = { KeyD: 0, KeyS: 1, KeyW: 2, KeyA: 3 };
     const keysArrows: Record<string, number> = { ArrowRight: 0, ArrowDown: 1, ArrowUp: 2, ArrowLeft: 3 };
     const keysCustom: Record<string, number> = { [customKeys[0]]: 0, [customKeys[1]]: 1, [customKeys[2]]: 2, [customKeys[3]]: 3 };
@@ -3388,7 +3439,7 @@ function PlayPageContent() {
                     </Link>
                     <Link href="/register" className="flex-1">
                       <Button variant="outline" className="w-full h-12 border border-white/20 text-white rounded-2xl font-header font-black uppercase tracking-widest text-[10px] flex items-center justify-center hover:bg-white/10 transition-all">
-                        REGISTRARSE
+                        {tx('REGISTRARSE','SIGN UP')}
                       </Button>
                     </Link>
                   </div>
@@ -3573,15 +3624,15 @@ function PlayPageContent() {
                     {/* Mode Options */}
                     <div className="flex flex-col gap-0.5 px-3 pt-5">
                     {[
-                      { id: 'historia', label: t.pages.play.storyMode, icon: I.book, desc: 'Descubre la historia de MuzicMania', locked: true, lockReason: 'beta', pronto: true, soon: false },
-                      { id: 'solo', label: 'MODO SOLO', icon: I.music, desc: 'Juega partidas individuales con 4 dificultades y canciones variadas', soon: false },
-                      { id: 'local', label: 'MODO LOCAL', icon: I.monitor, desc: 'Juega solo o versus 1v1 (máximo 2 jugadores) con tus Melodevyls guardados en tu cuenta', soon: false },
-                      { id: 'multijugador', label: 'MULTIJUGADOR', icon: I.radio, desc: 'Salas online, chat y modos 1v1/duos/tríos', soon: false },
-                      { id: 'crear', label: 'RHYTHMOR', icon: I.customize, desc: 'Crea y comparte tus propios Melodevyls', soon: false },
-                      { id: 'eventos', label: st('events').toUpperCase(), icon: I.trophy, desc: 'Eventos de temporada y recompensas exclusivas', soon: false },
-                      { id: 'tienda', label: 'TWANGIES', icon: I.store, desc: 'Beatz, skins e inventario', soon: false },
-                      { id: 'pase', label: st('pass').toUpperCase(), icon: I.ticket, desc: 'Pase de temporada: recompensas free y premium', soon: false },
-                      { id: 'config', label: 'CONFIG', icon: I.settings, desc: 'Ajusta la configuración del juego, audio, controles y apariencia', soon: false },
+                      { id: 'historia', label: t.pages.play.storyMode, icon: I.book, desc: tx('Descubre la historia de MuzicMania','Discover the MuzicMania story'), locked: true, lockReason: 'beta', pronto: true, soon: false },
+                      { id: 'solo', label: tx('MODO SOLO','SOLO MODE'), icon: I.music, desc: tx('Partidas individuales con 4 dificultades y canciones variadas','Solo runs with 4 difficulties and varied songs'), soon: false },
+                      { id: 'local', label: tx('MODO LOCAL','LOCAL MODE'), icon: I.monitor, desc: tx('Juega solo o versus 1v1 (máximo 2 jugadores) con tus Melodevyls guardados en tu cuenta','Play solo or 1v1 versus (up to 2 players) with your saved Melodevyls'), soon: false },
+                      { id: 'multijugador', label: tx('MULTIJUGADOR','MULTIPLAYER'), icon: I.radio, desc: tx('Salas online, chat y modos 1v1/duos/tríos','Online rooms, chat and 1v1/duos/trios modes'), soon: false },
+                      { id: 'crear', label: 'RHYTHMOR', icon: I.customize, desc: tx('Crea y comparte tus propios Melodevyls','Create and share your own Melodevyls'), soon: false },
+                      { id: 'eventos', label: st('events').toUpperCase(), icon: I.trophy, desc: tx('Eventos de temporada y recompensas exclusivas','Seasonal events and exclusive rewards'), soon: false },
+                      { id: 'tienda', label: 'TWANGIES', icon: I.store, desc: tx('Beatz, skins e inventario','Beatz, skins and inventory'), soon: false },
+                      { id: 'pase', label: st('pass').toUpperCase(), icon: I.ticket, desc: tx('Pase de temporada: recompensas free y premium','Season pass: free and premium rewards'), soon: false },
+                      { id: 'config', label: 'CONFIG', icon: I.settings, desc: tx('Ajusta la configuración del juego, audio, controles y apariencia','Adjust game, audio, controls and appearance settings'), soon: false },
                     ].filter(mode => isRegisteredPlayer || !['eventos', 'tienda', 'pase'].includes(mode.id)).map(mode => (
                       <button
                         key={mode.id}
@@ -3638,20 +3689,20 @@ function PlayPageContent() {
                     <div className="grid grid-cols-3 gap-1 px-2.5">
                       {[
                         { id: 'premium', label: 'PREMIUM', icon: I.premium, color: 'text-amber-300', bg: 'bg-amber-400/10', border: 'border-amber-300/25', hoverBg: 'hover:bg-amber-400/20', onClick: () => { setHubSidebarView('main'); setIsPremiumOpen(true); } },
-                        { id: 'inventario', label: 'INVENTARIO', icon: I.backpack, color: 'text-yellow-500', bg: 'bg-yellow-500/10', border: 'border-yellow-500/20', hoverBg: 'hover:bg-yellow-500/20', onClick: () => { setHubSidebarView('main'); setInventoryInitialCategory(null); setIsInventarioOpen(true); } },
-                        { id: 'ayuda', label: 'AYUDA', icon: I.help, color: 'text-neon-cyan', bg: 'bg-neon-cyan/10', border: 'border-neon-cyan/20', hoverBg: 'hover:bg-neon-cyan/20', onClick: () => { setHubSidebarView('main'); setIsHelpOpen(true); } },
+                        { id: 'inventario', label: tx('INVENTARIO','INVENTORY'), icon: I.backpack, color: 'text-yellow-500', bg: 'bg-yellow-500/10', border: 'border-yellow-500/20', hoverBg: 'hover:bg-yellow-500/20', onClick: () => { setHubSidebarView('main'); setInventoryInitialCategory(null); setIsInventarioOpen(true); } },
+                        { id: 'ayuda', label: tx('AYUDA','HELP'), icon: I.help, color: 'text-neon-cyan', bg: 'bg-neon-cyan/10', border: 'border-neon-cyan/20', hoverBg: 'hover:bg-neon-cyan/20', onClick: () => { setHubSidebarView('main'); setIsHelpOpen(true); } },
                         { id: 'info', label: 'INFO', icon: I.about, color: 'text-neon-blue', bg: 'bg-neon-blue/10', border: 'border-neon-blue/20', hoverBg: 'hover:bg-neon-blue/20', onClick: () => { setHubSidebarView('main'); setIsInfoOpen(true); } },
                         { id: 'creditos', label: t.pages.play.creditsLabel, icon: I.starOutline, color: 'text-neon-pink', bg: 'bg-neon-pink/10', border: 'border-neon-pink/20', hoverBg: 'hover:bg-neon-pink/20', onClick: () => { setHubSidebarView('main'); setIsCreditsOpen(true); } },
                         { id: 'leaderboard', label: 'LEADERBOARD', icon: I.trophy, color: 'text-yellow-500', bg: 'bg-yellow-500/10', border: 'border-yellow-500/20', hoverBg: 'hover:bg-yellow-500/20', onClick: () => { setHubSidebarView('main'); setGameViewer({ url: '/leaderboard', title: 'Leaderboard' }); } },
-                        { id: 'changelog', label: 'CAMBIOS', icon: I.clock, color: 'text-orange-500', bg: 'bg-orange-500/10', border: 'border-orange-500/20', hoverBg: 'hover:bg-orange-500/20', onClick: () => { setHubSidebarView('main'); setIsChangelogOpen(true); } },
-                        { id: 'equipo', label: 'EQUIPO', icon: I.user, color: 'text-neon-cyan', bg: 'bg-neon-cyan/10', border: 'border-neon-cyan/20', hoverBg: 'hover:bg-neon-cyan/20', onClick: () => { setHubSidebarView('main'); navigateApp('/team', 'Equipo'); } },
+                        { id: 'changelog', label: tx('CAMBIOS','CHANGELOG'), icon: I.clock, color: 'text-orange-500', bg: 'bg-orange-500/10', border: 'border-orange-500/20', hoverBg: 'hover:bg-orange-500/20', onClick: () => { setHubSidebarView('main'); setIsChangelogOpen(true); } },
+                        { id: 'equipo', label: tx('EQUIPO','TEAM'), icon: I.user, color: 'text-neon-cyan', bg: 'bg-neon-cyan/10', border: 'border-neon-cyan/20', hoverBg: 'hover:bg-neon-cyan/20', onClick: () => { setHubSidebarView('main'); navigateApp('/team', 'Equipo'); } },
                         { id: 'faq', label: 'FAQ', icon: I.help, color: 'text-neon-blue', bg: 'bg-neon-blue/10', border: 'border-neon-blue/20', hoverBg: 'hover:bg-neon-blue/20', onClick: () => { setHubSidebarView('main'); navigateApp('/faq', 'FAQ'); } },
-                        { id: 'reglas', label: 'REGLAS', icon: I.book, color: 'text-neon-pink', bg: 'bg-neon-pink/10', border: 'border-neon-pink/20', hoverBg: 'hover:bg-neon-pink/20', onClick: () => { setHubSidebarView('main'); navigateApp('/rules', 'Reglas'); } },
+                        { id: 'reglas', label: tx('REGLAS','RULES'), icon: I.book, color: 'text-neon-pink', bg: 'bg-neon-pink/10', border: 'border-neon-pink/20', hoverBg: 'hover:bg-neon-pink/20', onClick: () => { setHubSidebarView('main'); navigateApp('/rules', 'Reglas'); } },
                         { id: 'reviews', label: 'REVIEWS', icon: I.eye, color: 'text-neon-green', bg: 'bg-neon-green/10', border: 'border-neon-green/20', hoverBg: 'hover:bg-neon-green/20', onClick: () => { setHubSidebarView('main'); navigateApp('/reviews', 'Reviews'); } },
-                        { id: 'libreria', label: 'LIBRERÍA', icon: I.music, color: 'text-yellow-500', bg: 'bg-yellow-500/10', border: 'border-yellow-500/20', hoverBg: 'hover:bg-yellow-500/20', onClick: () => { setHubSidebarView('main'); navigateApp('/library', 'Librería'); } },
-                        { id: 'soporte', label: 'SOPORTE', icon: I.headphones, color: 'text-orange-500', bg: 'bg-orange-500/10', border: 'border-orange-500/20', hoverBg: 'hover:bg-orange-500/20', onClick: () => { setHubSidebarView('main'); navigateApp('/support', 'Soporte'); } },
-                        { id: 'contacto', label: 'CONTACTO', icon: I.contact, color: 'text-neon-purple', bg: 'bg-neon-purple/10', border: 'border-neon-purple/20', hoverBg: 'hover:bg-neon-purple/20', onClick: () => { setHubSidebarView('main'); navigateApp('/contact', 'Contacto'); } },
-                        { id: 'lineamientos', label: 'LINEAMIENTOS', icon: I.book, color: 'text-indigo-400', bg: 'bg-indigo-400/10', border: 'border-indigo-400/20', hoverBg: 'hover:bg-indigo-400/20', onClick: () => { setHubSidebarView('main'); navigateApp('/guidelines', 'Lineamientos'); } },
+                        { id: 'libreria', label: tx('LIBRERÍA','LIBRARY'), icon: I.music, color: 'text-yellow-500', bg: 'bg-yellow-500/10', border: 'border-yellow-500/20', hoverBg: 'hover:bg-yellow-500/20', onClick: () => { setHubSidebarView('main'); navigateApp('/library', 'Librería'); } },
+                        { id: 'soporte', label: tx('SOPORTE','SUPPORT'), icon: I.headphones, color: 'text-orange-500', bg: 'bg-orange-500/10', border: 'border-orange-500/20', hoverBg: 'hover:bg-orange-500/20', onClick: () => { setHubSidebarView('main'); navigateApp('/support', 'Soporte'); } },
+                        { id: 'contacto', label: tx('CONTACTO','CONTACT'), icon: I.contact, color: 'text-neon-purple', bg: 'bg-neon-purple/10', border: 'border-neon-purple/20', hoverBg: 'hover:bg-neon-purple/20', onClick: () => { setHubSidebarView('main'); navigateApp('/contact', 'Contacto'); } },
+                        { id: 'lineamientos', label: tx('LINEAMIENTOS','GUIDELINES'), icon: I.book, color: 'text-indigo-400', bg: 'bg-indigo-400/10', border: 'border-indigo-400/20', hoverBg: 'hover:bg-indigo-400/20', onClick: () => { setHubSidebarView('main'); navigateApp('/guidelines', 'Lineamientos'); } },
                       ].filter(opt => isRegisteredPlayer || opt.id !== 'inventario').map(opt => (
                         <button key={opt.id}
                           onMouseEnter={() => { setHubHoveredMode(null); setHubSelectedOption(opt.id); }}
@@ -3717,6 +3768,9 @@ function PlayPageContent() {
                           >
                             <div className="w-3.5 h-3.5">{I.settings}</div>
                           </button>
+                          <span className="ml-0.5 shrink-0" onClick={(event) => event.stopPropagation()}>
+                            <NotificationBell userId={user.id} compact />
+                          </span>
                         </div>
                       ) : (
                         <div className="flex items-center gap-2.5 rounded-xl border border-white/[0.08] bg-gradient-to-r from-white/[0.08] to-white/[0.03] px-3 py-1.5 transition-all group/account hover:border-neon-cyan/30">
@@ -3735,7 +3789,7 @@ function PlayPageContent() {
                             </div>
                             <div className="text-[7px] text-gray-500 font-bold truncate">{guestId || ('@' + guestName.toLowerCase())}</div>
                           </div>
-                          {!launcherSession && !mobileApp && (
+                          {!launcherSession && (
                           <div className="flex gap-1">
                             <Link href="/login" className="px-2.5 py-1 bg-gradient-to-r from-neon-cyan/30 to-neon-blue/30 border border-neon-cyan/40 rounded-lg text-[7px] font-black uppercase tracking-widest text-neon-cyan hover:from-neon-cyan/50 hover:to-neon-blue/50 transition-all shadow-lg shadow-neon-cyan/5 shrink-0">
                               {t.pages.play.loginBtn}
@@ -3821,16 +3875,6 @@ function PlayPageContent() {
                         >
                           Logros
                         </button>
-                      )}
-                      {launcherRuntime && (
-                        <div className="flex flex-wrap items-center gap-1">
-                          <button type="button" onClick={openProfileInPlay} className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[6.5px] font-black uppercase tracking-widest text-white/55 hover:border-neon-cyan/40 hover:text-neon-cyan">Perfil</button>
-                          <button type="button" onClick={() => navigateApp('/support', 'Soporte')} className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[6.5px] font-black uppercase tracking-widest text-white/55 hover:border-neon-cyan/40 hover:text-neon-cyan">Soporte</button>
-                          <button type="button" onClick={() => navigateApp('/credits', 'Créditos')} className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[6.5px] font-black uppercase tracking-widest text-white/55 hover:border-neon-cyan/40 hover:text-neon-cyan">Créditos</button>
-                          <button type="button" onClick={() => applyPresentation('web')} className="rounded-full border border-neon-cyan/35 bg-neon-cyan/10 px-2 py-0.5 text-[6.5px] font-black uppercase tracking-widest text-neon-cyan hover:bg-neon-cyan hover:text-black">
-                            Web <span className="opacity-60">[ESC]</span>
-                          </button>
-                        </div>
                       )}
                     </div>
                     {/* Latest Update Panel - Top Right */}
@@ -5272,7 +5316,7 @@ function PlayPageContent() {
                 {/* --- DOCKS FLOTANTES HUD --- */}
 
                 {/* HUD Izquierdo - Dock Flotante */}
-                <div data-play-hud="side" className={`${mobileApp ? 'hidden ' : ''}absolute left-6 top-6 bottom-20 flex flex-col justify-between w-64 pointer-events-none z-20`}>
+                <div data-play-hud="side" className={`${phoneMode ? 'hidden ' : ''}absolute left-6 top-6 bottom-20 flex flex-col justify-between w-64 pointer-events-none z-20`}>
                   {/* Now Playing & Level Info Integrated Dock */}
                   <div className="bg-black/70 backdrop-blur-md border border-white/10 p-5 rounded-[2rem] space-y-4 shadow-xl">
                    <div className="flex items-center gap-3 pointer-events-auto">
@@ -5362,7 +5406,7 @@ function PlayPageContent() {
                 </div>
 
                 {/* HUD Derecho - Dock Flotante */}
-                <div data-play-hud="side" className={`${mobileApp ? 'hidden ' : ''}absolute right-6 top-6 bottom-20 flex flex-col justify-between w-64 pointer-events-none z-20`}>
+                <div data-play-hud="side" className={`${phoneMode ? 'hidden ' : ''}absolute right-6 top-6 bottom-20 flex flex-col justify-between w-64 pointer-events-none z-20`}>
                    {/* Accuracy & Hits Dock */}
                    <div className="bg-black/70 backdrop-blur-md border border-white/10 p-5 rounded-[2rem] space-y-4 shadow-xl">
                      <div>
@@ -5473,7 +5517,7 @@ function PlayPageContent() {
                 </div>
 
                 {/* Mobile HUD Overlay */}
-                <div data-play-hud="mobile" className={`${mobileApp ? '' : 'md:hidden '}absolute top-4 left-4 flex gap-6 pointer-events-none z-30`}>
+                <div data-play-hud="mobile" className={`${phoneMode ? '' : 'md:hidden '}absolute top-4 left-4 flex gap-6 pointer-events-none z-30`}>
                   <div className="flex flex-col drop-shadow-md">
                     <span className="text-[9px] uppercase text-neon-cyan font-black tracking-widest">Partitura</span>
                     <span className="text-lg font-header font-black text-white">{activeGameState.score.toLocaleString()}</span>
@@ -5618,16 +5662,16 @@ function PlayPageContent() {
                         className="flex flex-col md:flex-row gap-4 justify-center"
                       >
                         <Button onClick={handleResume} className="!bg-green-500 text-black border-none font-black px-10 py-4 text-base hover:scale-110 active:scale-95 transition-all shadow-[0_0_30px_rgba(34,197,94,0.6)] flex items-center gap-3">
-                          <div className="w-5 h-5">{I.play}</div> REANUDAR
+                          <div className="w-5 h-5">{I.play}</div> {tx('REANUDAR','RESUME')}
                         </Button>
                         <Button onClick={() => handleStartGame(selectedTrack)} className="!bg-yellow-500 text-black border-none font-black px-10 py-4 text-base hover:scale-110 active:scale-95 transition-all shadow-[0_0_30px_rgba(234,179,8,0.6)] flex items-center gap-3">
-                          <div className="w-5 h-5">{I.refresh}</div> REINTENTAR
+                          <div className="w-5 h-5">{I.refresh}</div> {tx('REINTENTAR','RETRY')}
                         </Button>
                         <Button onClick={() => setIsConfigOpen(true)} className="!bg-neon-cyan text-black border-none font-black px-10 py-4 text-base hover:scale-110 active:scale-95 transition-all shadow-[0_0_30px_rgba(0,212,255,0.6)] flex items-center gap-3">
-                          <div className="w-5 h-5">{I.settings}</div> CONFIGURAR
+                          <div className="w-5 h-5">{I.settings}</div> {tx('CONFIGURAR','CONFIGURE')}
                         </Button>
                         <Button onClick={handleAbortGame} variant="outline" className="!bg-red-600 text-white border-none font-black px-10 py-4 text-base hover:scale-110 active:scale-95 transition-all shadow-[0_0_30px_rgba(220,38,38,0.6)] flex items-center gap-3">
-                          <div className="w-5 h-5">{I.stop}</div> ABORTAR
+                          <div className="w-5 h-5">{I.stop}</div> {tx('ABORTAR','ABORT')}
                         </Button>
                       </motion.div>
                       )}
@@ -5697,7 +5741,7 @@ function PlayPageContent() {
 
 
                 {/* Barra de Vida */}
-                <div className={`absolute ${mobileApp ? 'bottom-28' : 'bottom-8'} left-0 right-0 z-20 px-4 ${activeGameState.life <= 20 ? 'animate-glitch' : ''}`}>
+                <div className={`absolute ${phoneMode ? 'bottom-28' : 'bottom-8'} left-0 right-0 z-20 px-4 ${activeGameState.life <= 20 ? 'animate-glitch' : ''}`}>
                   <div className="flex items-center gap-2">
                     <div className={`w-4 h-4 text-red-400 shrink-0 drop-shadow-[0_0_6px_rgba(248,113,113,0.8)] ${activeGameState.life <= 20 ? 'animate-glitch' : ''}`}>
                       <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
@@ -6040,7 +6084,7 @@ function PlayPageContent() {
                     <button onClick={() => setHubSidebarView('main')} className="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center text-gray-500 hover:text-white transition-all">{I.close}</button>
                   </div>
                   <div className="grid grid-cols-1 gap-1 max-h-[60vh] overflow-y-auto px-4">
-                    {LANGUAGE_OPTIONS.map((l) => {
+                    {LANGUAGE_OPTIONS.filter((l) => isLangAvailable(l.code)).map((l) => {
                       const unavailable = !isLangAvailable(l.code);
                       return (
                       <button
@@ -6090,7 +6134,7 @@ function PlayPageContent() {
                       <div className="flex items-center gap-3">
                         <GradientLogo theme={OPTIONS_THEME} variant="logotipo" className="w-24" />
                         <h3 className="text-xl font-header font-black text-white italic uppercase flex items-center gap-3">
-                          <div className="w-5 h-5 text-neon-cyan">{I.settings}</div> Preferencias
+                          <div className="w-5 h-5 text-neon-cyan">{I.settings}</div> {tx('Preferencias','Preferences')}
                         </h3>
                       </div>
                       <button onClick={() => setIsConfigOpen(false)} className="w-8 h-8 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white transition-all">
@@ -6108,12 +6152,12 @@ function PlayPageContent() {
                       </button>
                       <div className="flex gap-1 overflow-x-auto" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
                         {([
-                          { id: 'general', label: 'General', icon: I.settings },
-                          { id: 'visuals', label: 'Visuales', icon: I.eye },
+                          { id: 'general', label: tx('General','General'), icon: I.settings },
+                          { id: 'visuals', label: tx('Visuales','Visuals'), icon: I.eye },
                           { id: 'audio', label: 'Audio', icon: I.volume },
-                          { id: 'controls', label: 'Controles', icon: I.keyboard },
+                          { id: 'controls', label: tx('Controles','Controls'), icon: I.keyboard },
                           { id: 'offset', label: 'Offset', icon: I.clock },
-                          { id: 'accessibility', label: 'Accesibilidad', icon: I.accessibility },
+                          { id: 'accessibility', label: tx('Accesibilidad','Accessibility'), icon: I.accessibility },
                           { id: 'debug', label: 'Debug', icon: I.activity },
                         ] as const).map(tab => (
                           <button
@@ -6179,7 +6223,7 @@ function PlayPageContent() {
                           <span>Idioma</span>
                         </div>
                         <div className="space-y-1">
-                          {LANGUAGE_OPTIONS.map((l) => {
+                          {LANGUAGE_OPTIONS.filter((l) => isLangAvailable(l.code)).map((l) => {
                             const unavailable = !isLangAvailable(l.code);
                             return (
                             <button key={l.code}
@@ -7836,14 +7880,14 @@ function PlayPageContent() {
           </button>
         </div>
       )}
-      {mobileApp && showTouchSetup && (
+      {phoneMode && showTouchSetup && (
         <div className="fixed inset-0 z-[240] flex items-center justify-center bg-black/88 p-3 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Configuración de controles táctiles">
           <div className="max-h-[94dvh] w-full max-w-2xl overflow-y-auto rounded-[2rem] border border-cyan-400/35 bg-[#080b12] p-5 shadow-2xl sm:p-6">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-[8px] font-black uppercase tracking-[0.3em] text-cyan-300">Modo teléfono · {mobilePlatform === 'ios' ? 'iOS' : mobilePlatform === 'android' ? 'Android' : 'Móvil'}</p>
                 <h3 className="mt-1 font-header text-2xl font-black uppercase italic text-white">Configura tus controles</h3>
-                <p className="mt-1 text-[10px] font-bold leading-relaxed text-white/45">Elige cómo quieres los botones táctiles. No hay teclas ni teclado en la app móvil: jugarás siempre tocando estos botones.</p>
+                <p className="mt-1 text-[10px] font-bold leading-relaxed text-white/45">Elige cómo quieres los botones táctiles. No hay teclas ni teclado en modo teléfono: jugarás siempre tocando estos botones.</p>
               </div>
               <button type="button" onClick={() => setShowTouchSetup(false)} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white" aria-label="Cerrar">✕</button>
             </div>

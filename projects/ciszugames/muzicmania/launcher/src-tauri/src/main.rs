@@ -25,7 +25,7 @@ const CHANGELOG_URL: &str = env!("MUZIC_CHANGELOG_URL");
 /// y el watcher del launcher la lee y ejecuta sin recargar ni hacer peticiones.
 const GAME_SHORTCUT_SCRIPT: &str = r#"
 (() => {
-  const altMap = { F1: 'minimize', F2: 'hub', F3: 'maximize', F4: 'close', F7: 'profile', F8: 'downloads' };
+  const altMap = { F1: 'minimize', F2: 'hub', F3: 'maximize', F4: 'close', F6: 'refresh', F7: 'profile', F8: 'downloads' };
   const ctrlMap = { H: 'hub', Q: 'close', M: 'minimize', X: 'maximize' };
   window.__muzicLauncherAction = function (kind, arg) {
     try {
@@ -53,6 +53,142 @@ const GAME_SHORTCUT_SCRIPT: &str = r#"
   }, true);
 })();
 "#;
+
+/// Hook de volumen maestro inyectado antes que el código de la web del juego.
+/// Envuelve `HTMLMediaElement.prototype.volume` para que el juego siga leyendo
+/// y escribiendo su volumen base (0..1) mientras el valor real aplicado es
+/// `base * master`. También enruta las conexiones WebAudio al destino a través
+/// de una ganancia maestra por contexto.
+const GAME_VOLUME_SCRIPT_TEMPLATE: &str = r#"
+(function () {
+  if (window.__muzicMasterVolumeInstalled) {
+    try {
+      if (window.__muzicSetMasterVolume) window.__muzicSetMasterVolume(__MUZIC_MASTER_VOLUME__);
+    } catch (e) {}
+    return;
+  }
+  window.__muzicMasterVolumeInstalled = true;
+  var initial = Number(__MUZIC_MASTER_VOLUME__);
+  if (!isFinite(initial)) initial = 100;
+  var master = Math.max(0, Math.min(1, initial / 100));
+  var clamp01 = function (value) {
+    var n = Number(value);
+    return isFinite(n) ? Math.max(0, Math.min(1, n)) : 1;
+  };
+  var elementBase = new WeakMap();
+  var mediaProto = window.HTMLMediaElement && window.HTMLMediaElement.prototype;
+  var volumeDesc = mediaProto ? Object.getOwnPropertyDescriptor(mediaProto, 'volume') : null;
+  var nativeVolumeGet = volumeDesc && volumeDesc.get;
+  var nativeVolumeSet = volumeDesc && volumeDesc.set;
+  var applyElement = function (el) {
+    if (!el || !nativeVolumeGet || !nativeVolumeSet) return;
+    try {
+      var base = elementBase.has(el) ? elementBase.get(el) : clamp01(nativeVolumeGet.call(el));
+      elementBase.set(el, base);
+      nativeVolumeSet.call(el, clamp01(base * master));
+    } catch (e) {}
+  };
+  if (mediaProto && nativeVolumeGet && nativeVolumeSet) {
+    try {
+      Object.defineProperty(mediaProto, 'volume', {
+        configurable: true,
+        enumerable: volumeDesc.enumerable,
+        get: function () {
+          if (elementBase.has(this)) return elementBase.get(this);
+          try { return nativeVolumeGet.call(this); } catch (e) { return 1; }
+        },
+        set: function (value) {
+          var base = clamp01(value);
+          elementBase.set(this, base);
+          try { nativeVolumeSet.call(this, clamp01(base * master)); } catch (e) {}
+        }
+      });
+    } catch (e) {}
+    var nativePlay = mediaProto.play;
+    if (typeof nativePlay === 'function') {
+      try {
+        mediaProto.play = function () {
+          if (!elementBase.has(this)) applyElement(this);
+          return nativePlay.apply(this, arguments);
+        };
+      } catch (e) {}
+    }
+  }
+  var masterNodes = new Set();
+  var audioCtor = window.AudioContext || window.webkitAudioContext;
+  var audioNodeProto = window.AudioNode && window.AudioNode.prototype;
+  if (audioCtor && audioCtor.prototype && typeof audioCtor.prototype.createGain === 'function' && audioNodeProto && typeof audioNodeProto.connect === 'function') {
+    var nativeCreateGain = audioCtor.prototype.createGain;
+    var nativeConnect = audioNodeProto.connect;
+    var ctxMasters = new WeakMap();
+    var getMasterNode = function (ctx) {
+      var node = ctxMasters.get(ctx);
+      if (!node) {
+        try {
+          node = nativeCreateGain.call(ctx);
+          if (node && node.gain) node.gain.value = master;
+          ctxMasters.set(ctx, node);
+          masterNodes.add(node);
+          nativeConnect.call(node, ctx.destination, 0, 0);
+        } catch (e) { node = null; }
+      }
+      return node;
+    };
+    try {
+      audioNodeProto.connect = function (destination) {
+        try {
+          var target = arguments.length > 0 ? destination : null;
+          var isDest = Boolean(target) && (
+            (window.AudioDestinationNode && target instanceof window.AudioDestinationNode) ||
+            (this.context && target === this.context.destination)
+          );
+          if (isDest && this.context) {
+            var masterNode = getMasterNode(this.context);
+            if (masterNode) {
+              var rest = Array.prototype.slice.call(arguments, 1);
+              return nativeConnect.apply(this, [masterNode].concat(rest));
+            }
+          }
+        } catch (e) {}
+        return nativeConnect.apply(this, arguments);
+      };
+    } catch (e) {}
+  }
+  var updateMaster = function (value) {
+    var pct = Number(value);
+    if (!isFinite(pct)) pct = 100;
+    pct = Math.max(0, Math.min(100, pct));
+    master = pct / 100;
+    masterNodes.forEach(function (node) {
+      try { if (node && node.gain) node.gain.value = master; } catch (e) {}
+    });
+    try {
+      var media = document.querySelectorAll('audio, video');
+      for (var i = 0; i < media.length; i += 1) applyElement(media[i]);
+    } catch (e) {}
+    return pct;
+  };
+  window.__muzicSetMasterVolume = function (value) {
+    return updateMaster(value);
+  };
+  window.__muzicGetMasterVolume = function () {
+    return Math.round(master * 100);
+  };
+})();
+"#;
+
+fn game_volume_script(volume: u8) -> String {
+    GAME_VOLUME_SCRIPT_TEMPLATE.replace("__MUZIC_MASTER_VOLUME__", &clamp_master_volume(volume).to_string())
+}
+
+fn apply_master_volume_to_game(app: &tauri::AppHandle, volume: u8) {
+    if let Some(webview) = app.get_webview("game") {
+        let _ = webview.eval(&format!(
+            "window.__muzicSetMasterVolume && window.__muzicSetMasterVolume({});",
+            clamp_master_volume(volume)
+        ));
+    }
+}
 
 fn launcher_fragment_parts(fragment: Option<&str>) -> (String, String, String, String) {
     let mut mode = String::new();
@@ -245,6 +381,53 @@ fn linux_schedule_webview_layout(app: &tauri::AppHandle) {
   });
 }
 
+/// Ajusta el webview hijo `game` para ocupar toda la ventana justo debajo del
+/// titlebar (40 px lógicos). Se invoca antes/después de maximizar, al crear el
+/// hijo y en cada cambio de tamaño/posición/escala de la ventana.
+fn sync_game_webview_bounds(window: &tauri::WebviewWindow) {
+    let Ok(size) = window.inner_size() else {
+        return;
+    };
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let titlebar = (40.0 * scale).round() as u32;
+    let game = GAME_WEBVIEW.lock().unwrap().clone();
+    if let Some(webview) = game {
+        let _ = webview.set_bounds(tauri::Rect {
+            position: tauri::Position::Physical(tauri::PhysicalPosition::new(0, titlebar as i32)),
+            size: tauri::Size::Physical(tauri::PhysicalSize::new(
+                size.width,
+                size.height.saturating_sub(titlebar).max(1),
+            )),
+        });
+    }
+}
+
+fn sync_game_layout(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("launcher") {
+        sync_game_webview_bounds(&window);
+    }
+    #[cfg(target_os = "linux")]
+    linux_schedule_webview_layout(app);
+}
+
+fn schedule_game_layout_sync(app: &tauri::AppHandle, delay_ms: u64) {
+    let app_handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(delay_ms));
+        if app_handle.get_webview_window("launcher").is_some() {
+            sync_game_layout(&app_handle);
+        }
+    });
+}
+
+fn default_master_volume() -> u8 {
+    100
+}
+
+fn clamp_master_volume(value: u8) -> u8 {
+    value.min(100)
+}
+
 fn default_true() -> bool {
     true
 }
@@ -277,10 +460,12 @@ struct DesktopSettings {
     telemetry_enabled: bool,
     #[serde(default = "default_true")]
     seasonal_decorations: bool,
+    #[serde(default = "default_master_volume")]
+    master_volume: u8,
 }
 
 fn default_language() -> String {
-    "es".to_string()
+    "es-latam".to_string()
 }
 
 fn default_theme() -> String {
@@ -307,6 +492,7 @@ impl Default for DesktopSettings {
             release_prompted_version: String::new(),
             telemetry_enabled: true,
             seasonal_decorations: true,
+            master_volume: default_master_volume(),
         }
     }
 }
@@ -701,7 +887,8 @@ fn settings_path() -> Option<std::path::PathBuf> {
 fn load_settings_from_disk() -> DesktopSettings {
     if let Some(path) = settings_path() {
         if let Ok(data) = std::fs::read_to_string(&path) {
-            if let Ok(s) = serde_json::from_str(&data) {
+            if let Ok(mut s) = serde_json::from_str::<DesktopSettings>(&data) {
+                s.master_volume = clamp_master_volume(s.master_volume);
                 return s;
             }
         }
@@ -1145,13 +1332,17 @@ fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) -> Result<()
         &format!("play_online_child_creating url={play_url}"),
         "rust",
     );
+    let master_volume = clamp_master_volume(app.state::<SettingsState>().0.lock().unwrap().master_volume);
     let _ = launcher.eval("window.showOnlineLoading && window.showOnlineLoading();");
     let _ = launcher.set_title("MuzicMania — Online");
     let _ = launcher.set_resizable(true);
     let _ = launcher.set_maximizable(true);
     let _ = launcher.unminimize();
     let _ = launcher.show();
+    sync_game_layout(&app);
     let _ = launcher.maximize();
+    sync_game_layout(&app);
+    schedule_game_layout_sync(&app, 220);
     GAME_ONLINE_ACTIVE.store(true, Ordering::SeqCst);
 
     let app_handle = app.clone();
@@ -1162,6 +1353,12 @@ fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) -> Result<()
         }
         if let Some(existing) = app_handle.get_webview("game") {
             let _ = existing.close();
+        }
+        // En algunas plataformas `maximize()` se aplica de forma asíncrona;
+        // esperamos un breve instante para leer el tamaño ya maximizado.
+        std::thread::sleep(Duration::from_millis(120));
+        if !GAME_ONLINE_ACTIVE.load(Ordering::SeqCst) {
+            return;
         }
         let Some(window) = app_handle.get_webview_window("launcher") else {
             return;
@@ -1189,6 +1386,7 @@ fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) -> Result<()
         let builder = WebviewBuilder::new("game", WebviewUrl::External(target))
             .initialization_script(session_script)
             .initialization_script(GAME_SHORTCUT_SCRIPT)
+            .initialization_script(game_volume_script(master_volume))
             .on_navigation({
                 let nav_app = app_handle.clone();
                 move |url| {
@@ -1272,8 +1470,9 @@ fn launcher_ready(app: tauri::AppHandle, vip_enabled: Option<bool>) -> Result<()
                 });
                 *GAME_WEBVIEW.lock().unwrap() = Some(webview);
                 append_launcher_log("info", "play_online_child_created", "rust");
-                #[cfg(target_os = "linux")]
-                linux_schedule_webview_layout(&app_handle);
+                sync_game_layout(&app_handle);
+                schedule_game_layout_sync(&app_handle, 220);
+                schedule_game_layout_sync(&app_handle, 450);
 
                 // La web expone el modo y las acciones del launcher en el
                 // fragmento (`#muzic=web|game&launcher_kind=...`). El watcher
@@ -1325,17 +1524,22 @@ fn launcher_open_embed(app: tauri::AppHandle, url: String) -> Result<(), String>
         .map(|session| session.launcher_token.clone())
         .unwrap_or_default();
     let session_script = launcher_web_session_script(&token);
+    let master_volume = clamp_master_volume(app.state::<SettingsState>().0.lock().unwrap().master_volume);
     let _ = launcher.eval("window.hideOnlineLoading && window.hideOnlineLoading();");
     let _ = launcher.set_title("MuzicMania — Web");
     let _ = launcher.set_resizable(true);
     let _ = launcher.set_maximizable(true);
     let _ = launcher.unminimize();
     let _ = launcher.show();
+    sync_game_layout(&app);
     let _ = launcher.maximize();
+    sync_game_layout(&app);
+    schedule_game_layout_sync(&app, 220);
     let _ = launcher.eval("window.setLauncherMode && window.setLauncherMode('web');");
 
     let app_handle = app.clone();
     std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(120));
         let Some(window) = app_handle.get_webview_window("launcher") else {
             return;
         };
@@ -1354,6 +1558,7 @@ fn launcher_open_embed(app: tauri::AppHandle, url: String) -> Result<(), String>
         let builder = WebviewBuilder::new("game", WebviewUrl::External(target))
             .initialization_script(session_script)
             .initialization_script(GAME_SHORTCUT_SCRIPT)
+            .initialization_script(game_volume_script(master_volume))
             .on_navigation({
                 let nav_app = app_handle.clone();
                 move |url| {
@@ -1421,8 +1626,9 @@ fn launcher_open_embed(app: tauri::AppHandle, url: String) -> Result<(), String>
                 });
                 *GAME_WEBVIEW.lock().unwrap() = Some(webview);
                 append_launcher_log("info", "launcher_embed_created", "rust");
-                #[cfg(target_os = "linux")]
-                linux_schedule_webview_layout(&app_handle);
+                sync_game_layout(&app_handle);
+                schedule_game_layout_sync(&app_handle, 220);
+                schedule_game_layout_sync(&app_handle, 450);
                 spawn_game_bridge_watcher(app_handle.clone(), false);
             }
             Err(error) => {
@@ -1775,18 +1981,38 @@ fn launcher_minimize(app: tauri::AppHandle) {
 }
 
 #[tauri::command]
+fn launcher_maximize(app: tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("launcher") {
+        let _ = window.set_resizable(true);
+        let _ = window.set_maximizable(true);
+        let _ = window.unminimize();
+        let _ = window.show();
+        sync_game_layout(&app);
+        if !window.is_maximized().unwrap_or(false) {
+            let _ = window.maximize();
+        }
+        let _ = window.set_focus();
+        sync_game_layout(&app);
+        schedule_game_layout_sync(&app, 200);
+    }
+}
+
+#[tauri::command]
 fn launcher_toggle_maximize(app: tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("launcher") {
         let _ = window.set_resizable(true);
         let _ = window.set_maximizable(true);
         let _ = window.unminimize();
         let _ = window.show();
+        sync_game_layout(&app);
         if window.is_maximized().unwrap_or(false) {
             let _ = window.unmaximize();
         } else {
             let _ = window.maximize();
         }
         let _ = window.set_focus();
+        sync_game_layout(&app);
+        schedule_game_layout_sync(&app, 200);
     }
 }
 
@@ -4101,9 +4327,24 @@ fn disable_context_menu(window: &tauri::WebviewWindow) {
 }
 
 #[tauri::command]
-fn update_settings(state: tauri::State<SettingsState>, settings: DesktopSettings) {
+fn update_settings(app: tauri::AppHandle, state: tauri::State<SettingsState>, mut settings: DesktopSettings) {
+    settings.master_volume = clamp_master_volume(settings.master_volume);
     *state.0.lock().unwrap() = settings.clone();
     save_settings_to_disk(&settings);
+    apply_master_volume_to_game(&app, settings.master_volume);
+}
+
+#[tauri::command]
+fn launcher_set_master_volume(app: tauri::AppHandle, state: tauri::State<SettingsState>, volume: u8) {
+    let clamped = clamp_master_volume(volume);
+    {
+        let mut settings = state.0.lock().unwrap();
+        if settings.master_volume != clamped {
+            settings.master_volume = clamped;
+            save_settings_to_disk(&settings);
+        }
+    }
+    apply_master_volume_to_game(&app, clamped);
 }
 
 fn main() {
@@ -4291,7 +4532,7 @@ fn main() {
                 return Ok(());
             }
             let settings = load_settings_from_disk();
-            let tray_spanish = settings.language != "en";
+            let tray_spanish = settings.language == "1034" || settings.language.starts_with("es");
             let session = load_launcher_session();
             app.manage(SettingsState(Mutex::new(settings)));
             app.manage(LauncherState(Mutex::new(session)));
@@ -4400,23 +4641,15 @@ fn main() {
                         "window.showCloseDialog && window.showCloseDialog(true);",
                     );
                 }
-                if let tauri::WindowEvent::Resized(_) = event {
+                if matches!(
+                    event,
+                    tauri::WindowEvent::Resized(_)
+                        | tauri::WindowEvent::Moved(_)
+                        | tauri::WindowEvent::ScaleFactorChanged { .. }
+                ) {
+                    sync_game_webview_bounds(&launcher_handle);
                     #[cfg(target_os = "linux")]
                     linux_sync_webview_layout(&launcher_handle);
-                    let game = GAME_WEBVIEW.lock().unwrap().clone();
-                    if let Some(webview) = game {
-                        if let Ok(size) = launcher_handle.inner_size() {
-                            let scale = launcher_handle.scale_factor().unwrap_or(1.0);
-                            let titlebar = (40.0 * scale).round() as u32;
-                            let _ = webview.set_bounds(tauri::Rect {
-                                position: tauri::Position::Physical(tauri::PhysicalPosition::new(0, titlebar as i32)),
-                                size: tauri::Size::Physical(tauri::PhysicalSize::new(
-                                    size.width,
-                                    size.height.saturating_sub(titlebar).max(1),
-                                )),
-                            });
-                        }
-                    }
                 }
             });
 
@@ -4535,12 +4768,14 @@ fn main() {
             launcher_close,
             launcher_hide,
             launcher_minimize,
+            launcher_maximize,
             launcher_toggle_maximize,
             launcher_start_drag,
             launcher_cancel_close,
             set_launch_on_startup,
             get_settings,
             update_settings,
+            launcher_set_master_volume,
             window_minimize,
             installer_info,
             installer_disk_info,

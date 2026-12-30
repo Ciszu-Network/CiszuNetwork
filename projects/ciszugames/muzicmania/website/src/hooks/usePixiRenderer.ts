@@ -5,6 +5,7 @@ import { GameNote, GAME_CONFIG, HIT_TOLERANCES } from '@/hooks/useGameEngine';
 import { getArrowSkin, getArrowTrailSkin, ArrowSkin, ArrowState } from '@/lib/arrowSkins';
 import { getParticleSkin, ensureParticleSkin, ParticleSkin, ParticleSprite } from '@/lib/particleSkins';
 import { LevelConfig, ArrowSkinId } from '@/types/level';
+import { defaultSkinLoadout, paletteById, resolvePaletteColor, type SkinLoadout, type SkinPalette } from '@/lib/skinPalettes';
 
 export interface PixiGameRendererOptions {
   container: HTMLDivElement | null;
@@ -21,6 +22,7 @@ export interface PixiGameRenderer {
   pause: () => void;
   resume: () => void;
   setArrowSkin: (skinId: ArrowSkinId) => void;
+  setSkinLoadout: (loadout: SkinLoadout, palettes: SkinPalette[]) => void;
   setParticleSkin: (skinId: string) => void;
   setShowHitZones: (show: boolean) => void;
   setScrollSpeed: (speed: number) => void;
@@ -54,6 +56,8 @@ export function usePixiRenderer(options: PixiGameRendererOptions): PixiGameRende
   const notesRef = useRef<GameNote[]>([]);
   const arrowSkinRef = useRef<ArrowSkin>(getArrowSkin('default'));
   const trailSkinRef = useRef<ArrowSkin>(getArrowTrailSkin(getArrowSkin('default')));
+  const loadoutRef = useRef<SkinLoadout>(defaultSkinLoadout());
+  const paletteListRef = useRef<SkinPalette[]>([]);
   const particleSkinRef = useRef<ParticleSkin>(ensureParticleSkin(getParticleSkin('default')));
   const showHitZonesRef = useRef(false);
   const scrollSpeedRef = useRef(GAME_CONFIG.scrollSpeed);
@@ -194,6 +198,18 @@ export function usePixiRenderer(options: PixiGameRendererOptions): PixiGameRende
     lanesContainerRef.current.addChild(g);
   }, []);
 
+  const laneColor = useCallback((lane: number, base: string) => {
+    const cfg = loadoutRef.current.lanes[lane];
+    const palette = paletteById(paletteListRef.current, cfg?.arrowPaletteId);
+    return palette ? resolvePaletteColor(base, palette) : base;
+  }, []);
+
+  const laneTailColor = useCallback((lane: number, base: string) => {
+    const cfg = loadoutRef.current.lanes[lane];
+    const palette = paletteById(paletteListRef.current, cfg?.tailPaletteId);
+    return palette ? resolvePaletteColor(base, palette) : base;
+  }, []);
+
   const drawArrowShape = useCallback((g: Graphics, x: number, y: number, size: number, lane: number, color: string, state: ArrowState) => {
     const colorNum = hexToNumber(color);
     const halfSize = size / 2;
@@ -217,7 +233,8 @@ export function usePixiRenderer(options: PixiGameRendererOptions): PixiGameRende
 
     if (y > height + 120) return;
 
-    const color = LANE_COLORS[note.lane];
+    const color = laneColor(note.lane, LANE_COLORS[note.lane]);
+    const tailColor = laneTailColor(note.lane, LANE_COLORS[note.lane]);
     const cx = startXRef.current + note.lane * LANE_WIDTH + LANE_WIDTH / 2;
 
     if (note.type === 'hold' && note.endTime) {
@@ -227,9 +244,9 @@ export function usePixiRenderer(options: PixiGameRendererOptions): PixiGameRende
       if (tailEndY < headY) {
         const g = new Graphics();
         g.rect(cx - 18, tailEndY, 36, headY - tailEndY);
-        g.fill({ color: hexToNumber(color), alpha: 0.2 });
+        g.fill({ color: hexToNumber(tailColor), alpha: 0.2 });
         g.rect(cx - 18, tailEndY - 4, 36, 8);
-        g.fill({ color: hexToNumber(color), alpha: 0.5 });
+        g.fill({ color: hexToNumber(tailColor), alpha: 0.5 });
         notesContainerRef.current.addChild(g);
       }
     }
@@ -243,13 +260,13 @@ export function usePixiRenderer(options: PixiGameRendererOptions): PixiGameRende
     arrowG.alpha = fadeAlpha;
     drawArrowShape(arrowG, cx, y, ARROW_SIZE, note.lane, color, 'normal');
     notesContainerRef.current.addChild(arrowG);
-  }, [height, drawArrowShape]);
+  }, [height, drawArrowShape, laneColor, laneTailColor]);
 
   const drawMissAnimation = useCallback((miss: { note: GameNote; startTime: number }, now: number) => {
     if (!effectsContainerRef.current) return;
     const age = now - miss.startTime;
     const alpha = 1 - age / GAME_CONFIG.missFadeDuration;
-    const color = LANE_COLORS[miss.note.lane];
+    const color = laneColor(miss.note.lane, LANE_COLORS[miss.note.lane]);
     const cx = startXRef.current + miss.note.lane * LANE_WIDTH + LANE_WIDTH / 2;
     const ny = miss.note.y ?? hitZoneRef.current;
 
@@ -273,7 +290,7 @@ export function usePixiRenderer(options: PixiGameRendererOptions): PixiGameRende
     text.y = ny - 45;
     text.alpha = alpha * 0.5;
     effectsContainerRef.current.addChild(text);
-  }, [drawArrowShape]);
+  }, [drawArrowShape, laneColor]);
 
   const drawParticles = useCallback(() => {
     if (!effectsContainerRef.current) return;
@@ -535,6 +552,11 @@ export function usePixiRenderer(options: PixiGameRendererOptions): PixiGameRende
     trailSkinRef.current = getArrowTrailSkin(arrowSkinRef.current);
   }, []);
 
+  const setSkinLoadout = useCallback((loadout: SkinLoadout, palettes: SkinPalette[]) => {
+    loadoutRef.current = loadout;
+    paletteListRef.current = palettes;
+  }, []);
+
   const setParticleSkin = useCallback((skinId: string) => {
     particleSkinRef.current = ensureParticleSkin(getParticleSkin(skinId));
   }, []);
@@ -589,6 +611,7 @@ export function usePixiRenderer(options: PixiGameRendererOptions): PixiGameRende
     pause,
     resume,
     setArrowSkin,
+    setSkinLoadout,
     setParticleSkin,
     setShowHitZones,
     setScrollSpeed,

@@ -39,7 +39,7 @@ export interface ShopItem {
   slug: string;
   name: string;
   description: string;
-  category: 'arrow_skin' | 'particle_skin' | 'character_skin' | 'profile_banner' | 'profile_frame' | 'title' | 'bundle' | 'booster';
+  category: 'arrow_skin' | 'tail_skin' | 'particle_skin' | 'character_skin' | 'profile_banner' | 'profile_frame' | 'title' | 'bundle' | 'booster';
   rarity: 'common' | 'rare' | 'epic' | 'legendary';
   price_points: number;
   asset_key: string;
@@ -138,4 +138,25 @@ export interface EconomySnapshot {
   ledger: unknown[];
   flags: { crypto: boolean; card: boolean; paypal: boolean };
   adult: { birthDate: string | null; isAdult: boolean; emailVerified: boolean; termsVersion: string | null; termsAccepted: boolean };
+}
+
+export interface SkinPackage {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  rarity: 'common' | 'rare' | 'epic' | 'legendary';
+  price_points: number;
+  asset_key: string;
+  metadata?: Record<string, unknown> | null;
+  enabled?: boolean;
+  sort_order?: number;
+  seasonal?: boolean;
+  season_month?: number | null;
+  season_slug?: string | null;
+  components: ShopItem[];
+  owned?: boolean;
+  owned_arrow?: boolean;
+  owned_tail?: boolean;
+  free?: boolean;
 }

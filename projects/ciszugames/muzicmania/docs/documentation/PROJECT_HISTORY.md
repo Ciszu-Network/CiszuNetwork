@@ -2,6 +2,23 @@
 
 Este documento registra los hitos importantes, correcciones y evoluciones del proyecto.
 
+## 30 de Diciembre, 2026
+
+### Launcher, offline local, /play y app Android
+
+- **Launcher:** `launcher_maximize` idempotente con sincronización de bounds del webview; volumen maestro 0–100 en todo el launcher (online y offline); login obligatorio para invitados al abrir; 4 idiomas; campana/notificaciones fuera de la UI.
+- **Offline local:** sin Tienda/Editor/Eventos/Inventario; tema `Chanson Dirge`/`Hymn Chant`; importación de niveles online en Solo y Versus; búsqueda/filtros/orden/complejidad con iconos; 16 pistas y 48 charts oficiales empaquetados con audio/portadas locales; Solo y 1v1 con estética online, pausa/cuenta atrás y volumen maestro.
+- **Web `/play`:** iconos SVG corregidos; topbar launcher sin `Perfil/Soporte/Créditos/Web [ESC]`; única campana junto al engranaje de cuenta; modo teléfono por UA/puntero táctil; 4 idiomas completos; Google nativo con MFA/step-up staff obligatorio.
+- **App Android:** `MuzicMania`; hub y login arreglados (invitado siempre a login al reiniciar, chip de login visible); Recordarme, MFA/OTP, passkeys, Google con fallback web y flujo ELEV-; updater con DownloadManager/polling/persistencia/fallback; ajustes con iconos, login, borrar caché y datos; 4 idiomas. Sin nueva build APK (sigue 1.0.2-beta).
+
+### Offline, grabación HOLD y paquetes de skins con paletas
+
+- **Offline:** hub/menús/vistas de `splash/local/` rediseñados a la estética de `/play` (tokens claro/oscuro, responsive, cards y ecualizador), sin peticiones de red.
+- **Editor:** grabación de HOLD ≥0.5 s (keydown inicia, keyup decide TAP/HOLD; flush al pausar/detener) y se puede iniciar otra flecha al soltar.
+- **Skins:** arrow+tail como paquetes independientes (41 packs y 41 estelas, precio menor que la suma, compra del faltante), +50 labels, +50 marcos, +16 flechas/estelas; estelas auto-otorgadas a dueños previos; 4 paletas máx. por usuario con cuentagotas/sliders/extracción y loadout por tecla; APIs `skin-style` y `skin-packages`.
+
+---
+
 ## 26 de Diciembre, 2026
 
 ### Sistema de temporadas mensuales, pase, eventos y moneda estacional

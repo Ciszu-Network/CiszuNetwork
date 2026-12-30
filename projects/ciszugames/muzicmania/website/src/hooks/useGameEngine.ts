@@ -2,6 +2,8 @@ import { useState, useCallback, useRef, useEffect, RefObject } from 'react';
 import { LevelConfig, ChartData, ChartNote, LevelEvent, ArrowSkinId, NoteTriggerEvent } from '@/types/level';
 import { useEventsEngine, EventsState } from './useEventsEngine';
 import { getArrowSkin, getArrowTrailSkin, ArrowSkin, ArrowState } from '@/lib/arrowSkins';
+import { getTailSkin } from '@/lib/tailSkins';
+import { defaultSkinLoadout, paletteById, tailAssetId, type SkinLoadout, type SkinPalette } from '@/lib/skinPalettes';
 import { getParticleSkin, ensureParticleSkin, ParticleSkin, ParticleSprite } from '@/lib/particleSkins';
 import { useAppStore } from '@/store/useAppStore';
 import { createTrackAudio } from '@/utils/musicAssets';
@@ -299,6 +301,8 @@ export const useGameEngine = (
   const pressEffectRef = useRef<Array<{ lane: number; time: number }> | null>(null);
   const selectedArrowSkinRef = useRef<ArrowSkinId>('default');
   const selectedParticleSkinRef = useRef<string>('default');
+  const loadoutRef = useRef<SkinLoadout>(defaultSkinLoadout());
+  const palettesRef = useRef<SkinPalette[]>([]);
   const currentSkinRef = useRef<ArrowSkin>(getArrowSkin('default'));
   const trailSkinRef = useRef<ArrowSkin>(getArrowTrailSkin(getArrowSkin('default')));
   const particleSkinRef = useRef<ParticleSkin>(ensureParticleSkin(getParticleSkin('default')));
@@ -496,6 +500,22 @@ export const useGameEngine = (
     });
   }, [getElapsed, levelConfig?.durationSec]);
 
+  const resolveLaneArrow = useCallback((lane: number) => {
+    const cfg = loadoutRef.current.lanes[lane];
+    const arrowId = cfg?.arrow && cfg.arrow !== 'default' ? cfg.arrow : currentSkinRef.current.id;
+    return { skin: getArrowSkin(arrowId), palette: paletteById(palettesRef.current, cfg?.arrowPaletteId) };
+  }, []);
+
+  const resolveLaneTail = useCallback((lane: number) => {
+    const cfg = loadoutRef.current.lanes[lane];
+    let tailId = cfg?.tail || 'default_tail';
+    if (tailId === 'default_tail' && (!cfg || cfg.arrow === 'default') && currentSkinRef.current.id !== 'default') {
+      const derived = tailAssetId(currentSkinRef.current.id);
+      if (derived) tailId = derived;
+    }
+    return { tail: getTailSkin(tailId), palette: paletteById(palettesRef.current, cfg?.tailPaletteId) };
+  }, []);
+
   const draw = useCallback(() => {
     if (!isPlayingRef.current || isPausedRef.current || isGameOverRef.current) return;
     const canvas = canvasRef.current;
@@ -642,9 +662,10 @@ export const useGameEngine = (
         const timeSince = now - flash;
         const alpha = timeSince < 120 ? 1 - timeSince / 120 : 0;
 
+        const laneArrow = resolveLaneArrow(i);
         ctx.save();
         ctx.globalAlpha = 0.25 + alpha * 0.6;
-        currentSkinRef.current.drawArrow(ctx, cx, hitZone, 48, i, GAME_CONFIG.laneColors[i], alpha > 0 ? 'press' : 'normal');
+        laneArrow.skin.drawArrow(ctx, cx, hitZone, 48, i, GAME_CONFIG.laneColors[i], alpha > 0 ? 'press' : 'normal', laneArrow.palette);
         ctx.restore();
 
         if (showHitZonesRef.current) {
@@ -683,9 +704,10 @@ export const useGameEngine = (
         const color = GAME_CONFIG.laneColors[m.note.lane];
         const cx = startX + m.note.lane * laneW + laneW / 2;
         const ny = m.note.y ?? hitZone;
+        const laneArrow = resolveLaneArrow(m.note.lane);
         ctx.save();
         ctx.globalAlpha = alpha * 0.7;
-        currentSkinRef.current.drawArrow(ctx, cx, ny, 50, m.note.lane, color, 'fail');
+        laneArrow.skin.drawArrow(ctx, cx, ny, 50, m.note.lane, color, 'fail', laneArrow.palette);
         ctx.globalAlpha = alpha * 0.5;
         ctx.fillStyle = '#ff4444';
         ctx.font = 'bold 24px "Rajdhani", sans-serif';
@@ -717,12 +739,10 @@ export const useGameEngine = (
           const tailEndY = hitZone - (note.endTime - elapsed) * effectiveScrollSpeed;
 
           if (tailEndY < headY) {
+            const laneTail = resolveLaneTail(note.lane);
             ctx.save();
-            const grad = ctx.createLinearGradient(cx, tailEndY, cx, headY);
-            grad.addColorStop(0, `${color}22`);
-            grad.addColorStop(1, `${color}88`);
-            ctx.fillStyle = grad;
-            ctx.fillRect(cx - 18, tailEndY, 36, headY - tailEndY);
+            laneTail.tail.drawHoldTrail(ctx, cx - 18, tailEndY, 36, headY - tailEndY, color, laneTail.palette);
+            ctx.globalAlpha = 0.9;
             ctx.fillStyle = color;
             ctx.fillRect(cx - 18, tailEndY - 4, 36, 8);
             ctx.restore();
@@ -733,10 +753,11 @@ export const useGameEngine = (
 
         const nearMiss = Math.abs(timeToHit * 1000) <= HIT_TOLERANCES.miss;
         const fadeAlpha = !nearMiss && timeToHit < 0 ? 0.3 : 1;
-        const noteSkin = note.skin ? getArrowSkin(note.skin) : currentSkinRef.current;
+        const laneArrow = resolveLaneArrow(note.lane);
+        const noteSkin = note.skin ? getArrowSkin(note.skin) : laneArrow.skin;
         ctx.save();
         ctx.globalAlpha = fadeAlpha;
-        noteSkin.drawArrow(ctx, cx, note.y, 50, note.lane, color, 'normal');
+        noteSkin.drawArrow(ctx, cx, note.y, 50, note.lane, color, 'normal', laneArrow.palette);
         ctx.restore();
       }
       let drawStart = drawStartIdxRef.current;
@@ -910,7 +931,7 @@ export const useGameEngine = (
     if (isPlayingRef.current && !isPausedRef.current && !isGameOverRef.current) {
       animationFrameRef.current = requestAnimationFrame(draw);
     }
-  }, [canvasRef, levelConfig, registerHitGroup, eventsStateRef, processEvents, triggerEvents, getElapsed]);
+  }, [canvasRef, levelConfig, registerHitGroup, eventsStateRef, processEvents, triggerEvents, getElapsed, resolveLaneArrow, resolveLaneTail]);
 
   const processInputBuffer = useCallback(() => {
     const inputs = [...inputBufferRef.current];
@@ -1169,6 +1190,13 @@ export const useGameEngine = (
 
   const setArrowSkin = useCallback((id: ArrowSkinId) => {
     selectedArrowSkinRef.current = id;
+    currentSkinRef.current = getArrowSkin(id);
+    trailSkinRef.current = getArrowTrailSkin(currentSkinRef.current);
+  }, []);
+
+  const setSkinLoadout = useCallback((loadout: SkinLoadout, palettes: SkinPalette[]) => {
+    loadoutRef.current = loadout;
+    palettesRef.current = palettes;
   }, []);
 
   const setParticleSkin = useCallback((id: string) => {
@@ -1197,5 +1225,5 @@ export const useGameEngine = (
     msPrecisionRef.current = show;
   }, []);
 
-  return { gameState, startGame, stopGame, togglePause, handleInput, handleRelease, setShowHitZones, setShowEarlyLate, setMsPrecision, setArrowSkin, setParticleSkin, setScrollSpeed, setAudioOffset, setInvincible, setDebugScore };
+  return { gameState, startGame, stopGame, togglePause, handleInput, handleRelease, setShowHitZones, setShowEarlyLate, setMsPrecision, setArrowSkin, setSkinLoadout, setParticleSkin, setScrollSpeed, setAudioOffset, setInvincible, setDebugScore };
 };

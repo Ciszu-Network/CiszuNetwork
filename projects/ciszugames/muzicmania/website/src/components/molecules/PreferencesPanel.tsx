@@ -423,7 +423,7 @@ export default function PreferencesPanel() {
         current={lang}
         onSelect={handleLangSelect}
         onClose={() => setLangOpen(false)}
-        langs={LANGUAGE_OPTIONS.map((l) => ({
+        langs={LANGUAGE_OPTIONS.filter((l) => isLangAvailable(l.code)).map((l) => ({
           ...l,
           available: isLangAvailable(l.code),
           active: l.code === lang,

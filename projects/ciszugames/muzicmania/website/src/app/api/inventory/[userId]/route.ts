@@ -42,7 +42,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ user
   const { data: profileCosmetics } = await admin
     .schema('muzicmania')
     .from('profiles')
-    .select('profile_frame,equipped_title,label_skin,label_skin_animated')
+    .select('profile_frame,equipped_title,label_skin,label_skin_animated,skin_palettes,skin_loadout')
     .eq('id', userId)
     .maybeSingle();
 

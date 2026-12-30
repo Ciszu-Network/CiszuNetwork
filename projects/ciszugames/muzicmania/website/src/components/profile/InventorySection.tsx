@@ -4,9 +4,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { useToast, PromoCodeCard, HobbyGate, PROFILE_FRAMES } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
-import { equipItem, unequipItem, updateStreakAction, activateXpBooster, fetchXpBoosterStatus, fetchShopPreferences, updateShopPreferences, type XpBoosterStatus } from '@/lib/economy/client';
+import { equipItem, unequipItem, updateStreakAction, activateXpBooster, fetchXpBoosterStatus, fetchShopPreferences, updateShopPreferences, fetchSkinPackages, fetchSkinStyle, saveSkinStyle, type XpBoosterStatus } from '@/lib/economy/client';
 import { fetchShopInteractions, fetchShopItems, toggleShopInteraction } from '@/lib/economy/client';
-import type { ShopItem } from '@/lib/economy/types';
+import type { ShopItem, SkinPackage } from '@/lib/economy/types';
+import SkinInventoryPanel from '@/components/inventory/SkinInventoryPanel';
+import SkinPaletteStudio from '@/components/inventory/SkinPaletteStudio';
+import { defaultSkinLoadout, sanitizeLoadout, sanitizePalettes, type SkinLoadout, type SkinPalette } from '@/lib/skinPalettes';
+import { freeSkinPackages } from '@/lib/skinPackages';
 import { CreatorLine, InteractionButtons, PriceDisplay, RarityBadge, type InteractionKind } from '@/components/shop/ShopBits';
 import { InventoryItemInfoModal } from '@/components/shop/ShopModals';
 import {
@@ -56,10 +60,11 @@ interface InventoryItem {
   };
 }
 
-const CATEGORY_ORDER = ['profile_frame', 'title', 'arrow_skin', 'particle_skin', 'profile_banner', 'bundle', 'booster'] as const;
+const CATEGORY_ORDER = ['profile_frame', 'title', 'arrow_skin', 'tail_skin', 'particle_skin', 'profile_banner', 'bundle', 'booster'] as const;
 
 const CATEGORY_META: Record<string, { label: string; color: string }> = {
   arrow_skin: { label: 'Arrow Skins', color: '#22d3ee' },
+  tail_skin: { label: 'Estelas', color: '#2dd4bf' },
   particle_skin: { label: 'Partículas', color: '#a855f7' },
   character_skin: { label: 'Personajes', color: '#f472b6' },
   profile_banner: { label: 'Banners', color: '#60a5fa' },
@@ -228,6 +233,10 @@ export default function InventorySection({
   const [interactionBusy, setInteractionBusy] = useState<string | null>(null);
   const [infoItem, setInfoItem] = useState<ShopItem | null>(null);
   const [wishTicketTarget, setWishTicketTarget] = useState<string | null>(null);
+  const [skinPackages, setSkinPackages] = useState<SkinPackage[]>([]);
+  const [skinPalettes, setSkinPalettes] = useState<SkinPalette[]>([]);
+  const [skinLoadout, setSkinLoadout] = useState<SkinLoadout>(() => defaultSkinLoadout());
+  const [skinStudio, setSkinStudio] = useState<{ kind: 'arrow' | 'tail'; assetKey: string } | null>(null);
   const seasonMeta = useSeasonMeta();
 
   const loadXpBooster = useCallback(async () => {
@@ -333,12 +342,14 @@ export default function InventorySection({
     if (!isOwnProfile) return;
     setShopLoading(true);
     try {
-      const [catalog, lists, loadedPrefs] = await Promise.all([
+      const [catalog, lists, loadedPrefs, skinPkgData] = await Promise.all([
         fetchShopItems(),
         fetchShopInteractions(),
         fetchShopPreferences().catch(() => null),
+        fetchSkinPackages().catch(() => ({ packages: [] as SkinPackage[] })),
       ]);
       setShopItems(catalog.items);
+      setSkinPackages([...(skinPkgData.packages ?? []), ...freeSkinPackages()]);
       setWishTicketTarget(loadedPrefs?.wish_ticket_item_id ?? null);
       let localSynthetic: { favorites: string[]; saves: string[]; wishes: string[] } = { favorites: [], saves: [], wishes: [] };
       try {
@@ -369,6 +380,45 @@ export default function InventorySection({
   useEffect(() => {
     void loadShopState();
   }, [loadShopState]);
+
+  const loadSkinStyle = useCallback(async () => {
+    if (!isOwnProfile) return;
+    try {
+      const style = await fetchSkinStyle();
+      setSkinPalettes(sanitizePalettes(style.palettes));
+      setSkinLoadout(sanitizeLoadout(style.loadout));
+    } catch {
+      /* el estilo de skins no bloquea el inventario */
+    }
+  }, [isOwnProfile]);
+
+  useEffect(() => {
+    void loadSkinStyle();
+  }, [loadSkinStyle]);
+
+  const persistSkinStyle = useCallback(async (patch: { palettes?: SkinPalette[]; loadout?: SkinLoadout }) => {
+    if (!patch.palettes && !patch.loadout) return;
+    const nextPalettes = patch.palettes ?? skinPalettes;
+    const nextLoadout = patch.loadout ?? skinLoadout;
+    if (patch.palettes) setSkinPalettes(nextPalettes);
+    if (patch.loadout) setSkinLoadout(nextLoadout);
+    try {
+      const payload: { palettes?: SkinPalette[]; loadout?: SkinLoadout } = {};
+      if (patch.palettes) payload.palettes = nextPalettes;
+      if (patch.loadout) payload.loadout = nextLoadout;
+      const saved = await saveSkinStyle(payload);
+      setSkinPalettes(saved.palettes);
+      setSkinLoadout(saved.loadout);
+      if (patch.loadout) {
+        try { window.localStorage.setItem('muzic_arrow_skin', saved.loadout.lanes[0]?.arrow ?? 'default'); } catch { /* storage no disponible */ }
+      }
+      window.dispatchEvent(new CustomEvent('muzic-skin-style', { detail: saved }));
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'No se pudo guardar el estilo de skins.', 'error');
+      await loadSkinStyle();
+    }
+  }, [skinPalettes, skinLoadout, loadSkinStyle, toast]);
+
 
   // Si el perfil equipa un marco/título desde el modal de personalización,
   // recarga el inventario para reflejar el estado equipado sin recargar la página.
@@ -453,6 +503,8 @@ export default function InventorySection({
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const list = entries.filter((entry) => {
+      // En el inventario propio las flechas/estelas se muestran agrupadas como paquetes.
+      if (isOwnProfile && (entry.item.category === 'arrow_skin' || entry.item.category === 'tail_skin')) return false;
       if (categoryFilter.length > 0 && !categoryFilter.includes(entry.item.category)) return false;
       if (rarityFilter.length > 0 && !rarityFilter.includes(entry.item.rarity)) return false;
       if (!needle) return true;
@@ -1432,6 +1484,18 @@ export default function InventorySection({
             </div>
           </div>
 
+          {isOwnProfile && activeTab === 'items' && (
+            <SkinInventoryPanel
+              entries={entries}
+              packages={skinPackages}
+              palettes={skinPalettes}
+              loadout={skinLoadout}
+              query={query}
+              onChangeLoadout={(next) => void persistSkinStyle({ loadout: next })}
+              onOpenStudio={(kind, assetKey) => setSkinStudio({ kind, assetKey })}
+            />
+          )}
+
           {isOwnProfile && selected.size > 0 && (
             <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-neon-cyan/25 bg-neon-cyan/[0.06] px-3 py-2.5">
               <span className="text-[10px] font-black uppercase tracking-widest text-neon-cyan">{selected.size} seleccionado(s)</span>
@@ -1520,6 +1584,16 @@ export default function InventorySection({
           )}
         </>
       )}
+
+      <SkinPaletteStudio
+        open={Boolean(skinStudio)}
+        onClose={() => setSkinStudio(null)}
+        previewKind={skinStudio?.kind ?? 'arrow'}
+        previewAsset={skinStudio?.assetKey ?? 'default'}
+        palettes={skinPalettes}
+        onSave={async (palettes) => { await persistSkinStyle({ palettes }); }}
+        title={skinStudio ? `Editar paletas · ${skinStudio.assetKey}` : undefined}
+      />
 
       {infoItem && (
         <InventoryItemInfoModal

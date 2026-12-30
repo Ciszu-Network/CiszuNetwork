@@ -70,7 +70,7 @@ function timeAgo(value: string) {
   return `${Math.floor(hours / 24)} d`;
 }
 
-export default function NotificationBell({ userId }: { userId: string | null }) {
+export default function NotificationBell({ userId, compact = false }: { userId: string | null; compact?: boolean }) {
   const router = useRouter();
   const portalTarget = useOverlayPortalTarget();
   const inPlayTree = isPlayOverlayTarget(portalTarget);
@@ -222,11 +222,11 @@ export default function NotificationBell({ userId }: { userId: string | null }) 
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        className={`relative flex h-9 w-9 items-center justify-center rounded-full border transition-all active:scale-95 ${open ? 'border-neon-cyan bg-neon-cyan text-black' : 'border-white/20 bg-white/5 text-white hover:border-neon-cyan'}`}
+        className={`relative flex ${compact ? 'h-7 w-7' : 'h-9 w-9'} items-center justify-center rounded-full border transition-all active:scale-95 ${open ? 'border-neon-cyan bg-neon-cyan text-black' : 'border-white/20 bg-white/5 text-white hover:border-neon-cyan'}`}
         title="Timbre"
         aria-label="Timbre"
       >
-        <Icon name="bell" size={17} />
+        <Icon name="bell" size={compact ? 14 : 17} />
         {unread > 0 && (
           <span className="absolute -right-1.5 -top-1.5 grid min-h-4 min-w-4 place-items-center rounded-full bg-neon-pink px-1 text-[8px] font-black text-white shadow-lg">
             {unread > 99 ? '99+' : unread}

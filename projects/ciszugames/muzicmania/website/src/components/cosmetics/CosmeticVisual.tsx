@@ -3,6 +3,8 @@
 import React, { useId } from 'react';
 import { ProfileFrame, ProfileName, getProfileTitle } from '@ciszu/ui';
 import { getArrowSkinVisual } from '@/lib/arrowSkins';
+import { getTailSkinVisual } from '@/lib/tailSkins';
+import type { SkinPalette } from '@/lib/skinPalettes';
 import { getParticleSkinVisual } from '@/lib/particleSkins';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -17,6 +19,7 @@ export interface CosmeticLike {
 
 export const COSMETIC_CATEGORY_META: Record<string, { label: string; color: string }> = {
   arrow_skin: { label: 'Arrow Skins', color: '#22d3ee' },
+  tail_skin: { label: 'Estelas', color: '#2dd4bf' },
   particle_skin: { label: 'Partículas', color: '#a855f7' },
   character_skin: { label: 'Personajes', color: '#f472b6' },
   profile_frame: { label: 'Marcos', color: '#38bdf8' },
@@ -28,6 +31,7 @@ export const COSMETIC_CATEGORY_META: Record<string, { label: string; color: stri
 
 export const COSMETIC_CATEGORY_ORDER = [
   'arrow_skin',
+  'tail_skin',
   'particle_skin',
   'profile_frame',
   'title',
@@ -46,6 +50,7 @@ export const COSMETIC_RARITY_META: Record<string, { label: string; weight: numbe
 
 const FALLBACK_COLORS: Record<string, string[]> = {
   arrow_skin: ['#22d3ee', '#a855f7', '#ff33cc'],
+  tail_skin: ['#22d3ee', '#a855f7', '#ff33cc'],
   particle_skin: ['#a855f7', '#22d3ee', '#ff33cc'],
   character_skin: ['#ff33cc', '#22d3ee'],
   profile_frame: ['#38bdf8', '#a855f7', '#f472b6'],
@@ -165,7 +170,7 @@ function arrowPath(shape: string): string {
   return 'M0 -13 L12 6 L4.5 6 L4.5 14 L-4.5 14 L-4.5 6 L-12 6 Z';
 }
 
-export function CosmeticVisual({ item, compact = false, previewName }: { item: CosmeticLike; compact?: boolean; previewName?: string | null }) {
+export function CosmeticVisual({ item, compact = false, previewName, palette }: { item: CosmeticLike; compact?: boolean; previewName?: string | null; palette?: SkinPalette | null }) {
   const gradientId = `cosmetic-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const accountName = useAppStore((state: { user?: { display_name?: string; username?: string } | null }) => state.user?.display_name || state.user?.username || 'Tu Nombre');
   const displayName = (previewName && previewName.trim()) || accountName;
@@ -174,7 +179,7 @@ export function CosmeticVisual({ item, compact = false, previewName }: { item: C
   const [c1, c2 = c1, c3 = c1, c4 = c2] = baseColors;
 
   if (category === 'arrow_skin') {
-    const visual = getArrowSkinVisual(asset_key);
+    const visual = getArrowSkinVisual(asset_key, palette);
     const [a1, a2 = a1, a3 = a1] = visual.colors.length >= 3 ? visual.colors : baseColors;
     const d = arrowPath(visual.shape);
     return (
@@ -210,6 +215,29 @@ export function CosmeticVisual({ item, compact = false, previewName }: { item: C
         ))}
         <circle cx="97" cy="18" r="2.6" fill={a3} opacity=".9" />
         <circle cx="103" cy="35" r="1.6" fill={a1} opacity=".75" />
+      </svg>
+    );
+  }
+
+  if (category === 'tail_skin') {
+    const visual = getTailSkinVisual(asset_key, palette);
+    const [t1, t2 = t1, t3 = t1] = visual.colors.length >= 3 ? visual.colors : baseColors;
+    return (
+      <svg viewBox="0 0 120 80" className="h-full w-full" aria-hidden="true">
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0%" stopColor={t1} />
+            <stop offset="55%" stopColor={t2} stopOpacity=".72" />
+            <stop offset="100%" stopColor={t3} stopOpacity=".18" />
+          </linearGradient>
+        </defs>
+        <circle cx="60" cy="40" r="30" fill={visual.glow} opacity=".12" />
+        <rect x="42" y="10" width="36" height="60" rx="10" fill={`url(#${gradientId})`} stroke={t3} strokeOpacity=".75" strokeWidth="1.5" />
+        <rect x="52" y="18" width="16" height="44" rx="6" fill="none" stroke="#ffffff" strokeOpacity=".35" strokeWidth="1" />
+        {visual.pattern === 'stripes' && [26, 38, 50, 62].map((y) => <rect key={y} x="42" y={y} width="36" height="2.4" fill={`#000000`} opacity=".22" />)}
+        {visual.pattern === 'crystal' && [24, 42, 58].map((y, i) => <polygon key={y} points={`60,${y - 8} ${68 - i * 2},${y} 60,${y + 8} ${52 + i * 2},${y}`} fill="#ffffff" opacity=".22" />)}
+        {visual.pattern === 'stars' && [[50, 22], [68, 36], [56, 54], [72, 62]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r={2.4 - i * 0.25} fill="#ffffff" opacity=".75" />)}
+        {visual.pattern === 'ribbon' && <path d="M48 14 C62 28 46 42 62 66" fill="none" stroke="#ffffff" strokeOpacity=".4" strokeWidth="2.5" strokeLinecap="round" />}
       </svg>
     );
   }

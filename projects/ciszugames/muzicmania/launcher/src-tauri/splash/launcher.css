@@ -1242,6 +1242,17 @@ html[data-theme="light"] .changelog-item { background: rgba(13,30,55,.03); }
 html[data-theme="light"] .changelog-item:hover { background: rgba(0,119,200,.05); }
 .settings-text { border: 1px solid var(--border); border-radius: 7px; background: rgba(0,0,0,.22); color: var(--text); padding: 6px 8px; font-size: 10px; outline: none; max-width: 190px; }
 .settings-text:focus { border-color: var(--cyan); }
+.master-volume-control { display: flex; align-items: center; gap: 10px; flex: 0 1 auto; }
+.volume-slider { -webkit-appearance: none; appearance: none; width: 150px; max-width: 42vw; height: 4px; border-radius: 999px; background: rgba(255,255,255,.16); outline: none; cursor: pointer; accent-color: var(--cyan); }
+.volume-slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--cyan); border: 2px solid #0b1020; box-shadow: 0 0 8px rgba(34,211,238,.45); cursor: pointer; }
+.volume-slider::-moz-range-track { height: 4px; border-radius: 999px; background: rgba(255,255,255,.16); }
+.volume-slider::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--cyan); border: 2px solid #0b1020; box-shadow: 0 0 8px rgba(34,211,238,.45); cursor: pointer; }
+.volume-slider:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+#modal-master-volume-value { min-width: 38px; text-align: right; font-size: 10px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+html[data-theme="light"] .volume-slider { background: rgba(13,30,55,.16); }
+html[data-theme="light"] .volume-slider::-moz-range-track { background: rgba(13,30,55,.16); }
+html[data-theme="light"] .volume-slider::-webkit-slider-thumb,
+html[data-theme="light"] .volume-slider::-moz-range-thumb { border-color: #fff; }
 .local-keys-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 5px; margin-bottom: 6px; }
 .local-keys-grid .key-input { max-width: none; text-align: center; text-transform: uppercase; }
 html[data-theme="light"] .settings-text { background: #fff; }

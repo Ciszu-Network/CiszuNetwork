@@ -1,8 +1,8 @@
 # MOBILE_APP_SYSTEM — App móvil Android/iOS de MuzicMania
 
-Versión: 1.0.2
-Actualización: 2026-12-29
-Identificador: MOBILE_APP_SYSTEM_V1.0.2_2026_12_29_muzicmania
+Versión: 1.0.3
+Actualización: 2026-12-30
+Identificador: MOBILE_APP_SYSTEM_V1.0.3_2026_12_30_muzicmania
 
 > **Definición**: arquitectura, flujo de usuario, servicios nativos, empaquetado y
 > distribución de **MuzicMania Mobile** (`1.0.2-beta`), la app Android/iOS basada en
@@ -460,4 +460,47 @@ _Última revisión: 28 dic 2026._
   cifra y recupera el token en Keystore. `TODO.md` intacto.
 
 _Última revisión: 29 dic 2026._ Relacionados: `MOBILE_LAUNCHER_PLAN`, `TAURI_SYSTEM`,
+`LAUNCHER_SYSTEM`, `INSTALLERS_SYSTEM`.
+
+
+## Actualización 30 dic 2026 — hub, login seguro, updater y configuración
+
+Sin subir versión de app ni publicar APK nuevo (sigue `1.0.2-beta`); los cambios están en el
+código para la próxima build.
+
+- **Nombre e iconos:** etiqueta Android `MuzicMania` (`strings.xml`, título del shell y
+  `main_activity_title`), sin sufijo `Android`. Iconos SVG corregidos (`fill="currentColor"`/
+  `stroke="none"` en símbolos rellenos) y sprite completo para hub, ajustes y login.
+- **Hub utilizable:** cards y botones redimensionados para portrait/landscape con áreas
+  táctiles reales; `JUGAR ONLINE`/`JUGAR OFFLINE` clickeables; el chip de invitado
+  (`hub-guest-login`) abre login y también es visible en el hub de invitado.
+- **Invitados siempre a login:** al abrir/reiniciar la app, con invitado guardado o no, se
+  muestra la pantalla de inicio de sesión (se reutiliza el `GuestXXXXXX` local en el botón de
+  invitado). Nunca se entra directo al hub como invitado.
+- **Login y seguridad equivalentes a la web:** `Recordarme en este dispositivo` (persistencia de
+  sesión y token cifrado en Keystore/Keychain), MFA/OTP con métodos por correo/TOTP/códigos de
+  recuperación, passkey/WebAuthn nativo con fallback a navegador, Google nativo con fallback
+  automático a OAuth web si falla o devuelve `28444`, y flujo endurecido para el endpoint
+  `/api/launcher/oauth/google`: `428 mfa_required`→login web con callback, y
+  `staff_guard_required`/`invalid_staff_code`→petición de código `ELEV-` y reintento con
+  `staffCode`. El registro (`#login-open-web`) se abre en la web; la app no registra cuentas.
+- **Updater arreglado:** descarga directa con `DownloadManager` + polling por `mainHandler` y
+  persistencia en `SharedPreferences` (`active_download_id`, `pending_update_url/sha256`,
+  `awaiting_install_permission`, `pending_install_path`, `installer_launched`); verifica
+  SHA-256 y paquete, pide permiso de fuentes desconocidas y retoma la instalación al volver de
+  Ajustes (`onResume`); si la descarga directa falla o no hay URL segura, ofrece/abre el
+  navegador (`update-browser`) o la tienda (`update-store`). Polling se detiene en
+  `onDestroy` y al limpiar datos.
+- **Configuración:** iconos en todas las filas, `INICIAR SESIÓN` para invitados, `Buscar
+  actualización`, `Permisos`, `Borrar caché` (`mobile_clear_cache` → `webView.clearCache(true)`)
+  y `Borrar datos` (`mobile_clear_data`: cache, historial, cookies, WebStorage, prefs seguras y
+  de updates, descargas APK y reinicio). Cuenta, dispositivo, versión, reseña, tienda, web y
+  compartir.
+- **Idiomas:** solo `es-latam`, `es-es`, `en-us`, `en-uk` con diccionario completo y
+  normalización de códigos legacy.
+- **Validación:** `node --check mobile.js`, `cargo check --offline` de la app móvil y pruebas
+  Playwright del shell (invitado→login al reiniciar, hub clickeable, chip de invitado, ajustes y
+  clear cache/data presentes) verdes. Sin emulador ni build APK en esta tanda.
+
+_Última revisión: 30 dic 2026._ Relacionados: `MOBILE_LAUNCHER_PLAN`, `TAURI_SYSTEM`,
 `LAUNCHER_SYSTEM`, `INSTALLERS_SYSTEM`.

@@ -1,0 +1,1698 @@
+{
+  "labelSkins": [
+    {
+      "id": "title_x_carmesi_pulso",
+      "slug": "title_x_carmesi_pulso",
+      "label": "Pulso Carmesí",
+      "colors": [
+        "#ff8fa3",
+        "#e11d48",
+        "#7f1d1d"
+      ],
+      "style": "gradient",
+      "rarity": "rare",
+      "price": 450,
+      "description": "Skin de nombre Pulso Carmesí con acabado gradient."
+    },
+    {
+      "id": "title_x_coral_pulso",
+      "slug": "title_x_coral_pulso",
+      "label": "Pulso Coral",
+      "colors": [
+        "#ffd6c2",
+        "#fb7185",
+        "#f97316"
+      ],
+      "style": "gradient",
+      "rarity": "rare",
+      "price": 450,
+      "description": "Skin de nombre Pulso Coral con acabado gradient."
+    },
+    {
+      "id": "title_x_ambar_pulso",
+      "slug": "title_x_ambar_pulso",
+      "label": "Pulso Ámbar",
+      "colors": [
+        "#fff3c4",
+        "#f59e0b",
+        "#b45309"
+      ],
+      "style": "gradient",
+      "rarity": "rare",
+      "price": 450,
+      "description": "Skin de nombre Pulso Ámbar con acabado gradient."
+    },
+    {
+      "id": "title_x_oro_pulso",
+      "slug": "title_x_oro_pulso",
+      "label": "Pulso Oro",
+      "colors": [
+        "#fff7cc",
+        "#facc15",
+        "#a16207"
+      ],
+      "style": "gradient",
+      "rarity": "rare",
+      "price": 450,
+      "description": "Skin de nombre Pulso Oro con acabado gradient."
+    },
+    {
+      "id": "title_x_esmeralda_pulso",
+      "slug": "title_x_esmeralda_pulso",
+      "label": "Pulso Esmeralda",
+      "colors": [
+        "#d1fae5",
+        "#34d399",
+        "#047857"
+      ],
+      "style": "gradient",
+      "rarity": "rare",
+      "price": 450,
+      "description": "Skin de nombre Pulso Esmeralda con acabado gradient."
+    },
+    {
+      "id": "title_x_turquesa_pulso",
+      "slug": "title_x_turquesa_pulso",
+      "label": "Pulso Turquesa",
+      "colors": [
+        "#ccfbf1",
+        "#2dd4bf",
+        "#0f766e"
+      ],
+      "style": "gradient",
+      "rarity": "rare",
+      "price": 450,
+      "description": "Skin de nombre Pulso Turquesa con acabado gradient."
+    },
+    {
+      "id": "title_x_cian_pulso",
+      "slug": "title_x_cian_pulso",
+      "label": "Pulso Cian",
+      "colors": [
+        "#cffafe",
+        "#22d3ee",
+        "#0e7490"
+      ],
+      "style": "gradient",
+      "rarity": "rare",
+      "price": 450,
+      "description": "Skin de nombre Pulso Cian con acabado gradient."
+    },
+    {
+      "id": "title_x_azul_pulso",
+      "slug": "title_x_azul_pulso",
+      "label": "Pulso Azul",
+      "colors": [
+        "#dbeafe",
+        "#60a5fa",
+        "#1d4ed8"
+      ],
+      "style": "gradient",
+      "rarity": "rare",
+      "price": 450,
+      "description": "Skin de nombre Pulso Azul con acabado gradient."
+    },
+    {
+      "id": "title_x_indigo_pulso",
+      "slug": "title_x_indigo_pulso",
+      "label": "Pulso Índigo",
+      "colors": [
+        "#e0e7ff",
+        "#818cf8",
+        "#4338ca"
+      ],
+      "style": "gradient",
+      "rarity": "rare",
+      "price": 450,
+      "description": "Skin de nombre Pulso Índigo con acabado gradient."
+    },
+    {
+      "id": "title_x_violeta_pulso",
+      "slug": "title_x_violeta_pulso",
+      "label": "Pulso Violeta",
+      "colors": [
+        "#ede9fe",
+        "#a855f7",
+        "#6b21a8"
+      ],
+      "style": "gradient",
+      "rarity": "rare",
+      "price": 450,
+      "description": "Skin de nombre Pulso Violeta con acabado gradient."
+    },
+    {
+      "id": "title_x_magenta_pulso",
+      "slug": "title_x_magenta_pulso",
+      "label": "Pulso Magenta",
+      "colors": [
+        "#fae8ff",
+        "#e879f9",
+        "#a21caf"
+      ],
+      "style": "gradient",
+      "rarity": "rare",
+      "price": 450,
+      "description": "Skin de nombre Pulso Magenta con acabado gradient."
+    },
+    {
+      "id": "title_x_rosa_pulso",
+      "slug": "title_x_rosa_pulso",
+      "label": "Pulso Rosa",
+      "colors": [
+        "#fce7f3",
+        "#f472b6",
+        "#9d174d"
+      ],
+      "style": "gradient",
+      "rarity": "rare",
+      "price": 450,
+      "description": "Skin de nombre Pulso Rosa con acabado gradient."
+    },
+    {
+      "id": "title_x_blanco_pulso",
+      "slug": "title_x_blanco_pulso",
+      "label": "Pulso Blanco",
+      "colors": [
+        "#ffffff",
+        "#e2e8f0",
+        "#94a3b8"
+      ],
+      "style": "gradient",
+      "rarity": "rare",
+      "price": 450,
+      "description": "Skin de nombre Pulso Blanco con acabado gradient."
+    },
+    {
+      "id": "title_x_obsidiana_pulso",
+      "slug": "title_x_obsidiana_pulso",
+      "label": "Pulso Obsidiana",
+      "colors": [
+        "#f4f4f5",
+        "#52525b",
+        "#18181b"
+      ],
+      "style": "gradient",
+      "rarity": "rare",
+      "price": 450,
+      "description": "Skin de nombre Pulso Obsidiana con acabado gradient."
+    },
+    {
+      "id": "title_x_carmesi_aurora",
+      "slug": "title_x_carmesi_aurora",
+      "label": "Aurora Carmesí",
+      "colors": [
+        "#ff8fa3",
+        "#e11d48",
+        "#7f1d1d"
+      ],
+      "style": "outline",
+      "rarity": "common",
+      "price": 345,
+      "description": "Skin de nombre Aurora Carmesí con acabado outline."
+    },
+    {
+      "id": "title_x_coral_aurora",
+      "slug": "title_x_coral_aurora",
+      "label": "Aurora Coral",
+      "colors": [
+        "#ffd6c2",
+        "#fb7185",
+        "#f97316"
+      ],
+      "style": "outline",
+      "rarity": "common",
+      "price": 345,
+      "description": "Skin de nombre Aurora Coral con acabado outline."
+    },
+    {
+      "id": "title_x_ambar_aurora",
+      "slug": "title_x_ambar_aurora",
+      "label": "Aurora Ámbar",
+      "colors": [
+        "#fff3c4",
+        "#f59e0b",
+        "#b45309"
+      ],
+      "style": "outline",
+      "rarity": "common",
+      "price": 345,
+      "description": "Skin de nombre Aurora Ámbar con acabado outline."
+    },
+    {
+      "id": "title_x_oro_aurora",
+      "slug": "title_x_oro_aurora",
+      "label": "Aurora Oro",
+      "colors": [
+        "#fff7cc",
+        "#facc15",
+        "#a16207"
+      ],
+      "style": "outline",
+      "rarity": "common",
+      "price": 345,
+      "description": "Skin de nombre Aurora Oro con acabado outline."
+    },
+    {
+      "id": "title_x_esmeralda_aurora",
+      "slug": "title_x_esmeralda_aurora",
+      "label": "Aurora Esmeralda",
+      "colors": [
+        "#d1fae5",
+        "#34d399",
+        "#047857"
+      ],
+      "style": "outline",
+      "rarity": "common",
+      "price": 345,
+      "description": "Skin de nombre Aurora Esmeralda con acabado outline."
+    },
+    {
+      "id": "title_x_turquesa_aurora",
+      "slug": "title_x_turquesa_aurora",
+      "label": "Aurora Turquesa",
+      "colors": [
+        "#ccfbf1",
+        "#2dd4bf",
+        "#0f766e"
+      ],
+      "style": "outline",
+      "rarity": "common",
+      "price": 345,
+      "description": "Skin de nombre Aurora Turquesa con acabado outline."
+    },
+    {
+      "id": "title_x_cian_aurora",
+      "slug": "title_x_cian_aurora",
+      "label": "Aurora Cian",
+      "colors": [
+        "#cffafe",
+        "#22d3ee",
+        "#0e7490"
+      ],
+      "style": "outline",
+      "rarity": "common",
+      "price": 345,
+      "description": "Skin de nombre Aurora Cian con acabado outline."
+    },
+    {
+      "id": "title_x_azul_aurora",
+      "slug": "title_x_azul_aurora",
+      "label": "Aurora Azul",
+      "colors": [
+        "#dbeafe",
+        "#60a5fa",
+        "#1d4ed8"
+      ],
+      "style": "outline",
+      "rarity": "common",
+      "price": 345,
+      "description": "Skin de nombre Aurora Azul con acabado outline."
+    },
+    {
+      "id": "title_x_indigo_aurora",
+      "slug": "title_x_indigo_aurora",
+      "label": "Aurora Índigo",
+      "colors": [
+        "#e0e7ff",
+        "#818cf8",
+        "#4338ca"
+      ],
+      "style": "outline",
+      "rarity": "common",
+      "price": 345,
+      "description": "Skin de nombre Aurora Índigo con acabado outline."
+    },
+    {
+      "id": "title_x_violeta_aurora",
+      "slug": "title_x_violeta_aurora",
+      "label": "Aurora Violeta",
+      "colors": [
+        "#ede9fe",
+        "#a855f7",
+        "#6b21a8"
+      ],
+      "style": "outline",
+      "rarity": "common",
+      "price": 345,
+      "description": "Skin de nombre Aurora Violeta con acabado outline."
+    },
+    {
+      "id": "title_x_magenta_aurora",
+      "slug": "title_x_magenta_aurora",
+      "label": "Aurora Magenta",
+      "colors": [
+        "#fae8ff",
+        "#e879f9",
+        "#a21caf"
+      ],
+      "style": "outline",
+      "rarity": "common",
+      "price": 345,
+      "description": "Skin de nombre Aurora Magenta con acabado outline."
+    },
+    {
+      "id": "title_x_rosa_aurora",
+      "slug": "title_x_rosa_aurora",
+      "label": "Aurora Rosa",
+      "colors": [
+        "#fce7f3",
+        "#f472b6",
+        "#9d174d"
+      ],
+      "style": "outline",
+      "rarity": "common",
+      "price": 345,
+      "description": "Skin de nombre Aurora Rosa con acabado outline."
+    },
+    {
+      "id": "title_x_blanco_aurora",
+      "slug": "title_x_blanco_aurora",
+      "label": "Aurora Blanco",
+      "colors": [
+        "#ffffff",
+        "#e2e8f0",
+        "#94a3b8"
+      ],
+      "style": "outline",
+      "rarity": "common",
+      "price": 345,
+      "description": "Skin de nombre Aurora Blanco con acabado outline."
+    },
+    {
+      "id": "title_x_obsidiana_aurora",
+      "slug": "title_x_obsidiana_aurora",
+      "label": "Aurora Obsidiana",
+      "colors": [
+        "#f4f4f5",
+        "#52525b",
+        "#18181b"
+      ],
+      "style": "outline",
+      "rarity": "common",
+      "price": 345,
+      "description": "Skin de nombre Aurora Obsidiana con acabado outline."
+    },
+    {
+      "id": "title_x_carmesi_neon",
+      "slug": "title_x_carmesi_neon",
+      "label": "Neón Carmesí",
+      "colors": [
+        "#ff8fa3",
+        "#e11d48",
+        "#7f1d1d"
+      ],
+      "style": "neon",
+      "rarity": "epic",
+      "price": 900,
+      "description": "Skin de nombre Neón Carmesí con acabado neon."
+    },
+    {
+      "id": "title_x_coral_neon",
+      "slug": "title_x_coral_neon",
+      "label": "Neón Coral",
+      "colors": [
+        "#ffd6c2",
+        "#fb7185",
+        "#f97316"
+      ],
+      "style": "neon",
+      "rarity": "epic",
+      "price": 900,
+      "description": "Skin de nombre Neón Coral con acabado neon."
+    },
+    {
+      "id": "title_x_ambar_neon",
+      "slug": "title_x_ambar_neon",
+      "label": "Neón Ámbar",
+      "colors": [
+        "#fff3c4",
+        "#f59e0b",
+        "#b45309"
+      ],
+      "style": "neon",
+      "rarity": "epic",
+      "price": 900,
+      "description": "Skin de nombre Neón Ámbar con acabado neon."
+    },
+    {
+      "id": "title_x_oro_neon",
+      "slug": "title_x_oro_neon",
+      "label": "Neón Oro",
+      "colors": [
+        "#fff7cc",
+        "#facc15",
+        "#a16207"
+      ],
+      "style": "neon",
+      "rarity": "epic",
+      "price": 900,
+      "description": "Skin de nombre Neón Oro con acabado neon."
+    },
+    {
+      "id": "title_x_esmeralda_neon",
+      "slug": "title_x_esmeralda_neon",
+      "label": "Neón Esmeralda",
+      "colors": [
+        "#d1fae5",
+        "#34d399",
+        "#047857"
+      ],
+      "style": "neon",
+      "rarity": "epic",
+      "price": 900,
+      "description": "Skin de nombre Neón Esmeralda con acabado neon."
+    },
+    {
+      "id": "title_x_turquesa_neon",
+      "slug": "title_x_turquesa_neon",
+      "label": "Neón Turquesa",
+      "colors": [
+        "#ccfbf1",
+        "#2dd4bf",
+        "#0f766e"
+      ],
+      "style": "neon",
+      "rarity": "epic",
+      "price": 900,
+      "description": "Skin de nombre Neón Turquesa con acabado neon."
+    },
+    {
+      "id": "title_x_cian_neon",
+      "slug": "title_x_cian_neon",
+      "label": "Neón Cian",
+      "colors": [
+        "#cffafe",
+        "#22d3ee",
+        "#0e7490"
+      ],
+      "style": "neon",
+      "rarity": "epic",
+      "price": 900,
+      "description": "Skin de nombre Neón Cian con acabado neon."
+    },
+    {
+      "id": "title_x_azul_neon",
+      "slug": "title_x_azul_neon",
+      "label": "Neón Azul",
+      "colors": [
+        "#dbeafe",
+        "#60a5fa",
+        "#1d4ed8"
+      ],
+      "style": "neon",
+      "rarity": "epic",
+      "price": 900,
+      "description": "Skin de nombre Neón Azul con acabado neon."
+    },
+    {
+      "id": "title_x_indigo_neon",
+      "slug": "title_x_indigo_neon",
+      "label": "Neón Índigo",
+      "colors": [
+        "#e0e7ff",
+        "#818cf8",
+        "#4338ca"
+      ],
+      "style": "neon",
+      "rarity": "epic",
+      "price": 900,
+      "description": "Skin de nombre Neón Índigo con acabado neon."
+    },
+    {
+      "id": "title_x_violeta_neon",
+      "slug": "title_x_violeta_neon",
+      "label": "Neón Violeta",
+      "colors": [
+        "#ede9fe",
+        "#a855f7",
+        "#6b21a8"
+      ],
+      "style": "neon",
+      "rarity": "epic",
+      "price": 900,
+      "description": "Skin de nombre Neón Violeta con acabado neon."
+    },
+    {
+      "id": "title_x_magenta_neon",
+      "slug": "title_x_magenta_neon",
+      "label": "Neón Magenta",
+      "colors": [
+        "#fae8ff",
+        "#e879f9",
+        "#a21caf"
+      ],
+      "style": "neon",
+      "rarity": "epic",
+      "price": 900,
+      "description": "Skin de nombre Neón Magenta con acabado neon."
+    },
+    {
+      "id": "title_x_rosa_neon",
+      "slug": "title_x_rosa_neon",
+      "label": "Neón Rosa",
+      "colors": [
+        "#fce7f3",
+        "#f472b6",
+        "#9d174d"
+      ],
+      "style": "neon",
+      "rarity": "epic",
+      "price": 900,
+      "description": "Skin de nombre Neón Rosa con acabado neon."
+    },
+    {
+      "id": "title_x_blanco_neon",
+      "slug": "title_x_blanco_neon",
+      "label": "Neón Blanco",
+      "colors": [
+        "#ffffff",
+        "#e2e8f0",
+        "#94a3b8"
+      ],
+      "style": "neon",
+      "rarity": "epic",
+      "price": 900,
+      "description": "Skin de nombre Neón Blanco con acabado neon."
+    },
+    {
+      "id": "title_x_obsidiana_neon",
+      "slug": "title_x_obsidiana_neon",
+      "label": "Neón Obsidiana",
+      "colors": [
+        "#f4f4f5",
+        "#52525b",
+        "#18181b"
+      ],
+      "style": "neon",
+      "rarity": "epic",
+      "price": 900,
+      "description": "Skin de nombre Neón Obsidiana con acabado neon."
+    },
+    {
+      "id": "title_x_carmesi_corona",
+      "slug": "title_x_carmesi_corona",
+      "label": "Corona Carmesí",
+      "colors": [
+        "#ff8fa3",
+        "#e11d48",
+        "#7f1d1d"
+      ],
+      "style": "gold",
+      "rarity": "legendary",
+      "price": 1575,
+      "description": "Skin de nombre Corona Carmesí con acabado gold."
+    },
+    {
+      "id": "title_x_coral_corona",
+      "slug": "title_x_coral_corona",
+      "label": "Corona Coral",
+      "colors": [
+        "#ffd6c2",
+        "#fb7185",
+        "#f97316"
+      ],
+      "style": "gold",
+      "rarity": "legendary",
+      "price": 1575,
+      "description": "Skin de nombre Corona Coral con acabado gold."
+    },
+    {
+      "id": "title_x_ambar_corona",
+      "slug": "title_x_ambar_corona",
+      "label": "Corona Ámbar",
+      "colors": [
+        "#fff3c4",
+        "#f59e0b",
+        "#b45309"
+      ],
+      "style": "gold",
+      "rarity": "legendary",
+      "price": 1575,
+      "description": "Skin de nombre Corona Ámbar con acabado gold."
+    },
+    {
+      "id": "title_x_oro_corona",
+      "slug": "title_x_oro_corona",
+      "label": "Corona Oro",
+      "colors": [
+        "#fff7cc",
+        "#facc15",
+        "#a16207"
+      ],
+      "style": "gold",
+      "rarity": "legendary",
+      "price": 1575,
+      "description": "Skin de nombre Corona Oro con acabado gold."
+    },
+    {
+      "id": "title_x_esmeralda_corona",
+      "slug": "title_x_esmeralda_corona",
+      "label": "Corona Esmeralda",
+      "colors": [
+        "#d1fae5",
+        "#34d399",
+        "#047857"
+      ],
+      "style": "gold",
+      "rarity": "legendary",
+      "price": 1575,
+      "description": "Skin de nombre Corona Esmeralda con acabado gold."
+    },
+    {
+      "id": "title_x_turquesa_corona",
+      "slug": "title_x_turquesa_corona",
+      "label": "Corona Turquesa",
+      "colors": [
+        "#ccfbf1",
+        "#2dd4bf",
+        "#0f766e"
+      ],
+      "style": "gold",
+      "rarity": "legendary",
+      "price": 1575,
+      "description": "Skin de nombre Corona Turquesa con acabado gold."
+    },
+    {
+      "id": "title_x_cian_corona",
+      "slug": "title_x_cian_corona",
+      "label": "Corona Cian",
+      "colors": [
+        "#cffafe",
+        "#22d3ee",
+        "#0e7490"
+      ],
+      "style": "gold",
+      "rarity": "legendary",
+      "price": 1575,
+      "description": "Skin de nombre Corona Cian con acabado gold."
+    },
+    {
+      "id": "title_x_azul_corona",
+      "slug": "title_x_azul_corona",
+      "label": "Corona Azul",
+      "colors": [
+        "#dbeafe",
+        "#60a5fa",
+        "#1d4ed8"
+      ],
+      "style": "gold",
+      "rarity": "legendary",
+      "price": 1575,
+      "description": "Skin de nombre Corona Azul con acabado gold."
+    }
+  ],
+  "profileFrames": [
+    {
+      "id": "frame_x_carmesi_anillo",
+      "slug": "frame_x_carmesi_anillo",
+      "label": "Anillo Carmesí",
+      "colors": [
+        "#ff8fa3",
+        "#e11d48",
+        "#7f1d1d"
+      ],
+      "gradient": "conic-gradient(from 0deg,#ff8fa3,#e11d48,#7f1d1d,#ff8fa3)",
+      "rarity": "epic",
+      "price": 600,
+      "animated": true,
+      "description": "Marco de perfil Anillo Carmesí con degradado cónico."
+    },
+    {
+      "id": "frame_x_coral_anillo",
+      "slug": "frame_x_coral_anillo",
+      "label": "Anillo Coral",
+      "colors": [
+        "#ffd6c2",
+        "#fb7185",
+        "#f97316"
+      ],
+      "gradient": "conic-gradient(from 23deg,#ffd6c2,#fb7185,#f97316,#ffd6c2)",
+      "rarity": "common",
+      "price": 530,
+      "animated": false,
+      "description": "Marco de perfil Anillo Coral con degradado cónico."
+    },
+    {
+      "id": "frame_x_ambar_anillo",
+      "slug": "frame_x_ambar_anillo",
+      "label": "Anillo Ámbar",
+      "colors": [
+        "#fff3c4",
+        "#f59e0b",
+        "#b45309"
+      ],
+      "gradient": "conic-gradient(from 46deg,#fff3c4,#f59e0b,#b45309,#fff3c4)",
+      "rarity": "rare",
+      "price": 710,
+      "animated": false,
+      "description": "Marco de perfil Anillo Ámbar con degradado cónico."
+    },
+    {
+      "id": "frame_x_oro_anillo",
+      "slug": "frame_x_oro_anillo",
+      "label": "Anillo Oro",
+      "colors": [
+        "#fff7cc",
+        "#facc15",
+        "#a16207"
+      ],
+      "gradient": "conic-gradient(from 69deg,#fff7cc,#facc15,#a16207,#fff7cc)",
+      "rarity": "epic",
+      "price": 1140,
+      "animated": false,
+      "description": "Marco de perfil Anillo Oro con degradado cónico."
+    },
+    {
+      "id": "frame_x_esmeralda_anillo",
+      "slug": "frame_x_esmeralda_anillo",
+      "label": "Anillo Esmeralda",
+      "colors": [
+        "#d1fae5",
+        "#34d399",
+        "#047857"
+      ],
+      "gradient": "conic-gradient(from 92deg,#d1fae5,#34d399,#047857,#d1fae5)",
+      "rarity": "rare",
+      "price": 1070,
+      "animated": false,
+      "description": "Marco de perfil Anillo Esmeralda con degradado cónico."
+    },
+    {
+      "id": "frame_x_turquesa_anillo",
+      "slug": "frame_x_turquesa_anillo",
+      "label": "Anillo Turquesa",
+      "colors": [
+        "#ccfbf1",
+        "#2dd4bf",
+        "#0f766e"
+      ],
+      "gradient": "conic-gradient(from 115deg,#ccfbf1,#2dd4bf,#0f766e,#ccfbf1)",
+      "rarity": "common",
+      "price": 350,
+      "animated": false,
+      "description": "Marco de perfil Anillo Turquesa con degradado cónico."
+    },
+    {
+      "id": "frame_x_cian_anillo",
+      "slug": "frame_x_cian_anillo",
+      "label": "Anillo Cian",
+      "colors": [
+        "#cffafe",
+        "#22d3ee",
+        "#0e7490"
+      ],
+      "gradient": "conic-gradient(from 138deg,#cffafe,#22d3ee,#0e7490,#cffafe)",
+      "rarity": "epic",
+      "price": 780,
+      "animated": false,
+      "description": "Marco de perfil Anillo Cian con degradado cónico."
+    },
+    {
+      "id": "frame_x_azul_anillo",
+      "slug": "frame_x_azul_anillo",
+      "label": "Anillo Azul",
+      "colors": [
+        "#dbeafe",
+        "#60a5fa",
+        "#1d4ed8"
+      ],
+      "gradient": "conic-gradient(from 161deg,#dbeafe,#60a5fa,#1d4ed8,#dbeafe)",
+      "rarity": "common",
+      "price": 710,
+      "animated": true,
+      "description": "Marco de perfil Anillo Azul con degradado cónico."
+    },
+    {
+      "id": "frame_x_indigo_anillo",
+      "slug": "frame_x_indigo_anillo",
+      "label": "Anillo Índigo",
+      "colors": [
+        "#e0e7ff",
+        "#818cf8",
+        "#4338ca"
+      ],
+      "gradient": "conic-gradient(from 184deg,#e0e7ff,#818cf8,#4338ca,#e0e7ff)",
+      "rarity": "rare",
+      "price": 890,
+      "animated": false,
+      "description": "Marco de perfil Anillo Índigo con degradado cónico."
+    },
+    {
+      "id": "frame_x_violeta_anillo",
+      "slug": "frame_x_violeta_anillo",
+      "label": "Anillo Violeta",
+      "colors": [
+        "#ede9fe",
+        "#a855f7",
+        "#6b21a8"
+      ],
+      "gradient": "conic-gradient(from 207deg,#ede9fe,#a855f7,#6b21a8,#ede9fe)",
+      "rarity": "epic",
+      "price": 1320,
+      "animated": false,
+      "description": "Marco de perfil Anillo Violeta con degradado cónico."
+    },
+    {
+      "id": "frame_x_magenta_anillo",
+      "slug": "frame_x_magenta_anillo",
+      "label": "Anillo Magenta",
+      "colors": [
+        "#fae8ff",
+        "#e879f9",
+        "#a21caf"
+      ],
+      "gradient": "conic-gradient(from 230deg,#fae8ff,#e879f9,#a21caf,#fae8ff)",
+      "rarity": "rare",
+      "price": 350,
+      "animated": false,
+      "description": "Marco de perfil Anillo Magenta con degradado cónico."
+    },
+    {
+      "id": "frame_x_rosa_anillo",
+      "slug": "frame_x_rosa_anillo",
+      "label": "Anillo Rosa",
+      "colors": [
+        "#fce7f3",
+        "#f472b6",
+        "#9d174d"
+      ],
+      "gradient": "conic-gradient(from 253deg,#fce7f3,#f472b6,#9d174d,#fce7f3)",
+      "rarity": "common",
+      "price": 530,
+      "animated": false,
+      "description": "Marco de perfil Anillo Rosa con degradado cónico."
+    },
+    {
+      "id": "frame_x_blanco_anillo",
+      "slug": "frame_x_blanco_anillo",
+      "label": "Anillo Blanco",
+      "colors": [
+        "#ffffff",
+        "#e2e8f0",
+        "#94a3b8"
+      ],
+      "gradient": "conic-gradient(from 276deg,#ffffff,#e2e8f0,#94a3b8,#ffffff)",
+      "rarity": "epic",
+      "price": 960,
+      "animated": false,
+      "description": "Marco de perfil Anillo Blanco con degradado cónico."
+    },
+    {
+      "id": "frame_x_obsidiana_anillo",
+      "slug": "frame_x_obsidiana_anillo",
+      "label": "Anillo Obsidiana",
+      "colors": [
+        "#f4f4f5",
+        "#52525b",
+        "#18181b"
+      ],
+      "gradient": "conic-gradient(from 299deg,#f4f4f5,#52525b,#18181b,#f4f4f5)",
+      "rarity": "common",
+      "price": 890,
+      "animated": false,
+      "description": "Marco de perfil Anillo Obsidiana con degradado cónico."
+    },
+    {
+      "id": "frame_x_carmesi_prisma",
+      "slug": "frame_x_carmesi_prisma",
+      "label": "Prisma Carmesí",
+      "colors": [
+        "#ff8fa3",
+        "#e11d48",
+        "#7f1d1d"
+      ],
+      "gradient": "linear-gradient(58deg,#7f1d1d,#ff8fa3,#e11d48,#ff8fa3)",
+      "rarity": "rare",
+      "price": 1070,
+      "animated": true,
+      "description": "Marco de perfil Prisma Carmesí con degradado lineal."
+    },
+    {
+      "id": "frame_x_coral_prisma",
+      "slug": "frame_x_coral_prisma",
+      "label": "Prisma Coral",
+      "colors": [
+        "#ffd6c2",
+        "#fb7185",
+        "#f97316"
+      ],
+      "gradient": "linear-gradient(75deg,#f97316,#ffd6c2,#fb7185,#ffd6c2)",
+      "rarity": "epic",
+      "price": 600,
+      "animated": false,
+      "description": "Marco de perfil Prisma Coral con degradado lineal."
+    },
+    {
+      "id": "frame_x_ambar_prisma",
+      "slug": "frame_x_ambar_prisma",
+      "label": "Prisma Ámbar",
+      "colors": [
+        "#fff3c4",
+        "#f59e0b",
+        "#b45309"
+      ],
+      "gradient": "linear-gradient(92deg,#b45309,#fff3c4,#f59e0b,#fff3c4)",
+      "rarity": "rare",
+      "price": 530,
+      "animated": false,
+      "description": "Marco de perfil Prisma Ámbar con degradado lineal."
+    },
+    {
+      "id": "frame_x_oro_prisma",
+      "slug": "frame_x_oro_prisma",
+      "label": "Prisma Oro",
+      "colors": [
+        "#fff7cc",
+        "#facc15",
+        "#a16207"
+      ],
+      "gradient": "linear-gradient(109deg,#a16207,#fff7cc,#facc15,#fff7cc)",
+      "rarity": "common",
+      "price": 710,
+      "animated": false,
+      "description": "Marco de perfil Prisma Oro con degradado lineal."
+    },
+    {
+      "id": "frame_x_esmeralda_prisma",
+      "slug": "frame_x_esmeralda_prisma",
+      "label": "Prisma Esmeralda",
+      "colors": [
+        "#d1fae5",
+        "#34d399",
+        "#047857"
+      ],
+      "gradient": "linear-gradient(126deg,#047857,#d1fae5,#34d399,#d1fae5)",
+      "rarity": "epic",
+      "price": 1140,
+      "animated": false,
+      "description": "Marco de perfil Prisma Esmeralda con degradado lineal."
+    },
+    {
+      "id": "frame_x_turquesa_prisma",
+      "slug": "frame_x_turquesa_prisma",
+      "label": "Prisma Turquesa",
+      "colors": [
+        "#ccfbf1",
+        "#2dd4bf",
+        "#0f766e"
+      ],
+      "gradient": "linear-gradient(143deg,#0f766e,#ccfbf1,#2dd4bf,#ccfbf1)",
+      "rarity": "common",
+      "price": 1070,
+      "animated": false,
+      "description": "Marco de perfil Prisma Turquesa con degradado lineal."
+    },
+    {
+      "id": "frame_x_cian_prisma",
+      "slug": "frame_x_cian_prisma",
+      "label": "Prisma Cian",
+      "colors": [
+        "#cffafe",
+        "#22d3ee",
+        "#0e7490"
+      ],
+      "gradient": "linear-gradient(160deg,#0e7490,#cffafe,#22d3ee,#cffafe)",
+      "rarity": "rare",
+      "price": 350,
+      "animated": false,
+      "description": "Marco de perfil Prisma Cian con degradado lineal."
+    },
+    {
+      "id": "frame_x_azul_prisma",
+      "slug": "frame_x_azul_prisma",
+      "label": "Prisma Azul",
+      "colors": [
+        "#dbeafe",
+        "#60a5fa",
+        "#1d4ed8"
+      ],
+      "gradient": "linear-gradient(177deg,#1d4ed8,#dbeafe,#60a5fa,#dbeafe)",
+      "rarity": "epic",
+      "price": 780,
+      "animated": true,
+      "description": "Marco de perfil Prisma Azul con degradado lineal."
+    },
+    {
+      "id": "frame_x_indigo_prisma",
+      "slug": "frame_x_indigo_prisma",
+      "label": "Prisma Índigo",
+      "colors": [
+        "#e0e7ff",
+        "#818cf8",
+        "#4338ca"
+      ],
+      "gradient": "linear-gradient(14deg,#4338ca,#e0e7ff,#818cf8,#e0e7ff)",
+      "rarity": "rare",
+      "price": 710,
+      "animated": false,
+      "description": "Marco de perfil Prisma Índigo con degradado lineal."
+    },
+    {
+      "id": "frame_x_violeta_prisma",
+      "slug": "frame_x_violeta_prisma",
+      "label": "Prisma Violeta",
+      "colors": [
+        "#ede9fe",
+        "#a855f7",
+        "#6b21a8"
+      ],
+      "gradient": "linear-gradient(31deg,#6b21a8,#ede9fe,#a855f7,#ede9fe)",
+      "rarity": "common",
+      "price": 890,
+      "animated": false,
+      "description": "Marco de perfil Prisma Violeta con degradado lineal."
+    },
+    {
+      "id": "frame_x_magenta_prisma",
+      "slug": "frame_x_magenta_prisma",
+      "label": "Prisma Magenta",
+      "colors": [
+        "#fae8ff",
+        "#e879f9",
+        "#a21caf"
+      ],
+      "gradient": "linear-gradient(48deg,#a21caf,#fae8ff,#e879f9,#fae8ff)",
+      "rarity": "epic",
+      "price": 1320,
+      "animated": false,
+      "description": "Marco de perfil Prisma Magenta con degradado lineal."
+    },
+    {
+      "id": "frame_x_rosa_prisma",
+      "slug": "frame_x_rosa_prisma",
+      "label": "Prisma Rosa",
+      "colors": [
+        "#fce7f3",
+        "#f472b6",
+        "#9d174d"
+      ],
+      "gradient": "linear-gradient(65deg,#9d174d,#fce7f3,#f472b6,#fce7f3)",
+      "rarity": "common",
+      "price": 350,
+      "animated": false,
+      "description": "Marco de perfil Prisma Rosa con degradado lineal."
+    },
+    {
+      "id": "frame_x_blanco_prisma",
+      "slug": "frame_x_blanco_prisma",
+      "label": "Prisma Blanco",
+      "colors": [
+        "#ffffff",
+        "#e2e8f0",
+        "#94a3b8"
+      ],
+      "gradient": "linear-gradient(82deg,#94a3b8,#ffffff,#e2e8f0,#ffffff)",
+      "rarity": "rare",
+      "price": 530,
+      "animated": false,
+      "description": "Marco de perfil Prisma Blanco con degradado lineal."
+    },
+    {
+      "id": "frame_x_obsidiana_prisma",
+      "slug": "frame_x_obsidiana_prisma",
+      "label": "Prisma Obsidiana",
+      "colors": [
+        "#f4f4f5",
+        "#52525b",
+        "#18181b"
+      ],
+      "gradient": "linear-gradient(99deg,#18181b,#f4f4f5,#52525b,#f4f4f5)",
+      "rarity": "epic",
+      "price": 960,
+      "animated": false,
+      "description": "Marco de perfil Prisma Obsidiana con degradado lineal."
+    },
+    {
+      "id": "frame_x_carmesi_onda",
+      "slug": "frame_x_carmesi_onda",
+      "label": "Onda Carmesí",
+      "colors": [
+        "#ff8fa3",
+        "#e11d48",
+        "#7f1d1d"
+      ],
+      "gradient": "conic-gradient(from 284deg,#ff8fa3,#e11d48,#7f1d1d,#ff8fa3)",
+      "rarity": "rare",
+      "price": 890,
+      "animated": true,
+      "description": "Marco de perfil Onda Carmesí con degradado cónico."
+    },
+    {
+      "id": "frame_x_coral_onda",
+      "slug": "frame_x_coral_onda",
+      "label": "Onda Coral",
+      "colors": [
+        "#ffd6c2",
+        "#fb7185",
+        "#f97316"
+      ],
+      "gradient": "conic-gradient(from 307deg,#ffd6c2,#fb7185,#f97316,#ffd6c2)",
+      "rarity": "common",
+      "price": 1070,
+      "animated": false,
+      "description": "Marco de perfil Onda Coral con degradado cónico."
+    },
+    {
+      "id": "frame_x_ambar_onda",
+      "slug": "frame_x_ambar_onda",
+      "label": "Onda Ámbar",
+      "colors": [
+        "#fff3c4",
+        "#f59e0b",
+        "#b45309"
+      ],
+      "gradient": "conic-gradient(from 330deg,#fff3c4,#f59e0b,#b45309,#fff3c4)",
+      "rarity": "epic",
+      "price": 600,
+      "animated": false,
+      "description": "Marco de perfil Onda Ámbar con degradado cónico."
+    },
+    {
+      "id": "frame_x_oro_onda",
+      "slug": "frame_x_oro_onda",
+      "label": "Onda Oro",
+      "colors": [
+        "#fff7cc",
+        "#facc15",
+        "#a16207"
+      ],
+      "gradient": "conic-gradient(from 353deg,#fff7cc,#facc15,#a16207,#fff7cc)",
+      "rarity": "common",
+      "price": 530,
+      "animated": false,
+      "description": "Marco de perfil Onda Oro con degradado cónico."
+    },
+    {
+      "id": "frame_x_esmeralda_onda",
+      "slug": "frame_x_esmeralda_onda",
+      "label": "Onda Esmeralda",
+      "colors": [
+        "#d1fae5",
+        "#34d399",
+        "#047857"
+      ],
+      "gradient": "conic-gradient(from 16deg,#d1fae5,#34d399,#047857,#d1fae5)",
+      "rarity": "rare",
+      "price": 710,
+      "animated": false,
+      "description": "Marco de perfil Onda Esmeralda con degradado cónico."
+    },
+    {
+      "id": "frame_x_turquesa_onda",
+      "slug": "frame_x_turquesa_onda",
+      "label": "Onda Turquesa",
+      "colors": [
+        "#ccfbf1",
+        "#2dd4bf",
+        "#0f766e"
+      ],
+      "gradient": "conic-gradient(from 39deg,#ccfbf1,#2dd4bf,#0f766e,#ccfbf1)",
+      "rarity": "epic",
+      "price": 1140,
+      "animated": false,
+      "description": "Marco de perfil Onda Turquesa con degradado cónico."
+    },
+    {
+      "id": "frame_x_cian_onda",
+      "slug": "frame_x_cian_onda",
+      "label": "Onda Cian",
+      "colors": [
+        "#cffafe",
+        "#22d3ee",
+        "#0e7490"
+      ],
+      "gradient": "conic-gradient(from 62deg,#cffafe,#22d3ee,#0e7490,#cffafe)",
+      "rarity": "rare",
+      "price": 1070,
+      "animated": false,
+      "description": "Marco de perfil Onda Cian con degradado cónico."
+    },
+    {
+      "id": "frame_x_azul_onda",
+      "slug": "frame_x_azul_onda",
+      "label": "Onda Azul",
+      "colors": [
+        "#dbeafe",
+        "#60a5fa",
+        "#1d4ed8"
+      ],
+      "gradient": "conic-gradient(from 85deg,#dbeafe,#60a5fa,#1d4ed8,#dbeafe)",
+      "rarity": "common",
+      "price": 350,
+      "animated": true,
+      "description": "Marco de perfil Onda Azul con degradado cónico."
+    },
+    {
+      "id": "frame_x_indigo_onda",
+      "slug": "frame_x_indigo_onda",
+      "label": "Onda Índigo",
+      "colors": [
+        "#e0e7ff",
+        "#818cf8",
+        "#4338ca"
+      ],
+      "gradient": "conic-gradient(from 108deg,#e0e7ff,#818cf8,#4338ca,#e0e7ff)",
+      "rarity": "epic",
+      "price": 780,
+      "animated": false,
+      "description": "Marco de perfil Onda Índigo con degradado cónico."
+    },
+    {
+      "id": "frame_x_violeta_onda",
+      "slug": "frame_x_violeta_onda",
+      "label": "Onda Violeta",
+      "colors": [
+        "#ede9fe",
+        "#a855f7",
+        "#6b21a8"
+      ],
+      "gradient": "conic-gradient(from 131deg,#ede9fe,#a855f7,#6b21a8,#ede9fe)",
+      "rarity": "common",
+      "price": 710,
+      "animated": false,
+      "description": "Marco de perfil Onda Violeta con degradado cónico."
+    },
+    {
+      "id": "frame_x_magenta_onda",
+      "slug": "frame_x_magenta_onda",
+      "label": "Onda Magenta",
+      "colors": [
+        "#fae8ff",
+        "#e879f9",
+        "#a21caf"
+      ],
+      "gradient": "conic-gradient(from 154deg,#fae8ff,#e879f9,#a21caf,#fae8ff)",
+      "rarity": "rare",
+      "price": 890,
+      "animated": false,
+      "description": "Marco de perfil Onda Magenta con degradado cónico."
+    },
+    {
+      "id": "frame_x_rosa_onda",
+      "slug": "frame_x_rosa_onda",
+      "label": "Onda Rosa",
+      "colors": [
+        "#fce7f3",
+        "#f472b6",
+        "#9d174d"
+      ],
+      "gradient": "conic-gradient(from 177deg,#fce7f3,#f472b6,#9d174d,#fce7f3)",
+      "rarity": "epic",
+      "price": 1320,
+      "animated": false,
+      "description": "Marco de perfil Onda Rosa con degradado cónico."
+    },
+    {
+      "id": "frame_x_blanco_onda",
+      "slug": "frame_x_blanco_onda",
+      "label": "Onda Blanco",
+      "colors": [
+        "#ffffff",
+        "#e2e8f0",
+        "#94a3b8"
+      ],
+      "gradient": "conic-gradient(from 200deg,#ffffff,#e2e8f0,#94a3b8,#ffffff)",
+      "rarity": "rare",
+      "price": 350,
+      "animated": false,
+      "description": "Marco de perfil Onda Blanco con degradado cónico."
+    },
+    {
+      "id": "frame_x_obsidiana_onda",
+      "slug": "frame_x_obsidiana_onda",
+      "label": "Onda Obsidiana",
+      "colors": [
+        "#f4f4f5",
+        "#52525b",
+        "#18181b"
+      ],
+      "gradient": "conic-gradient(from 223deg,#f4f4f5,#52525b,#18181b,#f4f4f5)",
+      "rarity": "common",
+      "price": 530,
+      "animated": false,
+      "description": "Marco de perfil Onda Obsidiana con degradado cónico."
+    },
+    {
+      "id": "frame_x_carmesi_estela",
+      "slug": "frame_x_carmesi_estela",
+      "label": "Estela Carmesí",
+      "colors": [
+        "#ff8fa3",
+        "#e11d48",
+        "#7f1d1d"
+      ],
+      "gradient": "linear-gradient(174deg,#7f1d1d,#ff8fa3,#e11d48,#ff8fa3)",
+      "rarity": "epic",
+      "price": 960,
+      "animated": true,
+      "description": "Marco de perfil Estela Carmesí con degradado lineal."
+    },
+    {
+      "id": "frame_x_coral_estela",
+      "slug": "frame_x_coral_estela",
+      "label": "Estela Coral",
+      "colors": [
+        "#ffd6c2",
+        "#fb7185",
+        "#f97316"
+      ],
+      "gradient": "linear-gradient(11deg,#f97316,#ffd6c2,#fb7185,#ffd6c2)",
+      "rarity": "common",
+      "price": 890,
+      "animated": false,
+      "description": "Marco de perfil Estela Coral con degradado lineal."
+    },
+    {
+      "id": "frame_x_ambar_estela",
+      "slug": "frame_x_ambar_estela",
+      "label": "Estela Ámbar",
+      "colors": [
+        "#fff3c4",
+        "#f59e0b",
+        "#b45309"
+      ],
+      "gradient": "linear-gradient(28deg,#b45309,#fff3c4,#f59e0b,#fff3c4)",
+      "rarity": "rare",
+      "price": 1070,
+      "animated": false,
+      "description": "Marco de perfil Estela Ámbar con degradado lineal."
+    },
+    {
+      "id": "frame_x_oro_estela",
+      "slug": "frame_x_oro_estela",
+      "label": "Estela Oro",
+      "colors": [
+        "#fff7cc",
+        "#facc15",
+        "#a16207"
+      ],
+      "gradient": "linear-gradient(45deg,#a16207,#fff7cc,#facc15,#fff7cc)",
+      "rarity": "epic",
+      "price": 600,
+      "animated": false,
+      "description": "Marco de perfil Estela Oro con degradado lineal."
+    },
+    {
+      "id": "frame_x_esmeralda_estela",
+      "slug": "frame_x_esmeralda_estela",
+      "label": "Estela Esmeralda",
+      "colors": [
+        "#d1fae5",
+        "#34d399",
+        "#047857"
+      ],
+      "gradient": "linear-gradient(62deg,#047857,#d1fae5,#34d399,#d1fae5)",
+      "rarity": "rare",
+      "price": 530,
+      "animated": false,
+      "description": "Marco de perfil Estela Esmeralda con degradado lineal."
+    },
+    {
+      "id": "frame_x_turquesa_estela",
+      "slug": "frame_x_turquesa_estela",
+      "label": "Estela Turquesa",
+      "colors": [
+        "#ccfbf1",
+        "#2dd4bf",
+        "#0f766e"
+      ],
+      "gradient": "linear-gradient(79deg,#0f766e,#ccfbf1,#2dd4bf,#ccfbf1)",
+      "rarity": "common",
+      "price": 710,
+      "animated": false,
+      "description": "Marco de perfil Estela Turquesa con degradado lineal."
+    },
+    {
+      "id": "frame_x_cian_estela",
+      "slug": "frame_x_cian_estela",
+      "label": "Estela Cian",
+      "colors": [
+        "#cffafe",
+        "#22d3ee",
+        "#0e7490"
+      ],
+      "gradient": "linear-gradient(96deg,#0e7490,#cffafe,#22d3ee,#cffafe)",
+      "rarity": "epic",
+      "price": 1140,
+      "animated": false,
+      "description": "Marco de perfil Estela Cian con degradado lineal."
+    },
+    {
+      "id": "frame_x_azul_estela",
+      "slug": "frame_x_azul_estela",
+      "label": "Estela Azul",
+      "colors": [
+        "#dbeafe",
+        "#60a5fa",
+        "#1d4ed8"
+      ],
+      "gradient": "linear-gradient(113deg,#1d4ed8,#dbeafe,#60a5fa,#dbeafe)",
+      "rarity": "common",
+      "price": 1070,
+      "animated": true,
+      "description": "Marco de perfil Estela Azul con degradado lineal."
+    }
+  ],
+  "arrowSkins": [
+    {
+      "id": "aurora_borealis",
+      "name": "Aurora Boreal",
+      "slug": "aurora_borealis",
+      "description": "Skin de flecha Aurora Boreal con estela a juego.",
+      "colors": [
+        "#a7f3d0",
+        "#34d399",
+        "#6366f1"
+      ],
+      "glow": "#a7f3d0",
+      "shape": "wing",
+      "rarity": "epic",
+      "price": 1100
+    },
+    {
+      "id": "magma_core",
+      "name": "Núcleo Magma",
+      "slug": "magma_core",
+      "description": "Skin de flecha Núcleo Magma con estela a juego.",
+      "colors": [
+        "#fff1a8",
+        "#fb923c",
+        "#b91c1c"
+      ],
+      "glow": "#fff1a8",
+      "shape": "shard",
+      "rarity": "epic",
+      "price": 1050
+    },
+    {
+      "id": "glacier_ice",
+      "name": "Hielo Glaciar",
+      "slug": "glacier_ice",
+      "description": "Skin de flecha Hielo Glaciar con estela a juego.",
+      "colors": [
+        "#f0f9ff",
+        "#7dd3fc",
+        "#1e40af"
+      ],
+      "glow": "#f0f9ff",
+      "shape": "diamond",
+      "rarity": "rare",
+      "price": 700
+    },
+    {
+      "id": "cherry_blossom",
+      "name": "Cerezo",
+      "slug": "cherry_blossom",
+      "description": "Skin de flecha Cerezo con estela a juego.",
+      "colors": [
+        "#ffe4ef",
+        "#f472b6",
+        "#be185d"
+      ],
+      "glow": "#ffe4ef",
+      "shape": "rounded",
+      "rarity": "rare",
+      "price": 650
+    },
+    {
+      "id": "midnight_sapphire",
+      "name": "Zafiro Nocturno",
+      "slug": "midnight_sapphire",
+      "description": "Skin de flecha Zafiro Nocturno con estela a juego.",
+      "colors": [
+        "#c7d2fe",
+        "#4f46e5",
+        "#1e1b4b"
+      ],
+      "glow": "#c7d2fe",
+      "shape": "classic",
+      "rarity": "epic",
+      "price": 950
+    },
+    {
+      "id": "emerald_rush",
+      "name": "Esmeralda Veloz",
+      "slug": "emerald_rush",
+      "description": "Skin de flecha Esmeralda Veloz con estela a juego.",
+      "colors": [
+        "#d1fae5",
+        "#10b981",
+        "#065f46"
+      ],
+      "glow": "#d1fae5",
+      "shape": "wing",
+      "rarity": "rare",
+      "price": 650
+    },
+    {
+      "id": "sunset_blaze",
+      "name": "Atardecer Ígneo",
+      "slug": "sunset_blaze",
+      "description": "Skin de flecha Atardecer Ígneo con estela a juego.",
+      "colors": [
+        "#fde68a",
+        "#fb7185",
+        "#7c3aed"
+      ],
+      "glow": "#fde68a",
+      "shape": "star",
+      "rarity": "epic",
+      "price": 1000
+    },
+    {
+      "id": "royal_violet",
+      "name": "Violeta Real",
+      "slug": "royal_violet",
+      "description": "Skin de flecha Violeta Real con estela a juego.",
+      "colors": [
+        "#f3e8ff",
+        "#a855f7",
+        "#581c87"
+      ],
+      "glow": "#f3e8ff",
+      "shape": "shard",
+      "rarity": "rare",
+      "price": 700
+    },
+    {
+      "id": "neon_lime",
+      "name": "Lima Neón",
+      "slug": "neon_lime",
+      "description": "Skin de flecha Lima Neón con estela a juego.",
+      "colors": [
+        "#ecfccb",
+        "#a3e635",
+        "#15803d"
+      ],
+      "glow": "#ecfccb",
+      "shape": "rounded",
+      "rarity": "rare",
+      "price": 600
+    },
+    {
+      "id": "rose_gold",
+      "name": "Oro Rosa",
+      "slug": "rose_gold",
+      "description": "Skin de flecha Oro Rosa con estela a juego.",
+      "colors": [
+        "#fff1f2",
+        "#f9a8d4",
+        "#d97706"
+      ],
+      "glow": "#fff1f2",
+      "shape": "classic",
+      "rarity": "epic",
+      "price": 950
+    },
+    {
+      "id": "abyss_tide",
+      "name": "Marea Abisal",
+      "slug": "abyss_tide",
+      "description": "Skin de flecha Marea Abisal con estela a juego.",
+      "colors": [
+        "#cffafe",
+        "#0891b2",
+        "#164e63"
+      ],
+      "glow": "#cffafe",
+      "shape": "wing",
+      "rarity": "rare",
+      "price": 700
+    },
+    {
+      "id": "starlight_crown",
+      "name": "Corona Estelar",
+      "slug": "starlight_crown",
+      "description": "Skin de flecha Corona Estelar con estela a juego.",
+      "colors": [
+        "#fef9c3",
+        "#facc15",
+        "#7c3aed"
+      ],
+      "glow": "#fef9c3",
+      "shape": "star",
+      "rarity": "legendary",
+      "price": 1800
+    },
+    {
+      "id": "cotton_candy",
+      "name": "Algodón Dulce",
+      "slug": "cotton_candy",
+      "description": "Skin de flecha Algodón Dulce con estela a juego.",
+      "colors": [
+        "#fce7f3",
+        "#c4b5fd",
+        "#60a5fa"
+      ],
+      "glow": "#fce7f3",
+      "shape": "rounded",
+      "rarity": "rare",
+      "price": 650
+    },
+    {
+      "id": "copper_forge",
+      "name": "Forja Cobre",
+      "slug": "copper_forge",
+      "description": "Skin de flecha Forja Cobre con estela a juego.",
+      "colors": [
+        "#ffedd5",
+        "#fb923c",
+        "#7c2d12"
+      ],
+      "glow": "#ffedd5",
+      "shape": "shard",
+      "rarity": "rare",
+      "price": 700
+    },
+    {
+      "id": "phantom_ink",
+      "name": "Tinta Fantasma",
+      "slug": "phantom_ink",
+      "description": "Skin de flecha Tinta Fantasma con estela a juego.",
+      "colors": [
+        "#e2e8f0",
+        "#64748b",
+        "#111827"
+      ],
+      "glow": "#e2e8f0",
+      "shape": "diamond",
+      "rarity": "epic",
+      "price": 900
+    },
+    {
+      "id": "prism_rain",
+      "name": "Lluvia Prisma",
+      "slug": "prism_rain",
+      "description": "Skin de flecha Lluvia Prisma con estela a juego.",
+      "colors": [
+        "#fef08a",
+        "#67e8f9",
+        "#f472b6"
+      ],
+      "glow": "#fef08a",
+      "shape": "star",
+      "rarity": "legendary",
+      "price": 2000
+    }
+  ]
+}

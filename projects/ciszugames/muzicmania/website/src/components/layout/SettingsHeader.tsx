@@ -3,16 +3,13 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Icon } from '@ciszu/ui';
-import { useAppStore } from '@/store';
-import NotificationBell from '@/components/layout/NotificationBell';
 
 /**
- * Acciones de respaldo de las páginas de settings (campana + home).
+ * Acción de respaldo de las páginas de settings (home).
  * Solo se muestran cuando el header global está desactivado (launcher, iframe
  * embebido, modo juego, focus mode o cualquier vista sin navbar visible).
  */
 export default function SettingsHeader() {
-  const { user } = useAppStore();
   const [headerDisabled, setHeaderDisabled] = useState(false);
 
   useEffect(() => {
@@ -44,7 +41,6 @@ export default function SettingsHeader() {
 
   return (
     <div className="fixed right-4 top-4 z-[70] flex items-center gap-2" data-settings-fallback-actions="1">
-      <NotificationBell userId={user?.id ?? null} />
       <Link
         href="/"
         title="Volver"

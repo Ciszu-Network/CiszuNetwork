@@ -1,6 +1,6 @@
 /* MuzicMania Offline · shell local.
- * Reutiliza el motor de offline-game.js y añade hub, niveles locales,
- * canciones locales, inventario y almacenamiento persistente.
+ * Hub, Modo Solo, Versus 1v1 local, ajustes, idiomas reales (4 variantes),
+ * niveles importados/exportados y almacenamiento persistente.
  */
 (function () {
   'use strict';
@@ -66,125 +66,850 @@
   }
   refreshLocalSiteOrigins();
 
+  /* ── Idiomas reales de MuzicMania (4 variantes) ─────────── */
   var LOCAL_LANGUAGES = [
-    { code: '1034', label: 'Español', short: 'ES', flag: 'es.svg' },
-    { code: '1033', label: 'English', short: 'EN', flag: 'gb.svg' },
-    { code: '1046', label: 'Português', short: 'PT', flag: 'br.svg' },
-    { code: '1036', label: 'Français', short: 'FR', flag: 'fr.svg' },
-    { code: '1031', label: 'Deutsch', short: 'DE', flag: 'de.svg' },
-    { code: '1040', label: 'Italiano', short: 'IT', flag: 'it.svg' },
-    { code: '1041', label: '日本語', short: 'JP', flag: 'jp.svg' },
-    { code: '1050', label: '한국어', short: 'KR', flag: 'kr.svg' },
-    { code: '2052', label: '简体中文', short: 'ZH', flag: 'cn.svg' },
-    { code: '1028', label: '繁體中文', short: 'TW', flag: 'tw.svg' },
-    { code: '1051', label: 'Русский', short: 'RU', flag: 'ru.svg' },
-    { code: '1043', label: 'Nederlands', short: 'NL', flag: 'nl.svg' },
-    { code: '1045', label: 'Polski', short: 'PL', flag: 'pl.svg' },
-    { code: '1025', label: 'العربية', short: 'AR', flag: 'sa.svg' },
-    { code: '1055', label: 'Türkçe', short: 'TR', flag: 'tr.svg' },
-    { code: '1029', label: 'Čeština', short: 'CZ', flag: 'cz.svg' },
-    { code: '1038', label: 'Magyar', short: 'HU', flag: 'hu.svg' },
-    { code: '1053', label: 'Svenska', short: 'SE', flag: 'se.svg' }
+    { code: 'es-latam', label: 'Español (Latinoamérica)', short: 'ES', flag: 'mx.svg', base: 'es' },
+    { code: 'es-es', label: 'Español (España)', short: 'ES', flag: 'es.svg', base: 'es' },
+    { code: 'en-us', label: 'English (US)', short: 'EN', flag: 'us.svg', base: 'en' },
+    { code: 'en-uk', label: 'English (UK)', short: 'EN', flag: 'gb.svg', base: 'en' }
   ];
-  var LOCAL_TEXTS = {
+
+  var I18N = {
     es: {
-      modes: { historia: 'HISTORIA', solo: 'MODO SOLO', multijugador: 'MULTIJUGADOR', crear: 'CREAR', eventos: 'EVENTOS', tienda: 'TIENDA' },
-      options: { inventario: 'INVENTARIO', ayuda: 'AYUDA', info: 'INFO', creditos: 'CRÉDITOS', leaderboard: 'LEADERBOARD', forum: 'FORUM', redes: 'REDES', cambios: 'CAMBIOS', config: 'CONFIG' },
-      tabs: { general: 'General', audio: 'Audio', controls: 'Controles', visuals: 'Visuales', offset: 'Offset', accessibility: 'Accesibilidad', debug: 'Debug' },
-      prompt: 'SELECCIONA UN MODO', guest: 'SESIÓN LOCAL · SIN CUENTA ONLINE', profile: 'LOCAL', config: 'Opciones de MuzicMania'
+      'top.net': 'LOCAL · SIN RED',
+      'top.reconnect': 'Intentar reconectar',
+      'top.closeTitle': 'Cerrar',
+      'modal.close': 'Cerrar',
+      'footer.left': '© 2026 Ciszu Network · MuzicMania Offline',
+      'footer.right': 'Datos locales · Sin conexión',
+
+      'welcome.kicker': 'SESIÓN LOCAL · MODO OFFLINE',
+      'welcome.title': 'Juega sin conexión.',
+      'welcome.titleSpan': 'Todo queda en tu equipo.',
+      'welcome.sub': 'Pistas oficiales, tus niveles importados y 1 vs 1 local. Sin cuenta y sin enviar datos a ningún servidor.',
+      'welcome.start': 'Empezar',
+      'welcome.guestSmall': 'Sesión local permanente en este equipo',
+      'welcome.copyright': '© 2026 CISZU NETWORK · MUZICMANIA · HECHO POR CISZUKO ANTONY',
+
+      'setup.back': '← Inicio',
+      'setup.kicker': 'PREPARACIÓN LOCAL',
+      'setup.title': 'Configura tu sesión',
+      'setup.guestKicker': 'INVITADO',
+      'setup.guestTitle': 'Jugador local',
+      'setup.guestSub': 'No hay cuenta ni inicio de sesión. En este modo eres un invitado y todos los datos quedan en este equipo.',
+      'setup.player1': 'Jugador 1',
+      'setup.player1Ph': 'Invitado',
+      'setup.player2': 'Jugador 2 · 1v1',
+      'setup.player2Ph': 'Invitado J2',
+      'setup.namesHint': 'Estos nombres se guardan solo en este equipo y se usan en el hub y en el 1 vs 1 local.',
+      'setup.keyboardKicker': 'TECLADO',
+      'setup.controlsTitle': 'Controles',
+      'setup.controlsSub': 'Elige cómo quieres jugar. Puedes cambiarlo después desde Configuración.',
+      'setup.custom': 'Personalizado',
+      'setup.lane1': 'Carril 1',
+      'setup.lane2': 'Carril 2',
+      'setup.lane3': 'Carril 3',
+      'setup.lane4': 'Carril 4',
+      'setup.noteStrong': 'Modo offline:',
+      'setup.noteText': 'sin internet y sin funciones online. Los récords locales son distintos de los online. Si borras los datos locales, se pierden.',
+      'setup.continue': 'Entrar al hub local',
+
+      'hub.modesTitle': 'MODOS',
+      'hub.local': 'LOCAL',
+      'hub.modeHistoria': 'HISTORIA',
+      'hub.modeHistoriaSub': 'Próximamente',
+      'hub.badgeSoon': 'PRONTO',
+      'hub.modeSolo': 'MODO SOLO',
+      'hub.modeSoloSub': 'Partidas individuales',
+      'hub.modeMulti': 'MULTIJUGADOR',
+      'hub.modeMultiSub': '1 vs 1 local',
+      'hub.modeMultiBadge': 'LOCAL',
+      'hub.explore': 'EXPLORAR',
+      'hub.optAyuda': 'AYUDA',
+      'hub.optInfo': 'INFO',
+      'hub.optCreditos': 'CRÉDITOS',
+      'hub.optLeaderboard': 'LEADERBOARD',
+      'hub.optForum': 'FORUM',
+      'hub.optRedes': 'REDES',
+      'hub.optCambios': 'CAMBIOS',
+      'hub.optConfig': 'CONFIG',
+      'hub.sideFootTitle': 'Modo offline',
+      'hub.sideFootSub': 'Datos guardados solo en este equipo',
+      'hub.profileTag': 'LOCAL',
+      'hub.statLevels': 'Niveles',
+      'hub.statSongs': 'Canciones',
+      'hub.statTracks': 'Pistas',
+      'hub.prompt': 'Selecciona un modo',
+      'hub.guestNote': 'Sesión local · sin cuenta online',
+      'hub.nowPlaying': 'AHORA SONANDO',
+      'hub.nowPlayingSub': 'MuzicMania · local',
+      'hub.copyHtml': '© 2026 <strong>CISZU NETWORK</strong> Y MUZICMANIA · HECHO POR <strong>CISZUKO ANTONY</strong>',
+      'hub.quickstatsAria': 'Datos locales',
+      'hub.easter': 'EASTER EGG',
+      'hub.catMode': 'MODO GATO',
+      'hub.catOn': '😺 ACTIVADO',
+      'hub.catDone': '✨ COMPLETADO',
+      'hub.historySoon': 'Historia estará disponible próximamente.',
+      'hub.themeButtonTitle': 'Tema',
+      'hub.langButtonTitle': 'Idioma',
+
+      'solo.back': '← Hub',
+      'solo.kicker': 'MODO SOLO · 1 JUGADOR',
+      'solo.title': 'Elige una pista',
+      'solo.sub': 'Pistas oficiales de MuzicMania y tus niveles importados. Los récords son locales y no se envían a ningún servidor.',
+      'solo.difficulty': 'DIFICULTAD',
+      'solo.searchPh': 'Buscar pistas…',
+      'solo.filterDiff': 'Dificultad',
+      'solo.filterComplexity': 'Complejidad',
+      'solo.filterOrigin': 'Origen',
+      'solo.filterAll': 'Todas',
+      'solo.originAll': 'Todos',
+      'solo.originOfficial': 'Oficiales',
+      'solo.originLocal': 'Locales',
+      'solo.sortLabel': 'Ordenar por',
+      'solo.sortDefault': 'Por defecto',
+      'solo.sortName': 'Nombre',
+      'solo.sortBpm': 'BPM',
+      'solo.sortDuration': 'Duración',
+      'solo.sortBest': 'Mejor puntaje',
+      'solo.sortDifficulty': 'Dificultad',
+      'solo.import': 'Importar nivel',
+      'solo.export': 'Exportar nivel',
+      'solo.play': 'Jugar',
+      'solo.empty': 'No hay pistas que coincidan con tu búsqueda.',
+      'solo.best': 'Mejor local',
+      'solo.official': 'OFICIAL',
+      'solo.local': 'LOCAL',
+      'solo.noAudio': 'Sin audio',
+      'solo.controlsHint': 'Controles: {keys} · Esc pausa',
+
+      'diff.easy': 'Fácil',
+      'diff.normal': 'Normal',
+      'diff.hard': 'Difícil',
+      'diff.expert': 'Experto',
+      'complexity.easy': 'Fácil',
+      'complexity.normal': 'Normal',
+      'complexity.hard': 'Difícil',
+
+      'versus.back': '← Hub',
+      'versus.kicker': 'MODO LOCAL · VERSUS 1v1',
+      'versus.title': 'Duelo local',
+      'versus.sub': 'Dos jugadores en el mismo equipo. J1 y J2 comparten teclado y pantalla. Sin salas, sin internet y sin rankings online.',
+      'versus.tab1v1': '1 vs 1',
+      'versus.tabOnline': 'Online',
+      'versus.j1Role': 'Jugador 1',
+      'versus.j2Role': 'Jugador 2',
+      'versus.difficulty': 'DIFICULTAD',
+      'versus.import': 'Importar nivel',
+      'versus.start': 'Empezar 1 vs 1',
+      'versus.controlsHint': 'J1: {j1} · J2: {j2} · Esc pausa',
+      'versus.empty': 'No hay pistas locales disponibles.',
+      'versus.onlineSoon': 'El multijugador online se abre desde la web oficial.',
+      'versus.statusImported': 'Nivel importado. Ya está disponible en Versus.',
+
+      'vs.score': 'Partitura',
+      'vs.combo': 'Combo',
+      'vs.accuracy': 'Precisión',
+      'vs.maxCombo': 'Max combo',
+      'vs.misses': 'Fallos',
+      'vs.pause': 'Pausa',
+      'vs.exit': 'Salir',
+      'vs.restart': 'Reiniciar',
+      'vs.rematch': 'Revancha',
+      'vs.chooseTrack': 'Elegir pista',
+      'vs.hub': 'Hub',
+      'vs.pausedHint': 'La música y el chart están detenidos. Pulsa Escape o Reanudar para continuar.',
+      'vs.winner': '¡Gana {name}!',
+      'vs.draw': '¡Empate!',
+      'vs.winnerGeneric': 'Ganador',
+      'vs.resultsTitle': 'Resultado',
+      'vs.notes': 'Notas',
+      'vs.life': 'Vida',
+      'vs.starting': 'Preparando duelo…',
+      'vs.audioError': 'No se pudo reproducir el audio de la pista.',
+      'vs.imported': 'Nivel importado: {title}',
+
+      'hud.score': 'PARTITURA',
+      'hud.combo': 'COMBO',
+      'hud.maxCombo': 'MAX COMBO',
+      'hud.kps': 'KPS',
+      'hud.misses': 'FALLOS',
+      'hud.accuracy': 'PRECISIÓN',
+      'hud.nowPlaying': 'AHORA SONANDO',
+      'hud.tempo': 'Tempo',
+      'hud.pauseAria': 'Pausa',
+
+      'game.kicker': 'PARTIDA EN PAUSA',
+      'game.paused': 'PAUSA',
+      'game.pausedHint': 'La música y el chart están detenidos. Pulsa Escape o Reanudar para continuar.',
+      'game.resume': 'REANUDAR',
+      'game.restart': 'REINTENTAR',
+      'game.configure': 'CONFIGURAR',
+      'game.abort': 'ABORTAR',
+      'game.resumeHint': 'Cuenta atrás de 3 segundos al reanudar',
+      'game.go': '¡YA!',
+      'game.score': 'Partitura',
+      'game.accuracy': 'Precisión',
+      'game.combo': 'Combo',
+      'game.misses': 'Fallos',
+      'game.life': 'Vida',
+      'game.configTitle': 'Ajustes rápidos',
+      'game.musicVolume': 'Volumen de música',
+      'game.scrollSpeed': 'Velocidad de scroll',
+      'game.audioOffset': 'Offset de audio',
+
+      'results.newBest': '¡Nuevo récord local!',
+      'results.grade': 'Rango',
+      'results.score': 'Partitura',
+      'results.accuracy': 'Precisión',
+      'results.maxCombo': 'Max combo',
+      'results.misses': 'Fallos',
+      'results.kps': 'KPS',
+      'results.notes': 'Notas',
+      'results.retry': 'Repetir',
+      'results.back': 'Lista de pistas',
+
+      'grade.s': 'SOBRESALIENTE',
+      'grade.a': 'EXCELENTE',
+      'grade.b': 'BUENA',
+      'grade.c': 'ACEPTABLE',
+      'grade.d': 'MEJORABLE',
+
+      'settings.back': '← Hub',
+      'settings.kicker': 'CONFIGURACIÓN',
+      'settings.title': 'Opciones de MuzicMania',
+      'settings.tabs.general': 'General',
+      'settings.tabs.audio': 'Audio',
+      'settings.tabs.controls': 'Controles',
+      'settings.tabs.visuals': 'Visuales',
+      'settings.tabs.offset': 'Offset',
+      'settings.tabs.accessibility': 'Accesibilidad',
+      'settings.tabs.debug': 'Debug',
+      'settings.general.sub': 'Datos de la sesión local y preferencias base.',
+      'settings.storage': 'Almacenamiento',
+      'settings.storageValue': 'Local (este equipo)',
+      'settings.localLevels': 'Niveles locales',
+      'settings.localSongs': 'Canciones locales',
+      'settings.network': 'Red',
+      'settings.networkValue': 'No requerida',
+      'settings.account': 'Cuenta',
+      'settings.accountValue': 'Invitado local',
+      'settings.player1': 'Jugador 1',
+      'settings.player2': 'Jugador 2 · 1v1',
+      'settings.controls': 'Controles',
+      'settings.theme': 'Tema',
+      'settings.themeLight': 'Hymn Chant (claro)',
+      'settings.themeDark': 'Chanson Dirge (oscuro)',
+      'settings.language': 'Idioma',
+      'settings.controlsTutorial': 'Tutorial de controles',
+      'settings.audio.sub': 'Volumen, sonidos y compensación de latencia local.',
+      'settings.audio.volume': 'Volumen general',
+      'settings.audio.musicVolume': 'Volumen de música',
+      'settings.audio.hitsound': 'Sonidos de acierto',
+      'settings.audio.muteFocus': 'Silenciar al perder foco',
+      'settings.controls.sub': 'Los mismos modos de la web, incluido personalizado.',
+      'settings.controls.j1': 'Controles J1 · 1 vs 1',
+      'settings.controls.j2': 'Controles J2 · 1 vs 1',
+      'settings.controls.openTutorial': 'Abrir tutorial de controles',
+      'settings.visuals.sub': 'Ajustes de lectura del chart y efectos.',
+      'settings.visuals.hitZones': 'Mostrar zonas de golpe',
+      'settings.visuals.earlyLate': 'Mostrar EARLY / LATE',
+      'settings.visuals.ms': 'Precisión en milisegundos',
+      'settings.visuals.scroll': 'Velocidad de scroll',
+      'settings.visuals.colorblind': 'Colores para daltonismo',
+      'settings.colorblind.none': 'Normal',
+      'settings.offset.sub': 'Compensa el retraso de audio/vídeo del equipo.',
+      'settings.offset.audio': 'Offset de audio',
+      'settings.offset.reset': 'Restablecer a 0',
+      'settings.accessibility.sub': 'Opciones para reducir movimiento y mejorar la lectura.',
+      'settings.accessibility.reduceMotion': 'Reducir movimiento',
+      'settings.accessibility.largeText': 'Texto grande',
+      'settings.accessibility.highContrast': 'Alto contraste de carriles',
+      'settings.debug.sub': 'Información local del motor. No requiere internet.',
+      'debug.motor': 'MOTOR',
+      'debug.motorValue': 'Canvas 2D local',
+      'debug.notes': 'NOTAS',
+      'debug.storage': 'ALMACENAMIENTO',
+      'debug.version': 'VERSIÓN',
+      'debug.export': 'Exportar datos locales',
+      'debug.clearRecords': 'Borrar récords locales',
+      'debug.clearLocal': 'Borrar todos los datos locales',
+
+      'input.labelCustom': 'PERSONALIZADO · {keys}',
+      'input.labelArrows': '{mode} · flechas',
+      'input.labelWasd': '{mode} · WASD',
+      'input.labelDfjk': '{mode} · configuración clásica',
+
+      'status.saveFail': 'No se pudieron guardar los datos locales. Revisa el espacio del equipo.',
+      'status.levelImported': 'Nivel local cargado: {title}',
+      'status.levelImportError': 'No se pudo cargar el nivel: {message}',
+      'status.exported': 'Nivel exportado. El archivo se guardó en tu equipo.',
+      'status.recordsCleared': 'Récords locales borrados.',
+      'status.dataExported': 'Datos locales exportados.',
+      'status.clearConfirm': '¿Borrar todos los niveles, canciones y récords locales? No se puede deshacer.',
+      'status.localDataCleared': 'Datos locales borrados.',
+      'status.localReady': 'Modo local listo. Puedes importar un nivel JSON desde Modo Solo o Versus.',
+      'status.reconnectUnavailable': 'El servicio online no está disponible ahora mismo ({status}). Sigue en modo local.',
+      'status.reconnectNoService': 'Sin conexión con el servicio online.',
+      'status.reconnectFailed': 'No se pudo comprobar la conexión. Sigue en modo local.',
+      'status.reconnectFailedShort': 'No se pudo comprobar la conexión.',
+      'status.openingOnline': 'Abriendo el servicio online en el navegador...',
+      'status.levelTooBig': 'El nivel supera el límite de {max} notas.',
+
+      'help.kicker': 'AYUDA LOCAL',
+      'help.title': 'Cómo jugar sin conexión',
+      'help.controlsH': 'Controles',
+      'help.controls1': 'Usa <code>D F J K</code> o <code>← ↓ ↑ →</code> para las notas.',
+      'help.controls2': '<code>Esc</code> pausa o sale de la partida.',
+      'help.controls3': 'En 1 vs 1: J1 usa sus controles (por defecto flechas) y J2 los suyos (por defecto D F J K).',
+      'help.levelsH': 'Niveles y canciones',
+      'help.levelsP': 'Desde <strong>Modo solo</strong> o <strong>Versus 1v1</strong> puedes importar un nivel JSON (<code>.melodevyl.json</code>, <code>.chart.json</code> o formato local). También puedes exportar la pista seleccionada. Todo queda en este equipo, dentro de IndexedDB y localStorage.',
+      'help.offlineH': 'Sin conexión',
+      'help.offlineP': 'El ranking online, el foro y las salas online no están disponibles. Los récords locales son independientes de los online.',
+
+      'info.kicker': 'ACERCA DE',
+      'info.title': 'MuzicMania Local',
+      'info.p1': 'Shell offline de MuzicMania para jugar sin internet. Reutiliza el motor de la web y guarda niveles, canciones, récords y ajustes en el equipo.',
+      'info.privacyH': 'Privacidad',
+      'info.privacyP': 'No se envía nada a ningún servidor mientras juegas en local. La telemetría del launcher se controla desde sus Opciones y puede desactivarse.',
+      'info.versionH': 'Versión',
+      'info.versionP': 'Launcher y motor local comparten la versión instalada de MuzicMania.',
+
+      'credits.kicker': 'CRÉDITOS',
+      'credits.title': 'Hecho por Ciszu Network',
+      'credits.p1': 'Dirección, diseño y desarrollo: <strong>Ciszuko Antony</strong>.',
+      'credits.p2': 'MuzicMania forma parte del ecosistema Ciszu Network. Motor rítmico y modo 1 vs 1 pensados para funcionar incluso sin conexión.',
+      'credits.thanksH': 'Agradecimientos',
+      'credits.thanksP': 'A la comunidad de MuzicMania y a todos los que prueban los niveles locales.',
+
+      'social.kicker': 'COMUNIDAD',
+      'social.title': 'Redes oficiales',
+      'social.p': 'Estos enlaces necesitan conexión y se abren fuera del modo local.',
+      'social.discordSub': 'Comunidad',
+      'social.youtubeSub': 'Vídeos',
+      'social.xSub': 'Noticias',
+      'social.whatsappSub': 'Soporte',
+      'social.githubSub': 'Código',
+
+      'changelog.kicker': 'CAMBIOS',
+      'changelog.title': 'Novedades del modo local',
+      'changelog.li1': 'Hub simplificado: Modo Solo y Versus 1v1 local, sin secciones que requieran online.',
+      'changelog.li2': 'Importación de niveles .melodevyl.json, .chart.json y formato local en Solo y Versus.',
+      'changelog.li3': 'Las 16 pistas oficiales con sus charts reales por complejidad.',
+      'changelog.li4': 'Cuatro variantes de idioma (español LATAM/España e inglés EE. UU./Reino Unido) aplicadas al instante.',
+      'changelog.li5': 'Pausa con cuenta atrás, volumen maestro del launcher y HUD renovado.',
+      'changelog.webNote': 'El historial completo está en la web oficial.',
+      'changelog.open': 'Abrir changelog',
+      'changelog.web': 'Web',
+      'changelog.loading': 'Cargando el changelog oficial…',
+      'changelog.empty': 'No se pudo cargar el changelog ahora mismo. Puedes abrir el historial completo en la web.',
+      'changelog.openFull': 'Abrir changelog completo en la web',
+      'changelog.view': 'Ver entrada completa',
+      'changelog.defaultTitle': 'Actualización',
+
+      'leaderboard.kicker': 'RANKING',
+      'leaderboard.title': 'Ranking online',
+      'leaderboard.p': 'El ranking global requiere conexión y una cuenta CISZU ID. En modo local solo existen récords guardados en este equipo.',
+      'leaderboard.open': 'Abrir ranking online',
+      'leaderboard.requiresNet': 'Requiere red',
+
+      'forum.kicker': 'FORO',
+      'forum.title': 'Foro de la comunidad',
+      'forum.p': 'El foro es una función online. Puedes abrirlo en la web cuando tengas conexión.',
+      'forum.open': 'Abrir foro',
+      'forum.requiresNet': 'Requiere red',
+
+      'profile.kicker': 'PERFIL LOCAL',
+      'profile.guestKind': 'Invitado local con numeración persistente.',
+      'profile.accountKind': 'Sesión de cuenta en este equipo.',
+      'profile.settings': 'Configuración',
+      'profile.reconnect': 'Intentar reconectar',
+
+      'language.kicker': 'IDIOMA',
+      'language.title': 'Elige tu idioma',
+      'language.desc': 'MuzicMania admite cuatro variantes: español (Latinoamérica y España) e inglés (EE. UU. y Reino Unido). El cambio se aplica al instante.',
+      'language.panelTitle': 'Idioma del shell local',
+      'language.panelP': 'Puedes cambiar el idioma en cualquier momento desde el botón de idioma del hub o desde Configuración > General.',
+
+      'preview.historia.desc': 'Sumérgete en la historia de MuzicMania. Descubre secretos, desbloquea canciones y avanza por capítulos.',
+      'preview.chapters': 'CAPÍTULOS',
+      'preview.tbd': 'Sin definir',
+      'preview.secrets': 'SECRETOS',
+      'preview.toDiscover': 'Por descubrir',
+      'preview.canon': 'CANON',
+      'preview.mainStory': 'Historia principal',
+      'preview.solo.desc': 'Demuestra tu habilidad rítmica en partidas individuales. Elige entre 4 dificultades y completa cada canción al ritmo perfecto.',
+      'preview.estilo': 'ESTILO',
+      'preview.individual': 'Individual',
+      'preview.tracks': 'PISTAS',
+      'preview.tracksValue': '16 oficiales + locales',
+      'preview.difficulties': 'DIFICULTADES',
+      'preview.difficultiesValue': 'Acoustics · Tuning · Chorus · Symphony',
+      'preview.multi.desc': 'Compite en el mismo equipo contra otro jugador. 1 vs 1 local con J1 y J2, sin salas ni internet.',
+      'preview.competitive': 'Competitivo',
+      'preview.modes': 'MODOS',
+      'preview.modesLocal': '1v1 local',
+      'preview.status': 'ESTADO',
+      'preview.local': 'LOCAL',
+      'preview.optAyuda.desc': 'Guía de controles, puntuación y mecánicas del juego.',
+      'preview.optInfo.desc': 'Información general sobre MuzicMania.',
+      'preview.optCreditos.desc': 'Conoce al equipo detrás de MuzicMania.',
+      'preview.optLeaderboard.desc': 'Clasificación global de los mejores jugadores.',
+      'preview.optForum.desc': 'Comunidad, discusiones y contenido del equipo.',
+      'preview.optRedes.desc': 'Síguenos en todas las plataformas.',
+      'preview.optCambios.desc': 'Últimas actualizaciones y cambios del juego.',
+      'preview.optConfig.title': 'CONFIGURACIÓN',
+      'preview.optConfig.desc': 'Ajusta la configuración del juego, audio, controles y apariencia.'
     },
     en: {
-      modes: { historia: 'STORY', solo: 'SOLO MODE', multijugador: 'MULTIPLAYER', crear: 'CREATE', eventos: 'EVENTS', tienda: 'STORE' },
-      options: { inventario: 'INVENTORY', ayuda: 'HELP', info: 'INFO', creditos: 'CREDITS', leaderboard: 'LEADERBOARD', forum: 'FORUM', redes: 'SOCIAL', cambios: 'CHANGELOG', config: 'CONFIG' },
-      tabs: { general: 'General', audio: 'Audio', controls: 'Controls', visuals: 'Visuals', offset: 'Offset', accessibility: 'Accessibility', debug: 'Debug' },
-      prompt: 'SELECT A MODE', guest: 'LOCAL SESSION · NO ONLINE ACCOUNT', profile: 'LOCAL', config: 'MuzicMania options'
+      'top.net': 'LOCAL · NO NETWORK',
+      'top.reconnect': 'Try to reconnect',
+      'top.closeTitle': 'Close',
+      'modal.close': 'Close',
+      'footer.left': '© 2026 Ciszu Network · MuzicMania Offline',
+      'footer.right': 'Local data · Offline',
+
+      'welcome.kicker': 'LOCAL SESSION · OFFLINE MODE',
+      'welcome.title': 'Play offline.',
+      'welcome.titleSpan': 'Everything stays on your device.',
+      'welcome.sub': 'Official tracks, your imported levels and local 1v1. No account and no data sent to any server.',
+      'welcome.start': 'Start',
+      'welcome.guestSmall': 'Permanent local session on this device',
+      'welcome.copyright': '© 2026 CISZU NETWORK · MUZICMANIA · MADE BY CISZUKO ANTONY',
+
+      'setup.back': '← Home',
+      'setup.kicker': 'LOCAL SETUP',
+      'setup.title': 'Set up your session',
+      'setup.guestKicker': 'GUEST',
+      'setup.guestTitle': 'Local player',
+      'setup.guestSub': 'No account or sign-in. In this mode you are a guest and all data stays on this device.',
+      'setup.player1': 'Player 1',
+      'setup.player1Ph': 'Guest',
+      'setup.player2': 'Player 2 · 1v1',
+      'setup.player2Ph': 'Guest P2',
+      'setup.namesHint': 'These names are saved only on this device and used in the hub and local 1v1.',
+      'setup.keyboardKicker': 'KEYBOARD',
+      'setup.controlsTitle': 'Controls',
+      'setup.controlsSub': 'Choose how you want to play. You can change it later in Settings.',
+      'setup.custom': 'Custom',
+      'setup.lane1': 'Lane 1',
+      'setup.lane2': 'Lane 2',
+      'setup.lane3': 'Lane 3',
+      'setup.lane4': 'Lane 4',
+      'setup.noteStrong': 'Offline mode:',
+      'setup.noteText': 'no internet and no online features. Local records are separate from online ones. If you clear local data, they are lost.',
+      'setup.continue': 'Enter local hub',
+
+      'hub.modesTitle': 'MODES',
+      'hub.local': 'LOCAL',
+      'hub.modeHistoria': 'STORY',
+      'hub.modeHistoriaSub': 'Coming soon',
+      'hub.badgeSoon': 'SOON',
+      'hub.modeSolo': 'SOLO MODE',
+      'hub.modeSoloSub': 'Single-player runs',
+      'hub.modeMulti': 'MULTIPLAYER',
+      'hub.modeMultiSub': 'Local 1v1',
+      'hub.modeMultiBadge': 'LOCAL',
+      'hub.explore': 'EXPLORE',
+      'hub.optAyuda': 'HELP',
+      'hub.optInfo': 'INFO',
+      'hub.optCreditos': 'CREDITS',
+      'hub.optLeaderboard': 'LEADERBOARD',
+      'hub.optForum': 'FORUM',
+      'hub.optRedes': 'SOCIAL',
+      'hub.optCambios': 'CHANGELOG',
+      'hub.optConfig': 'CONFIG',
+      'hub.sideFootTitle': 'Offline mode',
+      'hub.sideFootSub': 'Data saved only on this device',
+      'hub.profileTag': 'LOCAL',
+      'hub.statLevels': 'Levels',
+      'hub.statSongs': 'Songs',
+      'hub.statTracks': 'Tracks',
+      'hub.prompt': 'Select a mode',
+      'hub.guestNote': 'Local session · no online account',
+      'hub.nowPlaying': 'NOW PLAYING',
+      'hub.nowPlayingSub': 'MuzicMania · local',
+      'hub.copyHtml': '© 2026 <strong>CISZU NETWORK</strong> AND MUZICMANIA · MADE BY <strong>CISZUKO ANTONY</strong>',
+      'hub.quickstatsAria': 'Local data',
+      'hub.easter': 'EASTER EGG',
+      'hub.catMode': 'CAT MODE',
+      'hub.catOn': '😺 ON',
+      'hub.catDone': '✨ COMPLETE',
+      'hub.historySoon': 'Story mode is coming soon.',
+      'hub.themeButtonTitle': 'Theme',
+      'hub.langButtonTitle': 'Language',
+
+      'solo.back': '← Hub',
+      'solo.kicker': 'SOLO MODE · 1 PLAYER',
+      'solo.title': 'Choose a track',
+      'solo.sub': 'Official MuzicMania tracks and your imported levels. Records are local and never sent to any server.',
+      'solo.difficulty': 'DIFFICULTY',
+      'solo.searchPh': 'Search tracks…',
+      'solo.filterDiff': 'Difficulty',
+      'solo.filterComplexity': 'Complexity',
+      'solo.filterOrigin': 'Origin',
+      'solo.filterAll': 'All',
+      'solo.originAll': 'All',
+      'solo.originOfficial': 'Official',
+      'solo.originLocal': 'Local',
+      'solo.sortLabel': 'Sort by',
+      'solo.sortDefault': 'Default',
+      'solo.sortName': 'Name',
+      'solo.sortBpm': 'BPM',
+      'solo.sortDuration': 'Duration',
+      'solo.sortBest': 'Best score',
+      'solo.sortDifficulty': 'Difficulty',
+      'solo.import': 'Import level',
+      'solo.export': 'Export level',
+      'solo.play': 'Play',
+      'solo.empty': 'No tracks match your search.',
+      'solo.best': 'Local best',
+      'solo.official': 'OFFICIAL',
+      'solo.local': 'LOCAL',
+      'solo.noAudio': 'No audio',
+      'solo.controlsHint': 'Controls: {keys} · Esc pause',
+
+      'diff.easy': 'Easy',
+      'diff.normal': 'Normal',
+      'diff.hard': 'Hard',
+      'diff.expert': 'Expert',
+      'complexity.easy': 'Easy',
+      'complexity.normal': 'Normal',
+      'complexity.hard': 'Hard',
+
+      'versus.back': '← Hub',
+      'versus.kicker': 'LOCAL MODE · VERSUS 1v1',
+      'versus.title': 'Local duel',
+      'versus.sub': 'Two players on the same device. J1 and J2 share keyboard and screen. No rooms, no internet and no online rankings.',
+      'versus.tab1v1': '1 vs 1',
+      'versus.tabOnline': 'Online',
+      'versus.j1Role': 'Player 1',
+      'versus.j2Role': 'Player 2',
+      'versus.difficulty': 'DIFFICULTY',
+      'versus.import': 'Import level',
+      'versus.start': 'Start 1v1',
+      'versus.controlsHint': 'J1: {j1} · J2: {j2} · Esc pause',
+      'versus.empty': 'No local tracks available.',
+      'versus.onlineSoon': 'Online multiplayer opens from the official website.',
+      'versus.statusImported': 'Level imported. It is now available in Versus.',
+
+      'vs.score': 'Score',
+      'vs.combo': 'Combo',
+      'vs.accuracy': 'Accuracy',
+      'vs.maxCombo': 'Max combo',
+      'vs.misses': 'Misses',
+      'vs.pause': 'Pause',
+      'vs.exit': 'Exit',
+      'vs.restart': 'Restart',
+      'vs.rematch': 'Rematch',
+      'vs.chooseTrack': 'Choose track',
+      'vs.hub': 'Hub',
+      'vs.pausedHint': 'Music and chart are paused. Press Escape or Resume to continue.',
+      'vs.winner': '{name} wins!',
+      'vs.draw': 'Draw!',
+      'vs.winnerGeneric': 'Winner',
+      'vs.resultsTitle': 'Results',
+      'vs.notes': 'Notes',
+      'vs.life': 'Life',
+      'vs.starting': 'Preparing duel…',
+      'vs.audioError': 'Could not play the track audio.',
+      'vs.imported': 'Level imported: {title}',
+
+      'hud.score': 'SCORE',
+      'hud.combo': 'COMBO',
+      'hud.maxCombo': 'MAX COMBO',
+      'hud.kps': 'KPS',
+      'hud.misses': 'MISSES',
+      'hud.accuracy': 'ACCURACY',
+      'hud.nowPlaying': 'NOW PLAYING',
+      'hud.tempo': 'Tempo',
+      'hud.pauseAria': 'Pause',
+
+      'game.kicker': 'GAME PAUSED',
+      'game.paused': 'PAUSED',
+      'game.pausedHint': 'Music and chart are paused. Press Escape or Resume to continue.',
+      'game.resume': 'RESUME',
+      'game.restart': 'RETRY',
+      'game.configure': 'CONFIGURE',
+      'game.abort': 'ABORT',
+      'game.resumeHint': '3-second countdown on resume',
+      'game.go': 'GO!',
+      'game.score': 'Score',
+      'game.accuracy': 'Accuracy',
+      'game.combo': 'Combo',
+      'game.misses': 'Misses',
+      'game.life': 'Life',
+      'game.configTitle': 'Quick settings',
+      'game.musicVolume': 'Music volume',
+      'game.scrollSpeed': 'Scroll speed',
+      'game.audioOffset': 'Audio offset',
+
+      'results.newBest': 'New local best!',
+      'results.grade': 'Grade',
+      'results.score': 'Score',
+      'results.accuracy': 'Accuracy',
+      'results.maxCombo': 'Max combo',
+      'results.misses': 'Misses',
+      'results.kps': 'KPS',
+      'results.notes': 'Notes',
+      'results.retry': 'Retry',
+      'results.back': 'Track list',
+
+      'grade.s': 'OUTSTANDING',
+      'grade.a': 'EXCELLENT',
+      'grade.b': 'GOOD',
+      'grade.c': 'ACCEPTABLE',
+      'grade.d': 'NEEDS WORK',
+
+      'settings.back': '← Hub',
+      'settings.kicker': 'SETTINGS',
+      'settings.title': 'MuzicMania options',
+      'settings.tabs.general': 'General',
+      'settings.tabs.audio': 'Audio',
+      'settings.tabs.controls': 'Controls',
+      'settings.tabs.visuals': 'Visuals',
+      'settings.tabs.offset': 'Offset',
+      'settings.tabs.accessibility': 'Accessibility',
+      'settings.tabs.debug': 'Debug',
+      'settings.general.sub': 'Local session data and base preferences.',
+      'settings.storage': 'Storage',
+      'settings.storageValue': 'Local (this device)',
+      'settings.localLevels': 'Local levels',
+      'settings.localSongs': 'Local songs',
+      'settings.network': 'Network',
+      'settings.networkValue': 'Not required',
+      'settings.account': 'Account',
+      'settings.accountValue': 'Local guest',
+      'settings.player1': 'Player 1',
+      'settings.player2': 'Player 2 · 1v1',
+      'settings.controls': 'Controls',
+      'settings.theme': 'Theme',
+      'settings.themeLight': 'Hymn Chant (light)',
+      'settings.themeDark': 'Chanson Dirge (dark)',
+      'settings.language': 'Language',
+      'settings.controlsTutorial': 'Controls tutorial',
+      'settings.audio.sub': 'Volume, sounds and local latency compensation.',
+      'settings.audio.volume': 'Master volume',
+      'settings.audio.musicVolume': 'Music volume',
+      'settings.audio.hitsound': 'Hit sounds',
+      'settings.audio.muteFocus': 'Mute when losing focus',
+      'settings.controls.sub': 'Same modes as the web, including custom.',
+      'settings.controls.j1': 'J1 controls · 1v1',
+      'settings.controls.j2': 'J2 controls · 1v1',
+      'settings.controls.openTutorial': 'Open controls tutorial',
+      'settings.visuals.sub': 'Chart readability and effects settings.',
+      'settings.visuals.hitZones': 'Show hit zones',
+      'settings.visuals.earlyLate': 'Show EARLY / LATE',
+      'settings.visuals.ms': 'Millisecond precision',
+      'settings.visuals.scroll': 'Scroll speed',
+      'settings.visuals.colorblind': 'Colorblind colors',
+      'settings.colorblind.none': 'Normal',
+      'settings.offset.sub': 'Compensate device audio/video delay.',
+      'settings.offset.audio': 'Audio offset',
+      'settings.offset.reset': 'Reset to 0',
+      'settings.accessibility.sub': 'Options to reduce motion and improve readability.',
+      'settings.accessibility.reduceMotion': 'Reduce motion',
+      'settings.accessibility.largeText': 'Large text',
+      'settings.accessibility.highContrast': 'High-contrast lanes',
+      'settings.debug.sub': 'Local engine info. No internet required.',
+      'debug.motor': 'ENGINE',
+      'debug.motorValue': 'Local Canvas 2D',
+      'debug.notes': 'NOTES',
+      'debug.storage': 'STORAGE',
+      'debug.version': 'VERSION',
+      'debug.export': 'Export local data',
+      'debug.clearRecords': 'Clear local records',
+      'debug.clearLocal': 'Clear all local data',
+
+      'input.labelCustom': 'CUSTOM · {keys}',
+      'input.labelArrows': '{mode} · arrows',
+      'input.labelWasd': '{mode} · WASD',
+      'input.labelDfjk': '{mode} · classic layout',
+
+      'status.saveFail': 'Could not save local data. Check your device storage space.',
+      'status.levelImported': 'Local level loaded: {title}',
+      'status.levelImportError': 'Could not load level: {message}',
+      'status.exported': 'Level exported. The file was saved on your device.',
+      'status.recordsCleared': 'Local records cleared.',
+      'status.dataExported': 'Local data exported.',
+      'status.clearConfirm': 'Delete all local levels, songs and records? This cannot be undone.',
+      'status.localDataCleared': 'Local data cleared.',
+      'status.localReady': 'Local mode ready. You can import a JSON level from Solo Mode or Versus.',
+      'status.reconnectUnavailable': 'The online service is unavailable right now ({status}). Continuing in local mode.',
+      'status.reconnectNoService': 'No connection to the online service.',
+      'status.reconnectFailed': 'Could not check the connection. Continuing in local mode.',
+      'status.reconnectFailedShort': 'Could not check the connection.',
+      'status.openingOnline': 'Opening the online service in the browser...',
+      'status.levelTooBig': 'The level exceeds the {max} note limit.',
+
+      'help.kicker': 'LOCAL HELP',
+      'help.title': 'How to play offline',
+      'help.controlsH': 'Controls',
+      'help.controls1': 'Use <code>D F J K</code> or <code>← ↓ ↑ →</code> for notes.',
+      'help.controls2': '<code>Esc</code> pauses or leaves the run.',
+      'help.controls3': 'In 1v1: J1 uses their controls (arrows by default) and J2 theirs (D F J K by default).',
+      'help.levelsH': 'Levels and songs',
+      'help.levelsP': 'From <strong>Solo mode</strong> or <strong>Versus 1v1</strong> you can import a JSON level (<code>.melodevyl.json</code>, <code>.chart.json</code> or local format). You can also export the selected track. Everything stays on this device, inside IndexedDB and localStorage.',
+      'help.offlineH': 'Offline',
+      'help.offlineP': 'Online leaderboard, forum and online rooms are unavailable. Local records are independent from online ones.',
+
+      'info.kicker': 'ABOUT',
+      'info.title': 'MuzicMania Local',
+      'info.p1': 'Offline MuzicMania shell to play without internet. It reuses the web engine and stores levels, songs, records and settings on your device.',
+      'info.privacyH': 'Privacy',
+      'info.privacyP': 'Nothing is sent to any server while playing locally. Launcher telemetry is controlled from its Options and can be disabled.',
+      'info.versionH': 'Version',
+      'info.versionP': 'Launcher and local engine share the installed MuzicMania version.',
+
+      'credits.kicker': 'CREDITS',
+      'credits.title': 'Made by Ciszu Network',
+      'credits.p1': 'Direction, design and development: <strong>Ciszuko Antony</strong>.',
+      'credits.p2': 'MuzicMania is part of the Ciszu Network ecosystem. Rhythm engine and 1v1 mode designed to work even offline.',
+      'credits.thanksH': 'Thanks',
+      'credits.thanksP': 'To the MuzicMania community and everyone testing local levels.',
+
+      'social.kicker': 'COMMUNITY',
+      'social.title': 'Official social',
+      'social.p': 'These links need connection and open outside local mode.',
+      'social.discordSub': 'Community',
+      'social.youtubeSub': 'Videos',
+      'social.xSub': 'News',
+      'social.whatsappSub': 'Support',
+      'social.githubSub': 'Code',
+
+      'changelog.kicker': 'CHANGELOG',
+      'changelog.title': 'Local mode updates',
+      'changelog.li1': 'Simplified hub: Solo Mode and local 1v1 Versus, without online-only sections.',
+      'changelog.li2': 'Import .melodevyl.json, .chart.json and local format levels in Solo and Versus.',
+      'changelog.li3': 'All 16 official tracks with real charts per complexity.',
+      'changelog.li4': 'Four language variants (Spanish LATAM/Spain and English US/UK) applied instantly.',
+      'changelog.li5': 'Pause with countdown, launcher master volume and refreshed HUD.',
+      'changelog.webNote': 'Full history is on the official website.',
+      'changelog.open': 'Open changelog',
+      'changelog.web': 'Web',
+      'changelog.loading': 'Loading official changelog…',
+      'changelog.empty': 'Could not load the changelog right now. You can open the full history on the web.',
+      'changelog.openFull': 'Open full changelog on the web',
+      'changelog.view': 'View full entry',
+      'changelog.defaultTitle': 'Update',
+
+      'leaderboard.kicker': 'LEADERBOARD',
+      'leaderboard.title': 'Online leaderboard',
+      'leaderboard.p': 'The global leaderboard requires connection and a CISZU ID account. In local mode only records saved on this device exist.',
+      'leaderboard.open': 'Open online leaderboard',
+      'leaderboard.requiresNet': 'Requires network',
+
+      'forum.kicker': 'FORUM',
+      'forum.title': 'Community forum',
+      'forum.p': 'The forum is an online feature. You can open it on the web when connected.',
+      'forum.open': 'Open forum',
+      'forum.requiresNet': 'Requires network',
+
+      'profile.kicker': 'LOCAL PROFILE',
+      'profile.guestKind': 'Local guest with persistent numbering.',
+      'profile.accountKind': 'Account session on this device.',
+      'profile.settings': 'Settings',
+      'profile.reconnect': 'Try to reconnect',
+
+      'language.kicker': 'LANGUAGE',
+      'language.title': 'Choose your language',
+      'language.desc': 'MuzicMania supports four variants: Spanish (Latin America and Spain) and English (US and UK). Changes apply instantly.',
+      'language.panelTitle': 'Local shell language',
+      'language.panelP': 'You can change the language at any time from the hub language button or Settings > General.',
+
+      'preview.historia.desc': 'Dive into MuzicMania history. Discover secrets, unlock songs and advance through chapters.',
+      'preview.chapters': 'CHAPTERS',
+      'preview.tbd': 'TBD',
+      'preview.secrets': 'SECRETS',
+      'preview.toDiscover': 'To discover',
+      'preview.canon': 'CANON',
+      'preview.mainStory': 'Main story',
+      'preview.solo.desc': 'Show off your rhythm skills in single-player runs. Choose among 4 difficulties and complete every song on beat.',
+      'preview.estilo': 'STYLE',
+      'preview.individual': 'Individual',
+      'preview.tracks': 'TRACKS',
+      'preview.tracksValue': '16 official + local',
+      'preview.difficulties': 'DIFFICULTIES',
+      'preview.difficultiesValue': 'Acoustics · Tuning · Chorus · Symphony',
+      'preview.multi.desc': 'Compete on the same device against another player. Local 1v1 with J1 and J2, no rooms or internet.',
+      'preview.competitive': 'Competitive',
+      'preview.modes': 'MODES',
+      'preview.modesLocal': 'Local 1v1',
+      'preview.status': 'STATUS',
+      'preview.local': 'LOCAL',
+      'preview.optAyuda.desc': 'Guide to controls, scoring and game mechanics.',
+      'preview.optInfo.desc': 'General information about MuzicMania.',
+      'preview.optCreditos.desc': 'Meet the team behind MuzicMania.',
+      'preview.optLeaderboard.desc': 'Global ranking of the best players.',
+      'preview.optForum.desc': 'Community, discussions and team content.',
+      'preview.optRedes.desc': 'Follow us on every platform.',
+      'preview.optCambios.desc': 'Latest game updates and changes.',
+      'preview.optConfig.title': 'SETTINGS',
+      'preview.optConfig.desc': 'Adjust game, audio, controls and appearance settings.'
     }
   };
+  var REGIONAL_OVERRIDES = {
+    'es-es': { 'settings.storageValue': 'Local (este ordenador)' },
+    'en-uk': { 'solo.sortBest': 'Best score', 'settings.storageValue': 'Local (this computer)' }
+  };
 
-  function localLanguage(code) {
-    return LOCAL_LANGUAGES.filter(function (item) { return item.code === String(code); })[0] || LOCAL_LANGUAGES[0];
+  function normalizeLanguageCode(code) {
+    var raw = String(code == null ? '' : code).trim();
+    var legacy = { '1034': 'es-latam', '1033': 'en-us', '3082': 'es-es', '2058': 'es-es', '2057': 'en-uk', 'es': 'es-latam', 'en': 'en-us' };
+    if (legacy[raw]) return legacy[raw];
+    var lower = raw.toLowerCase().replace('_', '-');
+    if (lower === 'es-es' || lower === 'es-es-') return 'es-es';
+    if (lower.indexOf('es-') === 0) return lower.indexOf('es-es') === 0 ? 'es-es' : 'es-latam';
+    if (lower === 'en-gb' || lower === 'en-uk' || lower.indexOf('en-gb') === 0 || lower.indexOf('en-uk') === 0) return 'en-uk';
+    if (lower.indexOf('en') === 0) return 'en-us';
+    var match = LOCAL_LANGUAGES.filter(function (item) { return item.code === lower; })[0];
+    return match ? match.code : 'es-latam';
   }
-
-  function applyLocalLanguage(code) {
-    var language = localLanguage(code);
-    var texts = LOCAL_TEXTS[language.code === '1034' ? 'es' : 'en'];
-    document.documentElement.lang = language.code === '1034' ? 'es' : 'en';
-    document.querySelectorAll('.hub-mode').forEach(function (button) {
-      var key = button.getAttribute('data-hub-mode');
-      var label = button.querySelector('strong');
-      if (label && texts.modes[key]) label.textContent = texts.modes[key];
-    });
-    document.querySelectorAll('[data-hub-panel]').forEach(function (button) {
-      var key = button.getAttribute('data-hub-panel');
-      var label = button.querySelector('span');
-      if (label && texts.options[key]) label.textContent = texts.options[key];
-    });
-    var configLabel = document.querySelector('#hub-settings span');
-    if (configLabel) configLabel.textContent = texts.options.config;
-    document.querySelectorAll('[data-config-tab]').forEach(function (button) {
-      var key = button.getAttribute('data-config-tab');
-      var label = button.querySelector('span');
-      if (label && texts.tabs[key]) label.textContent = texts.tabs[key];
-    });
-    var prompt = $('hub-prompt');
-    if (prompt) prompt.textContent = texts.prompt;
-    var guest = $('hub-guest-note');
-    if (guest) guest.textContent = texts.guest;
-    var tag = document.querySelector('.hub-profile-tag');
-    if (tag) tag.textContent = texts.profile;
-    var pageTitle = document.querySelector('#view-settings .page-head h1');
-    if (pageTitle) pageTitle.textContent = texts.config;
-    var flag = $('hub-lang-flag');
-    if (flag) flag.src = '../flags/' + language.flag;
-    var short = $('hub-lang-label');
-    if (short) short.textContent = language.short;
-    var settingsFlag = $('settings-language-flag');
-    if (settingsFlag) settingsFlag.src = '../flags/' + language.flag;
-    var settingsLabel = $('settings-language-label');
-    if (settingsLabel) settingsLabel.textContent = language.label;
+  function languageInfo(code) {
+    var normalized = normalizeLanguageCode(code);
+    return LOCAL_LANGUAGES.filter(function (item) { return item.code === normalized; })[0] || LOCAL_LANGUAGES[0];
   }
-
-  function setLocalLanguage(code) {
-    store.settings = store.settings || {};
-    store.settings.language = String(code);
-    saveStore();
-    applyLocalLanguage(code);
+  function readInitialLanguage() {
+    try {
+      var parsed = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+      if (parsed && parsed.settings && parsed.settings.language) return normalizeLanguageCode(parsed.settings.language);
+    } catch (e) {}
+    return 'es-latam';
   }
-
-  function openLanguageModal() {
-    var modal = $('local-modal');
-    var body = $('local-modal-body');
-    if (!modal || !body) return;
-    var current = (store.settings && store.settings.language) || '1034';
-    body.innerHTML = '<div class="kicker">IDIOMA</div><h2>Elige tu idioma</h2><p>La lista usa las banderas oficiales. El shell local aplica español o inglés; el resto usa inglés como respaldo.</p>';
-    var grid = document.createElement('div');
-    grid.className = 'language-grid';
-    LOCAL_LANGUAGES.forEach(function (language) {
-      var button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'language-option' + (language.code === current ? ' active' : '');
-      var flag = document.createElement('img');
-      flag.src = '../flags/' + language.flag;
-      flag.alt = '';
-      var label = document.createElement('span');
-      label.textContent = language.label;
-      button.append(flag, label);
-      button.addEventListener('click', function () {
-        setLocalLanguage(language.code);
-        closeLocalModal();
+  var currentLanguageCode = readInitialLanguage();
+  function currentDict() {
+    var language = languageInfo(currentLanguageCode);
+    var base = I18N[language.base] || I18N.es;
+    var overrides = REGIONAL_OVERRIDES[language.code] || {};
+    return { base: base, overrides: overrides };
+  }
+  function t(key, vars) {
+    var dict = currentDict();
+    var value = dict.overrides[key] != null ? dict.overrides[key] : dict.base[key];
+    if (value == null) value = I18N.es[key] != null ? I18N.es[key] : key;
+    if (vars) {
+      value = String(value).replace(/\{(\w+)\}/g, function (match, name) {
+        return vars[name] != null ? String(vars[name]) : match;
       });
-      grid.appendChild(button);
-    });
-    body.appendChild(grid);
-    modal.classList.remove('hidden');
+    }
+    return value;
   }
-
-  var store = { levels: [], settings: {}, createdAt: Date.now() };
-  var statusTimer = null;
+  window.MuzicLocalI18n = {
+    t: t,
+    get language() { return currentLanguageCode; },
+    get base() { return languageInfo(currentLanguageCode).base; },
+    normalizeCode: normalizeLanguageCode,
+    languages: LOCAL_LANGUAGES
+  };
+  window.muzicLocalT = t;
+  window.muzicLocalLanguages = LOCAL_LANGUAGES;
 
   function safeParse(value, fallback) {
     try { return JSON.parse(value); } catch (e) { return fallback; }
   }
+  var store = { levels: [], settings: {}, createdAt: Date.now() };
+  var statusTimer = null;
+  var fileTarget = 'solo';
 
   function loadStore() {
     var parsed = safeParse(localStorage.getItem(STORE_KEY) || 'null', null);
@@ -192,19 +917,17 @@
       store = { levels: parsed.levels, settings: parsed.settings || {}, createdAt: parsed.createdAt || Date.now() };
     }
   }
-
   function saveStore() {
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(store));
       return true;
     } catch (e) {
-      setStatus('No se pudieron guardar los datos locales. Revisa el espacio del equipo.', true);
+      setStatus(t('status.saveFail'), true);
       return false;
     }
   }
-
   function setStatus(text, error) {
-    var elements = [$('local-status'), $('editor-status')];
+    var elements = [$('local-status'), $('versus-status')];
     elements.forEach(function (el) {
       if (!el) return;
       el.textContent = text || '';
@@ -227,7 +950,6 @@
       req.onerror = function () { reject(req.error || new Error('No se pudo abrir IndexedDB')); };
     });
   }
-
   async function putAudio(id, blob) {
     var db = await openAudioDb();
     await new Promise(function (resolve, reject) {
@@ -238,7 +960,6 @@
     });
     db.close();
   }
-
   async function getAudio(id) {
     var db = await openAudioDb();
     var value = await new Promise(function (resolve, reject) {
@@ -250,7 +971,6 @@
     db.close();
     return value;
   }
-
   async function clearAudio() {
     var db = await openAudioDb();
     await new Promise(function (resolve, reject) {
@@ -265,107 +985,207 @@
   function slug(value) {
     return String(value || 'local').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'local';
   }
-
   function uid() {
     return Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+  }
+  function escapeHtml(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+    });
   }
 
   // Los audios oficiales viven en ../offline/music desde local/.
   var OFFICIAL_TRACKS = TRACKS.map(function (track) {
-    return Object.assign({}, track, { audio: '../' + track.audio, kind: 'official' });
+    return Object.assign({}, track, { audio: track.audio ? '../' + track.audio : '', kind: 'official' });
   });
-
   function officialById(id) {
+    if (!id) return null;
     return OFFICIAL_TRACKS.filter(function (track) { return track.id === id; })[0] || null;
   }
 
+  function complexityFromDifficultySafe(difficulty) {
+    if (typeof complexityFromDifficulty === 'function') return complexityFromDifficulty(difficulty);
+    var d = String(difficulty || '').toLowerCase();
+    if (d === 'easy') return 'easy';
+    if (d === 'normal') return 'normal';
+    return 'hard';
+  }
+
+  /* ── Importación de niveles ──────────────────────────────── */
   function normalizeNotes(raw) {
-    if (!Array.isArray(raw) || raw.length === 0) throw new Error('El nivel no contiene notas.');
-    if (raw.length > MAX_NOTES) throw new Error('El nivel supera el límite de ' + MAX_NOTES + ' notas.');
+    if (!Array.isArray(raw) || raw.length === 0) throw new Error(t('status.levelImportError', { message: 'notes[]' }));
+    if (raw.length > MAX_NOTES) throw new Error(t('status.levelTooBig', { max: MAX_NOTES }));
     var maxTime = 0;
     raw.forEach(function (note) {
-      var t = Number(note && note.time);
-      if (!isFinite(t) || t < 0) throw new Error('Hay una nota con tiempo inválido.');
-      maxTime = Math.max(maxTime, t);
+      var value = note && (note.time != null ? note.time : note.t);
+      var time = Number(value);
+      if (!isFinite(time) || time < 0) throw new Error('invalid note time');
+      maxTime = Math.max(maxTime, time);
     });
     var factor = maxTime > 1000 ? 0.001 : 1;
-    return raw.map(function (note) {
-      var lane = Number(note.lane);
-      if (!isFinite(lane) || lane < 0 || lane > 3) throw new Error('Hay una nota con carril inválido.');
-      var type = note.type === 'hold' || note.type === 'mine' ? note.type : 'tap';
+    var notes = raw.map(function (note) {
+      var timeValue = note && (note.time != null ? note.time : note.t);
+      var laneValue = note && (note.lane != null ? note.lane : note.column);
+      var lane = Number(laneValue);
+      if (!isFinite(lane) || lane < 0 || lane > 3) throw new Error('invalid note lane');
+      var type = note && (note.type === 'hold' || note.type === 'mine') ? note.type : 'tap';
       var out = {
-        time: Math.round(Number(note.time) * factor * 1000) / 1000,
+        time: Math.round(Number(timeValue) * factor * 1000) / 1000,
         lane: Math.round(lane),
         type: type
       };
-      if (type === 'hold' && note.endTime != null) out.endTime = Math.round(Number(note.endTime) * factor * 1000) / 1000;
+      if (type === 'hold') {
+        var endRaw = note && (note.endTime != null ? note.endTime : (note.end_time != null ? note.end_time : null));
+        if (endRaw == null && note && note.duration != null) endRaw = Number(timeValue) + Number(note.duration);
+        var endTime = endRaw == null ? out.time + 0.5 : Number(endRaw) * factor;
+        out.endTime = Math.round(Math.max(out.time + 0.05, isFinite(endTime) ? endTime : out.time + 0.5) * 1000) / 1000;
+      }
       return out;
-    }).sort(function (a, b) { return a.time - b.time; });
+    }).sort(function (a, b) { return a.time - b.time || a.lane - b.lane; });
+    return notes;
+  }
+
+  function pickNotesSource(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var wrappers = [raw];
+    if (raw.project && typeof raw.project === 'object') wrappers.push(raw.project);
+    if (raw.data && typeof raw.data === 'object') wrappers.push(raw.data);
+    for (var i = 0; i < wrappers.length; i += 1) {
+      var item = wrappers[i];
+      if (item.chart && typeof item.chart === 'object' && !Array.isArray(item.chart) && Array.isArray(item.chart.notes)) return item.chart.notes;
+      if (Array.isArray(item.chart)) return item.chart;
+      if (Array.isArray(item.notes)) return item.notes;
+      if (item.chart && typeof item.chart === 'object' && item.chart.data && Array.isArray(item.chart.data.notes)) return item.chart.data.notes;
+    }
+    return null;
   }
 
   function normalizeLevel(raw, fallbackTrack) {
-    if (!raw || typeof raw !== 'object') throw new Error('El archivo no es un nivel válido.');
-    var notes = normalizeNotes(raw.chart && raw.chart.notes ? raw.chart.notes : raw.notes);
-    var trackId = typeof raw.trackId === 'string' ? raw.trackId : (fallbackTrack ? fallbackTrack.id : null);
-    var base = trackId ? officialById(trackId) : fallbackTrack || null;
-    var title = String(raw.title || raw.name || 'Nivel local').trim().slice(0, 80) || 'Nivel local';
-    var artist = String(raw.artist || (base ? base.artist : 'Local')).trim().slice(0, 80) || 'Local';
-    var bpm = Number(raw.bpm || (base ? base.bpm : 120));
-    if (!isFinite(bpm) || bpm < 40 || bpm > 320) bpm = 120;
-    var duration = Number(raw.duration || (base ? base.duration : 0));
-    if (!isFinite(duration) || duration <= 0) {
-      duration = notes[notes.length - 1].time + 2;
+    if (!raw || typeof raw !== 'object') throw new Error('invalid level file');
+    var source = raw.project && typeof raw.project === 'object' ? raw.project : raw;
+    var chartObj = raw.chart && typeof raw.chart === 'object' && !Array.isArray(raw.chart) ? raw.chart : (source.chart && typeof source.chart === 'object' && !Array.isArray(source.chart) ? source.chart : null);
+    var rawNotes = pickNotesSource(raw);
+    if (!rawNotes) throw new Error('missing notes[]');
+    var notes = normalizeNotes(rawNotes);
+
+    var trackCandidates = [
+      raw.track_id, source.track_id, raw.trackId, source.trackId,
+      raw.chart && raw.chart.trackId, chartObj && chartObj.trackId,
+      raw.track && raw.track.id, source.track && source.track.id
+    ];
+    var trackCandidate = '';
+    for (var c = 0; c < trackCandidates.length; c += 1) {
+      if (typeof trackCandidates[c] === 'string' && trackCandidates[c].trim()) { trackCandidate = trackCandidates[c].trim(); break; }
     }
-    var difficulty = ['Easy', 'Normal', 'Hard', 'Expert'].indexOf(raw.difficulty) >= 0 ? raw.difficulty : selectedDifficulty;
-    return {
+    var base = null;
+    var trackId = null;
+    if (trackCandidate) {
+      base = officialById(trackCandidate);
+      if (base) trackId = base.id;
+    } else if (fallbackTrack) {
+      base = fallbackTrack;
+      trackId = fallbackTrack.id || null;
+    }
+
+    var titleRaw = raw.title != null ? raw.title : (source.title != null ? source.title : (raw.name != null ? raw.name : (base ? base.name : '')));
+    var title = String(titleRaw || 'Nivel local').trim().slice(0, 80) || 'Nivel local';
+    var artistRaw = raw.artist != null ? raw.artist : (source.artist != null ? source.artist : (base ? base.artist : 'Local'));
+    var artist = String(artistRaw || 'Local').trim().slice(0, 80) || 'Local';
+    var bpmRaw = raw.bpm != null ? raw.bpm : (source.bpm != null ? source.bpm : (chartObj && chartObj.bpm != null ? chartObj.bpm : (base ? base.bpm : 120)));
+    var bpm = Number(bpmRaw);
+    if (!isFinite(bpm) || bpm < 40 || bpm > 320) bpm = base ? base.bpm : 120;
+    var durationRaw = [
+      raw.duration_sec, source.duration_sec, raw.durationSec, source.durationSec,
+      raw.duration, source.duration, chartObj && chartObj.durationSec, base ? base.duration : null
+    ].filter(function (value) { return value != null && isFinite(Number(value)) && Number(value) > 0; })[0];
+    var duration = Number(durationRaw);
+    if (!isFinite(duration) || duration <= 0) duration = notes.length ? notes[notes.length - 1].time + 2 : 180;
+
+    var diffRaw = String(raw.difficulty != null ? raw.difficulty : (source.difficulty != null ? source.difficulty : (chartObj && chartObj.difficulty != null ? chartObj.difficulty : (base ? base.difficulty : 'Normal')))).toLowerCase();
+    var difficulty = 'Normal';
+    if (diffRaw === 'easy') difficulty = 'Easy';
+    else if (diffRaw === 'normal') difficulty = 'Normal';
+    else if (diffRaw === 'hard') difficulty = 'Hard';
+    else if (diffRaw === 'expert') difficulty = 'Expert';
+    else if (['Easy', 'Normal', 'Hard', 'Expert'].indexOf(String(raw.difficulty)) >= 0) difficulty = String(raw.difficulty);
+
+    var complexityCandidate = raw.complexity;
+    if (complexityCandidate == null) complexityCandidate = source.complexity;
+    if (complexityCandidate == null && raw.meta && raw.meta.complexity != null) complexityCandidate = raw.meta.complexity;
+    if (complexityCandidate == null && chartObj && chartObj.meta && chartObj.meta.complexity != null) complexityCandidate = chartObj.meta.complexity;
+    if (complexityCandidate == null && chartObj && chartObj.complexity != null) complexityCandidate = chartObj.complexity;
+    var complexityRaw = String(complexityCandidate == null ? '' : complexityCandidate).toLowerCase();
+    var complexity = 'easy';
+    if (complexityRaw === 'normal') complexity = 'normal';
+    else if (complexityRaw === 'hard' || complexityRaw === 'expert') complexity = 'hard';
+    else if (complexityRaw === 'easy') complexity = 'easy';
+    else complexity = complexityFromDifficultySafe(difficulty);
+
+    var offsetRaw = raw.chart_offset != null ? raw.chart_offset : (source.chart_offset != null ? source.chart_offset : (chartObj && chartObj.offset != null ? chartObj.offset : (raw.offset != null ? raw.offset : 0)));
+    var offset = Number(offsetRaw);
+    if (!isFinite(offset)) offset = 0;
+    offset = Math.max(-30, Math.min(30, offset));
+
+    var level = {
       id: uid(),
       title: title,
       artist: artist,
       trackId: trackId,
       difficulty: difficulty,
+      complexity: complexity,
       bpm: bpm,
       duration: Math.max(5, Math.min(900, duration)),
-      chart: { formatVersion: '1.0', offset: 0, notes: notes },
+      offset: offset,
+      chart: { formatVersion: '1.0', offset: offset, notes: notes },
       createdAt: Date.now()
     };
+    if (raw.audioId) level.audioId = raw.audioId;
+    return level;
   }
 
   async function trackFromLevel(level) {
     var base = level.trackId ? officialById(level.trackId) : null;
-    var audio = base ? base.audio : '';
+    var audioUrl = base ? base.audio : '';
     if (level.audioId) {
       try {
         var blob = await getAudio(level.audioId);
-        if (blob) audio = URL.createObjectURL(blob);
-      } catch (e) {
-        audio = '';
-      }
+        if (blob) audioUrl = URL.createObjectURL(blob);
+      } catch (e) {}
     }
-    if (!audio) return null;
+    var complexity = level.complexity || complexityFromDifficultySafe(level.difficulty);
     return {
       id: level.id,
       name: level.title,
       artist: level.artist,
       duration: level.duration,
       bpm: level.bpm,
-      color: base ? base.color : '#0f9eff',
-      audio: audio,
+      color: base ? base.color : '#68cfff',
+      audio: audioUrl || '',
+      cover: base ? base.cover : '',
       chart: level.chart,
+      offset: Number(level.offset != null ? level.offset : (level.chart && level.chart.offset) || 0) || 0,
+      complexity: complexity,
+      difficulty: level.difficulty || 'Normal',
+      trackId: level.trackId || null,
       kind: 'local',
       local: true
     };
   }
 
   async function rebuildTracks() {
+    var previousId = selectedTrack ? selectedTrack.id : null;
     TRACKS.length = 0;
     OFFICIAL_TRACKS.forEach(function (track) { TRACKS.push(Object.assign({}, track)); });
     for (var i = 0; i < store.levels.length; i += 1) {
       var track = await trackFromLevel(store.levels[i]);
       if (track) TRACKS.push(track);
     }
-    if (!selectedTrack || TRACKS.indexOf(selectedTrack) === -1) selectedTrack = TRACKS[0] || null;
-    renderTracks();
+    var found = null;
+    if (previousId) found = TRACKS.filter(function (item) { return item.id === previousId; })[0] || null;
+    selectedTrack = found || TRACKS[0] || null;
+    if (typeof renderTracks === 'function') renderTracks();
     updateStats();
+    if (window.MuzicVersus && typeof window.MuzicVersus.refreshLobby === 'function') window.MuzicVersus.refreshLobby();
   }
 
   function updateStats() {
@@ -374,12 +1194,13 @@
     if ($('stat-songs')) $('stat-songs').textContent = String(songs);
     if ($('hub-stat-levels')) $('hub-stat-levels').textContent = String(store.levels.length);
     if ($('hub-stat-songs')) $('hub-stat-songs').textContent = String(songs);
-    if ($('hub-stat-official')) $('hub-stat-official').textContent = String(typeof OFFICIAL_TRACKS !== 'undefined' ? OFFICIAL_TRACKS.length : 0);
+    if ($('hub-stat-official')) $('hub-stat-official').textContent = String(OFFICIAL_TRACKS.length);
     if ($('debug-storage')) $('debug-storage').textContent = (((localStorage.getItem(STORE_KEY) || '').length) / 1024).toFixed(1) + ' KB';
     if ($('debug-chart')) $('debug-chart').textContent = selectedTrack ? selectedTrack.id : '—';
     if ($('debug-notes')) $('debug-notes').textContent = String((store.levels || []).reduce(function (sum, level) { return sum + ((level.chart && level.chart.notes) ? level.chart.notes.length : 0); }, 0));
   }
 
+  /* ── Identidad local ─────────────────────────────────────── */
   var identity = { name: 'Invitado', p2: 'Invitado J2', guest: true, avatar: '' };
   var hubNoticeTimer = null;
   var easter = {
@@ -395,9 +1216,7 @@
       if (url.username || url.password) return '';
       if (requireImage && !/\.(png|jpe?g|webp|gif|avif)$/i.test(url.pathname)) return '';
       return url.href;
-    } catch (e) {
-      return '';
-    }
+    } catch (e) { return ''; }
   }
 
   function readIdentity() {
@@ -419,16 +1238,11 @@
     var display = params.get('name');
     if (display) {
       display = String(display).replace(/[<>"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 48);
-      if (display) {
-        identity.guest = false;
-        identity.name = display;
-      }
+      if (display) { identity.guest = false; identity.name = display; }
     }
     var avatar = params.get('avatar');
     if (avatar) identity.avatar = safeHttpsUrl(avatar, true);
-    if (!display && store.settings && store.settings.player1) {
-      identity.name = String(store.settings.player1).slice(0, 24);
-    }
+    if (!display && store.settings && store.settings.player1) identity.name = String(store.settings.player1).slice(0, 24);
     identity.p2 = (store.settings && store.settings.player2)
       ? String(store.settings.player2).slice(0, 24)
       : (identity.name + ' J2');
@@ -436,26 +1250,16 @@
 
   function applyIdentity() {
     var name = identity.name || 'Invitado';
-    var hubName = $('hub-guest-name');
-    if (hubName) hubName.textContent = name;
-    var setupName = $('setup-guest-name');
-    if (setupName) setupName.textContent = name;
-    var welcomeName = $('welcome-guest-name');
-    if (welcomeName) welcomeName.textContent = name;
-    var guestId = $('hub-guest-id');
-    if (guestId) guestId.textContent = identity.guest ? '@' + name.toLowerCase() : '@' + (identity.name || '').toLowerCase();
-    var p1 = $('vs-p1-name');
-    if (p1) p1.textContent = name;
-    var p2 = $('vs-p2-name');
-    if (p2) p2.textContent = identity.p2 || (name + ' J2');
-    var setup1 = $('setup-player1');
-    if (setup1) setup1.value = identity.name === 'Invitado' ? '' : identity.name;
-    var setup2 = $('setup-player2');
-    if (setup2) setup2.value = identity.p2 && identity.p2 !== (name + ' J2') ? identity.p2 : '';
-    var settings1 = $('settings-player1');
-    if (settings1) settings1.value = identity.name === 'Invitado' ? '' : identity.name;
-    var settings2 = $('settings-player2');
-    if (settings2) settings2.value = identity.p2 && identity.p2 !== (name + ' J2') ? identity.p2 : '';
+    var names = {
+      'hub-guest-name': name, 'setup-guest-name': name, 'welcome-guest-name': name,
+      'vs-p1-name': name, 'vs-p2-name': identity.p2 || (name + ' J2')
+    };
+    Object.keys(names).forEach(function (id) { if ($(id)) $(id).textContent = names[id]; });
+    if ($('hub-guest-id')) $('hub-guest-id').textContent = '@' + String(identity.name || 'invitado').toLowerCase();
+    if ($('setup-player1')) $('setup-player1').value = identity.name === 'Invitado' ? '' : identity.name;
+    if ($('setup-player2')) $('setup-player2').value = identity.p2 && identity.p2 !== (name + ' J2') ? identity.p2 : '';
+    if ($('settings-player1')) $('settings-player1').value = identity.name === 'Invitado' ? '' : identity.name;
+    if ($('settings-player2')) $('settings-player2').value = identity.p2 && identity.p2 !== (name + ' J2') ? identity.p2 : '';
     ['hub-avatar', 'setup-guest-avatar', 'welcome-guest-avatar'].forEach(function (id) {
       var el = $(id);
       if (!el) return;
@@ -471,6 +1275,139 @@
         el.textContent = name.trim().charAt(0).toUpperCase() || 'G';
       }
     });
+  }
+
+  /* ── Utilidades UI ───────────────────────────────────────── */
+  function applyI18n(root) {
+    var scope = root || document;
+    scope.querySelectorAll('[data-i18n]').forEach(function (el) {
+      var key = el.getAttribute('data-i18n');
+      el.textContent = t(key);
+    });
+    scope.querySelectorAll('[data-i18n-html]').forEach(function (el) {
+      el.innerHTML = t(el.getAttribute('data-i18n-html'));
+    });
+    scope.querySelectorAll('[data-i18n-placeholder]').forEach(function (el) {
+      el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder')));
+    });
+    scope.querySelectorAll('[data-i18n-title]').forEach(function (el) {
+      el.setAttribute('title', t(el.getAttribute('data-i18n-title')));
+    });
+    scope.querySelectorAll('[data-i18n-aria-label]').forEach(function (el) {
+      el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria-label')));
+    });
+  }
+
+  function updateThemeButtonLabel() {
+    var theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+    var name = theme === 'dark' ? 'Chanson Dirge' : 'Hymn Chant';
+    var label = $('hub-theme-label');
+    if (label) label.textContent = name;
+    var button = $('hub-theme-bottom');
+    if (button) button.setAttribute('title', t('hub.themeButtonTitle') + ': ' + name);
+    var select = $('settings-theme');
+    if (select) select.value = theme;
+  }
+
+  function updateLanguageButton() {
+    var language = languageInfo(currentLanguageCode);
+    if ($('hub-lang-flag')) $('hub-lang-flag').src = '../flags/' + language.flag;
+    if ($('hub-lang-label')) $('hub-lang-label').textContent = language.short;
+    if ($('settings-language-flag')) $('settings-language-flag').src = '../flags/' + language.flag;
+    if ($('settings-language-label')) $('settings-language-label').textContent = language.label;
+    var langBtn = $('hub-lang-bottom');
+    if (langBtn) langBtn.setAttribute('title', t('hub.langButtonTitle') + ': ' + language.label);
+  }
+
+  function inputLabelsForMode(mode) {
+    if (mode === 'custom') return customKeys.map(function (key) { return String(key || '').toUpperCase(); });
+    if (mode === 'arrows') return ['←', '↓', '↑', '→'];
+    if (mode === 'wasd') return ['A', 'S', 'W', 'D'];
+    return ['D', 'F', 'J', 'K'];
+  }
+  function updateInputLabels() {
+    var selected = ['arrows', 'wasd', 'dfjk', 'custom'].indexOf(inputMode) >= 0 ? inputMode : 'dfjk';
+    var labels = inputLabelsForMode(selected);
+    var hint = $('control-hint');
+    if (hint) hint.textContent = t('solo.controlsHint', { keys: labels.join(' ') });
+    var label = $('setup-input-label');
+    if (label) {
+      if (selected === 'custom') label.textContent = t('input.labelCustom', { keys: labels.join(' ') });
+      else if (selected === 'arrows') label.textContent = t('input.labelArrows', { mode: selected.toUpperCase() });
+      else if (selected === 'wasd') label.textContent = t('input.labelWasd', { mode: selected.toUpperCase() });
+      else label.textContent = t('input.labelDfjk', { mode: selected.toUpperCase() });
+    }
+    var settingsLabel = $('settings-controls-label');
+    if (settingsLabel) settingsLabel.textContent = selected === 'custom' ? labels.join(' ') : selected.toUpperCase();
+    if (window.MuzicVersus && typeof window.MuzicVersus.refreshControls === 'function') window.MuzicVersus.refreshControls();
+  }
+
+  function applyLocalLanguage(code) {
+    currentLanguageCode = normalizeLanguageCode(code);
+    var language = languageInfo(currentLanguageCode);
+    document.documentElement.lang = language.base === 'es' ? (language.code === 'es-es' ? 'es-ES' : 'es-419') : (language.code === 'en-uk' ? 'en-GB' : 'en-US');
+    document.documentElement.dataset.language = language.code;
+    applyI18n(document);
+    var closeBtn = $('local-modal-close');
+    if (closeBtn) closeBtn.setAttribute('aria-label', t('modal.close'));
+    updateLanguageButton();
+    updateThemeButtonLabel();
+    updateInputLabels();
+    setStatus('');
+    if (window.refreshLocalGameLanguage) window.refreshLocalGameLanguage();
+    if (window.MuzicVersus && typeof window.MuzicVersus.refreshLanguage === 'function') window.MuzicVersus.refreshLanguage();
+  }
+
+  function setLocalLanguage(code) {
+    var normalized = normalizeLanguageCode(code);
+    store.settings = store.settings || {};
+    store.settings.language = normalized;
+    saveStore();
+    applyLocalLanguage(normalized);
+  }
+
+  function openLanguageModal() {
+    var modal = $('local-modal');
+    var body = $('local-modal-body');
+    if (!modal || !body) return;
+    var current = normalizeLanguageCode((store.settings && store.settings.language) || currentLanguageCode);
+    body.innerHTML = '<div class="kicker">' + escapeHtml(t('language.kicker')) + '</div><h2>' + escapeHtml(t('language.title')) + '</h2><p>' + escapeHtml(t('language.desc')) + '</p>';
+    var grid = document.createElement('div');
+    grid.className = 'language-grid';
+    LOCAL_LANGUAGES.forEach(function (language) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'language-option' + (language.code === current ? ' active' : '');
+      var flag = document.createElement('img');
+      flag.src = '../flags/' + language.flag;
+      flag.alt = '';
+      var copy = document.createElement('span');
+      var label = document.createElement('strong');
+      label.textContent = language.label;
+      var code = document.createElement('small');
+      code.textContent = language.code;
+      copy.append(label, code);
+      button.append(flag, copy);
+      button.addEventListener('click', function () {
+        setLocalLanguage(language.code);
+        closeLocalModal();
+      });
+      grid.appendChild(button);
+    });
+    body.appendChild(grid);
+    modal.classList.remove('hidden');
+  }
+
+  /* ── Tema / notificaciones / enlaces ─────────────────────── */
+  function setLocalTheme(theme) {
+    var next = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('muzic_launcher_theme', next); } catch (e) {}
+    updateThemeButtonLabel();
+    store.settings = store.settings || {};
+    store.settings.theme = next;
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) {}
+    if (typeof applyLocalSettings === 'function') applyLocalSettings();
   }
 
   function hubNotice(text) {
@@ -495,85 +1432,71 @@
     window.open(safe, '_blank', 'noopener,noreferrer');
   }
 
-  function setLocalTheme(theme) {
-    var next = theme === 'dark' ? 'dark' : 'light';
-    document.documentElement.dataset.theme = next;
-    try { localStorage.setItem('muzic_launcher_theme', next); } catch (e) {}
-    if (typeof applyLocalSettings === 'function') applyLocalSettings();
-  }
-
+  /* ── Modales de información ──────────────────────────────── */
   function panelHtml(panel) {
     if (panel === 'ayuda') {
-      return '<div class="kicker">AYUDA LOCAL</div><h2>Cómo jugar sin conexión</h2>'
-        + '<h3>Controles</h3><ul><li><code>D F J K</code> o <code>← ↓ ↑ →</code> para las notas.</li>'
-        + '<li><code>Esc</code> pausa o sale de la partida.</li><li>En 1 vs 1: J1 usa flechas y J2 usa D F J K.</li></ul>'
-        + '<h3>Niveles y canciones</h3><p>Desde <strong>Modo solo</strong> puedes cargar un nivel JSON o una canción local. '
-        + 'Todo queda en este equipo, dentro de IndexedDB y localStorage.</p>'
-        + '<h3>Sin conexión</h3><p>La tienda, el ranking online, el foro y las salas online no están disponibles. '
-        + 'Los récords locales son independientes de los online.</p>';
+      return '<div class="kicker">' + escapeHtml(t('help.kicker')) + '</div><h2>' + escapeHtml(t('help.title')) + '</h2>'
+        + '<h3>' + escapeHtml(t('help.controlsH')) + '</h3><ul><li>' + t('help.controls1') + '</li>'
+        + '<li>' + t('help.controls2') + '</li><li>' + t('help.controls3') + '</li></ul>'
+        + '<h3>' + escapeHtml(t('help.levelsH')) + '</h3><p>' + t('help.levelsP') + '</p>'
+        + '<h3>' + escapeHtml(t('help.offlineH')) + '</h3><p>' + escapeHtml(t('help.offlineP')) + '</p>';
     }
     if (panel === 'info') {
-      return '<div class="kicker">ACERCA DE</div><h2>MuzicMania Local</h2>'
-        + '<p>Shell offline de MuzicMania para jugar sin internet. Reutiliza el motor de la web y guarda niveles, '
-        + 'canciones, récords y ajustes en el equipo.</p>'
-        + '<h3>Privacidad</h3><p>No se envía nada a ningún servidor mientras juegas en local. La telemetría del launcher '
-        + 'se controla desde sus Opciones y puede desactivarse.</p>'
-        + '<h3>Versión</h3><p>Launcher y motor local comparten la versión instalada de MuzicMania.</p>';
+      return '<div class="kicker">' + escapeHtml(t('info.kicker')) + '</div><h2>' + escapeHtml(t('info.title')) + '</h2>'
+        + '<p>' + escapeHtml(t('info.p1')) + '</p>'
+        + '<h3>' + escapeHtml(t('info.privacyH')) + '</h3><p>' + escapeHtml(t('info.privacyP')) + '</p>'
+        + '<h3>' + escapeHtml(t('info.versionH')) + '</h3><p>' + escapeHtml(t('info.versionP')) + '</p>';
     }
     if (panel === 'creditos') {
-      return '<div class="kicker">CRÉDITOS</div><h2>Hecho por Ciszu Network</h2>'
-        + '<p>Dirección, diseño y desarrollo: <strong>Ciszuko Antony</strong>.</p>'
-        + '<p>MuzicMania forma parte del ecosistema Ciszu Network. Motor rítmico, editor local y modo 1 vs 1 '
-        + 'pensados para funcionar incluso sin conexión.</p>'
-        + '<h3>Agradecimientos</h3><p>A la comunidad de MuzicMania y a todos los que prueban los niveles locales.</p>';
+      return '<div class="kicker">' + escapeHtml(t('credits.kicker')) + '</div><h2>' + escapeHtml(t('credits.title')) + '</h2>'
+        + '<p>' + t('credits.p1') + '</p>'
+        + '<p>' + escapeHtml(t('credits.p2')) + '</p>'
+        + '<h3>' + escapeHtml(t('credits.thanksH')) + '</h3><p>' + escapeHtml(t('credits.thanksP')) + '</p>';
     }
     if (panel === 'redes') {
-      return '<div class="kicker">COMUNIDAD</div><h2>Redes oficiales</h2>'
-        + '<p>Estos enlaces necesitan conexión y se abren fuera del modo local.</p>'
-        + '<button class="modal-link" data-external="https://discord.gg/W3kMtMMj6E">Discord <span>Comunidad</span></button>'
-        + '<button class="modal-link" data-external="https://www.youtube.com/@CiszuNetwork">YouTube <span>Vídeos</span></button>'
-        + '<button class="modal-link" data-external="https://x.com/CiszukoAntony">X <span>Noticias</span></button>'
-        + '<button class="modal-link" data-external="https://wa.me/584126858111">WhatsApp <span>Soporte</span></button>'
-        + '<button class="modal-link" data-external="https://github.com/Ciszu-Network">GitHub <span>Código</span></button>';
+      return '<div class="kicker">' + escapeHtml(t('social.kicker')) + '</div><h2>' + escapeHtml(t('social.title')) + '</h2>'
+        + '<p>' + escapeHtml(t('social.p')) + '</p>'
+        + '<button class="modal-link" data-external="https://discord.gg/W3kMtMMj6E">Discord <span>' + escapeHtml(t('social.discordSub')) + '</span></button>'
+        + '<button class="modal-link" data-external="https://www.youtube.com/@CiszuNetwork">YouTube <span>' + escapeHtml(t('social.youtubeSub')) + '</span></button>'
+        + '<button class="modal-link" data-external="https://x.com/CiszukoAntony">X <span>' + escapeHtml(t('social.xSub')) + '</span></button>'
+        + '<button class="modal-link" data-external="https://wa.me/584126858111">WhatsApp <span>' + escapeHtml(t('social.whatsappSub')) + '</span></button>'
+        + '<button class="modal-link" data-external="https://github.com/Ciszu-Network">GitHub <span>' + escapeHtml(t('social.githubSub')) + '</span></button>';
     }
     if (panel === 'cambios') {
-      return '<div class="kicker">CAMBIOS</div><h2>Novedades del modo local</h2>'
-        + '<ul><li>Hub con la misma estructura de <code>/play</code>: modos, opciones y cuenta.</li>'
-        + '<li>Editor TAP/HOLD/MINE, canciones locales y 1 vs 1 en el mismo equipo.</li>'
-        + '<li>Tema claro por defecto y tema oscuro desde Opciones.</li>'
-        + '<li>Notificaciones y logs del launcher con búsqueda, filtros y actualizaciones.</li></ul>'
-        + '<p>El historial completo está en la web oficial.</p>'
-        + '<button class="modal-link" data-external="https://muzicmania.ciszuko-antony.workers.dev/changelog">Abrir changelog <span>Web</span></button>';
+      return '<div class="kicker">' + escapeHtml(t('changelog.kicker')) + '</div><h2>' + escapeHtml(t('changelog.title')) + '</h2>'
+        + '<ul><li>' + escapeHtml(t('changelog.li1')) + '</li><li>' + escapeHtml(t('changelog.li2')) + '</li>'
+        + '<li>' + escapeHtml(t('changelog.li3')) + '</li><li>' + escapeHtml(t('changelog.li4')) + '</li>'
+        + '<li>' + escapeHtml(t('changelog.li5')) + '</li></ul>'
+        + '<p>' + escapeHtml(t('changelog.webNote')) + '</p>'
+        + '<button class="modal-link" data-external="https://muzicmania.ciszuko-antony.workers.dev/changelog">' + escapeHtml(t('changelog.open')) + ' <span>' + escapeHtml(t('changelog.web')) + '</span></button>';
     }
     if (panel === 'leaderboard') {
-      return '<div class="kicker">RANKING</div><h2>Ranking online</h2>'
-        + '<p>El ranking global requiere conexión y una cuenta CISZU ID. En modo local solo existen récords guardados en este equipo.</p>'
-        + '<button class="modal-link" data-external="https://muzicmania.ciszuko-antony.workers.dev/leaderboard">Abrir ranking online <span>Requiere red</span></button>';
+      return '<div class="kicker">' + escapeHtml(t('leaderboard.kicker')) + '</div><h2>' + escapeHtml(t('leaderboard.title')) + '</h2>'
+        + '<p>' + escapeHtml(t('leaderboard.p')) + '</p>'
+        + '<button class="modal-link" data-external="https://muzicmania.ciszuko-antony.workers.dev/leaderboard">' + escapeHtml(t('leaderboard.open')) + ' <span>' + escapeHtml(t('leaderboard.requiresNet')) + '</span></button>';
     }
     if (panel === 'forum') {
-      return '<div class="kicker">FORO</div><h2>Foro de la comunidad</h2>'
-        + '<p>El foro es una función online. Puedes abrirlo en la web cuando tengas conexión.</p>'
-        + '<button class="modal-link" data-external="https://muzicmania.ciszuko-antony.workers.dev/forum">Abrir foro <span>Requiere red</span></button>';
+      return '<div class="kicker">' + escapeHtml(t('forum.kicker')) + '</div><h2>' + escapeHtml(t('forum.title')) + '</h2>'
+        + '<p>' + escapeHtml(t('forum.p')) + '</p>'
+        + '<button class="modal-link" data-external="https://muzicmania.ciszuko-antony.workers.dev/forum">' + escapeHtml(t('forum.open')) + ' <span>' + escapeHtml(t('forum.requiresNet')) + '</span></button>';
     }
     if (panel === 'otros') {
-      return '<div class="kicker">OTROS</div><h2>Ajustes rápidos</h2>'
-        + '<div class="modal-theme-row"><span>Tema del shell local</span><button class="secondary" data-theme-toggle type="button">'
-        + (document.documentElement.dataset.theme === 'dark' ? 'Cambiar a claro' : 'Cambiar a oscuro') + '</button></div>'
-        + '<p style="margin-top:12px">El tema también se configura en las Opciones del launcher y se aplica al abrir el modo local.</p>'
-        + '<div class="modal-actions"><button class="secondary" data-panel-action="settings" type="button">Abrir configuración</button>'
-        + '<button class="secondary" data-panel-action="inventory" type="button">Abrir inventario</button></div>';
+      return '<div class="kicker">OTROS</div><h2>' + escapeHtml(t('settings.title')) + '</h2>'
+        + '<div class="modal-theme-row"><span>' + escapeHtml(t('settings.theme')) + '</span><button class="secondary" data-theme-toggle type="button">'
+        + escapeHtml(document.documentElement.dataset.theme === 'dark' ? t('settings.themeLight') : t('settings.themeDark')) + '</button></div>'
+        + '<div class="modal-actions"><button class="secondary" data-panel-action="settings" type="button">' + escapeHtml(t('profile.settings')) + '</button></div>';
     }
     if (panel === 'perfil') {
-      return '<div class="kicker">PERFIL LOCAL</div><h2 data-bind="identity-name"></h2>'
+      return '<div class="kicker">' + escapeHtml(t('profile.kicker')) + '</div><h2 data-bind="identity-name"></h2>'
         + '<p data-bind="identity-kind"></p>'
         + '<p><code data-bind="identity-id"></code></p>'
-        + '<div class="modal-actions"><button class="secondary" data-panel-action="settings" type="button">Configuración</button>'
-        + '<button class="secondary" data-panel-action="reconnect" type="button">Intentar reconectar</button></div>';
+        + '<div class="modal-actions"><button class="secondary" data-panel-action="settings" type="button">' + escapeHtml(t('profile.settings')) + '</button>'
+        + '<button class="secondary" data-panel-action="reconnect" type="button">' + escapeHtml(t('profile.reconnect')) + '</button></div>';
     }
     if (panel === 'idioma') {
-      return '<div class="kicker">IDIOMA</div><h2>Idioma del shell local</h2>'
-        + '<p>El shell local hereda el idioma configurado en las Opciones del launcher. Cambia el idioma allí y vuelve a abrir el modo local.</p>'
-        + '<div class="modal-actions"><button class="secondary" data-panel-action="reconnect" type="button">Intentar reconectar</button></div>';
+      return '<div class="kicker">' + escapeHtml(t('language.kicker')) + '</div><h2>' + escapeHtml(t('language.panelTitle')) + '</h2>'
+        + '<p>' + escapeHtml(t('language.panelP')) + '</p>'
+        + '<div class="modal-actions"><button class="secondary" data-panel-action="reconnect" type="button">' + escapeHtml(t('profile.reconnect')) + '</button></div>';
     }
     return '<h2>—</h2>';
   }
@@ -592,7 +1515,7 @@
     body.innerHTML = panelHtml(panel);
     body.querySelectorAll('[data-bind="identity-name"]').forEach(function (el) { el.textContent = identity.name; });
     body.querySelectorAll('[data-bind="identity-kind"]').forEach(function (el) {
-      el.textContent = identity.guest ? 'Invitado local con numeración persistente.' : 'Sesión de cuenta en este equipo.';
+      el.textContent = identity.guest ? t('profile.guestKind') : t('profile.accountKind');
     });
     body.querySelectorAll('[data-bind="identity-id"]').forEach(function (el) { el.textContent = '@' + identity.name.toLowerCase(); });
     modal.classList.remove('hidden');
@@ -610,7 +1533,6 @@
         closeLocalModal();
         var action = button.getAttribute('data-panel-action');
         if (action === 'settings') showView('settings');
-        if (action === 'inventory') showView('inventory');
         if (action === 'reconnect') reconnectFromLocal();
       });
     });
@@ -629,7 +1551,7 @@
     var body = $('local-modal-body');
     if (!modal || !body) return;
     modal.classList.remove('hidden');
-    body.innerHTML = '<div class="kicker">CAMBIOS</div><h2>Últimas novedades</h2><p>Cargando el changelog oficial…</p>';
+    body.innerHTML = '<div class="kicker">' + escapeHtml(t('changelog.kicker')) + '</div><h2>' + escapeHtml(t('changelog.title')) + '</h2><p>' + escapeHtml(t('changelog.loading')) + '</p>';
     var items = [];
     try {
       var data = await window.__TAURI_INTERNALS__.invoke('launcher_changelog', { limit: 12 });
@@ -638,17 +1560,17 @@
     body.innerHTML = '';
     var kicker = document.createElement('div');
     kicker.className = 'kicker';
-    kicker.textContent = 'CAMBIOS';
+    kicker.textContent = t('changelog.kicker');
     var title = document.createElement('h2');
-    title.textContent = 'Últimas novedades';
+    title.textContent = t('changelog.title');
     body.append(kicker, title);
     if (!items.length) {
       var empty = document.createElement('p');
-      empty.textContent = 'No se pudo cargar el changelog ahora mismo. Puedes abrir el historial completo en la web.';
+      empty.textContent = t('changelog.empty');
       var link = document.createElement('button');
       link.type = 'button';
       link.className = 'modal-link';
-      link.textContent = 'Abrir changelog completo en la web';
+      link.textContent = t('changelog.openFull');
       link.addEventListener('click', function () { openExternalUrl('https://muzicmania.ciszuko-antony.workers.dev/changelog'); });
       body.append(empty, link);
       return;
@@ -666,7 +1588,7 @@
       var version = document.createElement('small');
       version.textContent = (item.version || '') + ' · ' + (item.date || '');
       var name = document.createElement('strong');
-      name.textContent = item.title || 'Actualización';
+      name.textContent = item.title || t('changelog.defaultTitle');
       copy.append(version, name);
       head.append(icon, copy);
       var description = document.createElement('p');
@@ -692,7 +1614,7 @@
         var open = document.createElement('button');
         open.type = 'button';
         open.className = 'modal-link';
-        open.textContent = 'Ver entrada completa';
+        open.textContent = t('changelog.view');
         open.addEventListener('click', function () { openExternalUrl('https://muzicmania.ciszuko-antony.workers.dev' + item.href); });
         article.appendChild(open);
       }
@@ -701,31 +1623,25 @@
   }
 
   function openHubPanel(panel) {
-    if (panel === 'inventario') { showView('inventory'); return; }
+    if (panel === 'inventario' || panel === 'crear' || panel === 'eventos' || panel === 'tienda') return;
     if (panel === 'cambios') { openChangelogModal(); return; }
     if (panel === 'idioma') { openLanguageModal(); return; }
-    if (panel === 'historia') { hubNotice('Historia estará disponible próximamente.'); return; }
-    if (panel === 'eventos') { hubNotice('Los eventos requieren conexión y estarán disponibles próximamente.'); return; }
-    if (panel === 'tienda') { hubNotice('La tienda requiere conexión. En local no hay compras.'); return; }
+    if (panel === 'historia') { hubNotice(t('hub.historySoon')); return; }
     openLocalModal(panel);
   }
 
+  /* ── Easter egg y hub ────────────────────────────────────── */
   function renderEaster() {
     var indicator = $('hub-easter');
     if (!indicator) return;
     var visible = easter.clicks > 0 || easter.cat;
     indicator.classList.toggle('hidden', !visible);
-    var label = $('hub-easter-label');
-    if (label) label.textContent = easter.cat ? 'MODO GATO' : 'EASTER EGG';
-    var dots = document.querySelectorAll('#easter-dots i');
-    dots.forEach(function (dot, index) { dot.classList.toggle('on', index < easter.clicks || easter.cat); });
-    var state = $('hub-easter-state');
-    if (state) state.textContent = easter.cat ? '😺 ACTIVADO' : (easter.clicks >= 3 ? '✨ COMPLETADO' : '');
-    var brand = $('hub-isotipo');
-    if (brand) brand.title = easter.cat ? 'MuzicMania · modo gato' : 'MuzicMania';
+    if ($('hub-easter-label')) $('hub-easter-label').textContent = easter.cat ? t('hub.catMode') : t('hub.easter');
+    document.querySelectorAll('#easter-dots i').forEach(function (dot, index) { dot.classList.toggle('on', index < easter.clicks || easter.cat); });
+    if ($('hub-easter-state')) $('hub-easter-state').textContent = easter.cat ? t('hub.catOn') : (easter.clicks >= 3 ? t('hub.catDone') : '');
+    if ($('hub-isotipo')) $('hub-isotipo').title = easter.cat ? 'MuzicMania · ' + t('hub.catMode') : 'MuzicMania';
     renderHubNotes();
   }
-
   function renderHubNotes() {
     var host = $('hub-notes');
     if (!host) return;
@@ -742,13 +1658,9 @@
       host.appendChild(note);
     }
   }
-
   function registerEasterClick() {
     easter.clicks += 1;
-    if (easter.clicks >= 3) {
-      easter.cat = !easter.cat;
-      easter.clicks = 0;
-    }
+    if (easter.clicks >= 3) { easter.cat = !easter.cat; easter.clicks = 0; }
     try {
       localStorage.setItem('muzic_local_logo_clicks', String(easter.clicks));
       localStorage.setItem('muzic_local_cat_mode', easter.cat ? '1' : '0');
@@ -756,27 +1668,31 @@
     renderEaster();
   }
 
-  var HUB_MODE_PREVIEWS = {
-    historia: { icon: 'i-book', title: 'HISTORIA', color: '#9ca3af', desc: 'Sumérgete en la historia de MuzicMania. Descubre secretos, desbloquea canciones y avanza por capítulos.', stats: [['CAPÍTULOS', 'Sin definir'], ['SECRETOS', 'Por descubrir'], ['CANON', 'Historia principal']] },
-    solo: { icon: 'i-music', title: 'MODO SOLO', color: '#68cfff', desc: 'Demuestra tu habilidad rítmica en partidas individuales. Elige entre 4 dificultades y completa cada canción al ritmo perfecto.', stats: [['ESTILO', 'Individual'], ['PRECISIÓN', 'Descripción'], ['SUPERVIVENCIA', 'Descripción']] },
-    local: { icon: 'i-monitor', title: 'MODO LOCAL', color: '#68cfff', desc: 'Juega con tus niveles y configuración guardados en este equipo. Sin restricciones online; es un modo más del hub.', stats: [['ESTILO', 'Individual'], ['DATOS', 'Equipo'], ['ESTADO', 'Sin restricciones']] },
-    multijugador: { icon: 'i-radio', title: 'MULTIJUGADOR', color: '#ff33cc', desc: 'Compite en el mismo equipo contra otro jugador. 1 vs 1 local con J1 y J2, sin salas ni internet.', stats: [['ESTILO', 'Competitivo'], ['MODOS', '1v1 local'], ['ESTADO', 'LOCAL']] },
-    crear: { icon: 'i-customize', title: 'CREAR', color: '#10b981', desc: 'Diseña tus propios niveles con el editor integrado. Guarda, exporta y juega tus creaciones sin conexión.', stats: [['EDITOR', 'TAP · HOLD · MINE'], ['GUARDADO', 'Local'], ['SELECTORES', 'Tus niveles']] },
-    eventos: { icon: 'i-trophy', title: 'EVENTOS', color: '#ff6600', desc: 'Participa en eventos por tiempo limitado. Consigue recompensas exclusivas y compite por el podio.', stats: [['RECOMPENSAS', 'Por definir'], ['DURACIÓN', 'Tiempo limitado'], ['PODIO', 'Próximamente']] },
-    tienda: { icon: 'i-store', title: 'TIENDA', color: '#ffd900', desc: 'Consigue nuevos ítems y skins exclusivos. Personaliza tu experiencia al máximo.', stats: [['SKINS', 'Próximamente'], ['CANCIONES', 'Próximamente'], ['OFERTAS', 'Próximamente']] }
-  };
-  var HUB_OPTION_PREVIEWS = {
-    inventario: { icon: 'i-backpack', title: 'INVENTARIO', color: '#ffd900', desc: 'Gestiona tus skins, efectos y objetos coleccionables.' },
-    ayuda: { icon: 'i-help', title: 'AYUDA', color: '#68cfff', desc: 'Guía de controles, puntuación y mecánicas del juego.' },
-    info: { icon: 'i-about', title: 'INFORMACIÓN', color: '#59b4ff', desc: 'Información general sobre MuzicMania.' },
-    creditos: { icon: 'i-star', title: 'CRÉDITOS', color: '#ff33cc', desc: 'Conoce al equipo detrás de MuzicMania.' },
-    leaderboard: { icon: 'i-trophy', title: 'LEADERBOARD', color: '#ffd900', desc: 'Clasificación global de los mejores jugadores.' },
-    forum: { icon: 'i-forum', title: 'FORUM', color: '#68cfff', desc: 'Comunidad, discusiones y contenido del equipo.' },
-    redes: { icon: 'i-discord', title: 'REDES', color: '#00ff88', desc: 'Síguenos en todas las plataformas.' },
-    cambios: { icon: 'i-clock', title: 'CHANGELOG', color: '#ff6600', desc: 'Últimas actualizaciones y cambios del juego.' },
-    otros: { icon: 'i-sliders', title: 'OTROS', color: '#b400ff', desc: 'Enlaces rápidos a otras secciones de la plataforma.' },
-    config: { icon: 'i-settings', title: 'CONFIGURACIÓN', color: '#a855f7', desc: 'Ajusta la configuración del juego, audio, controles y apariencia.' }
-  };
+  function hubPreviewData(kind, key) {
+    if (kind === 'mode') {
+      if (key === 'historia') {
+        return { icon: 'i-book', title: t('hub.modeHistoria'), color: '#9ca3af', desc: t('preview.historia.desc'), stats: [[t('preview.chapters'), t('preview.tbd')], [t('preview.secrets'), t('preview.toDiscover')], [t('preview.canon'), t('preview.mainStory')]] };
+      }
+      if (key === 'solo') {
+        return { icon: 'i-music', title: t('hub.modeSolo'), color: '#68cfff', desc: t('preview.solo.desc'), stats: [[t('preview.estilo'), t('preview.individual')], [t('preview.tracks'), t('preview.tracksValue')], [t('preview.difficulties'), t('preview.difficultiesValue')]] };
+      }
+      if (key === 'multijugador') {
+        return { icon: 'i-radio', title: t('hub.modeMulti'), color: '#ff33cc', desc: t('preview.multi.desc'), stats: [[t('preview.estilo'), t('preview.competitive')], [t('preview.modes'), t('preview.modesLocal')], [t('preview.status'), t('preview.local')]] };
+      }
+      return null;
+    }
+    var options = {
+      ayuda: { icon: 'i-help', title: t('hub.optAyuda'), color: '#68cfff', desc: t('preview.optAyuda.desc') },
+      info: { icon: 'i-about', title: t('hub.optInfo'), color: '#59b4ff', desc: t('preview.optInfo.desc') },
+      creditos: { icon: 'i-star', title: t('hub.optCreditos'), color: '#ff33cc', desc: t('preview.optCreditos.desc') },
+      leaderboard: { icon: 'i-trophy', title: t('hub.optLeaderboard'), color: '#ffd900', desc: t('preview.optLeaderboard.desc') },
+      forum: { icon: 'i-forum', title: t('hub.optForum'), color: '#68cfff', desc: t('preview.optForum.desc') },
+      redes: { icon: 'i-discord', title: t('hub.optRedes'), color: '#00ff88', desc: t('preview.optRedes.desc') },
+      cambios: { icon: 'i-clock', title: t('hub.optCambios'), color: '#ff6600', desc: t('preview.optCambios.desc') },
+      config: { icon: 'i-settings', title: t('preview.optConfig.title'), color: '#a855f7', desc: t('preview.optConfig.desc') }
+    };
+    return options[key] || null;
+  }
 
   function setHubPreview(kind, key) {
     var lockup = $('hub-lockup');
@@ -791,7 +1707,7 @@
       guest?.classList.remove('hidden');
       return;
     }
-    var data = (kind === 'mode' ? HUB_MODE_PREVIEWS : HUB_OPTION_PREVIEWS)[key];
+    var data = hubPreviewData(kind, key);
     if (!data) return;
     lockup.classList.add('dimmed');
     prompt?.classList.add('hidden');
@@ -804,15 +1720,14 @@
       icon.style.borderColor = data.color + '44';
       icon.style.background = data.color + '18';
     }
-    var title = $('hub-preview-title');
-    if (title) {
+    if ($('hub-preview-title')) {
+      var title = $('hub-preview-title');
       title.textContent = data.title;
       title.style.background = 'none';
       title.style.color = data.color;
       title.style.webkitTextFillColor = data.color;
     }
-    var desc = $('hub-preview-desc');
-    if (desc) desc.textContent = data.desc;
+    if ($('hub-preview-desc')) $('hub-preview-desc').textContent = data.desc;
     var stats = $('hub-preview-stats');
     if (stats) {
       stats.innerHTML = '';
@@ -829,38 +1744,26 @@
   }
 
   function selectHubMode(mode) {
-    var target = document.querySelector('.hub-mode[data-hub-mode="' + mode + '"]');
-    if (target && target.classList.contains('locked')) {
-      if (mode === 'historia') hubNotice('Historia estará disponible próximamente.');
-      else if (mode === 'eventos') hubNotice('Los eventos requieren conexión y estarán disponibles próximamente.');
-      else if (mode === 'tienda') hubNotice('La tienda requiere conexión. En local no hay compras.');
+    if (mode === 'historia') {
+      hubNotice(t('hub.historySoon'));
       return;
     }
+    if (mode !== 'solo' && mode !== 'local' && mode !== 'multijugador') return;
     document.querySelectorAll('.hub-mode').forEach(function (button) {
       button.classList.toggle('active', button.getAttribute('data-hub-mode') === mode);
     });
-    if (mode === 'solo' || mode === 'local') {
-      showView('solo');
-    } else if (mode === 'multijugador') {
-      showView('versus');
-    } else if (mode === 'crear') {
-      openEditor();
-    } else if (mode === 'historia') {
-      hubNotice('Historia estará disponible próximamente.');
-    } else if (mode === 'eventos') {
-      hubNotice('Los eventos requieren conexión y estarán disponibles próximamente.');
-    } else if (mode === 'tienda') {
-      hubNotice('La tienda requiere conexión. En local no hay compras.');
-    }
+    if (mode === 'solo' || mode === 'local') showView('solo');
+    else if (mode === 'multijugador') showView('versus');
   }
 
   function updateNowPlaying() {
     var element = $('hub-nowplaying');
     if (!element) return;
     var track = selectedTrack || (typeof OFFICIAL_TRACKS !== 'undefined' ? OFFICIAL_TRACKS[0] : null);
-    element.textContent = track ? track.name : 'Sin pista';
+    element.textContent = track ? track.name : '—';
   }
 
+  /* ── Exportar / importar niveles ─────────────────────────── */
   function downloadJson(payload, name) {
     var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     var url = URL.createObjectURL(blob);
@@ -875,122 +1778,98 @@
 
   function exportSelectedLevel() {
     if (!selectedTrack) return;
-    var notes = selectedTrack.chart && Array.isArray(selectedTrack.chart.notes)
-      ? selectedTrack.chart.notes
-      : generateChart(selectedTrack.id, selectedTrack.duration, selectedTrack.bpm, selectedDifficulty).map(function (note) {
-          return { time: note.time / 1000, lane: note.lane, type: 'tap' };
-        });
+    var notes;
+    if (selectedTrack.chart && Array.isArray(selectedTrack.chart.notes)) {
+      notes = selectedTrack.chart.notes;
+    } else if (window.MuzicGameHelpers && typeof window.MuzicGameHelpers.getChartForTrack === 'function') {
+      notes = window.MuzicGameHelpers.getChartForTrack(selectedTrack, window.selectedDifficulty || 'Normal');
+    } else {
+      notes = [];
+    }
+    var offset = Number(selectedTrack.offset != null ? selectedTrack.offset : (selectedTrack.chart && selectedTrack.chart.offset) || 0) || 0;
+    var complexity = (selectedTrack.complexity || (window.MuzicGameHelpers ? window.MuzicGameHelpers.complexityFromDifficulty(window.selectedDifficulty || 'Normal') : 'normal'));
     downloadJson({
       schemaVersion: 1,
       title: selectedTrack.name,
       artist: selectedTrack.artist,
-      trackId: selectedTrack.kind === 'official' ? selectedTrack.id : null,
-      difficulty: selectedDifficulty,
+      track_id: selectedTrack.kind === 'official' ? selectedTrack.id : (selectedTrack.trackId || null),
+      trackId: selectedTrack.kind === 'official' ? selectedTrack.id : (selectedTrack.trackId || null),
+      difficulty: selectedTrack.local ? (selectedTrack.difficulty || window.selectedDifficulty || 'Normal') : (window.selectedDifficulty || 'Normal'),
+      complexity: complexity,
       bpm: selectedTrack.bpm,
-      duration: selectedTrack.duration,
-      chart: { formatVersion: '1.0', offset: 0, notes: notes }
+      duration_sec: selectedTrack.duration,
+      chart_offset: offset,
+      chart: { formatVersion: '1.0', offset: offset, notes: notes }
     }, 'muzicmania-' + slug(selectedTrack.name) + '.json');
-    setStatus('Nivel exportado. El archivo se guardó en tu equipo.');
+    setStatus(t('status.exported'));
   }
 
-  async function importLevelFile(file) {
+  async function importLevelFile(file, fallbackTrack, target) {
     if (!file) return;
     try {
       var text = await file.text();
       var raw = JSON.parse(text);
-      var level = normalizeLevel(raw, selectedTrack && selectedTrack.kind === 'official' ? selectedTrack : null);
+      var level = normalizeLevel(raw, fallbackTrack || null);
       store.levels.push(level);
       if (!saveStore()) { store.levels.pop(); return; }
       await rebuildTracks();
-      setStatus('Nivel local cargado: ' + level.title);
-    } catch (error) {
-      setStatus('No se pudo cargar el nivel: ' + (error && error.message ? error.message : error), true);
-    } finally {
-      $('level-file').value = '';
-    }
-  }
-
-  function readAudioDuration(url) {
-    return new Promise(function (resolve) {
-      var audio = new Audio();
-      audio.preload = 'metadata';
-      audio.onloadedmetadata = function () {
-        var duration = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
-        audio.src = '';
-        resolve(duration);
-      };
-      audio.onerror = function () { resolve(0); };
-      audio.src = url;
-    });
-  }
-
-  async function importSongFile(file) {
-    if (!file) return;
-    if (!file.type || file.type.indexOf('audio/') !== 0) {
-      setStatus('El archivo no es un audio válido.', true);
-      $('song-file').value = '';
-      return;
-    }
-    if (file.size > MAX_AUDIO_BYTES) {
-      setStatus('La canción supera el límite de 50 MB para el modo local.', true);
-      $('song-file').value = '';
-      return;
-    }
-    try {
-      var audioId = uid();
-      await putAudio(audioId, file);
-      var url = URL.createObjectURL(file);
-      var duration = await readAudioDuration(url);
-      URL.revokeObjectURL(url);
-      if (!duration) duration = 180;
-      editor.audioId = audioId;
-      editor.songDuration = Math.max(5, Math.min(900, duration));
-      var el = editorElements();
-      if (el.title && (!el.title.value || el.title.value === 'Mi nivel')) {
-        el.title.value = file.name.replace(/\.[^.]+$/, '').slice(0, 80) || 'Canción local';
-      }
-      if (editor.editingId) {
-        var level = store.levels.filter(function (item) { return item.id === editor.editingId; })[0];
-        if (level) {
-          level.audioId = audioId;
-          level.duration = editor.songDuration;
-          if (!level.title || level.title === 'Mi nivel') level.title = el.title.value;
-          saveStore();
-          await rebuildTracks();
+      var imported = TRACKS.filter(function (item) { return item.id === level.id; })[0] || null;
+      if (target === 'versus') {
+        if (window.MuzicVersus && typeof window.MuzicVersus.selectTrack === 'function' && imported) window.MuzicVersus.selectTrack(imported);
+        setStatus(t('vs.imported', { title: level.title }));
+      } else {
+        if (imported) {
+          selectedTrack = imported;
+          if (level.difficulty && ['Easy', 'Normal', 'Hard', 'Expert'].indexOf(level.difficulty) >= 0) {
+            window.selectedDifficulty = level.difficulty;
+          }
+          if (typeof renderTracks === 'function') renderTracks();
         }
+        setStatus(t('status.levelImported', { title: level.title }));
       }
-      renderEditorInfo();
-      setStatus('Canción cargada en el editor. Guarda el nivel para conservarla.');
     } catch (error) {
-      setStatus('No se pudo cargar la canción: ' + (error && error.message ? error.message : error), true);
+      var message = error && error.message ? error.message : String(error);
+      if (message === 'missing notes[]') message = 'notes[]';
+      else if (message === 'invalid note time') message = 'time';
+      else if (message === 'invalid note lane') message = 'lane';
+      setStatus(t('status.levelImportError', { message: message }), true);
     } finally {
-      $('song-file').value = '';
+      if ($('level-file')) $('level-file').value = '';
     }
   }
 
+  /* ── Vistas ──────────────────────────────────────────────── */
   function stopLocalGame() {
-    if (typeof stopGame === 'function') stopGame();
-    isRunning = false;
-    isPaused = false;
-    cancelAnimationFrame(raf);
-    if (audio) { audio.pause(); audio = null; }
-    $('results').classList.remove('active');
-    $('game').classList.remove('active');
-    $('menu').style.display = 'flex';
+    if (window.MuzicGame && typeof window.MuzicGame.stop === 'function') window.MuzicGame.stop();
+    else if (typeof stopGame === 'function') stopGame();
+    window.isRunning = false;
+    window.isPaused = false;
+    if ($('results')) $('results').classList.remove('active');
+    if ($('game')) $('game').classList.remove('active');
+    if ($('menu')) $('menu').style.display = 'flex';
   }
 
+  var currentView = 'welcome';
   function showView(name) {
+    currentView = name;
     if (name !== 'solo' && name !== 'game') stopLocalGame();
+    if (name !== 'versus' && window.MuzicVersus && typeof window.MuzicVersus.stop === 'function') {
+      try { window.MuzicVersus.stop(); } catch (e) {}
+    }
+    if (name === 'solo' && window.MuzicVersus && typeof window.MuzicVersus.stop === 'function') {
+      try { window.MuzicVersus.stop(); } catch (e) {}
+    }
     document.querySelectorAll('.view').forEach(function (view) { view.classList.remove('active'); });
     var target = $('view-' + name);
     if (target) target.classList.add('active');
     if (name === 'solo') {
-      $('menu').style.display = 'flex';
-      if (['Easy', 'Normal', 'Hard', 'Expert'].indexOf(selectedDifficulty) === -1) selectedDifficulty = 'Normal';
+      if ($('menu')) $('menu').style.display = 'flex';
+      var diff = window.selectedDifficulty || 'Normal';
+      if (['Easy', 'Normal', 'Hard', 'Expert'].indexOf(diff) === -1) window.selectedDifficulty = 'Normal';
       if (!TRACKS.length) {
-        rebuildTracks().then(function () { renderTracks(); updateStats(); });
+        rebuildTracks().then(function () { if (typeof renderTracks === 'function') renderTracks(); updateStats(); });
       } else {
-        renderTracks();
+        if (typeof renderTracks === 'function') renderTracks();
         updateStats();
       }
     }
@@ -999,11 +1878,15 @@
       updateNowPlaying();
       updateStats();
     }
+    if (name === 'versus') {
+      if (window.MuzicVersus && typeof window.MuzicVersus.refreshLobby === 'function') window.MuzicVersus.refreshLobby();
+    }
+    if (name === 'settings') applyLocalSettings();
   }
 
   function backToHub() {
     stopLocalGame();
-    $('menu').style.display = 'flex';
+    if ($('menu')) $('menu').style.display = 'flex';
     showView('hub');
   }
 
@@ -1017,17 +1900,17 @@
           if (status >= 200 && status < 400) {
             internals.invoke('launcher_ready').catch(function (error) { setStatus(String(error), true); });
           } else {
-            hubNotice('El servicio online no está disponible ahora mismo (' + status + '). Sigue en modo local.');
-            setStatus('Sin conexión con el servicio online.', true);
+            hubNotice(t('status.reconnectUnavailable', { status: status }));
+            setStatus(t('status.reconnectNoService'), true);
           }
         }).catch(function () {
-          hubNotice('No se pudo comprobar la conexión. Sigue en modo local.');
-          setStatus('No se pudo comprobar la conexión.', true);
+          hubNotice(t('status.reconnectFailed'));
+          setStatus(t('status.reconnectFailedShort'), true);
         });
         return;
       }
     } catch (e) {}
-    hubNotice('Abriendo el servicio online en el navegador...');
+    hubNotice(t('status.openingOnline'));
     window.open(api + '/play', '_blank');
   }
 
@@ -1041,272 +1924,7 @@
     window.location.href = '../index.html?offline=1';
   }
 
-  var editor = { notes: [], trackId: '', type: 'tap', editingId: null, audioId: null, songDuration: 0 };
-  var fileTarget = 'solo';
-
-  function editorElements() {
-    return {
-      title: $('editor-title'),
-      artist: $('editor-artist'),
-      track: $('editor-track'),
-      difficulty: $('editor-difficulty'),
-      bpm: $('editor-bpm'),
-      existing: $('editor-existing'),
-      grid: $('editor-grid'),
-      status: $('editor-status')
-    };
-  }
-
-  function editorBpm() {
-    var value = Number(editorElements().bpm.value);
-    return isFinite(value) && value >= 40 && value <= 320 ? value : 120;
-  }
-
-  function editorStepSec() {
-    return 60 / editorBpm() / 2;
-  }
-
-  function renderEditorTrackOptions() {
-    var el = editorElements().track;
-    if (!el) return;
-    el.innerHTML = '';
-    OFFICIAL_TRACKS.forEach(function (track) {
-      var option = document.createElement('option');
-      option.value = track.id;
-      option.textContent = track.name + ' · ' + track.bpm + ' BPM';
-      el.appendChild(option);
-    });
-    if (!editor.trackId) editor.trackId = OFFICIAL_TRACKS[0] ? OFFICIAL_TRACKS[0].id : '';
-    el.value = editor.trackId;
-  }
-
-  function renderEditorExisting() {
-    var el = editorElements().existing;
-    if (!el) return;
-    el.innerHTML = '<option value="">Nuevo nivel</option>';
-    store.levels.filter(function (level) { return Boolean(level.trackId); }).forEach(function (level) {
-      var option = document.createElement('option');
-      option.value = level.id;
-      option.textContent = level.title;
-      el.appendChild(option);
-    });
-    if (editor.editingId) el.value = editor.editingId;
-  }
-
-  function renderEditorGrid() {
-    var grid = editorElements().grid;
-    if (!grid) return;
-    var base = officialById(editor.trackId) || OFFICIAL_TRACKS[0];
-    var stepSec = editorStepSec();
-    var duration = base ? base.duration : 180;
-    var steps = Math.max(1, Math.min(1200, Math.floor(duration / stepSec) + 1));
-    grid.innerHTML = '';
-    var fragment = document.createDocumentFragment();
-    var noteMap = new Map();
-    editor.notes.forEach(function (note) {
-      noteMap.set(Math.round(note.time / stepSec) + ':' + note.lane, note);
-    });
-    for (let step = 0; step < steps; step += 1) {
-      var row = document.createElement('div');
-      row.className = 'editor-row';
-      var time = document.createElement('span');
-      time.className = 'editor-time';
-      time.textContent = Math.floor(step * stepSec / 60) + ':' + String(Math.floor(step * stepSec % 60)).padStart(2, '0');
-      row.appendChild(time);
-      for (let lane = 0; lane < 4; lane += 1) {
-        var cell = document.createElement('button');
-        cell.type = 'button';
-        cell.className = 'editor-cell lane-' + lane;
-        cell.dataset.step = String(step);
-        cell.dataset.lane = String(lane);
-        cell.innerHTML = '<svg class="editor-arrow" viewBox="0 0 24 24"><use href="#i-arrow"></use></svg>';
-        var note = noteMap.get(step + ':' + lane);
-        if (note) {
-          cell.classList.add('active');
-          if (note.type && note.type !== 'tap') cell.classList.add(note.type);
-        }
-        cell.addEventListener('click', function () { toggleEditorNote(step, lane); });
-        row.appendChild(cell);
-      }
-      fragment.appendChild(row);
-    }
-    grid.appendChild(fragment);
-  }
-
-  function toggleEditorNote(step, lane) {
-    var stepSec = editorStepSec();
-    var time = Math.round(step * stepSec * 1000) / 1000;
-    var index = -1;
-    for (var i = 0; i < editor.notes.length; i += 1) {
-      var note = editor.notes[i];
-      if (note.lane === lane && Math.abs(note.time - time) < 0.001) { index = i; break; }
-    }
-    if (index >= 0) {
-      editor.notes.splice(index, 1);
-    } else {
-      if (editor.notes.length >= MAX_NOTES) {
-        setStatus('El nivel alcanzó el límite de notas.', true);
-        return;
-      }
-      var entry = { time: time, lane: lane, type: editor.type };
-      if (editor.type === 'hold') entry.endTime = Math.round((time + stepSec * 2) * 1000) / 1000;
-      editor.notes.push(entry);
-      editor.notes.sort(function (a, b) { return a.time - b.time; });
-    }
-    renderEditorGrid();
-  }
-
-  function editorPayload() {
-    var el = editorElements();
-    var base = officialById(editor.trackId) || OFFICIAL_TRACKS[0];
-    return {
-      schemaVersion: 1,
-      title: (el.title.value || 'Mi nivel').trim().slice(0, 80),
-      artist: (el.artist.value || 'Invitado').trim().slice(0, 80),
-      trackId: editor.trackId,
-      difficulty: el.difficulty.value || 'Normal',
-      bpm: editorBpm(),
-      duration: editor.songDuration || (base ? base.duration : 180),
-      audioId: editor.audioId || undefined,
-      chart: { formatVersion: '1.0', offset: 0, notes: editor.notes }
-    };
-  }
-
-  function loadEditorLevel(level) {
-    if (!level) return;
-    var el = editorElements();
-    editor.editingId = level.id || null;
-    editor.trackId = level.trackId || editor.trackId || (OFFICIAL_TRACKS[0] && OFFICIAL_TRACKS[0].id);
-    editor.notes = Array.isArray(level.chart && level.chart.notes) ? level.chart.notes.slice() : [];
-    editor.audioId = level.audioId || null;
-    editor.songDuration = Number(level.duration) || 0;
-    el.title.value = level.title || 'Mi nivel';
-    el.artist.value = level.artist || 'Invitado';
-    el.difficulty.value = level.difficulty || 'Normal';
-    el.bpm.value = String(level.bpm || 120);
-    el.track.value = editor.trackId;
-    renderEditorExisting();
-    renderEditorGrid();
-    renderEditorInfo();
-    setEditorTab('edit');
-  }
-
-  async function saveEditorLevel() {
-    var el = editorElements();
-    if (!editor.notes.length) {
-      setStatus('Añade al menos una nota antes de guardar.', true);
-      return null;
-    }
-    if (!editor.trackId) {
-      setStatus('Elige una pista oficial.', true);
-      return null;
-    }
-    var payload = editorPayload();
-    var level;
-    if (editor.editingId) {
-      level = store.levels.filter(function (item) { return item.id === editor.editingId; })[0];
-      if (!level) return null;
-      Object.assign(level, payload, { updatedAt: Date.now() });
-    } else {
-      level = Object.assign({ id: uid(), createdAt: Date.now() }, payload);
-      store.levels.push(level);
-      editor.editingId = level.id;
-    }
-    if (!saveStore()) return null;
-    await rebuildTracks();
-    renderEditorExisting();
-    renderEditorInfo();
-    var savedTrack = TRACKS.filter(function (item) { return item.id === level.id; })[0];
-    if (savedTrack) selectedTrack = savedTrack;
-    setStatus('Nivel guardado: ' + level.title + '. Ya aparece en Modo solo.');
-    return level;
-  }
-
-  function exportEditorLevel() {
-    var payload = editorPayload();
-    if (!payload.chart.notes.length) {
-      setStatus('Añade notas antes de exportar.', true);
-      return;
-    }
-    downloadJson(payload, 'muzicmania-' + slug(payload.title) + '.json');
-    setStatus('Nivel exportado.');
-  }
-
-  async function loadEditorFile(file) {
-    if (!file) return;
-    try {
-      var raw = JSON.parse(await file.text());
-      var fallback = officialById(editor.trackId) || OFFICIAL_TRACKS[0];
-      var level = normalizeLevel(raw, fallback);
-      level.id = null;
-      loadEditorLevel(level);
-      setStatus('Nivel cargado en el editor: ' + level.title);
-    } catch (error) {
-      setStatus('No se pudo cargar en el editor: ' + (error && error.message ? error.message : error), true);
-    } finally {
-      $('level-file').value = '';
-    }
-  }
-
-  function renderEditorInfo() {
-    var el = editorElements();
-    var base = officialById(editor.trackId) || OFFICIAL_TRACKS[0];
-    var set = function (id, value) { if ($(id)) $(id).textContent = value; };
-    set('editor-info-title', el.title.value || 'Mi nivel');
-    set('editor-info-artist', el.artist.value || 'Invitado');
-    set('editor-info-track', base ? base.name : '—');
-    set('editor-info-difficulty', el.difficulty.value || 'Normal');
-    set('editor-info-bpm', String(editorBpm()));
-    set('editor-info-notes', String(editor.notes.length));
-    set('editor-info-duration', base ? formatTime(base.duration) : '—');
-    set('editor-info-status', editor.editingId ? 'Guardado' : 'Nuevo');
-  }
-
-  function setEditorTab(tab) {
-    document.querySelectorAll('.editor-tab').forEach(function (button) {
-      button.classList.toggle('active', button.getAttribute('data-editor-tab') === tab);
-    });
-    var body = $('editor-body');
-    var info = $('editor-info');
-    if (body) body.classList.toggle('hidden', tab === 'info');
-    if (info) info.classList.toggle('hidden', tab !== 'info');
-    var pageTitle = $('editor-page-title');
-    if (pageTitle) pageTitle.textContent = tab === 'info' ? 'Información del nivel' : tab === 'edit' ? 'Edita un nivel' : 'Crea un nivel';
-    if (tab === 'info') renderEditorInfo();
-  }
-
-  function newEditorLevel() {
-    var el = editorElements();
-    editor.editingId = null;
-    editor.notes = [];
-    editor.audioId = null;
-    editor.songDuration = 0;
-    el.title.value = 'Mi nivel';
-    el.artist.value = identity.name || 'Invitado';
-    el.difficulty.value = selectedDifficulty || 'Normal';
-    var base = officialById(editor.trackId) || OFFICIAL_TRACKS[0];
-    el.bpm.value = String(base ? base.bpm : 120);
-    renderEditorExisting();
-    renderEditorTrackOptions();
-    renderEditorGrid();
-    renderEditorInfo();
-    setEditorTab('create');
-    setStatus('Nuevo nivel. Pulsa las flechas para colocar notas.');
-  }
-
-  function openEditor() {
-    editor.trackId = editor.trackId || (OFFICIAL_TRACKS[0] && OFFICIAL_TRACKS[0].id);
-    renderEditorTrackOptions();
-    renderEditorExisting();
-    var el = editorElements();
-    if (!el.title.value) el.title.value = 'Mi nivel';
-    if (!el.artist.value) el.artist.value = identity.name || 'Invitado';
-    renderEditorGrid();
-    renderEditorInfo();
-    setEditorTab(editor.editingId ? 'edit' : 'create');
-    showView('editor');
-  }
-
+  /* ── Ajustes / controles ─────────────────────────────────── */
   function applyInputMode(mode) {
     var allowed = { arrows: true, wasd: true, dfjk: true, custom: true };
     var selected = allowed[mode] ? mode : 'dfjk';
@@ -1325,10 +1943,8 @@
     store.settings.inputMode = selected;
     if (selected === 'custom') store.settings.customKeys = customKeys.slice();
     saveStore();
-    var labels = selected === 'custom'
-      ? customKeys.map(function (key) { return key.toUpperCase(); })
-      : { arrows: ['←', '↓', '↑', '→'], wasd: ['A', 'S', 'W', 'D'], dfjk: ['D', 'F', 'J', 'K'] }[selected];
-    document.querySelectorAll('.input-choice').forEach(function (button) {
+    var labels = inputLabelsForMode(selected);
+    document.querySelectorAll('.input-choice[data-input]').forEach(function (button) {
       button.classList.toggle('active', button.getAttribute('data-input') === selected);
     });
     $('setup-custom-keys')?.classList.toggle('hidden', selected !== 'custom');
@@ -1339,14 +1955,9 @@
       var setupKey = $('custom-key-' + keyIndex);
       if (setupKey) setupKey.value = (customKeys[keyIndex] || ['d', 'f', 'j', 'k'][keyIndex]).toUpperCase();
     }
-    var hint = $('control-hint');
-    if (hint) hint.textContent = 'Controles: ' + labels.join(' ') + ' · Esc pausa';
-    var label = $('setup-input-label');
-    if (label) label.textContent = selected === 'custom' ? 'PERSONALIZADO · ' + labels.join(' ') : selected.toUpperCase() + ' · ' + (selected === 'arrows' ? 'flechas' : selected === 'wasd' ? 'WASD' : 'configuración clásica');
-    var settingsLabel = $('settings-controls-label');
-    if (settingsLabel) settingsLabel.textContent = selected === 'custom' ? labels.join(' ') : selected.toUpperCase();
-    document.querySelectorAll('.keys .key').forEach(function (element, index) {
-      if (labels[index]) element.textContent = labels[index];
+    updateInputLabels();
+    document.querySelectorAll('[data-setting-input]').forEach(function (button) {
+      button.classList.toggle('active', button.getAttribute('data-setting-input') === selected);
     });
   }
 
@@ -1386,8 +1997,8 @@
     setCheck('settings-mute-focus', settings.muteOnFocus !== false);
     var theme = $('settings-theme');
     if (theme) theme.value = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
-    var color = $('settings-colorblind');
-    if (color) color.value = colorblind;
+    updateThemeButtonLabel();
+    if ($('settings-colorblind')) $('settings-colorblind').value = colorblind;
     for (var i = 0; i < 4; i += 1) {
       var keyInput = $('settings-key-' + i);
       if (keyInput) keyInput.value = (customKeys[i] || ['d', 'f', 'j', 'k'][i]).toUpperCase();
@@ -1399,12 +2010,9 @@
       var j2Input = $('settings-j2-key-' + i);
       if (j2Input) j2Input.value = ((store.settings.j2Keys && store.settings.j2Keys[i]) || ['d', 'f', 'j', 'k'][i]).toUpperCase();
     }
-    var controlsLabel = $('settings-controls-label');
-    if (controlsLabel) controlsLabel.textContent = inputMode === 'custom' ? customKeys.map(function (key) { return key.toUpperCase(); }).join(' ') : inputMode.toUpperCase();
-    document.querySelectorAll('[data-setting-input]').forEach(function (button) {
-      button.classList.toggle('active', button.getAttribute('data-setting-input') === inputMode);
-    });
-    $('settings-custom-keys')?.classList.toggle('hidden', inputMode !== 'custom');
+    updateInputLabels();
+    if (window.applyGameAudioVolume) window.applyGameAudioVolume();
+    if (window.MuzicVersus && typeof window.MuzicVersus.refreshAudio === 'function') window.MuzicVersus.refreshAudio();
   }
 
   function saveSetting(patch) {
@@ -1413,10 +2021,11 @@
     applyLocalSettings();
   }
 
+  /* ── Bind ────────────────────────────────────────────────── */
   function bind() {
-    $('welcome-enter').addEventListener('click', function () { showView('setup'); });
-    $('setup-back').addEventListener('click', function () { showView('welcome'); });
-    $('setup-continue').addEventListener('click', function () {
+    $('welcome-enter')?.addEventListener('click', function () { showView('setup'); });
+    $('setup-back')?.addEventListener('click', function () { showView('welcome'); });
+    $('setup-continue')?.addEventListener('click', function () {
       var p1 = ($('setup-player1')?.value || '').trim().slice(0, 24);
       var p2 = ($('setup-player2')?.value || '').trim().slice(0, 24);
       store.settings = store.settings || {};
@@ -1430,7 +2039,8 @@
       updateNowPlaying();
       showView('hub');
     });
-    $('settings-controls').addEventListener('click', function () { showView('setup'); });
+    $('settings-controls')?.addEventListener('click', function () { showView('setup'); });
+    $('settings-open-tutorial')?.addEventListener('click', function () { showView('setup'); });
     $('settings-player1')?.addEventListener('change', function (event) {
       var value = String(event.target.value || '').trim().slice(0, 24);
       store.settings = store.settings || {};
@@ -1453,19 +2063,20 @@
     for (var customIndex = 0; customIndex < 4; customIndex += 1) {
       $('custom-key-' + customIndex)?.addEventListener('change', function () { applyInputMode('custom'); });
     }
-    document.querySelectorAll('#editor-note-tools .input-choice').forEach(function (button) {
-      button.addEventListener('click', function () {
-        editor.type = button.getAttribute('data-note') || 'tap';
-        document.querySelectorAll('#editor-note-tools .input-choice').forEach(function (item) { item.classList.toggle('active', item === button); });
-      });
-    });
     $('hub-settings')?.addEventListener('click', function () { showView('settings'); });
     document.querySelectorAll('.config-tab').forEach(function (button) {
       button.addEventListener('click', function () {
         var tab = button.getAttribute('data-config-tab');
         document.querySelectorAll('.config-tab').forEach(function (item) { item.classList.toggle('active', item === button); });
         document.querySelectorAll('.config-pane').forEach(function (pane) { pane.classList.toggle('active', pane.getAttribute('data-config-pane') === tab); });
-        if (tab === 'debug') { updateStats(); if (game && game.notes) { $('debug-notes').textContent = String(game.notes.length); $('debug-chart').textContent = selectedTrack ? selectedTrack.id : '—'; } }
+        if (tab === 'debug') {
+          updateStats();
+          if (window.MuzicGame && window.MuzicGame.state && window.MuzicGame.state()) {
+            var g = window.MuzicGame.state();
+            if ($('debug-notes')) $('debug-notes').textContent = String(g.notes ? g.notes.length : 0);
+            if ($('debug-chart')) $('debug-chart').textContent = selectedTrack ? selectedTrack.id : '—';
+          }
+        }
       });
     });
     $('settings-theme')?.addEventListener('change', function (event) { setLocalTheme(event.target.value); saveSetting({ theme: event.target.value }); });
@@ -1485,7 +2096,10 @@
     $('settings-colorblind')?.addEventListener('change', function (event) { saveSetting({ colorblind: event.target.value }); });
     $('settings-offset-reset')?.addEventListener('click', function () { saveSetting({ audioOffset: 0 }); });
     document.querySelectorAll('[data-setting-input]').forEach(function (button) {
-      button.addEventListener('click', function () { applyInputMode(button.getAttribute('data-setting-input')); saveSetting({ inputMode: inputMode, customKeys: customKeys.slice() }); });
+      button.addEventListener('click', function () {
+        applyInputMode(button.getAttribute('data-setting-input'));
+        saveSetting({ inputMode: inputMode, customKeys: customKeys.slice() });
+      });
     });
     ['settings-key-0', 'settings-key-1', 'settings-key-2', 'settings-key-3'].forEach(function (id, index) {
       $(id)?.addEventListener('change', function (event) {
@@ -1498,7 +2112,7 @@
     ['j1', 'j2'].forEach(function (player) {
       ['0', '1', '2', '3'].forEach(function (index) {
         var id = 'settings-' + player + '-key-' + index;
-        $(id)?.addEventListener('change', function (event) {
+        $(id)?.addEventListener('change', function () {
           var values = [];
           for (var k = 0; k < 4; k += 1) {
             var raw = String($('settings-' + player + '-key-' + k)?.value || '').trim().toLowerCase();
@@ -1511,10 +2125,9 @@
         });
       });
     });
-    $('settings-open-tutorial')?.addEventListener('click', function () { showView('setup'); });
     $('settings-export-data')?.addEventListener('click', function () {
       downloadJson({ settings: store.settings, levels: store.levels }, 'muzicmania-local-data.json');
-      setStatus('Datos locales exportados.');
+      setStatus(t('status.dataExported'));
     });
     $('hub-isotipo')?.addEventListener('click', registerEasterClick);
     $('hub-profile-card')?.addEventListener('click', function () { openHubPanel('perfil'); });
@@ -1546,74 +2159,45 @@
     $('local-modal')?.addEventListener('click', function (event) {
       if (event.target === $('local-modal')) closeLocalModal();
     });
-    $('solo-back').addEventListener('click', backToHub);
-    $('inventory-back').addEventListener('click', function () { showView('hub'); });
-    $('settings-back').addEventListener('click', function () { showView('hub'); });
-    $('editor-back').addEventListener('click', function () { showView('hub'); });
+    $('solo-back')?.addEventListener('click', backToHub);
+    $('versus-back')?.addEventListener('click', function () { showView('hub'); });
+    $('settings-back')?.addEventListener('click', function () { showView('hub'); });
     $('back-launcher')?.addEventListener('click', reconnectFromLocal);
-    $('import-level').addEventListener('click', function () { fileTarget = 'solo'; $('level-file').click(); });
-    $('editor-import').addEventListener('click', function () { fileTarget = 'editor'; $('level-file').click(); });
-    $('editor-song')?.addEventListener('click', function () { $('song-file').click(); });
-    $('export-level').addEventListener('click', exportSelectedLevel);
-    $('level-file').addEventListener('change', function (event) {
+    $('import-level')?.addEventListener('click', function () { fileTarget = 'solo'; $('level-file')?.click(); });
+    $('versus-import')?.addEventListener('click', function () { fileTarget = 'versus'; $('level-file')?.click(); });
+    $('export-level')?.addEventListener('click', exportSelectedLevel);
+    $('level-file')?.addEventListener('change', function (event) {
       var file = event.target.files && event.target.files[0];
-      if (fileTarget === 'editor') loadEditorFile(file);
-      else importLevelFile(file);
-    });
-    $('song-file').addEventListener('change', function (event) { importSongFile(event.target.files && event.target.files[0]); });
-    $('editor-track').addEventListener('change', function () { editor.trackId = $('editor-track').value; renderEditorGrid(); });
-    $('editor-bpm').addEventListener('change', renderEditorGrid);
-    $('editor-existing').addEventListener('change', function () {
-      var id = $('editor-existing').value;
-      if (!id) {
-        newEditorLevel();
-        return;
+      if (!file) return;
+      if (fileTarget === 'versus') {
+        importLevelFile(file, null, 'versus');
+      } else {
+        var fallback = selectedTrack && selectedTrack.kind === 'official' ? officialById(selectedTrack.id) : null;
+        importLevelFile(file, fallback, 'solo');
       }
-      var level = store.levels.filter(function (item) { return item.id === id; })[0];
-      if (level) loadEditorLevel(level);
     });
-    document.querySelectorAll('.editor-tab').forEach(function (button) {
-      button.addEventListener('click', function () { setEditorTab(button.getAttribute('data-editor-tab')); });
-    });
-    $('editor-new')?.addEventListener('click', newEditorLevel);
-    $('editor-info-edit')?.addEventListener('click', function () { setEditorTab('edit'); });
-    $('editor-info-export')?.addEventListener('click', exportEditorLevel);
-    $('editor-clear').addEventListener('click', function () { editor.notes = []; renderEditorGrid(); setStatus('Editor limpio.'); });
-    $('editor-save').addEventListener('click', function () { saveEditorLevel(); });
-    $('editor-export').addEventListener('click', exportEditorLevel);
-    $('editor-play').addEventListener('click', async function () {
-      var level = await saveEditorLevel();
-      if (!level) return;
-      await rebuildTracks();
-      var track = TRACKS.filter(function (item) { return item.id === level.id; })[0];
-      if (!track) { setStatus('No se pudo preparar el nivel para jugar.', true); return; }
-      selectedTrack = track;
-      selectedDifficulty = level.difficulty || 'Normal';
-      showView('solo');
-      startGame();
-    });
-    $('editor-track').value = (OFFICIAL_TRACKS[0] && OFFICIAL_TRACKS[0].id) || '';
-    $('editor-track').dispatchEvent(new Event('change'));
-    $('clear-records').addEventListener('click', function () {
+    $('clear-records')?.addEventListener('click', function () {
       Object.keys(localStorage).filter(function (key) { return key.indexOf('muzicmania.offline.best.') === 0; }).forEach(function (key) { localStorage.removeItem(key); });
-      renderTracks();
-      setStatus('Récords locales borrados.');
+      if (typeof renderTracks === 'function') renderTracks();
+      setStatus(t('status.recordsCleared'));
     });
-    $('clear-local').addEventListener('click', async function () {
-      if (!window.confirm('¿Borrar todos los niveles, canciones y récords locales? No se puede deshacer.')) return;
+    $('clear-local')?.addEventListener('click', async function () {
+      if (!window.confirm(t('status.clearConfirm'))) return;
       localStorage.removeItem(STORE_KEY);
       try { await clearAudio(); } catch (e) {}
       store = { levels: [], settings: {}, createdAt: Date.now() };
       await rebuildTracks();
-      setStatus('Datos locales borrados.');
+      setStatus(t('status.localDataCleared'));
     });
     document.addEventListener('keydown', function (event) {
       if (event.key === 'Escape' && !$('local-modal')?.classList.contains('hidden')) closeLocalModal();
     });
-    $('net-badge').textContent = 'LOCAL · SIN RED';
   }
 
+  /* ── API pública ─────────────────────────────────────────── */
   window.MuzicLocalShell = {
+    get currentView() { return currentView; },
+    set currentView(value) { currentView = String(value || ''); },
     showView: showView,
     stopLocalGame: stopLocalGame,
     getTracks: function () { return TRACKS; },
@@ -1622,7 +2206,7 @@
       var settings = store.settings || {};
       return {
         j1: Array.isArray(settings.j1Keys) && settings.j1Keys.length === 4 ? settings.j1Keys.slice() : ['arrowleft', 'arrowdown', 'arrowup', 'arrowright'],
-        j2: Array.isArray(settings.j2Keys) && settings.j2Keys.length === 4 ? settings.j2Keys.slice() : ['d', 'f', 'j', 'k'],
+        j2: Array.isArray(settings.j2Keys) && settings.j2Keys.length === 4 ? settings.j2Keys.slice() : ['d', 'f', 'j', 'k']
       };
     },
     setPlayerNames: function (p1, p2) {
@@ -1636,15 +2220,30 @@
       saveStore();
       applyIdentity();
     },
-    get selectedDifficulty() { return selectedDifficulty; },
-    set selectedDifficulty(value) { selectedDifficulty = value; },
+    get selectedDifficulty() { return window.selectedDifficulty; },
+    set selectedDifficulty(value) { window.selectedDifficulty = value; },
     refreshTracks: rebuildTracks,
-    setStatus: setStatus
+    setStatus: setStatus,
+    setSetting: function (key, value) {
+      var patch = {};
+      patch[key] = value;
+      saveSetting(patch);
+    },
+    getSettings: function () { return Object.assign({}, store.settings || {}); },
+    getLanguage: function () { return currentLanguageCode; },
+    getLanguageBase: function () { return languageInfo(currentLanguageCode).base; },
+    setLanguage: setLocalLanguage,
+    openLanguageModal: openLanguageModal,
+    importLevelFile: importLevelFile,
+    t: t
   };
 
   async function boot() {
     loadStore();
-    applyLocalLanguage((store.settings && store.settings.language) || '1034');
+    currentLanguageCode = normalizeLanguageCode((store.settings && store.settings.language) || currentLanguageCode);
+    if (store.settings) store.settings.language = currentLanguageCode;
+    applyI18n(document);
+    applyLocalLanguage(currentLanguageCode);
     const embedded = window.self !== window.top;
     document.documentElement.dataset.embedded = embedded ? 'true' : 'false';
     document.body.classList.toggle('embedded', embedded);
@@ -1653,11 +2252,20 @@
     const theme = queryTheme === 'dark' || queryTheme === 'light' ? queryTheme : (storedTheme === 'dark' ? 'dark' : 'light');
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem('muzic_launcher_theme', theme); } catch {}
+    updateThemeButtonLabel();
     window.addEventListener('message', (event) => {
-      if (event.data?.type !== 'muzic-theme') return;
-      const next = event.data.theme === 'dark' ? 'dark' : 'light';
-      document.documentElement.dataset.theme = next;
-      try { localStorage.setItem('muzic_launcher_theme', next); } catch {}
+      if (!event || !event.data || typeof event.data !== 'object') return;
+      if (event.data.type === 'muzic-theme') {
+        const next = event.data.theme === 'dark' ? 'dark' : 'light';
+        document.documentElement.dataset.theme = next;
+        try { localStorage.setItem('muzic_launcher_theme', next); } catch {}
+        updateThemeButtonLabel();
+        var select = $('settings-theme');
+        if (select) select.value = next;
+        store.settings = store.settings || {};
+        store.settings.theme = next;
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch {}
+      }
     });
     readIdentity();
     if (store.settings && Array.isArray(store.settings.customKeys) && store.settings.customKeys.length === 4) {
@@ -1676,7 +2284,7 @@
     updateNowPlaying();
     if (store.settings && store.settings.setupDone) showView('hub');
     else showView('welcome');
-    if (!store.levels.length) setStatus('Modo local listo. Puedes cargar un nivel JSON o una canción desde “Modo local”.');
+    if (!store.levels.length) setStatus(t('status.localReady'));
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

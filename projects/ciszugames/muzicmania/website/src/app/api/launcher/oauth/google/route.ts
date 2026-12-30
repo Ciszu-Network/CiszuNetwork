@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { createRateLimiter } from '@ciszunetwork/utils';
 import { isBotRequest } from '@/lib/botId';
 import { adminClient } from '../../../auth/2fa/_lib';
-import { buildLauncherPayload, launcherSecret } from '../../_lib';
+import { buildLauncherPayload, launcherSecret, validateStaffElevation, type LauncherProfile } from '../../_lib';
+import { secondFactorState } from '@ciszunetwork/utils/mfa-server';
 import { getMuzicPremiumState } from '@/lib/premium/server';
 import { recordDevice, requestDeviceContext } from '../../../account/devices/_lib';
 
@@ -67,6 +68,7 @@ export async function POST(request: Request) {
     platform?: string;
     device_model?: string;
     app_version?: string;
+    staffCode?: string;
   } | null;
   const idToken = body?.id_token?.trim();
   if (!idToken || idToken.length > 5000) {
@@ -162,12 +164,39 @@ export async function POST(request: Request) {
   }
   const userId = String(profile.id);
 
+  // Misma seguridad que el login web/CISZU ID: si la cuenta tiene un segundo
+  // factor activo, el login nativo de Google no puede saltárselo. El cliente
+  // continúa en el login del navegador (con MFA/passkey y retorno a la app).
+  const factorState = await secondFactorState(userId, 'muzicmania').catch(() => null);
+  if (factorState?.required) {
+    return NextResponse.json({
+      error: 'mfa_required',
+      message: 'Tu cuenta requiere verificación en dos pasos. Continúa en el navegador para completar MFA.',
+    }, { status: 428 });
+  }
+
+  // El step-up de staff (ELEV-) también aplica al acceso nativo con Google.
+  const staffError = await validateStaffElevation({
+    userId,
+    role: String(profile.role || ''),
+    staffCode: body?.staffCode?.trim() || undefined,
+    admin,
+  });
+  if (staffError) {
+    return NextResponse.json({
+      error: staffError.error,
+      message: staffError.error === 'staff_guard_required'
+        ? 'Cuenta staff: introduce tu código ELEV- de un solo uso.'
+        : 'El código staff no es válido, ya se usó o caducó.',
+    }, { status: staffError.status });
+  }
+
   const deviceCtx = requestDeviceContext(request);
   void recordDevice({ userId, site: 'muzicmania', ...deviceCtx });
 
   const premium = await getMuzicPremiumState(userId).catch(() => null);
   return NextResponse.json(
-    buildLauncherPayload(userId, profile as never, secret, premium?.entitlement?.hasPremium),
+    buildLauncherPayload(userId, profile as LauncherProfile, secret, premium?.entitlement?.hasPremium),
     { headers: { 'Cache-Control': 'no-store' } },
   );
 }

@@ -3,6 +3,7 @@ import { useState, useCallback, useRef, useEffect, RefObject } from 'react';
 import { LevelConfig, ChartData, ChartNote, LevelEvent, ArrowSkinId } from '@/types/level';
 import { useEventsEngine, EventsState } from './useEventsEngine';
 import { getArrowSkin, getArrowTrailSkin, ArrowSkin, ArrowState } from '@/lib/arrowSkins';
+import { defaultSkinLoadout, type SkinLoadout, type SkinPalette } from '@/lib/skinPalettes';
 import { getParticleSkin, ensureParticleSkin, ParticleSkin, ParticleSprite } from '@/lib/particleSkins';
 import { useAppStore } from '@/store/useAppStore';
 import { createTrackAudio } from '@/utils/musicAssets';
@@ -270,6 +271,8 @@ export const usePixiGameEngine = (
   const pressEffectRef = useRef<Array<{ lane: number; time: number }> | null>(null);
   const selectedArrowSkinRef = useRef<ArrowSkinId>('default');
   const selectedParticleSkinRef = useRef<string>('default');
+  const loadoutRef = useRef<SkinLoadout>(defaultSkinLoadout());
+  const palettesRef = useRef<SkinPalette[]>([]);
   const currentSkinRef = useRef<ArrowSkin>(getArrowSkin('default'));
   const trailSkinRef = useRef<ArrowSkin>(getArrowTrailSkin(getArrowSkin('default')));
   const particleSkinRef = useRef<ParticleSkin>(ensureParticleSkin(getParticleSkin('default')));
@@ -704,7 +707,15 @@ export const usePixiGameEngine = (
 
   const setArrowSkin = useCallback((id: ArrowSkinId) => {
     selectedArrowSkinRef.current = id;
+    currentSkinRef.current = getArrowSkin(id);
+    trailSkinRef.current = getArrowTrailSkin(currentSkinRef.current);
   }, []);
+
+  const setSkinLoadout = useCallback((loadout: SkinLoadout, palettes: SkinPalette[]) => {
+    loadoutRef.current = loadout;
+    palettesRef.current = palettes;
+    renderer.setSkinLoadout(loadout, palettes);
+  }, [renderer]);
 
   const setParticleSkin = useCallback((id: string) => {
     selectedParticleSkinRef.current = id;
@@ -739,6 +750,7 @@ export const usePixiGameEngine = (
     setShowEarlyLate,
     setMsPrecision,
     setArrowSkin,
+    setSkinLoadout,
     setParticleSkin,
     setScrollSpeed,
     setAudioOffset,

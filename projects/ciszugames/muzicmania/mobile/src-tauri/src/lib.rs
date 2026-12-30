@@ -301,6 +301,16 @@ fn mobile_restart_app(app: AppHandle) -> Result<Value, String> {
     plugin_call(&app, "restartApp", json!({}))
 }
 
+#[tauri::command]
+fn mobile_clear_cache(app: AppHandle) -> Result<Value, String> {
+    plugin_call(&app, "clearCache", json!({}))
+}
+
+#[tauri::command]
+fn mobile_clear_data(app: AppHandle) -> Result<Value, String> {
+    plugin_call(&app, "clearData", json!({}))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -332,6 +342,8 @@ pub fn run() {
             mobile_secure_load,
             mobile_secure_clear,
             mobile_restart_app,
+            mobile_clear_cache,
+            mobile_clear_data,
         ])
         .run(tauri::generate_context!())
         .expect("error while running MuzicMania Mobile");

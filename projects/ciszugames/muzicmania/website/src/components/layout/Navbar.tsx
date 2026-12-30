@@ -30,7 +30,6 @@ import {  loadPreferences, applyZoom, setMuteTab, updatePreferences, consumeRelo
 import {  fill, getDict, parseLang, readCookieLang } from '@/lib/i18n';
 import PreferencesPanel from '@/components/molecules/PreferencesPanel';
 import SocialHub from '@/components/social/SocialHub';
-import NotificationBell from '@/components/layout/NotificationBell';
 import SeasonIsotipo from '@/components/brand/SeasonIsotipo';
 import SeasonLogotype from '@/components/brand/SeasonLogotype';
 import { SeasonCurrencyCounter } from '@/components/season/SeasonUi';
@@ -473,7 +472,6 @@ export const NavbarContent = () => {
 
               <SocialHub userId={user?.id ?? null} />
 
-              <NotificationBell userId={user?.id ?? null} />
 
               {/* Hamburger contextual toggle */}
               <button
@@ -846,7 +844,7 @@ export const NavbarContent = () => {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-1 animate-fade-in-up pb-10">
-                  {LANGUAGE_OPTIONS.map((l) => {
+                  {LANGUAGE_OPTIONS.filter((l) => isLangAvailable(l.code)).map((l) => {
                     const unavailable = !isLangAvailable(l.code);
                     return (
                     <button

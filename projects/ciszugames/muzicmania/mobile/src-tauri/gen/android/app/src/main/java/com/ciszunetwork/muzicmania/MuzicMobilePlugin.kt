@@ -11,17 +11,23 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.view.WindowManager
+import android.webkit.CookieManager
+import android.webkit.WebStorage
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
@@ -71,14 +77,52 @@ class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
   private val scope = CoroutineScope(Dispatchers.Main)
   private var installReceiver: BroadcastReceiver? = null
   private var activeDownloadId: Long = -1L
+  private var activeDownloadSha256: String = ""
   private var pendingUpdateUrl: String? = null
   private var pendingUpdateSha256: String = ""
   private var awaitingInstallPermission: Boolean = false
   private var pendingInstallAfterPermission: File? = null
   private var installerLaunched: Boolean = false
+  private var handlingDownloadId: Long = -1L
+  private var lastCompletedDownloadId: Long = -1L
+  private var downloadPolling: Boolean = false
+  private val mainHandler = Handler(Looper.getMainLooper())
+  private val downloadPollRunnable = object : Runnable {
+    override fun run() {
+      if (!downloadPolling) return
+      val id = activeDownloadId
+      if (id <= 0L) {
+        downloadPolling = false
+        return
+      }
+      val status = downloadStatus(id)
+      if (status == DownloadManager.STATUS_SUCCESSFUL) {
+        downloadPolling = false
+        handleDownloadComplete(id, activeDownloadSha256)
+        return
+      }
+      if (status == DownloadManager.STATUS_FAILED) {
+        downloadPolling = false
+        val reason = downloadReason(id)
+        activeDownloadId = -1L
+        activeDownloadSha256 = ""
+        persistUpdateState()
+        unregisterInstallReceiver()
+        notifyUpdateEvent("error", "La descarga falló (código $reason).")
+        return
+      }
+      if (status == DownloadManager.STATUS_PENDING || status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PAUSED) {
+        mainHandler.postDelayed(this, 1500L)
+        return
+      }
+      downloadPolling = false
+    }
+  }
 
   companion object {
+    private const val TAG = "MuzicMobile"
     private const val UPDATE_FILE_NAME = "muzicmania-update.apk"
+    private const val UPDATE_PREFS = "muzic_mobile_update"
     private const val SECURE_PREFS = "muzic_mobile_secure"
     private const val SECURE_KEY_ALIAS = "muzic_mobile_session"
     private val UPDATE_ALLOWED_HOSTS = setOf(
@@ -122,48 +166,84 @@ class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
   override fun load(webView: WebView) {
     this.webView = webView
     activeInstance = this
-    cleanupUpdateApks()
+    restoreUpdateState()
+    if (installerLaunched) {
+      installerLaunched = false
+      persistUpdateState()
+      cleanupUpdateApks()
+    }
+    if (activeDownloadId > 0L) {
+      val status = downloadStatus(activeDownloadId)
+      if (status == DownloadManager.STATUS_SUCCESSFUL) {
+        handleDownloadComplete(activeDownloadId, activeDownloadSha256)
+      } else if (status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PENDING || status == DownloadManager.STATUS_PAUSED) {
+        startDownloadPolling()
+      } else if (status == DownloadManager.STATUS_FAILED || status == -1) {
+        activeDownloadId = -1L
+        activeDownloadSha256 = ""
+        persistUpdateState()
+        if (pendingInstallAfterPermission == null && pendingUpdateUrl == null && !awaitingInstallPermission) {
+          cleanupUpdateApks()
+        }
+      }
+    } else if (!awaitingInstallPermission && pendingInstallAfterPermission == null && pendingUpdateUrl == null) {
+      cleanupUpdateApks()
+    }
   }
 
   override fun onResume(activity: AppCompatActivity) {
     super.onResume(activity)
     if (installerLaunched) {
       installerLaunched = false
+      persistUpdateState()
       cleanupUpdateApks()
     }
-    if (!awaitingInstallPermission) return
-    if (canInstallPackages()) {
-      awaitingInstallPermission = false
-      val pendingFile = pendingInstallAfterPermission
-      pendingInstallAfterPermission = null
-      if (pendingFile != null && pendingFile.exists()) {
-        launchInstaller(pendingFile)
-        return
-      }
-      val url = pendingUpdateUrl
-      val sha256 = pendingUpdateSha256
-      pendingUpdateUrl = null
-      pendingUpdateSha256 = ""
-      if (!url.isNullOrEmpty()) {
-        try {
-          enqueueUpdateDownload(url, sha256)
-          notifyUpdateEvent("downloading", "Descargando la nueva versión…")
-        } catch (error: Throwable) {
-          notifyUpdateEvent("error", error.message ?: "No se pudo iniciar la descarga.")
+    if (awaitingInstallPermission) {
+      if (canInstallPackages()) {
+        awaitingInstallPermission = false
+        val pendingFile = pendingInstallAfterPermission
+        pendingInstallAfterPermission = null
+        val url = pendingUpdateUrl
+        val sha256 = pendingUpdateSha256
+        pendingUpdateUrl = null
+        pendingUpdateSha256 = ""
+        persistUpdateState()
+        if (pendingFile != null && pendingFile.exists()) {
+          launchInstaller(pendingFile)
+          return
         }
+        if (!url.isNullOrEmpty()) {
+          try {
+            enqueueUpdateDownload(url, sha256)
+            notifyUpdateEvent("downloading", "Descargando la nueva versión…")
+          } catch (error: Throwable) {
+            notifyUpdateEvent("error", error.message ?: "No se pudo iniciar la descarga.")
+          }
+        }
+      } else {
+        awaitingInstallPermission = false
+        val hadFile = pendingInstallAfterPermission != null
+        pendingInstallAfterPermission = null
+        pendingUpdateUrl = null
+        pendingUpdateSha256 = ""
+        persistUpdateState()
+        if (hadFile) cleanupUpdateApks()
+        notifyUpdateEvent("error", "Permiso denegado: activa «Instalar apps desconocidas» para MuzicMania.")
       }
-    } else {
-      awaitingInstallPermission = false
-      val hadFile = pendingInstallAfterPermission != null
-      pendingInstallAfterPermission = null
-      pendingUpdateUrl = null
-      pendingUpdateSha256 = ""
-      if (hadFile) cleanupUpdateApks()
-      notifyUpdateEvent("error", "Permiso denegado: activa «Instalar apps desconocidas» para MuzicMania.")
+      return
+    }
+    if (activeDownloadId > 0L) {
+      val status = downloadStatus(activeDownloadId)
+      if (status == DownloadManager.STATUS_SUCCESSFUL) {
+        handleDownloadComplete(activeDownloadId, activeDownloadSha256)
+      } else if (status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PENDING || status == DownloadManager.STATUS_PAUSED) {
+        startDownloadPolling()
+      }
     }
   }
 
   override fun onDestroy(activity: AppCompatActivity) {
+    stopDownloadPolling()
     unregisterInstallReceiver()
     super.onDestroy(activity)
   }
@@ -783,6 +863,41 @@ class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
     }
   }
 
+  private fun updatePreferences(): SharedPreferences =
+    activity.getSharedPreferences(UPDATE_PREFS, Context.MODE_PRIVATE)
+
+  private fun persistUpdateState() {
+    try {
+      updatePreferences().edit()
+        .putLong("active_download_id", activeDownloadId)
+        .putString("active_download_sha256", activeDownloadSha256)
+        .putString("pending_update_url", pendingUpdateUrl ?: "")
+        .putString("pending_update_sha256", pendingUpdateSha256)
+        .putBoolean("awaiting_install_permission", awaitingInstallPermission)
+        .putString("pending_install_path", pendingInstallAfterPermission?.absolutePath ?: "")
+        .putBoolean("installer_launched", installerLaunched)
+        .apply()
+    } catch (_: Throwable) { /* persistencia best-effort */ }
+  }
+
+  private fun restoreUpdateState() {
+    try {
+      val prefs = updatePreferences()
+      activeDownloadId = prefs.getLong("active_download_id", -1L)
+      activeDownloadSha256 = prefs.getString("active_download_sha256", "") ?: ""
+      pendingUpdateSha256 = prefs.getString("pending_update_sha256", "") ?: ""
+      val pendingUrl = prefs.getString("pending_update_url", "") ?: ""
+      pendingUpdateUrl = pendingUrl.takeIf { it.isNotEmpty() }
+      awaitingInstallPermission = prefs.getBoolean("awaiting_install_permission", false)
+      val path = prefs.getString("pending_install_path", "") ?: ""
+      pendingInstallAfterPermission = if (path.isNotEmpty()) {
+        val file = File(path)
+        if (file.exists() && file.length() > 0L) file else null
+      } else null
+      installerLaunched = prefs.getBoolean("installer_launched", false)
+    } catch (_: Throwable) { /* sin estado previo */ }
+  }
+
   private fun updateDownloadsDir(): File {
     val base = activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: activity.filesDir
     if (!base.exists()) base.mkdirs()
@@ -793,6 +908,7 @@ class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
 
   private fun cleanupUpdateApks() {
     try {
+      if (activeDownloadId > 0L && isDownloadActive(activeDownloadId)) return
       val base = activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
       val dirs = listOfNotNull(base, activity.filesDir, File(activity.filesDir, "updates"))
       for (dir in dirs) {
@@ -816,6 +932,7 @@ class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
   private fun requestInstallPermission(): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
     awaitingInstallPermission = true
+    persistUpdateState()
     val packageUri = Uri.parse("package:${activity.packageName}")
     val intents = listOf(
       Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, packageUri),
@@ -828,6 +945,7 @@ class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
       } catch (_: Throwable) { /* siguiente intent */ }
     }
     awaitingInstallPermission = false
+    persistUpdateState()
     return false
   }
 
@@ -838,16 +956,42 @@ class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
     installReceiver = null
   }
 
-  private fun isDownloadActive(id: Long): Boolean {
-    if (id <= 0L) return false
+  private fun downloadStatus(id: Long): Int {
+    if (id <= 0L) return -1
     return try {
       val dm = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
       dm.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
-        if (!cursor.moveToFirst()) return false
-        val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
-        status == DownloadManager.STATUS_PENDING || status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PAUSED
+        if (!cursor.moveToFirst()) -1 else cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
       }
-    } catch (_: Throwable) { false }
+    } catch (_: Throwable) { -1 }
+  }
+
+  private fun downloadReason(id: Long): Int {
+    if (id <= 0L) return -1
+    return try {
+      val dm = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+      dm.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
+        if (!cursor.moveToFirst()) -1 else cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+      }
+    } catch (_: Throwable) { -1 }
+  }
+
+  private fun isDownloadActive(id: Long): Boolean {
+    val status = downloadStatus(id)
+    return status == DownloadManager.STATUS_PENDING || status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PAUSED
+  }
+
+  private fun startDownloadPolling() {
+    if (activeDownloadId <= 0L) return
+    if (downloadPolling) return
+    downloadPolling = true
+    mainHandler.removeCallbacks(downloadPollRunnable)
+    mainHandler.postDelayed(downloadPollRunnable, 1500L)
+  }
+
+  private fun stopDownloadPolling() {
+    downloadPolling = false
+    mainHandler.removeCallbacks(downloadPollRunnable)
   }
 
   private fun notifyUpdateEvent(state: String, message: String = "") {
@@ -917,17 +1061,30 @@ class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
         } catch (_: Throwable) { /* instalador alternativo */ }
       }
       installerLaunched = true
+      persistUpdateState()
       activity.startActivity(install)
+      Log.d(TAG, "launchInstaller started for ${file.absolutePath}")
       notifyUpdateEvent("installing", "Confirma la instalación en el diálogo del sistema.")
     } catch (error: Throwable) {
       installerLaunched = false
+      persistUpdateState()
+      Log.w(TAG, "launchInstaller failed", error)
       notifyUpdateEvent("error", "No se pudo abrir el instalador: ${error.message ?: "error desconocido"}")
     }
   }
 
   private fun handleDownloadComplete(id: Long, expectedSha256: String) {
+    if (id <= 0L) return
+    if (handlingDownloadId == id || lastCompletedDownloadId == id) return
+    if (activeDownloadId > 0L && activeDownloadId != id) return
+    handlingDownloadId = id
+    lastCompletedDownloadId = id
     activeDownloadId = -1L
+    activeDownloadSha256 = ""
+    stopDownloadPolling()
     unregisterInstallReceiver()
+    persistUpdateState()
+    Log.d(TAG, "handleDownloadComplete id=$id")
     scope.launch {
       try {
         val result = withContext(Dispatchers.IO) {
@@ -967,10 +1124,12 @@ class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
         }
         if (!canInstallPackages()) {
           pendingInstallAfterPermission = file
+          persistUpdateState()
           if (requestInstallPermission()) {
             notifyUpdateEvent("permission", "Activa «Instalar apps desconocidas» para instalar la actualización.")
           } else {
             pendingInstallAfterPermission = null
+            persistUpdateState()
             cleanupUpdateApks()
             notifyUpdateEvent("error", "No se pudo solicitar permiso para instalar apps desconocidas.")
           }
@@ -978,8 +1137,11 @@ class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
         }
         launchInstaller(file)
       } catch (error: Throwable) {
+        Log.w(TAG, "handleDownloadComplete failed", error)
         cleanupUpdateApks()
         notifyUpdateEvent("error", error.message ?: "No se pudo instalar la actualización.")
+      } finally {
+        handlingDownloadId = -1L
       }
     }
   }
@@ -999,7 +1161,13 @@ class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
       .setDestinationInExternalFilesDir(activity, Environment.DIRECTORY_DOWNLOADS, UPDATE_FILE_NAME)
     val id = dm.enqueue(request)
     activeDownloadId = id
+    activeDownloadSha256 = sha256
+    pendingUpdateUrl = null
     pendingUpdateSha256 = sha256
+    handlingDownloadId = -1L
+    lastCompletedDownloadId = -1L
+    persistUpdateState()
+    Log.d(TAG, "enqueueUpdateDownload id=$id")
     unregisterInstallReceiver()
     val receiver = object : BroadcastReceiver() {
       override fun onReceive(ctx: Context?, intent: Intent?) {
@@ -1020,8 +1188,9 @@ class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
         } else {
           activity.applicationContext.registerReceiver(receiver, filter)
         }
-      } catch (_: Throwable) { /* sin receptor: se reintentará al pulsar */ }
+      } catch (_: Throwable) { /* sin receptor: el sondeo por DownloadManager reintenta */ }
     }
+    startDownloadPolling()
     return id
   }
 
@@ -1035,13 +1204,28 @@ class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
       invoke.reject("URL de actualización no válida.", "invalid_url")
       return
     }
-    if (activeDownloadId > 0L && isDownloadActive(activeDownloadId)) {
-      resolveFields(invoke, "started" to true, "resumed" to true, "downloadId" to activeDownloadId, "via" to "apk")
-      return
+    if (activeDownloadId > 0L) {
+      val status = downloadStatus(activeDownloadId)
+      if (status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PENDING || status == DownloadManager.STATUS_PAUSED) {
+        startDownloadPolling()
+        resolveFields(invoke, "started" to true, "resumed" to true, "downloadId" to activeDownloadId, "via" to "apk")
+        return
+      }
+      if (status == DownloadManager.STATUS_SUCCESSFUL) {
+        val id = activeDownloadId
+        val sha = activeDownloadSha256
+        resolveFields(invoke, "started" to true, "installing" to true, "downloadId" to id, "via" to "apk")
+        handleDownloadComplete(id, sha)
+        return
+      }
+      activeDownloadId = -1L
+      activeDownloadSha256 = ""
+      persistUpdateState()
     }
     if (!canInstallPackages()) {
       pendingUpdateUrl = url
       pendingUpdateSha256 = sha256
+      persistUpdateState()
       if (awaitingInstallPermission) {
         resolveFields(invoke, "started" to false, "needsPermission" to true, "via" to "apk")
         return
@@ -1052,6 +1236,7 @@ class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
       } else {
         pendingUpdateUrl = null
         pendingUpdateSha256 = ""
+        persistUpdateState()
         invoke.reject("No se pudo abrir los permisos de instalación.", "permission_failed")
       }
       return
@@ -1060,6 +1245,7 @@ class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
       val id = enqueueUpdateDownload(url, sha256)
       resolveFields(invoke, "started" to true, "downloadId" to id, "via" to "apk")
     } catch (error: Throwable) {
+      Log.w(TAG, "installUpdate enqueue failed", error)
       invoke.reject(error.message ?: "No se pudo iniciar la descarga.", "update_download_failed")
     }
   }
@@ -1149,6 +1335,47 @@ class MuzicMobilePlugin(private val activity: Activity) : Plugin(activity) {
     if (validSecretKey(key)) {
       try { secretPreferences().edit().remove(key).apply() } catch (_: Throwable) {}
     }
+    resolveFields(invoke, "cleared" to true)
+  }
+
+  @Command
+  fun clearCache(invoke: Invoke) {
+    try {
+      webView?.clearCache(true)
+      webView?.clearFormData()
+    } catch (_: Throwable) { /* cache no disponible */ }
+    resolveFields(invoke, "cleared" to true)
+  }
+
+  @Command
+  fun clearData(invoke: Invoke) {
+    try {
+      stopDownloadPolling()
+      val view = webView
+      try { view?.stopLoading() } catch (_: Throwable) {}
+      try {
+        view?.clearCache(true)
+        view?.clearHistory()
+        view?.clearFormData()
+      } catch (_: Throwable) {}
+      try {
+        val cookies = CookieManager.getInstance()
+        cookies.removeAllCookies(null)
+        cookies.removeSessionCookies(null)
+        cookies.flush()
+      } catch (_: Throwable) {}
+      try { WebStorage.getInstance().deleteAllData() } catch (_: Throwable) {}
+      try { secretPreferences().edit().clear().apply() } catch (_: Throwable) {}
+      try { updatePreferences().edit().clear().apply() } catch (_: Throwable) {}
+      activeDownloadId = -1L
+      activeDownloadSha256 = ""
+      pendingUpdateUrl = null
+      pendingUpdateSha256 = ""
+      awaitingInstallPermission = false
+      pendingInstallAfterPermission = null
+      installerLaunched = false
+      cleanupUpdateApks()
+    } catch (_: Throwable) { /* limpieza best-effort */ }
     resolveFields(invoke, "cleared" to true)
   }
 

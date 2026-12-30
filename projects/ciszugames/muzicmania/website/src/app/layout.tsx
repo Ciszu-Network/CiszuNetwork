@@ -17,7 +17,6 @@ import ChromeMode from "@/components/layout/ChromeMode";
 import MobileBrowserHost from "@/components/mobile/MobileBrowserHost";
 import MobileAppModal from "@/components/mobile/MobileAppModal";
 import ItemGrantNotifier from "@/components/economy/ItemGrantNotifier";
-import PlayOverlayHost from "@/components/providers/PlayOverlayHost";
 
 const exo2 = Exo_2({
   subsets: ["latin"],
@@ -166,7 +165,6 @@ export default function RootLayout({
               </SiteMain>
               <HideOnEdit><PageFeedback website="muzicmania" /></HideOnEdit>
               <ItemGrantNotifier />
-              <PlayOverlayHost />
               <HideOnEdit><Footer /></HideOnEdit>
               <HideOnEdit><CookiesBanner /></HideOnEdit>
               </AdBlockerGuard>

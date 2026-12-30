@@ -1,4 +1,6 @@
 import { ArrowSkinId } from '@/types/level';
+import { getPaletteContext, resolvePaletteColor, type SkinPalette } from '@/lib/skinPalettes';
+import catalogExpansion from '@/data/skinCatalogExpansion.json';
 
 /**
  * ArrowSkin = skin exclusivo para las flechas/notas del juego.
@@ -100,7 +102,8 @@ export interface ArrowSkin {
     size: number,
     direction: number,
     color: string,
-    state: ArrowState
+    state: ArrowState,
+    palette?: SkinPalette | null
   ) => void;
   drawHoldTrail?: (
     ctx: CanvasRenderingContext2D,
@@ -108,20 +111,23 @@ export interface ArrowSkin {
     y: number,
     w: number,
     h: number,
-    color: string
+    color: string,
+    palette?: SkinPalette | null
   ) => void;
   descriptor?: ArrowSkinDescriptor;
 }
 
 function drawDefaultArrow(
-  ctx: CanvasRenderingContext2D,
+  rawCtx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
   size: number,
   direction: number,
   color: string,
-  state: ArrowState
+  state: ArrowState,
+  palette?: SkinPalette | null
 ) {
+  const ctx = getPaletteContext(rawCtx, palette);
   ctx.save();
   ctx.translate(cx, cy);
   const rotations = [-Math.PI / 2, Math.PI, 0, Math.PI / 2];
@@ -197,14 +203,16 @@ function drawDefaultArrow(
 }
 
 function drawShinyArrow(
-  ctx: CanvasRenderingContext2D,
+  rawCtx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
   size: number,
   direction: number,
   color: string,
-  state: ArrowState
+  state: ArrowState,
+  palette?: SkinPalette | null
 ) {
+  const ctx = getPaletteContext(rawCtx, palette);
   ctx.save();
   ctx.translate(cx, cy);
   const rotations = [-Math.PI / 2, Math.PI, 0, Math.PI / 2];
@@ -267,14 +275,16 @@ function drawShinyArrow(
 }
 
 function drawMinimalArrow(
-  ctx: CanvasRenderingContext2D,
+  rawCtx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
   size: number,
   direction: number,
   color: string,
-  state: ArrowState
+  state: ArrowState,
+  palette?: SkinPalette | null
 ) {
+  const ctx = getPaletteContext(rawCtx, palette);
   ctx.save();
   ctx.translate(cx, cy);
   const rotations = [-Math.PI / 2, Math.PI, 0, Math.PI / 2];
@@ -323,13 +333,15 @@ function drawMinimalArrow(
 }
 
 function drawDefaultHoldTrail(
-  ctx: CanvasRenderingContext2D,
+  rawCtx: CanvasRenderingContext2D,
   x: number,
   y: number,
   w: number,
   h: number,
-  color: string
+  color: string,
+  palette?: SkinPalette | null
 ) {
+  const ctx = getPaletteContext(rawCtx, palette);
   ctx.save();
   const grad = ctx.createLinearGradient(0, y + h, 0, y);
   grad.addColorStop(0, `${color}cc`);
@@ -351,13 +363,15 @@ function drawDefaultHoldTrail(
 }
 
 function drawShinyHoldTrail(
-  ctx: CanvasRenderingContext2D,
+  rawCtx: CanvasRenderingContext2D,
   x: number,
   y: number,
   w: number,
   h: number,
-  color: string
+  color: string,
+  palette?: SkinPalette | null
 ) {
+  const ctx = getPaletteContext(rawCtx, palette);
   ctx.save();
   const grad = ctx.createLinearGradient(0, y, 0, y + h);
   grad.addColorStop(0, `${color}99`);
@@ -478,7 +492,8 @@ function traceStyledArrow(ctx: CanvasRenderingContext2D, s: number, shape: Style
 }
 
 function createStyledArrow(options: StyledArrowOptions) {
-  return (ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, direction: number, _color: string, state: ArrowState) => {
+  return (rawCtx: CanvasRenderingContext2D, cx: number, cy: number, size: number, direction: number, _color: string, state: ArrowState, palette?: SkinPalette | null) => {
+    const ctx = getPaletteContext(rawCtx, palette);
     const rotations = [-Math.PI / 2, Math.PI, 0, Math.PI / 2];
     const isFail = state === 'fail';
     const isPress = state === 'press';
@@ -550,7 +565,8 @@ function createStyledArrow(options: StyledArrowOptions) {
 }
 
 function createTintedHoldTrail(primary: string, secondary: string, accent: string) {
-  return (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, _color: string) => {
+  return (rawCtx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, _color: string, palette?: SkinPalette | null) => {
+    const ctx = getPaletteContext(rawCtx, palette);
     ctx.save();
     const grad = ctx.createLinearGradient(0, y + h, 0, y);
     grad.addColorStop(0, `${primary}dd`);
@@ -747,6 +763,24 @@ export const ARROW_SKINS: Record<ArrowSkinId, ArrowSkin> = {
   spectrum: makeStoreSkin('spectrum', 'Espectro', 'Degradado arcoíris legendario', {
     primary: '#ff0040', secondary: '#ffe600', accent: '#7c3aed', glow: '#22d3ee', shape: 'star', doubleOutline: true, innerGlow: true,
   }),
+
+  // Skins extra del catálogo (16 packs flecha + estela)
+  "aurora_borealis": makeStoreSkin("aurora_borealis", "Aurora Boreal", "Skin de flecha Aurora Boreal con estela a juego.", { primary: "#a7f3d0", secondary: "#34d399", accent: "#6366f1", glow: "#a7f3d0", shape: "wing", innerGlow: true }),
+  "magma_core": makeStoreSkin("magma_core", "N\u00facleo Magma", "Skin de flecha N\u00facleo Magma con estela a juego.", { primary: "#fff1a8", secondary: "#fb923c", accent: "#b91c1c", glow: "#fff1a8", shape: "shard", innerGlow: true }),
+  "glacier_ice": makeStoreSkin("glacier_ice", "Hielo Glaciar", "Skin de flecha Hielo Glaciar con estela a juego.", { primary: "#f0f9ff", secondary: "#7dd3fc", accent: "#1e40af", glow: "#f0f9ff", shape: "diamond", innerGlow: true }),
+  "cherry_blossom": makeStoreSkin("cherry_blossom", "Cerezo", "Skin de flecha Cerezo con estela a juego.", { primary: "#ffe4ef", secondary: "#f472b6", accent: "#be185d", glow: "#ffe4ef", shape: "rounded", innerGlow: true }),
+  "midnight_sapphire": makeStoreSkin("midnight_sapphire", "Zafiro Nocturno", "Skin de flecha Zafiro Nocturno con estela a juego.", { primary: "#c7d2fe", secondary: "#4f46e5", accent: "#1e1b4b", glow: "#c7d2fe", shape: "classic", innerGlow: true }),
+  "emerald_rush": makeStoreSkin("emerald_rush", "Esmeralda Veloz", "Skin de flecha Esmeralda Veloz con estela a juego.", { primary: "#d1fae5", secondary: "#10b981", accent: "#065f46", glow: "#d1fae5", shape: "wing", innerGlow: true }),
+  "sunset_blaze": makeStoreSkin("sunset_blaze", "Atardecer \u00cdgneo", "Skin de flecha Atardecer \u00cdgneo con estela a juego.", { primary: "#fde68a", secondary: "#fb7185", accent: "#7c3aed", glow: "#fde68a", shape: "star", innerGlow: true }),
+  "royal_violet": makeStoreSkin("royal_violet", "Violeta Real", "Skin de flecha Violeta Real con estela a juego.", { primary: "#f3e8ff", secondary: "#a855f7", accent: "#581c87", glow: "#f3e8ff", shape: "shard", innerGlow: true }),
+  "neon_lime": makeStoreSkin("neon_lime", "Lima Ne\u00f3n", "Skin de flecha Lima Ne\u00f3n con estela a juego.", { primary: "#ecfccb", secondary: "#a3e635", accent: "#15803d", glow: "#ecfccb", shape: "rounded", innerGlow: true }),
+  "rose_gold": makeStoreSkin("rose_gold", "Oro Rosa", "Skin de flecha Oro Rosa con estela a juego.", { primary: "#fff1f2", secondary: "#f9a8d4", accent: "#d97706", glow: "#fff1f2", shape: "classic", innerGlow: true }),
+  "abyss_tide": makeStoreSkin("abyss_tide", "Marea Abisal", "Skin de flecha Marea Abisal con estela a juego.", { primary: "#cffafe", secondary: "#0891b2", accent: "#164e63", glow: "#cffafe", shape: "wing", innerGlow: true }),
+  "starlight_crown": makeStoreSkin("starlight_crown", "Corona Estelar", "Skin de flecha Corona Estelar con estela a juego.", { primary: "#fef9c3", secondary: "#facc15", accent: "#7c3aed", glow: "#fef9c3", shape: "star", innerGlow: true }),
+  "cotton_candy": makeStoreSkin("cotton_candy", "Algod\u00f3n Dulce", "Skin de flecha Algod\u00f3n Dulce con estela a juego.", { primary: "#fce7f3", secondary: "#c4b5fd", accent: "#60a5fa", glow: "#fce7f3", shape: "rounded", innerGlow: true }),
+  "copper_forge": makeStoreSkin("copper_forge", "Forja Cobre", "Skin de flecha Forja Cobre con estela a juego.", { primary: "#ffedd5", secondary: "#fb923c", accent: "#7c2d12", glow: "#ffedd5", shape: "shard", innerGlow: true }),
+  "phantom_ink": makeStoreSkin("phantom_ink", "Tinta Fantasma", "Skin de flecha Tinta Fantasma con estela a juego.", { primary: "#e2e8f0", secondary: "#64748b", accent: "#111827", glow: "#e2e8f0", shape: "diamond", innerGlow: true }),
+  "prism_rain": makeStoreSkin("prism_rain", "Lluvia Prisma", "Skin de flecha Lluvia Prisma con estela a juego.", { primary: "#fef08a", secondary: "#67e8f9", accent: "#f472b6", glow: "#fef08a", shape: "star", innerGlow: true }),
   ...SEASONAL_ARROW_SKINS,
 };
 
@@ -772,8 +806,13 @@ export function getArrowTrailSkin(skin: ArrowSkin): ArrowSkin {
 }
 
 /** Visual real de cada skin para previews de tienda/inventario (sin canvas). */
-export function getArrowSkinVisual(id: string): ArrowSkinVisual {
+export function getArrowSkinVisual(id: string, palette?: SkinPalette | null): ArrowSkinVisual {
   const skin = ARROW_SKINS[id as ArrowSkinId];
-  if (skin?.visual) return skin.visual;
-  return { colors: ['#22d3ee', '#a855f7', '#ff33cc'], shape: 'classic', glow: '#22d3ee' };
+  const base = skin?.visual ?? { colors: ['#22d3ee', '#a855f7', '#ff33cc'], shape: 'classic' as StyledArrowShape, glow: '#22d3ee' };
+  if (!palette || palette.tints.length === 0) return base;
+  return {
+    ...base,
+    colors: base.colors.map((color) => resolvePaletteColor(color, palette)),
+    glow: resolvePaletteColor(base.glow, palette),
+  };
 }

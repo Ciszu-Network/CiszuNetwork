@@ -1,8 +1,8 @@
 ﻿# LAUNCHER_SYSTEM — Launcher reutilizable de escritorio (Ciszu Network)
 
-Versión: 1.2.1
-Actualización: 2026-12-27
-Identificador: LAUNCHER_SYSTEM_V1.2.1_2026_12_27_ciszunetwork
+Versión: 1.2.2
+Actualización: 2026-12-30
+Identificador: LAUNCHER_SYSTEM_V1.2.2_2026_12_30_ciszunetwork
 
 > **Definición**: sistema oficial del launcher de escritorio de Ciszu Network: splash,
 > actualización, tutorial, login, hub, offline, configuración, bandeja y cierre, reutilizable
@@ -456,3 +456,49 @@ _Última revisión: 27 dic 2026._ Relacionado: `DESKTOP_SHELL_SYSTEM.md`,
   nulo y el runner `macos-latest` arm64 quedaba en cola.
 
 - **Launcher 2.6.45 beta (Linux x64):** build oficial con DEB (12.431.104 bytes, SHA256 `30BF60B1…3E43`), RPM (12.436.586 bytes, SHA256 `84E1D27B…9B31`) y AppImage (115.096.056 bytes, SHA256 `54921761…A53A`); incluye sesión compartida por `postMessage` en los paneles embebidos del hub (`launcher_embed_session`), guard Cloudflare único por sesión del launcher, fullscreen online estable con maximizado nativo, precarga de assets del hub y zoom/paneo del editor Rhythmor con Lupa (`Z`) y Mano (`H`). Manifiesto regenerado y firmado; Windows vigente sigue en 2.6.41 beta hasta nueva build.
+
+
+## 19. Actualización 30 dic 2026 — maximizado, volumen maestro, login obligatorio, idiomas y offline local
+
+- **Maximizar/fullscreen robusto:** nuevo comando Rust idempotente `launcher_maximize` (el
+  botón de `/play` ya no alterna ni puede minimizar por accidente); `launcher_toggle_maximize`
+  queda para la titlebar. Los bounds del webview hijo se sincronizan al crearse, al maximizar
+  y en `Resized`/`Moved`/`ScaleFactorChanged`; se corrige el desfase del iframe embebido al
+  maximizar/restaurar.
+- **Volumen maestro:** slider 0–100 en Configuración persistido en `DesktopSettings.master_volume`
+  (`launcher_set_master_volume`). Se aplica al webview online con el hook
+  `window.__muzicSetMasterVolume` (escala `HTMLMediaElement.prototype.volume` + WebAudio
+  existente sin tocar el volumen propio del juego), al iframe offline por
+  `postMessage({ type: 'muzic-volume', volume })` y por `localStorage`
+  (`muzic_launcher_master_volume`).
+- **Invitados:** al abrir/reiniciar el launcher (online u offline) un invitado siempre pasa por
+  la pantalla de inicio de sesión; el hub mantiene `account-login` y `account-menu-login`
+  visibles para invitados para que nunca queden sin forma de iniciar sesión.
+- **Idiomas:** el launcher queda limitado a los 4 idiomas de MuzicMania (`es-latam`, `es-es`,
+  `en-us`, `en-uk`) con diccionario completo y normalización legacy (`1034`→`es-latam`,
+  `1033`→`en-us`). Selector con banderas `mx/es/us/gb`.
+- **Campana:** se retiraron la campana/botón de notificaciones y su panel de la UI del launcher
+  (titlebar y menú); la única campana vive dentro de `/play` junto al engranaje de cuenta.
+- **Offline local (`splash/local/`):** eliminados Tienda, Editor, Eventos e Inventario del hub,
+  vistas y JS. Botón de tema muestra el nombre real (`Chanson Dirge` / `Hymn Chant`) y se
+  actualiza en caliente. Idiomas limitados a los 4 soportados con banderas y traducción completa.
+  Solo y Multijugador local importan niveles `.melodevyl.json`/`.chart.json`/locales/notas crudas
+  (normaliza tiempos, carriles, holds, minas, offset y `track_id` a pista oficial), con búsqueda,
+  filtros por dificultad/complejidad/origen, ordenamiento y badges de dificultad/complejidad
+  reales. Catálogo local con 16 pistas oficiales actuales (audio `.opus` y portadas locales) y
+  48 charts oficiales empaquetados en `local/official-data.js`. Juego Solo y 1 vs 1 local con
+  estética del online, HUD, holds/minas, juicios, barra de vida/Tempo, pausa con overlay y cuenta
+  atrás 3-2-1-GO, auto-pausa por foco/visibilidad, resultados y volumen maestro compartido.
+- **`/play` (web):** iconos SVG del sidebar/HUD con tamaño correcto (`w-full h-full`); topbar sin
+  botones `Perfil/Soporte/Créditos/Web [ESC]` en runtime launcher; única campana junto al
+  engranaje de cuenta (visor dentro de play) y fuera de Navbar/SettingsHeader; detector de
+  teléfono (`PHONE_UA_PATTERN` + puntero táctil) que activa modo teléfono (HUD móvil, controles
+  táctiles, sin atajos PC, salta intro PC); selector de idiomas limitado a 4 variantes y textos
+  de sidebar/opciones/pausa/disclaimer traducidos.
+- **Validación:** `node --check` de todo el JS del launcher y offline, `cargo check --offline`
+  del launcher y de la app móvil, tsc/ESLint de la web y `build:vinext` verdes; pruebas
+  Playwright locales del shell offline (temas, 4 idiomas, juego/pausa, importación), de la app
+  móvil (login obligatorio de invitado, hub, ajustes) y del launcher DOM.
+
+_Última revisión: 30 dic 2026._ Relacionado: `DESKTOP_SHELL_SYSTEM.md`,
+`INSTALLERS_SYSTEM.md`, `RELEASE_POLICY_SYSTEM.md`, `MOBILE_APP_SYSTEM.md`, `PROJECTS_SYSTEM.md`.

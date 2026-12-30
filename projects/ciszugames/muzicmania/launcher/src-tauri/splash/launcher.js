@@ -85,324 +85,915 @@ const state = {
 };
 
 const LANGUAGES = [
-  { code: '1033', label: 'English', flag: 'flags/gb.svg' },
-  { code: '1034', label: 'Español', flag: 'flags/es.svg' },
-  { code: '2052', label: '简体中文', flag: 'flags/cn.svg' },
-  { code: '1028', label: '繁體中文', flag: 'flags/tw.svg' },
-  { code: '1046', label: 'Português (Brasil)', flag: 'flags/pt.svg' },
-  { code: '1051', label: 'Русский', flag: 'flags/ru.svg' },
-  { code: '1041', label: '日本語', flag: 'flags/jp.svg' },
-  { code: '1050', label: '한국어', flag: 'flags/kr.svg' },
-  { code: '1036', label: 'Français', flag: 'flags/fr.svg' },
-  { code: '1031', label: 'Deutsch', flag: 'flags/de.svg' },
-  { code: '1040', label: 'Italiano', flag: 'flags/it.svg' },
-  { code: '1043', label: 'Nederlands', flag: 'flags/nl.svg' },
-  { code: '1045', label: 'Polski', flag: 'flags/pl.svg' },
-  { code: '1025', label: 'العربية', flag: 'flags/sa.svg' },
-  { code: '1055', label: 'Türkçe', flag: 'flags/tr.svg' },
-  { code: '1029', label: 'Čeština', flag: 'flags/cz.svg' },
-  { code: '1038', label: 'Magyar', flag: 'flags/hu.svg' },
-  { code: '1053', label: 'Svenska', flag: 'flags/se.svg' },
+  { code: 'es-latam', label: 'Español (Latam)', flag: 'flags/mx.svg' },
+  { code: 'es-es', label: 'Español (España)', flag: 'flags/es.svg' },
+  { code: 'en-us', label: 'English (US)', flag: 'flags/us.svg' },
+  { code: 'en-uk', label: 'English (UK)', flag: 'flags/gb.svg' },
 ];
 
-const I18N = {
-  es: {
-    settings: 'Configuración',
-    playOnline: 'Jugar online',
-    playOffline: 'Jugar offline',
-    retry: 'Reintentar conexión',
-    refresh: 'Actualizar estado',
-    onlineUnavailable: 'Online no disponible',
-    online: 'Online',
-    offline: 'Offline',
-    checking: 'Comprobando',
-    account: 'Cuenta',
-    launcher: 'Launcher',
-    community: 'Comunidad',
-    helpPages: 'Ayuda y páginas',
-    session: 'Estado de la sesión',
-    accountLogin: 'Iniciar sesión',
-    accountProfile: 'Mi cuenta',
-    accountLogout: 'Cerrar sesión',
-    launcherSettings: 'Configuración del launcher',
-    updateConnection: 'Actualizar conexión',
-    accountSettings: 'Configuración de cuenta',
-    notifications: 'Timbre',
-    notifKicker: 'Actividad de la cuenta',
-    notifErrorTitle: 'Error del launcher',
-    notifWarnTitle: 'Aviso del launcher',
-    notifFriendTitle: 'Solicitud de amistad',
-    notifFriendBody: 'quiere añadirte como amigo',
-    notifEmpty: 'No hay notificaciones con este filtro.',
-    notifCleared: 'Notificaciones borradas.',
-    notifLogsCleared: 'Logs locales borrados.',
-    notifReadAll: 'Marcar todo leído',
-    notifClear: 'Borrar',
-    notifClearLogs: 'Borrar logs',
-    notifSearch: 'Buscar...',
-    notifAll: 'Todas',
-    notifUnread: 'No leídas',
-    notifUpdates: 'Actualizaciones',
-    notifErrors: 'Errores',
-    notifLogs: 'Logs',
-    notifAccount: 'Cuenta',
-    notifOldest: 'Antiguas',
-    notifNewest: 'Recientes',
-    notifOpen: 'Ver',
-    notifView: 'Ver',
-    notifMarkRead: 'Marcar como leído',
-    notifReadDone: 'Leído',
-    notifDetailTitle: 'Detalle de la notificación',
-    notifClose: 'Cerrar',
-    notifReadError: 'Error de red',
-    updateContinueOffline: 'Continuar en modo offline',
-    updateStay: 'Quedarme en esta versión',
-    notifUpdateTitle: 'Actualización disponible',
-    notifUpdateBody: 'La versión {version} está lista. Abre el actualizador para instalarla.',
-    notifUpdateNow: 'Actualizar',
-    notifUpdateAvailable: 'Actualización disponible',
-    launcherSub: 'Idioma, inicio con el sistema, actualizaciones y comportamiento al cerrar.',
-    openSettings: 'Abrir configuración',
-    support: 'Soporte',
-    changelog: 'Changelog',
-    download: 'Descargar',
-    ciszuNetwork: 'Ciszu Network',
-    welcomeFirst: 'BIENVENIDO A MUZICMANIA',
-    welcomeBack: 'BIENVENIDO DE VUELTA',
-    welcomeFirstText: 'Parece que es tu primera vez. Este es tu hub: aquí actualizas, entras con CISZU ID y eliges online u offline.',
-    welcomeBackText: 'Hola de nuevo, {name}. Elige cómo quieres entrar al juego.',
-    guest: 'Invitado',
-    sessionLocalOnline: 'Sesión local · inicia sesión cuando quieras',
-    sessionLocalOffline: 'Sesión local offline',
-    sessionCiszu: '@{username} · CISZU ID',
-    disclaimerOnline: 'Conexión disponible. El modo online sincroniza tu cuenta; el offline usa las pistas locales.',
-    disclaimerOffline: 'Sin conexión con el servicio. El modo offline está disponible y no requiere internet.',
-    sessionNoteGuest: 'Invitado local. No hay cuenta online vinculada.',
-    sessionNote: 'Sesión recordada: @{username}.',
-    vipOn: 'VIP activo',
-    vipAuto: 'automático',
-    vipHint: 'Solo cuentas staff o VIP. Nunca en modo offline.',
-    connectionChecked: 'La conexión se comprueba al iniciar.',
-    madeBy: 'Hecho por',
-    rights: 'MIT License',
-    closeEyebrow: 'CERRAR MUZICMANIA',
-    closeTitle: '¿Cerrar el launcher?',
-    closeDesc: 'MuzicMania puede seguir en segundo plano desde la bandeja del sistema, lista para abrir el juego. Si eliges cerrar completamente, se detendrán la sesión y las comprobaciones.',
-    closeRemember: 'Recordar mi elección',
-    closeCancel: 'Cancelar',
-    closeBackground: 'Mantener en segundo plano',
-    closeExit: 'Cerrar completamente',
-    closeNote: 'La bandeja permite abrir MuzicMania, ver información o salir definitivamente.',
-    linkEyebrow: 'ENLACE EXTERNO',
-    linkTitle: 'Salir de MuzicMania',
-    linkDesc: 'Se abrirá un enlace externo en tu navegador.',
-    openLink: 'Abrir enlace',
-    settingsEyebrow: 'CONFIGURACIÓN',
-    settingsTitle: 'Opciones del launcher',
-    settingsDesc: 'Las preferencias se guardan localmente. El idioma se aplica al reiniciar; el resto se aplica al instante.',
-    hubInfo: 'Información',
-    installInfo: 'Información de instalación',
-    infoOS: 'Sistema', infoDistro: 'Distribución', infoArch: 'Arquitectura', infoFormat: 'Formato',
-    infoSession: 'Sesión', infoKernel: 'Kernel', infoLauncher: 'Launcher', infoGame: 'Juego',
-    infoChannel: 'Canal', infoBuild: 'Build', pinMenu: 'Añadir al menú de aplicaciones',
-    languageLabel: 'Idioma',
-    themeLabel: 'Tema',
-    themeLight: 'Hymn Chant (light)',
-    themeDark: 'Chanson Dirge (dark)',
-    seasonalDecorations: 'Decoraciones de temporada',
-    seasonalDecorationsHint: 'Muestra nieve, murciélagos, corazones y el isotipo y logotipo propios de cada temporada en el launcher. El logotipo cambia de color y degradado según la temporada.',
-    startWithWindows: 'Iniciar con el sistema',
-    closeBehavior: 'Al cerrar',
-    closeAsk: 'Preguntar siempre',
-    closeBackgroundOpt: 'Mantener en segundo plano',
-    closeExitOpt: 'Cerrar completamente',
-    autoUpdate: 'Actualizaciones automáticas',
-    confirmLinks: 'Confirmar enlaces externos',
-    actions: 'Acciones',
-    checkUpdate: 'Buscar actualización',
-    pinTaskbar: 'Anclar a taskbar',
-    restartLauncher: 'Reiniciar launcher',
-    help: 'Ayuda',
-    save: 'Guardar',
-    closeAction: 'Cerrar',
-    startEnabled: 'Inicio con el sistema activado.',
-    startDisabled: 'Inicio con el sistema desactivado.',
-    languageRestartEyebrow: 'IDIOMA',
-    languageRestartTitle: 'Reinicia el launcher',
-    languageRestartDesc: 'El idioma se aplica al reiniciar. Puedes reiniciar ahora, cancelar el cambio o continuar con el idioma seleccionado; continuar sin reiniciar no es recomendable.',
-    languageRestartNow: 'Reiniciar ahora',
-    languageRestartContinue: 'Continuar sin reiniciar',
-    languageRestartCancel: 'Cancelar cambio',
-    languageRestartToast: 'Idioma aplicado sin reiniciar. Reinicia el launcher para completar la traducción.',
-  },
-  en: {
-    settings: 'Settings',
-    playOnline: 'Play online',
-    playOffline: 'Play offline',
-    retry: 'Retry connection',
-    refresh: 'Refresh status',
-    onlineUnavailable: 'Online unavailable',
-    online: 'Online',
-    offline: 'Offline',
-    checking: 'Checking',
-    account: 'Account',
-    launcher: 'Launcher',
-    community: 'Community',
-    helpPages: 'Help & pages',
-    session: 'Session status',
-    accountLogin: 'Sign in',
-    accountProfile: 'My account',
-    accountLogout: 'Sign out',
-    launcherSettings: 'Launcher settings',
-    updateConnection: 'Refresh connection',
-    accountSettings: 'Account settings',
-    notifications: 'Timbre',
-    notifKicker: 'Account activity',
-    notifErrorTitle: 'Launcher error',
-    notifWarnTitle: 'Launcher warning',
-    notifFriendTitle: 'Friend request',
-    notifFriendBody: 'wants to add you as a friend',
-    notifEmpty: 'No notifications match this filter.',
-    notifCleared: 'Notifications cleared.',
-    notifLogsCleared: 'Local logs cleared.',
-    notifReadAll: 'Mark all read',
-    notifClear: 'Clear',
-    notifClearLogs: 'Clear logs',
-    notifSearch: 'Search...',
-    notifAll: 'All',
-    notifUnread: 'Unread',
-    notifUpdates: 'Updates',
-    notifErrors: 'Errors',
-    notifLogs: 'Logs',
-    notifAccount: 'Account',
-    notifOldest: 'Oldest',
-    notifNewest: 'Newest',
-    notifOpen: 'View',
-    notifView: 'View',
-    notifMarkRead: 'Mark as read',
-    notifReadDone: 'Read',
-    notifDetailTitle: 'Notification details',
-    notifClose: 'Close',
-    notifReadError: 'Network error',
-    updateContinueOffline: 'Continue offline',
-    updateStay: 'Stay on this version',
-    notifUpdateTitle: 'Update available',
-    notifUpdateBody: 'Version {version} is ready. Open the updater to install it.',
-    notifUpdateNow: 'Update',
-    notifUpdateAvailable: 'Update available',
-    launcherSub: 'Language, start with system, updates and close behavior.',
-    openSettings: 'Open settings',
-    support: 'Support',
-    changelog: 'Changelog',
-    download: 'Download',
-    ciszuNetwork: 'Ciszu Network',
-    welcomeFirst: 'WELCOME TO MUZICMANIA',
-    welcomeBack: 'WELCOME BACK',
-    welcomeFirstText: 'Looks like your first time. This is your hub: updates, CISZU ID login and online/offline play.',
-    welcomeBackText: 'Welcome back, {name}. Choose how you want to enter the game.',
-    guest: 'Guest',
-    sessionLocalOnline: 'Local session · sign in whenever you want',
-    sessionLocalOffline: 'Offline local session',
-    sessionCiszu: '@{username} · CISZU ID',
-    disclaimerOnline: 'Connection available. Online mode syncs your account; offline uses local tracks.',
-    disclaimerOffline: 'No connection to the service. Offline mode is available and does not require internet.',
-    sessionNoteGuest: 'Local guest. No online account linked.',
-    sessionNote: 'Remembered session: @{username}.',
-    vipOn: 'VIP enabled',
-    vipAuto: 'automatic',
-    vipHint: 'Staff or VIP accounts only. Never in offline mode.',
-    connectionChecked: 'Connection is checked on startup.',
-    madeBy: 'Made by',
-    rights: 'MIT License',
-    closeEyebrow: 'CLOSE MUZICMANIA',
-    closeTitle: 'Close the launcher?',
-    closeDesc: 'MuzicMania can keep running in the background from the system tray, ready to open the game. If you choose to close completely, the session and checks will stop.',
-    closeRemember: 'Remember my choice',
-    closeCancel: 'Cancel',
-    closeBackground: 'Keep in background',
-    closeExit: 'Close completely',
-    closeNote: 'The tray lets you open MuzicMania, view information or exit completely.',
-    linkEyebrow: 'EXTERNAL LINK',
-    linkTitle: 'Leaving MuzicMania',
-    linkDesc: 'An external link will open in your browser.',
-    openLink: 'Open link',
-    settingsEyebrow: 'SETTINGS',
-    settingsTitle: 'Launcher options',
-    settingsDesc: 'Preferences are saved locally. The language is applied on restart; the rest apply immediately.',
-    hubInfo: 'Information',
-    installInfo: 'Installation information',
-    infoOS: 'System', infoDistro: 'Distribution', infoArch: 'Architecture', infoFormat: 'Format',
-    infoSession: 'Session', infoKernel: 'Kernel', infoLauncher: 'Launcher', infoGame: 'Game',
-    infoChannel: 'Channel', infoBuild: 'Build', pinMenu: 'Add to applications menu',
-    languageLabel: 'Language',
-    themeLabel: 'Theme',
-    themeLight: 'Hymn Chant (light)',
-    themeDark: 'Chanson Dirge (dark)',
-    seasonalDecorations: 'Seasonal decorations',
-    seasonalDecorationsHint: "Shows snow, bats, hearts and each season's own isotipo and logotype in the launcher. The logotype changes color and gradient with the season.",
-    startWithWindows: 'Start with system',
-    closeBehavior: 'When closing',
-    closeAsk: 'Always ask',
-    closeBackgroundOpt: 'Keep in background',
-    closeExitOpt: 'Close completely',
-    autoUpdate: 'Automatic updates',
-    confirmLinks: 'Confirm external links',
-    actions: 'Actions',
-    checkUpdate: 'Check for updates',
-    pinTaskbar: 'Pin to taskbar',
-    restartLauncher: 'Restart launcher',
-    help: 'Help',
-    save: 'Save',
-    closeAction: 'Close',
-    startEnabled: 'Start with system enabled.',
-    startDisabled: 'Start with system disabled.',
-    languageRestartEyebrow: 'LANGUAGE',
-    languageRestartTitle: 'Restart the launcher',
-    languageRestartDesc: 'The language is applied on restart. You can restart now, cancel the change, or continue with the selected language; continuing without restarting is not recommended.',
-    languageRestartNow: 'Restart now',
-    languageRestartContinue: 'Continue without restarting',
-    languageRestartCancel: 'Cancel change',
-    languageRestartToast: 'Language applied without restarting. Restart the launcher to finish the translation.',
-  },
+const ES_BASE = {
+  settings: 'Configuración',
+  playOnline: 'Jugar online',
+  playOffline: 'Jugar offline',
+  retry: 'Reintentar conexión',
+  refresh: 'Actualizar estado',
+  onlineUnavailable: 'Online no disponible',
+  online: 'Online',
+  offline: 'Offline',
+  checking: 'Comprobando',
+  account: 'Cuenta',
+  launcher: 'Launcher',
+  community: 'Comunidad',
+  helpPages: 'Ayuda y páginas',
+  session: 'Estado de la sesión',
+  accountLogin: 'Iniciar sesión',
+  accountProfile: 'Mi cuenta',
+  accountLogout: 'Cerrar sesión',
+  launcherSettings: 'Configuración del launcher',
+  updateConnection: 'Actualizar conexión',
+  accountSettings: 'Configuración de cuenta',
+  notifications: 'Timbre',
+  notifKicker: 'Actividad de la cuenta',
+  navBack: 'Atrás',
+  navRefresh: 'Refrescar',
+  navUrlTitle: 'URL actual',
+  navCopyUrl: 'Copiar URL',
+  navOpenBrowser: 'Abrir en el navegador',
+  toggleGameWeb: 'Cambiar entre juego y web',
+  backToHub: 'Volver al hub',
+  updateAvailable: 'Actualización disponible',
+  minimize: 'Minimizar',
+  maximize: 'Maximizar',
+  close: 'Cerrar',
+  cancel: 'Cancelar',
+  save: 'Guardar',
+  closeAction: 'Cerrar',
+  help: 'Ayuda',
+  support: 'Soporte',
+  changelog: 'Changelog',
+  download: 'Descargar',
+  ciszuNetwork: 'Ciszu Network',
+  madeBy: 'Hecho por',
+  rights: 'Todos los derechos reservados',
+  guest: 'Invitado',
+  userFallback: 'usuario',
+  accountPresence: 'Estado de la cuenta',
+  presenceActive: 'Activo',
+  presenceDnd: 'No molestar',
+  presenceOffline: 'Desconectado',
+  modeGame: 'JUEGO',
+  modeWeb: 'WEB',
+  urlCopied: 'URL copiada',
+
+  notifErrorTitle: 'Error del launcher',
+  notifWarnTitle: 'Aviso del launcher',
+  notifFriendTitle: 'Solicitud de amistad',
+  notifFriendBody: 'quiere añadirte como amigo',
+  notifEmpty: 'No hay notificaciones con este filtro.',
+  notifCleared: 'Notificaciones borradas.',
+  notifLogsCleared: 'Logs locales borrados.',
+  notifReadAll: 'Marcar todo leído',
+  notifClear: 'Borrar',
+  notifClearLogs: 'Borrar logs',
+  notifSearch: 'Buscar...',
+  notifAll: 'Todas',
+  notifUnread: 'No leídas',
+  notifUpdates: 'Actualizaciones',
+  notifErrors: 'Errores',
+  notifLogs: 'Logs',
+  notifAccount: 'Cuenta',
+  notifSocial: 'Social',
+  notifFriend: 'Amistad',
+  notifSupport: 'Soporte',
+  notifCommerce: 'Compras',
+  notifSecurity: 'Seguridad',
+  notifSystem: 'Sistema',
+  notifAchievement: 'Logros',
+  notifOldest: 'Antiguas',
+  notifNewest: 'Recientes',
+  notifOpen: 'Ver',
+  notifView: 'Ver',
+  notifMarkRead: 'Marcar como leído',
+  notifReadDone: 'Leído',
+  notifDetailTitle: 'Detalle de la notificación',
+  notifClose: 'Cerrar',
+  notifReadError: 'Error de red',
+  notifKind: 'Notificación',
+  notifClearConfirm: 'Se borrarán todos los mensajes para siempre. ¿Continuar?',
+  notifNow: 'ahora',
+  notifMinAgo: 'hace {n} min',
+  notifHAgo: 'hace {n} h',
+  notifUpdateTitle: 'Actualización disponible',
+  notifUpdateBody: 'La versión {version} está lista. Abre el actualizador para instalarla.',
+  notifUpdateNow: 'Actualizar',
+  notifUpdateAvailable: 'Actualización disponible',
+
+  updateContinueOffline: 'Continuar en modo offline',
+  updateStay: 'Quedarme en esta versión',
+  updateEyebrow: 'ACTUALIZACIÓN',
+  updateSearching: 'Buscando actualizaciones',
+  updateDescInitial: 'MuzicMania comprueba la última versión antes de abrir el hub.',
+  updateDescChecking: 'MuzicMania comprueba la política de versiones antes de abrir el hub.',
+  updateSwitchRelease: 'Cambiar a release',
+  updateLatest: 'Actualizar a la más nueva',
+  updateNearest: 'Actualizar a la más cercana',
+  updateChoose: 'Elegir versión',
+  updateDownloads: 'Descargar manualmente',
+  updateSupport: 'Soporte',
+  updateClose: 'Cerrar',
+  updateInstall: 'Instalar y reiniciar',
+  updateRetry: 'Reintentar',
+  updateSkip: 'Quedarme en esta versión',
+  updateCheckErrorTitle: 'No se pudo comprobar la actualización',
+  updateMandatoryTitle: 'Actualización obligatoria',
+  updateMandatoryDesc: 'Esta instalación no puede abrir el hub ni jugar hasta actualizarse.',
+  updateCheckErrorDesc: 'Puedes reintentar, abrir la página oficial de descargas o continuar sin comprobar.',
+  updateNetworkError: 'Error de red',
+  updateStartingTitle: 'Actualización {version}',
+  updatePreparingDesc: 'Preparando {size} desde {current}.',
+  updateMandatoryRestartNote: 'La actualización es obligatoria; al terminar, el launcher se reiniciará.',
+  updateResumeNote: 'La descarga se reanudará automáticamente si falla la red.',
+  updateNotesFallback: 'Notas de la versión disponibles en GitHub.',
+  updateDownloadErrorTitle: 'Error al descargar',
+  updateDownloadErrorDesc: 'La descarga no pudo iniciarse. Reintenta o continúa en modo offline.',
+  updateRetryDesc: 'No se pudo comprobar la actualización. Reintentando…',
+  updateAttemptNote: 'Intento {n} de 3',
+  updateIncompatibleTitle: 'Instalador incompatible',
+  updateIncompatibleNote: 'Descarga el setup oficial para tu sistema o contacta a soporte.',
+  updateMandatoryDescRun: 'No puedes abrir el hub ni jugar hasta instalar una versión segura y compatible.',
+  updateReleaseTitle: 'Hay una versión release',
+  updateReleaseDesc: 'Estás en beta {current}; existe release {release}.',
+  updateReleaseNote: 'Puedes seguir en beta o cambiar a release. La elección se recuerda.',
+  updateNoCheckTitle: 'Sin comprobar actualizaciones',
+  updateNoCheckDesc: 'No se pudo consultar el servidor de actualizaciones. Continuando en modo offline con la versión instalada.',
+  updateUpToDateTitle: 'MuzicMania está actualizado',
+  updateUpToDateLocalTitle: 'Actualizado (política local)',
+  updateUpToDateDesc: 'Versión instalada: {version}. No hay actualizaciones pendientes.',
+  updateAvailableTitle: 'Actualización disponible',
+  updateAvailableDesc: 'Versión instalada {current}.',
+  updateAvailableOne: 'Hay {count} versión compatible.',
+  updateAvailableMany: 'Hay {count} versiones compatibles.',
+  updateAvailableNote: 'Elige quedarte o actualizar. Nada se instala hasta que lo confirmes.',
+  updateDownloadingDesc: 'Descargando actualización… {downloaded}{total}',
+  updateReadyTitle: 'Actualización lista',
+  updateReadyDesc: 'Cierra el launcher y aplica la actualización. El sistema puede pedir permisos de administrador.',
+  updateReadyCachedNote: 'El paquete ya estaba descargado; se reutiliza sin volver a bajarlo.',
+  updateReadyDownloadedNote: 'Se descargó de forma segura desde el CDN oficial o GitHub Releases.',
+  updateInstallErrorTitle: 'Error al instalar',
+  updateInstallErrorDesc: 'No se pudo abrir el instalador. Usa la descarga oficial.',
+  updateDownloadInterruptedDesc: 'La descarga se interrumpió. Reintenta o continúa en modo offline; no se entrará en online sin actualizar.',
+  updatePolicyFailed: 'No se pudo verificar la política online: {error}. Se usó {source}.',
+  updateLocalCopy: 'la copia local',
+  updatePolicyMeta: 'Política {version} · {source}{cache}',
+  updateCacheSuffix: ' · caché',
+  updateRangeMany: '{first} → {last} · {count} versiones',
+  updateRangeOne: '{first} → {last} · {count} versión',
+  updateReleaseAvailable: 'Release {version} disponible',
+  updateNoCompatible: 'Sin versiones compatibles',
+  updateStayBeta: 'Seguir en beta',
+  updateGoTo: 'Actualizar a {version}',
+  updateChooseAction: 'Elegir',
+  updateBlockedSecurity: 'Bloqueo de seguridad: esta versión tiene una vulnerabilidad conocida.',
+  updateBlockedIntegrity: 'Bloqueo de integridad: esta build no coincide con la versión oficial.',
+  updateBlockedSupport: 'Bloqueo de soporte: esta versión ya no recibe mantenimiento.',
+
+  splashInitializing: 'INICIALIZANDO...',
+  splashReadingSettings: 'LEYENDO CONFIGURACIÓN...',
+  splashNote: 'Preparando el launcher y comprobando el estado del servicio.',
+  splashSupport: 'Soporte por tardanza',
+  splashOpenSupport: 'Abrir soporte',
+  splashCheckingUpdates: 'VERIFICANDO ACTUALIZACIONES...',
+  splashPreparingHub: 'PREPARANDO EL HUB...',
+  splashCheckingConnection: 'VERIFICANDO CONEXIÓN...',
+  splashInitError: 'ERROR DE INICIALIZACIÓN',
+  splashInitErrorNote: 'No se pudo leer la configuración local. Revisa la instalación.',
+
+  welcomeBadge: 'PRIMERA VEZ · CISZU ID',
+  welcomeTitle: 'Bienvenido a MuzicMania',
+  welcomeDesc: 'Tu launcher está listo. En unos segundos te muestro cómo actualizar, entrar con tu cuenta y jugar online u offline.',
+  welcomeStart: 'Empezar tutorial',
+  welcomeSkip: 'Saltar por ahora',
+  tutorialStep1Kicker: 'BIENVENIDO A MUZICMANIA',
+  tutorialStep1Title: 'Tu nuevo punto de partida',
+  tutorialStep1Text: 'Este launcher comprueba actualizaciones, valida tu cuenta y te deja elegir cómo entrar a MuzicMania. Todo empieza aquí.',
+  tutorialStep2Kicker: 'HUB PRE-GAME',
+  tutorialStep2Title: 'Todo en un solo lugar',
+  tutorialStep2Text: 'Desde el hub puedes jugar online, iniciar el modo offline, abrir tu cuenta, cambiar ajustes y acceder a soporte, comunidad y páginas oficiales.',
+  tutorialStep3Kicker: 'ONLINE / OFFLINE',
+  tutorialStep3Title: 'Juega incluso sin conexión',
+  tutorialStep3Text: 'Si no hay internet, el hub sigue disponible con una cuenta local de invitado y las pistas offline. Cuando vuelvas a conectarte podrás reiniciar el launcher para usar tu cuenta CISZU ID.',
+  tutorialStep4Kicker: 'CISZU ID',
+  tutorialStep4Title: 'Una cuenta, todo tu progreso',
+  tutorialStep4Text: 'Inicia sesión con CISZU ID para guardar tu progreso y ajustes. Si ya tienes sesión, el launcher la recordará la próxima vez.',
+  tutorialBack: 'Atrás',
+  tutorialSkip: 'Saltar tutorial',
+  continue: 'Continuar',
+  tutorialEnterHub: 'Entrar al hub',
+  tutorialStepLabel: 'Paso {n}',
+
+  loginEyebrow: 'CISZU ID · ACCESO',
+  loginTitle: 'Conecta tu cuenta',
+  loginDesc: 'Usa tu cuenta CISZU ID para guardar progreso y reputación. Desde el launcher no se crean cuentas.',
+  loginChipChecking: 'Comprobando…',
+  loginServiceAvailable: 'Servicio disponible',
+  loginNoConnection: 'Sin conexión',
+  loginEmailPlaceholder: 'Correo de CISZU ID',
+  loginPasswordPlaceholder: 'Contraseña',
+  loginShowPassword: 'Mostrar contraseña',
+  loginHidePassword: 'Ocultar contraseña',
+  loginGuest: 'Explorar como invitado',
+  loginForgot: 'Olvidé mi contraseña',
+  loginRegister: 'Crear cuenta',
+  loginRemember: 'Recordarme en este equipo durante 30 días',
+  loginStatusInit: 'Inicia sesión con tu cuenta CISZU ID.',
+  loginStatusHintOnline: 'Escribe tu correo y contraseña de CISZU ID. Si el servicio falla, el aviso se pondrá en rojo.',
+  loginStatusOffline: 'No hay conexión. Puedes continuar como invitado local o reintentar desde el hub.',
+  loginStatusLoggingIn: 'Conectando con CISZU ID…',
+  loginStatusLoggedIn: 'Sesión iniciada. Abriendo el hub…',
+  loginStatusInvalid: 'Correo o contraseña incorrectos. Revisa tus datos, usa «Olvidé mi contraseña» o explora como invitado.',
+  loginStatusRateLimited: 'Demasiados intentos seguidos. Espera un minuto antes de volver a probar.',
+  loginStatusGenericError: 'No pudimos validar la sesión. Revisa tu correo y contraseña; si están bien, el servicio puede estar caído. También puedes usar Google/GitHub o entrar como invitado.',
+  loginStatusMissing: 'Escribe tu correo y contraseña de CISZU ID.',
+  loginChipStaffRequired: 'Credencial staff requerida',
+  loginChipStaffInvalid: 'Clave staff inválida',
+  loginChipInvalidCreds: 'Credenciales incorrectas',
+  loginChipRateLimited: 'Demasiados intentos',
+  loginChipLoginFailed: 'No se pudo iniciar sesión',
+  loginToastOffline: 'Sin conexión: inicia el launcher en modo online para usar CISZU ID.',
+  loginForgotToast: 'Te abriremos la web para restablecer tu contraseña.',
+  loginRegisterToast: 'Te abriremos la web para crear tu cuenta CISZU ID.',
+  loginPollTimeout: 'No se pudo completar el login. Cierra la ventana de CISZU ID e inténtalo de nuevo, o continúa como invitado.',
+  loginOAuthWait: 'Completa el acceso en tu navegador. Al terminar, el launcher se conectará solo.',
+  loginStatusCancelled: 'Operación cancelada. Puedes intentarlo de nuevo o entrar como invitado.',
+  loginMfaPending: 'Verificación en dos pasos pendiente.',
+  mfaEyebrow: 'VERIFICACIÓN EN DOS PASOS',
+  mfaHint: 'Elige cómo confirmar que eres tú.',
+  mfaHintAccount: 'Cuenta {hint}. Elige un método.',
+  mfaCodePlaceholder: 'Código',
+  mfaSend: 'Enviar código',
+  mfaVerify: 'Verificar',
+  mfaBack: 'Volver',
+  mfaMethodPasskey: 'Passkey / llave USB',
+  mfaMethodTotp: 'App autenticadora',
+  mfaMethodEmail: 'Código por email',
+  mfaMethodSms: 'Código por SMS',
+  mfaMethodRecovery: 'Código de recuperación',
+  mfaSending: 'Enviando el código…',
+  mfaSentTo: 'Código enviado a {hint}.',
+  mfaSent: 'Código enviado.',
+  mfaSendFailed: 'No se pudo enviar el código.',
+  mfaCodeIncomplete: 'Escribe el código completo.',
+  mfaVerifying: 'Verificando…',
+  mfaWrongCode: 'Código incorrecto.',
+  mfaStaffInvalidLong: 'La clave no es válida, ya se usó o caducó. Pide otra al staff.',
+  staffEyebrow: 'SEGURIDAD STAFF',
+  staffTitle: 'Credencial secreta',
+  staffDesc: 'Esta cuenta es staff. Introduce la clave ELEV- de un solo uso que te entregó otro miembro del staff.',
+  staffDescCompleted: 'La verificación en dos pasos se completó. Falta la credencial staff para terminar.',
+  staffConfirm: 'Validar credencial',
+  staffStatusEmpty: 'Escribe la credencial.',
+  staffStatusValidating: 'Validando…',
+  staffStatusInvalid: 'La clave no es válida, ya se usó o caducó.',
+  staffStatusGeneric: 'No se pudo validar la credencial.',
+
+  welcomeFirst: 'BIENVENIDO A MUZICMANIA',
+  welcomeBack: 'BIENVENIDO DE VUELTA',
+  welcomeFirstText: 'Parece que es tu primera vez. Este es tu hub: aquí actualizas, entras con CISZU ID y eliges online u offline.',
+  welcomeBackText: 'Hola de nuevo, {name}. Elige cómo quieres entrar al juego.',
+  hubWelcomeInit: 'Tu launcher está listo. Elige cómo quieres entrar al juego.',
+  sessionLocalOnline: 'Sesión local · inicia sesión cuando quieras',
+  sessionLocalOffline: 'Sesión local offline',
+  sessionLocalShort: 'Sesión local',
+  sessionCiszu: '@{username} · CISZU ID',
+  disclaimerOnline: 'Conexión disponible. El modo online sincroniza tu cuenta; el offline usa las pistas locales.',
+  disclaimerOffline: 'Sin conexión con el servicio. El modo offline está disponible y no requiere internet.',
+  sessionNoteGuest: 'Invitado local. No hay cuenta online vinculada.',
+  sessionNote: 'Sesión recordada: @{username}.',
+  vipOn: 'VIP activo',
+  vipAuto: 'automático',
+  vipHint: 'Solo cuentas staff o VIP. Nunca en modo offline.',
+  connectionChecked: 'La conexión se comprueba al iniciar.',
+  hubDisclaimerInit: 'El modo offline usa las pistas locales y no requiere conexión.',
+  latestChanges: 'Últimos cambios',
+  viewFullChangelog: 'Ver changelog completo',
+  muzicPages: 'Páginas de MuzicMania',
+  pageHome: 'Inicio',
+  pageLibrary: 'Biblioteca',
+  pageLeaderboard: 'Leaderboard',
+  pageStats: 'Estadísticas',
+  pageTwangies: 'Twangies',
+  pageProfile: 'Perfil',
+  pageSettings: 'Ajustes',
+  pageCredits: 'Créditos',
+  pageAbout: 'Acerca de',
+  pagePremium: 'Premium',
+  pageReviews: 'Reseñas',
+  pageFaq: 'FAQ',
+  pageInfo: 'Información',
+  pageTeam: 'Equipo',
+  pageContact: 'Contacto',
+  pageSocial: 'Social',
+  pageForum: 'Foro',
+  pageGlossary: 'Glosario',
+  pageRules: 'Reglas',
+  pageGuidelines: 'Directrices',
+  pageTerms: 'Términos',
+  pagePolicy: 'Política',
+  pageLicense: 'Licencia',
+  pageDonate: 'Donar',
+  pageFeedback: 'Feedback',
+  pageAppeal: 'Apelación',
+  offlineKicker: 'MODO OFFLINE · BETA',
+  offlineTitle: 'Estás ejecutando MuzicMania sin conexión',
+  offlineDesc: 'Podrás jugar tus pistas y niveles descargados localmente. El modo online, leaderboard, tienda y salas quedan desactivados.',
+  offlineBack: 'Volver al menú',
+  offlineNote: 'Sesión local de invitado · Los niveles offline están en fase beta.',
+  offlineEmbedEyebrow: 'SIN CONEXIÓN',
+  offlineEmbedTitle: 'Esta página necesita internet',
+  offlineEmbedDesc: 'El hub puede abrir las páginas de MuzicMania dentro del launcher, pero ahora mismo no hay conexión. Reintenta o ábrela en tu navegador externo.',
+  offlineEmbedRetry: 'Reintentar conexión',
+  offlineEmbedExternal: 'Abrir web externa',
+  offlineEmbedNoConnectionToast: 'Sigue sin haber conexión. Prueba la web externa o reintenta más tarde.',
+  menuTitle: '¿Qué quieres hacer?',
+  menuDesc: 'ESC pausa en partida; Shift+ESC abre este menú. En Modo Web la barra superior permite copiar la URL, refrescar y volver atrás.',
+  menuSwitchWeb: 'Cambiar a Modo Web',
+  menuExit: 'Salir de MuzicMania',
+  hubRefreshOfflineToast: 'No hay conexión disponible. El modo offline sigue activo.',
+  hubRefreshOnlineToast: 'Conexión restaurada. La sesión está activa.',
+  playOnlineNeedLogin: 'Inicia sesión con CISZU ID para jugar online.',
+  playOnlineOpenError: 'No se pudo abrir el juego online. Revisa tu conexión e inténtalo de nuevo.',
+  playOnlineError: 'No se pudo abrir el juego: {error}',
+  presenceToastActive: 'Estado: activo',
+  presenceToastDnd: 'Estado: no molestar',
+  presenceToastOffline: 'Estado: desconectado',
+  presenceError: 'No se pudo cambiar el estado: {error}',
+  pinWindowsToast: 'Acceso creado. Busca MuzicMania en el menú de aplicaciones.',
+  pinOtherToast: 'Acceso creado en el menú de aplicaciones.',
+  changelogUpdateFallback: 'Actualización',
+
+  settingsEyebrow: 'CONFIGURACIÓN',
+  settingsTitle: 'Opciones del launcher',
+  settingsDesc: 'Las preferencias se guardan localmente y se aplican al instante.',
+  hubInfo: 'Información',
+  installInfo: 'Información de instalación',
+  infoOS: 'Sistema', infoDistro: 'Distribución', infoArch: 'Arquitectura', infoFormat: 'Formato',
+  infoSession: 'Sesión', infoKernel: 'Kernel', infoLauncher: 'Launcher', infoGame: 'Juego',
+  infoChannel: 'Canal', infoBuild: 'Build', pinMenu: 'Añadir al menú de aplicaciones',
+  languageLabel: 'Idioma',
+  themeLabel: 'Tema',
+  themeLight: 'Hymn Chant (light)',
+  themeDark: 'Chanson Dirge (dark)',
+  masterVolume: 'Volumen maestro',
+  masterVolumeAria: 'Volumen maestro del launcher y del juego',
+  startWithWindows: 'Iniciar con el sistema',
+  seasonalDecorations: 'Decoraciones de temporada',
+  seasonalDecorationsHint: 'Muestra nieve, murciélagos, corazones y el isotipo y logotipo propios de cada temporada en el launcher. El logotipo cambia de color y degradado según la temporada.',
+  closeBehavior: 'Al cerrar',
+  closeAsk: 'Preguntar siempre',
+  closeBackgroundOpt: 'Mantener en segundo plano',
+  closeExitOpt: 'Cerrar completamente',
+  autoUpdate: 'Actualizaciones automáticas',
+  confirmLinks: 'Confirmar enlaces externos',
+  actions: 'Acciones',
+  checkUpdate: 'Buscar actualización',
+  pinTaskbar: 'Anclar a la barra de tareas',
+  restartLauncher: 'Reiniciar launcher',
+  startEnabled: 'Inicio con el sistema activado.',
+  startDisabled: 'Inicio con el sistema desactivado.',
+  notifDnd: 'No molestar',
+  notifSound: 'Sonidos de notificación',
+  notifEmail: 'Avisos por correo',
+  notifAutoRemove: 'Autoeliminar leídas',
+  never: 'Nunca',
+  minutes15: '15 minutos',
+  hour1: '1 hora',
+  hours24: '24 horas',
+  days7: '7 días',
+  notifCapture: 'Capturar',
+  notifSyncNote: 'Se guarda en este equipo y se aplicará a la cuenta cuando el servicio lo permita.',
+  localPlayers: 'Jugadores locales',
+  localPlayer1: 'Nombre J1',
+  localPlayer2: 'Nombre J2',
+  guestJ2: 'Invitado J2',
+  localControlsJ1: 'Controles J1',
+  localControlsJ2: 'Controles J2',
+  localPlayersNote: 'Se guardan en este equipo. Los nombres también se usan en el modo offline y en el 1 vs 1 local.',
+  shortcutsLabel: 'Atajos',
+  shortcutsNote: 'Alt+F1 minimizar · Alt+F2 HUB · Alt+F3 maximizar · Alt+F4 cerrar · Alt+F6 actualizar · Alt+F7 perfil · Alt+F8 descargas · Alt+F9 tema. También Ctrl+Shift+H (HUB), Q (cerrar), M (minimizar) y X (maximizar).',
+  updateChannelLabel: 'Canal de actualizaciones',
+  autoSwitchRelease: 'Cambiar a release automáticamente',
+  telemetryLabel: 'Telemetría del launcher',
+  settingsSaveError: 'No se pudieron guardar los ajustes: {error}',
+  languageRestartEyebrow: 'IDIOMA',
+  languageRestartTitle: 'Reinicia el launcher',
+  languageRestartDesc: 'El idioma se aplica al instante. Puedes reiniciar ahora para recargar por completo, continuar sin reiniciar o cancelar el cambio.',
+  languageRestartNow: 'Reiniciar ahora',
+  languageRestartContinue: 'Continuar sin reiniciar',
+  languageRestartCancel: 'Cancelar cambio',
+  languageRestartToast: 'Idioma aplicado sin reiniciar. Reinicia el launcher para completar la traducción.',
+
+  closeEyebrow: 'CERRAR MUZICMANIA',
+  closeTitle: '¿Cerrar el launcher?',
+  closeDesc: 'MuzicMania puede seguir en segundo plano desde la bandeja del sistema, lista para abrir el juego. Si eliges cerrar completamente, se detendrán la sesión y las comprobaciones.',
+  closeRemember: 'Recordar mi elección',
+  closeCancel: 'Cancelar',
+  closeBackground: 'Mantener en segundo plano',
+  closeExit: 'Cerrar completamente',
+  closeNote: 'La bandeja permite abrir MuzicMania, ver información o salir definitivamente.',
+  linkEyebrow: 'ENLACE EXTERNO',
+  linkTitle: 'Salir de MuzicMania',
+  linkDesc: 'Se abrirá un enlace externo en tu navegador.',
+  openLink: 'Abrir enlace',
+
+  gamePausedTitle: 'Web en pausa',
+  gamePausedNote: 'El juego sigue abierto en segundo plano. Estás usando una opción del launcher; al cerrar este panel volverás a la partida.',
+  gamePausedResume: 'Volver al juego',
+  onlineLoadingTitle: 'Conectando con MuzicMania...',
+  onlineLoadingNote: 'Preparando tu sesión y cargando el juego.',
+  hubEmbedFrameTitle: 'Página de MuzicMania',
 };
 
+const EN_BASE = {
+  settings: 'Settings',
+  playOnline: 'Play online',
+  playOffline: 'Play offline',
+  retry: 'Retry connection',
+  refresh: 'Refresh status',
+  onlineUnavailable: 'Online unavailable',
+  online: 'Online',
+  offline: 'Offline',
+  checking: 'Checking',
+  account: 'Account',
+  launcher: 'Launcher',
+  community: 'Community',
+  helpPages: 'Help & pages',
+  session: 'Session status',
+  accountLogin: 'Sign in',
+  accountProfile: 'My account',
+  accountLogout: 'Sign out',
+  launcherSettings: 'Launcher settings',
+  updateConnection: 'Refresh connection',
+  accountSettings: 'Account settings',
+  notifications: 'Notifications',
+  notifKicker: 'Account activity',
+  navBack: 'Back',
+  navRefresh: 'Refresh',
+  navUrlTitle: 'Current URL',
+  navCopyUrl: 'Copy URL',
+  navOpenBrowser: 'Open in browser',
+  toggleGameWeb: 'Switch between game and web',
+  backToHub: 'Back to hub',
+  updateAvailable: 'Update available',
+  minimize: 'Minimize',
+  maximize: 'Maximize',
+  close: 'Close',
+  cancel: 'Cancel',
+  save: 'Save',
+  closeAction: 'Close',
+  help: 'Help',
+  support: 'Support',
+  changelog: 'Changelog',
+  download: 'Download',
+  ciszuNetwork: 'Ciszu Network',
+  madeBy: 'Made by',
+  rights: 'All rights reserved',
+  guest: 'Guest',
+  userFallback: 'user',
+  accountPresence: 'Account status',
+  presenceActive: 'Active',
+  presenceDnd: 'Do not disturb',
+  presenceOffline: 'Offline',
+  modeGame: 'GAME',
+  modeWeb: 'WEB',
+  urlCopied: 'URL copied',
+
+  notifErrorTitle: 'Launcher error',
+  notifWarnTitle: 'Launcher warning',
+  notifFriendTitle: 'Friend request',
+  notifFriendBody: 'wants to add you as a friend',
+  notifEmpty: 'No notifications match this filter.',
+  notifCleared: 'Notifications cleared.',
+  notifLogsCleared: 'Local logs cleared.',
+  notifReadAll: 'Mark all read',
+  notifClear: 'Clear',
+  notifClearLogs: 'Clear logs',
+  notifSearch: 'Search...',
+  notifAll: 'All',
+  notifUnread: 'Unread',
+  notifUpdates: 'Updates',
+  notifErrors: 'Errors',
+  notifLogs: 'Logs',
+  notifAccount: 'Account',
+  notifSocial: 'Social',
+  notifFriend: 'Friends',
+  notifSupport: 'Support',
+  notifCommerce: 'Purchases',
+  notifSecurity: 'Security',
+  notifSystem: 'System',
+  notifAchievement: 'Achievements',
+  notifOldest: 'Oldest',
+  notifNewest: 'Newest',
+  notifOpen: 'View',
+  notifView: 'View',
+  notifMarkRead: 'Mark as read',
+  notifReadDone: 'Read',
+  notifDetailTitle: 'Notification details',
+  notifClose: 'Close',
+  notifReadError: 'Network error',
+  notifKind: 'Notification',
+  notifClearConfirm: 'All messages will be permanently deleted. Continue?',
+  notifNow: 'now',
+  notifMinAgo: '{n} min ago',
+  notifHAgo: '{n} h ago',
+  notifUpdateTitle: 'Update available',
+  notifUpdateBody: 'Version {version} is ready. Open the updater to install it.',
+  notifUpdateNow: 'Update',
+  notifUpdateAvailable: 'Update available',
+
+  updateContinueOffline: 'Continue offline',
+  updateStay: 'Stay on this version',
+  updateEyebrow: 'UPDATE',
+  updateSearching: 'Checking for updates',
+  updateDescInitial: 'MuzicMania checks the latest version before opening the hub.',
+  updateDescChecking: 'MuzicMania checks the version policy before opening the hub.',
+  updateSwitchRelease: 'Switch to release',
+  updateLatest: 'Update to latest',
+  updateNearest: 'Update to nearest',
+  updateChoose: 'Choose version',
+  updateDownloads: 'Download manually',
+  updateSupport: 'Support',
+  updateClose: 'Close',
+  updateInstall: 'Install and restart',
+  updateRetry: 'Retry',
+  updateSkip: 'Stay on this version',
+  updateCheckErrorTitle: 'Could not check for updates',
+  updateMandatoryTitle: 'Mandatory update',
+  updateMandatoryDesc: 'This installation cannot open the hub or play until it is updated.',
+  updateCheckErrorDesc: 'You can retry, open the official download page or continue without checking.',
+  updateNetworkError: 'Network error',
+  updateStartingTitle: 'Update {version}',
+  updatePreparingDesc: 'Preparing {size} from {current}.',
+  updateMandatoryRestartNote: 'This update is mandatory; the launcher will restart when it finishes.',
+  updateResumeNote: 'The download will resume automatically if the network fails.',
+  updateNotesFallback: 'Release notes available on GitHub.',
+  updateDownloadErrorTitle: 'Download error',
+  updateDownloadErrorDesc: 'The download could not start. Retry or continue offline.',
+  updateRetryDesc: 'Could not check for updates. Retrying…',
+  updateAttemptNote: 'Attempt {n} of 3',
+  updateIncompatibleTitle: 'Incompatible installer',
+  updateIncompatibleNote: 'Download the official setup for your system or contact support.',
+  updateMandatoryDescRun: 'You cannot open the hub or play until you install a safe, compatible version.',
+  updateReleaseTitle: 'A release version is available',
+  updateReleaseDesc: 'You are on beta {current}; release {release} exists.',
+  updateReleaseNote: 'You can stay on beta or switch to release. Your choice is remembered.',
+  updateNoCheckTitle: 'Update check unavailable',
+  updateNoCheckDesc: 'Could not query the update server. Continuing offline with the installed version.',
+  updateUpToDateTitle: 'MuzicMania is up to date',
+  updateUpToDateLocalTitle: 'Up to date (local policy)',
+  updateUpToDateDesc: 'Installed version: {version}. There are no pending updates.',
+  updateAvailableTitle: 'Update available',
+  updateAvailableDesc: 'Installed version {current}.',
+  updateAvailableOne: '{count} compatible version available.',
+  updateAvailableMany: '{count} compatible versions available.',
+  updateAvailableNote: 'Choose to stay or update. Nothing is installed until you confirm.',
+  updateDownloadingDesc: 'Downloading update… {downloaded}{total}',
+  updateReadyTitle: 'Update ready',
+  updateReadyDesc: 'Close the launcher and apply the update. The system may ask for administrator permissions.',
+  updateReadyCachedNote: 'The package was already downloaded; it is reused without downloading again.',
+  updateReadyDownloadedNote: 'Downloaded securely from the official CDN or GitHub Releases.',
+  updateInstallErrorTitle: 'Installation error',
+  updateInstallErrorDesc: 'Could not open the installer. Use the official download.',
+  updateDownloadInterruptedDesc: 'The download was interrupted. Retry or continue offline; online will not start without updating.',
+  updatePolicyFailed: 'Could not verify the online policy: {error}. Used {source}.',
+  updateLocalCopy: 'the local copy',
+  updatePolicyMeta: 'Policy {version} · {source}{cache}',
+  updateCacheSuffix: ' · cache',
+  updateRangeMany: '{first} → {last} · {count} versions',
+  updateRangeOne: '{first} → {last} · {count} version',
+  updateReleaseAvailable: 'Release {version} available',
+  updateNoCompatible: 'No compatible versions',
+  updateStayBeta: 'Stay on beta',
+  updateGoTo: 'Update to {version}',
+  updateChooseAction: 'Choose',
+  updateBlockedSecurity: 'Security block: this version has a known vulnerability.',
+  updateBlockedIntegrity: 'Integrity block: this build does not match the official version.',
+  updateBlockedSupport: 'Support block: this version is no longer maintained.',
+
+  splashInitializing: 'INITIALIZING...',
+  splashReadingSettings: 'READING SETTINGS...',
+  splashNote: 'Preparing the launcher and checking service status.',
+  splashSupport: 'Support for delays',
+  splashOpenSupport: 'Open support',
+  splashCheckingUpdates: 'CHECKING FOR UPDATES...',
+  splashPreparingHub: 'PREPARING HUB...',
+  splashCheckingConnection: 'CHECKING CONNECTION...',
+  splashInitError: 'INITIALIZATION ERROR',
+  splashInitErrorNote: 'Could not read local settings. Check the installation.',
+
+  welcomeBadge: 'FIRST TIME · CISZU ID',
+  welcomeTitle: 'Welcome to MuzicMania',
+  welcomeDesc: 'Your launcher is ready. In a few seconds I will show you how to update, sign in and play online or offline.',
+  welcomeStart: 'Start tutorial',
+  welcomeSkip: 'Skip for now',
+  tutorialStep1Kicker: 'WELCOME TO MUZICMANIA',
+  tutorialStep1Title: 'Your new starting point',
+  tutorialStep1Text: 'This launcher checks for updates, verifies your account and lets you choose how to enter MuzicMania. It all starts here.',
+  tutorialStep2Kicker: 'PRE-GAME HUB',
+  tutorialStep2Title: 'Everything in one place',
+  tutorialStep2Text: 'From the hub you can play online, start offline mode, open your account, change settings and access support, community and official pages.',
+  tutorialStep3Kicker: 'ONLINE / OFFLINE',
+  tutorialStep3Title: 'Play even without a connection',
+  tutorialStep3Text: 'If there is no internet, the hub remains available with a local guest account and offline tracks. When you reconnect you can restart the launcher to use your CISZU ID account.',
+  tutorialStep4Kicker: 'CISZU ID',
+  tutorialStep4Title: 'One account, all your progress',
+  tutorialStep4Text: 'Sign in with CISZU ID to save your progress and settings. If you already have a session, the launcher will remember it next time.',
+  tutorialBack: 'Back',
+  tutorialSkip: 'Skip tutorial',
+  continue: 'Continue',
+  tutorialEnterHub: 'Enter hub',
+  tutorialStepLabel: 'Step {n}',
+
+  loginEyebrow: 'CISZU ID · SIGN IN',
+  loginTitle: 'Connect your account',
+  loginDesc: 'Use your CISZU ID account to save progress and reputation. Accounts cannot be created from the launcher.',
+  loginChipChecking: 'Checking…',
+  loginServiceAvailable: 'Service available',
+  loginNoConnection: 'No connection',
+  loginEmailPlaceholder: 'CISZU ID email',
+  loginPasswordPlaceholder: 'Password',
+  loginShowPassword: 'Show password',
+  loginHidePassword: 'Hide password',
+  loginGuest: 'Browse as guest',
+  loginForgot: 'Forgot my password',
+  loginRegister: 'Create account',
+  loginRemember: 'Remember me on this device for 30 days',
+  loginStatusInit: 'Sign in with your CISZU ID account.',
+  loginStatusHintOnline: 'Enter your CISZU ID email and password. If the service fails, the notice will turn red.',
+  loginStatusOffline: 'No connection. You can continue as a local guest or retry from the hub.',
+  loginStatusLoggingIn: 'Connecting to CISZU ID…',
+  loginStatusLoggedIn: 'Signed in. Opening the hub…',
+  loginStatusInvalid: 'Incorrect email or password. Check your details, use “Forgot my password” or browse as guest.',
+  loginStatusRateLimited: 'Too many attempts in a row. Wait a minute before trying again.',
+  loginStatusGenericError: 'We could not validate the session. Check your email and password; if they are correct, the service may be down. You can also use Google/GitHub or continue as guest.',
+  loginStatusMissing: 'Enter your CISZU ID email and password.',
+  loginChipStaffRequired: 'Staff credential required',
+  loginChipStaffInvalid: 'Invalid staff key',
+  loginChipInvalidCreds: 'Incorrect credentials',
+  loginChipRateLimited: 'Too many attempts',
+  loginChipLoginFailed: 'Could not sign in',
+  loginToastOffline: 'No connection: start the launcher in online mode to use CISZU ID.',
+  loginForgotToast: 'We will open the website to reset your password.',
+  loginRegisterToast: 'We will open the website to create your CISZU ID account.',
+  loginPollTimeout: 'Could not complete sign in. Close the CISZU ID window and try again, or continue as guest.',
+  loginOAuthWait: 'Complete sign in in your browser. When finished, the launcher will connect automatically.',
+  loginStatusCancelled: 'Operation cancelled. You can try again or continue as guest.',
+  loginMfaPending: 'Two-step verification pending.',
+  mfaEyebrow: 'TWO-STEP VERIFICATION',
+  mfaHint: 'Choose how to confirm it is you.',
+  mfaHintAccount: 'Account {hint}. Choose a method.',
+  mfaCodePlaceholder: 'Code',
+  mfaSend: 'Send code',
+  mfaVerify: 'Verify',
+  mfaBack: 'Back',
+  mfaMethodPasskey: 'Passkey / USB key',
+  mfaMethodTotp: 'Authenticator app',
+  mfaMethodEmail: 'Email code',
+  mfaMethodSms: 'SMS code',
+  mfaMethodRecovery: 'Recovery code',
+  mfaSending: 'Sending code…',
+  mfaSentTo: 'Code sent to {hint}.',
+  mfaSent: 'Code sent.',
+  mfaSendFailed: 'Could not send the code.',
+  mfaCodeIncomplete: 'Enter the complete code.',
+  mfaVerifying: 'Verifying…',
+  mfaWrongCode: 'Incorrect code.',
+  mfaStaffInvalidLong: 'The key is invalid, already used or expired. Ask staff for another one.',
+  staffEyebrow: 'STAFF SECURITY',
+  staffTitle: 'Secret credential',
+  staffDesc: 'This is a staff account. Enter the single-use ELEV- key given to you by another staff member.',
+  staffDescCompleted: 'Two-step verification is complete. The staff credential is still required to finish.',
+  staffConfirm: 'Validate credential',
+  staffStatusEmpty: 'Enter the credential.',
+  staffStatusValidating: 'Validating…',
+  staffStatusInvalid: 'The key is invalid, already used or expired.',
+  staffStatusGeneric: 'Could not validate the credential.',
+
+  welcomeFirst: 'WELCOME TO MUZICMANIA',
+  welcomeBack: 'WELCOME BACK',
+  welcomeFirstText: 'Looks like your first time. This is your hub: update, sign in with CISZU ID and choose online or offline.',
+  welcomeBackText: 'Welcome back, {name}. Choose how you want to enter the game.',
+  hubWelcomeInit: 'Your launcher is ready. Choose how you want to enter the game.',
+  sessionLocalOnline: 'Local session · sign in whenever you want',
+  sessionLocalOffline: 'Offline local session',
+  sessionLocalShort: 'Local session',
+  sessionCiszu: '@{username} · CISZU ID',
+  disclaimerOnline: 'Connection available. Online mode syncs your account; offline uses local tracks.',
+  disclaimerOffline: 'No connection to the service. Offline mode is available and does not require internet.',
+  sessionNoteGuest: 'Local guest. No online account linked.',
+  sessionNote: 'Remembered session: @{username}.',
+  vipOn: 'VIP enabled',
+  vipAuto: 'automatic',
+  vipHint: 'Staff or VIP accounts only. Never in offline mode.',
+  connectionChecked: 'Connection is checked on startup.',
+  hubDisclaimerInit: 'Offline mode uses local tracks and does not require a connection.',
+  latestChanges: 'Latest changes',
+  viewFullChangelog: 'View full changelog',
+  muzicPages: 'MuzicMania pages',
+  pageHome: 'Home',
+  pageLibrary: 'Library',
+  pageLeaderboard: 'Leaderboard',
+  pageStats: 'Stats',
+  pageTwangies: 'Twangies',
+  pageProfile: 'Profile',
+  pageSettings: 'Settings',
+  pageCredits: 'Credits',
+  pageAbout: 'About',
+  pagePremium: 'Premium',
+  pageReviews: 'Reviews',
+  pageFaq: 'FAQ',
+  pageInfo: 'Information',
+  pageTeam: 'Team',
+  pageContact: 'Contact',
+  pageSocial: 'Social',
+  pageForum: 'Forum',
+  pageGlossary: 'Glossary',
+  pageRules: 'Rules',
+  pageGuidelines: 'Guidelines',
+  pageTerms: 'Terms',
+  pagePolicy: 'Policy',
+  pageLicense: 'License',
+  pageDonate: 'Donate',
+  pageFeedback: 'Feedback',
+  pageAppeal: 'Appeal',
+  offlineKicker: 'OFFLINE MODE · BETA',
+  offlineTitle: 'You are running MuzicMania without a connection',
+  offlineDesc: 'You can play your locally downloaded tracks and levels. Online mode, leaderboard, shop and rooms are disabled.',
+  offlineBack: 'Back to menu',
+  offlineNote: 'Local guest session · Offline levels are in beta.',
+  offlineEmbedEyebrow: 'NO CONNECTION',
+  offlineEmbedTitle: 'This page needs internet',
+  offlineEmbedDesc: 'The hub can open MuzicMania pages inside the launcher, but there is no connection right now. Retry or open it in your external browser.',
+  offlineEmbedRetry: 'Retry connection',
+  offlineEmbedExternal: 'Open external web',
+  offlineEmbedNoConnectionToast: 'Still no connection. Try the external web or retry later.',
+  menuTitle: 'What do you want to do?',
+  menuDesc: 'ESC pauses in game; Shift+ESC opens this menu. In Web Mode the top bar lets you copy the URL, refresh and go back.',
+  menuSwitchWeb: 'Switch to Web Mode',
+  menuExit: 'Exit MuzicMania',
+  hubRefreshOfflineToast: 'No connection available. Offline mode remains active.',
+  hubRefreshOnlineToast: 'Connection restored. Session is active.',
+  playOnlineNeedLogin: 'Sign in with CISZU ID to play online.',
+  playOnlineOpenError: 'Could not open the online game. Check your connection and try again.',
+  playOnlineError: 'Could not open the game: {error}',
+  presenceToastActive: 'Status: active',
+  presenceToastDnd: 'Status: do not disturb',
+  presenceToastOffline: 'Status: offline',
+  presenceError: 'Could not change status: {error}',
+  pinWindowsToast: 'Shortcut created. Find MuzicMania in the applications menu.',
+  pinOtherToast: 'Shortcut created in the applications menu.',
+  changelogUpdateFallback: 'Update',
+
+  settingsEyebrow: 'SETTINGS',
+  settingsTitle: 'Launcher options',
+  settingsDesc: 'Preferences are stored locally and applied instantly.',
+  hubInfo: 'Information',
+  installInfo: 'Installation information',
+  infoOS: 'System', infoDistro: 'Distribution', infoArch: 'Architecture', infoFormat: 'Format',
+  infoSession: 'Session', infoKernel: 'Kernel', infoLauncher: 'Launcher', infoGame: 'Game',
+  infoChannel: 'Channel', infoBuild: 'Build', pinMenu: 'Add to applications menu',
+  languageLabel: 'Language',
+  themeLabel: 'Theme',
+  themeLight: 'Hymn Chant (light)',
+  themeDark: 'Chanson Dirge (dark)',
+  masterVolume: 'Master volume',
+  masterVolumeAria: 'Launcher and game master volume',
+  startWithWindows: 'Start with system',
+  seasonalDecorations: 'Seasonal decorations',
+  seasonalDecorationsHint: "Shows snow, bats, hearts and each season's own isotipo and logotype in the launcher. The logotype changes color and gradient with the season.",
+  closeBehavior: 'When closing',
+  closeAsk: 'Always ask',
+  closeBackgroundOpt: 'Keep in background',
+  closeExitOpt: 'Close completely',
+  autoUpdate: 'Automatic updates',
+  confirmLinks: 'Confirm external links',
+  actions: 'Actions',
+  checkUpdate: 'Check for updates',
+  pinTaskbar: 'Pin to taskbar',
+  restartLauncher: 'Restart launcher',
+  startEnabled: 'Start with system enabled.',
+  startDisabled: 'Start with system disabled.',
+  notifDnd: 'Do not disturb',
+  notifSound: 'Notification sounds',
+  notifEmail: 'Email alerts',
+  notifAutoRemove: 'Auto-remove read',
+  never: 'Never',
+  minutes15: '15 minutes',
+  hour1: '1 hour',
+  hours24: '24 hours',
+  days7: '7 days',
+  notifCapture: 'Capture',
+  notifSyncNote: 'Stored on this device and applied to your account when the service allows it.',
+  localPlayers: 'Local players',
+  localPlayer1: 'Player 1 name',
+  localPlayer2: 'Player 2 name',
+  guestJ2: 'Guest P2',
+  localControlsJ1: 'Player 1 controls',
+  localControlsJ2: 'Player 2 controls',
+  localPlayersNote: 'Stored on this device. Names are also used in offline mode and local 1v1.',
+  shortcutsLabel: 'Shortcuts',
+  shortcutsNote: 'Alt+F1 minimize · Alt+F2 HUB · Alt+F3 maximize · Alt+F4 close · Alt+F6 refresh · Alt+F7 profile · Alt+F8 downloads · Alt+F9 theme. Also Ctrl+Shift+H (HUB), Q (close), M (minimize) and X (maximize).',
+  updateChannelLabel: 'Update channel',
+  autoSwitchRelease: 'Switch to release automatically',
+  telemetryLabel: 'Launcher telemetry',
+  settingsSaveError: 'Could not save settings: {error}',
+  languageRestartEyebrow: 'LANGUAGE',
+  languageRestartTitle: 'Restart the launcher',
+  languageRestartDesc: 'The language is applied instantly. You can restart now for a full reload, continue without restarting or cancel the change.',
+  languageRestartNow: 'Restart now',
+  languageRestartContinue: 'Continue without restarting',
+  languageRestartCancel: 'Cancel change',
+  languageRestartToast: 'Language applied without restarting. Restart the launcher to finish the translation.',
+
+  closeEyebrow: 'CLOSE MUZICMANIA',
+  closeTitle: 'Close the launcher?',
+  closeDesc: 'MuzicMania can keep running in the background from the system tray, ready to open the game. If you choose to close completely, the session and checks will stop.',
+  closeRemember: 'Remember my choice',
+  closeCancel: 'Cancel',
+  closeBackground: 'Keep in background',
+  closeExit: 'Close completely',
+  closeNote: 'The tray lets you open MuzicMania, view information or exit completely.',
+  linkEyebrow: 'EXTERNAL LINK',
+  linkTitle: 'Leaving MuzicMania',
+  linkDesc: 'An external link will open in your browser.',
+  openLink: 'Open link',
+
+  gamePausedTitle: 'Web paused',
+  gamePausedNote: 'The game remains open in the background. You are using a launcher option; closing this panel will return you to the game.',
+  gamePausedResume: 'Return to game',
+  onlineLoadingTitle: 'Connecting to MuzicMania...',
+  onlineLoadingNote: 'Preparing your session and loading the game.',
+  hubEmbedFrameTitle: 'MuzicMania page',
+};
+
+const ES_ES = Object.assign({}, ES_BASE, {
+  settingsDesc: 'Las preferencias se guardan en este equipo y se aplican al instante.',
+  loginForgot: 'He olvidado mi contraseña',
+  loginStatusInvalid: 'Correo o contraseña incorrectos. Revisa tus datos, usa «He olvidado mi contraseña» o explora como invitado.',
+  startWithWindows: 'Iniciar con el sistema',
+  pinTaskbar: 'Anclar a la barra de tareas',
+  localPlayersNote: 'Se guardan en este equipo. Los nombres también se usan en el modo offline y en el 1 vs 1 local.',
+});
+
+const EN_UK = Object.assign({}, EN_BASE, {
+  startWithWindows: 'Start with the system',
+  loginStatusInvalid: 'Incorrect email or password. Check your details, use “Forgot my password” or browse as guest.',
+  localPlayersNote: 'Stored on this computer. Names are also used in offline mode and local 1v1.',
+  settingsDesc: 'Preferences are stored on this computer and applied instantly.',
+});
+
+const I18N = {
+  'es-latam': ES_BASE,
+  'es-es': ES_ES,
+  'en-us': EN_BASE,
+  'en-uk': EN_UK,
+};
+
+const HTML_LANGS = { 'es-latam': 'es-419', 'es-es': 'es-ES', 'en-us': 'en-US', 'en-uk': 'en-GB' };
+
 function normalizeLanguage(value) {
-  if (!value) return '1034';
-  if (value === 'en') return '1033';
-  if (value === 'es') return '1034';
-  return LANGUAGES.some((item) => item.code === String(value)) ? String(value) : '1034';
+  const raw = String(value ?? '').trim();
+  if (!raw) return 'es-latam';
+  if (Object.prototype.hasOwnProperty.call(I18N, raw)) return raw;
+  if (raw === '1034') return 'es-latam';
+  if (raw === '1033') return 'en-us';
+  const lower = raw.toLowerCase();
+  if (lower === 'es' || lower.startsWith('es')) return 'es-latam';
+  if (lower === 'en' || lower.startsWith('en')) return 'en-us';
+  return 'en-us';
 }
 
-I18N['1033'] = I18N.en;
-I18N['1034'] = I18N.es;
-const EN_BASE = I18N.en;
-I18N['1036'] = Object.assign({}, EN_BASE, { settings: 'Paramètres', playOnline: 'Jouer en ligne', playOffline: 'Jouer hors ligne', refresh: 'Actualiser', online: 'En ligne', offline: 'Hors ligne', account: 'Compte', launcher: 'Launcher', community: 'Communauté', helpPages: 'Aide et pages', session: 'État de la session', openSettings: 'Ouvrir les paramètres', closeTitle: 'Fermer le launcher ?', closeCancel: 'Annuler', closeBackground: 'Garder en arrière-plan', closeExit: 'Fermer complètement', settingsTitle: 'Options du launcher', languageLabel: 'Langue', startWithWindows: 'Démarrer avec le système', closeBehavior: 'À la fermeture', autoUpdate: 'Mises à jour automatiques', confirmLinks: 'Confirmer les liens externes', actions: 'Actions', checkUpdate: 'Rechercher des mises à jour', save: 'Enregistrer', closeAction: 'Fermer' });
-I18N['1031'] = Object.assign({}, EN_BASE, { settings: 'Einstellungen', playOnline: 'Online spielen', playOffline: 'Offline spielen', refresh: 'Aktualisieren', online: 'Online', offline: 'Offline', account: 'Konto', launcher: 'Launcher', community: 'Community', helpPages: 'Hilfe & Seiten', session: 'Sitzungsstatus', openSettings: 'Einstellungen öffnen', closeTitle: 'Launcher schließen?', closeCancel: 'Abbrechen', closeBackground: 'Im Hintergrund behalten', closeExit: 'Vollständig schließen', settingsTitle: 'Launcher-Optionen', languageLabel: 'Sprache', startWithWindows: 'Mit dem System starten', closeBehavior: 'Beim Schließen', autoUpdate: 'Automatische Updates', confirmLinks: 'Externe Links bestätigen', actions: 'Aktionen', checkUpdate: 'Nach Updates suchen', save: 'Speichern', closeAction: 'Schließen' });
-I18N['1040'] = Object.assign({}, EN_BASE, { settings: 'Impostazioni', playOnline: 'Gioca online', playOffline: 'Gioca offline', refresh: 'Aggiorna', online: 'Online', offline: 'Offline', account: 'Account', launcher: 'Launcher', community: 'Community', helpPages: 'Aiuto e pagine', session: 'Stato sessione', openSettings: 'Apri impostazioni', closeTitle: 'Chiudere il launcher?', closeCancel: 'Annulla', closeBackground: 'Mantieni in background', closeExit: 'Chiudi completamente', settingsTitle: 'Opzioni launcher', languageLabel: 'Lingua', startWithWindows: 'Avvia con il sistema', closeBehavior: 'Alla chiusura', autoUpdate: 'Aggiornamenti automatici', confirmLinks: 'Conferma link esterni', actions: 'Azioni', checkUpdate: 'Controlla aggiornamenti', save: 'Salva', closeAction: 'Chiudi' });
-I18N['1043'] = Object.assign({}, EN_BASE, { settings: 'Instellingen', playOnline: 'Online spelen', playOffline: 'Offline spelen', refresh: 'Vernieuwen', online: 'Online', offline: 'Offline', account: 'Account', launcher: 'Launcher', community: 'Community', helpPages: 'Hulp en pagina\'s', session: 'Sessiestatus', openSettings: 'Instellingen openen', closeTitle: 'Launcher sluiten?', closeCancel: 'Annuleren', closeBackground: 'Op achtergrond houden', closeExit: 'Volledig sluiten', settingsTitle: 'Launcher-opties', languageLabel: 'Taal', startWithWindows: 'Starten met het systeem', closeBehavior: 'Bij sluiten', autoUpdate: 'Automatische updates', confirmLinks: 'Externe links bevestigen', actions: 'Acties', checkUpdate: 'Controleren op updates', save: 'Opslaan', closeAction: 'Sluiten' });
-I18N['1045'] = Object.assign({}, EN_BASE, { settings: 'Ustawienia', playOnline: 'Graj online', playOffline: 'Graj offline', refresh: 'Odśwież', online: 'Online', offline: 'Offline', account: 'Konto', launcher: 'Launcher', community: 'Społeczność', helpPages: 'Pomoc i strony', session: 'Stan sesji', openSettings: 'Otwórz ustawienia', closeTitle: 'Zamknąć launcher?', closeCancel: 'Anuluj', closeBackground: 'Zostaw w tle', closeExit: 'Zamknij całkowicie', settingsTitle: 'Opcje launchera', languageLabel: 'Język', startWithWindows: 'Uruchamiaj z systemem', closeBehavior: 'Przy zamykaniu', autoUpdate: 'Automatyczne aktualizacje', confirmLinks: 'Potwierdzaj linki zewnętrzne', actions: 'Działania', checkUpdate: 'Sprawdź aktualizacje', save: 'Zapisz', closeAction: 'Zamknij' });
-I18N['1025'] = Object.assign({}, EN_BASE, { settings: 'الإعدادات', playOnline: 'العب عبر الإنترنت', playOffline: 'العب دون اتصال', refresh: 'تحديث', online: 'متصل', offline: 'غير متصل', account: 'الحساب', launcher: 'المشغّل', community: 'المجتمع', helpPages: 'المساعدة والصفحات', session: 'حالة الجلسة', openSettings: 'فتح الإعدادات', closeTitle: 'إغلاق المشغّل؟', closeCancel: 'إلغاء', closeBackground: 'إبقاء في الخلفية', closeExit: 'إغلاق بالكامل', settingsTitle: 'خيارات المشغّل', languageLabel: 'اللغة', startWithWindows: 'التشغيل مع النظام', closeBehavior: 'عند الإغلاق', autoUpdate: 'التحديثات التلقائية', confirmLinks: 'تأكيد الروابط الخارجية', actions: 'الإجراءات', checkUpdate: 'التحقق من التحديثات', save: 'حفظ', closeAction: 'إغلاق' });
-I18N['1055'] = Object.assign({}, EN_BASE, { settings: 'Ayarlar', playOnline: 'Çevrimiçi oyna', playOffline: 'Çevrimdışı oyna', refresh: 'Yenile', online: 'Çevrimiçi', offline: 'Çevrimdışı', account: 'Hesap', launcher: 'Başlatıcı', community: 'Topluluk', helpPages: 'Yardım ve sayfalar', session: 'Oturum durumu', openSettings: 'Ayarları aç', closeTitle: 'Başlatıcı kapatılsın mı?', closeCancel: 'İptal', closeBackground: 'Arka planda tut', closeExit: 'Tamamen kapat', settingsTitle: 'Başlatıcı seçenekleri', languageLabel: 'Dil', startWithWindows: 'Sistem ile başlat', closeBehavior: 'Kapanışta', autoUpdate: 'Otomatik güncellemeler', confirmLinks: 'Harici bağlantıları onayla', actions: 'Eylemler', checkUpdate: 'Güncellemeleri denetle', save: 'Kaydet', closeAction: 'Kapat' });
-I18N['1029'] = Object.assign({}, EN_BASE, { settings: 'Nastavení', playOnline: 'Hrát online', playOffline: 'Hrát offline', refresh: 'Obnovit', online: 'Online', offline: 'Offline', account: 'Účet', launcher: 'Launcher', community: 'Komunita', helpPages: 'Nápověda a stránky', session: 'Stav relace', openSettings: 'Otevřít nastavení', closeTitle: 'Zavřít launcher?', closeCancel: 'Zrušit', closeBackground: 'Ponechat na pozadí', closeExit: 'Zavřít úplně', settingsTitle: 'Možnosti launcheru', languageLabel: 'Jazyk', startWithWindows: 'Spouštět se systémem', closeBehavior: 'Při zavření', autoUpdate: 'Automatické aktualizace', confirmLinks: 'Potvrzovat externí odkazy', actions: 'Akce', checkUpdate: 'Zkontrolovat aktualizace', save: 'Uložit', closeAction: 'Zavřít' });
-I18N['1038'] = Object.assign({}, EN_BASE, { settings: 'Beállítások', playOnline: 'Játék online', playOffline: 'Játék offline', refresh: 'Frissítés', online: 'Online', offline: 'Offline', account: 'Fiók', launcher: 'Launcher', community: 'Közösség', helpPages: 'Súgó és oldalak', session: 'Munkamenet állapota', openSettings: 'Beállítások megnyitása', closeTitle: 'Bezárja a launchcert?', closeCancel: 'Mégse', closeBackground: 'Háttérben tartás', closeExit: 'Teljes bezárás', settingsTitle: 'Launcher beállításai', languageLabel: 'Nyelv', startWithWindows: 'Indítás a rendszerrel', closeBehavior: 'Bezáráskor', autoUpdate: 'Automatikus frissítések', confirmLinks: 'Külső hivatkozások megerősítése', actions: 'Műveletek', checkUpdate: 'Frissítések keresése', save: 'Mentés', closeAction: 'Bezárás' });
-I18N['1053'] = Object.assign({}, EN_BASE, { settings: 'Inställningar', playOnline: 'Spela online', playOffline: 'Spela offline', refresh: 'Uppdatera', online: 'Online', offline: 'Offline', account: 'Konto', launcher: 'Launcher', community: 'Gemenskap', helpPages: 'Hjälp och sidor', session: 'Sessionsstatus', openSettings: 'Öppna inställningar', closeTitle: 'Stäng launchern?', closeCancel: 'Avbryt', closeBackground: 'Behåll i bakgrunden', closeExit: 'Stäng helt', settingsTitle: 'Launcheralternativ', languageLabel: 'Språk', startWithWindows: 'Starta med systemet', closeBehavior: 'Vid stängning', autoUpdate: 'Automatiska uppdateringar', confirmLinks: 'Bekräfta externa länkar', actions: 'Åtgärder', checkUpdate: 'Sök efter uppdateringar', save: 'Spara', closeAction: 'Stäng' });
-I18N['2052'] = Object.assign({}, EN_BASE, { settings: '设置', playOnline: '在线游玩', playOffline: '离线游玩', refresh: '刷新', online: '在线', offline: '离线', account: '账户', launcher: '启动器', community: '社区', helpPages: '帮助与页面', session: '会话状态', openSettings: '打开设置', closeTitle: '关闭启动器？', closeCancel: '取消', closeBackground: '保留在后台', closeExit: '完全关闭', settingsTitle: '启动器选项', languageLabel: '语言', startWithWindows: '随系统启动', closeBehavior: '关闭时', autoUpdate: '自动更新', confirmLinks: '确认外部链接', actions: '操作', checkUpdate: '检查更新', save: '保存', closeAction: '关闭' });
-I18N['1028'] = Object.assign({}, EN_BASE, { settings: '設定', playOnline: '線上遊玩', playOffline: '離線遊玩', refresh: '重新整理', online: '線上', offline: '離線', account: '帳戶', launcher: '啟動器', community: '社群', helpPages: '說明與頁面', session: '工作階段狀態', openSettings: '開啟設定', closeTitle: '關閉啟動器？', closeCancel: '取消', closeBackground: '保留在背景', closeExit: '完全關閉', settingsTitle: '啟動器選項', languageLabel: '語言', startWithWindows: '隨系統啟動', closeBehavior: '關閉時', autoUpdate: '自動更新', confirmLinks: '確認外部連結', actions: '動作', checkUpdate: '檢查更新', save: '儲存', closeAction: '關閉' });
-I18N['1046'] = Object.assign({}, EN_BASE, { settings: 'Configurações', playOnline: 'Jogar online', playOffline: 'Jogar offline', refresh: 'Atualizar', online: 'Online', offline: 'Offline', account: 'Conta', launcher: 'Launcher', community: 'Comunidade', helpPages: 'Ajuda e páginas', session: 'Status da sessão', openSettings: 'Abrir configurações', closeTitle: 'Fechar o launcher?', closeCancel: 'Cancelar', closeBackground: 'Manter em segundo plano', closeExit: 'Fechar completamente', settingsTitle: 'Opções do launcher', languageLabel: 'Idioma', startWithWindows: 'Iniciar com o sistema', closeBehavior: 'Ao fechar', autoUpdate: 'Atualizações automáticas', confirmLinks: 'Confirmar links externos', actions: 'Ações', checkUpdate: 'Verificar atualizações', save: 'Salvar', closeAction: 'Fechar' });
-I18N['1051'] = Object.assign({}, EN_BASE, { settings: 'Настройки', playOnline: 'Играть онлайн', playOffline: 'Играть офлайн', refresh: 'Обновить', online: 'Онлайн', offline: 'Офлайн', account: 'Аккаунт', launcher: 'Лаунчер', community: 'Сообщество', helpPages: 'Помощь и страницы', session: 'Состояние сеанса', openSettings: 'Открыть настройки', closeTitle: 'Закрыть лаунчер?', closeCancel: 'Отмена', closeBackground: 'Оставить в фоне', closeExit: 'Закрыть полностью', settingsTitle: 'Параметры лаунчера', languageLabel: 'Язык', startWithWindows: 'Запускать с системой', closeBehavior: 'При закрытии', autoUpdate: 'Автообновления', confirmLinks: 'Подтверждать внешние ссылки', actions: 'Действия', checkUpdate: 'Проверить обновления', save: 'Сохранить', closeAction: 'Закрыть' });
-I18N['1041'] = Object.assign({}, EN_BASE, { settings: '設定', playOnline: 'オンラインでプレイ', playOffline: 'オフラインでプレイ', refresh: '更新', online: 'オンライン', offline: 'オフライン', account: 'アカウント', launcher: 'ランチャー', community: 'コミュニティ', helpPages: 'ヘルプとページ', session: 'セッション状態', openSettings: '設定を開く', closeTitle: 'ランチャーを閉じますか？', closeCancel: 'キャンセル', closeBackground: 'バックグラウンドで保持', closeExit: '完全に閉じる', settingsTitle: 'ランチャー設定', languageLabel: '言語', startWithWindows: 'システムと同時に起動', closeBehavior: '閉じるとき', autoUpdate: '自動更新', confirmLinks: '外部リンクを確認', actions: '操作', checkUpdate: 'アップデートを確認', save: '保存', closeAction: '閉じる' });
-I18N['1050'] = Object.assign({}, EN_BASE, { settings: '설정', playOnline: '온라인 플레이', playOffline: '오프라인 플레이', refresh: '새로 고침', online: '온라인', offline: '오프라인', account: '계정', launcher: '런처', community: '커뮤니티', helpPages: '도움말 및 페이지', session: '세션 상태', openSettings: '설정 열기', closeTitle: '런처를 닫으시겠습니까?', closeCancel: '취소', closeBackground: '백그라운드에 유지', closeExit: '완전히 닫기', settingsTitle: '런처 옵션', languageLabel: '언어', startWithWindows: '시스템 시작 시 실행', closeBehavior: '닫을 때', autoUpdate: '자동 업데이트', confirmLinks: '외부 링크 확인', actions: '작업', checkUpdate: '업데이트 확인', save: '저장', closeAction: '닫기' });
+function isSpanishLanguage(language = state.settings?.language) {
+  const normalized = normalizeLanguage(language);
+  return normalized === 'es-latam' || normalized === 'es-es';
+}
 
 function htmlLanguage(code) {
-  const normalized = normalizeLanguage(code);
-  return normalized === '1034' ? 'es' : normalized === '1033' ? 'en' : normalized === '2052' ? 'zh-CN' : normalized === '1028' ? 'zh-TW' : normalized === '1046' ? 'pt-BR' : normalized === '1051' ? 'ru' : normalized === '1041' ? 'ja' : normalized === '1050' ? 'ko' : normalized === '1036' ? 'fr' : normalized === '1031' ? 'de' : normalized === '1040' ? 'it' : normalized === '1043' ? 'nl' : normalized === '1045' ? 'pl' : normalized === '1025' ? 'ar' : normalized === '1055' ? 'tr' : normalized === '1029' ? 'cs' : normalized === '1038' ? 'hu' : normalized === '1053' ? 'sv' : 'en';
+  return HTML_LANGS[normalizeLanguage(code)] || 'es-419';
 }
 
 function vipEnabledPref() {
   return localStorage.getItem('launcher_vip_enabled') !== '0';
 }
-function tr(key) {  const lang = normalizeLanguage(state.settings?.language);
-  return I18N[lang]?.[key] || I18N['1033']?.[key] || key;
+function tr(key, vars) {
+  const lang = normalizeLanguage(state.settings?.language);
+  const dict = I18N[lang] || I18N['es-latam'];
+  let text = dict[key] ?? I18N['es-latam'][key] ?? key;
+  if (vars && typeof vars === 'object') {
+    for (const [name, value] of Object.entries(vars)) {
+      text = text.replace(new RegExp(`\\{${name}\\}`, 'g'), String(value));
+    }
+  }
+  return text;
 }
 
 function renderInstallInfo() {
@@ -447,6 +1038,56 @@ function applyTheme(theme) {
   document.body.dataset.theme = value;
   try { localStorage.setItem('muzic_launcher_theme', value); } catch {}
   $('offline-game-frame')?.contentWindow?.postMessage({ type: 'muzic-theme', theme: value }, '*');
+}
+
+const MASTER_VOLUME_KEY = 'muzic_launcher_master_volume';
+let masterVolumeNotifyTimer = null;
+let lastPersistedMasterVolume = null;
+
+function normalizeMasterVolume(value) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return 100;
+  return Math.max(0, Math.min(100, Math.round(parsed)));
+}
+
+function currentMasterVolume() {
+  return normalizeMasterVolume(state.settings?.master_volume ?? 100);
+}
+
+function masterVolumeFactor() {
+  return currentMasterVolume() / 100;
+}
+
+function postMasterVolumeToFrames(volume) {
+  const message = { type: 'muzic-volume', volume };
+  try { $('offline-game-frame')?.contentWindow?.postMessage(message, '*'); } catch { /* noop */ }
+  try { $('hub-embed-frame')?.contentWindow?.postMessage(message, '*'); } catch { /* noop */ }
+}
+
+function applyMasterVolume(value, options = {}) {
+  const volume = normalizeMasterVolume(value);
+  if (state.settings) state.settings = { ...state.settings, master_volume: volume };
+  const range = $('modal-master-volume');
+  if (range) range.value = String(volume);
+  const output = $('modal-master-volume-value');
+  if (output) output.textContent = `${volume}%`;
+  try { localStorage.setItem(MASTER_VOLUME_KEY, String(volume)); } catch { /* noop */ }
+  postMasterVolumeToFrames(volume);
+  if (options.persist) {
+    void persistSettings({ master_volume: volume });
+  } else if (options.notify !== false) {
+    clearTimeout(masterVolumeNotifyTimer);
+    masterVolumeNotifyTimer = setTimeout(() => {
+      invoke('launcher_set_master_volume', { volume }).catch(() => {});
+    }, 60);
+  }
+  return volume;
+}
+
+function syncMasterVolumeFromSettings() {
+  const volume = normalizeMasterVolume(state.settings?.master_volume ?? 100);
+  if (state.settings) state.settings.master_volume = volume;
+  applyMasterVolume(volume, { notify: false });
 }
 
 const LAUNCHER_SEASONS = [
@@ -570,20 +1211,38 @@ function renderLanguageMenu() {
     button.addEventListener('click', () => requestLanguageChange(item.code));
     menu.appendChild(button);
   });
-  updateLanguagePicker(state.settings?.language || '1034');
+  updateLanguagePicker(state.settings?.language || 'es-latam');
+}
+
+function applyTranslations() {
+  document.querySelectorAll('[data-i18n]').forEach((element) => {
+    const key = element.getAttribute('data-i18n');
+    if (key) element.textContent = tr(key);
+  });
+  [['data-i18n-placeholder', 'placeholder'], ['data-i18n-title', 'title'],
+    ['data-i18n-aria-label', 'aria-label'], ['data-i18n-embed-title', 'data-embed-title']].forEach(([attr, target]) => {
+    document.querySelectorAll(`[${attr}]`).forEach((element) => {
+      const key = element.getAttribute(attr);
+      if (key) element.setAttribute(target, tr(key));
+    });
+  });
 }
 
 function applyLanguage(language) {
   const normalized = normalizeLanguage(language);
   state.settings = { ...(state.settings || {}), language: normalized };
   document.documentElement.lang = htmlLanguage(normalized);
-  document.querySelectorAll('[data-i18n]').forEach((element) => {
-    const key = element.getAttribute('data-i18n');
-    if (key) element.textContent = tr(key);
-  });
+  applyTranslations();
   updateLanguagePicker(normalized);
   renderNotificationLabels();
   renderInstallInfo();
+  window.renderAccountMenu?.();
+  if ($('view-tutorial')?.classList.contains('active')) renderTutorial();
+  if ($('view-login')?.classList.contains('active')) refreshLoginTexts();
+  if (state.notifOpen) renderNotifications();
+  if ($('view-hub')?.classList.contains('active')) renderHub();
+  if ($('settings-modal') && !$('settings-modal').classList.contains('hidden')) syncSettingsForm();
+  window.setLauncherMode?.(launcherMode);
   const settingsButton = $('settings-open');
   if (settingsButton) {
     settingsButton.title = tr('settings');
@@ -606,36 +1265,17 @@ function requestLanguageChange(code) {
   const normalized = normalizeLanguage(code);
   const current = normalizeLanguage(state.settings?.language);
   if (normalized === current) return;
+  state.previousLanguage = current;
   state.pendingLanguage = normalized;
-  updateLanguagePicker(normalized);
+  applyLanguage(normalized);
   $('language-restart-modal')?.classList.remove('hidden');
 }
 
 const TUTORIAL = [
-  {
-    icon: '✦',
-    kicker: 'BIENVENIDO A MUZICMANIA',
-    title: 'Tu nuevo punto de partida',
-    text: 'Este launcher comprueba actualizaciones, valida tu cuenta y te deja elegir cómo entrar a MuzicMania. Todo empieza aquí.',
-  },
-  {
-    icon: '◈',
-    kicker: 'HUB PRE-GAME',
-    title: 'Todo en un solo lugar',
-    text: 'Desde el hub puedes jugar online, iniciar el modo offline, abrir tu cuenta, cambiar ajustes y acceder a soporte, comunidad y páginas oficiales.',
-  },
-  {
-    icon: '◉',
-    kicker: 'ONLINE / OFFLINE',
-    title: 'Juega incluso sin conexión',
-    text: 'Si no hay internet, el hub sigue disponible con una cuenta local de invitado y las pistas offline. Cuando vuelvas a conectarte podrás reiniciar el launcher para usar tu cuenta CISZU ID.',
-  },
-  {
-    icon: '◇',
-    kicker: 'CISZU ID',
-    title: 'Una cuenta, todo tu progreso',
-    text: 'Inicia sesión con CISZU ID para guardar tu progreso y ajustes. Si ya tienes sesión, el launcher la recordará la próxima vez.',
-  },
+  { icon: '✦', kickerKey: 'tutorialStep1Kicker', titleKey: 'tutorialStep1Title', textKey: 'tutorialStep1Text' },
+  { icon: '◈', kickerKey: 'tutorialStep2Kicker', titleKey: 'tutorialStep2Title', textKey: 'tutorialStep2Text' },
+  { icon: '◉', kickerKey: 'tutorialStep3Kicker', titleKey: 'tutorialStep3Title', textKey: 'tutorialStep3Text' },
+  { icon: '◇', kickerKey: 'tutorialStep4Kicker', titleKey: 'tutorialStep4Title', textKey: 'tutorialStep4Text' },
 ];
 
 function invoke(command, args = {}) {
@@ -770,7 +1410,7 @@ function showOnlineError() {
   gameHiddenForOverlay = false;
   hideGamePausedScreen();
   hideOnlineLoading();
-  toast('No se pudo abrir el juego online. Revisa tu conexión e inténtalo de nuevo.', 'error');
+  toast(tr('playOnlineOpenError'), 'error');
 }
 
 window.showOnlineLoading = showOnlineLoading;
@@ -885,7 +1525,7 @@ function webCopy() {
   if (hubEmbedOpen) {
     const url = activeHubEmbedUrl();
     navigator.clipboard?.writeText(url).catch(() => {});
-    toast('URL copiada', 'success');
+    toast(tr('urlCopied'), 'success');
     return;
   }
   invoke('launcher_web_copy_url').catch(() => {});
@@ -971,6 +1611,7 @@ function startOfflineGame() {
     if (state.session.avatar_url) params.set('avatar', state.session.avatar_url);
   }
   if (frame) frame.src = `local/index.html?${params.toString()}`;
+  applyMasterVolume(currentMasterVolume(), { notify: false });
   show('view-offline-game');
 }
 
@@ -1215,7 +1856,7 @@ async function boot() {
   setBar('splash-bar', 4);
   setPct('splash-pct', 4);
   await sleep(220);
-  setText('splash-status', 'LEYENDO CONFIGURACIÓN...');
+  setText('splash-status', tr('splashReadingSettings'));
   setBar('splash-bar', 14);
   setPct('splash-pct', 14);
 
@@ -1226,9 +1867,16 @@ async function boot() {
     applyTheme(state.settings?.theme || 'dark');
     applySeasonalDecorations();
     if (!state.settings?.language) {
-      state.settings = { ...(state.settings || {}), language: navigator.language.startsWith('es') ? '1034' : '1033' };
+      state.settings = { ...(state.settings || {}), language: navigator.language.startsWith('es') ? 'es-latam' : 'en-us' };
     }
+    state.settings = {
+      ...(state.settings || {}),
+      language: normalizeLanguage(state.settings?.language),
+      master_volume: normalizeMasterVolume(state.settings?.master_volume ?? localStorage.getItem(MASTER_VOLUME_KEY) ?? 100),
+    };
     applyLanguage(state.settings.language);
+    syncMasterVolumeFromSettings();
+    lastPersistedMasterVolume = normalizeMasterVolume(state.settings.master_volume ?? 100);
     startBackgroundWatchers();
     launcherLog('info', `launcher_boot v${state.boot?.version || BUILD.launcherVersion}`, 'webview');
     window.CiszuTelemetry?.configure({
@@ -1250,15 +1898,19 @@ async function boot() {
       state.online = false;
       state.forcedOffline = true;
       state.session = await invoke('launcher_session').catch(() => null);
-      if (!state.session || !state.session.guest) {
+      if (!state.session) {
         state.session = await invoke('launcher_guest').catch(() => null);
       }
-      await showHub();
+      if (!state.session || state.session.guest) {
+        showLogin();
+      } else {
+        await showHub();
+      }
       return;
     }
   } catch (error) {
-    setText('splash-status', 'ERROR DE INICIALIZACIÓN');
-    setText('splash-note', 'No se pudo leer la configuración local. Revisa la instalación.');
+    setText('splash-status', tr('splashInitError'));
+    setText('splash-note', tr('splashInitErrorNote'));
     setBar('splash-bar', 100);
     setPct('splash-pct', 100);
     toast(`Launcher: ${error}`, 'error');
@@ -1267,14 +1919,14 @@ async function boot() {
 
   // Los servidores de actualizaciones son independientes del servicio de
   // juego: comprobar actualizaciones ANTES de decidir si el hub va offline.
-  setText('splash-status', 'VERIFICANDO ACTUALIZACIONES...');
+  setText('splash-status', tr('splashCheckingUpdates'));
   setBar('splash-bar', 28);
   setPct('splash-pct', 28);
 
   const shouldContinue = await runUpdateFlow(true);
   if (!shouldContinue) return;
 
-  setText('splash-status', 'PREPARANDO EL HUB...');
+  setText('splash-status', tr('splashPreparingHub'));
   setBar('splash-bar', 76);
   setPct('splash-pct', 76);
   await afterInitialization();
@@ -1282,12 +1934,12 @@ async function boot() {
 
 function resetUpdateUi() {
   state.updateFailed = false;
-  setText('update-skip', tr('updateStay') || 'Quedarme en esta versión');
+  setText('update-skip', tr('updateStay'));
   ['update-policy', 'update-version-list', 'update-block-reason', 'update-stay', 'update-switch-release',
     'update-nearest', 'update-latest', 'update-choose', 'update-install', 'update-retry', 'update-skip']
     .forEach((id) => $(id)?.classList.add('hidden'));
-  setText('update-title', 'Buscando actualizaciones');
-  setText('update-desc', 'MuzicMania comprueba la política de versiones antes de abrir el hub.');
+  setText('update-title', tr('updateSearching'));
+  setText('update-desc', tr('updateDescChecking'));
   setText('update-note', '');
   setText('update-range', '');
   setText('update-policy-source', '');
@@ -1302,9 +1954,9 @@ function resetUpdateUi() {
 function policyReasonText(info) {
   if (!info?.mandatory) return '';
   const reason = String(info.reason || 'support');
-  if (reason === 'security') return 'Bloqueo de seguridad: esta versión tiene una vulnerabilidad conocida.';
-  if (reason === 'integrity') return 'Bloqueo de integridad: esta build no coincide con la versión oficial.';
-  return 'Bloqueo de soporte: esta versión ya no recibe mantenimiento.';
+  if (reason === 'security') return tr('updateBlockedSecurity');
+  if (reason === 'integrity') return tr('updateBlockedIntegrity');
+  return tr('updateBlockedSupport');
 }
 
 function renderPolicyPanel(info, options = []) {
@@ -1312,17 +1964,23 @@ function renderPolicyPanel(info, options = []) {
   if (!panel) return;
   panel.classList.remove('hidden');
   setText('update-channel-badge', String(info.channel || 'beta').toUpperCase());
-  setText('update-policy-source', `Política ${info.policyVersion || '?'} · ${info.policySource || 'local'}${info.stale ? ' · caché' : ''}`);
+  setText('update-policy-source', tr('updatePolicyMeta', {
+    version: info.policyVersion || '?',
+    source: info.policySource || 'local',
+    cache: info.stale ? tr('updateCacheSuffix') : '',
+  }));
   const range = options.length
-    ? `${options[0].version} → ${options[options.length - 1].version} · ${options.length} versión${options.length === 1 ? '' : 'es'}`
-    : (info.releaseAvailable ? `Release ${info.releaseVersion} disponible` : 'Sin versiones compatibles');
+    ? (options.length === 1
+      ? tr('updateRangeOne', { first: options[0].version, last: options[options.length - 1].version, count: options.length })
+      : tr('updateRangeMany', { first: options[0].version, last: options[options.length - 1].version, count: options.length }))
+    : (info.releaseAvailable ? tr('updateReleaseAvailable', { version: info.releaseVersion }) : tr('updateNoCompatible'));
   setText('update-range', range);
 
   const reason = $('update-block-reason');
   if (reason) {
     const text = info.mandatory
       ? `${policyReasonText(info)} ${info.message || ''}`.trim()
-      : (info.error ? `No se pudo verificar la política online: ${info.error}. Se usó ${info.policySource || 'la copia local'}.` : '');
+      : (info.error ? tr('updatePolicyFailed', { error: info.error, source: info.policySource || tr('updateLocalCopy') }) : '');
     reason.textContent = text;
     reason.classList.toggle('hidden', !text);
   }
@@ -1337,19 +1995,19 @@ function renderPolicyPanel(info, options = []) {
 
   if (stay) {
     stay.classList.toggle('hidden', Boolean(info.mandatory));
-    stay.textContent = info.releaseAvailable ? 'Seguir en beta' : 'Quedarme en esta versión';
+    stay.textContent = info.releaseAvailable ? tr('updateStayBeta') : tr('updateStay');
   }
   if (switchButton) switchButton.classList.toggle('hidden', !(info.releaseAvailable && !info.autoSwitchRelease));
   const duplicateVersion = Boolean(nearest && latest && nearest.version === latest.version);
   if (nearestButton) {
     nearestButton.classList.toggle('hidden', !nearest || Boolean(info.releaseAvailable && !info.autoSwitchRelease));
     nearestButton.classList.toggle('primary', !latest || duplicateVersion);
-    if (nearest) nearestButton.textContent = `Actualizar a ${nearest.version}`;
+    if (nearest) nearestButton.textContent = tr('updateGoTo', { version: nearest.version });
   }
   if (latestButton) {
     latestButton.classList.toggle('hidden', !latest || duplicateVersion || Boolean(info.releaseAvailable && !info.autoSwitchRelease));
     latestButton.classList.toggle('primary', Boolean(latest && !duplicateVersion));
-    if (latest) latestButton.textContent = `Actualizar a ${latest.version}`;
+    if (latest) latestButton.textContent = tr('updateGoTo', { version: latest.version });
   }
   if (chooseButton) chooseButton.classList.toggle('hidden', options.length < 2 || Boolean(info.releaseAvailable && !info.autoSwitchRelease));
   renderVersionList(options, info);
@@ -1369,7 +2027,7 @@ function renderVersionList(options, info) {
     label.textContent = `${option.version} · ${String(option.channel).toUpperCase()} · ${option.gameVersion || ''}`;
     const action = document.createElement('span');
     action.className = 'update-version-action';
-    action.textContent = 'Elegir';
+    action.textContent = tr('updateChooseAction');
     button.append(label, action);
     list.appendChild(button);
   });
@@ -1378,11 +2036,9 @@ function renderVersionList(options, info) {
 function showUpdateError(info) {
   state.updateFailed = true;
   const blocked = Boolean(info?.mandatory);
-  setText('update-title', blocked ? 'Actualización obligatoria' : 'No se pudo comprobar la actualización');
-  setText('update-desc', blocked
-    ? 'Esta instalación no puede abrir el hub ni jugar hasta actualizarse.'
-    : 'Puedes reintentar, abrir la página oficial de descargas o continuar sin comprobar.');
-  setText('update-note', info?.message || info?.error || 'Error de red');
+  setText('update-title', blocked ? tr('updateMandatoryTitle') : tr('updateCheckErrorTitle'));
+  setText('update-desc', blocked ? tr('updateMandatoryDesc') : tr('updateCheckErrorDesc'));
+  setText('update-note', info?.message || info?.error || tr('updateNetworkError'));
   setBar('update-bar', 100);
   setPct('update-pct', 100);
   $('update-spinner')?.classList.add('hidden');
@@ -1407,14 +2063,12 @@ async function startUpdateOption(option, info) {
   $('update-install')?.classList.add('hidden');
   $('update-retry')?.classList.add('hidden');
   $('update-skip')?.classList.add('hidden');
-  setText('update-title', `Actualización ${option.version}`);
-  setText('update-desc', `Preparando ${bytes(option.size)} desde ${info.current}.`);
-  setText('update-note', info.mandatory
-    ? 'La actualización es obligatoria; al terminar, el launcher se reiniciará.'
-    : 'La descarga se reanudará automáticamente si falla la red.');
+  setText('update-title', tr('updateStartingTitle', { version: option.version }));
+  setText('update-desc', tr('updatePreparingDesc', { size: bytes(option.size), current: info.current }));
+  setText('update-note', info.mandatory ? tr('updateMandatoryRestartNote') : tr('updateResumeNote'));
   $('update-spinner')?.classList.remove('hidden');
   $('update-notes')?.classList.remove('hidden');
-  setText('update-notes', option.changelogUrl || 'Notas de la versión disponibles en GitHub.');
+  setText('update-notes', option.changelogUrl || tr('updateNotesFallback'));
   setBar('update-bar', 16);
   setPct('update-pct', 16);
   try {
@@ -1427,12 +2081,12 @@ async function startUpdateOption(option, info) {
     await waitForDownload();
   } catch (error) {
     state.updateFailed = true;
-    setText('update-title', 'Error al descargar');
-    setText('update-desc', 'La descarga no pudo iniciarse. Reintenta o continúa en modo offline.');
+    setText('update-title', tr('updateDownloadErrorTitle'));
+    setText('update-desc', tr('updateDownloadErrorDesc'));
     setText('update-note', String(error));
     $('update-retry')?.classList.remove('hidden');
     $('update-skip')?.classList.toggle('hidden', Boolean(info.mandatory));
-    if (!info.mandatory) setUpdateSkipLabel(tr('updateContinueOffline') || 'Continuar en modo offline');
+    if (!info.mandatory) setUpdateSkipLabel(tr('updateContinueOffline'));
     $('update-spinner')?.classList.add('hidden');
   }
 }
@@ -1452,15 +2106,17 @@ function setUpdateSkipLabel(label) {
 async function continueAfterUpdateCheck() {
   if (state.updateFromBoot) {
     if (!state.onlineResolved) {
-      setText('splash-status', 'VERIFICANDO CONEXIÓN...');
+      setText('splash-status', tr('splashCheckingConnection'));
       setBar('splash-bar', 62);
       setPct('splash-pct', 62);
       state.online = await checkOnline();
       state.onlineResolved = true;
     }
     await afterInitialization();
+  } else if (!state.session || state.session.guest) {
+    showLogin();
   } else {
-    showHub();
+    await showHub();
   }
 }
 
@@ -1482,8 +2138,8 @@ async function runUpdateFlow(fromBoot) {
       info = { error: String(error) };
     }
     if (!info?.error || info?.mandatory) break;
-    setText('update-desc', 'No se pudo comprobar la actualización. Reintentando…');
-    setText('update-note', `Intento ${attempt + 1} de 3`);
+    setText('update-desc', tr('updateRetryDesc'));
+    setText('update-note', tr('updateAttemptNote', { n: attempt + 1 }));
     setBar('update-bar', 12 + attempt * 12);
     setPct('update-pct', 12 + attempt * 12);
     await sleep(1100);
@@ -1497,9 +2153,9 @@ async function runUpdateFlow(fromBoot) {
   updateTitlebarState();
 
   if (info.platformError) {
-    setText('update-title', 'Instalador incompatible');
+    setText('update-title', tr('updateIncompatibleTitle'));
     setText('update-desc', info.platformError);
-    setText('update-note', 'Descarga el setup oficial para tu sistema o contacta a soporte.');
+    setText('update-note', tr('updateIncompatibleNote'));
     setBar('update-bar', 100);
     setPct('update-pct', 100);
     $('update-spinner')?.classList.add('hidden');
@@ -1512,8 +2168,8 @@ async function runUpdateFlow(fromBoot) {
   }
 
   if (info.mandatory) {
-    setText('update-title', 'Actualización obligatoria');
-    setText('update-desc', 'No puedes abrir el hub ni jugar hasta instalar una versión segura y compatible.');
+    setText('update-title', tr('updateMandatoryTitle'));
+    setText('update-desc', tr('updateMandatoryDescRun'));
     setText('update-note', info.message || policyReasonText(info));
     setBar('update-bar', 100);
     setPct('update-pct', 100);
@@ -1528,9 +2184,9 @@ async function runUpdateFlow(fromBoot) {
   }
 
   if (info.releaseAvailable && !info.autoSwitchRelease && state.boot?.release_prompted_version !== info.releaseVersion) {
-    setText('update-title', 'Hay una versión release');
-    setText('update-desc', `Estás en beta ${info.current}; existe release ${info.releaseVersion}.`);
-    setText('update-note', 'Puedes seguir en beta o cambiar a release. La elección se recuerda.');
+    setText('update-title', tr('updateReleaseTitle'));
+    setText('update-desc', tr('updateReleaseDesc', { current: info.current, release: info.releaseVersion }));
+    setText('update-note', tr('updateReleaseNote'));
     setBar('update-bar', 100);
     setPct('update-pct', 100);
     $('update-spinner')?.classList.add('hidden');
@@ -1542,9 +2198,9 @@ async function runUpdateFlow(fromBoot) {
     // Si la comprobación de actualización falla, nunca se entra en online:
     // se continúa en modo offline con la versión instalada.
     forceOfflineAfterUpdateError();
-    setText('update-title', 'Sin comprobar actualizaciones');
-    setText('update-desc', 'No se pudo consultar el servidor de actualizaciones. Continuando en modo offline con la versión instalada.');
-    setText('update-note', info.error || 'Error de red');
+    setText('update-title', tr('updateNoCheckTitle'));
+    setText('update-desc', tr('updateNoCheckDesc'));
+    setText('update-note', info.error || tr('updateNetworkError'));
     setBar('update-bar', 100);
     setPct('update-pct', 100);
     $('update-spinner')?.classList.add('hidden');
@@ -1558,8 +2214,8 @@ async function runUpdateFlow(fromBoot) {
     state.notifications = state.notifications.filter((item) => item.kind !== 'update');
     saveLocalNotifications();
     renderNotificationBadge();
-    setText('update-title', info.error ? 'Actualizado (política local)' : 'MuzicMania está actualizado');
-    setText('update-desc', `Versión instalada: ${info.current}. No hay actualizaciones pendientes.`);
+    setText('update-title', info.error ? tr('updateUpToDateLocalTitle') : tr('updateUpToDateTitle'));
+    setText('update-desc', tr('updateUpToDateDesc', { version: info.current }));
     setText('update-note', info.error || '');
     setBar('update-bar', 100);
     setPct('update-pct', 100);
@@ -1569,9 +2225,12 @@ async function runUpdateFlow(fromBoot) {
     return false;
   }
 
-  setText('update-title', 'Actualización disponible');
-  setText('update-desc', `Versión instalada ${info.current}. Hay ${info.rangeTotal} versión${info.rangeTotal === 1 ? '' : 'es'} compatible${info.rangeTotal === 1 ? '' : 's'}.`);
-  setText('update-note', 'Elige quedarte o actualizar. Nada se instala hasta que lo confirmes.');
+  setText('update-title', tr('updateAvailableTitle'));
+  setText('update-desc', [
+    tr('updateAvailableDesc', { current: info.current }),
+    tr(info.rangeTotal === 1 ? 'updateAvailableOne' : 'updateAvailableMany', { count: info.rangeTotal }),
+  ].join(' '));
+  setText('update-note', tr('updateAvailableNote'));
   setBar('update-bar', 100);
   setPct('update-pct', 100);
   $('update-spinner')?.classList.add('hidden');
@@ -1586,17 +2245,18 @@ async function waitForDownload() {
     const percent = total > 0 ? (downloaded / total) * 100 : 20;
     setBar('update-bar', Math.max(16, Math.min(96, percent)));
     setPct('update-pct', Math.max(16, Math.min(99, percent)));
-    setText('update-desc', `Descargando actualización… ${bytes(downloaded)}${total ? ` / ${bytes(total)}` : ''}`);
+    setText('update-desc', tr('updateDownloadingDesc', {
+      downloaded: bytes(downloaded),
+      total: total ? ` / ${bytes(total)}` : '',
+    }));
     if (status.state === 'ready') {
       setBar('update-bar', 100);
       setPct('update-pct', 100);
-      setText('update-title', 'Actualización lista');
-      setText('update-desc', 'Cierra el launcher y aplica la actualización. El sistema puede pedir permisos de administrador.');
+      setText('update-title', tr('updateReadyTitle'));
+      setText('update-desc', tr('updateReadyDesc'));
       setText(
         'update-note',
-        status.cached
-          ? 'El paquete ya estaba descargado; se reutiliza sin volver a bajarlo.'
-          : 'Se descargó de forma segura desde el CDN oficial o GitHub Releases.',
+        status.cached ? tr('updateReadyCachedNote') : tr('updateReadyDownloadedNote'),
       );
       $('update-spinner')?.classList.add('hidden');
       $('update-install')?.classList.remove('hidden');
@@ -1608,8 +2268,8 @@ async function waitForDownload() {
         await sleep(600);
         invoke('launcher_apply_update').catch((error) => {
           state.autoApplying = false;
-          setText('update-title', 'Error al instalar');
-          setText('update-desc', 'No se pudo abrir el instalador. Usa la descarga oficial.');
+          setText('update-title', tr('updateInstallErrorTitle'));
+          setText('update-desc', tr('updateInstallErrorDesc'));
           setText('update-note', String(error));
           $('update-retry')?.classList.remove('hidden');
         });
@@ -1618,14 +2278,14 @@ async function waitForDownload() {
     }
     if (status.state === 'error') {
       state.updateFailed = true;
-      setText('update-title', 'Error al descargar');
-      setText('update-desc', 'La descarga se interrumpió. Reintenta o continúa en modo offline; no se entrará en online sin actualizar.');
-      setText('update-note', status.error || 'Error de red');
+      setText('update-title', tr('updateDownloadErrorTitle'));
+      setText('update-desc', tr('updateDownloadInterruptedDesc'));
+      setText('update-note', status.error || tr('updateNetworkError'));
       setBar('update-bar', 100);
       setPct('update-pct', 100);
       $('update-spinner')?.classList.add('hidden');
       $('update-skip')?.classList.remove('hidden');
-      setUpdateSkipLabel(tr('updateContinueOffline') || 'Continuar en modo offline');
+      setUpdateSkipLabel(tr('updateContinueOffline'));
       $('update-retry')?.classList.remove('hidden');
       return;
     }
@@ -1658,13 +2318,6 @@ async function afterInitialization() {
 
 async function afterTutorial() {
   state.session = await invoke('launcher_session').catch(() => state.session);
-  if (!state.online || state.forcedOffline) {
-    if (!state.session) {
-      state.session = await invoke('launcher_guest').catch(() => null);
-    }
-    showHub();
-    return;
-  }
   if (!state.session || state.session.guest) {
     showLogin();
     return;
@@ -1698,9 +2351,9 @@ function renderTutorial() {
   const step = TUTORIAL[state.tutorialIndex];
   if (!step) return;
   setText('tutorial-icon', step.icon);
-  setText('tutorial-kicker', step.kicker);
-  setText('tutorial-title', step.title);
-  setText('tutorial-text', step.text);
+  setText('tutorial-kicker', tr(step.kickerKey));
+  setText('tutorial-title', tr(step.titleKey));
+  setText('tutorial-text', tr(step.textKey));
   const dots = $('tutorial-dots');
   if (dots) {
     dots.innerHTML = '';
@@ -1708,7 +2361,7 @@ function renderTutorial() {
       const dot = document.createElement('button');
       dot.type = 'button';
       dot.className = index === state.tutorialIndex ? 'active' : '';
-      dot.setAttribute('aria-label', `Paso ${index + 1}`);
+      dot.setAttribute('aria-label', tr('tutorialStepLabel', { n: index + 1 }));
       dot.addEventListener('click', () => {
         state.tutorialIndex = index;
         renderTutorial();
@@ -1717,7 +2370,7 @@ function renderTutorial() {
     });
   }
   $('tutorial-back')?.classList.toggle('hidden', state.tutorialIndex === 0);
-  $('tutorial-next').textContent = state.tutorialIndex === TUTORIAL.length - 1 ? 'Entrar al hub' : 'Continuar';
+  $('tutorial-next').textContent = state.tutorialIndex === TUTORIAL.length - 1 ? tr('tutorialEnterHub') : tr('continue');
 }
 
 async function finishTutorial() {
@@ -1726,19 +2379,21 @@ async function finishTutorial() {
   await afterTutorial();
 }
 
+function refreshLoginTexts() {
+  const chip = $('login-online-chip');
+  if (chip) {
+    chip.textContent = state.online ? tr('loginServiceAvailable') : tr('loginNoConnection');
+    chip.className = `login-chip ${state.online ? 'online' : 'offline'}`;
+  }
+  setText('login-status', state.online ? tr('loginStatusHintOnline') : tr('loginStatusOffline'));
+  $('login-open')?.toggleAttribute('disabled', !state.online);
+}
+
 function showLogin() {
   invoke('launcher_show_small').catch(() => {});
   stopLoginPoll();
   show('view-login');
-  const chip = $('login-online-chip');
-  if (chip) {
-    chip.textContent = state.online ? 'Servicio disponible' : 'Sin conexión';
-    chip.className = `login-chip ${state.online ? 'online' : 'offline'}`;
-  }
-  setText('login-status', state.online
-    ? 'Escribe tu correo y contraseña de CISZU ID. Si el servicio falla, el aviso se pondrá en rojo.'
-    : 'No hay conexión. Puedes continuar como invitado local o reintentar desde el hub.');
-  $('login-open')?.toggleAttribute('disabled', !state.online);
+  refreshLoginTexts();
 }
 
 function startLoginPoll() {
@@ -1756,7 +2411,7 @@ function startLoginPoll() {
     } catch {}
     if (Date.now() - startedAt > 20000) {
       stopLoginPoll();
-      setText('login-status', 'No se pudo completar el login. Cierra la ventana de CISZU ID e inténtalo de nuevo, o continúa como invitado.');
+      setText('login-status', tr('loginPollTimeout'));
       $('login-open')?.removeAttribute('disabled');
     }
   }, 1000);
@@ -1795,10 +2450,10 @@ function renderHub() {
   window.renderAccountMenu?.();
   setText('account-sub', isGuest
     ? (online ? tr('sessionLocalOnline') : tr('sessionLocalOffline'))
-    : tr('sessionCiszu').replace('{username}', session?.username || (state.settings?.language === 'en' ? 'user' : 'usuario')));
+    : tr('sessionCiszu').replace('{username}', session?.username || tr('userFallback')));
   setAvatar(session);
 
-  $('account-login')?.classList.toggle('hidden', !isGuest || !online);
+  $('account-login')?.classList.toggle('hidden', !isGuest);
   $('account-profile')?.classList.toggle('hidden', isGuest);
   $('account-logout')?.classList.toggle('hidden', isGuest);
 
@@ -1906,6 +2561,11 @@ function syncSettingsForm() {
   if (theme) theme.value = state.settings.theme === 'dark' ? 'dark' : 'light';
   const seasonalToggle = $('modal-seasonal-decorations');
   if (seasonalToggle) seasonalToggle.checked = state.settings.seasonal_decorations !== false;
+  const masterVolume = normalizeMasterVolume(state.settings.master_volume ?? 100);
+  const masterRange = $('modal-master-volume');
+  if (masterRange) masterRange.value = String(masterVolume);
+  const masterOutput = $('modal-master-volume-value');
+  if (masterOutput) masterOutput.textContent = `${masterVolume}%`;
   applySeasonalDecorations();
   const prefs = state.notificationPrefs || loadNotificationPrefs();
   const setToggle = (id, value) => { const el = $(id); if (el) el.checked = value !== false; };
@@ -1935,7 +2595,22 @@ async function openSettings() {
   $('settings-modal')?.classList.remove('hidden');
 }
 
+function commitMasterVolumeFromForm() {
+  const range = $('modal-master-volume');
+  if (!range || !state.settings) return;
+  const volume = applyMasterVolume(range.value, { notify: false });
+  const previous = lastPersistedMasterVolume == null
+    ? normalizeMasterVolume(state.settings.master_volume ?? 100)
+    : normalizeMasterVolume(lastPersistedMasterVolume);
+  if (volume !== previous) {
+    void persistSettings({ master_volume: volume });
+  }
+}
+
 function closeSettings() {
+  if ($('settings-modal') && !$('settings-modal').classList.contains('hidden')) {
+    commitMasterVolumeFromForm();
+  }
   $('settings-modal')?.classList.add('hidden');
   restoreGameAfterOverlay();
 }
@@ -1949,21 +2624,20 @@ function scrollToInstallInfo() {
 async function persistSettings(patch = {}) {
   state.settings = { ...(state.settings || {}), ...patch };
   if (Object.prototype.hasOwnProperty.call(patch, 'seasonal_decorations')) applySeasonalDecorations();
+  if (Object.prototype.hasOwnProperty.call(patch, 'master_volume')) {
+    state.settings.master_volume = normalizeMasterVolume(patch.master_volume);
+    lastPersistedMasterVolume = state.settings.master_volume;
+  }
   try {
     await invoke('update_settings', { settings: state.settings });
   } catch (error) {
-    toast(`No se pudieron guardar los ajustes: ${error}`, 'error');
+    toast(tr('settingsSaveError', { error }), 'error');
   }
 }
 
 async function logout() {
   await invoke('launcher_logout').catch(() => {});
   state.session = null;
-  if (!state.online || state.forcedOffline) {
-    state.session = await invoke('launcher_guest').catch(() => null);
-    showHub();
-    return;
-  }
   showLogin();
 }
 
@@ -2018,7 +2692,7 @@ window.setLauncherMode = function (mode) {
   const modeButton = $('titlebar-mode');
   if (modeButton) {
     modeButton.classList.toggle('hidden', !onlineGameActive);
-    setText('titlebar-mode-label', launcherMode === 'web' ? 'JUEGO' : 'WEB');
+    setText('titlebar-mode-label', launcherMode === 'web' ? tr('modeGame') : tr('modeWeb'));
   }
 };
 
@@ -2066,11 +2740,7 @@ window.launcherShortcut = function (action) {
       invoke('launcher_minimize').catch(() => {});
       break;
     case 'maximize':
-      invoke('launcher_toggle_maximize').catch(() => {});
-      break;
-    case 'notifications':
-      if (state.notifOpen) closeNotifications();
-      else openNotifications();
+      invoke('launcher_maximize').catch(() => {});
       break;
     case 'refresh':
       $('hub-refresh')?.click();
@@ -2099,22 +2769,22 @@ const DEFAULT_NOTIF_PREFS = {
 };
 
 const LAUNCHER_CHANGELOG = [
-  { version: '2.6.44', date: '27 dic 2026', title: 'Modal de perfil y páginas embebidas', description: 'El modal de perfil y las páginas embebidas se abren dentro del hub sin salir del juego, con cabecera, botón de cierre, fondo atenuado y tecla Escape.', types: ['ui', 'fix'] },
-  { version: '2.6.43', date: '27 dic 2026', title: 'Logo de temporada, login y juego online en Linux', description: 'El logotipo cambia color y degradado según la temporada, la página de retorno muestra el isotipo real y se corrige la doble ventana del juego online en Linux.', types: ['fix', 'ui'] },
-  { version: '2.6.42', date: '27 dic 2026', title: 'Isotipos de temporada y paquetes Linux', description: 'Isotipos de temporada en el launcher, changelog 2.6.42 y paquetes nativos RPM/DEB para Linux.', types: ['add', 'ui', 'build'] },
-  { version: '2.6.14', date: '11 dic 2026', title: 'Acceso externo y botones de marca', description: 'Google y GitHub separados, OAuth en el navegador del sistema con vuelta automática, ojo de contraseña y botones visibles.', types: ['fix', 'ui', 'sec'] },
-  { version: '2.6.13', date: '11 dic 2026', title: 'Instalador estable y reintento del updater', description: 'El hub del instalador ya no se cierra solo y el reintento del updater funciona sin errores.', types: ['fix'] },
-  { version: '2.6.12', date: '11 dic 2026', title: 'Updater más claro y acceso staff', description: 'Botón principal en la versión más nueva, opciones como botones, cierre en rojo y diagnóstico staff sin repetir el step-up.', types: ['fix', 'ux'] },
-  { version: '2.6.11', date: '9 dic 2026', title: 'Acceso con Google y GitHub', description: 'Login OAuth desde el launcher con vuelta automática de la sesión al hub.', types: ['add', 'sec'] },
-  { version: '2.6.10', date: '9 dic 2026', title: 'VIP automático y sesión real en el juego', description: 'VIP de staff/VIP al iniciar sesión online, identidad real en el juego y desactivación desde el hub.', types: ['add', 'fix', 'sec'] },
-  { version: '2.6.3', date: '7 dic 2026', title: 'Login directo y actualizador con reapertura', description: 'CISZU ID sin webview, instalador con progreso y reapertura, logs copiables.', types: ['fix', 'sec'] },
-  { version: '2.6.2', date: '7 dic 2026', title: 'Instalador oscuro y login corregido', description: 'Tema oscuro por defecto con botón, modo claro legible y login sin zoom heredado.', types: ['fix', 'ui'] },
-  { version: '2.6.1', date: '7 dic 2026', title: 'Actualizador y acceso online', description: 'Un solo botón de update, instalación silenciosa con recuperación y login obligatorio para online.', types: ['fix', 'ux'] },
-  { version: '2.6.0', date: '6 dic 2026', title: 'Mantenimiento, seguridad y paridad total', description: 'Dependencias auditadas, Windows y Linux en 2.6.0, manifiesto firmado y changelog al día.', types: ['sec', 'fix', 'build'] },
-  { version: '2.5.2', date: '28 nov 2026', title: 'Changelog real, configuración y editor', description: 'Changelog conectado a la web, configuración por pestañas, nombres locales y editor con flechas.', types: ['add', 'ui', 'fix'] },
-  { version: '2.5.1', date: '27 nov 2026', title: 'Splash animado, hub centrado y paridad offline', description: 'Isotipo y logotipo animados, hub centrado, changelog real y motor local alineado con /play.', types: ['ui', 'add', 'fix'] },
-  { version: '2.5.0', date: '27 nov 2026', title: 'Cuenta, tema claro y notificaciones', description: 'Invitados persistentes, menú de cuenta, tema claro y bandeja de notificaciones con logs.', types: ['add', 'ui', 'sec'] },
-  { version: '2.4.2', date: '26 nov 2026', title: 'Modo offline, editor y 1v1 local', description: 'Shell offline con niveles locales, editor y duelo 1 vs 1 en el mismo equipo.', types: ['add', 'ui'] },
+  { version: '2.6.44', date: '27 dic 2026', title: 'Modal de perfil y páginas embebidas', titleEn: 'Profile modal and embedded pages', description: 'El modal de perfil y las páginas embebidas se abren dentro del hub sin salir del juego, con cabecera, botón de cierre, fondo atenuado y tecla Escape.', descriptionEn: 'The profile modal and embedded pages open inside the hub without leaving the game, with a header, close button, dimmed background and Escape key.', types: ['ui', 'fix'] },
+  { version: '2.6.43', date: '27 dic 2026', title: 'Logo de temporada, login y juego online en Linux', titleEn: 'Seasonal logo, sign in and online game on Linux', description: 'El logotipo cambia color y degradado según la temporada, la página de retorno muestra el isotipo real y se corrige la doble ventana del juego online en Linux.', descriptionEn: 'The logotype changes color and gradient with the season, the return page shows the real isotipo and the double window of the online game on Linux is fixed.', types: ['fix', 'ui'] },
+  { version: '2.6.42', date: '27 dic 2026', title: 'Isotipos de temporada y paquetes Linux', titleEn: 'Seasonal isotipos and Linux packages', description: 'Isotipos de temporada en el launcher, changelog 2.6.42 y paquetes nativos RPM/DEB para Linux.', descriptionEn: 'Seasonal isotipos in the launcher, changelog 2.6.42 and native RPM/DEB packages for Linux.', types: ['add', 'ui', 'build'] },
+  { version: '2.6.14', date: '11 dic 2026', title: 'Acceso externo y botones de marca', titleEn: 'External sign in and brand buttons', description: 'Google y GitHub separados, OAuth en el navegador del sistema con vuelta automática, ojo de contraseña y botones visibles.', descriptionEn: 'Google and GitHub separated, OAuth in the system browser with automatic return, password eye toggle and visible buttons.', types: ['fix', 'ui', 'sec'] },
+  { version: '2.6.13', date: '11 dic 2026', title: 'Instalador estable y reintento del updater', titleEn: 'Stable installer and updater retry', description: 'El hub del instalador ya no se cierra solo y el reintento del updater funciona sin errores.', descriptionEn: 'The installer hub no longer closes by itself and updater retry works without errors.', types: ['fix'] },
+  { version: '2.6.12', date: '11 dic 2026', title: 'Updater más claro y acceso staff', titleEn: 'Clearer updater and staff access', description: 'Botón principal en la versión más nueva, opciones como botones, cierre en rojo y diagnóstico staff sin repetir el step-up.', descriptionEn: 'Primary button on the latest version, options as buttons, red close button and staff diagnostics without repeating the step-up.', types: ['fix', 'ux'] },
+  { version: '2.6.11', date: '9 dic 2026', title: 'Acceso con Google y GitHub', titleEn: 'Google and GitHub sign in', description: 'Login OAuth desde el launcher con vuelta automática de la sesión al hub.', descriptionEn: 'OAuth login from the launcher with automatic session return to the hub.', types: ['add', 'sec'] },
+  { version: '2.6.10', date: '9 dic 2026', title: 'VIP automático y sesión real en el juego', titleEn: 'Automatic VIP and real session in the game', description: 'VIP de staff/VIP al iniciar sesión online, identidad real en el juego y desactivación desde el hub.', descriptionEn: 'Staff/VIP VIP on online sign in, real identity in the game and toggling from the hub.', types: ['add', 'fix', 'sec'] },
+  { version: '2.6.3', date: '7 dic 2026', title: 'Login directo y actualizador con reapertura', titleEn: 'Direct sign in and updater with reopen', description: 'CISZU ID sin webview, instalador con progreso y reapertura, logs copiables.', descriptionEn: 'CISZU ID without webview, installer with progress and reopen, copyable logs.', types: ['fix', 'sec'] },
+  { version: '2.6.2', date: '7 dic 2026', title: 'Instalador oscuro y login corregido', titleEn: 'Dark installer and fixed sign in', description: 'Tema oscuro por defecto con botón, modo claro legible y login sin zoom heredado.', descriptionEn: 'Dark theme by default with toggle, readable light mode and sign in without inherited zoom.', types: ['fix', 'ui'] },
+  { version: '2.6.1', date: '7 dic 2026', title: 'Actualizador y acceso online', titleEn: 'Updater and online access', description: 'Un solo botón de update, instalación silenciosa con recuperación y login obligatorio para online.', descriptionEn: 'Single update button, silent installation with recovery and mandatory sign in for online.', types: ['fix', 'ux'] },
+  { version: '2.6.0', date: '6 dic 2026', title: 'Mantenimiento, seguridad y paridad total', titleEn: 'Maintenance, security and full parity', description: 'Dependencias auditadas, Windows y Linux en 2.6.0, manifiesto firmado y changelog al día.', descriptionEn: 'Audited dependencies, Windows and Linux on 2.6.0, signed manifest and up-to-date changelog.', types: ['sec', 'fix', 'build'] },
+  { version: '2.5.2', date: '28 nov 2026', title: 'Changelog real, configuración y editor', titleEn: 'Real changelog, settings and editor', description: 'Changelog conectado a la web, configuración por pestañas, nombres locales y editor con flechas.', descriptionEn: 'Changelog connected to the website, tabbed settings, local names and arrow editor.', types: ['add', 'ui', 'fix'] },
+  { version: '2.5.1', date: '27 nov 2026', title: 'Splash animado, hub centrado y paridad offline', titleEn: 'Animated splash, centered hub and offline parity', description: 'Isotipo y logotipo animados, hub centrado, changelog real y motor local alineado con /play.', descriptionEn: 'Animated isotipo and logotype, centered hub, real changelog and local engine aligned with /play.', types: ['ui', 'add', 'fix'] },
+  { version: '2.5.0', date: '27 nov 2026', title: 'Cuenta, tema claro y notificaciones', titleEn: 'Account, light theme and notifications', description: 'Invitados persistentes, menú de cuenta, tema claro y bandeja de notificaciones con logs.', descriptionEn: 'Persistent guests, account menu, light theme and notification tray with logs.', types: ['add', 'ui', 'sec'] },
+  { version: '2.4.2', date: '26 nov 2026', title: 'Modo offline, editor y 1v1 local', titleEn: 'Offline mode, editor and local 1v1', description: 'Shell offline con niveles locales, editor y duelo 1 vs 1 en el mismo equipo.', descriptionEn: 'Offline shell with local levels, editor and local 1v1 duel.', types: ['add', 'ui'] },
 ];
 
 function loadNotificationPrefs() {
@@ -2147,6 +2817,8 @@ function notifKindEnabled(kind) {
 
 function playNotificationSound() {
   if (!state.notificationPrefs?.sound || state.notificationPrefs?.dnd) return;
+  const factor = masterVolumeFactor();
+  if (factor <= 0) return;
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
@@ -2157,7 +2829,7 @@ function playNotificationSound() {
     oscillator.frequency.setValueAtTime(880, ctx.currentTime);
     oscillator.frequency.exponentialRampToValueAtTime(1320, ctx.currentTime + 0.09);
     gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.08, ctx.currentTime + 0.015);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.08 * factor), ctx.currentTime + 0.015);
     gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.22);
     oscillator.connect(gain).connect(ctx.destination);
     oscillator.start();
@@ -2195,8 +2867,18 @@ async function fetchLauncherChangelog(limit = 3) {
 }
 window.loadLauncherChangelog = fetchLauncherChangelog;
 
+function localizeChangelogDate(value) {
+  if (isSpanishLanguage()) return value || '';
+  const months = {
+    ene: 'Jan', feb: 'Feb', mar: 'Mar', abr: 'Apr', may: 'May', jun: 'Jun',
+    jul: 'Jul', ago: 'Aug', sept: 'Sep', sep: 'Sep', oct: 'Oct', nov: 'Nov', dic: 'Dec',
+  };
+  return String(value || '').replace(/\b(ene|feb|mar|abr|may|jun|jul|ago|sept|sep|oct|nov|dic)\b/gi, (match) => months[match.toLowerCase()] || match);
+}
+
 function renderChangelogItems(host, items, limit) {
   host.innerHTML = '';
+  const spanish = isSpanishLanguage();
   items.slice(0, limit).forEach((entry) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -2210,13 +2892,13 @@ function renderChangelogItems(host, items, limit) {
     const top = document.createElement('span');
     top.className = 'changelog-top';
     const title = document.createElement('strong');
-    title.textContent = entry.title || 'Actualización';
+    title.textContent = (!spanish && entry.titleEn ? entry.titleEn : entry.title) || tr('changelogUpdateFallback');
     const version = document.createElement('small');
-    version.textContent = `${entry.version || ''} · ${entry.date || ''}`.trim();
+    version.textContent = `${entry.version || ''} · ${localizeChangelogDate(entry.date)}`.trim();
     top.append(title, version);
     const description = document.createElement('span');
     description.className = 'changelog-desc';
-    description.textContent = entry.description || '';
+    description.textContent = (!spanish && entry.descriptionEn ? entry.descriptionEn : entry.description) || '';
     const tags = document.createElement('span');
     tags.className = 'changelog-tags';
     (entry.types || []).slice(0, 4).forEach((tag) => {
@@ -2433,16 +3115,10 @@ function renderNotificationBadge() {
 
 function formatNotifTime(ts) {
   const diff = Math.max(0, Date.now() - ts);
-  const spanish = normalizeLanguage(state.settings?.language) === '1034';
-  if (diff < 60000) return spanish ? 'ahora' : 'now';
-  if (diff < 3600000) {
-    const minutes = Math.floor(diff / 60000);
-    return spanish ? `hace ${minutes} min` : `${minutes} min ago`;
-  }
-  if (diff < 86400000) {
-    const hours = Math.floor(diff / 3600000);
-    return spanish ? `hace ${hours} h` : `${hours} h ago`;
-  }
+  const spanish = isSpanishLanguage();
+  if (diff < 60000) return tr('notifNow');
+  if (diff < 3600000) return tr('notifMinAgo', { n: Math.floor(diff / 60000) });
+  if (diff < 86400000) return tr('notifHAgo', { n: Math.floor(diff / 3600000) });
   return new Date(ts).toLocaleDateString(spanish ? 'es' : 'en', { day: '2-digit', month: 'short' });
 }
 
@@ -2465,13 +3141,13 @@ function notificationKindLabel(kind) {
     error: tr('notifErrors'),
     log: tr('notifLogs'),
     account: tr('notifAccount'),
-    social: 'Social',
-    friend: 'Amistad',
-    support: 'Soporte',
-    commerce: 'Compras',
-    security: 'Seguridad',
-    system: 'Sistema',
-    achievement: 'Logros',
+    social: tr('notifSocial'),
+    friend: tr('notifFriend'),
+    support: tr('notifSupport'),
+    commerce: tr('notifCommerce'),
+    security: tr('notifSecurity'),
+    system: tr('notifSystem'),
+    achievement: tr('notifAchievement'),
   };
   return labels[kind] || String(kind || 'system');
 }
@@ -2518,7 +3194,7 @@ async function markAllNotificationsRead() {
 }
 
 async function clearNotifications() {
-  if (!window.confirm('Se borrarán todos los mensajes para siempre. ¿Continuar?')) return;
+  if (!window.confirm(tr('notifClearConfirm'))) return;
   state.serverNotifications.forEach((item) => {
     state.removedServerIds.add(item.serverId || item.id);
   });
@@ -2662,7 +3338,7 @@ function renderNotificationDetail(item) {
   if (title) setText('notif-detail-title', item.title || '');
   if (time) {
     const date = new Date(item.time || Date.now());
-    setText('notif-detail-time', date.toLocaleString(normalizeLanguage(state.settings?.language) === '1034' ? 'es' : 'en', { dateStyle: 'medium', timeStyle: 'short' }));
+    setText('notif-detail-time', date.toLocaleString(isSpanishLanguage() ? 'es' : 'en', { dateStyle: 'medium', timeStyle: 'short' }));
   }
   if (body) setText('notif-detail-body', item.message || '');
   const extra = $('notif-detail-extra');
@@ -2743,13 +3419,13 @@ function renderNotificationLabels() {
       error: tr('notifErrors'),
       logs: tr('notifLogs'),
       account: tr('notifAccount'),
-      social: 'Social',
-      friend: 'Amistad',
-      support: 'Soporte',
-      commerce: 'Compras',
-      security: 'Seguridad',
-      system: 'Sistema',
-      achievement: 'Logros',
+      social: tr('notifSocial'),
+      friend: tr('notifFriend'),
+      support: tr('notifSupport'),
+      commerce: tr('notifCommerce'),
+      security: tr('notifSecurity'),
+      system: tr('notifSystem'),
+      achievement: tr('notifAchievement'),
     };
     Array.from(filter.options).forEach((option) => {
       option.textContent = labels[option.value] || option.textContent;
@@ -2889,13 +3565,14 @@ function bind() {
   });
   $('tutorial-skip')?.addEventListener('click', finishTutorial);
 
-  const MFA_LABELS = {
-    webauthn: 'Passkey / llave USB',
-    totp: 'App autenticadora',
-    email: 'Código por email',
-    sms: 'Código por SMS',
-    recovery: 'Código de recuperación',
+  const MFA_LABEL_KEYS = {
+    webauthn: 'mfaMethodPasskey',
+    totp: 'mfaMethodTotp',
+    email: 'mfaMethodEmail',
+    sms: 'mfaMethodSms',
+    recovery: 'mfaMethodRecovery',
   };
+  const mfaMethodLabel = (type) => (MFA_LABEL_KEYS[type] ? tr(MFA_LABEL_KEYS[type]) : String(type || ''));
 
   function renderMfa(result) {
     state.mfa = result;
@@ -2905,7 +3582,7 @@ function bind() {
     $('login-mfa').style.display = 'block';
     setText(
       'login-mfa-hint',
-      result.email_hint ? `Cuenta ${result.email_hint}. Elige un método.` : 'Elige cómo confirmar que eres tú.',
+      result.email_hint ? tr('mfaHintAccount', { hint: result.email_hint }) : tr('mfaHint'),
     );
     const box = $('login-mfa-methods');
     box.innerHTML = '';
@@ -2915,14 +3592,14 @@ function bind() {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'btn ghost wide';
-      btn.textContent = MFA_LABELS[factor.type] || factor.type;
+      btn.textContent = mfaMethodLabel(factor.type);
       btn.addEventListener('click', () => selectMfa(factor.type));
       box.appendChild(btn);
     }
     const recovery = document.createElement('button');
     recovery.type = 'button';
     recovery.className = 'btn ghost wide';
-    recovery.textContent = MFA_LABELS.recovery;
+    recovery.textContent = mfaMethodLabel('recovery');
     recovery.addEventListener('click', () => selectMfa('recovery'));
     box.appendChild(recovery);
     const first = factors.find((factor) => factor.type !== 'webauthn');
@@ -2938,14 +3615,14 @@ function bind() {
     send.style.display = needsSend ? 'inline-flex' : 'none';
     if (needsSend) {
       send.disabled = true;
-      setText('login-mfa-status', 'Enviando el código…');
+      setText('login-mfa-status', tr('mfaSending'));
       try {
         const sent = await invoke('launcher_mfa_start', { ticket: state.mfa.ticket, method });
         state.mfaChallenge = sent?.challengeId || '';
-        setText('login-mfa-status', sent?.hint ? `Código enviado a ${sent.hint}.` : 'Código enviado.');
+        setText('login-mfa-status', sent?.hint ? tr('mfaSentTo', { hint: sent.hint }) : tr('mfaSent'));
         send.disabled = false;
       } catch (error) {
-        setText('login-mfa-status', String(error || 'No se pudo enviar el código.'));
+        setText('login-mfa-status', String(error || tr('mfaSendFailed')));
       }
     }
     $('login-mfa-code').focus();
@@ -2955,10 +3632,10 @@ function bind() {
     const code = $('login-mfa-code')?.value.trim() || '';
     if (!state.mfa || !state.mfaMethod) return;
     if (code.replace(/\D/g, '').length < 6) {
-      setText('login-mfa-status', 'Escribe el código completo.');
+      setText('login-mfa-status', tr('mfaCodeIncomplete'));
       return;
     }
-    setText('login-mfa-status', 'Verificando…');
+    setText('login-mfa-status', tr('mfaVerifying'));
     $('login-mfa-verify').disabled = true;
     try {
       const result = await invoke('launcher_mfa_verify', {
@@ -2974,20 +3651,20 @@ function bind() {
         state.mfa = null;
         $('login-mfa').style.display = 'none';
         $('login-fields').style.display = 'grid';
-        openStaffModal(result.error === 'invalid_staff_code' ? 'La clave no es válida, ya se usó o caducó.' : '');
+        openStaffModal(result.error === 'invalid_staff_code' ? tr('staffStatusInvalid') : '');
         $('login-mfa-verify').disabled = false;
         return;
       }
       state.session = result.session;
       state.mfa = null;
-      setText('login-status', 'Sesión iniciada. Abriendo el hub…');
+      setText('login-status', tr('loginStatusLoggedIn'));
       showHub();
     } catch (error) {
       const raw = String(error || '');
       if (raw.includes('staff_guard_required') || raw.includes('invalid_staff_code')) {
-        openStaffModal(raw.includes('invalid_staff_code') ? 'La clave no es válida, ya se usó o caducó.' : '');
+        openStaffModal(raw.includes('invalid_staff_code') ? tr('staffStatusInvalid') : '');
       } else {
-        setText('login-mfa-status', raw.replace(/^Error:\s*/, '') || 'Código incorrecto.');
+        setText('login-mfa-status', raw.replace(/^Error:\s*/, '') || tr('mfaWrongCode'));
       }
       $('login-mfa-verify').disabled = false;
     }
@@ -3022,9 +3699,7 @@ function bind() {
     setText('login-staff-modal-status', message || '');
     setText(
       'login-staff-modal-desc',
-      state.pendingAccessToken
-        ? 'La verificación en dos pasos se completó. Falta la credencial staff para terminar.'
-        : 'Esta cuenta es staff. Introduce la clave ELEV- de un solo uso que te entregó otro miembro del staff.',
+      state.pendingAccessToken ? tr('staffDescCompleted') : tr('staffDesc'),
     );
   }
 
@@ -3036,12 +3711,12 @@ function bind() {
   async function submitStaffModal() {
     const code = $('login-staff-modal-input')?.value.trim() || '';
     if (!code) {
-      setText('login-staff-modal-status', 'Escribe la credencial.');
+      setText('login-staff-modal-status', tr('staffStatusEmpty'));
       return;
     }
     const confirm = $('login-staff-modal-confirm');
     if (confirm) confirm.disabled = true;
-    setText('login-staff-modal-status', 'Validando…');
+    setText('login-staff-modal-status', tr('staffStatusValidating'));
     try {
       if (state.pendingAccessToken) {
         const result = await invoke('launcher_complete', {
@@ -3050,14 +3725,14 @@ function bind() {
           remember: $('login-remember')?.checked !== false,
         });
         if (result?.status === 'staff_guard_required') {
-          setText('login-staff-modal-status', 'La clave no es válida, ya se usó o caducó.');
+          setText('login-staff-modal-status', tr('staffStatusInvalid'));
           if (confirm) confirm.disabled = false;
           return;
         }
         state.session = result.session;
         state.pendingAccessToken = null;
         closeStaffModal();
-        setText('login-status', 'Sesión iniciada. Abriendo el hub…');
+        setText('login-status', tr('loginStatusLoggedIn'));
         showHub();
         return;
       }
@@ -3071,20 +3746,20 @@ function bind() {
       if (result?.status === 'mfa') {
         closeStaffModal();
         renderMfa(result);
-        setText('login-status', 'Verificación en dos pasos pendiente.');
+        setText('login-status', tr('loginMfaPending'));
         return;
       }
       state.session = result.session;
       closeStaffModal();
-      setText('login-status', 'Sesión iniciada. Abriendo el hub…');
+      setText('login-status', tr('loginStatusLoggedIn'));
       showHub();
     } catch (error) {
       const raw = String(error || '');
       setText(
         'login-staff-modal-status',
         raw.includes('invalid_staff_code')
-          ? 'La clave no es válida, ya se usó o caducó.'
-          : raw.replace(/^Error:\s*/, '') || 'No se pudo validar la credencial.',
+          ? tr('staffStatusInvalid')
+          : raw.replace(/^Error:\s*/, '') || tr('staffStatusGeneric'),
       );
       if (confirm) confirm.disabled = false;
     }
@@ -3100,13 +3775,13 @@ function bind() {
   $('login-staff-modal-cancel')?.addEventListener('click', () => {
     closeStaffModal();
     state.pendingAccessToken = null;
-    setText('login-status', 'Operación cancelada. Puedes intentarlo de nuevo o entrar como invitado.');
+    setText('login-status', tr('loginStatusCancelled'));
     $('login-open').disabled = false;
   });
 
   $('login-open')?.addEventListener('click', async () => {
     if (!state.online) {
-      toast('Sin conexión: inicia el launcher en modo online para usar CISZU ID.', 'error');
+      toast(tr('loginToastOffline'), 'error');
       return;
     }
     const email = $('login-email')?.value.trim() || '';
@@ -3114,69 +3789,69 @@ function bind() {
     const staffCode = '';
     state.loginCredentials = { email, password };
     if (!email || !password) {
-      setText('login-status', 'Escribe tu correo y contraseña de CISZU ID.');
+      setText('login-status', tr('loginStatusMissing'));
       return;
     }
-    setText('login-status', 'Conectando con CISZU ID…');
+    setText('login-status', tr('loginStatusLoggingIn'));
     $('login-open').disabled = true;
     $('login-online-chip').className = 'login-chip';
     try {
       const result = await invoke('launcher_login', { email, password, staffCode, remember: $('login-remember')?.checked !== false });
       if (result?.status === 'mfa') {
         renderMfa(result);
-        setText('login-status', 'Verificación en dos pasos pendiente.');
+        setText('login-status', tr('loginMfaPending'));
         $('login-open').disabled = false;
         return;
       }
       state.session = result.session;
-      setText('login-status', 'Sesión iniciada. Abriendo el hub…');
+      setText('login-status', tr('loginStatusLoggedIn'));
       showHub();
     } catch (error) {
       const raw = String(error || '');
       const chip = $('login-online-chip');
       if (raw.includes('staff_guard_required')) {
         if (chip) {
-          chip.textContent = 'Credencial staff requerida';
+          chip.textContent = tr('loginChipStaffRequired');
           chip.className = 'login-chip offline';
         }
         openStaffModal();
       } else if (raw.includes('invalid_staff_code')) {
         if (chip) {
-          chip.textContent = 'Clave staff inválida';
+          chip.textContent = tr('loginChipStaffInvalid');
           chip.className = 'login-chip offline';
         }
-        openStaffModal('La clave no es válida, ya se usó o caducó. Pide otra al staff.');
+        openStaffModal(tr('mfaStaffInvalidLong'));
       } else if (raw.includes('invalid_credentials') || raw.includes('invalid_login') || raw.includes('unauthorized')) {
         if (chip) {
-          chip.textContent = 'Credenciales incorrectas';
+          chip.textContent = tr('loginChipInvalidCreds');
           chip.className = 'login-chip offline';
         }
-        setText('login-status', 'Correo o contraseña incorrectos. Revisa tus datos, usa «Olvidé mi contraseña» o explora como invitado.');
+        setText('login-status', tr('loginStatusInvalid'));
       } else if (raw.includes('rate_limited')) {
         if (chip) {
-          chip.textContent = 'Demasiados intentos';
+          chip.textContent = tr('loginChipRateLimited');
           chip.className = 'login-chip offline';
         }
-        setText('login-status', 'Demasiados intentos seguidos. Espera un minuto antes de volver a probar.');
+        setText('login-status', tr('loginStatusRateLimited'));
       } else {
         if (chip) {
-          chip.textContent = 'No se pudo iniciar sesión';
+          chip.textContent = tr('loginChipLoginFailed');
           chip.className = 'login-chip offline';
         }
-        setText('login-status', 'No pudimos validar la sesión. Revisa tu correo y contraseña; si están bien, el servicio puede estar caído. También puedes usar Google/GitHub o entrar como invitado.');
+        setText('login-status', tr('loginStatusGenericError'));
       }
       $('login-open').disabled = false;
     }
   });
 
   $('login-forgot')?.addEventListener('click', () => {
-    toast('Te abriremos la web para restablecer tu contraseña.', 'info');
+    toast(tr('loginForgotToast'), 'info');
     openExternal(`${API_BASE}/reset-password`);
   });
 
   async function startOAuth(provider) {
     if (!state.online) {
-      toast('Sin conexión: inicia el launcher en modo online para usar CISZU ID.', 'error');
+      toast(tr('loginToastOffline'), 'error');
       return;
     }
     try {
@@ -3186,13 +3861,13 @@ function bind() {
       toast(String(error), 'error');
       return;
     }
-    setText('login-status', 'Completa el acceso en tu navegador. Al terminar, el launcher se conectará solo.');
+    setText('login-status', tr('loginOAuthWait'));
     const timer = setInterval(async () => {
       const session = await invoke('launcher_session').catch(() => null);
       if (session && !session.guest) {
         clearInterval(timer);
         state.session = session;
-        setText('login-status', 'Sesión iniciada. Abriendo el hub…');
+        setText('login-status', tr('loginStatusLoggedIn'));
         showHub();
       }
     }, 2000);
@@ -3207,13 +3882,13 @@ function bind() {
     if (!input || !toggle) return;
     const show = input.type === 'password';
     input.type = show ? 'text' : 'password';
-    toggle.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña');
-    toggle.setAttribute('title', show ? 'Ocultar contraseña' : 'Mostrar contraseña');
+    toggle.setAttribute('aria-label', show ? tr('loginHidePassword') : tr('loginShowPassword'));
+    toggle.setAttribute('title', show ? tr('loginHidePassword') : tr('loginShowPassword'));
     toggle.querySelector('use')?.setAttribute('href', show ? '#i-eye-off' : '#i-eye');
   });
 
   $('login-register')?.addEventListener('click', () => {
-    toast('Te abriremos la web para crear tu cuenta CISZU ID.', 'info');
+    toast(tr('loginRegisterToast'), 'info');
     openExternal(`${API_BASE}/register`);
   });
 
@@ -3238,13 +3913,20 @@ function bind() {
     const session = await invoke('launcher_session').catch(() => null);
     if (session && !session.guest) {
       state.session = session;
-      toast('Sesión iniciada. Abriendo el hub…', 'success');
+      toast(tr('loginStatusLoggedIn'), 'success');
       showHub();
     }
   }, 2500);
 
   $('settings-open')?.addEventListener('click', openSettings);
   $('settings-open-card')?.addEventListener('click', openSettings);
+  $('offline-game-frame')?.addEventListener('load', () => {
+    try {
+      $('offline-game-frame')?.contentWindow?.postMessage({ type: 'muzic-volume', volume: currentMasterVolume() }, '*');
+      const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+      $('offline-game-frame')?.contentWindow?.postMessage({ type: 'muzic-theme', theme }, '*');
+    } catch { /* noop */ }
+  });
 
   const closeAccountMenu = () => {
     $('account-menu')?.classList.add('hidden');
@@ -3264,7 +3946,7 @@ function bind() {
       ? (online ? tr('sessionLocalOnline') : tr('sessionLocalOffline'))
       : tr('sessionCiszu').replace('{username}', session?.username || ''));
     $('account-menu-connection')?.classList.toggle('hidden', online);
-    $('account-menu-login')?.classList.toggle('hidden', !(online && isGuest));
+    $('account-menu-login')?.classList.toggle('hidden', !isGuest);
     $('account-menu-profile')?.classList.toggle('hidden', !(online && !isGuest));
     $('account-menu-logout')?.classList.toggle('hidden', !(online && !isGuest));
     renderPresenceButtons();
@@ -3286,7 +3968,7 @@ function bind() {
   $('account-menu-login')?.addEventListener('click', () => { closeAccountMenu(); showLogin(); });
   $('account-menu-profile')?.addEventListener('click', () => {
     closeAccountMenu();
-    openHubEmbed('/settings', 'Mi cuenta');
+    openHubEmbed('/settings', tr('accountProfile'));
   });
   $('account-menu-logout')?.addEventListener('click', () => { closeAccountMenu(); logout(); });
   document.querySelectorAll('#account-presence button').forEach((button) => {
@@ -3296,9 +3978,11 @@ function bind() {
       try {
         await invoke('launcher_set_presence', { status });
         window.setPresenceStatus(status);
-        toast(status === 'active' ? 'Estado: activo' : status === 'dnd' ? 'Estado: no molestar' : 'Estado: desconectado', 'success');
+        toast(status === 'active'
+          ? tr('presenceToastActive')
+          : status === 'dnd' ? tr('presenceToastDnd') : tr('presenceToastOffline'), 'success');
       } catch (error) {
-        toast(`No se pudo cambiar el estado: ${String(error)}`, 'error');
+        toast(tr('presenceError', { error: String(error) }), 'error');
       }
     });
   });
@@ -3309,7 +3993,7 @@ function bind() {
     invoke('launcher_log', { level: 'info', message: 'play_online_click', source: 'webview' }).catch(() => {});
     if (state.policy?.mandatory) return;
     if (!state.session || state.session.guest) {
-      toast('Inicia sesión con CISZU ID para jugar online.', 'info');
+      toast(tr('playOnlineNeedLogin'), 'info');
       showLogin();
       return;
     }
@@ -3317,7 +4001,7 @@ function bind() {
     invoke('launcher_ready', { vipEnabled: vipEnabledPref() }).catch((error) => {
       hideOnlineLoading();
       invoke('launcher_log', { level: 'error', message: `play_online_ui_error: ${String(error)}`, source: 'webview' }).catch(() => {});
-      toast(`No se pudo abrir el juego: ${String(error)}`, 'error');
+      toast(tr('playOnlineError', { error: String(error) }), 'error');
     });
   });
   $('hub-play-offline')?.addEventListener('click', openOfflineScreen);
@@ -3395,9 +4079,7 @@ function bind() {
   $('settings-restart')?.addEventListener('click', restartLauncher);
   $('settings-pin')?.addEventListener('click', () => {
     invoke('launcher_pin_taskbar')
-      .then(() => toast(state.boot?.platform?.os === 'windows'
-        ? 'Acceso creado. Busca MuzicMania en el menú de aplicaciones.'
-        : 'Acceso creado en el menú de aplicaciones.'))
+      .then(() => toast(state.boot?.platform?.os === 'windows' ? tr('pinWindowsToast') : tr('pinOtherToast')))
       .catch((error) => toast(String(error), 'error'));
   });
   $('hub-refresh')?.addEventListener('click', async () => {
@@ -3411,18 +4093,14 @@ function bind() {
       if (!state.online) {
         state.forcedOffline = true;
         renderHub();
-        toast(state.settings?.language === 'en'
-          ? 'No connection available. Offline mode remains active.'
-          : 'No hay conexión disponible. El modo offline sigue activo.', 'error');
+        toast(tr('hubRefreshOfflineToast'), 'error');
         return;
       }
       const session = await invoke('launcher_session').catch(() => null);
       if (session && !session.guest) {
         state.session = session;
         renderHub();
-        toast(state.settings?.language === 'en'
-          ? 'Connection restored. Session is active.'
-          : 'Conexión restaurada. La sesión está activa.');
+        toast(tr('hubRefreshOnlineToast'));
       } else {
         state.session = null;
         showLogin();
@@ -3441,7 +4119,7 @@ function bind() {
   $('account-login')?.addEventListener('click', showLogin);
   $('account-profile')?.addEventListener('click', () => {
     const username = state.session?.username;
-    openHubEmbed(username ? `/profile/@${encodeURIComponent(username)}` : '/login', 'Mi cuenta');
+    openHubEmbed(username ? `/profile/@${encodeURIComponent(username)}` : '/login', tr('accountProfile'));
   });
   $('account-logout')?.addEventListener('click', logout);
   $('vip-toggle')?.addEventListener('change', (event) => {
@@ -3462,13 +4140,16 @@ function bind() {
     await invoke('launcher_restart').catch(() => {});
   });
   $('language-restart-cancel')?.addEventListener('click', () => {
+    const previous = state.previousLanguage || normalizeLanguage(state.settings?.language);
     state.pendingLanguage = null;
-    updateLanguagePicker(state.settings?.language);
+    state.previousLanguage = null;
+    applyLanguage(previous);
     $('language-restart-modal')?.classList.add('hidden');
   });
   $('language-restart-continue')?.addEventListener('click', async () => {
     const language = state.pendingLanguage || normalizeLanguage(state.settings?.language);
     state.pendingLanguage = null;
+    state.previousLanguage = null;
     applyLanguage(language);
     await persistSettings({ language });
     $('language-restart-modal')?.classList.add('hidden');
@@ -3508,6 +4189,13 @@ function bind() {
     applyTheme(theme);
     await persistSettings({ theme });
   });
+  $('modal-master-volume')?.addEventListener('input', (event) => {
+    applyMasterVolume(event.target.value);
+  });
+  $('modal-master-volume')?.addEventListener('change', async (event) => {
+    const volume = applyMasterVolume(event.target.value, { notify: false });
+    await persistSettings({ master_volume: volume });
+  });
   $('modal-seasonal-decorations')?.addEventListener('change', async (event) => {
     const enabled = Boolean(event.target.checked);
     await persistSettings({ seasonal_decorations: enabled });
@@ -3519,9 +4207,7 @@ function bind() {
       await invoke('set_launch_on_startup', { enabled });
       if (state.boot?.platform) state.boot.platform.startup_enabled = enabled;
       await persistSettings({ launch_on_startup: enabled });
-      toast(enabled
-        ? (state.settings?.language === 'en' ? 'Start with system enabled.' : 'Inicio con el sistema activado.')
-        : (state.settings?.language === 'en' ? 'Start with system disabled.' : 'Inicio con el sistema desactivado.'));
+      toast(enabled ? tr('startEnabled') : tr('startDisabled'));
     } catch (error) {
       event.target.checked = !enabled;
       toast(String(error), 'error');
@@ -3569,7 +4255,7 @@ function bind() {
   $('offline-embed-retry')?.addEventListener('click', async () => {
     const online = await checkOnline();
     if (!online) {
-      toast('Sigue sin haber conexión. Prueba la web externa o reintenta más tarde.', 'error');
+      toast(tr('offlineEmbedNoConnectionToast'), 'error');
       return;
     }
     state.online = true;
@@ -3690,8 +4376,8 @@ function bind() {
     // Otro handler (p. ej. el cierre del modal embebido con Escape) ya atendió
     // la tecla: no disparar además el menú/atajo global.
     if (event.defaultPrevented) return;
-    const altMap = { F1: 'minimize', F2: 'hub', F3: 'maximize', F4: 'close', F5: 'notifications', F6: 'refresh', F7: 'profile', F8: 'downloads', F9: 'theme' };
-    const ctrlMap = { H: 'hub', Q: 'close', N: 'notifications', M: 'minimize', X: 'maximize' };
+    const altMap = { F1: 'minimize', F2: 'hub', F3: 'maximize', F4: 'close', F6: 'refresh', F7: 'profile', F8: 'downloads', F9: 'theme' };
+    const ctrlMap = { H: 'hub', Q: 'close', M: 'minimize', X: 'maximize' };
     if (event.altKey && altMap[event.key]) {
       event.preventDefault();
       window.launcherShortcut(altMap[event.key]);
@@ -3729,6 +4415,7 @@ function bind() {
   });
   $('settings-save')?.addEventListener('click', async () => {
     const closeAction = $('modal-close-action')?.value || 'ask';
+    const masterVolume = applyMasterVolume($('modal-master-volume')?.value ?? currentMasterVolume(), { notify: false });
     await persistSettings({
       auto_update: $('modal-auto-update')?.checked !== false,
       update_channel: $('modal-update-channel')?.value || 'beta',
@@ -3737,6 +4424,7 @@ function bind() {
       close_action: closeAction,
       link_confirm: $('modal-link-confirm')?.checked !== false,
       telemetry_enabled: $('modal-telemetry')?.checked !== false,
+      master_volume: masterVolume,
     });
     $('settings-modal')?.classList.add('hidden');
     restoreGameAfterOverlay();

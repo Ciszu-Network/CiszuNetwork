@@ -28,11 +28,16 @@ import {
   fetchTasks,
   giftPoints,
   purchaseItem,
+  purchaseSkinPackage,
+  fetchSkinPackages,
+  saveSkinStyle,
   saveShopCart,
   toggleShopInteraction,
   updateShopPreferences,
 } from '@/lib/economy/client';
-import type { PointPackage, ShopCartLine, ShopCurrency, ShopItem, ShopPreferences } from '@/lib/economy/types';
+import type { PointPackage, ShopCartLine, ShopCurrency, ShopItem, ShopPreferences, SkinPackage } from '@/lib/economy/types';
+import { packageComponentKeys } from '@/lib/skinPackages';
+import SkinPackagesStore from './SkinPackagesStore';
 import { dispatchWalletUpdate, requestEconomyRefresh, useWalletBalance } from '@/lib/economy/useEconomy';
 import { announceItemsGranted } from '@/lib/economy/itemGrantEvents';
 import { isTauri } from '@/lib/isTauri';
@@ -103,7 +108,7 @@ const BOOSTER_TYPE_META: Record<string, { label: string; color: string }> = {
   trial_ticket: { label: 'Ticket de Prueba', color: '#22d3ee' },
   booster: { label: 'Potenciador', color: '#fb923c' },
 };
-const EQUIPPABLE_CATEGORIES = new Set(['arrow_skin', 'particle_skin', 'profile_frame', 'title', 'profile_banner', 'character_skin']);
+const EQUIPPABLE_CATEGORIES = new Set(['arrow_skin', 'tail_skin', 'particle_skin', 'profile_frame', 'title', 'profile_banner', 'character_skin']);
 
 function invoiceIdempotencyStorageKey(userId: string, packageId: string) {
   return `mz:invoice:${userId}:${packageId}`;
@@ -202,6 +207,8 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
   const [pageByGroup, setPageByGroup] = useState<Record<string, number>>({});
   const [packages, setPackages] = useState<PointPackage[]>([]);
   const [items, setItems] = useState<ShopItem[]>([]);
+  const [skinPackages, setSkinPackages] = useState<SkinPackage[]>([]);
+  const [openPackageSlug, setOpenPackageSlug] = useState<string | null>(null);
   const [flags, setFlags] = useState<{ crypto: boolean; card: boolean; paypal: boolean }>({ crypto: false, card: false, paypal: false });
   const [busy, setBusy] = useState<string | null>(null);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
@@ -247,15 +254,17 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
 
   const load = useCallback(async (): Promise<ShopItem[]> => {
     if (!userId) return [];
-    const [catalog, packageData, taskData] = await Promise.all([
+    const [catalog, packageData, taskData, skinPackageData] = await Promise.all([
       fetchShopItems(),
       fetchPackages(),
       fetchTasks().catch(() => ({ tasks: [], profile: null })),
+      fetchSkinPackages().catch(() => ({ packages: [] as SkinPackage[] })),
     ]);
     setItems(catalog.items);
     setPackages(packageData.packages);
     setFlags(packageData.flags);
     setProfile(taskData.profile ?? null);
+    setSkinPackages(skinPackageData.packages ?? []);
     return catalog.items;
   }, [userId]);
 
@@ -320,11 +329,21 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
   }, [items]);
 
   useEffect(() => {
-    if (queryHandledRef.current || items.length === 0 || typeof window === 'undefined') return;
+    if (queryHandledRef.current || typeof window === 'undefined') return;
+    if (items.length === 0 && skinPackages.length === 0) return;
     queryHandledRef.current = true;
     const params = new URLSearchParams(window.location.search);
     const slug = params.get('item');
     if (!slug) return;
+    const foundPackage = skinPackages.find((pkg) => pkg.slug === slug);
+    if (foundPackage) {
+      setTab(foundPackage.seasonal ? 'seasonal' : 'cosmetics');
+      setOpenPackageSlug(foundPackage.slug);
+      params.delete('item');
+      const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
+      window.history.replaceState(null, '', nextUrl);
+      return;
+    }
     const found = items.find((item) => item.slug === slug);
     if (!found) return;
     setTab(found.seasonal ? 'seasonal' : found.category === 'booster' ? 'boosters' : 'cosmetics');
@@ -332,7 +351,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
     params.delete('item');
     const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
     window.history.replaceState(null, '', nextUrl);
-  }, [items]);
+  }, [items, skinPackages]);
 
   useEffect(() => {
     const applyStored = (code: string) => setCurrency(normalizeCurrency(code));
@@ -1383,6 +1402,32 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
     wish: items.filter((item) => item.is_wished).length,
   };
 
+  const buySkinPackage = async (pkg: SkinPackage) => {
+    await purchaseSkinPackage(pkg.id);
+    setPaymentStatus(`${pkg.name} comprado: flecha y estela añadidas al inventario.`);
+    await load();
+    requestEconomyRefresh();
+  };
+
+  const buySkinComponent = async (component: ShopItem) => {
+    await purchaseItem(component.id);
+    setPaymentStatus(`${component.name} añadido a tu inventario.`);
+    await load();
+    requestEconomyRefresh();
+  };
+
+  const equipSkinPackageAllLanes = async (pkg: SkinPackage) => {
+    const { arrowAsset, tailAsset } = packageComponentKeys(pkg);
+    const lane = { arrow: arrowAsset, tail: tailAsset, arrowPaletteId: null, tailPaletteId: null };
+    const saved = await saveSkinStyle({ loadout: { lanes: [lane, lane, lane, lane] } });
+    try { window.localStorage.setItem('muzic_arrow_skin', arrowAsset); } catch { /* noop */ }
+    window.dispatchEvent(new CustomEvent('muzic-skin-style', { detail: saved }));
+    window.dispatchEvent(new CustomEvent('muzic-arrow-skin', { detail: arrowAsset }));
+    onEquipArrow(arrowAsset);
+    setPaymentStatus(`${pkg.name} equipado en las 4 teclas.`);
+    requestEconomyRefresh();
+  };
+
   const renderCosmeticCard = (item: ShopItem, index = 0) => {
     const busyItem = busy === item.id || checkoutBusy;
     const disabledInteractions = interactionBusy !== null;
@@ -2070,6 +2115,22 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
             <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-white/30">PayPal próximamente</span>
           </div>
         </>
+      )}
+
+      {(tab === 'cosmetics' || tab === 'seasonal') && (
+        <div className="mb-6">
+          <SkinPackagesStore
+            packages={skinPackages}
+            seasonMonth={activeSeason?.month ?? (new Date().getUTCMonth() + 1)}
+            mode={tab === 'seasonal' ? 'seasonal' : 'cosmetics'}
+            query={query}
+            busy={busy !== null || checkoutBusy}
+            initialSlug={openPackageSlug}
+            onBuyPackage={buySkinPackage}
+            onBuyMissing={buySkinComponent}
+            onEquipAll={equipSkinPackageAllLanes}
+          />
+        </div>
       )}
 
       {(tab === 'cosmetics' || tab === 'seasonal' || tab === 'boosters') && renderGroupedList()}

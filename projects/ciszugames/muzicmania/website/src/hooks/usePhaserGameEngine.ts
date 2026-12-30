@@ -2,6 +2,7 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { LevelConfig, ChartData, ChartNote, LevelEvent, ArrowSkinId } from '@/types/level';
 import { useEventsEngine } from './useEventsEngine';
 import { getArrowSkin, getArrowTrailSkin, ArrowSkin, ArrowState } from '@/lib/arrowSkins';
+import { defaultSkinLoadout, type SkinLoadout, type SkinPalette } from '@/lib/skinPalettes';
 import { getParticleSkin, ensureParticleSkin, ParticleSkin, ParticleSprite } from '@/lib/particleSkins';
 import { useAppStore } from '@/store/useAppStore';
 import { createTrackAudio } from '@/utils/musicAssets';
@@ -24,6 +25,7 @@ export interface PhaserGameEngine {
   handleRelease: (lane: number) => void;
   setShowHitZones: (show: boolean) => void;
   setArrowSkin: (skinId: ArrowSkinId) => void;
+  setSkinLoadout: (loadout: SkinLoadout, palettes: SkinPalette[]) => void;
   setParticleSkin: (skinId: string) => void;
   setScrollSpeed: (speed: number) => void;
   setAudioOffset: (offset: number) => void;
@@ -86,6 +88,8 @@ export function usePhaserGameEngine({
   const scrollSpeedRef = useRef(GAME_CONFIG.scrollSpeed);
   const audioOffsetRef = useRef(0);
   const arrowSkinIdRef = useRef<ArrowSkinId>('default');
+  const loadoutRef = useRef<SkinLoadout>(defaultSkinLoadout());
+  const palettesRef = useRef<SkinPalette[]>([]);
   const particleSkinIdRef = useRef<string>('default');
   const laneFlashRef = useRef<number[]>([0, 0, 0, 0]);
 
@@ -218,6 +222,11 @@ export function usePhaserGameEngine({
     arrowSkinIdRef.current = skinId;
   }, []);
 
+  const setSkinLoadout = useCallback((loadout: SkinLoadout, palettes: SkinPalette[]) => {
+    loadoutRef.current = loadout;
+    palettesRef.current = palettes;
+  }, []);
+
   const setParticleSkin = useCallback((skinId: string) => {
     particleSkinIdRef.current = skinId;
   }, []);
@@ -262,6 +271,7 @@ export function usePhaserGameEngine({
     handleRelease,
     setShowHitZones,
     setArrowSkin,
+    setSkinLoadout,
     setParticleSkin,
     setScrollSpeed,
     setAudioOffset,

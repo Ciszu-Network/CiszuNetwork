@@ -1,8 +1,24 @@
 # Estado del Proyecto MuzicMania 2.1.1 (Next.js Edition)
 
-**Última actualización:** 2026-12-26
+**Última actualización:** 2026-12-30
 **Autor y Propietario:** Ciszuko Antony (Francisco Garcia)
 **Stack:** Next.js 15 + TypeScript + Tailwind CSS v4 + Supabase + Tauri
+
+## Launcher, offline local, /play y app Android (30 Dic 2026)
+
+- **Launcher escritorio:** `launcher_maximize` idempotente y sincronización de bounds del webview hijo; volumen maestro 0–100 persistido (`master_volume`) aplicado al webview online (`__muzicSetMasterVolume`), iframe offline (`postMessage`/`localStorage`); invitados siempre pasan por login al abrir (también offline) con botones de login siempre visibles; idiomas limitados a `es-latam/es-es/en-us/en-uk`; campana/notificaciones eliminadas de la UI.
+- **Offline local:** hub sin Tienda/Editor/Eventos/Inventario; tema con nombre real (`Chanson Dirge`/`Hymn Chant`); Solo y Versus importan `.melodevyl.json`/`.chart.json`/locales/notas crudas; listas con búsqueda, filtros, orden, iconos y complejidad reales; 16 pistas oficiales con audio/portada locales y 48 charts oficiales (`local/official-data.js`); Solo y 1v1 con estética online, HUD, holds/minas, pausa con overlay/cuenta atrás, auto-pausa, resultados y volumen maestro.
+- **Web `/play`:** iconos SVG dimensionados; topbar launcher sin `Perfil/Soporte/Créditos/Web [ESC]`; campana única junto al engranaje de cuenta (visor dentro de play, fuera de Navbar/SettingsHeader); detección de teléfono por UA/puntero táctil con modo teléfono (HUD móvil, táctil, sin atajos PC); 4 idiomas y textos de sidebar/opciones/pausa/disclaimer traducidos; OAuth Google nativo exige MFA/step-up staff.
+- **App Android:** nombre `MuzicMania` e iconos corregidos; hub redimensionado y clickeable; invitado siempre a login al reiniciar con chip de login visible; login con Recordarme, MFA/OTP, passkeys con fallback web, Google nativo con fallback y flujo `mfa_required`/`staff_guard_required`+`ELEV-`; updater con `DownloadManager`, polling, persistencia y fallback navegador/tienda; ajustes con iconos, login, borrar caché y borrar datos; 4 idiomas. Sin nuevo APK (sigue `1.0.2-beta`).
+- **Validación:** `node --check`, `cargo check --offline` (launcher y móvil), `tsc --noEmit` (web y `@ciszu/ui`), ESLint focalizado, `build:vinext` y pruebas Playwright de offline, móvil y web; `TODO.md` ajenos intactos.
+
+## Sistema de skins, paquetes y paletas; editor HOLD; offline (30 Dic 2026)
+
+- **Paquetes y catálogo:** cada arrow skin se vende como paquete flecha + estela (`skin_packages` + `skin_package_items`, RLS, precio menor que la suma de componentes; si solo posees una parte, la tienda permite comprar el artículo faltante). Se añadieron 41 estelas (una por flecha), 41 paquetes, 50 label skins, 50 marcos y 16 flechas/estelas extra; los dueños previos de flechas recibieron su estela automáticamente.
+- **Paletas y teclas:** paletas de tintes (máx. 4 por usuario, 24 tintes) con color exacto/cuentagotas sobre píxel, hue/saturación/brillo y extracción (0 exacto → mayor radio). `profiles.skin_palettes` y `skin_loadout.lanes[0..3]` guardan arrow/tail/paleta por tecla; la tienda equipa el paquete en las 4 teclas y el inventario (`SkinInventoryPanel` + `SkinPaletteStudio`) controla cada tecla y es el único sitio para editar/guardar paletas. APIs `/api/profile/skin-style`, `/api/shop/skin-packages`, `/purchase`.
+- **Editor:** en modo grabación, mantener una tecla ≥0.5 s registra un HOLD desde la pulsación hasta el soltado; soltar antes queda como TAP.
+- **Offline:** rediseñado el shell `launcher/src-tauri/splash/local/` para parecerse al hub/menús online (sidebar, cards de modos, opciones, perfil/stats, preview, ecualizador, tema claro/oscuro y responsive) sin red (`connect-src 'none'`).
+- **Validación:** tsc de MuzicMania y `@ciszu/ui`, ESLint focalizado y `build:vinext` verdes; migración aplicada en Supabase; `TODO.md` intactos.
 
 ## Sistema de temporadas mensuales, pase, eventos y moneda estacional (26 Dic 2026)
 

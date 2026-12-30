@@ -147,6 +147,9 @@ export async function GET(req: NextRequest) {
   const visibleItems = rows.filter((item) => {
     // Personajes bloqueados durante la beta (ni tienda ni inventario).
     if (item.category === 'character_skin') return false;
+    // Flechas y estelas se venden juntas como paquetes (tabla skin_packages);
+    // sus componentes individuales solo se compran desde el detalle del pack.
+    if (item.category === 'arrow_skin' || item.category === 'tail_skin') return false;
     const meta = (item.metadata ?? {}) as Record<string, unknown>;
     // Los cosméticos ganados (staff/racha) no se venden en la tienda.
     if (meta.hidden_from_shop === true || meta.earned === true || meta.grant) return false;

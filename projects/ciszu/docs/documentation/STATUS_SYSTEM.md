@@ -1,8 +1,8 @@
 # STATUS_SYSTEM — Estado del Ecosistema CISZU NETWORK
 
-Versión: 2.7.27
-Actualización: 2026-12-28
-Identificador: STATUS_SYSTEM_V2.7.27_2026_12_28_ciszunetwork
+Versión: 2.7.28
+Actualización: 2026-12-30
+Identificador: STATUS_SYSTEM_V2.7.28_2026_12_30_ciszunetwork
 
 > **Definición**: documento operativo de estado del monorepo. Se actualiza al cerrar cada
 > sesión de trabajo. Refleja la foto actual de proyectos, sistemas y scripts.
@@ -26,6 +26,7 @@ Identificador: STATUS_SYSTEM_V2.7.27_2026_12_28_ciszunetwork
 | Sistema | Estado |
 |---|---|
 | Launcher MuzicMania | ✅ 2.6.40 beta publicada (20 dic 2026): OAuth del launcher sin `about:blank`, anuncios/pill “Próximo anuncio” desactivados por completo, pantalla “Web en pausa” con retorno al juego al usar la barra de ventana, acciones ESC/salida por fragmento de URL (sin Forbidden), salida de pantalla completa en resultados y menú del play con Misiones/Twangies/Rhythmor/Eventos/Historia/Perfil; build Windows 10/11 NSIS SHA256 `A3E9D233…8F01`, release `launcher-v2.6.40-beta` y mirror CDN, manifiesto firmado y Worker `muzicmania` `55bcdce7-409d-43c5-bfcb-fa304eed087e` sirviendo 2.6.40; Linux/macOS pendientes de build en Linux/CI. Incluye 2.6.39 beta (19 dic 2026): URLs dinámicas multi-PaaS con failover entre proveedores, manifiesto/política resueltos en runtime y CSP ampliado (SHA256 `7707FD98…5A01`, release `launcher-v2.6.39-beta`). Incluye 2.6.38 beta instalada (14 dic 2026): “Jugar online” se abre en un webview hijo de la misma ventana del launcher (titlebar propio, HUB, minimizar, maximizar y cerrar siempre visibles), con puente de sesión CISZU ID, pantalla de carga y retorno al hub; el cierre durante el juego ya no congela la app (diálogo siempre visible, cierre fuera del hilo de la UI), Alt+F4 advierte, Alt+F2 vuelve al HUB y hay atajos Alt+F1–F9 + Ctrl+Shift; el juego abre con `?launcher=1` y la web desactiva anuncios; navegación híbrida con Modo Juego/Modo Web, visor iframe, menú ESC (Shift+ESC en partida), titlebar tipo navegador en Modo Web y visor embebido para páginas internas sin entrar a jugar; titlebar prioritaria sobre el juego, hub con navbar de páginas en iframe (`?embed=1&launcher=1`, sin Descargar, enlaces externos al navegador y fallback offline con reintentar/abrir web), logo y cuenta ocultos en el hub, campana oculta en Modo Web y cambio rápido de estado desde la cuenta; skin, marco y avatar del launcher sincronizados desde las páginas embebidas; modo offline con iframe local; identidad musical completa (Beatz, Twangies, Melodevyls, Albumony, Partitura, Rhythmor, Tempo, Measure, Arrows Scale); temas Chanson Dirge (dark) y Hymn Chant (light) |
+| MuzicMania offline / editor HOLD / skins+packs | ✅ 30 dic 2026: rediseño del hub/menús offline en `splash/local/` alineado a `/play` (temas claro/oscuro y responsive, CSP `connect-src none`); grabación de HOLD ≥0.5 s con keydown/keyup en `LevelEditor` y flush al pausar/detener; paquetes flecha+estela con precio menor a la suma y compra individual del faltante; +50 labels, +50 marcos y +16 flechas/estelas; paletas/tintes (máx. 4 por usuario, 24 tintes, cuentagotas, hue/sat/brillo/extracción) y loadout por 4 teclas en `profiles.skin_palettes/skin_loadout`; migración Supabase aplicada (41 packs, 41 estelas, 4 tails auto-otorgadas); tsc/ESLint/build:vinext verdes |
 | Correcciones 20 dic 2026 (OAuth/registro, launcher, play y multijugador) | ✅ Registro con Google/GitHub habilitado en las 4 webs y el launcher (`ensureOAuthAccount` crea cuenta confirmada + perfiles + vínculos si el correo es nuevo, sin bloqueo beta; GitHub sin `allow_signup=false` y correo verificado prioritario); registro avisa revisar el correo y login muestra aviso persistente para `verified/registered` y enlace caducado (`otp_expired`); botones de auth y “Local preferences” de CiszuNetwork con `AppButton` Tailwind real (sin HeroUI); anuncios y guardas de anuncios desactivados en launcher; menú de selección de track con las opciones nuevas; multijugador con limpieza atómica de salas vacías/obsoletas (timeout 10 min, trigger `updated_at`), polling como heartbeat, salida idempotente y cierre al desloguear/cerrar pestaña — ver `PROJECTS_SYSTEM.md` |
 | Suscripciones Premium (MuzicMania + CiszuBot) | ✅ Implementado 16 dic 2026: Beta Trial automático (VIP en MuzicMania, Dorado en CiszuBot), compra de planes pagados con NOWPayments aun teniendo trial, cancelación con retorno automático al trial, panel de staff con step-up (activar/desactivar premium, free trial y Business) y políticas actualizadas; ver `PREMIUM_SUBSCRIPTION_SYSTEM.md`. UI con logos de marcas y selectores de periodo/moneda con iconos (16 dic) |
 | Métricas reales MuzicMania | ✅ 16 dic 2026: likes/plays de library persistentes, likes de changelog compartidos (home/índice/detalle), trending real (track_stats + custom_levels), leaderboard con XP/wins/losses, filtros modalidad/tiempo/alcance y partidas ganadas/perdidas/custom guardadas; APIs tracks/changelogs/leaderboard con auth real — ver `PROJECTS_SYSTEM.md` |
@@ -1127,3 +1128,24 @@ _Última revisión: 28 dic 2026._
 - **Assets del hub:** boot sin esperar portadas remotas, preconnect/Preload de logos estacionales, `priority` y fallback de temporada por fecha; preloads locales en el launcher.
 - **Editor:** viewport con zoom por rueda/botones, pan y nuevas herramientas Lupa (`Z`) y Mano (`H`) con atajos configurables; iconos y persistencia de vista entre preview/editor.
 - **Validación:** tsc, ESLint, `build:vinext`, `cargo check`, `node --check` y prueba Playwright local de zoom/pan verdes.
+
+
+## Historial — Sesión 30 dic 2026 (MuzicMania: offline, HOLD y packs de skins con paletas)
+
+- **Offline:** rediseñado `launcher/src-tauri/splash/local/index.html` y `local.css` con estética del hub online (sidebar, cards de modos/opciones, perfil/stats, preview, ecualizador, tokens claro/oscuro, responsive); `local.js`/`local-versus.js` intactos y `node --check` verdes.
+- **Editor:** `LevelEditor` graba `tap` o `hold` según se suelte antes o después de 0.5 s; se registra desde la pulsación hasta el soltado y permite iniciar otra flecha al soltar.
+- **Skins:** migration `20261230000001_muzicmania_skins_packages_palettes.sql` aplicada (categoría `tail_skin`, columnas de paletas/loadout, `skin_packages`/`skin_package_items` con RLS, 41 packs + 41 tails + 82 componentes, 4 tails para dueños previos, +50 labels/marcos y +16 flechas/estelas). APIs `/api/profile/skin-style`, `/api/shop/skin-packages` y `/purchase`; tienda `SkinPackagesStore`; inventario `SkinInventoryPanel` + `SkinPaletteStudio` (4 paletas/tintes, cuentagotas, sliders y extracción); motores reciben loadout por carril y dibujan estelas reales.
+- **Validación:** `tsc --noEmit` (MuzicMania + `@ciszu/ui`), ESLint focalizado, `build:vinext`, endpoints dev (41 packs, precios < suma, items sin arrow/tail), smoke Playwright de `/play` y offline; `TODO.md` ajenos intactos.
+
+_Última revisión: 30 dic 2026._ Relacionado: `PROJECTS_SYSTEM.md`.
+
+
+## Historial — Sesión 30 dic 2026 (MuzicMania: launcher, offline local, /play y app Android)
+
+- **Launcher:** `launcher_maximize` idempotente con sincronización de bounds del webview hijo; volumen maestro 0–100 persistido y aplicado a webview online y shell offline; invitados siempre a login al abrir; 4 idiomas; campana/notificaciones fuera de la UI.
+- **Offline local:** hub sin Tienda/Editor/Eventos/Inventario; tema `Chanson Dirge`/`Hymn Chant`; importación de niveles online en Solo y Versus; búsqueda/filtros/orden/complejidad con iconos; 16 pistas oficiales con audio/portada locales y 48 charts oficiales; Solo/1v1 con estética online, pausa/cuenta atrás, auto-pausa y volumen maestro.
+- **Web `/play`:** iconos SVG dimensionados; topbar launcher sin `Perfil/Soporte/Créditos/Web [ESC]`; única campana en play junto al engranaje; modo teléfono web por UA/puntero táctil; 4 idiomas completos; OAuth Google nativo con MFA/`ELEV-` para staff.
+- **App Android:** `MuzicMania`; hub/login arreglados (invitado siempre a login al reiniciar, chip de login visible); Recordarme, MFA/OTP, passkeys, Google nativo con fallback y flujo ELEV-; updater con DownloadManager/polling/persistencia/fallback; ajustes con iconos, login, borrar caché y datos; 4 idiomas. Sin nueva build APK (sigue `1.0.2-beta`).
+- **Validación:** `node --check`, `cargo check --offline`, `tsc --noEmit`, ESLint focalizado, `build:vinext` y pruebas Playwright de offline/móvil/web; `TODO.md` ajenos intactos.
+
+_Última revisión: 30 dic 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `LAUNCHER_SYSTEM.md`, `MOBILE_APP_SYSTEM.md`.

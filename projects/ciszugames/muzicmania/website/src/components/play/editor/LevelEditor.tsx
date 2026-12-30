@@ -511,10 +511,39 @@ export default function LevelEditor({
     return currentTimeRef.current;
   }, []);
 
+  // Grabación de holds: al mantener una tecla 0.5 s o más se registra HOLD
+  // desde la pulsación hasta el soltado; si se suelta antes, queda como TAP.
+  const recordHeldRef = useRef<Map<number, number>>(new Map());
+  const appendRecordedNote = useCallback((note: ChartNote) => {
+    const next = [...recordedNotesRef.current, note].sort((a, b) => a.time - b.time || a.lane - b.lane);
+    recordedNotesRef.current = next;
+    setRecordedNotes(next);
+  }, []);
+  const releaseRecordedLane = useCallback((lane: number, endTime: number) => {
+    const startTime = recordHeldRef.current.get(lane);
+    if (startTime === undefined) return false;
+    recordHeldRef.current.delete(lane);
+    const end = Math.max(startTime, endTime);
+    const duration = end - startTime;
+    const note: ChartNote = duration >= 0.5
+      ? { time: round3(startTime), lane, type: 'hold', endTime: round3(end) }
+      : { time: round3(startTime), lane, type: 'tap' };
+    appendRecordedNote(note);
+    return true;
+  }, [appendRecordedNote]);
+  const flushRecordedHolds = useCallback((endTime?: number) => {
+    if (recordHeldRef.current.size === 0) return;
+    const at = endTime ?? Math.max(0, activeRecordTime());
+    for (const lane of Array.from(recordHeldRef.current.keys())) {
+      releaseRecordedLane(lane, at);
+    }
+  }, [activeRecordTime, releaseRecordedLane]);
+
   const startRecording = useCallback(() => {
     const from = Math.max(0, Math.min(Math.max(0, durationRef.current - 0.2), Number(recordFrom) || 0));
     recordingStartRef.current = from;
     recordedNotesRef.current = [];
+    recordHeldRef.current.clear();
     setRecordedNotes([]);
     setLivePresses([]);
     setSelectedTakeId(null);
@@ -527,7 +556,7 @@ export default function LevelEditor({
     startPlaybackAt(from);
     setIsRecording(true);
     setRecordPaused(false);
-    toast('Grabación iniciada: pulsa las flechas al ritmo del audio.', 'success');
+    toast('Grabación iniciada: pulsa las flechas al ritmo del audio. Mantén 0.5 s para HOLD.', 'success');
   }, [recordFrom, startPlaybackAt, toast]);
 
   const pauseRecording = useCallback(() => {
@@ -543,6 +572,8 @@ export default function LevelEditor({
   const stopRecording = useCallback((discard = false) => {
     const endLimit = Number(recordTo) > 0 ? Math.min(Number(recordTo), durationRef.current) : durationRef.current;
     const end = Math.max(recordingStartRef.current, Math.min(endLimit, currentTimeRef.current));
+    if (!discard) flushRecordedHolds(end);
+    else recordHeldRef.current.clear();
     const notes = recordedNotesRef.current
       .filter((note) => note.time >= recordingStartRef.current - 0.03 && note.time <= end + 0.15)
       .map((note) => ({ ...note, time: round3(Math.max(0, Math.min(durationRef.current, note.time))) }));
@@ -575,7 +606,7 @@ export default function LevelEditor({
     recordedNotesRef.current = notes;
     setSelectedTakeId(take.id);
     toast(`Toma guardada con ${notes.length} flechas. Puedes aplicarla ahora o reutilizarla después.`, 'success');
-  }, [applyChange, pausePlayback, recordTo, toast]);
+  }, [applyChange, flushRecordedHolds, pausePlayback, recordTo, toast]);
 
   const applyTakeToChart = useCallback((take: EditorRecording) => {
     applyChange((state) => {
@@ -597,6 +628,7 @@ export default function LevelEditor({
   }, [applyChange, toast]);
 
   // Captura de flechas durante la grabación (timestamps exactos del audio).
+  // Keydown inicia un posible hold; keyup decide TAP (<0.5 s) o HOLD (>=0.5 s).
   useEffect(() => {
     if (suspended || editorMode !== 'record' || !isRecording || recordPaused) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -605,18 +637,30 @@ export default function LevelEditor({
       if (lane === undefined) return;
       event.preventDefault();
       event.stopPropagation();
+      if (recordHeldRef.current.has(lane)) return;
       const at = Math.max(0, activeRecordTime());
-      const note: ChartNote = { time: round3(at), lane, type: 'tap' };
-      const next = [...recordedNotesRef.current, note].sort((a, b) => a.time - b.time || a.lane - b.lane);
-      recordedNotesRef.current = next;
-      setRecordedNotes(next);
+      recordHeldRef.current.set(lane, at);
       pressIdRef.current += 1;
       const feedback = { id: pressIdRef.current, lane, at: performance.now() };
       setLivePresses((current) => [...current.filter((press) => performance.now() - press.at < 500).slice(-15), feedback]);
     };
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (isTypingTarget(event.target)) return;
+      const lane = keyMap[event.code];
+      if (lane === undefined) return;
+      if (!recordHeldRef.current.has(lane)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      releaseRecordedLane(lane, Math.max(0, activeRecordTime()));
+    };
     window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [activeRecordTime, editorMode, isRecording, keyMap, recordPaused, suspended]);
+    window.addEventListener('keyup', onKeyUp, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keyup', onKeyUp, true);
+      flushRecordedHolds();
+    };
+  }, [activeRecordTime, editorMode, flushRecordedHolds, isRecording, keyMap, recordPaused, releaseRecordedLane, suspended]);
 
   // Auto-detener al alcanzar el final de la sección configurada.
   useEffect(() => {

@@ -8,7 +8,7 @@ import { expireTrials } from '@/lib/economy/trials';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 const limiter = createRateLimiter({ windowMs: 60_000, max: 30 });
-const CATEGORIES = ['arrow_skin', 'particle_skin', 'profile_frame', 'title', 'profile_banner'] as const;
+const CATEGORIES = ['arrow_skin', 'tail_skin', 'particle_skin', 'profile_frame', 'title', 'profile_banner'] as const;
 const schema = z.object({
   item_id: z.string().uuid().optional(),
   category: z.enum(CATEGORIES).optional(),
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
   // Volver al cosmético gratuito/predeterminado: limpia el slot de esa categoría.
   if (parsed.data.category) {
     const category = parsed.data.category;
-    if (category === 'profile_frame' || category === 'title' || category === 'arrow_skin' || category === 'particle_skin' || category === 'profile_banner') {
+    if (category === 'profile_frame' || category === 'title' || category === 'arrow_skin' || category === 'tail_skin' || category === 'particle_skin' || category === 'profile_banner') {
       const { data: categoryItems } = await admin
         .schema('muzicmania')
         .from('shop_items')

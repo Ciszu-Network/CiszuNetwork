@@ -1,5 +1,6 @@
 import { supabase } from '@/config/supabase';
-import type { EconomySnapshot, PointPackage, ShopCartLine, ShopCurrency, ShopItem, ShopOrder, ShopPreferences } from './types';
+import type { EconomySnapshot, PointPackage, ShopCartLine, ShopCurrency, ShopItem, ShopOrder, ShopPreferences, SkinPackage } from './types';
+import type { SkinLoadout, SkinPalette } from '@/lib/skinPalettes';
 
 async function apiFetch(input: string, init: RequestInit = {}) {
   const { data } = await supabase.auth.getSession();
@@ -465,4 +466,50 @@ export interface StreakSnapshot {
   played_today?: boolean;
   active_today?: boolean;
   boosters?: StreakBooster[];
+}
+export async function fetchSkinPackages(): Promise<{ packages: SkinPackage[] }> {
+  const response = await apiFetch('/api/shop/skin-packages', { cache: 'no-store' });
+  if (!response.ok) throw new Error('skin_packages_load_failed');
+  return response.json();
+}
+
+export async function purchaseSkinPackage(packageId: string, idempotencyKey?: string) {
+  const response = await apiFetch('/api/shop/skin-packages/purchase', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      package_id: packageId,
+      idempotency_key: idempotencyKey ?? globalThis.crypto.randomUUID(),
+    }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.error ?? 'package_purchase_failed') as Error & { payload?: Record<string, unknown>; status?: number };
+    error.payload = data;
+    error.status = response.status;
+    throw error;
+  }
+  return data as { ok: boolean; points: number; package_id: string; package_slug: string; price_points: number; item_count: number };
+}
+
+export interface SkinStyleState {
+  palettes: SkinPalette[];
+  loadout: SkinLoadout;
+}
+
+export async function fetchSkinStyle(): Promise<SkinStyleState> {
+  const response = await apiFetch('/api/profile/skin-style', { cache: 'no-store' });
+  if (!response.ok) throw new Error('skin_style_load_failed');
+  return response.json();
+}
+
+export async function saveSkinStyle(patch: Partial<SkinStyleState>): Promise<SkinStyleState> {
+  const response = await apiFetch('/api/profile/skin-style', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error ?? 'skin_style_save_failed');
+  return data as SkinStyleState;
 }
