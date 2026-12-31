@@ -54,6 +54,7 @@ with open(dst, 'w', encoding='utf-8') as fh:
     yaml.safe_dump(manifest, fh, sort_keys=False)
 PY
 
+flatpak list --runtime --columns=application,arch,branch,installation | grep -E 'gnome|rust-stable' || true
 flatpak-builder --force-clean --disable-rofiles-fuse \
   --repo="$WORK_BASE/repo" --state-dir="$WORK_BASE/state" \
   "$WORK_BASE/build" "$PKG_DIR/ci.yml"

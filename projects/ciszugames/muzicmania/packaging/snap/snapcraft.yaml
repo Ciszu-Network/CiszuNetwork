@@ -24,7 +24,12 @@ apps:
       - home
 
 parts:
+  rust-deps:
+    plugin: nil
+    build-snaps:
+      - rustup
   muzicmania:
+    after: [rust-deps]
     plugin: rust
     source: ../../launcher/src-tauri
     rust-channel: stable
