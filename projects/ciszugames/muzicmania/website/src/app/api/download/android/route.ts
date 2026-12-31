@@ -14,9 +14,11 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL(data.play.url, request.url), 307);
   }
   if (format === 'apk') {
-    const direct = data.direct;
-    if (!direct.available || !direct.url) {
-      return NextResponse.json({ error: 'El APK directo de Android aún no está disponible para descarga pública.' }, { status: 404 });
+    const arch = (request.nextUrl.searchParams.get('arch') || 'arm64').toLowerCase();
+    const directs = (data as unknown as { directs?: Record<string, typeof data.direct> }).directs;
+    const direct = directs?.[arch] ?? (arch === 'arm64' ? data.direct : undefined);
+    if (!direct?.available || !direct.url) {
+      return NextResponse.json({ error: `El APK directo de Android para ${arch} aún no está disponible para descarga pública.` }, { status: 404 });
     }
     const headers: Record<string, string> = { 'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400' };
     if (direct.fileName) headers['Content-Disposition'] = `attachment; filename="${direct.fileName}"`;

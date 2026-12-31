@@ -24,9 +24,25 @@ concurrency:
 
 jobs:
   android:
-    name: Android APK (debug)
+    name: Android APK (${{ matrix.arch }})
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64
+            arch: arm64
+            artifact: muzicmania-android-arm64
+          - target: armv7
+            arch: armv7
+            artifact: muzicmania-android-armv7
+          - target: x86_64
+            arch: x86_64
+            artifact: muzicmania-android-x86_64
+          - target: i686
+            arch: x86
+            artifact: muzicmania-android-x86
     steps:
       - uses: actions/checkout@v4
 
@@ -91,12 +107,12 @@ jobs:
 
       - name: Compilar APK debug
         working-directory: projects/ciszugames/muzicmania/mobile
-        run: bash scripts/build-android.sh apk debug -t aarch64
+        run: bash scripts/build-android.sh apk debug -t ${{ matrix.target }}
 
       - name: Subir APK
         uses: actions/upload-artifact@v4
         with:
-          name: muzicmania-android-apk
+          name: ${{ matrix.artifact }}
           if-no-files-found: error
           path: |
             projects/ciszugames/muzicmania/mobile/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
@@ -177,10 +193,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Descargar APK
+      - name: Descargar APKs
         uses: actions/download-artifact@v4
         with:
-          name: muzicmania-android-apk
+          pattern: muzicmania-android-*
           path: apk
 
       - name: Crear o actualizar GitHub Release
@@ -190,26 +206,37 @@ jobs:
           set -euo pipefail
           VERSION=$(node -p "require('./projects/ciszugames/muzicmania/mobile/build.config.json').mobileVersion")
           TAG=$(node -p "require('./projects/ciszugames/muzicmania/mobile/build.config.json').releaseTag")
-          APK=$(find apk -name '*.apk' -type f | head -n 1)
-          if [ -z "$APK" ]; then echo "No se encontró APK"; exit 1; fi
-          FILE="MuzicMania_Mobile-v${VERSION}_beta_android_arm64.apk"
-          cp "$APK" "dist-${FILE}"
-          SHA=$(sha256sum "dist-${FILE}" | cut -d' ' -f1 | tr 'a-f' 'A-F')
-          SIZE=$(stat -c %s "dist-${FILE}")
+          mkdir -p dist
+          rm -f dist/*
           NOTES="Release oficial Android ${VERSION} de MuzicMania.
 
-          - APK arm64 firmado con la clave debug estable (actualización directa sobre releases anteriores).
-          - Archivo: ${FILE} (${SIZE} bytes).
-          - SHA256: ${SHA}
+          - APKs firmados con la clave debug estable (actualización directa sobre releases anteriores).
+          - Arquitecturas: arm64-v8a, armeabi-v7a, x86_64 y x86.
           - Changelog: https://muzicmania.ciszu.run.place/changelog/${TAG}
-          - Verificación de actualización: /api/download/mobile compara version y versionCode."
+          - Verificación de actualización: /api/download/mobile compara version y versionCode.
+          "
+          for row in "arm64:arm64:arm64-v8a" "armv7:armv7:armeabi-v7a" "x86_64:x86_64:x86_64" "x86:x86:x86"; do
+            IFS=':' read -r artifact arch abi <<< "$row"
+            SRC=$(find "apk/muzicmania-android-${artifact}" -name '*.apk' -type f | head -n 1)
+            if [ -z "$SRC" ]; then echo "No se encontró APK para ${artifact}"; exit 1; fi
+            FILE="MuzicMania_Mobile-v${VERSION}_beta_android_${arch}.apk"
+            cp "$SRC" "dist/${FILE}"
+            SHA=$(sha256sum "dist/${FILE}" | cut -d' ' -f1 | tr 'a-f' 'A-F')
+            SIZE=$(stat -c %s "dist/${FILE}")
+            NOTES="${NOTES}
+          - ${FILE} (${SIZE} bytes, ${abi}) SHA256 ${SHA}"
+          done
           if gh release view "$TAG" >/dev/null 2>&1; then
-            if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -Fxq "$FILE"; then
-              echo "El asset $FILE ya existe en $TAG; se conserva el publicado localmente."
-            else
-              gh release upload "$TAG" "dist-${FILE}#${FILE}"
-            fi
+            EXISTING=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+            for FILE in dist/*.apk; do
+              NAME=$(basename "$FILE")
+              if printf '%s\n' "$EXISTING" | grep -Fxq "$NAME"; then
+                echo "El asset $NAME ya existe en $TAG; se conserva el publicado."
+              else
+                gh release upload "$TAG" "$FILE"
+              fi
+            done
             gh release edit "$TAG" --title "MuzicMania Mobile ${VERSION}" --notes "$NOTES"
           else
-            gh release create "$TAG" "dist-${FILE}#${FILE}" --title "MuzicMania Mobile ${VERSION}" --notes "$NOTES"
+            gh release create "$TAG" dist/*.apk --title "MuzicMania Mobile ${VERSION}" --notes "$NOTES"
           fi

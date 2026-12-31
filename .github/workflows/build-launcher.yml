@@ -35,6 +35,11 @@ jobs:
             os: windows-latest
             artifact: muzicmania-windows-x64
             bundles: nsis
+          - name: Windows x86
+            os: windows-latest
+            target: i686-pc-windows-msvc
+            artifact: muzicmania-windows-x86
+            bundles: nsis
           - name: Windows arm64
             os: windows-11-arm
             artifact: muzicmania-windows-arm64
@@ -42,11 +47,11 @@ jobs:
           - name: Linux x64
             os: ubuntu-latest
             artifact: muzicmania-linux-x64
-            bundles: deb,rpm
+            bundles: deb,rpm,appimage
           - name: Linux arm64
             os: ubuntu-24.04-arm
             artifact: muzicmania-linux-arm64
-            bundles: deb,rpm
+            bundles: deb,rpm,appimage
           - name: macOS x64
             os: macos-15-intel
             artifact: muzicmania-macos-x64
@@ -98,7 +103,11 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then
-            node ../website/node_modules/@tauri-apps/cli/tauri.js build --bundles "${{ matrix.bundles }}" --no-sign
+            if [ -n "${{ matrix.target }}" ]; then
+              node ../website/node_modules/@tauri-apps/cli/tauri.js build --target "${{ matrix.target }}" --bundles "${{ matrix.bundles }}" --no-sign
+            else
+              node ../website/node_modules/@tauri-apps/cli/tauri.js build --bundles "${{ matrix.bundles }}" --no-sign
+            fi
           elif [ -n "${{ matrix.target }}" ]; then
             node ../website/node_modules/@tauri-apps/cli/tauri.js build --target "${{ matrix.target }}" --bundles "${{ matrix.bundles }}"
           else
@@ -149,6 +158,8 @@ jobs:
           path: |
             projects/ciszugames/muzicmania/launcher/src-tauri/target/release/bundle/nsis/*.exe
             projects/ciszugames/muzicmania/launcher/src-tauri/target/release/nsis/*/nsis-output.exe
+            projects/ciszugames/muzicmania/launcher/src-tauri/target/*/release/bundle/nsis/*.exe
+            projects/ciszugames/muzicmania/launcher/src-tauri/target/*/release/nsis/**/nsis-output.exe
             projects/ciszugames/muzicmania/launcher/src-tauri/target/release/bundle/deb/*.deb
             projects/ciszugames/muzicmania/launcher/src-tauri/target/release/bundle/rpm/*.rpm
             projects/ciszugames/muzicmania/launcher/src-tauri/target/release/bundle/appimage/*.AppImage
@@ -156,9 +167,92 @@ jobs:
             projects/ciszugames/muzicmania/launcher/src-tauri/target/release/bundle/macos/*.app
             projects/ciszugames/muzicmania/launcher/src-tauri/target/*/release/bundle/**
 
+  flatpak:
+    name: Linux Flatpak (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            arch: x64
+            artifact: muzicmania-flatpak-x64
+          - os: ubuntu-24.04-arm
+            arch: arm64
+            artifact: muzicmania-flatpak-arm64
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Construir bundle Flatpak
+        run: bash .github/scripts/build-flatpak-ci.sh "${{ matrix.arch }}"
+
+      - name: Subir Flatpak
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          if-no-files-found: error
+          path: dist/*.flatpak
+
+  snap:
+    name: Linux Snap (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            arch: x64
+            artifact: muzicmania-snap-x64
+          - os: ubuntu-24.04-arm
+            arch: arm64
+            artifact: muzicmania-snap-arm64
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Construir Snap
+        run: bash .github/scripts/build-snap-ci.sh "${{ matrix.arch }}"
+
+      - name: Subir Snap
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          if-no-files-found: error
+          path: dist/*.snap
+
+  arch:
+    name: Arch Linux paquete (x64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Construir paquete Arch (.pkg.tar.zst)
+        run: bash .github/scripts/build-arch-ci.sh
+
+      - name: Subir paquete Arch
+        uses: actions/upload-artifact@v4
+        with:
+          name: muzicmania-arch-x64
+          if-no-files-found: error
+          path: dist/*.pkg.tar.zst
+
   publish:
     name: Publicar release oficial del launcher
-    needs: build
+    needs: [build, flatpak, snap, arch]
     if: ${{ always() && (startsWith(github.ref, 'refs/tags/launcher-v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)) }}
     runs-on: ubuntu-latest
     permissions:

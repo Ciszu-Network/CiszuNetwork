@@ -26,6 +26,7 @@ function platformPayload(platform: 'android' | 'ios') {
       releaseTag: data.releaseTag,
       available,
       direct: data.direct,
+      directs: (data as unknown as { directs?: unknown }).directs ?? null,
       play: data.play,
       storeUrl: playAvailable ? data.play.url : '',
       artifact: {

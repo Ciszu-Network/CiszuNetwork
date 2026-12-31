@@ -6,7 +6,10 @@ import registryData from '@/data/downloads-registry.json';
 const OS_VERSION_MAP: Record<string, string> = {
   w10: 'windows10',
   w11: 'windows11',
+  windows10: 'windows10',
+  windows11: 'windows11',
 };
+const VALID_ARCH = new Set(['x86', 'x64', 'arm64']);
 
 const OS_LABEL: Record<string, string> = {
   w10: 'Windows 10',
@@ -53,12 +56,12 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const os = searchParams.get('os') || 'w10';
-    const arch = searchParams.get('arch') || 'x64';
+    const arch = (searchParams.get('arch') || 'x64').toLowerCase();
     const version = searchParams.get('version') || undefined;
     const channel = searchParams.get('channel') || undefined;
     const osDir = OS_VERSION_MAP[os];
 
-    if (!osDir || arch !== 'x64') {
+    if (!osDir || !VALID_ARCH.has(arch)) {
       return NextResponse.json({
         error: `El instalador para ${OS_LABEL[os] || os} (${arch}) aún no ha sido compilado.`,
       }, { status: 404 });

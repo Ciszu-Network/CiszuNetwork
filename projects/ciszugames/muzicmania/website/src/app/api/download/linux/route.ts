@@ -3,7 +3,8 @@ import fs from 'fs';
 import path from 'path';
 import registryData from '@/data/downloads-registry.json';
 
-const FORMATS = new Set(['appimage', 'deb', 'rpm']);
+const FORMATS = new Set(['appimage', 'deb', 'rpm', 'flatpak', 'snap', 'pacman']);
+const VALID_ARCH = new Set(['x64', 'arm64']);
 
 interface RegistryEntry {
   launcherVersion: string;
@@ -22,9 +23,9 @@ function readRegistry(): RegistryEntry[] {
   return Array.isArray(registryData) ? (registryData as RegistryEntry[]) : [];
 }
 
-function selectEntry(entries: RegistryEntry[], format: string, version?: string, channel?: string) {
+function selectEntry(entries: RegistryEntry[], arch: string, format: string, version?: string, channel?: string) {
   const exact = entries.filter((entry) => {
-    if (entry.os !== 'linux' || entry.arch !== 'x64' || entry.format !== format) return false;
+    if (entry.os !== 'linux' || entry.arch !== arch || entry.format !== format) return false;
     if (version && entry.launcherVersion !== version) return false;
     if (channel && entry.channel !== channel) return false;
     return true;
@@ -46,18 +47,18 @@ function selectEntry(entries: RegistryEntry[], format: string, version?: string,
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const arch = searchParams.get('arch') || 'x64';
+    const arch = (searchParams.get('arch') || 'x64').toLowerCase();
     const format = (searchParams.get('format') || 'appimage').toLowerCase();
     const version = searchParams.get('version') || undefined;
     const channel = searchParams.get('channel') || undefined;
 
-    if (arch !== 'x64' || !FORMATS.has(format)) {
+    if (!VALID_ARCH.has(arch) || !FORMATS.has(format)) {
       return NextResponse.json({
         error: `El instalador Linux (${arch}, ${format}) aún no ha sido compilado.`,
       }, { status: 404 });
     }
 
-    const entry = selectEntry(readRegistry(), format, version, channel);
+    const entry = selectEntry(readRegistry(), arch, format, version, channel);
     if (!entry) {
       return NextResponse.json({
         error: `Todavía no hay un instalador Linux (${format}) publicado.`,

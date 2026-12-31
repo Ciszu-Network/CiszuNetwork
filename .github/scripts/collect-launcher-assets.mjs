@@ -37,13 +37,19 @@ function walk(dir, result = []) {
 function archOf(file) {
   const lower = file.toLowerCase();
   if (/(arm64|aarch64|arm64-v8a)/.test(lower)) return 'arm64';
-  if (/(armv7|i686|x86|x64|amd64|x86_64)/.test(lower)) return 'x64';
+  if (/(x86_64|x64|amd64)/.test(lower)) return 'x64';
+  if (/(i686|i386|x86)/.test(lower)) return 'x86';
+  if (/(armv7|armhf|arm)/.test(lower)) return 'arm';
   return 'x64';
 }
 
 function artifactBucket(file) {
   const rel = path.relative(artifactsRoot, file).toLowerCase();
   if (rel.includes('windows-arm64')) return 'windows-arm64';
+  if (rel.includes('snap-x64')) return 'snap-x64';
+  if (rel.includes('snap-arm64')) return 'snap-arm64';
+  if (rel.includes('arch-x64')) return 'arch-x64';
+  if (rel.includes('windows-x86')) return 'windows-x86';
   if (rel.includes('windows-x64')) return 'windows-x64';
   if (rel.includes('linux-arm64')) return 'linux-arm64';
   if (rel.includes('linux-x64')) return 'linux-x64';
@@ -78,29 +84,39 @@ for (const file of byExt('.rpm')) {
 for (const file of byExt('.AppImage')) {
   copy(file, `${suffix()}_linux_${archOf(`${artifactBucket(file)} ${path.basename(file)}`)}.AppImage`);
 }
+for (const file of byExt('.flatpak')) {
+  copy(file, `${suffix()}_linux_${archOf(`${artifactBucket(file)} ${path.basename(file)}`)}.flatpak`);
+}
+for (const file of byExt('.snap')) {
+  copy(file, `${suffix()}_linux_${archOf(`${artifactBucket(file)} ${path.basename(file)}`)}.snap`);
+}
+for (const file of byExt('.pkg.tar.zst')) {
+  copy(file, `${suffix()}_linux_${archOf(`${artifactBucket(file)} ${path.basename(file)}`)}.pkg.tar.zst`);
+}
 for (const file of byExt('.dmg')) {
   copy(file, `${suffix()}_macos_${archOf(`${artifactBucket(file)} ${path.basename(file)}`)}.dmg`);
 }
 
 // Windows: el mismo setup NSIS sirve para Windows 10 y 11; se publican ambos
-// nombres canónicos que espera el registro/descargas, más arm64 si se compiló.
-for (const bucket of ['windows-x64', 'windows-arm64']) {
+// nombres canónicos por arquitectura (x64, x86 y arm64).
+for (const bucket of ['windows-x64', 'windows-x86', 'windows-arm64']) {
+  const arch = bucket.replace('windows-', '');
   const candidates = files.filter((file) => {
     const lower = file.toLowerCase();
     if (!lower.endsWith('.exe')) return false;
     if (lower.includes('uninstall')) return false;
     const b = artifactBucket(file);
-    if (bucket === 'windows-arm64') return b === 'windows-arm64' || /(arm64|aarch64)/.test(path.basename(file).toLowerCase());
-    return b === 'windows-x64' || (!b && !/(arm64|aarch64)/.test(path.basename(file).toLowerCase()));
+    if (b === bucket) return true;
+    if (b) return false;
+    const base = path.basename(file).toLowerCase();
+    if (arch === 'arm64') return /(arm64|aarch64)/.test(base);
+    if (arch === 'x86') return /(i686|x86(?:[^_]|$))/.test(base) && !/(x86_64|arm64|aarch64)/.test(base);
+    return !/(arm64|aarch64|i686|x86(?:[^_]|$))/.test(base);
   });
   if (candidates.length === 0) continue;
   const source = candidates.sort((a, b) => statSync(b).size - statSync(a).size)[0];
-  if (bucket === 'windows-arm64') {
-    copy(source, `${suffix()}_windows11_arm64.exe`);
-  } else {
-    copy(source, `${suffix()}_windows10_x64.exe`);
-    copy(source, `${suffix()}_windows11_x64.exe`);
-  }
+  copy(source, `${suffix()}_windows10_${arch}.exe`);
+  copy(source, `${suffix()}_windows11_${arch}.exe`);
 }
 
 // Manifiesto auxiliar para notas de release/verificación.

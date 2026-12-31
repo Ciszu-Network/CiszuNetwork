@@ -176,13 +176,24 @@ interface ReleaseEntry {
   storeAvailable?: boolean;
 }
 
+interface MobileVariant {
+  available?: boolean;
+  url?: string;
+  fileName?: string;
+  size?: number;
+  sha256?: string;
+  abi?: string;
+  label?: string;
+}
+
 interface MobilePlatformInfo {
   version: string;
   channel: string;
   requirement?: string;
   notes?: string;
   available: boolean;
-  direct?: { available: boolean; url: string; fileName?: string };
+  direct?: MobileVariant;
+  directs?: Record<string, MobileVariant> | null;
   play?: { available: boolean; url: string };
   appStore?: { available: boolean; url: string };
   status?: string;
@@ -200,6 +211,9 @@ const FORMAT_META: Record<string, { label: string; distro: string; manager: stri
   aab: { label: 'AAB', distro: 'Android · Google Play', manager: 'App Bundle' },
   play: { label: 'Google Play', distro: 'Android · Play Store', manager: 'Google Play' },
   appstore: { label: 'App Store', distro: 'iOS · App Store', manager: 'App Store' },
+  dmg: { label: 'DMG', distro: 'macOS · Apple Disk Image', manager: 'arrastrar a Aplicaciones' },
+  pacman: { label: 'Pacman', distro: 'Arch Linux · Manjaro', manager: 'pacman -U' },
+  snap: { label: 'Snap', distro: 'Ubuntu · Fedora · ChromeOS (snapd)', manager: 'snap install' },
 };
 
 const GooglePlayIcon = ({ className = 'w-5 h-5' }: { className?: string }) => (
@@ -233,6 +247,7 @@ export default function DownloadPage() {
   const [releaseFormat, setReleaseFormat] = useState('all');
   const [releaseArch, setReleaseArch] = useState('all');
   const [releaseSort, setReleaseSort] = useState('newest');
+  const [linuxArch, setLinuxArch] = useState<'x64' | 'arm64'>('x64');
 
   useEffect(() => {
     let cancelled = false;
@@ -255,14 +270,24 @@ export default function DownloadPage() {
 
   const desktopReleases = releases.filter((entry) => !isMobileOs(entry.os));
   const latestBuild = desktopReleases.find((entry) => entry.channel === 'beta' && entry.status !== 'blocked_security' && entry.status !== 'blocked_support') || desktopReleases.find((entry) => entry.status === 'supported') || desktopReleases[0];
-  const linuxBuilds = releases.filter((entry) => entry.os === 'linux' && entry.arch === 'x64');
-  const latestLinuxEntry = (format: string) => linuxBuilds
-    .filter((entry) => entryFormat(entry) === format)
-    .sort((a, b) => {
-      const byVersion = b.launcherVersion.localeCompare(a.launcherVersion, undefined, { numeric: true });
-      return byVersion !== 0 ? byVersion : String(b.buildDate).localeCompare(String(a.buildDate));
-    })[0];
-  const linuxEntry = latestLinuxEntry('rpm') || latestLinuxEntry('deb') || latestLinuxEntry('appimage') || linuxBuilds[0];
+  const latestEntry = (list: ReleaseEntry[]) => list.sort((a, b) => {
+    const byVersion = b.launcherVersion.localeCompare(a.launcherVersion, undefined, { numeric: true });
+    return byVersion !== 0 ? byVersion : String(b.buildDate).localeCompare(String(a.buildDate));
+  })[0];
+  const linuxBuilds = releases.filter((entry) => entry.os === 'linux' && entry.arch === linuxArch);
+  const availableLinuxArches = (['x64', 'arm64'] as const).filter((arch) =>
+    releases.some((entry) => entry.os === 'linux' && entry.arch === arch && ['rpm', 'deb', 'appimage', 'flatpak', 'snap', 'pacman'].includes(entryFormat(entry))),
+  );
+  const latestLinuxEntry = (format: string) => latestEntry(linuxBuilds.filter((entry) => entryFormat(entry) === format));
+  const linuxEntry = latestLinuxEntry('rpm') || latestLinuxEntry('deb') || latestLinuxEntry('appimage') || latestLinuxEntry('flatpak') || linuxBuilds[0];
+  const macBuilds = releases.filter((entry) => entry.os === 'macos' && entryFormat(entry) === 'dmg');
+  const latestMacEntry = (arch: string) => latestEntry(macBuilds.filter((entry) => entry.arch === arch));
+  const macEntry = latestMacEntry('arm64') || latestMacEntry('x64');
+  const winEntryFor = (os: string, arch: string) => {
+    const osName = os === 'w10' ? 'windows10' : 'windows11';
+    return latestEntry(releases.filter((entry) => entry.os === osName && entry.arch === arch));
+  };
+  const isArchAvailable = (os: string, arch: string) => Boolean(winEntryFor(os, arch));
   const releaseRows = releases
     .filter((entry) => {
       const query = releaseQuery.trim().toLowerCase();
@@ -282,7 +307,11 @@ export default function DownloadPage() {
         .includes(query);
       const matchesChannel = releaseChannel === 'all' || entry.channel === releaseChannel;
       const matchesOS = releaseOS === 'all'
-        || (releaseOS === 'linux' ? entry.os === 'linux' : releaseOS === 'android' ? entry.os === 'android' : releaseOS === 'ios' ? entry.os === 'ios' : entry.os.startsWith('windows'));
+        || (releaseOS === 'linux' ? entry.os === 'linux'
+          : releaseOS === 'android' ? entry.os === 'android'
+            : releaseOS === 'ios' ? entry.os === 'ios'
+              : releaseOS === 'macos' ? entry.os === 'macos'
+                : entry.os.startsWith('windows'));
       const matchesFormat = releaseFormat === 'all' || format === releaseFormat;
       const matchesArch = releaseArch === 'all' || entry.arch === releaseArch;
       return matchesQuery && matchesChannel && matchesOS && matchesFormat && matchesArch;
@@ -295,7 +324,7 @@ export default function DownloadPage() {
 
   // Allowlist: valores válidos de SO y arquitectura (vienen de botones fijos)
   const VALID_OS = new Set(['w10', 'w11']);
-  const VALID_ARCH = new Set(['x86', 'x64', 'arm']);
+  const VALID_ARCH = new Set(['x86', 'x64', 'arm64']);
 
   const handleDownloadWindows = (e: React.MouseEvent, os: string, arch: string) => {
     e.preventDefault();
@@ -347,9 +376,10 @@ export default function DownloadPage() {
 
   const downloadHref = (entry: ReleaseEntry) => {
     if (entry.os === 'android') {
+      const params = new URLSearchParams({ format: 'apk', arch: entry.arch || 'arm64' });
       return entryFormat(entry) === 'play'
         ? (entry.storeUrl || 'https://play.google.com/store/apps/details?id=com.ciszunetwork.muzicmania')
-        : `/api/download/android?format=apk`;
+        : `/api/download/android?${params.toString()}`;
     }
     if (entry.os === 'ios') {
       return entry.storeUrl || '/api/download/ios?format=appstore';
@@ -362,6 +392,14 @@ export default function DownloadPage() {
         channel: entry.channel,
       });
       return `/api/download/linux?${params.toString()}`;
+    }
+    if (entry.os === 'macos') {
+      const params = new URLSearchParams({
+        arch: entry.arch || 'x64',
+        version: entry.launcherVersion,
+        channel: entry.channel,
+      });
+      return `/api/download/macos?${params.toString()}`;
     }
     const params = new URLSearchParams({
       os: entry.os === 'windows11' ? 'w11' : 'w10',
@@ -378,6 +416,9 @@ export default function DownloadPage() {
     if (format === 'rpm') return `sudo dnf install ./${entry.fileName}`;
     if (format === 'deb') return `sudo apt install ./${entry.fileName}`;
     if (format === 'appimage') return `chmod +x ${entry.fileName}\n./${entry.fileName}`;
+    if (format === 'flatpak') return `flatpak install ./${entry.fileName}`;
+    if (format === 'snap') return `sudo snap install ./${entry.fileName} --dangerous`;
+    if (format === 'pacman') return `sudo pacman -U ./${entry.fileName}`;
     return '';
   };
 
@@ -391,20 +432,11 @@ export default function DownloadPage() {
     visible: { opacity: 1, y: 0, transition: { duration: 0.7, ease: 'easeOut' } }
   };
 
-  // Las combinaciones realmente compiladas (las demas muestran error personalizado)
-  const AVAILABLE: Record<string, string[]> = {
-    w10: ['x64'],
-    w11: ['x64'],
-    linux: ['x64'],
-  };
-
-  const archRows: { arch: string; label: string; size: string }[] = [
-    { arch: 'x86', label: 'x86 (32 bits)', size: '~ 2.8 MB' },
-    { arch: 'x64', label: 'x64 (64 bits)', size: '~ 11.7 MB' },
-    { arch: 'arm', label: 'ARM64', size: '~ 3.2 MB' },
+  const archRows: { arch: string; label: string }[] = [
+    { arch: 'x86', label: 'x86 (32 bits)' },
+    { arch: 'x64', label: 'x64 (64 bits)' },
+    { arch: 'arm64', label: 'ARM64' },
   ];
-
-  const isArchAvailable = (os: string, arch: string) => AVAILABLE[os]?.includes(arch);
 
   return (
     <MainLayout>
@@ -498,8 +530,10 @@ export default function DownloadPage() {
                       </div>
                     </div>
                     <div className="space-y-2">
-                      {archRows.map(({ arch, label, size }) => {
-                        const available = isArchAvailable('w10', arch);
+                      {archRows.map(({ arch, label }) => {
+                        const winEntry = winEntryFor('w10', arch);
+                        const available = Boolean(winEntry);
+                        const size = winEntry?.size ? `${(winEntry.size / 1024 / 1024).toFixed(1)} MB` : '';
                         return (
                         <div key={`w10-${arch}`} className={`flex items-center justify-between bg-black/40 border ${available ? 'border-white/5' : 'border-rose-900/30'} rounded-xl px-4 py-3`}>
                           <div className="text-[10px] font-black text-gray-400 uppercase tracking-widest">
@@ -540,8 +574,10 @@ export default function DownloadPage() {
                       </div>
                     </div>
                     <div className="space-y-2">
-                      {archRows.map(({ arch, label, size }) => {
-                        const available = isArchAvailable('w11', arch);
+                      {archRows.map(({ arch, label }) => {
+                        const winEntry = winEntryFor('w11', arch);
+                        const available = Boolean(winEntry);
+                        const size = winEntry?.size ? `${(winEntry.size / 1024 / 1024).toFixed(1)} MB` : '';
                         return (
                         <div key={`w11-${arch}`} className={`flex items-center justify-between bg-black/40 border ${available ? 'border-white/5' : 'border-rose-900/30'} rounded-xl px-4 py-3`}>
                           <div className="text-[10px] font-black text-gray-400 uppercase tracking-widest">
@@ -570,39 +606,74 @@ export default function DownloadPage() {
           </div>
 
           {/* MACOS PC */}
-          <div className="relative group p-1 bg-[#05050a]/40 rounded-[2.5rem] border border-white/5">
+          <div className={`relative group p-1 rounded-[2.5rem] border ${macEntry ? 'bg-gradient-to-br from-white/15 via-transparent to-transparent border-white/15' : 'bg-[#05050a]/40 border-white/5'}`}>
             <div className="relative p-8 flex flex-col justify-between min-h-[420px]">
               <div className="space-y-6">
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 text-gray-500 flex items-center justify-center p-2.5 bg-white/5 border border-white/10 rounded-2xl">
-                    <AppleIcon />
+                <div className="flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-4">
+                    <div className={`w-12 h-12 flex items-center justify-center p-2.5 rounded-2xl border ${macEntry ? 'text-white bg-white/10 border-white/20' : 'text-gray-500 bg-white/5 border-white/10'}`}>
+                      <AppleIcon />
+                    </div>
+                    <div>
+                      <h2 className={`text-xl font-header font-black italic uppercase tracking-tight ${macEntry ? 'text-white' : 'text-gray-400'}`}>{t.pages.download.macosEdition}</h2>
+                      <span className={`text-[8px] font-bold uppercase tracking-widest px-2 py-0.5 rounded border block mt-0.5 w-fit ${macEntry ? 'text-emerald-300 bg-emerald-400/10 border-emerald-300/30' : 'text-rose-500 bg-rose-500/10 border-rose-500/20'}`}>
+                        {macEntry ? 'DISPONIBLE · BETA' : 'CERRADO'}
+                      </span>
+                    </div>
                   </div>
-                  <div>
-                    <h2 className="text-xl font-header font-black text-gray-400 italic uppercase tracking-tight">{t.pages.download.macosEdition}</h2>
-                    <span className="text-[8px] font-bold text-rose-500 uppercase tracking-widest bg-rose-500/10 px-2 py-0.5 rounded border border-rose-500/20 block mt-0.5 w-fit">CERRADO</span>
-                  </div>
+                  {macEntry && <span className="text-[8px] font-black uppercase tracking-widest text-gray-500">v{macEntry.launcherVersion} · DMG</span>}
                 </div>
 
-                <p className="text-gray-500 font-bold text-xs leading-relaxed">
+                <p className={`font-bold text-xs leading-relaxed ${macEntry ? 'text-gray-300' : 'text-gray-500'}`}>
                   {t.pages.download.macosDesc}
                 </p>
 
-                <div className="space-y-2 text-[10px] text-gray-600 font-black uppercase tracking-widest border-t border-white/5 pt-4">
-                  <div className="flex justify-between"><span>{t.pages.download.versionLabel}</span><span>{t.pages.download.versionValue}</span></div>
-                  <div className="flex justify-between"><span>{t.pages.download.sizeLabel}</span><span>{t.pages.download.sizeMac}</span></div>
-                  <div className="flex justify-between"><span>{t.pages.download.formatLabel}</span><span>{t.pages.download.formatMac}</span></div>
-                </div>
+                {macEntry ? (
+                  <div className="space-y-2">
+                    {(['arm64', 'x64'] as const).map((arch) => {
+                      const entry = latestMacEntry(arch);
+                      if (!entry) return null;
+                      return (
+                        <div key={`mac-${arch}`} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/40 px-4 py-3">
+                          <div>
+                            <p className="text-[10px] font-black uppercase tracking-widest text-white">{arch === 'arm64' ? 'Apple Silicon · arm64' : 'Intel · x64'}</p>
+                            <p className="text-[8px] font-bold uppercase tracking-widest text-gray-500">{entry.fileName} · {(entry.size / 1024 / 1024).toFixed(1)} MB</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsDownloading(`macos-${arch}`);
+                              toast(t.pages.download.thanksToast, 'success');
+                              const url = new URL('/api/download/macos', window.location.origin);
+                              url.searchParams.set('arch', arch);
+                              url.searchParams.set('version', entry.launcherVersion);
+                              url.searchParams.set('channel', entry.channel);
+                              setTimeout(() => openExternalOrCheckout(url.toString()), 1200);
+                            }}
+                            className="shrink-0 rounded-lg border border-white/30 bg-white/10 px-3 py-2 font-header text-[9px] font-black uppercase tracking-widest text-white transition hover:bg-white hover:text-black"
+                          >
+                            Descargar DMG
+                          </button>
+                        </div>
+                      );
+                    })}
+                    <p className="text-[8px] font-bold leading-relaxed text-amber-200/70">DMG sin firma/notarización de Apple (requiere Apple Developer Program para evitar avisos de Gatekeeper).</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2 text-[10px] text-gray-600 font-black uppercase tracking-widest border-t border-white/5 pt-4">
+                    <div className="flex justify-between"><span>{t.pages.download.versionLabel}</span><span>{t.pages.download.versionValue}</span></div>
+                    <div className="flex justify-between"><span>{t.pages.download.formatLabel}</span><span>{t.pages.download.formatMac}</span></div>
+                  </div>
+                )}
               </div>
 
-              <div className="pt-8">
-                <button 
-                  onClick={() => handleUnsupportedOS('macOS')}
-                  className="w-full py-4 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 text-gray-500 hover:text-white rounded-xl font-header font-black uppercase tracking-widest text-xs hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer relative"
-                >
-                  <LockBadge />
-                  {t.pages.download.joinBeta}
-                </button>
-              </div>
+              {!macEntry && (
+                <div className="pt-8">
+                  <button onClick={() => handleUnsupportedOS('macOS')} className="w-full py-4 bg-white/5 hover:bg-white/10 border border-white/10 text-gray-500 rounded-xl font-header font-black uppercase tracking-widest text-xs flex items-center justify-center gap-2">
+                    <LockBadge /> {t.pages.download.joinBeta}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -621,8 +692,19 @@ export default function DownloadPage() {
                     </span>
                   </div>
                 </div>
-                <div className="flex flex-wrap gap-2 text-[8px] font-black uppercase tracking-widest text-gray-500">
-                  <span className="border border-white/10 rounded-lg px-2.5 py-1.5">x86_64 · 64 bits</span>
+                <div className="flex flex-wrap items-center gap-2 text-[8px] font-black uppercase tracking-widest text-gray-500">
+                  <div className="inline-flex overflow-hidden rounded-lg border border-white/10 bg-black/40 p-0.5">
+                    {availableLinuxArches.map((arch) => (
+                      <button
+                        key={`linux-arch-${arch}`}
+                        type="button"
+                        onClick={() => setLinuxArch(arch)}
+                        className={`rounded-md px-2.5 py-1.5 transition ${linuxArch === arch ? 'bg-neon-cyan text-black' : 'text-gray-400 hover:text-white'}`}
+                      >
+                        {arch === 'arm64' ? 'ARM64 · 64 bits' : 'x86_64 · 64 bits'}
+                      </button>
+                    ))}
+                  </div>
                   <span className="border border-white/10 rounded-lg px-2.5 py-1.5">kernel 5.15+</span>
                   <span className="border border-neon-cyan/30 text-neon-cyan rounded-lg px-2.5 py-1.5">WebKitGTK 4.1</span>
                 </div>
@@ -633,8 +715,8 @@ export default function DownloadPage() {
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {(['rpm', 'deb', 'appimage', 'flatpak'] as const).map((format) => {
-                  const entry = format === 'flatpak' ? undefined : latestLinuxEntry(format);
+                {(['rpm', 'deb', 'appimage', 'flatpak', 'pacman', 'snap'] as const).map((format) => {
+                  const entry = latestLinuxEntry(format);
                   const available = Boolean(entry);
                   const meta = FORMAT_META[format];
                   return (
@@ -645,25 +727,21 @@ export default function DownloadPage() {
                           <p className="text-[8px] font-bold uppercase tracking-widest text-gray-500 mt-1">{meta.distro}</p>
                         </div>
                         <span className={`text-[8px] font-black uppercase tracking-widest rounded border px-2 py-0.5 ${available ? 'text-neon-cyan border-neon-cyan/30 bg-neon-cyan/10' : 'text-gray-500 border-white/10 bg-white/5'}`}>
-                          {available ? `${(entry!.size / 1024 / 1024).toFixed(1)} MB` : format === 'flatpak' ? 'Próximamente' : 'No compilado'}
+                          {available ? `${(entry!.size / 1024 / 1024).toFixed(1)} MB` : 'No compilado'}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-3">
                         <span className="text-[9px] font-bold uppercase tracking-widest text-gray-600">
                           {available ? `v${entry!.launcherVersion} · ${entry!.channel.toUpperCase()}` : meta.manager}
                         </span>
-                        {format === 'flatpak' ? (
-                          <span className="text-[9px] font-black uppercase tracking-widest text-amber-400">Flathub</span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => handleDownloadLinux(format)}
-                            disabled={isDownloading !== null || !available}
-                            className={`px-3 py-2 rounded-lg border font-header font-black uppercase tracking-widest text-[9px] transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${available ? 'border-neon-cyan/30 bg-neon-cyan/10 text-neon-cyan hover:bg-neon-cyan hover:text-black' : 'border-white/10 bg-white/5 text-gray-500'}`}
-                          >
-                            Descargar
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadLinux(format)}
+                          disabled={isDownloading !== null || !available}
+                          className={`px-3 py-2 rounded-lg border font-header font-black uppercase tracking-widest text-[9px] transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${available ? 'border-neon-cyan/30 bg-neon-cyan/10 text-neon-cyan hover:bg-neon-cyan hover:text-black' : 'border-white/10 bg-white/5 text-gray-500'}`}
+                        >
+                          Descargar
+                        </button>
                       </div>
                     </div>
                   );
@@ -671,7 +749,7 @@ export default function DownloadPage() {
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 border-t border-white/5 pt-4">
-                {(['rpm', 'deb', 'appimage'] as const).map((format) => {
+                {(['rpm', 'deb', 'appimage', 'flatpak', 'pacman', 'snap'] as const).map((format) => {
                   const entry = latestLinuxEntry(format);
                   if (!entry) return null;
                   return (
@@ -688,7 +766,7 @@ export default function DownloadPage() {
               </div>
 
               <p className="text-[9px] font-bold text-gray-600 leading-relaxed">
-                Los paquetes DEB/RPM se actualizan con el gestor del sistema. AppImage es portable. Flatpak se publicará en Flathub; mientras tanto, usa DEB o RPM. Verifica el SHA256 en el centro de versiones antes de instalar.
+                Los paquetes DEB/RPM se actualizan con el gestor del sistema. AppImage y Flatpak son portables; instala el .flatpak con <span className="font-mono">flatpak install</span>. Verifica el SHA256 en el centro de versiones antes de instalar.
               </p>
               <a href="https://ciszu-network.github.io/muzicmania-packages/" target="_blank" rel="noreferrer" className="text-[9px] font-black uppercase tracking-widest text-neon-cyan hover:text-white transition-colors">
                 Repositorios DNF/APT firmados →
@@ -720,7 +798,11 @@ export default function DownloadPage() {
             {/* ANDROID */}
             {(() => {
               const android = mobileDownloads?.android;
-              const directAvailable = Boolean(android?.direct?.available && android?.direct?.url);
+              const variants: Array<[string, MobileVariant]> = android?.directs && Object.keys(android.directs).length > 0
+                ? Object.entries(android.directs)
+                : (android?.direct ? [['arm64', android.direct]] : []);
+              const availableVariants = variants.filter(([, variant]) => Boolean(variant.available && variant.url));
+              const directAvailable = availableVariants.length > 0;
               const playAvailable = Boolean(android?.play?.available && android?.play?.url);
               return (
                 <div className="relative overflow-hidden rounded-3xl border border-emerald-400/25 bg-gradient-to-br from-emerald-500/10 via-[#05050a]/60 to-transparent p-6 sm:p-8">
@@ -748,19 +830,29 @@ export default function DownloadPage() {
                     {android?.requirement || 'Android 8.0+ · recomendado Android 13+ · arm64/armv7/x86_64'}
                   </p>
                   <div className="relative mt-5 grid gap-2 sm:grid-cols-2">
-                    <button
-                      type="button"
-                      disabled={!directAvailable}
-                      onClick={() => {
-                        if (!directAvailable) return;
-                        setIsDownloading('android-apk');
-                        openExternalOrCheckout('/api/download/android?format=apk');
-                      }}
-                      className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-3.5 font-header text-[10px] font-black uppercase tracking-widest transition-all ${directAvailable ? 'border-emerald-300/40 bg-emerald-400/15 text-emerald-100 hover:bg-emerald-400/25' : 'cursor-not-allowed border-white/10 bg-white/5 text-gray-500'}`}
-                    >
-                      {directAvailable ? <DownloadIcon /> : <LockBadge />}
-                      {directAvailable ? t.pages.download.downloadApk : t.pages.download.mobileApkSoon}
-                    </button>
+                    {directAvailable ? availableVariants.map(([key, variant]) => (
+                      <button
+                        key={`android-${key}`}
+                        type="button"
+                        disabled={isDownloading !== null}
+                        onClick={() => {
+                          setIsDownloading(`android-${key}`);
+                          openExternalOrCheckout(`/api/download/android?format=apk&arch=${encodeURIComponent(key)}`);
+                        }}
+                        className="inline-flex flex-col items-center justify-center rounded-xl border border-emerald-300/40 bg-emerald-400/15 px-4 py-3 font-header text-[10px] font-black uppercase tracking-widest text-emerald-100 transition-all hover:bg-emerald-400/25"
+                      >
+                        <span className="inline-flex items-center gap-2"><DownloadIcon /> APK {variant.label || key.toUpperCase()}</span>
+                        <span className="mt-1 text-[8px] font-bold text-emerald-200/70">{variant.abi || key}{variant.size ? ` · ${(variant.size / 1024 / 1024).toFixed(1)} MB` : ''}</span>
+                      </button>
+                    )) : (
+                      <button
+                        type="button"
+                        disabled
+                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-3.5 font-header text-[10px] font-black uppercase tracking-widest text-gray-500"
+                      >
+                        <LockBadge /> {t.pages.download.mobileApkSoon}
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={!playAvailable}
@@ -768,7 +860,7 @@ export default function DownloadPage() {
                         if (!playAvailable || !android?.play?.url) return;
                         openExternalOrCheckout('/api/download/android?format=play');
                       }}
-                      className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-3.5 font-header text-[10px] font-black uppercase tracking-widest transition-all ${playAvailable ? 'border-cyan-300/40 bg-cyan-400/15 text-cyan-100 hover:bg-cyan-400/25' : 'cursor-not-allowed border-white/10 bg-white/5 text-gray-500'}`}
+                      className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-3.5 font-header text-[10px] font-black uppercase tracking-widest transition-all sm:col-span-2 ${playAvailable ? 'border-cyan-300/40 bg-cyan-400/15 text-cyan-100 hover:bg-cyan-400/25' : 'cursor-not-allowed border-white/10 bg-white/5 text-gray-500'}`}
                     >
                       {playAvailable ? <GooglePlayIcon /> : <LockBadge />}
                       {playAvailable ? t.pages.download.downloadPlay : t.pages.download.mobilePlaySoon}
@@ -1019,6 +1111,7 @@ export default function DownloadPage() {
                 <option value="all">Todos los OS</option>
                 <option value="linux">Linux</option>
                 <option value="windows">Windows</option>
+                <option value="macos">macOS</option>
                 <option value="android">Android</option>
                 <option value="ios">iOS</option>
               </select>
@@ -1032,8 +1125,11 @@ export default function DownloadPage() {
                 <option value="deb">DEB</option>
                 <option value="appimage">AppImage</option>
                 <option value="flatpak">Flatpak</option>
+                <option value="snap">Snap</option>
+                <option value="pacman">Pacman (Arch)</option>
                 <option value="exe">EXE</option>
                 <option value="msi">MSI</option>
+                <option value="dmg">DMG</option>
                 <option value="apk">APK</option>
                 <option value="play">Google Play</option>
                 <option value="appstore">App Store</option>
@@ -1045,7 +1141,7 @@ export default function DownloadPage() {
               >
                 <option value="all">Todas las arquitecturas</option>
                 <option value="x64">x86_64 / x64</option>
-                <option value="arm64">ARM64</option>
+                <option value="arm64">ARM64 / AArch64</option>
                 <option value="x86">x86 (32 bits)</option>
               </select>
               <select

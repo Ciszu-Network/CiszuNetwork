@@ -8,28 +8,37 @@ function mobileEntries() {
   const android = mobileDownloads.android;
   const ios = mobileDownloads.ios;
   const entries: Record<string, unknown>[] = [];
-  entries.push({
-    launcherVersion: android.version,
-    mobileVersion: android.version,
-    gameVersion: '1.0.0-beta',
-    channel: android.channel,
-    os: 'android',
-    osLabel: 'Android',
-    arch: 'arm64',
-    format: 'apk',
-    fileName: android.direct.fileName,
-    path: '',
-    size: android.direct.size,
-    sha256: android.direct.sha256,
-    buildDate: android.buildDate,
-    changelogUrl: changeLog,
-    releaseTag: tag,
-    available: Boolean(android.direct.available && android.direct.url),
-    downloadUrl: android.direct.url || '',
-    status: android.direct.available ? 'supported' : 'planned',
-    storeUrl: android.play.url,
-    storeAvailable: Boolean(android.play.available),
-  });
+  const directs = (android as unknown as {
+    directs?: Record<string, { available?: boolean; url?: string; fileName?: string; size?: number; sha256?: string; abi?: string; label?: string }>;
+  }).directs;
+  const variants: Array<[string, { available?: boolean; url?: string; fileName?: string; size?: number; sha256?: string; abi?: string; label?: string }]> =
+    directs && Object.keys(directs).length > 0
+      ? Object.entries(directs)
+      : [['arm64', { ...android.direct, abi: 'arm64-v8a', label: 'ARM64' }]];
+  for (const [key, variant] of variants) {
+    entries.push({
+      launcherVersion: android.version,
+      mobileVersion: android.version,
+      gameVersion: '1.0.0-beta',
+      channel: android.channel,
+      os: 'android',
+      osLabel: `Android · ${variant.label || key}`,
+      arch: key,
+      format: 'apk',
+      fileName: variant.fileName || `MuzicMania Android ${key}`,
+      path: '',
+      size: variant.size || 0,
+      sha256: variant.sha256 || '',
+      buildDate: android.buildDate,
+      changelogUrl: changeLog,
+      releaseTag: tag,
+      available: Boolean(variant.available && variant.url),
+      downloadUrl: variant.url || '',
+      status: variant.available ? 'supported' : 'planned',
+      storeUrl: android.play.url,
+      storeAvailable: Boolean(android.play.available),
+    });
+  }
   entries.push({
     launcherVersion: android.version,
     mobileVersion: android.version,

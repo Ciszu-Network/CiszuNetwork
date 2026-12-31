@@ -26,6 +26,24 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'launcher-v2.6.49-beta',
+    version: 'LAUNCHER V2.6.49 BETA',
+    code: 'L-2649-BETA',
+    title: 'Launcher 2.6.49 beta: todas las arquitecturas para Windows, macOS, Linux y Android',
+    description: 'Se publican las compilaciones que faltaban: Windows 10/11 x86 y ARM64, macOS Intel (x64) y Apple Silicon (arm64), Linux ARM64 en DEB/RPM/AppImage y Flatpak x64/ARM64, y APKs Android para arm64-v8a, armeabi-v7a, x86_64 y x86. Todo queda integrado en el centro de descargas, registro y manifiesto firmado.',
+    date: '2026-12-31',
+    author: 'CiszukoAntony',
+    types: ['build', 'feat', 'fix'],
+    likes: 0,
+    details: [
+      { text: 'Windows: instaladores NSIS para Windows 10/11 en x64, x86 (32 bits) y ARM64; el centro de descargas detecta automáticamente las arquitecturas publicadas.', type: 'build' },
+      { text: 'macOS: DMG para Intel x64 y Apple Silicon arm64 disponibles en /download y /api/download/macos (sin firmar/notarizar hasta contar con Apple Developer Program).', type: 'build' },
+      { text: 'Linux: DEB, RPM y AppImage para x64 y ARM64, además de Flatpak x64 y ARM64; selector de arquitectura en el centro de descargas.', type: 'build' },
+      { text: 'Android: APKs directos por ABI (arm64-v8a, armeabi-v7a, x86_64 y x86) con firmas debug estables, publicados en la release móvil y listados en /download.', type: 'build' },
+      { text: 'Registro y manifiesto: entradas para todas las OS/arquitecturas y formatos, API de descargas por arquitectura y verificación SHA256.', type: 'feat' },
+    ],
+  },
+  {
     id: 'launcher-v2.6.48-beta',
     version: 'LAUNCHER V2.6.48 BETA',
     code: 'L-2648-BETA',
