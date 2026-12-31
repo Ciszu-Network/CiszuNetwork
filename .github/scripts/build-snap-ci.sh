@@ -27,16 +27,17 @@ tar -C "$ROOT" \
   projects/ciszugames/muzicmania/launcher/release-policy.pub \
   projects/ciszugames/muzicmania/content/logos/images/not-outline/isotype/color/muzicmania_logo_isotipo_notoutline_color_ztransparent_cpurple.svg
 
-python3 - "$PKG_DIR/snapcraft.yaml" "$PKG_DIR/snapcraft.ci.yaml" "$VERSION" <<'PY'
+python3 - "$PKG_DIR/snapcraft.yaml" "$VERSION" <<'PY'
 import sys
 import yaml
 
-src, dst, version = sys.argv[1], sys.argv[2], sys.argv[3]
-with open(src, encoding='utf-8') as fh:
+path, version = sys.argv[1], sys.argv[2]
+with open(path, encoding='utf-8') as fh:
     data = yaml.safe_load(fh)
 data['version'] = version
 part = data['parts']['muzicmania']
 part['source'] = 'muzicmania-src.tar.gz'
+part.pop('source-checksum', None)
 part['build-packages'] = sorted(set((part.get('build-packages') or []) + [
     'ca-certificates',
     'curl',
@@ -48,7 +49,7 @@ part['build-packages'] = sorted(set((part.get('build-packages') or []) + [
     'pkg-config',
     'build-essential',
 ]))
-with open(dst, 'w', encoding='utf-8') as fh:
+with open(path, 'w', encoding='utf-8') as fh:
     yaml.safe_dump(data, fh, sort_keys=False)
 PY
 

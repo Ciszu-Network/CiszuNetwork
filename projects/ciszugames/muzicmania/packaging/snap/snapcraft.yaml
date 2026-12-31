@@ -26,7 +26,8 @@ apps:
 parts:
   muzicmania:
     plugin: nil
-    source: ../../launcher/src-tauri
+    source: https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.49-beta/muzicmania-2.6.49-src.tar.gz
+    source-checksum: sha256/3e842f7a8619968413fe6a7bb0ad2cd80dbe3730338f516881b1b84561d19e3d
     build-packages:
       - build-essential
       - ca-certificates
