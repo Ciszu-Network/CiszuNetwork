@@ -1278,6 +1278,25 @@
   }
 
   /* ── Utilidades UI ───────────────────────────────────────── */
+  // Construye texto enriquecido sin innerHTML: solo reconoce <strong>…</strong>
+  // (etiquetas estáticas del diccionario local) y el resto va como nodo de texto.
+  function renderTrustedRichText(el, value) {
+    var text = String(value == null ? '' : value);
+    el.replaceChildren();
+    var parts = text.split(/(<strong>[\s\S]*?<\/strong>)/g);
+    parts.forEach(function (part) {
+      if (!part) return;
+      var match = /^<strong>([\s\S]*?)<\/strong>$/.exec(part);
+      if (match) {
+        var strong = document.createElement('strong');
+        strong.textContent = match[1];
+        el.appendChild(strong);
+      } else {
+        el.appendChild(document.createTextNode(part));
+      }
+    });
+  }
+
   function applyI18n(root) {
     var scope = root || document;
     scope.querySelectorAll('[data-i18n]').forEach(function (el) {
@@ -1285,7 +1304,7 @@
       el.textContent = t(key);
     });
     scope.querySelectorAll('[data-i18n-html]').forEach(function (el) {
-      el.innerHTML = t(el.getAttribute('data-i18n-html'));
+      renderTrustedRichText(el, t(el.getAttribute('data-i18n-html')));
     });
     scope.querySelectorAll('[data-i18n-placeholder]').forEach(function (el) {
       el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder')));
