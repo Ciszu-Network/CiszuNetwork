@@ -1159,3 +1159,8 @@ _Última revisión: 30 dic 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `LAUNCHER_S
 - **Validación:** `tsc --noEmit` (MuzicMania y utils), ESLint focalizado, `build:vinext`, API dev (`skin-packages` 200 con 41 paquetes, interactions 200) y preview Playwright (dropdown, partículas, detalle de pack, sliders/lupa/descartar) verdes; `TODO.md` ajenos intactos.
 
 _Última revisión: 30 dic 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `STORE_ECONOMY_PLAN.md`.
+
+
+## Hotfix 30 dic 2026 (launcher 2.6.45 Linux: `update_size_mismatch`)
+
+- Manifiesto firmado y registros de descargas actualizados con tamaño/SHA reales de DEB/RPM 2.6.45 Linux x64 de GitHub Releases; firma Ed25519 verificada. Launcher: retry de mirror antes de fallar por tamaño y mensaje legible en UI.

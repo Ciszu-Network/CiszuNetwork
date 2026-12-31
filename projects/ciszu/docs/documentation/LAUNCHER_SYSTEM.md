@@ -502,3 +502,12 @@ _Última revisión: 27 dic 2026._ Relacionado: `DESKTOP_SHELL_SYSTEM.md`,
 
 _Última revisión: 30 dic 2026._ Relacionado: `DESKTOP_SHELL_SYSTEM.md`,
 `INSTALLERS_SYSTEM.md`, `RELEASE_POLICY_SYSTEM.md`, `MOBILE_APP_SYSTEM.md`, `PROJECTS_SYSTEM.md`.
+
+
+### Hotfix manifiesto 2.6.45 Linux (30 dic 2026)
+
+- **Síntoma:** al actualizar 2.6.45 en Linux aparecía `update_size_mismatch` (p. ej. `12425385:12436586`): los assets DEB/RPM publicados en GitHub Releases habían sido re-subidos con otro tamaño/hash y el manifiesto firmado conservaba los valores del build local.
+- **Fix:** se actualizaron `size`/`sha256` de DEB y RPM 2.6.45 Linux x64 a los assets reales de GitHub (AppImage ya coincidía), se regeneró y firmó el manifiesto con la clave Ed25519 de producción (`release-manifest.json`, `releases-manifest.json` y sus `.sig` en launcher, `website/public` y `website/src/data`, además de `downloads-registry.json`/`downloads-latest.json`).
+- **Robustez:** `launcher_start_update` prueba el `mirror_url` antes de fallar cuando hay mismatch de tamaño y elimina el archivo inválido; el JS muestra un mensaje legible para `update_size_mismatch` en lugar del código crudo.
+
+_Última revisión: 30 dic 2026._

@@ -3117,13 +3117,36 @@ fn launcher_start_update(
             }
             match child.try_wait() {
                 Ok(Some(exit)) => {
-                    if exit.success() && downloaded > 0 {
-                        if size > 0 && downloaded != size {
-                            let mut status = update_state.0.lock().unwrap();
-                            status.state = "error".to_string();
-                            status.error = format!("update_size_mismatch:{downloaded}:{size}");
-                            return;
+                    let size_mismatch = exit.success() && downloaded > 0 && size > 0 && downloaded != size;
+                    if size_mismatch {
+                        // El archivo llegó completo pero no coincide con el manifiesto
+                        // firmado (p. ej. asset re-subido). Probar el mirror antes de fallar.
+                        if !tried_mirror {
+                            if let Some(mirror_url) = mirror.as_ref() {
+                                tried_mirror = true;
+                                let _ = std::fs::remove_file(&setup_path);
+                                match spawn_update_curl(mirror_url, &setup_path) {
+                                    Ok(next) => {
+                                        child = next;
+                                        active_url = mirror_url.clone();
+                                        continue;
+                                    }
+                                    Err(error) => {
+                                        let mut status = update_state.0.lock().unwrap();
+                                        status.state = "error".to_string();
+                                        status.error = error;
+                                        return;
+                                    }
+                                }
+                            }
                         }
+                        let _ = std::fs::remove_file(&setup_path);
+                        let mut status = update_state.0.lock().unwrap();
+                        status.state = "error".to_string();
+                        status.error = format!("update_size_mismatch:{downloaded}:{size}");
+                        return;
+                    }
+                    if exit.success() && downloaded > 0 {
                         let mut status = update_state.0.lock().unwrap();
                         status.state = "ready".to_string();
                         status.downloaded = downloaded;

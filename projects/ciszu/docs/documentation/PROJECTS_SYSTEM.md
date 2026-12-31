@@ -1585,3 +1585,8 @@ _Última revisión: 30 dic 2026._ Relacionado: `STATUS_SYSTEM.md`, `LAUNCHER_SYS
 - **Validación:** `tsc --noEmit` (MuzicMania y `@ciszunetwork/utils`), ESLint focalizado, `build:vinext`, API dev (`skin-packages` 200 con 41 paquetes, interactions 200) y preview Playwright (dropdown, partículas, pack/detalle, sliders/lupa/descartar) verdes; `TODO.md` ajenos intactos.
 
 _Última revisión: 30 dic 2026._ Relacionado: `STATUS_SYSTEM.md`, `STORE_ECONOMY_PLAN.md`, `PROJECT_HISTORY.md`.
+
+
+## Hotfix 30 dic 2026 (manifiesto launcher 2.6.45 Linux)
+
+- Corregidos `size`/`sha256` de DEB y RPM 2.6.45 Linux x64 en el manifiesto firmado y registros de descargas (los assets de GitHub habían cambiado tras el build); manifiesto regenerado y firmado con la clave Ed25519 de producción. `launcher_start_update` reintenta el mirror ante mismatch de tamaño y la UI muestra un error legible.

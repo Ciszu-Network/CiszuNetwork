@@ -50,8 +50,8 @@
             "minimumLinux": "glibc 2.39",
             "fileName": "MuzicMania_Game-v2.1.1_Launcher-v2.6.45_beta_linux_x64.deb",
             "path": "linux/x64/2.6.45/beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.45_beta_linux_x64.deb",
-            "size": 12431104,
-            "sha256": "30BF60B162203C6EF0A2B9B3C7BB11B670CAECB1D43591A53C995BFE23653E43",
+            "size": 12420934,
+            "sha256": "A29D090E21850511FBE5DC3BD65001498FD86F9817F39A9A21FDE469AECB26D5",
             "buildDate": "2026-12-29",
             "changelogUrl": "https://muzicmania.ciszu.run.place/changelog/launcher-v2.6.45-beta",
             "releaseTag": "launcher-v2.6.45-beta"
@@ -67,8 +67,8 @@
             "minimumLinux": "glibc 2.39",
             "fileName": "MuzicMania_Game-v2.1.1_Launcher-v2.6.45_beta_linux_x64.rpm",
             "path": "linux/x64/2.6.45/beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.45_beta_linux_x64.rpm",
-            "size": 12436586,
-            "sha256": "84E1D27B24A4C306D8BF7315A2D41A79330AA3DF7A67B2773508CBD4077A9B31",
+            "size": 12425385,
+            "sha256": "1299F4893C3658BA6D36D4903EAB4142876C01EB6283A599DCBDE51C486A4168",
             "buildDate": "2026-12-29",
             "changelogUrl": "https://muzicmania.ciszu.run.place/changelog/launcher-v2.6.45-beta",
             "releaseTag": "launcher-v2.6.45-beta"
@@ -103,8 +103,8 @@
         "minimumLinux": "glibc 2.39",
         "fileName": "MuzicMania_Game-v2.1.1_Launcher-v2.6.45_beta_linux_x64.deb",
         "path": "linux/x64/2.6.45/beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.45_beta_linux_x64.deb",
-        "size": 12431104,
-        "sha256": "30BF60B162203C6EF0A2B9B3C7BB11B670CAECB1D43591A53C995BFE23653E43",
+        "size": 12420934,
+        "sha256": "A29D090E21850511FBE5DC3BD65001498FD86F9817F39A9A21FDE469AECB26D5",
         "buildDate": "2026-12-29",
         "changelogUrl": "https://muzicmania.ciszu.run.place/changelog/launcher-v2.6.45-beta",
         "releaseTag": "launcher-v2.6.45-beta"

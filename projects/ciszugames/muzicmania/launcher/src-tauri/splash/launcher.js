@@ -242,6 +242,7 @@ const ES_BASE = {
   updateInstallErrorTitle: 'Error al instalar',
   updateInstallErrorDesc: 'No se pudo abrir el instalador. Usa la descarga oficial.',
   updateDownloadInterruptedDesc: 'La descarga se interrumpió. Reintenta o continúa en modo offline; no se entrará en online sin actualizar.',
+  updateSizeMismatch: 'El archivo descargado no coincide con el manifiesto firmado. Reintenta la descarga o usa la descarga oficial.',
   updatePolicyFailed: 'No se pudo verificar la política online: {error}. Se usó {source}.',
   updateLocalCopy: 'la copia local',
   updatePolicyMeta: 'Política {version} · {source}{cache}',
@@ -664,6 +665,7 @@ const EN_BASE = {
   updateInstallErrorTitle: 'Installation error',
   updateInstallErrorDesc: 'Could not open the installer. Use the official download.',
   updateDownloadInterruptedDesc: 'The download was interrupted. Retry or continue offline; online will not start without updating.',
+  updateSizeMismatch: 'The downloaded file does not match the signed manifest. Retry the download or use the official download.',
   updatePolicyFailed: 'Could not verify the online policy: {error}. Used {source}.',
   updateLocalCopy: 'the local copy',
   updatePolicyMeta: 'Policy {version} · {source}{cache}',
@@ -2278,9 +2280,13 @@ async function waitForDownload() {
     }
     if (status.state === 'error') {
       state.updateFailed = true;
+      const rawError = String(status.error || '');
+      const friendlyError = rawError.startsWith('update_size_mismatch:')
+        ? tr('updateSizeMismatch')
+        : (rawError || tr('updateNetworkError'));
       setText('update-title', tr('updateDownloadErrorTitle'));
       setText('update-desc', tr('updateDownloadInterruptedDesc'));
-      setText('update-note', status.error || tr('updateNetworkError'));
+      setText('update-note', friendlyError);
       setBar('update-bar', 100);
       setPct('update-pct', 100);
       $('update-spinner')?.classList.add('hidden');
