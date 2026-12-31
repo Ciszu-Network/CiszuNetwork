@@ -47,7 +47,7 @@ PY
 
 cd "$PKG_DIR"
 rm -f ./*.snap
-snapcraft --destructive-mode --verbosity=brief
+sudo /snap/bin/snapcraft pack --destructive-mode --verbosity=brief
 BUILT="$(find . -maxdepth 2 -name '*.snap' -type f | head -n 1)"
 if [ -z "$BUILT" ]; then
   echo "Snapcraft no generó ningún .snap" >&2

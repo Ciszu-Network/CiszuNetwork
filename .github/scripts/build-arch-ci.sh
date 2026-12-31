@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
+# Construye el paquete Arch Linux (.pkg.tar.zst) x86_64 dentro de Docker.
 set -euo pipefail
+
 ROOT="$(pwd)"
 CONFIG="$ROOT/projects/ciszugames/muzicmania/launcher/build.config.json"
 VERSION="$(node -p "require('$CONFIG').launcherVersion")"
 GAME="$(node -p "require('$CONFIG').gameVersion")"
 CHANNEL="$(node -p "require('$CONFIG').channel")"
-mkdir -p "$ROOT/dist" "$ROOT/.opencode/temp"
 OUT_NAME="MuzicMania_Game-v${GAME}_Launcher-v${VERSION}_${CHANNEL}_linux_x64.pkg.tar.zst"
-cat > "$ROOT/.opencode/temp/arch-build.sh" <<'INNER'
+TMP_DIR="$ROOT/.opencode/temp"
+mkdir -p "$ROOT/dist" "$TMP_DIR"
+
+cat > "$TMP_DIR/arch-inner.sh" <<'INNER'
 set -euo pipefail
 pacman -Syu --noconfirm --needed >/dev/null
 pacman -S --noconfirm --needed rust cargo pkgconf openssl gtk3 webkit2gtk-4.1 libayatana-appindicator librsvg >/dev/null
@@ -40,8 +44,13 @@ sed -i "s/__VERSION__/${VERSION}/g" /tmp/pkgbuild/PKGBUILD
 chown -R builder:builder /tmp/pkgbuild
 chown -R builder:builder /src/projects/ciszugames/muzicmania/launcher/src-tauri/target 2>/dev/null || true
 su -s /bin/bash builder -c "cd /tmp/pkgbuild && makepkg --nodeps --force --noconfirm"
-cp /tmp/pkgbuild/*.pkg.tar.zst "/src/dist/__OUT_NAME__"
+cp /tmp/pkgbuild/*.pkg.tar.zst "/src/dist/${OUT_NAME}"
 INNER
-sed -i "s/__VERSION__/${VERSION}/g; s/__OUT_NAME__/${OUT_NAME}/g" "$ROOT/.opencode/temp/arch-build.sh"
-docker run --rm -v "$ROOT:/src" -w /src archlinux:base-devel bash /src/.opencode/temp/arch-build.sh
+
+docker run --rm \
+  -v "$ROOT:/src" \
+  -w /src \
+  -e VERSION="$VERSION" \
+  -e OUT_NAME="$OUT_NAME" \
+  archlinux:base-devel bash /src/.opencode/temp/arch-inner.sh
 ls -la "$ROOT/dist/$OUT_NAME"

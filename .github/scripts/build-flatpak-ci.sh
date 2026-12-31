@@ -20,8 +20,8 @@ if ! command -v flatpak-builder >/dev/null 2>&1 || ! command -v flatpak >/dev/nu
   sudo apt-get install -y flatpak flatpak-builder python3-pip git
 fi
 
-flatpak remote-add --if-not-exists --user flathub https://flathub.org/repo/flathub.flatpakrepo
-flatpak install --user -y --noninteractive flathub \
+sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+sudo flatpak install -y --noninteractive flathub \
   org.gnome.Platform//50 org.gnome.Sdk//50 \
   org.freedesktop.Sdk.Extension.rust-stable//25.08
 
