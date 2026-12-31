@@ -26,6 +26,25 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'launcher-v2.6.46-beta',
+    version: 'LAUNCHER V2.6.46 BETA',
+    code: 'L-2646-BETA',
+    title: 'Launcher 2.6.46 beta: iconos completos, volumen maestro visible y /play sin recuadro negro',
+    description: 'Nueva build oficial del launcher con iconos en todos los botones, control de volumen maestro visible y funcional en Configuración, y correcciones de presentación en /play: sin recuadro negro superior ni scrollbar dentro del launcher. Cada cambio de stage en /play (modos, salas, partidas y resultados) muestra ahora una pantalla de carga neón.',
+    date: '2026-12-31',
+    author: 'CiszukoAntony',
+    types: ['fix', 'ui', 'build'],
+    likes: 0,
+    details: [
+      { text: 'Launcher: todos los botones de todas las vistas (actualización, error de descarga, tutorial, login/MFA, menús, ajustes, diálogos y selector de idioma) incluyen su icono SVG o bandera, también los generados dinámicamente (versiones, notificaciones y métodos MFA).', type: 'ui' },
+      { text: 'Configuración del launcher: sección Volumen con volumen maestro 0–100, botón de silenciar/restaurar, porcentaje visible y persistencia en DesktopSettings.master_volume; el valor se aplica al launcher, al juego online (HTMLMediaElement + WebAudio) y al juego offline local por postMessage.', type: 'fix' },
+      { text: '/play en launcher: se elimina el hueco negro superior de 80 px reservado para la navbar y se bloquea el scroll del documento durante el juego; la vista vuelve a ocupar 100vh reales también en modo incrustado y app móvil.', type: 'fix' },
+      { text: 'Stage loader de /play: overlay neón con logo, animación y mensaje propio en cada cambio de stage (hub, local, solo, multijugador, Rhythmor, tienda, eventos, historia, configuración, inventario, resultados y fin de partida).', type: 'ui' },
+      { text: 'Multijugador: crear sala, unirse por código y cargar el nivel de la sala se ejecutan bajo el stage de carga; al arrancar cualquier partida se muestra siempre el stage «Iniciando partida» aunque ya se estuviera en modo juego.', type: 'fix' },
+      { text: 'Nueva versión 2.6.46-beta con paquetes RPM/DEB/AppImage para Linux x64 e instaladores NSIS para Windows 10/11 x64.', type: 'build' },
+    ],
+  },
+  {
     id: 'launcher-v2.6.45-beta',
     version: 'LAUNCHER V2.6.45 BETA',
     code: 'L-2645-BETA',

@@ -20,6 +20,16 @@
 </head>
 <body>
 <svg class="svg-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5V3Z"/><path d="M8 3v6h7V3M8 21v-7h8v7"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8 2 2-2 2 2 2-2 2-2-2-2 2"/></symbol>
+  <symbol id="i-volume-x" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="m17 9 4 6M21 9l-4 6"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="3.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="3.5" cy="18" r="1.2" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7V5Z"/></symbol>
   <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.8 5.8a9 9 0 0 1 0 12.4"/></symbol>
   <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="m3 3 18 18M8.5 8.5A8.5 8.5 0 0 1 21 10M3 10a8.5 8.5 0 0 1 2.2-1.5M6.5 13.5a5 5 0 0 1 5-1.3M10.5 17.5a2 2 0 0 1 1.5-.4M12 20h.01"/></symbol>
@@ -72,16 +82,16 @@
   <div class="titlebar-actions">
     <div class="titlebar-live">
       <span class="status-pill" id="hub-status" data-i18n="checking">Comprobando</span>
-      <button class="account-chip" id="hub-account-chip" type="button"><span class="avatar" id="hub-avatar">?</span><span id="hub-account-name" data-i18n="guest">Invitado</span></button>
+      <button class="account-chip" id="hub-account-chip" type="button"><span class="avatar" id="hub-avatar">?</span><span id="hub-account-name" data-i18n="guest">Invitado</span><svg class="icon"><use href="#i-chevron-down"></use></svg></button>
       <div class="account-menu hidden" id="account-menu">
         <div class="account-menu-head">
           <strong id="account-menu-name" data-i18n="guest">Invitado</strong>
           <small id="account-menu-status" data-i18n="sessionLocalOffline">Sesión local offline</small>
         </div>
         <div class="account-presence" id="account-presence" role="group" aria-label="Estado de la cuenta" data-i18n-aria-label="accountPresence">
-          <button type="button" data-presence="active" data-i18n="presenceActive">Activo</button>
-          <button type="button" data-presence="dnd" data-i18n="presenceDnd">No molestar</button>
-          <button type="button" data-presence="offline" data-i18n="presenceOffline">Desconectado</button>
+          <button type="button" data-presence="active" data-i18n="presenceActive"><svg class="icon"><use href="#i-check"></use></svg> Activo</button>
+          <button type="button" data-presence="dnd" data-i18n="presenceDnd"><svg class="icon"><use href="#i-pause"></use></svg> No molestar</button>
+          <button type="button" data-presence="offline" data-i18n="presenceOffline"><svg class="icon"><use href="#i-wifi-off"></use></svg> Desconectado</button>
         </div>
         <button id="account-menu-settings" type="button"><svg class="icon"><use href="#i-settings"></use></svg><span data-i18n="launcherSettings">Configuración del launcher</span></button>
         <button id="account-menu-connection" type="button"><svg class="icon"><use href="#i-refresh"></use></svg><span data-i18n="updateConnection">Actualizar conexión</span></button>
@@ -142,22 +152,22 @@
             <div id="update-block-reason" class="update-block-reason hidden"></div>
             <div id="update-version-list" class="update-version-list hidden"></div>
             <div class="row" style="margin-top:14px">
-              <button id="update-stay" class="btn ghost hidden" data-i18n="updateStay">Quedarme en esta versión</button>
-              <button id="update-switch-release" class="btn primary hidden" data-i18n="updateSwitchRelease">Cambiar a release</button>
-              <button id="update-latest" class="btn primary hidden" data-i18n="updateLatest">Actualizar a la más nueva</button>
-              <button id="update-nearest" class="btn hidden" data-i18n="updateNearest">Actualizar a la más cercana</button>
-              <button id="update-choose" class="btn ghost hidden" data-i18n="updateChoose">Elegir versión</button>
+              <button id="update-stay" class="btn ghost hidden" data-i18n="updateStay"><svg class="icon"><use href="#i-pause"></use></svg> Quedarme en esta versión</button>
+              <button id="update-switch-release" class="btn primary hidden" data-i18n="updateSwitchRelease"><svg class="icon"><use href="#i-refresh"></use></svg> Cambiar a release</button>
+              <button id="update-latest" class="btn primary hidden" data-i18n="updateLatest"><svg class="icon"><use href="#i-download"></use></svg> Actualizar a la más nueva</button>
+              <button id="update-nearest" class="btn hidden" data-i18n="updateNearest"><svg class="icon"><use href="#i-download"></use></svg> Actualizar a la más cercana</button>
+              <button id="update-choose" class="btn ghost hidden" data-i18n="updateChoose"><svg class="icon"><use href="#i-list"></use></svg> Elegir versión</button>
             </div>
             <div class="row" style="margin-top:10px">
-              <button id="update-downloads" class="btn ghost" data-i18n="updateDownloads">Descargar manualmente</button>
-              <button id="update-support" class="btn ghost" data-i18n="updateSupport">Soporte</button>
-              <button id="update-close" class="btn danger" data-i18n="updateClose">Cerrar</button>
+              <button id="update-downloads" class="btn ghost" data-i18n="updateDownloads"><svg class="icon"><use href="#i-download"></use></svg> Descargar manualmente</button>
+              <button id="update-support" class="btn ghost" data-i18n="updateSupport"><svg class="icon"><use href="#i-help"></use></svg> Soporte</button>
+              <button id="update-close" class="btn danger" data-i18n="updateClose"><svg class="icon"><use href="#i-close"></use></svg> Cerrar</button>
             </div>
           </div>
           <div class="row" style="margin-top:16px">
-            <button id="update-install" class="btn primary hidden" data-i18n="updateInstall">Instalar y reiniciar</button>
-            <button id="update-retry" class="btn hidden" data-i18n="updateRetry">Reintentar</button>
-            <button id="update-skip" class="btn ghost hidden" data-i18n="updateSkip">Quedarme en esta versión</button>
+            <button id="update-install" class="btn primary hidden" data-i18n="updateInstall"><svg class="icon"><use href="#i-refresh"></use></svg> Instalar y reiniciar</button>
+            <button id="update-retry" class="btn hidden" data-i18n="updateRetry"><svg class="icon"><use href="#i-refresh"></use></svg> Reintentar</button>
+            <button id="update-skip" class="btn ghost hidden" data-i18n="updateSkip"><svg class="icon"><use href="#i-pause"></use></svg> Quedarme en esta versión</button>
           </div>
           <p class="note" style="margin-top:12px" id="update-note"></p>
         </div>
@@ -172,8 +182,8 @@
       <h1 data-i18n="welcomeTitle">Bienvenido a MuzicMania</h1>
       <p data-i18n="welcomeDesc">Tu launcher está listo. En unos segundos te muestro cómo actualizar, entrar con tu cuenta y jugar online u offline.</p>
       <div class="welcome-actions">
-        <button id="welcome-start" class="btn primary wide" data-i18n="welcomeStart">Empezar tutorial</button>
-        <button id="welcome-skip" class="btn ghost wide" data-i18n="welcomeSkip">Saltar por ahora</button>
+        <button id="welcome-start" class="btn primary wide" data-i18n="welcomeStart"><svg class="icon"><use href="#i-play"></use></svg> Empezar tutorial</button>
+        <button id="welcome-skip" class="btn ghost wide" data-i18n="welcomeSkip"><svg class="icon"><use href="#i-arrow-right"></use></svg> Saltar por ahora</button>
       </div>
       <span class="welcome-foot">Ciszu Network · MuzicMania</span>
     </div>
@@ -189,9 +199,9 @@
           <p id="tutorial-text" data-i18n="tutorialStep1Text"></p>
           <div class="tutorial-dots" id="tutorial-dots"></div>
           <div class="row" style="margin-top:18px">
-            <button id="tutorial-back" class="btn ghost" data-i18n="tutorialBack">Atrás</button>
-            <button id="tutorial-skip" class="btn ghost" data-i18n="tutorialSkip">Saltar tutorial</button>
-            <button id="tutorial-next" class="btn primary" data-i18n="continue">Continuar</button>
+            <button id="tutorial-back" class="btn ghost" data-i18n="tutorialBack"><svg class="icon"><use href="#i-back"></use></svg> Atrás</button>
+            <button id="tutorial-skip" class="btn ghost" data-i18n="tutorialSkip"><svg class="icon"><use href="#i-arrow-right"></use></svg> Saltar tutorial</button>
+            <button id="tutorial-next" class="btn primary" data-i18n="continue"><svg class="icon"><use href="#i-arrow-right"></use></svg> Continuar</button>
           </div>
         </div>
       </div>
@@ -230,10 +240,10 @@
             <div id="login-mfa-methods" style="display:grid; gap:6px; margin-top:10px"></div>
             <input id="login-mfa-code" class="input" type="text" autocomplete="one-time-code" placeholder="Código" data-i18n-placeholder="mfaCodePlaceholder" style="width:100%;margin-top:10px;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:inherit" />
             <div class="row" style="margin-top:8px; display:grid; grid-template-columns:1fr 1fr; gap:8px">
-              <button id="login-mfa-send" class="btn ghost" type="button" style="display:none" data-i18n="mfaSend">Enviar código</button>
-              <button id="login-mfa-verify" class="btn primary" type="button" data-i18n="mfaVerify">Verificar</button>
+              <button id="login-mfa-send" class="btn ghost" type="button" style="display:none" data-i18n="mfaSend"><svg class="icon"><use href="#i-mail"></use></svg> Enviar código</button>
+              <button id="login-mfa-verify" class="btn primary" type="button" data-i18n="mfaVerify"><svg class="icon"><use href="#i-check"></use></svg> Verificar</button>
             </div>
-            <button id="login-mfa-back" class="btn ghost wide" type="button" style="margin-top:8px" data-i18n="mfaBack">Volver</button>
+            <button id="login-mfa-back" class="btn ghost wide" type="button" style="margin-top:8px" data-i18n="mfaBack"><svg class="icon"><use href="#i-back"></use></svg> Volver</button>
             <p class="note" id="login-mfa-status" style="margin-top:8px"></p>
           </div>
           <div class="row" style="margin-top:7px">
@@ -262,8 +272,8 @@
       <input id="login-staff-modal-input" type="password" autocomplete="off" placeholder="ELEV-..." style="width:100%;padding:13px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#fff;outline:none;" />
       <p id="login-staff-modal-status" class="note" style="min-height:18px;margin:10px 0 0;color:#f87171;"></p>
       <div style="display:flex;gap:10px;margin-top:14px;">
-        <button id="login-staff-modal-confirm" class="btn primary" type="button" style="flex:1;" data-i18n="staffConfirm">Validar credencial</button>
-        <button id="login-staff-modal-cancel" class="btn ghost" type="button" style="flex:1;" data-i18n="cancel">Cancelar</button>
+        <button id="login-staff-modal-confirm" class="btn primary" type="button" style="flex:1;" data-i18n="staffConfirm"><svg class="icon"><use href="#i-shield"></use></svg> Validar credencial</button>
+        <button id="login-staff-modal-cancel" class="btn ghost" type="button" style="flex:1;" data-i18n="cancel"><svg class="icon"><use href="#i-close"></use></svg> Cancelar</button>
       </div>
     </div>
   </div>
@@ -411,9 +421,9 @@
     <h2 data-i18n="offlineEmbedTitle">Esta página necesita internet</h2>
     <p class="note" data-i18n="offlineEmbedDesc">El hub puede abrir las páginas de MuzicMania dentro del launcher, pero ahora mismo no hay conexión. Reintenta o ábrela en tu navegador externo.</p>
     <div class="row" style="flex-direction:column;align-items:stretch">
-      <button id="offline-embed-retry" class="btn primary" type="button" data-i18n="offlineEmbedRetry">Reintentar conexión</button>
-      <button id="offline-embed-external" class="btn" type="button" data-i18n="offlineEmbedExternal">Abrir web externa</button>
-      <button id="offline-embed-cancel" class="btn ghost" type="button" data-i18n="cancel">Cancelar</button>
+      <button id="offline-embed-retry" class="btn primary" type="button" data-i18n="offlineEmbedRetry"><svg class="icon"><use href="#i-refresh"></use></svg> Reintentar conexión</button>
+      <button id="offline-embed-external" class="btn" type="button" data-i18n="offlineEmbedExternal"><svg class="icon"><use href="#i-external"></use></svg> Abrir web externa</button>
+      <button id="offline-embed-cancel" class="btn ghost" type="button" data-i18n="cancel"><svg class="icon"><use href="#i-close"></use></svg> Cancelar</button>
     </div>
   </div>
 </div>
@@ -425,7 +435,7 @@
         <span class="launcher-embed-kicker">MUZICMANIA</span>
         <strong id="hub-embed-title">MuzicMania</strong>
       </div>
-      <button id="hub-embed-close" class="launcher-embed-close" type="button" aria-label="Cerrar" title="Cerrar" data-i18n-aria-label="closeAction" data-i18n-title="closeAction">×</button>
+      <button id="hub-embed-close" class="launcher-embed-close" type="button" aria-label="Cerrar" title="Cerrar" data-i18n-aria-label="closeAction" data-i18n-title="closeAction"><svg class="icon"><use href="#i-close"></use></svg></button>
     </div>
     <iframe id="hub-embed-frame" title="Página de MuzicMania" data-i18n-title="hubEmbedFrameTitle" src="about:blank"></iframe>
   </div>
@@ -436,9 +446,9 @@
     <h2 data-i18n="menuTitle">¿Qué quieres hacer?</h2>
     <p class="note" data-i18n="menuDesc">ESC pausa en partida; Shift+ESC abre este menú. En Modo Web la barra superior permite copiar la URL, refrescar y volver atrás.</p>
     <div class="row" style="flex-direction:column;align-items:stretch">
-      <button id="launcher-menu-web" class="btn primary" type="button" data-i18n="menuSwitchWeb">Cambiar a Modo Web</button>
-      <button id="launcher-menu-exit" class="btn" type="button" data-i18n="menuExit">Salir de MuzicMania</button>
-      <button id="launcher-menu-cancel" class="btn ghost" type="button" data-i18n="cancel">Cancelar</button>
+      <button id="launcher-menu-web" class="btn primary" type="button" data-i18n="menuSwitchWeb"><svg class="icon"><use href="#i-globe"></use></svg> Cambiar a Modo Web</button>
+      <button id="launcher-menu-exit" class="btn" type="button" data-i18n="menuExit"><svg class="icon"><use href="#i-power"></use></svg> Salir de MuzicMania</button>
+      <button id="launcher-menu-cancel" class="btn ghost" type="button" data-i18n="cancel"><svg class="icon"><use href="#i-close"></use></svg> Cancelar</button>
     </div>
   </div>
 </div>
@@ -451,7 +461,7 @@
     <div class="close-actions" style="margin-top:18px">
       <button id="close-background" class="btn primary"><svg class="icon"><use href="#i-monitor"></use></svg> <span data-i18n="closeBackground">Mantener en segundo plano</span></button>
       <button id="close-confirm" class="btn danger"><svg class="icon"><use href="#i-power"></use></svg> <span data-i18n="closeExit">Cerrar completamente</span></button>
-      <button id="close-cancel" class="btn ghost" data-i18n="closeCancel">Cancelar</button>
+      <button id="close-cancel" class="btn ghost" data-i18n="closeCancel"><svg class="icon"><use href="#i-close"></use></svg> Cancelar</button>
     </div>
     <p class="note" style="margin-top:10px" data-i18n="closeNote">La bandeja permite abrir MuzicMania, ver información o salir definitivamente.</p>
   </div>
@@ -463,29 +473,40 @@
     <h2 data-i18n="linkTitle">Salir de MuzicMania</h2>
     <p id="link-dialog-url" data-i18n="linkDesc">Se abrirá un enlace externo en tu navegador.</p>
     <div class="row" style="margin-top:18px">
-      <button id="link-cancel" class="btn ghost" data-i18n="closeCancel">Cancelar</button>
-      <button id="link-confirm" class="btn primary" data-i18n="openLink">Abrir enlace</button>
+      <button id="link-cancel" class="btn ghost" data-i18n="closeCancel"><svg class="icon"><use href="#i-close"></use></svg> Cancelar</button>
+      <button id="link-confirm" class="btn primary" data-i18n="openLink"><svg class="icon"><use href="#i-external"></use></svg> Abrir enlace</button>
     </div>
   </div>
 </div>
 
 <div id="settings-modal" class="overlay hidden">
   <div class="panel settings-panel">
-    <button id="settings-x" class="panel-close" type="button" title="Cerrar" aria-label="Cerrar" data-i18n-title="close" data-i18n-aria-label="close">×</button>
+    <button id="settings-x" class="panel-close" type="button" title="Cerrar" aria-label="Cerrar" data-i18n-title="close" data-i18n-aria-label="close"><svg class="icon"><use href="#i-close"></use></svg></button>
     <div class="eyebrow"><svg class="icon"><use href="#i-settings"></use></svg> <span data-i18n="settingsEyebrow">CONFIGURACIÓN</span></div>
     <h2 data-i18n="settingsTitle">Opciones del launcher</h2>
     <p data-i18n="settingsDesc">Las preferencias se guardan localmente y se aplican al instante.</p>
     <div class="settings-section">
       <div class="settings-label"><svg class="icon"><use href="#i-globe"></use></svg> <span data-i18n="languageLabel">Idioma</span></div>
       <div class="language-picker" id="launcher-language-picker">
-        <button type="button" class="language-picker-trigger" id="launcher-language-trigger" aria-haspopup="listbox" aria-expanded="false">
+        <button type="button" class="language-picker-trigger" id="launcher-language-trigger" aria-haspopup="listbox" aria-expanded="false"><svg class="icon"><use href="#i-globe"></use></svg>
           <img id="launcher-language-flag" src="flags/mx.svg" alt=""><span id="launcher-language-label">Español (Latam)</span><span class="language-chevron">⌄</span>
         </button>
         <div class="language-picker-menu" id="launcher-language-menu" role="listbox"></div>
       </div>
     </div>
     <div class="settings-line"><span><svg class="icon"><use href="#i-monitor"></use></svg> <span data-i18n="themeLabel">Tema</span></span><select id="modal-theme" class="settings-select"><option value="light" data-i18n="themeLight">Hymn Chant (light)</option><option value="dark" data-i18n="themeDark">Chanson Dirge (dark)</option></select></div>
-    <div class="settings-line master-volume-line"><span><svg class="icon"><use href="#i-volume"></use></svg> <span data-i18n="masterVolume">Volumen maestro</span></span><div class="master-volume-control"><input id="modal-master-volume" class="volume-slider" type="range" min="0" max="100" step="1" value="100" aria-label="Volumen maestro del launcher y del juego" data-i18n-aria-label="masterVolumeAria"><output id="modal-master-volume-value" for="modal-master-volume">100%</output></div></div>
+    <div class="settings-section volume-settings">
+      <div class="settings-label"><svg class="icon"><use href="#i-volume"></use></svg> <span data-i18n="volumeSection">Volumen</span></div>
+      <div class="settings-line master-volume-line">
+        <span><svg class="icon"><use href="#i-volume"></use></svg> <span data-i18n="masterVolume">Volumen maestro</span></span>
+        <div class="master-volume-control">
+          <button id="modal-master-volume-mute" class="volume-mute-btn" type="button" title="Silenciar" aria-label="Silenciar" data-i18n-title="muteVolume" data-i18n-aria-label="muteVolume"><svg class="icon"><use href="#i-volume"></use></svg></button>
+          <input id="modal-master-volume" class="volume-slider" type="range" min="0" max="100" step="1" value="100" aria-label="Volumen maestro del launcher y del juego" data-i18n-aria-label="masterVolumeAria">
+          <output id="modal-master-volume-value" for="modal-master-volume">100%</output>
+        </div>
+      </div>
+      <p class="note volume-hint" data-i18n="masterVolumeHint">Afecta música, efectos y sonidos del launcher y del juego.</p>
+    </div>
     <div class="settings-line" id="startup-line"><span><svg class="icon"><use href="#i-monitor"></use></svg> <span data-i18n="startWithWindows">Iniciar con el sistema</span></span><label class="switch"><input id="modal-startup" type="checkbox"><span></span></label></div>
     <div class="settings-line" id="seasonal-line"><span><svg class="icon"><use href="#i-star"></use></svg> <span data-i18n="seasonalDecorations">Decoraciones de temporada</span></span><label class="switch"><input id="modal-seasonal-decorations" type="checkbox" checked><span></span></label></div>
     <p class="note" data-i18n="seasonalDecorationsHint">Muestra nieve, murciélagos, corazones y el isotipo y logotipo propios de cada temporada. El logotipo cambia de color y degradado según la temporada.</p>
@@ -567,8 +588,8 @@
     </div>
     <p class="note install-path" id="info-path">—</p>
     <div class="row" style="margin-top:18px">
-      <button id="settings-save" class="btn primary" data-i18n="save">Guardar</button>
-      <button id="settings-close" class="btn ghost" data-i18n="closeAction">Cerrar</button>
+      <button id="settings-save" class="btn primary" data-i18n="save"><svg class="icon"><use href="#i-save"></use></svg> Guardar</button>
+      <button id="settings-close" class="btn ghost" data-i18n="closeAction"><svg class="icon"><use href="#i-close"></use></svg> Cerrar</button>
     </div>
   </div>
 </div>
@@ -579,9 +600,9 @@
     <h2 data-i18n="languageRestartTitle">Reinicia el launcher</h2>
     <p data-i18n="languageRestartDesc">El idioma se aplica al instante. Puedes reiniciar ahora para recargar por completo, continuar sin reiniciar o cancelar el cambio.</p>
     <div class="close-actions" style="margin-top:18px">
-      <button id="language-restart-now" class="btn primary" data-i18n="languageRestartNow">Reiniciar ahora</button>
-      <button id="language-restart-continue" class="btn danger" data-i18n="languageRestartContinue">Continuar sin reiniciar</button>
-      <button id="language-restart-cancel" class="btn ghost" data-i18n="languageRestartCancel">Cancelar cambio</button>
+      <button id="language-restart-now" class="btn primary" data-i18n="languageRestartNow"><svg class="icon"><use href="#i-refresh"></use></svg> Reiniciar ahora</button>
+      <button id="language-restart-continue" class="btn danger" data-i18n="languageRestartContinue"><svg class="icon"><use href="#i-check"></use></svg> Continuar sin reiniciar</button>
+      <button id="language-restart-cancel" class="btn ghost" data-i18n="languageRestartCancel"><svg class="icon"><use href="#i-close"></use></svg> Cancelar cambio</button>
     </div>
   </div>
 </div>
@@ -592,7 +613,7 @@
     <p class="game-paused-eyebrow">MUZICMANIA · LAUNCHER</p>
     <h2 data-i18n="gamePausedTitle">Web en pausa</h2>
     <p id="game-paused-note" data-i18n="gamePausedNote">El juego sigue abierto en segundo plano. Estás usando una opción del launcher; al cerrar este panel volverás a la partida.</p>
-    <button id="game-paused-resume" type="button" data-i18n="gamePausedResume">Volver al juego</button>
+    <button id="game-paused-resume" type="button" data-i18n="gamePausedResume"><svg class="icon"><use href="#i-play"></use></svg> Volver al juego</button>
   </div>
 </div>
 

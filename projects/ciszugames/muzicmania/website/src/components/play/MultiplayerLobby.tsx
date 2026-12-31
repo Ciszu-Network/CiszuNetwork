@@ -153,11 +153,16 @@ export default function MultiplayerLobby({
   userId,
   onPlay,
   onBack,
+  onStageLoader,
 }: {
   userId: string | null;
   onPlay: (payload: { level?: CustomLevelDetail; trackId?: string; roomId: string }) => boolean;
   onBack: () => void;
+  onStageLoader?: <T>(title: string, subtitle: string, task: () => Promise<T>, accent?: string, variant?: 'stage' | 'mode' | 'room' | 'game' | 'results') => Promise<T>;
 }) {
+  const runStage = <T,>(title: string, subtitle: string, task: () => Promise<T>) => (
+    onStageLoader ? onStageLoader(title, subtitle, task, '#ff33cc', 'room') : task()
+  );
   const [rooms, setRooms] = useState<Room[]>([]);
   const [room, setRoom] = useState<Room | null>(null);
   const [mode, setMode] = useState<Mode>('1v1');
@@ -427,22 +432,28 @@ export default function MultiplayerLobby({
         }
         return;
       }
-      let level: CustomLevelDetail | null = null;
-      for (let attempt = 0; attempt < 3 && !cancelled && !level; attempt += 1) {
-        try {
-          const response = await apiFetch(`/api/levels/${song.id}`, { cache: 'no-store' });
-          if (response.ok) {
-            const data = (await response.json().catch(() => null)) as { level?: CustomLevelDetail } | null;
-            if (data?.level) {
-              level = data.level;
-              break;
+      const loadLevel = async () => {
+        let level: CustomLevelDetail | null = null;
+        for (let attempt = 0; attempt < 3 && !cancelled && !level; attempt += 1) {
+          try {
+            const response = await apiFetch(`/api/levels/${song.id}`, { cache: 'no-store' });
+            if (response.ok) {
+              const data = (await response.json().catch(() => null)) as { level?: CustomLevelDetail } | null;
+              if (data?.level) {
+                level = data.level;
+                break;
+              }
             }
+          } catch {
+            /* reintento */
           }
-        } catch {
-          /* reintento */
+          if (attempt < 2) await new Promise<void>((resolve) => window.setTimeout(resolve, 500));
         }
-        if (attempt < 2) await new Promise<void>((resolve) => window.setTimeout(resolve, 500));
-      }
+        return level;
+      };
+      const level = onStageLoader
+        ? await onStageLoader('Iniciando partida', `${song.title} · cargando nivel de la sala…`, loadLevel, '#ff33cc', 'game')
+        : await loadLevel();
       if (cancelled) return;
       if (!level) {
         startingRef.current = null;
@@ -479,32 +490,35 @@ export default function MultiplayerLobby({
     if (!selected) { setError('Selecciona una canción.'); return; }
     setBusy(true);
     setError('');
-    try {
-      const response = await apiFetch('/api/multiplayer/rooms', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mode,
-          is_private: roomPrivacy === 'private',
-          ...(roomPrivacy === 'private' && privateCode ? { code: privateCode } : {}),
-          ...(selected.kind === 'static' ? { track_id: selected.trackId, level_title: selected.title } : { level_id: selected.id, level_title: selected.title }),
-        }),
-      });
-      const data = (await response.json().catch(() => ({}))) as { room?: Room; error?: string; room_id?: string; message?: string };
-      if (!response.ok) {
-        if (data.room_id) { const { room: next } = await loadRoom(data.room_id); if (next) setRoom(next); return; }
-        if (data.error === 'code_taken') {
-          setCodePromptOpen(true);
-          throw new Error('Ese código ya está en uso. Elige otro diferente.');
+    const task = async () => {
+      try {
+        const response = await apiFetch('/api/multiplayer/rooms', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            mode,
+            is_private: roomPrivacy === 'private',
+            ...(roomPrivacy === 'private' && privateCode ? { code: privateCode } : {}),
+            ...(selected.kind === 'static' ? { track_id: selected.trackId, level_title: selected.title } : { level_id: selected.id, level_title: selected.title }),
+          }),
+        });
+        const data = (await response.json().catch(() => ({}))) as { room?: Room; error?: string; room_id?: string; message?: string };
+        if (!response.ok) {
+          if (data.room_id) { const { room: next } = await loadRoom(data.room_id); if (next) setRoom(next); return; }
+          if (data.error === 'code_taken') {
+            setCodePromptOpen(true);
+            throw new Error('Ese código ya está en uso. Elige otro diferente.');
+          }
+          throw new Error(data.message ?? data.error ?? 'No se pudo crear la sala.');
         }
-        throw new Error(data.message ?? data.error ?? 'No se pudo crear la sala.');
+        if (data.room) setRoom(data.room);
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : 'Error al crear la sala.');
+      } finally {
+        setBusy(false);
       }
-      if (data.room) setRoom(data.room);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Error al crear la sala.');
-    } finally {
-      setBusy(false);
-    }
+    };
+    await runStage('Creando sala', `Preparando lobby ${mode.toUpperCase()}…`, task);
   };
 
   const joinWithCode = async (rawCode: string) => {
@@ -513,34 +527,37 @@ export default function MultiplayerLobby({
     if (code.length < 4) { setError('Escribe un código de sala válido.'); return; }
     setBusy(true);
     setError('');
-    try {
-      const response = await apiFetch('/api/multiplayer/rooms/join', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code }),
-      });
-      const data = (await response.json().catch(() => ({}))) as { room?: Room; error?: string; room_id?: string };
-      if (!response.ok) {
-        if (data.error === 'already_in_room' && data.room_id) {
-          const { room: next } = await loadRoom(data.room_id);
-          if (next) { setRoom(next); setJoinCode(''); return; }
+    const task = async () => {
+      try {
+        const response = await apiFetch('/api/multiplayer/rooms/join', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code }),
+        });
+        const data = (await response.json().catch(() => ({}))) as { room?: Room; error?: string; room_id?: string };
+        if (!response.ok) {
+          if (data.error === 'already_in_room' && data.room_id) {
+            const { room: next } = await loadRoom(data.room_id);
+            if (next) { setRoom(next); setJoinCode(''); return; }
+          }
+          const messages: Record<string, string> = {
+            room_not_found: 'No existe una sala abierta con ese código.',
+            room_not_waiting: 'La sala ya inició la partida.',
+            room_full: 'La sala está completa.',
+          };
+          throw new Error(messages[data.error ?? ''] ?? data.error ?? 'No se pudo unir a la sala.');
         }
-        const messages: Record<string, string> = {
-          room_not_found: 'No existe una sala abierta con ese código.',
-          room_not_waiting: 'La sala ya inició la partida.',
-          room_full: 'La sala está completa.',
-        };
-        throw new Error(messages[data.error ?? ''] ?? data.error ?? 'No se pudo unir a la sala.');
+        if (data.room) {
+          setRoom(data.room);
+          setJoinCode('');
+        }
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : 'Error al unirse a la sala.');
+      } finally {
+        setBusy(false);
       }
-      if (data.room) {
-        setRoom(data.room);
-        setJoinCode('');
-      }
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Error al unirse a la sala.');
-    } finally {
-      setBusy(false);
-    }
+    };
+    await runStage('Uniéndote a la sala', `Código ${code} · conectando con el lobby…`, task);
   };
 
   const joinByCode = async () => joinWithCode(joinCode);

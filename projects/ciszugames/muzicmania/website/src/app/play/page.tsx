@@ -26,6 +26,7 @@ import AuthWarningModal from '@/components/shared/AuthWarningModal';
 import MultiplayerLobby from '@/components/play/MultiplayerLobby';
 import MultiplayerGameChat from '@/components/play/MultiplayerGameChat';
 import LevelStudio, { type CustomLevelDetail, type CustomLevelSummary } from '@/components/play/LevelStudio';
+import StageLoadingOverlay, { type StageLoadingInfo } from '@/components/play/StageLoadingOverlay';
 import RhythmorConfigModal from '@/components/play/editor/RhythmorConfigModal';
 import StorePanel from '@/components/shop/StorePanel';
 import InventorySection from '@/components/profile/InventorySection';
@@ -202,6 +203,29 @@ function storedGraphicsFlag(key: string, fallback: boolean): boolean {
 
 type PlayPhase = 'loading' | 'welcome' | 'disclaimer' | 'intro' | 'hub' | 'local' | 'solo' | 'multijugador' | 'crear' | 'tienda' | 'eventos' | 'historia' | 'config' | 'inventario' | 'game' | 'results' | 'gameover';
 
+type StageLoaderCopy = {
+  title: string;
+  subtitle: string;
+  accent: string;
+  variant: StageLoadingInfo['variant'];
+};
+
+const STAGE_LOADER_COPY: Partial<Record<PlayPhase, StageLoaderCopy>> = {
+  hub: { title: 'Volviendo al hub', subtitle: 'Cargando selección de modos…', accent: '#22d3ee', variant: 'stage' },
+  local: { title: 'Modo Local', subtitle: 'Preparando Solo y Versus 1v1…', accent: '#22d3ee', variant: 'mode' },
+  solo: { title: 'Modo Solo', subtitle: 'Cargando pistas y niveles…', accent: '#38bdf8', variant: 'mode' },
+  multijugador: { title: 'Multijugador', subtitle: 'Conectando con salas online…', accent: '#ff33cc', variant: 'mode' },
+  crear: { title: 'RHYTHMOR', subtitle: 'Cargando biblioteca de Melodevyls…', accent: '#34d399', variant: 'mode' },
+  tienda: { title: 'Twangies', subtitle: 'Abriendo tienda de cosméticos…', accent: '#fbbf24', variant: 'stage' },
+  eventos: { title: 'Eventos', subtitle: 'Cargando temporada y eventos…', accent: '#fb923c', variant: 'stage' },
+  historia: { title: 'Historia', subtitle: 'Cargando modo historia…', accent: '#a855f7', variant: 'stage' },
+  config: { title: 'Configuración', subtitle: 'Preparando opciones del juego…', accent: '#22d3ee', variant: 'stage' },
+  inventario: { title: 'Inventario', subtitle: 'Abriendo tus cosméticos…', accent: '#facc15', variant: 'stage' },
+  game: { title: 'Iniciando partida', subtitle: 'Preparando chart y audio…', accent: '#ff33cc', variant: 'game' },
+  results: { title: 'Resultados', subtitle: 'Calculando puntuación y recompensas…', accent: '#22d3ee', variant: 'results' },
+  gameover: { title: 'Fin de la partida', subtitle: 'Guardando progreso…', accent: '#f87171', variant: 'results' },
+};
+
 interface LocalDuelAttempt {
   score: number;
   accuracy: number;
@@ -288,6 +312,78 @@ function PlayPageContent() {
   const [isMounted, setIsMounted] = useState(false);
   const [isBooting, setIsBooting] = useState(true);
   const [bootProgress, setBootProgress] = useState(0);
+  const [stageLoader, setStageLoader] = useState<StageLoadingInfo | null>(null);
+  const stageLoaderIdRef = useRef(0);
+  const stageLoaderTimerRef = useRef<number | null>(null);
+  const previousPhaseRef = useRef<PlayPhase | null>(null);
+  const pendingStageMetaRef = useRef<Partial<StageLoaderCopy> | null>(null);
+
+  const triggerStageLoader = useCallback((copy: Partial<StageLoaderCopy> & { title: string }, duration = 720) => {
+    const id = ++stageLoaderIdRef.current;
+    if (stageLoaderTimerRef.current) {
+      window.clearTimeout(stageLoaderTimerRef.current);
+      stageLoaderTimerRef.current = null;
+    }
+    setStageLoader({
+      id,
+      title: copy.title,
+      subtitle: copy.subtitle || '',
+      accent: copy.accent || '#22d3ee',
+      variant: copy.variant || 'stage',
+    });
+    stageLoaderTimerRef.current = window.setTimeout(() => {
+      setStageLoader((current) => (current?.id === id ? null : current));
+      stageLoaderTimerRef.current = null;
+    }, duration);
+  }, []);
+
+  const withStageLoader = useCallback(async <T,>(
+    title: string,
+    subtitle: string,
+    task: () => Promise<T>,
+    accent = '#22d3ee',
+    variant: StageLoadingInfo['variant'] = 'room',
+  ): Promise<T> => {
+    const id = ++stageLoaderIdRef.current;
+    if (stageLoaderTimerRef.current) {
+      window.clearTimeout(stageLoaderTimerRef.current);
+      stageLoaderTimerRef.current = null;
+    }
+    setStageLoader({ id, title, subtitle, accent, variant });
+    const startedAt = Date.now();
+    try {
+      return await task();
+    } finally {
+      const wait = Math.max(0, 720 - (Date.now() - startedAt));
+      const timer = window.setTimeout(() => {
+        setStageLoader((current) => (current?.id === id ? null : current));
+        if (stageLoaderTimerRef.current === timer) stageLoaderTimerRef.current = null;
+      }, wait);
+      stageLoaderTimerRef.current = timer;
+    }
+  }, []);
+
+  // Cada cambio de stage muestra su propio stage de carga (modo, sala, juego,
+  // resultados...). Solo se omite el paso inicial del boot a welcome/disclaimer/
+  // intro/hub para no duplicar el loader de arranque; cualquier modo o partida
+  // abierta directo (por URL, evento o launcher) sí muestra su stage.
+  useEffect(() => {
+    const previous = previousPhaseRef.current;
+    previousPhaseRef.current = phase;
+    if (!previous || previous === phase) return;
+    if (phase === 'loading' || phase === 'welcome' || phase === 'disclaimer' || phase === 'intro') return;
+    const bootPhases: PlayPhase[] = ['loading', 'welcome', 'disclaimer', 'intro'];
+    if (phase === 'hub' && bootPhases.includes(previous)) return;
+    const base = STAGE_LOADER_COPY[phase];
+    if (!base) return;
+    const custom = pendingStageMetaRef.current;
+    pendingStageMetaRef.current = null;
+    triggerStageLoader({ ...base, ...(custom || {}) }, phase === 'game' ? 900 : phase === 'results' || phase === 'gameover' ? 520 : 720);
+  }, [phase, triggerStageLoader]);
+
+  useEffect(() => () => {
+    if (stageLoaderTimerRef.current) window.clearTimeout(stageLoaderTimerRef.current);
+  }, []);
   const noteData = useMemo(() => {
     const symbols = ['♪','♫','♩','♬','♭','♮','♯','𝄞','𝄢','𝄐','⏺','▶','◀','▲','▼','◆','●','★','✦','✧'];
     const colors = ['#00d4ff','#bd00ff','#ff0088','#00ffa3'];
@@ -1995,6 +2091,14 @@ function PlayPageContent() {
     setRecentTracks(newRecent);
     localStorage.setItem('play_recent', JSON.stringify(newRecent));
     
+    const gameLoaderCopy = {
+      title: 'Iniciando partida',
+      subtitle: `${track.name} · preparando chart y audio…`,
+      accent: '#ff33cc',
+      variant: 'game' as const,
+    };
+    if (phase === 'game') triggerStageLoader(gameLoaderCopy, 900);
+    else pendingStageMetaRef.current = gameLoaderCopy;
     setPhase('game');
     setIsLoading(true);
     setResumeCountdown(null);
@@ -4196,6 +4300,7 @@ function PlayPageContent() {
                 userId={user?.id ?? null}
                 onPlay={handleMultiplayerPlay}
                 onBack={() => setPhase('hub')}
+                onStageLoader={withStageLoader}
               />
             </motion.div>
           )}
@@ -8242,6 +8347,9 @@ function PlayPageContent() {
           </div>
         </div>
       )}
+      <AnimatePresence>
+        {stageLoader && <StageLoadingOverlay key={stageLoader.id} info={stageLoader} />}
+      </AnimatePresence>
       </div>
 
       {/* Acceso rápido a pantalla completa fuera del gameplay (sin header/footer) */}

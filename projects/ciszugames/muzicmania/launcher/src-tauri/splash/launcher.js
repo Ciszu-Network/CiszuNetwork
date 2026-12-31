@@ -1,4 +1,13 @@
 const $ = (id) => document.getElementById(id);
+function svgIcon(name, className = 'icon') {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', className);
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', `#i-${name}`);
+  svg.appendChild(use);
+  return svg;
+}
 let siteOrigins = {
   ciszubot: 'https://ciszubot.ciszuko-antony.workers.dev',
   ciszunetwork: 'https://ciszunetwork.ciszuko-antony.workers.dev',
@@ -446,6 +455,10 @@ const ES_BASE = {
   themeDark: 'Chanson Dirge (dark)',
   masterVolume: 'Volumen maestro',
   masterVolumeAria: 'Volumen maestro del launcher y del juego',
+  volumeSection: 'Volumen',
+  masterVolumeHint: 'Afecta música, efectos y sonidos del launcher y del juego.',
+  muteVolume: 'Silenciar volumen',
+  unmuteVolume: 'Restaurar volumen',
   startWithWindows: 'Iniciar con el sistema',
   seasonalDecorations: 'Decoraciones de temporada',
   seasonalDecorationsHint: 'Muestra nieve, murciélagos, corazones y el isotipo y logotipo propios de cada temporada en el launcher. El logotipo cambia de color y degradado según la temporada.',
@@ -869,6 +882,10 @@ const EN_BASE = {
   themeDark: 'Chanson Dirge (dark)',
   masterVolume: 'Master volume',
   masterVolumeAria: 'Launcher and game master volume',
+  volumeSection: 'Volume',
+  masterVolumeHint: 'Applies to music, effects and sounds in the launcher and game.',
+  muteVolume: 'Mute volume',
+  unmuteVolume: 'Restore volume',
   startWithWindows: 'Start with system',
   seasonalDecorations: 'Seasonal decorations',
   seasonalDecorationsHint: "Shows snow, bats, hearts and each season's own isotipo and logotype in the launcher. The logotype changes color and gradient with the season.",
@@ -1044,6 +1061,7 @@ function applyTheme(theme) {
 
 const MASTER_VOLUME_KEY = 'muzic_launcher_master_volume';
 let masterVolumeNotifyTimer = null;
+let lastNonZeroMasterVolume = 100;
 let lastPersistedMasterVolume = null;
 
 function normalizeMasterVolume(value) {
@@ -1066,6 +1084,19 @@ function postMasterVolumeToFrames(volume) {
   try { $('hub-embed-frame')?.contentWindow?.postMessage(message, '*'); } catch { /* noop */ }
 }
 
+function updateMasterVolumeMuteButton(volume) {
+  const button = $('modal-master-volume-mute');
+  if (!button) return;
+  const muted = Number(volume) <= 0;
+  const use = button.querySelector('use');
+  if (use) use.setAttribute('href', muted ? '#i-volume-x' : '#i-volume');
+  const label = tr(muted ? 'unmuteVolume' : 'muteVolume');
+  button.setAttribute('title', label);
+  button.setAttribute('aria-label', label);
+  button.classList.toggle('muted', muted);
+  button.setAttribute('aria-pressed', muted ? 'true' : 'false');
+}
+
 function applyMasterVolume(value, options = {}) {
   const volume = normalizeMasterVolume(value);
   if (state.settings) state.settings = { ...state.settings, master_volume: volume };
@@ -1073,6 +1104,8 @@ function applyMasterVolume(value, options = {}) {
   if (range) range.value = String(volume);
   const output = $('modal-master-volume-value');
   if (output) output.textContent = `${volume}%`;
+  if (volume > 0) lastNonZeroMasterVolume = volume;
+  updateMasterVolumeMuteButton(volume);
   try { localStorage.setItem(MASTER_VOLUME_KEY, String(volume)); } catch { /* noop */ }
   postMasterVolumeToFrames(volume);
   if (options.persist) {
@@ -1219,7 +1252,7 @@ function renderLanguageMenu() {
 function applyTranslations() {
   document.querySelectorAll('[data-i18n]').forEach((element) => {
     const key = element.getAttribute('data-i18n');
-    if (key) element.textContent = tr(key);
+    if (key) setElementLabel(element, tr(key));
   });
   [['data-i18n-placeholder', 'placeholder'], ['data-i18n-title', 'title'],
     ['data-i18n-aria-label', 'aria-label'], ['data-i18n-embed-title', 'data-embed-title']].forEach(([attr, target]) => {
@@ -1622,9 +1655,23 @@ function setBar(id, value) {
   if (bar) bar.style.width = `${Math.max(0, Math.min(100, value))}%`;
 }
 
+function setElementLabel(element, value) {
+  if (!element) return;
+  const icon = Array.from(element.children).find((child) => child.tagName.toLowerCase() === 'svg' && child.classList.contains('icon'));
+  if (!icon) {
+    element.textContent = value;
+    return;
+  }
+  Array.from(element.childNodes).forEach((node) => {
+    if (node !== icon) element.removeChild(node);
+  });
+  const text = String(value == null ? '' : value);
+  if (text) element.appendChild(document.createTextNode(` ${text}`));
+}
+
 function setText(id, value) {
   const element = $(id);
-  if (element) element.textContent = value;
+  if (element) setElementLabel(element, value);
 }
 
 function setPct(id, value) {
@@ -1997,19 +2044,19 @@ function renderPolicyPanel(info, options = []) {
 
   if (stay) {
     stay.classList.toggle('hidden', Boolean(info.mandatory));
-    stay.textContent = info.releaseAvailable ? tr('updateStayBeta') : tr('updateStay');
+    setElementLabel(stay, info.releaseAvailable ? tr('updateStayBeta') : tr('updateStay'));
   }
   if (switchButton) switchButton.classList.toggle('hidden', !(info.releaseAvailable && !info.autoSwitchRelease));
   const duplicateVersion = Boolean(nearest && latest && nearest.version === latest.version);
   if (nearestButton) {
     nearestButton.classList.toggle('hidden', !nearest || Boolean(info.releaseAvailable && !info.autoSwitchRelease));
     nearestButton.classList.toggle('primary', !latest || duplicateVersion);
-    if (nearest) nearestButton.textContent = tr('updateGoTo', { version: nearest.version });
+    if (nearest) setElementLabel(nearestButton, tr('updateGoTo', { version: nearest.version }));
   }
   if (latestButton) {
     latestButton.classList.toggle('hidden', !latest || duplicateVersion || Boolean(info.releaseAvailable && !info.autoSwitchRelease));
     latestButton.classList.toggle('primary', Boolean(latest && !duplicateVersion));
-    if (latest) latestButton.textContent = tr('updateGoTo', { version: latest.version });
+    if (latest) setElementLabel(latestButton, tr('updateGoTo', { version: latest.version }));
   }
   if (chooseButton) chooseButton.classList.toggle('hidden', options.length < 2 || Boolean(info.releaseAvailable && !info.autoSwitchRelease));
   renderVersionList(options, info);
@@ -2024,13 +2071,14 @@ function renderVersionList(options, info) {
     button.type = 'button';
     button.className = 'update-version-item';
     button.addEventListener('click', () => startUpdateOption(option, info));
+    const icon = svgIcon('download', 'icon update-version-icon');
     const label = document.createElement('span');
     label.className = 'update-version-label';
     label.textContent = `${option.version} · ${String(option.channel).toUpperCase()} · ${option.gameVersion || ''}`;
     const action = document.createElement('span');
     action.className = 'update-version-action';
     action.textContent = tr('updateChooseAction');
-    button.append(label, action);
+    button.append(icon, label, action);
     list.appendChild(button);
   });
 }
@@ -2101,8 +2149,7 @@ function forceOfflineAfterUpdateError() {
 }
 
 function setUpdateSkipLabel(label) {
-  const skip = $('update-skip');
-  if (skip) skip.textContent = label;
+  setElementLabel($('update-skip'), label);
 }
 
 async function continueAfterUpdateCheck() {
@@ -2376,7 +2423,7 @@ function renderTutorial() {
     });
   }
   $('tutorial-back')?.classList.toggle('hidden', state.tutorialIndex === 0);
-  $('tutorial-next').textContent = state.tutorialIndex === TUTORIAL.length - 1 ? tr('tutorialEnterHub') : tr('continue');
+  setElementLabel($('tutorial-next'), state.tutorialIndex === TUTORIAL.length - 1 ? tr('tutorialEnterHub') : tr('continue'));
 }
 
 async function finishTutorial() {
@@ -2572,6 +2619,8 @@ function syncSettingsForm() {
   if (masterRange) masterRange.value = String(masterVolume);
   const masterOutput = $('modal-master-volume-value');
   if (masterOutput) masterOutput.textContent = `${masterVolume}%`;
+  if (masterVolume > 0) lastNonZeroMasterVolume = masterVolume;
+  updateMasterVolumeMuteButton(masterVolume);
   applySeasonalDecorations();
   const prefs = state.notificationPrefs || loadNotificationPrefs();
   const setToggle = (id, value) => { const el = $(id); if (el) el.checked = value !== false; };
@@ -3598,14 +3647,16 @@ function bind() {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'btn ghost wide';
-      btn.textContent = mfaMethodLabel(factor.type);
+      btn.appendChild(svgIcon(factor.type === 'email' ? 'mail' : factor.type === 'totp' ? 'shield' : 'key'));
+      btn.appendChild(document.createTextNode(` ${mfaMethodLabel(factor.type)}`));
       btn.addEventListener('click', () => selectMfa(factor.type));
       box.appendChild(btn);
     }
     const recovery = document.createElement('button');
     recovery.type = 'button';
     recovery.className = 'btn ghost wide';
-    recovery.textContent = mfaMethodLabel('recovery');
+    recovery.appendChild(svgIcon('key'));
+    recovery.appendChild(document.createTextNode(` ${mfaMethodLabel('recovery')}`));
     recovery.addEventListener('click', () => selectMfa('recovery'));
     box.appendChild(recovery);
     const first = factors.find((factor) => factor.type !== 'webauthn');
@@ -4200,6 +4251,12 @@ function bind() {
   });
   $('modal-master-volume')?.addEventListener('change', async (event) => {
     const volume = applyMasterVolume(event.target.value, { notify: false });
+    await persistSettings({ master_volume: volume });
+  });
+  $('modal-master-volume-mute')?.addEventListener('click', async () => {
+    const current = currentMasterVolume();
+    const next = current > 0 ? 0 : (lastNonZeroMasterVolume > 0 ? lastNonZeroMasterVolume : 100);
+    const volume = applyMasterVolume(next, { notify: false });
     await persistSettings({ master_volume: volume });
   });
   $('modal-seasonal-decorations')?.addEventListener('change', async (event) => {

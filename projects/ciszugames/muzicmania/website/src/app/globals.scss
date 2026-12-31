@@ -860,6 +860,20 @@ body[data-muzic-presentation="game"] [data-muzic-chrome],
 body[data-muzic-embed="1"] [data-muzic-chrome] {
   display: none !important;
 }
+/* SiteMain reserva pt-20 para la navbar; cuando el chrome está oculto
+   (launcher/app/modo juego) ese hueco era el recuadro negro superior y
+   provocaba scrollbar al sumarse a los contenedores de 100vh. */
+body[data-muzic-presentation="game"] main,
+body[data-muzic-play-phase="game"] main,
+body[data-muzic-embed="1"] main,
+body.mobile-app-mode main {
+  padding-top: 0 !important;
+}
+body[data-muzic-presentation="game"],
+body[data-muzic-play-phase="game"],
+body.mobile-app-mode {
+  overflow: hidden;
+}
 /* En partida (también online y fuera del launcher) no se muestra ningún
    disclaimer ni chrome global: pantalla de juego limpia. */
 body[data-muzic-play-phase="game"] [data-muzic-chrome],
