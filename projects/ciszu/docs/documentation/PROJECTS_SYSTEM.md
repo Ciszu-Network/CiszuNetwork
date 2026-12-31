@@ -1590,3 +1590,12 @@ _Última revisión: 30 dic 2026._ Relacionado: `STATUS_SYSTEM.md`, `STORE_ECONOM
 ## Hotfix 30 dic 2026 (manifiesto launcher 2.6.45 Linux)
 
 - Corregidos `size`/`sha256` de DEB y RPM 2.6.45 Linux x64 en el manifiesto firmado y registros de descargas (los assets de GitHub habían cambiado tras el build); manifiesto regenerado y firmado con la clave Ed25519 de producción. `launcher_start_update` reintenta el mirror ante mismatch de tamaño y la UI muestra un error legible.
+
+## Historial — Sesión 31 dic 2026 (MuzicMania: launcher 2.6.46, iconos, volumen visible y stage loader en /play)
+
+- **Launcher 2.6.46 beta:** publicada release `launcher-v2.6.46-beta` (CI run `52898631613` verde 6/6) con DEB/RPM/AppImage Linux x64 y NSIS Windows 10/11 x64; se completó la iconografía de todos los botones del launcher (estáticos y dinámicos) y se hizo visible/usable el volumen maestro en Configuración con botón de silenciar/restaurar. Artefactos: DEB 23.736.522 bytes (`F64FF718…E07E`), RPM 23.740.158 bytes (`1E30B039…043B`), AppImage 126.409.208 bytes (`39C0C265…D60D`); Windows 23.669.362 bytes (`83BCDC95…6F59`).
+- **`/play`:** corregido el recuadro negro superior y la scrollbar en launcher/webview (padding-top de `SiteMain` a 0 y overflow oculto en los modos sin chrome); nuevo `StageLoadingOverlay` para cada cambio de stage (modos, hub, resultados, game over), `handleStartGame` garantiza loader al entrar/salir a jugar y `MultiplayerLobby` envuelve crear/unirse a sala y carga de nivel con `withStageLoader`.
+- **Manifiesto/registro:** manifiesto firmado regenerado (Ed25519 verificado; `beta.latest = 2.6.46`) y sincronizado en las 3 copias versionadas; `downloads-registry.json`/`downloads-latest.json` añaden Linux x64 y Windows 10/11 x64 de 2.6.46 (Windows sale de 2.6.41). README y docs actualizados.
+- **Validación:** tsc, ESLint focalizado, `build:vinext`, `cargo check --offline`, `node --check`, Playwright del launcher con Tauri mockeado (119 botones con icono; slider/mute verificados) y de `/play` (viewport 900/900, padding 0 y loaders por stage); AppImage local compilado y subido. `TODO.md` ajenos e `image/` intactos.
+
+_Última revisión: 31 dic 2026._

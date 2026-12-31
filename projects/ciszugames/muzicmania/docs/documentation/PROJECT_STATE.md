@@ -1,8 +1,15 @@
 # Estado del Proyecto MuzicMania 2.1.1 (Next.js Edition)
 
-**Última actualización:** 2026-12-30
+**Última actualización:** 2026-12-31
 **Autor y Propietario:** Ciszuko Antony (Francisco Garcia)
 **Stack:** Next.js 15 + TypeScript + Tailwind CSS v4 + Supabase + Tauri
+
+## Launcher 2.6.46 beta, volumen visible y stage loader en /play (31 Dic 2026)
+
+- **Launcher 2.6.46:** release `launcher-v2.6.46-beta` publicada con Linux x64 DEB/RPM/AppImage y Windows 10/11 x64 NSIS. Todos los botones muestran icono (SVG o bandera), también los dinámicos (versiones, MFA, notificaciones, changelog). Configuración incluye sección **Volumen** con slider 0–100, botón de silenciar/restaurar y nota; persiste en `DesktopSettings.master_volume` y se aplica al launcher, juego online y shell offline.
+- **`/play`:** `globals.scss` anula `padding-top` de `SiteMain` y bloquea overflow para presentación game/embed/mobile; desaparece el recuadro negro superior y la scrollbar en el launcher. `StageLoadingOverlay` muestra un stage de carga neón en cada cambio de fase (modos, hub, resultados, game over) y `handleStartGame` lo fuerza siempre al entrar a modo juego aunque ya se estuviera jugando; `MultiplayerLobby` envuelve crear sala, unirse por código y carga de nivel.
+- **Manifiesto/registros:** manifiesto firmado regenerado (Ed25519 verificado; `beta.latest = 2.6.46`) y sincronizado en launcher, `website/public` y `website/src/data`; `downloads-registry.json` y `downloads-latest.json` añaden 2.6.46 de Linux x64 y Windows 10/11 x64. En release: DEB `23.736.522` bytes (`F64FF718…E07E`), RPM `23.740.158` (`1E30B039…043B`), AppImage `126.409.208` (`39C0C265…D60D`), Windows `23.669.362` (`83BCDC95…6F59`).
+- **Validación:** `tsc --noEmit`, ESLint focalizado, `build:vinext`, `cargo check --offline`, `node --check`, build local de AppImage y pruebas Playwright del launcher (119 botones con icono; slider/mute) y `/play` (viewport 900/900, `padding-top: 0`, `overflow: hidden`, loaders Solo/Local/Juego/Hub). `TODO.md` ajenos intactos.
 
 ## UI de paletas y partículas, paquetes de tienda, Rhythmor y secretos (30 Dic 2026)
 

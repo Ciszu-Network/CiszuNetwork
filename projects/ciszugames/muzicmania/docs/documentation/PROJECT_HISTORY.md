@@ -2,6 +2,15 @@
 
 Este documento registra los hitos importantes, correcciones y evoluciones del proyecto.
 
+## 31 de Diciembre, 2026
+
+### Launcher 2.6.46 beta, volumen maestro visible y stage loader en /play
+
+- **Launcher 2.6.46 beta:** release oficial `launcher-v2.6.46-beta` (Linux x64 DEB/RPM/AppImage + Windows 10/11 x64 NSIS y builds arm64/macOS). Todos los botones tienen icono (estáticos y dinámicos); Configuración estrena sección Volumen con slider 0–100, porcentaje, botón de silenciar/restaurar y persistencia en `DesktopSettings.master_volume`.
+- **`/play`:** eliminado el hueco negro superior y la scrollbar dentro del launcher/webview; stage loader neón en cada cambio de modo/stage/resultados y siempre al entrar a modo juego, más creación/unión a salas y carga de nivel en multijugador.
+- **Integridad:** manifiesto firmado Ed25519 regenerado (`beta.latest = 2.6.46`), registros de descargas y README actualizados; DEB `F64FF718…E07E`, RPM `1E30B039…043B`, AppImage `39C0C265…D60D`, Windows `83BCDC95…6F59`.
+- **Validación:** tsc, ESLint, `build:vinext`, `cargo check --offline`, `node --check`, AppImage local y Playwright del launcher y `/play`; `TODO.md` ajenos intactos.
+
 ## 30 de Diciembre, 2026
 
 ### Paletas y partículas, paquetes de tienda, Rhythmor y secretos

@@ -15,7 +15,7 @@ Identificador: STATUS_SYSTEM_V2.7.28_2026_12_30_ciszunetwork
 |---|---|---|---|---|---|
 | CiszuNetwork Page | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain (15 CNAME activos) + Vercel respaldo | — | ✅ Completo | ✅ | ✅ |
 | Ciszuko Antony Portfolio | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain activa + Vercel respaldo | — | ✅ Completo | ✅ | ✅ |
-| MuzicMania | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain activa + Vercel respaldo | ✅ Tauri launcher 2.6.43 beta (Linux RPM/DEB instalado; Windows 2.6.41 NSIS) | ✅ Completo | ✅ | ✅ |
+| MuzicMania | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain activa + Vercel respaldo | ✅ Tauri launcher 2.6.46 beta (Linux DEB/RPM/AppImage y Windows 10/11 NSIS) | ✅ Completo | ✅ | ✅ |
 | CiszuBot | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain activa (+ bot activo) | ✅ Discord bot v3.20.4 | ✅ Completo | ✅ | ✅ |
 | CiszuGamens | — | — | ✅ Histórico | ✅ | — |
 | @ciszunetwork/cdn | — | ✅ Activo | — | — | — |
@@ -1164,3 +1164,11 @@ _Última revisión: 30 dic 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `STORE_ECON
 ## Hotfix 30 dic 2026 (launcher 2.6.45 Linux: `update_size_mismatch`)
 
 - Manifiesto firmado y registros de descargas actualizados con tamaño/SHA reales de DEB/RPM 2.6.45 Linux x64 de GitHub Releases; firma Ed25519 verificada. Launcher: retry de mirror antes de fallar por tamaño y mensaje legible en UI.
+
+## Historial — Sesión 31 dic 2026 (MuzicMania: launcher 2.6.46, iconos, volumen visible y stage loader en /play)
+
+- **Launcher 2.6.46 beta:** release `launcher-v2.6.46-beta` publicada por CI (6/6); iconos en todos los botones del launcher (estáticos y dinámicos) y sección Volumen visible con slider, mute/restauración y persistencia (`master_volume`). Artefactos Linux DEB/RPM/AppImage y Windows 10/11 NSIS registrados; AppImage local subido a la release.
+- **`/play`:** corregido el hueco negro superior y la scrollbar en launcher (`main` sin `padding-top`, body `overflow: hidden`); stage loader neón en cada cambio de fase/modo/stage y en creación/unión a salas y arranque de partida.
+- **Manifiesto/docs:** manifiesto Ed25519 regenerado y verificado (`beta.latest = 2.6.46`) en todas las copias; registro de descargas y README actualizados; validación tsc/ESLint/build/cargo/Playwright y `TODO.md` ajenos intactos.
+
+_Última revisión: 31 dic 2026._
