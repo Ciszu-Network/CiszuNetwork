@@ -34,6 +34,16 @@ import AlbumPanel from './AlbumPanel';
 import SadFaceIcon from './AlbumFallbackIcon';
 import { ConfirmDialog, PromptDialog, StudioSelect } from '@/components/shared/StudioControls';
 import type { CommunityAlbumSummary } from '@/lib/communityTypes';
+import {
+  buildCreateLevelPayload,
+  buildLevelClipboardSnapshot,
+  clearStoredClipboard,
+  describeLevelApiError,
+  nextCopyTitle,
+  readStoredClipboard,
+  writeStoredClipboard,
+  type LevelClipboardSnapshot,
+} from './levelStudioClipboard';
 
 export type { CustomLevelDetail, CustomLevelSummary } from '@/lib/editor/editorModel';
 
@@ -92,6 +102,22 @@ async function readError(response: Response) {
 
 function trackOf(trackId: string): Track | undefined {
   return TRACKS_DATA.find((track) => track.id === trackId);
+}
+
+function PasteGlyph({ size = 10, className = '' }: { size?: number; className?: string }) {
+  return (
+    <svg viewBox="0 0 512 512" width={size} height={size} fill="currentColor" aria-hidden="true" className={`shrink-0 ${className}`.trim()}>
+      <path d="M104.6 48H64C28.7 48 0 76.7 0 112V384c0 35.3 28.7 64 64 64h96V400H64c-8.8 0-16-7.2-16-16V112c0-8.8 7.2-16 16-16H80c0 17.7 14.3 32 32 32h72.4C202 108.4 227.6 96 256 96h62c-7.1-27.6-32.2-48-62-48H215.4C211.6 20.9 188.2 0 160 0s-51.6 20.9-55.4 48zM144 56a16 16 0 1 1 32 0 16 16 0 1 1 -32 0zM448 464H256c-8.8 0-16-7.2-16-16V192c0-8.8 7.2-16 16-16l140.1 0L464 243.9V448c0 8.8-7.2 16-16 16zM256 512H448c35.3 0 64-28.7 64-64V243.9c0-12.7-5.1-24.9-14.1-33.9l-67.9-67.9c-9-9-21.2-14.1-33.9-14.1H256c-35.3 0-64 28.7-64 64V448c0 35.3 28.7 64 64 64z" />
+    </svg>
+  );
+}
+
+function CloneGlyph({ size = 10, className = '' }: { size?: number; className?: string }) {
+  return (
+    <svg viewBox="0 0 512 512" width={size} height={size} fill="currentColor" aria-hidden="true" className={`shrink-0 ${className}`.trim()}>
+      <path d="M64 464H288c8.8 0 16-7.2 16-16V384h48v64c0 35.3-28.7 64-64 64H64c-35.3 0-64-28.7-64-64V224c0-35.3 28.7-64 64-64h64v48H64c-8.8 0-16 7.2-16 16V448c0 8.8 7.2 16 16 16zM224 304H448c8.8 0 16-7.2 16-16V64c0-8.8-7.2-16-16-16H224c-8.8 0-16 7.2-16 16V288c0 8.8 7.2 16 16 16zm-64-16V64c0-35.3 28.7-64 64-64H448c35.3 0 64 28.7 64 64V288c0 35.3-28.7 64-64 64H224c-35.3 0-64-28.7-64-64z" />
+    </svg>
+  );
 }
 
 function formatDate(value: string | null) {
@@ -255,6 +281,10 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
   const [deleteTarget, setDeleteTarget] = useState<CustomLevelSummary | null>(null);
   const [donateTarget, setDonateTarget] = useState<CustomLevelSummary | null>(null);
   const [donateBusy, setDonateBusy] = useState(false);
+  const [clipboard, setClipboard] = useState<LevelClipboardSnapshot | null>(null);
+  const [copyingId, setCopyingId] = useState<string | null>(null);
+  const [cloningId, setCloningId] = useState<string | null>(null);
+  const [pasting, setPasting] = useState(false);
 
   const loadOwnedLevels = useCallback(async () => {
     if (!userId) {
@@ -349,6 +379,10 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
     void loadAlbums();
   }, [loadAlbums]);
 
+  useEffect(() => {
+    setClipboard(readStoredClipboard(userId));
+  }, [userId]);
+
   const refreshLibrary = useCallback(async () => {
     await Promise.all([
       tab === 'mine' ? loadMineLevels() : loadBrowseLevels(),
@@ -364,6 +398,114 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
     if (!data.level) throw new Error('Nivel no encontrado.');
     return data.level;
   }, []);
+
+  const refreshMineLibrary = useCallback(async () => {
+    await Promise.all([loadMineLevels(), loadOwnedLevels(), loadAlbums()]);
+  }, [loadMineLevels, loadOwnedLevels, loadAlbums]);
+
+  const createCopyFromSnapshot = useCallback(async (snapshot: LevelClipboardSnapshot) => {
+    const usedTitles = new Set(levels.map((item) => item.title.trim().toLowerCase()));
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const title = nextCopyTitle(snapshot.title, usedTitles);
+      const response = await authedFetch('/api/levels', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(buildCreateLevelPayload(snapshot, title)),
+      });
+      if (response.ok) {
+        const data = (await response.json().catch(() => ({}))) as { id?: string };
+        if (!data.id) throw new Error('No se pudo crear la copia del nivel.');
+        return { id: data.id, title };
+      }
+      if (response.status === 409) {
+        usedTitles.add(title.trim().toLowerCase());
+        continue;
+      }
+      throw new Error(describeLevelApiError(await readError(response), 'No se pudo crear la copia del nivel.'));
+    }
+    throw new Error('Ya existen demasiadas copias con ese título. Renombra el nivel original o elimina una copia.');
+  }, [levels]);
+
+  const copyLevel = async (level: CustomLevelSummary) => {
+    if (!userId) {
+      toast('Inicia sesión para copiar niveles.', 'error');
+      return;
+    }
+    setSaving(true);
+    setCopyingId(level.id);
+    try {
+      const detail = await fetchDetail(level.id);
+      const snapshot = buildLevelClipboardSnapshot(detail);
+      const persisted = writeStoredClipboard(userId, snapshot);
+      setClipboard(snapshot);
+      toast(
+        persisted
+          ? `"${level.title}" copiado. Usa Pegar para crear un borrador.`
+          : `"${level.title}" copiado solo en esta sesión (almacenamiento local no disponible).`,
+        'success',
+      );
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : '';
+      toast(describeLevelApiError(message, 'No se pudo copiar el nivel.'), 'error');
+    } finally {
+      setCopyingId(null);
+      setSaving(false);
+    }
+  };
+
+  const cloneLevel = async (level: CustomLevelSummary) => {
+    if (!userId) {
+      toast('Inicia sesión para clonar niveles.', 'error');
+      return;
+    }
+    setSaving(true);
+    setCloningId(level.id);
+    try {
+      const detail = await fetchDetail(level.id);
+      const created = await createCopyFromSnapshot(buildLevelClipboardSnapshot(detail));
+      setShowDrafts(true);
+      await refreshMineLibrary();
+      toast(`Nivel clonado como borrador: "${created.title}".`, 'success');
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : '';
+      toast(describeLevelApiError(message, 'No se pudo clonar el nivel.'), 'error');
+    } finally {
+      setCloningId(null);
+      setSaving(false);
+    }
+  };
+
+  const pasteLevel = async () => {
+    if (!userId) {
+      toast('Inicia sesión para pegar niveles.', 'error');
+      return;
+    }
+    if (!clipboard) {
+      toast('No hay ningún nivel copiado.', 'error');
+      return;
+    }
+    setSaving(true);
+    setPasting(true);
+    try {
+      const created = await createCopyFromSnapshot(clipboard);
+      setShowDrafts(true);
+      setTab('mine');
+      await refreshMineLibrary();
+      toast(`Nivel pegado como borrador: "${created.title}".`, 'success');
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : '';
+      toast(describeLevelApiError(message, 'No se pudo pegar el nivel.'), 'error');
+    } finally {
+      setPasting(false);
+      setSaving(false);
+    }
+  };
+
+  const discardClipboard = () => {
+    clearStoredClipboard(userId);
+    setClipboard(null);
+    toast('Portapapeles de niveles vaciado.', 'info');
+  };
 
   const openEditorWith = useCallback((project: EditorProjectState) => {
     setEditorProject(project);
@@ -624,6 +766,19 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
           <Icon name="chevronRight" size={13} className="rotate-180" /> Volver al menú
         </button>
         <div className="flex flex-wrap items-center gap-2">
+          {userId && clipboard && tab !== 'mine' && (
+            <button
+              type="button"
+              disabled={saving || pasting}
+              onClick={() => void pasteLevel()}
+              title={`Pegar copia de "${clipboard.title}" como borrador`}
+              aria-label={`Pegar copia de ${clipboard.title} como borrador`}
+              className="inline-flex items-center gap-2 rounded-xl border border-neon-pink/40 bg-neon-pink/10 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-neon-pink transition hover:bg-neon-pink/20 disabled:opacity-40"
+            >
+              {pasting ? <Icon name="refresh" size={13} className="animate-spin" /> : <PasteGlyph size={13} />}
+              {pasting ? 'Pegando…' : 'Pegar'}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setRhythmorConfigOpen(true)}
@@ -699,6 +854,40 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
           />
         )}
       </div>
+
+      {tab === 'mine' && userId && clipboard && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-neon-pink/25 bg-neon-pink/[0.04] px-3 py-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <PasteGlyph size={12} className="text-neon-pink" />
+            <p className="min-w-0 truncate text-[8px] font-bold uppercase tracking-widest text-white/45">
+              Nivel copiado: <span className="text-white/85 normal-case tracking-normal">{clipboard.title}</span>
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={saving || pasting}
+              onClick={() => void pasteLevel()}
+              title={`Pegar copia de "${clipboard.title}" como borrador`}
+              aria-label={`Pegar copia de ${clipboard.title} como borrador`}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-neon-pink/35 bg-neon-pink/10 px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest text-neon-pink transition hover:bg-neon-pink/20 disabled:opacity-40"
+            >
+              {pasting ? <Icon name="refresh" size={10} className="animate-spin" /> : <PasteGlyph size={10} />}
+              {pasting ? 'Pegando…' : 'Pegar como borrador'}
+            </button>
+            <button
+              type="button"
+              disabled={saving || pasting}
+              onClick={discardClipboard}
+              title="Descartar nivel copiado"
+              aria-label="Descartar nivel copiado"
+              className="inline-flex items-center justify-center rounded-lg border border-white/10 bg-white/5 p-1.5 text-white/45 transition hover:bg-white/10 hover:text-white disabled:opacity-40"
+            >
+              <Icon name="close" size={10} />
+            </button>
+          </div>
+        </div>
+      )}
 
       {tab === 'mine' && userId && (
         <div className="mb-3 flex flex-wrap items-center gap-1.5">
@@ -892,6 +1081,32 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
                               <button type="button" disabled={saving} onClick={() => void openEdit(level.id)} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest text-white/60 transition hover:text-white disabled:opacity-40">
                                 <Icon name="edit" size={10} /> Editar
                               </button>
+                              {tab === 'mine' && (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={saving}
+                                    onClick={() => void copyLevel(level)}
+                                    title={`Copiar "${level.title}" al portapapeles de niveles`}
+                                    aria-label={`Copiar ${level.title}`}
+                                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest text-white/60 transition hover:bg-white/10 hover:text-white disabled:opacity-40"
+                                  >
+                                    {copyingId === level.id ? <Icon name="refresh" size={10} className="animate-spin" /> : <Icon name="copy" size={10} />}
+                                    {copyingId === level.id ? 'Copiando…' : 'Copiar'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={saving}
+                                    onClick={() => void cloneLevel(level)}
+                                    title={`Clonar "${level.title}" como nuevo borrador`}
+                                    aria-label={`Clonar ${level.title}`}
+                                    className="inline-flex items-center gap-1.5 rounded-lg border border-neon-cyan/30 bg-neon-cyan/10 px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-neon-cyan/20 disabled:opacity-40"
+                                  >
+                                    {cloningId === level.id ? <Icon name="refresh" size={10} className="animate-spin" /> : <CloneGlyph size={10} />}
+                                    {cloningId === level.id ? 'Clonando…' : 'Clonar'}
+                                  </button>
+                                </>
+                              )}
                               {!level.archived && (
                                 <button
                                   type="button"

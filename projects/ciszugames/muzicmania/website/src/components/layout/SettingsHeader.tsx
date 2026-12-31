@@ -14,13 +14,19 @@ export default function SettingsHeader() {
 
   useEffect(() => {
     const check = () => {
+      // Los paneles embebidos (launcher hub, visores dentro de play, app) tienen
+      // su propio chrome: un botón de casa aquí sacaría al usuario del propósito
+      // del panel. Solo se permite el acceso rápido fuera de modo embed.
+      if (document.body.dataset.muzicEmbed === '1') {
+        setHeaderDisabled(false);
+        return;
+      }
       const nav = document.querySelector('nav[data-muzic-chrome="navbar"]') as HTMLElement | null;
       const style = nav ? window.getComputedStyle(nav) : null;
       const rect = nav?.getBoundingClientRect();
       const navHidden = !nav || !style || style.display === 'none' || style.visibility === 'hidden' || !rect || rect.width === 0 || rect.height === 0;
       const forcedHidden =
         document.body.dataset.muzicPresentation === 'game' ||
-        document.body.dataset.muzicEmbed === '1' ||
         document.body.classList.contains('focus-mode') ||
         document.body.classList.contains('auth-gate-active');
       setHeaderDisabled(Boolean(navHidden || forcedHidden));

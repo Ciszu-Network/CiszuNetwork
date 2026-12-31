@@ -38,14 +38,16 @@ function ModalShell({
   onClose,
   maxWidth = 'max-w-lg',
   ariaLabel,
+  zIndex = 340,
 }: {
   children: React.ReactNode;
   onClose: () => void;
   maxWidth?: string;
   ariaLabel: string;
+  zIndex?: number;
 }) {
   return (
-    <ShopModalShell onClose={onClose} maxWidth={maxWidth} ariaLabel={ariaLabel} zIndex={340}>
+    <ShopModalShell onClose={onClose} maxWidth={maxWidth} ariaLabel={ariaLabel} zIndex={zIndex}>
       {children}
     </ShopModalShell>
   );
@@ -420,7 +422,11 @@ export function ItemDetailModal({
             <RarityBadge rarity={item.rarity} size="md" />
             {item.is_stackable && <span className="rounded-full border border-cyan-300/40 bg-cyan-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-cyan-200">Acumulable</span>}
             {permanentOwned && <span className="rounded-full border border-emerald-300/40 bg-emerald-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-emerald-200">En inventario{item.quantity && item.quantity > 1 ? ` x${item.quantity}` : ''}</span>}
-            {item.equippedSlot && <span className="rounded-full border border-yellow-300/35 bg-yellow-300/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-yellow-200">Equipado</span>}
+            {item.equippedSlot && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-yellow-300/35 bg-yellow-300/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-yellow-200">
+                <CheckIcon size={10} /> Equipado
+              </span>
+            )}
           </div>
           <p className="mt-3 text-center text-[11px] leading-relaxed text-white/55">{item.description}</p>
           {item.seasonal && (
@@ -731,16 +737,18 @@ export function InventoryItemInfoModal({
   item,
   onClose,
   onOpenInShop,
+  zIndex,
 }: {
   item: ShopItem;
   onClose: () => void;
   onOpenInShop?: (item: ShopItem) => void;
+  zIndex?: number;
 }) {
   const now = useNow(1000);
   const categoryMeta = COSMETIC_CATEGORY_META[item.category] ?? { label: item.category, color: '#94a3b8' };
   const trialActive = Boolean(item.is_trial && item.trial_expires_at && Date.parse(item.trial_expires_at) > now);
   return (
-    <ModalShell onClose={onClose} maxWidth="max-w-xl" ariaLabel={`Información de ${item.name}`}>
+    <ModalShell onClose={onClose} maxWidth="max-w-xl" ariaLabel={`Información de ${item.name}`} zIndex={zIndex}>
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[8px] font-black uppercase tracking-[0.3em] text-yellow-300">Información del objeto</p>

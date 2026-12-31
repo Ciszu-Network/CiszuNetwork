@@ -1,3 +1,5 @@
+import { dayLabel } from '@/lib/plural';
+
 // Cliente admin tipado estructuralmente (evita acoplar la lib al cliente Supabase).
 type AdminLike = any;
 
@@ -45,8 +47,8 @@ export async function maybeNotifyStreakReminder(admin: AdminLike, userId: string
     const frozen = streak.state === 'frozen';
     const title = frozen ? 'Tu racha está congelada' : 'Tu racha está a punto de perderse';
     const body = frozen
-      ? `Tu racha de ${days} día(s) está congelada y expira pronto. Reactívala o juega antes de que se pierda.`
-      : `Aún estás a tiempo: juega hoy para mantener tu racha de ${days} día(s) y su multiplicador x2.`;
+      ? `Tu racha de ${dayLabel(days)} está congelada y expira pronto. Reactívala o juega antes de que se pierda.`
+      : `Aún estás a tiempo: juega hoy para mantener tu racha de ${dayLabel(days)} y su multiplicador x2.`;
 
     const { error } = await admin.schema('muzicmania').from('notifications').insert({
       user_id: userId,

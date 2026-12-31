@@ -1,6 +1,6 @@
 import { supabase } from '@/config/supabase';
 import type { EconomySnapshot, PointPackage, ShopCartLine, ShopCurrency, ShopItem, ShopOrder, ShopPreferences, SkinPackage } from './types';
-import type { SkinLoadout, SkinPalette } from '@/lib/skinPalettes';
+import type { SkinLoadout, SkinPalette, SkinSet } from '@/lib/skinPalettes';
 
 async function apiFetch(input: string, init: RequestInit = {}) {
   const { data } = await supabase.auth.getSession();
@@ -113,7 +113,7 @@ export async function toggleShopInteraction(itemId: string, type: 'favorite' | '
   };
 }
 
-export async function fetchShopInteractions(): Promise<{
+export async function fetchShopInteractions(options: { itemIds?: string[]; packageIds?: string[] } = {}): Promise<{
   favorites: string[];
   saves: string[];
   wishes: string[];
@@ -123,9 +123,47 @@ export async function fetchShopInteractions(): Promise<{
   package_wishes?: string[];
   package_counts?: Record<string, { favorite_count: number; save_count: number; wish_count: number }>;
 }> {
-  const response = await apiFetch('/api/shop/interactions', { cache: 'no-store' });
-  if (!response.ok) throw new Error('interactions_load_failed');
-  return response.json();
+  const validIds = (ids?: string[]) => Array.from(new Set((ids ?? []).filter((id) => /^[0-9a-f-]{36}$/i.test(id))));
+  const itemIds = validIds(options.itemIds);
+  const packageIds = validIds(options.packageIds);
+  const chunk = <T,>(list: T[], size: number): T[][] => {
+    if (list.length === 0) return [];
+    const chunks: T[][] = [];
+    for (let index = 0; index < list.length; index += size) chunks.push(list.slice(index, index + size));
+    return chunks;
+  };
+  const itemChunks = chunk(itemIds, 150);
+  const packageChunks = chunk(packageIds, 50);
+  const requestCount = Math.max(1, itemChunks.length, packageChunks.length);
+  const responses = await Promise.all(Array.from({ length: requestCount }, async (_, index) => {
+    const params = new URLSearchParams();
+    const itemChunk = itemChunks[index];
+    const packageChunk = packageChunks[index];
+    if (itemChunk && itemChunk.length > 0) params.set('item_ids', itemChunk.join(','));
+    if (packageChunk && packageChunk.length > 0) params.set('package_ids', packageChunk.join(','));
+    const suffix = params.toString() ? `?${params.toString()}` : '';
+    const response = await apiFetch(`/api/shop/interactions${suffix}`, { cache: 'no-store' });
+    if (!response.ok) throw new Error('interactions_load_failed');
+    return response.json() as Promise<{
+      favorites: string[];
+      saves: string[];
+      wishes: string[];
+      counts?: Record<string, { favorite_count: number; save_count: number; wish_count: number }>;
+      package_favorites?: string[];
+      package_saves?: string[];
+      package_wishes?: string[];
+      package_counts?: Record<string, { favorite_count: number; save_count: number; wish_count: number }>;
+    }>;
+  }));
+  const first = responses[0];
+  if (responses.length === 1) return first;
+  const counts: Record<string, { favorite_count: number; save_count: number; wish_count: number }> = {};
+  const packageCounts: Record<string, { favorite_count: number; save_count: number; wish_count: number }> = {};
+  for (const response of responses) {
+    Object.assign(counts, response.counts ?? {});
+    Object.assign(packageCounts, response.package_counts ?? {});
+  }
+  return { ...first, counts, package_counts: packageCounts };
 }
 
 export async function fetchShopPreferences(): Promise<ShopPreferences> {
@@ -504,6 +542,14 @@ export async function purchaseSkinPackage(packageId: string, idempotencyKey?: st
 export interface SkinStyleState {
   palettes: SkinPalette[];
   loadout: SkinLoadout;
+  sets: SkinSet[];
+  premium?: boolean;
+  limits?: {
+    palettesPerScope: number;
+    sets: number;
+    unlimitedPalettes?: boolean;
+    unlimitedSets?: boolean;
+  };
 }
 
 export async function fetchSkinStyle(): Promise<SkinStyleState> {

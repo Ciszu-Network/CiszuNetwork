@@ -29,7 +29,7 @@
     webBase: 'https://muzicmania.ciszu.run.place',
     platform: 'android',
     owner: 'Ciszuko Antony · Ciszu Network',
-    copyright: '© 2026 Ciszu Network — Ciszuko Antony. MIT License.',
+    copyright: '© 2024-2027 Ciszu Network — Ciszuko Antony. MIT License.',
   };
 
   const SEASONS_BY_MONTH = [

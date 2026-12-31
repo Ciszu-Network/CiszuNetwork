@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useOverlayPortalTarget } from '@ciszu/ui';
 import Cropper from 'react-easy-crop';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useT } from '@/hooks/useT';
@@ -316,16 +318,19 @@ export default function AvatarUploadModal({
     [],
   );
 
+  const portalTarget = useOverlayPortalTarget();
+  const portal = portalTarget ?? (typeof document !== 'undefined' ? document.body : null);
+
   if (!isOpen) return null;
 
-  return (
+  const content = (
     <AnimatePresence>
       <div className="fixed inset-0 z-[240] flex items-center justify-center bg-black/85 p-3 backdrop-blur-md sm:p-5">
         <motion.div
           initial={{ opacity: 0, scale: 0.94, y: 16 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.94, y: 16 }}
-          className="relative flex max-h-[94vh] w-full max-w-2xl flex-col overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#0d0b1a] via-[#07070d] to-[#120a18] text-white shadow-[0_40px_120px_-30px_rgba(0,0,0,0.95)]"
+          className="relative flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#0d0b1a] via-[#07070d] to-[#120a18] text-white shadow-[0_40px_120px_-30px_rgba(0,0,0,0.95)]"
           role="dialog"
           aria-modal="true"
           aria-label={title}
@@ -600,4 +605,5 @@ export default function AvatarUploadModal({
       </div>
     </AnimatePresence>
   );
+  return portal ? createPortal(content, portal) : content;
 }

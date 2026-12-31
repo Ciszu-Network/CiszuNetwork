@@ -1,0 +1,37 @@
+name: season-ending-notify
+
+# Aviso de fin de temporada de MuzicMania (<=12h restantes) a todos los
+# usuarios activos. El endpoint es idempotente (dedupe por metadata
+# season_key + season_announcement='ending').
+# Se ejecuta cada hora en UTC; el servidor decide si está dentro de la ventana.
+# Auth: SEASON_CRON_SECRET si existe; si no, token derivado de
+# SUPABASE_SERVICE_ROLE_KEY con el contexto 'ciszu-season-ending-notify'.
+
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - name: Notificar fin de temporada
+        env:
+          NOTIFY_URL: https://muzicmania.ciszu.run.place/api/season/ending-notify
+          SEASON_CRON_SECRET: ${{ secrets.SEASON_CRON_SECRET }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          TOKEN="${SEASON_CRON_SECRET}"
+          if [ -z "${TOKEN}" ]; then
+            TOKEN="$(node -e "const {createHmac}=require('node:crypto');const key=process.env.SUPABASE_SERVICE_ROLE_KEY||'';if(!key)process.exit(1);process.stdout.write(createHmac('sha256',key).update('ciszu-season-ending-notify').digest('hex'))")"
+          fi
+          curl -sS --fail-with-body -X POST "$NOTIFY_URL" \
+            -H "Authorization: Bearer ${TOKEN}" \
+            -H "Content-Type: application/json" \
+            -w "\nHTTP %{http_code}\n"

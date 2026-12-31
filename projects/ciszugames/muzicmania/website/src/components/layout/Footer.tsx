@@ -376,7 +376,7 @@ export const Footer = () => {
           {/* Copyright */}
           <div className="text-center space-y-2">
             <p className="text-white text-[10px] sm:text-[11px] font-bold uppercase tracking-widest leading-loose">
-              <span className="text-neon-cyan">&copy;</span> 2024-{new Date().getFullYear()}{' '}
+              <span className="text-neon-cyan">&copy;</span> 2024-2027{' '}
               <a href={CISZU_NETWORK_URL} target="_blank" rel="noopener noreferrer" className="hover:text-neon-cyan transition-colors cursor-pointer uppercase font-black">{dict.pages.misc.ciszuNetworkUpper}</a> &amp; MUZICMANIA. {dict.footer.rights.toUpperCase()}
             </p>
             <p className="text-white text-[10px] sm:text-[11px] font-bold uppercase tracking-widest leading-loose">

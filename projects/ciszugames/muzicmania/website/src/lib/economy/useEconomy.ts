@@ -103,6 +103,7 @@ export interface EconomyTask {
   effective_xp?: number;
   reward_coins?: number;
   effective_coins?: number;
+  reward_item_slug?: string | null;
   seasonal?: boolean;
   is_new?: boolean;
   season_month?: number | null;

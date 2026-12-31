@@ -42,7 +42,59 @@ export async function isSeasonPromoFlagEnabled(): Promise<boolean> {
   }
 }
 
-export async function ensureSeasonNotifications(userId: string, season: ActiveSeason): Promise<void> {
+export const SEASON_ENDING_NOTICE_WINDOW_MS = 12 * 60 * 60 * 1000;
+
+export function isSeasonEndingWithinWindow(season: ActiveSeason, nowMs: number = Date.now()): boolean {
+  const remainingMs = season.endMs - nowMs;
+  return remainingMs > 0 && remainingMs <= SEASON_ENDING_NOTICE_WINDOW_MS;
+}
+
+function seasonEndingNotificationRow(userId: string, season: ActiveSeason, nowMs: number): Record<string, unknown> {
+  const remainingMs = Math.max(0, season.endMs - nowMs);
+  const hours = Math.max(1, Math.ceil(remainingMs / 3_600_000));
+  const hourEn = hours === 1 ? 'hour' : 'hours';
+  const hourEs = hours === 1 ? 'hora' : 'horas';
+  return {
+    user_id: userId,
+    kind: 'system',
+    title: `Season ending soon: ${season.name.en} ${season.year}`,
+    body: `The ${season.name.en} ${season.year} season ends in about ${hours} ${hourEn}. Claim your pass rewards before it ends. / La temporada ${season.name.es} ${season.year} termina en unas ${hours} ${hourEs}. Reclama tus recompensas del pase antes de que termine.`,
+    href: '/season-pass',
+    metadata: {
+      season_key: season.seasonKey,
+      season_announcement: 'ending',
+      url: '/season-pass',
+      ends_at: season.endAt,
+    },
+  };
+}
+
+async function pushSeasonNotifications(db: any, rows: Array<Record<string, unknown>>): Promise<void> {
+  if (!rows.length) return;
+  try {
+    const { sendMobilePush } = await import('./mobilePush');
+    for (let i = 0; i < rows.length; i += 20) {
+      const batch = rows.slice(i, i + 20);
+      await Promise.allSettled(
+        batch.map((row) => {
+          const payload = row as { title?: string; body?: string; href?: string; kind?: string };
+          return sendMobilePush(db as never, String(row.user_id), {
+            title: String(payload.title ?? ''),
+            body: String(payload.body ?? ''),
+            href: typeof payload.href === 'string' ? payload.href : null,
+            kind: typeof payload.kind === 'string' ? payload.kind : 'system',
+          });
+        }),
+      );
+    }
+  } catch {
+    /* el push móvil es opcional: nunca debe romper las notificaciones */
+  }
+}
+
+const userSeasonEnsureLocks = new Map<string, Promise<void>>();
+
+async function ensureSeasonNotificationsUnlocked(userId: string, season: ActiveSeason, nowMs: number): Promise<void> {
   try {
     const db = admin();
     const { data: allExisting } = await db
@@ -51,7 +103,7 @@ export async function ensureSeasonNotifications(userId: string, season: ActiveSe
       .select('metadata')
       .eq('user_id', userId)
       .contains('metadata', { season_key: season.seasonKey })
-      .limit(20);
+      .limit(30);
     const seen = new Set<string>();
     for (const row of allExisting ?? []) {
       const meta = (row as { metadata?: Record<string, unknown> } | null)?.metadata ?? {};
@@ -109,27 +161,140 @@ export async function ensureSeasonNotifications(userId: string, season: ActiveSe
         metadata: { season_key: season.seasonKey, season_announcement: 'update', url: '/changelog' },
       });
     }
+    if (!seen.has('ending') && isSeasonEndingWithinWindow(season, nowMs)) {
+      rows.push(seasonEndingNotificationRow(userId, season, nowMs));
+    }
     if (rows.length) {
-      await db.schema('muzicmania').from('notifications').insert(rows);
-      void import('./mobilePush')
-        .then(({ sendMobilePush }) =>
-          Promise.all(
-            rows.map((row) => {
-              const payload = row as { title?: string; body?: string; href?: string; kind?: string };
-              return sendMobilePush(db as never, String(row.user_id), {
-                title: String(payload.title ?? ''),
-                body: String(payload.body ?? ''),
-                href: typeof payload.href === 'string' ? payload.href : null,
-                kind: typeof payload.kind === 'string' ? payload.kind : 'system',
-              });
-            }),
-          ),
-        )
-        .catch(() => undefined);
+      const { error } = await db.schema('muzicmania').from('notifications').insert(rows);
+      if (!error) void pushSeasonNotifications(db, rows);
     }
   } catch {
     /* las notificaciones nunca deben romper la carga de la temporada */
   }
+}
+
+export async function ensureSeasonNotifications(
+  userId: string,
+  season: ActiveSeason,
+  nowMs: number = Date.now(),
+): Promise<void> {
+  const lockKey = `${userId}:${season.seasonKey}`;
+  const previous = userSeasonEnsureLocks.get(lockKey) ?? Promise.resolve();
+  const run = previous.catch(() => undefined).then(() => ensureSeasonNotificationsUnlocked(userId, season, nowMs));
+  const tracked = run.catch(() => undefined);
+  userSeasonEnsureLocks.set(lockKey, tracked);
+  try {
+    await run;
+  } finally {
+    if (userSeasonEnsureLocks.get(lockKey) === tracked) userSeasonEnsureLocks.delete(lockKey);
+  }
+}
+
+export interface SeasonEndingNotifyResult {
+  seasonKey: string;
+  seasonName: string;
+  endingAt: string;
+  hoursRemaining: number;
+  eligible: number;
+  alreadyNotified: number;
+  notified: number;
+  skipped?: 'outside_window';
+  errors?: string[];
+}
+
+const seasonEndingFanOutLocks = new Map<string, Promise<SeasonEndingNotifyResult>>();
+
+async function runSeasonEndingFanOut(
+  season: ActiveSeason,
+  nowMs: number,
+  base: { seasonKey: string; seasonName: string; endingAt: string; hoursRemaining: number },
+): Promise<SeasonEndingNotifyResult> {
+  const db = admin();
+  const PAGE = 1000;
+  const eligibleIds: string[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await db
+      .schema('muzicmania')
+      .from('profiles')
+      .select('id,role')
+      .is('deleted_at', null)
+      .order('id', { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error(String(error.message ?? 'profiles_load_failed'));
+    const rows = (data ?? []) as Array<{ id?: string; role?: string | null }>;
+    for (const row of rows) {
+      if (!row.id) continue;
+      if (String(row.role ?? 'user').toLowerCase() === 'bot') continue;
+      eligibleIds.push(row.id);
+    }
+    if (rows.length < PAGE) break;
+  }
+
+  const existing = new Set<string>();
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await db
+      .schema('muzicmania')
+      .from('notifications')
+      .select('user_id')
+      .contains('metadata', { season_key: season.seasonKey, season_announcement: 'ending' })
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error(String(error.message ?? 'notifications_load_failed'));
+    const rows = (data ?? []) as Array<{ user_id?: string }>;
+    for (const row of rows) {
+      if (row.user_id) existing.add(row.user_id);
+    }
+    if (rows.length < PAGE) break;
+  }
+
+  const recipients = eligibleIds.filter((id) => !existing.has(id));
+  const errors: string[] = [];
+  const insertedRows: Array<Record<string, unknown>> = [];
+  const INSERT_CHUNK = 200;
+  for (let i = 0; i < recipients.length; i += INSERT_CHUNK) {
+    const chunk = recipients.slice(i, i + INSERT_CHUNK);
+    const rows = chunk.map((userId) => seasonEndingNotificationRow(userId, season, nowMs));
+    const { error } = await db.schema('muzicmania').from('notifications').insert(rows);
+    if (error) {
+      errors.push(String(error.message ?? 'insert_failed'));
+      continue;
+    }
+    insertedRows.push(...rows);
+  }
+
+  if (insertedRows.length) await pushSeasonNotifications(db, insertedRows);
+
+  const result: SeasonEndingNotifyResult = {
+    ...base,
+    eligible: eligibleIds.length,
+    alreadyNotified: eligibleIds.length - recipients.length,
+    notified: insertedRows.length,
+  };
+  if (errors.length) result.errors = errors.slice(0, 5);
+  return result;
+}
+
+export async function notifySeasonEndingSoonAllUsers(now: Date = new Date()): Promise<SeasonEndingNotifyResult> {
+  const season = getSeasonForDate(now);
+  const nowMs = now.getTime();
+  const remainingMs = Math.max(0, season.endMs - nowMs);
+  const base = {
+    seasonKey: season.seasonKey,
+    seasonName: season.name.en,
+    endingAt: season.endAt,
+    hoursRemaining: Math.ceil(remainingMs / 3_600_000),
+  };
+  if (!isSeasonEndingWithinWindow(season, nowMs)) {
+    return { ...base, eligible: 0, alreadyNotified: 0, notified: 0, skipped: 'outside_window' };
+  }
+  const existingLock = seasonEndingFanOutLocks.get(season.seasonKey);
+  if (existingLock) return existingLock;
+  const run: Promise<SeasonEndingNotifyResult> = runSeasonEndingFanOut(season, nowMs, base).finally(() => {
+    if (seasonEndingFanOutLocks.get(season.seasonKey) === run) {
+      seasonEndingFanOutLocks.delete(season.seasonKey);
+    }
+  });
+  seasonEndingFanOutLocks.set(season.seasonKey, run);
+  return run;
 }
 
 interface RawViewer {
@@ -285,7 +450,7 @@ export async function buildSeasonContext(
     ]);
     viewer = buildViewerState(raw, season, premium);
     if (options.ensureNotifications) {
-      void ensureSeasonNotifications(userId, season);
+      await ensureSeasonNotifications(userId, season, now.getTime()).catch(() => undefined);
     }
   }
 

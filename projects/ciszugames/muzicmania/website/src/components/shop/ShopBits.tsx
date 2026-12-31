@@ -237,6 +237,7 @@ export function InteractionButtons({
   compact = false,
   kinds,
   centered = false,
+  busyKinds,
 }: {
   item: ShopItem;
   onToggle: (item: ShopItem, kind: InteractionKind) => void;
@@ -244,6 +245,8 @@ export function InteractionButtons({
   compact?: boolean;
   kinds?: InteractionKind[];
   centered?: boolean;
+  /** Kinds ocupados en este item; bloquea solo esos botones, no todos. */
+  busyKinds?: InteractionKind[];
 }) {
   const favoriteActive = Boolean(item.is_favorite);
   const favoriteOwned = Boolean(item.owned);
@@ -288,30 +291,35 @@ export function InteractionButtons({
   const visibleButtons = kinds ? buttons.filter((button) => kinds.includes(button.kind)) : buttons;
   return (
     <div className={`flex items-center gap-1.5 ${centered ? 'justify-center' : ''}`}>
-      {visibleButtons.map((button) => (
-        <button
-          key={button.kind}
-          type="button"
-          title={button.title}
-          aria-label={button.title}
-          aria-pressed={button.active}
-          disabled={disabled || button.disabled}
-          onClick={(event) => {
-            event.stopPropagation();
-            onToggle(item, button.kind);
-          }}
-          className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[8px] font-black transition ${
-            button.active ? button.activeClass : 'border-white/10 bg-white/[0.03] text-white/45 hover:border-white/25 hover:text-white'
-          } ${
-            disabled || button.disabled
-              ? `cursor-not-allowed ${button.active ? 'opacity-70' : 'opacity-35'}`
-              : ''
-          }`}
-        >
-          <InteractionIcon kind={button.kind} filled={button.active} />
-          <span>{button.count}</span>
-        </button>
-      ))}
+      {visibleButtons.map((button) => {
+        const kindBusy = Boolean(busyKinds?.includes(button.kind));
+        const isDisabled = disabled || button.disabled || kindBusy;
+        return (
+          <button
+            key={button.kind}
+            type="button"
+            title={kindBusy ? 'Guardando…' : button.title}
+            aria-label={button.title}
+            aria-pressed={button.active}
+            aria-busy={kindBusy || undefined}
+            disabled={isDisabled}
+            onClick={(event) => {
+              event.stopPropagation();
+              onToggle(item, button.kind);
+            }}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[8px] font-black transition ${
+              button.active ? button.activeClass : 'border-white/10 bg-white/[0.03] text-white/45 hover:border-white/25 hover:text-white'
+            } ${
+              isDisabled
+                ? `cursor-not-allowed ${button.active ? 'opacity-70' : 'opacity-35'}`
+                : ''
+            } ${kindBusy ? 'animate-pulse' : ''}`}
+          >
+            <InteractionIcon kind={button.kind} filled={button.active} />
+            <span>{button.count}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

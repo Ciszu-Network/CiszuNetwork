@@ -1080,6 +1080,56 @@ async fn launcher_changelog(limit: Option<usize>) -> Result<serde_json::Value, S
     Err("changelog_unavailable".to_string())
 }
 #[tauri::command]
+async fn launcher_changelog_likes(
+    state: tauri::State<'_, LauncherState>,
+) -> Result<serde_json::Value, String> {
+    let token = state
+        .0
+        .lock()
+        .unwrap()
+        .as_ref()
+        .map(|session| if session.guest { String::new() } else { session.launcher_token.clone() })
+        .unwrap_or_default();
+    match site_route::curl_json_site("/api/launcher/changelog-like", "GET", &token, None) {
+        Ok(value) => Ok(value),
+        Err(_) => Ok(serde_json::json!({
+            "success": false,
+            "counts": {},
+            "liked": []
+        })),
+    }
+}
+
+#[tauri::command]
+async fn launcher_changelog_like(
+    state: tauri::State<'_, LauncherState>,
+    entry_id: String,
+    liked: bool,
+) -> Result<serde_json::Value, String> {
+    let entry = entry_id.trim().to_string();
+    if entry.is_empty() || entry.len() > 160 {
+        return Err("invalid_entry".to_string());
+    }
+    let token = state
+        .0
+        .lock()
+        .unwrap()
+        .as_ref()
+        .map(|session| if session.guest { String::new() } else { session.launcher_token.clone() })
+        .unwrap_or_default();
+    if token.is_empty() {
+        return Err("unauthorized".to_string());
+    }
+    let body = serde_json::json!({ "entry_id": entry, "liked": liked }).to_string();
+    site_route::curl_json_site(
+        "/api/launcher/changelog-like",
+        "POST",
+        &token,
+        Some(&body),
+    )
+}
+
+#[tauri::command]
 async fn launcher_notifications(
     state: tauri::State<'_, LauncherState>,
 ) -> Result<serde_json::Value, String> {
@@ -4836,6 +4886,8 @@ fn main() {
             launcher_logs_clear,
             launcher_heartbeat,
             launcher_changelog,
+            launcher_changelog_likes,
+            launcher_changelog_like,
             launcher_notifications,
             launcher_notifications_read,
             launcher_guest,

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, type ReactNode } from 'react';
+import { dayLabel } from '@/lib/plural';
 import { useT } from '@/hooks/useT';
 import { useParams, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
@@ -38,6 +39,8 @@ export default function DynamicProfilePage() {
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  // Posición global real (calculada por /api/profile/global-rank con la lógica del leaderboard).
+  const [globalRank, setGlobalRank] = useState<number | null>(null);
   // Rol global (tags), marca pública de eliminación y ban activo (con autor).
   const [userRole, setUserRole] = useState<string | null>(null);
   const [accountTags, setAccountTags] = useState<string[]>([]);
@@ -73,7 +76,7 @@ export default function DynamicProfilePage() {
     const fetchProfile = async () => {
       setLoading(true);
       try {
-        let query = supabase.from('profiles').select('id,username,display_name,avatar_url,banner_url,bio,country,languages,role,created_at,updated_at,email_verified,high_score,games_played,accuracy,rank,level,xp,label_skin,label_skin_animated,profile_frame,equipped_title,social_links,dm_privacy');
+        let query = supabase.from('profiles').select('id,username,display_name,avatar_url,banner_url,bio,country,languages,role,created_at,updated_at,email_verified,high_score,games_played,accuracy,level,xp,label_skin,label_skin_animated,profile_frame,equipped_title,social_links,dm_privacy');
         const idStr = decodeURIComponent(Array.isArray(identifier) ? identifier[0] : identifier);
 
         if (idStr.startsWith('@')) {
@@ -192,6 +195,29 @@ export default function DynamicProfilePage() {
 
     if (identifier) fetchProfile();
   }, [identifier, currentUser?.id]);
+
+  useEffect(() => {
+    const userId = profile?.id;
+    if (!userId) {
+      setGlobalRank(null);
+      return;
+    }
+    let alive = true;
+    setGlobalRank(null);
+    fetch(`/api/profile/global-rank?userId=${encodeURIComponent(userId)}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: unknown) => {
+        if (!alive) return;
+        const rank = Number((payload as { rank?: unknown } | null)?.rank);
+        setGlobalRank(Number.isFinite(rank) && rank > 0 ? rank : null);
+      })
+      .catch(() => {
+        if (alive) setGlobalRank(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [profile?.id]);
 
   useEffect(() => {
     if (!profile?.id || isBotAccount) {
@@ -657,7 +683,7 @@ export default function DynamicProfilePage() {
                   const frozen = streakInfo.state === 'frozen';
                   return (
                     <span
-                      title={`Racha de misiones · récord: ${streakInfo.longest_days} día(s)${activeToday ? '' : ' · aún no jugaste hoy'}`}
+                      title={`Racha de misiones · récord: ${dayLabel(streakInfo.longest_days)}${activeToday ? '' : ' · aún no jugaste hoy'}`}
                       className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[9px] font-black uppercase tracking-widest ${
                         activeToday
                           ? 'border-orange-400/40 bg-orange-500/10 text-orange-200'
@@ -669,7 +695,7 @@ export default function DynamicProfilePage() {
                       <svg viewBox="0 0 24 24" width={12} height={12} fill={activeToday ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.5 4 6.5 2 2 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
                       </svg>
-                      {streakInfo.current_days} día(s) de racha
+                      {dayLabel(streakInfo.current_days)} de racha
                       {frozen ? ' · congelada' : activeToday ? ' · activa hoy' : ' · apagada hoy'}
                     </span>
                   );
@@ -995,7 +1021,7 @@ export default function DynamicProfilePage() {
           <StatCard label={t.pages.profile.maxScore} value={(profile.high_score || 0).toLocaleString()} color="text-neon-blue" icon={<Icon name="trophy" size={16} />} />
           <StatCard label="Partidas" value={profile.games_played || 0} color="text-neon-purple" icon={<Icon name="gamepad" size={16} />} />
           <StatCard label={t.pages.profile.avgAccuracy} value={`${profile.accuracy || 0}%`} color="text-neon-cyan" icon={<Icon name="target" size={16} />} />
-          <StatCard label={t.pages.profile.globalRank} value={`#${profile.rank || '--'}`} color="text-neon-pink" icon={<Icon name="star" size={16} />} />
+          <StatCard label={t.pages.profile.globalRank} value={`#${globalRank ?? '--'}`} color="text-neon-pink" icon={<Icon name="star" size={16} />} />
         </div>
 
         {favoriteItems.length > 0 && (

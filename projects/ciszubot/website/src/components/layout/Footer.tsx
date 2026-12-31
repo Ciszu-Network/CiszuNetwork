@@ -465,7 +465,7 @@ export default function Footer({ commandCount = 0 }: FooterProps) {
           <div className="text-center space-y-2">
             <p className="text-ink text-[10px] sm:text-[11px] font-bold uppercase tracking-widest leading-loose">
               <span className="text-neon-blue">&copy;</span>{' '}
-              2024-{new Date().getFullYear()}{' '}
+              2024-2027{' '}
               <a href={CISZU_NETWORK} target="_blank" rel="noopener noreferrer"
                 className="text-neon-blue font-black transition-colors cursor-pointer hover:drop-shadow-[0_0_10px_rgba(0,212,255,0.8)]">
                 {dict.footer.brandUpper}

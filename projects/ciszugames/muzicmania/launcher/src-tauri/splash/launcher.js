@@ -89,6 +89,9 @@ const state = {
   notificationPrefs: null,
   splashSupportTimer: null,
   changelogItems: [],
+  changelogLikes: { counts: {}, liked: [] },
+  changelogLikesLoaded: false,
+  activeChangelog: null,
   changelogFetchedAt: 0,
   changelogLoading: false,
 };
@@ -198,6 +201,28 @@ const ES_BASE = {
   notifUpdateAvailable: 'Actualización disponible',
 
   updateContinueOffline: 'Continuar en modo offline',
+  updateConfirmEyebrow: 'ACTUALIZACIÓN DISPONIBLE',
+  updateConfirmTitle: 'Hay una actualización disponible',
+  updateConfirmDesc: 'Estás jugando ahora mismo. Para instalar la actualización primero volvemos al HUB y luego abrimos el actualizador. ¿Quieres continuar?',
+  updateConfirmCancel: 'Seguir jugando',
+  updateConfirmGo: 'Ir al HUB y actualizar',
+  changelogLike: 'Me gusta',
+  changelogLiked: 'Te gusta',
+  changelogOpenFull: 'Abrir changelog completo',
+  changelogLoginToLike: 'Inicia sesión para dar like.',
+  changelogLikeError: 'No se pudo guardar el like.',
+  changelogDetailsTitle: 'Detalles de la actualización',
+  staffPanelBtn: 'Panel staff',
+  staffPanelEyebrow: 'PANEL STAFF · EXCLUSIVO LAUNCHER',
+  staffPanelTitle: 'Mod Bug · Modo debug',
+  staffPanelDesc: 'Diagnóstico y herramientas exclusivas para cuentas staff del launcher.',
+  staffPanelCopy: 'Copiar diagnóstico',
+  staffPanelRefresh: 'Recargar rutas',
+  staffPanelDiagnostics: 'Diagnóstico de sesión',
+  staffPanelLogs: 'Últimos logs del launcher',
+  staffPanelCopied: 'Diagnóstico copiado.',
+  staffPanelRoutesRefreshed: 'Rutas del sitio actualizadas.',
+  staffPanelStaffOnly: 'Solo disponible para cuentas staff.',
   updateStay: 'Quedarme en esta versión',
   updateEyebrow: 'ACTUALIZACIÓN',
   updateSearching: 'Buscando actualizaciones',
@@ -625,6 +650,29 @@ const EN_BASE = {
   notifUpdateAvailable: 'Update available',
 
   updateContinueOffline: 'Continue offline',
+  updateContinueOffline: 'Continue offline',
+  updateConfirmEyebrow: 'UPDATE AVAILABLE',
+  updateConfirmTitle: 'An update is available',
+  updateConfirmDesc: 'You are playing right now. To install the update we will return to the HUB first and then open the updater. Continue?',
+  updateConfirmCancel: 'Keep playing',
+  updateConfirmGo: 'Go to HUB and update',
+  changelogLike: 'Like',
+  changelogLiked: 'Liked',
+  changelogOpenFull: 'Open full changelog',
+  changelogLoginToLike: 'Sign in to like.',
+  changelogLikeError: 'Could not save the like.',
+  changelogDetailsTitle: 'Update details',
+  staffPanelBtn: 'Staff panel',
+  staffPanelEyebrow: 'STAFF PANEL · LAUNCHER EXCLUSIVE',
+  staffPanelTitle: 'Mod Bug · Debug mode',
+  staffPanelDesc: 'Diagnostics and tools exclusively for staff accounts in the launcher.',
+  staffPanelCopy: 'Copy diagnostics',
+  staffPanelRefresh: 'Refresh routes',
+  staffPanelDiagnostics: 'Session diagnostics',
+  staffPanelLogs: 'Latest launcher logs',
+  staffPanelCopied: 'Diagnostics copied.',
+  staffPanelRoutesRefreshed: 'Site routes refreshed.',
+  staffPanelStaffOnly: 'Available for staff accounts only.',
   updateStay: 'Stay on this version',
   updateEyebrow: 'UPDATE',
   updateSearching: 'Checking for updates',
@@ -1585,6 +1633,9 @@ function hasOpenLauncherOverlay() {
     'launcher-menu',
     'close-dialog',
     'link-dialog',
+    'update-confirm-dialog',
+    'changelog-modal',
+    'staff-debug-modal',
     'offline-embed-dialog',
     'hub-embed',
   ].some((id) => {
@@ -1713,35 +1764,1048 @@ function avatarLetter(session) {
 }
 
 const FRAME_GRADIENTS = {
-  default: 'linear-gradient(135deg,#ffffff,#e5e7eb,#ffffff)',
-  muzicmania: 'linear-gradient(135deg,#00f0ff,#7c3aed,#ff33cc)',
-  aurora: 'linear-gradient(135deg,#6ee7b7,#22d3ee,#8b5cf6)',
-  sunset: 'linear-gradient(135deg,#fcd34d,#f97316,#f43f5e)',
-  ocean: 'linear-gradient(135deg,#7dd3fc,#3b82f6,#2dd4bf)',
-  ember: 'linear-gradient(135deg,#fde047,#f97316,#dc2626)',
-  prism: 'linear-gradient(135deg,#e879f9,#67e8f9,#bef264)',
-  monochrome: 'linear-gradient(135deg,#ffffff,#a1a1aa,#3f3f46)',
-  royal: 'linear-gradient(135deg,#fcd34d,#a855f7,#d946ef)',
-  staff_staff: 'linear-gradient(135deg,#a7f3d0,#10b981,#0e7490)',
-  staff_mod: 'linear-gradient(135deg,#fef3c7,#fb923c,#dc2626)',
-  staff_admin: 'conic-gradient(from 120deg,#f0abfc,#a855f7,#22d3ee,#f0abfc)',
-  staff_owner: 'conic-gradient(from 0deg,#ff0040,#ff8c00,#ffe600,#22d3ee,#7c3aed,#ff33cc,#ff0040)',
+  "default": "linear-gradient(135deg,#ffffff,#e5e7eb,#ffffff)",
+  "muzicmania": "linear-gradient(135deg,#00f0ff,#7c3aed,#ff33cc)",
+  "aurora": "linear-gradient(135deg,#6ee7b7,#22d3ee,#8b5cf6)",
+  "sunset": "linear-gradient(135deg,#fcd34d,#f97316,#f43f5e)",
+  "ocean": "linear-gradient(135deg,#7dd3fc,#3b82f6,#2dd4bf)",
+  "ember": "linear-gradient(135deg,#fde047,#f97316,#dc2626)",
+  "prism": "linear-gradient(135deg,#e879f9,#67e8f9,#bef264)",
+  "monochrome": "linear-gradient(135deg,#ffffff,#a1a1aa,#3f3f46)",
+  "royal": "linear-gradient(135deg,#fcd34d,#a855f7,#d946ef)",
+  "frame_x_carmesi_anillo": "conic-gradient(from 0deg,#ff8fa3,#e11d48,#7f1d1d,#ff8fa3)",
+  "frame_x_coral_anillo": "conic-gradient(from 23deg,#ffd6c2,#fb7185,#f97316,#ffd6c2)",
+  "frame_x_ambar_anillo": "conic-gradient(from 46deg,#fff3c4,#f59e0b,#b45309,#fff3c4)",
+  "frame_x_oro_anillo": "conic-gradient(from 69deg,#fff7cc,#facc15,#a16207,#fff7cc)",
+  "frame_x_esmeralda_anillo": "conic-gradient(from 92deg,#d1fae5,#34d399,#047857,#d1fae5)",
+  "frame_x_turquesa_anillo": "conic-gradient(from 115deg,#ccfbf1,#2dd4bf,#0f766e,#ccfbf1)",
+  "frame_x_cian_anillo": "conic-gradient(from 138deg,#cffafe,#22d3ee,#0e7490,#cffafe)",
+  "frame_x_azul_anillo": "conic-gradient(from 161deg,#dbeafe,#60a5fa,#1d4ed8,#dbeafe)",
+  "frame_x_indigo_anillo": "conic-gradient(from 184deg,#e0e7ff,#818cf8,#4338ca,#e0e7ff)",
+  "frame_x_violeta_anillo": "conic-gradient(from 207deg,#ede9fe,#a855f7,#6b21a8,#ede9fe)",
+  "frame_x_magenta_anillo": "conic-gradient(from 230deg,#fae8ff,#e879f9,#a21caf,#fae8ff)",
+  "frame_x_rosa_anillo": "conic-gradient(from 253deg,#fce7f3,#f472b6,#9d174d,#fce7f3)",
+  "frame_x_blanco_anillo": "conic-gradient(from 276deg,#ffffff,#e2e8f0,#94a3b8,#ffffff)",
+  "frame_x_obsidiana_anillo": "conic-gradient(from 299deg,#f4f4f5,#52525b,#18181b,#f4f4f5)",
+  "frame_x_carmesi_prisma": "linear-gradient(58deg,#7f1d1d,#ff8fa3,#e11d48,#ff8fa3)",
+  "frame_x_coral_prisma": "linear-gradient(75deg,#f97316,#ffd6c2,#fb7185,#ffd6c2)",
+  "frame_x_ambar_prisma": "linear-gradient(92deg,#b45309,#fff3c4,#f59e0b,#fff3c4)",
+  "frame_x_oro_prisma": "linear-gradient(109deg,#a16207,#fff7cc,#facc15,#fff7cc)",
+  "frame_x_esmeralda_prisma": "linear-gradient(126deg,#047857,#d1fae5,#34d399,#d1fae5)",
+  "frame_x_turquesa_prisma": "linear-gradient(143deg,#0f766e,#ccfbf1,#2dd4bf,#ccfbf1)",
+  "frame_x_cian_prisma": "linear-gradient(160deg,#0e7490,#cffafe,#22d3ee,#cffafe)",
+  "frame_x_azul_prisma": "linear-gradient(177deg,#1d4ed8,#dbeafe,#60a5fa,#dbeafe)",
+  "frame_x_indigo_prisma": "linear-gradient(14deg,#4338ca,#e0e7ff,#818cf8,#e0e7ff)",
+  "frame_x_violeta_prisma": "linear-gradient(31deg,#6b21a8,#ede9fe,#a855f7,#ede9fe)",
+  "frame_x_magenta_prisma": "linear-gradient(48deg,#a21caf,#fae8ff,#e879f9,#fae8ff)",
+  "frame_x_rosa_prisma": "linear-gradient(65deg,#9d174d,#fce7f3,#f472b6,#fce7f3)",
+  "frame_x_blanco_prisma": "linear-gradient(82deg,#94a3b8,#ffffff,#e2e8f0,#ffffff)",
+  "frame_x_obsidiana_prisma": "linear-gradient(99deg,#18181b,#f4f4f5,#52525b,#f4f4f5)",
+  "frame_x_carmesi_onda": "conic-gradient(from 284deg,#ff8fa3,#e11d48,#7f1d1d,#ff8fa3)",
+  "frame_x_coral_onda": "conic-gradient(from 307deg,#ffd6c2,#fb7185,#f97316,#ffd6c2)",
+  "frame_x_ambar_onda": "conic-gradient(from 330deg,#fff3c4,#f59e0b,#b45309,#fff3c4)",
+  "frame_x_oro_onda": "conic-gradient(from 353deg,#fff7cc,#facc15,#a16207,#fff7cc)",
+  "frame_x_esmeralda_onda": "conic-gradient(from 16deg,#d1fae5,#34d399,#047857,#d1fae5)",
+  "frame_x_turquesa_onda": "conic-gradient(from 39deg,#ccfbf1,#2dd4bf,#0f766e,#ccfbf1)",
+  "frame_x_cian_onda": "conic-gradient(from 62deg,#cffafe,#22d3ee,#0e7490,#cffafe)",
+  "frame_x_azul_onda": "conic-gradient(from 85deg,#dbeafe,#60a5fa,#1d4ed8,#dbeafe)",
+  "frame_x_indigo_onda": "conic-gradient(from 108deg,#e0e7ff,#818cf8,#4338ca,#e0e7ff)",
+  "frame_x_violeta_onda": "conic-gradient(from 131deg,#ede9fe,#a855f7,#6b21a8,#ede9fe)",
+  "frame_x_magenta_onda": "conic-gradient(from 154deg,#fae8ff,#e879f9,#a21caf,#fae8ff)",
+  "frame_x_rosa_onda": "conic-gradient(from 177deg,#fce7f3,#f472b6,#9d174d,#fce7f3)",
+  "frame_x_blanco_onda": "conic-gradient(from 200deg,#ffffff,#e2e8f0,#94a3b8,#ffffff)",
+  "frame_x_obsidiana_onda": "conic-gradient(from 223deg,#f4f4f5,#52525b,#18181b,#f4f4f5)",
+  "frame_x_carmesi_estela": "linear-gradient(174deg,#7f1d1d,#ff8fa3,#e11d48,#ff8fa3)",
+  "frame_x_coral_estela": "linear-gradient(11deg,#f97316,#ffd6c2,#fb7185,#ffd6c2)",
+  "frame_x_ambar_estela": "linear-gradient(28deg,#b45309,#fff3c4,#f59e0b,#fff3c4)",
+  "frame_x_oro_estela": "linear-gradient(45deg,#a16207,#fff7cc,#facc15,#fff7cc)",
+  "frame_x_esmeralda_estela": "linear-gradient(62deg,#047857,#d1fae5,#34d399,#d1fae5)",
+  "frame_x_turquesa_estela": "linear-gradient(79deg,#0f766e,#ccfbf1,#2dd4bf,#ccfbf1)",
+  "frame_x_cian_estela": "linear-gradient(96deg,#0e7490,#cffafe,#22d3ee,#cffafe)",
+  "frame_x_azul_estela": "linear-gradient(113deg,#1d4ed8,#dbeafe,#60a5fa,#dbeafe)",
+  "neon_pulse": "conic-gradient(from 210deg,#00f0ff,#7c3aed,#ff33cc,#00f0ff)",
+  "cyber_blossom": "conic-gradient(from 45deg,#ff5ec4,#c084fc,#22d3ee,#ff5ec4)",
+  "golden_crown": "linear-gradient(135deg,#fff7cc,#fde047,#f59e0b,#b45309,#fde047)",
+  "frostbite": "linear-gradient(135deg,#f8fdff,#7dd3fc,#2563eb,#e0f2fe)",
+  "inferno": "conic-gradient(from 20deg,#fef08a,#f97316,#b91c1c,#fb923c,#fef08a)",
+  "galaxy": "conic-gradient(from 150deg,#1e1b4b,#4338ca,#a855f7,#f472b6,#1e1b4b)",
+  "vaporwave": "linear-gradient(135deg,#ff71ce,#b967ff,#01cdfe,#05ffa1)",
+  "emerald_glow": "linear-gradient(135deg,#d1fae5,#34d399,#047857,#064e3b)",
+  "sakura_dream": "linear-gradient(135deg,#fff1f2,#fbcfe8,#f472b6,#9d174d)",
+  "midnight_royal": "conic-gradient(from 300deg,#1e1b4b,#4f46e5,#a5b4fc,#312e81)",
+  "hologram": "conic-gradient(from 0deg,#a5f3fc,#f0abfc,#c4b5fd,#fef08a,#a5f3fc)",
+  "crimson_fury": "linear-gradient(135deg,#fff1f2,#fb7185,#e11d48,#7f1d1d)",
+  "solar_flare": "conic-gradient(from 90deg,#fff7cc,#fde047,#fb923c,#f97316,#fff7cc)",
+  "lunar_eclipse": "linear-gradient(135deg,#f8fafc,#cbd5e1,#475569,#0f172a)",
+  "celestial": "conic-gradient(from 120deg,#fef3c7,#93c5fd,#c4b5fd,#fbcfe8,#fef3c7)",
+  "retro_arcade": "conic-gradient(from 180deg,#22ff88,#00d4ff,#7c3aed,#ff33cc,#22ff88)",
+  "toxic": "linear-gradient(135deg,#ecfccb,#a3e635,#4d7c0f,#14532d)",
+  "oceanic": "linear-gradient(135deg,#cffafe,#22d3ee,#0284c7,#172554)",
+  "amethyst": "linear-gradient(135deg,#f5f3ff,#c4b5fd,#8b5cf6,#3b0764)",
+  "obsidian": "conic-gradient(from 60deg,#f4f4f5,#52525b,#09090b,#71717a,#f4f4f5)",
+  "staff_staff": "linear-gradient(135deg,#a7f3d0,#10b981,#0e7490)",
+  "staff_mod": "linear-gradient(135deg,#fef3c7,#fb923c,#dc2626)",
+  "staff_admin": "conic-gradient(from 120deg,#f0abfc,#a855f7,#22d3ee,#f0abfc)",
+  "staff_owner": "conic-gradient(from 0deg,#ff0040,#ff8c00,#ffe600,#22d3ee,#7c3aed,#ff33cc,#ff0040)",
+  "frame_new_year_a": "conic-gradient(from 40deg,#facc15,#38bdf8,#f472b6,#facc15)",
+  "frame_new_year_b": "linear-gradient(135deg,#f472b6,#facc15,#38bdf8,#facc15,#f472b6)",
+  "frame_valentine_a": "conic-gradient(from 40deg,#fb7185,#f472b6,#fecdd3,#fb7185)",
+  "frame_valentine_b": "linear-gradient(135deg,#fecdd3,#fb7185,#f472b6,#fb7185,#fecdd3)",
+  "frame_spring_a": "conic-gradient(from 40deg,#86efac,#f9a8d4,#fef08a,#86efac)",
+  "frame_spring_b": "linear-gradient(135deg,#fef08a,#86efac,#f9a8d4,#86efac,#fef08a)",
+  "frame_easter_a": "conic-gradient(from 40deg,#fde68a,#c4b5fd,#86efac,#fde68a)",
+  "frame_easter_b": "linear-gradient(135deg,#86efac,#fde68a,#c4b5fd,#fde68a,#86efac)",
+  "frame_flowers_a": "conic-gradient(from 40deg,#f472b6,#fb923c,#fef08a,#f472b6)",
+  "frame_flowers_b": "linear-gradient(135deg,#fef08a,#f472b6,#fb923c,#f472b6,#fef08a)",
+  "frame_summer_a": "conic-gradient(from 40deg,#38bdf8,#fde047,#fb7185,#38bdf8)",
+  "frame_summer_b": "linear-gradient(135deg,#fb7185,#38bdf8,#fde047,#38bdf8,#fb7185)",
+  "frame_beach_a": "conic-gradient(from 40deg,#22d3ee,#f9a8d4,#fde047,#22d3ee)",
+  "frame_beach_b": "linear-gradient(135deg,#fde047,#22d3ee,#f9a8d4,#22d3ee,#fde047)",
+  "frame_festival_a": "conic-gradient(from 40deg,#c084fc,#fb923c,#22d3ee,#c084fc)",
+  "frame_festival_b": "linear-gradient(135deg,#22d3ee,#c084fc,#fb923c,#c084fc,#22d3ee)",
+  "frame_school_a": "conic-gradient(from 40deg,#f59e0b,#22d3ee,#f472b6,#f59e0b)",
+  "frame_school_b": "linear-gradient(135deg,#f472b6,#f59e0b,#22d3ee,#f59e0b,#f472b6)",
+  "frame_halloween_a": "conic-gradient(from 40deg,#fb923c,#a855f7,#facc15,#fb923c)",
+  "frame_halloween_b": "linear-gradient(135deg,#facc15,#fb923c,#a855f7,#fb923c,#facc15)",
+  "frame_autumn_a": "conic-gradient(from 40deg,#d97706,#f59e0b,#fef3c7,#d97706)",
+  "frame_autumn_b": "linear-gradient(135deg,#fef3c7,#d97706,#f59e0b,#d97706,#fef3c7)",
+  "frame_christmas_a": "conic-gradient(from 40deg,#ef4444,#22c55e,#fef08a,#ef4444)",
+  "frame_christmas_b": "linear-gradient(135deg,#fef08a,#ef4444,#22c55e,#ef4444,#fef08a)"
 };
+window.PROFILE_FRAME_GRADIENTS = FRAME_GRADIENTS;
 
 const TITLE_STYLES = {
-  title_staff_staff: { colors: ['#6ee7b7', '#10b981', '#22d3ee'], style: 'neon' },
-  title_staff_mod: { colors: ['#fde68a', '#fb923c', '#ef4444'], style: 'gradient' },
-  title_staff_admin: { colors: ['#f0abfc', '#a855f7', '#22d3ee'], style: 'gradient', animated: true },
-  title_staff_owner: { colors: ['#ff0040', '#ff8c00', '#ffe600', '#22d3ee', '#7c3aed', '#ff33cc'], style: 'rainbow', animated: true },
-  title_streak_1: { colors: ['#fde047', '#facc15'], style: 'solid' },
-  title_streak_10: { colors: ['#ff5a5a', '#ef4444'], style: 'solid' },
-  title_streak_25: { colors: ['#fb923c', '#f97316'], style: 'solid' },
-  title_streak_50: { colors: ['#f472b6', '#ec4899'], style: 'solid' },
-  title_streak_100: { colors: ['#4ade80', '#22c55e'], style: 'solid' },
-  title_streak_200: { colors: ['#22d3ee', '#06b6d4'], style: 'solid' },
-  title_streak_350: { colors: ['#60a5fa', '#3b82f6', '#22d3ee'], style: 'gradient', animated: true },
-  title_streak_600: { colors: ['#818cf8', '#6366f1', '#a855f7'], style: 'gradient', animated: true },
-  title_streak_1000: { colors: ['#c084fc', '#a855f7', '#7c3aed'], style: 'gradient', animated: true },
+  "title_rookie": {
+    "colors": [
+      "#cbd5e1",
+      "#94a3b8"
+    ],
+    "style": "outline",
+    "animated": false
+  },
+  "title_combo_hunter": {
+    "colors": [
+      "#67e8f9",
+      "#0ea5e9"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_neon_legend": {
+    "colors": [
+      "#00f0ff",
+      "#ff33cc"
+    ],
+    "style": "neon",
+    "animated": false
+  },
+  "title_flow_master": {
+    "colors": [
+      "#c084fc",
+      "#f472b6"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_record_breaker": {
+    "colors": [
+      "#fde047",
+      "#f97316"
+    ],
+    "style": "gold",
+    "animated": false
+  },
+  "title_prism_guardian": {
+    "colors": [
+      "#67e8f9",
+      "#f0abfc",
+      "#bef264"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_crystal_soul": {
+    "colors": [
+      "#bae6fd",
+      "#a5b4fc"
+    ],
+    "style": "outline",
+    "animated": false
+  },
+  "title_crimson_fury": {
+    "colors": [
+      "#fb7185",
+      "#e11d48"
+    ],
+    "style": "neon",
+    "animated": false
+  },
+  "title_star_chronicler": {
+    "colors": [
+      "#fde68a",
+      "#818cf8"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_melody_architect": {
+    "colors": [
+      "#34d399",
+      "#06b6d4"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_celestial_choreographer": {
+    "colors": [
+      "#f0abfc",
+      "#67e8f9",
+      "#fef08a"
+    ],
+    "style": "neon",
+    "animated": false
+  },
+  "title_tempo_titan": {
+    "colors": [
+      "#fb923c",
+      "#ef4444"
+    ],
+    "style": "gold",
+    "animated": false
+  },
+  "title_infinite_prelude": {
+    "colors": [
+      "#818cf8",
+      "#38bdf8"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_digital_virtuoso": {
+    "colors": [
+      "#22ff88",
+      "#00d4ff"
+    ],
+    "style": "neon",
+    "animated": false
+  },
+  "title_beat_emperor": {
+    "colors": [
+      "#fde047",
+      "#a855f7",
+      "#f43f5e"
+    ],
+    "style": "gold",
+    "animated": false
+  },
+  "title_sonic_traveler": {
+    "colors": [
+      "#38bdf8",
+      "#8b5cf6"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_midnight_echo": {
+    "colors": [
+      "#a5b4fc",
+      "#64748b"
+    ],
+    "style": "outline",
+    "animated": false
+  },
+  "title_rhythm_forger": {
+    "colors": [
+      "#f97316",
+      "#facc15"
+    ],
+    "style": "gold",
+    "animated": false
+  },
+  "title_golden_dawn": {
+    "colors": [
+      "#fef08a",
+      "#fb923c",
+      "#f472b6"
+    ],
+    "style": "gold",
+    "animated": false
+  },
+  "title_absolute_void": {
+    "colors": [
+      "#c084fc",
+      "#7c3aed",
+      "#e0e7ff"
+    ],
+    "style": "neon",
+    "animated": false
+  },
+  "title_x_carmesi_pulso": {
+    "colors": [
+      "#ff8fa3",
+      "#e11d48",
+      "#7f1d1d"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_x_coral_pulso": {
+    "colors": [
+      "#ffd6c2",
+      "#fb7185",
+      "#f97316"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_x_ambar_pulso": {
+    "colors": [
+      "#fff3c4",
+      "#f59e0b",
+      "#b45309"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_x_oro_pulso": {
+    "colors": [
+      "#fff7cc",
+      "#facc15",
+      "#a16207"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_x_esmeralda_pulso": {
+    "colors": [
+      "#d1fae5",
+      "#34d399",
+      "#047857"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_x_turquesa_pulso": {
+    "colors": [
+      "#ccfbf1",
+      "#2dd4bf",
+      "#0f766e"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_x_cian_pulso": {
+    "colors": [
+      "#cffafe",
+      "#22d3ee",
+      "#0e7490"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_x_azul_pulso": {
+    "colors": [
+      "#dbeafe",
+      "#60a5fa",
+      "#1d4ed8"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_x_indigo_pulso": {
+    "colors": [
+      "#e0e7ff",
+      "#818cf8",
+      "#4338ca"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_x_violeta_pulso": {
+    "colors": [
+      "#ede9fe",
+      "#a855f7",
+      "#6b21a8"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_x_magenta_pulso": {
+    "colors": [
+      "#fae8ff",
+      "#e879f9",
+      "#a21caf"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_x_rosa_pulso": {
+    "colors": [
+      "#fce7f3",
+      "#f472b6",
+      "#9d174d"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_x_blanco_pulso": {
+    "colors": [
+      "#ffffff",
+      "#e2e8f0",
+      "#94a3b8"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_x_obsidiana_pulso": {
+    "colors": [
+      "#f4f4f5",
+      "#52525b",
+      "#18181b"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_x_carmesi_aurora": {
+    "colors": [
+      "#ff8fa3",
+      "#e11d48",
+      "#7f1d1d"
+    ],
+    "style": "outline",
+    "animated": false
+  },
+  "title_x_coral_aurora": {
+    "colors": [
+      "#ffd6c2",
+      "#fb7185",
+      "#f97316"
+    ],
+    "style": "outline",
+    "animated": false
+  },
+  "title_x_ambar_aurora": {
+    "colors": [
+      "#fff3c4",
+      "#f59e0b",
+      "#b45309"
+    ],
+    "style": "outline",
+    "animated": false
+  },
+  "title_x_oro_aurora": {
+    "colors": [
+      "#fff7cc",
+      "#facc15",
+      "#a16207"
+    ],
+    "style": "outline",
+    "animated": false
+  },
+  "title_x_esmeralda_aurora": {
+    "colors": [
+      "#d1fae5",
+      "#34d399",
+      "#047857"
+    ],
+    "style": "outline",
+    "animated": false
+  },
+  "title_x_turquesa_aurora": {
+    "colors": [
+      "#ccfbf1",
+      "#2dd4bf",
+      "#0f766e"
+    ],
+    "style": "outline",
+    "animated": false
+  },
+  "title_x_cian_aurora": {
+    "colors": [
+      "#cffafe",
+      "#22d3ee",
+      "#0e7490"
+    ],
+    "style": "outline",
+    "animated": false
+  },
+  "title_x_azul_aurora": {
+    "colors": [
+      "#dbeafe",
+      "#60a5fa",
+      "#1d4ed8"
+    ],
+    "style": "outline",
+    "animated": false
+  },
+  "title_x_indigo_aurora": {
+    "colors": [
+      "#e0e7ff",
+      "#818cf8",
+      "#4338ca"
+    ],
+    "style": "outline",
+    "animated": false
+  },
+  "title_x_violeta_aurora": {
+    "colors": [
+      "#ede9fe",
+      "#a855f7",
+      "#6b21a8"
+    ],
+    "style": "outline",
+    "animated": false
+  },
+  "title_x_magenta_aurora": {
+    "colors": [
+      "#fae8ff",
+      "#e879f9",
+      "#a21caf"
+    ],
+    "style": "outline",
+    "animated": false
+  },
+  "title_x_rosa_aurora": {
+    "colors": [
+      "#fce7f3",
+      "#f472b6",
+      "#9d174d"
+    ],
+    "style": "outline",
+    "animated": false
+  },
+  "title_x_blanco_aurora": {
+    "colors": [
+      "#ffffff",
+      "#e2e8f0",
+      "#94a3b8"
+    ],
+    "style": "outline",
+    "animated": false
+  },
+  "title_x_obsidiana_aurora": {
+    "colors": [
+      "#f4f4f5",
+      "#52525b",
+      "#18181b"
+    ],
+    "style": "outline",
+    "animated": false
+  },
+  "title_x_carmesi_neon": {
+    "colors": [
+      "#ff8fa3",
+      "#e11d48",
+      "#7f1d1d"
+    ],
+    "style": "neon",
+    "animated": false
+  },
+  "title_x_coral_neon": {
+    "colors": [
+      "#ffd6c2",
+      "#fb7185",
+      "#f97316"
+    ],
+    "style": "neon",
+    "animated": false
+  },
+  "title_x_ambar_neon": {
+    "colors": [
+      "#fff3c4",
+      "#f59e0b",
+      "#b45309"
+    ],
+    "style": "neon",
+    "animated": false
+  },
+  "title_x_oro_neon": {
+    "colors": [
+      "#fff7cc",
+      "#facc15",
+      "#a16207"
+    ],
+    "style": "neon",
+    "animated": false
+  },
+  "title_x_esmeralda_neon": {
+    "colors": [
+      "#d1fae5",
+      "#34d399",
+      "#047857"
+    ],
+    "style": "neon",
+    "animated": false
+  },
+  "title_x_turquesa_neon": {
+    "colors": [
+      "#ccfbf1",
+      "#2dd4bf",
+      "#0f766e"
+    ],
+    "style": "neon",
+    "animated": false
+  },
+  "title_x_cian_neon": {
+    "colors": [
+      "#cffafe",
+      "#22d3ee",
+      "#0e7490"
+    ],
+    "style": "neon",
+    "animated": false
+  },
+  "title_x_azul_neon": {
+    "colors": [
+      "#dbeafe",
+      "#60a5fa",
+      "#1d4ed8"
+    ],
+    "style": "neon",
+    "animated": false
+  },
+  "title_x_indigo_neon": {
+    "colors": [
+      "#e0e7ff",
+      "#818cf8",
+      "#4338ca"
+    ],
+    "style": "neon",
+    "animated": false
+  },
+  "title_x_violeta_neon": {
+    "colors": [
+      "#ede9fe",
+      "#a855f7",
+      "#6b21a8"
+    ],
+    "style": "neon",
+    "animated": false
+  },
+  "title_x_magenta_neon": {
+    "colors": [
+      "#fae8ff",
+      "#e879f9",
+      "#a21caf"
+    ],
+    "style": "neon",
+    "animated": false
+  },
+  "title_x_rosa_neon": {
+    "colors": [
+      "#fce7f3",
+      "#f472b6",
+      "#9d174d"
+    ],
+    "style": "neon",
+    "animated": false
+  },
+  "title_x_blanco_neon": {
+    "colors": [
+      "#ffffff",
+      "#e2e8f0",
+      "#94a3b8"
+    ],
+    "style": "neon",
+    "animated": false
+  },
+  "title_x_obsidiana_neon": {
+    "colors": [
+      "#f4f4f5",
+      "#52525b",
+      "#18181b"
+    ],
+    "style": "neon",
+    "animated": false
+  },
+  "title_x_carmesi_corona": {
+    "colors": [
+      "#ff8fa3",
+      "#e11d48",
+      "#7f1d1d"
+    ],
+    "style": "gold",
+    "animated": false
+  },
+  "title_x_coral_corona": {
+    "colors": [
+      "#ffd6c2",
+      "#fb7185",
+      "#f97316"
+    ],
+    "style": "gold",
+    "animated": false
+  },
+  "title_x_ambar_corona": {
+    "colors": [
+      "#fff3c4",
+      "#f59e0b",
+      "#b45309"
+    ],
+    "style": "gold",
+    "animated": false
+  },
+  "title_x_oro_corona": {
+    "colors": [
+      "#fff7cc",
+      "#facc15",
+      "#a16207"
+    ],
+    "style": "gold",
+    "animated": false
+  },
+  "title_x_esmeralda_corona": {
+    "colors": [
+      "#d1fae5",
+      "#34d399",
+      "#047857"
+    ],
+    "style": "gold",
+    "animated": false
+  },
+  "title_x_turquesa_corona": {
+    "colors": [
+      "#ccfbf1",
+      "#2dd4bf",
+      "#0f766e"
+    ],
+    "style": "gold",
+    "animated": false
+  },
+  "title_x_cian_corona": {
+    "colors": [
+      "#cffafe",
+      "#22d3ee",
+      "#0e7490"
+    ],
+    "style": "gold",
+    "animated": false
+  },
+  "title_x_azul_corona": {
+    "colors": [
+      "#dbeafe",
+      "#60a5fa",
+      "#1d4ed8"
+    ],
+    "style": "gold",
+    "animated": false
+  },
+  "title_new_year_a": {
+    "colors": [
+      "#facc15",
+      "#38bdf8",
+      "#f472b6"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_new_year_b": {
+    "colors": [
+      "#facc15",
+      "#38bdf8",
+      "#f472b6"
+    ],
+    "style": "gold",
+    "animated": false
+  },
+  "title_valentine_a": {
+    "colors": [
+      "#fb7185",
+      "#f472b6"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_valentine_b": {
+    "colors": [
+      "#fb7185",
+      "#f472b6"
+    ],
+    "style": "gold",
+    "animated": false
+  },
+  "title_spring_a": {
+    "colors": [
+      "#86efac",
+      "#f9a8d4",
+      "#fef08a"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_spring_b": {
+    "colors": [
+      "#86efac",
+      "#f9a8d4",
+      "#fef08a"
+    ],
+    "style": "gold",
+    "animated": false
+  },
+  "title_easter_a": {
+    "colors": [
+      "#fde68a",
+      "#c4b5fd"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_easter_b": {
+    "colors": [
+      "#fde68a",
+      "#c4b5fd"
+    ],
+    "style": "gold",
+    "animated": false
+  },
+  "title_flowers_a": {
+    "colors": [
+      "#f472b6",
+      "#fb923c"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_flowers_b": {
+    "colors": [
+      "#f472b6",
+      "#fb923c"
+    ],
+    "style": "gold",
+    "animated": false
+  },
+  "title_summer_a": {
+    "colors": [
+      "#38bdf8",
+      "#fde047"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_summer_b": {
+    "colors": [
+      "#38bdf8",
+      "#fde047"
+    ],
+    "style": "gold",
+    "animated": false
+  },
+  "title_beach_a": {
+    "colors": [
+      "#22d3ee",
+      "#f9a8d4",
+      "#fde047"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_beach_b": {
+    "colors": [
+      "#22d3ee",
+      "#f9a8d4",
+      "#fde047"
+    ],
+    "style": "gold",
+    "animated": false
+  },
+  "title_festival_a": {
+    "colors": [
+      "#c084fc",
+      "#fb923c"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_festival_b": {
+    "colors": [
+      "#c084fc",
+      "#fb923c"
+    ],
+    "style": "gold",
+    "animated": false
+  },
+  "title_school_a": {
+    "colors": [
+      "#f59e0b",
+      "#22d3ee"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_school_b": {
+    "colors": [
+      "#f59e0b",
+      "#22d3ee"
+    ],
+    "style": "gold",
+    "animated": false
+  },
+  "title_halloween_a": {
+    "colors": [
+      "#fb923c",
+      "#a855f7",
+      "#facc15"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_halloween_b": {
+    "colors": [
+      "#fb923c",
+      "#a855f7",
+      "#facc15"
+    ],
+    "style": "gold",
+    "animated": false
+  },
+  "title_autumn_a": {
+    "colors": [
+      "#d97706",
+      "#f59e0b"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_autumn_b": {
+    "colors": [
+      "#d97706",
+      "#f59e0b"
+    ],
+    "style": "gold",
+    "animated": false
+  },
+  "title_christmas_a": {
+    "colors": [
+      "#ef4444",
+      "#22c55e",
+      "#fef08a"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_christmas_b": {
+    "colors": [
+      "#ef4444",
+      "#22c55e",
+      "#fef08a"
+    ],
+    "style": "gold",
+    "animated": false
+  },
+  "title_staff_staff": {
+    "colors": [
+      "#6ee7b7",
+      "#10b981",
+      "#22d3ee"
+    ],
+    "style": "neon",
+    "animated": false
+  },
+  "title_staff_mod": {
+    "colors": [
+      "#fde68a",
+      "#fb923c",
+      "#ef4444"
+    ],
+    "style": "gradient",
+    "animated": false
+  },
+  "title_staff_admin": {
+    "colors": [
+      "#f0abfc",
+      "#a855f7",
+      "#22d3ee"
+    ],
+    "style": "gradient",
+    "animated": true
+  },
+  "title_staff_owner": {
+    "colors": [
+      "#ff0040",
+      "#ff8c00",
+      "#ffe600",
+      "#22d3ee",
+      "#7c3aed",
+      "#ff33cc"
+    ],
+    "style": "rainbow",
+    "animated": true
+  },
+  "title_streak_1": {
+    "colors": [
+      "#fde047",
+      "#facc15"
+    ],
+    "style": "solid",
+    "animated": false
+  },
+  "title_streak_10": {
+    "colors": [
+      "#ff5a5a",
+      "#ef4444"
+    ],
+    "style": "solid",
+    "animated": false
+  },
+  "title_streak_25": {
+    "colors": [
+      "#fb923c",
+      "#f97316"
+    ],
+    "style": "solid",
+    "animated": false
+  },
+  "title_streak_50": {
+    "colors": [
+      "#f472b6",
+      "#ec4899"
+    ],
+    "style": "solid",
+    "animated": false
+  },
+  "title_streak_100": {
+    "colors": [
+      "#4ade80",
+      "#22c55e"
+    ],
+    "style": "solid",
+    "animated": false
+  },
+  "title_streak_200": {
+    "colors": [
+      "#22d3ee",
+      "#06b6d4"
+    ],
+    "style": "solid",
+    "animated": false
+  },
+  "title_streak_350": {
+    "colors": [
+      "#60a5fa",
+      "#3b82f6",
+      "#22d3ee"
+    ],
+    "style": "gradient",
+    "animated": true
+  },
+  "title_streak_600": {
+    "colors": [
+      "#818cf8",
+      "#6366f1",
+      "#a855f7"
+    ],
+    "style": "gradient",
+    "animated": true
+  },
+  "title_streak_1000": {
+    "colors": [
+      "#c084fc",
+      "#a855f7",
+      "#7c3aed"
+    ],
+    "style": "gradient",
+    "animated": true
+  }
 };
 
 function renderPresenceButtons() {
@@ -1767,26 +2831,52 @@ window.applyLauncherProfile = function (patch = {}) {
   setAvatar(state.session);
   applyLabelSkin('hub-account-name', state.session);
   applyLabelSkin('account-menu-name', state.session);
+  applyLabelSkin('account-who', state.session);
   if (typeof window.renderAccountMenu === 'function') window.renderAccountMenu();
 };
 
 function setAvatar(session) {
-  ['hub-avatar', 'account-avatar'].forEach((id) => {
-    const element = $(id);
-    if (!element) return;
-    element.style.backgroundImage = FRAME_GRADIENTS[session?.profile_frame] || FRAME_GRADIENTS.default;
-    element.style.padding = '2px';
-    element.style.boxSizing = 'border-box';
+  const frameGradient = (window.PROFILE_FRAME_GRADIENTS || {})[session?.profile_frame]
+    || (window.PROFILE_FRAME_GRADIENTS || {}).default
+    || 'linear-gradient(135deg,#ffffff,#e5e7eb,#ffffff)';
+  const hubAvatar = $('hub-avatar');
+  if (hubAvatar) {
+    hubAvatar.style.backgroundImage = frameGradient;
+    hubAvatar.style.padding = '2px';
+    hubAvatar.style.boxSizing = 'border-box';
+    hubAvatar.style.animation = 'none';
     if (session?.avatar_url) {
-      element.innerHTML = '';
+      hubAvatar.innerHTML = '';
       const image = document.createElement('img');
       image.src = session.avatar_url;
       image.alt = '';
-      element.appendChild(image);
+      hubAvatar.appendChild(image);
     } else {
-      element.textContent = avatarLetter(session);
+      hubAvatar.textContent = avatarLetter(session);
     }
-  });
+  }
+  const accountAvatar = $('account-avatar');
+  if (accountAvatar) {
+    accountAvatar.style.backgroundImage = 'transparent';
+    accountAvatar.style.padding = '0';
+    accountAvatar.style.boxSizing = 'border-box';
+    accountAvatar.style.animation = 'none';
+    const frame = accountAvatar.closest('.avatar-frame');
+    if (frame) {
+      frame.style.backgroundImage = frameGradient;
+      frame.style.animation = 'none';
+      frame.style.boxShadow = '0 0 20px rgba(104,207,255,.24)';
+    }
+    if (session?.avatar_url) {
+      accountAvatar.innerHTML = '';
+      const image = document.createElement('img');
+      image.src = session.avatar_url;
+      image.alt = '';
+      accountAvatar.appendChild(image);
+    } else {
+      accountAvatar.textContent = avatarLetter(session);
+    }
+  }
   if (session?.user_id) {
     fetch(`${API_BASE}/api/presence?user=${encodeURIComponent(session.user_id)}&website=muzicmania&client=launcher`, { cache: 'no-store' })
       .then((response) => (response.ok ? response.json() : null))
@@ -1818,38 +2908,64 @@ function applyLabelSkin(id, session) {
   element.style.backgroundClip = '';
   element.style.animation = '';
   element.style.textShadow = '';
+  element.style.webkitTextStroke = '';
+  element.style.filter = '';
   const titleId = session?.equipped_title || '';
   const title = TITLE_STYLES[titleId];
+  const titleColors = Array.isArray(title?.colors) ? title.colors : [];
+  const [c1, c2 = c1, c3 = c1] = titleColors;
+  const titleAnimated = Boolean(title?.animated);
+  const labelAnimated = Boolean(session?.label_skin_animated);
   const rainbowGradient = 'linear-gradient(90deg,#ff0040,#ff8c00,#ffe600,#22d3ee,#7c3aed,#ff33cc,#ff0040)';
   if (title) {
-    const [c1, c2 = c1, c3 = c1] = title.colors || [];
-    if (title.style === 'rainbow') {
+    const style = title.style || 'gradient';
+    if (style === 'rainbow') {
       element.style.backgroundImage = rainbowGradient;
       element.style.backgroundSize = '200% auto';
       element.style.webkitBackgroundClip = 'text';
       element.style.backgroundClip = 'text';
       element.style.color = 'transparent';
-      if (title.animated) element.style.animation = 'launcher-label-rainbow 6s linear infinite';
-    } else if (title.style === 'solid') {
+      element.style.filter = 'drop-shadow(0 0 8px rgba(255,255,255,.25))';
+      if (titleAnimated || labelAnimated) element.style.animation = 'launcher-label-rainbow 6s linear infinite';
+    } else if (style === 'solid') {
       element.style.color = c1 || '#ffffff';
-    } else if (title.style === 'neon') {
+      element.style.textShadow = `0 0 10px ${c2}55`;
+      if (titleAnimated || labelAnimated) element.style.animation = 'launcher-label-pulse 3s ease-in-out infinite';
+    } else if (style === 'outline') {
+      element.style.color = c1 || '#ffffff';
+      element.style.textShadow = `0 0 10px ${c2}66`;
+      element.style.webkitTextStroke = `0.6px ${c2}aa`;
+      if (titleAnimated || labelAnimated) element.style.animation = 'launcher-label-pulse 3s ease-in-out infinite';
+    } else if (style === 'neon') {
       element.style.color = '#ffffff';
-      element.style.textShadow = `0 0 6px ${c1}, 0 0 14px ${c2}`;
+      element.style.textShadow = `0 0 6px ${c1}, 0 0 14px ${c2}, 0 0 26px ${c1}88`;
+      if (titleAnimated || labelAnimated) element.style.animation = 'launcher-label-pulse 2.4s ease-in-out infinite';
+    } else if (style === 'gold') {
+      element.style.backgroundImage = `linear-gradient(110deg,${c1},${c2},${c3},${c1})`;
+      element.style.backgroundSize = '200% auto';
+      element.style.webkitBackgroundClip = 'text';
+      element.style.backgroundClip = 'text';
+      element.style.color = 'transparent';
+      element.style.filter = `drop-shadow(0 0 8px ${c2}88)`;
+      if (titleAnimated || labelAnimated) element.style.animation = 'launcher-label-rainbow 5s linear infinite';
     } else {
       element.style.backgroundImage = `linear-gradient(110deg,${c1},${c2},${c3},${c1})`;
       element.style.backgroundSize = '200% auto';
       element.style.webkitBackgroundClip = 'text';
       element.style.backgroundClip = 'text';
       element.style.color = 'transparent';
-      if (title.animated) element.style.animation = 'launcher-label-rainbow 6s linear infinite';
+      element.style.filter = `drop-shadow(0 0 6px ${c2}66)`;
+      if (titleAnimated || labelAnimated) element.style.animation = 'launcher-label-rainbow 6s linear infinite';
     }
     return;
   }
   const skin = session?.label_skin;
   if (skin === 'rainbow') {
     element.classList.add('label-rainbow');
+    element.style.animation = labelAnimated ? 'launcher-label-rainbow 6s linear infinite' : '';
   } else if (typeof skin === 'string' && /^#[0-9a-fA-F]{6}$/.test(skin)) {
     element.style.color = skin;
+    if (labelAnimated) element.style.animation = 'launcher-label-pulse 3s ease-in-out infinite';
   }
 }
 
@@ -2477,6 +3593,116 @@ function stopLoginPoll() {
   }
 }
 
+const LAUNCHER_STAFF_ROLES = new Set(['admin', 'owner', 'mod', 'moderator', 'staff', 'ceo', 'supervisor', 'manager', 'mod_bug']);
+function sessionIsLauncherStaff(session) {
+  if (!session || session.guest) return false;
+  return LAUNCHER_STAFF_ROLES.has(String(session.role || '').toLowerCase());
+}
+function launcherStaffDiagnostics() {
+  const session = state.session || {};
+  const nav = typeof navigator !== 'undefined' ? navigator : null;
+  return {
+    launcherVersion: state.boot?.version || BUILD.launcherVersion || '',
+    channel: state.boot?.channel || BUILD.channel || '',
+    buildDate: BUILD.buildDate || '',
+    role: session.role || 'user',
+    username: session.username || '',
+    userId: session.user_id ? `${String(session.user_id).slice(0, 8)}…` : '',
+    vip: Boolean(session.vip),
+    online: Boolean(state.online && !state.forcedOffline),
+    forcedOffline: Boolean(state.forcedOffline),
+    apiBase: API_BASE,
+    platform: state.boot?.platform?.os || 'unknown',
+    viewport: typeof window !== 'undefined' ? `${window.innerWidth}x${window.innerHeight}` : '',
+    userAgent: nav?.userAgent || '',
+    activeView: document.querySelector('.view.active')?.id || '',
+    generatedAt: new Date().toISOString(),
+  };
+}
+function renderStaffDebugBody(logs = state.staffLogs || []) {
+  const host = $('staff-debug-body');
+  if (!host) return;
+  host.innerHTML = '';
+  const diag = launcherStaffDiagnostics();
+  const section = document.createElement('div');
+  section.className = 'staff-debug-section';
+  const title = document.createElement('p');
+  title.className = 'staff-debug-title';
+  title.textContent = tr('staffPanelDiagnostics');
+  section.appendChild(title);
+  const grid = document.createElement('div');
+  grid.className = 'staff-debug-grid';
+  Object.entries({
+    Launcher: diag.launcherVersion,
+    Canal: diag.channel,
+    Build: diag.buildDate,
+    Rol: diag.role,
+    Usuario: diag.username || '—',
+    VIP: diag.vip ? 'Sí' : 'No',
+    Online: diag.online ? 'Sí' : 'No',
+    Plataforma: diag.platform,
+    Vista: diag.activeView || '—',
+    API: diag.apiBase,
+  }).forEach(([key, value]) => {
+    const cell = document.createElement('div');
+    const k = document.createElement('span');
+    k.textContent = key;
+    const v = document.createElement('strong');
+    v.textContent = String(value ?? '—');
+    cell.append(k, v);
+    grid.appendChild(cell);
+  });
+  section.appendChild(grid);
+  host.appendChild(section);
+
+  const logsSection = document.createElement('div');
+  logsSection.className = 'staff-debug-section';
+  const logsTitle = document.createElement('p');
+  logsTitle.className = 'staff-debug-title';
+  logsTitle.textContent = `${tr('staffPanelLogs')} (${logs.length})`;
+  logsSection.appendChild(logsTitle);
+  const list = document.createElement('div');
+  list.className = 'staff-debug-logs';
+  if (!logs.length) {
+    const empty = document.createElement('p');
+    empty.className = 'note';
+    empty.textContent = 'Sin logs recientes.';
+    list.appendChild(empty);
+  } else {
+    logs.slice(0, 40).forEach((entry) => {
+      const row = document.createElement('div');
+      row.className = `staff-debug-log ${entry.level || 'info'}`;
+      const time = document.createElement('span');
+      time.textContent = entry.time ? new Date(entry.time).toLocaleTimeString('es-VE') : '';
+      const lvl = document.createElement('b');
+      lvl.textContent = String(entry.level || 'info').toUpperCase();
+      const msg = document.createElement('p');
+      msg.textContent = String(entry.message || '');
+      row.append(time, lvl, msg);
+      list.appendChild(row);
+    });
+  }
+  logsSection.appendChild(list);
+  host.appendChild(logsSection);
+}
+async function openStaffDebugPanel() {
+  if (!sessionIsLauncherStaff(state.session)) {
+    toast(tr('staffPanelStaffOnly'), 'error');
+    return;
+  }
+  state.staffLogs = [];
+  renderStaffDebugBody([]);
+  $('staff-debug-modal')?.classList.remove('hidden');
+  try {
+    const entries = await invoke('launcher_logs_read', { limit: 120 });
+    state.staffLogs = Array.isArray(entries) ? entries : [];
+  } catch { state.staffLogs = []; }
+  renderStaffDebugBody(state.staffLogs);
+}
+function closeStaffDebugPanel() {
+  $('staff-debug-modal')?.classList.add('hidden');
+}
+
 function renderHub() {
   const online = state.online && !state.forcedOffline;
   const session = state.session;
@@ -2500,7 +3726,9 @@ function renderHub() {
   setText('hub-account-name', name);
   applyLabelSkin('hub-account-name', session);
   setText('account-who', name);
+  applyLabelSkin('account-who', session);
   window.renderAccountMenu?.();
+  $('account-staff-panel')?.classList.toggle('hidden', !sessionIsLauncherStaff(session));
   setText('account-sub', isGuest
     ? (online ? tr('sessionLocalOnline') : tr('sessionLocalOffline'))
     : tr('sessionCiszu').replace('{username}', session?.username || tr('userFallback')));
@@ -2824,6 +4052,9 @@ const DEFAULT_NOTIF_PREFS = {
 };
 
 const LAUNCHER_CHANGELOG = [
+  { version: '2.6.47', date: '31 dic 2026', title: 'Confirmación de update en partida, cosméticos al instante y changelog renovado', titleEn: 'In-game update confirmation, instant cosmetics and refreshed changelog', description: 'El botón de actualizar durante una partida pregunta si volver al HUB o cancelar; los cosméticos del perfil se aplican al instante en titlebar y hub; changelog con modal, likes reales y tarjetas sin desbordes.', descriptionEn: 'The update button during gameplay asks whether to return to the HUB or cancel; profile cosmetics apply instantly to the titlebar and hub; changelog with a modal, real likes and overflow-free cards.', types: ['ui', 'fix', 'build'], details: [{ text: 'Actualización en partida: confirmación para volver al HUB y continuar con el updater.', type: 'fix' }, { text: 'Label skin, título y marco del avatar se sincronizan al instante desde los paneles embebidos.', type: 'fix' }, { text: 'Últimos cambios del hub con tarjetas de color e icono propios, vista previa modal y likes.', type: 'ui' }, { text: 'Panel staff exclusivo del launcher (Mod Bug · Modo debug) para cuentas staff.', type: 'add' }] },
+  { version: '2.6.46', date: '31 dic 2026', title: 'Iconos completos, volumen maestro visible y stage loader en /play', titleEn: 'Complete icons, visible master volume and /play stage loader', description: 'Iconos en todos los botones del launcher, volumen maestro con silenciar/restaurar en Configuración y correcciones de presentación y carga en /play.', descriptionEn: 'Icons on every launcher button, master volume with mute/restore in Settings and presentation and loading fixes in /play.', types: ['ui', 'fix', 'build'], details: [{ text: 'Todos los botones del launcher tienen icono SVG o bandera.', type: 'ui' }, { text: 'Volumen maestro 0–100 visible con botón de silenciar/restaurar y persistencia.', type: 'fix' }, { text: '/play sin recuadro negro ni scrollbar en el launcher; stage de carga por cambio de modo y partida.', type: 'fix' }] },
+  { version: '2.6.45', date: '29 dic 2026', title: 'Sesión compartida, fullscreen estable y editor Rhythmor', titleEn: 'Shared session, stable fullscreen and Rhythmor editor', description: 'El launcher comparte la sesión con los paneles embebidos, estabiliza el fullscreen y acelera el hub.', descriptionEn: 'The launcher shares the session with embedded panels, stabilizes fullscreen and speeds up the hub.', types: ['fix', 'ui', 'perf'], details: [] },
   { version: '2.6.44', date: '27 dic 2026', title: 'Modal de perfil y páginas embebidas', titleEn: 'Profile modal and embedded pages', description: 'El modal de perfil y las páginas embebidas se abren dentro del hub sin salir del juego, con cabecera, botón de cierre, fondo atenuado y tecla Escape.', descriptionEn: 'The profile modal and embedded pages open inside the hub without leaving the game, with a header, close button, dimmed background and Escape key.', types: ['ui', 'fix'] },
   { version: '2.6.43', date: '27 dic 2026', title: 'Logo de temporada, login y juego online en Linux', titleEn: 'Seasonal logo, sign in and online game on Linux', description: 'El logotipo cambia color y degradado según la temporada, la página de retorno muestra el isotipo real y se corrige la doble ventana del juego online en Linux.', descriptionEn: 'The logotype changes color and gradient with the season, the return page shows the real isotipo and the double window of the online game on Linux is fixed.', types: ['fix', 'ui'] },
   { version: '2.6.42', date: '27 dic 2026', title: 'Isotipos de temporada y paquetes Linux', titleEn: 'Seasonal isotipos and Linux packages', description: 'Isotipos de temporada en el launcher, changelog 2.6.42 y paquetes nativos RPM/DEB para Linux.', descriptionEn: 'Seasonal isotipos in the launcher, changelog 2.6.42 and native RPM/DEB packages for Linux.', types: ['add', 'ui', 'build'] },
@@ -2916,7 +4147,7 @@ function changelogIcon(type) {
   return 'i-download';
 }
 
-async function fetchLauncherChangelog(limit = 3) {
+async function fetchLauncherChangelog(limit = 6) {
   const data = await invoke('launcher_changelog', { limit });
   return Array.isArray(data?.items) ? data.items : [];
 }
@@ -2931,56 +4162,258 @@ function localizeChangelogDate(value) {
   return String(value || '').replace(/\b(ene|feb|mar|abr|may|jun|jul|ago|sept|sep|oct|nov|dic)\b/gi, (match) => months[match.toLowerCase()] || match);
 }
 
+const CHANGELOG_VISUALS = [
+  { icon: 'i-monitor', color: '#22d3ee', second: '#3b82f6' },
+  { icon: 'i-refresh', color: '#ff33cc', second: '#a855f7' },
+  { icon: 'i-star', color: '#fbbf24', second: '#f97316' },
+  { icon: 'i-shield', color: '#22c55e', second: '#14b8a6' },
+  { icon: 'i-eye', color: '#818cf8', second: '#a855f7' },
+  { icon: 'i-file', color: '#fb7185', second: '#f43f5e' },
+];
+const CHANGELOG_TYPE_LABELS = {
+  fix: 'Corrección', bugfix: 'Corrección', hotfix: 'Hotfix', add: 'Novedad', feat: 'Novedad',
+  ui: 'Interfaz', ux: 'UX', style: 'Estilo', perf: 'Rendimiento', build: 'Build', ci: 'CI',
+  sec: 'Seguridad', security: 'Seguridad', docs: 'Docs', test: 'Tests', delete: 'Eliminado',
+  revert: 'Revertido', refactor: 'Refactor', chore: 'Mantenimiento',
+};
+function changelogVisual(entry, index = 0) {
+  const types = Array.isArray(entry?.types) ? entry.types : [];
+  let semantic = 0;
+  if (types.includes('sec') || types.includes('security')) semantic = 3;
+  else if (types.includes('add') || types.includes('feat')) semantic = 2;
+  else if (types.includes('ui') || types.includes('ux') || types.includes('style')) semantic = 0;
+  else if (types.includes('perf')) semantic = 1;
+  else if (types.includes('fix') || types.includes('bugfix') || types.includes('hotfix')) semantic = 5;
+  else if (types.includes('build') || types.includes('ci')) semantic = 4;
+  return CHANGELOG_VISUALS[(semantic + index) % CHANGELOG_VISUALS.length];
+}
+function changelogTypeLabel(type) {
+  return CHANGELOG_TYPE_LABELS[String(type || '').toLowerCase()] || String(type || '').toUpperCase();
+}
+function changelogLikeCount(entry) {
+  const id = entry?.id || '';
+  if (Object.prototype.hasOwnProperty.call(state.changelogLikes.counts || {}, id)) {
+    return Number(state.changelogLikes.counts[id] || 0);
+  }
+  return Number(entry?.likes || 0);
+}
+function changelogIsLiked(entry) {
+  const id = entry?.id || '';
+  return Array.isArray(state.changelogLikes.liked) && state.changelogLikes.liked.includes(id);
+}
+async function loadChangelogLikes() {
+  try {
+    const data = await invoke('launcher_changelog_likes');
+    if (data && typeof data === 'object') {
+      if (data.counts && typeof data.counts === 'object') state.changelogLikes.counts = { ...data.counts };
+      if (Array.isArray(data.liked)) state.changelogLikes.liked = [...data.liked];
+    }
+  } catch { /* sin sesión o sin red: se conservan los conteos locales */ }
+  state.changelogLikesLoaded = true;
+}
+
 function renderChangelogItems(host, items, limit) {
+  if (!host) return;
   host.innerHTML = '';
   const spanish = isSpanishLanguage();
-  items.slice(0, limit).forEach((entry) => {
+  items.slice(0, limit).forEach((entry, index) => {
+    const visual = changelogVisual(entry, index);
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'changelog-item';
+    button.style.setProperty('--cl-accent', visual.color);
+    button.style.setProperty('--cl-second', visual.second);
     const icon = document.createElement('span');
     icon.className = 'changelog-icon';
-    const type = Array.isArray(entry.types) && entry.types.length ? entry.types[0] : 'add';
-    icon.innerHTML = `<svg class="icon"><use href="#${changelogIcon(type)}"></use></svg>`;
+    icon.innerHTML = `<svg class="icon"><use href="#${visual.icon}"></use></svg>`;
     const body = document.createElement('span');
     body.className = 'changelog-body';
     const top = document.createElement('span');
     top.className = 'changelog-top';
     const title = document.createElement('strong');
     title.textContent = (!spanish && entry.titleEn ? entry.titleEn : entry.title) || tr('changelogUpdateFallback');
+    const meta = document.createElement('span');
+    meta.className = 'changelog-meta';
     const version = document.createElement('small');
-    version.textContent = `${entry.version || ''} · ${localizeChangelogDate(entry.date)}`.trim();
-    top.append(title, version);
+    version.textContent = entry.version || '';
+    const date = document.createElement('small');
+    date.textContent = localizeChangelogDate(entry.date);
+    meta.append(version, date);
+    top.append(title, meta);
     const description = document.createElement('span');
     description.className = 'changelog-desc';
     description.textContent = (!spanish && entry.descriptionEn ? entry.descriptionEn : entry.description) || '';
+    const foot = document.createElement('span');
+    foot.className = 'changelog-foot';
     const tags = document.createElement('span');
     tags.className = 'changelog-tags';
     (entry.types || []).slice(0, 4).forEach((tag) => {
       const chip = document.createElement('em');
-      chip.textContent = String(tag).toUpperCase();
+      chip.textContent = changelogTypeLabel(tag);
       tags.appendChild(chip);
     });
-    body.append(top, description, tags);
+    const likes = document.createElement('span');
+    likes.className = `changelog-likes${changelogIsLiked(entry) ? ' liked' : ''}`;
+    likes.innerHTML = `<svg class="icon"><use href="#i-heart"></use></svg>`;
+    const likesCount = document.createElement('span');
+    likesCount.textContent = String(changelogLikeCount(entry));
+    likes.appendChild(likesCount);
+    foot.append(tags, likes);
+    body.append(top, description, foot);
     button.append(icon, body);
-    button.addEventListener('click', () => {
-      if (entry.href) openExternal(entry.href.startsWith('http') ? entry.href : `${API_BASE}${entry.href}`);
-    });
+    button.addEventListener('click', () => openChangelogPreview(entry, index));
     host.appendChild(button);
   });
+}
+
+function closeChangelogPreview() {
+  state.activeChangelog = null;
+  $('changelog-modal')?.classList.add('hidden');
+}
+
+function openChangelogPreview(entry, index = 0) {
+  state.activeChangelog = entry;
+  renderChangelogPreview(entry, index);
+  $('changelog-modal')?.classList.remove('hidden');
+}
+
+function renderChangelogPreview(entry, index = 0) {
+  const content = $('changelog-modal-content');
+  if (!content || !entry) return;
+  const spanish = isSpanishLanguage();
+  const visual = changelogVisual(entry, index);
+  const liked = changelogIsLiked(entry);
+  const count = changelogLikeCount(entry);
+  content.innerHTML = '';
+  content.style.setProperty('--cl-accent', visual.color);
+  content.style.setProperty('--cl-second', visual.second);
+
+  const head = document.createElement('div');
+  head.className = 'changelog-preview-head';
+  const icon = document.createElement('span');
+  icon.className = 'changelog-preview-icon';
+  icon.innerHTML = `<svg class="icon"><use href="#${visual.icon}"></use></svg>`;
+  const copy = document.createElement('div');
+  copy.className = 'changelog-preview-copy';
+  const kicker = document.createElement('p');
+  kicker.className = 'changelog-preview-kicker';
+  kicker.textContent = `${entry.version || ''}${entry.code ? ` · ${entry.code}` : ''}${entry.date ? ` · ${localizeChangelogDate(entry.date)}` : ''}`;
+  const title = document.createElement('h2');
+  title.id = 'changelog-modal-title';
+  title.textContent = (!spanish && entry.titleEn ? entry.titleEn : entry.title) || tr('changelogUpdateFallback');
+  const tags = document.createElement('div');
+  tags.className = 'changelog-tags changelog-preview-tags';
+  (entry.types || []).slice(0, 6).forEach((tag) => {
+    const chip = document.createElement('em');
+    chip.textContent = changelogTypeLabel(tag);
+    tags.appendChild(chip);
+  });
+  copy.append(kicker, title, tags);
+  head.append(icon, copy);
+
+  const desc = document.createElement('p');
+  desc.className = 'changelog-preview-desc';
+  desc.textContent = (!spanish && entry.descriptionEn ? entry.descriptionEn : entry.description) || '';
+
+  const details = Array.isArray(entry.details) ? entry.details : [];
+  const detailsBlock = document.createElement('div');
+  detailsBlock.className = 'changelog-preview-details';
+  if (details.length) {
+    const label = document.createElement('p');
+    label.className = 'changelog-preview-label';
+    label.textContent = tr('changelogDetailsTitle');
+    const list = document.createElement('ul');
+    details.forEach((detail) => {
+      const item = document.createElement('li');
+      const dot = document.createElement('span');
+      dot.className = 'changelog-preview-dot';
+      const text = document.createElement('span');
+      text.textContent = typeof detail === 'string' ? detail : (detail?.text || '');
+      item.append(dot, text);
+      list.appendChild(item);
+    });
+    detailsBlock.append(label, list);
+  }
+
+  const actions = document.createElement('div');
+  actions.className = 'changelog-preview-actions';
+  const likeBtn = document.createElement('button');
+  likeBtn.type = 'button';
+  likeBtn.className = `btn changelog-like-btn${liked ? ' liked' : ''}`;
+  likeBtn.innerHTML = `<svg class="icon"><use href="#i-heart"></use></svg>`;
+  const likeLabel = document.createElement('span');
+  likeLabel.textContent = `${tr(liked ? 'changelogLiked' : 'changelogLike')} · ${count}`;
+  likeBtn.appendChild(likeLabel);
+  likeBtn.addEventListener('click', () => { void toggleChangelogLike(entry, index); });
+  const openBtn = document.createElement('button');
+  openBtn.type = 'button';
+  openBtn.className = 'btn primary';
+  openBtn.innerHTML = `<svg class="icon"><use href="#i-external"></use></svg>`;
+  const openLabel = document.createElement('span');
+  openLabel.textContent = tr('changelogOpenFull');
+  openBtn.appendChild(openLabel);
+  openBtn.addEventListener('click', () => {
+    const target = entry.href
+      ? (String(entry.href).startsWith('http') ? entry.href : `${API_BASE}${entry.href}`)
+      : `${API_BASE}/changelog`;
+    closeChangelogPreview();
+    openExternal(target);
+  });
+  actions.append(likeBtn, openBtn);
+  content.append(head, desc);
+  if (details.length) content.append(detailsBlock);
+  content.append(actions);
+}
+
+async function toggleChangelogLike(entry, index = 0) {
+  if (!state.session || state.session.guest) {
+    toast(tr('changelogLoginToLike'), 'info');
+    return;
+  }
+  const desired = !changelogIsLiked(entry);
+  try {
+    const result = await invoke('launcher_changelog_like', { entryId: entry.id, liked: desired });
+    if (result && typeof result === 'object') {
+      if (result.counts && typeof result.counts === 'object') state.changelogLikes.counts = { ...result.counts };
+      else {
+        const counts = { ...(state.changelogLikes.counts || {}) };
+        counts[entry.id] = Number(result.count ?? changelogLikeCount(entry));
+        state.changelogLikes.counts = counts;
+      }
+      if (Array.isArray(result.likedIds)) {
+        state.changelogLikes.liked = [...result.likedIds];
+      } else {
+        const liked = new Set(state.changelogLikes.liked || []);
+        if (desired) liked.add(entry.id); else liked.delete(entry.id);
+        state.changelogLikes.liked = Array.from(liked);
+      }
+    }
+    const host = $('hub-changelog-list');
+    if (host) renderChangelogItems(host, state.changelogItems.length ? state.changelogItems : LAUNCHER_CHANGELOG, 3);
+    if (state.activeChangelog && state.activeChangelog.id === entry.id) renderChangelogPreview(entry, index);
+  } catch {
+    toast(tr('changelogLikeError'), 'error');
+  }
 }
 
 function renderHubChangelog() {
   const host = $('hub-changelog-list');
   if (!host) return;
-  if (state.changelogItems.length) {
-    renderChangelogItems(host, state.changelogItems, 3);
-    return;
+  if (!state.changelogLikesLoaded) {
+    state.changelogLikesLoaded = true;
+    void loadChangelogLikes().then(() => {
+      const activeHost = $('hub-changelog-list');
+      if (activeHost && $('view-hub')?.classList.contains('active')) {
+        renderChangelogItems(activeHost, state.changelogItems.length ? state.changelogItems : LAUNCHER_CHANGELOG, 3);
+      }
+      if (state.activeChangelog) renderChangelogPreview(state.activeChangelog);
+    });
   }
-  renderChangelogItems(host, LAUNCHER_CHANGELOG, 3);
-  if (state.changelogLoading) return;
+  const fresh = state.changelogItems.length && state.changelogFetchedAt && Date.now() - state.changelogFetchedAt < 5 * 60 * 1000;
+  renderChangelogItems(host, state.changelogItems.length ? state.changelogItems : LAUNCHER_CHANGELOG, 3);
+  if (fresh || state.changelogLoading) return;
   state.changelogLoading = true;
-  fetchLauncherChangelog(3)
+  fetchLauncherChangelog(6)
     .then((items) => {
       if (!items.length) return;
       state.changelogItems = items;
@@ -4067,6 +5500,47 @@ function bind() {
   $('titlebar-hub')?.addEventListener('click', showHub);
   $('titlebar-update')?.addEventListener('click', () => {
     closeNotifications();
+    // Durante una partida online la webview del juego tapa la vista de
+    // actualización del launcher. Primero se muestra la confirmación sobre la
+    // pantalla en pausa; solo al aceptar se vuelve al HUB y se abre el updater.
+    if (onlineGameActive) {
+      hideGameForOverlay();
+      $('update-confirm-dialog')?.classList.remove('hidden');
+      return;
+    }
+    runUpdateFlow(false);
+  });
+  $('account-staff-panel')?.addEventListener('click', () => { void openStaffDebugPanel(); });
+  $('staff-debug-close')?.addEventListener('click', closeStaffDebugPanel);
+  $('staff-debug-close-2')?.addEventListener('click', closeStaffDebugPanel);
+  $('staff-debug-modal')?.addEventListener('click', (event) => {
+    if (event.target === $('staff-debug-modal')) closeStaffDebugPanel();
+  });
+  $('staff-debug-copy')?.addEventListener('click', async () => {
+    const text = JSON.stringify({ ...launcherStaffDiagnostics(), logs: state.staffLogs || [] }, null, 2);
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(tr('staffPanelCopied'), 'success');
+    } catch { toast(text.slice(0, 180), 'info'); }
+  });
+  $('staff-debug-refresh')?.addEventListener('click', async () => {
+    await refreshSiteRouting();
+    renderStaffDebugBody(state.staffLogs || []);
+    toast(tr('staffPanelRoutesRefreshed'), 'success');
+  });
+  $('changelog-modal-close')?.addEventListener('click', closeChangelogPreview);
+  $('changelog-modal')?.addEventListener('click', (event) => {
+    if (event.target === $('changelog-modal')) closeChangelogPreview();
+  });
+  $('update-confirm-cancel')?.addEventListener('click', () => {
+    $('update-confirm-dialog')?.classList.add('hidden');
+    restoreGameAfterOverlay();
+  });
+  $('update-confirm-go')?.addEventListener('click', async () => {
+    $('update-confirm-dialog')?.classList.add('hidden');
+    try {
+      await window.showHub?.();
+    } catch { /* continuar con el updater aunque el hub tarde */ }
     runUpdateFlow(false);
   });
   $('titlebar-notifications')?.addEventListener('click', (event) => {
@@ -4356,6 +5830,18 @@ function bind() {
     }
   });
 
+  // Cosméticos del perfil desde paneles embebidos: el iframe no debe navegar
+  // la ventana del launcher; avisa por postMessage y el hub/titlebar se
+  // actualizan al instante.
+  window.addEventListener('message', (event) => {
+    const data = event.data && typeof event.data === 'object' ? event.data : null;
+    if (!data || data.type !== 'muzic-launcher-profile') return;
+    const profile = data.profile && typeof data.profile === 'object' ? data.profile : {};
+    if (typeof window.applyLauncherProfile === 'function') {
+      window.applyLauncherProfile(profile);
+    }
+  });
+
   // Puente de sesión/guard para los paneles embebidos: el iframe avisa que su
   // documento está listo y el launcher responde con la sesión del usuario y el
   // estado de verificación Cloudflare de esta sesión del launcher.
@@ -4439,6 +5925,14 @@ function bind() {
     // Otro handler (p. ej. el cierre del modal embebido con Escape) ya atendió
     // la tecla: no disparar además el menú/atajo global.
     if (event.defaultPrevented) return;
+    if (event.key === 'Escape' && $('changelog-modal') && !$('changelog-modal').classList.contains('hidden')) {
+      closeChangelogPreview();
+      return;
+    }
+    if (event.key === 'Escape' && $('staff-debug-modal') && !$('staff-debug-modal').classList.contains('hidden')) {
+      closeStaffDebugPanel();
+      return;
+    }
     const altMap = { F1: 'minimize', F2: 'hub', F3: 'maximize', F4: 'close', F6: 'refresh', F7: 'profile', F8: 'downloads', F9: 'theme' };
     const ctrlMap = { H: 'hub', Q: 'close', M: 'minimize', X: 'maximize' };
     if (event.altKey && altMap[event.key]) {

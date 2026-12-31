@@ -20,6 +20,7 @@
 </head>
 <body>
 <svg class="svg-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></symbol>
   <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
@@ -318,6 +319,7 @@
             <div class="mini-actions">
               <button id="account-login" class="btn hidden"><svg class="icon"><use href="#i-user"></use></svg> <span data-i18n="accountLogin">Iniciar sesión</span></button>
               <button id="account-profile" class="btn hidden"><svg class="icon"><use href="#i-user"></use></svg> <span data-i18n="accountProfile">Mi cuenta</span></button>
+              <button id="account-staff-panel" class="btn hidden" type="button"><svg class="icon"><use href="#i-shield"></use></svg> <span data-i18n="staffPanelBtn">Panel staff</span></button>
               <button id="account-logout" class="btn ghost hidden"><svg class="icon"><use href="#i-power"></use></svg> <span data-i18n="accountLogout">Cerrar sesión</span></button>
               <button id="hub-refresh" class="btn"><svg class="icon"><use href="#i-refresh"></use></svg><span id="hub-refresh-label" data-i18n="refresh">Actualizar estado</span></button>
             </div>
@@ -390,7 +392,7 @@
       </div>
 
       <footer class="hub-footer">
-        <span class="footer-brand"><svg class="footer-isotipo" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 24V8h4l5 7 5-7h4v16h-4v-9l-5 7-5-7v9H7Z" fill="#a900df"/></svg> © 2026 <a data-url href="https://ciszunetwork.ciszuko-antony.workers.dev">Ciszu Network</a> · <span data-i18n="madeBy">Hecho por</span> <a data-url href="https://ciszukoantony.ciszuko-antony.workers.dev">Ciszuko Antony</a></span>
+        <span class="footer-brand"><svg class="footer-isotipo" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 24V8h4l5 7 5-7h4v16h-4v-9l-5 7-5-7v9H7Z" fill="#a900df"/></svg> © 2024-2027 <a data-url href="https://ciszunetwork.ciszuko-antony.workers.dev">Ciszu Network</a> · <span data-i18n="madeBy">Hecho por</span> <a data-url href="https://ciszukoantony.ciszuko-antony.workers.dev">Ciszuko Antony</a></span>
         <span><a data-url href="https://muzicmania.ciszuko-antony.workers.dev">MuzicMania</a> · <span data-i18n="rights">Todos los derechos reservados</span></span>
       </footer>
     </div>
@@ -464,6 +466,40 @@
       <button id="close-cancel" class="btn ghost" data-i18n="closeCancel"><svg class="icon"><use href="#i-close"></use></svg> Cancelar</button>
     </div>
     <p class="note" style="margin-top:10px" data-i18n="closeNote">La bandeja permite abrir MuzicMania, ver información o salir definitivamente.</p>
+  </div>
+</div>
+
+<div id="staff-debug-modal" class="overlay hidden">
+  <div class="panel staff-debug-panel" role="dialog" aria-modal="true" aria-labelledby="staff-debug-title">
+    <button id="staff-debug-close" class="panel-close" type="button" title="Cerrar" aria-label="Cerrar" data-i18n-title="closeAction" data-i18n-aria-label="closeAction"><svg class="icon"><use href="#i-close"></use></svg></button>
+    <div class="eyebrow"><svg class="icon"><use href="#i-shield"></use></svg> <span data-i18n="staffPanelEyebrow">PANEL STAFF · EXCLUSIVO LAUNCHER</span></div>
+    <h2 id="staff-debug-title" data-i18n="staffPanelTitle">Mod Bug · Modo debug</h2>
+    <p class="note" data-i18n="staffPanelDesc">Diagnóstico y herramientas exclusivas para cuentas staff del launcher.</p>
+    <div id="staff-debug-body" class="staff-debug-body"></div>
+    <div class="row staff-debug-actions">
+      <button id="staff-debug-copy" class="btn" type="button"><svg class="icon"><use href="#i-file"></use></svg> <span data-i18n="staffPanelCopy">Copiar diagnóstico</span></button>
+      <button id="staff-debug-refresh" class="btn" type="button"><svg class="icon"><use href="#i-refresh"></use></svg> <span data-i18n="staffPanelRefresh">Recargar rutas</span></button>
+      <button id="staff-debug-close-2" class="btn primary" type="button"><svg class="icon"><use href="#i-check"></use></svg> <span data-i18n="closeAction">Cerrar</span></button>
+    </div>
+  </div>
+</div>
+
+<div id="changelog-modal" class="overlay hidden">
+  <div class="panel changelog-modal-panel" role="dialog" aria-modal="true" aria-labelledby="changelog-modal-title">
+    <button id="changelog-modal-close" class="panel-close" type="button" title="Cerrar" aria-label="Cerrar" data-i18n-title="closeAction" data-i18n-aria-label="closeAction"><svg class="icon"><use href="#i-close"></use></svg></button>
+    <div id="changelog-modal-content"></div>
+  </div>
+</div>
+
+<div id="update-confirm-dialog" class="overlay hidden">
+  <div class="panel">
+    <div class="eyebrow"><svg class="icon"><use href="#i-download"></use></svg> <span data-i18n="updateConfirmEyebrow">ACTUALIZACIÓN DISPONIBLE</span></div>
+    <h2 data-i18n="updateConfirmTitle">Hay una actualización disponible</h2>
+    <p data-i18n="updateConfirmDesc">Estás jugando ahora mismo. Para instalar la actualización primero volvemos al HUB y luego abrimos el actualizador. ¿Quieres continuar?</p>
+    <div class="row" style="margin-top:18px">
+      <button id="update-confirm-cancel" class="btn ghost" type="button" data-i18n="updateConfirmCancel"><svg class="icon"><use href="#i-close"></use></svg> Seguir jugando</button>
+      <button id="update-confirm-go" class="btn primary" type="button" data-i18n="updateConfirmGo"><svg class="icon"><use href="#i-arrow-right"></use></svg> Ir al HUB y actualizar</button>
+    </div>
   </div>
 </div>
 

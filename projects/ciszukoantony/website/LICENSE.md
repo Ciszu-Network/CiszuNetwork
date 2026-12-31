@@ -12,7 +12,7 @@ CiszukoAntonyPage es software libre y de código abierto bajo la Licencia MIT. L
 
 Licencia MIT (en inglés abajo)
 
-Copyright (c) 2026 CiszukoAntony
+Copyright (c) 2024-2027 CiszukoAntony
 
 ------------------------------------------------------------
 
@@ -21,7 +21,7 @@ CiszukoAntonyPage is free and open-source software under the MIT License. The in
 
 MIT License
 
-Copyright (c) 2026 CiszukoAntony
+Copyright (c) 2024-2027 CiszukoAntony
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

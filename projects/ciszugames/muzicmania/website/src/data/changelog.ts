@@ -26,6 +26,27 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'launcher-v2.6.47-beta',
+    version: 'LAUNCHER V2.6.47 BETA',
+    code: 'L-2647-BETA',
+    title: 'Launcher 2.6.47 beta: update en partida, cosméticos al instante, misiones renovadas e inventario inteligente',
+    description: 'El botón de actualizar durante una partida ahora confirma si volver al HUB o seguir jugando; label skin, título y marco se aplican al instante en titlebar y hub. Llegan las misiones rediseñadas con buscador, filtros, secciones paginadas y recompensas con toast, notificación y modal único; el inventario estrena equipamiento inteligente de bundles, paletas por skin, conjuntos (presets), barra sticky, valor de inventario con preview y panel staff Mod Bug exclusivo del launcher.',
+    date: '2026-12-31',
+    author: 'CiszukoAntony',
+    types: ['feat', 'ui', 'fix', 'build'],
+    likes: 0,
+    details: [
+      { text: 'Launcher: actualizar durante una partida muestra una confirmación para ir al HUB y continuar con el updater o cancelar; label skin, título y marco del avatar se actualizan al instante en la titlebar y el hub mediante postMessage.', type: 'fix' },
+      { text: 'Launcher: Últimos cambios renovado con tarjetas de color e icono propio, sin desbordes, vista previa modal, likes reales; panel staff exclusivo Mod Bug · Modo debug para cuentas staff y footers 2024-2027.', type: 'ui' },
+      { text: 'Misiones: buscador con icono, filtros múltiples por etiqueta/recompensa/progreso, orden ascendente/descendente, agrupación por frecuencia o temporada, secciones de máximo 6 con paginación estilo libro, iconos y color por misión, etiqueta de temporada clicable al evento y botones Reclamar/Reclamar todo con iconos.', type: 'ui' },
+      { text: 'Recompensas y pase: reclamar una misión, diaria o nivel muestra un toast, una notificación y un modal de recompensa; Reclamar todo muestra un solo toast, una notificación por recompensa y un modal resumen; todo se portaliza dentro del juego/fullscreen/iframe.', type: 'fix' },
+      { text: 'Inventario: equipamiento inteligente de bundles por 4 teclas con Reequipar y contador de cambios, Reequipar/Desequipar por item, combinaciones por tecla, paletas por skin (4 por item, ilimitadas para VIP/Premium) con búsqueda/filtros/orden y copiar/pegar/clonar, panel derecho de conjuntos con guardar/deshacer/rehacer/clonar y límites por plan, barra de filtros sticky y preview del valor de inventario.', type: 'feat' },
+      { text: 'Web: /play usa el isotipo oficial en los stages de carga, oculta el botón de casa en paneles embebidos, corrige el modal de avatar para centrarlo en el viewport visible y muestra la posición global real y estadísticas sin placeholders.', type: 'fix' },
+      { text: 'Notificaciones y más: aviso de fin de temporada a las 12 horas para todos los usuarios, copiar/pegar/clonar niveles de Rhythmor y footers actualizados a 2024-2027 en todas las webs y apps.', type: 'feat' },
+      { text: 'Nueva versión 2.6.47-beta con paquetes Linux x64 y Windows 10/11 x64.', type: 'build' },
+    ],
+  },
+  {
     id: 'launcher-v2.6.46-beta',
     version: 'LAUNCHER V2.6.46 BETA',
     code: 'L-2646-BETA',

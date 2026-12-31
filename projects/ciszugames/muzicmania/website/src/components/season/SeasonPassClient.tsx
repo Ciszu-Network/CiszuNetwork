@@ -9,7 +9,7 @@ import { useSeasonT } from '@/lib/seasonI18n';
 import { applyPassRewardOverrides, buildPassRewards, formatCountdown, formatSeasonRange, localized, type PassReward, type SeasonConfig } from '@/lib/seasons';
 import { claimAllSeasonPassRewards, claimSeasonPassReward } from '@/lib/seasonClient';
 import { requestEconomyRefresh, useWalletBalance } from '@/lib/economy/useEconomy';
-import { announceItemsGranted } from '@/lib/economy/itemGrantEvents';
+import { announceClaimRewards, toGrantedItemPayload, type ClaimRewardClaim } from '@/lib/economy/claimRewards';
 import { claimShopTrial, equipItem, fetchShopItems, toggleShopInteraction } from '@/lib/economy/client';
 import type { ShopItem } from '@/lib/economy/types';
 import { ItemDetailModal } from '@/components/shop/ShopModals';
@@ -290,6 +290,14 @@ export default function SeasonPassClient({
   const showFree = filter !== 'premium';
   const showPremium = filter !== 'free';
 
+  const claimRewardFromPayload = (label: string, reward: Record<string, unknown>, duplicate = false): ClaimRewardClaim => ({
+    label,
+    beatz: Math.max(0, Number(reward.beatz ?? 0)),
+    xp: Math.max(0, Number(reward.xp ?? 0)),
+    coins: Math.max(0, Number(reward.coins ?? 0)),
+    duplicate,
+  });
+
   const claimTiers = async (tiers: ClaimTier[]) => {
     if (!viewer) {
       toast(t('signInPrompt'), 'error');
@@ -310,19 +318,47 @@ export default function SeasonPassClient({
       let totalClaimed = 0;
       let latestContext: Awaited<ReturnType<typeof claimAllSeasonPassRewards>>['context'] | undefined;
       const granted: Array<Record<string, unknown>> = [];
+      const claims: ClaimRewardClaim[] = [];
       for (const tier of requested) {
         const response = await claimAllSeasonPassRewards({ season_key: season.seasonKey, tier });
         totalClaimed += response.claimed;
         if (response.context) latestContext = response.context;
         if (Array.isArray(response.granted_items)) granted.push(...response.granted_items);
+        if (Array.isArray(response.claimed_rewards)) {
+          for (const entry of response.claimed_rewards) {
+            const reward = (entry.reward ?? {}) as Record<string, unknown>;
+            const label = String(entry.label ?? `${tier === 'free' ? t('free') : t('premium')} · ${t('level')} ${entry.level ?? ''}`);
+            claims.push(claimRewardFromPayload(label, reward, Boolean(entry.duplicate_item)));
+          }
+        }
       }
       if (latestContext) setData(latestContext);
       else await refresh();
-      if (granted.length > 0) announceItemsGranted(granted as unknown as Parameters<typeof announceItemsGranted>[0]);
       requestEconomyRefresh();
       await loadShop();
-      if (totalClaimed > 0) toast(t('claimAllDone', { count: totalClaimed }), 'success');
-      else toast(t('claimAllNothing'), 'info');
+      if (totalClaimed > 0) {
+        const items = granted.map(toGrantedItemPayload).filter((item): item is NonNullable<typeof item> => Boolean(item));
+        const toastText = lang.startsWith('es')
+          ? (totalClaimed === 1 ? 'Reclamada 1 recompensa del pase.' : `Reclamadas ${totalClaimed} recompensas del pase.`)
+          : (totalClaimed === 1 ? 'Claimed 1 pass reward.' : `Claimed ${totalClaimed} pass rewards.`);
+        announceClaimRewards({
+          mode: 'all',
+          source: 'pass',
+          title: lang.startsWith('es') ? 'Recompensas del pase reclamadas' : 'Season pass rewards claimed',
+          subtitle: localized(season.passTitle, lang),
+          toast: toastText,
+          claims: claims.length > 0 ? claims : [{ label: toastText }],
+          items,
+          totals: claims.reduce((acc, claim) => ({
+            beatz: acc.beatz + Number(claim.beatz ?? 0),
+            xp: acc.xp + Number(claim.xp ?? 0),
+            coins: acc.coins + Number(claim.coins ?? 0),
+          }), { beatz: 0, xp: 0, coins: 0 }),
+          coins: { name: localized(season.currency.name, lang), color: season.currency.color, icon: season.currency.icon },
+        });
+      } else {
+        toast(t('claimAllNothing'), 'info');
+      }
     } catch (cause) {
       const code = cause instanceof Error ? cause.message : 'claim_failed';
       if (code === 'premium_required') {
@@ -356,23 +392,34 @@ export default function SeasonPassClient({
       if (response.context) setData(response.context);
       else await refresh();
       const result = (response.result ?? {}) as Record<string, unknown>;
+      const summaryRaw = (response.reward_summary ?? {}) as Record<string, unknown>;
+      const rewardPayload = (summaryRaw.reward ?? {}) as Record<string, unknown>;
       const granted = Array.isArray(response.granted_items) ? response.granted_items : [];
-      if (granted.length > 0) {
-        announceItemsGranted(granted as unknown as Parameters<typeof announceItemsGranted>[0]);
-      }
-      if (result.duplicate_item) {
-        toast(t('rewardDuplicateToast', { currency: localized(season.currency.name, lang) }), 'info');
-      } else if (granted.length === 0) {
-        const row = rewards.find((entry) => entry.level === level);
-        const reward = tier === 'free' ? row?.free : row?.premium;
-        const entries = resolveRewardEntries(reward, season, shopBySlug, lang);
-        const summary = entries
-          .map((entry) => entry.kind === 'item' ? entry.label : `+${Number(entry.amount ?? 0).toLocaleString()} ${entry.label}`)
-          .join(' · ');
-        toast(t('rewardClaimedToast', { reward: summary || t('claimed') }), 'success');
-      } else {
-        toast(t('claimedReward'), 'success');
-      }
+      const items = granted.map(toGrantedItemPayload).filter((item): item is NonNullable<typeof item> => Boolean(item));
+      const duplicate = Boolean(summaryRaw.duplicate_item ?? result.duplicate_item);
+      const row = rewards.find((entry) => entry.level === level);
+      const reward = tier === 'free' ? row?.free : row?.premium;
+      const entries = resolveRewardEntries(reward, season, shopBySlug, lang);
+      const summaryLabel = entries
+        .filter((entry) => entry.kind !== 'item')
+        .map((entry) => `+${Number(entry.amount ?? 0).toLocaleString('es-VE')} ${entry.label}`)
+        .join(' · ');
+      const label = String(summaryRaw.label ?? `${tier === 'free' ? t('free') : t('premium')} · ${t('level')} ${level}`);
+      const claim = claimRewardFromPayload(label, rewardPayload, duplicate);
+      const toastText = duplicate
+        ? t('rewardDuplicateToast', { currency: localized(season.currency.name, lang) })
+        : (lang.startsWith('es') ? `Recompensa reclamada · ${label}${summaryLabel ? ` (${summaryLabel})` : ''}` : `Reward claimed · ${label}${summaryLabel ? ` (${summaryLabel})` : ''}`);
+      announceClaimRewards({
+        mode: 'single',
+        source: 'pass',
+        title: lang.startsWith('es') ? 'Recompensa del pase reclamada' : 'Season pass reward claimed',
+        subtitle: `${localized(season.passTitle, lang)} · ${label}`,
+        toast: toastText,
+        claims: [{ ...claim, detail: duplicate ? `Artículo duplicado convertido en ${localized(season.currency.name, lang)}.` : undefined }],
+        items: duplicate ? [] : items,
+        totals: { beatz: claim.beatz, xp: claim.xp, coins: claim.coins },
+        coins: { name: localized(season.currency.name, lang), color: season.currency.color, icon: season.currency.icon },
+      });
       requestEconomyRefresh();
       await loadShop();
     } catch (cause) {

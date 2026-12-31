@@ -68,6 +68,22 @@ export function notifyLauncherProfile(patch: {
   if (patch.label_skin_animated !== undefined) params.set('animated', patch.label_skin_animated ? '1' : '0');
   if (patch.profile_frame !== undefined) params.set('frame', patch.profile_frame ?? 'default');
   if (patch.equipped_title !== undefined) params.set('title', patch.equipped_title ?? '');
+  const patchPayload = {
+    ...(patch.label_skin !== undefined ? { label_skin: patch.label_skin } : {}),
+    ...(patch.label_skin_animated !== undefined ? { label_skin_animated: patch.label_skin_animated } : {}),
+    ...(patch.profile_frame !== undefined ? { profile_frame: patch.profile_frame } : {}),
+    ...(patch.equipped_title !== undefined ? { equipped_title: patch.equipped_title } : {}),
+  };
+  // En un iframe (paneles embebidos del hub del launcher) no se navega la
+  // ventana superior: se avisa al launcher por postMessage y su hub/titlebar
+  // aplican el cambio al instante. En la webview de /play (top-level) se
+  // conserva la navegación interceptada por Tauri.
+  try {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'muzic-launcher-profile', profile: patchPayload }, '*');
+      return;
+    }
+  } catch { /* sin parent accesible */ }
   const target = `${window.location.origin}/launcher/profile?${params.toString()}`;
   try {
     (window.top || window).location.assign(target);

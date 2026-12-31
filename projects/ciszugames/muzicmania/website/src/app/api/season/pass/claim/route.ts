@@ -111,7 +111,7 @@ export async function POST(req: NextRequest) {
     let claimed = 0;
     let failed = 0;
     const grantedSlugs: string[] = [];
-    const earnedSummaries: string[] = [];
+    const claimedRewards: Array<Record<string, unknown>> = [];
     for (const row of rewards) {
       if (row.level > currentLevel) break;
       const reward = tier === 'free' ? row.free : row.premium;
@@ -132,18 +132,24 @@ export async function POST(req: NextRequest) {
       claimed += 1;
       claimedLevels.add(row.level);
       if (reward.itemSlug) grantedSlugs.push(reward.itemSlug);
-      else earnedSummaries.push(`LV ${row.level}: ${describeReward(reward)}`);
-    }
-    if (claimed > 0 && earnedSummaries.length > 0) {
+      claimedRewards.push({
+        level: row.level,
+        tier,
+        label: `${tier === 'free' ? 'Ruta gratis' : 'Ruta premium'} · nivel ${row.level}`,
+        reward: rewardPayload(reward),
+        item_slug: reward.itemSlug ?? null,
+        duplicate_item: false,
+      });
+      // Una notificación por cada recompensa obtenida (también en "Reclamar todo").
       await notifyPassReward(
-        'Recompensas de pase reclamadas',
-        earnedSummaries.slice(0, 8).join(' · ') + (earnedSummaries.length > 8 ? ` · +${earnedSummaries.length - 8} más` : ''),
-        { tier, season_key: season.seasonKey, count: claimed },
+        `Recompensa de pase · nivel ${row.level}`,
+        `${tier === 'free' ? 'Ruta gratis' : 'Ruta premium'} · ${describeReward(reward)}`,
+        { tier, season_key: season.seasonKey, level: row.level, reward_kind: reward.kind, item_slug: reward.itemSlug ?? null, batch: true },
       );
     }
     const granted_items = await loadGrantedItems(grantedSlugs);
     const context = await buildSeasonContext(user.userId);
-    return NextResponse.json({ ok: true, claimed, failed, tier, granted_items, context }, { headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json({ ok: true, claimed, failed, tier, granted_items, claimed_rewards: claimedRewards, context }, { headers: { 'Cache-Control': 'no-store' } });
   }
 
   const level = parsed.data.level as number;
@@ -177,16 +183,28 @@ export async function POST(req: NextRequest) {
   }
 
   const result = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | null;
+  const duplicateItem = Boolean(result?.duplicate_item);
   const grantedSlugs: string[] = [];
-  if (reward.itemSlug && result && !result.duplicate_item) grantedSlugs.push(reward.itemSlug);
-  if (!reward.itemSlug || result?.duplicate_item) {
-    await notifyPassReward(
-      `Recompensa de pase · nivel ${level}`,
-      `${tier === 'free' ? 'Ruta gratis' : 'Ruta premium'} · ${describeReward(reward)}${result?.duplicate_item ? ' · artículo duplicado convertido en monedas' : ''}`,
-      { tier, season_key: season.seasonKey, level, reward_kind: reward.kind, item_slug: reward.itemSlug ?? null },
-    );
-  }
+  if (reward.itemSlug && !duplicateItem) grantedSlugs.push(reward.itemSlug);
+  await notifyPassReward(
+    `Recompensa de pase · nivel ${level}`,
+    `${tier === 'free' ? 'Ruta gratis' : 'Ruta premium'} · ${describeReward(reward)}${duplicateItem ? ' · artículo duplicado convertido en monedas' : ''}`,
+    { tier, season_key: season.seasonKey, level, reward_kind: reward.kind, item_slug: reward.itemSlug ?? null },
+  );
   const granted_items = await loadGrantedItems(grantedSlugs);
   const context = await buildSeasonContext(user.userId);
-  return NextResponse.json({ ok: true, result, granted_items, context }, { headers: { 'Cache-Control': 'no-store' } });
+  return NextResponse.json({
+    ok: true,
+    result,
+    reward_summary: {
+      level,
+      tier,
+      label: `${tier === 'free' ? 'Ruta gratis' : 'Ruta premium'} · nivel ${level}`,
+      reward: rewardPayload(reward),
+      item_slug: reward.itemSlug ?? null,
+      duplicate_item: duplicateItem,
+    },
+    granted_items,
+    context,
+  }, { headers: { 'Cache-Control': 'no-store' } });
 }

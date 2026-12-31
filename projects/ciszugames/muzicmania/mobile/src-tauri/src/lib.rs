@@ -76,7 +76,7 @@ fn mobile_boot() -> Value {
         "webBase": MOBILE_WEB_BASE,
         "platform": platform_name(),
         "owner": "Ciszuko Antony · Ciszu Network",
-        "copyright": "© 2026 Ciszu Network — Ciszuko Antony. MIT License.",
+        "copyright": "© 2024-2027 Ciszu Network — Ciszuko Antony. MIT License.",
     })
 }
 

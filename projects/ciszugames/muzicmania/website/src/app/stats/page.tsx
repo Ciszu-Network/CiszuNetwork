@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useT } from '@/hooks/useT';
 import { motion, AnimatePresence } from 'framer-motion';
 import MainLayout from '@/components/templates/MainLayout';
@@ -11,6 +11,8 @@ import { DebugTag, ProfileAvatar, useDebugMode, useToast, PresenceBadge } from '
 import type { PresenceStatus } from '@ciszu/ui';
 import Link from 'next/link';
 import { usePageTitle } from '@/lib/usePageTitle';
+import { TRACKS_DATA } from '@/data/tracks';
+import { CHANGELOG_DATA } from '@/data/changelog';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 // --- Icons ---
@@ -30,6 +32,142 @@ const I = {
   refresh: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>,
 };
 
+type DateRange = { start: string; end: string };
+
+interface StatsProfileRow {
+  id: string;
+  username?: string | null;
+  role?: string | null;
+  max_multiplier?: number | string | null;
+  total_playtime_minutes?: number | string | null;
+  highest_score?: number | string | null;
+  high_score?: number | string | null;
+  games_played?: number | string | null;
+  created_at?: string | null;
+  deleted_at?: string | null;
+}
+
+interface StatsScoreRow {
+  user_id: string;
+  created_at: string;
+}
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const BOT_USERNAMES = new Set(['ciszubot', 'muzicmania', 'ciszunetwork', 'anticheat', 'muzicmania_anticheat']);
+const TEST_USERNAME_RE = /^(localtest|e2emx|prodmx|promo\.admin|e2e)/i;
+const MONTH_NAMES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+
+function toNumber(value: unknown): number {
+  const number = Number(value ?? 0);
+  return Number.isFinite(number) ? number : 0;
+}
+
+function isValidIsoDate(value: string): boolean {
+  if (!ISO_DATE_RE.test(value)) return false;
+  return Number.isFinite(Date.parse(`${value}T00:00:00.000Z`));
+}
+
+function isoDay(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+function parseTimestamp(value?: string | null, dateOnly = false): number | null {
+  if (!value) return null;
+  const raw = dateOnly && value.length === 10 ? `${value}T00:00:00.000Z` : value;
+  const stamp = Date.parse(raw);
+  return Number.isFinite(stamp) ? stamp : null;
+}
+
+function monthKeyFromStamp(stamp: number): string {
+  const date = new Date(stamp);
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+function buildMonthBuckets(start: string, end: string): Array<{ key: string; label: string }> {
+  if (!isValidIsoDate(start) || !isValidIsoDate(end)) return [];
+  const startDate = new Date(`${start}T00:00:00.000Z`);
+  const endDate = new Date(`${end}T23:59:59.999Z`);
+  if (!Number.isFinite(startDate.getTime()) || !Number.isFinite(endDate.getTime()) || startDate > endDate) return [];
+  const buckets: Array<{ key: string; label: string }> = [];
+  const cursor = new Date(Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth(), 1));
+  const limit = new Date(Date.UTC(endDate.getUTCFullYear(), endDate.getUTCMonth(), 1));
+  const multiYear = startDate.getUTCFullYear() !== endDate.getUTCFullYear();
+  while (cursor <= limit && buckets.length < 60) {
+    const key = `${cursor.getUTCFullYear()}-${String(cursor.getUTCMonth() + 1).padStart(2, '0')}`;
+    const label = multiYear
+      ? `${MONTH_NAMES[cursor.getUTCMonth()]} ${String(cursor.getUTCFullYear()).slice(2)}`
+      : MONTH_NAMES[cursor.getUTCMonth()];
+    buckets.push({ key, label });
+    cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+  }
+  return buckets;
+}
+
+function isPublicProfileRow(row: StatsProfileRow): boolean {
+  if (row.deleted_at) return false;
+  const username = String(row.username ?? '').trim();
+  if (!username) return false;
+  const lower = username.toLowerCase();
+  if (BOT_USERNAMES.has(lower)) return false;
+  if (TEST_USERNAME_RE.test(username)) return false;
+  if (String(row.role ?? '').toLowerCase() === 'bot') return false;
+  return true;
+}
+
+function profileMaxScore(profile: Record<string, any> | null | undefined): number {
+  if (!profile) return 0;
+  return Math.max(toNumber(profile.highest_score), toNumber(profile.high_score));
+}
+
+function formatMultiplier(value: unknown): string {
+  const safe = toNumber(value);
+  const normalized = safe > 0 ? safe : 1;
+  return `x${Number.isInteger(normalized) ? normalized : normalized.toFixed(1)}`;
+}
+
+function formatHours(minutes: unknown): string {
+  const totalMinutes = Math.max(0, toNumber(minutes));
+  const hours = totalMinutes / 60;
+  const rounded = hours >= 100 ? Math.round(hours) : Math.round(hours * 10) / 10;
+  return `${rounded.toLocaleString('es-VE')}h`;
+}
+
+async function fetchAllProfiles(): Promise<StatsProfileRow[]> {
+  const pageSize = 1000;
+  const rows: StatsProfileRow[] = [];
+  for (let from = 0; from < 5000; from += pageSize) {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id, username, role, max_multiplier, total_playtime_minutes, highest_score, high_score, games_played, created_at, deleted_at')
+      .is('deleted_at', null)
+      .order('id', { ascending: true })
+      .range(from, from + pageSize - 1);
+    if (error || !Array.isArray(data)) break;
+    rows.push(...(data as unknown as StatsProfileRow[]));
+    if (data.length < pageSize) break;
+  }
+  return rows;
+}
+
+async function fetchScoresInRange(startIso: string | null, endIso: string | null): Promise<StatsScoreRow[]> {
+  const pageSize = 1000;
+  const rows: StatsScoreRow[] = [];
+  for (let from = 0; from < 10000; from += pageSize) {
+    let query = supabase
+      .from('scores')
+      .select('user_id, created_at')
+      .order('id', { ascending: true })
+      .range(from, from + pageSize - 1);
+    if (startIso) query = query.gte('created_at', startIso);
+    if (endIso) query = query.lte('created_at', endIso);
+    const { data, error } = await query;
+    if (error || !Array.isArray(data)) break;
+    rows.push(...(data as unknown as StatsScoreRow[]));
+    if (data.length < pageSize) break;
+  }
+  return rows;
+}
+
 export default function StatsPage() {
   const t = useT();
   const debug = useDebugMode();
@@ -37,29 +175,238 @@ export default function StatsPage() {
   const { toast } = useToast();
   const [search, setSearch] = useState('');
   const [selectedUser, setSelectedUser] = useState<any>(null);
+  const [selectedRank, setSelectedRank] = useState<number | null>(null);
   const [blocked, setBlocked] = useState(false);
   const [searchResults, setSearchResults] = useState<any[]>([]);
   const [presenceMap, setPresenceMap] = useState<Record<string, { status: PresenceStatus; device: 'desktop' | 'mobile' | 'tablet' | 'other'; client: 'web' | 'launcher' }>>({});
   const [statusFilter, setStatusFilter] = useState<PresenceStatus[]>([]);
   const [isSearching, setIsSearching] = useState(false);
-  const [session] = useState<any>(null);
-  const [dateRange, setDateRange] = useState({ start: '2026-04-01', end: '2026-04-26' });
+  const [session, setSession] = useState<any>(null);
+  const [ownProfile, setOwnProfile] = useState<any>(null);
+  const [ownRank, setOwnRank] = useState<number | null>(null);
+  const [dateRange, setDateRange] = useState<DateRange>({ start: '', end: '' });
+  const [rangeReady, setRangeReady] = useState(false);
   const [activeTab, setActiveTab] = useState('global');
   const [activeMetric, setActiveMetric] = useState('Usuarios');
   const [serverHealth, setServerHealth] = useState<any[]>([]);
-  const [chartData, setChartData] = useState<number[]>([]);
-  const [globalCounts, setGlobalCounts] = useState({ users: 0, tracks: 0, scores: 0, changes: 0 });
+  const [rangeScores, setRangeScores] = useState<StatsScoreRow[]>([]);
+  const [publicProfiles, setPublicProfiles] = useState<StatsProfileRow[]>([]);
+  const [globalCounts, setGlobalCounts] = useState({
+    users: 0,
+    tracks: TRACKS_DATA.length,
+    scores: 0,
+    changes: CHANGELOG_DATA.length,
+    activePlayers: 0,
+    todaySongs: 0,
+    records: 0,
+    maxMultiplier: 1,
+    avgMultiplier: 1,
+    totalPlaytimeMinutes: 0,
+  });
+  const statsRequestRef = useRef(0);
+
   const displayCounts = useMemo(() => ({
     ...globalCounts,
     users: debug.simulatedNumber(globalCounts.users, 1),
     tracks: debug.simulatedNumber(globalCounts.tracks, 2),
     scores: debug.simulatedNumber(globalCounts.scores, 3),
+    changes: debug.simulatedNumber(globalCounts.changes, 4),
+    activePlayers: debug.simulatedNumber(globalCounts.activePlayers, 5),
+    todaySongs: debug.simulatedNumber(globalCounts.todaySongs, 6),
+    records: debug.simulatedNumber(globalCounts.records, 7),
   }), [globalCounts, debug]);
 
+  // Rango por defecto real: últimos 30 días. Se calcula al montar para no
+  // provocar diferencias de hidratación entre servidor y cliente.
   useEffect(() => {
-    fetchGlobalCounts();
-    fetchServerHealth();
-  }, [dateRange]);
+    const end = new Date();
+    const start = new Date(end.getTime() - 29 * 24 * 60 * 60 * 1000);
+    setDateRange({ start: isoDay(start), end: isoDay(end) });
+    setRangeReady(true);
+  }, []);
+
+  const fetchGlobalCounts = useCallback(async (range: DateRange) => {
+    const requestId = ++statsRequestRef.current;
+    const startIso = isValidIsoDate(range.start) ? `${range.start}T00:00:00.000Z` : null;
+    const endIso = isValidIsoDate(range.end) ? `${range.end}T23:59:59.999Z` : null;
+    const now = new Date();
+    const todayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
+    const todayEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)).toISOString();
+
+    const [profiles, scores, todayRes] = await Promise.all([
+      fetchAllProfiles().catch(() => [] as StatsProfileRow[]),
+      fetchScoresInRange(startIso, endIso).catch(() => [] as StatsScoreRow[]),
+      supabase
+        .from('scores')
+        .select('id', { count: 'exact', head: true })
+        .gte('created_at', todayStart)
+        .lt('created_at', todayEnd),
+    ]);
+    if (requestId !== statsRequestRef.current) return;
+
+    const publicRows = profiles.filter(isPublicProfileRow);
+    const publicIds = new Set(publicRows.map((row) => String(row.id)));
+    const activeIds = new Set<string>();
+    for (const score of scores) {
+      const uid = String(score.user_id ?? '');
+      if (!uid) continue;
+      if (publicIds.size > 0 && !publicIds.has(uid)) continue;
+      activeIds.add(uid);
+    }
+
+    const multipliers = publicRows
+      .map((row) => toNumber(row.max_multiplier))
+      .filter((value) => value > 0);
+    const maxMultiplier = multipliers.reduce((max, value) => Math.max(max, value), 1);
+    const playedMultipliers = publicRows
+      .filter((row) => toNumber(row.games_played) > 0 && toNumber(row.max_multiplier) > 0)
+      .map((row) => toNumber(row.max_multiplier));
+    const avgBase = playedMultipliers.length > 0 ? playedMultipliers : multipliers;
+    const avgMultiplier = avgBase.length > 0
+      ? avgBase.reduce((sum, value) => sum + value, 0) / avgBase.length
+      : 1;
+    const totalPlaytimeMinutes = publicRows.reduce(
+      (sum, row) => sum + Math.max(0, toNumber(row.total_playtime_minutes)),
+      0,
+    );
+    const records = publicRows.filter((row) => profileMaxScore(row) > 0).length;
+
+    setPublicProfiles(publicRows);
+    setRangeScores(scores);
+    setGlobalCounts({
+      users: publicRows.length,
+      tracks: TRACKS_DATA.length,
+      scores: scores.length,
+      changes: CHANGELOG_DATA.length,
+      activePlayers: activeIds.size,
+      todaySongs: Number(todayRes?.count ?? 0),
+      records,
+      maxMultiplier,
+      avgMultiplier,
+      totalPlaytimeMinutes,
+    });
+  }, []);
+
+  const fetchServerHealth = useCallback(async () => {
+    const { data } = await supabase
+      .from('server_health')
+      .select('id,region,status,load_percent,latency_ms,updated_at')
+      .order('updated_at', { ascending: false })
+      .limit(12);
+    setServerHealth(Array.isArray(data) ? data : []);
+  }, []);
+
+  useEffect(() => {
+    if (!rangeReady) return;
+    void fetchGlobalCounts(dateRange);
+  }, [dateRange, rangeReady, fetchGlobalCounts]);
+
+  useEffect(() => {
+    void fetchServerHealth();
+  }, [fetchServerHealth]);
+
+  // Sesión real del visitante para la pestaña "Mis Estadísticas".
+  useEffect(() => {
+    let alive = true;
+    void supabase.auth.getSession()
+      .then((result: { data?: { session?: any } | null }) => {
+        if (alive) setSession(result?.data?.session ?? null);
+      })
+      .catch(() => undefined);
+    const { data: listener } = supabase.auth.onAuthStateChange((_event: unknown, nextSession: any) => {
+      if (alive) setSession(nextSession ?? null);
+    });
+    return () => {
+      alive = false;
+      listener.subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    const userId = session?.user?.id;
+    if (!userId) {
+      setOwnProfile(null);
+      setOwnRank(null);
+      return;
+    }
+    let alive = true;
+    setOwnProfile(null);
+    setOwnRank(null);
+    void supabase
+      .from('profiles')
+      .select('id, username, display_name, avatar_url, level, xp, highest_score, high_score, games_played, accuracy, max_multiplier, total_playtime_minutes')
+      .eq('id', userId)
+      .maybeSingle()
+      .then((result: { data?: any } | null) => {
+        if (alive) setOwnProfile(result?.data ?? null);
+      })
+      .catch(() => {
+        if (alive) setOwnProfile(null);
+      });
+    fetch(`/api/profile/global-rank?userId=${encodeURIComponent(userId)}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: unknown) => {
+        if (!alive) return;
+        const rank = Number((payload as { rank?: unknown } | null)?.rank);
+        setOwnRank(Number.isFinite(rank) && rank > 0 ? rank : null);
+      })
+      .catch(() => {
+        if (alive) setOwnRank(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [session?.user?.id]);
+
+  const chartData = useMemo(() => {
+    const buckets = buildMonthBuckets(dateRange.start, dateRange.end);
+    if (buckets.length === 0) return [];
+    const startMs = Date.parse(`${dateRange.start}T00:00:00.000Z`);
+    const endMs = Date.parse(`${dateRange.end}T23:59:59.999Z`);
+    const counts = new Map<string, number>(buckets.map((bucket) => [bucket.key, 0]));
+    const addStamp = (stamp: number | null) => {
+      if (stamp === null || stamp < startMs || stamp > endMs) return;
+      const key = monthKeyFromStamp(stamp);
+      if (!counts.has(key)) return;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    };
+
+    if (activeMetric === 'Usuarios') {
+      for (const profile of publicProfiles) addStamp(parseTimestamp(profile.created_at));
+    } else if (activeMetric === 'Tracks') {
+      for (const track of TRACKS_DATA) addStamp(parseTimestamp(track.release_date, true));
+    } else if (activeMetric === 'Registros') {
+      for (const entry of CHANGELOG_DATA) addStamp(parseTimestamp(entry.date, true));
+    } else {
+      for (const score of rangeScores) addStamp(parseTimestamp(score.created_at));
+    }
+
+    return buckets.map((bucket) => ({ label: bucket.label, value: counts.get(bucket.key) ?? 0 }));
+  }, [activeMetric, dateRange, publicProfiles, rangeScores]);
+
+  // Posición global real del usuario seleccionado en el buscador.
+  useEffect(() => {
+    const userId = selectedUser?.id;
+    if (!userId) {
+      setSelectedRank(null);
+      return;
+    }
+    let alive = true;
+    setSelectedRank(null);
+    fetch(`/api/profile/global-rank?userId=${encodeURIComponent(userId)}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: unknown) => {
+        if (!alive) return;
+        const rank = Number((payload as { rank?: unknown } | null)?.rank);
+        setSelectedRank(Number.isFinite(rank) && rank > 0 ? rank : null);
+      })
+      .catch(() => {
+        if (alive) setSelectedRank(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [selectedUser?.id]);
 
   useEffect(() => {
     if (!selectedUser?.id) { setBlocked(false); return; }
@@ -82,47 +429,6 @@ export default function StatsPage() {
     return () => { alive = false; };
   }, [selectedUser?.id]);
 
-  const fetchGlobalCounts = async () => {
-    const { count: users } = await supabase
-      .from('profiles')
-      .select('id', { count: 'exact', head: true })
-      .not('username', 'in', '(ciszubot,muzicmania,ciszunetwork,anticheat,muzicmania_anticheat)')
-      .not('username', 'ilike', 'e2e%')
-      .not('username', 'ilike', 'prod%')
-      .not('username', 'ilike', 'localtest%');
-    const { count: scores } = await supabase.from('scores').select('*', { count: 'exact', head: true });
-    
-    setGlobalCounts({
-      users: users || 0,
-      tracks: 4, 
-      scores: scores || 0,
-      changes: 0 
-    });
-
-    const { data: trendData } = await supabase
-      .from('scores')
-      .select('created_at')
-      .order('created_at', { ascending: true });
-    
-    if (trendData) {
-      const mockTrend = Array.from({ length: 12 }, (_, i) => {
-        return trendData.filter((s: any) => new Date(s.created_at).getMonth() === i).length;
-      });
-      setChartData(mockTrend);
-    } else {
-      setChartData(new Array(12).fill(0));
-    }
-  };
-
-  const fetchServerHealth = async () => {
-    const { data } = await supabase
-      .from('server_health')
-      .select('id,region,status,load_percent,latency_ms,updated_at')
-      .order('updated_at', { ascending: false })
-      .limit(12);
-    setServerHealth(Array.isArray(data) ? data : []);
-  };
-
   const handleSearch = async () => {
     const cleanSearch = search.replace(/\s/g, '').replace('@', '');
     if (!cleanSearch) return;
@@ -130,7 +436,7 @@ export default function StatsPage() {
     setIsSearching(true);
     const { data } = await supabase
       .from('profiles')
-      .select('id, username, display_name, avatar_url, level, xp, high_score, games_played, accuracy, rank, role, email_verified')
+      .select('id, username, display_name, avatar_url, level, xp, high_score, highest_score, games_played, accuracy, max_multiplier, total_playtime_minutes, role, email_verified')
       .ilike('username', `%${cleanSearch}%`)
       .limit(5);
     
@@ -341,9 +647,9 @@ export default function StatsPage() {
                              
                              <div className="h-80 w-full bg-black/40 rounded-[3rem] border border-white/5 p-6">
                                 <ResponsiveContainer width="100%" height="100%">
-                                  <BarChart data={chartData.map((value, index) => ({ month: index + 1, value }))}>
+                                  <BarChart data={chartData}>
                                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                                    <XAxis dataKey="month" stroke="rgba(255,255,255,0.3)" tick={{ fill: 'rgba(255,255,255,0.5)', fontSize: 12 }} />
+                                    <XAxis dataKey="label" stroke="rgba(255,255,255,0.3)" tick={{ fill: 'rgba(255,255,255,0.5)', fontSize: 12 }} />
                                     <YAxis stroke="rgba(255,255,255,0.3)" tick={{ fill: 'rgba(255,255,255,0.5)', fontSize: 12 }} />
                                     <Tooltip 
                                       contentStyle={{ backgroundColor: '#0a0a0a', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px' }}
@@ -365,17 +671,17 @@ export default function StatsPage() {
 
                       {/* STATS GRID - GREEN/BLUE */}
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-                         {[
-                           { label: 'Jugadores Activos', value: '0', color: 'green' },
-                           { label: 'Canciones Hoy', value: displayCounts.scores.toString(), color: 'blue' },
+                         {([
+                           { label: 'Jugadores Activos', value: displayCounts.activePlayers.toString(), color: 'green' },
+                           { label: 'Canciones Hoy', value: displayCounts.todaySongs.toString(), color: 'blue' },
                            { label: 'Cambios Log', value: displayCounts.changes.toString(), color: 'green' },
-                           { label: 'Multiplicador', value: 'x1.0', color: 'blue' },
+                           { label: 'Multiplicador', value: formatMultiplier(displayCounts.maxMultiplier), color: 'blue', hint: `Promedio real: ${formatMultiplier(displayCounts.avgMultiplier)}` },
                            { label: 'Cuentas Totales', value: displayCounts.users.toString(), color: 'green' },
-                           { label: 'Récords Máximos', value: displayCounts.scores.toString(), color: 'blue' },
-                           { label: 'Tiempo Total', value: '0h', color: 'green' },
+                           { label: 'Récords Máximos', value: displayCounts.records.toString(), color: 'blue' },
+                           { label: 'Tiempo Total', value: formatHours(displayCounts.totalPlaytimeMinutes), color: 'green' },
                            { label: 'Tracks en Red', value: displayCounts.tracks.toString(), color: 'blue' },
-                         ].map((m, i) => (
-                           <div key={i} className={`bg-doc-dark border border-white/5 p-6 rounded-3xl text-center space-y-2 hover:border-neon-${m.color}/40 transition-all shadow-xl`}>
+                         ] as Array<{ label: string; value: string; color: string; hint?: string }>).map((m, i) => (
+                           <div key={i} title={m.hint} className={`bg-doc-dark border border-white/5 p-6 rounded-3xl text-center space-y-2 hover:border-neon-${m.color}/40 transition-all shadow-xl`}>
                               <p className="text-[8px] font-black text-gray-600 uppercase tracking-widest">{m.label}</p>
                               <h4 className={`text-2xl font-header font-black text-neon-${m.color}`}>{m.value}</h4>
                            </div>
@@ -397,9 +703,14 @@ export default function StatsPage() {
                               Sin datos reales de nodos. No se muestran métricas simuladas.
                             </p>
                           )}
-                          {serverHealth.map((srv, i) => (
-                            <div key={i} className="max-w-xl w-full bg-doc-dark border-4 border-neon-blue/20 p-12 rounded-[4rem] space-y-10 relative overflow-hidden group">
-                               <div className={`absolute top-0 right-0 w-3 h-full bg-neon-green animate-pulse shadow-[0_0_20px_rgba(0,255,0,0.3)]`} />
+                          {serverHealth.map((srv, i) => {
+                            const status = String(srv.status ?? '').toLowerCase();
+                            const online = status === 'online';
+                            const load = Math.min(100, Math.max(0, toNumber(srv.load_percent)));
+                            const latency = srv.latency_ms == null ? null : toNumber(srv.latency_ms);
+                            return (
+                            <div key={srv.id ?? i} className="max-w-xl w-full bg-doc-dark border-4 border-neon-blue/20 p-12 rounded-[4rem] space-y-10 relative overflow-hidden group">
+                               <div className={`absolute top-0 right-0 w-3 h-full ${online ? 'bg-neon-green animate-pulse shadow-[0_0_20px_rgba(0,255,0,0.3)]' : 'bg-neon-red/60'}`} />
                                <div className="flex justify-between items-start">
                                   <div className="space-y-1">
                                      <h3 className="text-4xl font-header font-black text-white uppercase italic">{srv.region}</h3>
@@ -409,25 +720,26 @@ export default function StatsPage() {
                                </div>
                                <div className="space-y-4">
                                   <div className="flex justify-between text-[10px] font-black uppercase tracking-widest">
-                                     <span className="text-white/40">{t.pages.stats.supabaseSync}</span>
-                                     <span className="text-neon-green font-black">ACTIVA</span>
+                                     <span className="text-white/40">Carga del nodo</span>
+                                     <span className={online ? 'text-neon-green font-black' : 'text-neon-red font-black'}>{load}%</span>
                                   </div>
                                   <div className="h-4 bg-black rounded-full overflow-hidden border border-white/5 p-1">
-                                     <motion.div initial={{ width: 0 }} animate={{ width: `100%` }} className="h-full bg-gradient-to-r from-neon-blue to-neon-green rounded-full shadow-neon-blue" />
+                                     <motion.div initial={{ width: 0 }} animate={{ width: `${load}%` }} className="h-full bg-gradient-to-r from-neon-blue to-neon-green rounded-full shadow-neon-blue" />
                                   </div>
                                 </div>
                                <div className="grid grid-cols-2 gap-6 pt-6 border-t border-white/5">
                                   <div className="space-y-1">
                                      <p className="text-[8px] text-gray-600 font-black uppercase tracking-widest">{t.pages.stats.netLatency}</p>
-                                     <p className="text-3xl font-header font-black text-neon-green">{srv.latency_ms}ms</p>
+                                     <p className="text-3xl font-header font-black text-neon-green">{latency === null ? '---' : `${latency}ms`}</p>
                                   </div>
                                   <div className="space-y-1">
-                                     <p className="text-[8px] text-gray-600 font-black uppercase tracking-widest">{t.pages.stats.dbIntegrity}</p>
-                                     <p className="text-3xl font-header font-black text-white">{t.pages.stats.optimal}</p>
+                                     <p className="text-[8px] text-gray-600 font-black uppercase tracking-widest">{t.pages.stats.supabaseSync}</p>
+                                     <p className={`text-3xl font-header font-black ${online ? 'text-white' : 'text-neon-red'}`}>{status ? (online ? 'ACTIVA' : status.toUpperCase()) : '---'}</p>
                                   </div>
                                </div>
                             </div>
-                          ))}
+                            );
+                          })}
                        </div>
                     </motion.div>
                  )}
@@ -441,6 +753,56 @@ export default function StatsPage() {
                        <Link href="/login" className="inline-block">
                           <Button className="!bg-neon-blue !text-black !rounded-2xl px-12 h-16 font-header font-black uppercase tracking-widest italic">{t.pages.stats.loginBtn}</Button>
                        </Link>
+                    </motion.div>
+                 )}
+
+                 {activeTab === 'user' && session && (
+                    <motion.div key="user-stats" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-8">
+                       <div className="bg-doc-dark border border-white/10 p-8 rounded-[3rem] space-y-6">
+                          <div className="flex items-center gap-4">
+                             <div className="w-10 h-10 text-neon-green">{I.users}</div>
+                             <div>
+                                <h2 className="font-header font-black uppercase tracking-widest text-lg italic">Mis Estadísticas</h2>
+                                <p className="text-[10px] font-black uppercase tracking-widest text-white/40">Datos reales de tu cuenta</p>
+                             </div>
+                          </div>
+                          {ownProfile ? (
+                             <>
+                                <div className="flex items-center gap-4 rounded-2xl border border-white/5 bg-black/40 p-4">
+                                   <div className="relative w-16 h-16 shrink-0 rounded-full border-2 border-neon-green p-1">
+                                      {ownProfile.avatar_url ? (
+                                         <ProfileAvatar src={ownProfile.avatar_url} alt={`Avatar de ${ownProfile.display_name ?? ownProfile.username ?? 'jugador'}`} width={64} height={64} className="w-full h-full rounded-full object-cover text-neon-cyan" />
+                                      ) : (
+                                         <div className="w-full h-full rounded-full bg-white/5 flex items-center justify-center text-neon-green font-header font-black text-2xl italic">
+                                            {String(ownProfile.display_name ?? ownProfile.username ?? '?').charAt(0).toUpperCase()}
+                                         </div>
+                                      )}
+                                   </div>
+                                   <div className="min-w-0">
+                                      <h3 className="truncate text-xl font-header font-black text-white italic tracking-tighter">{ownProfile.display_name ?? ownProfile.username}</h3>
+                                      <p className="text-neon-blue font-black text-[10px] tracking-[0.4em]">@{ownProfile.username}</p>
+                                   </div>
+                                </div>
+                                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                                   <StatBox label={t.pages.stats.attrMaxScore} value={profileMaxScore(ownProfile).toLocaleString('es-VE')} color="green" />
+                                   <StatBox label="Partidas" value={Number(ownProfile.games_played ?? 0).toLocaleString('es-VE')} color="blue" />
+                                   <StatBox label="Precisión" value={`${toNumber(ownProfile.accuracy).toFixed(1)}%`} color="green" />
+                                   <StatBox label="Rango" value={`#${ownRank ?? '---'}`} color="blue" />
+                                   <StatBox label={t.pages.stats.attrMult} value={formatMultiplier(ownProfile.max_multiplier)} color="green" />
+                                   <StatBox label="Tiempo" value={formatHours(ownProfile.total_playtime_minutes)} color="blue" />
+                                </div>
+                                {ownProfile.username && (
+                                   <Link href={`/profile/@${encodeURIComponent(String(ownProfile.username))}`} className="inline-flex items-center gap-2 rounded-2xl border border-neon-blue/30 bg-neon-blue/10 px-6 py-3 text-[10px] font-black uppercase tracking-widest text-neon-blue transition hover:bg-neon-blue hover:text-black">
+                                      Ver mi perfil
+                                   </Link>
+                                )}
+                             </>
+                          ) : (
+                             <p className="rounded-2xl border border-white/10 bg-white/[0.02] px-6 py-8 text-center text-sm text-white/40">
+                                Cargando estadísticas de tu cuenta…
+                             </p>
+                          )}
+                       </div>
                     </motion.div>
                  )}
               </AnimatePresence>
@@ -472,10 +834,10 @@ export default function StatsPage() {
                        </div>
 
                        <div className="grid grid-cols-2 gap-4">
-                          <StatBox label={t.pages.stats.attrMaxScore} value={selectedUser.highest_score?.toLocaleString() || '---'} color="green" />
-                          <StatBox label="Rango" value={`#${selectedUser.global_rank || '---'}`} color="blue" />
-                          <StatBox label={t.pages.stats.attrMult} value={`x${selectedUser.max_multiplier || '1.0'}`} color="green" />
-                          <StatBox label="Tiempo" value={`${Math.floor((selectedUser.total_playtime_minutes || 0) / 60)}h`} color="blue" />
+                          <StatBox label={t.pages.stats.attrMaxScore} value={profileMaxScore(selectedUser) > 0 ? profileMaxScore(selectedUser).toLocaleString('es-VE') : '---'} color="green" />
+                          <StatBox label="Rango" value={`#${selectedRank ?? '---'}`} color="blue" />
+                          <StatBox label={t.pages.stats.attrMult} value={formatMultiplier(selectedUser.max_multiplier)} color="green" />
+                          <StatBox label="Tiempo" value={formatHours(selectedUser.total_playtime_minutes)} color="blue" />
                        </div>
 
                        <div className="space-y-3 pt-6 border-t border-white/5">

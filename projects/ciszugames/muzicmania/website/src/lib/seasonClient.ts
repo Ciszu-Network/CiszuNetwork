@@ -31,7 +31,7 @@ export function fetchSeasonContext(): Promise<SeasonContextResponse> {
 }
 
 export function claimSeasonPassReward(input: { season_key: string; tier: 'free' | 'premium'; level: number }) {
-  return jsonFetch<{ ok: boolean; result: Record<string, unknown>; granted_items?: Array<Record<string, unknown>>; context: SeasonContextResponse }>('/api/season/pass/claim', {
+  return jsonFetch<{ ok: boolean; result: Record<string, unknown>; reward_summary?: Record<string, unknown>; granted_items?: Array<Record<string, unknown>>; context: SeasonContextResponse }>('/api/season/pass/claim', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
@@ -39,7 +39,7 @@ export function claimSeasonPassReward(input: { season_key: string; tier: 'free' 
 }
 
 export function claimAllSeasonPassRewards(input: { season_key: string; tier: 'free' | 'premium' }) {
-  return jsonFetch<{ ok: boolean; claimed: number; failed?: number; tier: 'free' | 'premium'; granted_items?: Array<Record<string, unknown>>; context: SeasonContextResponse }>('/api/season/pass/claim', {
+  return jsonFetch<{ ok: boolean; claimed: number; failed?: number; tier: 'free' | 'premium'; granted_items?: Array<Record<string, unknown>>; claimed_rewards?: Array<Record<string, unknown>>; context: SeasonContextResponse }>('/api/season/pass/claim', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...input, all: true }),

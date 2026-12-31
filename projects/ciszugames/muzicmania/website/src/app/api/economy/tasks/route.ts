@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
   const { data: taskDef } = await admin
     .schema('muzicmania')
     .from('tasks')
-    .select('key,reward_item_slug')
+    .select('key,title,description,cadence,metric,reward_item_slug,points,xp,reward_coins,season_month')
     .eq('key', parsed.data.task_key)
     .maybeSingle();
   const { data, error } = await admin.schema('muzicmania').rpc('claim_task', {
@@ -110,14 +110,17 @@ export async function POST(req: NextRequest) {
     if (message.includes('task_not_found')) return NextResponse.json({ error: 'task_not_found' }, { status: 404 });
     return NextResponse.json({ error: 'task_claim_failed' }, { status: 500 });
   }
-  const row = Array.isArray(data) ? data[0] : data;
-  let grantedItem: { slug: string; name: string } | null = null;
+  const row = (Array.isArray(data) ? data[0] : data) as
+    | { points?: number; xp?: number; coins?: number; already?: boolean }
+    | null;
+  const already = Boolean(row?.already);
+  let grantedItem: Record<string, unknown> | null = null;
   const rewardItemSlug = typeof taskDef?.reward_item_slug === 'string' ? taskDef.reward_item_slug.trim() : '';
-  if (rewardItemSlug) {
+  if (!already && rewardItemSlug) {
     const { data: item } = await admin
       .schema('muzicmania')
       .from('shop_items')
-      .select('id,slug,name')
+      .select('id,slug,name,description,category,rarity,asset_key,metadata')
       .eq('slug', rewardItemSlug)
       .maybeSingle();
     if (item?.id) {
@@ -127,8 +130,66 @@ export async function POST(req: NextRequest) {
         acquired_via: 'mission',
         quantity: 1,
       }, { onConflict: 'user_id,item_id' });
-      grantedItem = { slug: String(item.slug), name: String(item.name) };
+      grantedItem = item as Record<string, unknown>;
     }
   }
-  return NextResponse.json({ task: row, granted_item: grantedItem });
+  const awardedPoints = already ? 0 : Math.max(0, Number(row?.points ?? 0));
+  const awardedXp = already ? 0 : Math.max(0, Number(row?.xp ?? 0));
+  const awardedCoins = already ? 0 : Math.max(0, Number(row?.coins ?? 0));
+  const season = getSeasonForDate(new Date());
+  if (!already && (awardedPoints > 0 || awardedXp > 0 || awardedCoins > 0 || grantedItem)) {
+    const summary: string[] = [];
+    if (awardedPoints > 0) summary.push(`+${awardedPoints.toLocaleString('es-VE')} Beatz`);
+    if (awardedXp > 0) summary.push(`+${awardedXp.toLocaleString('es-VE')} EXP`);
+    if (awardedCoins > 0) summary.push(`+${awardedCoins.toLocaleString('es-VE')} ${season.currency.name.es}`);
+    if (grantedItem?.name) summary.push(String(grantedItem.name));
+    const title = `Misión reclamada · ${String(taskDef?.title ?? parsed.data.task_key)}`;
+    const body = summary.join(' · ') || 'Recompensa de misión';
+    try {
+      await admin.schema('muzicmania').from('notifications').insert({
+        user_id: user.userId,
+        kind: 'achievement',
+        title,
+        body,
+        href: '/missions',
+        metadata: {
+          action: 'mission_reward',
+          task_key: parsed.data.task_key,
+          cadence: String(taskDef?.cadence ?? ''),
+          period: taskPeriod((taskDef?.cadence ?? 'daily') as 'daily' | 'weekly' | 'monthly'),
+          beatz: awardedPoints,
+          xp: awardedXp,
+          coins: awardedCoins,
+          item_slug: grantedItem?.slug ?? null,
+        },
+      });
+    } catch {
+      /* la notificación nunca bloquea el reclamo */
+    }
+    void import('@/lib/mobilePush')
+      .then(({ sendMobilePush }) => sendMobilePush(admin, user.userId, {
+        title,
+        body,
+        href: '/missions',
+        kind: 'achievement',
+      }))
+      .catch(() => undefined);
+  }
+  return NextResponse.json({
+    task: row,
+    already,
+    granted_item: grantedItem,
+    claim: already ? null : {
+      task_key: parsed.data.task_key,
+      title: String(taskDef?.title ?? parsed.data.task_key),
+      cadence: String(taskDef?.cadence ?? 'daily'),
+      points: awardedPoints,
+      xp: awardedXp,
+      coins: awardedCoins,
+      season_key: season.seasonKey,
+      currency_name: season.currency.name.es,
+      currency_color: season.currency.color,
+      currency_icon: season.currency.icon,
+    },
+  });
 }

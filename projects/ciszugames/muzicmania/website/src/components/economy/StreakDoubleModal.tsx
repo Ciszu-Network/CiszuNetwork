@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { dayLabel } from '@/lib/plural';
 import { createPortal } from 'react-dom';
 import { useOverlayPortalTarget } from '@ciszu/ui';
 import { useAppStore } from '@/store/useAppStore';
@@ -56,7 +57,7 @@ export function StreakDoubleModal({ userId: userIdProp }: { userId?: string | nu
         <p className="relative mt-4 text-[9px] font-black uppercase tracking-[0.35em] text-orange-300">Hito de racha alcanzado</p>
         <h3 className="relative mt-1 font-header text-3xl font-black uppercase italic tracking-tight text-white">Doble o nada</h3>
         <p className="relative mt-3 text-[12px] leading-relaxed text-white/60">
-          Llevas <strong className="text-orange-300">{streak.current_days} día(s)</strong> de racha. Acepta el reto y
+          Llevas <strong className="text-orange-300">{dayLabel(streak.current_days)}</strong> de racha. Acepta el reto y
           todas las recompensas de misiones pasan a <strong className="text-orange-300">x4</strong> (Beatz e
           Ivoryexps). Si rechazas, conservas el multiplicador <strong className="text-white/80">x2</strong>.
         </p>

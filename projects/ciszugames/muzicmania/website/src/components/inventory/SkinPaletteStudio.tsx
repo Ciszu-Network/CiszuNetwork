@@ -2,16 +2,21 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import Link from 'next/link';
 import { useOverlayPortalTarget } from '@ciszu/ui';
 import { getArrowSkin, getArrowSkinVisual } from '@/lib/arrowSkins';
 import { getTailSkin, getTailSkinVisual } from '@/lib/tailSkins';
 import { getParticleSkinVisual } from '@/lib/particleSkins';
+import { usePremiumAccess } from '@/lib/premium/client';
 import {
   createPaletteDraft,
   createTint,
   MAX_SKIN_PALETTES,
   MAX_TINTS_PER_PALETTE,
+  maxPalettesPerScope,
   normalizeHexColor,
+  paletteScope,
+  parsePaletteScope,
   resolvePaletteColor,
   sanitizePalettes,
   tintTargetColor,
@@ -27,14 +32,49 @@ interface SkinPaletteStudioProps {
   palettes: SkinPalette[];
   onSave: (palettes: SkinPalette[]) => Promise<void> | void;
   title?: string;
+  premium?: boolean;
 }
 
 const CANVAS_W = 360;
 const CANVAS_H = 280;
 const LOUPE_SIZE = 72;
+const PALETTE_CLIPBOARD_KEY = 'muzic_skin_palette_clipboard';
 
-function clonePalettes(palettes: SkinPalette[]): SkinPalette[] {
-  return sanitizePalettes(palettes);
+interface PaletteClipboard {
+  palette: SkinPalette;
+  copiedAt: string;
+}
+
+function readPaletteClipboard(): PaletteClipboard | null {
+  try {
+    const raw = window.localStorage.getItem(PALETTE_CLIPBOARD_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PaletteClipboard>;
+    if (!parsed || typeof parsed !== 'object' || !parsed.palette) return null;
+    const sanitized = sanitizePalettes([parsed.palette])[0];
+    if (!sanitized) return null;
+    return { palette: sanitized, copiedAt: typeof parsed.copiedAt === 'string' ? parsed.copiedAt : '' };
+  } catch {
+    return null;
+  }
+}
+
+function writePaletteClipboard(palette: SkinPalette): PaletteClipboard | null {
+  try {
+    const sanitized = sanitizePalettes([palette])[0];
+    if (!sanitized) return null;
+    const payload: PaletteClipboard = { palette: sanitized, copiedAt: new Date().toISOString() };
+    window.localStorage.setItem(PALETTE_CLIPBOARD_KEY, JSON.stringify(payload));
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+function scopePalettes(palettes: SkinPalette[], scope: string): SkinPalette[] {
+  return sanitizePalettes(palettes)
+    .filter((palette) => palette.scope === scope)
+    .map((palette) => ({ ...palette, scope }));
 }
 
 type StudioIconName =
@@ -50,7 +90,14 @@ type StudioIconName =
   | 'x'
   | 'check'
   | 'sparkles'
-  | 'droplet';
+  | 'droplet'
+  | 'search'
+  | 'filter'
+  | 'sort'
+  | 'copy'
+  | 'clone'
+  | 'paste'
+  | 'crown';
 
 function StudioIcon({ name, size = 13, className = '' }: { name: StudioIconName; size?: number; className?: string }) {
   const common = {
@@ -140,6 +187,54 @@ function StudioIcon({ name, size = 13, className = '' }: { name: StudioIconName;
       return (
         <svg {...common}>
           <path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11Z" />
+        </svg>
+      );
+    case 'search':
+      return (
+        <svg {...common}>
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+      );
+    case 'filter':
+      return (
+        <svg {...common}>
+          <path d="M3 5h18l-7 8v6l-4 2v-8L3 5Z" />
+        </svg>
+      );
+    case 'sort':
+      return (
+        <svg {...common}>
+          <path d="M8 6h12M8 12h8M8 18h4" />
+          <path d="M4 4v16M2 18l2 2 2-2" />
+        </svg>
+      );
+    case 'copy':
+      return (
+        <svg {...common}>
+          <rect x="8" y="8" width="12" height="12" rx="2" />
+          <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+        </svg>
+      );
+    case 'clone':
+      return (
+        <svg {...common}>
+          <rect x="3" y="3" width="11" height="11" rx="2" />
+          <rect x="10" y="10" width="11" height="11" rx="2" />
+        </svg>
+      );
+    case 'paste':
+      return (
+        <svg {...common}>
+          <path d="M9 4h6v3H9z" />
+          <path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+          <path d="M8 12h8M8 16h5" />
+        </svg>
+      );
+    case 'crown':
+      return (
+        <svg {...common}>
+          <path d="m3 7 4 4 5-7 5 7 4-4-2 12H5L3 7Z" />
         </svg>
       );
     case 'sparkles':
@@ -356,6 +451,9 @@ function TintSlider({
   );
 }
 
+type TintFilterMode = 'all' | 'with' | 'without';
+type PaletteSortMode = 'recent' | 'name-asc' | 'name-desc' | 'tints-desc' | 'tints-asc';
+
 export default function SkinPaletteStudio({
   open,
   onClose,
@@ -364,8 +462,11 @@ export default function SkinPaletteStudio({
   palettes,
   onSave,
   title,
+  premium: premiumProp,
 }: SkinPaletteStudioProps) {
   const portalTarget = useOverlayPortalTarget();
+  const { hasPremium: hookPremium } = usePremiumAccess();
+  const hasPremium = Boolean(premiumProp || hookPremium);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const loupeCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [draft, setDraft] = useState<SkinPalette[]>([]);
@@ -373,21 +474,62 @@ export default function SkinPaletteStudio({
   const [eyedropper, setEyedropper] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [tintFilter, setTintFilter] = useState<TintFilterMode>('all');
+  const [sortBy, setSortBy] = useState<PaletteSortMode>('recent');
+  const [clipboard, setClipboard] = useState<PaletteClipboard | null>(null);
   const [loupe, setLoupe] = useState<{ clientX: number; clientY: number; x: number; y: number; color: string | null } | null>(null);
+  const openedScopeRef = useRef<string | null>(null);
+
+  const itemScope = useMemo(() => paletteScope(previewKind, previewAsset), [previewKind, previewAsset]);
+  const scopeLimit = maxPalettesPerScope(hasPremium);
+  const initialScoped = useMemo(() => scopePalettes(palettes, itemScope), [palettes, itemScope]);
 
   useEffect(() => {
-    if (!open) return;
-    const copy = clonePalettes(palettes);
-    setDraft(copy);
+    if (!open) {
+      openedScopeRef.current = null;
+      return;
+    }
+    if (openedScopeRef.current === itemScope) return;
+    openedScopeRef.current = itemScope;
+    setDraft(initialScoped);
     setActiveIndex(0);
     setEyedropper(false);
     setMessage('');
     setLoupe(null);
-  }, [open, palettes]);
+    setSearchQuery('');
+    setTintFilter('all');
+    setSortBy('recent');
+    setClipboard(readPaletteClipboard());
+  }, [open, itemScope, initialScoped]);
 
   const activePalette = draft[activeIndex] ?? null;
   const previewPalette = activePalette;
-  const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(sanitizePalettes(palettes)), [draft, palettes]);
+  const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(initialScoped), [draft, initialScoped]);
+
+  const paletteEntries = useMemo(() => {
+    const needle = searchQuery.trim().toLowerCase();
+    const entries = draft
+      .map((palette, index) => ({ palette, index }))
+      .filter(({ palette }) => {
+        if (tintFilter === 'with' && palette.tints.length === 0) return false;
+        if (tintFilter === 'without' && palette.tints.length > 0) return false;
+        if (!needle) return true;
+        const haystack = [
+          palette.name,
+          ...palette.tints.map((tint) => tint.source),
+        ].join(' ').toLowerCase();
+        return haystack.includes(needle);
+      });
+    entries.sort((a, b) => {
+      if (sortBy === 'name-asc') return a.palette.name.localeCompare(b.palette.name, 'es');
+      if (sortBy === 'name-desc') return b.palette.name.localeCompare(a.palette.name, 'es');
+      if (sortBy === 'tints-desc') return b.palette.tints.length - a.palette.tints.length || a.palette.name.localeCompare(b.palette.name, 'es');
+      if (sortBy === 'tints-asc') return a.palette.tints.length - b.palette.tints.length || a.palette.name.localeCompare(b.palette.name, 'es');
+      return b.index - a.index;
+    });
+    return entries;
+  }, [draft, searchQuery, tintFilter, sortBy]);
 
   useEffect(() => {
     if (!open) return;
@@ -419,7 +561,7 @@ export default function SkinPaletteStudio({
     return () => window.removeEventListener('blur', onLeave);
   }, [eyedropper]);
 
-  // Dibuja la lupa (9×9 píxeles ampliados) sobre el canvas de muestra.
+  // Dibuja la lupa (7×7 píxeles ampliados) sobre el canvas de muestra.
   useEffect(() => {
     if (!loupe || !eyedropper) return;
     const source = canvasRef.current;
@@ -447,8 +589,12 @@ export default function SkinPaletteStudio({
 
   if (!open || typeof document === 'undefined') return null;
 
+  const limitMessage = hasPremium
+    ? `Se alcanzó el tope técnico de ${maxPalettesPerScope(true)} paletas para esta skin.`
+    : `Límite del plan gratuito: ${MAX_SKIN_PALETTES} paletas por skin. Hazte Premium o compra Twangies para desbloquear más capacidad.`;
+
   const updatePalette = (index: number, patch: Partial<SkinPalette>) => {
-    setDraft((current) => current.map((palette, i) => (i === index ? { ...palette, ...patch } : palette)));
+    setDraft((current) => current.map((palette, i) => (i === index ? { ...palette, ...patch, scope: itemScope } : palette)));
   };
 
   const updateTint = (tintId: string, patch: Partial<SkinTint>) => {
@@ -459,19 +605,21 @@ export default function SkinPaletteStudio({
   };
 
   const addPalette = () => {
-    if (draft.length >= MAX_SKIN_PALETTES) {
-      setMessage(`Máximo ${MAX_SKIN_PALETTES} paletas por usuario.`);
+    if (draft.length >= scopeLimit) {
+      setMessage(limitMessage);
       return;
     }
-    const next = createPaletteDraft(draft.length);
+    const next = createPaletteDraft(draft.length, itemScope);
     setDraft((current) => [...current, next]);
     setActiveIndex(draft.length);
+    setSearchQuery('');
+    setTintFilter('all');
     setMessage('Paleta vacía creada. Añade tintes con el cuentagotas o el selector de color.');
   };
 
   const deletePalette = (index: number) => {
     setDraft((current) => current.filter((_, i) => i !== index));
-    setActiveIndex((current) => Math.max(0, Math.min(current, draft.length - 2)));
+    setActiveIndex((current) => Math.max(0, Math.min(current > index ? current - 1 : current, draft.length - 2)));
     setEyedropper(false);
     setLoupe(null);
     setMessage('Paleta eliminada del borrador.');
@@ -491,6 +639,59 @@ export default function SkinPaletteStudio({
     setEyedropper(false);
     setLoupe(null);
     setMessage('Tinte añadido. Ajusta su hue, saturación, brillo o extracción.');
+  };
+
+  const copyPalette = (palette: SkinPalette) => {
+    const scoped: SkinPalette = { ...palette, scope: itemScope };
+    const saved = writePaletteClipboard(scoped);
+    if (!saved) {
+      setMessage('No se pudo copiar la paleta.');
+      return;
+    }
+    setClipboard(saved);
+    setMessage(`Paleta «${palette.name || 'Sin nombre'}» copiada. Puedes pegarla en cualquier flecha, estela o partícula.`);
+  };
+
+  const pastePalette = () => {
+    if (draft.length >= scopeLimit) {
+      setMessage(limitMessage);
+      return;
+    }
+    const source = clipboard ?? readPaletteClipboard();
+    if (!source) {
+      setMessage('El portapapeles de paletas está vacío. Copia una paleta primero.');
+      return;
+    }
+    const sanitizedTints = sanitizePalettes([{ ...source.palette, id: 'tmp', scope: itemScope }])[0]?.tints ?? [];
+    const draftPalette = createPaletteDraft(draft.length, itemScope);
+    const pasted: SkinPalette = {
+      ...draftPalette,
+      name: `${source.palette.name || 'Paleta'} (pegada)`.slice(0, 40),
+      tints: sanitizedTints.map((tint) => ({ ...tint, id: `${tint.id}-${Math.random().toString(36).slice(2, 5)}`.slice(0, 60) })),
+      scope: itemScope,
+    };
+    setDraft((current) => [...current, pasted]);
+    setActiveIndex(draft.length);
+    const origin = parsePaletteScope(source.palette.scope);
+    const originLabel = origin ? `${origin.kind}:${origin.assetKey}` : 'sin ámbito';
+    setMessage(`Paleta pegada desde ${originLabel}. Revisa sus tintes y guarda.`);
+  };
+
+  const clonePalette = (palette: SkinPalette) => {
+    if (draft.length >= scopeLimit) {
+      setMessage(limitMessage);
+      return;
+    }
+    const draftPalette = createPaletteDraft(draft.length, itemScope);
+    const cloned: SkinPalette = {
+      ...draftPalette,
+      name: `${palette.name || 'Paleta'} (copia)`.slice(0, 40),
+      tints: palette.tints.map((tint) => ({ ...tint, id: `${tint.id}-${Math.random().toString(36).slice(2, 5)}`.slice(0, 60) })),
+      scope: itemScope,
+    };
+    setDraft((current) => [...current, cloned]);
+    setActiveIndex(draft.length);
+    setMessage('Paleta clonada. Se guardará al pulsar «Guardar paletas».');
   };
 
   const samplePixel = (canvas: HTMLCanvasElement, clientX: number, clientY: number) => {
@@ -526,8 +727,8 @@ export default function SkinPaletteStudio({
   };
 
   const discardChanges = () => {
-    setDraft(clonePalettes(palettes));
-    setActiveIndex((current) => Math.min(current, Math.max(0, palettes.length - 1)));
+    setDraft(initialScoped);
+    setActiveIndex((current) => Math.min(current, Math.max(0, initialScoped.length - 1)));
     setEyedropper(false);
     setLoupe(null);
     setMessage('Cambios descartados.');
@@ -537,7 +738,9 @@ export default function SkinPaletteStudio({
     setBusy(true);
     setMessage('');
     try {
-      await onSave(draft);
+      const otherScopes = sanitizePalettes(palettes).filter((palette) => palette.scope !== itemScope);
+      const merged = [...otherScopes, ...draft.map((palette) => ({ ...palette, scope: itemScope }))];
+      await onSave(merged);
       setMessage('Paletas guardadas. Ya puedes usarlas en tus skins.');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'No se pudieron guardar las paletas.');
@@ -548,6 +751,8 @@ export default function SkinPaletteStudio({
 
   const kindLabel = previewKind === 'arrow' ? 'flecha' : previewKind === 'tail' ? 'estela' : 'partículas';
   const kindTitle = previewKind === 'arrow' ? 'Personalizar flecha' : previewKind === 'tail' ? 'Personalizar estela' : 'Personalizar partículas';
+  const clipboardLabel = clipboard ? clipboard.palette.name || 'Sin nombre' : '';
+  const capacityLabel = hasPremium ? '∞' : String(MAX_SKIN_PALETTES);
 
   return createPortal(
     <div
@@ -620,7 +825,7 @@ export default function SkinPaletteStudio({
               {title ?? kindTitle}
             </h3>
             <p className="mt-0.5 text-[9px] text-white/40">
-              Hasta {MAX_SKIN_PALETTES} paletas por usuario. Cada tinte cambia solo los colores que caen dentro de su extracción en la {kindLabel}.
+              Paletas exclusivas de esta {kindLabel} · ámbito <span className="font-mono text-cyan-200/70">{itemScope}</span>. {hasPremium ? 'Premium activo · paletas ilimitadas.' : `Plan gratuito: hasta ${MAX_SKIN_PALETTES} paletas por skin.`}
             </p>
           </div>
           <button
@@ -635,8 +840,76 @@ export default function SkinPaletteStudio({
 
         <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto p-4 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="space-y-3">
+            {hasPremium ? (
+              <div className="flex items-center gap-2 rounded-xl border border-amber-300/35 bg-gradient-to-r from-amber-400/15 via-fuchsia-400/10 to-cyan-400/10 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-amber-100">
+                <StudioIcon name="crown" size={13} className="text-amber-300" />
+                Premium activo · paletas ilimitadas
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[8px] font-bold uppercase tracking-widest text-white/45">
+                <StudioIcon name="palette" size={12} className="text-fuchsia-300" />
+                <span>Plan gratuito: {draft.length}/{MAX_SKIN_PALETTES} paletas en esta skin. Hazte Premium o compra Twangies para desbloquear más capacidad.</span>
+                <Link href="/premium" className="ml-auto shrink-0 rounded-lg border border-amber-300/35 bg-amber-400/10 px-2 py-1 text-[8px] font-black text-amber-100 transition hover:bg-amber-400/20">
+                  Ver Premium
+                </Link>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-black/25 p-2.5">
+              <label className="relative min-w-[150px] flex-1">
+                <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-white/35">
+                  <StudioIcon name="search" size={12} />
+                </span>
+                <input
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder="Buscar paleta o tinte…"
+                  aria-label="Buscar paletas por nombre o tinte"
+                  className="h-8 w-full rounded-lg border border-white/10 bg-black/45 pl-8 pr-2.5 text-[10px] font-bold text-white outline-none placeholder:text-white/25 focus:border-cyan-300/60"
+                />
+              </label>
+              <div className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-black/35 p-0.5" role="group" aria-label="Filtrar por tintes">
+                <span className="px-1.5 text-white/30"><StudioIcon name="filter" size={11} /></span>
+                {([
+                  { id: 'all' as const, label: 'Todas' },
+                  { id: 'with' as const, label: 'Con tintes' },
+                  { id: 'without' as const, label: 'Sin tintes' },
+                ]).map((filter) => (
+                  <button
+                    key={filter.id}
+                    type="button"
+                    onClick={() => setTintFilter(filter.id)}
+                    aria-pressed={tintFilter === filter.id}
+                    className={`rounded-md px-2 py-1 text-[8px] font-black uppercase tracking-widest transition ${
+                      tintFilter === filter.id
+                        ? 'bg-cyan-400/20 text-cyan-100'
+                        : 'text-white/40 hover:bg-white/5 hover:text-white/75'
+                    }`}
+                  >
+                    {filter.label}
+                  </button>
+                ))}
+              </div>
+              <label className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-black/35 px-2 py-1 text-[8px] font-black uppercase tracking-widest text-white/45">
+                <StudioIcon name="sort" size={11} className="text-white/40" />
+                <span className="sr-only">Ordenar paletas</span>
+                <select
+                  value={sortBy}
+                  onChange={(event) => setSortBy(event.target.value as PaletteSortMode)}
+                  aria-label="Ordenar paletas"
+                  className="bg-transparent text-[8px] font-black uppercase tracking-widest text-white/70 outline-none"
+                >
+                  <option value="recent" className="bg-[#0a0d18]">Más recientes</option>
+                  <option value="name-asc" className="bg-[#0a0d18]">Nombre A-Z</option>
+                  <option value="name-desc" className="bg-[#0a0d18]">Nombre Z-A</option>
+                  <option value="tints-desc" className="bg-[#0a0d18]">Más tintes</option>
+                  <option value="tints-asc" className="bg-[#0a0d18]">Menos tintes</option>
+                </select>
+              </label>
+            </div>
+
             <div className="flex flex-wrap items-center gap-2">
-              {draft.map((palette, index) => {
+              {paletteEntries.map(({ palette, index }) => {
                 const swatches = palette.tints.slice(0, 4).map((tint) => tintTargetColor(tint));
                 return (
                   <button
@@ -661,13 +934,27 @@ export default function SkinPaletteStudio({
                   </button>
                 );
               })}
+              {paletteEntries.length === 0 && draft.length > 0 && (
+                <span className="rounded-lg border border-dashed border-white/10 px-3 py-2 text-[8px] font-bold uppercase tracking-widest text-white/35">
+                  Ninguna paleta coincide con el filtro.
+                </span>
+              )}
               <button
                 type="button"
                 onClick={addPalette}
-                disabled={draft.length >= MAX_SKIN_PALETTES}
+                disabled={draft.length >= scopeLimit}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-fuchsia-300/35 bg-fuchsia-400/10 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-fuchsia-100 transition hover:bg-fuchsia-400/20 disabled:opacity-35"
               >
-                <StudioIcon name="plus" size={12} /> Nueva paleta ({draft.length}/{MAX_SKIN_PALETTES})
+                <StudioIcon name="plus" size={12} /> Nueva paleta ({draft.length}/{capacityLabel})
+              </button>
+              <button
+                type="button"
+                onClick={pastePalette}
+                disabled={draft.length >= scopeLimit}
+                title={clipboard ? `Pegar paleta copiada: ${clipboardLabel}` : 'No hay paleta copiada'}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-300/35 bg-cyan-400/10 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-cyan-100 transition hover:bg-cyan-400/20 disabled:opacity-35"
+              >
+                <StudioIcon name="paste" size={12} /> Pegar{clipboard ? ` · ${clipboardLabel}` : ''}
               </button>
             </div>
 
@@ -702,6 +989,22 @@ export default function SkinPaletteStudio({
                     className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-white/65 transition hover:border-cyan-300/40 hover:text-cyan-200"
                   >
                     <StudioIcon name="plus" size={12} /> Añadir tinte
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => copyPalette(activePalette)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-300/30 bg-cyan-400/10 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-cyan-100 transition hover:bg-cyan-400/20"
+                    title="Copiar paleta para pegarla en otra skin"
+                  >
+                    <StudioIcon name="copy" size={12} /> Copiar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => clonePalette(activePalette)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-fuchsia-300/30 bg-fuchsia-400/10 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-fuchsia-100 transition hover:bg-fuchsia-400/20"
+                    title="Clonar paleta dentro de esta skin"
+                  >
+                    <StudioIcon name="clone" size={12} /> Clonar
                   </button>
                   <button
                     type="button"
@@ -803,7 +1106,7 @@ export default function SkinPaletteStudio({
               </>
             ) : (
               <div className="rounded-2xl border border-dashed border-white/10 p-8 text-center">
-                <p className="text-[10px] font-black uppercase tracking-widest text-white/45">No tienes paletas guardadas.</p>
+                <p className="text-[10px] font-black uppercase tracking-widest text-white/45">No tienes paletas guardadas para esta skin.</p>
                 <button type="button" onClick={addPalette} className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-cyan-300/40 bg-cyan-400/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-cyan-100 hover:bg-cyan-400/20">
                   <StudioIcon name="plus" size={12} /> Crear mi primera paleta
                 </button>
@@ -821,7 +1124,7 @@ export default function SkinPaletteStudio({
                 onMouseMove={onCanvasMove}
                 onMouseLeave={() => setLoupe(null)}
                 className="block h-auto w-full"
-                style={{ cursor: eyedropper ? 'none' : 'default', touchAction: 'manipulation' }}
+                style={{ cursor: eyedropper ? 'crosshair' : 'default', touchAction: 'manipulation' }}
                 aria-label="Vista previa de la skin para cuentagotas"
               />
               {eyedropper && (
@@ -834,10 +1137,10 @@ export default function SkinPaletteStudio({
               <p className="inline-flex items-center gap-1.5 font-black uppercase tracking-widest text-white/65">
                 <StudioIcon name="sparkles" size={12} /> Cómo funciona
               </p>
-              <p className="mt-1">1. Elige o crea una paleta (máx. {MAX_SKIN_PALETTES}).</p>
+              <p className="mt-1">1. Cada skin tiene sus propias paletas: crea o edita solo las de esta {kindLabel}.</p>
               <p>2. Con el cuentagotas haz clic en un color de la skin; la lupa muestra el píxel y crea un tinte con ese color exacto.</p>
               <p>3. Mueve Hue/Saturación/Brillo para cambiarlo sin afectar otros colores y ajusta la extracción si quieres incluir tonos cercanos.</p>
-              <p>4. Guarda y luego asígnala en el inventario a las teclas donde uses esta {kindLabel}.</p>
+              <p>4. Copia una paleta y pégala en otra flecha, estela o partícula, o clónala dentro de esta skin. Luego guarda y asígnala en el inventario.</p>
             </div>
             {message && (
               <p className="inline-flex items-start gap-1.5 rounded-xl border border-cyan-300/25 bg-cyan-400/10 px-3 py-2 text-[9px] font-bold text-cyan-100">
@@ -846,7 +1149,7 @@ export default function SkinPaletteStudio({
             )}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[8px] font-black uppercase tracking-widest text-white/35">
-                {draft.length}/{MAX_SKIN_PALETTES} paletas · {activePalette?.tints.length ?? 0} tintes
+                {draft.length}/{capacityLabel} paletas · {activePalette?.tints.length ?? 0} tintes
               </span>
               <div className="flex flex-wrap gap-2">
                 <button

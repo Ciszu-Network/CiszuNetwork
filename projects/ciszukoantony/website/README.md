@@ -43,4 +43,4 @@ pnpm --filter ciszukoantony-website run deploy:vinext # desplegar a Cloudflare W
 
 ---
 
-&copy; 2026 Ciszu Network — Ciszuko Antony. MIT License.
+&copy; 2024-2027 Ciszu Network — Ciszuko Antony. MIT License.

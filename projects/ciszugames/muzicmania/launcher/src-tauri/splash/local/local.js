@@ -80,7 +80,7 @@
       'top.reconnect': 'Intentar reconectar',
       'top.closeTitle': 'Cerrar',
       'modal.close': 'Cerrar',
-      'footer.left': '© 2026 Ciszu Network · MuzicMania Offline',
+      'footer.left': '© 2024-2027 Ciszu Network · MuzicMania Offline',
       'footer.right': 'Datos locales · Sin conexión',
 
       'welcome.kicker': 'SESIÓN LOCAL · MODO OFFLINE',
@@ -89,7 +89,7 @@
       'welcome.sub': 'Pistas oficiales, tus niveles importados y 1 vs 1 local. Sin cuenta y sin enviar datos a ningún servidor.',
       'welcome.start': 'Empezar',
       'welcome.guestSmall': 'Sesión local permanente en este equipo',
-      'welcome.copyright': '© 2026 CISZU NETWORK · MUZICMANIA · HECHO POR CISZUKO ANTONY',
+      'welcome.copyright': '© 2024-2027 CISZU NETWORK · MUZICMANIA · HECHO POR CISZUKO ANTONY',
 
       'setup.back': '← Inicio',
       'setup.kicker': 'PREPARACIÓN LOCAL',
@@ -143,7 +143,7 @@
       'hub.guestNote': 'Sesión local · sin cuenta online',
       'hub.nowPlaying': 'AHORA SONANDO',
       'hub.nowPlayingSub': 'MuzicMania · local',
-      'hub.copyHtml': '© 2026 <strong>CISZU NETWORK</strong> Y MUZICMANIA · HECHO POR <strong>CISZUKO ANTONY</strong>',
+      'hub.copyHtml': '© 2024-2027 <strong>CISZU NETWORK</strong> Y MUZICMANIA · HECHO POR <strong>CISZUKO ANTONY</strong>',
       'hub.quickstatsAria': 'Datos locales',
       'hub.easter': 'EASTER EGG',
       'hub.catMode': 'MODO GATO',
@@ -466,7 +466,7 @@
       'top.reconnect': 'Try to reconnect',
       'top.closeTitle': 'Close',
       'modal.close': 'Close',
-      'footer.left': '© 2026 Ciszu Network · MuzicMania Offline',
+      'footer.left': '© 2024-2027 Ciszu Network · MuzicMania Offline',
       'footer.right': 'Local data · Offline',
 
       'welcome.kicker': 'LOCAL SESSION · OFFLINE MODE',
@@ -475,7 +475,7 @@
       'welcome.sub': 'Official tracks, your imported levels and local 1v1. No account and no data sent to any server.',
       'welcome.start': 'Start',
       'welcome.guestSmall': 'Permanent local session on this device',
-      'welcome.copyright': '© 2026 CISZU NETWORK · MUZICMANIA · MADE BY CISZUKO ANTONY',
+      'welcome.copyright': '© 2024-2027 CISZU NETWORK · MUZICMANIA · MADE BY CISZUKO ANTONY',
 
       'setup.back': '← Home',
       'setup.kicker': 'LOCAL SETUP',
@@ -529,7 +529,7 @@
       'hub.guestNote': 'Local session · no online account',
       'hub.nowPlaying': 'NOW PLAYING',
       'hub.nowPlayingSub': 'MuzicMania · local',
-      'hub.copyHtml': '© 2026 <strong>CISZU NETWORK</strong> AND MUZICMANIA · MADE BY <strong>CISZUKO ANTONY</strong>',
+      'hub.copyHtml': '© 2024-2027 <strong>CISZU NETWORK</strong> AND MUZICMANIA · MADE BY <strong>CISZUKO ANTONY</strong>',
       'hub.quickstatsAria': 'Local data',
       'hub.easter': 'EASTER EGG',
       'hub.catMode': 'CAT MODE',

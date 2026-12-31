@@ -29,6 +29,40 @@ export async function POST(req: NextRequest) {
   const admin = adminClient() as any;
   const { data, error } = await admin.schema('muzicmania').rpc('claim_daily', { p_user_id: user.userId });
   if (error) return NextResponse.json({ error: 'daily_claim_failed' }, { status: 500 });
-  const row = Array.isArray(data) ? data[0] : data;
-  return NextResponse.json({ daily: row });
+  const row = (Array.isArray(data) ? data[0] : data) as
+    | { points?: number; xp?: number; streak?: number; already?: boolean }
+    | null;
+  const already = Boolean(row?.already);
+  const points = already ? 0 : Math.max(0, Number(row?.points ?? 0));
+  const xp = already ? 0 : Math.max(0, Number(row?.xp ?? 0));
+  const streak = Math.max(0, Number(row?.streak ?? 0));
+  if (!already && (points > 0 || xp > 0)) {
+    const streakLabel = `${streak} ${streak === 1 ? 'día' : 'días'}`;
+    const title = `Recompensa diaria reclamada · racha de ${streakLabel}`;
+    const body = [points > 0 ? `+${points.toLocaleString('es-VE')} Beatz` : '', xp > 0 ? `+${xp.toLocaleString('es-VE')} EXP` : ''].filter(Boolean).join(' · ');
+    try {
+      await admin.schema('muzicmania').from('notifications').insert({
+        user_id: user.userId,
+        kind: 'achievement',
+        title,
+        body,
+        href: '/missions',
+        metadata: { action: 'daily_reward', streak, beatz: points, xp, day: new Date().toISOString().slice(0, 10) },
+      });
+    } catch {
+      /* la notificación nunca bloquea el reclamo */
+    }
+    void import('@/lib/mobilePush')
+      .then(({ sendMobilePush }) => sendMobilePush(admin, user.userId, {
+        title,
+        body,
+        href: '/missions',
+        kind: 'achievement',
+      }))
+      .catch(() => undefined);
+  }
+  return NextResponse.json({
+    daily: row,
+    claim: { points, xp, streak, already },
+  });
 }

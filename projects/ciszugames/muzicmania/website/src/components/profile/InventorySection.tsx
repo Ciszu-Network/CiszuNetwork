@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useToast, PromoCodeCard, HobbyGate, PROFILE_FRAMES } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
@@ -9,7 +10,22 @@ import { fetchShopInteractions, fetchShopItems, toggleShopInteraction } from '@/
 import type { ShopItem, SkinPackage } from '@/lib/economy/types';
 import SkinInventoryPanel from '@/components/inventory/SkinInventoryPanel';
 import SkinPaletteStudio from '@/components/inventory/SkinPaletteStudio';
-import { defaultSkinLoadout, sanitizeLoadout, sanitizePalettes, type SkinLoadout, type SkinPalette } from '@/lib/skinPalettes';
+import SkinSetsPanel from '@/components/inventory/SkinSetsPanel';
+import { InventoryIcon } from '@/components/inventory/InventoryIcons';
+import {
+  MAX_SKIN_SETS,
+  defaultSkinLoadout,
+  defaultSkinSet,
+  maxSkinSets,
+  sanitizeLoadout,
+  sanitizePalettes,
+  sanitizeSkinSets,
+  type SkinLoadout,
+  type SkinPalette,
+  type SkinSet,
+  type SkinSetPreferences,
+} from '@/lib/skinPalettes';
+import { usePremiumAccess } from '@/lib/premium/client';
 import { freeSkinPackages } from '@/lib/skinPackages';
 import { CreatorLine, InteractionButtons, PriceDisplay, RarityBadge, type InteractionKind } from '@/components/shop/ShopBits';
 import { InventoryItemInfoModal } from '@/components/shop/ShopModals';
@@ -18,6 +34,7 @@ import {
   CategoryIcon,
   CheckIcon,
   ClockIcon,
+  EyeIcon,
   RarityIcon,
   ShopItemActionsMenu,
   ShopMultiFilterDropdown,
@@ -35,6 +52,8 @@ import { CosmeticVisual, isXpBooster } from '@/components/cosmetics/CosmeticVisu
 import { useSeasonT } from '@/lib/seasonI18n';
 import { isCreatedRecently, SEASON_NEW_WINDOWS } from '@/lib/seasons';
 import { SeasonCurrencyCounter } from '@/components/season/SeasonUi';
+import { useSeason } from '@/components/season/SeasonProvider';
+import { InventoryValuePreviewModal, type InventoryValueRow, type InventoryValueTab } from '@/components/profile/InventoryValuePreviewModal';
 import { DEFAULT_FRAME_ITEM, DEFAULT_LABEL_ITEM, isAnimatedCosmetic, isDefaultCosmetic, titleDefForItem } from '@/lib/cosmeticsCatalog';
 import { PROFILE_COSMETIC_EVENT, emitProfileCosmetic, type ProfileCosmeticPatch } from '@/lib/profileCosmeticSync';
 
@@ -83,6 +102,30 @@ const RARITY_META: Record<string, { label: string; weight: number; color: string
 
 function ItemVisual({ entry, previewName }: { entry: InventoryItem; previewName?: string | null }) {
   return <CosmeticVisual item={entry.item} compact previewName={previewName} />;
+}
+
+interface StyleSnapshot {
+  loadout: SkinLoadout;
+  palettes: SkinPalette[];
+  preferences: SkinSetPreferences;
+}
+
+function styleContentKey(input: { loadout: SkinLoadout; palettes: SkinPalette[] }): string {
+  return JSON.stringify({
+    loadout: sanitizeLoadout(input.loadout),
+    palettes: sanitizePalettes(input.palettes),
+  });
+}
+
+function setMatchesSnapshot(set: SkinSet, snapshot: StyleSnapshot): boolean {
+  if (styleContentKey(set) !== styleContentKey(snapshot)) return false;
+  if (set.preferences?.globalArrow && set.preferences.globalArrow !== snapshot.preferences.globalArrow) return false;
+  if (set.preferences?.globalParticle && set.preferences.globalParticle !== snapshot.preferences.globalParticle) return false;
+  return true;
+}
+
+function countLabel(count: number, singular: string, plural: string): string {
+  return `${count} ${count === 1 ? singular : plural}`;
 }
 
 function buildFreeItems(): InventoryItem[] {
@@ -230,14 +273,76 @@ export default function InventorySection({
   const [shopLists, setShopLists] = useState<{ favorites: string[]; saves: string[]; wishes: string[] }>({ favorites: [], saves: [], wishes: [] });
   const [interactionCounts, setInteractionCounts] = useState<Record<string, { favorite_count: number; save_count: number; wish_count: number }>>({});
   const [shopLoading, setShopLoading] = useState(false);
-  const [interactionBusy, setInteractionBusy] = useState<string | null>(null);
+  const [interactionBusy, setInteractionBusy] = useState<Set<string>>(() => new Set());
+  const interactionBusyRef = useRef<Set<string>>(new Set());
   const [infoItem, setInfoItem] = useState<ShopItem | null>(null);
+  const [valuePreviewOpen, setValuePreviewOpen] = useState(false);
+  const [valuePreviewTab, setValuePreviewTab] = useState<InventoryValueTab>('BEATZ');
+  const [valuePreviewToRestore, setValuePreviewToRestore] = useState<InventoryValueTab | null>(null);
   const [wishTicketTarget, setWishTicketTarget] = useState<string | null>(null);
   const [skinPackages, setSkinPackages] = useState<SkinPackage[]>([]);
   const [skinPalettes, setSkinPalettes] = useState<SkinPalette[]>([]);
   const [skinLoadout, setSkinLoadout] = useState<SkinLoadout>(() => defaultSkinLoadout());
   const [skinStudio, setSkinStudio] = useState<{ kind: 'arrow' | 'tail' | 'particle'; assetKey: string } | null>(null);
+  const [skinSets, setSkinSets] = useState<SkinSet[]>(() => [defaultSkinSet()]);
+  const [activeSetId, setActiveSetId] = useState('default');
+  const [skinPremiumFromServer, setSkinPremiumFromServer] = useState(false);
+  const [setsSaving, setSetsSaving] = useState(false);
+  const [styleHistory, setStyleHistory] = useState<StyleSnapshot[]>([]);
+  const [styleFuture, setStyleFuture] = useState<StyleSnapshot[]>([]);
+  const [pendingSetApply, setPendingSetApply] = useState<string | null>(null);
+  const [skinStyleLoaded, setSkinStyleLoaded] = useState(false);
+  const [runtimeEmbedded, setRuntimeEmbedded] = useState(embedded);
+  const [stickyTop, setStickyTop] = useState(embedded ? 88 : 12);
+  const stickyBarRef = useRef<HTMLDivElement | null>(null);
+  const loadoutRef = useRef<SkinLoadout>(skinLoadout);
+  const palettesRef = useRef<SkinPalette[]>(skinPalettes);
+  const setsRef = useRef<SkinSet[]>(skinSets);
+  const activeSetIdRef = useRef(activeSetId);
+  const localArrowRef = useRef(localArrowSkin);
+  const localParticleRef = useRef(localParticleSkin);
+  const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const fieldVersionRef = useRef({ palettes: 0, loadout: 0, sets: 0 });
+  const { hasPremium } = usePremiumAccess();
+  const premium = hasPremium || skinPremiumFromServer;
   const seasonMeta = useSeasonMeta();
+  const setLoadoutState = useCallback((next: SkinLoadout) => {
+    loadoutRef.current = next;
+    setSkinLoadout(next);
+  }, []);
+  const setPalettesState = useCallback((next: SkinPalette[]) => {
+    palettesRef.current = next;
+    setSkinPalettes(next);
+  }, []);
+  const setSetsState = useCallback((next: SkinSet[]) => {
+    setsRef.current = next;
+    setSkinSets(next);
+  }, []);
+  const setActiveSetState = useCallback((next: string) => {
+    activeSetIdRef.current = next;
+    setActiveSetId(next);
+    try { window.localStorage.setItem('muzic_active_skin_set', next); } catch { /* storage no disponible */ }
+  }, []);
+  const currentPreferences = useMemo<SkinSetPreferences>(() => ({
+    globalArrow: localArrowSkin,
+    globalParticle: localParticleSkin,
+  }), [localArrowSkin, localParticleSkin]);
+  const preferencesRef = useRef<SkinSetPreferences>(currentPreferences);
+  useEffect(() => {
+    preferencesRef.current = currentPreferences;
+    localArrowRef.current = localArrowSkin;
+    localParticleRef.current = localParticleSkin;
+  }, [currentPreferences, localArrowSkin, localParticleSkin]);
+  useEffect(() => {
+    loadoutRef.current = skinLoadout;
+    palettesRef.current = skinPalettes;
+    setsRef.current = skinSets;
+    activeSetIdRef.current = activeSetId;
+  }, [skinLoadout, skinPalettes, skinSets, activeSetId]);
+  const { data: seasonContext } = useSeason();
+  const seasonBalance = isOwnProfile && seasonContext?.viewer
+    ? Number(seasonContext.viewer.wallet?.balance ?? 0)
+    : null;
 
   const loadXpBooster = useCallback(async () => {
     if (!isOwnProfile) return;
@@ -342,15 +447,26 @@ export default function InventorySection({
     if (!isOwnProfile) return;
     setShopLoading(true);
     try {
-      const [catalog, lists, loadedPrefs, skinPkgData] = await Promise.all([
+      const [catalog, loadedPrefs, skinPkgData] = await Promise.all([
         fetchShopItems(),
-        fetchShopInteractions(),
         fetchShopPreferences().catch(() => null),
         fetchSkinPackages().catch(() => ({ packages: [] as SkinPackage[] })),
       ]);
+      const combinedPackages = [...(skinPkgData.packages ?? []), ...freeSkinPackages()];
       setShopItems(catalog.items);
-      setSkinPackages([...(skinPkgData.packages ?? []), ...freeSkinPackages()]);
+      setSkinPackages(combinedPackages);
       setWishTicketTarget(loadedPrefs?.wish_ticket_item_id ?? null);
+      const itemIds = [
+        ...catalog.items.map((item) => item.id),
+        ...combinedPackages.flatMap((pkg) => (pkg.components ?? []).map((component) => component.id)),
+      ];
+      const packageIds = combinedPackages.map((pkg) => pkg.id);
+      const lists = await fetchShopInteractions({ itemIds, packageIds }).catch(() => ({
+        favorites: [] as string[],
+        saves: [] as string[],
+        wishes: [] as string[],
+        counts: {} as Record<string, { favorite_count: number; save_count: number; wish_count: number }>,
+      }));
       let localSynthetic: { favorites: string[]; saves: string[]; wishes: string[] } = { favorites: [], saves: [], wishes: [] };
       try {
         const raw = window.localStorage.getItem('muzic_free_interactions');
@@ -385,39 +501,465 @@ export default function InventorySection({
     if (!isOwnProfile) return;
     try {
       const style = await fetchSkinStyle();
-      setSkinPalettes(sanitizePalettes(style.palettes));
-      setSkinLoadout(sanitizeLoadout(style.loadout));
+      const palettes = sanitizePalettes(style.palettes);
+      const loadout = sanitizeLoadout(style.loadout);
+      const sets = sanitizeSkinSets(style.sets);
+      setPalettesState(palettes);
+      setLoadoutState(loadout);
+      setSetsState(sets);
+      if (style.premium !== undefined) setSkinPremiumFromServer(Boolean(style.premium));
+      let storedActive = 'default';
+      try {
+        storedActive = window.localStorage.getItem('muzic_active_skin_set') || 'default';
+      } catch { /* storage no disponible */ }
+      if (!sets.some((set) => set.id === storedActive)) {
+        storedActive = sets.some((set) => set.id === 'default') ? 'default' : (sets[0]?.id ?? 'default');
+      }
+      setActiveSetState(storedActive);
+      setStyleHistory([]);
+      setStyleFuture([]);
     } catch {
       /* el estilo de skins no bloquea el inventario */
+    } finally {
+      setSkinStyleLoaded(true);
     }
-  }, [isOwnProfile]);
+  }, [isOwnProfile, setLoadoutState, setPalettesState, setSetsState, setActiveSetState]);
 
   useEffect(() => {
     void loadSkinStyle();
   }, [loadSkinStyle]);
 
-  const persistSkinStyle = useCallback(async (patch: { palettes?: SkinPalette[]; loadout?: SkinLoadout }) => {
-    if (!patch.palettes && !patch.loadout) return;
-    const nextPalettes = patch.palettes ?? skinPalettes;
-    const nextLoadout = patch.loadout ?? skinLoadout;
-    if (patch.palettes) setSkinPalettes(nextPalettes);
-    if (patch.loadout) setSkinLoadout(nextLoadout);
-    try {
-      const payload: { palettes?: SkinPalette[]; loadout?: SkinLoadout } = {};
-      if (patch.palettes) payload.palettes = nextPalettes;
-      if (patch.loadout) payload.loadout = nextLoadout;
-      const saved = await saveSkinStyle(payload);
-      setSkinPalettes(saved.palettes);
-      setSkinLoadout(saved.loadout);
-      if (patch.loadout) {
-        try { window.localStorage.setItem('muzic_arrow_skin', saved.loadout.lanes[0]?.arrow ?? 'default'); } catch { /* storage no disponible */ }
-      }
-      window.dispatchEvent(new CustomEvent('muzic-skin-style', { detail: saved }));
-    } catch (error) {
-      toast(error instanceof Error ? error.message : 'No se pudo guardar el estilo de skins.', 'error');
-      await loadSkinStyle();
+  const applyPreferences = useCallback((next: SkinSetPreferences) => {
+    if (next.globalArrow && next.globalArrow !== localArrowRef.current) {
+      localArrowRef.current = next.globalArrow;
+      setLocalArrowSkin(next.globalArrow);
+      try { window.localStorage.setItem('muzic_arrow_skin', next.globalArrow); } catch { /* storage no disponible */ }
+      window.dispatchEvent(new CustomEvent('muzic-arrow-skin', { detail: next.globalArrow }));
+      onEquipArrow?.(next.globalArrow);
     }
-  }, [skinPalettes, skinLoadout, loadSkinStyle, toast]);
+    if (next.globalParticle && next.globalParticle !== localParticleRef.current) {
+      localParticleRef.current = next.globalParticle;
+      setLocalParticleSkin(next.globalParticle);
+      try { window.localStorage.setItem('muzic_particle_skin', next.globalParticle); } catch { /* storage no disponible */ }
+      window.dispatchEvent(new CustomEvent('muzic-particle-skin', { detail: next.globalParticle }));
+    }
+  }, [onEquipArrow]);
+
+  const currentPreferencesRef = preferencesRef;
+
+  const pushHistory = useCallback((snapshot: StyleSnapshot) => {
+    setStyleHistory((previous) => [...previous.slice(-29), snapshot]);
+    setStyleFuture([]);
+  }, []);
+
+  const enqueueSave = useCallback((payload: { palettes?: SkinPalette[]; loadout?: SkinLoadout; sets?: SkinSet[] }) => {
+    const versions = {
+      palettes: payload.palettes ? fieldVersionRef.current.palettes + 1 : fieldVersionRef.current.palettes,
+      loadout: payload.loadout ? fieldVersionRef.current.loadout + 1 : fieldVersionRef.current.loadout,
+      sets: payload.sets ? fieldVersionRef.current.sets + 1 : fieldVersionRef.current.sets,
+    };
+    if (payload.palettes) fieldVersionRef.current.palettes = versions.palettes;
+    if (payload.loadout) fieldVersionRef.current.loadout = versions.loadout;
+    if (payload.sets) fieldVersionRef.current.sets = versions.sets;
+    const run = async () => {
+      try {
+        const saved = await saveSkinStyle(payload);
+        if (payload.palettes && versions.palettes === fieldVersionRef.current.palettes) {
+          setPalettesState(sanitizePalettes(saved.palettes ?? payload.palettes));
+        }
+        if (payload.loadout && versions.loadout === fieldVersionRef.current.loadout) {
+          setLoadoutState(sanitizeLoadout(saved.loadout ?? payload.loadout));
+        }
+        if (payload.sets && versions.sets === fieldVersionRef.current.sets) {
+          setSetsState(sanitizeSkinSets(saved.sets ?? payload.sets));
+        }
+        if (saved.premium !== undefined) setSkinPremiumFromServer(Boolean(saved.premium));
+        if (payload.loadout && versions.loadout === fieldVersionRef.current.loadout) {
+          const nextLoadout = saved.loadout ?? payload.loadout;
+          try { window.localStorage.setItem('muzic_arrow_skin', nextLoadout.lanes[0]?.arrow ?? 'default'); } catch { /* storage no disponible */ }
+        }
+        if (payload.loadout || payload.palettes) {
+          window.dispatchEvent(new CustomEvent('muzic-skin-style', {
+            detail: { ...saved, loadout: loadoutRef.current, palettes: palettesRef.current },
+          }));
+        }
+      } catch (error) {
+        toast(error instanceof Error ? error.message : 'No se pudo guardar el estilo de skins.', 'error');
+        await loadSkinStyle();
+        throw error;
+      }
+    };
+    const task = saveQueueRef.current.then(run, run);
+    saveQueueRef.current = task.catch(() => undefined);
+    return task;
+  }, [loadSkinStyle, setLoadoutState, setPalettesState, setSetsState, toast]);
+
+  const commitStyle = useCallback((
+    patch: { loadout?: SkinLoadout; palettes?: SkinPalette[]; preferences?: SkinSetPreferences },
+    options: { history?: boolean; syncDefault?: boolean } = {},
+  ): Promise<void> => {
+    const previous: StyleSnapshot = {
+      loadout: loadoutRef.current,
+      palettes: palettesRef.current,
+      preferences: currentPreferencesRef.current,
+    };
+    const nextLoadout = patch.loadout ?? previous.loadout;
+    const nextPalettes = patch.palettes ?? previous.palettes;
+    const nextPreferences = patch.preferences ?? previous.preferences;
+    if (options.history !== false) pushHistory(previous);
+    if (patch.loadout) setLoadoutState(nextLoadout);
+    if (patch.palettes) setPalettesState(nextPalettes);
+    if (patch.preferences) {
+      currentPreferencesRef.current = nextPreferences;
+      applyPreferences(nextPreferences);
+    }
+    const activeId = activeSetIdRef.current;
+    const currentSets = setsRef.current;
+    const defaultActive = activeId === 'default' || !currentSets.some((set) => set.id === activeId);
+    const payload: { loadout?: SkinLoadout; palettes?: SkinPalette[]; sets?: SkinSet[] } = {};
+    if (patch.loadout) payload.loadout = nextLoadout;
+    if (patch.palettes) payload.palettes = nextPalettes;
+    if (defaultActive && options.syncDefault !== false) {
+      const nowIso = new Date().toISOString();
+      const existing = currentSets.find((set) => set.id === 'default');
+      const updated: SkinSet = existing
+        ? { ...existing, loadout: nextLoadout, palettes: nextPalettes, preferences: nextPreferences, updatedAt: nowIso }
+        : { ...defaultSkinSet(), loadout: nextLoadout, palettes: nextPalettes, preferences: nextPreferences, updatedAt: nowIso };
+      const nextSets = existing
+        ? currentSets.map((set) => (set.id === 'default' ? updated : set))
+        : [updated, ...currentSets];
+      setSetsState(nextSets);
+      payload.sets = nextSets;
+    }
+    if (!payload.loadout && !payload.palettes && !payload.sets) return Promise.resolve();
+    return enqueueSave(payload);
+  }, [applyPreferences, enqueueSave, pushHistory, setLoadoutState, setPalettesState, setSetsState]);
+
+  const activeSet = useMemo(
+    () => skinSets.find((set) => set.id === activeSetId) ?? skinSets[0] ?? null,
+    [activeSetId, skinSets],
+  );
+  const activeSetDirty = useMemo(() => {
+    if (!skinStyleLoaded || !activeSet) return false;
+    if (activeSetId === 'default') return false;
+    return !setMatchesSnapshot(activeSet, {
+      loadout: skinLoadout,
+      palettes: skinPalettes,
+      preferences: currentPreferences,
+    });
+  }, [activeSet, activeSetId, currentPreferences, skinLoadout, skinPalettes, skinStyleLoaded]);
+
+  const snapshotFromCurrent = useCallback((): StyleSnapshot => ({
+    loadout: loadoutRef.current,
+    palettes: palettesRef.current,
+    preferences: currentPreferencesRef.current,
+  }), [currentPreferencesRef]);
+
+  const performApplySet = useCallback((setId: string): Promise<void> => {
+    const targetSet = setsRef.current.find((set) => set.id === setId);
+    if (!targetSet) return Promise.resolve();
+    const nextLoadout = sanitizeLoadout(targetSet.loadout);
+    const nextPalettes = sanitizePalettes(targetSet.palettes);
+    const previous = snapshotFromCurrent();
+    const nextPreferences: SkinSetPreferences = {
+      ...currentPreferencesRef.current,
+      ...(targetSet.preferences?.globalArrow ? { globalArrow: targetSet.preferences.globalArrow } : {}),
+      ...(targetSet.preferences?.globalParticle ? { globalParticle: targetSet.preferences.globalParticle } : {}),
+    };
+    pushHistory(previous);
+    setActiveSetState(setId);
+    setLoadoutState(nextLoadout);
+    setPalettesState(nextPalettes);
+    currentPreferencesRef.current = nextPreferences;
+    applyPreferences(nextPreferences);
+    return enqueueSave({ loadout: nextLoadout, palettes: nextPalettes });
+  }, [applyPreferences, enqueueSave, pushHistory, setActiveSetState, setLoadoutState, setPalettesState, snapshotFromCurrent]);
+
+  const saveActiveSet = useCallback((): Promise<void> => {
+    const currentSet = setsRef.current.find((set) => set.id === activeSetIdRef.current) ?? setsRef.current[0];
+    if (!currentSet) return Promise.resolve();
+    const nowIso = new Date().toISOString();
+    const snapshot = snapshotFromCurrent();
+    const updated: SkinSet = {
+      ...currentSet,
+      loadout: snapshot.loadout,
+      palettes: snapshot.palettes,
+      preferences: snapshot.preferences,
+      updatedAt: nowIso,
+    };
+    const nextSets = setsRef.current.map((set) => (set.id === currentSet.id ? updated : set));
+    setSetsState(nextSets);
+    setSetsSaving(true);
+    return enqueueSave({ sets: nextSets }).finally(() => setSetsSaving(false));
+  }, [enqueueSave, setSetsState, snapshotFromCurrent]);
+
+  const createSetFromBase = useCallback((
+    base: Partial<SkinSet> | null,
+    options: { activate?: boolean; name?: string } = {},
+  ): SkinSet | null => {
+    const limit = maxSkinSets(premium);
+    if (setsRef.current.length >= limit) {
+      toast(
+        premium
+          ? 'Se alcanzó el tope técnico de conjuntos.'
+          : `Límite de ${MAX_SKIN_SETS} conjuntos del plan gratuito. Hazte Premium o compra Twangies para desbloquear conjuntos ilimitados.`,
+        'error',
+      );
+      return null;
+    }
+    const nowIso = new Date().toISOString();
+    const current = snapshotFromCurrent();
+    const id = `set-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    const nextSet: SkinSet = {
+      id,
+      name: (options.name?.trim() || base?.name?.trim() || `Conjunto ${setsRef.current.length + 1}`).slice(0, 40),
+      loadout: sanitizeLoadout(base?.loadout ?? current.loadout),
+      palettes: sanitizePalettes(base?.palettes ?? current.palettes),
+      preferences: base?.preferences ?? current.preferences,
+      createdAt: base?.createdAt ?? nowIso,
+      updatedAt: nowIso,
+    };
+    const nextSets = [...setsRef.current, nextSet];
+    setSetsState(nextSets);
+    if (options.activate) setActiveSetState(id);
+    void enqueueSave({ sets: nextSets }).catch(() => undefined);
+    return nextSet;
+  }, [enqueueSave, premium, setActiveSetState, setSetsState, snapshotFromCurrent, toast]);
+
+  const handleCreateSet = useCallback(() => {
+    const created = createSetFromBase(null, { activate: true });
+    if (created) toast(`Conjunto «${created.name}» creado.`, 'success');
+  }, [createSetFromBase, toast]);
+
+  const handleApplySetClick = useCallback((setId: string) => {
+    const target = setsRef.current.find((set) => set.id === setId);
+    if (!target) return;
+    const matchesCurrent = setMatchesSnapshot(target, snapshotFromCurrent());
+    if (activeSetIdRef.current === setId && !activeSetDirty && matchesCurrent) return;
+    if (activeSetDirty && activeSetIdRef.current !== 'default') {
+      setPendingSetApply(setId);
+      return;
+    }
+    void performApplySet(setId).catch(() => undefined);
+  }, [activeSetDirty, performApplySet, snapshotFromCurrent]);
+
+  const handleRenameSet = useCallback((setId: string, name: string) => {
+    const trimmed = name.trim().slice(0, 40);
+    if (!trimmed) return;
+    const nextSets = setsRef.current.map((set) => (
+      set.id === setId ? { ...set, name: trimmed, updatedAt: new Date().toISOString() } : set
+    ));
+    setSetsState(nextSets);
+    void enqueueSave({ sets: nextSets }).catch(() => undefined);
+  }, [enqueueSave, setSetsState]);
+
+  const handleDeleteSet = useCallback((setId: string) => {
+    if (setId === 'default') {
+      toast('El conjunto Default no se puede eliminar; puedes renombrarlo.', 'error');
+      return;
+    }
+    const nextSets = setsRef.current.filter((set) => set.id !== setId);
+    setSetsState(nextSets);
+    void enqueueSave({ sets: nextSets }).catch(() => undefined);
+    if (activeSetIdRef.current === setId) {
+      void performApplySet('default').catch(() => undefined);
+    }
+    toast('Conjunto eliminado.', 'success');
+  }, [enqueueSave, performApplySet, setSetsState, toast]);
+
+  const handleCloneSet = useCallback((set: SkinSet) => {
+    const created = createSetFromBase(set, { name: `${set.name} (copia)` });
+    if (created) toast(`Conjunto clonado como «${created.name}».`, 'success');
+  }, [createSetFromBase, toast]);
+
+  const handlePasteSet = useCallback((snapshot: SkinSet) => {
+    const created = createSetFromBase(snapshot, { name: `${snapshot.name || 'Conjunto'} (pegado)` });
+    if (created) toast(`Conjunto pegado como «${created.name}».`, 'success');
+  }, [createSetFromBase, toast]);
+
+  const handleSaveCurrentSet = useCallback(() => {
+    void saveActiveSet()
+      .then(() => toast('Conjunto guardado.', 'success'))
+      .catch(() => undefined);
+  }, [saveActiveSet, toast]);
+
+  const handleConfirmPendingSave = useCallback(() => {
+    const target = pendingSetApply;
+    if (!target) return;
+    setPendingSetApply(null);
+    void (async () => {
+      try {
+        await saveActiveSet();
+        await performApplySet(target);
+      } catch {
+        /* el error ya se notificó y se recargó el estilo */
+      }
+    })();
+  }, [pendingSetApply, performApplySet, saveActiveSet]);
+
+  const stashCurrentIntoDefault = useCallback(() => {
+    const nowIso = new Date().toISOString();
+    const snapshot = snapshotFromCurrent();
+    const currentSets = setsRef.current;
+    const existing = currentSets.find((set) => set.id === 'default');
+    const updated: SkinSet = existing
+      ? { ...existing, loadout: snapshot.loadout, palettes: snapshot.palettes, preferences: snapshot.preferences, updatedAt: nowIso }
+      : { ...defaultSkinSet(), loadout: snapshot.loadout, palettes: snapshot.palettes, preferences: snapshot.preferences, createdAt: nowIso, updatedAt: nowIso };
+    const nextSets = existing
+      ? currentSets.map((set) => (set.id === 'default' ? updated : set))
+      : [updated, ...currentSets];
+    setSetsState(nextSets);
+    return enqueueSave({ sets: nextSets });
+  }, [enqueueSave, setSetsState, snapshotFromCurrent]);
+
+  const handleConfirmPendingStash = useCallback(() => {
+    const target = pendingSetApply;
+    if (!target) return;
+    setPendingSetApply(null);
+    void (async () => {
+      try {
+        await stashCurrentIntoDefault();
+        await performApplySet(target);
+      } catch {
+        /* el error ya se notificó y se recargó el estilo */
+      }
+    })();
+  }, [performApplySet, pendingSetApply, stashCurrentIntoDefault]);
+
+  const handleUndoStyle = useCallback(() => {
+    if (styleHistory.length === 0) return;
+    const previous = styleHistory[styleHistory.length - 1];
+    const current = snapshotFromCurrent();
+    setStyleHistory((history) => history.slice(0, -1));
+    setStyleFuture((future) => [current, ...future].slice(0, 30));
+    void commitStyle({
+      loadout: previous.loadout,
+      palettes: previous.palettes,
+      preferences: previous.preferences,
+    }, { history: false }).catch(() => undefined);
+  }, [commitStyle, snapshotFromCurrent, styleHistory]);
+
+  const handleRedoStyle = useCallback(() => {
+    if (styleFuture.length === 0) return;
+    const next = styleFuture[0];
+    const current = snapshotFromCurrent();
+    setStyleFuture((future) => future.slice(1));
+    setStyleHistory((history) => [...history.slice(-29), current]);
+    void commitStyle({
+      loadout: next.loadout,
+      palettes: next.palettes,
+      preferences: next.preferences,
+    }, { history: false }).catch(() => undefined);
+  }, [commitStyle, snapshotFromCurrent, styleFuture]);
+
+  const handleCancelStyleChanges = useCallback(() => {
+    if (activeSetIdRef.current === 'default') return;
+    const targetSet = setsRef.current.find((set) => set.id === activeSetIdRef.current);
+    if (!targetSet) return;
+    void performApplySet(targetSet.id).catch(() => undefined);
+  }, [performApplySet]);
+
+  useEffect(() => {
+    if (!activeSetDirty) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    const onClickGuard = (event: MouseEvent) => {
+      if (event.defaultPrevented) return;
+      const target = event.target as HTMLElement | null;
+      if (!target || typeof target.closest !== 'function') return;
+      const link = target.closest('a[href]') as HTMLAnchorElement | null;
+      const closeButton = target.closest('button[aria-label="Cerrar inventario"]');
+      if (!link && !closeButton) return;
+      if (link) {
+        const href = link.getAttribute('href') ?? '';
+        if (!href || href.startsWith('#') || link.getAttribute('target') === '_blank') return;
+      }
+      const proceed = window.confirm('Tienes cambios sin guardar en este conjunto. Si sales ahora, se conservarán en el conjunto Default. ¿Continuar?');
+      if (!proceed) {
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        return;
+      }
+      void stashCurrentIntoDefault().catch(() => undefined);
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    document.addEventListener('click', onClickGuard, true);
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      document.removeEventListener('click', onClickGuard, true);
+    };
+  }, [activeSetDirty, stashCurrentIntoDefault]);
+
+  useEffect(() => {
+    const check = () => {
+      if (typeof document === 'undefined') return;
+      const body = document.body;
+      const flag = body.dataset.muzicEmbed === '1'
+        || body.dataset.muzicPresentation === 'game'
+        || body.dataset.muzicPresentation === 'launcher'
+        || body.classList.contains('mobile-app-mode');
+      setRuntimeEmbedded(flag);
+    };
+    check();
+    const observer = new MutationObserver(check);
+    observer.observe(document.body, { attributes: true, attributeFilter: ['class', 'data-muzic-embed', 'data-muzic-presentation'] });
+    return () => observer.disconnect();
+  }, []);
+
+  const hideDuplicateHeader = embedded || runtimeEmbedded;
+
+  useEffect(() => {
+    const compute = () => {
+      if (typeof window === 'undefined') return;
+      const el = stickyBarRef.current;
+      if (!el) return;
+      let scrollParent: HTMLElement | null = null;
+      let node: HTMLElement | null = el.parentElement;
+      while (node) {
+        const style = window.getComputedStyle(node);
+        if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight) {
+          scrollParent = node;
+          break;
+        }
+        node = node.parentElement;
+      }
+      if (!scrollParent) {
+        setStickyTop(hideDuplicateHeader ? 16 : 12);
+        return;
+      }
+      let headerHeight = 0;
+      let current: HTMLElement | null = el;
+      while (current && current !== scrollParent) {
+        const parent: HTMLElement | null = current.parentElement;
+        if (!parent) break;
+        for (const sibling of Array.from(parent.children)) {
+          if (sibling === current) break;
+          if (!(sibling instanceof HTMLElement)) continue;
+          const style = window.getComputedStyle(sibling);
+          if (style.position === 'sticky' || style.position === 'fixed') {
+            const topValue = parseFloat(style.top);
+            const rect = sibling.getBoundingClientRect();
+            if ((!Number.isFinite(topValue) || topValue <= 8) && rect.height > 0 && rect.height < 300) {
+              headerHeight = Math.max(headerHeight, Math.round(rect.height));
+            }
+          }
+        }
+        if (parent === scrollParent) break;
+        current = parent;
+      }
+      setStickyTop(headerHeight > 0 ? headerHeight + 8 : 16);
+    };
+    compute();
+    const timer = window.setTimeout(compute, 250);
+    window.addEventListener('resize', compute);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('resize', compute);
+    };
+  }, [embedded, hideDuplicateHeader, loading, activeTab, skinSets.length]);
 
 
   // Si el perfil equipa un marco/título desde el modal de personalización,
@@ -461,14 +1003,24 @@ export default function InventorySection({
     const category = entry.item.category;
     const assetKey = entry.item.asset_key;
     if (category === 'arrow_skin') {
-      if (isOwnProfile) return localArrowSkin === assetKey;
+      if (isOwnProfile) {
+        if (skinLoadout.lanes.some((lane) => lane.arrow === assetKey)) return true;
+        return skinLoadout.lanes.every((lane) => lane.arrow === 'default') && localArrowSkin === assetKey;
+      }
       if (entry.synthetic && assetKey === 'default') {
         const hasRealEquipped = items.some((row) => row.item.category === 'arrow_skin' && Boolean(row.equipped_slot));
         return !hasRealEquipped;
       }
     }
+    if (category === 'tail_skin') {
+      if (isOwnProfile) return skinLoadout.lanes.some((lane) => lane.tail === assetKey);
+    }
     if (category === 'particle_skin') {
-      if (isOwnProfile) return localParticleSkin === assetKey;
+      if (isOwnProfile) {
+        if (skinLoadout.lanes.some((lane) => (lane.particle ?? '') === assetKey)) return true;
+        const anyExplicit = skinLoadout.lanes.some((lane) => Boolean(lane.particle));
+        return !anyExplicit && localParticleSkin === assetKey;
+      }
       if (entry.synthetic && assetKey === 'default') {
         const hasRealEquipped = items.some((row) => row.item.category === 'particle_skin' && Boolean(row.equipped_slot));
         return !hasRealEquipped;
@@ -490,13 +1042,13 @@ export default function InventorySection({
     }
     if (entry.synthetic) return false;
     return Boolean(entry.equipped_slot);
-  }, [isOwnProfile, items, localArrowSkin, localParticleSkin, profileCosmetics]);
+  }, [isOwnProfile, items, localArrowSkin, localParticleSkin, profileCosmetics, skinLoadout]);
 
   const inventoryValue = useMemo(
     () =>
       items
         .filter((entry) => !entry.synthetic)
-        .reduce((sum, entry) => sum + Number(entry.item.price_points ?? 0), 0),
+        .reduce((sum, entry) => sum + Number(entry.item.price_points ?? 0) * Math.max(1, Number(entry.quantity ?? 1)), 0),
     [items],
   );
 
@@ -802,20 +1354,44 @@ export default function InventorySection({
     }
   };
 
+  const isInteractionBusy = useCallback((itemId: string, kind: InteractionKind) => (
+    interactionBusy.has(`${itemId}:${kind}`)
+  ), [interactionBusy]);
+
+  const markInteractionBusy = (key: string, busy: boolean) => {
+    if (busy) interactionBusyRef.current.add(key);
+    else interactionBusyRef.current.delete(key);
+    setInteractionBusy(() => new Set(interactionBusyRef.current));
+  };
+
   const toggleItemList = async (item: ShopItem, kind: InteractionKind) => {
-    if (interactionBusy) return;
+    const busyKey = `${item.id}:${kind}`;
+    if (interactionBusyRef.current.has(busyKey)) return;
+    const listKey = kind === 'favorite' ? 'favorites' : kind === 'save' ? 'saves' : 'wishes';
+    const flagKey = kind === 'favorite' ? 'is_favorite' : kind === 'save' ? 'is_saved' : 'is_wished';
+    const countKey = kind === 'favorite' ? 'favorite_count' : kind === 'save' ? 'save_count' : 'wish_count';
+    const successMessage = (enabled: boolean) => (
+      kind === 'favorite'
+        ? (enabled ? 'Añadido a favoritos.' : 'Quitado de favoritos.')
+        : kind === 'save'
+          ? (enabled ? 'Guardado para después.' : 'Quitado de guardados.')
+          : (enabled ? 'Añadido a deseados.' : 'Quitado de deseados.')
+    );
+
     if (!/^[0-9a-f-]{36}$/i.test(item.id)) {
-      const key = kind === 'favorite' ? 'favorites' : kind === 'save' ? 'saves' : 'wishes';
-      const current = shopLists[key] ?? [];
+      const current = shopLists[listKey] ?? [];
       const enabled = !current.includes(item.id);
-      const nextMap = {
-        favorites: shopLists.favorites ?? [],
-        saves: shopLists.saves ?? [],
-        wishes: shopLists.wishes ?? [],
-        [key]: enabled ? [...current, item.id] : current.filter((id) => id !== item.id),
-      };
+      const nextList = enabled ? [...current, item.id] : current.filter((id) => id !== item.id);
+      const nextMap = { ...shopLists, [listKey]: nextList };
       setShopLists(nextMap);
-      setInteractionCounts((previous) => ({ ...previous, [item.id]: { favorite_count: nextMap.favorites.includes(item.id) ? 1 : 0, save_count: nextMap.saves.includes(item.id) ? 1 : 0, wish_count: nextMap.wishes.includes(item.id) ? 1 : 0 } }));
+      setInteractionCounts((counts) => ({
+        ...counts,
+        [item.id]: {
+          favorite_count: nextMap.favorites.includes(item.id) ? 1 : 0,
+          save_count: nextMap.saves.includes(item.id) ? 1 : 0,
+          wish_count: nextMap.wishes.includes(item.id) ? 1 : 0,
+        },
+      }));
       try {
         window.localStorage.setItem('muzic_free_interactions', JSON.stringify({
           favorites: nextMap.favorites.filter((id) => !/^[0-9a-f-]{36}$/i.test(id)),
@@ -823,7 +1399,7 @@ export default function InventorySection({
           wishes: nextMap.wishes.filter((id) => !/^[0-9a-f-]{36}$/i.test(id)),
         }));
       } catch { /* storage no disponible */ }
-      toast(enabled ? (kind === 'favorite' ? 'Añadido a favoritos.' : kind === 'save' ? 'Guardado para después.' : 'Añadido a deseados.') : (kind === 'favorite' ? 'Quitado de favoritos.' : kind === 'save' ? 'Quitado de guardados.' : 'Quitado de deseados.'), 'success');
+      toast(successMessage(enabled), 'success');
       return;
     }
     if (kind === 'favorite' && !item.owned) {
@@ -834,44 +1410,99 @@ export default function InventorySection({
       toast('Este artículo ya está en tu inventario.', 'error');
       return;
     }
-    setInteractionBusy(`${item.id}:${kind}`);
+
+    const wasActive = (shopLists[listKey] ?? []).includes(item.id) || Boolean(item[flagKey]);
+    const desired = !wasActive;
+    const previousCounts = interactionCounts[item.id] ?? {
+      favorite_count: Number(item.favorite_count ?? 0),
+      save_count: Number(item.save_count ?? 0),
+      wish_count: Number(item.wish_count ?? 0),
+    };
+    markInteractionBusy(busyKey, true);
+    // Actualización optimista inmediata (por item+kind, sin bloquear otros).
+    setShopLists((previous) => {
+      const next = new Set(previous[listKey] ?? []);
+      if (desired) next.add(item.id);
+      else next.delete(item.id);
+      return { ...previous, [listKey]: Array.from(next) };
+    });
+    setInteractionCounts((previous) => {
+      const base = previous[item.id] ?? previousCounts;
+      return {
+        ...previous,
+        [item.id]: {
+          ...base,
+          [countKey]: Math.max(0, Number(base[countKey] ?? 0) + (desired ? 1 : -1)),
+        },
+      };
+    });
+    setShopItems((previous) => {
+      const apply = (entry: ShopItem): ShopItem => {
+        const baseCounts = {
+          favorite_count: Number(entry.favorite_count ?? previousCounts.favorite_count ?? 0),
+          save_count: Number(entry.save_count ?? previousCounts.save_count ?? 0),
+          wish_count: Number(entry.wish_count ?? previousCounts.wish_count ?? 0),
+        };
+        return {
+          ...entry,
+          ...baseCounts,
+          [countKey]: Math.max(0, Number(baseCounts[countKey] ?? 0) + (desired ? 1 : -1)),
+          [flagKey]: desired,
+        };
+      };
+      if (previous.some((entry) => entry.id === item.id)) return previous.map((entry) => (entry.id === item.id ? apply(entry) : entry));
+      return [...previous, apply({ ...item, owned: true })];
+    });
+
     try {
-      const res = await toggleShopInteraction(item.id, kind);
-      setInteractionCounts((previous) => ({ ...previous, [item.id]: { ...res.counts } }));
-      setShopItems((previous) => {
-        const exists = previous.some((entry) => entry.id === item.id);
-        const apply = (entry: ShopItem): ShopItem => (
-          entry.id === item.id
-            ? {
-                ...entry,
-                favorite_count: res.counts.favorite_count,
-                save_count: res.counts.save_count,
-                wish_count: res.counts.wish_count,
-                ...(kind === 'favorite' ? { is_favorite: res.enabled } : {}),
-                ...(kind === 'save' ? { is_saved: res.enabled } : {}),
-                ...(kind === 'wish' ? { is_wished: res.enabled } : {}),
-              }
-            : entry
-        );
-        if (exists) return previous.map(apply);
-        return [...previous, apply({ ...item, owned: true })];
-      });
+      const res = await toggleShopInteraction(item.id, kind, desired);
+      setInteractionCounts((previous) => ({
+        ...previous,
+        [item.id]: {
+          ...(previous[item.id] ?? res.counts),
+          [countKey]: res.counts[countKey],
+        },
+      }));
+      setShopItems((previous) => previous.map((entry) => (
+        entry.id === item.id
+          ? {
+              ...entry,
+              [countKey]: res.counts[countKey],
+              [flagKey]: res.enabled,
+            }
+          : entry
+      )));
       setShopLists((previous) => {
-        const key = kind === 'favorite' ? 'favorites' : kind === 'save' ? 'saves' : 'wishes';
-        const next = new Set(previous[key] ?? []);
+        const next = new Set(previous[listKey] ?? []);
         if (res.enabled) next.add(item.id);
         else next.delete(item.id);
-        return { ...previous, [key]: Array.from(next) };
+        return { ...previous, [listKey]: Array.from(next) };
       });
-      toast(
-        kind === 'favorite'
-          ? (res.enabled ? 'Añadido a favoritos.' : 'Quitado de favoritos.')
-          : kind === 'save'
-            ? (res.enabled ? 'Guardado para después.' : 'Quitado de guardados.')
-            : (res.enabled ? 'Añadido a deseados.' : 'Quitado de deseados.'),
-        'success',
-      );
+      toast(successMessage(res.enabled), 'success');
     } catch (cause) {
+      // Rollback del estado optimista.
+      setShopLists((previous) => {
+        const next = new Set(previous[listKey] ?? []);
+        if (wasActive) next.add(item.id);
+        else next.delete(item.id);
+        return { ...previous, [listKey]: Array.from(next) };
+      });
+      setInteractionCounts((previous) => ({
+        ...previous,
+        [item.id]: {
+          ...(previous[item.id] ?? previousCounts),
+          [countKey]: previousCounts[countKey],
+        },
+      }));
+      setShopItems((previous) => previous.map((entry) => (
+        entry.id === item.id
+          ? {
+              ...entry,
+              [countKey]: previousCounts[countKey],
+              [flagKey]: wasActive,
+            }
+          : entry
+      )));
       const code = cause instanceof Error ? cause.message : '';
       toast(
         code === 'favorite_requires_ownership'
@@ -884,7 +1515,7 @@ export default function InventorySection({
         'error',
       );
     } finally {
-      setInteractionBusy(null);
+      markInteractionBusy(busyKey, false);
     }
   };
 
@@ -958,6 +1589,58 @@ export default function InventorySection({
       .reduce((sum, entry) => sum + Number(entry.quantity ?? 0), 0),
     [items],
   );
+
+  const valueRows = useMemo<InventoryValueRow[]>(
+    () => items
+      .filter((entry) => !entry.synthetic)
+      .map((entry) => {
+        const catalogItem = toCatalogItem(entry);
+        const catalog = shopItemsById.get(entry.item.id);
+        const metadata = (entry.item.metadata ?? {}) as Record<string, unknown>;
+        const quantity = Math.max(1, Number(entry.quantity ?? 1));
+        const beatsUnit = Math.max(0, Number(entry.item.price_points ?? 0));
+        const rawCoins = catalog?.price_coins ?? metadata.price_coins;
+        const coinsUnit = Number(rawCoins) > 0 ? Number(rawCoins) : 0;
+        const seasonal = Boolean(catalog?.seasonal ?? metadata.seasonal === true);
+        return {
+          key: entry.item_id,
+          item: {
+            ...catalogItem,
+            seasonal,
+            price_coins: coinsUnit > 0 ? coinsUnit : catalogItem.price_coins ?? null,
+          },
+          quantity,
+          beatsUnit,
+          beatsValue: beatsUnit * quantity,
+          coinsUnit,
+          coinsValue: coinsUnit * quantity,
+          seasonal,
+          equipped: isEquipped(entry),
+        };
+      }),
+    [items, toCatalogItem, shopItemsById, isEquipped],
+  );
+
+  const openValuePreview = (tab: InventoryValueTab) => {
+    setValuePreviewTab(tab);
+    setValuePreviewToRestore(null);
+    setValuePreviewOpen(true);
+  };
+
+  const openInfoFromValuePreview = (item: ShopItem) => {
+    setValuePreviewToRestore(valuePreviewTab);
+    setValuePreviewOpen(false);
+    setInfoItem(item);
+  };
+
+  const closeInfoItem = () => {
+    setInfoItem(null);
+    if (valuePreviewToRestore) {
+      setValuePreviewTab(valuePreviewToRestore);
+      setValuePreviewToRestore(null);
+      setValuePreviewOpen(true);
+    }
+  };
 
 
   const renderCard = (entry: InventoryItem, index: number) => {
@@ -1076,7 +1759,7 @@ export default function InventorySection({
                 kinds={['favorite', 'save']}
                 compact
                 centered
-                disabled={interactionBusy !== null}
+                busyKinds={(['favorite', 'save'] as InteractionKind[]).filter((kind) => isInteractionBusy(entry.item.id, kind))}
                 onToggle={(shopItem, kind) => void toggleItemList(shopItem, kind)}
               />
             )}
@@ -1110,15 +1793,17 @@ export default function InventorySection({
           <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
             {equipped ? (
               <span className="inline-flex flex-wrap items-center gap-1.5">
-                <span className="rounded-lg border border-yellow-300/35 bg-yellow-300/15 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-yellow-200">Equipado</span>
+                <span className="inline-flex items-center gap-1 rounded-lg border border-yellow-300/35 bg-yellow-300/15 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-yellow-200">
+                  <InventoryIcon name="check" size={10} /> Equipado
+                </span>
                 {isOwnProfile && !isBooster && !isDefaultItem && (
                   <button
                     type="button"
                     disabled={busy !== null}
                     onClick={() => void setDefault(entry.item.category)}
-                    className="rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-white/55 transition hover:text-white disabled:opacity-40"
+                    className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-white/55 transition hover:text-white disabled:opacity-40"
                   >
-                    {busy === `default:${entry.item.category}` ? '…' : 'Predeterminado'}
+                    <InventoryIcon name="unequip" size={9} /> {busy === `default:${entry.item.category}` ? '…' : 'Predeterminado'}
                   </button>
                 )}
                 {isOwnProfile && entry.item.category === 'title' && !isDefaultItem && (
@@ -1178,9 +1863,9 @@ export default function InventorySection({
                 type="button"
                 disabled={busy !== null}
                 onClick={() => void equip(entry)}
-                className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-white/70 transition hover:border-yellow-300/40 hover:text-yellow-200 disabled:opacity-40"
+                className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-white/70 transition hover:border-yellow-300/40 hover:text-yellow-200 disabled:opacity-40"
               >
-                {busy === entry.item_id ? 'Equipando…' : isDefaultItem ? 'Equipar default' : 'Equipar'}
+                <InventoryIcon name="equip" size={10} /> {busy === entry.item_id ? 'Equipando…' : isDefaultItem ? 'Equipar default' : 'Equipar'}
               </button>
             )}
           </div>
@@ -1198,21 +1883,27 @@ export default function InventorySection({
         }
       `}</style>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="flex items-center gap-2 font-header text-2xl font-black uppercase italic tracking-tighter text-yellow-300">
-            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2}><path d="M4 7h16v13H4z" /><path d="M8 7V4h8v3" /><path d="M9 12h6" /></svg>
-            Inventario
-          </h2>
-          <p className="mt-1 text-[9px] font-bold uppercase tracking-widest text-gray-500">El mismo inventario del juego, el perfil y Twangies · por categorías.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-[9px] font-black uppercase tracking-widest">
+        {!hideDuplicateHeader && (
+          <div>
+            <h2 className="flex items-center gap-2 font-header text-2xl font-black uppercase italic tracking-tighter text-yellow-300">
+              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2}><path d="M4 7h16v13H4z" /><path d="M8 7V4h8v3" /><path d="M9 12h6" /></svg>
+              Inventario
+            </h2>
+            <p className="mt-1 text-[9px] font-bold uppercase tracking-widest text-gray-500">El mismo inventario del juego, el perfil y Twangies · por categorías.</p>
+          </div>
+        )}
+        <div className={`flex flex-wrap items-center gap-2 text-[9px] font-black uppercase tracking-widest ${hideDuplicateHeader ? 'w-full justify-between' : ''}`}>
           <span className="rounded-full border border-white/10 bg-black/30 px-3 py-1.5 text-white/50">{entries.length} objetos</span>
-          <span
-            className="inline-flex items-center gap-1.5 rounded-full border border-yellow-300/20 bg-yellow-300/10 px-3 py-1.5 text-yellow-200"
-            title="Suma del valor de los objetos de este inventario (no es tu saldo disponible)."
+          <button
+            type="button"
+            onClick={() => openValuePreview('BEATZ')}
+            aria-haspopup="dialog"
+            className="group inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-yellow-300/20 bg-yellow-300/10 px-3 py-1.5 text-yellow-200 transition hover:border-yellow-300/50 hover:bg-yellow-300/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300/60"
+            title="Suma del valor de los objetos de este inventario (no es tu saldo disponible). Click para ver el desglose por objeto."
           >
             <BeatzIcon size={12} /> Valor del inventario: {inventoryValue.toLocaleString('es-VE')} Beatz
-          </span>
+            <EyeIcon size={11} className="opacity-45 transition group-hover:opacity-100" />
+          </button>
           {isOwnProfile && (
             <>
               <span
@@ -1221,7 +1912,23 @@ export default function InventorySection({
               >
                 <BeatzIcon size={12} /> Saldo actual: {walletPoints === null ? '…' : walletPoints.toLocaleString('es-VE')} Beatz
               </span>
-              <SeasonCurrencyCounter compact />
+              <span className="group relative inline-flex rounded-full">
+                <SeasonCurrencyCounter compact />
+                <button
+                  type="button"
+                  onClick={() => openValuePreview('COINS')}
+                  aria-haspopup="dialog"
+                  aria-label={`Ver el valor del inventario en ${seasonMeta?.currencyName ?? 'moneda de temporada'}`}
+                  title={`Ver desglose en ${seasonMeta?.currencyName ?? 'moneda de temporada'}`}
+                  className="absolute inset-0 z-10 cursor-pointer rounded-full transition group-hover:bg-white/[0.06] group-hover:ring-1 group-hover:ring-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-300/70"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -right-1 -top-1 z-20 grid h-3.5 w-3.5 place-items-center rounded-full border border-white/20 bg-black/90 text-white/70 opacity-0 transition group-hover:opacity-100"
+                >
+                  <EyeIcon size={7} />
+                </span>
+              </span>
             </>
           )}
         </div>
@@ -1281,6 +1988,8 @@ export default function InventorySection({
         </div>
       )}
 
+      <div className={isOwnProfile ? 'grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start' : ''}>
+        <div className="min-w-0 space-y-5">
       {isOwnProfile && (activeTab === 'favorites' || activeTab === 'saves' || activeTab === 'wishes') ? (() => {
         const kind = activeTab;
         const list = listItemsFor(kind);
@@ -1393,7 +2102,7 @@ export default function InventorySection({
                           kinds={toggleKinds}
                           compact
                           centered
-                          disabled={interactionBusy !== null}
+                          busyKinds={toggleKinds.filter((toggleKind) => isInteractionBusy(item.id, toggleKind))}
                           onToggle={(shopItem, toggleKind) => void toggleItemList(shopItem, toggleKind)}
                         />
                         <ShopItemActionsMenu item={item} onInfo={() => setInfoItem(item)} />
@@ -1417,7 +2126,11 @@ export default function InventorySection({
         </div>
       ) : (
         <>
-          <div className="space-y-3 rounded-2xl border border-white/10 bg-black/25 p-3">
+          <div
+            ref={stickyBarRef}
+            style={{ top: stickyTop }}
+            className="sticky z-30 space-y-3 rounded-2xl border border-white/10 bg-[#070a14]/85 p-3 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)] backdrop-blur-xl"
+          >
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative min-w-[220px] flex-1">
                 <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/35">
@@ -1491,7 +2204,8 @@ export default function InventorySection({
               palettes={skinPalettes}
               loadout={skinLoadout}
               query={query}
-              onChangeLoadout={(next) => void persistSkinStyle({ loadout: next })}
+              onChangeLoadout={(next) => { void commitStyle({ loadout: next }).catch(() => undefined); }}
+              onChangePalettes={(next) => { void commitStyle({ palettes: next }).catch(() => undefined); }}
               onOpenStudio={(kind, assetKey) => setSkinStudio({ kind, assetKey })}
             />
           )}
@@ -1584,6 +2298,32 @@ export default function InventorySection({
           )}
         </>
       )}
+        </div>
+
+        {isOwnProfile && (
+          <aside className="min-w-0 xl:sticky xl:self-start" style={{ top: stickyTop }}>
+            <SkinSetsPanel
+              sets={skinSets}
+              activeSetId={activeSetId}
+              dirty={activeSetDirty}
+              premium={premium}
+              saving={setsSaving}
+              onApply={(set) => handleApplySetClick(set.id)}
+              onSaveCurrent={handleSaveCurrentSet}
+              onCreate={handleCreateSet}
+              onRename={handleRenameSet}
+              onDelete={handleDeleteSet}
+              onClone={handleCloneSet}
+              onPaste={handlePasteSet}
+              onUndo={handleUndoStyle}
+              onRedo={handleRedoStyle}
+              onCancelChanges={handleCancelStyleChanges}
+              canUndo={styleHistory.length > 0}
+              canRedo={styleFuture.length > 0}
+            />
+          </aside>
+        )}
+      </div>
 
       <SkinPaletteStudio
         open={Boolean(skinStudio)}
@@ -1591,20 +2331,86 @@ export default function InventorySection({
         previewKind={skinStudio?.kind ?? 'arrow'}
         previewAsset={skinStudio?.assetKey ?? 'default'}
         palettes={skinPalettes}
-        onSave={async (palettes) => { await persistSkinStyle({ palettes }); }}
+        onSave={async (palettes) => { await commitStyle({ palettes }); }}
         title={skinStudio ? `Editar paletas · ${skinStudio.assetKey}` : undefined}
+        premium={premium}
       />
 
       {infoItem && (
         <InventoryItemInfoModal
           item={infoItem}
-          onClose={() => setInfoItem(null)}
+          zIndex={990}
+          onClose={closeInfoItem}
           onOpenInShop={(item) => {
             window.location.href = `/shop?item=${encodeURIComponent(item.slug)}`;
           }}
         />
       )}
 
+      <InventoryValuePreviewModal
+        open={valuePreviewOpen}
+        tab={valuePreviewTab}
+        onTabChange={setValuePreviewTab}
+        rows={valueRows}
+        seasonMeta={seasonMeta}
+        seasonBalance={seasonBalance}
+        previewName={profileName}
+        canInteract={isOwnProfile}
+        isInteractionBusy={isInteractionBusy}
+        onClose={() => {
+          setValuePreviewOpen(false);
+          setValuePreviewToRestore(null);
+        }}
+        onToggleInteraction={(shopItem, kind) => {
+          void toggleItemList(shopItem, kind);
+        }}
+        onInfo={openInfoFromValuePreview}
+      />
+
+      {pendingSetApply && typeof document !== 'undefined' && createPortal(
+        <div
+          className="fixed inset-0 z-[420] flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Cambios sin guardar en el conjunto"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-amber-300/35 bg-[#070a14] p-5 shadow-2xl">
+            <p className="inline-flex items-center gap-1.5 text-[8px] font-black uppercase tracking-[0.25em] text-amber-300">
+              <InventoryIcon name="warning" size={12} /> Cambios sin guardar
+            </p>
+            <h3 className="mt-1 font-header text-xl font-black uppercase italic tracking-tight text-white">
+              ¿Cambiar de conjunto?
+            </h3>
+            <p className="mt-2 text-[10px] leading-relaxed text-white/55">
+              Tienes cambios sin guardar en «{activeSet?.name ?? 'conjunto actual'}». Puedes guardarlos en este conjunto, conservarlos en el conjunto Default o cancelar para seguir editando.
+            </p>
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingSetApply(null)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-white/60 transition hover:text-white"
+              >
+                <InventoryIcon name="x" size={11} /> Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmPendingStash}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300/35 bg-amber-400/10 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-amber-100 transition hover:bg-amber-400/20"
+              >
+                <InventoryIcon name="save" size={11} /> Conservar en Default
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmPendingSave}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-300/45 bg-gradient-to-r from-cyan-400/20 via-fuchsia-500/20 to-amber-300/15 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-white transition hover:border-fuchsia-300/60"
+              >
+                <InventoryIcon name="check" size={11} /> Guardar y continuar
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
     </section>
   );
 }

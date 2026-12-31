@@ -453,7 +453,7 @@ export const Footer = () => {
           <div className="text-center space-y-2">
             <p className="text-white text-[10px] sm:text-[11px] font-bold uppercase tracking-widest leading-loose">
               <span className="text-brand-light">&copy;</span>{' '}
-              2024-{new Date().getFullYear()}{' '}
+              2024-2027{' '}
               <a href={EXTERNAL_LINKS.ciszunetwork} target="_blank" rel="noopener noreferrer"
                 className="text-brand-light font-black transition-colors cursor-pointer hover:drop-shadow-[0_0_10px_rgba(58,107,240,0.8)]">
                 {CISZU_NETWORK.name.toUpperCase()}

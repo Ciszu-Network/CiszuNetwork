@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { motion } from 'framer-motion';
+import SeasonIsotipo from '@/components/brand/SeasonIsotipo';
 
 export interface StageLoadingInfo {
   id: number;
@@ -78,15 +79,7 @@ export default function StageLoadingOverlay({ info }: { info: StageLoadingInfo }
             className="absolute inset-[22px] rounded-2xl border border-white/15 bg-black/60 shadow-[0_0_35px_-8px_currentColor] backdrop-blur-md"
             style={{ color: accent }}
           />
-          <svg viewBox="0 0 48 48" className="relative z-10 h-11 w-11" aria-hidden="true">
-            <defs>
-              <linearGradient id="stage-loader-logo" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor={accent} />
-                <stop offset="100%" stopColor={secondary} />
-              </linearGradient>
-            </defs>
-            <path d="M10 37V11h7.4l6.6 9.6L30.6 11H38v26h-7.2V22.4L24 32.4 17.2 22.4V37H10Z" fill="url(#stage-loader-logo)" />
-          </svg>
+          <SeasonIsotipo width={44} height={44} className="relative z-10 h-11 w-11 object-contain drop-shadow-[0_0_18px_rgba(34,211,238,0.45)]" />
         </div>
 
         <p className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[8px] font-black uppercase tracking-[0.32em] text-white/50">

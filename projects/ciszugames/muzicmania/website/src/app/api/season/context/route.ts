@@ -12,6 +12,6 @@ export async function GET(req: NextRequest) {
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
   if (!limiter.allow(ip).allowed) return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
   const user = await authenticate(req).catch(() => null);
-  const context = await buildSeasonContext(user?.userId ?? null);
+  const context = await buildSeasonContext(user?.userId ?? null, { ensureNotifications: Boolean(user?.userId) });
   return NextResponse.json(context, { headers: { 'Cache-Control': 'no-store' } });
 }
