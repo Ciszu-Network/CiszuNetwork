@@ -2,6 +2,7 @@ import 'server-only';
 import { adminClient } from '@/app/api/auth/2fa/_lib';
 import { isSeasonPromoFlagEnabled } from '@/lib/seasonServer';
 import { matchSeasonPromoCode } from '@/lib/seasons';
+import { resolveAgendaContext } from '@/lib/agendaServer';
 
 export interface SeasonPromoOutcome {
   handled: boolean;
@@ -15,17 +16,26 @@ export interface SeasonPromoOutcome {
  * para que el llamador continúe con el sistema legacy.
  */
 export async function redeemSeasonPromoCode(userId: string, rawCode: string): Promise<SeasonPromoOutcome> {
-  const match = matchSeasonPromoCode(rawCode);
+  const resolved = await resolveAgendaContext(new Date(), userId);
+  const current = resolved.season;
+  const normalized = String(rawCode ?? '').trim().toUpperCase();
+  let match = normalized && normalized === current.promoCode.toUpperCase()
+    ? { season: current, isCurrent: true, expired: false }
+    : matchSeasonPromoCode(rawCode);
+
   if (!match) return { handled: false, status: 200, body: {} };
 
   if (!(await isSeasonPromoFlagEnabled())) {
     return { handled: true, status: 409, body: { error: 'promo_disabled', message: 'Season promo codes are temporarily disabled.' } };
   }
+  if (match.season.seasonKey !== current.seasonKey || match.expired) {
+    match = { ...match, isCurrent: match.season.seasonKey === current.seasonKey, expired: true };
+  }
   if (!match.isCurrent || match.expired) {
     return { handled: true, status: 409, body: { error: 'promo_expired', message: 'This seasonal promo code is not active.' } };
   }
 
-  const season = match.season;
+  const season = current;
   const admin = adminClient() as any;
   const { data, error } = await admin.schema('muzicmania').rpc('redeem_season_promo', {
     p_user_id: userId,

@@ -5,7 +5,7 @@ import { adminClient, authenticate } from '../../../auth/2fa/_lib';
 import { executeShopCheckout } from '@/lib/economy/shopCheckout';
 import { createPurchaseNotification } from '../../_lib/purchaseNotifications';
 import { isBotAccount } from '@/lib/botAccounts';
-import { getSeasonForDate } from '@/lib/seasons';
+import { resolveAgendaContext } from '@/lib/agendaServer';
 import type { ShopCurrency } from '@/lib/economy/types';
 
 export const runtime = 'nodejs';
@@ -93,7 +93,7 @@ export async function POST(req: NextRequest) {
     else packageLines.push({ ...line });
   }
 
-  const season = getSeasonForDate(new Date());
+  const season = (await resolveAgendaContext(new Date(), user.userId)).season;
   const validatedPackages: Array<{ pkg: PackageRow; price: number }> = [];
   let packageTotalPoints = 0;
 
@@ -111,7 +111,7 @@ export async function POST(req: NextRequest) {
     }
     if (pkg.enabled === false) return NextResponse.json({ error: 'package_not_found' }, { status: 404 });
     const meta = (pkg.metadata ?? {}) as Record<string, unknown>;
-    if (meta.seasonal === true && Number(meta.season_month ?? 0) !== season.month) {
+    if (meta.seasonal === true && Number(meta.season_month ?? 0) !== season.month && String(meta.season_slug ?? '') !== season.slug && String(meta.agenda_key ?? '') !== season.seasonKey) {
       return NextResponse.json({ error: 'item_not_available', message: 'Este paquete solo está disponible en su temporada.' }, { status: 409 });
     }
 

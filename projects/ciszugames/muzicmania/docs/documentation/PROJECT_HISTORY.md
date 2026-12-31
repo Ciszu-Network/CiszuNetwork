@@ -4,6 +4,12 @@ Este documento registra los hitos importantes, correcciones y evoluciones del pr
 
 ## 31 de Diciembre, 2026
 
+### Agenda independiente, IDs universales y conversiones (31 Dic 2026)
+
+- **Agenda:** migración `20261231000004` y resolver `agendaServer.ts` con sistemas `season|pass|event|decoration` independientes, ventanas UTC exactas, overlays `replace`/`adjacent`, plantillas, calendario automático editable por año/mes/sistema y preferencias por usuario; `/events` muestra la agenda activa/futura y `SeasonDecorations` soporta múltiples capas.
+- **Pases/eventos:** XP, wallets, reclamos, eventos, promos y compras usan la clave activa de la agenda; eventos simultáneos con PK compuesta; portadas/banners/colores/recompensas/canciones configurables por payload.
+- **IDs y devcon:** UUID para season_currencies; IDs visibles en debug y copiables en 3 puntos/paquetes; comandos devcon de agenda, overrides automáticos, plantillas, `pass-retro`, `item-find`, `item-convert`/`item-refund` y usuarios por UUID/@username/nombre/email. `tsc`, ESLint y `build:vinext` verdes.
+
 ### Inventario, conjuntos, paletas y leaderboard (31 Dic 2026)
 
 - **Precios de marcos y labels ganados:** migración `20261231000003` aplicada; los 17 objetos staff/racha con valor 1 pasan a valores de inventario de `25.000`–`500.000` Beatz, sin habilitarlos en tienda (`hidden_from_shop/earned/inventory_value_only`).

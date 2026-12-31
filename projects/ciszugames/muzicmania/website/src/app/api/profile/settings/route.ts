@@ -68,6 +68,10 @@ const schema = z.object({
   show_online_status: z.boolean().optional(),
   show_last_seen: z.boolean().optional(),
   season_decorations: z.boolean().optional(),
+  agenda_preferences: z.object({
+    disabled_ids: z.array(z.string().trim().max(100)).max(200).optional(),
+    disabled_systems: z.array(z.enum(['season', 'pass', 'event', 'decoration'])).max(4).optional(),
+  }).optional(),
 });
 
 function normalizeUrl(value: string | null | undefined): string | null {
@@ -82,7 +86,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'bot_account_restricted', message: 'Las cuentas bot no pueden personalizar su perfil.' }, { status: 403 });
   }
   const { data, error } = await admin.schema('muzicmania').from('profiles')
-    .select('display_name,bio,banner_url,avatar_url,country,languages,role,created_at,email_verified,label_skin,label_skin_animated,profile_frame,equipped_title,social_links,dm_privacy,show_online_status,show_last_seen,season_decorations')
+    .select('display_name,bio,banner_url,avatar_url,country,languages,role,created_at,email_verified,label_skin,label_skin_animated,profile_frame,equipped_title,social_links,dm_privacy,show_online_status,show_last_seen,season_decorations,agenda_preferences')
     .eq('id', user.userId).maybeSingle();
   if (error) return NextResponse.json({ error: 'profile_load_failed' }, { status: 500 });
   if (!data) return NextResponse.json({ error: 'not_found' }, { status: 404 });
@@ -168,6 +172,12 @@ export async function PATCH(req: NextRequest) {
   if (parsed.data.show_online_status !== undefined) update.show_online_status = parsed.data.show_online_status;
   if (parsed.data.show_last_seen !== undefined) update.show_last_seen = parsed.data.show_last_seen;
   if (parsed.data.season_decorations !== undefined) update.season_decorations = parsed.data.season_decorations;
+  if (parsed.data.agenda_preferences !== undefined) {
+    update.agenda_preferences = {
+      disabled_ids: Array.from(new Set(parsed.data.agenda_preferences.disabled_ids ?? [])).slice(0, 200),
+      disabled_systems: Array.from(new Set(parsed.data.agenda_preferences.disabled_systems ?? [])),
+    };
+  }
   if (parsed.data.social_links !== undefined) {
     const clean = Object.fromEntries(
       Object.entries(parsed.data.social_links).filter(([, value]) => typeof value === 'string' && value.length > 0),
@@ -252,7 +262,7 @@ export async function PATCH(req: NextRequest) {
 
   const { data, error } = await admin.schema('muzicmania').from('profiles')
     .update(update).eq('id', user.userId)
-    .select('display_name,bio,banner_url,avatar_url,country,languages,role,created_at,email_verified,label_skin,label_skin_animated,profile_frame,equipped_title,social_links,dm_privacy,show_online_status,show_last_seen,season_decorations')
+    .select('display_name,bio,banner_url,avatar_url,country,languages,role,created_at,email_verified,label_skin,label_skin_animated,profile_frame,equipped_title,social_links,dm_privacy,show_online_status,show_last_seen,season_decorations,agenda_preferences')
     .maybeSingle();
   if (error) return NextResponse.json({ error: 'profile_update_failed' }, { status: 500 });
   return NextResponse.json({ profile: data });

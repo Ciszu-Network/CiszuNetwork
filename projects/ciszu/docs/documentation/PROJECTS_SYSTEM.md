@@ -1636,3 +1636,11 @@ _Última revisión: 31 dic 2026._
 - **Paletas/tarjetas/leaderboard:** editor de paletas y confirmaciones sobre el modal de inventario; tarjetas de skins con descripción, interacciones, menú, autor/publicador; texto de partícula corregido; portadas en búsqueda de álbum/track del leaderboard. `tsc`, ESLint y `build:vinext` verdes.
 
 _Última revisión: 31 dic 2026._
+## Historial — Sesión 31 dic 2026 (MuzicMania: agenda independiente, IDs universales y devcon)
+
+- **Agenda independiente:** migración `20261231000004_muzicmania_agenda_system.sql` aplicada; `agenda_entries`, `agenda_auto_overrides`, `agenda_templates` y `profiles.agenda_preferences`; resolver `src/lib/agendaServer.ts` con sistemas `season|pass|event|decoration` independientes, ventanas UTC exactas, overlays `replace`/`adjacent`, plantillas y calendario automático editable/desactivable; `/events` muestra agenda activa/futura y toggles por usuario; decoraciones múltiples por capas.
+- **Pases/eventos/monedas:** funciones SQL de XP, wallet, reclamos, eventos y promos desacopladas del mes; eventos simultáneos; `season_currencies.id` UUID; API/checkout/shop usan la temporada compuesta.
+- **IDs y conversiones:** shop_items/skin_packages/point_packages/season_currencies localizables por UUID/slug/nombre; IDs visibles en debug y copiables; `item-convert`/`item-refund` masivo y `pass-retro` con dry-run; devcon actualizado en CLI, Studio y `dev_console.ps1`. Documento `AGENDA_SYSTEM.md`.
+- **Validación:** `tsc` (website/ui), ESLint focalizado, `build:vinext`, `node --check` y pruebas devcon verdes; `TODO.md` ajenos e `image/` intactos.
+
+_Última revisión: 31 dic 2026._

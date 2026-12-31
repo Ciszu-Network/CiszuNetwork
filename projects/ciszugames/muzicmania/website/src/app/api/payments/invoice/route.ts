@@ -6,7 +6,7 @@ import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork
 import { resolveActiveSiteOriginServer } from '@ciszunetwork/utils/site-routing';
 import { adminClient, authenticate } from '../../auth/2fa/_lib';
 import { adultStatus, readPaymentFlags } from '@/lib/economy/server';
-import { getSeasonForDate } from '@/lib/seasons';
+import { resolveAgendaContext } from '@/lib/agendaServer';
 import { convertFromUsd, currencyRate, formatMoney, normalizeCurrency } from '@ciszunetwork/utils';
 import {
   consumeDiscountUsage,
@@ -130,7 +130,7 @@ export async function POST(req: NextRequest) {
 
   const orderId = randomUUID();
   const isSeasonPackage = String(pkg.kind ?? 'beatz') === 'season_coins';
-  const season = getSeasonForDate(new Date());
+  const season = (await resolveAgendaContext(new Date(), user.userId)).season;
   const { error: insertError } = await admin.schema('pagos').from('orders').insert({
     id: orderId,
     user_id: user.userId,

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo } from 'react';
 import { useSeason } from './SeasonProvider';
+import { getSeasonConfigForMonth, type SeasonDecorConfig } from '@/lib/seasons';
 
 const SYMBOL_SEEDS = [
   { left: 4, delay: 0, dur: 15, size: 20 },
@@ -20,16 +21,77 @@ const SYMBOL_SEEDS = [
   { left: 97, delay: 10, dur: 16, size: 12 },
 ];
 
-/** Capa global de decoración estacional: símbolos animados sobre toda la web. */
+interface DecorationLayer {
+  id: string;
+  decor: SeasonDecorConfig;
+  colors: string[];
+}
+
+function mergeDecor(base: SeasonDecorConfig, raw: unknown): SeasonDecorConfig {
+  if (!raw || typeof raw !== 'object') return base;
+  const obj = raw as Record<string, unknown>;
+  const label = obj.label && typeof obj.label === 'object'
+    ? obj.label as SeasonDecorConfig['label']
+    : typeof obj.label === 'string'
+      ? { en: obj.label, es: obj.label }
+      : base.label;
+  const description = obj.description && typeof obj.description === 'object'
+    ? obj.description as SeasonDecorConfig['description']
+    : typeof obj.description === 'string'
+      ? { en: obj.description, es: obj.description }
+      : base.description;
+  const logoLabel = obj.logoAccessoryLabel ?? obj.logo_accessory_label;
+  return {
+    kind: typeof obj.kind === 'string' && obj.kind.trim() ? obj.kind.trim() as SeasonDecorConfig['kind'] : base.kind,
+    symbols: Array.isArray(obj.symbols) && obj.symbols.length > 0 ? obj.symbols.map(String).slice(0, 12) : base.symbols,
+    label,
+    description,
+    logoAccessory: typeof (obj.logoAccessory ?? obj.logo_accessory) === 'string'
+      ? String(obj.logoAccessory ?? obj.logo_accessory) as SeasonDecorConfig['logoAccessory']
+      : base.logoAccessory,
+    logoAccessoryLabel: logoLabel && typeof logoLabel === 'object'
+      ? logoLabel as SeasonDecorConfig['logoAccessoryLabel']
+      : typeof logoLabel === 'string'
+        ? { en: logoLabel, es: logoLabel }
+        : base.logoAccessoryLabel,
+  };
+}
+
+/** Capa global de decoración: una o varias decoraciones activas de la agenda. */
 export function SeasonDecorations() {
   const { data, decorationsOn } = useSeason();
   const season = data?.season;
+  const nowMs = data?.agenda?.now ? Date.parse(data.agenda.now) : Date.now();
+
+  const layers = useMemo<DecorationLayer[]>(() => {
+    if (!season) return [];
+    const activeDecorations = data?.agenda?.active.decoration ?? [];
+    if (activeDecorations.length === 0) {
+      return [{ id: 'season', decor: season.decorations, colors: [season.colors.primary, season.colors.accent] }];
+    }
+    const baseMonthDecor = getSeasonConfigForMonth(Number.isFinite(nowMs) ? new Date(nowMs).getUTCMonth() + 1 : season.month).decorations;
+    return activeDecorations.map((entry) => {
+      const payload = entry.payload ?? {};
+      const base = entry.source === 'auto' ? baseMonthDecor : season.decorations;
+      const rawDecor = (payload.decorations && typeof payload.decorations === 'object') ? payload.decorations : payload;
+      const colorsRaw = payload.colors && typeof payload.colors === 'object' ? payload.colors as Record<string, unknown> : null;
+      const primary = typeof colorsRaw?.primary === 'string' ? colorsRaw.primary : season.colors.primary;
+      const accent = typeof colorsRaw?.accent === 'string' ? colorsRaw.accent : season.colors.accent;
+      return {
+        id: entry.id,
+        decor: mergeDecor(base, rawDecor),
+        colors: [primary, accent],
+      };
+    });
+  }, [data?.agenda?.active.decoration, nowMs, season]);
+
+  const primary = layers[0] ?? null;
 
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('season-decor-on', Boolean(decorationsOn && season));
-    if (season) {
-      root.dataset.seasonKind = season.decorations.kind;
+    if (season && primary) {
+      root.dataset.seasonKind = primary.decor.kind;
       root.dataset.seasonSlug = season.slug;
       root.style.setProperty('--season-primary', season.colors.primary);
       root.style.setProperty('--season-secondary', season.colors.secondary);
@@ -43,38 +105,37 @@ export function SeasonDecorations() {
       delete root.dataset.seasonKind;
       delete root.dataset.seasonSlug;
     };
-  }, [decorationsOn, season]);
+  }, [decorationsOn, primary, season]);
 
-  const symbols = useMemo(() => {
-    if (!season) return [];
-    const pool = season.decorations.symbols;
-    return SYMBOL_SEEDS.map((seed, index) => ({
-      ...seed,
-      symbol: index % 3 === 0 ? season.decorations.symbols[0] : pool[index % pool.length],
-      color: index % 2 === 0 ? season.colors.primary : season.colors.accent,
-    }));
-  }, [season]);
-
-  if (!season || !decorationsOn) return null;
+  if (!season || !decorationsOn || layers.length === 0) return null;
 
   return (
-    <div className={`season-decor-layer season-decor-${season.decorations.kind}`} aria-hidden="true">
-      {symbols.map((item, index) => (
-        <span
-          key={index}
-          className={`season-decor-symbol season-decor-${season.decorations.kind}`}
-          style={{
-            left: `${item.left}%`,
-            fontSize: `${item.size}px`,
-            animationDelay: `-${item.delay}s`,
-            animationDuration: `${item.dur}s`,
-            color: item.color,
-            textShadow: `0 0 14px ${item.color}66`,
-          }}
-        >
-          {item.symbol}
-        </span>
+    <>
+      {layers.map((layer) => (
+        <div key={layer.id} className={`season-decor-layer season-decor-${layer.decor.kind}`} aria-hidden="true">
+          {SYMBOL_SEEDS.map((seed, index) => {
+            const pool = layer.decor.symbols.length > 0 ? layer.decor.symbols : ['✦'];
+            const symbol = index % 3 === 0 ? pool[0] : pool[index % pool.length];
+            const color = index % 2 === 0 ? layer.colors[0] : layer.colors[1];
+            return (
+              <span
+                key={`${layer.id}-${index}`}
+                className={`season-decor-symbol season-decor-${layer.decor.kind}`}
+                style={{
+                  left: `${seed.left}%`,
+                  fontSize: `${seed.size}px`,
+                  animationDelay: `-${seed.delay}s`,
+                  animationDuration: `${seed.dur}s`,
+                  color,
+                  textShadow: `0 0 14px ${color}66`,
+                }}
+              >
+                {symbol}
+              </span>
+            );
+          })}
+        </div>
       ))}
-    </div>
+    </>
   );
 }

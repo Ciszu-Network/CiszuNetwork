@@ -112,6 +112,16 @@ export interface ActiveSeason extends SeasonConfig {
   endMs: number;
   eventTitle: LocalizedText;
   passTitle: LocalizedText;
+  /** Portada/banner del evento activo (agenda/manual o config). */
+  eventCoverUrl?: string | null;
+  eventBannerUrl?: string | null;
+  /** Ventanas independientes por sistema (agenda). */
+  passStartMs?: number;
+  passEndMs?: number;
+  eventStartMs?: number;
+  eventEndMs?: number;
+  decorationStartMs?: number;
+  decorationEndMs?: number;
 }
 
 export const SEASON_LEVEL_XP = 50;
@@ -790,6 +800,14 @@ export interface PublicSeasonSummary {
   endMs: number;
   eventTitle: LocalizedText;
   passTitle: LocalizedText;
+  eventCoverUrl?: string | null;
+  eventBannerUrl?: string | null;
+  passStartMs?: number;
+  passEndMs?: number;
+  eventStartMs?: number;
+  eventEndMs?: number;
+  decorationStartMs?: number;
+  decorationEndMs?: number;
   song: SeasonSongConfig;
   decorations: SeasonDecorConfig;
   disclaimer: SeasonConfig['disclaimer'];
@@ -820,6 +838,14 @@ export function toPublicSeason(season: ActiveSeason, nowMs: number = Date.now())
     endMs: rest.endMs,
     eventTitle: rest.eventTitle,
     passTitle: rest.passTitle,
+    eventCoverUrl: rest.eventCoverUrl ?? null,
+    eventBannerUrl: rest.eventBannerUrl ?? null,
+    passStartMs: rest.passStartMs,
+    passEndMs: rest.passEndMs,
+    eventStartMs: rest.eventStartMs,
+    eventEndMs: rest.eventEndMs,
+    decorationStartMs: rest.decorationStartMs,
+    decorationEndMs: rest.decorationEndMs,
     song: rest.song,
     decorations: rest.decorations,
     disclaimer: rest.disclaimer,

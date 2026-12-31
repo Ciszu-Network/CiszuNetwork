@@ -4,7 +4,7 @@ import {
   resolveDiscountCandidates,
 } from '@ciszunetwork/utils/discounts-server';
 import type { DiscountQuote } from '@ciszunetwork/utils/discounts';
-import { getSeasonForDate } from '@/lib/seasons';
+import { resolveAgendaContext } from '@/lib/agendaServer';
 import type { ShopCurrency } from '@/lib/economy/types';
 
 export interface CheckoutInputLine {
@@ -90,7 +90,7 @@ export async function executeShopCheckout(opts: {
   const [{ data: inventoryRows }, { data: wallet }, season] = await Promise.all([
     admin.schema('muzicmania').from('user_inventory').select('item_id,quantity,acquired_via,trial_expires_at').eq('user_id', user.userId).in('item_id', itemIds),
     admin.schema('muzicmania').from('wallets').select('points').eq('user_id', user.userId).maybeSingle(),
-    Promise.resolve(getSeasonForDate(new Date())),
+    (await resolveAgendaContext(new Date(), user.userId)).season,
   ]);
   const owned = new Set<string>((inventoryRows ?? []).filter((row: any) => Number(row.quantity ?? 0) > 0 && String(row.acquired_via ?? '') !== 'limited_trial').map((row: any) => String(row.item_id)));
   const { data: seasonWallet } = await admin.schema('muzicmania').from('season_wallets')
@@ -119,7 +119,7 @@ export async function executeShopCheckout(opts: {
     if (item.category === 'character_skin') {
       return { status: 403, body: errorBody('feature_locked_beta', { message: 'Los personajes están bloqueados durante la beta.' }) };
     }
-    if (meta.seasonal === true && Number(meta.season_month) !== season.month) {
+    if (meta.seasonal === true && Number(meta.season_month) !== season.month && String(meta.season_slug ?? '') !== season.slug && String(meta.agenda_key ?? '') !== season.seasonKey) {
       return { status: 409, body: errorBody('item_not_available') };
     }
     if (!stackable) {

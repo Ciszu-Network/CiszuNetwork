@@ -115,7 +115,7 @@ export default function SeasonNewsModal({ open, onClose }: { open: boolean; onCl
       title: localized(season.passTitle, lang),
       body: localized(season.tagline, lang),
       bullets: [
-        `${es ? 'Fechas' : 'Dates'}: ${formatSeasonRange(season, lang)} (UTC)`,
+        `${es ? 'Fechas' : 'Dates'}: ${formatSeasonRange({ startMs: season.passStartMs ?? season.startMs, endMs: season.passEndMs ?? season.endMs }, lang)} (UTC)`,
         `${es ? 'Moneda' : 'Currency'}: ${localized(season.currency.name, lang)}`,
         es ? 'Pase gratis (recompensa cada 2 niveles) y Premium (todos los niveles)' : 'Free pass (reward every 2 levels) and Premium (every level)',
       ],

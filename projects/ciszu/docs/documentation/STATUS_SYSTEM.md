@@ -1205,3 +1205,10 @@ _Última revisión: 31 dic 2026._
 - **Leaderboard y validación:** portadas en buscadores de álbum/track; `tsc`, ESLint focalizado y `build:vinext` verdes; `TODO.md` ajenos e `image/` intactos.
 
 _Última revisión: 31 dic 2026._
+## Historial — Sesión 31 dic 2026 (MuzicMania: agenda independiente, IDs y conversiones)
+
+- **Agenda independiente:** tablas y resolver nuevos para temporada/pase/evento/decoración con ventanas UTC, reemplazo/adyacente, plantillas y calendario automático editable; `/events` con panel de agenda activa/futura y toggles de usuario; decoraciones multicapa.
+- **Pase/eventos/tienda:** progreso y reclamos por clave de agenda; múltiples eventos; monedas con UUID; compras/checkout/API de tienda alineados a la temporada compuesta.
+- **Devcon/IDs:** comandos y menú para agenda, plantillas, overrides automáticos, `pass-retro`, `item-find`, conversiones/devoluciones masivas y usuarios por UUID/@usuario/nombre/email; IDs visibles/copiables en web. `AGENDA_SYSTEM.md` creado; tsc/ESLint/build:vinext verdes.
+
+_Última revisión: 31 dic 2026._

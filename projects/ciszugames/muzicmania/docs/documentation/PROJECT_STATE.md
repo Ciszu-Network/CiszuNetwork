@@ -4,6 +4,14 @@
 **Autor y Propietario:** Ciszuko Antony (Francisco Garcia)
 **Stack:** Next.js 15 + TypeScript + Tailwind CSS v4 + Supabase + Tauri
 
+## Agenda independiente de sistemas, IDs universales y conversiones (31 Dic 2026)
+
+- **Agenda independiente:** nuevo sistema `src/lib/agenda.ts` + `agendaServer.ts` con tablas `agenda_entries`, `agenda_auto_overrides` y `agenda_templates` (migración `20261231000004_muzicmania_agenda_system.sql` aplicada). Temporada, pase, evento y decoración tienen ventanas UTC de segundos a años, modo `replace`/`adjacent`, prioridad, festividad, exclusividad y plantillas; el calendario mensual automático se puede editar/desactivar por año/mes/sistema sin romperse.
+- **Pass/eventos desacoplados:** `season_apply_xp`, `season_wallet_apply`, `season_claim_pass`, `season_complete_event`, `redeem_season_promo`, convert y compra estacional usan la clave activa de la agenda; `season_event_completions` admite múltiples eventos por pase; `/events` muestra la Agenda MuzicMania activa/futura con toggles por usuario (`profiles.agenda_preferences`) y enlaces para jugar eventos; decoraciones múltiples por capas.
+- **IDs universales:** `season_currencies` recibe UUID; todos los shop_items (incluidos ocultos/staff/boosters), skin_packages, point_packages y monedas tienen ID visible en modo debug («Mostrar IDs») y acción **Copiar ID** en el menú de 3 puntos; paquetes de Beatz/monedas muestran y copian su ID.
+- **Devcon:** comandos y menú ampliados para agenda manual/automática/plantillas, edición de recompensas con plantilla por festividad, `pass-retro` para entregar el ítem nuevo/retirar el viejo a usuarios de un nivel, `item-find`, `item-convert`/`item-refund` masivo con `--dry-run`, y usuarios por UUID/@username/nombre/email. Documento: `AGENDA_SYSTEM.md`.
+- **Validación:** migración aplicada y comprobada, `tsc` website + `@ciszu/ui`, ESLint focalizado, `build:vinext`, `node --check scripts/muzicmania-admin.js` y pruebas devcon (agenda-create/list, auto override, template, item-convert/pass-retro dry-run) verdes; `TODO.md` ajenos e `image/` intactos.
+
 ## Inventario: valores de marcos/labels, filtros por lista, estilos de conjuntos y paletas (31 Dic 2026)
 
 - **Valor de ganados (solo cálculo):** los 17 marcos y labels de staff/racha que tenían `price_points = 1` ahora valen entre `25.000` y `500.000` Beatz (por encima de los objetos de evento); `hidden_from_shop/earned/inventory_value_only` siguen impidiendo su venta. Migración `20261231000003_muzicmania_earned_cosmetics_prices.sql` aplicada; inventario, valor total y desglose muestran el valor real con etiqueta «No se vende».

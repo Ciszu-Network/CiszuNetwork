@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createRateLimiter } from '@ciszunetwork/utils';
 import { adminClient } from '../../auth/2fa/_lib';
 import { ensureSeasonNotifications } from '@/lib/seasonServer';
-import { getSeasonForDate } from '@/lib/seasons';
+import { resolveAgendaContext } from '@/lib/agendaServer';
 import { grantDailyTrialForUser } from '@/lib/economy/dailyTrials';
 import { launcherSecret, verifyLauncherToken } from '../_lib';
 
@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
   const search = (sp.get('search') ?? '').trim().slice(0, 80);
   const admin = adminClient() as any;
   await grantDailyTrialForUser(admin, userId);
-  await ensureSeasonNotifications(userId, getSeasonForDate(new Date()));
+  await ensureSeasonNotifications(userId, (await resolveAgendaContext(new Date(), userId)).season);
 
   let query = admin.schema('muzicmania').from('notifications')
     .select('id,kind,title,body,href,metadata,read_at,created_at')

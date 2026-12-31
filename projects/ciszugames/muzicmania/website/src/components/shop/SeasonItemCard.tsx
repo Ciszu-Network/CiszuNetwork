@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { useDebugMode } from '@ciszu/ui';
 import type { ShopCurrency, ShopItem } from '@/lib/economy/types';
 import { useSeasonT } from '@/lib/seasonI18n';
 import { CosmeticVisual, COSMETIC_CATEGORY_META } from '@/components/cosmetics/CosmeticVisual';
@@ -88,6 +89,8 @@ export default function SeasonItemCard({
   interactionBusy: boolean;
 }) {
   const { t } = useSeasonT();
+  const debug = useDebugMode();
+  const showIds = debug.features.showIds;
   const now = useNow(1000);
   const allowCoins = Number(item.price_coins ?? 0) > 0;
   const [selectedCurrency, setSelectedCurrency] = useState<ShopCurrency>(allowCoins ? 'COINS' : 'BEATZ');
@@ -173,6 +176,7 @@ export default function SeasonItemCard({
         <button type="button" onClick={() => onOpenInfo(item)} className="text-center">
           <h3 className="font-header text-base font-black leading-tight text-white transition hover:text-cyan-200">{item.name}</h3>
         </button>
+        {showIds && <p className="mt-0.5 break-all text-center font-mono text-[7px] text-neon-cyan/60" title="ID del objeto">ID: {item.id}</p>}
         <p className="mt-1 text-center text-[9px] leading-relaxed text-white/45">{item.description}</p>
         <p className="mt-1.5 flex items-center justify-center gap-1.5 text-center text-[8px] font-black uppercase tracking-widest" style={{ color: season.colors.accent }}>
           <SpanIcon />

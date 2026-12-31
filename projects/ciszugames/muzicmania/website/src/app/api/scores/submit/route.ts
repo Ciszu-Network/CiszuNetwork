@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../../auth/2fa/_lib';
-import { getSeasonForDate, seasonLevelProgress } from '@/lib/seasons';
+import { seasonLevelProgress } from '@/lib/seasons';
+import { resolveAgendaContext } from '@/lib/agendaServer';
 import { ingestMuzicmaniaAnticheat } from '@/lib/anticheatServer';
 
 export const runtime = 'nodejs';
@@ -132,7 +133,8 @@ export async function POST(req: NextRequest) {
     .maybeSingle();
   const beforeXp = Number(beforeProfile?.xp ?? 0);
   const afterXp = Number(afterProfile?.xp ?? beforeXp);
-  const season = getSeasonForDate(new Date());
+  const resolved = await resolveAgendaContext(new Date(), user.userId);
+  const season = resolved.season;
   const { data: seasonProgress } = await admin
     .schema('muzicmania')
     .from('season_progress')

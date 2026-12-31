@@ -86,7 +86,7 @@ export default function SeasonHubPanel({
             🏆 {localized(season.eventTitle, lang)}
           </p>
           <span className="hidden sm:inline text-[7px] font-black uppercase tracking-widest text-white/35">
-            ⏳ {formatCountdown(season.endMs - now, lang)}
+            ⏳ {formatCountdown((season.passEndMs ?? season.endMs) - now, lang)}
           </span>
           {viewer?.eventCompleted ? (
             <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-1.5 py-0.5 text-[7px] font-black uppercase tracking-widest text-emerald-300">{t('completed')}</span>

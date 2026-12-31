@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminClient, authenticate } from '../auth/2fa/_lib';
 import { rankForLevel } from '@/lib/ranks';
 import { TRACKS_DATA } from '@/data/tracks';
-import { getSeasonForDate } from '@/lib/seasons';
+import { resolveAgendaContext } from '@/lib/agendaServer';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -258,7 +258,7 @@ export async function GET(req: NextRequest) {
 
     const profileRows = (Array.isArray(profilesRes.data) ? profilesRes.data : []) as any[];
     const profileIds = profileRows.map((profile) => String(profile.id)).filter(Boolean);
-    const season = getSeasonForDate(new Date());
+    const season = (await resolveAgendaContext(new Date(), null)).season;
     const seasonProgressByUser = new Map<string, { xp: number; level: number }>();
     if (profileIds.length > 0) {
       const { data: seasonRows } = await admin

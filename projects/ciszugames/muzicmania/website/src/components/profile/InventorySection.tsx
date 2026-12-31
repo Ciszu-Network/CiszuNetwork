@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { useToast, PromoCodeCard, HobbyGate, PROFILE_FRAMES, useOverlayPortalTarget } from '@ciszu/ui';
+import { useToast, PromoCodeCard, HobbyGate, PROFILE_FRAMES, useOverlayPortalTarget, useDebugMode } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
 import { equipItem, unequipItem, updateStreakAction, activateXpBooster, fetchXpBoosterStatus, fetchShopPreferences, updateShopPreferences, fetchSkinPackages, fetchSkinStyle, saveSkinStyle, type XpBoosterStatus } from '@/lib/economy/client';
 import { fetchShopInteractions, fetchShopItems, toggleShopInteraction } from '@/lib/economy/client';
@@ -255,6 +255,8 @@ export default function InventorySection({
 }) {
   const { toast } = useToast();
   const { t: st } = useSeasonT();
+  const debug = useDebugMode();
+  const showIds = debug.features.showIds;
   const overlayPortalTarget = useOverlayPortalTarget();
   const { points: walletPoints } = useWalletBalance(isOwnProfile ? userId : null);
   const [items, setItems] = useState<InventoryItem[]>([]);
@@ -1750,6 +1752,9 @@ export default function InventorySection({
         <div className="flex flex-1 flex-col p-3">
           <div className="flex flex-col items-center gap-1">
             <h3 className="text-center font-header text-[13px] font-black uppercase italic leading-tight tracking-tight text-white">{entry.item.name}</h3>
+            {showIds && (
+              <p className="max-w-full break-all text-center font-mono text-[7px] text-neon-cyan/60" title="ID del objeto">ID: {entry.item.id}</p>
+            )}
             <RarityBadge rarity={entry.item.rarity} />
           </div>
           {trialActive && entry.trial_expires_at && (
@@ -2184,6 +2189,9 @@ export default function InventorySection({
                     <div className="flex flex-1 flex-col p-3">
                       <div className="flex flex-col items-center gap-1">
                         <h3 className="text-center font-header text-[13px] font-black uppercase italic leading-tight tracking-tight text-white">{item.name}</h3>
+                        {showIds && (
+                          <p className="max-w-full break-all text-center font-mono text-[7px] text-neon-cyan/60" title="ID del objeto">ID: {item.id}</p>
+                        )}
                         <RarityBadge rarity={item.rarity} />
                         <p className="mt-1 text-center line-clamp-2 text-[9px] leading-relaxed text-white/45">{item.description || 'Objeto de MuzicMania.'}</p>
                         {kind === 'favorites' && !item.owned && (

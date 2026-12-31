@@ -470,3 +470,15 @@ _Última revisión: 27 dic 2026._
 La devcon incorpora la sección **MUZICMANIA STUDIO** (`Show-MuzicStudioSection` en `dev_console.ps1`, local/gitignored) que ejecuta `scripts/muzicmania-admin.js` (también local) y abre un menú interactivo para publicar/editar ítems de Twangies (precio Beatz/monedas, descripción, descuento falso, evento, rareza, categoría, asset key y metadata), crear eventos de temporada (`season_event_overrides`), noticias (`news_items`), misiones (`tasks` con usuarios permitidos, ventana, nivel y recompensas/ítem), overrides de recompensas del pase (`season_pass_overrides`) y ajustes de cuenta (Beatz, monedas de temporada, artículo, nivel/reset de pase, completar misión). También ofrece listados directos desde el menú. El script registra auditoría en `test/website/debug/local-logs/muzicmania-studio-<fecha>.log` y usa `SUPABASE_ACCESS_TOKEN` del vault sin imprimirlo.
 
 _Última revisión: 28 dic 2026._
+## Agenda MuzicMania, IDs y conversiones (31 dic 2026)
+
+MuzicMania Studio (`scripts/muzicmania-admin.js`) y su sección del devcon (`test/website/debug/dev_console.ps1`) incorporan la agenda independiente y las operaciones por ID descritas en `AGENDA_SYSTEM.md`:
+
+- `agenda-list`, `agenda-active`, `agenda-create`, `agenda-edit`, `agenda-toggle`, `agenda-remove`.
+- `agenda-auto-list`, `agenda-auto-set`, `agenda-auto-remove` (calendario mensual editable/desactivable por sistema y año).
+- `agenda-template-list`, `agenda-template-save`, `agenda-template-apply`.
+- `pass-set --save-template --festivity <tipo>` y `pass-retro --season-key ... --tier ... --level ... --item <nuevo> [--remove-old <viejo>] [--audience claimed|reached] [--dry-run]`.
+- `item-list` con UUID, `item-find <uuid|slug|nombre>` (shop_items, skin_packages, point_packages, season_currencies), `grant-item/remove-item` por UUID/slug/nombre y `item-convert`/`item-refund` masivo con `--dry-run` y `--keep-old`.
+- Usuarios resolubles por UUID, `@username`, nombre o email.
+
+_Última revisión: 31 dic 2026._

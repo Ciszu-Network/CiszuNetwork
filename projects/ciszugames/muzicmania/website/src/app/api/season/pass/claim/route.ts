@@ -3,15 +3,16 @@ import { z } from 'zod';
 import { createRateLimiter, parseJsonBody } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../../../auth/2fa/_lib';
 import { getMuzicPremiumState } from '@/lib/premium/server';
-import { applyPassRewardOverrides, buildPassRewards, getSeasonForDate } from '@/lib/seasons';
+import { applyPassRewardOverrides, buildPassRewards, type PassRewardOverrideRow } from '@/lib/seasons';
 import { buildSeasonContext } from '@/lib/seasonServer';
+import { resolveAgendaContext } from '@/lib/agendaServer';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const limiter = createRateLimiter({ windowMs: 60_000, max: 60 });
 const schema = z.object({
-  season_key: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+  season_key: z.string().regex(/^[a-z0-9][a-z0-9_.:-]{1,80}$/i),
   tier: z.enum(['free', 'premium']),
   level: z.number().int().min(1).max(100).optional(),
   all: z.boolean().optional(),
@@ -27,8 +28,9 @@ export async function POST(req: NextRequest) {
   const parsed = await parseJsonBody(req, schema);
   if (!parsed.success) return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
 
-  const season = getSeasonForDate(new Date());
-  if (parsed.data.season_key !== season.seasonKey) {
+  const resolved = await resolveAgendaContext(new Date(), user.userId);
+  const season = resolved.season;
+  if (!resolved.passActive || parsed.data.season_key !== season.seasonKey) {
     return NextResponse.json({ error: 'season_expired' }, { status: 409 });
   }
 
@@ -45,14 +47,9 @@ export async function POST(req: NextRequest) {
 
   const admin = adminClient() as any;
   const tier = parsed.data.tier;
-  const { data: overrideRows } = await admin
-    .schema('muzicmania')
-    .from('season_pass_overrides')
-    .select('tier,level,patch')
-    .eq('season_key', season.seasonKey);
   const rewards = applyPassRewardOverrides(
     buildPassRewards(season),
-    Array.isArray(overrideRows) ? overrideRows as Array<{ tier: 'free' | 'premium'; level: number; patch: Record<string, unknown> }> : [],
+    resolved.passRewardOverrides as PassRewardOverrideRow[],
   );
 
   const rewardPayload = (reward: { kind: string; coins?: number; beatz?: number; xp?: number; itemSlug?: string; label: { en: string } }) => ({

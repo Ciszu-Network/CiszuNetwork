@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useToast } from '@ciszu/ui';
+import { useToast, useDebugMode } from '@ciszu/ui';
 import type { ShopItem, SkinPackage } from '@/lib/economy/types';
 import { CosmeticVisual } from '@/components/cosmetics/CosmeticVisual';
 import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
@@ -161,6 +161,8 @@ export default function SkinPackagesStore({
   onPreviewItem?: (item: ShopItem) => void;
 }) {
   const { toast } = useToast();
+  const debug = useDebugMode();
+  const showIds = debug.features.showIds;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [previewPkgId, setPreviewPkgId] = useState<string | null>(null);
   const [showInfo, setShowInfo] = useState(false);
@@ -272,6 +274,7 @@ export default function SkinPackagesStore({
           <button type="button" onClick={() => setSelectedId(pkg.id)} className="text-center">
             <h3 className="font-header text-base font-black leading-tight text-white transition hover:text-cyan-200">{pkg.name}</h3>
           </button>
+          {showIds && <p className="mt-0.5 break-all text-center font-mono text-[7px] text-neon-cyan/60" title="ID del paquete">ID: {pkg.id}</p>}
           <p className="mt-1 line-clamp-2 text-center text-[9px] leading-relaxed text-white/45">{pkg.description}</p>
           <CreatorLine item={packageItem} compact centered />
           <div className="mt-2 text-center">

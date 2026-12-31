@@ -1,5 +1,5 @@
 export type DebugSite = 'ciszu' | 'ciszukoantony' | 'muzicmania' | 'ciszubot';
-export type DebugFeature = 'placeholders' | 'simulatedAnalytics' | 'officialEditor' | 'cheats';
+export type DebugFeature = 'placeholders' | 'simulatedAnalytics' | 'officialEditor' | 'cheats' | 'showIds';
 export type DebugRole = 'owner' | 'admin' | 'beta';
 
 export interface DebugStaff {
@@ -44,4 +44,5 @@ export const EMPTY_DEBUG_FEATURES: Record<DebugFeature, boolean> = {
   simulatedAnalytics: false,
   officialEditor: false,
   cheats: false,
+  showIds: false,
 };

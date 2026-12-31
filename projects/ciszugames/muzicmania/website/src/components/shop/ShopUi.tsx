@@ -327,6 +327,14 @@ export function FlagIcon({ size = 13 }: IconProps) {
 export function InfoCircleIcon({ size = 13 }: IconProps) {
   return <SvgBase size={size}><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 7.5h.01" /></SvgBase>;
 }
+export function CopyIcon({ size = 13 }: IconProps) {
+  return (
+    <SvgBase size={size}>
+      <rect x="9" y="9" width="11" height="11" rx="2" />
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+    </SvgBase>
+  );
+}
 export function PlayIcon({ size = 13 }: IconProps) {
   return <SvgBase size={size}><path d="m8 5 11 7-11 7V5Z" fill="currentColor" stroke="none" /></SvgBase>;
 }
@@ -1300,6 +1308,24 @@ export function ShopItemActionsMenu({
             className={rowClass}
           >
             <InfoCircleIcon size={13} /> Información
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              void (async () => {
+                try {
+                  await navigator.clipboard.writeText(String(item.id));
+                  toast(`ID copiado: ${item.id}`, 'success');
+                } catch {
+                  toast(`ID del objeto: ${item.id}`, 'success');
+                }
+              })();
+            }}
+            className={rowClass}
+          >
+            <CopyIcon size={13} /> Copiar ID
           </button>
           <div className="my-1 h-px bg-white/5" />
           {creators.map(({ role, label, creator }) => (

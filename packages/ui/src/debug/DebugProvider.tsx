@@ -219,6 +219,7 @@ export function DebugProvider({ site, children }: { site: DebugSite; children: R
       simulatedAnalytics: Boolean(status.features.simulatedAnalytics && featureOverrides.simulatedAnalytics !== false),
       officialEditor: Boolean(status.features.officialEditor && featureOverrides.officialEditor !== false),
       cheats: Boolean(status.features.cheats && featureOverrides.cheats !== false),
+      showIds: Boolean(status.features.showIds && featureOverrides.showIds === true),
     };
   }, [enabled, featureOverrides, status]);
 

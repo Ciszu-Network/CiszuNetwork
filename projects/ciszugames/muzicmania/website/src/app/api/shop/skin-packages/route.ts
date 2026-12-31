@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createRateLimiter } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../../auth/2fa/_lib';
 import { expireTrials } from '@/lib/economy/trials';
-import { getSeasonForDate } from '@/lib/seasons';
+import { resolveAgendaContext } from '@/lib/agendaServer';
 import type { ShopCreator, ShopItem } from '@/lib/economy/types';
 
 export const runtime = 'nodejs';
@@ -291,7 +291,7 @@ export async function GET(req: NextRequest) {
   const official = (officialRes?.data as ProfileRow | null) ?? null;
 
   const nowMs = Date.now();
-  const season = getSeasonForDate(new Date());
+  const season = (await resolveAgendaContext(new Date(), user?.userId ?? null)).season;
   const rows = packageRows.map((pkg) => {
     const meta = (pkg.metadata ?? {}) as Record<string, unknown>;
     const seasonal = meta.seasonal === true;

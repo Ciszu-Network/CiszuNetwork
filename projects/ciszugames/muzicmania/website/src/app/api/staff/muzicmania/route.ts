@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { adminClient, authenticate, verifyStaffElevation } from '../../auth/2fa/_lib';
 import { isBotRequest } from '@/lib/botId';
-import { getSeasonForDate } from '@/lib/seasons';
+import { resolveAgendaContext } from '@/lib/agendaServer';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -61,7 +61,7 @@ async function resolveUserId(admin: any, ref: string): Promise<string> {
 }
 
 async function loadTarget(admin: any, userId: string) {
-  const season = getSeasonForDate(new Date());
+  const season = (await resolveAgendaContext(new Date(), null)).season;
   const [
     profileRes, walletRes, seasonWalletsRes, inventoryRes, tasksRes, progressRes,
     seasonProgressRes, claimsRes, catalogRes,
@@ -105,7 +105,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const ref = url.searchParams.get('userId') || url.searchParams.get('q') || '';
   if (!ref) {
-    const season = getSeasonForDate(new Date());
+    const season = (await resolveAgendaContext(new Date(), null)).season;
     const admin = auth.admin;
     const [{ data: catalog }, { data: recent }] = await Promise.all([
       admin.schema('muzicmania').from('shop_items').select('id,slug,name,category,rarity,price_points,enabled').eq('enabled', true).order('sort_order'),

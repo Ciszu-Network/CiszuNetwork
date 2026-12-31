@@ -29,6 +29,7 @@ const FEATURE_LABELS: Record<DebugFeature, { label: string; hint: string }> = {
   simulatedAnalytics: { label: 'Analíticas simuladas', hint: 'Muestra métricas de prueba sin tocar la DB.' },
   officialEditor: { label: 'Editor oficial', hint: 'Edita los niveles oficiales de MuzicMania.' },
   cheats: { label: 'Cheats limpios', hint: 'Vida infinita y salto de nivel en MuzicMania.' },
+  showIds: { label: 'Mostrar IDs', hint: 'Muestra el ID de cada objeto de tienda e inventario (útil para devcon y conversiones).' },
 };
 
 export function DebugTag({ label = 'BOT', className = '' }: { label?: string; className?: string }) {
@@ -215,7 +216,7 @@ export function DebugPanelBody({ onClose, showHeader = true }: { onClose?: () =>
                   onClick={() => {
                     if (!wlStaff) return;
                     setWlBusy(true);
-                    void debug.apiFetch('/api/debug/whitelist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ staff_id: wlStaff, site: '*', role: 'beta', features: { placeholders: true, simulatedAnalytics: true, officialEditor: false, cheats: false }, enabled: true }) })
+                    void debug.apiFetch('/api/debug/whitelist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ staff_id: wlStaff, site: '*', role: 'beta', features: { placeholders: true, simulatedAnalytics: true, officialEditor: false, cheats: false, showIds: true }, enabled: true }) })
                       .then((response) => (response.ok ? response.json() : null))
                       .then(() => debug.apiFetch('/api/debug/whitelist').then((response) => (response.ok ? response.json() : null)).then((data) => { setWl(data); setWlStaff(''); }))
                       .finally(() => setWlBusy(false));

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { parseJsonBody } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../auth/2fa/_lib';
 import { ensureSeasonNotifications } from '@/lib/seasonServer';
-import { getSeasonForDate } from '@/lib/seasons';
+import { resolveAgendaContext } from '@/lib/agendaServer';
 import { grantDailyTrialForUser } from '@/lib/economy/dailyTrials';
 
 export const runtime = 'nodejs';
@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   const search = (sp.get('search') ?? '').trim().slice(0, 80);
   const admin = adminClient() as any;
   await grantDailyTrialForUser(admin, user.userId);
-  await ensureSeasonNotifications(user.userId, getSeasonForDate(new Date()));
+  await ensureSeasonNotifications(user.userId, (await resolveAgendaContext(new Date(), user.userId)).season);
 
   let query = admin.schema('muzicmania').from('notifications')
     .select('id,kind,title,body,href,metadata,read_at,created_at')

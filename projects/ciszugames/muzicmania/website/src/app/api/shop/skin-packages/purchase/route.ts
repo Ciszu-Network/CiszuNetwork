@@ -4,7 +4,7 @@ import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork
 import { adminClient, authenticate } from '../../../auth/2fa/_lib';
 import { isBotAccount } from '@/lib/botAccounts';
 import { expireTrials } from '@/lib/economy/trials';
-import { getSeasonForDate } from '@/lib/seasons';
+import { resolveAgendaContext } from '@/lib/agendaServer';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -36,8 +36,8 @@ export async function POST(req: NextRequest) {
     .maybeSingle();
   if (!pkg || pkg.enabled === false) return NextResponse.json({ error: 'package_not_found' }, { status: 404 });
   const meta = (pkg.metadata ?? {}) as Record<string, unknown>;
-  const season = getSeasonForDate(new Date());
-  if (meta.seasonal === true && Number(meta.season_month ?? 0) !== season.month) {
+  const season = (await resolveAgendaContext(new Date(), user.userId)).season;
+  if (meta.seasonal === true && Number(meta.season_month ?? 0) !== season.month && String(meta.season_slug ?? '') !== season.slug && String(meta.agenda_key ?? '') !== season.seasonKey) {
     return NextResponse.json({ error: 'item_not_available', message: 'Este paquete solo está disponible en su temporada.' }, { status: 409 });
   }
 

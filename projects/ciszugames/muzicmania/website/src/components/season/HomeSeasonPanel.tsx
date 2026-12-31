@@ -20,7 +20,9 @@ export default function HomeSeasonPanel() {
   const season = data?.season;
   if (!season) return null;
   const viewer = data?.viewer;
-  const remaining = season.endMs - now;
+  const eventStartMs = season.eventStartMs ?? season.startMs;
+  const eventEndMs = season.eventEndMs ?? season.endMs;
+  const remaining = eventEndMs - now;
 
   return (
     <section className="relative container mx-auto px-4 pt-10 pb-2">
@@ -54,7 +56,7 @@ export default function HomeSeasonPanel() {
               <span className="rounded-full border px-2.5 py-1" style={{ borderColor: `${season.colors.primary}55`, color: season.colors.accent }}>
                 {t('seasonEndsIn')}: {formatCountdown(remaining, lang)}
               </span>
-              <span className="hidden sm:inline text-white/30">{formatSeasonRange(season, lang)}</span>
+              <span className="hidden sm:inline text-white/30">{formatSeasonRange({ startMs: eventStartMs, endMs: eventEndMs }, lang)}</span>
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
               <Link

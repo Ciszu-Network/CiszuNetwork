@@ -9,6 +9,7 @@ function cleanFeatures(raw: unknown): Record<DebugFeature, boolean> {
     simulatedAnalytics: value.simulatedAnalytics === true,
     officialEditor: value.officialEditor === true,
     cheats: value.cheats === true,
+    showIds: value.showIds !== false,
   };
 }
 

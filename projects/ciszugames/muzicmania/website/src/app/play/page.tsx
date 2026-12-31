@@ -50,7 +50,7 @@ import SeasonNewsModal, { isSeasonNewsPending, markSeasonNewsSeen } from '@/comp
 import SeasonPassClient from '@/components/season/SeasonPassClient';
 import EventsClient from '@/components/season/EventsClient';
 import { getSeasonEventLevel } from '@/data/seasonEvents';
-import { getSeasonByEventKey, getSeasonForDate } from '@/lib/seasons';
+import { SEASON_CONFIGS, getSeasonByEventKey, getSeasonForDate } from '@/lib/seasons';
 import { getGuestId, getGuestName } from '@/lib/guest';
 import { isTauri } from '@/lib/isTauri';
 import { setLauncherVip } from '@/lib/launcherVip';
@@ -2140,13 +2140,33 @@ function PlayPageContent() {
   };
 
   const startSeasonEventLevel = (eventKey: string): boolean => {
-    const eventSeason = getSeasonByEventKey(eventKey);
+    let eventSeason = getSeasonByEventKey(eventKey);
+    const agendaEvent = seasonCtx.data?.agenda?.active?.event?.find((entry) => entry.key === eventKey) ?? null;
+    if (!eventSeason && agendaEvent && seasonCtx.data?.season) {
+      const payload = (agendaEvent.payload ?? {}) as Record<string, unknown>;
+      const rawTrackId = payload.track_id ?? payload.trackId ?? (payload.song && typeof payload.song === 'object' ? (payload.song as Record<string, unknown>).trackId : null);
+      const matchedMonth = typeof rawTrackId === 'string'
+        ? SEASON_CONFIGS.find((config) => config.song.trackId === rawTrackId)?.month
+        : undefined;
+      const baseSeason = seasonCtx.data.season;
+      eventSeason = {
+        ...baseSeason,
+        month: matchedMonth ?? baseSeason.month,
+        eventKey,
+        song: {
+          ...baseSeason.song,
+          trackId: typeof rawTrackId === 'string' && rawTrackId.trim() ? rawTrackId.trim() : baseSeason.song.trackId,
+        },
+        eventTitle: { en: agendaEvent.title, es: agendaEvent.titleEs || agendaEvent.title },
+      } as unknown as NonNullable<ReturnType<typeof getSeasonByEventKey>>;
+    }
     if (!eventSeason) {
       toast('Evento no encontrado.', 'error');
       return false;
     }
-    const activeSeason = getSeasonForDate();
-    if (eventSeason.seasonKey !== activeSeason.seasonKey) {
+    const currentSeasonKey = seasonCtx.data?.season?.seasonKey ?? getSeasonForDate().seasonKey;
+    const isActiveAgendaEvent = Boolean(agendaEvent) || (seasonCtx.data?.season?.eventKey === eventKey);
+    if (eventSeason.seasonKey !== currentSeasonKey && !isActiveAgendaEvent) {
       const completed = seasonCtx.data?.viewer?.eventCompletions?.some((row) => row.event_key === eventKey);
       if (!completed) {
         toast('Este evento ya terminó. Complétalo durante su temporada para desbloquearlo en la Librería.', 'error');

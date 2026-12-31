@@ -1,4 +1,5 @@
 import type { PublicSeasonSummary, LocalizedText, SeasonItemConfig, SeasonMissionConfig, SeasonCurrencyConfig } from '@/lib/seasons';
+import type { AgendaState } from '@/lib/agenda';
 
 export interface SeasonPassClaimState {
   tier: 'free' | 'premium';
@@ -86,6 +87,8 @@ export interface SeasonContextResponse {
   news?: NewsItem[];
   eventOverrides?: SeasonEventOverride[];
   passRewardOverrides?: PassRewardOverride[];
+  /** Agenda independiente por sistemas (temporada, pase, evento, decoración). */
+  agenda?: AgendaState;
 }
 
 export interface ProfileSeasonStats {

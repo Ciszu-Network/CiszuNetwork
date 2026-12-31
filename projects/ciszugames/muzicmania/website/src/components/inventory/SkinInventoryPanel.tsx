@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useDebugMode } from '@ciszu/ui';
 import { CosmeticVisual } from '@/components/cosmetics/CosmeticVisual';
 import type { ShopItem, SkinPackage } from '@/lib/economy/types';
 import {
@@ -419,6 +420,8 @@ export default function SkinInventoryPanel({
   isInteractionBusy: (itemId: string, kind: InteractionKind) => boolean;
   onInfoItem: (item: ShopItem) => void;
 }) {
+  const debug = useDebugMode();
+  const showIds = debug.features.showIds;
   const ownedArrow = useMemo(() => {
     const set = new Set<string>(Array.from(FREE_ARROW_SKINS));
     for (const entry of entries) {
@@ -624,6 +627,9 @@ export default function SkinInventoryPanel({
             <p className="mt-1 line-clamp-2 text-[8px] leading-relaxed text-white/45">
               {shopItem.description || component.description || 'Objeto cosmético de MuzicMania.'}
             </p>
+            {showIds && (
+              <p className="mt-0.5 break-all font-mono text-[7px] text-neon-cyan/60" title="ID del objeto">ID: {shopItem.id}</p>
+            )}
             {owned ? (
               <>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1">
@@ -727,6 +733,9 @@ export default function SkinInventoryPanel({
             <p className="mt-1 line-clamp-2 text-[8px] leading-relaxed text-white/45">
               {shopItem.description || entry.item.description || 'Estallido de partículas de MuzicMania.'}
             </p>
+            {showIds && (
+              <p className="mt-0.5 break-all font-mono text-[7px] text-neon-cyan/60" title="ID del objeto">ID: {shopItem.id}</p>
+            )}
             <div className="mt-1.5 flex flex-wrap items-center gap-1">
               {LANE_LABELS.map((label, lane) => {
                 const active = (loadout.lanes[lane].particle ?? '') === assetKey;

@@ -12,6 +12,7 @@ import {
   type ActiveSeason,
   type PublicSeasonSummary,
 } from '@/lib/seasons';
+import { resolveAgendaContext } from '@/lib/agendaServer';
 import type {
   ProfileSeasonStats,
   SeasonContextResponse,
@@ -274,7 +275,7 @@ async function runSeasonEndingFanOut(
 }
 
 export async function notifySeasonEndingSoonAllUsers(now: Date = new Date()): Promise<SeasonEndingNotifyResult> {
-  const season = getSeasonForDate(now);
+  const season = (await resolveAgendaContext(now, null)).season;
   const nowMs = now.getTime();
   const remainingMs = Math.max(0, season.endMs - nowMs);
   const base = {
@@ -339,7 +340,9 @@ function buildViewerState(raw: RawViewer, season: ActiveSeason, premium: boolean
   const xp = Number(raw.progressRow?.xp ?? 0);
   const lvl = seasonLevelProgress(xp);
   const currentWallet = raw.walletRows.find((row) => row.season_key === season.seasonKey) ?? null;
-  const currentCompletion = raw.completions.find((row) => row.season_key === season.seasonKey) ?? null;
+  const currentCompletion = raw.completions.find((row) => row.season_key === season.seasonKey && row.event_key === season.eventKey)
+    ?? raw.completions.find((row) => row.season_key === season.seasonKey)
+    ?? null;
   return {
     progress: {
       xp,
@@ -432,9 +435,10 @@ export async function buildSeasonContext(
   options: { ensureNotifications?: boolean; now?: Date } = {},
 ): Promise<SeasonContextResponse> {
   const now = options.now ?? new Date();
-  const season = getSeasonForDate(now);
-  const upcoming = getUpcomingSeasons(now, 6).map((item) => toPublicSeason(item, now.getTime()));
-  const recent = getRecentSeasons(now, 6).map((item) => toPublicSeason(item, now.getTime()));
+  const resolved = await resolveAgendaContext(now, userId);
+  const season = resolved.season;
+  const upcoming = resolved.upcomingSeasons;
+  const recent = resolved.recentSeasons;
   const [promoEnabled, studioContent] = await Promise.all([
     isSeasonPromoFlagEnabled(),
     loadStudioContent(season.seasonKey),
@@ -454,6 +458,10 @@ export async function buildSeasonContext(
     }
   }
 
+  const passRewardOverrides = resolved.passRewardOverrides.length > 0
+    ? resolved.passRewardOverrides
+    : studioContent.passRewardOverrides;
+
   return {
     nowMs: now.getTime(),
     season: toPublicSeason(season, now.getTime()),
@@ -466,16 +474,18 @@ export async function buildSeasonContext(
     },
     news: studioContent.news,
     eventOverrides: studioContent.eventOverrides,
-    passRewardOverrides: studioContent.passRewardOverrides,
+    passRewardOverrides,
+    agenda: resolved.agenda,
   };
 }
 
 export async function getActiveSeasonOrThrow(): Promise<ActiveSeason> {
-  return getSeasonForDate(new Date());
+  return (await resolveAgendaContext(new Date(), null)).season;
 }
 
 export async function getProfileSeasonStats(userId: string): Promise<ProfileSeasonStats> {
-  const season = getSeasonForDate(new Date());
+  const resolved = await resolveAgendaContext(new Date(), userId);
+  const season = resolved.season;
   const raw = await loadRawViewer(userId, season);
   const xp = Number(raw.progressRow?.xp ?? 0);
   const lvl = seasonLevelProgress(xp);

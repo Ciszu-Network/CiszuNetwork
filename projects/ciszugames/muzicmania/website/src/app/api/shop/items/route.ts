@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminClient, authenticate } from '../../auth/2fa/_lib';
 import { quoteDiscountTarget, resolveDiscountCandidates } from '@ciszunetwork/utils/discounts-server';
-import { getSeasonForDate, isCreatedRecently, SEASON_NEW_WINDOWS } from '@/lib/seasons';
+import { resolveAgendaContext } from '@/lib/agendaServer';
+import { isCreatedRecently, SEASON_NEW_WINDOWS } from '@/lib/seasons';
 import { fakeListPrice } from '@/lib/economy/pricing';
 import type { ShopCreator } from '@/lib/economy/types';
 import { expireTrials, trialMeta } from '@/lib/economy/trials';
@@ -142,7 +143,7 @@ export async function GET(req: NextRequest) {
   const discountUser = user ? { userId: user.userId, userRef: user.userId, email: user.email ?? null } : null;
   const candidates = await resolveDiscountCandidates({ website: 'muzicmania', user: discountUser });
 
-  const season = getSeasonForDate(new Date());
+  const season = (await resolveAgendaContext(new Date(), null)).season;
   const nowMs = Date.now();
   const visibleItems = rows.filter((item) => {
     // Personajes bloqueados durante la beta (ni tienda ni inventario).
@@ -154,7 +155,9 @@ export async function GET(req: NextRequest) {
     // Los cosméticos ganados (staff/racha) no se venden en la tienda.
     if (meta.hidden_from_shop === true || meta.earned === true || meta.grant) return false;
     if (meta.seasonal === true) {
-      return Number(meta.season_month) === season.month;
+      return Number(meta.season_month) === season.month
+        || String(meta.season_slug ?? '') === season.slug
+        || String(meta.agenda_key ?? '') === season.seasonKey;
     }
     return true;
   });

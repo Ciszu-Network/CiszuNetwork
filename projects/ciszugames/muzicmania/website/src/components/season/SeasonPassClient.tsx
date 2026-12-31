@@ -150,6 +150,8 @@ export default function SeasonPassClient({
 
   const season = data?.season;
   const viewer = data?.viewer;
+  const passStartMs = season?.passStartMs ?? season?.startMs ?? now;
+  const passEndMs = season?.passEndMs ?? season?.endMs ?? now;
   const rewards = useMemo(() => (season ? applyPassRewardOverrides(buildPassRewards(season as unknown as SeasonConfig), data?.passRewardOverrides) : []), [season, data?.passRewardOverrides]);
   const currentLevel = Math.min(100, Math.max(0, viewer?.progress.level ?? 0));
   const claimSet = useMemo(
@@ -635,12 +637,12 @@ export default function SeasonPassClient({
             </h1>
             <p className="mt-1.5 max-w-2xl text-[10px] font-bold text-white/50">{localized(season.tagline, lang)}</p>
             <p className="mt-2 text-[8px] font-black uppercase tracking-widest text-white/35">
-              {formatSeasonRange(season, lang)} · {t('localTime')}
+              {formatSeasonRange({ startMs: passStartMs, endMs: passEndMs }, lang)} · {t('localTime')}
             </p>
           </div>
           <div className="text-right">
             <p className="text-[8px] font-black uppercase tracking-[0.25em] text-white/45">{t('seasonEndsIn')}</p>
-            <p className="mt-1 font-header text-xl font-black tabular-nums italic text-white">{formatCountdown(season.endMs - now, lang)}</p>
+            <p className="mt-1 font-header text-xl font-black tabular-nums italic text-white">{formatCountdown(passEndMs - now, lang)}</p>
             <div className="mt-2 flex items-center justify-end gap-2">
               <button
                 type="button"

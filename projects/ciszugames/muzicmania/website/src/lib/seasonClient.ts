@@ -85,3 +85,11 @@ export function updateSeasonDecorations(enabled: boolean) {
     body: JSON.stringify({ season_decorations: enabled }),
   });
 }
+
+export function updateAgendaPreferences(preferences: { disabled_ids?: string[]; disabled_systems?: Array<'season' | 'pass' | 'event' | 'decoration'> }) {
+  return jsonFetch<{ profile: Record<string, unknown> }>('/api/profile/settings', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ agenda_preferences: preferences }),
+  });
+}

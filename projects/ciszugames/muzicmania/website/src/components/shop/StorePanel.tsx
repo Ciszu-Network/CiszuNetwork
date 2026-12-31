@@ -12,7 +12,7 @@ import {
   setStoredCurrency,
   type CurrencyCode,
 } from '@ciszunetwork/utils/currency';
-import { FlagIcon, PromoRedeemCard, currencyFlag, useToast } from '@ciszu/ui';
+import { FlagIcon, PromoRedeemCard, currencyFlag, useToast, useDebugMode } from '@ciszu/ui';
 import {
   activateXpBooster,
   checkoutShopCart,
@@ -192,6 +192,8 @@ function ClearIcon({ size = 12 }: { size?: number }) {
 
 export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: string | null; onBack: () => void; onEquipArrow: (assetKey: string) => void }) {
   const { user: appUser } = useAppStore();
+  const debug = useDebugMode();
+  const showIds = debug.features.showIds;
   const { toast } = useToast();
   const seasonCtx = useSeason();
   const { t: st, lang } = useSeasonT();
@@ -233,6 +235,14 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
   const [giftMessage, setGiftMessage] = useState('');
 
   const [quickModal, setQuickModal] = useState<QuickModal>(null);
+  const copyId = async (id: string) => {
+    try {
+      await navigator.clipboard.writeText(id);
+      toast(`ID copiado: ${id}`, 'success');
+    } catch {
+      toast(`ID: ${id}`, 'success');
+    }
+  };
   const [prefs, setPrefs] = useState<ShopPreferences>(DEFAULT_PREFS);
   const [prefsLoaded, setPrefsLoaded] = useState(false);
   const [cart, setCart] = useState<ShopCartLine[]>([]);
@@ -1629,6 +1639,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
           <button type="button" onClick={() => setSelectedItem(item)} className="text-center">
             <h3 className="font-header text-base font-black leading-tight text-white transition hover:text-cyan-200">{item.name}</h3>
           </button>
+          {showIds && <p className="mt-0.5 break-all text-center font-mono text-[7px] text-neon-cyan/60" title="ID del objeto">ID: {item.id}</p>}
           <p className="mt-1 text-center text-[9px] leading-relaxed text-white/45">{item.description}</p>
           <CreatorLine item={item} compact centered />
           <div className="mt-2 flex justify-center">
@@ -1768,6 +1779,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
           <button type="button" onClick={() => setSelectedItem(item)} className="text-center">
             <h3 className="font-header text-base font-black leading-tight text-white transition hover:text-amber-100">{item.name}</h3>
           </button>
+          {showIds && <p className="mt-0.5 break-all text-center font-mono text-[7px] text-neon-cyan/60" title="ID del objeto">ID: {item.id}</p>}
           <p className="mt-1 text-center text-[9px] leading-relaxed text-white/45">{item.description}</p>
           <CreatorLine item={item} compact centered />
           <div className="mt-2 flex justify-center">
@@ -2148,7 +2160,8 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
               const hasDiscount = effectiveCents < baseCents && pkg.discount;
               const badgeLabel = pkg.badge ?? 'Beatz';
               return (
-                <button key={pkg.id} type="button" disabled={!flags.crypto || busy !== null} onClick={() => void buyPackage(pkg)} className="rounded-2xl border border-white/10 bg-black/40 p-4 text-left transition hover:border-fuchsia-400/40 disabled:opacity-50">
+                <div key={pkg.id} className="relative">
+                <button type="button" disabled={!flags.crypto || busy !== null} onClick={() => void buyPackage(pkg)} className="w-full rounded-2xl border border-white/10 bg-black/40 p-4 text-left transition hover:border-fuchsia-400/40 disabled:opacity-50">
                   <div className="flex items-start justify-between gap-3">
                     <p className="inline-flex items-center gap-1 rounded-full border border-fuchsia-400/40 bg-gradient-to-r from-blue-500/20 via-purple-500/20 to-fuchsia-500/20 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-fuchsia-100 shadow-[0_0_18px_-8px_rgba(168,85,247,0.8)]">
                       <BeatzIcon size={11} /> {badgeLabel}
@@ -2159,6 +2172,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
                     <BeatzIcon size={18} />
                     {formatMzP(pkg.points_base + pkg.bonus_points)}
                   </p>
+                  {showIds && <p className="break-all font-mono text-[7px] text-neon-cyan/60" title="ID del paquete">ID: {pkg.id}</p>}
                   <p className="text-[10px] text-white/40">
                     {hasDiscount ? (
                       <>
@@ -2176,6 +2190,10 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
                   )}
                   {!flags.crypto && <p className="mt-2 text-[8px] uppercase tracking-widest text-white/30">Cripto desactivado</p>}
                 </button>
+                <button type="button" onClick={() => void copyId(pkg.id)} className="absolute bottom-2 right-2 rounded-lg border border-white/10 bg-black/70 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-white/55 transition hover:text-white">
+                  Copiar ID
+                </button>
+                </div>
               );
             })}
           </div>
@@ -2201,12 +2219,12 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
                   const effectiveCents = pkg.effective_price_cents ?? pkg.price_cents;
                   const hasDiscount = effectiveCents < baseCents && pkg.discount;
                   return (
+                    <div key={pkg.id} className="relative">
                     <button
-                      key={pkg.id}
                       type="button"
                       disabled={!flags.crypto || busy !== null}
                       onClick={() => void buyPackage(pkg)}
-                      className="rounded-2xl border border-white/10 bg-black/40 p-4 text-left transition hover:border-cyan-300/40 disabled:opacity-50"
+                      className="w-full rounded-2xl border border-white/10 bg-black/40 p-4 text-left transition hover:border-cyan-300/40 disabled:opacity-50"
                       style={{ borderColor: `${activeSeason.currency.color}33` }}
                     >
                       <div className="flex items-start justify-between gap-3">
@@ -2223,6 +2241,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
                         {(pkg.points_base + pkg.bonus_points).toLocaleString()}
                         {pkg.bonus_points > 0 ? <span className="text-[9px] font-black text-emerald-300">+{pkg.bonus_points} bonus</span> : null}
                       </p>
+                      {showIds && <p className="break-all font-mono text-[7px] text-neon-cyan/60" title="ID del paquete">ID: {pkg.id}</p>}
                       <p className="text-[10px] text-white/40">
                         {hasDiscount ? (
                           <>
@@ -2238,6 +2257,10 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
                       )}
                       {!flags.crypto && <p className="mt-2 text-[8px] uppercase tracking-widest text-white/30">Cripto desactivado</p>}
                     </button>
+                    <button type="button" onClick={() => void copyId(pkg.id)} className="absolute bottom-2 right-2 rounded-lg border border-white/10 bg-black/70 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-white/55 transition hover:text-white">
+                      Copiar ID
+                    </button>
+                    </div>
                   );
                 })}
               </div>

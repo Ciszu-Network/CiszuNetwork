@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { createRateLimiter, parseJsonBody } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../../auth/2fa/_lib';
 import { taskPeriod } from '@/lib/economy/tasks';
-import { getSeasonForDate, isSeasonContentNew, seasonLevelProgress } from '@/lib/seasons';
+import { isSeasonContentNew, seasonLevelProgress } from '@/lib/seasons';
+import { resolveAgendaContext } from '@/lib/agendaServer';
 import { maybeNotifyStreakReminder, type StreakStatusShape } from '@/lib/economy/streakReminder';
 
 export const runtime = 'nodejs';
@@ -15,7 +16,7 @@ export async function GET(req: NextRequest) {
   const user = await authenticate(req);
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   const admin = adminClient() as any;
-  const season = getSeasonForDate(new Date());
+  const season = (await resolveAgendaContext(new Date(), user.userId)).season;
   const [tasksResult, progressResult, profileResult, streakResult, seasonProgressResult] = await Promise.all([
     admin.schema('muzicmania').from('tasks').select('key,title,description,cadence,metric,target,points,xp,sort_order,season_month,reward_coins,reward_item_slug,target_user_ids,starts_at,ends_at,min_level,max_level').eq('enabled', true).order('sort_order'),
     admin.schema('muzicmania').from('task_progress').select('task_key,period_key,progress,claimed_at').eq('user_id', user.userId),
@@ -136,7 +137,7 @@ export async function POST(req: NextRequest) {
   const awardedPoints = already ? 0 : Math.max(0, Number(row?.points ?? 0));
   const awardedXp = already ? 0 : Math.max(0, Number(row?.xp ?? 0));
   const awardedCoins = already ? 0 : Math.max(0, Number(row?.coins ?? 0));
-  const season = getSeasonForDate(new Date());
+  const season = (await resolveAgendaContext(new Date(), user.userId)).season;
   if (!already && (awardedPoints > 0 || awardedXp > 0 || awardedCoins > 0 || grantedItem)) {
     const summary: string[] = [];
     if (awardedPoints > 0) summary.push(`+${awardedPoints.toLocaleString('es-VE')} Beatz`);

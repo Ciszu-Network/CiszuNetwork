@@ -26,6 +26,7 @@ function featuresOf(row: Row): Record<DebugFeature, boolean> {
     simulatedAnalytics: raw.simulatedAnalytics === true,
     officialEditor: raw.officialEditor === true,
     cheats: raw.cheats === true,
+    showIds: raw.showIds !== false,
   };
 }
 
@@ -95,11 +96,11 @@ export async function buildDebugStatus({
     };
   });
   if (!staff) {
-    return { authorized: false, reason: 'not_staff', staff: null, features: { placeholders: false, simulatedAnalytics: false, officialEditor: false, cheats: false }, links };
+    return { authorized: false, reason: 'not_staff', staff: null, features: { placeholders: false, simulatedAnalytics: false, officialEditor: false, cheats: false, showIds: false }, links };
   }
 
   if (!whitelist) {
-    return { authorized: false, reason: 'not_whitelisted', staff: null, features: { placeholders: false, simulatedAnalytics: false, officialEditor: false, cheats: false }, links };
+    return { authorized: false, reason: 'not_whitelisted', staff: null, features: { placeholders: false, simulatedAnalytics: false, officialEditor: false, cheats: false, showIds: false }, links };
   }
 
   const debugStaff = {
@@ -110,11 +111,11 @@ export async function buildDebugStatus({
   };
 
   if (whitelist.enabled === false) {
-    return { authorized: false, reason: 'disabled', staff: debugStaff, features: { placeholders: false, simulatedAnalytics: false, officialEditor: false, cheats: false }, links };
+    return { authorized: false, reason: 'disabled', staff: debugStaff, features: { placeholders: false, simulatedAnalytics: false, officialEditor: false, cheats: false, showIds: false }, links };
   }
 
   if (!verifyElevation(user.userId, elevationToken)) {
-    return { authorized: false, reason: 'elevation_required', staff: debugStaff, features: { placeholders: false, simulatedAnalytics: false, officialEditor: false, cheats: false }, links };
+    return { authorized: false, reason: 'elevation_required', staff: debugStaff, features: { placeholders: false, simulatedAnalytics: false, officialEditor: false, cheats: false, showIds: false }, links };
   }
 
   return {

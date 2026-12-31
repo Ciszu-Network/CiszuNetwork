@@ -6,6 +6,8 @@ import { Icon, useToast } from '@ciszu/ui';
 import { useSeason } from './SeasonProvider';
 import { useSeasonT } from '@/lib/seasonI18n';
 import { SEASON_CONFIGS, localized } from '@/lib/seasons';
+import { agendaEntryTitle, agendaModeLabel, agendaSystemLabel } from '@/lib/agenda';
+import { updateAgendaPreferences } from '@/lib/seasonClient';
 import { SeasonNewBadge } from './SeasonUi';
 import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
 import { SEASON_EVENT_TRACKS, type SeasonEventTrack } from '@/data/seasonEvents';
@@ -41,13 +43,14 @@ function EventCover({
 }
 
 export default function EventsClient() {
-  const { data, loading } = useSeason();
+  const { data, loading, refresh } = useSeason();
   const { t, lang } = useSeasonT();
   const { toast } = useToast();
   const es = lang.startsWith('es');
   const [stats, setStats] = useState<Record<string, { plays: number; likes: number }>>({});
   const [liked, setLiked] = useState<string[]>([]);
   const [likeBusy, setLikeBusy] = useState<string | null>(null);
+  const [agendaBusy, setAgendaBusy] = useState<string | null>(null);
 
   const loadStats = useCallback(async () => {
     try {
@@ -121,6 +124,37 @@ export default function EventsClient() {
     },
     [completedKeys],
   );
+
+  const toggleAgendaEntry = async (entryId: string, currentlyDisabled: boolean) => {
+    if (!viewer) {
+      toast(es ? 'Inicia sesión para guardar tus preferencias de agenda.' : 'Sign in to save your agenda preferences.', 'error');
+      return;
+    }
+    setAgendaBusy(entryId);
+    try {
+      const current = data?.agenda?.preferences?.disabled_ids ?? [];
+      const next = currentlyDisabled
+        ? current.filter((id) => id !== entryId)
+        : Array.from(new Set([...current, entryId]));
+      await updateAgendaPreferences({ ...(data?.agenda?.preferences ?? {}), disabled_ids: next });
+      await refresh();
+    } catch {
+      toast(es ? 'No se pudo guardar la preferencia de agenda.' : 'Could not save agenda preference.', 'error');
+    } finally {
+      setAgendaBusy(null);
+    }
+  };
+
+  const formatAgendaDate = (value: string | null | undefined): string => {
+    if (!value) return es ? 'Indefinido' : 'Indefinite';
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return '—';
+    return date.toLocaleString(es ? 'es-VE' : 'en-US', {
+      day: '2-digit', month: 'short', year: 'numeric',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+      timeZone: 'UTC',
+    }) + ' UTC';
+  };
 
   const handleLike = async (trackId: string) => {
     let token: string | undefined;
@@ -215,6 +249,140 @@ export default function EventsClient() {
           </div>
         </div>
       </header>
+
+      {/* AGENDA INDEPENDIENTE POR SISTEMAS */}
+      {data?.agenda && (
+        <section className="space-y-3" data-agenda-panel="1">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 className="inline-flex items-center gap-2 font-header text-lg font-black uppercase italic tracking-tight text-white">
+                <Icon name="calendar" size={18} className="text-neon-cyan" />
+                {es ? 'Agenda MuzicMania' : 'MuzicMania agenda'}
+              </h2>
+              <p className="text-[8px] font-black uppercase tracking-widest text-white/40">
+                {es
+                  ? 'Sistemas independientes: temporada, pase, eventos y decoraciones con ventanas exactas (UTC, segundos)'
+                  : 'Independent systems: season, pass, events and decorations with exact windows (UTC, seconds)'}
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-white/45">
+              <Icon name="clock" size={11} /> {data.agenda.upcoming.length} {es ? 'entradas' : 'entries'}
+            </span>
+          </div>
+
+          {(['event', 'decoration'] as const).map((system) => {
+            const entries = data.agenda?.available?.[system] ?? [];
+            if (entries.length === 0) return null;
+            return (
+              <div key={system} className="space-y-2">
+                <p className="text-[8px] font-black uppercase tracking-[0.25em] text-white/35">
+                  {agendaSystemLabel(system, lang)} · {es ? 'activos y configurables' : 'active & configurable'}
+                </p>
+                <div className="grid gap-2 md:grid-cols-2">
+                  {entries.map((entry) => {
+                    const title = agendaEntryTitle(entry, lang);
+                    const cover = typeof entry.payload.cover_url === 'string' ? entry.payload.cover_url : null;
+                    const disabled = Boolean(entry.disabled);
+                    return (
+                      <article key={entry.id} className={`flex items-start gap-3 rounded-2xl border p-3 ${disabled ? 'border-white/5 bg-black/20 opacity-60' : 'border-white/10 bg-black/40'}`}>
+                        {cover ? (
+                          <img src={cover} alt={title} className="h-14 w-14 shrink-0 rounded-xl border border-white/10 object-cover" />
+                        ) : (
+                          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-white/30">
+                            <Icon name={system === 'event' ? 'music' : 'sparkles'} size={20} />
+                          </span>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-white/55">
+                              {entry.source === 'auto' ? (es ? 'Automático' : 'Automatic') : (es ? 'Manual' : 'Manual')}
+                            </span>
+                            <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-white/45">
+                              {agendaModeLabel(entry.mode, lang)}
+                            </span>
+                            {entry.exclusive && (
+                              <span className="rounded-full border border-amber-300/35 bg-amber-400/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-amber-200">
+                                {es ? 'Exclusivo' : 'Exclusive'}
+                              </span>
+                            )}
+                            {entry.festivity && (
+                              <span className="rounded-full border border-fuchsia-300/30 bg-fuchsia-400/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-fuchsia-200">
+                                {entry.festivity}
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1 truncate text-[11px] font-black uppercase tracking-wide text-white">{title}</p>
+                          <p className="mt-0.5 text-[8px] font-bold uppercase tracking-widest text-white/35">
+                            {formatAgendaDate(entry.startsAt)} → {formatAgendaDate(entry.endsAt)}
+                          </p>
+                          {system === 'event' && entry.active && !disabled && (
+                            <Link
+                              href={`/play?event=${encodeURIComponent(entry.key)}`}
+                              className="mt-1.5 inline-flex rounded-lg border border-cyan-300/35 bg-cyan-400/10 px-2.5 py-1 text-[7px] font-black uppercase tracking-widest text-cyan-100 transition hover:bg-cyan-400/20"
+                            >
+                              <Icon name="play" size={10} /> {es ? 'Jugar evento' : 'Play event'}
+                            </Link>
+                          )}
+                        </div>
+                        {viewer && (
+                          <button
+                            type="button"
+                            disabled={agendaBusy === entry.id}
+                            onClick={() => void toggleAgendaEntry(entry.id, disabled)}
+                            className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest transition disabled:opacity-40 ${
+                              disabled
+                                ? 'border-emerald-300/35 bg-emerald-400/10 text-emerald-200 hover:bg-emerald-400/20'
+                                : 'border-white/10 bg-white/5 text-white/50 hover:text-white'
+                            }`}
+                          >
+                            {agendaBusy === entry.id ? '…' : disabled ? (es ? 'Activar' : 'Enable') : (es ? 'Ocultar' : 'Hide')}
+                          </button>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+
+          {data.agenda.upcoming.length > 0 && (
+            <details className="rounded-2xl border border-white/10 bg-black/30 p-3" open>
+              <summary className="cursor-pointer text-[9px] font-black uppercase tracking-[0.25em] text-neon-cyan">
+                {es ? 'Calendario futuro y activo' : 'Future & active calendar'}
+              </summary>
+              <div className="mt-2 max-h-80 space-y-1.5 overflow-y-auto pr-1 custom-scrollbar">
+                {data.agenda.upcoming.map((entry) => {
+                  const title = agendaEntryTitle(entry, lang);
+                  const colors = entry.payload.colors && typeof entry.payload.colors === 'object'
+                    ? entry.payload.colors as Record<string, unknown>
+                    : null;
+                  const accent = typeof colors?.primary === 'string' ? colors.primary : season.colors.primary;
+                  return (
+                    <div
+                      key={`${entry.id}-${entry.startsAt ?? ''}`}
+                      className={`flex flex-wrap items-center gap-2 rounded-xl border px-2.5 py-2 text-[8px] ${
+                        entry.active ? 'border-white/15 bg-white/[0.04]' : 'border-white/5 bg-black/20'
+                      }`}
+                    >
+                      <span className="rounded-md border px-1.5 py-0.5 font-black uppercase tracking-widest" style={{ borderColor: `${accent}55`, color: accent }}>
+                        {agendaSystemLabel(entry.system, lang)}
+                      </span>
+                      <span className="font-bold uppercase tracking-wide text-white/75">{title}</span>
+                      <span className="rounded border border-white/10 px-1.5 py-0.5 uppercase tracking-widest text-white/35">
+                        {entry.source === 'auto' ? 'AUTO' : 'MANUAL'} · {agendaModeLabel(entry.mode, lang)}
+                      </span>
+                      <span className="ml-auto font-mono text-[7px] text-white/35">
+                        {formatAgendaDate(entry.startsAt)} → {formatAgendaDate(entry.endsAt)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </details>
+          )}
+        </section>
+      )}
 
       {/* Selector evidente de todos los eventos disponibles */}
       <section className="space-y-3">

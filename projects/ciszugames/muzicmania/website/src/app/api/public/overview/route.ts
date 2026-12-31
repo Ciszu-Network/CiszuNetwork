@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { assetResolver } from '@ciszunetwork/cdn';
 import { adminClient } from '../../auth/2fa/_lib';
 import { TRACKS_DATA } from '@/data/tracks';
-import { getSeasonForDate } from '@/lib/seasons';
+import { resolveAgendaContext } from '@/lib/agendaServer';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -62,7 +62,7 @@ function formatTotal(seconds: number): string {
  */
 export async function GET() {
   const now = new Date();
-  const season = getSeasonForDate(now);
+  const season = (await resolveAgendaContext(now, null)).season;
 
   const statsByTrack = new Map<string, { plays: number; likes: number }>();
   const officialLevelsByTrack = new Map<string, number>();
