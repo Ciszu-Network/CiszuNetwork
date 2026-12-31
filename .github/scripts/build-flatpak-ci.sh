@@ -50,6 +50,19 @@ module['sources'] = [
     {'type': 'archive', 'path': 'ci-source.tar.gz'},
     'cargo-sources.ci.json',
 ]
+module['build-commands'] = ['''
+set -e
+CARGO_TOML="$(find . -path '*muzicmania/launcher/src-tauri/Cargo.toml' | head -n 1)"
+if [ -z "$CARGO_TOML" ]; then echo 'Cargo.toml no encontrado en la fuente Flatpak' >&2; exit 1; fi
+SRC_DIR="$(dirname "$CARGO_TOML")"
+ASSETS_DIR="$(find . -type d -path '*muzicmania/packaging/assets' | head -n 1)"
+cargo build --release --manifest-path "$CARGO_TOML"
+install -Dm755 "$SRC_DIR/target/release/muzicmania" /app/bin/muzicmania
+install -Dm644 "$ASSETS_DIR/network.ciszu.muzicmania.desktop" /app/share/applications/network.ciszu.muzicmania.desktop
+install -Dm644 "$ASSETS_DIR/network.ciszu.muzicmania.metainfo.xml" /app/share/metainfo/network.ciszu.muzicmania.metainfo.xml
+install -Dm644 "$SRC_DIR/icons/512x512.png" /app/share/icons/hicolor/512x512/apps/network.ciszu.muzicmania.png
+install -Dm644 "$SRC_DIR/LICENSE.txt" /app/share/licenses/network.ciszu.muzicmania/LICENSE
+'''.strip()]
 with open(dst, 'w', encoding='utf-8') as fh:
     yaml.safe_dump(manifest, fh, sort_keys=False)
 PY
