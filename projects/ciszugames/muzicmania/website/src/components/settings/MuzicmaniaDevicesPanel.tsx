@@ -5,6 +5,7 @@ import { Icon, SmartSaveConfirmModal, SmartSaveDock, useSmartSave, useSmartSaveL
 import { supabase } from '@/config/supabase';
 import { useAppStore } from '@/store';
 import { useT } from '@/hooks/useT';
+import { isLauncherEmbedBridge, postLauncherMessage } from '@ciszu/ui';
 
 const flagFor = (code: string) =>
   code
@@ -173,6 +174,10 @@ export default function MuzicmaniaDevicesPanel() {
     try {
       const { error } = await supabase.auth.signOut({ scope: 'global' });
       if (error) throw error;
+      if (isLauncherEmbedBridge()) {
+        postLauncherMessage('muzic-launcher-logout');
+        return;
+      }
       setMessage(t.pages.profileSettings.toastAllClosed);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : t.pages.profileSettings.toastCloseFailed);

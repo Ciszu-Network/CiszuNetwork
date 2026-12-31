@@ -12,6 +12,7 @@ import {
   CLAIM_REWARDS_EVENT,
   type ClaimRewardEventDetail,
 } from '@/lib/economy/claimRewards';
+import { navigateInternal } from '@/lib/embedNav';
 
 function ListGlyph({ size = 11 }: { size?: number }) {
   return <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" /></svg>;
@@ -130,12 +131,12 @@ export default function ClaimRewardNotifier() {
   const goInventory = () => {
     close();
     if (inPlay) window.dispatchEvent(new Event('muzic-open-inventory'));
-    else window.location.href = '/inventory';
+    else navigateInternal('/inventory');
   };
   const openShop = (item: ShopItem) => {
     close();
     if (inPlay) window.dispatchEvent(new Event('muzic-open-shop'));
-    else window.location.href = `/shop?item=${encodeURIComponent(item.slug)}`;
+    else navigateInternal(`/shop?item=${encodeURIComponent(item.slug)}`);
   };
 
   const modal = (

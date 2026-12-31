@@ -66,7 +66,7 @@ export async function POST(request: Request) {
   const { data: profile } = await supabase
     .schema('muzicmania')
     .from('profiles')
-    .select('username, display_name, avatar_url, role')
+    .select('username, display_name, avatar_url, role, label_skin, label_skin_animated, profile_frame, equipped_title')
     .eq('id', auth.user.id)
     .maybeSingle();
 

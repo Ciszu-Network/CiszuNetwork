@@ -107,7 +107,7 @@ export async function POST(request: Request) {
     await admin
       .schema('muzicmania')
       .from('profiles')
-      .select('id, username, display_name, avatar_url, role, label_skin, label_skin_animated, profile_frame')
+      .select('id, username, display_name, avatar_url, role, label_skin, label_skin_animated, profile_frame, equipped_title')
       .ilike('email', email)
       .maybeSingle()
   ).data as Record<string, unknown> | null;
@@ -153,7 +153,7 @@ export async function POST(request: Request) {
       await admin
         .schema('muzicmania')
         .from('profiles')
-        .select('id, username, display_name, avatar_url, role, label_skin, label_skin_animated, profile_frame')
+        .select('id, username, display_name, avatar_url, role, label_skin, label_skin_animated, profile_frame, equipped_title')
         .eq('id', userId)
         .maybeSingle()
     ).data;

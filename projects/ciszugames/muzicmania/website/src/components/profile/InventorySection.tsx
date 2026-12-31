@@ -56,6 +56,7 @@ import { useSeason } from '@/components/season/SeasonProvider';
 import { InventoryValuePreviewModal, type InventoryValueRow, type InventoryValueTab } from '@/components/profile/InventoryValuePreviewModal';
 import { DEFAULT_FRAME_ITEM, DEFAULT_LABEL_ITEM, isAnimatedCosmetic, isDefaultCosmetic, titleDefForItem } from '@/lib/cosmeticsCatalog';
 import { PROFILE_COSMETIC_EVENT, emitProfileCosmetic, type ProfileCosmeticPatch } from '@/lib/profileCosmeticSync';
+import { navigateInternal } from '@/lib/embedNav';
 
 interface InventoryItem {
   item_id: string;
@@ -2342,7 +2343,7 @@ export default function InventorySection({
           zIndex={990}
           onClose={closeInfoItem}
           onOpenInShop={(item) => {
-            window.location.href = `/shop?item=${encodeURIComponent(item.slug)}`;
+            navigateInternal(`/shop?item=${encodeURIComponent(item.slug)}`);
           }}
         />
       )}

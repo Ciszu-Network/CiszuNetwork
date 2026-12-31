@@ -4,6 +4,7 @@ import {
   renderBrandedEmail,
   sendBrandedEmail,
   twoFactorEmail,
+  authConfirmationEmail,
 } from '../src/emailBranding';
 
 describe('renderBrandedEmail', () => {
@@ -75,6 +76,17 @@ describe('renderBrandedEmail', () => {
     });
     expect(mail.html).toContain('CZ-822585');
     expect(mail.html).not.toContain('C-Z822585');
+  });
+});
+
+describe('plantillas Supabase Auth', () => {
+  it('mantiene el token OTP literal y lo muestra en un bloque visible', () => {
+    const mail = authConfirmationEmail();
+    expect(mail.html).toContain('{{ .Token }}');
+    expect(mail.html).not.toContain('>TOKEN<');
+    expect(mail.html).toContain('bgcolor="#f8fafc"');
+    expect(mail.html).toContain('color:#0b0b16');
+    expect(mail.text).toContain('{{ .Token }}');
   });
 });
 

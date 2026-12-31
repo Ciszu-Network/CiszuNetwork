@@ -1,5 +1,7 @@
 'use client';
 
+import { preserveEmbedUrl } from '../launcherEntry';
+
 /**
  * TwoFactorGate — verificación de la capa 2 al iniciar sesión.
  *
@@ -564,7 +566,7 @@ export default function TwoFactorGate({
           type="button"
           onClick={() => {
             if (onCancel) onCancel();
-            else window.location.href = '/login';
+            else window.location.href = preserveEmbedUrl('/login');
           }}
           className="w-full rounded-xl bg-gradient-to-r from-neon-blue via-[#6600ff] to-neon-pink px-4 py-2.5 font-header text-[11px] font-black uppercase tracking-widest text-white"
         >

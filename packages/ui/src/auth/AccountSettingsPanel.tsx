@@ -23,6 +23,7 @@ import { performLogout } from './logout';
 import { useSmartSave, SmartSaveDock, SmartSaveConfirmModal, useSmartSaveLeaveGuard } from '../smartSave/SmartSave';
 import { useHobbyBlock } from '../hobby/HobbyBlock';
 import { Icon } from '../Icon';
+import { isLauncherEmbedded, notifyEmbedBlocked, preserveEmbedUrl } from '../launcherEntry';
 
 export interface AccountSettingsSupabase {
   /** Acceso al schema public para roles/estado (opcional; el cliente real lo trae). */
@@ -400,6 +401,12 @@ export function AccountSettingsSections({
   const linkProvider = async (provider: 'google' | 'azure' | 'github') => {
     setLinkBusy(provider);
     setLinkMsg(null);
+    if (isLauncherEmbedded()) {
+      setLinkBusy(null);
+      notifyEmbedBlocked('La vinculación de cuentas con proveedores externos no se puede completar dentro del panel embebido. Abre MuzicMania en el navegador para hacerlo.');
+      setLinkMsg('El modo embedido te prohíbe hacer esto.');
+      return;
+    }
     try {
       const auth = supabase.auth as unknown as {
         linkIdentity?(input: {
@@ -513,7 +520,7 @@ export function AccountSettingsSections({
         return;
       }
       await supabase.auth.signOut().catch(() => {});
-      window.location.href = '/';
+      window.location.href = preserveEmbedUrl('/');
     } catch (error) {
       setDelMsg(error instanceof Error ? error.message : 'No pudimos procesar la eliminación.');
     } finally {

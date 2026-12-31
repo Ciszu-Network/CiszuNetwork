@@ -97,7 +97,7 @@ describe('createTwoFactorService', () => {
     expect(res.body.expiresInMinutes).toBe(AUTH_CODE_TTL_MS / 60000);
   });
 
-  it('reutiliza el código vigente en vez de emitir otro', async () => {
+  it('reutiliza el código vigente y lo reenvía por email', async () => {
     const { store } = memoryStore();
     const { mailer, sent } = collectingMailer();
     const service = createTwoFactorService({ site: 'ciszubot', siteName: 'CiszuBot', store, mailer, now });
@@ -106,7 +106,8 @@ describe('createTwoFactorService', () => {
     const again = await service.request({ userId: 'u1', email: 'a@b.com' });
 
     expect(again.body.reused).toBe(true);
-    expect(sent).toHaveLength(1);
+    expect(sent).toHaveLength(2);
+    expect(sent[1].code).toBe(sent[0].code);
   });
 
   it('verifica el código correcto y lo consume (un solo uso)', async () => {

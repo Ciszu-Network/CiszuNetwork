@@ -181,16 +181,28 @@ export function createTwoFactorService(opts: TwoFactorServiceOptions) {
           };
         }
       } else if (status.state === 'valid') {
-        // Ya hay un código vigente: se reutiliza en vez de emitir otro (así el
-        // usuario no invalida el correo que acaba de recibir).
+        // Ya hay un código vigente: se reutiliza el mismo código (no se
+        // invalida el correo anterior) pero SIEMPRE se reenvía el correo, para
+        // que «Enviar código»/«Activar OTP» no finja éxito sin entregar nada.
+        const expiresAt = existing.createdAt + AUTH_CODE_TTL_MS;
+        const delivery = await opts.mailer.send({
+          to: args.email,
+          code: existing.code,
+          site: opts.site,
+          siteName: opts.siteName,
+          expiresAt,
+        });
+        if (!delivery.sent) return handleFailedDelivery(delivery, existing.id);
         return {
           status: 200,
           body: {
             success: true,
             reused: true,
-            expiresAt: existing.createdAt + AUTH_CODE_TTL_MS,
-            expiresInMs: Math.max(0, existing.createdAt + AUTH_CODE_TTL_MS - at),
+            expiresAt,
+            expiresInMs: Math.max(0, expiresAt - at),
+            expiresInMinutes: minutes(expiresAt - at),
             resendsRemaining: Math.max(0, AUTH_CODE_MAX_RESENDS - existing.resends),
+            previewOnly: delivery.previewOnly ?? false,
           },
         };
       }
@@ -219,43 +231,7 @@ export function createTwoFactorService(opts: TwoFactorServiceOptions) {
       expiresAt: at + AUTH_CODE_TTL_MS,
     });
 
-    if (!delivery.sent) {
-      // Cupo diario/email caído: mensaje claro y clasificado. El detalle
-      // técnico se devuelve aparte para que el usuario/staff sepa si es un
-      // límite del proveedor, una credencial inválida o una entrega fallida.
-      const reason = deliveryReason(delivery.error, delivery.dailyLimit);
-      console.warn('[2fa] email delivery failed', {
-        site: opts.site,
-        reason,
-        detail: (delivery.error || '').slice(0, 180),
-      });
-      if (delivery.dailyLimit) {
-        return {
-          status: 503,
-          body: {
-            success: false,
-            state: 'email-maintenance',
-            reason,
-            error: EMAIL_MAINTENANCE_USER_ERROR,
-          },
-        };
-      }
-      return {
-        status: 502,
-        body: {
-          success: false,
-          state: 'delivery-failed',
-          reason,
-          detail: delivery.error,
-          error:
-            reason === 'rate-limit'
-              ? 'El proveedor de correo alcanzó su límite de envío. Espera unos minutos y vuelve a pedir la clave.'
-              : reason === 'auth'
-                ? 'El servidor no pudo autenticarse con el proveedor de correo. Avisa a soporte.'
-                : 'No pudimos enviar el código por email. Intenta de nuevo en un momento.',
-        },
-      };
-    }
+    if (!delivery.sent) return handleFailedDelivery(delivery, record.id);
 
     return {
       status: 200,
@@ -266,6 +242,52 @@ export function createTwoFactorService(opts: TwoFactorServiceOptions) {
         expiresInMinutes: minutes(AUTH_CODE_TTL_MS),
         resendsRemaining: Math.max(0, AUTH_CODE_MAX_RESENDS - record.resends),
         previewOnly: delivery.previewOnly ?? false,
+      },
+    };
+  }
+
+  type Delivery = Awaited<ReturnType<TwoFactorMailer['send']>>;
+
+  async function handleFailedDelivery(
+    delivery: Delivery,
+    recordId: string,
+  ): Promise<TwoFactorResult> {
+    // El código no llegó al usuario: se invalida para que el siguiente intento
+    // genere y envíe uno nuevo en vez de reutilizar una fila «fantasma».
+    await opts.store.markUsed(recordId).catch(() => undefined);
+    // Cupo diario/email caído: mensaje claro y clasificado. El detalle
+    // técnico se devuelve aparte para que el usuario/staff sepa si es un
+    // límite del proveedor, una credencial inválida o una entrega fallida.
+    const reason = deliveryReason(delivery.error, delivery.dailyLimit);
+    console.warn('[2fa] email delivery failed', {
+      site: opts.site,
+      reason,
+      detail: (delivery.error || '').slice(0, 180),
+    });
+    if (delivery.dailyLimit) {
+      return {
+        status: 503,
+        body: {
+          success: false,
+          state: 'email-maintenance',
+          reason,
+          error: EMAIL_MAINTENANCE_USER_ERROR,
+        },
+      };
+    }
+    return {
+      status: 502,
+      body: {
+        success: false,
+        state: 'delivery-failed',
+        reason,
+        detail: delivery.error,
+        error:
+          reason === 'rate-limit'
+            ? 'El proveedor de correo alcanzó su límite de envío. Espera unos minutos y vuelve a pedir la clave.'
+            : reason === 'auth'
+              ? 'El servidor no pudo autenticarse con el proveedor de correo. Avisa a soporte.'
+              : 'No pudimos enviar el código por email. Intenta de nuevo en un momento.',
       },
     };
   }

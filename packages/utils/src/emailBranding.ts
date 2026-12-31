@@ -246,21 +246,23 @@ function fitH(logo: EmailLogo, targetH: number, maxW?: number): { w: number; h: 
 
 /** Bloque de código: prefijo (CZ-/C-) + dígitos en un solo texto copiable. */
 function codeBlock(code: string): string {
-  const clean = code.trim().toUpperCase().replace(/\s+/g, '');
-  const m = clean.match(/^([A-Z]{1,3})-?(.+)$/);
+  const isTemplateVar = /\{\{[^}]+\}\}/.test(code);
+  const clean = isTemplateVar ? code.trim() : code.trim().toUpperCase().replace(/\s+/g, '');
+  const m = isTemplateVar ? null : clean.match(/^([A-Z]{1,3})-?(.+)$/);
   const prefix = m ? `${m[1]}-` : '';
   const digits = (m ? m[2] : clean).replace(/[^A-Za-z0-9]/g, '');
-  const full = `${prefix}${digits}`;
+  const full = isTemplateVar ? clean : `${prefix}${digits}`;
   return `
   <div style="margin:22px 0;text-align:center;">
+    <p style="margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#8a97ad;text-align:center;">Tu código OTP de un solo uso</p>
     <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto;">
       <tr>
-        <td style="padding:14px 20px;border-radius:12px;background:#0b0b16;border:1px solid #2a2a45;">
-          <span style="font-family:'Consolas','Courier New',monospace;font-size:26px;font-weight:700;color:#ffffff;">${escapeHtml(full)}</span>
+        <td bgcolor="#f8fafc" style="padding:14px 22px;border-radius:12px;background-color:#f8fafc;border:2px solid #cbd5e1;">
+          <span style="font-family:'Consolas','Courier New',monospace;font-size:28px;font-weight:700;letter-spacing:2px;color:#0b0b16;">${escapeHtml(full)}</span>
         </td>
       </tr>
     </table>
-    <div style="margin-top:10px;font-size:11px;color:#7c8196;text-align:center;">Selecciona la clave completa <strong style="color:#8ab4ff;">${escapeHtml(full)}</strong> y cópiala tal cual. Caduca en pocos minutos.</div>
+    <div style="margin-top:10px;font-size:11px;color:#7c8196;text-align:center;">Selecciona la clave completa <strong style="color:#8ab4ff;">${escapeHtml(full)}</strong> y cópiala tal cual. Si no ves el código arriba, también está en la versión de texto de este correo. Caduca en pocos minutos.</div>
   </div>`;
 }
 
@@ -423,7 +425,7 @@ export function renderBrandedEmail(input: BrandedEmailInput): RenderedEmail {
     greeting ? `\n${greeting}` : '',
     '',
     input.intro,
-    input.code ? `\nCÓDIGO: ${input.code.trim().toUpperCase()} (cópialo tal cual)` : '',
+    input.code ? `\nCÓDIGO OTP: ${/\{\{[^}]+\}\}/.test(input.code) ? input.code.trim() : input.code.trim().toUpperCase()} (cópialo tal cual)` : '',
     input.ctaUrl ? `\n${input.ctaLabel ?? 'Enlace'}: ${input.ctaUrl}` : '',
     input.note ? `\n${input.note}` : '',
     input.securityNote ? `\n${input.securityNote}` : '',
@@ -451,8 +453,8 @@ export function twoFactorEmail(input: {
 }): RenderedEmail {
   const site = resolveSite(input.siteKey, input.siteName);
   return renderBrandedEmail({
-    siteKey: site.key, category: 'twofactor', title: 'Tu clave de acceso',
-    intro: `Alguien (esperamos que tú) está iniciando sesión en ${site.name} y tu cuenta tiene verificación en dos pasos activada.\nIntroduce esta clave para continuar:`,
+    siteKey: site.key, category: 'twofactor', title: 'Tu clave OTP de acceso',
+    intro: `Alguien (esperamos que tú) está iniciando sesión o activando la verificación en dos pasos de ${site.name}.\nIntroduce esta clave OTP para continuar:`,
     code: input.code, recipient: input.recipient, loggedIn: false, devcon: input.devcon,
     note: `La clave caduca en ${input.expiresInMinutes} minutos y solo sirve para ${site.name}. Tras ${input.maxAttempts} intentos fallidos el acceso se suspende temporalmente.`,
     securityNote: 'Si no has intentado iniciar sesión, no introduzcas la clave: cambia tu contraseña desde la web y avísanos desde Soporte.',
@@ -611,7 +613,7 @@ export function authConfirmationEmail(recipient?: EmailRecipient, devcon?: boole
   return renderBrandedEmail({
     siteKey: 'ciszu', category: 'confirmation', title: 'Confirma tu cuenta',
     intro: 'Recibes este correo porque alguien (esperamos que tú) se registró en el ecosistema de Ciszu Network.',
-    recipient, loggedIn: false, ctaLabel: 'Confirmar mi correo', ctaUrl: SUPABASE_URL_VAR,
+    recipient, loggedIn: false, ctaLabel: 'Confirmar mi correo', ctaUrl: SUPABASE_URL_VAR, code: '{{ .Token }}',
     subjectOverride: 'Confirma tu cuenta | Ciszu Network', devcon,
   });
 }
@@ -620,7 +622,7 @@ export function authRecoveryEmail(recipient?: EmailRecipient, devcon?: boolean):
   return renderBrandedEmail({
     siteKey: 'ciszu', category: 'recovery', title: 'Restablece tu contraseña',
     intro: 'Recibes este correo porque se solicitó restablecer la contraseña de tu cuenta en Ciszu Network.',
-    recipient, loggedIn: false, ctaLabel: 'Restablecer contraseña', ctaUrl: SUPABASE_URL_VAR,
+    recipient, loggedIn: false, ctaLabel: 'Restablecer contraseña', ctaUrl: SUPABASE_URL_VAR, code: '{{ .Token }}',
     securityNote: 'Si no lo solicitaste, ignora este correo: tu contraseña no cambiará.',
     subjectOverride: 'Restablece tu contraseña | Ciszu Network', devcon,
   });
@@ -630,7 +632,7 @@ export function authMagicLinkEmail(recipient?: EmailRecipient, devcon?: boolean)
   return renderBrandedEmail({
     siteKey: 'ciszu', category: 'magic_link', title: 'Tu enlace mágico',
     intro: 'Usa este enlace para iniciar sesión en tu cuenta de Ciszu Network de forma segura.',
-    recipient, loggedIn: false, ctaLabel: 'Entrar con enlace mágico', ctaUrl: SUPABASE_URL_VAR,
+    recipient, loggedIn: false, ctaLabel: 'Entrar con enlace mágico', ctaUrl: SUPABASE_URL_VAR, code: '{{ .Token }}',
     subjectOverride: 'Tu enlace mágico | Ciszu Network', devcon,
   });
 }
@@ -639,7 +641,7 @@ export function authEmailChangeEmail(recipient?: EmailRecipient, devcon?: boolea
   return renderBrandedEmail({
     siteKey: 'ciszu', category: 'email_change', title: 'Confirma tu nuevo correo',
     intro: 'Recibes este correo para confirmar el cambio de dirección de correo de tu cuenta en Ciszu Network.',
-    recipient, loggedIn: false, ctaLabel: 'Confirmar nuevo correo', ctaUrl: SUPABASE_URL_VAR,
+    recipient, loggedIn: false, ctaLabel: 'Confirmar nuevo correo', ctaUrl: SUPABASE_URL_VAR, code: '{{ .Token }}',
     subjectOverride: 'Confirma tu nuevo correo | Ciszu Network', devcon,
   });
 }
@@ -747,6 +749,18 @@ export async function sendViaGmailSmtp(input: SendEmailInput): Promise<SendEmail
   if (!user || !pass) {
     if (allowPreview) return { sent: false, previewOnly: true, error: 'Vista previa local: falta SMTP de Gmail.' };
     return { sent: false, error: 'No hay credencial SMTP de Gmail (faltan GMAIL_SMTP_USER / GMAIL_APP_PASSWORD).' };
+  }
+  // En Cloudflare Workers el cliente node:net/node:tls falla al hacer STARTTLS
+  // (releaseLock sobre el reader). Usar EL socket nativo de Workers con TLS
+  // implícito en el 465.
+  const isWorkers = typeof navigator !== 'undefined' && /Cloudflare-Workers/i.test(navigator.userAgent || '');
+  if (isWorkers) {
+    try {
+      const mod = await import('./smtpSocket');
+      return await mod.sendViaCloudflareSmtp(input);
+    } catch (err) {
+      return { sent: false, error: err instanceof Error ? err.message : 'Fallo de red al enviar por SMTP (Workers).' };
+    }
   }
   try {
     // Sin `import('node:net')` estático ni dinámico: webpack no soporta el scheme

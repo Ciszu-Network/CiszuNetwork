@@ -19,6 +19,7 @@ import { usePageTitle } from '@/lib/usePageTitle';
 import { useAppStore } from '@/store';
 import { supabase } from '@/config/supabase';
 import { MUZIC_PLANS, getMuzicPlan, type MuzicPlan } from '@/lib/premium/plans';
+import { openExternalOrCheckout } from '@/lib/embedNav';
 
 type PlanId = 'free' | 'vip' | 'business';
 
@@ -411,7 +412,7 @@ export default function PremiumPage() {
                 : `${t.errGeneric} (${code})`;
         throw new Error(friendly);
       }
-      window.location.assign(result.checkout_url);
+      openExternalOrCheckout(result.checkout_url);
     } catch (err) {
       setBusyPlan(null);
       setMessage('');

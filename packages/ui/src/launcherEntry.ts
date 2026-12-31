@@ -7,6 +7,93 @@
  */
 const KEY = 'ciszu_launcher_entry';
 const MOBILE_RUNTIME_KEY = 'muzic_mobile_runtime';
+export const EMBED_SESSION_KEY = 'muzic_embed_active';
+export const EMBED_LAUNCHER_SESSION_KEY = 'muzic_embed_launcher';
+
+/**
+ * true si la página corre dentro de un iframe embebido (paneles del launcher
+ * o visores de /play/mobile). Se apoya en la query `embed=1` y en la marca
+ * persistente de sessionStorage que escribe el bootstrap de embed.
+ */
+export function isLauncherEmbedded(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (window.parent === window) return false;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('embed') === '1') return true;
+    if (sessionStorage.getItem(EMBED_SESSION_KEY) === '1') return true;
+    const runtime = window as unknown as { __MUZIC_LAUNCHER_EMBED__?: unknown; __MUZIC_EMBED__?: boolean };
+    return Boolean(runtime.__MUZIC_LAUNCHER_EMBED__ || runtime.__MUZIC_EMBED__);
+  } catch {
+    return false;
+  }
+}
+
+/** true si el embed pertenece al puente del launcher (con sesión/acciones). */
+export function isLauncherEmbedBridge(): boolean {
+  if (!isLauncherEmbedded()) return false;
+  try {
+    const runtime = window as unknown as { __MUZIC_LAUNCHER_EMBED__?: unknown };
+    if (runtime.__MUZIC_LAUNCHER_EMBED__) return true;
+    return sessionStorage.getItem(EMBED_LAUNCHER_SESSION_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Añade `embed=1` (y `launcher=1` si aplica) a una URL interna. */
+export function preserveEmbedUrl(input: string | URL): string {
+  if (typeof window === 'undefined') return String(input);
+  try {
+    const url = input instanceof URL ? new URL(input.toString()) : new URL(input, window.location.origin);
+    if (url.origin !== window.location.origin) return input instanceof URL ? url.toString() : input;
+    if (!isLauncherEmbedded()) return input instanceof URL ? url.toString() : input;
+    if (url.searchParams.get('embed') !== '1') url.searchParams.set('embed', '1');
+    let launcher = false;
+    try {
+      launcher = sessionStorage.getItem(EMBED_LAUNCHER_SESSION_KEY) === '1'
+        || new URLSearchParams(window.location.search).get('launcher') === '1';
+    } catch { /* storage no disponible */ }
+    if (launcher && url.searchParams.get('launcher') !== '1') url.searchParams.set('launcher', '1');
+    return input instanceof URL ? url.toString() : `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return input instanceof URL ? input.toString() : input;
+  }
+}
+
+export function postLauncherMessage(type: string, payload: Record<string, unknown> = {}): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (window.parent === window) return false;
+    window.parent.postMessage({ type, ...payload }, '*');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function notifyEmbedBlocked(message?: string, detail: Record<string, unknown> = {}): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(new CustomEvent('muzic-embed-blocked', { detail: { message, ...detail } }));
+  } catch { /* sin window */ }
+}
+
+/** Rutas que nunca deben cargarse dentro del iframe del launcher. */
+export function isForbiddenEmbedPath(pathname: string): boolean {
+  const path = (pathname || '/').split('?')[0].toLowerCase();
+  if (!path || path === '/') return false;
+  if (path === '/play' || path.startsWith('/play/')) return true;
+  if (path === '/login' || path.startsWith('/login/')) return true;
+  if (path === '/register' || path.startsWith('/register/')) return true;
+  if (path === '/reset-password' || path.startsWith('/reset-password/')) return true;
+  if (path === '/launcher-auth' || path === '/launcher/redirect' || path.startsWith('/launcher/')) return true;
+  if (path === '/mobile-bootstrap' || path.startsWith('/mobile-bootstrap/')) return true;
+  if (path === '/edit' || path.startsWith('/edit/')) return true;
+  if (path.startsWith('/plasmic')) return true;
+  if (path.startsWith('/api/download/')) return true;
+  return false;
+}
 
 /**
  * true cuando la web corre dentro del launcher real (Tauri) o en el webview
@@ -17,6 +104,7 @@ export function isLauncherRuntime(): boolean {
   if (typeof window === 'undefined') return false;
   const runtime = window as unknown as {
     __MUZIC_LAUNCHER__?: boolean;
+    __MUZIC_LAUNCHER_EMBED__?: unknown;
     __MUZIC_MOBILE__?: unknown;
     __TAURI_INTERNALS__?: unknown;
   };
@@ -25,7 +113,7 @@ export function isLauncherRuntime(): boolean {
   try {
     if (runtime.__MUZIC_MOBILE__ || window.localStorage.getItem(MOBILE_RUNTIME_KEY)) return false;
   } catch { /* storage no disponible */ }
-  if (runtime.__MUZIC_LAUNCHER__ || runtime.__TAURI_INTERNALS__) return true;
+  if (runtime.__MUZIC_LAUNCHER__ || runtime.__MUZIC_LAUNCHER_EMBED__ || runtime.__TAURI_INTERNALS__) return true;
   try {
     const parent = window.parent as unknown as { __MUZIC_LAUNCHER__?: boolean };
     return Boolean(parent && parent !== window && parent.__MUZIC_LAUNCHER__);

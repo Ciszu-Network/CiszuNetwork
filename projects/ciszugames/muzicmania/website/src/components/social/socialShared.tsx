@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { supabase } from '@/config/supabase';
 import { ProfileAvatar } from '@ciszu/ui';
 import { ConfirmDialog, PromptDialog } from '@/components/shared/StudioControls';
+import { navigateInternal } from '@/lib/embedNav';
 
 export interface SocialPromptRequest {
   kind: 'nickname' | 'report';
@@ -562,7 +563,7 @@ export function buildPersonActions(options: {
       label: 'Ir al perfil',
       icon: <span className="text-xs">👤</span>,
       onSelect: () => {
-        window.location.assign(profilePath);
+        navigateInternal(profilePath);
       },
     },
   ];

@@ -22,6 +22,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { createPortal } from 'react-dom';
 import { clearIntentionalExit, isIntentionalExit } from './auth/intentionalExit';
 import { useOverlayPortalTarget } from './overlayRoot';
+import { isLauncherEmbedBridge, isLauncherEmbedded, isForbiddenEmbedPath, postLauncherMessage, preserveEmbedUrl } from './launcherEntry';
 
 const PREF_KEY = 'ciszu_preferences';
 
@@ -35,6 +36,15 @@ function getPref(key: string, def: boolean): boolean {
     } catch {
         return def;
     }
+}
+
+function openGuardedExternal(href: string, targetBlank: boolean): void {
+    if (isLauncherEmbedBridge()) {
+        postLauncherMessage('muzic-launcher-open-external', { url: href });
+        return;
+    }
+    if (targetBlank) window.open(href, '_blank', 'noopener,noreferrer');
+    else window.location.href = href;
 }
 
 // ================== 1) RedirectGuard ==================
@@ -54,7 +64,9 @@ export function RedirectGuard({ disabled = false, debug = false }: { disabled?: 
     }, [debug]);
 
     useEffect(() => {
-        if (disabled) return;
+        // En embed el guardián propio (EmbedModeGuard) intercepta externos y
+        // muestra el modal «El modo embedido te prohíbe hacer esto».
+        if (disabled || isLauncherEmbedded()) return;
         clearIntentionalExit();
         const onClick = (e: MouseEvent) => {
             if (pendingRef.current) return; // ya hay un aviso activo
@@ -115,11 +127,7 @@ export function RedirectGuard({ disabled = false, debug = false }: { disabled?: 
         setRemaining(3);
         const iv = window.setInterval(() => setRemaining((r) => Math.max(0, r - 1)), 1000);
         const t = window.setTimeout(() => {
-            if (pending.targetBlank) {
-                window.open(pending.href, '_blank', 'noopener,noreferrer');
-            } else {
-                window.location.href = pending.href;
-            }
+            openGuardedExternal(pending.href, pending.targetBlank);
             setPending(null);
         }, 3000);
         return () => {
@@ -132,11 +140,7 @@ export function RedirectGuard({ disabled = false, debug = false }: { disabled?: 
 
     const proceedNow = useCallback(() => {
         if (!pending) return;
-        if (pending.targetBlank) {
-            window.open(pending.href, '_blank', 'noopener,noreferrer');
-        } else {
-            window.location.href = pending.href;
-        }
+        openGuardedExternal(pending.href, pending.targetBlank);
         setPending(null);
     }, [pending]);
 
@@ -251,6 +255,12 @@ export function ActivityGuardProvider({
             if (!a || !a.href) return;
             const href = a.href;
             if (a.target === '_blank') return;
+            if (isLauncherEmbedded()) {
+                try {
+                    const parsed = new URL(href, location.href);
+                    if (parsed.origin !== location.origin || isForbiddenEmbedPath(parsed.pathname)) return;
+                } catch { /* sigue */ }
+            }
             try {
                 const sameDoc =
                     new URL(href, location.href).origin === location.origin &&
@@ -285,7 +295,16 @@ export function ActivityGuardProvider({
         if (pendingNav) {
             const href = pendingNav;
             setPendingNav(null);
-            window.location.href = href;
+            if (isLauncherEmbedded()) {
+                try {
+                    const parsed = new URL(href, location.href);
+                    if (parsed.origin !== location.origin) {
+                        window.dispatchEvent(new CustomEvent('muzic-embed-blocked', { detail: { href: parsed.toString(), message: 'Este enlace lleva fuera del panel embebido. Ábrelo en el navegador del sistema para continuar.' } }));
+                        return;
+                    }
+                } catch { /* sigue */ }
+            }
+            window.location.href = preserveEmbedUrl(href);
         }
     }, [pendingNav]);
 

@@ -54,6 +54,7 @@ import {
   isXpBooster,
 } from '@/components/cosmetics/CosmeticVisual';
 import { useAppStore } from '@/store/useAppStore';
+import { emitProfileCosmetic } from '@/lib/profileCosmeticSync';
 import { useSeason } from '@/components/season/SeasonProvider';
 import { useSeasonT } from '@/lib/seasonI18n';
 import SeasonConvertSection from './SeasonConvertSection';
@@ -86,6 +87,7 @@ import {
   type GroupByMode,
   type SeasonMeta,
 } from './ShopUi';
+import { navigateInternal, openExternalOrCheckout } from '@/lib/embedNav';
 
 type Tab = 'cosmetics' | 'seasonal' | 'packages' | 'boosters';
 type QuickModal = 'convert' | 'gifts' | null;
@@ -572,7 +574,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
         setError('No se pudo iniciar el pago.');
         return;
       }
-      window.location.href = invoice.checkout_url;
+      openExternalOrCheckout(invoice.checkout_url);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'invoice_failed';
       if (message === 'minor' || message === 'adult_required') {
@@ -630,13 +632,15 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
         try { window.localStorage.setItem('muzic_particle_skin', item.asset_key); } catch { /* storage no disponible */ }
         window.dispatchEvent(new CustomEvent('muzic-particle-skin', { detail: item.asset_key }));
       } else if (item.category === 'profile_frame') {
-        window.dispatchEvent(new CustomEvent('muzic-profile-cosmetic', {
-          detail: { category: 'profile_frame', profile_frame: result.profile_frame ?? item.asset_key, asset_key: item.asset_key },
-        }));
+        const frame = result.profile_frame ?? item.asset_key;
+        emitProfileCosmetic({ profile_frame: frame }, userId);
       } else if (item.category === 'title') {
-        window.dispatchEvent(new CustomEvent('muzic-profile-cosmetic', {
-          detail: { category: 'title', equipped_title: result.equipped_title ?? item.asset_key, asset_key: item.asset_key },
-        }));
+        const title = result.equipped_title ?? item.asset_key;
+        emitProfileCosmetic({
+          equipped_title: title,
+          label_skin: null,
+          label_skin_animated: Boolean(result.label_skin_animated ?? (result.metadata?.animated === true)),
+        }, userId);
       }
       setPaymentStatus(`${item.name} equipado.`);
       toast(`${item.name} equipado.`, 'success');
@@ -2462,7 +2466,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
             setPendingNavHref(null);
             setCart([]);
             setSelectedForWish(new Set());
-            window.location.href = target;
+            navigateInternal(target);
           }}
         />
       )}

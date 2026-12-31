@@ -26,6 +26,26 @@ export interface ChangelogItem {
 
 export const CHANGELOG_DATA: ChangelogItem[] = [
   {
+    id: 'launcher-v2.6.48-beta',
+    version: 'LAUNCHER V2.6.48 BETA',
+    code: 'L-2648-BETA',
+    title: 'Launcher 2.6.48 beta: modo embedido seguro, marcos sincronizados y OTP por correo visible',
+    description: 'Los paneles embebidos del launcher conservan siempre embed/launcher y bloquean rutas prohibidas con un modal de advertencia; MFA y ajustes siguen funcionando dentro del panel. Los marcos, títulos y labels se actualizan al instante y ya no se borran al equipar otro cosmético. El correo OTP muestra el código en un bloque visible para Outlook/Gmail, se corrigió el SMTP de Workers y el registro por código OTP de Supabase; la activación de OTP y creación de API keys se validaron de extremo a extremo. El RPM descargado usa el nombre canónico del asset, sin el prefijo MuzicMania-2.',
+    date: '2026-12-31',
+    author: 'CiszukoAntony',
+    types: ['fix', 'sec', 'ui', 'build'],
+    likes: 0,
+    details: [
+      { text: 'Modo embedido: detector persistente, conservación automática de embed=1&launcher=1 en navegación SPA y enlaces, filtro de rutas prohibidas (/play, /login, /register, /edit, /launcher/*, descargas) con el modal «El modo embedido te prohíbe hacer esto» y apertura externa controlada por el launcher.', type: 'sec' },
+      { text: 'Ajustes/MFA dentro del panel: cambiar de pestaña o activar OTP permanece en la misma página embebida sin perder parámetros ni mostrar el header; cerrar sesión, logout global, checkout y OAuth delegan/avisan correctamente.', type: 'fix' },
+      { text: 'Marcos de perfil: el login del launcher envía profile_frame y equipped_title reales, los parches parciales ya no borran el marco, los paneles embebidos avisan por postMessage en Linux/Windows, la tienda sincroniza la caché y los perfiles públicos de todas las webs muestran el marco.', type: 'fix' },
+      { text: 'Correos OTP: bloque de código con fondo claro y bgcolor para que el código sea visible en Outlook/Gmail, plantilla Supabase actualizada, SMTP de Workers migrado a cloudflare:sockets (puerto 465), reenvío real cuando se reutiliza un código y limpieza de códigos fallidos.', type: 'fix' },
+      { text: 'Registro y API keys: las cuentas nuevas verifican el código OTP de Supabase y completan la activación; la activación de OTP por correo y la creación de una API key se probaron de extremo a extremo con entrega real del correo.', type: 'feat' },
+      { text: 'Launcher: el paquete descargado usa el nombre canónico del asset (sin el prefijo MuzicMania-2) y la instalación actualiza limpiamente.', type: 'fix' },
+      { text: 'Nueva versión 2.6.48-beta con paquetes Linux x64 y Windows 10/11 x64.', type: 'build' },
+    ],
+  },
+  {
     id: 'launcher-v2.6.47-beta',
     version: 'LAUNCHER V2.6.47 BETA',
     code: 'L-2647-BETA',

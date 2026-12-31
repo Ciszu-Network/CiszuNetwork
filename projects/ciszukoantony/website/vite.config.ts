@@ -16,6 +16,11 @@ export default defineConfig(({ command }) => {
     if (!site || LOCAL_OR_VERCEL.test(site)) process.env.NEXT_PUBLIC_SITE_URL = PRODUCTION_SITE_URL;
   }
   return {
+    build: {
+      rolldownOptions: {
+        external: ['cloudflare:sockets'],
+      },
+    },
     plugins: [
       vinext({
         cache: { cdn: staticAssetsAdapter() },

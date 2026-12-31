@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useT } from '@/hooks/useT';
 import { motion, AnimatePresence } from 'framer-motion';
 import MainLayout from '@/components/templates/MainLayout';
-import { Button, useToast, useActivityGuard, AuthBenefitsPanel, AuthSecondaryActions, CiszuIdBrand, OAuthProviders as SharedOAuthProviders, RecaptchaGate, RecoveryOneUseNotice, TwoFactorGate, RememberSessionCheckbox, getRememberPreference, setRememberEnabled } from '@ciszu/ui';
+import { Button, useToast, useActivityGuard, AuthBenefitsPanel, AuthSecondaryActions, CiszuIdBrand, OAuthProviders as SharedOAuthProviders, RecaptchaGate, RecoveryOneUseNotice, TwoFactorGate, RememberSessionCheckbox, getRememberPreference, setRememberEnabled, isLauncherEmbedded } from '@ciszu/ui';
 import {
   describeDuration,
   evaluateRecoveryRequest,
@@ -346,6 +346,9 @@ export default function LoginPage() {
 
   const isLauncherLogin = () => {
     if (typeof window === 'undefined') return false;
+    // Un panel embebido del launcher nunca es el login OAuth nativo: eso
+    // enviaría a /launcher/redirect o /launcher-auth dentro del iframe.
+    if (isLauncherEmbedded()) return false;
     if (new URLSearchParams(window.location.search).get('launcher') === '1') return true;
     if (isMobileLogin()) return true;
     try {

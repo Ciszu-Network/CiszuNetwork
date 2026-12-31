@@ -8,6 +8,7 @@ import { useSeasonT } from '@/lib/seasonI18n';
 import { applyPassRewardOverrides, buildPassRewards, formatCountdown, localized, type SeasonConfig } from '@/lib/seasons';
 import { PromoCodeCard, SeasonCurrencyGlyph, SeasonNewBadge, SeasonProgressBar } from './SeasonUi';
 import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
+import { navigateInternal } from '@/lib/embedNav';
 
 /** Franja de temporada dentro del hub: punto actual, próximos 3 niveles y accesos. */
 export default function SeasonHubPanel({
@@ -41,7 +42,7 @@ export default function SeasonHubPanel({
   const openPass = (level?: number) => {
     if (onOpenPass) onOpenPass(level);
     else if (typeof window !== 'undefined') {
-      window.location.assign(level ? `/season-pass?level=${level}` : '/season-pass');
+      navigateInternal(level ? `/season-pass?level=${level}` : '/season-pass');
     }
   };
 

@@ -1,6 +1,19 @@
 import { redirect } from 'next/navigation';
 
-/** La página de amigos pasa a ser "Social" (amigos + seguidores + bloqueados). */
-export default function FriendsRedirect() {
-  redirect('/social');
+export default async function FriendsRedirect({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const sp = await searchParams;
+  const params = new URLSearchParams();
+  const base = '/social';
+  const [path, query] = base.split('?');
+  if (query) params.set('tab', query.replace('tab=', ''));
+  for (const key of ['embed', 'launcher', 'next']) {
+    const value = Array.isArray(sp[key]) ? sp[key]?.[0] : sp[key];
+    if (typeof value === 'string' && value) params.set(key, value);
+  }
+  const qs = params.toString();
+  redirect(qs ? `${path}?${qs}` : path);
 }

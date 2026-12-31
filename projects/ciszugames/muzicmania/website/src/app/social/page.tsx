@@ -17,6 +17,7 @@ import {
   type SocialPerson,
   type SocialRequest,
 } from '@/components/social/socialShared';
+import { navigateInternal } from '@/lib/embedNav';
 
 type SocialTab = 'friends' | 'followers' | 'following' | 'requests' | 'blocked';
 
@@ -325,7 +326,7 @@ export default function SocialPage() {
                     <ActionMenu
                       items={[
                         { label: 'Cancelar solicitud', danger: true, onSelect: () => void cancelOutgoing(request) },
-                        { label: 'Ir al perfil', onSelect: () => { window.location.assign(`/profile/@${encodeURIComponent(person.username || '')}`); } },
+                        { label: 'Ir al perfil', onSelect: () => { navigateInternal(`/profile/@${encodeURIComponent(person.username || '')}`); } },
                       ]}
                     />
                   </div>

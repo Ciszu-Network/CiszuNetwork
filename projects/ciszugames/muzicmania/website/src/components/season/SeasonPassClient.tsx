@@ -25,6 +25,7 @@ import {
   rewardMatchesFilter,
   type RewardFilter,
 } from './SeasonRewardParts';
+import { navigateInternal } from '@/lib/embedNav';
 
 type ClaimTier = 'free' | 'premium';
 
@@ -228,7 +229,7 @@ export default function SeasonPassClient({
   const requestPremium = () => {
     setInviteOpen(false);
     if (onOpenPremium) onOpenPremium();
-    else if (typeof window !== 'undefined') window.location.assign('/premium');
+    else if (typeof window !== 'undefined') navigateInternal('/premium');
   };
 
   const pendingFor = useCallback((tier: ClaimTier) => rewards.filter((row) => {
@@ -1172,11 +1173,11 @@ export default function SeasonPassClient({
             onClose={() => setItemDetail(null)}
             onBuy={(item) => {
               setItemDetail(null);
-              window.location.href = `/shop?item=${encodeURIComponent(item.slug)}`;
+              navigateInternal(`/shop?item=${encodeURIComponent(item.slug)}`);
             }}
             onAddToCart={(item) => {
               setItemDetail(null);
-              window.location.href = `/shop?item=${encodeURIComponent(item.slug)}`;
+              navigateInternal(`/shop?item=${encodeURIComponent(item.slug)}`);
             }}
             onEquip={(item) => void handleEquip(item)}
             onTrial={(item) => setPreviewItem(itemForSlug(item.slug) ?? item)}

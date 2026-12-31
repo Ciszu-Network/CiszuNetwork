@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { usePageTitle } from '@/lib/usePageTitle';
 import * as Sentry from '@sentry/nextjs';
 import { FabRestore } from '@ciszu/ui';
+import { openExternalOrCheckout } from '@/lib/embedNav';
 
 // --- Icons Library (MuzicMania Style) ---
 const I = {
@@ -62,7 +63,7 @@ export default function FeedbackPage() {
     body += `\nPaís: ${COUNTRIES.find((item) => item.code === country)?.name || country}`;
 
     const mailto = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    window.location.href = mailto;
+    openExternalOrCheckout(mailto);
     setSent(true);
   };
 
@@ -270,7 +271,7 @@ export default function FeedbackPage() {
                   </div>
                 </div>
                 <button
-                  onClick={() => window.location.href = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent('MuzicMania Feedback')}`}
+                  onClick={() => openExternalOrCheckout(`mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent('MuzicMania Feedback')}`)}
                   className="w-full px-6 py-3.5 bg-white/5 border border-neon-blue/30 text-neon-blue font-black uppercase text-[10px] tracking-[0.2em] rounded-2xl hover:bg-neon-blue hover:text-black hover:scale-[1.02] transition-all flex items-center justify-center gap-3"
                 >
                   <div className="w-4 h-4">{I.send}</div> {t.pages.feedback.writeDirectly}

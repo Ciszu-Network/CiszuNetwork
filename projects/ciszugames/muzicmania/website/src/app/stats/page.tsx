@@ -14,6 +14,7 @@ import { usePageTitle } from '@/lib/usePageTitle';
 import { TRACKS_DATA } from '@/data/tracks';
 import { CHANGELOG_DATA } from '@/data/changelog';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { navigateInternal } from '@/lib/embedNav';
 
 // --- Icons ---
 const I = {
@@ -842,7 +843,7 @@ export default function StatsPage() {
 
                        <div className="space-y-3 pt-6 border-t border-white/5">
                           <div className="grid grid-cols-2 gap-3">
-                             <ActionButton icon={I.friend} label="AMIGO" color="blue" onClick={() => { window.location.href = '/social'; }} />
+                             <ActionButton icon={I.friend} label="AMIGO" color="blue" onClick={() => { navigateInternal('/social'); }} />
                              <ActionButton icon={I.block} label={blocked ? 'DESBLOQUEAR' : 'BLOQUEAR'} color="red" onClick={() => { void (async () => {
                                const { data } = await supabase.auth.getSession();
                                const token = data.session?.access_token;
@@ -856,7 +857,7 @@ export default function StatsPage() {
                                setBlocked((value) => !value);
                                toast(blocked ? 'Usuario desbloqueado.' : 'Usuario bloqueado.', 'success');
                              })(); }} />
-                             <ActionButton icon={I.report} label="DENUNCIAR" color="red" onClick={() => { window.location.href = `/support?report=${encodeURIComponent(selectedUser.username)}&kind=profile`; }} />
+                             <ActionButton icon={I.report} label="DENUNCIAR" color="red" onClick={() => { navigateInternal(`/support?report=${encodeURIComponent(selectedUser.username)}&kind=profile`); }} />
                              <ActionButton icon={I.share} label="COMPARTIR" color="blue" onClick={() => {
                                const url = `${window.location.origin}/profile/@${encodeURIComponent(selectedUser.username)}`;
                                void navigator.clipboard.writeText(url).then(

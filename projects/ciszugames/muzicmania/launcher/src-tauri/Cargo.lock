@@ -1962,7 +1962,7 @@ dependencies = [
 
 [[package]]
 name = "muzicmania"
-version = "2.6.47"
+version = "2.6.48"
 dependencies = [
  "base64 0.22.1",
  "dirs 6.0.0",

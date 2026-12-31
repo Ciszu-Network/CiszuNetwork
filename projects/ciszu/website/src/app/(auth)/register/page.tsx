@@ -20,6 +20,7 @@ import {
   useActivityGuard,
   RecaptchaGate,
   TwoFactorGate,
+  SupabaseEmailOtpPanel,
 } from '@ciszu/ui';
 import { Button } from '@/components/ui/AppButton';
 import { useDict } from '@/lib/useDict';
@@ -134,7 +135,7 @@ export default function RegisterPage() {
   const [emailSent, setEmailSent] = useState(false);
   // Registro pendiente de verificación C-XXX XXX: guarda el token de la sesión
   // recién creada (la sesión se cierra hasta completar la verificación).
-  const [pending, setPending] = useState<{ token: string; email: string } | null>(null);
+  const [pending, setPending] = useState<{ token: string; email: string; mode?: 'app' | 'supabase' } | null>(null);
   // El token de v2 es de un solo uso: cada envío fallido reinicia el widget.
   const [captchaResetKey, setCaptchaResetKey] = useState(0);
   const [captchaV2, setCaptchaV2] = useState<string | null>(null);
@@ -308,7 +309,10 @@ export default function RegisterPage() {
 
       if (data.user) {
         const token = data.session?.access_token;
-        if (!token) throw new Error(t.registerPage.errStartVerify);
+        if (!token) {
+          setPending({ token: '', email: form.email.trim(), mode: 'supabase' });
+          return;
+        }
 
         // Código C-XXX XXX al email (servicio 2FA compartido: límites, 3 h, reenvíos).
         const startRes = await fetch('/api/auth/2fa/generate', {
@@ -357,6 +361,35 @@ export default function RegisterPage() {
     }
   };
 
+  /** Código OTP de Supabase Auth (correo de confirmación): verifica y completa. */
+  const handleSupabaseVerify = async (code: string) => {
+    if (!pending) return;
+    const email = pending.email;
+    const { data: verified, error: verifyError } = await supabase.auth.verifyOtp({ email, token: code, type: 'signup' });
+    if (verifyError) throw new Error(verifyError.message || 'El código OTP no es válido o caducó. Pide uno nuevo.');
+    const session = verified?.session;
+    if (!session?.access_token) throw new Error('No pudimos confirmar la sesión. Solicita un nuevo código.');
+    const res = await fetch('/api/auth/register/complete', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${session.access_token}` },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.success === false) {
+      await supabase.auth.signOut().catch(() => {});
+      throw new Error(data.error || 'No pudimos completar el registro.');
+    }
+    await supabase.auth.signOut().catch(() => {});
+    setPending(null);
+    toast('Cuenta verificada. Inicia sesión para continuar.', 'success');
+    router.replace('/login?registered=1');
+  };
+
+  const handleSupabaseResend = async () => {
+    if (!pending) return;
+    const { error: resendError } = await supabase.auth.resend({ type: 'signup', email: pending.email });
+    if (resendError) throw new Error(resendError.message || 'No se pudo reenviar el correo.');
+  };
+
   /** Sin verificación no hay cuenta: se vuelve al formulario con aviso. */
   const handleCancelVerify = () => {
     setPending(null);
@@ -400,14 +433,39 @@ export default function RegisterPage() {
                     Enviamos tu código de verificación a <strong className="text-white">{pending.email}</strong>. Revisa tu bandeja de entrada y la carpeta de spam, e ingrésalo aquí abajo para activar tu cuenta.
                   </p>
                 </div>
-                <TwoFactorGate
-                  accessToken={pending.token}
-                  email={pending.email}
-                  siteName="Ciszu Network"
-                  force
-                  onVerified={handleVerified}
-                  onCancel={handleCancelVerify}
-                />
+                {pending.mode === 'supabase' ? (
+
+                  <SupabaseEmailOtpPanel
+
+                    email={pending.email}
+
+                    onVerify={handleSupabaseVerify}
+
+                    onResend={handleSupabaseResend}
+
+                    onCancel={handleCancelVerify}
+
+                  />
+
+                ) : (
+
+                  <TwoFactorGate
+
+                    accessToken={pending.token}
+
+                    email={pending.email}
+
+                    siteName="Ciszu Network"
+
+                    force
+
+                    onVerified={handleVerified}
+
+                    onCancel={handleCancelVerify}
+
+                  />
+
+                )}
               </div>
             ) :
             emailSent ? (

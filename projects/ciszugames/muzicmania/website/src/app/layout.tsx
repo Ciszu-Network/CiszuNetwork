@@ -14,6 +14,8 @@ import { PwaRegister, InstallPdwaButton, DebugProvider, AdBlockerGuard, AdStatus
 import HideOnEdit from "@/components/layout/HideOnEdit";
 import SiteMain from "@/components/layout/SiteMain";
 import ChromeMode from "@/components/layout/ChromeMode";
+import EmbedModeGuard from "@/components/layout/EmbedModeGuard";
+import { EMBED_BOOTSTRAP_SCRIPT } from "@/lib/embedBootstrap";
 import MobileBrowserHost from "@/components/mobile/MobileBrowserHost";
 import MobileAppModal from "@/components/mobile/MobileAppModal";
 import ItemGrantNotifier from "@/components/economy/ItemGrantNotifier";
@@ -106,9 +108,7 @@ export default function RootLayout({
       <head suppressHydrationWarning>
         <script
           suppressHydrationWarning
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var p=new URLSearchParams(window.location.search);if(window.parent===window||p.get('embed')!=='1'||p.get('launcher')!=='1')return;var KEY='sb-obwzzmbvkrcscqwptlqo-auth-token';var state=window.__MUZIC_LAUNCHER_EMBED__={pending:true,verified:false,sessionApplied:false};var notify=function(){try{window.dispatchEvent(new CustomEvent('muzic-launcher-embed'));}catch(e){}};var allowed=function(origin){return origin==='tauri://localhost'||origin==='http://tauri.localhost'||origin==='https://tauri.localhost'||/^http:\\/\\/localhost(:\\d+)?$/.test(origin);};var emitSession=function(session){try{window.dispatchEvent(new CustomEvent('muzic-launcher-session',{detail:{session:session||null}}));}catch(e){}};window.addEventListener('message',function(event){try{var data=event.data;if(!data||typeof data!=='object'||event.source!==window.parent||!allowed(String(event.origin||'')))return;if(data.type==='muzic-launcher-session'){try{if(data.session&&data.session.access_token){var raw=JSON.stringify(data.session);if(localStorage.getItem(KEY)!==raw)localStorage.setItem(KEY,raw);sessionStorage.removeItem(KEY);state.sessionApplied=true;}else if(data.session===null){localStorage.removeItem(KEY);sessionStorage.removeItem(KEY);}}catch(e){}if(data.verified){try{sessionStorage.setItem('cf_verified','true');}catch(e){}}state.pending=false;state.verified=Boolean(data.verified);notify();emitSession(data.session||null);return;}if(data.type==='muzic-launcher-guard-verified'){state.verified=true;try{sessionStorage.setItem('cf_verified','true');}catch(e){}notify();}}catch(e){}});window.parent.postMessage({type:'muzic-launcher-embed-ready'},'*');}catch(e){}})();`,
-          }}
+          dangerouslySetInnerHTML={{ __html: EMBED_BOOTSTRAP_SCRIPT }}
         />
         <script
           suppressHydrationWarning
@@ -161,7 +161,7 @@ export default function RootLayout({
               <HideOnEdit><ConnectivityBanner /></HideOnEdit>
               <SiteMain>
                 <NuqsAdapter>
-                  {children}
+                  <EmbedModeGuard>{children}</EmbedModeGuard>
                 </NuqsAdapter>
               </SiteMain>
               <HideOnEdit><PageFeedback website="muzicmania" /></HideOnEdit>

@@ -12,6 +12,7 @@
 
 import { markIntentionalExit } from './intentionalExit';
 import { markVoluntaryReload } from '../appReload';
+import { isLauncherEmbedBridge, isLauncherEmbedded, postLauncherMessage, preserveEmbedUrl } from '../launcherEntry';
 
 export interface LogoutClient {
   auth: {
@@ -72,5 +73,10 @@ export async function performLogout(
     /* sin window */
   }
 
-  window.location.replace(options.reloadTo ?? '/');
+  if (!options.closeStaffOnly && isLauncherEmbedBridge()) {
+    postLauncherMessage('muzic-launcher-logout');
+    return;
+  }
+  const target = options.reloadTo ?? '/';
+  window.location.replace(isLauncherEmbedded() ? preserveEmbedUrl(target) : target);
 }

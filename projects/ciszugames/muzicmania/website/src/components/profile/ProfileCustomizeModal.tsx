@@ -158,14 +158,14 @@ export default function ProfileCustomizeModal({
         equipped_title: (data.profile?.equipped_title as string | null | undefined) ?? (draft.equippedTitle || null),
         label_skin: (data.profile?.label_skin as string | null | undefined) ?? (draft.labelSkin || null),
         label_skin_animated: Boolean(data.profile?.label_skin_animated ?? draft.labelAnimated),
-      });
+      }, profile?.id ?? null);
       onSaved(data.profile ?? (draft as unknown as Record<string, unknown>));
     },
   });
 
   useEffect(() => {
     if (typeof window === 'undefined' || window.parent === window) return;
-    window.parent.postMessage({ type: 'muzic-dirty', dirty: open && smartSave.dirty }, window.location.origin);
+    window.parent.postMessage({ type: 'muzic-dirty', dirty: open && smartSave.dirty }, '*');
   }, [open, smartSave.dirty]);
 
   const requestClose = useCallback(() => {

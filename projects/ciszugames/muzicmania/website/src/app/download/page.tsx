@@ -11,6 +11,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAppStore } from '@/store';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useT } from '@/hooks/useT';
+import { openExternalOrCheckout } from '@/lib/embedNav';
 // Iconos personalizados SVGs de Sistemas Operativos
 const WindowsIcon = () => (
   <svg viewBox="0 0 24 24" className="w-full h-full" fill="currentColor">
@@ -316,7 +317,7 @@ export default function DownloadPage() {
     url.searchParams.set('os', os);
     url.searchParams.set('arch', arch);
     setTimeout(() => {
-      window.location.href = url.toString();
+      openExternalOrCheckout(url.toString());
     }, 2000);
   };
 
@@ -340,7 +341,7 @@ export default function DownloadPage() {
     url.searchParams.set('version', entry.launcherVersion);
     url.searchParams.set('channel', entry.channel);
     setTimeout(() => {
-      window.location.href = url.toString();
+      openExternalOrCheckout(url.toString());
     }, 1200);
   };
 
@@ -753,7 +754,7 @@ export default function DownloadPage() {
                       onClick={() => {
                         if (!directAvailable) return;
                         setIsDownloading('android-apk');
-                        window.location.href = '/api/download/android?format=apk';
+                        openExternalOrCheckout('/api/download/android?format=apk');
                       }}
                       className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-3.5 font-header text-[10px] font-black uppercase tracking-widest transition-all ${directAvailable ? 'border-emerald-300/40 bg-emerald-400/15 text-emerald-100 hover:bg-emerald-400/25' : 'cursor-not-allowed border-white/10 bg-white/5 text-gray-500'}`}
                     >
@@ -765,7 +766,7 @@ export default function DownloadPage() {
                       disabled={!playAvailable}
                       onClick={() => {
                         if (!playAvailable || !android?.play?.url) return;
-                        window.location.href = '/api/download/android?format=play';
+                        openExternalOrCheckout('/api/download/android?format=play');
                       }}
                       className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-3.5 font-header text-[10px] font-black uppercase tracking-widest transition-all ${playAvailable ? 'border-cyan-300/40 bg-cyan-400/15 text-cyan-100 hover:bg-cyan-400/25' : 'cursor-not-allowed border-white/10 bg-white/5 text-gray-500'}`}
                     >
@@ -812,7 +813,7 @@ export default function DownloadPage() {
                       disabled={!storeAvailable}
                       onClick={() => {
                         if (!storeAvailable || !ios?.appStore?.url) return;
-                        window.location.href = '/api/download/ios?format=appstore';
+                        openExternalOrCheckout('/api/download/ios?format=appstore');
                       }}
                       className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-3.5 font-header text-[10px] font-black uppercase tracking-widest transition-all ${storeAvailable ? 'border-white/40 bg-white/15 text-white hover:bg-white/25' : 'cursor-not-allowed border-white/10 bg-white/5 text-gray-500'}`}
                     >

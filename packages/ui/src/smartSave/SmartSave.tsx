@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { preserveEmbedUrl } from '../launcherEntry';
 
 export type SmartSaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
 
@@ -157,7 +158,7 @@ export function SmartSaveGuardProvider({ children, title, description }: SmartSa
       event.preventDefault();
       event.stopPropagation();
       requestLeave(() => {
-        window.location.assign(url.toString());
+        window.location.assign(preserveEmbedUrl(url));
       });
     };
     document.addEventListener('click', handleClick, true);

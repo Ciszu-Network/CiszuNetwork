@@ -1536,7 +1536,43 @@ function requestEmbedSession() {
   return hubEmbedSessionPromise;
 }
 
+function isForbiddenHubEmbedPath(path) {
+  const clean = String(path || '/').split('?')[0].toLowerCase();
+  if (clean === '/play' || clean.startsWith('/play/')) return true;
+  if (clean === '/login' || clean.startsWith('/login/')) return true;
+  if (clean === '/register' || clean.startsWith('/register/')) return true;
+  if (clean === '/reset-password' || clean.startsWith('/reset-password/')) return true;
+  if (clean.startsWith('/launcher/') || clean === '/launcher-auth') return true;
+  if (clean === '/mobile-bootstrap' || clean.startsWith('/edit/') || clean === '/edit' || clean.startsWith('/plasmic')) return true;
+  return false;
+}
+
+function embedBlockedToast() {
+  const lang = String(state.settings?.language || 'es-latam').toLowerCase();
+  const text = lang.startsWith('en')
+    ? 'Embedded mode forbids this action.'
+    : 'El modo embedido te prohíbe hacer esto.';
+  toast(text, 'error');
+}
+
 function openHubEmbed(path, title = 'MuzicMania') {
+  path = String(path || '/');
+  if (!path.startsWith('/') || path.startsWith('//')) path = '/';
+  if (isForbiddenHubEmbedPath(path)) {
+    const clean = path.split('?')[0].toLowerCase();
+    if (clean === '/login' || clean === '/register' || clean === '/reset-password') {
+      closeHubEmbed();
+      showLogin();
+      return;
+    }
+    if (clean === '/play' || clean.startsWith('/play/')) {
+      closeHubEmbed();
+      $('hub-play-online')?.click();
+      return;
+    }
+    embedBlockedToast();
+    return;
+  }
   if (!state.online || state.forcedOffline) {
     pendingEmbedPath = path;
     pendingEmbedTitle = title;
@@ -4052,6 +4088,7 @@ const DEFAULT_NOTIF_PREFS = {
 };
 
 const LAUNCHER_CHANGELOG = [
+  { version: '2.6.48', date: '31 dic 2026', title: 'Embed seguro, marcos sync, OTP por correo y RPM sin -2', titleEn: 'Secure embed, synced frames, email OTP and RPM without -2', description: 'Los paneles embebidos ya no pueden escapar a la web completa, los marcos se sincronizan al instante, el OTP llega visible al correo y el paquete RPM usa el nombre oficial del asset.', descriptionEn: 'Embedded panels can no longer escape to the full website, frames sync instantly, OTP arrives visibly by email and the RPM uses the official asset filename.', types: ['fix', 'sec', 'ui', 'build'], details: [{ text: 'Modo embedido: navegación filtrada con modal de advertencia y conservación de embed/launcher; Play y login bloqueados dentro del panel.', type: 'sec' }, { text: 'Marcos, títulos y labels se actualizan al instante y ya no se borran al tocar otro cosmético.', type: 'fix' }, { text: 'Correo OTP visible (bloque claro), SMTP de Workers corregido, reenvío real y activación de cuenta/API key probada.', type: 'fix' }, { text: 'El RPM descargado usa el nombre canónico del asset (sin prefijo MuzicMania-2).', type: 'fix' }] },
   { version: '2.6.47', date: '31 dic 2026', title: 'Confirmación de update en partida, cosméticos al instante y changelog renovado', titleEn: 'In-game update confirmation, instant cosmetics and refreshed changelog', description: 'El botón de actualizar durante una partida pregunta si volver al HUB o cancelar; los cosméticos del perfil se aplican al instante en titlebar y hub; changelog con modal, likes reales y tarjetas sin desbordes.', descriptionEn: 'The update button during gameplay asks whether to return to the HUB or cancel; profile cosmetics apply instantly to the titlebar and hub; changelog with a modal, real likes and overflow-free cards.', types: ['ui', 'fix', 'build'], details: [{ text: 'Actualización en partida: confirmación para volver al HUB y continuar con el updater.', type: 'fix' }, { text: 'Label skin, título y marco del avatar se sincronizan al instante desde los paneles embebidos.', type: 'fix' }, { text: 'Últimos cambios del hub con tarjetas de color e icono propios, vista previa modal y likes.', type: 'ui' }, { text: 'Panel staff exclusivo del launcher (Mod Bug · Modo debug) para cuentas staff.', type: 'add' }] },
   { version: '2.6.46', date: '31 dic 2026', title: 'Iconos completos, volumen maestro visible y stage loader en /play', titleEn: 'Complete icons, visible master volume and /play stage loader', description: 'Iconos en todos los botones del launcher, volumen maestro con silenciar/restaurar en Configuración y correcciones de presentación y carga en /play.', descriptionEn: 'Icons on every launcher button, master volume with mute/restore in Settings and presentation and loading fixes in /play.', types: ['ui', 'fix', 'build'], details: [{ text: 'Todos los botones del launcher tienen icono SVG o bandera.', type: 'ui' }, { text: 'Volumen maestro 0–100 visible con botón de silenciar/restaurar y persistencia.', type: 'fix' }, { text: '/play sin recuadro negro ni scrollbar en el launcher; stage de carga por cambio de modo y partida.', type: 'fix' }] },
   { version: '2.6.45', date: '29 dic 2026', title: 'Sesión compartida, fullscreen estable y editor Rhythmor', titleEn: 'Shared session, stable fullscreen and Rhythmor editor', description: 'El launcher comparte la sesión con los paneles embebidos, estabiliza el fullscreen y acelera el hub.', descriptionEn: 'The launcher shares the session with embedded panels, stabilizes fullscreen and speeds up the hub.', types: ['fix', 'ui', 'perf'], details: [] },
@@ -5650,7 +5687,8 @@ function bind() {
   $('account-login')?.addEventListener('click', showLogin);
   $('account-profile')?.addEventListener('click', () => {
     const username = state.session?.username;
-    openHubEmbed(username ? `/profile/@${encodeURIComponent(username)}` : '/login', tr('accountProfile'));
+    if (!username) { showLogin(); return; }
+    openHubEmbed(`/profile/@${encodeURIComponent(username)}`, tr('accountProfile'));
   });
   $('account-logout')?.addEventListener('click', logout);
   $('vip-toggle')?.addEventListener('change', (event) => {
@@ -5812,33 +5850,75 @@ function bind() {
     if (!href || href === 'about:blank') return;
     state.hubEmbedUrl = href;
     window.setLauncherUrl(href);
-    try {
-      const doc = frame.contentDocument;
-      if (doc && !doc.dataset.muzicEmbedBound) {
-        doc.dataset.muzicEmbedBound = '1';
-        doc.addEventListener('click', (event) => {
-          const anchor = event.target instanceof Element ? event.target.closest('a') : null;
-          if (!anchor) return;
-          const target = anchor.href || '';
-          if (!target || isInternalLauncherUrl(target)) return;
-          event.preventDefault();
-          openExternal(target);
-        }, true);
-      }
-    } catch {
-      /* la página salió del origen permitido; el iframe no se controla */
-    }
   });
 
-  // Cosméticos del perfil desde paneles embebidos: el iframe no debe navegar
-  // la ventana del launcher; avisa por postMessage y el hub/titlebar se
-  // actualizan al instante.
+  // Puente de acciones de los paneles embebidos: solo se aceptan mensajes del
+  // iframe legítimo del hub y de su origen configurado.
+  function isValidEmbedMessage(event) {
+    if (!hubEmbedOpen) return false;
+    const frame = $('hub-embed-frame');
+    if (!frame || event.source !== frame.contentWindow) return false;
+    let expectedOrigin = '';
+    try { expectedOrigin = new URL(API_BASE).origin; } catch { return false; }
+    return Boolean(expectedOrigin) && event.origin === expectedOrigin;
+  }
+
+  function isAllowedExternalUrl(value) {
+    try {
+      const parsed = new URL(String(value || ''));
+      return ['https:', 'http:', 'mailto:'].includes(parsed.protocol);
+    } catch {
+      return false;
+    }
+  }
+
   window.addEventListener('message', (event) => {
     const data = event.data && typeof event.data === 'object' ? event.data : null;
-    if (!data || data.type !== 'muzic-launcher-profile') return;
-    const profile = data.profile && typeof data.profile === 'object' ? data.profile : {};
-    if (typeof window.applyLauncherProfile === 'function') {
-      window.applyLauncherProfile(profile);
+    if (!data || typeof data.type !== 'string') return;
+    if (data.type !== 'muzic-launcher-profile' && !isValidEmbedMessage(event)) return;
+    if (data.type === 'muzic-launcher-profile') {
+      if (!isValidEmbedMessage(event)) return;
+      const profile = data.profile && typeof data.profile === 'object' ? data.profile : {};
+      const apply = (next) => {
+        if (typeof window.applyLauncherProfile === 'function') {
+          window.applyLauncherProfile(next && typeof next === 'object' ? next : profile);
+        }
+      };
+      // Persistir el parche en la sesión de Rust (merge parcial) y aplicar el
+      // estado completo resultante; si no hay Tauri (pruebas DOM), aplicar directo.
+      invoke('launcher_update_profile', { patch: profile })
+        .then((full) => apply(full))
+        .catch(() => apply(profile));
+      return;
+    }
+    if (data.type === 'muzic-launcher-open-external') {
+      const url = typeof data.url === 'string' ? data.url.trim() : '';
+      if (isAllowedExternalUrl(url)) openExternal(url);
+      return;
+    }
+    if (data.type === 'muzic-launcher-open-play') {
+      closeHubEmbed();
+      if (!state.session || state.session.guest) {
+        showLogin();
+        return;
+      }
+      window.CiszuTelemetry?.setActivity('online');
+      window.CiszuTelemetry?.track('play_online', { mode: 'online', from: 'embed' });
+      showOnlineLoading();
+      invoke('launcher_ready', { vipEnabled: vipEnabledPref() }).catch((error) => {
+        hideOnlineLoading();
+        invoke('launcher_log', { level: 'error', message: `play_online_ui_error: ${String(error)}`, source: 'webview' }).catch(() => {});
+        toast(tr('playOnlineError', { error: String(error) }), 'error');
+      });
+      return;
+    }
+    if (data.type === 'muzic-launcher-logout') {
+      closeHubEmbed();
+      logout();
+      return;
+    }
+    if (data.type === 'muzic-launcher-close') {
+      closeHubEmbed();
     }
   });
 

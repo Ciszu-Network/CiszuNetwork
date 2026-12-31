@@ -1,5 +1,7 @@
 'use client';
 
+import { preserveEmbedUrl } from '../launcherEntry';
+
 import { useEffect } from 'react';
 
 /**
@@ -17,7 +19,7 @@ export default function AuthPendingGuard() {
         // Si intenta escapar del gate, se cierra la sesión de Supabase: deberá
         // volver a entrar y completar la seguridad.
         window.dispatchEvent(new Event('ciszu-auth-escape'));
-        window.location.replace('/login?pending=1');
+        window.location.replace(preserveEmbedUrl('/login?pending=1'));
       } catch {
         // localStorage bloqueado
       }

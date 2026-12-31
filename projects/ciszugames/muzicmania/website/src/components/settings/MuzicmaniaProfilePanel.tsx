@@ -64,7 +64,7 @@ export default function MuzicmaniaProfilePanel() {
 
   useEffect(() => {
     if (isHydrated && !user) {
-      router.push('/login?redirect=/settings');
+      router.push('/login?next=/settings');
     }
   }, [user, isHydrated, router]);
 
@@ -189,7 +189,7 @@ export default function MuzicmaniaProfilePanel() {
 
   useEffect(() => {
     if (typeof window === 'undefined' || window.parent === window) return;
-    window.parent.postMessage({ type: 'muzic-dirty', dirty: Boolean(profileData) && smartSave.dirty }, window.location.origin);
+    window.parent.postMessage({ type: 'muzic-dirty', dirty: Boolean(profileData) && smartSave.dirty }, '*');
   }, [profileData, smartSave.dirty]);
 
   if (!isHydrated || !user) return null;
@@ -236,15 +236,17 @@ export default function MuzicmaniaProfilePanel() {
       <div className={CARD}>
         <label className={LABEL}>{t.pages.profileSettings.profilePic}</label>
         <div className="mt-3 flex flex-wrap items-center gap-5">
-          <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full border-2 border-white/20 bg-black">
-            {safeAvatarUrl ? (
-              <Image src={safeAvatarUrl} alt="Avatar" fill className="object-cover" />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center bg-gradient-to-tr from-neon-blue/20 to-neon-purple/20 font-header text-3xl font-black text-neon-cyan">
-                {user.display_name?.charAt(0).toUpperCase()}
-              </div>
-            )}
-          </div>
+          <ProfileFrame frame={draft.profileFrame} padding={2}>
+            <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-full bg-black">
+              {safeAvatarUrl ? (
+                <Image src={safeAvatarUrl} alt="Avatar" fill className="object-cover" />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center bg-gradient-to-tr from-neon-blue/20 to-neon-purple/20 font-header text-3xl font-black text-neon-cyan">
+                  {user.display_name?.charAt(0).toUpperCase()}
+                </div>
+              )}
+            </div>
+          </ProfileFrame>
           <div className="min-w-0 flex-1 space-y-2">
             <p className="max-w-xs text-[10px] font-bold uppercase tracking-widest text-muted">{t.pages.profileSettings.uploadHint}</p>
             <div className="flex flex-wrap gap-2">

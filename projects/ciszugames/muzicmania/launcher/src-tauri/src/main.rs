@@ -1231,40 +1231,86 @@ fn url_encode(input: &str) -> String {
     out
 }
 
+fn apply_profile_patch(session: &mut LauncherSession, patch: &serde_json::Value) {
+    if let Some(value) = patch.get("label_skin").and_then(serde_json::Value::as_str) {
+        session.label_skin = value.to_string();
+    }
+    if let Some(value) = patch.get("label_skin_animated").and_then(serde_json::Value::as_bool) {
+        session.label_skin_animated = value;
+    } else if let Some(value) = patch.get("label_skin_animated").and_then(serde_json::Value::as_str) {
+        session.label_skin_animated = value == "1" || value == "true";
+    }
+    if let Some(value) = patch.get("profile_frame").and_then(serde_json::Value::as_str) {
+        session.profile_frame = if value.is_empty() { "default".to_string() } else { value.to_string() };
+    }
+    if let Some(value) = patch.get("equipped_title").and_then(serde_json::Value::as_str) {
+        session.equipped_title = value.to_string();
+    }
+}
+
+fn launcher_profile_payload(session: &LauncherSession) -> serde_json::Value {
+    serde_json::json!({
+        "label_skin": session.label_skin,
+        "label_skin_animated": session.label_skin_animated,
+        "profile_frame": if session.profile_frame.is_empty() { "default" } else { session.profile_frame.as_str() },
+        "equipped_title": session.equipped_title,
+    })
+}
+
+fn emit_launcher_profile(app: &tauri::AppHandle, payload: &serde_json::Value) {
+    if let Some(win) = app.get_webview_window("launcher") {
+        let text = payload.to_string();
+        let _ = win.eval(&format!(
+            "window.applyLauncherProfile && window.applyLauncherProfile({text});"
+        ));
+    }
+}
+
 fn handle_launcher_profile(app: &tauri::AppHandle, url: &tauri::Url) {
-    let mut skin = String::new();
-    let mut animated = false;
-    let mut frame = "default".to_string();
-    let mut title = String::new();
+    let mut patch = serde_json::Map::new();
     for (key, value) in url.query_pairs() {
         match key.as_ref() {
-            "skin" => skin = value.to_string(),
-            "animated" => animated = value == "1",
-            "frame" => frame = value.to_string(),
-            "title" => title = value.to_string(),
+            "skin" => { patch.insert("label_skin".to_string(), serde_json::Value::String(value.to_string())); }
+            "animated" => { patch.insert("label_skin_animated".to_string(), serde_json::Value::Bool(value == "1")); }
+            "frame" => { patch.insert("profile_frame".to_string(), serde_json::Value::String(value.to_string())); }
+            "title" => { patch.insert("equipped_title".to_string(), serde_json::Value::String(value.to_string())); }
             _ => {}
         }
     }
+    let patch = serde_json::Value::Object(patch);
     let state = app.state::<LauncherState>();
-    if let Some(session) = state.0.lock().unwrap().as_mut() {
-        session.label_skin = skin.clone();
-        session.label_skin_animated = animated;
-        session.profile_frame = frame.clone();
-        session.equipped_title = title.clone();
-        save_launcher_session(Some(session));
-    }
-    if let Some(win) = app.get_webview_window("launcher") {
-        let payload = serde_json::json!({
-            "label_skin": skin,
-            "label_skin_animated": animated,
-            "profile_frame": frame,
-            "equipped_title": title,
-        })
-        .to_string();
-        let _ = win.eval(&format!(
-            "window.applyLauncherProfile && window.applyLauncherProfile({payload});"
-        ));
-    }
+    let payload = {
+        let mut guard = state.0.lock().unwrap();
+        if let Some(session) = guard.as_mut() {
+            apply_profile_patch(session, &patch);
+            save_launcher_session(Some(session));
+            launcher_profile_payload(session)
+        } else {
+            let mut fallback = LauncherSession { profile_frame: "default".to_string(), ..LauncherSession::default() };
+            apply_profile_patch(&mut fallback, &patch);
+            launcher_profile_payload(&fallback)
+        }
+    };
+    emit_launcher_profile(app, &payload);
+}
+
+#[tauri::command]
+fn launcher_update_profile(app: tauri::AppHandle, patch: serde_json::Value) -> serde_json::Value {
+    let state = app.state::<LauncherState>();
+    let payload = {
+        let mut guard = state.0.lock().unwrap();
+        if let Some(session) = guard.as_mut() {
+            apply_profile_patch(session, &patch);
+            save_launcher_session(Some(session));
+            launcher_profile_payload(session)
+        } else {
+            let mut fallback = LauncherSession { profile_frame: "default".to_string(), ..LauncherSession::default() };
+            apply_profile_patch(&mut fallback, &patch);
+            launcher_profile_payload(&fallback)
+        }
+    };
+    emit_launcher_profile(&app, &payload);
+    payload
 }
 
 fn launcher_web_session(token: &str) -> Option<serde_json::Value> {
@@ -3075,6 +3121,29 @@ fn launcher_update_progress(state: tauri::State<UpdateState>) -> UpdateStatus {
     state.0.lock().unwrap().clone()
 }
 
+fn update_asset_file_name(url: &str, version: &str) -> String {
+    let without_query = url.split(['?', '#']).next().unwrap_or(url);
+    let raw = without_query.rsplit('/').next().unwrap_or("");
+    let cleaned: String = raw
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | ' '))
+        .collect();
+    let trimmed = cleaned.trim_matches('.').trim();
+    if !trimmed.is_empty()
+        && trimmed.contains('.')
+        && trimmed.len() <= 160
+        && trimmed.to_ascii_lowercase().starts_with("muzicmania")
+    {
+        return trimmed.to_string();
+    }
+    let extension = without_query
+        .rsplit('.')
+        .next()
+        .filter(|ext| !ext.is_empty() && ext.len() <= 8 && ext.chars().all(|c| c.is_ascii_alphanumeric()))
+        .unwrap_or("bin");
+    format!("MuzicMania_{version}.{extension}")
+}
+
 #[tauri::command]
 fn launcher_start_update(
     app: tauri::AppHandle,
@@ -3129,14 +3198,21 @@ fn launcher_start_update(
         let update_state = update_app.state::<UpdateState>();
         let update_dir = launcher_update_dir();
         let _ = std::fs::create_dir_all(&update_dir);
-        let extension = url.rsplit('.').next().unwrap_or("exe");
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|duration| duration.as_millis())
             .unwrap_or(0);
-        // Nombre único por intento: evita chocar con un setup bloqueado por
-        // una ejecución anterior (la causa típica de "descarga interrumpida").
-        let setup_path = update_dir.join(format!("MuzicMania-{version}-{stamp}.{extension}"));
+        // Nombre oficial del asset (sin el antiguo prefijo "MuzicMania-2.x").
+        // Si ya existe un intento previo, se añade la marca solo en ese caso.
+        let asset_name = update_asset_file_name(&url, &version);
+        let mut setup_path = update_dir.join(&asset_name);
+        if setup_path.exists() {
+            let (stem, ext) = asset_name
+                .rsplit_once('.')
+                .map(|(s, e)| (s.to_string(), e.to_string()))
+                .unwrap_or((asset_name.clone(), "bin".to_string()));
+            setup_path = update_dir.join(format!("{stem}-{stamp}.{ext}"));
+        }
         {
             let mut status = update_state.0.lock().unwrap();
             status.path = setup_path.to_string_lossy().to_string();
@@ -4888,6 +4964,7 @@ fn main() {
             launcher_changelog,
             launcher_changelog_likes,
             launcher_changelog_like,
+            launcher_update_profile,
             launcher_notifications,
             launcher_notifications_read,
             launcher_guest,
@@ -4923,3 +5000,35 @@ fn main() {
 
 
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn update_filename_uses_canonical_asset_name() {
+        let url = "https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.48-beta/MuzicMania_Game-v2.1.1_Launcher-v2.6.48_beta_linux_x64.rpm";
+        assert_eq!(
+            update_asset_file_name(url, "2.6.48"),
+            "MuzicMania_Game-v2.1.1_Launcher-v2.6.48_beta_linux_x64.rpm"
+        );
+        assert!(!update_asset_file_name(url, "2.6.48").starts_with("MuzicMania-2."));
+    }
+
+    #[test]
+    fn profile_patch_is_partial_and_preserves_frame() {
+        let mut session = LauncherSession {
+            profile_frame: "staff_owner".to_string(),
+            equipped_title: "title_staff_owner".to_string(),
+            label_skin: "rainbow".to_string(),
+            ..LauncherSession::default()
+        };
+        apply_profile_patch(&mut session, &serde_json::json!({ "equipped_title": "title_rookie" }));
+        assert_eq!(session.profile_frame, "staff_owner");
+        assert_eq!(session.equipped_title, "title_rookie");
+        assert_eq!(session.label_skin, "rainbow");
+        apply_profile_patch(&mut session, &serde_json::json!({ "profile_frame": "royal" }));
+        assert_eq!(session.profile_frame, "royal");
+        assert_eq!(session.equipped_title, "title_rookie");
+    }
+}

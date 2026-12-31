@@ -1,5 +1,7 @@
 'use client';
 
+import { preserveEmbedUrl } from '../launcherEntry';
+
 /**
  * SanctionNotice — modal de sanción activa (ban/mute) para la cuenta afectada.
  *
@@ -81,7 +83,7 @@ export default function SanctionNotice({
           if (username) {
             const target = profileUrl(username);
             if (window.location.pathname !== target) {
-              window.location.replace(target);
+              window.location.replace(preserveEmbedUrl(target));
               return;
             }
           }

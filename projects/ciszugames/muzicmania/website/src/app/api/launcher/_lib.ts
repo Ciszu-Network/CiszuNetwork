@@ -39,6 +39,7 @@ export interface LauncherProfile {
   label_skin?: string | null;
   label_skin_animated?: boolean | null;
   profile_frame?: string | null;
+  equipped_title?: string | null;
 }
 
 type Admin = ReturnType<typeof adminClient>;
@@ -114,6 +115,7 @@ export function buildLauncherPayload(
       label_skin: profile?.label_skin || '',
       label_skin_animated: Boolean(profile?.label_skin_animated),
       profile_frame: profile?.profile_frame || 'muzicmania',
+      equipped_title: profile?.equipped_title || '',
       remember: true,
     },
   };

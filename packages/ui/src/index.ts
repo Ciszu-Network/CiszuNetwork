@@ -242,6 +242,8 @@ export type { AuthCodePanelProps, AuthCodePanelState } from './auth/AuthCodePane
 // 2FA por email: pantalla completa lista para conectar a /api/auth/2fa
 export { default as TwoFactorGate } from './auth/TwoFactorGate';
 export type { TwoFactorGateProps } from './auth/TwoFactorGate';
+export { default as SupabaseEmailOtpPanel } from './auth/SupabaseEmailOtpPanel';
+export type { SupabaseEmailOtpPanelProps } from './auth/SupabaseEmailOtpPanel';
 export { default as MfaGate } from './auth/MfaGate';
 export type { MfaGateProps } from './auth/MfaGate';
 export { default as MfaSection } from './auth/MfaSection';
@@ -336,7 +338,20 @@ export { ProfileTitle, PROFILE_TITLES, EARNED_LABEL_SKINS, STAFF_LABEL_SKINS, ST
 export type { ProfileTitleProps, ProfileTitleId, ProfileTitleStyle, ProfileTitleDef } from './ProfileTitle';
 export { PresenceControl } from './PresenceControl';
 export type { PresenceControlProps } from './PresenceControl';
-export { isLauncherEntry, isLauncherRuntime, isInternalMuzicmaniaUrl, notifyLauncherProfile } from './launcherEntry';
+export {
+  isLauncherEntry,
+  isLauncherRuntime,
+  isLauncherEmbedded,
+  isLauncherEmbedBridge,
+  preserveEmbedUrl,
+  postLauncherMessage,
+  notifyEmbedBlocked,
+  isForbiddenEmbedPath,
+  EMBED_SESSION_KEY,
+  EMBED_LAUNCHER_SESSION_KEY,
+  isInternalMuzicmaniaUrl,
+  notifyLauncherProfile,
+} from './launcherEntry';
 
 export { BillingPanel } from './BillingPanel';
 export type { BillingPanelProps } from './BillingPanel';
