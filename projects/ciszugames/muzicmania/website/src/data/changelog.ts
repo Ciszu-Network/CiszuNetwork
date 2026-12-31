@@ -38,7 +38,7 @@ export const CHANGELOG_DATA: ChangelogItem[] = [
     details: [
       { text: 'Windows: instaladores NSIS para Windows 10/11 en x64, x86 (32 bits) y ARM64; el centro de descargas detecta automáticamente las arquitecturas publicadas.', type: 'build' },
       { text: 'macOS: DMG para Intel x64 y Apple Silicon arm64 disponibles en /download y /api/download/macos (sin firmar/notarizar hasta contar con Apple Developer Program).', type: 'build' },
-      { text: 'Linux: DEB, RPM y AppImage para x64 y ARM64, además de Flatpak x64 y ARM64; selector de arquitectura en el centro de descargas.', type: 'build' },
+      { text: 'Linux: DEB, RPM y AppImage para x64 y ARM64, Flatpak y Snap para x64 y ARM64, además de paquete Pacman para Arch Linux x64; selector de arquitectura en el centro de descargas.', type: 'build' },
       { text: 'Android: APKs directos por ABI (arm64-v8a, armeabi-v7a, x86_64 y x86) con firmas debug estables, publicados en la release móvil y listados en /download.', type: 'build' },
       { text: 'Registro y manifiesto: entradas para todas las OS/arquitecturas y formatos, API de descargas por arquitectura y verificación SHA256.', type: 'feat' },
     ],

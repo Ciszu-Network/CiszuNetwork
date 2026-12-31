@@ -4,6 +4,14 @@ Este documento registra los hitos importantes, correcciones y evoluciones del pr
 
 ## 31 de Diciembre, 2026
 
+### Launcher 2.6.49 beta, matriz completa Windows/Linux/macOS y Android multi-ABI
+
+- **Launcher 2.6.49 beta:** release oficial `launcher-v2.6.49-beta` (CI `53031449957`, 13/13; build main `53029370226` 12/12) desde el commit `36b29ae5`. Publica Windows 10/11 x64/x86/ARM64, macOS x64/ARM64, Linux x64/ARM64 en DEB/RPM/AppImage, Flatpak x64/ARM64, Snap x64/ARM64 y Pacman Arch x64; el job publish solo se ejecuta con la matriz completa en verde.
+- **CI de empaquetado:** workflows/scripts nuevos para Flatpak (runtime GNOME 50 + rust-stable), Snap (core24 con rustup propio) y Arch (Docker `archlinux:base-devel`); fuentes con `release-policy.*` y logo del launcher; `collect-launcher-assets.mjs` genera nombres canónicos y `SHA256SUMS.txt`.
+- **Android multi-ABI:** `build-mobile.yml` compila y publica APKs `arm64-v8a`, `armeabi-v7a`, `x86_64` y `x86` en `mobile-v1.0.2-beta` (firma debug estable, SHA-256); `mobile-downloads.json`, `/api/download/android?arch=`, `/api/download/mobile` y la UI `/download` listan las 4 arquitecturas.
+- **APIs/registro:** Windows acepta x86/x64/arm64; Linux acepta x64/arm64 y appimage/deb/rpm/flatpak/snap/pacman; nueva API macOS; `/api/download/registry` añade entradas Android por ABI; página `/download` con selector Linux x64/ARM64, tarjeta macOS y formatos nuevos.
+- **Integridad/docs:** manifiesto Ed25519 regenerado (`beta.latest = 2.6.49`) y sincronizado en 3 copias; `downloads-registry.json`/`downloads-latest.json` con las 19 variantes de escritorio; metainfo, PKGBUILD, Flatpak y README de empaquetado a 2.6.49; DMG/iOS sin firma Apple (requiere Apple Developer Program) y tiendas Flathub/Snap/AUR pendientes de cuenta; `TODO.md` ajenos e `image/` intactos.
+
 ### Launcher 2.6.48 beta, embed seguro, marcos dinámicos y OTP por correo
 
 - **Launcher 2.6.48 beta:** release oficial `launcher-v2.6.48-beta` (CI `52934175599`, 7/7; Linux x64 DEB/RPM/AppImage, Windows 10/11 x64 NSIS, arm64/macOS). El updater usa el nombre canónico del asset (sin `MuzicMania-2`), Rust fusiona parches parciales de cosméticos y el iframe del hub valida origen/source y delega apertura externa/juego/logout/cierre.

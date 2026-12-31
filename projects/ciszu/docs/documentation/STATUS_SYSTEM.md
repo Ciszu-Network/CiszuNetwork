@@ -15,7 +15,7 @@ Identificador: STATUS_SYSTEM_V2.7.28_2026_12_30_ciszunetwork
 |---|---|---|---|---|---|
 | CiszuNetwork Page | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain (15 CNAME activos) + Vercel respaldo | — | ✅ Completo | ✅ | ✅ |
 | Ciszuko Antony Portfolio | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain activa + Vercel respaldo | — | ✅ Completo | ✅ | ✅ |
-| MuzicMania | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain activa + Vercel respaldo | ✅ Tauri launcher 2.6.48 beta (Linux DEB/RPM/AppImage y Windows 10/11 NSIS) | ✅ Completo | ✅ | ✅ |
+| MuzicMania | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain activa + Vercel respaldo | ✅ Tauri launcher 2.6.49 beta (Windows x64/x86/ARM64, macOS x64/ARM64, Linux x64/ARM64 DEB/RPM/AppImage/Flatpak/Snap/Pacman y Android multi-ABI) | ✅ Completo | ✅ | ✅ |
 | CiszuBot | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain activa (+ bot activo) | ✅ Discord bot v3.20.4 | ✅ Completo | ✅ | ✅ |
 | CiszuGamens | — | — | ✅ Histórico | ✅ | — |
 | @ciszunetwork/cdn | — | ✅ Activo | — | — | — |
@@ -1187,5 +1187,14 @@ _Última revisión: 31 dic 2026._
 - **Marcos/perfiles:** login y OAuth del launcher envían `profile_frame`/`equipped_title`/label reales; Rust fusiona parches parciales; detección de embed en Linux; tienda/inventario/perfil y perfiles públicos de las 4 webs sincronizan marcos.
 - **OTP/correo/registro:** bloques de código OTP claros en plantillas 2FA y Supabase (`{{ .Token }}` literal), SMTP de Workers `cloudflare:sockets` TLS 465, reenvío real en códigos reutilizados, limpieza de códigos fallidos y verificación de OTP de Supabase en registro; flujo OTP→2FA→API key validado E2E con correo real.
 - **CI/manifiesto:** override `ws` 8.23.4 para resolver `pnpm audit (SCA)`; CI/deploy Cloudflare verdes; manifiesto Ed25519 (`beta.latest = 2.6.48`) y registros actualizados; `TODO.md` ajenos e `image/` intactos.
+
+_Última revisión: 31 dic 2026._
+
+## Historial — Sesión 31 dic 2026 (MuzicMania: launcher 2.6.49, matriz completa y Android multi-ABI)
+
+- **Launcher 2.6.49 beta:** release `launcher-v2.6.49-beta` publicada por CI (tag `53031449957`, 13/13; main `53029370226`, 12/12) desde `36b29ae5`; Windows 10/11 x64/x86/ARM64, macOS x64/ARM64, Linux x64/ARM64 DEB/RPM/AppImage, Flatpak x64/ARM64, Snap x64/ARM64, Pacman Arch x64 y `SHA256SUMS.txt`.
+- **Android multi-ABI:** APKs `arm64-v8a`, `armeabi-v7a`, `x86_64` y `x86` publicados en `mobile-v1.0.2-beta` con firma debug estable y SHA-256; `mobile-downloads.json` con `directs` por ABI; APIs `/api/download/android?arch=`, `/api/download/mobile` y `/download` actualizados.
+- **APIs/registro/manifiesto:** Windows x86/x64/arm64; Linux x64/arm64 y formatos appimage/deb/rpm/flatpak/snap/pacman; nueva API macOS; manifiesto Ed25519 verificado (`beta.latest = 2.6.49`) y sincronizado en 3 copias; `downloads-registry.json`/`downloads-latest.json` con las 19 variantes de escritorio; empaquetado AUR/Flatpak/Snap/metainfo a 2.6.49.
+- **Cuentas/límites:** DMG macOS sin firmar/notarizar e iOS debug sin firma (requiere Apple Developer Program); Flatpak/Snap/AUR directos en GitHub Releases, tiendas requieren cuenta/revisión. `build-launcher` main/tag y `build-mobile` verdes; `TODO.md` ajenos e `image/` intactos.
 
 _Última revisión: 31 dic 2026._

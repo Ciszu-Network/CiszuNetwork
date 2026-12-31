@@ -504,3 +504,12 @@ código para la próxima build.
 
 _Última revisión: 30 dic 2026._ Relacionados: `MOBILE_LAUNCHER_PLAN`, `TAURI_SYSTEM`,
 `LAUNCHER_SYSTEM`, `INSTALLERS_SYSTEM`.
+
+## Actualización 31 dic 2026 — APKs Android multi-ABI y verificación iOS en CI
+
+- **Android multi-ABI:** `build-mobile.yml` compila la matriz `arm64-v8a`, `armeabi-v7a`, `x86_64` y `x86` (APKs universales debug firmados con la misma clave debug estable). Publicados en `mobile-v1.0.2-beta`: `arm64` `161.708.576` bytes (`5FDB6EC2…7D7A3`), `armv7` `143.589.452` (`64F7B96C…261F4`), `x86_64` `162.743.510` (`47F539C7…405A5`) y `x86` `152.290.796` (`30F51231…4F45F`).
+- **Datos y APIs:** `mobile-downloads.json` incluye `architectures` y `directs` por ABI (URL, fileName, size, sha256, abi y label); `/api/download/android?arch=` redirige al APK correspondiente; `/api/download/mobile` expone `directs`; `/api/download/registry` añade una entrada Android por ABI; la página `/download` muestra botones por arquitectura.
+- **iOS:** job `iOS (debug, arm64, sin firma)` en `macos-15-intel` completa `tauri ios init`, plugin nativo y `tauri ios build --target aarch64 --no-sign`, subiendo el `.app` sin firma como artefacto CI. Distribución/instalación oficial y App Store requieren Apple Developer Program.
+- **Validación:** `build-mobile` run `53023271453` verde (5/5): Android 4 ABIs e iOS debug sin firma; APKs verificados por ABI con `unzip -l`/SHA-256 y release `mobile-v1.0.2-beta` actualizada. `TODO.md` ajenos e `image/` intactos.
+
+_Última revisión: 31 dic 2026._ Relacionados: `MOBILE_LAUNCHER_PLAN`, `TAURI_SYSTEM`, `LAUNCHER_SYSTEM`, `INSTALLERS_SYSTEM`.

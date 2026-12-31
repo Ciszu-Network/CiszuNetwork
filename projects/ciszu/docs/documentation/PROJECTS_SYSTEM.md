@@ -1617,3 +1617,14 @@ _Última revisión: 31 dic 2026._
 - **CI/seguridad:** override `ws@<8.23.4 → >=8.23.4` en `pnpm-workspace.yaml` y lockfile; `pnpm audit (SCA)` y CI `b6c21666` verdes; manifiesto Ed25519 regenerado (`beta.latest = 2.6.48`) y registros/deploy Cloudflare verificados.
 
 _Última revisión: 31 dic 2026._
+
+## Historial — Sesión 31 dic 2026 (MuzicMania: launcher 2.6.49 en todas las arquitecturas y Android multi-ABI)
+
+- **Launcher 2.6.49 beta:** release `launcher-v2.6.49-beta` publicada por CI (tag run `53031449957`, 13/13; build main `53029370226`, 12/12) desde el commit `36b29ae5`. Incluye Windows 10/11 x64/x86/ARM64, macOS Intel x64/Apple Silicon arm64, Linux x64/ARM64 DEB/RPM/AppImage, Flatpak x64/ARM64, Snap x64/ARM64 y Pacman Arch x64; `collect-launcher-assets.mjs` publica 19 assets canónicos y `SHA256SUMS.txt`; el `publish` solo corre con la matriz completa en verde.
+- **CI/empaquetado:** `build-launcher.yml` añade targets `i686-pc-windows-msvc` y `aarch64-apple-darwin`, runners ARM y jobs `flatpak`/`snap`/`arch`; scripts `build-flatpak-ci.sh`, `build-snap-ci.sh` y `build-arch-ci.sh` incluyen políticas/logo y compilan en CI; manifestaciones y README de AUR/Flatpak/Snap/metainfo a 2.6.49 con fuente `muzicmania-2.6.49-src.tar.gz` y SHA-256.
+- **Android multi-ABI:** `build-mobile.yml` compila `arm64-v8a`, `armeabi-v7a`, `x86_64` y `x86`; APKs publicados en `mobile-v1.0.2-beta` (firma debug estable y SHA-256); `mobile-downloads.json` con `directs` por ABI, `/api/download/android?arch=`, `/api/download/mobile` y `/api/download/registry` actualizados; página `/download` con botones por ABI.
+- **APIs/registro/manifiesto:** `/api/download/windows` x86/x64/arm64; `/api/download/linux` x64/arm64 y formatos appimage/deb/rpm/flatpak/snap/pacman; nueva `/api/download/macos`; manifiesto Ed25519 regenerado y verificado (`beta.latest = 2.6.49`) sincronizado en launcher, `website/public` y `website/src/data`; `downloads-registry.json`/`downloads-latest.json` con las 19 variantes de escritorio.
+- **Límites/cuentas:** macOS DMG sin firmar/notarizar e iOS debug sin firma (Apple Developer Program necesario para firma/notarización/IPA/App Store); Flatpak/Snap/AUR directos en GitHub Releases, tiendas Flathub/Snap Store/AUR requieren cuenta/revisión. `TODO.md` ajenos e `image/` intactos.
+- **Validación:** `build-launcher` main 12/12 y tag 13/13 verdes; `build-mobile` run `53023271453` 5/5 verde; `pnpm typecheck`/ESLint/`build:vinext` y deploy Cloudflare verificados; API de descargas y manifiesto comprobados en vivo.
+
+_Última revisión: 31 dic 2026._

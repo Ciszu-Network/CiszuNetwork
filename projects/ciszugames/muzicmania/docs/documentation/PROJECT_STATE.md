@@ -4,6 +4,16 @@
 **Autor y Propietario:** Ciszuko Antony (Francisco Garcia)
 **Stack:** Next.js 15 + TypeScript + Tailwind CSS v4 + Supabase + Tauri
 
+## Launcher 2.6.49 beta, matriz completa de escritorio y Android multi-ABI (31 Dic 2026)
+
+- **Launcher 2.6.49 beta:** release `launcher-v2.6.49-beta` publicada por CI (run `53031449957`, 13/13) desde el commit `36b29ae5`; añade Windows 10/11 x64, x86 y ARM64; macOS Intel x64 y Apple Silicon arm64; Linux x64 y ARM64 en DEB/RPM/AppImage; Flatpak x64/ARM64; Snap x64/ARM64; y Pacman Arch x64. El updater usa los nombres canónicos de asset por SO/arquitectura.
+- **CI multiplataforma:** `build-launcher.yml` amplía la matriz desktop (Windows x86 con `i686-pc-windows-msvc`, Linux x64/arm64 con deb+rpm+appimage) y añade jobs `flatpak`, `snap` y `arch`; `build-flatpak-ci.sh`, `build-snap-ci.sh` y `build-arch-ci.sh` generan fuentes con políticas/logo y compilan en CI; `collect-launcher-assets.mjs` publica 19 variantes + `SHA256SUMS.txt`; el job `publish` solo corre con toda la matriz en verde.
+- **Android multi-ABI:** `build-mobile.yml` compila APKs para `arm64-v8a`, `armeabi-v7a`, `x86_64` y `x86`; los 4 APKs se publican en `mobile-v1.0.2-beta` con firmas debug estables y SHA-256 verificado; `mobile-downloads.json` añade `directs` por ABI y `/api/download/android?arch=` los redirige; `/download` muestra botones por arquitectura.
+- **APIs y web:** `/api/download/windows` acepta x86/x64/arm64; `/api/download/linux` acepta x64/arm64 y formatos appimage/deb/rpm/flatpak/snap/pacman; nueva `/api/download/macos` (x64/arm64); `/api/download/registry` emite una entrada por ABI Android; la página `/download` calcula disponibilidad desde el registro y añade selector Linux ARM64, tarjeta macOS y formatos Flatpak/Pacman/Snap.
+- **Manifiesto/registros:** manifiesto Ed25519 regenerado y verificado (`beta.latest = 2.6.49`), sincronizado en `launcher/`, `website/public` y `website/src/data`; `downloads-registry.json` y `downloads-latest.json` incorporan las 19 variantes de escritorio de 2.6.49; `packaging/` (AUR, Flatpak, Snap, metainfo) actualizado a 2.6.49 con fuente verificada.
+- **Límites y cuentas:** los DMG macOS van sin firmar/notarizar y la app iOS en debug sin firma; firma/notarización y IPA instalable/App Store requieren Apple Developer Program. Flatpak, Snap y Pacman/AUR se publican como paquetes directos en GitHub Releases; Flathub, Snap Store y AUR requieren cuenta/revisión.
+- **Validación:** `build-launcher` verde (12/12 en main y 13/13 en tag con publish), `build-mobile` verde (5/5 con iOS debug sin firma), `tsc`, ESLint, `build:vinext`, pruebas Rust/Playwright y deploy Cloudflare; `TODO.md` ajenos e `image/` intactos.
+
 ## Launcher 2.6.48 beta, embed seguro, marcos dinámicos y OTP por correo (31 Dic 2026)
 
 - **Launcher 2.6.48 beta:** release `launcher-v2.6.48-beta` publicada (CI `52934175599`, 7/7) con Linux x64 DEB/RPM/AppImage, Windows 10/11 x64 NSIS y arm64/macOS. El updater descarga los paquetes con el nombre canónico del asset (sin el prefijo `MuzicMania-2`). Artefactos: DEB `23.752.432` bytes (`173F4CE7…BC3B0`), RPM `23.760.954` (`9DD53DA0…3DA04B`), AppImage `126.425.592` (`A3699FD7…F143D97BAB`), Windows x64 `23.685.169` (`8C7CC360…DB7EA1F`).

@@ -551,3 +551,16 @@ _Última revisión: 31 dic 2026._ Relacionado: `RELEASE_POLICY_SYSTEM.md`, `INST
 - **Validación:** `cargo test --offline` (incluye tests de nombre canónico y merge parcial de perfil), `cargo check --offline`, `node --check`, `tsc` en las 4 webs + ui + utils, ESLint, `build:vinext`, Playwright de embed (pestañas, OTP, enlaces externos, `/play`, redirects legacy, `window.open`) y E2E real de registro/OTP/API key con limpieza de datos de prueba.
 
 _Última revisión: 31 dic 2026._ Relacionado: `RELEASE_POLICY_SYSTEM.md`, `INSTALLERS_SYSTEM.md`, `EMAILS_SYSTEM.md`, `PROJECTS_SYSTEM.md`.
+
+## Launcher 2.6.49 beta (31 dic 2026) — matriz completa Windows/Linux/macOS y Android multi-ABI
+
+- **Release oficial:** `launcher-v2.6.49-beta` publicada por CI (run `53031449957`, 13/13 jobs; build previo en main `53029370226`, 12/12) desde el commit `36b29ae5`. Incluye Windows 10/11 x64, x86 y ARM64 (NSIS), macOS Intel x64 y Apple Silicon arm64 (DMG), Linux x64 y ARM64 (DEB/RPM/AppImage), Flatpak x64/ARM64, Snap x64/ARM64 y Pacman Arch x64; `SHA256SUMS.txt` con los 19 artefactos.
+- **CI multiplataforma:** `build-launcher.yml` amplía la matriz desktop (`i686-pc-windows-msvc`, `ubuntu-24.04-arm`, `macos-15-intel` con target `aarch64-apple-darwin`) y añade jobs `flatpak`, `snap` y `arch`; `build-flatpak-ci.sh`, `build-snap-ci.sh` y `build-arch-ci.sh` construyen con fuentes que incluyen `release-policy.json/.pub` y el logo; `collect-launcher-assets.mjs` nombra canónicamente cada asset y el job `publish` exige éxito de toda la matriz.
+- **APIs de descarga:** `/api/download/windows` acepta x86/x64/arm64; `/api/download/linux` soporta x64/arm64 y formatos appimage/deb/rpm/flatpak/snap/pacman; nueva `/api/download/macos` (x64/arm64); `/api/download/android?arch=` sirve los 4 APKs; `/api/download/registry` emite entradas Android por ABI y la página `/download` calcula disponibilidad desde el registro.
+- **Android multi-ABI:** APKs `arm64-v8a`, `armeabi-v7a`, `x86_64` y `x86` publicados en `mobile-v1.0.2-beta` con firma debug estable y SHA-256; `mobile-downloads.json` añade `directs` por ABI y la UI muestra botones por arquitectura.
+- **Empaquetado:** `packaging/aur/PKGBUILD`, `packaging/flatpak/network.ciszu.muzicmania.yml`, `make-source.sh`, `packaging/snap/snapcraft.yaml` y el metainfo se actualizan a 2.6.49 con fuente `muzicmania-2.6.49-src.tar.gz` y SHA-256 verificado.
+- **Manifiesto/registros:** manifiesto Ed25519 regenerado y verificado (`beta.latest = 2.6.49`) y sincronizado en launcher, `website/public` y `website/src/data`; `downloads-registry.json` y `downloads-latest.json` con las 19 variantes de escritorio (6 Windows, 2 macOS, 10 Linux x64/ARM64 + 1 Pacman).
+- **Límites:** DMG macOS sin firmar/notarizar e iOS debug sin firma; firma/notarización, IPA instalable y App Store requieren Apple Developer Program. Flatpak/Snap/AUR se distribuyen como paquetes directos; Flathub/Snap Store/AUR requieren cuenta y revisión.
+- **Validación:** `build-launcher` main 12/12 y tag 13/13 verdes; `build-mobile` 5/5 verde (iOS debug sin firma); `tsc`, ESLint, `build:vinext`, pruebas Rust/Playwright y deploy Cloudflare verificados; `TODO.md` ajenos e `image/` intactos.
+
+_Última revisión: 31 dic 2026._ Relacionado: `RELEASE_POLICY_SYSTEM.md`, `INSTALLERS_SYSTEM.md`, `PROJECTS_SYSTEM.md`.
