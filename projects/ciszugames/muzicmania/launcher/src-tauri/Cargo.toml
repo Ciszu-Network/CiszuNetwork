@@ -33,7 +33,7 @@ uuid = { version = "1", features = ["v4"] }
 gtk = { version = "0.19", features = ["v3_24"] }
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
     "Foundation",
     "UI_Shell",
     "UI_Notifications",
