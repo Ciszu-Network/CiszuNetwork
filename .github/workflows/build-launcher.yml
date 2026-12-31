@@ -253,7 +253,7 @@ jobs:
   publish:
     name: Publicar release oficial del launcher
     needs: [build, flatpak, snap, arch]
-    if: ${{ always() && (startsWith(github.ref, 'refs/tags/launcher-v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)) }}
+    if: ${{ success() && (startsWith(github.ref, 'refs/tags/launcher-v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
