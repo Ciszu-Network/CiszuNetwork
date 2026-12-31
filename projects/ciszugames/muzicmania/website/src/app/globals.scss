@@ -911,6 +911,10 @@ body[data-muzic-embed="1"] {
 .season-decor-layer.season-decor-bats .season-decor-symbol {
   animation-name: season-flutter;
 }
+.season-decor-layer.season-decor-ghosts .season-decor-symbol {
+  opacity: 0.42;
+  animation-name: season-flutter;
+}
 .season-decor-layer.season-decor-hearts .season-decor-symbol,
 .season-decor-layer.season-decor-flowers .season-decor-symbol,
 .season-decor-layer.season-decor-petals .season-decor-symbol {

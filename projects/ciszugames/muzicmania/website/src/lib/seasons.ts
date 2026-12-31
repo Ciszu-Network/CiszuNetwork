@@ -36,7 +36,7 @@ export interface SeasonCurrencyConfig {
 }
 
 export interface SeasonDecorConfig {
-  kind: 'snow' | 'hearts' | 'petals' | 'eggs' | 'flowers' | 'sun' | 'shells' | 'confetti' | 'leaves' | 'bats' | 'autumn' | 'snow';
+  kind: 'snow' | 'hearts' | 'petals' | 'eggs' | 'flowers' | 'sun' | 'shells' | 'confetti' | 'leaves' | 'bats' | 'ghosts' | 'autumn' | 'snow';
   symbols: string[];
   label: LocalizedText;
   description: LocalizedText;
