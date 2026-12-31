@@ -4,6 +4,14 @@ Este documento registra los hitos importantes, correcciones y evoluciones del pr
 
 ## 31 de Diciembre, 2026
 
+### Launcher 2.6.48 beta, embed seguro, marcos dinámicos y OTP por correo
+
+- **Launcher 2.6.48 beta:** release oficial `launcher-v2.6.48-beta` (CI `52934175599`, 7/7; Linux x64 DEB/RPM/AppImage, Windows 10/11 x64 NSIS, arm64/macOS). El updater usa el nombre canónico del asset (sin `MuzicMania-2`), Rust fusiona parches parciales de cosméticos y el iframe del hub valida origen/source y delega apertura externa/juego/logout/cierre.
+- **Embed seguro:** bootstrap persistente, conservación de `embed=1&launcher=1` en navegación SPA y enlaces, bloqueo con modal «El modo embedido te prohíbe hacer esto» de Play/login/registro/editor/launcher/descargas, redirects legacy con query, `window.open` interceptado y acciones de misma página (pestañas, activar OTP/MFA) operativas dentro del panel.
+- **Marcos:** login/OAuth/complete del launcher devuelven `profile_frame`/`equipped_title`/`label_skin`; StorePanel/inventario/perfil y perfiles públicos de las 4 webs actualizan y muestran el marco real; fix de detección de runtime embebido en Linux.
+- **OTP/registro/API key:** SMTP de Workers con `cloudflare:sockets` TLS 465, plantillas con código visible en Outlook/Gmail y `{{ .Token }}` literal, reenvío real en códigos reutilizados y limpieza de fallidos; `SupabaseEmailOtpPanel` completa registro con OTP de Supabase; flujo OTP→2FA→API key probado E2E con correo real.
+- **Integridad y CI:** manifiesto Ed25519 (`beta.latest = 2.6.48`) y registros actualizados; override `ws` 8.23.4 para `pnpm audit (SCA)`; DEB `173F4CE7…BC3B0`, RPM `9DD53DA0…3DA04B`, AppImage `A3699FD7…F143D97BAB`, Windows `8C7CC360…DB7EA1F`; tsc/ESLint/build/cargo tests/Playwright verdes; `TODO.md` ajenos intactos.
+
 ### Launcher 2.6.47 beta, misiones renovadas, inventario inteligente y avisos de temporada
 
 - **Launcher 2.6.47 beta:** release oficial `launcher-v2.6.47-beta` (CI `52918746047`, 7/7; Linux x64 DEB/RPM/AppImage, Windows 10/11 x64 NSIS, arm64/macOS). Confirmación al actualizar en partida, cosméticos instantáneos en titlebar/hub, Últimos cambios con tarjetas sin overflow/modal/likes reales, panel staff **Mod Bug · Modo debug** y footers `2024-2027`.

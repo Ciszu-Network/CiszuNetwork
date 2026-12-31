@@ -7,6 +7,12 @@ Identificador: EMAILS_SYSTEM_V2.0.0_2026_08_13_ciszunetwork
 > **Definición**: sistema de emails transaccionales del ecosistema. Estado: Supabase Auth
 > SMTP hoy (sin dominio), Resend como único proveedor cuando exista dominio. Brevo descartado.
 
+
+> **REVISIÓN 31 dic 2026 — OTP visible y transporte Workers**: las plantillas 2FA y Supabase Auth
+> muestran el código en un bloque claro (`bgcolor="#f8fafc"`, texto oscuro) compatible con Outlook/Gmail
+> y conservan `{{ .Token }}` literal en Supabase. `sendViaGmailSmtp` usa `cloudflare:sockets` (TLS 465)
+> en Workers y `node:net` en Node; los códigos reutilizados se reenvían por correo y los fallidos se
+> invalidan. El registro con confirmación de Supabase verifica el OTP de 8 dígitos y completa la cuenta.
 > **REVISIÓN 16 oct 2026 — transporte real en uso**: los correos salen por **Gmail SMTP**
 > de `ciszunetwork@gmail.com` (App Password del sistema, `GMAIL_SMTP_USER`/`GMAIL_APP_PASSWORD`
 > en el vault + Vercel) — tanto el transporte branded del código (2FA, consola/devcon)

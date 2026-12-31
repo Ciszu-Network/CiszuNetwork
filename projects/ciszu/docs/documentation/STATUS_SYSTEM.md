@@ -15,7 +15,7 @@ Identificador: STATUS_SYSTEM_V2.7.28_2026_12_30_ciszunetwork
 |---|---|---|---|---|---|
 | CiszuNetwork Page | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain (15 CNAME activos) + Vercel respaldo | — | ✅ Completo | ✅ | ✅ |
 | Ciszuko Antony Portfolio | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain activa + Vercel respaldo | — | ✅ Completo | ✅ | ✅ |
-| MuzicMania | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain activa + Vercel respaldo | ✅ Tauri launcher 2.6.47 beta (Linux DEB/RPM/AppImage y Windows 10/11 NSIS) | ✅ Completo | ✅ | ✅ |
+| MuzicMania | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain activa + Vercel respaldo | ✅ Tauri launcher 2.6.48 beta (Linux DEB/RPM/AppImage y Windows 10/11 NSIS) | ✅ Completo | ✅ | ✅ |
 | CiszuBot | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain activa (+ bot activo) | ✅ Discord bot v3.20.4 | ✅ Completo | ✅ | ✅ |
 | CiszuGamens | — | — | ✅ Histórico | ✅ | — |
 | @ciszunetwork/cdn | — | ✅ Activo | — | — | — |
@@ -1178,5 +1178,14 @@ _Última revisión: 31 dic 2026._
 - **Web MuzicMania:** misiones rediseñadas (filtros, orden, agrupación, paginación de 6, tags clicables, iconos, potenciadores inteligentes, pluralización), claims con toast/notificaciones/modal único dentro del juego; inventario con bundles por teclas y contador de cambios, paletas por skin (4/gratis, ilimitadas Premium) con búsqueda/filtros/orden y copiar/pegar/clonar, cuentagotas crosshair, Conjuntos con `profiles.skin_sets` (migración aplicada), sticky, preview de valor y favoritos optimistas.
 - **Perfiles/temporada/Rhythmor:** posición global real y stats sin placeholders; aviso de fin de temporada (≤12 h) con fan-out y workflow horario; copiar/pegar/clonar niveles en Rhythmor; `/play` con isotipo oficial en loaders, encabezados con icono, modal de avatar centrado y sidebar de cambios real.
 - **Manifiesto/docs:** manifiesto Ed25519 verificado (`beta.latest = 2.6.47`) y sincronizado; `downloads-registry.json`/`downloads-latest.json` actualizados; tsc, ESLint, `build:vinext`, `cargo check --offline`, `node --check` y Playwright verdes; `TODO.md` ajenos e `image/` intactos.
+
+_Última revisión: 31 dic 2026._
+## Historial — Sesión 31 dic 2026 (MuzicMania: launcher 2.6.48, embed seguro, marcos dinámicos y OTP visible)
+
+- **Launcher 2.6.48 beta:** release `launcher-v2.6.48-beta` publicada (CI `52934175599`, 7/7); updater con nombre canónico de asset (sin `MuzicMania-2`), marcos/cosméticos con parches parciales y postMessage validado, panel embed con mensajes de apertura externa/juego/logout/cierre. Artefactos: DEB `173F4CE7…BC3B0`, RPM `9DD53DA0…3DA04B`, AppImage `A3699FD7…F143D97BAB`, Windows `8C7CC360…DB7EA1F`.
+- **Embed seguro:** `embedBootstrap` + `EmbedModeGuard` + `ChromeMode` reactivo conservan `embed=1&launcher=1`, bloquean Play/login/registro/editor/launcher/descargas con modal de advertencia, interceptan externos/`window.open`, corrigen redirects legacy y mantienen activar MFA/OTP dentro del panel.
+- **Marcos/perfiles:** login y OAuth del launcher envían `profile_frame`/`equipped_title`/label reales; Rust fusiona parches parciales; detección de embed en Linux; tienda/inventario/perfil y perfiles públicos de las 4 webs sincronizan marcos.
+- **OTP/correo/registro:** bloques de código OTP claros en plantillas 2FA y Supabase (`{{ .Token }}` literal), SMTP de Workers `cloudflare:sockets` TLS 465, reenvío real en códigos reutilizados, limpieza de códigos fallidos y verificación de OTP de Supabase en registro; flujo OTP→2FA→API key validado E2E con correo real.
+- **CI/manifiesto:** override `ws` 8.23.4 para resolver `pnpm audit (SCA)`; CI/deploy Cloudflare verdes; manifiesto Ed25519 (`beta.latest = 2.6.48`) y registros actualizados; `TODO.md` ajenos e `image/` intactos.
 
 _Última revisión: 31 dic 2026._

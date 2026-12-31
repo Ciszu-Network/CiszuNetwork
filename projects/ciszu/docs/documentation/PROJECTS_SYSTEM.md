@@ -1608,3 +1608,12 @@ _Última revisión: 31 dic 2026._
 - **Integridad y validación:** manifiesto Ed25519 regenerado (`beta.latest = 2.6.47`) y sincronizado en las 3 copias; registro de descargas actualizado con Linux x64 y Windows 10/11 x64; tsc, ESLint, `build:vinext`, `cargo check --offline`, `node --check` y Playwright verdes.
 
 _Última revisión: 31 dic 2026._
+## Historial — Sesión 31 dic 2026 (MuzicMania: launcher 2.6.48, embed seguro, marcos dinámicos y OTP visible)
+
+- **Launcher 2.6.48 beta:** release `launcher-v2.6.48-beta` publicada por CI (run `52934175599`, 7/7) desde el commit `2efc8e9a`; el updater descarga los artefactos con el nombre canónico (sin `MuzicMania-2`), Rust fusiona parches parciales de cosméticos (`launcher_update_profile`/`handle_launcher_profile`) y los mensajes del iframe se validan por `source`/`origin`. Artefactos: DEB `23.752.432` bytes (`173F4CE7…BC3B0`), RPM `23.760.954` (`9DD53DA0…3DA04B`), AppImage `126.425.592` (`A3699FD7…F143D97BAB`), Windows x64 `23.685.169` (`8C7CC360…DB7EA1F`).
+- **Modo embedido:** nuevo `embedBootstrap`/`EmbedModeGuard`/`embedNav` y `ChromeMode` reactivo; conserva `embed=1&launcher=1` en navegación SPA y redirects legacy, bloquea Play/login/registro/editor/launcher/descargas con el modal «El modo embedido te prohíbe hacer esto», intercepta externos/`window.open` y mantiene operativas las acciones de misma página (MFA/OTP, pestañas de ajustes).
+- **Marcos y perfiles:** respuestas de login/OAuth/complete del launcher con `profile_frame`, `equipped_title`, `label_skin`; parches parciales sin borrar el marco; detección de runtime embed en Linux; tienda/inventario/settings y perfiles públicos de las 4 webs sincronizan marcos y títulos.
+- **OTP/correo/registro:** plantillas con código claro visible (`bgcolor="#f8fafc"`), `{{ .Token }}` literal, SMTP de Workers con `cloudflare:sockets` TLS 465, reenvío real al reutilizar códigos, limpieza de códigos fallidos y `SupabaseEmailOtpPanel` para verificar el OTP de Supabase en el registro. Activación OTP + creación de API key probadas de extremo a extremo con correo real y datos de prueba eliminados.
+- **CI/seguridad:** override `ws@<8.23.4 → >=8.23.4` en `pnpm-workspace.yaml` y lockfile; `pnpm audit (SCA)` y CI `b6c21666` verdes; manifiesto Ed25519 regenerado (`beta.latest = 2.6.48`) y registros/deploy Cloudflare verificados.
+
+_Última revisión: 31 dic 2026._
