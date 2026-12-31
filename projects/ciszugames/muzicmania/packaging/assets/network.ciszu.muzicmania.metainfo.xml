@@ -24,6 +24,7 @@
   </categories>
   <icon type="stock">network.ciszu.muzicmania</icon>
   <releases>
+    <release version="2.6.49" date="2026-12-31"/>
     <release version="2.4.2" date="2026-11-25"/>
   </releases>
   <content_rating type="oars-1.1"/>
