@@ -45,7 +45,7 @@ sus políticas; este directorio solo prepara los artefactos y la configuración.
 
 ```bash
 # Genera/verifica el archivo fuente del tag (11 MB):
-packaging/flatpak/make-source.sh launcher-v2.4.2-beta.2
+packaging/flatpak/make-source.sh launcher-v2.6.49-beta
 
 flatpak install flathub org.flatpak.Builder
 flatpak run org.flatpak.Builder --user --install --force-clean \
@@ -63,8 +63,8 @@ Para enviar a Flathub:
 5. Corrige avisos de `flatpak-builder-lint` y AppStream.
 
 El manifiesto usa `org.gnome.Platform` (incluye WebKitGTK), la extensión
-`org.freedesktop.Sdk.Extension.rust-stable//25.08`, un archivo `archive`
-fijado al tag `launcher-v2.4.2-beta.2` con `sha256` y `cargo-sources.json`
+`org.freedesktop.Sdk.Extension.rust-stable`, un archivo `archive`
+fijado al tag `launcher-v2.6.49-beta` con `sha256` y `cargo-sources.json`
 generado con `flatpak-cargo-generator.py` (1104 crates, build offline).
 Sigue sin probarse el build completo por falta de espacio para los runtimes;
 antes de enviarlo a Flathub hay que ejecutarlo y corregir lo que falle.
@@ -73,8 +73,8 @@ antes de enviarlo a Flathub hay que ejecutarlo y corregir lo que falle.
 
 ```bash
 # Crear el tarball fuente
-git archive --format=tar.gz --prefix=muzic-mania-2.4.2/ \
-  -o packaging/rpm/muzic-mania-2.4.2.tar.gz HEAD
+git archive --format=tar.gz --prefix=muzic-mania-2.6.49/ \
+  -o packaging/rpm/muzic-mania-2.6.49.tar.gz HEAD
 
 rpmbuild -ba packaging/rpm/muzic-mania.spec \
   --define "_sourcedir $PWD/packaging/rpm" \
@@ -93,8 +93,8 @@ copr-cli build muzicmania packaging/rpm/muzic-mania.spec
 
 ```bash
 snapcraft --destructive-mode
-sudo snap install --dangerous muzicmania_2.4.2_amd64.snap
-snapcraft upload --release=stable muzicmania_2.4.2_amd64.snap
+sudo snap install --dangerous muzicmania_2.6.49_amd64.snap
+snapcraft upload --release=stable muzicmania_2.6.49_amd64.snap
 ```
 
 El Snap necesita `snapd` en Fedora y no aparece en Discover por defecto.
@@ -160,11 +160,11 @@ sudo apt update && sudo apt install muzic-mania
 ## Limitaciones actuales
 
 - **Publicado**: repos DNF/APT firmados en GitHub Pages
-  (`https://ciszu-network.github.io/muzicmania-packages/`) y paquetes RPM/DEB
-  2.4.2 en GitHub Releases.
+  (`https://ciszu-network.github.io/muzicmania-packages/`) y paquetes RPM/DEB/AppImage/Flatpak/Snap/Pacman
+  de la 2.6.49 en GitHub Releases y descargas directas.
 - **Pendiente de cuenta/revisión**: Flathub, Fedora oficial, Snap Store y AUR.
   No se pueden publicar solo desde este repo.
-- **Flatpak local**: el build completo requiere `org.gnome.Sdk//49` +
+- **Flatpak local**: el build completo requiere `org.gnome.Sdk//50` +
   `rust-stable//25.08` (~4,3 GB instalados) y en Fedora quedan ~2,5 GB libres en
   `/`; no se ejecutó el build, solo se validó el manifiesto con
   `flatpak-builder --show-manifest`.

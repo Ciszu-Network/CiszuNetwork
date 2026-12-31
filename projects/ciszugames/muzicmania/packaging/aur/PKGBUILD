@@ -1,15 +1,15 @@
 # Maintainer: Ciszu Network <fplayersoffcial@gmail.com>
 pkgname=muzicmania
-pkgver=2.4.2
-pkgrel=2
+pkgver=2.6.49
+pkgrel=1
 pkgdesc="Ecosistema rítmico de alto rendimiento"
 arch=('x86_64')
-url="https://muzicmania.ciszuko-antony.workers.dev"
+url="https://muzicmania.ciszu.run.place"
 license=('MIT')
 depends=('webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator')
 makedepends=('rust' 'cargo' 'pkgconf' 'openssl')
-source=("$pkgname-$pkgver.tar.gz::https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.4.2-beta.2/muzicmania-2.4.2-src.tar.gz")
-sha256sums=('f3361bb7ed2f7e36c2066b1528dcf1c9d8cb902740db5d26ed57f82a2e89b79b')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/Ciszu-Network/CiszuNetwork/releases/download/launcher-v2.6.49-beta/muzicmania-2.6.49-src.tar.gz")
+sha256sums=('3e842f7a8619968413fe6a7bb0ad2cd80dbe3730338f516881b1b84561d19e3d')
 
 build() {
   cd "$srcdir"
