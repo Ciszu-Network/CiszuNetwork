@@ -43,7 +43,16 @@ parts:
       export CARGO_HOME="$CRAFT_PART_BUILD/cargo"
       curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable --no-modify-path
       . "$CARGO_HOME/env"
-      CARGO_TOML="$(find "$CRAFT_PART_SRC" -path '*muzicmania/launcher/src-tauri/Cargo.toml' | head -n 1)"
+      SRC_ROOT="$CRAFT_PART_SRC"
+      if [ -f "$CRAFT_PROJECT_DIR/muzicmania-src.tar.gz" ]; then
+        mkdir -p "$CRAFT_PART_BUILD/source-extract"
+        tar -xzf "$CRAFT_PROJECT_DIR/muzicmania-src.tar.gz" -C "$CRAFT_PART_BUILD/source-extract"
+        SRC_ROOT="$CRAFT_PART_BUILD/source-extract"
+      fi
+      echo "[snap] fuentes en $SRC_ROOT"
+      find "$SRC_ROOT" -maxdepth 4 -type f | head -n 10
+      CARGO_TOML="$(find "$SRC_ROOT" -path '*launcher/src-tauri/Cargo.toml' | head -n 1)"
+      if [ -z "$CARGO_TOML" ] && [ -f "$SRC_ROOT/Cargo.toml" ]; then CARGO_TOML="$SRC_ROOT/Cargo.toml"; fi
       if [ -z "$CARGO_TOML" ]; then echo 'Cargo.toml no encontrado en la fuente Snap' >&2; exit 1; fi
       SRC_DIR="$(dirname "$CARGO_TOML")"
       cargo build --release --locked --manifest-path "$CARGO_TOML"
