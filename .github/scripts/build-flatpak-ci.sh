@@ -35,7 +35,10 @@ python3 "$WORK/flatpak-cargo-generator.py" \
 git archive --format=tar.gz --prefix= \
   -o "$PKG_DIR/ci-source.tar.gz" HEAD \
   projects/ciszugames/muzicmania/launcher/src-tauri \
-  projects/ciszugames/muzicmania/packaging/assets
+  projects/ciszugames/muzicmania/launcher/release-policy.json \
+  projects/ciszugames/muzicmania/launcher/release-policy.pub \
+  projects/ciszugames/muzicmania/packaging/assets \
+  projects/ciszugames/muzicmania/content/logos/images/not-outline/isotype/color/muzicmania_logo_isotipo_notoutline_color_ztransparent_cpurple.svg
 
 python3 - "$PKG_DIR/network.ciszu.muzicmania.yml" "$PKG_DIR/ci.yml" <<'PY'
 import sys

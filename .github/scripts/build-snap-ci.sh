@@ -33,6 +33,8 @@ data['version'] = version
 part = data['parts']['muzicmania']
 part['source'] = 'muzicmania-src.tar.gz'
 part['build-packages'] = sorted(set((part.get('build-packages') or []) + [
+    'ca-certificates',
+    'curl',
     'libwebkit2gtk-4.1-dev',
     'libgtk-3-dev',
     'libayatana-appindicator3-dev',
