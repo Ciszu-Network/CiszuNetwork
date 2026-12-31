@@ -18,9 +18,14 @@ if ! command -v snapcraft >/dev/null 2>&1; then
   sudo snap install snapcraft --classic
 fi
 
-tar -C "$ROOT/projects/ciszugames/muzicmania/launcher/src-tauri" \
-  --exclude=./target --exclude=./gen \
-  -czf "$PKG_DIR/muzicmania-src.tar.gz" .
+tar -C "$ROOT" \
+  --exclude=projects/ciszugames/muzicmania/launcher/src-tauri/target \
+  --exclude=projects/ciszugames/muzicmania/launcher/src-tauri/gen \
+  -czf "$PKG_DIR/muzicmania-src.tar.gz" \
+  projects/ciszugames/muzicmania/launcher/src-tauri \
+  projects/ciszugames/muzicmania/launcher/release-policy.json \
+  projects/ciszugames/muzicmania/launcher/release-policy.pub \
+  projects/ciszugames/muzicmania/content/logos/images/not-outline/isotype/color/muzicmania_logo_isotipo_notoutline_color_ztransparent_cpurple.svg
 
 python3 - "$PKG_DIR/snapcraft.yaml" "$PKG_DIR/snapcraft.ci.yaml" "$VERSION" <<'PY'
 import sys
