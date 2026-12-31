@@ -244,9 +244,24 @@ function fitH(logo: EmailLogo, targetH: number, maxW?: number): { w: number; h: 
   return { w, h };
 }
 
+/** Detecta marcadores de plantilla `{{...}}` sin regex (evita ReDoS). */
+function hasTemplateToken(value: string): boolean {
+  let from = 0;
+  while (from < value.length) {
+    const open = value.indexOf('{{', from);
+    if (open === -1) return false;
+    const close = value.indexOf('}}', open + 2);
+    if (close === -1) return false;
+    const inside = value.slice(open + 2, close);
+    if (inside.length > 0 && !inside.includes('}')) return true;
+    from = open + 2;
+  }
+  return false;
+}
+
 /** Bloque de código: prefijo (CZ-/C-) + dígitos en un solo texto copiable. */
 function codeBlock(code: string): string {
-  const isTemplateVar = /\{\{[^}]+\}\}/.test(code);
+  const isTemplateVar = hasTemplateToken(code);
   const clean = isTemplateVar ? code.trim() : code.trim().toUpperCase().replace(/\s+/g, '');
   const m = isTemplateVar ? null : clean.match(/^([A-Z]{1,3})-?(.+)$/);
   const prefix = m ? `${m[1]}-` : '';
@@ -425,7 +440,7 @@ export function renderBrandedEmail(input: BrandedEmailInput): RenderedEmail {
     greeting ? `\n${greeting}` : '',
     '',
     input.intro,
-    input.code ? `\nCÓDIGO OTP: ${/\{\{[^}]+\}\}/.test(input.code) ? input.code.trim() : input.code.trim().toUpperCase()} (cópialo tal cual)` : '',
+    input.code ? `\nCÓDIGO OTP: ${hasTemplateToken(input.code) ? input.code.trim() : input.code.trim().toUpperCase()} (cópialo tal cual)` : '',
     input.ctaUrl ? `\n${input.ctaLabel ?? 'Enlace'}: ${input.ctaUrl}` : '',
     input.note ? `\n${input.note}` : '',
     input.securityNote ? `\n${input.securityNote}` : '',

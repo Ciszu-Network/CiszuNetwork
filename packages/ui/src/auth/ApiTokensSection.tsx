@@ -11,12 +11,26 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AccountSettingsSupabase } from './AccountSettingsPanel';
 import { SmartSaveConfirmModal } from '../smartSave/SmartSave';
+import { Icon } from '../Icon';
+import CiszuCheckbox from './CiszuCheckbox';
+import { useSecurityGate } from './SecurityVerification';
+import {
+  SECURITY_FACTOR_META,
+  allowedSecurityFactors,
+  describeSecurityWait,
+  filterSecurityCodeInput,
+  isValidSecurityCode,
+  normalizeSecurityCode,
+  securityCodeFormatError,
+  type SecurityFactor,
+} from './securityLevels';
 
 interface TokenScope {
   id: string;
   label: string;
   description: string;
   group: string;
+  icon?: string;
 }
 
 interface TokenRow {
@@ -58,6 +72,12 @@ interface TokenListPayload {
   events?: TokenEvent[];
 }
 
+interface OtpDeliveryState {
+  active: boolean;
+  resendsRemaining: number | null;
+  waitUntil: number;
+}
+
 export interface ApiTokensSectionProps {
   supabase: AccountSettingsSupabase;
   site: string;
@@ -69,11 +89,11 @@ const box = 'rounded-2xl border border-border bg-card p-5';
 const input =
   'w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-ink outline-none transition focus:border-neon-blue';
 const primary =
-  'inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-neon-blue via-[#6600ff] to-neon-pink px-4 py-2 font-header text-[10px] font-black uppercase tracking-widest text-white transition-transform hover:scale-[1.02] active:scale-95 disabled:opacity-50';
+  'inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-neon-blue via-[#6600ff] to-neon-pink px-4 py-2 font-header text-[10px] font-black uppercase tracking-widest text-white transition-transform hover:scale-[1.02] active:scale-95 disabled:opacity-50';
 const ghost =
-  'inline-flex items-center justify-center rounded-xl border border-border px-3 py-2 font-header text-[9px] font-black uppercase tracking-widest text-muted transition hover:text-ink disabled:opacity-50';
+  'inline-flex items-center justify-center gap-1.5 rounded-xl border border-border px-3 py-2 font-header text-[9px] font-black uppercase tracking-widest text-muted transition hover:text-ink disabled:opacity-50';
 const smallBtn =
-  'rounded-lg border border-border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest text-muted transition hover:text-ink disabled:opacity-40';
+  'inline-flex items-center justify-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest text-muted transition hover:text-ink disabled:opacity-40';
 
 const STATUS_LABEL: Record<TokenRow['status'], string> = {
   active: 'Activo',
@@ -100,16 +120,385 @@ const ACTION_LABEL: Record<string, string> = {
   deleted: 'eliminado',
 };
 
+const SCOPE_ICON_BY_ID: Record<string, string> = {
+  'profile:read': 'person',
+  'profile:write': 'edit',
+  'support:write': 'support',
+  'contact:write': 'envelope',
+  'feedback:write': 'comment',
+  'levels:read': 'music',
+  'levels:write': 'image',
+  'albums:read': 'stack',
+  'albums:write': 'palette',
+  'likes:write': 'heart',
+  'comments:write': 'comment',
+  'messages:write': 'message',
+  'follows:write': 'people',
+  'friends:write': 'handshake',
+  'groups:manage': 'group',
+  'social:manage': 'settings',
+  'reports:write': 'flag',
+  'dashboard:read': 'monitor',
+  'dashboard:write': 'settings',
+  'premium:read': 'crown',
+  all: 'shield',
+};
+
+const SCOPE_ICON_BY_GROUP: Record<string, string> = {
+  General: 'shield',
+  Cuenta: 'person',
+  Soporte: 'support',
+  MuzicMania: 'music',
+  Comunidad: 'people',
+  CiszuBot: 'robot',
+};
+
+const EMPTY_EMAIL_OTP: OtpDeliveryState = { active: false, resendsRemaining: null, waitUntil: 0 };
+const SMS_MAX_RESENDS = 3;
+const OTP_RESEND_COOLDOWN_MS = 60_000;
+
+function scopeIcon(scope: TokenScope): string {
+  return scope.icon || SCOPE_ICON_BY_ID[scope.id] || SCOPE_ICON_BY_GROUP[scope.group] || 'key';
+}
+
+function groupIcon(group: string): string {
+  return SCOPE_ICON_BY_GROUP[group] || 'key';
+}
+
+function scopeEntries(scopes: string[], catalog: TokenScope[]) {
+  if (scopes.includes('all')) return [{ id: 'all', label: 'Todo', icon: SCOPE_ICON_BY_ID.all }];
+  return scopes.map((id) => {
+    const def = catalog.find((scope) => scope.id === id);
+    return { id, label: def?.label ?? id, icon: def ? scopeIcon(def) : 'key' };
+  });
+}
+
 function fmtDate(value: string | null | undefined) {
   if (!value) return '—';
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
 }
 
-function scopesLabel(scopes: string[], catalog: TokenScope[]) {
-  if (scopes.includes('all')) return ['Todo'];
-  return scopes.map((id) => catalog.find((scope) => scope.id === id)?.label ?? id);
+/* ── Selector de alcances (crear/editar token) ──────────────────────────── */
+
+type ScopeSort = 'group' | 'az' | 'za';
+
+interface ScopeSelectorProps {
+  site?: string;
+  catalog: TokenScope[];
+  allDefinition?: TokenScope;
+  selected: Set<string>;
+  allSelected: boolean;
+  disabled?: boolean;
+  onAllChange: (checked: boolean) => void;
+  onToggle: (id: string) => void;
 }
+
+function ScopeSelector({
+  site,
+  catalog,
+  allDefinition,
+  selected,
+  allSelected,
+  disabled = false,
+  onAllChange,
+  onToggle,
+}: ScopeSelectorProps) {
+  const [query, setQuery] = useState('');
+  const [sortBy, setSortBy] = useState<ScopeSort>('group');
+  const [groupFilter, setGroupFilter] = useState<Set<string> | null>(null);
+  const [onlySelected, setOnlySelected] = useState(false);
+
+  const groups = useMemo(() => {
+    const map = new Map<string, TokenScope[]>();
+    for (const scope of catalog) {
+      const group = scope.group || 'General';
+      const list = map.get(group);
+      if (list) list.push(scope);
+      else map.set(group, [scope]);
+    }
+    return Array.from(map.entries()).map(([name, scopes]) => ({ name, scopes, icon: groupIcon(name) }));
+  }, [catalog]);
+
+  const groupNames = useMemo(() => groups.map((group) => group.name), [groups]);
+
+  const groupStats = useMemo(() => {
+    const stats = new Map<string, { total: number; selected: number }>();
+    for (const group of groups) {
+      const total = group.scopes.length;
+      const selectedCount = allSelected ? total : group.scopes.filter((scope) => selected.has(scope.id)).length;
+      stats.set(group.name, { total, selected: selectedCount });
+    }
+    return stats;
+  }, [groups, selected, allSelected]);
+
+  const normalizedQuery = query.trim().toLowerCase();
+
+  const filteredGroups = useMemo(() => {
+    const matches = (scope: TokenScope) => {
+      if (onlySelected && !allSelected && !selected.has(scope.id)) return false;
+      if (!normalizedQuery) return true;
+      return [scope.label, scope.description, scope.id, scope.group].some((value) =>
+        String(value || '').toLowerCase().includes(normalizedQuery),
+      );
+    };
+    let list = groups
+      .filter((group) => groupFilter === null || groupFilter.has(group.name))
+      .map((group) => ({ ...group, scopes: group.scopes.filter(matches) }))
+      .filter((group) => group.scopes.length > 0);
+    if (sortBy === 'az') {
+      list = list
+        .map((group) => ({ ...group, scopes: [...group.scopes].sort((a, b) => a.label.localeCompare(b.label, 'es')) }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    } else if (sortBy === 'za') {
+      list = list
+        .map((group) => ({ ...group, scopes: [...group.scopes].sort((a, b) => b.label.localeCompare(a.label, 'es')) }))
+        .sort((a, b) => b.name.localeCompare(a.name, 'es'));
+    }
+    return list;
+  }, [groups, groupFilter, normalizedQuery, onlySelected, selected, allSelected, sortBy]);
+
+  const visibleCount = filteredGroups.reduce((total, group) => total + group.scopes.length, 0);
+  const totalSelected = allSelected ? catalog.length : selected.size;
+
+  const toggleGroup = (name: string, checked: boolean) => {
+    setGroupFilter((prev) => {
+      const next = prev === null ? new Set(groupNames) : new Set(prev);
+      if (checked) next.add(name);
+      else next.delete(name);
+      return next;
+    });
+  };
+
+  const clearFilters = () => {
+    setQuery('');
+    setGroupFilter(null);
+    setOnlySelected(false);
+  };
+
+  return (
+    <div className="mt-4 rounded-2xl border border-border bg-surface/40 p-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="flex flex-wrap items-center gap-2 text-[10px] font-black uppercase tracking-widest text-ink">
+            <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-neon-blue/40 bg-neon-blue/10 text-neon-blue">
+              <Icon name="shield" size={13} />
+            </span>
+            Alcances
+            <span className="rounded-full border border-border bg-black/20 px-2 py-0.5 text-[8px] font-black tracking-widest text-muted">
+              {totalSelected}/{catalog.length}
+            </span>
+          </p>
+          {allDefinition && <p className="mt-1 max-w-xl text-[9px] leading-relaxed text-muted">{allDefinition.description}</p>}
+        </div>
+        <CiszuCheckbox
+          site={site}
+          checked={allSelected}
+          disabled={disabled}
+          onChange={(event) => onAllChange(event.target.checked)}
+          className="rounded-xl border border-border bg-card/70 px-3 py-2 transition hover:border-neon-blue/50"
+          label={
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-ink">
+              <Icon name="verified" size={13} className="text-neon-blue" />
+              Todo
+            </span>
+          }
+        />
+      </div>
+
+      <div className="mt-3 grid gap-2 md:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="relative">
+          <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted">
+            <Icon name="search" size={13} />
+          </span>
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Buscar permisos por nombre, descripción o ID…"
+            aria-label="Buscar alcances"
+            className="w-full rounded-xl border border-border bg-black/20 py-2 pl-8 pr-8 text-[11px] text-ink outline-none transition focus:border-neon-blue"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              aria-label="Limpiar búsqueda"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted transition hover:text-ink"
+            >
+              <Icon name="close" size={11} />
+            </button>
+          )}
+        </div>
+        <label className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-black/20 px-2.5 text-muted">
+          <Icon name="sort" size={13} className="shrink-0" />
+          <span className="sr-only">Ordenar alcances</span>
+          <select
+            value={sortBy}
+            onChange={(event) => setSortBy(event.target.value as ScopeSort)}
+            className="bg-transparent py-2 text-[10px] font-bold uppercase tracking-widest text-ink outline-none"
+          >
+            <option value="group">Por sección</option>
+            <option value="az">Nombre A-Z</option>
+            <option value="za">Nombre Z-A</option>
+          </select>
+        </label>
+      </div>
+
+      <div className="mt-2 rounded-xl border border-border/70 bg-black/10 p-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-muted">
+            <Icon name="settings" size={11} /> Filtrar por tipo
+          </p>
+          <div className="flex flex-wrap items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setOnlySelected((value) => !value)}
+              aria-pressed={onlySelected}
+              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[8px] font-black uppercase tracking-widest transition ${
+                onlySelected
+                  ? 'border-neon-blue/60 bg-neon-blue/15 text-ink'
+                  : 'border-border text-muted hover:text-ink'
+              }`}
+            >
+              <Icon name="check" size={10} /> Solo seleccionados
+            </button>
+            {groupFilter !== null && (
+              <button
+                type="button"
+                onClick={() => setGroupFilter(null)}
+                className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[8px] font-black uppercase tracking-widest text-muted transition hover:text-ink"
+              >
+                <Icon name="check" size={10} /> Todos los tipos
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="mt-2 grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+          {groups.map((group) => {
+            const stats = groupStats.get(group.name) ?? { total: 0, selected: 0 };
+            const checked = groupFilter === null || groupFilter.has(group.name);
+            return (
+              <CiszuCheckbox
+                key={group.name}
+                site={site}
+                checked={checked}
+                onChange={(event) => toggleGroup(group.name, event.target.checked)}
+                className="w-full rounded-lg border border-border/70 bg-card/50 px-2.5 py-1.5 transition hover:border-neon-blue/40"
+                labelClassName="flex-1"
+                label={
+                  <span className="flex w-full items-center gap-1.5 text-[9px] font-bold text-ink">
+                    <Icon name={group.icon} size={12} className="shrink-0 text-neon-blue" />
+                    <span className="truncate">{group.name}</span>
+                    <span className="ml-auto rounded-full border border-border bg-black/20 px-1.5 py-0.5 text-[8px] font-black text-muted">
+                      {stats.selected}/{stats.total}
+                    </span>
+                  </span>
+                }
+              />
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5 text-[9px] font-bold uppercase tracking-widest text-muted">
+        <span>
+          {visibleCount} permiso{visibleCount === 1 ? '' : 's'} visibles
+        </span>
+        {(query || groupFilter !== null || onlySelected) && (
+          <button
+            type="button"
+            onClick={clearFilters}
+            className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[8px] font-black text-muted transition hover:text-ink"
+          >
+            <Icon name="refresh" size={10} /> Limpiar filtros
+          </button>
+        )}
+      </div>
+
+      {allSelected && (
+        <p className="mt-2 flex items-start gap-1.5 rounded-lg border border-neon-blue/25 bg-neon-blue/5 px-2 py-1.5 text-[9px] text-muted">
+          <Icon name="info" size={11} className="mt-0.5 shrink-0 text-neon-blue" />
+          <span>«Todo» incluye todos los permisos de esta web. Desmárcalo para elegir permisos individuales.</span>
+        </p>
+      )}
+
+      {filteredGroups.length === 0 ? (
+        <div className="mt-3 rounded-xl border border-dashed border-border p-4 text-center text-[10px] text-muted">
+          <Icon name="search" size={16} className="mx-auto mb-1 opacity-50" />
+          <p>No hay permisos que coincidan con la búsqueda o los filtros.</p>
+          <button
+            type="button"
+            onClick={clearFilters}
+            className="mt-2 inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-ink transition hover:border-neon-blue/50"
+          >
+            <Icon name="refresh" size={11} /> Limpiar filtros
+          </button>
+        </div>
+      ) : (
+        <div className="mt-3 space-y-3">
+          {filteredGroups.map((group) => (
+            <section key={group.name} aria-label={`Permisos de ${group.name}`}>
+              <div className="mb-1.5 flex items-center gap-2">
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg border border-border bg-black/25 text-neon-blue">
+                  <Icon name={group.icon} size={12} />
+                </span>
+                <h4 className="text-[9px] font-black uppercase tracking-[0.2em] text-muted">{group.name}</h4>
+                <span className="h-px flex-1 bg-border/70" />
+                <span className="rounded-full border border-border bg-black/20 px-2 py-0.5 text-[8px] font-black text-muted">
+                  {group.scopes.length}
+                </span>
+              </div>
+              <div className="grid gap-1.5 sm:grid-cols-2">
+                {group.scopes.map((scope) => {
+                  const isChecked = allSelected || selected.has(scope.id);
+                  const isLocked = disabled || allSelected;
+                  return (
+                    <CiszuCheckbox
+                      key={scope.id}
+                      site={site}
+                      disabled={isLocked}
+                      checked={isChecked}
+                      onChange={() => onToggle(scope.id)}
+                      className={`w-full rounded-xl border p-2.5 transition ${
+                        isChecked ? 'border-neon-blue/40 bg-neon-blue/[0.06]' : 'border-border/70 bg-card/40'
+                      } ${isLocked ? 'cursor-not-allowed' : 'hover:border-neon-blue/50 hover:bg-surface/70'}`}
+                      align="start"
+                      labelClassName="flex-1"
+                      label={
+                        <span className="flex min-w-0 items-start gap-2.5">
+                          <span
+                            className={`mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${
+                              isChecked
+                                ? 'border-neon-blue/50 bg-neon-blue/15 text-neon-blue'
+                                : 'border-border bg-black/20 text-muted'
+                            }`}
+                          >
+                            <Icon name={scopeIcon(scope)} size={14} />
+                          </span>
+                          <span className="min-w-0">
+                            <span className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold text-ink">
+                              {scope.label}
+                              <code className="rounded border border-border/60 bg-black/20 px-1 py-0.5 font-mono text-[8px] text-muted">
+                                {scope.id}
+                              </code>
+                            </span>
+                            <span className="mt-0.5 block text-[9px] leading-snug text-muted">{scope.description}</span>
+                          </span>
+                        </span>
+                      }
+                    />
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ── Componente principal ───────────────────────────────────────────────── */
 
 export default function ApiTokensSection({
   supabase,
@@ -123,6 +512,7 @@ export default function ApiTokensSection({
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirmTokenAction, setConfirmTokenAction] = useState<{ kind: 'rollback' | 'delete'; token: TokenRow } | null>(null);
+  const security = useSecurityGate({ supabase, siteName });
 
   // Crear
   const [createOpen, setCreateOpen] = useState(false);
@@ -131,14 +521,18 @@ export default function ApiTokensSection({
   const [expiresIn, setExpiresIn] = useState('1d');
   const [selectedScopes, setSelectedScopes] = useState<Set<string>>(() => new Set());
   const [allScopes, setAllScopes] = useState(false);
-  const [mfaMethods, setMfaMethods] = useState<string[]>([]);
+  const [mfaMethods, setMfaMethods] = useState<SecurityFactor[]>([]);
   const [mfaLoading, setMfaLoading] = useState(false);
-  const [mfaMethod, setMfaMethod] = useState('');
+  const [mfaMethod, setMfaMethod] = useState<SecurityFactor | ''>('');
   const [mfaCode, setMfaCode] = useState('');
   const [mfaChallengeId, setMfaChallengeId] = useState('');
   const [mfaHint, setMfaHint] = useState('');
+  const [mfaError, setMfaError] = useState('');
   const [mfaSending, setMfaSending] = useState(false);
   const [createError, setCreateError] = useState('');
+  const [emailOtp, setEmailOtp] = useState<OtpDeliveryState>(EMPTY_EMAIL_OTP);
+  const [smsOtp, setSmsOtp] = useState<OtpDeliveryState>(EMPTY_EMAIL_OTP);
+  const [clock, setClock] = useState(0);
 
   // Token recién creado (se muestra una sola vez)
   const [createdToken, setCreatedToken] = useState<{ token: string; tokenInfo: TokenRow } | null>(null);
@@ -193,6 +587,12 @@ export default function ApiTokensSection({
     void refresh();
   }, [refresh]);
 
+  useEffect(() => {
+    if (!createOpen && !renewToken) return;
+    const timer = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [createOpen, renewToken]);
+
   const catalog = useMemo(() => (data?.scopes ?? []).filter((scope) => scope.id !== 'all'), [data?.scopes]);
   const allDefinition = useMemo(() => (data?.scopes ?? []).find((scope) => scope.id === 'all'), [data?.scopes]);
   const expiries = data?.expiries ?? [
@@ -204,8 +604,32 @@ export default function ApiTokensSection({
     { id: 'never', label: 'Nunca (requiere 2FA)' },
   ];
 
+  const loadEmailOtpStatus = useCallback(async () => {
+    try {
+      const headers = await authHeaders();
+      const res = await fetch('/api/auth/2fa/status', { headers });
+      const payload = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        active?: boolean;
+        state?: string;
+        resendWaitMs?: number;
+        resendsRemaining?: number;
+      };
+      if (!res.ok || payload.success === false) return;
+      const active = payload.active === true && payload.state === 'valid';
+      const waitMs = Math.max(0, Number(payload.resendWaitMs ?? 0) || 0);
+      setEmailOtp({
+        active,
+        resendsRemaining:
+          typeof payload.resendsRemaining === 'number' ? payload.resendsRemaining : active ? 3 : null,
+        waitUntil: active && waitMs > 0 ? Date.now() + waitMs : 0,
+      });
+    } catch {
+      /* el estado se sincroniza al pulsar enviar/reenviar */
+    }
+  }, [authHeaders]);
+
   const loadMfaMethods = useCallback(async () => {
-    setMfaLoading(true);
     setMfaLoading(true);
     try {
       const headers = await authHeaders();
@@ -215,22 +639,36 @@ export default function ApiTokensSection({
         recoveryRemaining?: number;
         factors?: Array<{ type?: string; label?: string }>;
       };
-      const available = Array.isArray(payload.available) ? payload.available : [];
-      const methods: string[] = [];
-      for (const method of ['email', 'totp', 'sms']) {
-        if (available.includes(method)) methods.push(method);
+      const raw = Array.isArray(payload.available) ? payload.available.map(String) : [];
+      const available: SecurityFactor[] = [];
+      for (const method of ['email', 'totp', 'sms', 'webauthn'] as const) {
+        if (raw.includes(method)) available.push(method);
       }
-      const hasAnyFactor = available.length > 0 || (payload.factors?.length ?? 0) > 0;
-      if (hasAnyFactor && Number(payload.recoveryRemaining ?? 0) > 0) methods.push('recovery');
-      if (hasAnyFactor && !methods.includes('recovery')) methods.push('recovery');
+      const hasAnyFactor = raw.length > 0 || (payload.factors?.length ?? 0) > 0;
+      const recoveryRemaining = Number(payload.recoveryRemaining ?? 0) || 0;
+      if (hasAnyFactor && recoveryRemaining > 0) available.push('recovery');
+      // Creación/renovación «Nunca» de API tokens = importancia 2 (niveles 2–4 con fallback).
+      const methods = allowedSecurityFactors(available, 2);
       setMfaMethods(methods);
-      setMfaMethod((current) => (current && methods.includes(current) ? current : methods[0] ?? ''));
+      setMfaMethod((current) =>
+        current && methods.includes(current) ? current : methods[0] ?? '',
+      );
+      if (methods.includes('email')) void loadEmailOtpStatus();
     } catch {
       setMfaMethods([]);
     } finally {
       setMfaLoading(false);
     }
-  }, [authHeaders]);
+  }, [authHeaders, loadEmailOtpStatus]);
+
+  const resetMfaDelivery = () => {
+    setEmailOtp(EMPTY_EMAIL_OTP);
+    setSmsOtp(EMPTY_EMAIL_OTP);
+    setMfaHint('');
+    setMfaError('');
+    setMfaSending(false);
+    setClock(Date.now());
+  };
 
   const openCreate = () => {
     setName('');
@@ -241,37 +679,139 @@ export default function ApiTokensSection({
     setMfaMethod('');
     setMfaCode('');
     setMfaChallengeId('');
-    setMfaHint('');
     setCreateError('');
+    resetMfaDelivery();
     setCreateOpen(true);
     void loadMfaMethods();
   };
 
-  const sendMfaCode = async () => {
-    if (!mfaMethod) return;
-    setMfaSending(true);
-    setCreateError('');
-    setMfaHint('');
+  const selectMfaMethod = (method: SecurityFactor) => {
+    if (mfaSending) return;
+    setMfaMethod(method);
+    setMfaCode('');
     setMfaChallengeId('');
+    setMfaHint('');
+    setMfaError('');
+    setSmsOtp(EMPTY_EMAIL_OTP);
+    setEmailOtp(EMPTY_EMAIL_OTP);
+    if (method === 'email') void loadEmailOtpStatus();
+  };
+
+  const handleMfaCodeChange = (raw: string) => {
+    setMfaCode(filterSecurityCodeInput(mfaMethod, raw));
+  };
+
+  const sendMfaCode = async () => {
+    if (!mfaMethod || mfaSending) return;
+    setMfaSending(true);
+    setMfaError('');
+    setMfaHint('');
     try {
       const headers = await authHeaders(true);
       if (mfaMethod === 'email') {
-        const res = await fetch('/api/auth/2fa/generate', { method: 'POST', headers });
-        const payload = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string; message?: string };
-        if (!res.ok || payload.success === false) throw new Error(payload.message || payload.error || 'No se pudo enviar el código al correo.');
-        setMfaHint('Código enviado a tu correo. Revisa tu bandeja de entrada.');
+        const isResend = emailOtp.active;
+        const res = await fetch(isResend ? '/api/auth/2fa/resend' : '/api/auth/2fa/generate', { method: 'POST', headers });
+        const payload = (await res.json().catch(() => ({}))) as {
+          success?: boolean;
+          error?: string;
+          message?: string;
+          state?: string;
+          waitMs?: number;
+          suspendedForMs?: number;
+          resendsRemaining?: number;
+        };
+        if (!res.ok || payload.success === false) {
+          const waitMs = Number(payload.waitMs ?? 0) || Number(payload.suspendedForMs ?? 0) || 0;
+          if (waitMs > 0) {
+            setEmailOtp((prev) => ({
+              ...prev,
+              active: isResend || payload.state === 'cooldown' ? true : prev.active,
+              resendsRemaining:
+                typeof payload.resendsRemaining === 'number' ? payload.resendsRemaining : prev.resendsRemaining,
+              waitUntil: Date.now() + waitMs,
+            }));
+          }
+          throw new Error(
+            payload.message ||
+              payload.error ||
+              (isResend ? 'No se pudo reenviar el código al correo.' : 'No se pudo enviar el código al correo.'),
+          );
+        }
+        setEmailOtp({
+          active: true,
+          resendsRemaining: typeof payload.resendsRemaining === 'number' ? payload.resendsRemaining : null,
+          waitUntil: Date.now() + OTP_RESEND_COOLDOWN_MS,
+        });
+        setMfaHint(
+          isResend
+            ? 'Código reenviado a tu correo. Revisa tu bandeja de entrada.'
+            : 'Código enviado a tu correo (formato C-123 434). Revisa tu bandeja de entrada.',
+        );
       } else if (mfaMethod === 'sms') {
+        const isResend = smsOtp.active;
         const res = await fetch('/api/auth/mfa/sms/challenge', { method: 'POST', headers });
-        const payload = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string; challengeId?: string; phoneHint?: string };
-        if (!res.ok || payload.success === false || !payload.challengeId) throw new Error(payload.error || 'No se pudo enviar el SMS.');
+        const payload = (await res.json().catch(() => ({}))) as {
+          success?: boolean;
+          error?: string;
+          challengeId?: string;
+          phoneHint?: string;
+        };
+        if (!res.ok || payload.success === false || !payload.challengeId) {
+          throw new Error(payload.error || 'No se pudo enviar el SMS.');
+        }
         setMfaChallengeId(payload.challengeId);
-        setMfaHint(`Código enviado al teléfono ${payload.phoneHint || ''}.`);
+        const remaining = isResend ? Math.max(0, (smsOtp.resendsRemaining ?? SMS_MAX_RESENDS) - 1) : SMS_MAX_RESENDS;
+        setSmsOtp({ active: true, resendsRemaining: remaining, waitUntil: Date.now() + OTP_RESEND_COOLDOWN_MS });
+        setMfaHint(
+          isResend
+            ? `Código SMS reenviado al teléfono ${payload.phoneHint || ''}.`
+            : `Código enviado al teléfono ${payload.phoneHint || ''}.`,
+        );
       }
     } catch (cause) {
-      setCreateError(cause instanceof Error ? cause.message : 'No se pudo enviar el código 2FA.');
+      setMfaError(cause instanceof Error ? cause.message : 'No se pudo enviar el código 2FA.');
     } finally {
       setMfaSending(false);
     }
+  };
+
+  const buildVerificationPayload = async (method: SecurityFactor): Promise<Record<string, unknown>> => {
+    if (method === 'webauthn') {
+      const headers = await authHeaders(true);
+      const optRes = await fetch('/api/auth/mfa/webauthn/assert/options', { method: 'POST', headers });
+      const optPayload = (await optRes.json().catch(() => ({}))) as {
+        success?: boolean;
+        error?: string;
+        challengeId?: string;
+        options?: unknown;
+      };
+      if (!optRes.ok || optPayload.success === false || !optPayload.challengeId) {
+        throw new Error(optPayload.error || 'No se pudo iniciar la verificación con passkey.');
+      }
+      let response: unknown;
+      try {
+        const { startAuthentication } = await import('@simplewebauthn/browser');
+        response = await startAuthentication({ optionsJSON: optPayload.options as never });
+      } catch (cause) {
+        const name = cause instanceof Error ? cause.name : '';
+        throw new Error(
+          name === 'NotAllowedError'
+            ? 'Cancelaste la passkey o el dispositivo no la reconoció.'
+            : 'No se pudo usar la passkey.',
+        );
+      }
+      return {
+        mfa_type: 'webauthn',
+        mfa_code: '',
+        mfa_challenge_id: String(optPayload.challengeId),
+        mfa_response: response,
+      };
+    }
+    return {
+      mfa_type: method,
+      mfa_code: normalizeSecurityCode(method, mfaCode),
+      mfa_challenge_id: mfaChallengeId || undefined,
+    };
   };
 
   const submitCreate = async () => {
@@ -280,9 +820,13 @@ export default function ApiTokensSection({
     const scopes = allScopes ? ['all'] : Array.from(selectedScopes);
     if (scopes.length === 0) return setCreateError('Selecciona al menos un alcance o marca «Todo».');
     if (!mfaMethod) return setCreateError('Activa y elige un método de verificación en dos pasos.');
-    if (!mfaCode.trim()) return setCreateError('Introduce el código 2FA.');
+    if (mfaMethod !== 'webauthn') {
+      if (!mfaCode.trim()) return setCreateError('Introduce el código 2FA.');
+      if (!isValidSecurityCode(mfaMethod, mfaCode)) return setCreateError(securityCodeFormatError(mfaMethod));
+    }
     setBusy('create');
     try {
+      const verification = await buildVerificationPayload(mfaMethod);
       const payload = await apiCall('', {
         method: 'POST',
         body: JSON.stringify({
@@ -290,9 +834,7 @@ export default function ApiTokensSection({
           description: description.trim(),
           scopes,
           expires_in: expiresIn,
-          mfa_type: mfaMethod,
-          mfa_code: mfaCode.trim(),
-          mfa_challenge_id: mfaChallengeId || undefined,
+          ...verification,
         }),
       });
       setCreateOpen(false);
@@ -310,8 +852,14 @@ export default function ApiTokensSection({
         invalid_scopes: 'Alcance inválido.',
         invalid_expiry: 'Expiración inválida.',
         token_limit_reached: 'Llegaste al límite de tokens activos.',
+        rate_limited: 'Demasiados intentos. Espera un momento antes de volver a intentarlo.',
       };
-      setCreateError(map[code || ''] || (cause instanceof Error ? cause.message : 'No se pudo crear el token.'));
+      const fallbackMessage = cause instanceof Error ? cause.message : 'No se pudo crear el token.';
+      setCreateError(
+        code === 'mfa_invalid' && mfaMethod === 'webauthn'
+          ? fallbackMessage
+          : map[code || ''] || fallbackMessage,
+      );
     } finally {
       setBusy(null);
     }
@@ -338,21 +886,23 @@ export default function ApiTokensSection({
   };
 
   const pauseResume = async (token: TokenRow) => {
-      setBusy(`toggle:${token.id}`);
-      setError(null);
-      setMessage(null);
-      try {
-        await apiCall(`/${token.id}`, { method: 'PATCH', body: JSON.stringify({ action: token.paused_at ? 'resume' : 'pause' }) });
-        setMessage(token.paused_at ? 'Token reanudado.' : 'Token pausado.');
-        await refresh();
-      } catch (cause) {
-        setError(cause instanceof Error ? cause.message : 'No se pudo actualizar el token.');
-      } finally {
-        setBusy(null);
-      }
+    if (!(await security.verify(1))) return;
+    setBusy(`toggle:${token.id}`);
+    setError(null);
+    setMessage(null);
+    try {
+      await apiCall(`/${token.id}`, { method: 'PATCH', body: JSON.stringify({ action: token.paused_at ? 'resume' : 'pause' }) });
+      setMessage(token.paused_at ? 'Token reanudado.' : 'Token pausado.');
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No se pudo actualizar el token.');
+    } finally {
+      setBusy(null);
+    }
   };
 
   const rollback = async (token: TokenRow) => {
+    if (!(await security.verify(1))) return;
     setBusy(`rollback:${token.id}`);
     setError(null);
     setMessage(null);
@@ -369,6 +919,7 @@ export default function ApiTokensSection({
   };
 
   const deleteToken = async (token: TokenRow) => {
+    if (!(await security.verify(2))) return;
     setBusy(`delete:${token.id}`);
     setError(null);
     setMessage(null);
@@ -388,18 +939,24 @@ export default function ApiTokensSection({
     setError(null);
     if (renewExpiry === 'never') {
       if (mfaMethods.length === 0) return setError('Activa un método 2FA antes de renovar a «Nunca».');
-      if (!mfaMethod || !mfaCode.trim()) return setError('Verifica 2FA para renovar este token como «Nunca».');
+      if (!mfaMethod) return setError('Verifica 2FA para renovar este token como «Nunca».');
+      if (mfaMethod !== 'webauthn') {
+        if (!mfaCode.trim()) return setError('Verifica 2FA para renovar este token como «Nunca».');
+        if (!isValidSecurityCode(mfaMethod, mfaCode)) return setError(securityCodeFormatError(mfaMethod));
+      }
+    } else if (!(await security.verify(1))) {
+      return;
     }
     setBusy(`renew:${renewToken.id}`);
     try {
+      const verification =
+        renewExpiry === 'never' && mfaMethod ? await buildVerificationPayload(mfaMethod) : {};
       await apiCall(`/${renewToken.id}`, {
         method: 'PATCH',
         body: JSON.stringify({
           action: 'renew',
           expires_in: renewExpiry,
-          ...(renewExpiry === 'never'
-            ? { mfa_type: mfaMethod, mfa_code: mfaCode.trim(), mfa_challenge_id: mfaChallengeId || undefined }
-            : {}),
+          ...(renewExpiry === 'never' ? verification : {}),
         }),
       });
       setRenewToken(null);
@@ -427,7 +984,7 @@ export default function ApiTokensSection({
     setMfaMethod('');
     setMfaCode('');
     setMfaChallengeId('');
-    setMfaHint('');
+    resetMfaDelivery();
     void loadMfaMethods();
   };
 
@@ -442,6 +999,7 @@ export default function ApiTokensSection({
 
   const submitEdit = async () => {
     if (!editToken) return;
+    if (!(await security.verify(2))) return;
     setBusy(`edit:${editToken.id}`);
     setError(null);
     try {
@@ -462,6 +1020,158 @@ export default function ApiTokensSection({
     }
   };
 
+  const renderMfaVerification = (title = 'Verificación 2FA obligatoria') => {
+    const nowMs = clock || Date.now();
+    const emailWaitMs = Math.max(0, emailOtp.waitUntil - nowMs);
+    const smsWaitMs = Math.max(0, smsOtp.waitUntil - nowMs);
+    const emailNoResends = emailOtp.active && emailOtp.resendsRemaining === 0;
+    const smsNoResends = smsOtp.active && smsOtp.resendsRemaining === 0;
+    const emailDisabled = mfaSending || emailWaitMs > 0 || emailNoResends;
+    const smsDisabled = mfaSending || smsWaitMs > 0 || smsNoResends;
+    const emailLabel = mfaSending
+      ? 'Enviando…'
+      : !emailOtp.active
+        ? 'Enviar código al correo'
+        : emailWaitMs > 0
+          ? `Reenviar en ${describeSecurityWait(emailWaitMs)}`
+          : emailNoResends
+            ? 'Sin reenvíos disponibles'
+            : 'Reenviar código al correo';
+    const smsLabel = mfaSending
+      ? 'Enviando…'
+      : !smsOtp.active
+        ? 'Enviar código SMS'
+        : smsWaitMs > 0
+          ? `Reenviar en ${describeSecurityWait(smsWaitMs)}`
+          : smsNoResends
+            ? 'Sin reenvíos disponibles'
+            : 'Reenviar código SMS';
+    const sendIcon =
+      mfaMethod === 'email'
+        ? emailOtp.active
+          ? 'refresh'
+          : 'mail'
+        : smsOtp.active
+          ? 'refresh'
+          : 'smartphone';
+
+    return (
+      <div className="mt-4 rounded-2xl border border-amber-400/30 bg-amber-400/5 p-3">
+        <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-amber-200">
+          <Icon name="security" size={12} /> {title}
+        </p>
+        {mfaLoading ? (
+          <p className="mt-2 flex items-center gap-2 text-xs text-muted">
+            <Icon name="refresh" size={13} className="animate-spin" /> Comprobando métodos 2FA…
+          </p>
+        ) : mfaMethods.length === 0 ? (
+          <div className="mt-2 space-y-2 text-xs leading-relaxed text-amber-100/80">
+            <p className="flex items-start gap-2">
+              <Icon name="warning" size={14} className="mt-0.5 shrink-0 text-amber-300" />
+              <span>
+                No tienes un método de verificación compatible configurado. El <strong>correo (OTP)</strong> cuenta como
+                2FA: actívalo en Seguridad → <strong>Activar OTP</strong>, confirma el primer código que llegue a tu
+                email y quedará guardado en esta cuenta. También puedes usar TOTP, passkey/llave USB, SMS o códigos de
+                recuperación.
+              </span>
+            </p>
+            <a href="/settings?tab=security" className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300/45 bg-amber-300/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-amber-100 transition hover:bg-amber-300/20">
+              <Icon name="security" size={12} /> Activar verificación en dos pasos
+            </a>
+          </div>
+        ) : (
+          <>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {mfaMethods.map((method) => {
+                const meta = SECURITY_FACTOR_META[method];
+                return (
+                  <button
+                    key={method}
+                    type="button"
+                    disabled={mfaSending}
+                    onClick={() => selectMfaMethod(method)}
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest transition disabled:opacity-50 ${
+                      mfaMethod === method
+                        ? 'border-neon-blue/60 bg-neon-blue/15 text-ink'
+                        : 'border-border text-muted hover:text-ink'
+                    }`}
+                  >
+                    <Icon name={meta.icon} size={12} /> {meta.short}
+                  </button>
+                );
+              })}
+            </div>
+            {(mfaMethod === 'email' || mfaMethod === 'sms') && (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  className={ghost}
+                  disabled={mfaMethod === 'email' ? emailDisabled : smsDisabled}
+                  onClick={() => void sendMfaCode()}
+                >
+                  <Icon name={sendIcon} size={13} />
+                  {mfaMethod === 'email' ? emailLabel : smsLabel}
+                </button>
+                {mfaMethod === 'email' && emailOtp.active && emailOtp.resendsRemaining !== null && (
+                  <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-widest text-muted">
+                    <Icon name="timer" size={11} /> Reenvíos restantes: {emailOtp.resendsRemaining}
+                  </span>
+                )}
+                {mfaMethod === 'sms' && smsOtp.active && smsOtp.resendsRemaining !== null && (
+                  <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-widest text-muted">
+                    <Icon name="timer" size={11} /> Reenvíos restantes: {smsOtp.resendsRemaining}
+                  </span>
+                )}
+              </div>
+            )}
+            {mfaHint && (
+              <p className="mt-1.5 flex items-start gap-1.5 text-[10px] font-bold text-emerald-300">
+                <Icon name="check" size={12} className="mt-0.5 shrink-0" />
+                <span>{mfaHint}</span>
+              </p>
+            )}
+            {mfaError && (
+              <p className="mt-1.5 flex items-start gap-1.5 text-[10px] font-bold text-rose-300">
+                <Icon name="error" size={12} className="mt-0.5 shrink-0" />
+                <span>{mfaError}</span>
+              </p>
+            )}
+            {mfaMethod === 'webauthn' ? (
+              <p className="mt-2 flex items-start gap-2 rounded-xl border border-border/70 bg-surface/50 p-3 text-[10px] leading-relaxed text-muted">
+                <Icon name="security" size={14} className="mt-0.5 shrink-0 text-neon-blue" />
+                <span>Se te pedirá confirmar con tu passkey o llave de seguridad al pulsar «Verificar 2FA y crear token».</span>
+              </p>
+            ) : (
+              <>
+                <input
+                  className={`${input} mt-2 text-center ${mfaMethod === 'email' ? 'tracking-[0.18em]' : mfaMethod === 'recovery' ? 'tracking-[0.2em]' : 'tracking-[0.3em]'}`}
+                  value={mfaCode}
+                  onChange={(event) => handleMfaCodeChange(event.target.value)}
+                  maxLength={mfaMethod === 'email' ? 12 : mfaMethod === 'recovery' ? 11 : 6}
+                  placeholder={mfaMethod === 'email' ? 'C-132 722' : mfaMethod === 'recovery' ? 'XXXXX-XXXXX' : '000000'}
+                  inputMode={mfaMethod === 'email' || mfaMethod === 'recovery' ? 'text' : 'numeric'}
+                  autoComplete="one-time-code"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  aria-label="Código 2FA"
+                />
+                <p className="mt-1 flex items-start gap-1.5 text-[9px] text-muted">
+                  <Icon name="info" size={11} className="mt-0.5 shrink-0" />
+                  <span>
+                    {mfaMethod === 'email' && 'Pide el código y escríbelo con o sin el prefijo C- (ej. C-132 722 o 132722).'}
+                    {mfaMethod === 'totp' && 'Código actual de tu app autenticadora.'}
+                    {mfaMethod === 'sms' && 'Envía el SMS y escribe el código recibido.'}
+                    {mfaMethod === 'recovery' && 'Usa un código de recuperación sin usar.'}
+                  </span>
+                </p>
+              </>
+            )}
+          </>
+        )}
+      </div>
+    );
+  };
+
   const tokens = data?.tokens ?? [];
   const events = data?.events ?? [];
 
@@ -476,7 +1186,7 @@ export default function ApiTokensSection({
           </p>
         </div>
         <button type="button" className={primary} onClick={openCreate}>
-          + Crear token
+          <Icon name="add" size={13} /> Crear token
         </button>
       </div>
 
@@ -504,7 +1214,9 @@ export default function ApiTokensSection({
       </details>
 
       {loading ? (
-        <p className="mt-4 text-xs text-muted">Cargando tokens…</p>
+        <p className="mt-4 flex items-center gap-2 text-xs text-muted">
+          <Icon name="refresh" size={13} className="animate-spin" /> Cargando tokens…
+        </p>
       ) : tokens.length === 0 ? (
         <p className="mt-4 rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted">Aún no tienes API tokens en {siteName}.</p>
       ) : (
@@ -522,25 +1234,28 @@ export default function ApiTokensSection({
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   <button type="button" className={smallBtn} disabled={busy !== null || token.status === 'expired'} onClick={() => void pauseResume(token)}>
+                    <Icon name={token.paused_at ? 'play' : 'pause'} size={11} />
                     {token.paused_at ? 'Reanudar' : 'Pausar'}
                   </button>
                   <button type="button" className={smallBtn} disabled={busy !== null || token.status === 'expired'} onClick={() => openRenew(token)}>
-                    Renovar
+                    <Icon name="refresh" size={11} /> Renovar
                   </button>
                   <button type="button" className={smallBtn} disabled={busy !== null} onClick={() => setConfirmTokenAction({ kind: 'rollback', token })}>
-                    Rollback
+                    <Icon name="history" size={11} /> Rollback
                   </button>
                   <button type="button" className={smallBtn} disabled={busy !== null} onClick={() => openEdit(token)}>
-                    Editar
+                    <Icon name="edit" size={11} /> Editar
                   </button>
                   <button type="button" className={`${smallBtn} !text-rose-300`} disabled={busy !== null} onClick={() => setConfirmTokenAction({ kind: 'delete', token })}>
-                    Eliminar
+                    <Icon name="delete" size={11} /> Eliminar
                   </button>
                 </div>
               </div>
               <div className="mt-2 flex flex-wrap gap-1.5">
-                {scopesLabel(token.scopes, catalog).map((label) => (
-                  <span key={label} className="rounded-full border border-border bg-black/20 px-2 py-0.5 text-[8px] font-black uppercase tracking-widest text-muted">{label}</span>
+                {scopeEntries(token.scopes, catalog).map((entry) => (
+                  <span key={entry.id} className="inline-flex items-center gap-1 rounded-full border border-border bg-black/20 px-2 py-0.5 text-[8px] font-black uppercase tracking-widest text-muted">
+                    <Icon name={entry.icon} size={10} /> {entry.label}
+                  </span>
                 ))}
               </div>
               <p className="mt-2 text-[9px] font-bold uppercase tracking-widest text-muted">
@@ -575,9 +1290,13 @@ export default function ApiTokensSection({
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-[9px] font-black uppercase tracking-[0.25em] text-brand-300">API tokens · {siteName}</p>
-                <h3 className="font-header text-xl font-black uppercase tracking-widest text-ink">Crear token</h3>
+                <h3 className="flex items-center gap-2 font-header text-xl font-black uppercase tracking-widest text-ink">
+                  <Icon name="key" size={18} className="text-neon-blue" /> Crear token
+                </h3>
               </div>
-              <button type="button" className={ghost} onClick={() => setCreateOpen(false)}>Cerrar</button>
+              <button type="button" className={ghost} onClick={() => setCreateOpen(false)}>
+                <Icon name="close" size={12} /> Cerrar
+              </button>
             </div>
 
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -599,91 +1318,28 @@ export default function ApiTokensSection({
               <textarea className={`${input} resize-none`} rows={2} value={description} onChange={(event) => setDescription(event.target.value)} maxLength={300} placeholder="¿Para qué lo vas a usar?" />
             </label>
 
-            <div className="mt-4 rounded-2xl border border-border bg-surface/40 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[10px] font-black uppercase tracking-widest text-ink">Alcances</p>
-                <label className="flex items-center gap-2 text-[10px] font-bold text-ink">
-                  <input type="checkbox" checked={allScopes} onChange={(event) => { setAllScopes(event.target.checked); if (event.target.checked) setSelectedScopes(new Set()); }} />
-                  Todo
-                </label>
-              </div>
-              {allDefinition && <p className="mt-1 text-[9px] leading-relaxed text-muted">{allDefinition.description}</p>}
-              <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
-                {catalog.map((scope) => (
-                  <label key={scope.id} className={`flex items-start gap-2 rounded-lg border border-border/70 px-2.5 py-2 ${allScopes ? 'opacity-50' : 'cursor-pointer hover:border-neon-blue/50'}`}>
-                    <input
-                      type="checkbox"
-                      className="mt-0.5"
-                      disabled={allScopes}
-                      checked={allScopes || selectedScopes.has(scope.id)}
-                      onChange={() => toggleScope(scope.id)}
-                    />
-                    <span className="min-w-0">
-                      <span className="block text-[10px] font-bold text-ink">{scope.label}</span>
-                      <span className="block text-[9px] leading-snug text-muted">{scope.description}</span>
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </div>
+            <ScopeSelector
+              site={site}
+              catalog={catalog}
+              allDefinition={allDefinition}
+              selected={selectedScopes}
+              allSelected={allScopes}
+              onAllChange={(checked) => {
+                setAllScopes(checked);
+                if (checked) setSelectedScopes(new Set());
+              }}
+              onToggle={toggleScope}
+            />
 
-            <div className="mt-4 rounded-2xl border border-amber-400/30 bg-amber-400/5 p-3">
-              <p className="text-[10px] font-black uppercase tracking-widest text-amber-200">Verificación 2FA obligatoria</p>
-              {mfaLoading ? (
-                <p className="mt-2 text-xs text-muted">Comprobando métodos 2FA…</p>
-              ) : mfaMethods.length === 0 ? (
-                <div className="mt-2 space-y-2 text-xs leading-relaxed text-amber-100/80">
-                  <p>
-                    No tienes un método 2FA activo en esta cuenta. El <strong>correo (OTP)</strong> cuenta como 2FA:
-                    actívalo en Seguridad → <strong>Activar OTP</strong>, confirma el primer código que llegue a tu email y
-                    quedará guardado en esta cuenta. También puedes usar TOTP, SMS o códigos de recuperación.
-                  </p>
-                  <a href="/settings?tab=security" className="inline-flex rounded-lg border border-amber-300/45 bg-amber-300/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-amber-100 transition hover:bg-amber-300/20">
-                    Activar verificación en dos pasos
-                  </a>
-                </div>
-              ) : (
-                <>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {mfaMethods.map((method) => (
-                      <button
-                        key={method}
-                        type="button"
-                        onClick={() => { setMfaMethod(method); setMfaCode(''); setMfaChallengeId(''); setMfaHint(''); }}
-                        className={`rounded-lg border px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest transition ${mfaMethod === method ? 'border-neon-blue/60 bg-neon-blue/15 text-ink' : 'border-border text-muted hover:text-ink'}`}
-                      >
-                        {method === 'email' ? 'Correo' : method === 'totp' ? 'App TOTP' : method === 'sms' ? 'SMS' : 'Código recuperación'}
-                      </button>
-                    ))}
-                  </div>
-                  {(mfaMethod === 'email' || mfaMethod === 'sms') && (
-                    <button type="button" className={`${ghost} mt-2`} disabled={mfaSending} onClick={() => void sendMfaCode()}>
-                      {mfaSending ? 'Enviando…' : mfaMethod === 'email' ? 'Enviar código al correo' : 'Enviar código SMS'}
-                    </button>
-                  )}
-                  {mfaHint && <p className="mt-1.5 text-[10px] font-bold text-emerald-300">{mfaHint}</p>}
-                  <input
-                    className={`${input} mt-2 text-center tracking-[0.3em]`}
-                    value={mfaCode}
-                    onChange={(event) => setMfaCode(event.target.value.toUpperCase())}
-                    maxLength={mfaMethod === 'recovery' ? 11 : 6}
-                    placeholder={mfaMethod === 'recovery' ? 'XXXXX-XXXXX' : '000000'}
-                    inputMode={mfaMethod === 'recovery' ? 'text' : 'numeric'}
-                  />
-                  <p className="mt-1 text-[9px] text-muted">
-                    {mfaMethod === 'email' && 'Pide el código con el botón de arriba y escríbelo aquí.'}
-                    {mfaMethod === 'totp' && 'Código actual de tu app autenticadora.'}
-                    {mfaMethod === 'sms' && 'Envía el SMS y escribe el código recibido.'}
-                    {mfaMethod === 'recovery' && 'Usa un código de recuperación sin usar.'}
-                  </p>
-                </>
-              )}
-            </div>
+            {renderMfaVerification()}
 
             {createError && <p className="mt-3 rounded-xl border border-rose-400/25 bg-rose-400/5 px-3 py-2 text-xs font-bold text-rose-300">{createError}</p>}
             <div className="mt-4 flex flex-wrap justify-end gap-2">
-              <button type="button" className={ghost} onClick={() => setCreateOpen(false)}>Cancelar</button>
+              <button type="button" className={ghost} onClick={() => setCreateOpen(false)}>
+                <Icon name="close" size={12} /> Cancelar
+              </button>
               <button type="button" className={primary} disabled={busy === 'create' || mfaMethods.length === 0} onClick={() => void submitCreate()}>
+                <Icon name={busy === 'create' ? 'refresh' : 'verified'} size={13} className={busy === 'create' ? 'animate-spin' : ''} />
                 {busy === 'create' ? 'Creando…' : 'Verificar 2FA y crear token'}
               </button>
             </div>
@@ -695,7 +1351,9 @@ export default function ApiTokensSection({
       {createdToken && (
         <div className="fixed inset-0 z-[270] flex items-center justify-center bg-black/80 p-4 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Token creado">
           <div className="w-full max-w-xl rounded-3xl border border-emerald-400/35 bg-card p-5 shadow-2xl">
-            <p className="text-[9px] font-black uppercase tracking-[0.25em] text-emerald-300">Token creado</p>
+            <p className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-[0.25em] text-emerald-300">
+              <Icon name="verified" size={12} /> Token creado
+            </p>
             <h3 className="mt-1 font-header text-lg font-black uppercase tracking-widest text-ink">{createdToken.tokenInfo?.name}</h3>
             <p className="mt-1 text-xs leading-relaxed text-muted">
               Copia este token ahora. Por seguridad <strong className="text-ink">no volverá a mostrarse</strong> cuando cierres este modal.
@@ -703,15 +1361,15 @@ export default function ApiTokensSection({
             <div className="mt-3 flex items-center gap-2 rounded-xl border border-border bg-black/40 p-3">
               <code className="min-w-0 flex-1 break-all text-xs text-emerald-200">{createdToken.token}</code>
               <button type="button" className={primary} onClick={() => void copyCreated()}>
-                {copied ? '¡Copiado!' : 'Copiar'}
+                <Icon name={copied ? 'check' : 'copy'} size={13} /> {copied ? '¡Copiado!' : 'Copiar'}
               </button>
             </div>
             <p className="mt-2 text-[10px] font-bold uppercase tracking-widest text-muted">
-              Expira: {createdToken.tokenInfo?.expires_at ? fmtDate(createdToken.tokenInfo.expires_at) : 'Nunca (verificado con 2FA)'} · Alcances: {scopesLabel(createdToken.tokenInfo?.scopes ?? [], catalog).join(', ')}
+              Expira: {createdToken.tokenInfo?.expires_at ? fmtDate(createdToken.tokenInfo.expires_at) : 'Nunca (verificado con 2FA)'} · Alcances: {scopeEntries(createdToken.tokenInfo?.scopes ?? [], catalog).map((entry) => entry.label).join(', ')}
             </p>
             <div className="mt-4 flex justify-end">
               <button type="button" className={primary} onClick={() => { setCreatedToken(null); setCopied(false); }}>
-                Ya lo copié, cerrar
+                <Icon name="check" size={13} /> Ya lo copié, cerrar
               </button>
             </div>
           </div>
@@ -722,7 +1380,9 @@ export default function ApiTokensSection({
       {renewToken && (
         <div className="fixed inset-0 z-[260] flex items-center justify-center bg-black/75 p-4 backdrop-blur-md" role="dialog" aria-modal="true" onClick={() => setRenewToken(null)}>
           <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl border border-border bg-card p-5 shadow-2xl" onClick={(event) => event.stopPropagation()}>
-            <h3 className="font-header text-lg font-black uppercase tracking-widest text-ink">Renovar token</h3>
+            <h3 className="flex items-center gap-2 font-header text-lg font-black uppercase tracking-widest text-ink">
+              <Icon name="refresh" size={16} className="text-neon-blue" /> Renovar token
+            </h3>
             <p className="mt-1 text-xs text-muted">«{renewToken.name}» ({renewToken.token_prefix}…). Renovar extiende la expiración sin cambiar el valor del token.</p>
             <label className="mt-3 block">
               <span className="mb-1 block text-[9px] font-black uppercase tracking-widest text-muted">Nueva duración</span>
@@ -732,49 +1392,15 @@ export default function ApiTokensSection({
                 ))}
               </select>
             </label>
-            {renewExpiry === 'never' && (
-              <div className="mt-3 rounded-2xl border border-amber-400/30 bg-amber-400/5 p-3">
-                <p className="text-[10px] font-black uppercase tracking-widest text-amber-200">Verificación 2FA obligatoria para «Nunca»</p>
-                {mfaLoading ? (
-                  <p className="mt-2 text-xs text-muted">Comprobando métodos 2FA…</p>
-                ) : mfaMethods.length === 0 ? (
-                  <p className="mt-2 text-xs text-amber-100/80">No tienes un método 2FA activo. Elige una duración con fecha o activa 2FA en Seguridad.</p>
-                ) : (
-                  <>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {mfaMethods.map((method) => (
-                        <button
-                          key={method}
-                          type="button"
-                          onClick={() => { setMfaMethod(method); setMfaCode(''); setMfaChallengeId(''); setMfaHint(''); }}
-                          className={`rounded-lg border px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest transition ${mfaMethod === method ? 'border-neon-blue/60 bg-neon-blue/15 text-ink' : 'border-border text-muted hover:text-ink'}`}
-                        >
-                          {method === 'email' ? 'Correo' : method === 'totp' ? 'App TOTP' : method === 'sms' ? 'SMS' : 'Código recuperación'}
-                        </button>
-                      ))}
-                    </div>
-                    {(mfaMethod === 'email' || mfaMethod === 'sms') && (
-                      <button type="button" className={`${ghost} mt-2`} disabled={mfaSending} onClick={() => void sendMfaCode()}>
-                        {mfaSending ? 'Enviando…' : mfaMethod === 'email' ? 'Enviar código al correo' : 'Enviar código SMS'}
-                      </button>
-                    )}
-                    {mfaHint && <p className="mt-1.5 text-[10px] font-bold text-emerald-300">{mfaHint}</p>}
-                    <input
-                      className={`${input} mt-2 text-center tracking-[0.3em]`}
-                      value={mfaCode}
-                      onChange={(event) => setMfaCode(event.target.value.toUpperCase())}
-                      maxLength={mfaMethod === 'recovery' ? 11 : 6}
-                      placeholder={mfaMethod === 'recovery' ? 'XXXXX-XXXXX' : '000000'}
-                      inputMode={mfaMethod === 'recovery' ? 'text' : 'numeric'}
-                    />
-                  </>
-                )}
-              </div>
-            )}
+            {renewExpiry === 'never' && renderMfaVerification('Verificación 2FA obligatoria para «Nunca»')}
             {error && <p className="mt-3 rounded-xl border border-rose-400/25 bg-rose-400/5 px-3 py-2 text-xs font-bold text-rose-300">{error}</p>}
             <div className="mt-4 flex justify-end gap-2">
-              <button type="button" className={ghost} onClick={() => setRenewToken(null)}>Cancelar</button>
-              <button type="button" className={primary} disabled={busy !== null} onClick={() => void submitRenew()}>Renovar</button>
+              <button type="button" className={ghost} onClick={() => setRenewToken(null)}>
+                <Icon name="close" size={12} /> Cancelar
+              </button>
+              <button type="button" className={primary} disabled={busy !== null} onClick={() => void submitRenew()}>
+                <Icon name="refresh" size={13} /> Renovar
+              </button>
             </div>
           </div>
         </div>
@@ -784,7 +1410,9 @@ export default function ApiTokensSection({
       {editToken && (
         <div className="fixed inset-0 z-[260] flex items-center justify-center bg-black/75 p-4 backdrop-blur-md" role="dialog" aria-modal="true" onClick={() => setEditToken(null)}>
           <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-border bg-card p-5 shadow-2xl" onClick={(event) => event.stopPropagation()}>
-            <h3 className="font-header text-lg font-black uppercase tracking-widest text-ink">Editar token</h3>
+            <h3 className="flex items-center gap-2 font-header text-lg font-black uppercase tracking-widest text-ink">
+              <Icon name="edit" size={16} className="text-neon-blue" /> Editar token
+            </h3>
             <p className="mt-1 text-xs text-muted">Cambia nombre, descripción o alcances de «{editToken.token_prefix}…». El valor del token no cambia.</p>
             <label className="mt-3 block">
               <span className="mb-1 block text-[9px] font-black uppercase tracking-widest text-muted">Nombre</span>
@@ -794,40 +1422,38 @@ export default function ApiTokensSection({
               <span className="mb-1 block text-[9px] font-black uppercase tracking-widest text-muted">Descripción</span>
               <textarea className={`${input} resize-none`} rows={2} value={editDescription} onChange={(event) => setEditDescription(event.target.value)} maxLength={300} />
             </label>
-            <div className="mt-3 rounded-2xl border border-border bg-surface/40 p-3">
-              <div className="flex items-center justify-between">
-                <p className="text-[10px] font-black uppercase tracking-widest text-ink">Alcances</p>
-                <label className="flex items-center gap-2 text-[10px] font-bold text-ink">
-                  <input type="checkbox" checked={editAll} onChange={(event) => { setEditAll(event.target.checked); if (event.target.checked) setEditScopes(new Set()); }} />
-                  Todo
-                </label>
-              </div>
-              <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
-                {catalog.map((scope) => (
-                  <label key={scope.id} className={`flex items-start gap-2 rounded-lg border border-border/70 px-2.5 py-2 ${editAll ? 'opacity-50' : 'cursor-pointer'}`}>
-                    <input
-                      type="checkbox"
-                      className="mt-0.5"
-                      disabled={editAll}
-                      checked={editAll || editScopes.has(scope.id)}
-                      onChange={() => setEditScopes((prev) => { const next = new Set(prev); if (next.has(scope.id)) next.delete(scope.id); else next.add(scope.id); return next; })}
-                    />
-                    <span className="min-w-0">
-                      <span className="block text-[10px] font-bold text-ink">{scope.label}</span>
-                      <span className="block text-[9px] leading-snug text-muted">{scope.description}</span>
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </div>
+            <ScopeSelector
+              site={site}
+              catalog={catalog}
+              allDefinition={allDefinition}
+              selected={editScopes}
+              allSelected={editAll}
+              onAllChange={(checked) => {
+                setEditAll(checked);
+                if (checked) setEditScopes(new Set());
+              }}
+              onToggle={(id) =>
+                setEditScopes((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(id)) next.delete(id);
+                  else next.add(id);
+                  return next;
+                })
+              }
+            />
             <div className="mt-4 flex justify-end gap-2">
-              <button type="button" className={ghost} onClick={() => setEditToken(null)}>Cancelar</button>
-              <button type="button" className={primary} disabled={busy !== null} onClick={() => void submitEdit()}>Guardar cambios</button>
+              <button type="button" className={ghost} onClick={() => setEditToken(null)}>
+                <Icon name="close" size={12} /> Cancelar
+              </button>
+              <button type="button" className={primary} disabled={busy !== null} onClick={() => void submitEdit()}>
+                <Icon name={busy !== null ? 'refresh' : 'check'} size={13} className={busy !== null ? 'animate-spin' : ''} /> Guardar cambios
+              </button>
             </div>
           </div>
         </div>
       )}
 
+      {security.modal}
       <SmartSaveConfirmModal
         open={Boolean(confirmTokenAction)}
         title={confirmTokenAction?.kind === 'delete' ? 'Eliminar API token' : 'Revertir último cambio del token'}

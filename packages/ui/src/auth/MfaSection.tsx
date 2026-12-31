@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { AccountSettingsSupabase } from './AccountSettingsPanel';
 import { SmartSaveConfirmModal } from '../smartSave/SmartSave';
+import { Icon } from '../Icon';
 
 interface Factor {
   id: string;
@@ -74,6 +75,8 @@ export interface MfaSectionProps {
   emailOtpApiBase?: string;
   /** Notifica al panel padre cuando cambia el estado del OTP por correo. */
   onEmailOtpChange?: (enabled: boolean) => void;
+  /** Verificación escalonada por importancia (compartida con la configuración de cuenta). */
+  requestVerification?: (importance: number) => Promise<boolean>;
 }
 
 const box = 'rounded-2xl border border-border bg-card p-5';
@@ -183,6 +186,7 @@ export default function MfaSection({
   apiBase = '/api/auth/mfa',
   emailOtpApiBase = '/api/auth/2fa',
   onEmailOtpChange,
+  requestVerification,
 }: MfaSectionProps) {
   const [status, setStatus] = useState<StatusPayload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -318,8 +322,9 @@ export default function MfaSection({
     }
   };
 
-  const requestEmailOtp = () =>
-    runEmail(async () => {
+  const requestEmailOtp = async () => {
+    if (requestVerification && !(await requestVerification(3))) return;
+    return runEmail(async () => {
       const data = await callEmail('/generate', {});
       if (data.success === false) {
         throw new Error(String(data.error || 'No pudimos enviar el código por correo.'));
@@ -329,6 +334,7 @@ export default function MfaSection({
       setEmailMsg(`Enviamos un código C-XXX XXX a tu correo. Expira en 3 horas.`);
       await refreshEmail();
     });
+  };
 
   const resendEmailOtp = () =>
     runEmail(async () => {
@@ -357,8 +363,9 @@ export default function MfaSection({
       await refresh();
     });
 
-  const disableEmailOtp = () =>
-    runEmail(async () => {
+  const disableEmailOtp = async () => {
+    if (requestVerification && !(await requestVerification(3))) return;
+    return runEmail(async () => {
       const data = await callEmail('/disable', {});
       if (data.success !== true) {
         throw new Error(String(data.error || 'No pudimos desactivar el OTP por correo.'));
@@ -371,9 +378,11 @@ export default function MfaSection({
       await refreshEmail();
       await refresh();
     });
+  };
 
-  const startTotp = () =>
-    run(async () => {
+  const startTotp = async () => {
+    if (requestVerification && !(await requestVerification(3))) return;
+    return run(async () => {
       const data = await call('/totp/start', { label: `${siteName} · cuenta` });
       if (!data.success) throw new Error(String(data.error || 'No se pudo crear el TOTP.'));
       setTotp({
@@ -384,6 +393,7 @@ export default function MfaSection({
         code: '',
       });
     });
+  };
 
   const confirmTotp = () =>
     run(async () => {
@@ -399,8 +409,9 @@ export default function MfaSection({
       await refresh();
     });
 
-  const registerWebauthn = (kind: 'passkey' | 'security-key') =>
-    run(async () => {
+  const registerWebauthn = async (kind: 'passkey' | 'security-key') => {
+    if (requestVerification && !(await requestVerification(3))) return;
+    return run(async () => {
       const start = await call('/webauthn/register/options', {
         kind,
         label: kind === 'security-key' ? 'Llave USB' : 'Passkey',
@@ -418,15 +429,18 @@ export default function MfaSection({
       setMessage(kind === 'security-key' ? 'Llave USB registrada.' : 'Passkey registrada.');
       await refresh();
     });
+  };
 
-  const startSms = (rawPhone: string) =>
-    run(async () => {
-      const phone = rawPhone.trim();
-      if (!phone) return;
+  const startSms = async (rawPhone: string) => {
+    const phone = rawPhone.trim();
+    if (!phone) return;
+    if (requestVerification && !(await requestVerification(3))) return;
+    return run(async () => {
       const data = await call('/sms/start', { phone });
       if (!data.success) throw new Error(String(data.error || 'No se pudo enviar el SMS.'));
       setSms({ challengeId: String(data.challengeId), phone: String(data.phone), code: '' });
     });
+  };
 
   const confirmSms = () =>
     run(async () => {
@@ -442,8 +456,9 @@ export default function MfaSection({
       await refresh();
     });
 
-  const disableFactor = (factorId: string) =>
-    run(async () => {
+  const disableFactor = async (factorId: string) => {
+    if (requestVerification && !(await requestVerification(3))) return;
+    return run(async () => {
       const data = await call('/factor/disable', { factorId, password });
       if (!data.success) throw new Error(String(data.error || 'No se pudo quitar el factor.'));
       setRemoveId(null);
@@ -451,15 +466,18 @@ export default function MfaSection({
       setMessage('Factor eliminado.');
       await refresh();
     });
+  };
 
-  const generateRecovery = () =>
-    run(async () => {
+  const generateRecovery = async () => {
+    if (requestVerification && !(await requestVerification(3))) return;
+    return run(async () => {
       const data = await call('/recovery/generate', { password });
       if (!data.success) throw new Error(String(data.error || 'No se pudieron generar los códigos.'));
       setRecoveryCodes(data.codes as string[]);
       setMessage('Códigos de recuperación generados. Se muestran UNA sola vez.');
       await refresh();
     });
+  };
 
   const downloadCodes = () => {
     if (!recoveryCodes) return;
@@ -546,7 +564,7 @@ export default function MfaSection({
                   onClick={() => setEmailConfirmDisable(true)}
                   disabled={emailBusy}
                 >
-                  Desactivar
+                  <Icon name="power" size={12} /> Desactivar
                 </button>
               ) : (
                 !emailAskCode && (
@@ -583,7 +601,7 @@ export default function MfaSection({
                     onClick={() => { setEmailAskCode(false); setEmailCode(''); setEmailMsg(null); setEmailError(null); }}
                     disabled={emailBusy}
                   >
-                    Cancelar
+                    <Icon name="close" size={12} /> Cancelar
                   </button>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -623,14 +641,14 @@ export default function MfaSection({
                 </p>
                 <button
                   type="button"
-                  className="inline-flex items-center justify-center rounded-xl border border-red-500/40 bg-red-500/15 px-4 py-2 font-header text-[11px] font-black uppercase tracking-widest text-red-300 disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-500/40 bg-red-500/15 px-4 py-2 font-header text-[11px] font-black uppercase tracking-widest text-red-300 disabled:opacity-50"
                   onClick={() => void disableEmailOtp()}
                   disabled={emailBusy}
                 >
-                  {emailBusy ? 'Desactivando…' : 'Sí, desactivar'}
+                  <Icon name="power" size={12} /> {emailBusy ? 'Desactivando…' : 'Sí, desactivar'}
                 </button>
                 <button type="button" className={ghost} onClick={() => setEmailConfirmDisable(false)} disabled={emailBusy}>
-                  Cancelar
+                  <Icon name="close" size={12} /> Cancelar
                 </button>
               </div>
             )}
@@ -683,7 +701,7 @@ export default function MfaSection({
                     </div>
                     {factor.type !== 'email' && (
                       <button type="button" className={ghost} onClick={() => setRemoveId(factor.id)} disabled={busy}>
-                        Quitar
+                        <Icon name="delete" size={12} /> Quitar
                       </button>
                     )}
                   </li>
@@ -705,10 +723,10 @@ export default function MfaSection({
               />
               <div className="flex gap-2">
                 <button type="button" className={primary} onClick={() => disableFactor(removeId)} disabled={busy || !password}>
-                  Confirmar
+                  <Icon name="check" size={12} /> Confirmar
                 </button>
                 <button type="button" className={ghost} onClick={() => { setRemoveId(null); setPassword(''); }} disabled={busy}>
-                  Cancelar
+                  <Icon name="close" size={12} /> Cancelar
                 </button>
               </div>
             </div>
@@ -742,10 +760,10 @@ export default function MfaSection({
               />
               <div className="flex gap-2">
                 <button type="button" className={primary} onClick={confirmTotp} disabled={busy || totp.code.length !== 6}>
-                  Activar
+                  <Icon name="check" size={12} /> Activar
                 </button>
                 <button type="button" className={ghost} onClick={() => setTotp(null)} disabled={busy}>
-                  Cancelar
+                  <Icon name="close" size={12} /> Cancelar
                 </button>
               </div>
             </div>
@@ -788,10 +806,10 @@ export default function MfaSection({
               />
               <div className="flex gap-2">
                 <button type="button" className={primary} onClick={confirmSms} disabled={busy || sms.code.length !== 6}>
-                  Confirmar
+                  <Icon name="check" size={12} /> Confirmar
                 </button>
                 <button type="button" className={ghost} onClick={() => setSms(null)} disabled={busy}>
-                  Cancelar
+                  <Icon name="close" size={12} /> Cancelar
                 </button>
               </div>
             </div>
@@ -816,11 +834,11 @@ export default function MfaSection({
             />
             <div className="flex flex-wrap gap-2">
               <button type="button" className={ghost} onClick={generateRecovery} disabled={busy || !password}>
-                Generar códigos nuevos
+                <Icon name="refresh" size={12} /> Generar códigos nuevos
               </button>
               {recoveryCodes && (
                 <button type="button" className={primary} onClick={downloadCodes}>
-                  Descargar .txt
+                  <Icon name="download" size={12} /> Descargar .txt
                 </button>
               )}
             </div>

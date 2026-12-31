@@ -92,10 +92,18 @@ export default function EmbedModeGuard({ children }: { children: React.ReactNode
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const anchor = (event.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
       if (!anchor) return;
-      const hrefAttr = anchor.getAttribute('href') || '';
-      if (!hrefAttr || hrefAttr.startsWith('#') || hrefAttr.startsWith('javascript:')) return;
+      const hrefAttr = (anchor.getAttribute('href') || '').trim();
+      if (!hrefAttr || hrefAttr.startsWith('#')) return;
       const url = cleanUrl(anchor);
       if (!url) return;
+      // Lista permitida de esquemas: cualquier otro (javascript:, data:,
+      // vbscript:, blob:…) se bloquea para evitar navegación/ejecución insegura.
+      const protocol = url.protocol.toLowerCase();
+      if (protocol !== 'http:' && protocol !== 'https:' && protocol !== 'mailto:' && protocol !== 'tel:') {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       const isExternal = url.origin !== window.location.origin;
       if (isExternal) {
         event.preventDefault();
@@ -145,6 +153,10 @@ export default function EmbedModeGuard({ children }: { children: React.ReactNode
       if (isLauncherEmbedded() && url) {
         try {
           const parsed = new URL(String(url), window.location.href);
+          const protocol = parsed.protocol.toLowerCase();
+          if (protocol !== 'http:' && protocol !== 'https:' && protocol !== 'mailto:' && protocol !== 'tel:') {
+            return null;
+          }
           if (parsed.origin === window.location.origin) {
             if (isForbiddenEmbedPath(parsed.pathname)) {
               setBlocked({

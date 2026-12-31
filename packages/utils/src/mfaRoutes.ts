@@ -1228,6 +1228,50 @@ export function mfaWebauthnAssertOptions(site: string) {
   };
 }
 
+export async function verifyWebauthnAssertion(
+  site: string,
+  userId: string,
+  challengeId: string,
+  response: unknown,
+  request: Request,
+): Promise<{ ok: boolean; error?: string; status?: number }> {
+  const challenge = await getChallenge(challengeId, userId, site, 'webauthn-assert');
+  if (!challenge?.challenge) return { ok: false, status: 400, error: 'El reto caducó.' };
+  const responseId = (response as { id?: string } | null)?.id;
+  const factor = (await listFactors(userId, site)).find(
+    (f) => f.type === 'webauthn' && f.credential_id === responseId,
+  );
+  if (!factor?.public_key) return { ok: false, status: 404, error: 'Credencial desconocida.' };
+  try {
+    const { verifyAuthenticationResponse } = await import('@simplewebauthn/server');
+    const verification = await verifyAuthenticationResponse({
+      response: response as never,
+      expectedChallenge: challenge.challenge,
+      expectedOrigin: String(challenge.payload.origin ?? originOf(request)),
+      expectedRPID: String(challenge.payload.rpId ?? rpIdOf(request)),
+      credential: {
+        id: String(factor.credential_id),
+        publicKey: new Uint8Array(Buffer.from(factor.public_key, 'base64url')),
+        counter: Number(factor.counter) || 0,
+        transports: (factor.transports ?? []) as AuthenticatorTransportFuture[],
+      },
+      requireUserVerification: false,
+    });
+    if (!verification.verified) {
+      await failChallenge(challenge.id, challenge.attempts);
+      return { ok: false, status: 400, error: 'La passkey no se pudo verificar.' };
+    }
+    await patchFactor(factor.id, {
+      counter: verification.authenticationInfo.newCounter,
+      last_used_at: new Date().toISOString(),
+    });
+    await consumeChallenge(challenge.id);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, status: 400, error: err instanceof Error ? err.message : 'Error WebAuthn.' };
+  }
+}
+
 export function mfaWebauthnAssertVerify(site: string) {
   return async function POST(request: Request): Promise<Response> {
     const stop = guard();
@@ -1235,46 +1279,16 @@ export function mfaWebauthnAssertVerify(site: string) {
     const user = await authenticateBearer(request);
     if (!user) return json({ success: false, error: 'No autorizado.' }, 401);
     const body = await readBody<{ challengeId?: string; response?: { id?: string } }>(request);
-    const challenge = await getChallenge(
-      String(body?.challengeId ?? ''),
-      user.userId,
+    const result = await verifyWebauthnAssertion(
       site,
-      'webauthn-assert',
+      user.userId,
+      String(body?.challengeId ?? ''),
+      body?.response,
+      request,
     );
-    if (!challenge?.challenge) return json({ success: false, error: 'El reto caducó.' }, 400);
-    const factor = (await listFactors(user.userId, site)).find(
-      (f) => f.type === 'webauthn' && f.credential_id === body?.response?.id,
-    );
-    if (!factor?.public_key) return json({ success: false, error: 'Credencial desconocida.' }, 404);
-    try {
-      const { verifyAuthenticationResponse } = await import('@simplewebauthn/server');
-      const verification = await verifyAuthenticationResponse({
-        response: body?.response as never,
-        expectedChallenge: challenge.challenge,
-        expectedOrigin: String(challenge.payload.origin ?? originOf(request)),
-        expectedRPID: String(challenge.payload.rpId ?? rpIdOf(request)),
-        credential: {
-          id: String(factor.credential_id),
-          publicKey: new Uint8Array(Buffer.from(factor.public_key, 'base64url')),
-          counter: Number(factor.counter) || 0,
-          transports: (factor.transports ?? []) as AuthenticatorTransportFuture[],
-        },
-        requireUserVerification: false,
-      });
-      if (!verification.verified) {
-        await failChallenge(challenge.id, challenge.attempts);
-        return json({ success: false, error: 'La passkey no se pudo verificar.' }, 400);
-      }
-      await patchFactor(factor.id, {
-        counter: verification.authenticationInfo.newCounter,
-        last_used_at: new Date().toISOString(),
-      });
-      await consumeChallenge(challenge.id);
-      await markMfaTicket(request);
-      return json({ success: true });
-    } catch (err) {
-      return json({ success: false, error: err instanceof Error ? err.message : 'Error WebAuthn.' }, 400);
-    }
+    if (!result.ok) return json({ success: false, error: result.error }, result.status ?? 400);
+    await markMfaTicket(request);
+    return json({ success: true });
   };
 }
 

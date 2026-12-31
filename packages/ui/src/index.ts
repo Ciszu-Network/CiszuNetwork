@@ -249,6 +249,17 @@ export type { MfaGateProps } from './auth/MfaGate';
 export { default as MfaSection } from './auth/MfaSection';
 export { default as ApiTokensSection } from './auth/ApiTokensSection';
 export type { ApiTokensSectionProps } from './auth/ApiTokensSection';
+export { useSecurityGate, SecurityVerificationModal } from './auth/SecurityVerification';
+export type { SecurityVerificationModalProps } from './auth/SecurityVerification';
+export {
+  SECURITY_FACTORS,
+  SECURITY_FACTOR_META,
+  SECURITY_FACTOR_TIER,
+  SECURITY_IMPORTANCE_META,
+  allowedSecurityFactors,
+  clampSecurityImportance,
+} from './auth/securityLevels';
+export type { SecurityFactor, SecurityImportance } from './auth/securityLevels';
 export type { MfaSectionProps } from './auth/MfaSection';
 export { createRememberStorage, isRememberEnabled, setRememberEnabled, getRememberPreference } from './auth/rememberSession';
 export { default as CiszuCheckbox, SITE_CHECKBOX_THEMES } from './auth/CiszuCheckbox';

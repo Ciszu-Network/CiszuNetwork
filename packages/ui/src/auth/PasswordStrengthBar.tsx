@@ -31,7 +31,7 @@ export function PasswordStrengthBar({ password }: PasswordStrengthBarProps) {
         ))}
       </div>
       <div className="flex items-center justify-between text-[9px] font-bold uppercase tracking-widest">
-        <span className="text-gray-500">Seguridad:</span>
+        <span className="text-gray-500">Nivel de seguridad:</span>
         <span className={result.textColor}>
           {result.label}
           {!result.acceptableMinimumMet && ' — mínimo exigido'}

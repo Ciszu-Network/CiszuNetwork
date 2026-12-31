@@ -55,35 +55,37 @@ export interface ApiScopeDefinition {
   label: string;
   description: string;
   group: string;
+  /** Icono del registro curado (@ciszu/ui Icon) para mostrar el permiso en la UI. */
+  icon: string;
 }
 
 const COMMON_SCOPES: ApiScopeDefinition[] = [
-  { id: 'profile:read', label: 'Leer perfil', description: 'Leer preferencias y datos básicos de tu cuenta.', group: 'Cuenta' },
-  { id: 'profile:write', label: 'Editar perfil', description: 'Cambiar preferencias de tu cuenta y privacidad.', group: 'Cuenta' },
-  { id: 'support:write', label: 'Soporte', description: 'Crear y responder tickets de soporte.', group: 'Soporte' },
-  { id: 'contact:write', label: 'Contacto', description: 'Enviar mensajes desde el formulario de contacto.', group: 'Soporte' },
-  { id: 'feedback:write', label: 'Feedback', description: 'Enviar feedback sobre páginas del sitio.', group: 'Soporte' },
+  { id: 'profile:read', label: 'Leer perfil', description: 'Leer preferencias y datos básicos de tu cuenta.', group: 'Cuenta', icon: 'person' },
+  { id: 'profile:write', label: 'Editar perfil', description: 'Cambiar preferencias de tu cuenta y privacidad.', group: 'Cuenta', icon: 'edit' },
+  { id: 'support:write', label: 'Soporte', description: 'Crear y responder tickets de soporte.', group: 'Soporte', icon: 'support' },
+  { id: 'contact:write', label: 'Contacto', description: 'Enviar mensajes desde el formulario de contacto.', group: 'Soporte', icon: 'envelope' },
+  { id: 'feedback:write', label: 'Feedback', description: 'Enviar feedback sobre páginas del sitio.', group: 'Soporte', icon: 'comment' },
 ];
 
 const MUZIC_SCORES: ApiScopeDefinition[] = [
-  { id: 'levels:read', label: 'Leer niveles', description: 'Leer el listado de niveles y tus borradores.', group: 'MuzicMania' },
-  { id: 'levels:write', label: 'Subir y editar niveles', description: 'Crear, editar, publicar y archivar niveles; subir audio y portadas.', group: 'MuzicMania' },
-  { id: 'albums:read', label: 'Leer álbumes', description: 'Consultar álbumes comunitarios y sus integrantes.', group: 'MuzicMania' },
-  { id: 'albums:write', label: 'Crear y editar álbumes', description: 'Crear álbumes, cambiar su estado, invitar miembros y añadir niveles.', group: 'MuzicMania' },
-  { id: 'likes:write', label: 'Dar like', description: 'Dar y quitar likes en canciones, niveles y changelog.', group: 'Comunidad' },
-  { id: 'comments:write', label: 'Comentar', description: 'Comentar en el chat global y el blog de la comunidad.', group: 'Comunidad' },
-  { id: 'messages:write', label: 'Mensajes', description: 'Enviar mensajes directos, de grupo y de sala.', group: 'Comunidad' },
-  { id: 'follows:write', label: 'Seguir usuarios', description: 'Seguir y dejar de seguir perfiles.', group: 'Comunidad' },
-  { id: 'friends:write', label: 'Amistades', description: 'Enviar, aceptar, rechazar y eliminar solicitudes de amistad.', group: 'Comunidad' },
-  { id: 'groups:manage', label: 'Grupos', description: 'Crear y gestionar grupos de chat.', group: 'Comunidad' },
-  { id: 'social:manage', label: 'Ajustes sociales', description: 'Bloqueos, silencios, alias y ajustes de chats sociales.', group: 'Comunidad' },
-  { id: 'reports:write', label: 'Reportes', description: 'Enviar reportes y apelaciones a moderación.', group: 'Comunidad' },
+  { id: 'levels:read', label: 'Leer niveles', description: 'Leer el listado de niveles y tus borradores.', group: 'MuzicMania', icon: 'music' },
+  { id: 'levels:write', label: 'Subir y editar niveles', description: 'Crear, editar, publicar y archivar niveles; subir audio y portadas.', group: 'MuzicMania', icon: 'image' },
+  { id: 'albums:read', label: 'Leer álbumes', description: 'Consultar álbumes comunitarios y sus integrantes.', group: 'MuzicMania', icon: 'stack' },
+  { id: 'albums:write', label: 'Crear y editar álbumes', description: 'Crear álbumes, cambiar su estado, invitar miembros y añadir niveles.', group: 'MuzicMania', icon: 'palette' },
+  { id: 'likes:write', label: 'Dar like', description: 'Dar y quitar likes en canciones, niveles y changelog.', group: 'Comunidad', icon: 'heart' },
+  { id: 'comments:write', label: 'Comentar', description: 'Comentar en el chat global y el blog de la comunidad.', group: 'Comunidad', icon: 'comment' },
+  { id: 'messages:write', label: 'Mensajes', description: 'Enviar mensajes directos, de grupo y de sala.', group: 'Comunidad', icon: 'message' },
+  { id: 'follows:write', label: 'Seguir usuarios', description: 'Seguir y dejar de seguir perfiles.', group: 'Comunidad', icon: 'people' },
+  { id: 'friends:write', label: 'Amistades', description: 'Enviar, aceptar, rechazar y eliminar solicitudes de amistad.', group: 'Comunidad', icon: 'handshake' },
+  { id: 'groups:manage', label: 'Grupos', description: 'Crear y gestionar grupos de chat.', group: 'Comunidad', icon: 'group' },
+  { id: 'social:manage', label: 'Ajustes sociales', description: 'Bloqueos, silencios, alias y ajustes de chats sociales.', group: 'Comunidad', icon: 'settings' },
+  { id: 'reports:write', label: 'Reportes', description: 'Enviar reportes y apelaciones a moderación.', group: 'Comunidad', icon: 'flag' },
 ];
 
 const CISZUBOT_SCOPES: ApiScopeDefinition[] = [
-  { id: 'dashboard:read', label: 'Leer dashboard', description: 'Consultar servidores, historial y estado del bot.', group: 'CiszuBot' },
-  { id: 'dashboard:write', label: 'Editar dashboard', description: 'Cambiar la configuración de tus servidores desde el dashboard.', group: 'CiszuBot' },
-  { id: 'premium:read', label: 'Leer premium', description: 'Consultar el estado de tu suscripción Premium.', group: 'CiszuBot' },
+  { id: 'dashboard:read', label: 'Leer dashboard', description: 'Consultar servidores, historial y estado del bot.', group: 'CiszuBot', icon: 'monitor' },
+  { id: 'dashboard:write', label: 'Editar dashboard', description: 'Cambiar la configuración de tus servidores desde el dashboard.', group: 'CiszuBot', icon: 'settings' },
+  { id: 'premium:read', label: 'Leer premium', description: 'Consultar el estado de tu suscripción Premium.', group: 'CiszuBot', icon: 'crown' },
 ];
 
 export function apiScopeCatalog(website: ApiTokenWebsite): ApiScopeDefinition[] {
@@ -98,6 +100,7 @@ export function apiScopeCatalog(website: ApiTokenWebsite): ApiScopeDefinition[] 
       label: 'Todo',
       description: 'Todas las acciones permitidas de esta web. Nunca incluye jugar, reclamar recompensas ni gestionar tu cuenta o seguridad.',
       group: 'General',
+      icon: 'shield',
     },
     ...base,
   ];

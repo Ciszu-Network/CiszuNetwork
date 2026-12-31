@@ -18,6 +18,7 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 import { hashPbkdf2, hashPbkdf2Deterministic, verifyPbkdf2 } from './pbkdf2';
+import { authCodesMatch } from './authCodes';
 import * as OTPAuth from 'otpauth';
 import QRCode from 'qrcode';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
@@ -588,7 +589,9 @@ export async function verifyEmailCode(userId: string, site: string, code: string
   if (Date.parse(String(row.expires_at)) < Date.now()) return false;
   const attempts = Number(row.attempts) || 0;
   if (attempts >= MFA_MAX_ATTEMPTS) return false;
-  if (String(row.code).replace(/\s/g, '') !== code.replace(/\s/g, '')) {
+  // Acepta el código con o sin el prefijo oficial `C-` (p. ej. `C-132722`,
+  // `C-132 722` o `132722`): el almacenado usa el formato `C-123 434`.
+  if (!authCodesMatch(String(row.code), code)) {
     await rest(
       `two_factor_codes?id=eq.${encodeURIComponent(String(row.id))}`,
       { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ attempts: attempts + 1 }) },

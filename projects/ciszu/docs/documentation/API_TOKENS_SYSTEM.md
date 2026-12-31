@@ -186,10 +186,29 @@ La sección incluye:
 - Cabecera con prefijo de la web y aviso de que el token solo funciona en esa web.
 - Guía de uso con ejemplo `curl` y reglas de expiración/scopes.
 - Listado con estado (`Activo`, `Pausado`, `Expirado`, `Revocado`), prefijo corto, scopes, fechas, último uso y contador.
-- Modal de creación: nombre, descripción, expiración, scopes con casillas o «Todo», y bloque 2FA obligatorio (correo, TOTP, SMS o recuperación; botón para enviar código email/SMS).
-- Modal de token recién creado con botón **Copiar** y aviso de que no se volverá a mostrar.
-- Modales de renovación (incluye «Nunca» con 2FA), edición de metadatos/scopes y confirmaciones de pausa/rollback/eliminación.
+- Modal de creación: nombre, descripción, expiración, selector de alcances rediseñado y bloque 2FA obligatorio (importancia 2: correo, TOTP, SMS, passkey/llave USB o recuperación según los métodos configurados y el rango de niveles disponible). Todos los botones llevan icono.
+- Selector de alcances (`ScopeSelector`): icono por permiso y por sección, búsqueda, ordenamiento (sección / A-Z / Z-A), filtros multicasilla por tipo con contador, casillas estilizadas (`CiszuCheckbox`) con icono en «Todo» y en el título «Alcances», secciones agrupadas por tipo de permiso e IDs visibles.
+- Bloque 2FA del correo: el botón «Enviar código al correo» cambia a «Reenviar código al correo» tras el primer envío, con enfriamiento de 60 s, máximo 3 reenvíos, contador de reenvíos restantes y manejo de `cooldown`/`suspended`. El OTP acepta `C-132722`, `C-132 722`, `c132722` y `132722` (normalización canónica `C-132 722` tanto en cliente como en `verifyEmailCode` del servidor).
+- Passkey/WebAuthn aceptado también al crear/renovar «Nunca» un token: el cliente obtiene el reto (`/api/auth/mfa/webauthn/assert/options`), ejecuta WebAuthn y envía `mfa_type=webauthn` + `mfa_response`; el handler verifica la aserción con `verifyWebauthnAssertion`.
+- Modal de token recién creado con botón **Copiar** (icono) y aviso de que no se volverá a mostrar.
+- Modales de renovación (incluye «Nunca» con 2FA), edición de metadatos/scopes y confirmaciones de pausa/rollback/eliminación; las operaciones de gestión piden verificación escalonada según su importancia (1 pausa/rollback/renovación normal, 2 borrado/edición de scopes/renovación «Nunca»).
 - Historial desplegable con acción, token, IP y fecha.
+
+### 7.1 Verificación por niveles de importancia (todas las webs)
+
+La UI compartida `packages/ui/src/auth/SecurityVerification.tsx` + `securityLevels.ts` implementa la escala de importancia de acciones sensibles para las 4 webs:
+
+| Nivel | Acción (ejemplos) | Factores permitidos (rango) |
+| --- | --- | --- |
+| 0 | Foto/alias/perfil, preferencias visuales | Sin verificación |
+| 1 | Privacidad, cerrar todas las sesiones, exportar datos | 1–3: correo OTP, TOTP, SMS, passkey (si hay configurados) |
+| 2 | Creación/gestión de API tokens, vincular OAuth | 2–4: TOTP, SMS, passkey, recuperación |
+| 3 | Cambiar contraseña, gestionar métodos MFA | 3–4: passkey, recuperación (alternativa disponible si no hay passkey) |
+| 4 | Zona de peligro / eliminar cuenta | 4: código de recuperación (u opción configurada de mayor nivel si no hay códigos) |
+
+- Factores por nivel: OTP correo = 1, TOTP/SMS = 2, passkey/llave USB = 3, códigos de recuperación = 4 (máximo).
+- Si no hay factores en el rango, se usan los configurados priorizando los de mayor nivel y dejando recuperación como última opción; sin factores configurados no se bloquea la acción (excepto API tokens, que exigen 2FA por contrato).
+- El modal de verificación muestra solo factores configurados compatibles, con icono y nivel (N1..N4), reenvío limitado en correo/SMS, passkey WebAuthn y códigos de recuperación de un solo uso.
 
 ---
 
@@ -232,4 +251,4 @@ Al crear un token con `all`, el usuario obtiene todos los scopes de esa web, per
 
 `SECURITY_PROTOCOLS.md` · `AUTH_SYSTEM.md` · `ACCOUNT_SYSTEM.md` · `LOGIN_REGISTER_PROTOCOLS.md` · `DB_SYSTEM.md` · `BACKEND_SYSTEM.md` · `PACKAGES_SYSTEM.md` · `COMMUNITY_ALBUMS_SYSTEM.md` (MuzicMania) · `SITE_ROUTING_SYSTEM.md`.
 
-_Última revisión: 27 dic 2026. Implementado y verificado localmente; cambios pendientes de commit/push según instrucción del usuario._
+_Última revisión: 31 dic 2026._

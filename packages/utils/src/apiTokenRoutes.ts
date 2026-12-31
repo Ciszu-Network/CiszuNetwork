@@ -9,7 +9,7 @@
 
 import { createRateLimiter } from './rateLimit';
 import { availableFactorTypes, emailTwoFactorEnabled } from './mfaServer';
-import { verifyMfaFactor } from './mfaRoutes';
+import { verifyMfaFactor, verifyWebauthnAssertion } from './mfaRoutes';
 import {
   API_TOKEN_ALL,
   API_TOKEN_PREFIXES,
@@ -107,7 +107,7 @@ async function verifySecondFactor(
   website: ApiTokenWebsite,
   request: Request,
   userId: string,
-  body: { mfa_type?: unknown; mfa_code?: unknown; mfa_challenge_id?: unknown },
+  body: { mfa_type?: unknown; mfa_code?: unknown; mfa_challenge_id?: unknown; mfa_response?: unknown },
   required: boolean,
 ): Promise<MfaCheck> {
   const mfaSite = API_TOKEN_SITE_CONFIG[website].mfaSite;
@@ -118,10 +118,12 @@ async function verifySecondFactor(
   const configured = factors.length > 0 || emailEnabled;
   const type = String(body.mfa_type || '').trim().toLowerCase();
   const code = String(body.mfa_code || '').trim();
+  const challengeId = String(body.mfa_challenge_id || '').trim();
+  const hasWebauthn = type === 'webauthn' && Boolean(challengeId) && body.mfa_response !== undefined && body.mfa_response !== null;
   if (!configured) {
     return { ok: false, status: 400, error: 'mfa_not_configured', detail: 'Activa la verificación en dos pasos antes de crear o renovar tokens.' };
   }
-  if (!type || !code) {
+  if (!type || (!code && !hasWebauthn)) {
     return required
       ? { ok: false, status: 400, error: 'mfa_required' }
       : { ok: true, type: 'skip' };
@@ -130,12 +132,19 @@ async function verifySecondFactor(
   if (type !== 'recovery' && !allowed.has(type)) {
     return { ok: false, status: 400, error: 'mfa_not_available' };
   }
+  if (type === 'webauthn') {
+    const webauthnResult = await verifyWebauthnAssertion(mfaSite, userId, challengeId, body.mfa_response, request);
+    if (!webauthnResult.ok) {
+      return { ok: false, status: 401, error: 'mfa_invalid', detail: webauthnResult.error };
+    }
+    return { ok: true, type };
+  }
   const result = await verifyMfaFactor(
     mfaSite,
     userId,
     type,
     code,
-    String(body.mfa_challenge_id || ''),
+    challengeId,
     request,
   );
   if (!result.ok) {
@@ -281,7 +290,7 @@ export function createApiTokenHandlers(website: ApiTokenWebsite) {
       if (!apiTokenRestReady()) return json({ success: false, error: 'tokens_unavailable' }, 500);
       const body = await readBody<{
         name?: unknown; description?: unknown; scopes?: unknown; expires_in?: unknown;
-        mfa_type?: unknown; mfa_code?: unknown; mfa_challenge_id?: unknown;
+        mfa_type?: unknown; mfa_code?: unknown; mfa_challenge_id?: unknown; mfa_response?: unknown;
       }>(request);
       const name = String(body.name ?? '').trim();
       const description = String(body.description ?? '').trim();
@@ -376,7 +385,7 @@ export function createApiTokenHandlers(website: ApiTokenWebsite) {
       if (!current) return json({ success: false, error: 'not_found' }, 404);
       const body = await readBody<{
         action?: unknown; name?: unknown; description?: unknown; scopes?: unknown; expires_in?: unknown;
-        mfa_type?: unknown; mfa_code?: unknown; mfa_challenge_id?: unknown;
+        mfa_type?: unknown; mfa_code?: unknown; mfa_challenge_id?: unknown; mfa_response?: unknown;
       }>(request);
       const action = String(body.action ?? 'update').trim().toLowerCase();
       const before = snapshotOf(current);

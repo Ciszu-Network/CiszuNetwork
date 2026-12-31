@@ -87,7 +87,7 @@ function Section({ title, description, children, id }: { title: string; descript
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
   return (
     <label className="block text-left">
       <span className="mb-1 block text-[10px] font-black uppercase tracking-widest text-muted">{label}</span>
@@ -108,6 +108,9 @@ import { AccountStatusPanel } from './AccountStatusPanel';
 import { VideoVoicePanel } from './VideoVoicePanel';
 import { TelemetryPreference } from '../TelemetryTracker';
 import MfaSection from './MfaSection';
+import PasswordStrengthBar from './PasswordStrengthBar';
+import { passwordMeetsMinimum } from './passwordPolicy';
+import { useSecurityGate } from './SecurityVerification';
 import ApiTokensSection from './ApiTokensSection';
 import { PresenceControl } from '../PresenceControl';
 import { CURRENCY_CODES, getStoredCurrency, setStoredCurrency, type CurrencyCode } from '@ciszunetwork/utils/currency';
@@ -145,6 +148,7 @@ export function AccountSettingsSections({
   const requestLeave = useSmartSaveLeaveGuard();
   const hobby = useHobbyBlock();
   const promoBlocked = hobby.ready && hobby.isBlocked('promo');
+  const security = useSecurityGate({ supabase, siteName, apiBase });
   const getPresenceToken = useCallback(
     async () => (await supabase.auth.getSession()).data.session?.access_token ?? null,
     [supabase],
@@ -351,8 +355,8 @@ export function AccountSettingsSections({
 
   const savePassword = async () => {
     setPwMsg(null);
-    if (newPw.length < 8) {
-      setPwMsg('La nueva contraseña debe tener al menos 8 caracteres.');
+    if (!passwordMeetsMinimum(newPw)) {
+      setPwMsg('La nueva contraseña debe alcanzar el nivel Medio (mínimo 3 de 5 criterios de seguridad).');
       return;
     }
     if (newPw !== newPw2) {
@@ -365,6 +369,11 @@ export function AccountSettingsSections({
     }
     if (!user?.email) {
       setPwMsg('No hay email de sesión.');
+      return;
+    }
+    // Importancia 3: cambio de contraseña (factores de nivel 3 a 4).
+    if (!(await security.verify(3))) {
+      setPwMsg('Verificación de seguridad cancelada.');
       return;
     }
     // La contraseña es POR SERVICIO (auth dinámico): se cambia en la API del
@@ -405,6 +414,12 @@ export function AccountSettingsSections({
       setLinkBusy(null);
       notifyEmbedBlocked('La vinculación de cuentas con proveedores externos no se puede completar dentro del panel embebido. Abre MuzicMania en el navegador para hacerlo.');
       setLinkMsg('El modo embedido te prohíbe hacer esto.');
+      return;
+    }
+    // Importancia 2: vincular un proveedor OAuth externo.
+    if (!(await security.verify(2))) {
+      setLinkBusy(null);
+      setLinkMsg('Verificación de seguridad cancelada.');
       return;
     }
     try {
@@ -484,6 +499,8 @@ export function AccountSettingsSections({
 
   const logoutAll = async () => {
     setMsg(null);
+    // Importancia 1: cerrar todas las sesiones del ecosistema.
+    if (!(await security.verify(1))) return;
     const { error } = await supabase.auth.signOut({ scope: 'global' });
     if (error) setMsg(error.message);
     else await performLogout(supabase);
@@ -501,6 +518,11 @@ export function AccountSettingsSections({
   /** Danger Zone: solicita la eliminación (15 días de suspensión, datos guardados). */
   const requestDeletion = async () => {
     if (!validateDeletion()) return;
+    // Importancia 4: eliminación de cuenta (máximo nivel de verificación).
+    if (!(await security.verify(4))) {
+      setDelMsg('Verificación de seguridad cancelada.');
+      return;
+    }
     setDelBusy(true);
     try {
       const accountBase = apiBase.replace(/\/2fa$/, '/account');
@@ -601,6 +623,10 @@ export function AccountSettingsSections({
         }
       }
       if (draft.visibility !== baseline.visibility) {
+        // Importancia 1: visibilidad/privacidad del perfil.
+        if (!(await security.verify(1))) {
+          throw new Error('Verificación de seguridad cancelada. No se guardó la privacidad.');
+        }
         const accountBase = apiBase.replace(/\/2fa$/, '/account');
         const privacyRes = await fetch(`${accountBase}/privacy`, {
           method: 'POST',
@@ -641,6 +667,11 @@ export function AccountSettingsSections({
 
   const requestMyData = async () => {
     if (!dataRequestEndpoint || dataBusy) return;
+    // Importancia 1: exportación de datos personales.
+    if (!(await security.verify(1))) {
+      setDataMsg('Verificación de seguridad cancelada.');
+      return;
+    }
     setDataBusy(true);
     setDataMsg('');
     try {
@@ -741,21 +772,78 @@ export function AccountSettingsSections({
 
       {view === 'security' && (
         <>
-      <Section id="account-security" title="Seguridad" description="Cambia la contraseña de esta web. Los métodos de verificación en dos pasos (OTP por correo, TOTP, passkeys, llave USB o SMS) se gestionan abajo en MFA.">
-        <Field label="Contraseña actual">
-          <input type="password" className={inputCls} value={curPw} onChange={(e) => setCurPw(e.target.value)} autoComplete="current-password" />
+      <Section id="account-security" title="Seguridad" description="Cambia la contraseña de esta web. Los métodos de verificación en dos pasos (OTP por correo, TOTP, passkeys, llave USB o SMS) se gestionan abajo en MFA. Las acciones sensibles piden verificación según su nivel de importancia (0 = sin verificación; 1 a 4 = factores configurados desde OTP hasta códigos de recuperación).">
+        <Field
+          label={
+            <span className="flex items-center gap-1.5">
+              <Icon name="lock" size={12} className="text-neon-blue" /> Cambiar contraseña · Contraseña actual
+            </span>
+          }
+        >
+          <div className="relative">
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted">
+              <Icon name="lock" size={14} />
+            </span>
+            <input
+              type="password"
+              className={`${inputCls} pl-9`}
+              placeholder="Escribe tu contraseña actual"
+              value={curPw}
+              onChange={(e) => setCurPw(e.target.value)}
+              autoComplete="current-password"
+            />
+          </div>
         </Field>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="Nueva contraseña">
-            <input type="password" className={inputCls} value={newPw} onChange={(e) => setNewPw(e.target.value)} autoComplete="new-password" />
-          </Field>
-          <Field label="Repetir nueva">
-            <input type="password" className={inputCls} value={newPw2} onChange={(e) => setNewPw2(e.target.value)} autoComplete="new-password" />
+          <div>
+            <Field
+              label={
+                <span className="flex items-center gap-1.5">
+                  <Icon name="key" size={12} className="text-neon-blue" /> Nueva contraseña
+                </span>
+              }
+            >
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted">
+                  <Icon name="key" size={14} />
+                </span>
+                <input
+                  type="password"
+                  className={`${inputCls} pl-9`}
+                  placeholder="Crea una contraseña segura"
+                  value={newPw}
+                  onChange={(e) => setNewPw(e.target.value)}
+                  autoComplete="new-password"
+                />
+              </div>
+            </Field>
+            <PasswordStrengthBar password={newPw} />
+          </div>
+          <Field
+            label={
+              <span className="flex items-center gap-1.5">
+                <Icon name="verified" size={12} className="text-neon-blue" /> Repetir nueva contraseña
+              </span>
+            }
+          >
+            <div className="relative">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted">
+                <Icon name="verified" size={14} />
+              </span>
+              <input
+                type="password"
+                className={`${inputCls} pl-9`}
+                placeholder="Repite la nueva contraseña"
+                value={newPw2}
+                onChange={(e) => setNewPw2(e.target.value)}
+                autoComplete="new-password"
+              />
+            </div>
           </Field>
         </div>
-        <div className="flex items-center gap-3">
-          <button type="button" className={btnPrimary} onClick={savePassword}>
-            Cambiar contraseña
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" className={`${btnPrimary} gap-2`} onClick={savePassword}>
+            <Icon name="security" size={14} /> Cambiar contraseña
           </button>
           {pwMsg && <span className="text-[11px] font-bold text-muted">{pwMsg}</span>}
         </div>
@@ -767,6 +855,7 @@ export function AccountSettingsSections({
         siteName={siteName}
         emailOtpApiBase={apiBase}
         onEmailOtpChange={setOtpEnabled}
+        requestVerification={security.verify}
       />
 
       <Section id="account-api-tokens" title="API tokens" description="Crea tokens personales para usar las APIs de esta web con alcance limitado. Siempre requieren 2FA al crearse.">
@@ -1188,6 +1277,7 @@ build: ${typeof window !== 'undefined' ? window.location.host : ''}`}
                           : 'Zona de peligro'
         } · ${siteName}`}
       />
+      {security.modal}
       <SmartSaveConfirmModal
         open={Boolean(confirmAction)}
         title={
