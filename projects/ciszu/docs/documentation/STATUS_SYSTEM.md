@@ -15,7 +15,7 @@ Identificador: STATUS_SYSTEM_V2.7.28_2026_12_30_ciszunetwork
 |---|---|---|---|---|---|
 | CiszuNetwork Page | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain (15 CNAME activos) + Vercel respaldo | — | ✅ Completo | ✅ | ✅ |
 | Ciszuko Antony Portfolio | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain activa + Vercel respaldo | — | ✅ Completo | ✅ | ✅ |
-| MuzicMania | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain activa + Vercel respaldo | ✅ Tauri launcher 2.6.46 beta (Linux DEB/RPM/AppImage y Windows 10/11 NSIS) | ✅ Completo | ✅ | ✅ |
+| MuzicMania | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain activa + Vercel respaldo | ✅ Tauri launcher 2.6.47 beta (Linux DEB/RPM/AppImage y Windows 10/11 NSIS) | ✅ Completo | ✅ | ✅ |
 | CiszuBot | ✅ Multi-PaaS: Cloudflare Worker activo + fachada FreeDomain activa (+ bot activo) | ✅ Discord bot v3.20.4 | ✅ Completo | ✅ | ✅ |
 | CiszuGamens | — | — | ✅ Histórico | ✅ | — |
 | @ciszunetwork/cdn | — | ✅ Activo | — | — | — |
@@ -1170,5 +1170,13 @@ _Última revisión: 30 dic 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `STORE_ECON
 - **Launcher 2.6.46 beta:** release `launcher-v2.6.46-beta` publicada por CI (6/6); iconos en todos los botones del launcher (estáticos y dinámicos) y sección Volumen visible con slider, mute/restauración y persistencia (`master_volume`). Artefactos Linux DEB/RPM/AppImage y Windows 10/11 NSIS registrados; AppImage local subido a la release.
 - **`/play`:** corregido el hueco negro superior y la scrollbar en launcher (`main` sin `padding-top`, body `overflow: hidden`); stage loader neón en cada cambio de fase/modo/stage y en creación/unión a salas y arranque de partida.
 - **Manifiesto/docs:** manifiesto Ed25519 regenerado y verificado (`beta.latest = 2.6.46`) en todas las copias; registro de descargas y README actualizados; validación tsc/ESLint/build/cargo/Playwright y `TODO.md` ajenos intactos.
+
+_Última revisión: 31 dic 2026._
+## Historial — Sesión 31 dic 2026 (MuzicMania: launcher 2.6.47, misiones, inventario inteligente y avisos de temporada)
+
+- **Launcher 2.6.47 beta:** release `launcher-v2.6.47-beta` publicada (CI `52918746047`, 7/7) con DEB/RPM/AppImage Linux x64, NSIS Windows 10/11 x64 y arm64/macOS; confirmación de update en partida, cosméticos instantáneos en titlebar/hub, Últimos cambios con modal/likes reales, panel staff Mod Bug y footers `2024-2027`. Artefactos: DEB `23.748.124` bytes (`29218016…CA805`), RPM `23.757.365` (`29660BA6…E9C73`), AppImage `126.421.496` (`B3B38A38…4EFAB`), Windows `23.681.187` (`B0F6BC95…660F24`).
+- **Web MuzicMania:** misiones rediseñadas (filtros, orden, agrupación, paginación de 6, tags clicables, iconos, potenciadores inteligentes, pluralización), claims con toast/notificaciones/modal único dentro del juego; inventario con bundles por teclas y contador de cambios, paletas por skin (4/gratis, ilimitadas Premium) con búsqueda/filtros/orden y copiar/pegar/clonar, cuentagotas crosshair, Conjuntos con `profiles.skin_sets` (migración aplicada), sticky, preview de valor y favoritos optimistas.
+- **Perfiles/temporada/Rhythmor:** posición global real y stats sin placeholders; aviso de fin de temporada (≤12 h) con fan-out y workflow horario; copiar/pegar/clonar niveles en Rhythmor; `/play` con isotipo oficial en loaders, encabezados con icono, modal de avatar centrado y sidebar de cambios real.
+- **Manifiesto/docs:** manifiesto Ed25519 verificado (`beta.latest = 2.6.47`) y sincronizado; `downloads-registry.json`/`downloads-latest.json` actualizados; tsc, ESLint, `build:vinext`, `cargo check --offline`, `node --check` y Playwright verdes; `TODO.md` ajenos e `image/` intactos.
 
 _Última revisión: 31 dic 2026._

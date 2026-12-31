@@ -4,6 +4,14 @@ Este documento registra los hitos importantes, correcciones y evoluciones del pr
 
 ## 31 de Diciembre, 2026
 
+### Launcher 2.6.47 beta, misiones renovadas, inventario inteligente y avisos de temporada
+
+- **Launcher 2.6.47 beta:** release oficial `launcher-v2.6.47-beta` (CI `52918746047`, 7/7; Linux x64 DEB/RPM/AppImage, Windows 10/11 x64 NSIS, arm64/macOS). Confirmación al actualizar en partida, cosméticos instantáneos en titlebar/hub, Últimos cambios con tarjetas sin overflow/modal/likes reales, panel staff **Mod Bug · Modo debug** y footers `2024-2027`.
+- **Misiones y recompensas:** buscador, filtros múltiples, orden, agrupación, secciones paginadas de 6, iconos/colores por misión, tags estacionales clicables, pluralización automática y botón inteligente de potenciadores; reclamos con un toast, una notificación por recompensa y modal individual/resumen dentro del árbol de juego.
+- **Inventario y paletas:** bundles por 4 teclas con Reequipar/Desequipar y contador de cambios, equipamiento individual inteligente, paletas por skin (4/gratis, ilimitadas Premium) con búsqueda/filtros/orden y copiar/pegar/clonar, cuentagotas `crosshair`, panel de Conjuntos con `profiles.skin_sets` (migración aplicada) y límites por plan, barra sticky, preview del valor y favoritos optimistas.
+- **Perfiles, temporada y web:** posición global real y stats sin placeholders; aviso de fin de temporada a ≤12 h con workflow horario; Rhythmor con copiar/pegar/clonar niveles; `/play` con isotipo oficial en loaders, iconos de paneles, cierres propios, avatar centrado y sidebar de cambios real.
+- **Integridad y validación:** manifiesto Ed25519 (`beta.latest = 2.6.47`) y registros actualizados; DEB `29218016…CA805`, RPM `29660BA6…E9C73`, AppImage `B3B38A38…4EFAB`, Windows `B0F6BC95…660F24`; tsc, ESLint, `build:vinext`, `cargo check --offline`, `node --check` y Playwright verdes; `TODO.md` ajenos intactos.
+
 ### Launcher 2.6.46 beta, volumen maestro visible y stage loader en /play
 
 - **Launcher 2.6.46 beta:** release oficial `launcher-v2.6.46-beta` (Linux x64 DEB/RPM/AppImage + Windows 10/11 x64 NSIS y builds arm64/macOS). Todos los botones tienen icono (estáticos y dinámicos); Configuración estrena sección Volumen con slider 0–100, porcentaje, botón de silenciar/restaurar y persistencia en `DesktopSettings.master_volume`.

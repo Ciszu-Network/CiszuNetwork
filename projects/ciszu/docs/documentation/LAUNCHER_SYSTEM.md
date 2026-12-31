@@ -524,3 +524,17 @@ _Última revisión: 30 dic 2026._
 - **Validación:** `tsc --noEmit`, ESLint focalizado, `build:vinext`, `cargo check --offline`, `node --check` y build local de AppImage; Playwright DOM del launcher con Tauri mockeado (119 botones, 0 sin icono; slider emite `update_settings` + `launcher_set_master_volume`; mute/restore 35→0→35) y Playwright de `/play` (viewport 1440×900: `main padding-top: 0`, `body overflow: hidden`, `scrollHeight = clientHeight = 900`, loader en Solo/Local/Juego/Hub).
 
 _Última revisión: 31 dic 2026._ Relacionado: `RELEASE_POLICY_SYSTEM.md`, `INSTALLERS_SYSTEM.md`, `PROJECTS_SYSTEM.md`.
+
+## Launcher 2.6.47 beta (31 dic 2026) — update en partida, cosméticos al instante, changelog y panel staff
+
+- **Release oficial:** `launcher-v2.6.47-beta` publicada por CI (run `52918746047`, 7/7 jobs) desde el commit `5500dc36`. Incluye Linux x64 DEB/RPM/AppImage, Windows 10/11 x64 NSIS, Linux arm64 y macOS x64/arm64.
+- **Actualización durante partida:** pulsar actualizar mientras se juega abre una confirmación con «Ir al HUB y actualizar» o «Seguir jugando»; cancelar mantiene la sesión de juego intacta.
+- **Cosméticos al instante:** los iframes embebidos emiten `muzic-launcher-profile` (`postMessage`) en lugar de navegar `window.top`; label skin, título y marco del avatar se aplican de inmediato en la titlebar y el hub del launcher, con mapas completos de títulos y marcos.
+- **Últimos cambios del hub:** tarjetas con color e icono propios, sin overflow vertical, vista previa modal y likes reales mediante `/api/launcher/changelog-like` (autenticado con launcher token) y los comandos Rust `launcher_changelog_likes`/`launcher_changelog_like`; el fallback `LAUNCHER_CHANGELOG` queda actualizado a 2.6.47.
+- **Panel staff Mod Bug · Modo debug:** exclusivo para cuentas staff/admin/owner/mod; ofrece diagnóstico, logs y recarga de rutas desde el propio launcher.
+- **Footers:** todos los footers visibles (launcher, shell móvil y webs del ecosistema) muestran `2024-2027`.
+- **Artefactos publicados:** DEB `23.748.124` bytes (`29218016…CA805`), RPM `23.757.365` (`29660BA6…E9C73`), AppImage `126.421.496` (`B3B38A38…4EFAB`, compilado localmente y subido a la release) y Windows x64 `23.681.187` (`B0F6BC95…660F24`).
+- **Manifiesto y registros:** manifiesto firmado con Ed25519 (`beta.latest = 2.6.47`) y sincronizado en launcher, `website/public` y `website/src/data`; `downloads-registry.json` y `downloads-latest.json` añaden Linux x64 y Windows 10/11 x64 de 2.6.47.
+- **Validación:** `tsc --noEmit`, ESLint focalizado, `build:vinext`, `cargo check --offline`, `node --check`, build local de AppImage y Playwright (launcher: tarjetas changelog sin overflow, modal/like, panel staff, cosméticos instantáneos y confirmación de update; web: misiones, inventario, `/play`).
+
+_Última revisión: 31 dic 2026._ Relacionado: `RELEASE_POLICY_SYSTEM.md`, `INSTALLERS_SYSTEM.md`, `PROJECTS_SYSTEM.md`.
