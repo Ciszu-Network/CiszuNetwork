@@ -113,7 +113,16 @@ export async function toggleShopInteraction(itemId: string, type: 'favorite' | '
   };
 }
 
-export async function fetchShopInteractions(): Promise<{ favorites: string[]; saves: string[]; wishes: string[]; counts?: Record<string, { favorite_count: number; save_count: number; wish_count: number }> }> {
+export async function fetchShopInteractions(): Promise<{
+  favorites: string[];
+  saves: string[];
+  wishes: string[];
+  counts?: Record<string, { favorite_count: number; save_count: number; wish_count: number }>;
+  package_favorites?: string[];
+  package_saves?: string[];
+  package_wishes?: string[];
+  package_counts?: Record<string, { favorite_count: number; save_count: number; wish_count: number }>;
+}> {
   const response = await apiFetch('/api/shop/interactions', { cache: 'no-store' });
   if (!response.ok) throw new Error('interactions_load_failed');
   return response.json();

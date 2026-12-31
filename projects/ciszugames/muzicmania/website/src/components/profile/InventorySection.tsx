@@ -236,7 +236,7 @@ export default function InventorySection({
   const [skinPackages, setSkinPackages] = useState<SkinPackage[]>([]);
   const [skinPalettes, setSkinPalettes] = useState<SkinPalette[]>([]);
   const [skinLoadout, setSkinLoadout] = useState<SkinLoadout>(() => defaultSkinLoadout());
-  const [skinStudio, setSkinStudio] = useState<{ kind: 'arrow' | 'tail'; assetKey: string } | null>(null);
+  const [skinStudio, setSkinStudio] = useState<{ kind: 'arrow' | 'tail' | 'particle'; assetKey: string } | null>(null);
   const seasonMeta = useSeasonMeta();
 
   const loadXpBooster = useCallback(async () => {

@@ -4,6 +4,13 @@ Este documento registra los hitos importantes, correcciones y evoluciones del pr
 
 ## 30 de Diciembre, 2026
 
+### Paletas y partículas, paquetes de tienda, Rhythmor y secretos
+
+- **Paletas y splash:** dropdown de paletas estilizado con iconos y swatches; estudio de color con sliders neón, iconos en todos los controles, botón Descartar cambios y lupa de cuentagotas con píxeles ampliados/hex; partículas seleccionables por tecla con paleta propia (`particle`/`particlePaletteId` en `skin_loadout`), previsualización y motor Canvas aplicando la paleta por carril; API de estilo valida propiedad.
+- **Tienda:** paquetes con Publicado por/Autor, precio original tachado, rebaja/ahorro, favorito/guardar/deseado (tablas `skin_package_*` con RLS/triggers aplicadas en Supabase), menú 3 puntos, vista previa, carrito y detalle con los 2 artículos y sus opciones; carrito/checkout soportan paquetes y carritos mixtos.
+- **Play/Rhythmor:** acceso rápido a Config de Rhythmor desde la biblioteca y desde las opciones del juego; iconos en botones Página completa (inventario y pase).
+- **Secretos:** un secreto solo se entrega/dispara la primera vez; después solo se muestra con el botón manual de recompensas activas.
+
 ### Launcher, offline local, /play y app Android
 
 - **Launcher:** `launcher_maximize` idempotente con sincronización de bounds del webview; volumen maestro 0–100 en todo el launcher (online y offline); login obligatorio para invitados al abrir; 4 idiomas; campana/notificaciones fuera de la UI.

@@ -55,6 +55,8 @@ export async function executeShopCheckout(opts: {
   lines: CheckoutInputLine[];
   source: 'direct' | 'cart';
   idempotencyKey: string;
+  /** Valida stock, propiedad, saldo y descuentos sin consumirlos ni ejecutar la compra. */
+  validateOnly?: boolean;
 }): Promise<CheckoutResult> {
   const { admin, user, source, idempotencyKey } = opts;
   if (!opts.lines.length) return { status: 400, body: errorBody('empty_cart') };
@@ -208,6 +210,48 @@ export async function executeShopCheckout(opts: {
         required_coins: totalCoins,
         message: `Te faltan ${totalCoins - seasonCoins} monedas de temporada para completar la compra.`,
       }),
+    };
+  }
+
+  if (opts.validateOnly) {
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        validate_only: true,
+        order_id: null,
+        points: walletPoints,
+        season_balance: seasonCoins,
+        season_key: season.seasonKey,
+        wallet_points: walletPoints,
+        total_points: totalPoints,
+        total_coins: totalCoins,
+        item_count: lines.length,
+        unit_count: lines.reduce((sum, line) => sum + line.quantity, 0),
+        currency: totalPoints > 0 && totalCoins > 0 ? 'MIXED' : totalCoins > 0 ? 'COINS' : 'BEATZ',
+        idempotent: false,
+        lines: quoteMeta.map((entry) => ({
+          item_id: entry.item.id,
+          slug: entry.item.slug,
+          name: entry.item.name,
+          category: entry.item.category,
+          quantity: entry.line.quantity,
+          currency: entry.line.currency,
+          unit_price_points: entry.effectivePoints,
+          unit_price_coins: entry.effectiveCoins,
+          base_price_points: Number(entry.item.price_points),
+          discount: entry.quote.applied
+            ? {
+                id: entry.quote.applied.id,
+                code: entry.quote.applied.code,
+                percent: entry.quote.applied.percent,
+                reason: entry.quote.applied.reason,
+                state: entry.quote.applied.state,
+                discount_amount: entry.quote.discount_amount,
+              }
+            : null,
+        })),
+      },
     };
   }
 

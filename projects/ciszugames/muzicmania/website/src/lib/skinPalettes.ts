@@ -32,6 +32,9 @@ export interface LaneSkinConfig {
   tail: string;
   arrowPaletteId: string | null;
   tailPaletteId: string | null;
+  /** Skin de partículas ("splash") por tecla. Vacío = usar la equipada global. */
+  particle?: string;
+  particlePaletteId?: string | null;
 }
 
 export interface SkinLoadout {
@@ -50,7 +53,14 @@ export function arrowAssetFromTail(tailId: string): string | null {
 }
 
 export function defaultLaneSkinConfig(): LaneSkinConfig {
-  return { arrow: 'default', tail: DEFAULT_TAIL_ASSET, arrowPaletteId: null, tailPaletteId: null };
+  return {
+    arrow: 'default',
+    tail: DEFAULT_TAIL_ASSET,
+    arrowPaletteId: null,
+    tailPaletteId: null,
+    particle: '',
+    particlePaletteId: null,
+  };
 }
 
 export function defaultSkinLoadout(): SkinLoadout {
@@ -337,7 +347,11 @@ export function sanitizeLoadout(raw: unknown): SkinLoadout {
     const tailPaletteId = typeof entry.tailPaletteId === 'string' && entry.tailPaletteId.trim()
       ? entry.tailPaletteId.trim().slice(0, 60)
       : null;
-    return { arrow, tail, arrowPaletteId, tailPaletteId };
+    const particle = typeof entry.particle === 'string' ? entry.particle.trim().slice(0, 80) : '';
+    const particlePaletteId = typeof entry.particlePaletteId === 'string' && entry.particlePaletteId.trim()
+      ? entry.particlePaletteId.trim().slice(0, 60)
+      : null;
+    return { arrow, tail, arrowPaletteId, tailPaletteId, particle, particlePaletteId };
   }) as SkinLoadout['lanes'];
   return { lanes };
 }

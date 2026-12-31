@@ -3,7 +3,7 @@ import { LevelConfig, ChartData, ChartNote, LevelEvent, ArrowSkinId, NoteTrigger
 import { useEventsEngine, EventsState } from './useEventsEngine';
 import { getArrowSkin, getArrowTrailSkin, ArrowSkin, ArrowState } from '@/lib/arrowSkins';
 import { getTailSkin } from '@/lib/tailSkins';
-import { defaultSkinLoadout, paletteById, tailAssetId, type SkinLoadout, type SkinPalette } from '@/lib/skinPalettes';
+import { defaultSkinLoadout, paletteById, resolvePaletteColor, tailAssetId, type SkinLoadout, type SkinPalette } from '@/lib/skinPalettes';
 import { getParticleSkin, ensureParticleSkin, ParticleSkin, ParticleSprite } from '@/lib/particleSkins';
 import { useAppStore } from '@/store/useAppStore';
 import { createTrackAudio } from '@/utils/musicAssets';
@@ -516,6 +516,16 @@ export const useGameEngine = (
     return { tail: getTailSkin(tailId), palette: paletteById(palettesRef.current, cfg?.tailPaletteId) };
   }, []);
 
+  const resolveLaneParticle = useCallback((lane: number) => {
+    const cfg = loadoutRef.current.lanes[lane];
+    const explicit = typeof cfg?.particle === 'string' && cfg.particle.trim() ? cfg.particle.trim() : '';
+    const particleId = explicit || selectedParticleSkinRef.current;
+    return {
+      skin: ensureParticleSkin(getParticleSkin(particleId)),
+      palette: paletteById(palettesRef.current, cfg?.particlePaletteId ?? null),
+    };
+  }, []);
+
   const draw = useCallback(() => {
     if (!isPlayingRef.current || isPausedRef.current || isGameOverRef.current) return;
     const canvas = canvasRef.current;
@@ -998,7 +1008,13 @@ export const useGameEngine = (
           const laneW = playfieldWidth / 4;
           const startX = ((canvasRef.current?.width ?? 1920) - playfieldWidth) / 2;
           const cx = startX + input.lane * laneW + laneW / 2;
-          const spawned = particleSkinRef.current.spawnParticles(cx, GAME_CONFIG.hitZoneY, 'perfect');
+          const laneParticle = resolveLaneParticle(input.lane);
+          const spawned = laneParticle.skin.spawnParticles(cx, GAME_CONFIG.hitZoneY, 'perfect');
+          if (laneParticle.palette) {
+            for (const particle of spawned) {
+              particle.color = resolvePaletteColor(particle.color, laneParticle.palette);
+            }
+          }
           particlesRef.current.push(...spawned);
         }
 
@@ -1038,7 +1054,7 @@ export const useGameEngine = (
 
       registerHitGroup(judgments, hitCount);
     }
-  }, [registerHitGroup, canvasRef, getElapsed, triggerEvents]);
+  }, [registerHitGroup, canvasRef, getElapsed, triggerEvents, resolveLaneParticle]);
 
   const handleInput = useCallback((lane: number) => {
     if (!isPlayingRef.current || isPausedRef.current || isGameOverRef.current) return;

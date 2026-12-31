@@ -18,11 +18,13 @@ import {
   fetchShopCart,
   fetchShopItems,
   fetchShopPreferences,
+  fetchSkinPackages,
   saveShopCart,
   toggleShopInteraction,
   updateShopPreferences,
 } from '@/lib/economy/client';
-import type { ShopCartLine, ShopCurrency, ShopItem, ShopPreferences } from '@/lib/economy/types';
+import type { ShopCartLine, ShopCurrency, ShopItem, ShopPreferences, SkinPackage } from '@/lib/economy/types';
+import { packageAsShopItem } from '@/lib/skinPackages';
 import CartDrawer, { type CartEntry } from './CartDrawer';
 import { ConfirmModal, InsufficientModal, type InsufficientNeed } from './ShopModals';
 import type { InteractionKind } from './ShopBits';
@@ -39,6 +41,7 @@ const DEFAULT_PREFS: ShopPreferences = {
 function cartLineKey(line: Pick<ShopCartLine, 'item_id' | 'currency'>) {
   return `${line.item_id}:${line.currency}`;
 }
+type InteractionFlagPatch = Pick<Partial<ShopItem>, 'favorite_count' | 'save_count' | 'wish_count' | 'is_favorite' | 'is_saved' | 'is_wished'>;
 
 function ArrowLeftIcon({ size = 12 }: { size?: number }) {
   return (
@@ -85,6 +88,7 @@ export default function CartPage() {
   const { points: walletPoints, refresh: refreshWallet } = useWalletBalance(userId);
 
   const [items, setItems] = useState<ShopItem[]>([]);
+  const [skinPackages, setSkinPackages] = useState<SkinPackage[]>([]);
   const [prefs, setPrefs] = useState<ShopPreferences>(DEFAULT_PREFS);
   const [prefsLoaded, setPrefsLoaded] = useState(false);
   const [cart, setCart] = useState<ShopCartLine[]>([]);
@@ -104,8 +108,12 @@ export default function CartPage() {
   );
 
   const loadItems = useCallback(async () => {
-    const catalog = await fetchShopItems();
+    const [catalog, skinData] = await Promise.all([
+      fetchShopItems(),
+      fetchSkinPackages().catch(() => ({ packages: [] as SkinPackage[] })),
+    ]);
     setItems(catalog.items);
+    setSkinPackages(skinData.packages ?? []);
   }, []);
 
   useEffect(() => {
@@ -123,12 +131,14 @@ export default function CartPage() {
         return;
       }
       try {
-        const [loadedPrefs, catalog] = await Promise.all([
+        const [loadedPrefs, catalog, skinData] = await Promise.all([
           fetchShopPreferences().catch(() => null),
           fetchShopItems(),
+          fetchSkinPackages().catch(() => ({ packages: [] as SkinPackage[] })),
         ]);
         if (!alive) return;
         setItems(catalog.items);
+        setSkinPackages(skinData.packages ?? []);
         const next = loadedPrefs ?? DEFAULT_PREFS;
         setPrefs(next);
         setPrefsLoaded(true);
@@ -170,11 +180,24 @@ export default function CartPage() {
   }, [cart.length, prefs.cart_persist]);
 
   const itemsById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
+  const skinPackagesById = useMemo(() => new Map(skinPackages.map((pkg) => [pkg.id, pkg])), [skinPackages]);
+  const packageComponentsById = useMemo(
+    () => new Map(skinPackages.flatMap((pkg) => pkg.components.map((component) => [component.id, component] as const))),
+    [skinPackages],
+  );
   const cartEntries: CartEntry[] = useMemo(
     () => cart
-      .map((line) => ({ line, item: itemsById.get(line.item_id) }))
-      .filter((entry): entry is CartEntry => Boolean(entry.item)),
-    [cart, itemsById],
+      .map((line) => {
+        const item = itemsById.get(line.item_id);
+        if (item) return { line, item };
+        const pkg = skinPackagesById.get(line.item_id);
+        if (pkg) return { line, item: packageAsShopItem(pkg), package: pkg };
+        const component = packageComponentsById.get(line.item_id);
+        if (component) return { line, item: component };
+        return null;
+      })
+      .filter((entry): entry is CartEntry => Boolean(entry)),
+    [cart, itemsById, skinPackagesById, packageComponentsById],
   );
   const cartTotals = useMemo(() => cartEntries.reduce((acc, entry) => {
     const unit = entry.line.currency === 'COINS'
@@ -187,8 +210,19 @@ export default function CartPage() {
     return acc;
   }, { points: 0, coins: 0, count: 0, units: 0 }), [cartEntries]);
 
-  const updateItemFlags = useCallback((itemId: string, patch: Partial<ShopItem>) => {
+  const updateItemFlags = useCallback((itemId: string, patch: InteractionFlagPatch) => {
     setItems((previous) => previous.map((item) => (item.id === itemId ? { ...item, ...patch } : item)));
+    setSkinPackages((previous) => previous.map((pkg) => {
+      const isPkg = pkg.id === itemId;
+      const hasComponent = pkg.components.some((component) => component.id === itemId);
+      if (!isPkg && !hasComponent) return pkg;
+      return {
+        ...(isPkg ? { ...pkg, ...patch } : pkg),
+        ...(hasComponent
+          ? { components: pkg.components.map((component) => (component.id === itemId ? { ...component, ...patch } : component)) }
+          : {}),
+      };
+    }));
   }, []);
 
   const toggleInteraction = async (item: ShopItem, kind: InteractionKind) => {
@@ -431,17 +465,31 @@ export default function CartPage() {
         window.dispatchEvent(new Event('muzic:notifications-refresh'));
         window.dispatchEvent(new Event('ciszu:notifications-refresh'));
       } catch { /* sin window */ }
-      announceItemsGranted(cartEntries.map((entry) => ({
-        id: entry.item.id,
-        slug: entry.item.slug,
-        name: entry.item.name,
-        description: entry.item.description,
-        category: entry.item.category,
-        rarity: entry.item.rarity,
-        asset_key: entry.item.asset_key,
-        metadata: entry.item.metadata ?? null,
-        quantity: entry.line.quantity,
-      })));
+      announceItemsGranted(cartEntries.flatMap((entry) => (
+        entry.package
+          ? entry.package.components.map((component) => ({
+              id: component.id,
+              slug: component.slug,
+              name: component.name,
+              description: component.description,
+              category: component.category,
+              rarity: component.rarity,
+              asset_key: component.asset_key,
+              metadata: component.metadata ?? null,
+              quantity: 1,
+            }))
+          : [{
+              id: entry.item.id,
+              slug: entry.item.slug,
+              name: entry.item.name,
+              description: entry.item.description,
+              category: entry.item.category,
+              rarity: entry.item.rarity,
+              asset_key: entry.item.asset_key,
+              metadata: entry.item.metadata ?? null,
+              quantity: entry.line.quantity,
+            }]
+      )));
       await loadItems().catch(() => undefined);
     } catch (cause) {
       const err = cause as Error & { payload?: Record<string, unknown> };
@@ -453,8 +501,11 @@ export default function CartPage() {
         setInsufficient({
           needs: [{ currency: needCurrency, missing: Math.max(0, totalRequired - balanceNow), required: totalRequired, balance: balanceNow }],
         });
-      } else if (err.message === 'already_owned') {
+      } else if (err.message === 'already_owned' || err.message === 'package_partial') {
         toast('Algún artículo ya está en tu inventario; actualizamos el carrito.', 'error');
+        await loadItems().catch(() => undefined);
+      } else if (err.message === 'item_not_available' || err.message === 'package_not_found' || err.message === 'item_not_found') {
+        toast('Un artículo del carrito ya no está disponible; actualizamos el carrito.', 'error');
         await loadItems().catch(() => undefined);
       } else {
         setError('No se pudo completar la compra.');
@@ -465,6 +516,16 @@ export default function CartPage() {
   };
 
   const viewItem = (item: ShopItem) => {
+    const directPackage = skinPackages.find((pkg) => pkg.id === item.id || pkg.slug === item.slug);
+    if (directPackage) {
+      router.push(`/shop?item=${encodeURIComponent(directPackage.slug)}`);
+      return;
+    }
+    const ownerPackage = skinPackages.find((pkg) => pkg.components.some((component) => component.id === item.id || component.slug === item.slug));
+    if (ownerPackage) {
+      router.push(`/shop?item=${encodeURIComponent(ownerPackage.slug)}`);
+      return;
+    }
     router.push(`/shop?item=${encodeURIComponent(item.slug)}`);
   };
 

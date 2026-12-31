@@ -29,6 +29,7 @@ import {
   resolveUploaderName,
 } from '@/lib/levels/levelMeta';
 import LevelEditor from './editor/LevelEditor';
+import RhythmorConfigModal from './editor/RhythmorConfigModal';
 import AlbumPanel from './AlbumPanel';
 import SadFaceIcon from './AlbumFallbackIcon';
 import { ConfirmDialog, PromptDialog, StudioSelect } from '@/components/shared/StudioControls';
@@ -249,6 +250,7 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
 
   const [editorProject, setEditorProject] = useState<EditorProjectState | null>(null);
   const [editorKey, setEditorKey] = useState(0);
+  const [rhythmorConfigOpen, setRhythmorConfigOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<CustomLevelSummary | null>(null);
   const [donateTarget, setDonateTarget] = useState<CustomLevelSummary | null>(null);
@@ -621,19 +623,28 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
         <button type="button" onClick={onBack} className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-white/60 transition hover:bg-white/10 hover:text-white">
           <Icon name="chevronRight" size={13} className="rotate-180" /> Volver al menú
         </button>
-        {tab === 'albums' ? (
-          <button type="button" onClick={() => setAlbumCreateTick((value) => value + 1)} className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-emerald-300 transition hover:bg-emerald-400/20">
-            <Icon name="add" size={14} /> Crear álbum
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setRhythmorConfigOpen(true)}
+            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-white/60 transition hover:bg-white/10 hover:text-white"
+          >
+            <Icon name="settings" size={13} /> Config
           </button>
-        ) : tab === 'explore' ? (
-          <button type="button" onClick={() => setTab('mine')} className="inline-flex items-center gap-2 rounded-xl border border-neon-cyan/40 bg-neon-cyan/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-neon-cyan/20">
-            <Icon name="edit" size={14} /> Editar en Melodevyls
-          </button>
-        ) : (
-          <button type="button" onClick={() => openNew()} className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-emerald-300 transition hover:bg-emerald-400/20">
-            <Icon name="add" size={14} /> Crear Melodevyl
-          </button>
-        )}
+          {tab === 'albums' ? (
+            <button type="button" onClick={() => setAlbumCreateTick((value) => value + 1)} className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-emerald-300 transition hover:bg-emerald-400/20">
+              <Icon name="add" size={14} /> Crear álbum
+            </button>
+          ) : tab === 'explore' ? (
+            <button type="button" onClick={() => setTab('mine')} className="inline-flex items-center gap-2 rounded-xl border border-neon-cyan/40 bg-neon-cyan/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-neon-cyan/20">
+              <Icon name="edit" size={14} /> Editar en Melodevyls
+            </button>
+          ) : (
+            <button type="button" onClick={() => openNew()} className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-emerald-300 transition hover:bg-emerald-400/20">
+              <Icon name="add" size={14} /> Crear Melodevyl
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -949,6 +960,11 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
         }}
         onCancel={() => { if (!donateBusy) setDonateTarget(null); }}
         onConfirm={confirmDonate}
+      />
+
+      <RhythmorConfigModal
+        open={rhythmorConfigOpen}
+        onClose={() => setRhythmorConfigOpen(false)}
       />
     </div>
   );

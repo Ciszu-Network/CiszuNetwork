@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
-import { useOverlayPortalTarget } from '@ciszu/ui';
+import { Icon, useOverlayPortalTarget } from '@ciszu/ui';
 import InventorySection from '@/components/profile/InventorySection';
 
 export function InventoryModal({
@@ -43,9 +43,9 @@ export function InventoryModal({
             <Link
               href="/inventory"
               onClick={onClose}
-              className="rounded-xl border border-yellow-300/35 bg-yellow-400/10 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-yellow-200 transition hover:bg-yellow-300 hover:text-black"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-yellow-300/35 bg-yellow-400/10 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-yellow-200 transition hover:bg-yellow-300 hover:text-black"
             >
-              Página completa
+              <Icon name="external" size={11} /> Página completa
             </Link>
             <button
               type="button"

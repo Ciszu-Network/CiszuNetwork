@@ -2,7 +2,8 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import type { ShopCurrency, ShopItem } from '@/lib/economy/types';
+import type { ShopCurrency, ShopItem, SkinPackage } from '@/lib/economy/types';
+import { packageAsShopItem } from '@/lib/skinPackages';
 import { CosmeticVisual, COSMETIC_CATEGORY_META } from '@/components/cosmetics/CosmeticVisual';
 import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
 import { CartIcon, CreatorLine, InteractionButtons, PriceDisplay, RarityBadge, type InteractionKind } from './ShopBits';
@@ -547,42 +548,49 @@ export function ItemDetailModal({
 export function ListsModal({
   kind,
   items,
+  packages = [],
   season = null,
   wishTicketId = null,
   wishTicketCount = 0,
   busy = false,
   onClose,
   onOpenItem,
+  onOpenPackage,
   onRemove,
+  onRemovePackage,
   onSelectWishTicket,
   onUseWishTicket,
 }: {
   kind: InteractionKind;
   items: ShopItem[];
+  packages?: SkinPackage[];
   season?: SeasonMeta | null;
   wishTicketId?: string | null;
   wishTicketCount?: number;
   busy?: boolean;
   onClose: () => void;
   onOpenItem: (item: ShopItem) => void;
+  onOpenPackage?: (pkg: SkinPackage) => void;
   onRemove: (item: ShopItem, kind: InteractionKind) => void;
+  onRemovePackage?: (pkg: SkinPackage, kind: InteractionKind) => void;
   onSelectWishTicket?: (item: ShopItem | null) => void;
   onUseWishTicket?: () => void;
 }) {
   const title = kind === 'favorite' ? 'Favoritos' : kind === 'save' ? 'Guardados' : 'Deseados';
   const eyebrow = kind === 'favorite' ? 'Tus favoritos' : kind === 'save' ? 'Para después' : 'Tu lista de deseados';
   const empty = kind === 'favorite'
-    ? 'Aún no tienes favoritos. Marca como favorito un artículo que ya poseas.'
+    ? 'Aún no tienes favoritos. Marca como favorito un artículo o paquete que ya poseas.'
     : kind === 'save'
-      ? 'No tienes artículos guardados. Pulsa el marcador en cualquier artículo para guardarlo.'
-      : 'No tienes deseados. Marca con la estrella los artículos que quieras conseguir.';
+      ? 'No tienes artículos guardados. Pulsa el marcador en cualquier artículo o paquete para guardarlo.'
+      : 'No tienes deseados. Marca con la estrella los artículos o paquetes que quieras conseguir.';
   const selectedWish = kind === 'wish' ? items.find((item) => item.id === wishTicketId) ?? null : null;
+  const totalCount = items.length + packages.length;
   return (
     <ModalShell onClose={onClose} maxWidth="max-w-3xl" ariaLabel={title}>
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-[8px] font-black uppercase tracking-[0.3em] text-fuchsia-300">{eyebrow}</p>
-          <h3 className="mt-1 font-header text-2xl font-black uppercase italic text-white">{title} ({items.length})</h3>
+          <h3 className="mt-1 font-header text-2xl font-black uppercase italic text-white">{title} ({totalCount})</h3>
         </div>
         <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white" aria-label="Cerrar">✕</button>
       </div>
@@ -619,50 +627,101 @@ export function ListsModal({
           </div>
         </div>
       )}
-      {items.length === 0 ? (
+      {totalCount === 0 ? (
         <p className="mt-6 rounded-2xl border border-dashed border-white/10 p-8 text-center text-[10px] font-bold uppercase tracking-widest text-white/35">{empty}</p>
       ) : (
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          {items.map((item) => {
-            const selectedForTicket = kind === 'wish' && wishTicketId === item.id;
-            return (
-              <div key={item.id} className={`flex gap-3 rounded-2xl border p-3 transition ${selectedForTicket ? 'border-emerald-300/55 bg-emerald-400/[0.08] shadow-[0_0_24px_-14px_rgba(52,211,153,0.8)]' : 'border-white/10 bg-white/[0.03]'}`}>
-                <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black/40 p-1">
-                  <CosmeticVisual item={{ ...item, metadata: item.metadata ?? null }} compact />
-                  <span className="absolute left-1 top-1 text-white/60"><CategoryIcon category={item.category} size={9} /></span>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="truncate text-center font-header text-sm font-black uppercase text-white">{item.name}</p>
-                    <RarityBadge rarity={item.rarity} />
+        <>
+          {items.length > 0 && (
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              {items.map((item) => {
+                const selectedForTicket = kind === 'wish' && wishTicketId === item.id;
+                return (
+                  <div key={item.id} className={`flex gap-3 rounded-2xl border p-3 transition ${selectedForTicket ? 'border-emerald-300/55 bg-emerald-400/[0.08] shadow-[0_0_24px_-14px_rgba(52,211,153,0.8)]' : 'border-white/10 bg-white/[0.03]'}`}>
+                    <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black/40 p-1">
+                      <CosmeticVisual item={{ ...item, metadata: item.metadata ?? null }} compact />
+                      <span className="absolute left-1 top-1 text-white/60"><CategoryIcon category={item.category} size={9} /></span>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="truncate text-center font-header text-sm font-black uppercase text-white">{item.name}</p>
+                        <RarityBadge rarity={item.rarity} />
+                      </div>
+                      <PriceDisplay item={item} size="sm" season={season} showDiscountReason={false} />
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        <button type="button" onClick={() => onOpenItem(item)} className="rounded-lg border border-cyan-300/35 bg-cyan-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-cyan-100 hover:bg-cyan-400/20">
+                          Ver en tienda
+                        </button>
+                        {kind === 'wish' && onSelectWishTicket && (
+                          <button
+                            type="button"
+                            onClick={() => onSelectWishTicket(selectedForTicket ? null : item)}
+                            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest transition ${
+                              selectedForTicket
+                                ? 'border-emerald-300/60 bg-emerald-400/20 text-emerald-100'
+                                : 'border-white/10 text-white/50 hover:border-emerald-300/35 hover:text-emerald-200'
+                            }`}
+                          >
+                            {selectedForTicket && <CheckIcon size={10} />} {selectedForTicket ? 'Elegido' : 'Elegir para Ticket'}
+                          </button>
+                        )}
+                        <button type="button" onClick={() => onRemove(item, kind)} className="rounded-lg border border-white/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-white/45 hover:border-rose-300/35 hover:text-rose-200">
+                          Quitar
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                  <PriceDisplay item={item} size="sm" season={season} showDiscountReason={false} />
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    <button type="button" onClick={() => onOpenItem(item)} className="rounded-lg border border-cyan-300/35 bg-cyan-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-cyan-100 hover:bg-cyan-400/20">
-                      Ver en tienda
-                    </button>
-                    {kind === 'wish' && onSelectWishTicket && (
-                      <button
-                        type="button"
-                        onClick={() => onSelectWishTicket(selectedForTicket ? null : item)}
-                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest transition ${
-                          selectedForTicket
-                            ? 'border-emerald-300/60 bg-emerald-400/20 text-emerald-100'
-                            : 'border-white/10 text-white/50 hover:border-emerald-300/35 hover:text-emerald-200'
-                        }`}
-                      >
-                        {selectedForTicket && <CheckIcon size={10} />} {selectedForTicket ? 'Elegido' : 'Elegir para Ticket'}
-                      </button>
-                    )}
-                    <button type="button" onClick={() => onRemove(item, kind)} className="rounded-lg border border-white/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-white/45 hover:border-rose-300/35 hover:text-rose-200">
-                      Quitar
-                    </button>
-                  </div>
-                </div>
+                );
+              })}
+            </div>
+          )}
+          {packages.length > 0 && (
+            <div className="mt-4">
+              <p className="mb-2 text-[8px] font-black uppercase tracking-[0.25em] text-cyan-300">Paquetes de skins</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {packages.map((pkg) => {
+                  const packageItem = packageAsShopItem(pkg);
+                  const components = [
+                    pkg.components.find((component) => component.category === 'arrow_skin'),
+                    pkg.components.find((component) => component.category === 'tail_skin'),
+                  ].filter((component): component is ShopItem => Boolean(component));
+                  return (
+                    <div key={pkg.id} className="flex gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+                      <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black/40 p-1">
+                        <div className="grid h-full grid-cols-2 gap-0.5">
+                          {(components.length > 0 ? components : pkg.components.slice(0, 2)).map((component) => (
+                            <div key={component.id} className="relative overflow-hidden rounded-lg bg-black/30">
+                              <CosmeticVisual item={{ ...component, metadata: component.metadata ?? null }} compact />
+                            </div>
+                          ))}
+                        </div>
+                        <span className="absolute left-1 top-1 text-cyan-200/80"><CategoryIcon category="bundle" size={9} /></span>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="truncate text-center font-header text-sm font-black uppercase text-white">{pkg.name}</p>
+                          <RarityBadge rarity={pkg.rarity} />
+                        </div>
+                        <PriceDisplay item={packageItem} size="sm" season={season} showDiscountReason={false} />
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {onOpenPackage && (
+                            <button type="button" onClick={() => onOpenPackage(pkg)} className="rounded-lg border border-cyan-300/35 bg-cyan-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-cyan-100 hover:bg-cyan-400/20">
+                              Ver en tienda
+                            </button>
+                          )}
+                          {onRemovePackage && (
+                            <button type="button" onClick={() => onRemovePackage(pkg, kind)} className="rounded-lg border border-white/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-white/45 hover:border-rose-300/35 hover:text-rose-200">
+                              Quitar
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            );
-          })}
-        </div>
+            </div>
+          )}
+        </>
       )}
     </ModalShell>
   );

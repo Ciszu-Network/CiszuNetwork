@@ -5,6 +5,8 @@
  * Soporta sprite sheets para animaciones en loop.
  */
 
+import { resolvePaletteColor, type SkinPalette } from '@/lib/skinPalettes';
+
 export type ParticleShape = 'circle' | 'star' | 'diamond' | 'spark' | 'confetti';
 
 export interface ParticleSprite {
@@ -521,9 +523,13 @@ export function ensureParticleSkin(skin: ParticleSkin): ParticleSkin {
 }
 
 /** Visual real de cada partícula para previews de tienda/inventario. */
-export function getParticleSkinVisual(id: string): { colors: string[]; shape: ParticleShape } {
+export function getParticleSkinVisual(id: string, palette?: SkinPalette | null): { colors: string[]; shape: ParticleShape } {
   const skin = PARTICLE_SKINS[id];
   const perfect = skin?.descriptor?.config?.perfect;
-  if (perfect) return { colors: perfect.colors, shape: perfect.shape };
-  return { colors: ['#a855f7', '#22d3ee', '#ff33cc'], shape: 'circle' };
+  if (perfect) {
+    const colors = perfect.colors.map((color) => resolvePaletteColor(color, palette));
+    return { colors, shape: perfect.shape };
+  }
+  const fallback = ['#a855f7', '#22d3ee', '#ff33cc'].map((color) => resolvePaletteColor(color, palette));
+  return { colors: fallback, shape: 'circle' };
 }

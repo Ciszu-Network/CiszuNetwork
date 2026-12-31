@@ -36,7 +36,7 @@ import {
   updateShopPreferences,
 } from '@/lib/economy/client';
 import type { PointPackage, ShopCartLine, ShopCurrency, ShopItem, ShopPreferences, SkinPackage } from '@/lib/economy/types';
-import { packageComponentKeys } from '@/lib/skinPackages';
+import { packageAsShopItem, packageComponentKeys } from '@/lib/skinPackages';
 import SkinPackagesStore from './SkinPackagesStore';
 import { dispatchWalletUpdate, requestEconomyRefresh, useWalletBalance } from '@/lib/economy/useEconomy';
 import { announceItemsGranted } from '@/lib/economy/itemGrantEvents';
@@ -135,6 +135,7 @@ function removeInvoiceIdempotencyKey(userId: string, productId: string | null | 
 function cartLineKey(line: Pick<ShopCartLine, 'item_id' | 'currency'>) {
   return `${line.item_id}:${line.currency}`;
 }
+type InteractionFlagPatch = Pick<Partial<ShopItem>, 'favorite_count' | 'save_count' | 'wish_count' | 'is_favorite' | 'is_saved' | 'is_wished'>;
 function HeaderListIcon({ kind }: { kind: InteractionKind }) {
   if (kind === 'favorite') {
     return (
@@ -317,16 +318,20 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
   }, [cart.length, prefs.cart_persist]);
 
   useEffect(() => {
-    if (items.length === 0) return;
+    if (items.length === 0 && skinPackages.length === 0) return;
     setSelectedItem((current) => {
       if (!current) return current;
-      return items.find((item) => item.id === current.id) ?? current;
+      return items.find((item) => item.id === current.id)
+        ?? skinPackages.flatMap((pkg) => pkg.components).find((component) => component.id === current.id)
+        ?? current;
     });
     setTrialItemId((current) => {
       if (!current) return current;
-      return items.some((item) => item.id === current) ? current : null;
+      const foundInItems = items.some((item) => item.id === current);
+      const foundInPackages = skinPackages.some((pkg) => pkg.components.some((component) => component.id === current));
+      return foundInItems || foundInPackages ? current : null;
     });
-  }, [items]);
+  }, [items, skinPackages]);
 
   useEffect(() => {
     if (queryHandledRef.current || typeof window === 'undefined') return;
@@ -676,14 +681,27 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
 
   // ── Carrito, interacciones y preferencias ────────────────────────────────
   const itemsById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
+  const skinPackagesById = useMemo(() => new Map(skinPackages.map((pkg) => [pkg.id, pkg])), [skinPackages]);
+  const packageComponentsById = useMemo(
+    () => new Map(skinPackages.flatMap((pkg) => pkg.components.map((component) => [component.id, component] as const))),
+    [skinPackages],
+  );
   const wishTicketBooster = useMemo(() => items.find((item) => boosterTypeOf(item) === 'wish_ticket'), [items]);
   const wishTicketCount = Number(wishTicketBooster?.quantity ?? 0);
 
   const cartEntries: CartEntry[] = useMemo(
     () => cart
-      .map((line) => ({ line, item: itemsById.get(line.item_id) }))
-      .filter((entry): entry is CartEntry => Boolean(entry.item)),
-    [cart, itemsById],
+      .map((line) => {
+        const item = itemsById.get(line.item_id);
+        if (item) return { line, item };
+        const pkg = skinPackagesById.get(line.item_id);
+        if (pkg) return { line, item: packageAsShopItem(pkg), package: pkg };
+        const component = packageComponentsById.get(line.item_id);
+        if (component) return { line, item: component };
+        return null;
+      })
+      .filter((entry): entry is CartEntry => Boolean(entry)),
+    [cart, itemsById, skinPackagesById, packageComponentsById],
   );
   const cartTotals = useMemo(() => cartEntries.reduce((acc, entry) => {
     const unit = entry.line.currency === 'COINS'
@@ -714,9 +732,20 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
     return () => document.removeEventListener('click', onClick, true);
   }, [cartEntries.length, prefs.cart_persist]);
 
-  const updateItemFlags = useCallback((itemId: string, patch: Partial<ShopItem>) => {
-    setItems((previous) => previous.map((item) => (item.id === itemId ? { ...item, ...patch } : item)));
-    setSelectedItem((current) => (current && current.id === itemId ? { ...current, ...patch } : current));
+  const updateInteractionFlags = useCallback((id: string, patch: InteractionFlagPatch) => {
+    setItems((previous) => previous.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+    setSelectedItem((current) => (current && current.id === id ? { ...current, ...patch } : current));
+    setSkinPackages((previous) => previous.map((pkg) => {
+      const isPkg = pkg.id === id;
+      const hasComponent = pkg.components.some((component) => component.id === id);
+      if (!isPkg && !hasComponent) return pkg;
+      return {
+        ...(isPkg ? { ...pkg, ...patch } : pkg),
+        ...(hasComponent
+          ? { components: pkg.components.map((component) => (component.id === id ? { ...component, ...patch } : component)) }
+          : {}),
+      };
+    }));
   }, []);
 
   const toggleInteraction = async (item: ShopItem, kind: InteractionKind) => {
@@ -747,7 +776,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
         ...(kind === 'save' ? { is_saved: res.enabled } : {}),
         ...(kind === 'wish' ? { is_wished: res.enabled } : {}),
       };
-      updateItemFlags(item.id, patch);
+      updateInteractionFlags(item.id, patch);
     } catch (cause) {
       const code = cause instanceof Error ? cause.message : '';
       const message = code === 'favorite_requires_ownership'
@@ -757,6 +786,52 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
           : code === 'wish_requires_not_owned'
             ? 'Este artículo ya está en tu inventario.'
             : 'No se pudo guardar la interacción.';
+      toast(message, 'error');
+      if (code === 'favorite_locked_until_owned' || code === 'favorite_requires_ownership') {
+        await load().catch(() => undefined);
+      }
+    } finally {
+      setInteractionBusy(null);
+    }
+  };
+
+  const togglePackageInteraction = async (pkg: SkinPackage, kind: InteractionKind) => {
+    if (interactionBusy) return;
+    const owned = Boolean(pkg.owned);
+    if (kind === 'favorite' && !owned) {
+      toast(
+        pkg.is_favorite
+          ? 'El favorito se conserva hasta que vuelvas a poseer el paquete completo.'
+          : 'Solo puedes dar favorito a paquetes que ya posees completos.',
+        'error',
+      );
+      if (pkg.is_favorite) await load().catch(() => undefined);
+      return;
+    }
+    if (kind === 'wish' && owned) {
+      toast('Este paquete ya está en tu inventario.', 'error');
+      return;
+    }
+    setInteractionBusy(`${pkg.id}:${kind}`);
+    try {
+      const res = await toggleShopInteraction(pkg.id, kind);
+      updateInteractionFlags(pkg.id, {
+        favorite_count: res.counts.favorite_count,
+        save_count: res.counts.save_count,
+        wish_count: res.counts.wish_count,
+        ...(kind === 'favorite' ? { is_favorite: res.enabled } : {}),
+        ...(kind === 'save' ? { is_saved: res.enabled } : {}),
+        ...(kind === 'wish' ? { is_wished: res.enabled } : {}),
+      });
+    } catch (cause) {
+      const code = cause instanceof Error ? cause.message : '';
+      const message = code === 'favorite_requires_ownership'
+        ? 'Solo puedes dar favorito a paquetes que ya posees completos.'
+        : code === 'favorite_locked_until_owned'
+          ? 'El favorito se conserva hasta que vuelvas a poseer el paquete completo.'
+          : code === 'wish_requires_not_owned'
+            ? 'Este paquete ya está en tu inventario.'
+            : 'No se pudo guardar la interacción del paquete.';
       toast(message, 'error');
       if (code === 'favorite_locked_until_owned' || code === 'favorite_requires_ownership') {
         await load().catch(() => undefined);
@@ -833,6 +908,25 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
       }];
     });
     toast(`${item.name}${safeQty > 1 ? ` x${safeQty}` : ''} añadido al carrito.`, 'success');
+    if (openCart) setCartOpen(true);
+  };
+
+  const addPackageToCart = (pkg: SkinPackage, openCart = false) => {
+    if (pkg.owned) return;
+    if (pkg.owned_arrow || pkg.owned_tail) {
+      toast('Ya posees parte del paquete. Compra solo el artículo faltante desde el detalle.', 'error');
+      return;
+    }
+    setCart((previous) => {
+      if (previous.some((line) => line.item_id === pkg.id)) return previous;
+      return [...previous, {
+        item_id: pkg.id,
+        quantity: 1,
+        currency: 'BEATZ',
+        added_at: new Date().toISOString(),
+      }];
+    });
+    toast(`${pkg.name} añadido al carrito.`, 'success');
     if (openCart) setCartOpen(true);
   };
 
@@ -1098,7 +1192,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
       try {
         const res = await toggleShopInteraction(entry.item.id, 'wish', true);
         added += 1;
-        updateItemFlags(entry.item.id, {
+        updateInteractionFlags(entry.item.id, {
           is_wished: res.enabled,
           wish_count: res.counts.wish_count,
         });
@@ -1120,7 +1214,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
       try {
         const res = await toggleShopInteraction(entry.item.id, 'save', true);
         saved += 1;
-        updateItemFlags(entry.item.id, {
+        updateInteractionFlags(entry.item.id, {
           is_saved: res.enabled,
           save_count: res.counts.save_count,
         });
@@ -1183,17 +1277,31 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
         window.dispatchEvent(new Event('muzic:notifications-refresh'));
         window.dispatchEvent(new Event('ciszu:notifications-refresh'));
       } catch { /* sin window */ }
-      announceItemsGranted(cartEntries.map((entry) => ({
-        id: entry.item.id,
-        slug: entry.item.slug,
-        name: entry.item.name,
-        description: entry.item.description,
-        category: entry.item.category,
-        rarity: entry.item.rarity,
-        asset_key: entry.item.asset_key,
-        metadata: entry.item.metadata ?? null,
-        quantity: entry.line.quantity,
-      })));
+      announceItemsGranted(cartEntries.flatMap((entry) => (
+        entry.package
+          ? entry.package.components.map((component) => ({
+              id: component.id,
+              slug: component.slug,
+              name: component.name,
+              description: component.description,
+              category: component.category,
+              rarity: component.rarity,
+              asset_key: component.asset_key,
+              metadata: component.metadata ?? null,
+              quantity: 1,
+            }))
+          : [{
+              id: entry.item.id,
+              slug: entry.item.slug,
+              name: entry.item.name,
+              description: entry.item.description,
+              category: entry.item.category,
+              rarity: entry.item.rarity,
+              asset_key: entry.item.asset_key,
+              metadata: entry.item.metadata ?? null,
+              quantity: entry.line.quantity,
+            }]
+      )));
       setCartOpen(false);
       await load();
     } catch (cause) {
@@ -1206,8 +1314,11 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
         setInsufficient({
           needs: [{ currency: needCurrency, missing: Math.max(0, totalRequired - balanceNow), required: totalRequired, balance: balanceNow }],
         });
-      } else if (err.message === 'already_owned') {
+      } else if (err.message === 'already_owned' || err.message === 'package_partial') {
         toast('Algún artículo ya está en tu inventario; actualizamos el carrito.', 'error');
+        await load();
+      } else if (err.message === 'item_not_available' || err.message === 'package_not_found' || err.message === 'item_not_found') {
+        toast('Un artículo del carrito ya no está disponible; actualizamos el carrito.', 'error');
         await load();
       } else {
         setError('No se pudo completar la compra.');
@@ -1229,6 +1340,18 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
     setTimeout(() => {
       document.querySelector(`[data-shop-item="${item.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }, 80);
+  };
+
+  const viewPackageInStore = (pkg: SkinPackage) => {
+    setCartOpen(false);
+    setListsKind(null);
+    setSelectedItem(null);
+    setTab(pkg.seasonal ? 'seasonal' : 'cosmetics');
+    setOpenPackageSlug(null);
+    window.setTimeout(() => {
+      setOpenPackageSlug(pkg.slug);
+      document.querySelector(`[data-skin-package="${pkg.slug}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 30);
   };
 
   const openInsufficientForCurrency = (currencyValue: ShopCurrency) => {
@@ -1379,7 +1502,11 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
     return { label: meta.label, color: meta.color, icon: <CategoryIcon category={key} size={14} /> };
   }, [groupBy, tab]);
 
-  const trialItem = trialItemId ? items.find((item) => item.id === trialItemId) ?? null : null;
+  const trialItem = trialItemId
+    ? items.find((item) => item.id === trialItemId)
+      ?? skinPackages.flatMap((pkg) => pkg.components).find((component) => component.id === trialItemId)
+      ?? null
+    : null;
 
   if (!userId) {
     return (
@@ -1396,10 +1523,13 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
   const listItems = (kind: InteractionKind) => items.filter((item) => (
     kind === 'favorite' ? item.is_favorite : kind === 'save' ? item.is_saved : item.is_wished
   ));
+  const listPackages = (kind: InteractionKind) => skinPackages.filter((pkg) => (
+    kind === 'favorite' ? pkg.is_favorite : kind === 'save' ? pkg.is_saved : pkg.is_wished
+  ));
   const listCounts = {
-    favorite: items.filter((item) => item.is_favorite).length,
-    save: items.filter((item) => item.is_saved).length,
-    wish: items.filter((item) => item.is_wished).length,
+    favorite: items.filter((item) => item.is_favorite).length + skinPackages.filter((pkg) => pkg.is_favorite).length,
+    save: items.filter((item) => item.is_saved).length + skinPackages.filter((pkg) => pkg.is_saved).length,
+    wish: items.filter((item) => item.is_wished).length + skinPackages.filter((pkg) => pkg.is_wished).length,
   };
 
   const buySkinPackage = async (pkg: SkinPackage) => {
@@ -2126,9 +2256,16 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
             query={query}
             busy={busy !== null || checkoutBusy}
             initialSlug={openPackageSlug}
+            autoCartPay={prefs.auto_cart_pay}
+            interactionBusy={interactionBusy !== null}
             onBuyPackage={buySkinPackage}
             onBuyMissing={buySkinComponent}
             onEquipAll={equipSkinPackageAllLanes}
+            onAddPackageToCart={addPackageToCart}
+            onAddItemToCart={(item, openCart) => handleCartClick(item, 'BEATZ', openCart)}
+            onTogglePackageInteraction={(pkg, kind) => togglePackageInteraction(pkg, kind)}
+            onToggleItemInteraction={(item, kind) => toggleInteraction(item, kind)}
+            onPreviewItem={(item) => openTrial(item)}
           />
         </div>
       )}
@@ -2158,6 +2295,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
         onRemove={removeCartEntry}
         onCurrencyChange={changeCartCurrency}
         onViewItem={viewItemInStore}
+        onViewPackage={viewPackageInStore}
         onCheckout={() => void checkoutCart()}
         busy={checkoutBusy}
       />
@@ -2280,6 +2418,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
         <ListsModal
           kind={listsKind}
           items={listItems(listsKind)}
+          packages={listPackages(listsKind)}
           season={seasonMeta}
           wishTicketId={prefs.wish_ticket_item_id ?? null}
           wishTicketCount={wishTicketCount}
@@ -2289,7 +2428,12 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
             setListsKind(null);
             viewItemInStore(item);
           }}
+          onOpenPackage={(pkg) => {
+            setListsKind(null);
+            viewPackageInStore(pkg);
+          }}
           onRemove={(item, kind) => void toggleInteraction(item, kind)}
+          onRemovePackage={(pkg, kind) => void togglePackageInteraction(pkg, kind)}
           onSelectWishTicket={(item) => void handleSelectWishTicket(item)}
           onUseWishTicket={() => void activateWishTicket()}
         />

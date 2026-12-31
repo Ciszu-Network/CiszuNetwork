@@ -26,6 +26,7 @@ import AuthWarningModal from '@/components/shared/AuthWarningModal';
 import MultiplayerLobby from '@/components/play/MultiplayerLobby';
 import MultiplayerGameChat from '@/components/play/MultiplayerGameChat';
 import LevelStudio, { type CustomLevelDetail, type CustomLevelSummary } from '@/components/play/LevelStudio';
+import RhythmorConfigModal from '@/components/play/editor/RhythmorConfigModal';
 import StorePanel from '@/components/shop/StorePanel';
 import InventorySection from '@/components/profile/InventorySection';
 import { extractAccentColor } from '@/lib/colorUtils';
@@ -62,7 +63,7 @@ import { BeatzCounter } from '@/components/economy/BeatzCounter';
 import { SeasonCurrencyCounter } from '@/components/season/SeasonUi';
 import { MissionsModal } from '@/components/economy/MissionsPanel';
 import { loadPreferences, updatePreferences, isLangAvailable, reloadAfterPrefChange } from '@/lib/preferences';
-import { useToast, useActivityGuard, useDebugMode, LANGUAGE_OPTIONS, PresenceBadge, ProfileAvatar, ProfileFrame, ProfileName, SettingsDashboard, isLauncherRuntime, isInternalMuzicmaniaUrl, getMobileAppRuntime, openInAppBrowser } from '@ciszu/ui';
+import { useToast, useActivityGuard, useDebugMode, Icon, LANGUAGE_OPTIONS, PresenceBadge, ProfileAvatar, ProfileFrame, ProfileName, SettingsDashboard, isLauncherRuntime, isInternalMuzicmaniaUrl, getMobileAppRuntime, openInAppBrowser } from '@ciszu/ui';
 // --- Icons Library ---
 const I = {
   play: <svg viewBox="0 0 24 24" className="w-full h-full" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>,
@@ -566,6 +567,7 @@ function PlayPageContent() {
   }, [communityAlbums, communitySelectorTracks]);
 
   const [isConfigOpen, setIsConfigOpen] = useState(false);
+  const [rhythmorConfigOpen, setRhythmorConfigOpen] = useState(false);
   const [configTab, setConfigTab] = useState<'general' | 'audio' | 'controls' | 'visuals' | 'offset' | 'accessibility' | 'debug'>('general');
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -1678,7 +1680,7 @@ function PlayPageContent() {
   }, [isBooting]);
 
   // --- MÚSICA DE STAGE (Prism Overture) + overlays de pausa/opciones ---
-  const optionsOverlayOpen = isConfigOpen || isHelpOpen || isInfoOpen || isCreditsOpen
+  const optionsOverlayOpen = isConfigOpen || rhythmorConfigOpen || isHelpOpen || isInfoOpen || isCreditsOpen
     || isRedesOpen || isMissionsOpen || isInventarioOpen || isAuthWarningOpen || isLeaderboardOpen || isPlaylistModalOpen
     || isPassOpen || isAccountOpen || isPremiumOpen;
   const desiredStageTrack = optionsOverlayOpen
@@ -6137,9 +6139,18 @@ function PlayPageContent() {
                           <div className="w-5 h-5 text-neon-cyan">{I.settings}</div> {tx('Preferencias','Preferences')}
                         </h3>
                       </div>
-                      <button onClick={() => setIsConfigOpen(false)} className="w-8 h-8 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white transition-all">
-                        <div className="w-4 h-4">{I.circleX}</div>
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setRhythmorConfigOpen(true)}
+                          className="inline-flex items-center gap-2 rounded-xl border border-neon-cyan/35 bg-neon-cyan/10 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-neon-cyan/20"
+                        >
+                          <Icon name="settings" size={12} /> Config Rhythmor
+                        </button>
+                        <button onClick={() => setIsConfigOpen(false)} className="w-8 h-8 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white transition-all">
+                          <div className="w-4 h-4">{I.circleX}</div>
+                        </button>
+                      </div>
                     </div>
                     {/* Navegación de pestañas */}
                     <div className="flex items-center gap-1 border-b border-white/5 pb-0">
@@ -7179,6 +7190,11 @@ function PlayPageContent() {
             )}
           </AnimatePresence>
 
+          <RhythmorConfigModal
+            open={rhythmorConfigOpen}
+            onClose={() => setRhythmorConfigOpen(false)}
+          />
+
           {/* --- HELP MODAL --- */}
           <AnimatePresence>
             {isHelpOpen && (
@@ -7589,8 +7605,8 @@ function PlayPageContent() {
                         </h3>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Link href="/inventory" onClick={() => setIsInventarioOpen(false)} className="rounded-xl border border-yellow-300/35 bg-yellow-400/10 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-yellow-200 transition hover:bg-yellow-300 hover:text-black">
-                          Página completa
+                        <Link href="/inventory" onClick={() => setIsInventarioOpen(false)} className="inline-flex items-center gap-1.5 rounded-xl border border-yellow-300/35 bg-yellow-400/10 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-yellow-200 transition hover:bg-yellow-300 hover:text-black">
+                          <Icon name="external" size={11} /> Página completa
                         </Link>
                         <button onClick={() => setIsInventarioOpen(false)}
                           aria-label="Cerrar inventario"

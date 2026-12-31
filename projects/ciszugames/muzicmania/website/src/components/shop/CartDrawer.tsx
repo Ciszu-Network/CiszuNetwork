@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { ShopCartLine, ShopCurrency, ShopItem, ShopPreferences } from '@/lib/economy/types';
+import type { ShopCartLine, ShopCurrency, ShopItem, ShopPreferences, SkinPackage } from '@/lib/economy/types';
 import { CosmeticVisual, COSMETIC_CATEGORY_META } from '@/components/cosmetics/CosmeticVisual';
 import { CartIcon, CreatorLine, PriceDisplay, RarityBadge } from './ShopBits';
 import {
@@ -19,6 +19,8 @@ import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
 export interface CartEntry {
   line: ShopCartLine;
   item: ShopItem;
+  /** Presente cuando la línea del carrito es un paquete de skins (tabla skin_packages). */
+  package?: SkinPackage;
 }
 
 function lineKey(line: Pick<ShopCartLine, 'item_id' | 'currency'>) {
@@ -123,6 +125,7 @@ export default function CartDrawer({
   onRemove,
   onCurrencyChange,
   onViewItem,
+  onViewPackage,
   onCheckout,
   busy,
   inline = false,
@@ -145,6 +148,7 @@ export default function CartDrawer({
   onRemove: (entry: CartEntry) => void;
   onCurrencyChange: (entry: CartEntry, currency: ShopCurrency) => void;
   onViewItem: (item: ShopItem) => void;
+  onViewPackage?: (pkg: SkinPackage) => void;
   onCheckout: () => void;
   busy: boolean;
   /** Renderiza el carrito embebido en una página (sin overlay ni drawer). */
@@ -249,12 +253,18 @@ export default function CartDrawer({
           ) : (
             <div className="space-y-2.5">
               {visible.map((entry) => {
-                const { line, item } = entry;
+                const { line, item, package: pkg } = entry;
                 const key = lineKey(line);
                 const canCoins = Number(item.price_coins ?? 0) > 0;
                 const selectable = !(item.permanent_owned ?? (item.owned && !item.is_trial));
                 const checked = selectedForWish.has(key);
                 const categoryMeta = COSMETIC_CATEGORY_META[item.category] ?? { label: item.category, color: '#94a3b8' };
+                const packageComponents = pkg
+                  ? [
+                      pkg.components.find((component) => component.category === 'arrow_skin'),
+                      pkg.components.find((component) => component.category === 'tail_skin'),
+                    ].filter((component): component is ShopItem => Boolean(component))
+                  : [];
                 return (
                   <div key={key} data-cart-line={key} className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
                     <div className="flex gap-3">
@@ -269,7 +279,17 @@ export default function CartDrawer({
                         />
                       </label>
                       <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black/40 p-1">
-                        <CosmeticVisual item={{ ...item, metadata: item.metadata ?? null }} compact />
+                        {pkg ? (
+                          <div className="grid h-full grid-cols-2 gap-0.5">
+                            {(packageComponents.length > 0 ? packageComponents : pkg.components.slice(0, 2)).map((component) => (
+                              <div key={component.id} className="relative overflow-hidden rounded-lg bg-black/30">
+                                <CosmeticVisual item={{ ...component, metadata: component.metadata ?? null }} compact />
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <CosmeticVisual item={{ ...item, metadata: item.metadata ?? null }} compact />
+                        )}
                         <span
                           className="absolute left-1 top-1 inline-flex items-center gap-0.5 rounded-full border px-1 py-0.5 text-[6px] font-black uppercase tracking-widest backdrop-blur-md"
                           style={{ color: categoryMeta.color, borderColor: `${categoryMeta.color}66`, backgroundColor: `${categoryMeta.color}1a` }}
@@ -297,7 +317,7 @@ export default function CartDrawer({
                           <button type="button" onClick={() => onQuantity(entry, line.quantity + 1)} disabled={line.quantity >= 999} className="grid h-7 w-7 place-items-center text-white hover:bg-white/10 disabled:opacity-30" aria-label={`Sumar ${item.name}`}><PlusIcon size={11} /></button>
                         </div>
                       ) : (
-                        <span className="rounded-lg border border-white/10 bg-white/[0.02] px-2 py-1 text-[8px] font-black uppercase tracking-widest text-white/40">Artículo único</span>
+                        <span className="rounded-lg border border-white/10 bg-white/[0.02] px-2 py-1 text-[8px] font-black uppercase tracking-widest text-white/40">{pkg ? 'Paquete' : 'Artículo único'}</span>
                       )}
                       {canCoins && (
                         <div className="flex overflow-hidden rounded-lg border border-white/10">
@@ -309,7 +329,14 @@ export default function CartDrawer({
                           </button>
                         </div>
                       )}
-                      <button type="button" onClick={() => onViewItem(item)} className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-white/50 hover:border-cyan-300/35 hover:text-cyan-200">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (pkg && onViewPackage) onViewPackage(pkg);
+                          else onViewItem(item);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-white/50 hover:border-cyan-300/35 hover:text-cyan-200"
+                      >
                         <EyeIcon size={10} /> Ver en tienda
                       </button>
                       <button type="button" onClick={() => onRemove(entry)} className="ml-auto inline-flex items-center gap-1 rounded-lg border border-rose-400/20 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-rose-300/80 hover:bg-rose-500/15" aria-label={`Quitar ${item.name}`}>

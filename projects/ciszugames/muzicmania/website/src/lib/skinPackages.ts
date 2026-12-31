@@ -1,4 +1,4 @@
-import type { ShopItem, SkinPackage } from '@/lib/economy/types';
+import type { ShopCreator, ShopItem, SkinPackage } from '@/lib/economy/types';
 import { FREE_ARROW_SKINS, getArrowSkin, getArrowSkinVisual } from '@/lib/arrowSkins';
 import { FREE_TAIL_SKINS, getTailSkin, getTailSkinVisual } from '@/lib/tailSkins';
 import { tailAssetId } from '@/lib/skinPalettes';
@@ -54,6 +54,51 @@ export function packageForArrow(arrowId: string): SkinPackage {
 
 export function freeSkinPackages(): SkinPackage[] {
   return Array.from(FREE_ARROW_SKINS).map((arrowId) => packageForArrow(arrowId));
+}
+
+const OFFICIAL_MUZICMANIA: ShopCreator = {
+  id: null,
+  name: 'MuzicMania',
+  username: 'muzicmania',
+  avatar_url: null,
+  verified: true,
+};
+
+/**
+ * Convierte un paquete en una forma compatible con ShopItem para reutilizar
+ * CreatorLine, InteractionButtons, PriceDisplay y los items del carrito.
+ */
+export function packageAsShopItem(pkg: SkinPackage): ShopItem {
+  const effective = Number(pkg.effective_price_points ?? pkg.price_points ?? 0);
+  const list = Math.max(effective, Number(pkg.list_price_points ?? effective));
+  return {
+    id: pkg.id,
+    slug: pkg.slug,
+    name: pkg.name,
+    description: pkg.description,
+    category: 'bundle',
+    rarity: pkg.rarity,
+    price_points: effective,
+    effective_price_points: effective,
+    base_price_points: list,
+    list_price_points: list,
+    asset_key: pkg.asset_key,
+    metadata: pkg.metadata ?? null,
+    owned: Boolean(pkg.owned),
+    permanent_owned: Boolean(pkg.owned),
+    equippedSlot: null,
+    seasonal: pkg.seasonal,
+    season_month: pkg.season_month ?? null,
+    season_slug: pkg.season_slug ?? null,
+    favorite_count: Number(pkg.favorite_count ?? 0),
+    save_count: Number(pkg.save_count ?? 0),
+    wish_count: Number(pkg.wish_count ?? 0),
+    is_favorite: Boolean(pkg.is_favorite),
+    is_saved: Boolean(pkg.is_saved),
+    is_wished: Boolean(pkg.is_wished),
+    publisher: pkg.publisher ?? OFFICIAL_MUZICMANIA,
+    author: pkg.author ?? OFFICIAL_MUZICMANIA,
+  };
 }
 
 export function packageComponentKeys(pkg: SkinPackage): { arrowAsset: string; tailAsset: string } {

@@ -159,4 +159,16 @@ export interface SkinPackage {
   owned_arrow?: boolean;
   owned_tail?: boolean;
   free?: boolean;
+  effective_price_points?: number;
+  list_price_points?: number;
+  savings_points?: number;
+  discount_percent?: number;
+  publisher?: ShopCreator | null;
+  author?: ShopCreator | null;
+  favorite_count?: number;
+  save_count?: number;
+  wish_count?: number;
+  is_favorite?: boolean;
+  is_saved?: boolean;
+  is_wished?: boolean;
 }

@@ -11,6 +11,7 @@ import {
 } from '@/lib/skinPalettes';
 import { FREE_ARROW_SKINS } from '@/lib/arrowSkins';
 import { FREE_TAIL_SKINS } from '@/lib/tailSkins';
+import { FREE_PARTICLE_SKINS } from '@/lib/particleSkins';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -66,13 +67,15 @@ export async function PATCH(req: NextRequest) {
   for (const lane of loadout.lanes) {
     if (lane.arrowPaletteId && !paletteIds.has(lane.arrowPaletteId)) lane.arrowPaletteId = null;
     if (lane.tailPaletteId && !paletteIds.has(lane.tailPaletteId)) lane.tailPaletteId = null;
+    if (lane.particlePaletteId && !paletteIds.has(lane.particlePaletteId)) lane.particlePaletteId = null;
   }
 
   // Validar propiedad real de las skins asignadas por tecla (las gratuitas no
   // necesitan fila de inventario).
   const requestedArrow = new Set(loadout.lanes.map((lane) => lane.arrow).filter((id) => !FREE_ARROW_SKINS.has(id)));
   const requestedTail = new Set(loadout.lanes.map((lane) => lane.tail).filter((id) => !FREE_TAIL_SKINS.has(id)));
-  if (requestedArrow.size > 0 || requestedTail.size > 0) {
+  const requestedParticle = new Set(loadout.lanes.map((lane) => lane.particle ?? '').filter((id) => id && !FREE_PARTICLE_SKINS.has(id)));
+  if (requestedArrow.size > 0 || requestedTail.size > 0 || requestedParticle.size > 0) {
     const { data: inventory } = await admin
       .schema('muzicmania')
       .from('user_inventory')
@@ -80,16 +83,21 @@ export async function PATCH(req: NextRequest) {
       .eq('user_id', user.userId);
     const ownedArrow = new Set<string>();
     const ownedTail = new Set<string>();
+    const ownedParticle = new Set<string>();
     for (const row of (inventory ?? []) as Array<any>) {
       if (Number(row.quantity ?? 0) <= 0 || String(row.acquired_via ?? '') === 'limited_trial') continue;
       if (row.shop_items?.category === 'arrow_skin') ownedArrow.add(String(row.shop_items.asset_key));
       if (row.shop_items?.category === 'tail_skin') ownedTail.add(String(row.shop_items.asset_key));
+      if (row.shop_items?.category === 'particle_skin') ownedParticle.add(String(row.shop_items.asset_key));
     }
     for (const arrowId of requestedArrow) {
       if (!ownedArrow.has(arrowId)) return NextResponse.json({ error: 'skin_not_owned', field: 'arrow', asset_key: arrowId }, { status: 409 });
     }
     for (const tailId of requestedTail) {
       if (!ownedTail.has(tailId)) return NextResponse.json({ error: 'skin_not_owned', field: 'tail', asset_key: tailId }, { status: 409 });
+    }
+    for (const particleId of requestedParticle) {
+      if (!ownedParticle.has(particleId)) return NextResponse.json({ error: 'skin_not_owned', field: 'particle', asset_key: particleId }, { status: 409 });
     }
   }
 

@@ -678,6 +678,20 @@ async function upsertUserReward(
   return res.ok;
 }
 
+/** Comprueba si la cuenta ya posee una recompensa concreta (clave única user_id,reward_key). */
+async function userRewardExists(
+  config: RestConfig,
+  userId: string,
+  rewardKey: string,
+): Promise<boolean> {
+  const res = await restFetch(
+    config,
+    'GET',
+    `promo_user_rewards?select=id&user_id=eq.${encodeURIComponent(userId)}&reward_key=eq.${encodeURIComponent(rewardKey)}&limit=1`,
+  );
+  return Boolean(res.ok && Array.isArray(res.data) && res.data.length > 0);
+}
+
 async function findDiscountForReward(
   config: RestConfig,
   params: JsonRecord,
@@ -871,6 +885,10 @@ async function deliverRewards(
       if (type === 'secret') {
         const variant = asString(params.variant, 60) || codeRow.code.toLowerCase();
         const rewardKey = `secret:${variant}`;
+        // El secreto se entrega/rebota solo la primera vez que la cuenta lo obtiene.
+        // Si ya existe, se mantiene activo en /api/promo/me para el botón manual
+        // "Ver secreto", pero no se re-incluye en deliveries ni re-dispara el overlay.
+        const alreadyOwned = await userRewardExists(config, userId, rewardKey);
         const ok = await upsertUserReward(config, {
           user_id: userId,
           code_id: codeRow.id,
@@ -898,13 +916,15 @@ async function deliverRewards(
             details: { type, redemption_id: redemptionId },
           });
         }
-        deliveries.push({
-          type: 'secret',
-          channel,
-          label,
-          variant,
-          params: { ...params, variant, code: codeRow.code },
-        });
+        if (!alreadyOwned) {
+          deliveries.push({
+            type: 'secret',
+            channel,
+            label,
+            variant,
+            params: { ...params, variant, code: codeRow.code },
+          });
+        }
         continue;
       }
 

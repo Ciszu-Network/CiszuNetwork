@@ -1574,3 +1574,14 @@ _Última revisión: 30 dic 2026._ Relacionado: `STATUS_SYSTEM.md`, `STORE_ECONOM
 - **Validación:** `node --check` de JS del launcher/offline/móvil, `cargo check --offline` (launcher y móvil), `tsc --noEmit` de MuzicMania y `@ciszu/ui`, ESLint focalizado, `build:vinext` y pruebas Playwright (offline local, móvil, web) verdes; `TODO.md` ajenos intactos.
 
 _Última revisión: 30 dic 2026._ Relacionado: `STATUS_SYSTEM.md`, `LAUNCHER_SYSTEM.md`, `MOBILE_APP_SYSTEM.md`.
+
+
+## Historial — Sesión 30 dic 2026 (MuzicMania: paletas/partículas, paquetes de tienda, Rhythmor y secretos)
+
+- **Paletas y splash:** `SkinInventoryPanel` estiliza la lista de paletas con dropdown propio, iconos y miniaturas; `SkinPaletteStudio` rediseña sliders (neón), añade iconos a todos los controles, botón Descartar cambios y lupa de cuentagotas (píxeles ampliados + muestra/hex). Las partículas ("splash") se asignan por tecla (`particle`/`particlePaletteId` en `skin_loadout`), tienen paleta y preview propias (`CosmeticVisual`, `getParticleSkinVisual`), y `useGameEngine` aplica skin/paleta por carril en `perfect`; `/api/profile/skin-style` valida propiedad de partículas y paletas.
+- **Paquetes de tienda:** `SkinPackagesStore` muestra Publicado por/Autor (`CreatorLine`), precio original tachado, rebaja/ahorro, favorito/guardar/deseado, menú de 3 puntos, vista previa, carrito y detalle con los 2 artículos reales y sus opciones; `StorePanel`/`CartDrawer`/`CartPage` soportan paquetes en el carrito y checkout mixto; APIs `/api/shop/skin-packages`, `/api/shop/interactions` y `/api/shop/cart/checkout` ampliadas; migración `20261230000002_muzicmania_skin_package_interactions.sql` aplicada en Supabase (tablas `skin_package_favorites/saves/wishes` con RLS y triggers).
+- **Rhythmor y play:** botón `Config` en la biblioteca `LevelStudio` y `Config Rhythmor` en las opciones de `/play` (`RhythmorConfigModal` + `EditorConfigModal`); botones `Página completa` con icono en inventario de `/play`, `InventoryModal` y `SeasonHubPanel`.
+- **Secretos:** `deliverRewards` comprueba `userRewardExists` y no reentrega/rebota secretos ya obtenidos; el botón manual `Ver secreto` de recompensas activas sigue disponible.
+- **Validación:** `tsc --noEmit` (MuzicMania y `@ciszunetwork/utils`), ESLint focalizado, `build:vinext`, API dev (`skin-packages` 200 con 41 paquetes, interactions 200) y preview Playwright (dropdown, partículas, pack/detalle, sliders/lupa/descartar) verdes; `TODO.md` ajenos intactos.
+
+_Última revisión: 30 dic 2026._ Relacionado: `STATUS_SYSTEM.md`, `STORE_ECONOMY_PLAN.md`, `PROJECT_HISTORY.md`.

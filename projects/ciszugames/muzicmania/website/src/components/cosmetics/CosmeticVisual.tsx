@@ -4,7 +4,7 @@ import React, { useId } from 'react';
 import { ProfileFrame, ProfileName, getProfileTitle } from '@ciszu/ui';
 import { getArrowSkinVisual } from '@/lib/arrowSkins';
 import { getTailSkinVisual } from '@/lib/tailSkins';
-import type { SkinPalette } from '@/lib/skinPalettes';
+import { resolvePaletteColor, type SkinPalette } from '@/lib/skinPalettes';
 import { getParticleSkinVisual } from '@/lib/particleSkins';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -243,8 +243,8 @@ export function CosmeticVisual({ item, compact = false, previewName, palette }: 
   }
 
   if (category === 'particle_skin') {
-    const visual = getParticleSkinVisual(asset_key);
-    const particleColors = visual.colors.length > 0 ? visual.colors : baseColors;
+    const visual = getParticleSkinVisual(asset_key, palette);
+    const particleColors = visual.colors.length > 0 ? visual.colors : baseColors.map((color) => resolvePaletteColor(color, palette));
     const shape = String(metadata?.shape ?? visual.shape ?? 'circle');
     return <ParticlePreview colors={particleColors} shape={shape} />;
   }

@@ -192,7 +192,7 @@ export default function SeasonHubPanel({
             prefetch={false}
             className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-2 text-[7px] font-black uppercase tracking-widest text-white/45 transition hover:border-white/20 hover:text-white/80"
           >
-            {t('viewFullPass')} ↗
+            {t('viewFullPass')} <Icon name="external" size={10} />
           </Link>
         </div>
       </div>

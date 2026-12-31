@@ -1149,3 +1149,13 @@ _Última revisión: 30 dic 2026._ Relacionado: `PROJECTS_SYSTEM.md`.
 - **Validación:** `node --check`, `cargo check --offline`, `tsc --noEmit`, ESLint focalizado, `build:vinext` y pruebas Playwright de offline/móvil/web; `TODO.md` ajenos intactos.
 
 _Última revisión: 30 dic 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `LAUNCHER_SYSTEM.md`, `MOBILE_APP_SYSTEM.md`.
+
+
+## Historial — Sesión 30 dic 2026 (MuzicMania: paletas/partículas, paquetes de tienda, Rhythmor y secretos)
+
+- **Paletas/partículas:** dropdown de paletas estilizado con iconos y swatches; estudio de color con sliders neón, iconos, Descartar cambios y lupa de cuentagotas; partículas seleccionables por tecla con paleta y preview propias; motor Canvas aplica skin/paleta por carril; API de estilo valida propiedad.
+- **Tienda:** paquetes con Publicado por/Autor, precio original tachado, rebaja/ahorro, interacciones (tablas `skin_package_*` con RLS/triggers aplicadas en Supabase), menú 3 puntos, vista previa, carrito y detalle con los 2 artículos y sus opciones; carrito/checkout con paquetes y mixtos.
+- **Rhythmor/iconos/secretos:** acceso rápido a Config de Rhythmor desde biblioteca y opciones del juego; iconos en botones Página completa de inventario/pase; secretos de códigos solo se entregan/disparan la primera vez y quedan en el botón manual de recompensas activas.
+- **Validación:** `tsc --noEmit` (MuzicMania y utils), ESLint focalizado, `build:vinext`, API dev (`skin-packages` 200 con 41 paquetes, interactions 200) y preview Playwright (dropdown, partículas, detalle de pack, sliders/lupa/descartar) verdes; `TODO.md` ajenos intactos.
+
+_Última revisión: 30 dic 2026._ Relacionado: `PROJECTS_SYSTEM.md`, `STORE_ECONOMY_PLAN.md`.
