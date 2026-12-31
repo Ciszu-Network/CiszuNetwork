@@ -251,7 +251,7 @@ export default function SkinSetsPanel({
             className="inline-flex h-7 items-center gap-1 rounded-lg border border-amber-300/30 bg-amber-400/10 px-2 text-[7px] font-black uppercase tracking-widest text-amber-100 transition hover:bg-amber-400/20 disabled:opacity-25"
             title="Descartar los cambios sin guardar del conjunto activo"
           >
-            <InventoryIcon name="refresh" size={10} /> Cancelar
+            <InventoryIcon name="refresh" size={10} /> Descartar
           </button>
         </div>
       </div>
@@ -370,10 +370,20 @@ export default function SkinSetsPanel({
                     type="button"
                     onClick={() => onApply(set)}
                     className="inline-flex items-center gap-1 rounded-lg border border-cyan-300/35 bg-cyan-400/10 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-cyan-100 transition hover:bg-cyan-400/20"
-                    title="Aplicar este conjunto (carga loadout y paletas)"
+                    title="Aplicar este conjunto; si es el activo con cambios sin guardar, restablece el último guardado"
                   >
                     <InventoryIcon name="arrowRight" size={10} /> {active && !activeDirty ? 'Aplicado' : 'Aplicar'}
                   </button>
+                  {active && activeDirty && (
+                    <button
+                      type="button"
+                      onClick={onCancelChanges}
+                      className="inline-flex items-center gap-1 rounded-lg border border-amber-300/35 bg-amber-400/10 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-amber-100 transition hover:bg-amber-400/20"
+                      title="Descartar los cambios sin guardar y volver al último guardado del conjunto"
+                    >
+                      <InventoryIcon name="refresh" size={10} /> Descartar
+                    </button>
+                  )}
                   {active && (
                     <button
                       type="button"

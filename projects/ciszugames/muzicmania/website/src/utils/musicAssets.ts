@@ -35,6 +35,14 @@ export function trackBanner(trackId: string): string {
   return musicAsset(trackId, 'banner.png');
 }
 
+export function albumCover(albumName: string): string {
+  const known = TRACKS_DATA.find((track) => track.album === albumName);
+  const slug = known
+    ? albumSlugForTrack(known.id)
+    : albumName.toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  return resolveAssetPath(`projects/muzicmania/content/music/albums/${slug}/cover.png`);
+}
+
 /**
  * Candidatos de audio para un track, de más a menos preferente:
  *   1. CDN `.ogg`  — entrega oficial (Vorbis q5).

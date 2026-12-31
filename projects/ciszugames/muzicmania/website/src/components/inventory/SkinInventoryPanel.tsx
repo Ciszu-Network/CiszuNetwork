@@ -26,9 +26,13 @@ import { FREE_ARROW_SKINS } from '@/lib/arrowSkins';
 import { FREE_TAIL_SKINS } from '@/lib/tailSkins';
 import { packageComponentKeys } from '@/lib/skinPackages';
 import { InventoryIcon } from '@/components/inventory/InventoryIcons';
+import { CreatorLine, InteractionButtons, type InteractionKind } from '@/components/shop/ShopBits';
+import { ShopItemActionsMenu } from '@/components/shop/ShopUi';
+import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
 
 export interface SkinInventoryItem {
   item_id: string;
+  equipped_slot?: string | null;
   quantity?: number;
   acquired_via?: string;
   trial_expires_at?: string | null;
@@ -397,6 +401,10 @@ export default function SkinInventoryPanel({
   onChangeLoadout,
   onOpenStudio,
   onChangePalettes,
+  resolveShopItem,
+  onToggleInteraction,
+  isInteractionBusy,
+  onInfoItem,
 }: {
   entries: SkinInventoryItem[];
   packages: SkinPackage[];
@@ -406,6 +414,10 @@ export default function SkinInventoryPanel({
   onChangeLoadout: (next: SkinLoadout) => void;
   onOpenStudio: (kind: 'arrow' | 'tail' | 'particle', assetKey: string) => void;
   onChangePalettes?: (next: SkinPalette[]) => void;
+  resolveShopItem: (item: ShopItem) => ShopItem;
+  onToggleInteraction: (item: ShopItem, kind: InteractionKind) => void;
+  isInteractionBusy: (itemId: string, kind: InteractionKind) => boolean;
+  onInfoItem: (item: ShopItem) => void;
 }) {
   const ownedArrow = useMemo(() => {
     const set = new Set<string>(Array.from(FREE_ARROW_SKINS));
@@ -509,6 +521,35 @@ export default function SkinInventoryPanel({
     onChangeLoadout(unequipAssetFromLanes(loadout, slot, assetKey, bundleFallback));
   };
 
+  const renderItemMeta = (shopItem: ShopItem) => {
+    const busyKinds = (['favorite', 'save'] as InteractionKind[]).filter((kind) => isInteractionBusy(shopItem.id, kind));
+    return (
+      <div className="mt-2 space-y-1.5">
+        <p className="text-center text-[8px] font-black uppercase tracking-widest text-white/35">
+          {Number(shopItem.price_points ?? 0) > 0 ? (
+            <span className="inline-flex items-center gap-1">
+              <BeatzIcon size={10} /> Valor del objeto: {Number(shopItem.price_points ?? 0).toLocaleString('es-VE')} Beatz
+            </span>
+          ) : (
+            'Incluido gratis'
+          )}
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-1.5">
+          <InteractionButtons
+            item={{ ...shopItem, owned: true, permanent_owned: true }}
+            kinds={['favorite', 'save']}
+            compact
+            centered
+            busyKinds={busyKinds}
+            onToggle={onToggleInteraction}
+          />
+          <ShopItemActionsMenu item={shopItem} onInfo={() => onInfoItem(shopItem)} />
+        </div>
+        <CreatorLine item={shopItem} compact centered />
+      </div>
+    );
+  };
+
   const renderSmartActions = (slot: SkinSlotKind, assetKey: string, activeLanes: number[], accent: 'cyan' | 'fuchsia' = 'cyan') => {
     if (activeLanes.length === 0) {
       return (
@@ -563,6 +604,7 @@ export default function SkinInventoryPanel({
       .find(Boolean) ?? '';
     const palette = paletteById(palettes, paletteId);
     const previewItem = componentAsShopItem(pkg, component);
+    const shopItem = resolveShopItem(previewItem);
     const scope = paletteScope(role, assetKey);
     return (
       <div key={`${pkg.id}-${role}`} className={`rounded-xl border p-2.5 ${owned ? 'border-white/10 bg-black/35' : 'border-dashed border-white/10 bg-black/20'}`}>
@@ -578,6 +620,9 @@ export default function SkinInventoryPanel({
             <p className="mt-0.5 flex items-center gap-1.5 text-[8px] font-bold uppercase tracking-widest text-white/35">
               {role === 'arrow' ? 'Flecha · Arrow skin' : 'Estela · Tail skin'}
               {activeLanes.length > 0 && <LaneDots activeLanes={activeLanes} />}
+            </p>
+            <p className="mt-1 line-clamp-2 text-[8px] leading-relaxed text-white/45">
+              {shopItem.description || component.description || 'Objeto cosmético de MuzicMania.'}
             </p>
             {owned ? (
               <>
@@ -638,6 +683,7 @@ export default function SkinInventoryPanel({
             )}
           </div>
         )}
+        {owned && renderItemMeta(shopItem)}
         {!owned && (
           <Link href={`/shop?item=${encodeURIComponent(pkg.slug)}`} className="mt-2 inline-flex rounded-lg border border-cyan-300/30 bg-cyan-400/10 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest text-cyan-100 hover:bg-cyan-400/20">
             Ver artículo en el pack
@@ -653,6 +699,12 @@ export default function SkinInventoryPanel({
     const paletteId = activeLanes.map((index) => loadout.lanes[index].particlePaletteId).find(Boolean) ?? '';
     const palette = paletteById(palettes, paletteId);
     const scope = paletteScope('particle', assetKey);
+    const shopItem = resolveShopItem({
+      ...(entry.item as unknown as ShopItem),
+      owned: true,
+      permanent_owned: true,
+      equippedSlot: entry.equipped_slot ?? null,
+    });
     return (
       <article
         key={`particle-${assetKey}`}
@@ -671,6 +723,9 @@ export default function SkinInventoryPanel({
             <p className="mt-0.5 flex items-center gap-1.5 text-[8px] font-bold uppercase tracking-widest text-fuchsia-300/80">
               <PanelIcon name="sparkles" size={10} /> Partículas · Splash por tecla
               {activeLanes.length > 0 && <LaneDots activeLanes={activeLanes} />}
+            </p>
+            <p className="mt-1 line-clamp-2 text-[8px] leading-relaxed text-white/45">
+              {shopItem.description || entry.item.description || 'Estallido de partículas de MuzicMania.'}
             </p>
             <div className="mt-1.5 flex flex-wrap items-center gap-1">
               {LANE_LABELS.map((label, lane) => {
@@ -691,9 +746,15 @@ export default function SkinInventoryPanel({
                   </button>
                 );
               })}
-              <span className="ml-1 text-[7px] font-bold uppercase tracking-widest text-white/25">
-                sin asignar = partícula global
-              </span>
+              {activeLanes.length === 0 ? (
+                <span className="ml-1 text-[7px] font-bold uppercase tracking-widest text-white/25">
+                  Sin teclas asignadas · se usa la partícula global
+                </span>
+              ) : activeLanes.length < 4 ? (
+                <span className="ml-1 text-[7px] font-bold uppercase tracking-widest text-white/25">
+                  Teclas restantes usan la partícula global
+                </span>
+              ) : null}
             </div>
             <div className="mt-1.5 flex flex-wrap items-center gap-1">
               {renderSmartActions('particle', assetKey, activeLanes, 'fuchsia')}
@@ -724,6 +785,7 @@ export default function SkinInventoryPanel({
             <span className="text-[7px] font-bold uppercase tracking-widest text-white/30">Asigna a una tecla para usar paleta</span>
           )}
         </div>
+        {renderItemMeta(shopItem)}
       </article>
     );
   };

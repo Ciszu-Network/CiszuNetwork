@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { useToast, PromoCodeCard, HobbyGate, PROFILE_FRAMES } from '@ciszu/ui';
+import { useToast, PromoCodeCard, HobbyGate, PROFILE_FRAMES, useOverlayPortalTarget } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
 import { equipItem, unequipItem, updateStreakAction, activateXpBooster, fetchXpBoosterStatus, fetchShopPreferences, updateShopPreferences, fetchSkinPackages, fetchSkinStyle, saveSkinStyle, type XpBoosterStatus } from '@/lib/economy/client';
 import { fetchShopInteractions, fetchShopItems, toggleShopInteraction } from '@/lib/economy/client';
@@ -60,7 +60,7 @@ import { navigateInternal } from '@/lib/embedNav';
 
 interface InventoryItem {
   item_id: string;
-  equipped_slot: string | null;
+  equipped_slot?: string | null;
   acquired_via: string;
   acquired_at: string;
   quantity?: number;
@@ -255,6 +255,7 @@ export default function InventorySection({
 }) {
   const { toast } = useToast();
   const { t: st } = useSeasonT();
+  const overlayPortalTarget = useOverlayPortalTarget();
   const { points: walletPoints } = useWalletBalance(isOwnProfile ? userId : null);
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -454,7 +455,14 @@ export default function InventorySection({
         fetchSkinPackages().catch(() => ({ packages: [] as SkinPackage[] })),
       ]);
       const combinedPackages = [...(skinPkgData.packages ?? []), ...freeSkinPackages()];
-      setShopItems(catalog.items);
+      const catalogById = new Map<string, ShopItem>();
+      for (const item of catalog.items) catalogById.set(item.id, item);
+      for (const pkg of combinedPackages) {
+        for (const component of pkg.components ?? []) {
+          if (!catalogById.has(component.id)) catalogById.set(component.id, component);
+        }
+      }
+      setShopItems(Array.from(catalogById.values()));
       setSkinPackages(combinedPackages);
       setWishTicketTarget(loadedPrefs?.wish_ticket_item_id ?? null);
       const itemIds = [
@@ -597,7 +605,7 @@ export default function InventorySection({
 
   const commitStyle = useCallback((
     patch: { loadout?: SkinLoadout; palettes?: SkinPalette[]; preferences?: SkinSetPreferences },
-    options: { history?: boolean; syncDefault?: boolean } = {},
+    options: { history?: boolean } = {},
   ): Promise<void> => {
     const previous: StyleSnapshot = {
       loadout: loadoutRef.current,
@@ -614,27 +622,16 @@ export default function InventorySection({
       currentPreferencesRef.current = nextPreferences;
       applyPreferences(nextPreferences);
     }
-    const activeId = activeSetIdRef.current;
-    const currentSets = setsRef.current;
-    const defaultActive = activeId === 'default' || !currentSets.some((set) => set.id === activeId);
-    const payload: { loadout?: SkinLoadout; palettes?: SkinPalette[]; sets?: SkinSet[] } = {};
+    // Los cambios se guardan como estado de trabajo del estilo, pero NO
+    // sobrescriben automáticamente el conjunto activo (incluido Default).
+    // El usuario debe pulsar «Guardar» para fijarlos en su conjunto; así
+    // «Aplicar»/«Descartar» pueden restaurar el último guardado real.
+    const payload: { loadout?: SkinLoadout; palettes?: SkinPalette[] } = {};
     if (patch.loadout) payload.loadout = nextLoadout;
     if (patch.palettes) payload.palettes = nextPalettes;
-    if (defaultActive && options.syncDefault !== false) {
-      const nowIso = new Date().toISOString();
-      const existing = currentSets.find((set) => set.id === 'default');
-      const updated: SkinSet = existing
-        ? { ...existing, loadout: nextLoadout, palettes: nextPalettes, preferences: nextPreferences, updatedAt: nowIso }
-        : { ...defaultSkinSet(), loadout: nextLoadout, palettes: nextPalettes, preferences: nextPreferences, updatedAt: nowIso };
-      const nextSets = existing
-        ? currentSets.map((set) => (set.id === 'default' ? updated : set))
-        : [updated, ...currentSets];
-      setSetsState(nextSets);
-      payload.sets = nextSets;
-    }
-    if (!payload.loadout && !payload.palettes && !payload.sets) return Promise.resolve();
+    if (!payload.loadout && !payload.palettes) return Promise.resolve();
     return enqueueSave(payload);
-  }, [applyPreferences, enqueueSave, pushHistory, setLoadoutState, setPalettesState, setSetsState]);
+  }, [applyPreferences, enqueueSave, pushHistory, setLoadoutState, setPalettesState]);
 
   const activeSet = useMemo(
     () => skinSets.find((set) => set.id === activeSetId) ?? skinSets[0] ?? null,
@@ -642,13 +639,12 @@ export default function InventorySection({
   );
   const activeSetDirty = useMemo(() => {
     if (!skinStyleLoaded || !activeSet) return false;
-    if (activeSetId === 'default') return false;
     return !setMatchesSnapshot(activeSet, {
       loadout: skinLoadout,
       palettes: skinPalettes,
       preferences: currentPreferences,
     });
-  }, [activeSet, activeSetId, currentPreferences, skinLoadout, skinPalettes, skinStyleLoaded]);
+  }, [activeSet, currentPreferences, skinLoadout, skinPalettes, skinStyleLoaded]);
 
   const snapshotFromCurrent = useCallback((): StyleSnapshot => ({
     loadout: loadoutRef.current,
@@ -735,14 +731,19 @@ export default function InventorySection({
   const handleApplySetClick = useCallback((setId: string) => {
     const target = setsRef.current.find((set) => set.id === setId);
     if (!target) return;
-    const matchesCurrent = setMatchesSnapshot(target, snapshotFromCurrent());
-    if (activeSetIdRef.current === setId && !activeSetDirty && matchesCurrent) return;
-    if (activeSetDirty && activeSetIdRef.current !== 'default') {
+    const sameAsActive = activeSetIdRef.current === setId;
+    if (sameAsActive) {
+      // Aplicar el conjunto activo siempre restablece al último guardado
+      // (descarta los cambios sin guardar actuales).
+      void performApplySet(setId).catch(() => undefined);
+      return;
+    }
+    if (activeSetDirty) {
       setPendingSetApply(setId);
       return;
     }
     void performApplySet(setId).catch(() => undefined);
-  }, [activeSetDirty, performApplySet, snapshotFromCurrent]);
+  }, [activeSetDirty, performApplySet]);
 
   const handleRenameSet = useCallback((setId: string, name: string) => {
     const trimmed = name.trim().slice(0, 40);
@@ -798,34 +799,12 @@ export default function InventorySection({
     })();
   }, [pendingSetApply, performApplySet, saveActiveSet]);
 
-  const stashCurrentIntoDefault = useCallback(() => {
-    const nowIso = new Date().toISOString();
-    const snapshot = snapshotFromCurrent();
-    const currentSets = setsRef.current;
-    const existing = currentSets.find((set) => set.id === 'default');
-    const updated: SkinSet = existing
-      ? { ...existing, loadout: snapshot.loadout, palettes: snapshot.palettes, preferences: snapshot.preferences, updatedAt: nowIso }
-      : { ...defaultSkinSet(), loadout: snapshot.loadout, palettes: snapshot.palettes, preferences: snapshot.preferences, createdAt: nowIso, updatedAt: nowIso };
-    const nextSets = existing
-      ? currentSets.map((set) => (set.id === 'default' ? updated : set))
-      : [updated, ...currentSets];
-    setSetsState(nextSets);
-    return enqueueSave({ sets: nextSets });
-  }, [enqueueSave, setSetsState, snapshotFromCurrent]);
-
-  const handleConfirmPendingStash = useCallback(() => {
+  const handleConfirmPendingDiscard = useCallback(() => {
     const target = pendingSetApply;
     if (!target) return;
     setPendingSetApply(null);
-    void (async () => {
-      try {
-        await stashCurrentIntoDefault();
-        await performApplySet(target);
-      } catch {
-        /* el error ya se notificó y se recargó el estilo */
-      }
-    })();
-  }, [performApplySet, pendingSetApply, stashCurrentIntoDefault]);
+    void performApplySet(target).catch(() => undefined);
+  }, [pendingSetApply, performApplySet]);
 
   const handleUndoStyle = useCallback(() => {
     if (styleHistory.length === 0) return;
@@ -854,7 +833,6 @@ export default function InventorySection({
   }, [commitStyle, snapshotFromCurrent, styleFuture]);
 
   const handleCancelStyleChanges = useCallback(() => {
-    if (activeSetIdRef.current === 'default') return;
     const targetSet = setsRef.current.find((set) => set.id === activeSetIdRef.current);
     if (!targetSet) return;
     void performApplySet(targetSet.id).catch(() => undefined);
@@ -877,14 +855,12 @@ export default function InventorySection({
         const href = link.getAttribute('href') ?? '';
         if (!href || href.startsWith('#') || link.getAttribute('target') === '_blank') return;
       }
-      const proceed = window.confirm('Tienes cambios sin guardar en este conjunto. Si sales ahora, se conservarán en el conjunto Default. ¿Continuar?');
+      const proceed = window.confirm('Tienes cambios sin guardar en este conjunto. Si sales ahora, no se guardarán en el conjunto. ¿Continuar?');
       if (!proceed) {
         event.preventDefault();
         event.stopPropagation();
         event.stopImmediatePropagation();
-        return;
       }
-      void stashCurrentIntoDefault().catch(() => undefined);
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     document.addEventListener('click', onClickGuard, true);
@@ -892,7 +868,7 @@ export default function InventorySection({
       window.removeEventListener('beforeunload', onBeforeUnload);
       document.removeEventListener('click', onClickGuard, true);
     };
-  }, [activeSetDirty, stashCurrentIntoDefault]);
+  }, [activeSetDirty]);
 
   useEffect(() => {
     const check = () => {
@@ -1116,18 +1092,45 @@ export default function InventorySection({
   const listItemsFor = useCallback(
     (kind: 'favorites' | 'saves' | 'wishes') => {
       const needle = query.trim().toLowerCase();
-      return (shopLists[kind] ?? [])
+      const base = (shopLists[kind] ?? [])
         .map((id) => shopItemsById.get(id))
         .filter((item): item is ShopItem => Boolean(item))
         .filter((item) => {
+          if (categoryFilter.length > 0 && !categoryFilter.includes(item.category)) return false;
+          if (rarityFilter.length > 0 && !rarityFilter.includes(item.rarity)) return false;
           if (!needle) return true;
-          return [item.name, item.description, item.slug, item.category, item.rarity]
+          return [
+            item.name,
+            item.description,
+            item.slug,
+            item.asset_key,
+            item.category,
+            CATEGORY_META[item.category]?.label ?? '',
+            RARITY_META[item.rarity]?.label ?? '',
+            item.publisher?.name ?? '',
+            item.author?.name ?? '',
+          ]
             .join(' ')
             .toLowerCase()
             .includes(needle);
         });
+      const categoryRank = (category: string) => {
+        const idx = CATEGORY_ORDER.indexOf(category as (typeof CATEGORY_ORDER)[number]);
+        return idx === -1 ? CATEGORY_ORDER.length : idx;
+      };
+      return [...base].sort((a, b) => {
+        if (sortBy === 'name-asc') return a.name.localeCompare(b.name);
+        if (sortBy === 'name-desc') return b.name.localeCompare(a.name);
+        if (sortBy === 'rarity-desc' || sortBy === 'rarity-asc') {
+          const diff = (RARITY_META[a.rarity]?.weight ?? 0) - (RARITY_META[b.rarity]?.weight ?? 0);
+          return sortBy === 'rarity-desc' ? -diff || a.name.localeCompare(b.name) : diff || a.name.localeCompare(b.name);
+        }
+        if (sortBy === 'price-desc') return Number(b.price_points ?? 0) - Number(a.price_points ?? 0) || a.name.localeCompare(b.name);
+        if (sortBy === 'price-asc') return Number(a.price_points ?? 0) - Number(b.price_points ?? 0) || a.name.localeCompare(b.name);
+        return categoryRank(a.category) - categoryRank(b.category) || a.name.localeCompare(b.name);
+      });
     },
-    [query, shopItemsById, shopLists],
+    [categoryFilter, query, rarityFilter, shopItemsById, shopLists, sortBy],
   );
 
   const hasActiveFilters = Boolean(query.trim()) || categoryFilter.length > 0 || rarityFilter.length > 0 || sortBy !== 'category';
@@ -1584,6 +1587,25 @@ export default function InventorySection({
     } as ShopItem;
   }, [interactionCounts, shopItemsById, shopLists.favorites, shopLists.saves, shopLists.wishes]);
 
+  const resolveCatalogShopItem = useCallback((item: ShopItem): ShopItem => {
+    const catalog = shopItemsById.get(item.id);
+    const counts = interactionCounts[item.id];
+    const base = catalog ? { ...catalog, ...item } : item;
+    return {
+      ...base,
+      publisher: item.publisher ?? catalog?.publisher ?? null,
+      author: item.author ?? catalog?.author ?? null,
+      owned: true,
+      permanent_owned: true,
+      is_favorite: shopLists.favorites.includes(item.id),
+      is_saved: shopLists.saves.includes(item.id),
+      is_wished: shopLists.wishes.includes(item.id),
+      favorite_count: counts?.favorite_count ?? base.favorite_count ?? 0,
+      save_count: counts?.save_count ?? base.save_count ?? 0,
+      wish_count: counts?.wish_count ?? base.wish_count ?? 0,
+    };
+  }, [interactionCounts, shopItemsById, shopLists.favorites, shopLists.saves, shopLists.wishes]);
+
   const wishTicketCount = useMemo(
     () => items
       .filter((entry) => entry.item.category === 'booster' && boosterTypeOf(entry.item) === 'wish_ticket')
@@ -1658,6 +1680,7 @@ export default function InventorySection({
     const isDefaultItem = isDefaultCosmetic(entry.item);
     const isAnimatedItem = isAnimatedCosmetic(entry.item);
     const titleDef = titleDefForItem(entry.item);
+    const isEarnedOnly = Boolean(titleDef?.earned || entry.item.metadata?.hidden_from_shop === true || entry.item.metadata?.earned === true);
     const xpBoosterActive = xpBoosterItem && Boolean(xpBooster?.active && xpBooster.until && Date.parse(xpBooster.until) > clock);
     const acquiredRecently = isCreatedRecently(entry.acquired_at, SEASON_NEW_WINDOWS.inventoryDays, clock);
     const boosterMinutes = Number(entry.item.metadata?.duration_minutes ?? 0);
@@ -1744,7 +1767,12 @@ export default function InventorySection({
             </p>
           )}
           <div className="mt-2 text-center text-[8px] font-black uppercase tracking-widest text-white/35">
-            {isDefaultItem ? 'Incluido para todos · Predeterminado' : isSynthetic ? 'Incluido gratis' : titleDef?.earned ? 'Ganado · no se vende' : <span className="inline-flex items-center gap-1"><BeatzIcon size={11} /> Valor del objeto: {Number(entry.item.price_points ?? 0).toLocaleString('es-VE')} Beatz</span>}
+            {isDefaultItem ? 'Incluido para todos · Predeterminado' : isSynthetic ? 'Incluido gratis' : (
+              <span className="inline-flex items-center gap-1">
+                <BeatzIcon size={11} /> Valor del objeto: {Number(entry.item.price_points ?? 0).toLocaleString('es-VE')} Beatz
+                {isEarnedOnly ? ' · No se vende' : ''}
+              </span>
+            )}
           </div>
           <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
             {isOwnProfile && (
@@ -1875,6 +1903,57 @@ export default function InventorySection({
     );
   };
 
+  const activeListKind: 'favorites' | 'saves' | 'wishes' | null = activeTab === 'favorites' || activeTab === 'saves' || activeTab === 'wishes'
+    ? activeTab
+    : null;
+  const isListView = isOwnProfile && activeListKind !== null;
+  const activeListItems = activeListKind ? listItemsFor(activeListKind) : [];
+  const activeListTotal = activeListKind
+    ? (shopLists[activeListKind] ?? []).map((id) => shopItemsById.get(id)).filter(Boolean).length
+    : 0;
+  const isPromoView = isOwnProfile && activeTab === 'promo';
+  const inventoryValuePill = (
+    <button
+      type="button"
+      onClick={() => openValuePreview('BEATZ')}
+      aria-haspopup="dialog"
+      className="group inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-yellow-300/20 bg-yellow-300/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-yellow-200 transition hover:border-yellow-300/50 hover:bg-yellow-300/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300/60"
+      title="Suma del valor de los objetos de este inventario (no es tu saldo disponible). Click para ver el desglose por objeto."
+    >
+      <BeatzIcon size={12} /> Valor del inventario: {inventoryValue.toLocaleString('es-VE')} Beatz
+      <EyeIcon size={11} className="opacity-45 transition group-hover:opacity-100" />
+    </button>
+  );
+  const balancePill = isOwnProfile ? (
+    <Link
+      href="/settings?tab=billing"
+      className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-400/35 bg-gradient-to-r from-blue-500/15 via-purple-500/15 to-fuchsia-500/15 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-fuchsia-100 transition hover:border-fuchsia-300/70 hover:from-blue-500/25 hover:via-purple-500/25 hover:to-fuchsia-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-300/60"
+      title="Ir a facturación"
+      aria-label="Ver facturación y saldo de Beatz"
+    >
+      <BeatzIcon size={12} /> {walletPoints === null ? '…' : walletPoints.toLocaleString('es-VE')} Beatz
+    </Link>
+  ) : null;
+  const seasonCurrencyPill = isOwnProfile ? (
+    <span className="group relative inline-flex rounded-full">
+      <SeasonCurrencyCounter compact />
+      <button
+        type="button"
+        onClick={() => openValuePreview('COINS')}
+        aria-haspopup="dialog"
+        aria-label={`Ver el valor del inventario en ${seasonMeta?.currencyName ?? 'moneda de temporada'}`}
+        title={`Ver desglose en ${seasonMeta?.currencyName ?? 'moneda de temporada'}`}
+        className="absolute inset-0 z-10 cursor-pointer rounded-full transition group-hover:bg-white/[0.06] group-hover:ring-1 group-hover:ring-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-300/70"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-1 -top-1 z-20 grid h-3.5 w-3.5 place-items-center rounded-full border border-white/20 bg-black/90 text-white/70 opacity-0 transition group-hover:opacity-100"
+      >
+        <EyeIcon size={7} />
+      </span>
+    </span>
+  ) : null;
+
   return (
     <section className={embedded ? 'space-y-4' : 'space-y-5 rounded-[2.5rem] border border-white/10 bg-white/[0.03] p-5 md:p-7'}>
       <style>{`
@@ -1883,57 +1962,24 @@ export default function InventorySection({
           to { opacity: 1; transform: translateY(0); }
         }
       `}</style>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        {!hideDuplicateHeader && (
-          <div>
-            <h2 className="flex items-center gap-2 font-header text-2xl font-black uppercase italic tracking-tighter text-yellow-300">
-              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2}><path d="M4 7h16v13H4z" /><path d="M8 7V4h8v3" /><path d="M9 12h6" /></svg>
-              Inventario
-            </h2>
-            <p className="mt-1 text-[9px] font-bold uppercase tracking-widest text-gray-500">El mismo inventario del juego, el perfil y Twangies · por categorías.</p>
-          </div>
-        )}
-        <div className={`flex flex-wrap items-center gap-2 text-[9px] font-black uppercase tracking-widest ${hideDuplicateHeader ? 'w-full justify-between' : ''}`}>
-          <span className="rounded-full border border-white/10 bg-black/30 px-3 py-1.5 text-white/50">{entries.length} objetos</span>
-          <button
-            type="button"
-            onClick={() => openValuePreview('BEATZ')}
-            aria-haspopup="dialog"
-            className="group inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-yellow-300/20 bg-yellow-300/10 px-3 py-1.5 text-yellow-200 transition hover:border-yellow-300/50 hover:bg-yellow-300/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300/60"
-            title="Suma del valor de los objetos de este inventario (no es tu saldo disponible). Click para ver el desglose por objeto."
-          >
-            <BeatzIcon size={12} /> Valor del inventario: {inventoryValue.toLocaleString('es-VE')} Beatz
-            <EyeIcon size={11} className="opacity-45 transition group-hover:opacity-100" />
-          </button>
-          {isOwnProfile && (
-            <>
-              <span
-                className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-400/35 bg-gradient-to-r from-blue-500/15 via-purple-500/15 to-fuchsia-500/15 px-3 py-1.5 text-fuchsia-100"
-                title="Beatz disponibles ahora en tu cuenta."
-              >
-                <BeatzIcon size={12} /> Saldo actual: {walletPoints === null ? '…' : walletPoints.toLocaleString('es-VE')} Beatz
-              </span>
-              <span className="group relative inline-flex rounded-full">
-                <SeasonCurrencyCounter compact />
-                <button
-                  type="button"
-                  onClick={() => openValuePreview('COINS')}
-                  aria-haspopup="dialog"
-                  aria-label={`Ver el valor del inventario en ${seasonMeta?.currencyName ?? 'moneda de temporada'}`}
-                  title={`Ver desglose en ${seasonMeta?.currencyName ?? 'moneda de temporada'}`}
-                  className="absolute inset-0 z-10 cursor-pointer rounded-full transition group-hover:bg-white/[0.06] group-hover:ring-1 group-hover:ring-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-300/70"
-                />
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -right-1 -top-1 z-20 grid h-3.5 w-3.5 place-items-center rounded-full border border-white/20 bg-black/90 text-white/70 opacity-0 transition group-hover:opacity-100"
-                >
-                  <EyeIcon size={7} />
-                </span>
-              </span>
-            </>
+      {(!hideDuplicateHeader || !isOwnProfile) && (
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          {!hideDuplicateHeader && (
+            <div>
+              <h2 className="flex items-center gap-2 font-header text-2xl font-black uppercase italic tracking-tighter text-yellow-300">
+                <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2}><path d="M4 7h16v13H4z" /><path d="M8 7V4h8v3" /><path d="M9 12h6" /></svg>
+                Inventario
+              </h2>
+              <p className="mt-1 text-[9px] font-bold uppercase tracking-widest text-gray-500">El mismo inventario del juego, el perfil y Twangies · por categorías.</p>
+            </div>
+          )}
+          {!isOwnProfile && (
+            <div className="flex flex-wrap items-center gap-2 text-[9px] font-black uppercase tracking-widest">
+              {inventoryValuePill}
+            </div>
           )}
         </div>
-      </div>
+      )}
 
       {isOwnProfile && xpBooster?.active && xpBooster.until && Date.parse(xpBooster.until) > clock && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300/35 bg-gradient-to-r from-amber-400/15 via-orange-500/10 to-fuchsia-500/10 px-4 py-3">
@@ -1957,7 +2003,7 @@ export default function InventorySection({
             }`}
           >
             <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke="currentColor" strokeWidth={2}><path d="M4 7h16v13H4z" /><path d="M8 7V4h8v3" /></svg>
-            Objetos
+            Objetos ({entries.length} {entries.length === 1 ? 'objeto' : 'objetos'})
           </button>
           {([
             { id: 'favorites' as const, label: 'Favoritos', count: shopLists.favorites.length, color: 'border-rose-300/35 bg-rose-400/15 text-rose-200', icon: 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z' },
@@ -1986,35 +2032,100 @@ export default function InventorySection({
             <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke="currentColor" strokeWidth={2}><path d="M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-7" /><path d="M2 7h20v5H2zM12 7v13M12 7H8.5A2.5 2.5 0 1 1 11 4.5L12 7zM12 7h3.5A2.5 2.5 0 1 0 13 4.5L12 7z" /></svg>
             Canjear código PROMO
           </button>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {inventoryValuePill}
+            {balancePill}
+            {seasonCurrencyPill}
+          </div>
         </div>
       )}
 
       <div className={isOwnProfile ? 'grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start' : ''}>
         <div className="min-w-0 space-y-5">
-      {isOwnProfile && (activeTab === 'favorites' || activeTab === 'saves' || activeTab === 'wishes') ? (() => {
-        const kind = activeTab;
-        const list = listItemsFor(kind);
+      {activeTab !== 'promo' && (
+        <div
+          ref={stickyBarRef}
+          style={{ top: stickyTop }}
+          className="sticky z-30 space-y-3 rounded-2xl border border-white/10 bg-[#070a14]/85 p-3 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)] backdrop-blur-xl"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-[220px] flex-1">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/35">
+                <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+              </span>
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={isListView && activeListKind ? `Buscar en ${listLabels[activeListKind].title.toLowerCase()}…` : 'Buscar objeto, categoría, rareza o slug…'}
+                aria-label={isListView && activeListKind ? `Buscar en ${listLabels[activeListKind].title}` : 'Buscar en el inventario'}
+                className="h-10 w-full rounded-xl border border-white/10 bg-black/45 pl-9 pr-3 text-[11px] font-bold text-white outline-none placeholder:text-white/25 focus:border-neon-cyan/60"
+              />
+            </div>
+            <ShopMultiFilterDropdown
+              label="Categoría"
+              allLabel="Todas"
+              value={categoryFilter}
+              onChange={setCategoryFilter}
+              options={CATEGORY_ORDER.map((category) => ({
+                id: category,
+                label: CATEGORY_META[category].label,
+                color: CATEGORY_META[category].color,
+                icon: <CategoryIcon category={category} size={13} />,
+              }))}
+            />
+            <ShopMultiFilterDropdown
+              label="Rareza"
+              allLabel="Todas"
+              value={rarityFilter}
+              onChange={setRarityFilter}
+              options={Object.entries(RARITY_META).map(([id, meta]) => ({
+                id,
+                label: meta.label,
+                color: meta.color,
+                icon: <RarityIcon rarity={id} size={13} />,
+              }))}
+            />
+            <ShopSortDropdown value={sortBy} onChange={setSortBy} />
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/30 bg-rose-400/10 px-3 py-2.5 text-[9px] font-black uppercase tracking-widest text-rose-200 transition hover:bg-rose-400/20"
+              >
+                <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+                Limpiar filtros
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[9px] font-black uppercase tracking-widest text-white/35">
+            <span>
+              {isListView
+                ? `Mostrando ${activeListItems.length} de ${activeListTotal} · resultados filtrados`
+                : `Mostrando ${filtered.length} de ${entries.length} · ${grouped ? 'agrupado por categoría' : 'resultados filtrados'}`}
+            </span>
+            {isOwnProfile && activeTab === 'items' && (
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" onClick={() => setSelected(new Set(filtered.filter((entry) => entry.item.category === 'booster').map((entry) => entry.item_id)))} className="text-white/50 underline decoration-white/20 underline-offset-2 hover:text-white">
+                  Seleccionar potenciadores
+                </button>
+                {selected.size > 0 && (
+                  <button type="button" onClick={() => setSelected(new Set())} className="text-white/50 underline decoration-white/20 underline-offset-2 hover:text-white">
+                    Quitar selección
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {isListView && activeListKind ? (() => {
+        const kind = activeListKind;
+        const list = activeListItems;
         const labels = listLabels[kind];
         const toggleKinds: InteractionKind[] = kind === 'wishes' ? ['save', 'wish'] : ['favorite', 'save'];
         return (
           <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-black/25 p-3">
-              <div className="relative min-w-[220px] flex-1">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/35">
-                  <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-                </span>
-                <input
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder={`Buscar en ${labels.title.toLowerCase()}…`}
-                  aria-label={`Buscar en ${labels.title}`}
-                  className="h-10 w-full rounded-xl border border-white/10 bg-black/45 pl-9 pr-3 text-[11px] font-bold text-white outline-none placeholder:text-white/25 focus:border-neon-cyan/60"
-                />
-              </div>
-              <span className="rounded-full border border-white/10 bg-black/30 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-white/45">
-                {list.length} artículo(s)
-              </span>
-            </div>
             {kind === 'wishes' && (
               <div className="rounded-2xl border border-fuchsia-400/25 bg-gradient-to-r from-fuchsia-500/10 via-purple-500/10 to-cyan-400/10 p-3">
                 <p className="flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.2em] text-fuchsia-200">
@@ -2037,7 +2148,7 @@ export default function InventorySection({
                   )}
                   <button
                     type="button"
-                    disabled={busy !== null || wishTicketCount <= 0 || list.length === 0}
+                    disabled={busy !== null || wishTicketCount <= 0 || activeListTotal === 0}
                     onClick={() => void activateWishTicketFromList()}
                     className="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-fuchsia-300/45 bg-fuchsia-500/20 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-fuchsia-50 transition hover:bg-fuchsia-500/30 disabled:opacity-35"
                   >
@@ -2050,10 +2161,16 @@ export default function InventorySection({
               <p className="rounded-2xl border border-dashed border-white/10 p-8 text-center text-[10px] font-black uppercase tracking-widest text-white/35">Cargando {labels.title.toLowerCase()}…</p>
             ) : list.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-white/10 p-8 text-center">
-                <p className="text-[10px] font-black uppercase tracking-widest text-white/45">{query.trim() ? 'Sin resultados en esta búsqueda.' : labels.empty}</p>
-                <Link href="/shop" className="mt-3 inline-flex rounded-xl border border-fuchsia-300/35 bg-fuchsia-400/10 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-fuchsia-100 transition hover:bg-fuchsia-400/20">
-                  Explorar Twangies
-                </Link>
+                <p className="text-[10px] font-black uppercase tracking-widest text-white/45">{activeListTotal === 0 ? labels.empty : 'Ningún artículo coincide con los filtros.'}</p>
+                {activeListTotal > 0 && hasActiveFilters ? (
+                  <button type="button" onClick={clearFilters} className="mt-3 inline-flex rounded-xl border border-white/15 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-white">
+                    Limpiar filtros
+                  </button>
+                ) : (
+                  <Link href="/shop" className="mt-3 inline-flex rounded-xl border border-fuchsia-300/35 bg-fuchsia-400/10 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-fuchsia-100 transition hover:bg-fuchsia-400/20">
+                    Explorar Twangies
+                  </Link>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -2068,6 +2185,7 @@ export default function InventorySection({
                       <div className="flex flex-col items-center gap-1">
                         <h3 className="text-center font-header text-[13px] font-black uppercase italic leading-tight tracking-tight text-white">{item.name}</h3>
                         <RarityBadge rarity={item.rarity} />
+                        <p className="mt-1 text-center line-clamp-2 text-[9px] leading-relaxed text-white/45">{item.description || 'Objeto de MuzicMania.'}</p>
                         {kind === 'favorites' && !item.owned && (
                           <span className="mt-1 rounded-full border border-cyan-300/35 bg-cyan-400/10 px-2 py-0.5 text-center text-[7px] font-black uppercase tracking-widest text-cyan-100">
                             Favorito conservado · vuelve a tener el artículo para quitarlo
@@ -2116,7 +2234,7 @@ export default function InventorySection({
             )}
           </div>
         );
-      })() : isOwnProfile && activeTab === 'promo' ? (
+      })() : isPromoView ? (
         <div className="space-y-3">
           <p className="text-[10px] leading-relaxed text-white/40">
             Aquí solo se canjean códigos <strong className="text-white/70">PROMO</strong> (un uso por cuenta).
@@ -2127,77 +2245,6 @@ export default function InventorySection({
         </div>
       ) : (
         <>
-          <div
-            ref={stickyBarRef}
-            style={{ top: stickyTop }}
-            className="sticky z-30 space-y-3 rounded-2xl border border-white/10 bg-[#070a14]/85 p-3 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)] backdrop-blur-xl"
-          >
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative min-w-[220px] flex-1">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/35">
-                  <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-                </span>
-                <input
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Buscar objeto, categoría, rareza o slug…"
-                  aria-label="Buscar en el inventario"
-                  className="h-10 w-full rounded-xl border border-white/10 bg-black/45 pl-9 pr-3 text-[11px] font-bold text-white outline-none placeholder:text-white/25 focus:border-neon-cyan/60"
-                />
-              </div>
-              <ShopMultiFilterDropdown
-                label="Categoría"
-                allLabel="Todas"
-                value={categoryFilter}
-                onChange={setCategoryFilter}
-                options={CATEGORY_ORDER.map((category) => ({
-                  id: category,
-                  label: CATEGORY_META[category].label,
-                  color: CATEGORY_META[category].color,
-                  icon: <CategoryIcon category={category} size={13} />,
-                }))}
-              />
-              <ShopMultiFilterDropdown
-                label="Rareza"
-                allLabel="Todas"
-                value={rarityFilter}
-                onChange={setRarityFilter}
-                options={Object.entries(RARITY_META).map(([id, meta]) => ({
-                  id,
-                  label: meta.label,
-                  color: meta.color,
-                  icon: <RarityIcon rarity={id} size={13} />,
-                }))}
-              />
-              <ShopSortDropdown value={sortBy} onChange={setSortBy} />
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/30 bg-rose-400/10 px-3 py-2.5 text-[9px] font-black uppercase tracking-widest text-rose-200 transition hover:bg-rose-400/20"
-                >
-                  <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
-                  Limpiar filtros
-                </button>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[9px] font-black uppercase tracking-widest text-white/35">
-              <span>Mostrando {filtered.length} de {entries.length} · {grouped ? 'agrupado por categoría' : 'resultados filtrados'}</span>
-              {isOwnProfile && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <button type="button" onClick={() => setSelected(new Set(filtered.filter((entry) => entry.item.category === 'booster').map((entry) => entry.item_id)))} className="text-white/50 underline decoration-white/20 underline-offset-2 hover:text-white">
-                    Seleccionar potenciadores
-                  </button>
-                  {selected.size > 0 && (
-                    <button type="button" onClick={() => setSelected(new Set())} className="text-white/50 underline decoration-white/20 underline-offset-2 hover:text-white">
-                      Quitar selección
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-
           {isOwnProfile && activeTab === 'items' && (
             <SkinInventoryPanel
               entries={entries}
@@ -2208,6 +2255,10 @@ export default function InventorySection({
               onChangeLoadout={(next) => { void commitStyle({ loadout: next }).catch(() => undefined); }}
               onChangePalettes={(next) => { void commitStyle({ palettes: next }).catch(() => undefined); }}
               onOpenStudio={(kind, assetKey) => setSkinStudio({ kind, assetKey })}
+              resolveShopItem={resolveCatalogShopItem}
+              onToggleInteraction={(shopItem, kind) => void toggleItemList(shopItem, kind)}
+              isInteractionBusy={isInteractionBusy}
+              onInfoItem={(item) => setInfoItem(item)}
             />
           )}
 
@@ -2370,7 +2421,7 @@ export default function InventorySection({
 
       {pendingSetApply && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-[420] flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+          className="fixed inset-0 z-[1200] flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
           role="dialog"
           aria-modal="true"
           aria-label="Cambios sin guardar en el conjunto"
@@ -2383,7 +2434,7 @@ export default function InventorySection({
               ¿Cambiar de conjunto?
             </h3>
             <p className="mt-2 text-[10px] leading-relaxed text-white/55">
-              Tienes cambios sin guardar en «{activeSet?.name ?? 'conjunto actual'}». Puedes guardarlos en este conjunto, conservarlos en el conjunto Default o cancelar para seguir editando.
+              Tienes cambios sin guardar en «{activeSet?.name ?? 'conjunto actual'}». Puedes guardarlos en este conjunto y aplicar el nuevo, descartarlos y aplicar el nuevo, o cancelar para seguir editando.
             </p>
             <div className="mt-4 flex flex-wrap justify-end gap-2">
               <button
@@ -2395,22 +2446,22 @@ export default function InventorySection({
               </button>
               <button
                 type="button"
-                onClick={handleConfirmPendingStash}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300/35 bg-amber-400/10 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-amber-100 transition hover:bg-amber-400/20"
+                onClick={handleConfirmPendingDiscard}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300/35 bg-rose-400/10 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-rose-100 transition hover:bg-rose-400/20"
               >
-                <InventoryIcon name="save" size={11} /> Conservar en Default
+                <InventoryIcon name="refresh" size={11} /> Descartar y aplicar
               </button>
               <button
                 type="button"
                 onClick={handleConfirmPendingSave}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-300/45 bg-gradient-to-r from-cyan-400/20 via-fuchsia-500/20 to-amber-300/15 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-white transition hover:border-fuchsia-300/60"
               >
-                <InventoryIcon name="check" size={11} /> Guardar y continuar
+                <InventoryIcon name="save" size={11} /> Guardar y aplicar
               </button>
             </div>
           </div>
         </div>,
-        document.body,
+        overlayPortalTarget ?? document.body,
       )}
     </section>
   );

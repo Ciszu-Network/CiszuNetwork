@@ -4,6 +4,14 @@ Este documento registra los hitos importantes, correcciones y evoluciones del pr
 
 ## 31 de Diciembre, 2026
 
+### Inventario, conjuntos, paletas y leaderboard (31 Dic 2026)
+
+- **Precios de marcos y labels ganados:** migración `20261231000003` aplicada; los 17 objetos staff/racha con valor 1 pasan a valores de inventario de `25.000`–`500.000` Beatz, sin habilitarlos en tienda (`hidden_from_shop/earned/inventory_value_only`).
+- **Inventario:** barra sticky completa (búsqueda, categoría, rareza, orden, limpiar) en Objetos, Favoritos, Guardados y Deseados; contador movido a `Objetos (N objetos)`; saldo Beatz enlaza a facturación y las pills de valor/saldo/moneda viven en la fila de tabs.
+- **Conjuntos:** sin autoguardado del Default; Descartar junto a Guardar; Aplicar/Reaplicar restablece el último guardado incluso en el activo; confirmación al cambiar de conjunto con cambios sin guardar con opciones de guardar, descartar o cancelar.
+- **Paletas/cards:** editor de paletas y confirmaciones con z-index/portal corregidos; tarjetas de flechas, estelas y partículas recuperan descripción, valor, favoritos/guardados, menú de 3 puntos, publicador y autor; corregido el texto «sin asignar».
+- **Leaderboard:** portadas de álbum/track en la búsqueda de alcance; `src/utils/musicAssets.ts` añade `albumCover()`. Validación: `tsc`, ESLint focalizado y `build:vinext` verdes.
+
 ### Launcher 2.6.49 beta, matriz completa Windows/Linux/macOS y Android multi-ABI
 
 - **Launcher 2.6.49 beta:** release oficial `launcher-v2.6.49-beta` (CI `53031449957`, 13/13; build main `53029370226` 12/12) desde el commit `36b29ae5`. Publica Windows 10/11 x64/x86/ARM64, macOS x64/ARM64, Linux x64/ARM64 en DEB/RPM/AppImage, Flatpak x64/ARM64, Snap x64/ARM64 y Pacman Arch x64; el job publish solo se ejecuta con la matriz completa en verde.

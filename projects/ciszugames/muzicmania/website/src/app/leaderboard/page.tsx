@@ -10,6 +10,7 @@ import { DebugTag, Icon, IconSelect, ProfileAvatar, useDebugMode } from '@ciszu/
 import { useT } from '@/hooks/useT';
 import { useSeasonT } from '@/lib/seasonI18n';
 import { TRACKS_DATA } from '@/data/tracks';
+import { albumCover, trackCover } from '@/utils/musicAssets';
 import { supabase } from '@/config/supabase';
 
 const LEADERBOARD_TAG_STYLE: Record<string, { cls: string; label: string; icon: string }> = {
@@ -71,6 +72,29 @@ function SortIcon({ name }: { name: string }) {
   return <Icon name={name} size={14} className="text-current" />;
 }
 
+function ScopeCoverThumb({ src, alt }: { src?: string; alt: string }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+  if (!src || failed) {
+    return (
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-white/10 bg-white/[0.04] text-white/35">
+        <Icon name="music" size={14} />
+      </span>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      className="h-8 w-8 shrink-0 rounded-lg border border-white/10 bg-white/[0.04] object-cover"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 export default function LeaderboardPage() {
   const t = useT();
   const { t: st } = useSeasonT();
@@ -90,8 +114,16 @@ export default function LeaderboardPage() {
   const [scopeValues, setScopeValues] = useState<string[]>([]);
   const [scopeOpen, setScopeOpen] = useState(false);
   const [scopeQuery, setScopeQuery] = useState('');
-  const [communityLevels, setCommunityLevels] = useState<Array<{ id: string; title: string; artist?: string | null; album?: { name?: string } | null; official?: boolean }>>([]);
-  const [communityAlbums, setCommunityAlbums] = useState<Array<{ id: string; name: string }>>([]);
+  const [communityLevels, setCommunityLevels] = useState<Array<{
+    id: string;
+    title: string;
+    artist?: string | null;
+    track_id?: string | null;
+    cover_url?: string | null;
+    album?: { name?: string; cover_url?: string | null } | null;
+    official?: boolean;
+  }>>([]);
+  const [communityAlbums, setCommunityAlbums] = useState<Array<{ id: string; name: string; cover_url?: string | null }>>([]);
   const scopeRef = useRef<HTMLDivElement | null>(null);
 
   const pageSize = 10;
@@ -244,6 +276,27 @@ export default function LeaderboardPage() {
   }, [communityLevels]);
 
   const scopeOptions = scope === 'album' ? albumScopeValues : trackScopeValues;
+  const scopeCoverFor = (value: string): string => {
+    if (scope === 'track') {
+      if (value.startsWith('community_')) {
+        const id = value.slice('community_'.length);
+        const level = communityLevels.find((entry) => entry.id === id);
+        if (level?.cover_url) return level.cover_url;
+        if (level?.album?.cover_url) return level.album.cover_url;
+        const baseTrack = level?.track_id ? TRACKS_DATA.find((track) => track.id === level.track_id) : null;
+        return baseTrack ? (baseTrack.cover_url || trackCover(baseTrack.id)) : '';
+      }
+      const track = TRACKS_DATA.find((entry) => entry.id === value);
+      return track ? (track.cover_url || trackCover(track.id)) : '';
+    }
+    if (scope === 'album') {
+      const album = communityAlbums.find((entry) => entry.name === value);
+      if (album?.cover_url) return album.cover_url;
+      if (value === 'Álbum no declarado') return '';
+      return albumCover(value);
+    }
+    return '';
+  };
   const scopeTypeOptions: Array<{ id: ScopeType; label: string; icon: string }> = [
     { id: 'global', label: t.pages.misc.lbGlobal, icon: 'globe' },
     { id: 'album', label: t.pages.misc.lbAlbum, icon: 'archive' },
@@ -460,7 +513,10 @@ export default function LeaderboardPage() {
                                       : 'border-white/5 text-white/55 hover:border-white/20 hover:text-white'
                                   }`}
                                 >
-                                  <span className="truncate">{scopeValueLabel(value)}</span>
+                                  <span className="flex min-w-0 items-center gap-2">
+                                    <ScopeCoverThumb src={scopeCoverFor(value)} alt={scopeValueLabel(value)} />
+                                    <span className="truncate">{scopeValueLabel(value)}</span>
+                                  </span>
                                   <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${checked ? 'border-neon-cyan bg-neon-cyan text-black' : 'border-white/20'}`}>
                                     {checked && <Icon name="check" size={10} />}
                                   </span>

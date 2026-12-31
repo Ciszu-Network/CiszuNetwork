@@ -4,6 +4,15 @@
 **Autor y Propietario:** Ciszuko Antony (Francisco Garcia)
 **Stack:** Next.js 15 + TypeScript + Tailwind CSS v4 + Supabase + Tauri
 
+## Inventario: valores de marcos/labels, filtros por lista, estilos de conjuntos y paletas (31 Dic 2026)
+
+- **Valor de ganados (solo cálculo):** los 17 marcos y labels de staff/racha que tenían `price_points = 1` ahora valen entre `25.000` y `500.000` Beatz (por encima de los objetos de evento); `hidden_from_shop/earned/inventory_value_only` siguen impidiendo su venta. Migración `20261231000003_muzicmania_earned_cosmetics_prices.sql` aplicada; inventario, valor total y desglose muestran el valor real con etiqueta «No se vende».
+- **Filtros y sticky en todas las listas:** Favoritos, Guardados y Deseados usan ahora la misma barra sticky de búsqueda, filtros de categoría/rareza, orden, limpiar filtros y contador que Objetos; el conteo de Objetos se movió al tab como `Objetos (N objetos)`.
+- **Cabecera y facturación:** pills de valor de inventario, saldo Beatz (clic → `/settings?tab=billing`, sin «Saldo actual:») y moneda de temporada movidas a la fila de tabs; se eliminó la fila extra de tags.
+- **Conjuntos:** se quitó el autoguardado del conjunto Default; los cambios sin guardar marcan dirty también en Default y muestran **Descartar** junto a **Guardar**; **Aplicar** restablece siempre el último guardado del conjunto activo; cambiar a otro conjunto con cambios sin guardar muestra confirmación con **Guardar y aplicar**, **Descartar y aplicar** o **Cancelar**.
+- **Paletas y tarjetas:** el editor de colores/paletas y el confirm de conjuntos ahora quedan por encima del modal de inventario (`z-1200`, mismo portal) y abren correctamente; las tarjetas de flechas/estelas/partículas recuperan descripción, valor, favorito/guardado, menú de 3 puntos, publicador y autor; el texto «sin asignar» solo aparece cuando la partícula no tiene teclas asignadas.
+- **Leaderboard:** los selectores de álbum y track muestran la portada del álbum/track en la búsqueda (oficial y comunidad), con fallback a icono si falta imagen.
+
 ## Launcher 2.6.49 beta, matriz completa de escritorio y Android multi-ABI (31 Dic 2026)
 
 - **Launcher 2.6.49 beta:** release `launcher-v2.6.49-beta` publicada por CI (run `53031449957`, 13/13) desde el commit `36b29ae5`; añade Windows 10/11 x64, x86 y ARM64; macOS Intel x64 y Apple Silicon arm64; Linux x64 y ARM64 en DEB/RPM/AppImage; Flatpak x64/ARM64; Snap x64/ARM64; y Pacman Arch x64. El updater usa los nombres canónicos de asset por SO/arquitectura.

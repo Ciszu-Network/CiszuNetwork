@@ -1628,3 +1628,11 @@ _Última revisión: 31 dic 2026._
 - **Validación:** `build-launcher` main 12/12 y tag 13/13 verdes; `build-mobile` run `53023271453` 5/5 verde; `pnpm typecheck`/ESLint/`build:vinext` y deploy Cloudflare verificados; API de descargas y manifiesto comprobados en vivo.
 
 _Última revisión: 31 dic 2026._
+## Historial — Sesión 31 dic 2026 (MuzicMania: inventario, conjuntos, paletas y leaderboard)
+
+- **Valores de inventario:** migración `20261231000003_muzicmania_earned_cosmetics_prices.sql` aplicada; marcos/labels staff y racha dejan de valer 1 Beatz y pasan a 25.000–500.000 Beatz solo para cálculo (siguen ocultos de la tienda).
+- **Inventario web:** filtros sticky completos en Favoritos/Guardados/Deseados; contador en el tab `Objetos (N objetos)`; saldo Beatz enlaza a `/settings?tab=billing`; pills de valor, saldo y moneda de temporada en la fila de tabs.
+- **Conjuntos:** optimizados sin autoguardado de Default, botón Descartar junto a Guardar, Aplicar restablece el último guardado y confirmación al cambiar de conjunto con cambios sin guardar.
+- **Paletas/tarjetas/leaderboard:** editor de paletas y confirmaciones sobre el modal de inventario; tarjetas de skins con descripción, interacciones, menú, autor/publicador; texto de partícula corregido; portadas en búsqueda de álbum/track del leaderboard. `tsc`, ESLint y `build:vinext` verdes.
+
+_Última revisión: 31 dic 2026._

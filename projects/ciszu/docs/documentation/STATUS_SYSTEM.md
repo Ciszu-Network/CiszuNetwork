@@ -1198,3 +1198,10 @@ _Última revisión: 31 dic 2026._
 - **Cuentas/límites:** DMG macOS sin firmar/notarizar e iOS debug sin firma (requiere Apple Developer Program); Flatpak/Snap/AUR directos en GitHub Releases, tiendas requieren cuenta/revisión. `build-launcher` main/tag y `build-mobile` verdes; `TODO.md` ajenos e `image/` intactos.
 
 _Última revisión: 31 dic 2026._
+## Historial — Sesión 31 dic 2026 (MuzicMania: inventario, precios, conjuntos, paletas y leaderboard)
+
+- **Inventario/valores:** migración `20261231000003` aplicada; marcos y labels ganados con precios de inventario reales (25.000–500.000 Beatz) y no vendibles; filtros sticky en todas las pestañas, pills reubicadas y saldo Beatz clicable a facturación.
+- **Conjuntos/paletas:** eliminado autoguardado de Default, Descargar/Guardar/Aplicar corregidos y confirmación al cambiar con cambios sin guardar; editor de paletas y confirmaciones visibles sobre el modal; tarjetas de skins con descripción, interacciones, menú y créditos; corregido estado «sin asignar».
+- **Leaderboard y validación:** portadas en buscadores de álbum/track; `tsc`, ESLint focalizado y `build:vinext` verdes; `TODO.md` ajenos e `image/` intactos.
+
+_Última revisión: 31 dic 2026._

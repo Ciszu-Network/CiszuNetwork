@@ -756,7 +756,7 @@ export default function SkinPaletteStudio({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[360] flex items-center justify-center bg-black/80 p-3 backdrop-blur-md"
+      className="fixed inset-0 z-[1200] flex items-center justify-center bg-black/80 p-3 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-label={title ?? 'Editor de paletas de skin'}
@@ -1184,7 +1184,7 @@ export default function SkinPaletteStudio({
 
       {eyedropper && loupe && (
         <div
-          className="pointer-events-none fixed z-[380] flex items-center gap-2 rounded-2xl border border-amber-300/50 bg-[#080b14]/95 p-1.5 pr-2.5 shadow-[0_12px_40px_rgba(0,0,0,0.8),0_0_24px_-6px_rgba(251,191,36,0.7)]"
+          className="pointer-events-none fixed z-[1220] flex items-center gap-2 rounded-2xl border border-amber-300/50 bg-[#080b14]/95 p-1.5 pr-2.5 shadow-[0_12px_40px_rgba(0,0,0,0.8),0_0_24px_-6px_rgba(251,191,36,0.7)]"
           style={{
             left: Math.min(typeof window !== 'undefined' ? window.innerWidth - 180 : loupe.clientX, loupe.clientX + 14),
             top: Math.min(typeof window !== 'undefined' ? window.innerHeight - 100 : loupe.clientY, loupe.clientY + 14),
