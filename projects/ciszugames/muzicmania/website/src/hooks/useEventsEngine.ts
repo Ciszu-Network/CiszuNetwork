@@ -1,4 +1,4 @@
-import { useRef, useCallback, RefObject } from 'react';
+import { useRef, useCallback, useEffect, RefObject } from 'react';
 import { LevelEvent, ArrowSkinId, NoteTriggerEvent } from '@/types/level';
 import { getArrowSkin } from '@/lib/arrowSkins';
 
@@ -98,6 +98,12 @@ export function useEventsEngine(
   const sortedEventsRef = useRef<LevelEvent[]>(
     [...events].sort((a, b) => a.time - b.time)
   );
+
+  // Los eventos pueden llegar después del primer render (nivel cargado async).
+  useEffect(() => {
+    sortedEventsRef.current = [...events].sort((a, b) => a.time - b.time);
+    processedIndexRef.current = 0;
+  }, [events]);
 
   const applyEvent = useCallback((ev: LevelEvent, elapsed: number) => {
     const state = eventsStateRef.current;

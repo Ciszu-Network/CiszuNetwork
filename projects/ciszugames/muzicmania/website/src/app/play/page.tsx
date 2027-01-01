@@ -1886,7 +1886,7 @@ function PlayPageContent() {
   // Reset page to 1 when filters/search change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, filterCategory, selectedDifficulties, selectedAlbums, searchUser, originFilter, speedFilter, selectedComplexity, selectedPlaylist]);
+  }, [searchQuery, filterCategory, selectedDifficulties, selectedAlbums, searchUser, originFilter, speedFilter, selectedComplexity, selectedPlaylist, sortOrder]);
 
   // Click outside handlers for dropdowns
   useEffect(() => {
