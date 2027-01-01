@@ -33,13 +33,52 @@ export async function POST(request: NextRequest) {
     | { track_id?: unknown; liked?: unknown }
     | null;
   const trackId = typeof body?.track_id === 'string' ? body.track_id.trim() : '';
-  if (!TRACK_IDS.has(trackId)) {
+  const communityLevelId = trackId.startsWith('community_') ? trackId.slice('community_'.length) : '';
+  const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (communityLevelId) {
+    if (!uuidRe.test(communityLevelId)) return NextResponse.json({ error: 'invalid_track' }, { status: 400 });
+  } else if (!TRACK_IDS.has(trackId)) {
     return NextResponse.json({ error: 'invalid_track' }, { status: 400 });
   }
 
   try {
     const admin = adminClient() as any;
     const schema = admin.schema('muzicmania');
+
+    if (communityLevelId) {
+      const { data: level } = await schema
+        .from('custom_levels')
+        .select('id,likes,status,archived')
+        .eq('id', communityLevelId)
+        .maybeSingle();
+      if (!level || level.status !== 'published' || level.archived) {
+        return NextResponse.json({ error: 'invalid_track' }, { status: 404 });
+      }
+      const { data: existingLike } = await schema
+        .from('custom_level_likes')
+        .select('level_id')
+        .eq('level_id', communityLevelId)
+        .eq('user_id', user.userId)
+        .maybeSingle();
+      const currentlyLiked = Boolean(existingLike);
+      const nextLiked = typeof body?.liked === 'boolean' ? body.liked : !currentlyLiked;
+      let likes = Math.max(0, Number(level.likes ?? 0));
+      if (nextLiked && !currentlyLiked) {
+        const { error } = await schema.from('custom_level_likes').insert({ level_id: communityLevelId, user_id: user.userId });
+        if (!error) {
+          const { data: updated } = await schema.from('custom_levels').update({ likes: likes + 1 }).eq('id', communityLevelId).select('likes').maybeSingle();
+          likes = Math.max(0, Number(updated?.likes ?? likes + 1));
+        }
+      } else if (!nextLiked && currentlyLiked) {
+        await schema.from('custom_level_likes').delete().eq('level_id', communityLevelId).eq('user_id', user.userId);
+        const { data: updated } = await schema.from('custom_levels').update({ likes: Math.max(0, likes - 1) }).eq('id', communityLevelId).select('likes').maybeSingle();
+        likes = Math.max(0, Number(updated?.likes ?? likes - 1));
+      }
+      return NextResponse.json(
+        { success: true, liked: nextLiked, likes, plays: 0 },
+        { headers: { 'Cache-Control': 'no-store' } },
+      );
+    }
 
     const { data: existing } = await schema
       .from('likes')

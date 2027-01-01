@@ -1212,3 +1212,21 @@ _Última revisión: 31 dic 2026._
 - **Devcon/IDs:** comandos y menú para agenda, plantillas, overrides automáticos, `pass-retro`, `item-find`, conversiones/devoluciones masivas y usuarios por UUID/@usuario/nombre/email; IDs visibles/copiables en web. `AGENDA_SYSTEM.md` creado; tsc/ESLint/build:vinext verdes.
 
 _Última revisión: 31 dic 2026._
+
+## Historial — Sesión 1 ene 2027 (Auditoría repo + Supabase advisors + estado webs)
+
+- **Limpieza:** ~2,9 GiB liberados (caches `.next/.cloudflare/.vinext/.turbo`, logs temporales, `.playwright-mcp`); preservados `ffmpeg-patched`, `opencode-fedora`, `backup-cloud.log` y `releases.tsv`; `corrupt-old` queda por handle NTFS obsoleto.
+- **Leaks/referencias:** 0 secretos/tokens en archivos rastreados y logs; ACTA de Ciszu corregido (binario corrupto/DOCX ajeno con PII → md/txt/pdf reales desde `ACTA.docx` oficial); pendiente purgar PII de la historia Git y decidir sobre PII del fundador en `ACTA.docx`. READMEs de MuzicMania y CiszuPy corregidos; 0 enlaces relativos rotos.
+- **Supabase:** Security 2 WARN activos (`function_search_path_mutable` 1; SECURITY DEFINER ejecutable por anon/authenticated 5+5; leaked password protection desactivada); Performance 2 WARN (`auth_rls_initplan` 60, `duplicate_index` 1) + INFO 49 FKs sin índice / 124 índices sin uso; Health 0.
+- **Webs:** 4 webs y 3 fachadas 200; MuzicMania `/api/season/context` 200 (`seasonKey=2027-01`); commit `1587693f` desplegado y CI verde.
+
+_Última revisión: 1 ene 2027._
+
+## Historial — Sesión 1 ene 2027 (MuzicMania: editor, detalle, tokens, passkeys y catálogo CC BY 4.0)
+
+- **Código (sin commit):** editor con 5 dificultades (incluye `Convert`) vs 3 slots de charteo/variantes, estrellas 1–20, selección múltiple/lazo/marquee, copiar/pegar/eliminar/invertir, holders y keyframes/eventos con menú contextual; colores de skin en timeline/preview; detalle de nivel con récords enlazados al leaderboard, complejidad con iconos/colores y delta inteligente, gradiente según cover/banner; `IconSelect` con iconos en API tokens; 2FA/passkeys con `webauthnSupport`; `tsc` de las 5 apps + ESLint de MuzicMania + Vitest (16 tests de passkeys) verdes.
+- **Datos:** migración `20270101000001_muzicmania_difficulty_convert.sql` aplicada; 10 álbumes y 100 niveles de Kevin MacLeod (CC BY 4.0) publicados a nombre de `ciszukoantony`, con 3 variantes crecientes, eventos, BPM, rating, portadas/banners y licencias; 100 MP3 locales (636 MB) en `Francisco Garcia A. M/Audios/Musica/KM - ... [CC-BY 4.0].mp3`.
+- **Token/incidencia:** `CISZUKOANTONY_MUZICMANIA_API_KEY` en vault cifrado; el Worker de producción presentó 1102 intermitente en auth con token; la carga se completó con API local para los últimos niveles y persistencia SQL del chart completo. Pendiente: commit/deploy para que las variantes y `Convert` se vean en producción.
+
+_Última revisión: 1 ene 2027._
+

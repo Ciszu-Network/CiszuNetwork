@@ -497,6 +497,37 @@ export function mfaDisableFactor(site: string) {
 /* WebAuthn / passkey / llave USB                                      */
 /* ------------------------------------------------------------------ */
 
+/** Lee la pista del cliente sobre autenticador de plataforma (solo booleano). */
+function platformHint(value: unknown): boolean | undefined {
+  return typeof value === 'boolean' ? value : undefined;
+}
+
+type WebauthnCredentialDescriptor = {
+  id: string;
+  transports: AuthenticatorTransportFuture[];
+};
+
+/**
+ * Credenciales que se ofrecen al cliente. Si el dispositivo no tiene
+ * autenticador de plataforma (p.ej. Linux/Opera GX), se omiten las credenciales
+ * `internal` (Windows Hello/Touch ID locales de otro SO) y se dejan las
+ * cross-platform (teléfono/QR, USB, NFC, BLE). Si no queda ninguna, se omite
+ * `allowCredentials` para permitir el flujo discoverable del navegador.
+ */
+function webauthnCredentialsForClient(
+  credentials: WebauthnCredentialDescriptor[],
+  platformAvailable: boolean | undefined,
+): { allowCredentials: WebauthnCredentialDescriptor[] | undefined; filtered: boolean } {
+  if (platformAvailable !== false) return { allowCredentials: credentials, filtered: false };
+  const crossPlatform = credentials.filter((credential) =>
+    credential.transports.some((transport) =>
+      transport === 'usb' || transport === 'nfc' || transport === 'ble' || transport === 'hybrid',
+    ),
+  );
+  if (crossPlatform.length > 0) return { allowCredentials: crossPlatform, filtered: true };
+  return { allowCredentials: undefined, filtered: true };
+}
+
 export function mfaWebauthnRegisterOptions(site: string) {
   return async function POST(request: Request): Promise<Response> {
     const stop = guard();
@@ -505,9 +536,10 @@ export function mfaWebauthnRegisterOptions(site: string) {
     if (throttle) return throttle;
     const user = await authenticateBearer(request);
     if (!user) return json({ success: false, error: 'No autorizado.' }, 401);
-    const body = await readBody<{ label?: string; kind?: string }>(request);
+    const body = await readBody<{ label?: string; kind?: string; platform_available?: unknown }>(request);
     const kind = body?.kind === 'security-key' ? 'security-key' : 'passkey';
     const label = String(body?.label ?? (kind === 'security-key' ? 'Llave USB' : 'Passkey')).slice(0, 60);
+    const platformAvailable = platformHint(body?.platform_available);
 
     try {
       const existing = (await listFactors(user.userId, site)).filter((f) => f.type === 'webauthn');
@@ -517,6 +549,7 @@ export function mfaWebauthnRegisterOptions(site: string) {
         rpId: rpIdOf(request),
         kind,
         existing,
+        platformAvailable,
       });
       const challenge = await createChallenge({
         userId: user.userId,
@@ -539,8 +572,22 @@ async function generateRegistrationOptionsFor(input: {
   rpId: string;
   kind: string;
   existing: MfaFactorRow[];
+  platformAvailable?: boolean;
 }) {
   const { generateRegistrationOptions } = await import('@simplewebauthn/server');
+  // Elegir automáticamente el attachment correcto:
+  // - seguridad explícita: cross-platform (llave USB/NFC/BLE).
+  // - passkey: platform si el cliente confirma autenticador de plataforma;
+  //   cross-platform si confirma que no existe (Linux/Opera GX → teléfono/QR
+  //   o llave USB); sin pista, dejar que el navegador elija (sin restricción).
+  const authenticatorSelection =
+    input.kind === 'security-key'
+      ? { authenticatorAttachment: 'cross-platform' as const, userVerification: 'preferred' as const, residentKey: 'preferred' as const }
+      : input.platformAvailable === true
+        ? { authenticatorAttachment: 'platform' as const, userVerification: 'preferred' as const, residentKey: 'preferred' as const }
+        : input.platformAvailable === false
+          ? { authenticatorAttachment: 'cross-platform' as const, userVerification: 'preferred' as const, residentKey: 'preferred' as const }
+          : { userVerification: 'preferred' as const, residentKey: 'preferred' as const };
   return generateRegistrationOptions({
     rpName: 'CISZU ID',
     rpID: input.rpId,
@@ -554,10 +601,7 @@ async function generateRegistrationOptionsFor(input: {
         id: String(f.credential_id),
         transports: (f.transports ?? []) as AuthenticatorTransportFuture[],
       })),
-    authenticatorSelection:
-      input.kind === 'security-key'
-        ? { authenticatorAttachment: 'cross-platform', userVerification: 'preferred', residentKey: 'preferred' }
-        : { authenticatorAttachment: 'platform', userVerification: 'preferred', residentKey: 'preferred' },
+    authenticatorSelection,
   });
 }
 
@@ -638,7 +682,7 @@ export function mfaWebauthnLoginOptions(site: string) {
   return async function POST(request: Request): Promise<Response> {
     const stop = guard();
     if (stop) return stop;
-    const body = await readBody<{ ticket?: string }>(request);
+    const body = await readBody<{ ticket?: string; platform_available?: unknown }>(request);
     const ticket = String(body?.ticket ?? '');
     const login = await peekLoginTicket(ticket, site);
     if (!login) return json({ success: false, error: 'El ticket caducó. Vuelve a iniciar sesión.' }, 401);
@@ -650,12 +694,16 @@ export function mfaWebauthnLoginOptions(site: string) {
 
     try {
       const { generateAuthenticationOptions } = await import('@simplewebauthn/server');
-      const options = await generateAuthenticationOptions({
-        rpID: rpIdOf(request),
-        allowCredentials: credentials.map((f) => ({
+      const selected = webauthnCredentialsForClient(
+        credentials.map((f) => ({
           id: String(f.credential_id),
           transports: (f.transports ?? []) as AuthenticatorTransportFuture[],
         })),
+        platformHint(body?.platform_available),
+      );
+      const options = await generateAuthenticationOptions({
+        rpID: rpIdOf(request),
+        ...(selected.allowCredentials ? { allowCredentials: selected.allowCredentials } : {}),
         userVerification: 'preferred',
       });
       const challenge = await createChallenge({
@@ -666,7 +714,7 @@ export function mfaWebauthnLoginOptions(site: string) {
         payload: { ticketId: login.challengeId, rpId: rpIdOf(request), origin: originOf(request) },
         ttlMs: 5 * 60 * 1000,
       });
-      return json({ success: true, challengeId: challenge.id, options });
+      return json({ success: true, challengeId: challenge.id, options, platform_filtered: selected.filtered });
     } catch (err) {
       return json({ success: false, error: err instanceof Error ? err.message : 'Error WebAuthn.' }, 500);
     }
@@ -1203,17 +1251,22 @@ export function mfaWebauthnAssertOptions(site: string) {
     if (stop) return stop;
     const user = await authenticateBearer(request);
     if (!user) return json({ success: false, error: 'No autorizado.' }, 401);
+    const body = await readBody<{ platform_available?: unknown }>(request);
     const credentials = (await listFactors(user.userId, site)).filter(
       (f) => f.type === 'webauthn' && f.credential_id,
     );
     if (credentials.length === 0) return json({ success: false, error: 'No hay passkeys registradas.' }, 404);
-    const { generateAuthenticationOptions } = await import('@simplewebauthn/server');
-    const options = await generateAuthenticationOptions({
-      rpID: rpIdOf(request),
-      allowCredentials: credentials.map((f) => ({
+    const selected = webauthnCredentialsForClient(
+      credentials.map((f) => ({
         id: String(f.credential_id),
         transports: (f.transports ?? []) as AuthenticatorTransportFuture[],
       })),
+      platformHint(body?.platform_available),
+    );
+    const { generateAuthenticationOptions } = await import('@simplewebauthn/server');
+    const options = await generateAuthenticationOptions({
+      rpID: rpIdOf(request),
+      ...(selected.allowCredentials ? { allowCredentials: selected.allowCredentials } : {}),
       userVerification: 'preferred',
     });
     const challenge = await createChallenge({
@@ -1224,7 +1277,7 @@ export function mfaWebauthnAssertOptions(site: string) {
       payload: { rpId: rpIdOf(request), origin: originOf(request) },
       ttlMs: 5 * 60 * 1000,
     });
-    return json({ success: true, challengeId: challenge.id, options });
+    return json({ success: true, challengeId: challenge.id, options, platform_filtered: selected.filtered });
   };
 }
 

@@ -75,7 +75,8 @@ export function complexityForDifficultyName(difficulty?: string | null): Complex
   switch (String(difficulty ?? '').trim().toLowerCase()) {
     case 'easy': return 'easy';
     case 'normal': return 'normal';
-    case 'hard': return 'hard';
+    case 'hard':
+    case 'convert': return 'hard';
     case 'expert': return 'expert';
     default: return 'normal';
   }

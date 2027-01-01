@@ -224,7 +224,7 @@ export function SongLibraryModal({
   onUploadAudio: (file: File) => Promise<void>;
 }) {
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<'all' | 'Easy' | 'Normal' | 'Hard' | 'Expert'>('all');
+  const [filter, setFilter] = useState<'all' | 'Easy' | 'Normal' | 'Hard' | 'Convert' | 'Expert'>('all');
   const [dragOver, setDragOver] = useState(false);
   useEffect(() => { if (!open) { setQuery(''); setFilter('all'); setDragOver(false); } }, [open]);
   const tracks = useMemo(() => {
@@ -297,7 +297,7 @@ export function SongLibraryModal({
             />
           </div>
           <div className={`flex flex-wrap items-center gap-0.5 rounded-xl border p-0.5 ${theme.border} ${theme.cardSoft}`}>
-            {(['all', 'Easy', 'Normal', 'Hard', 'Expert'] as const).map((entry) => {
+            {(['all', 'Easy', 'Normal', 'Hard', 'Convert', 'Expert'] as const).map((entry) => {
               const meta = entry === 'all' ? null : DIFFICULTY_META[entry];
               return (
                 <button

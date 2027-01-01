@@ -40,6 +40,7 @@ export interface CustomLevelSummary {
   author?: string;
   uploaded_by?: string | null;
   complexity?: string | null;
+  difficultyRating?: number | null;
   deleted_at?: string | null;
   tags?: string[] | null;
   album_id?: string | null;
@@ -77,15 +78,24 @@ export interface EditorRecording {
   notes: ChartNote[];
 }
 
+export interface EditorChartVariant {
+  notes: ChartNote[];
+  events: LevelEvent[];
+  elements: EditorElement[];
+}
+
 export interface EditorProjectState {
   id: string | null;
   title: string;
   description: string;
   trackId: string;
   difficulty: LevelDifficulty;
+  difficultyRating?: number;
   bpm: number;
   chartOffset: number;
   complexity: ChartComplexityId;
+  /** Chartes de las demás complejidades (slots de charteo). */
+  variants?: Partial<Record<ChartComplexityId, EditorChartVariant>>;
   tags: string[];
   status: 'draft' | 'published';
   archived: boolean;
@@ -166,12 +176,24 @@ export const COMPLEXITY_PRESETS: Record<ChartComplexityId, ComplexityPreset> = {
 };
 
 export const COMPLEXITY_LIST: ComplexityPreset[] = Object.values(COMPLEXITY_PRESETS);
+export const CHART_SLOT_COMPLEXITIES: ComplexityPreset[] = COMPLEXITY_LIST.filter((item) => item.id !== 'expert');
+
+export function difficultyRatingForDifficulty(difficulty: LevelDifficulty): number {
+  switch (difficulty) {
+    case 'Easy': return 2;
+    case 'Normal': return 5;
+    case 'Hard': return 9;
+    case 'Convert': return 12;
+    default: return 16;
+  }
+}
 
 export function complexityForDifficulty(difficulty: LevelDifficulty): ChartComplexityId {
   switch (difficulty) {
     case 'Easy': return 'easy';
     case 'Normal': return 'normal';
-    case 'Hard': return 'hard';
+    case 'Hard':
+    case 'Convert': return 'hard';
     default: return 'expert';
   }
 }
@@ -369,9 +391,11 @@ export function createEmptyProject(track: Track | undefined): EditorProjectState
     description: '',
     trackId: defaultTrackId,
     difficulty: track?.difficulty ?? 'Normal',
+    difficultyRating: difficultyRatingForDifficulty(track?.difficulty ?? 'Normal'),
     bpm: track?.bpm ?? 120,
     chartOffset: 0,
     complexity: complexityForDifficulty(track?.difficulty ?? 'Normal'),
+    variants: {},
     tags: [],
     status: 'draft',
     archived: false,
@@ -424,13 +448,51 @@ function normalizeRecordings(value: unknown): EditorRecording[] {
   return list;
 }
 
+function normalizeVariantPayload(raw: unknown): EditorChartVariant | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const data = raw as Record<string, unknown>;
+  const notes: ChartNote[] = (Array.isArray(data.notes) ? data.notes : [])
+    .filter((note): note is Record<string, unknown> => Boolean(note && typeof note === 'object'))
+    .filter((note) => Number.isFinite(Number(note.time)) && Number.isFinite(Number(note.lane)))
+    .slice(0, 5000)
+    .map((note) => ({
+      time: round3(Math.max(0, Number(note.time))),
+      lane: Math.max(0, Math.min(3, Math.round(Number(note.lane)))),
+      type: (note.type === 'hold' || note.type === 'mine' ? note.type : 'tap') as NoteType,
+      ...(note.type === 'hold' && note.endTime !== undefined ? { endTime: round3(Math.max(Number(note.time) + 0.05, Number(note.endTime))) } : {}),
+      ...(Array.isArray(note.hitEvents) ? { hitEvents: (note.hitEvents as Partial<NoteTriggerEvent>[]).filter((ev) => ev && ev.type && ev.type in NOTE_TRIGGER_MAP).map((ev) => cloneTriggerEvent(ev as NoteTriggerEvent)) } : {}),
+      ...(Array.isArray(note.missEvents) ? { missEvents: (note.missEvents as Partial<NoteTriggerEvent>[]).filter((ev) => ev && ev.type && ev.type in NOTE_TRIGGER_MAP).map((ev) => cloneTriggerEvent(ev as NoteTriggerEvent)) } : {}),
+      ...(note.skin ? { skin: String(note.skin).slice(0, 40) } : {}),
+    }))
+    .sort((a, b) => a.time - b.time || a.lane - b.lane);
+  const events: LevelEvent[] = (Array.isArray(data.events) ? data.events : [])
+    .filter((event): event is Record<string, unknown> => Boolean(event && typeof event === 'object' && Number.isFinite(Number(event.time))))
+    .slice(0, 1000)
+    .map((event) => normalizeClientEvent({ ...event, id: String(event.id || makeId('ev')) } as Partial<LevelEvent>));
+  const elements: EditorElement[] = (Array.isArray(data.elements) ? data.elements : [])
+    .filter((element): element is Record<string, unknown> => Boolean(element && typeof element === 'object'))
+    .slice(0, 200)
+    .map((element) => normalizeClientElement({ ...element, id: String(element.id || makeId('el')) } as Partial<EditorElement>));
+  return { notes, events, elements };
+}
+
 export function projectFromLevelDetail(level: CustomLevelDetail, tracks: Track[]): EditorProjectState {
   const track = tracks.find((item) => item.id === level.track_id);
   const rawChart = (level.chart ?? { formatVersion: '1.0', offset: 0, notes: [] }) as ChartData;
   const meta = rawChart.meta ?? {};
-  const complexity = (meta.complexity && meta.complexity in COMPLEXITY_PRESETS)
-    ? meta.complexity as ChartComplexityId
+  const complexityCandidate = String(meta.complexity ?? level.complexity ?? '');
+  const complexity = (complexityCandidate in COMPLEXITY_PRESETS)
+    ? complexityCandidate as ChartComplexityId
     : complexityForDifficulty(level.difficulty);
+  const variants: Partial<Record<ChartComplexityId, EditorChartVariant>> = {};
+  if (rawChart.variants && typeof rawChart.variants === 'object') {
+    for (const key of ['easy', 'normal', 'hard', 'expert'] as const) {
+      if (key === complexity) continue;
+      const normalized = normalizeVariantPayload((rawChart.variants as Record<string, unknown>)[key]);
+      if (normalized) variants[key] = normalized;
+    }
+  }
+  const difficultyRating = Math.max(1, Math.min(20, Math.round(Number(meta.difficultyRating) || difficultyRatingForDifficulty(level.difficulty))));
   const notes: ChartNote[] = (Array.isArray(rawChart.notes) ? rawChart.notes : [])
     .filter((note) => note && Number.isFinite(Number(note.time)) && Number.isFinite(Number(note.lane)))
     .map((note) => ({
@@ -455,9 +517,11 @@ export function projectFromLevelDetail(level: CustomLevelDetail, tracks: Track[]
     description: level.description ?? '',
     trackId: level.track_id || track?.id || '',
     difficulty: level.difficulty,
+    difficultyRating,
     bpm: Number(level.bpm) || track?.bpm || 120,
     chartOffset: Number(level.chart_offset ?? rawChart.offset ?? 0) || 0,
     complexity,
+    variants,
     tags,
     status: level.status,
     archived: Boolean(level.archived),
@@ -638,20 +702,39 @@ export function buildChartData(project: EditorProjectState): ChartData {
     return clean;
   });
   const preset = COMPLEXITY_PRESETS[project.complexity] ?? COMPLEXITY_PRESETS.normal;
+  const variants: NonNullable<ChartData['variants']> = {};
+  for (const [key, variant] of Object.entries(project.variants ?? {})) {
+    if (!variant || !['easy', 'normal', 'hard', 'expert'].includes(key)) continue;
+    if (key === project.complexity) continue;
+    variants[key as keyof NonNullable<ChartData['variants']>] = {
+      notes: variant.notes,
+      events: variant.events,
+      elements: variant.elements,
+      offset: round3(Number(project.chartOffset) || 0),
+    };
+  }
+  variants[project.complexity] = {
+    notes,
+    ...(events.length > 0 ? { events } : {}),
+    ...(elements.length > 0 ? { elements } : {}),
+    offset: round3(Number(project.chartOffset) || 0),
+  };
   return {
     formatVersion: '1.0',
     offset: round3(Number(project.chartOffset) || 0),
     notes,
     ...(events.length > 0 ? { events } : {}),
     ...(elements.length > 0 ? { elements } : {}),
+    variants,
     meta: {
       complexity: project.complexity,
+      difficultyRating: Math.max(1, Math.min(20, Math.round(Number(project.difficultyRating) || difficultyRatingForDifficulty(project.difficulty)))),
       safeForWork: true,
       ...(project.tags.length > 0 ? { tags: project.tags } : {}),
       ...(project.recordings.length > 0 ? { recordings: project.recordings.slice(-12) } : {}),
       artistLocked: project.artistLocked,
       ...(project.backgroundUrl.trim() ? { backgroundUrl: project.backgroundUrl.trim() } : {}),
-      editorVersion: '2.0',
+      editorVersion: '2.1',
       snapBeats: preset.snapBeats,
     },
   };
@@ -723,7 +806,7 @@ export function parseProjectFile(text: string, tracks: Track[]): ImportedProject
   const matchedTrack = tracks.find((track) => track.id === trackIdCandidate);
   const track = matchedTrack ?? tracks[0];
   const difficultyRaw = String(raw.difficulty ?? source.difficulty ?? track?.difficulty ?? 'Normal');
-  const difficulty: LevelDifficulty = (['Easy', 'Normal', 'Hard', 'Expert'].includes(difficultyRaw)
+  const difficulty: LevelDifficulty = (['Easy', 'Normal', 'Hard', 'Convert', 'Expert'].includes(difficultyRaw)
     ? difficultyRaw
     : track?.difficulty ?? 'Normal') as LevelDifficulty;
   const meta = (chartRaw.meta && typeof chartRaw.meta === 'object' ? chartRaw.meta : {}) as Record<string, unknown>;
@@ -766,15 +849,25 @@ export function parseProjectFile(text: string, tracks: Track[]): ImportedProject
     ? (raw.tags ?? source.tags ?? meta.tags as unknown[]).map((tag: unknown) => String(tag).slice(0, 30)).filter(Boolean).slice(0, 12)
     : [];
 
+  const variants: Partial<Record<ChartComplexityId, EditorChartVariant>> = {};
+  if (chartRaw.variants && typeof chartRaw.variants === 'object') {
+    for (const key of ['easy', 'normal', 'hard', 'expert'] as const) {
+      if (key === complexity) continue;
+      const normalized = normalizeVariantPayload((chartRaw.variants as Record<string, unknown>)[key]);
+      if (normalized) variants[key] = normalized;
+    }
+  }
   const project: EditorProjectState = {
     id: null,
     title,
     description,
     trackId: track?.id ?? trackIdCandidate,
     difficulty,
+    difficultyRating: Math.max(1, Math.min(20, Math.round(Number(meta.difficultyRating) || difficultyRatingForDifficulty(difficulty)))),
     bpm,
     chartOffset,
     complexity,
+    variants,
     tags,
     status: 'draft',
     archived: false,

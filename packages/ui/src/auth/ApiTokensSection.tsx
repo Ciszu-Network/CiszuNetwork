@@ -8,12 +8,13 @@
  * se muestra completo UNA vez al crearlo y siempre exige 2FA al crearse.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AccountSettingsSupabase } from './AccountSettingsPanel';
 import { SmartSaveConfirmModal } from '../smartSave/SmartSave';
 import { Icon } from '../Icon';
 import CiszuCheckbox from './CiszuCheckbox';
 import { useSecurityGate } from './SecurityVerification';
+import { describeWebAuthnError, detectWebAuthnCapabilities } from './webauthnSupport';
 import {
   SECURITY_FACTOR_META,
   allowedSecurityFactors,
@@ -179,6 +180,95 @@ function fmtDate(value: string | null | undefined) {
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
 }
 
+interface IconSelectOption<T extends string> {
+  value: T;
+  label: string;
+  icon: string;
+  hint?: string;
+}
+
+function IconSelect<T extends string>({
+  value,
+  options,
+  onChange,
+  ariaLabel,
+  className = '',
+}: {
+  value: T;
+  options: Array<IconSelectOption<T>>;
+  onChange: (value: T) => void;
+  ariaLabel: string;
+  className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (event: PointerEvent) => {
+      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', onDoc);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDoc);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+  const current = options.find((option) => option.value === value) ?? options[0];
+  return (
+    <div ref={ref} className={`relative ${className}`}>
+      <button
+        type="button"
+        aria-label={ariaLabel}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((state) => !state)}
+        className="flex w-full items-center gap-2 rounded-xl border border-border bg-black/20 px-2.5 py-2 text-left text-[10px] font-bold uppercase tracking-widest text-ink outline-none transition hover:border-neon-blue/50 focus-visible:border-neon-blue"
+      >
+        <Icon name={current?.icon ?? 'sort'} size={13} className="shrink-0 text-neon-blue" />
+        <span className="min-w-0 flex-1 truncate">{current?.label ?? 'Seleccionar'}</span>
+        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.5" className={`shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true">
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
+      {open && (
+        <div role="listbox" aria-label={ariaLabel} className="absolute right-0 z-[70] mt-1 min-w-[220px] overflow-hidden rounded-xl border border-border bg-[#0a0c14] p-1 shadow-[0_18px_50px_rgba(0,0,0,0.65)]">
+          {options.map((option) => {
+            const selected = option.value === value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="option"
+                aria-selected={selected}
+                onClick={() => {
+                  onChange(option.value);
+                  setOpen(false);
+                }}
+                className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition ${
+                  selected ? 'bg-neon-blue/15 text-ink' : 'text-muted hover:bg-white/5 hover:text-ink'
+                }`}
+              >
+                <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md border ${selected ? 'border-neon-blue/50 bg-neon-blue/15 text-neon-blue' : 'border-border/70 bg-black/20 text-muted'}`}>
+                  <Icon name={option.icon} size={12} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[9px] font-black uppercase tracking-widest">{option.label}</span>
+                  {option.hint && <span className="mt-0.5 block text-[8px] font-medium normal-case tracking-normal text-muted">{option.hint}</span>}
+                </span>
+                {selected && <Icon name="check" size={12} className="shrink-0 text-neon-blue" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ── Selector de alcances (crear/editar token) ──────────────────────────── */
 
 type ScopeSort = 'group' | 'az' | 'za';
@@ -329,19 +419,17 @@ function ScopeSelector({
             </button>
           )}
         </div>
-        <label className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-black/20 px-2.5 text-muted">
-          <Icon name="sort" size={13} className="shrink-0" />
-          <span className="sr-only">Ordenar alcances</span>
-          <select
-            value={sortBy}
-            onChange={(event) => setSortBy(event.target.value as ScopeSort)}
-            className="bg-transparent py-2 text-[10px] font-bold uppercase tracking-widest text-ink outline-none"
-          >
-            <option value="group">Por sección</option>
-            <option value="az">Nombre A-Z</option>
-            <option value="za">Nombre Z-A</option>
-          </select>
-        </label>
+        <IconSelect
+          value={sortBy}
+          onChange={setSortBy}
+          ariaLabel="Ordenar alcances"
+          className="min-w-[170px]"
+          options={[
+            { value: 'group', label: 'Por sección', icon: 'stack', hint: 'Agrupar por tipo de permiso' },
+            { value: 'az', label: 'Nombre A-Z', icon: 'sort', hint: 'Orden alfabético ascendente' },
+            { value: 'za', label: 'Nombre Z-A', icon: 'refresh', hint: 'Orden alfabético descendente' },
+          ]}
+        />
       </div>
 
       <div className="mt-2 rounded-xl border border-border/70 bg-black/10 p-2">
@@ -603,6 +691,7 @@ export default function ApiTokensSection({
     { id: '365d', label: '1 año' },
     { id: 'never', label: 'Nunca (requiere 2FA)' },
   ];
+  const expiryIcon = (id: string) => (id === '1d' ? 'timer' : id === '7d' ? 'calendar' : id === 'never' ? 'shield' : id === '365d' ? 'star' : 'clock');
 
   const loadEmailOtpStatus = useCallback(async () => {
     try {
@@ -777,8 +866,14 @@ export default function ApiTokensSection({
 
   const buildVerificationPayload = async (method: SecurityFactor): Promise<Record<string, unknown>> => {
     if (method === 'webauthn') {
+      const caps = await detectWebAuthnCapabilities();
+      if (!caps.supported) throw new Error(caps.message || 'Este navegador no soporta passkeys/WebAuthn.');
       const headers = await authHeaders(true);
-      const optRes = await fetch('/api/auth/mfa/webauthn/assert/options', { method: 'POST', headers });
+      const optRes = await fetch('/api/auth/mfa/webauthn/assert/options', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ platform_authenticator_available: caps.platformAuthenticatorAvailable }),
+      });
       const optPayload = (await optRes.json().catch(() => ({}))) as {
         success?: boolean;
         error?: string;
@@ -793,12 +888,7 @@ export default function ApiTokensSection({
         const { startAuthentication } = await import('@simplewebauthn/browser');
         response = await startAuthentication({ optionsJSON: optPayload.options as never });
       } catch (cause) {
-        const name = cause instanceof Error ? cause.name : '';
-        throw new Error(
-          name === 'NotAllowedError'
-            ? 'Cancelaste la passkey o el dispositivo no la reconoció.'
-            : 'No se pudo usar la passkey.',
-        );
+        throw new Error(describeWebAuthnError(cause, caps));
       }
       return {
         mfa_type: 'webauthn',
@@ -1301,21 +1391,33 @@ export default function ApiTokensSection({
 
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <label className="block">
-                <span className="mb-1 block text-[9px] font-black uppercase tracking-widest text-muted">Nombre *</span>
-                <input className={input} value={name} onChange={(event) => setName(event.target.value)} maxLength={80} placeholder="Ej. CI automática / Script de subida" />
+                <span className="mb-1 flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-muted"><Icon name="key" size={11} className="text-neon-blue" /> Nombre *</span>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"><Icon name="key" size={13} /></span>
+                  <input className={`${input} pl-9`} value={name} onChange={(event) => setName(event.target.value)} maxLength={80} placeholder="Ej. CI automática / Script de subida" />
+                </div>
               </label>
-              <label className="block">
-                <span className="mb-1 block text-[9px] font-black uppercase tracking-widest text-muted">Expiración</span>
-                <select className={input} value={expiresIn} onChange={(event) => setExpiresIn(event.target.value)}>
-                  {expiries.map((option) => (
-                    <option key={option.id} value={option.id}>{option.label}{option.id === '1d' ? ' (por defecto)' : ''}</option>
-                  ))}
-                </select>
-              </label>
+              <div className="block">
+                <span className="mb-1 flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-muted"><Icon name="calendar" size={11} className="text-neon-blue" /> Expiración</span>
+                <IconSelect
+                  value={expiresIn}
+                  onChange={setExpiresIn}
+                  ariaLabel="Expiración del token"
+                  options={expiries.map((option) => ({
+                    value: option.id,
+                    label: `${option.label}${option.id === '1d' ? ' (por defecto)' : ''}`,
+                    icon: expiryIcon(option.id),
+                    hint: option.id === 'never' ? 'Requiere verificación 2FA' : option.id === '1d' ? 'Recomendado por defecto' : 'Duración del token',
+                  }))}
+                />
+              </div>
             </div>
             <label className="mt-3 block">
-              <span className="mb-1 block text-[9px] font-black uppercase tracking-widest text-muted">Descripción</span>
-              <textarea className={`${input} resize-none`} rows={2} value={description} onChange={(event) => setDescription(event.target.value)} maxLength={300} placeholder="¿Para qué lo vas a usar?" />
+              <span className="mb-1 flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-muted"><Icon name="message" size={11} className="text-neon-blue" /> Descripción</span>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-3 text-muted"><Icon name="message" size={13} /></span>
+                <textarea className={`${input} resize-none pl-9`} rows={2} value={description} onChange={(event) => setDescription(event.target.value)} maxLength={300} placeholder="¿Para qué lo vas a usar?" />
+              </div>
             </label>
 
             <ScopeSelector
@@ -1384,14 +1486,20 @@ export default function ApiTokensSection({
               <Icon name="refresh" size={16} className="text-neon-blue" /> Renovar token
             </h3>
             <p className="mt-1 text-xs text-muted">«{renewToken.name}» ({renewToken.token_prefix}…). Renovar extiende la expiración sin cambiar el valor del token.</p>
-            <label className="mt-3 block">
-              <span className="mb-1 block text-[9px] font-black uppercase tracking-widest text-muted">Nueva duración</span>
-              <select className={input} value={renewExpiry} onChange={(event) => setRenewExpiry(event.target.value)}>
-                {expiries.map((option) => (
-                  <option key={option.id} value={option.id}>{option.label}</option>
-                ))}
-              </select>
-            </label>
+            <div className="mt-3 block">
+              <span className="mb-1 flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-muted"><Icon name="timer" size={11} className="text-neon-blue" /> Nueva duración</span>
+              <IconSelect
+                value={renewExpiry}
+                onChange={setRenewExpiry}
+                ariaLabel="Nueva duración del token"
+                options={expiries.map((option) => ({
+                  value: option.id,
+                  label: option.label,
+                  icon: expiryIcon(option.id),
+                  hint: option.id === 'never' ? 'Requiere verificación 2FA' : 'Extiende la expiración',
+                }))}
+              />
+            </div>
             {renewExpiry === 'never' && renderMfaVerification('Verificación 2FA obligatoria para «Nunca»')}
             {error && <p className="mt-3 rounded-xl border border-rose-400/25 bg-rose-400/5 px-3 py-2 text-xs font-bold text-rose-300">{error}</p>}
             <div className="mt-4 flex justify-end gap-2">
@@ -1415,12 +1523,12 @@ export default function ApiTokensSection({
             </h3>
             <p className="mt-1 text-xs text-muted">Cambia nombre, descripción o alcances de «{editToken.token_prefix}…». El valor del token no cambia.</p>
             <label className="mt-3 block">
-              <span className="mb-1 block text-[9px] font-black uppercase tracking-widest text-muted">Nombre</span>
-              <input className={input} value={editName} onChange={(event) => setEditName(event.target.value)} maxLength={80} />
+              <span className="mb-1 flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-muted"><Icon name="key" size={11} className="text-neon-blue" /> Nombre</span>
+              <input className={input} value={editName} onChange={(event) => setEditName(event.target.value)} maxLength={80} placeholder="Nombre del token" />
             </label>
             <label className="mt-3 block">
-              <span className="mb-1 block text-[9px] font-black uppercase tracking-widest text-muted">Descripción</span>
-              <textarea className={`${input} resize-none`} rows={2} value={editDescription} onChange={(event) => setEditDescription(event.target.value)} maxLength={300} />
+              <span className="mb-1 flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-muted"><Icon name="message" size={11} className="text-neon-blue" /> Descripción</span>
+              <textarea className={`${input} resize-none`} rows={2} value={editDescription} onChange={(event) => setEditDescription(event.target.value)} maxLength={300} placeholder="Descripción o uso del token" />
             </label>
             <ScopeSelector
               site={site}

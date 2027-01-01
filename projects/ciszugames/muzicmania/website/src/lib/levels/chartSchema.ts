@@ -98,6 +98,7 @@ const recordingSchema = z.object({
 
 const metaSchema = z.object({
   complexity: z.enum(['easy', 'normal', 'hard', 'expert']).optional(),
+  difficultyRating: z.number().min(1).max(20).optional(),
   safeForWork: z.boolean().optional(),
   tags: z.array(z.string().trim().min(1).max(30)).max(12).optional(),
   editorVersion: z.string().trim().max(20).optional(),
@@ -107,12 +108,20 @@ const metaSchema = z.object({
   recordings: z.array(recordingSchema).max(24).optional(),
 });
 
+const chartVariantSchema = z.object({
+  offset: z.number().min(-30).max(30).optional(),
+  notes: z.array(noteSchema).max(5000),
+  events: z.array(eventSchema).max(1000).optional(),
+  elements: z.array(elementSchema).max(200).optional(),
+});
+
 export const chartSchema = z.object({
   formatVersion: z.string().max(12).optional(),
   offset: z.number().min(-30).max(30).optional(),
   notes: z.array(noteSchema).max(5000),
   events: z.array(eventSchema).max(1000).optional(),
   elements: z.array(elementSchema).max(200).optional(),
+  variants: z.record(z.enum(['easy', 'normal', 'hard', 'expert']), chartVariantSchema).optional(),
   meta: metaSchema.optional(),
 });
 
@@ -188,11 +197,8 @@ function normalizeElement(element: z.infer<typeof elementSchema>): EditorElement
 }
 
 /** Valida y normaliza cualquier chart (legacy o documento rico del editor). */
-export function normalizeChart(raw: unknown, fallbackOffset = 0): ChartData | null {
-  const parsed = chartSchema.safeParse(raw);
-  if (!parsed.success) return null;
-  const data = parsed.data;
-  const notes = data.notes
+function normalizeNoteList(rawNotes: z.infer<typeof noteSchema>[]) {
+  return rawNotes
     .slice()
     .sort((a, b) => a.time - b.time || a.lane - b.lane)
     .map((note) => {
@@ -210,6 +216,25 @@ export function normalizeChart(raw: unknown, fallbackOffset = 0): ChartData | nu
         ...(note.skin ? { skin: note.skin } : {}),
       };
     });
+}
+
+export function normalizeChart(raw: unknown, fallbackOffset = 0): ChartData | null {
+  const parsed = chartSchema.safeParse(raw);
+  if (!parsed.success) return null;
+  const data = parsed.data;
+  const notes = normalizeNoteList(data.notes);
+  const variants: NonNullable<ChartData['variants']> = {};
+  if (data.variants) {
+    for (const [key, variant] of Object.entries(data.variants)) {
+      if (!variant) continue;
+      variants[key as keyof typeof variants] = {
+        offset: round3(variant.offset ?? fallbackOffset),
+        notes: normalizeNoteList(variant.notes),
+        ...(variant.events && variant.events.length > 0 ? { events: variant.events.slice().sort((a, b) => a.time - b.time).map(normalizeEvent) } : {}),
+        ...(variant.elements && variant.elements.length > 0 ? { elements: variant.elements.map(normalizeElement) } : {}),
+      };
+    }
+  }
   return {
     formatVersion: data.formatVersion ?? '1.0',
     offset: data.offset ?? fallbackOffset,
@@ -220,9 +245,11 @@ export function normalizeChart(raw: unknown, fallbackOffset = 0): ChartData | nu
     ...(data.elements && data.elements.length > 0
       ? { elements: data.elements.map(normalizeElement) }
       : {}),
+    ...(Object.keys(variants).length > 0 ? { variants } : {}),
     ...(data.meta ? {
       meta: {
         ...(data.meta.complexity ? { complexity: data.meta.complexity } : {}),
+        ...(data.meta.difficultyRating !== undefined ? { difficultyRating: data.meta.difficultyRating } : {}),
         ...(data.meta.safeForWork !== undefined ? { safeForWork: data.meta.safeForWork } : {}),
         ...(data.meta.tags ? { tags: Array.from(new Set(data.meta.tags)) } : {}),
         ...(data.meta.editorVersion ? { editorVersion: data.meta.editorVersion } : {}),

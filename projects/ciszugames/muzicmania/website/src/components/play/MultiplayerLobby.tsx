@@ -93,7 +93,7 @@ const MODES: { id: Mode; label: string; players: number; hint: string; icon: str
   { id: 'trio', label: 'TRÍOS 3V3', players: 6, hint: 'Dos equipos de tres', icon: 'crown', accent: 'text-neon-pink' },
 ];
 
-const DIFFICULTY_LABEL: Record<string, string> = { Easy: 'Fácil', Normal: 'Normal', Hard: 'Difícil', Expert: 'Experto' };
+const DIFFICULTY_LABEL: Record<string, string> = { Easy: 'Fácil', Normal: 'Normal', Hard: 'Difícil', Convert: 'Muy difícil', Expert: 'Experto' };
 
 function songKey(song: SongChoice): string {
   return song.kind === 'static' ? `static:${song.trackId}` : `custom:${song.id}`;

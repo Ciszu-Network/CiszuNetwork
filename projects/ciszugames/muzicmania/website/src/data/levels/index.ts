@@ -64,7 +64,7 @@ export type { ChartComplexity };
 const VALID_TYPES = new Set<NoteType>(['tap', 'hold', 'mine']);
 
 /** Fallback determinista (solo si faltara el JSON oficial de una pista). */
-function generateFallbackNotes(levelId: string, durationSec: number, bpm: number, difficulty: 'Easy' | 'Normal' | 'Hard' | 'Expert'): ChartNote[] {
+function generateFallbackNotes(levelId: string, durationSec: number, bpm: number, difficulty: 'Easy' | 'Normal' | 'Hard' | 'Convert' | 'Expert'): ChartNote[] {
   const procedural = generateChart(levelId, durationSec, bpm, difficulty);
   const seed = Array.from(levelId).reduce((acc, char) => acc + char.charCodeAt(0), 0);
   const seededRandom = (s: number) => {
@@ -72,7 +72,7 @@ function generateFallbackNotes(levelId: string, durationSec: number, bpm: number
     return x - Math.floor(x);
   };
   return procedural.events.map((e, index) => {
-    const holdChance = difficulty === 'Easy' ? 0.06 : difficulty === 'Normal' ? 0.1 : difficulty === 'Hard' ? 0.14 : 0.18;
+    const holdChance = difficulty === 'Easy' ? 0.06 : difficulty === 'Normal' ? 0.1 : difficulty === 'Hard' ? 0.14 : difficulty === 'Convert' ? 0.16 : 0.18;
     if (seededRandom(seed + index) < holdChance) {
       const duration = 0.4 + seededRandom(seed + index + 999) * 0.7;
       return {

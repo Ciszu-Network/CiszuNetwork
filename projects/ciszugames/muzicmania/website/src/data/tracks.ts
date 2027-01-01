@@ -8,7 +8,7 @@ export interface Track {
   duration: string;
   duration_sec: number;
   bpm: number;
-  difficulty: 'Easy' | 'Normal' | 'Hard' | 'Expert';
+  difficulty: 'Easy' | 'Normal' | 'Hard' | 'Convert' | 'Expert';
   stars: number;
   plays: number;
   downloads: number;

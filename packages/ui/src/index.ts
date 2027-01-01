@@ -260,6 +260,8 @@ export {
   clampSecurityImportance,
 } from './auth/securityLevels';
 export type { SecurityFactor, SecurityImportance } from './auth/securityLevels';
+export { detectWebAuthnCapabilities, describeWebAuthnError } from './auth/webauthnSupport';
+export type { WebAuthnCapabilities } from './auth/webauthnSupport';
 export type { MfaSectionProps } from './auth/MfaSection';
 export { createRememberStorage, isRememberEnabled, setRememberEnabled, getRememberPreference } from './auth/rememberSession';
 export { default as CiszuCheckbox, SITE_CHECKBOX_THEMES } from './auth/CiszuCheckbox';

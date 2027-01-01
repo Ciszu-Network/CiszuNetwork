@@ -2,7 +2,7 @@ import type { CustomLevelDetail } from '@/lib/editor/editorModel';
 import type { ChartData, LevelDifficulty } from '@/types/level';
 
 const STORAGE_PREFIX = 'muzicmania:rhythmor:clipboard:';
-const VALID_DIFFICULTIES: LevelDifficulty[] = ['Easy', 'Normal', 'Hard', 'Expert'];
+const VALID_DIFFICULTIES: LevelDifficulty[] = ['Easy', 'Normal', 'Hard', 'Convert', 'Expert'];
 
 export interface LevelClipboardPayload {
   description: string;

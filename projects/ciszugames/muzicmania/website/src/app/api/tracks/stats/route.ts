@@ -39,6 +39,22 @@ export async function GET(request: NextRequest) {
       };
     }
 
+    // Niveles comunitarios: plays/likes propios de custom_levels.
+    const { data: customLevels } = await admin
+      .schema('muzicmania')
+      .from('custom_levels')
+      .select('id,plays,likes')
+      .eq('status', 'published')
+      .eq('archived', false)
+      .limit(500);
+    for (const level of (Array.isArray(customLevels) ? customLevels : []) as Array<{ id?: string; plays?: number; likes?: number }>) {
+      if (!level.id) continue;
+      stats[`community_${level.id}`] = {
+        plays: Math.max(0, Number(level.plays) || 0),
+        likes: Math.max(0, Number(level.likes) || 0),
+      };
+    }
+
     let liked: string[] = [];
     const user = await authenticate(request);
     if (user) {
@@ -50,6 +66,14 @@ export async function GET(request: NextRequest) {
       liked = ((Array.isArray(likeRows) ? likeRows : []) as LikeRow[])
         .map((row) => row.track_id)
         .filter((value): value is string => typeof value === 'string');
+      const { data: customLikeRows } = await admin
+        .schema('muzicmania')
+        .from('custom_level_likes')
+        .select('level_id')
+        .eq('user_id', user.userId);
+      for (const row of (Array.isArray(customLikeRows) ? customLikeRows : []) as Array<{ level_id?: string }>) {
+        if (row.level_id) liked.push(`community_${row.level_id}`);
+      }
     }
 
     return NextResponse.json(

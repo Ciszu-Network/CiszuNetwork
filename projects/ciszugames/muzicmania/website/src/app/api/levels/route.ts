@@ -20,6 +20,8 @@ const LEVEL_LIST_COLUMNS = [
   'updated_at', 'published_at', 'artist', 'album_id', 'audio_url', 'cover_url',
   'duration_sec', 'source_url', 'license', 'license_url',
   'complexity:chart->meta->>complexity',
+  'difficultyRating:chart->meta->>difficultyRating',
+  'tags:chart->meta->tags',
   'deleted_at:chart->meta->>deletedAt',
 ].join(',');
 
@@ -55,7 +57,7 @@ const createSchema = z.object({
   title: z.string().trim().min(1).max(120),
   description: z.string().trim().max(600).optional(),
   track_id: z.string().trim().min(1).max(80),
-  difficulty: z.enum(['Easy', 'Normal', 'Hard', 'Expert']),
+  difficulty: z.enum(['Easy', 'Normal', 'Hard', 'Convert', 'Expert']),
   bpm: z.number().min(40).max(400),
   chart_offset: z.number().min(-30).max(30).optional(),
   chart: chartSchema,
@@ -149,7 +151,7 @@ export async function GET(req: NextRequest) {
   }
 
   if (q) query = query.or(`title.ilike.%${q}%,description.ilike.%${q}%,artist.ilike.%${q}%`);
-  if (difficulty && ['Easy', 'Normal', 'Hard', 'Expert'].includes(difficulty)) query = query.eq('difficulty', difficulty);
+  if (difficulty && ['Easy', 'Normal', 'Hard', 'Convert', 'Expert'].includes(difficulty)) query = query.eq('difficulty', difficulty);
   if (track) query = query.eq('track_id', track);
 
   const { data, error } = await query.limit(scope === 'mine' && state === 'all' ? 200 : 80);
@@ -191,6 +193,7 @@ export async function GET(req: NextRequest) {
     return {
       ...row,
       complexity: row.complexity || complexityForDifficultyName(row.difficulty),
+      difficultyRating: Number(row.difficultyRating) || null,
       deleted_at: row.deleted_at ?? null,
       author: resolveLevelAuthor(row, { uploadedBy: uploader }),
       uploaded_by: uploader,

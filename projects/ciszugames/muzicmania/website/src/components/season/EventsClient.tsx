@@ -14,7 +14,7 @@ import { SEASON_EVENT_TRACKS, type SeasonEventTrack } from '@/data/seasonEvents'
 import { supabase } from '@/config/supabase';
 
 function difficultyLocalized(difficulty: string, lang: string) {
-  const es: Record<string, string> = { Easy: 'Fácil', Normal: 'Normal', Hard: 'Difícil', Expert: 'Experto' };
+  const es: Record<string, string> = { Easy: 'Fácil', Normal: 'Normal', Hard: 'Difícil', Convert: 'Muy difícil', Expert: 'Experto' };
   return lang.startsWith('es') ? es[difficulty] ?? difficulty : difficulty;
 }
 

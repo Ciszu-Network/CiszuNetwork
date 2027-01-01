@@ -12,6 +12,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { factorLabel, type MfaFactorType } from '@ciszunetwork/utils/mfa-core';
+import { describeWebAuthnError, detectWebAuthnCapabilities, type WebAuthnCapabilities } from './webauthnSupport';
 
 export interface MfaGateProps {
   accessToken?: string;
@@ -51,6 +52,7 @@ export default function MfaGate({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sms, setSms] = useState<{ challengeId: string; hint: string } | null>(null);
+  const [webAuthnCaps, setWebAuthnCaps] = useState<WebAuthnCapabilities | null>(null);
   const authHeaders: Record<string, string> = ticket
     ? { 'x-auth-ticket': ticket }
     : { Authorization: `Bearer ${accessToken}` };
@@ -73,6 +75,14 @@ export default function MfaGate({
   useEffect(() => {
     if (available.length === 1 && available[0] === 'email') onUseEmail();
   }, [available, onUseEmail]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void detectWebAuthnCapabilities().then((caps) => {
+      if (!cancelled) setWebAuthnCaps(caps);
+    });
+    return () => { cancelled = true; };
+  }, []);
 
   const startSms = useCallback(async () => {
     setBusy(true);
@@ -117,11 +127,21 @@ export default function MfaGate({
   const usePasskey = async () => {
     setBusy(true);
     setError(null);
+    const caps = await detectWebAuthnCapabilities();
+    setWebAuthnCaps(caps);
     try {
-      const start = await call('/webauthn/assert/options');
+      if (!caps.supported) throw new Error(caps.message || 'Este navegador no soporta passkeys/WebAuthn.');
+      const start = await call('/webauthn/assert/options', {
+        platform_available: caps.platformAuthenticatorAvailable,
+      });
       if (!start.success) throw new Error(String(start.error || 'No se pudo iniciar la passkey.'));
       const { startAuthentication } = await import('@simplewebauthn/browser');
-      const response = await startAuthentication({ optionsJSON: start.options as never });
+      let response: unknown;
+      try {
+        response = await startAuthentication({ optionsJSON: start.options as never });
+      } catch (cause) {
+        throw new Error(describeWebAuthnError(cause, caps));
+      }
       const done = await call('/webauthn/assert/verify', {
         challengeId: start.challengeId,
         response,
@@ -129,13 +149,7 @@ export default function MfaGate({
       if (!done.success) throw new Error(String(done.error || 'La passkey no se pudo verificar.'));
       onVerified();
     } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.name === 'NotAllowedError'
-            ? 'Cancelaste la passkey o el dispositivo no la reconoció.'
-            : e.message
-          : 'No se pudo usar la passkey.',
-      );
+      setError(e instanceof Error ? e.message : 'No se pudo usar la passkey.');
     } finally {
       setBusy(false);
     }
@@ -161,17 +175,35 @@ export default function MfaGate({
 
       {!method && (
         <div className="space-y-2">
-          {available.map((type) => (
-            <button
-              key={type}
-              type="button"
-              onClick={() => choose(type)}
-              className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-left transition hover:border-neon-blue/60"
-            >
-              <span className="text-lg">{methodIcon[type]}</span>
-              <span className="text-xs font-bold text-white">{factorLabel(type)}</span>
-            </button>
-          ))}
+          {available.map((type) => {
+            const unsupported = type === 'webauthn' && webAuthnCaps !== null && !webAuthnCaps.supported;
+            return (
+              <button
+                key={type}
+                type="button"
+                disabled={unsupported}
+                title={unsupported ? (webAuthnCaps?.message || 'Este navegador no soporta passkeys/WebAuthn.') : undefined}
+                onClick={() => choose(type)}
+                className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-left transition hover:border-neon-blue/60 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <span className="text-lg">{methodIcon[type]}</span>
+                <span className="text-xs font-bold text-white">
+                  {factorLabel(type)}
+                  {unsupported ? ' (no disponible en este navegador)' : ''}
+                </span>
+              </button>
+            );
+          })}
+          {webAuthnCaps && !webAuthnCaps.supported && available.includes('webauthn') && (
+            <p className="rounded-xl border border-amber-400/30 bg-amber-400/5 px-3 py-2 text-[10px] font-bold text-amber-200">
+              {webAuthnCaps.message || 'Este navegador no soporta passkeys/WebAuthn.'}
+            </p>
+          )}
+          {webAuthnCaps?.supported && !webAuthnCaps.platformAuthenticatorAvailable && available.includes('webauthn') && (
+            <p className="rounded-xl border border-sky-400/25 bg-sky-400/5 px-3 py-2 text-[10px] text-sky-200">
+              Sin autenticador de plataforma en este dispositivo: se intentará con passkey de teléfono/QR o llave USB. Si tu passkey está en Windows Hello, no se transfiere a Linux; usa otro método o regístrala aquí.
+            </p>
+          )}
           <button
             type="button"
             onClick={() => choose('recovery')}
@@ -238,7 +270,11 @@ export default function MfaGate({
       {method === 'webauthn' && (
         <div className="space-y-3">
           <p className="text-[11px] text-gray-400">
-            {busy ? 'Esperando a tu passkey…' : 'Confirma con huella, Face ID o tu llave USB.'}
+            {busy
+              ? 'Esperando a tu passkey…'
+              : webAuthnCaps && !webAuthnCaps.platformAuthenticatorAvailable
+                ? 'Confirma con el teléfono/QR o una llave USB (este dispositivo no tiene autenticador de plataforma).'
+                : 'Confirma con huella, Face ID, teléfono/QR o tu llave USB.'}
           </p>
           <button
             type="button"

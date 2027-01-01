@@ -327,3 +327,12 @@
 - El launcher abre `local/index.html` tanto desde el hub como desde la pantalla offline; no hay peticiones de red en el shell (`connect-src 'none'`).
 - El modo `local` online se añadió como un modo más del hub de `/play`; usa la misma pantalla Solo, cuenta y almacenamiento online, sin las restricciones del shell offline.
 - Incidencia: corte de energía el 26/27 nov; el disco NTFS se reparó desde Windows. `git fsck --full --strict`, TypeScript, `cargo check` y los tests del shell local pasan después de la reparación.
+
+## Sesión 1 ene 2027 — Editor multi-chart, detalle, API tokens y catálogo legal
+
+- **Dificultad vs complejidad:** 5 dificultades oficiales (`Easy`, `Normal`, `Hard`, `Convert`, `Expert`) con estrellas globales (`difficultyRating` 1–20) y 3 slots de charteo (`easy`, `normal`, `hard`) persistidos en `chart.variants`; migración `20270101000001_muzicmania_difficulty_convert.sql`.
+- **Edición:** selección múltiple + lazo (herramienta debajo de Seleccionar), marquee en timeline para flechas/eventos/keyframes y lazo en preview; copiar/pegar/eliminar/invertir carriles y ajuste de holds; menú contextual; copiar/pegar/vaciar slots de charteo.
+- **UI:** colores de skin en carriles/notas/holds y línea de acierto; panel de detalle con iconos de récords, Récord Global → leaderboard completo, complejidad con iconos/colores y delta vs Normal, botón Jugar con gradiente del cover/banner; niveles comunitarios con estrellas y variantes.
+- **API tokens / auth:** `IconSelect` con iconos y opciones estilizadas; labels con iconos; passkeys con detección de plataforma y traducción de errores (`webauthnSupport`).
+- **Catálogo:** 100 niveles CC BY 4.0 de Kevin MacLeod (incompetech.com) en 10 álbumes temáticos de 10 pistas, subidos como `ciszukoantony`; 100 tracks con BPM, 3 charteos crecientes, 42–182 eventos, rating, portadas y banners; audios locales en `Francisco Garcia A. M/Audios/Musica`.
+

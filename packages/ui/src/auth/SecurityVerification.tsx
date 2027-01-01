@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AccountSettingsSupabase } from './AccountSettingsPanel';
 import { Icon } from '../Icon';
+import { describeWebAuthnError, detectWebAuthnCapabilities } from './webauthnSupport';
 import {
   SECURITY_FACTOR_META,
   SECURITY_IMPORTANCE_META,
@@ -220,8 +221,14 @@ export function SecurityVerificationModal({
     setError('');
     setHint('');
     try {
+      const caps = await detectWebAuthnCapabilities();
+      if (!caps.supported) throw new Error(caps.message || 'Este navegador no soporta passkeys/WebAuthn.');
       const h = await headers(true);
-      const optRes = await fetch(`${authBase}/mfa/webauthn/assert/options`, { method: 'POST', headers: h });
+      const optRes = await fetch(`${authBase}/mfa/webauthn/assert/options`, {
+        method: 'POST',
+        headers: h,
+        body: JSON.stringify({ platform_authenticator_available: caps.platformAuthenticatorAvailable }),
+      });
       const optPayload = (await optRes.json().catch(() => ({}))) as {
         success?: boolean;
         error?: string;
@@ -236,12 +243,7 @@ export function SecurityVerificationModal({
       try {
         response = await startAuthentication({ optionsJSON: optPayload.options as never });
       } catch (cause) {
-        const name = cause instanceof Error ? cause.name : '';
-        throw new Error(
-          name === 'NotAllowedError'
-            ? 'Cancelaste la passkey o el dispositivo no la reconoció.'
-            : 'No se pudo usar la passkey.',
-        );
+        throw new Error(describeWebAuthnError(cause, caps));
       }
       const doneRes = await fetch(`${authBase}/mfa/webauthn/assert/verify`, {
         method: 'POST',

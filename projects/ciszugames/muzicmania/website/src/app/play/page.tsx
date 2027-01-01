@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useQueryState } from 'nuqs';
 import AfterGameAd from '@/components/ads/AfterGameAd';
 import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
-import { difficultyLabel } from '@/lib/muzicTerms';
+import { difficultyLabel, MUZIC_DIFFICULTIES } from '@/lib/muzicTerms';
 import { trackBanner, trackCover, trackDisc } from '@/utils/musicAssets';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGameEngine, GAME_CONFIG, getComboColor, getKpsColor, getMistakesColor, getAccuracyColor, getScoreGradient, GameNote } from '@/hooks/useGameEngine';
@@ -26,6 +26,7 @@ import AuthWarningModal from '@/components/shared/AuthWarningModal';
 import MultiplayerLobby from '@/components/play/MultiplayerLobby';
 import MultiplayerGameChat from '@/components/play/MultiplayerGameChat';
 import LevelStudio, { type CustomLevelDetail, type CustomLevelSummary } from '@/components/play/LevelStudio';
+import PlayPublicProfileModal, { type PublicProfileLookup } from '@/components/play/PlayPublicProfileModal';
 import StageLoadingOverlay, { type StageLoadingInfo } from '@/components/play/StageLoadingOverlay';
 import { dayLabel } from '@/lib/plural';
 import RhythmorConfigModal from '@/components/play/editor/RhythmorConfigModal';
@@ -66,6 +67,14 @@ import { SeasonCurrencyCounter } from '@/components/season/SeasonUi';
 import { MissionsModal } from '@/components/economy/MissionsPanel';
 import { loadPreferences, updatePreferences, isLangAvailable, reloadAfterPrefChange } from '@/lib/preferences';
 import { useToast, useActivityGuard, useDebugMode, Icon, LANGUAGE_OPTIONS, PresenceBadge, ProfileAvatar, ProfileFrame, ProfileName, SettingsDashboard, isLauncherRuntime, isInternalMuzicmaniaUrl, getMobileAppRuntime, openInAppBrowser } from '@ciszu/ui';
+
+const COMPLEXITY_META: Record<string, { color: string; icon: string }> = {
+  easy: { color: '#34d399', icon: 'sparkles' },
+  normal: { color: '#38bdf8', icon: 'target' },
+  hard: { color: '#f97316', icon: 'flame' },
+  expert: { color: '#f43f5e', icon: 'star' },
+};
+
 // --- Icons Library ---
 const I = {
   play: <svg viewBox="0 0 24 24" className="w-full h-full" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>,
@@ -272,6 +281,49 @@ const formatTime = (time: number) => {
   return `${m}:${s.toString().padStart(2, '0')}`;
 };
 
+async function fetchProfileLookup(params: { userId?: string; q?: string }): Promise<PublicProfileLookup | null> {
+  try {
+    const search = new URLSearchParams();
+    if (params.userId) search.set('userId', params.userId);
+    else if (params.q) search.set('q', params.q);
+    else return null;
+    const response = await fetch(`/api/profile/lookup?${search.toString()}`, { cache: 'no-store' });
+    if (!response.ok) return null;
+    const data = (await response.json().catch(() => null)) as { profile?: PublicProfileLookup | null } | null;
+    return data?.profile ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function PersonNameButton({
+  name,
+  verified,
+  onClick,
+  colorClass = 'text-white',
+}: {
+  name: string;
+  verified?: boolean;
+  onClick: () => void;
+  colorClass?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={`Ver perfil de ${name}`}
+      className={`inline-flex min-w-0 max-w-full cursor-pointer items-center gap-0.5 rounded-sm font-bold underline decoration-dotted underline-offset-2 transition hover:brightness-125 hover:decoration-solid ${colorClass}`}
+    >
+      <span className="truncate">{name}</span>
+      {verified && (
+        <svg viewBox="0 0 24 24" className="h-2.5 w-2.5 shrink-0 text-blue-400" fill="currentColor" aria-label="Cuenta verificada">
+          <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z" />
+        </svg>
+      )}
+    </button>
+  );
+}
+
 function PlayPageContent() {
   const [trackParam] = useQueryState('track');
   const [levelParam] = useQueryState('level');
@@ -422,11 +474,68 @@ function PlayPageContent() {
   const debugMode = useDebugMode();
   const [selectedTrack, setSelectedTrack] = useState<Track | null>(null);
   const [selectedComplexity, setSelectedComplexity] = useState<ChartComplexity>('normal');
-  const coverArtFor = (track: Track) => track.cover_url || (track.id.startsWith('community_') ? trackCover(titleTrack.id) : trackCover(track.id));
-  const discArtFor = (track: Track) => track.cover_url || (track.id.startsWith('community_') ? trackDisc(titleTrack.id) : trackDisc(track.id));
-  const bannerArtFor = (track: Track) => track.cover_url || (track.id.startsWith('community_') ? trackBanner(titleTrack.id) : trackBanner(track.id));
+  const [selectedCommunityDetail, setSelectedCommunityDetail] = useState<CustomLevelDetail | null>(null);
+  const [profileModal, setProfileModal] = useState<{ open: boolean; loading: boolean; profile: PublicProfileLookup | null; fallbackName: string }>({
+    open: false, loading: false, profile: null, fallbackName: '',
+  });
+  const [resolvedTrackProfiles, setResolvedTrackProfiles] = useState<{ uploader: PublicProfileLookup | null; author: PublicProfileLookup | null }>({
+    uploader: null, author: null,
+  });
+  const communityBackgroundFor = (track: Track | null) => {
+    if (!track || !track.id.startsWith('community_') || !selectedCommunityDetail) return '';
+    if (selectedCommunityDetail.id !== track.id.slice('community_'.length)) return '';
+    const value = selectedCommunityDetail.chart?.meta?.backgroundUrl;
+    return typeof value === 'string' ? value.trim() : '';
+  };
+  const coverArtFor = (track: Track) => track.cover_url || (track.id.startsWith('community_') ? trackCover(track.id.replace(/^community_/, '')) : trackCover(track.id));
+  const discArtFor = (track: Track) => track.cover_url || (track.id.startsWith('community_') ? trackDisc(track.id.replace(/^community_/, '')) : trackDisc(track.id));
+  const bannerArtFor = (track: Track) => communityBackgroundFor(track) || track.cover_url || (track.id.startsWith('community_') ? trackBanner(track.id.replace(/^community_/, '')) : trackBanner(track.id));
   const hubTheme = themeForMode(hubHoveredMode);
-  const selectedChartSummary = selectedTrack ? getChartSummary(selectedTrack.id, selectedComplexity) : null;
+  const customSummaryFor = (detail: CustomLevelDetail | null, complexity: ChartComplexity) => {
+    if (!detail?.chart) return null;
+    const variants = detail.chart.variants;
+    const variant = variants?.[complexity];
+    const notes = Array.isArray(variant?.notes) && variant.notes.length > 0
+      ? variant.notes
+      : (Array.isArray(detail.chart.notes) ? detail.chart.notes : []);
+    if (notes.length === 0) return null;
+    return {
+      complexity,
+      noteCount: notes.length,
+      holdCount: notes.filter((note) => note.type === 'hold').length,
+      chordCount: 0,
+      durationSec: Number(detail.duration_sec) || 0,
+    };
+  };
+  const selectedIsCommunityTrack = Boolean(selectedTrack?.id.startsWith('community_'));
+  const selectedCommunityDetailForTrack = selectedIsCommunityTrack && selectedCommunityDetail && selectedTrack && selectedCommunityDetail.id === selectedTrack.id.slice('community_'.length)
+    ? selectedCommunityDetail
+    : null;
+  const selectedChartSummary = selectedTrack
+    ? (selectedIsCommunityTrack
+        ? customSummaryFor(selectedCommunityDetailForTrack, selectedComplexity)
+        : getChartSummary(selectedTrack.id, selectedComplexity))
+    : null;
+  const selectedBaseChartSummary = selectedTrack && selectedIsCommunityTrack && selectedCommunityDetailForTrack
+    ? customSummaryFor(selectedCommunityDetailForTrack, 'normal')
+    : null;
+
+  useEffect(() => {
+    if (!selectedTrack || !selectedTrack.id.startsWith('community_')) {
+      setSelectedCommunityDetail(null);
+      return;
+    }
+    let alive = true;
+    const levelId = selectedTrack.id.slice('community_'.length);
+    fetch(`/api/levels/${encodeURIComponent(levelId)}`, { cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { level?: CustomLevelDetail } | null) => {
+        if (!alive) return;
+        setSelectedCommunityDetail(data?.level ?? null);
+      })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [selectedTrack?.id]);
   const [multiplayerStandings, setMultiplayerStandings] = useState<{ status: string; players: { user_id: string; score: number; finished: boolean; profile?: { username: string | null; display_name: string | null } | null }[] } | null>(null);
   const [accentColors, setAccentColors] = useState<Record<string, string>>({});
   const [countdown, setCountdown] = useState<number | null>(null);
@@ -479,10 +588,10 @@ function PlayPageContent() {
   
   useEffect(() => {
     if (!selectedTrack || accentColors[selectedTrack.id]) return;
-        extractAccentColor(coverArtFor(selectedTrack)).then(color => {
+    extractAccentColor(bannerArtFor(selectedTrack) || coverArtFor(selectedTrack)).then(color => {
       setAccentColors(prev => ({ ...prev, [selectedTrack.id]: color }));
     });
-  }, [selectedTrack?.id]);
+  }, [selectedTrack?.id, accentColors]);
 
   // Overrides oficiales publicados desde el editor de staff. Se cargan una vez
   // y se aplican al iniciar cualquier canción oficial; si falla, queda el chart
@@ -574,7 +683,7 @@ function PlayPageContent() {
     };
   }, []);
 
-  const communitySelectorTracks = useMemo<Array<Track & { official?: boolean; uploadedBy?: string; albumCover?: string | null }>>(() => communityLevels.map((level) => {
+  const communitySelectorTracks = useMemo<Array<Track & { official?: boolean; uploadedBy?: string; albumCover?: string | null; publisher?: CustomLevelSummary['publisher'] }>>(() => communityLevels.map((level) => {
     const base = level.track_id ? TRACKS_DATA.find((item) => item.id === level.track_id) : undefined;
     const durationSec = Number(level.duration_sec) > 0 ? Number(level.duration_sec) : (base?.duration_sec ?? 180);
     const uploadedBy = level.official ? 'MuzicMania' : (level.uploaded_by || level.publisher?.display_name || level.publisher?.username || 'Sin declarar');
@@ -582,7 +691,7 @@ function PlayPageContent() {
       ? 'MuzicMania'
       : (level.author || level.artist || (uploadedBy !== 'Sin declarar' ? uploadedBy : '') || 'Sin autor declarado');
     const albumName = level.album?.name?.trim() || 'Álbum no declarado';
-    const cover = level.album?.cover_url || level.cover_url || base?.cover_url;
+    const cover = level.cover_url || level.album?.cover_url || base?.cover_url;
     return {
       ...(base ?? {
         id: `community_${level.id}`,
@@ -616,6 +725,7 @@ function PlayPageContent() {
       duration_sec: durationSec,
       bpm: Number(level.bpm) || base?.bpm || 120,
       difficulty: level.difficulty,
+      stars: Number(level.difficultyRating) || base?.stars || 0,
       plays: Number(level.plays ?? 0),
       likes: Number(level.likes ?? 0),
       url: String(level.audio_url ?? base?.url ?? ''),
@@ -626,6 +736,7 @@ function PlayPageContent() {
       official: Boolean(level.official),
       uploadedBy,
       albumCover: level.album?.cover_url || level.cover_url || null,
+      publisher: level.publisher ?? null,
     };
   }), [communityLevels]);
 
@@ -2213,6 +2324,15 @@ function PlayPageContent() {
   const handleStartCustomLevel = (level: CustomLevelDetail, options?: { playtest?: boolean }): boolean => {
     const baseTrack = TRACKS_DATA.find((item) => item.id === level.track_id);
     const audioUrl = String(level.audio_url ?? '').trim();
+    const customBackgroundUrl = typeof level.chart?.meta?.backgroundUrl === 'string' ? level.chart.meta.backgroundUrl.trim() : '';
+    const customBannerUrl = customBackgroundUrl || level.cover_url || '';
+    // Variante según la complejidad seleccionada por el jugador (easy/normal/hard).
+    const chosenVariant = level.chart?.variants?.[selectedComplexity];
+    const chosenNotes = chosenVariant?.notes ?? level.chart?.notes ?? [];
+    const chosenEvents = chosenVariant?.events ?? level.chart?.events ?? [];
+    const chosenElements = chosenVariant?.elements ?? level.chart?.elements ?? [];
+    const chosenOffset = Number(chosenVariant?.offset ?? level.chart_offset ?? level.chart?.offset ?? 0) || 0;
+    const ratingStars = Math.max(1, Math.min(20, Math.round(Number(level.chart?.meta?.difficultyRating) || 5)));
     if (!baseTrack && !audioUrl) {
       toast('La canción de este nivel ya no está disponible.', 'error');
       return false;
@@ -2241,6 +2361,7 @@ function PlayPageContent() {
           duration_sec: durationSec,
           bpm: Number(level.bpm) || baseTrack.bpm,
           difficulty: level.difficulty,
+          stars: ratingStars,
           plays: Number(level.plays ?? 0),
           likes: Number(level.likes ?? 0),
           url: audioUrl || baseTrack.url,
@@ -2257,7 +2378,7 @@ function PlayPageContent() {
           duration_sec: durationSec,
           bpm: Number(level.bpm) || 120,
           difficulty: level.difficulty,
-          stars: 0,
+          stars: ratingStars,
           plays: Number(level.plays ?? 0),
           downloads: 0,
           likes: Number(level.likes ?? 0),
@@ -2287,12 +2408,12 @@ function PlayPageContent() {
       releaseDate: (level.created_at || '').slice(0, 10),
       durationSec,
       bpm: Number(level.bpm) || 120,
-      offset: Number(level.chart_offset ?? level.chart?.offset ?? 0),
+      offset: chosenOffset,
       difficulty: level.difficulty,
-      difficultyRating: 0,
+      difficultyRating: ratingStars,
       safeForWork: true,
       colors: { primary: '#00e5ff', secondary: '#a855f7', background: '#05021a', gradient: 'from-cyan-400 to-fuchsia-500' },
-      files: { audio: audioUrl, banner: level.cover_url || '', disc: level.cover_url || '' },
+      files: { audio: audioUrl, banner: customBannerUrl, disc: level.cover_url || '' },
       stats: { plays: Number(level.plays ?? 0), downloads: 0, likes: Number(level.likes ?? 0), globalRecordScore: 0, globalRecordUser: '' },
     };
     const custom: LoadedLevel = {
@@ -2308,25 +2429,28 @@ function PlayPageContent() {
         description: level.description,
         copyright: licenseLabel,
         difficulty: level.difficulty,
+        difficultyRating: ratingStars,
         bpm: Number(level.bpm) || baseConfig.bpm,
-        offset: Number(level.chart_offset ?? level.chart?.offset ?? baseConfig.offset ?? 0),
+        offset: chosenOffset,
         durationSec,
         stats: { ...baseConfig.stats, plays: Number(level.plays ?? 0), likes: Number(level.likes ?? 0) },
         files: {
           audio: audioUrl || baseConfig.files.audio,
-          banner: level.cover_url || baseConfig.files.banner,
+          banner: customBannerUrl || baseConfig.files.banner,
           disc: level.cover_url || baseConfig.files.disc,
         },
       },
       chart: {
         formatVersion: level.chart?.formatVersion ?? '1.0',
-        offset: Number(level.chart_offset ?? level.chart?.offset ?? 0),
-        notes: Array.isArray(level.chart?.notes) ? level.chart.notes : [],
+        offset: chosenOffset,
+        notes: Array.isArray(chosenNotes) ? chosenNotes : [],
+        ...(Array.isArray(chosenEvents) && chosenEvents.length > 0 ? { events: chosenEvents } : {}),
+        ...(Array.isArray(chosenElements) && chosenElements.length > 0 ? { elements: chosenElements } : {}),
       },
       events: {
         formatVersion: '1.0',
-        events: Array.isArray(level.chart?.events) && level.chart.events.length > 0
-          ? level.chart.events
+        events: Array.isArray(chosenEvents) && chosenEvents.length > 0
+          ? chosenEvents
           : (base?.events.events ?? []),
       },
     };
@@ -2837,15 +2961,78 @@ function PlayPageContent() {
         : 'MuzicMania')
     : 'MuzicMania';
 
+  const selectedTrackMeta = selectedTrack as (Track & { uploadedBy?: string; publisher?: CustomLevelSummary['publisher'] }) | null;
+  const selectedTrackPublisher = selectedIsCommunity
+    ? (selectedCommunityDetailForTrack?.publisher ?? selectedTrackMeta?.publisher ?? null)
+    : null;
+
+  useEffect(() => {
+    let alive = true;
+    if (!selectedTrack) {
+      setResolvedTrackProfiles({ uploader: null, author: null });
+      return;
+    }
+    const publisher = selectedTrackPublisher;
+    const uploaderPromise = publisher?.id
+      ? fetchProfileLookup({ userId: publisher.id })
+      : fetchProfileLookup({ q: displayUploader });
+    const publisherNames = publisher
+      ? [publisher.display_name, publisher.username].filter(Boolean).map((v) => String(v).toLowerCase())
+      : [];
+    const authorIsUploader = Boolean(displayAuthor) && publisherNames.includes(displayAuthor.toLowerCase()) && displayAuthor !== 'MuzicMania';
+    const authorPromise = authorIsUploader ? uploaderPromise : fetchProfileLookup({ q: displayAuthor });
+    Promise.all([uploaderPromise, authorPromise])
+      .then(([uploader, author]) => {
+        if (alive) setResolvedTrackProfiles({ uploader, author });
+      })
+      .catch(() => { if (alive) setResolvedTrackProfiles({ uploader: null, author: null }); });
+    return () => { alive = false; };
+  }, [selectedTrack?.id, displayAuthor, displayUploader, selectedTrackPublisher?.id]);
+
+  const openTrackProfile = useCallback(async (role: 'author' | 'uploader') => {
+    if (!selectedTrack) return;
+    const name = role === 'author' ? displayAuthor : displayUploader;
+    const cached = role === 'author' ? resolvedTrackProfiles.author : resolvedTrackProfiles.uploader;
+    if (cached) {
+      setProfileModal({ open: true, loading: false, profile: cached, fallbackName: name });
+      return;
+    }
+    setProfileModal({ open: true, loading: true, profile: null, fallbackName: name });
+    const publisher = selectedTrackPublisher;
+    const profile = role === 'uploader' && publisher?.id
+      ? await fetchProfileLookup({ userId: publisher.id })
+      : await fetchProfileLookup({ q: name });
+    if (!profile) {
+      setProfileModal({ open: false, loading: false, profile: null, fallbackName: '' });
+      toast(role === 'author' ? 'Este autor no está asociado a ninguna cuenta.' : 'Este usuario no está asociado a ninguna cuenta.', 'error');
+      return;
+    }
+    setResolvedTrackProfiles((prev) => ({ ...prev, [role]: profile }));
+    setProfileModal({ open: true, loading: false, profile, fallbackName: name });
+  }, [displayAuthor, displayUploader, resolvedTrackProfiles.author, resolvedTrackProfiles.uploader, selectedTrack, selectedTrackPublisher, toast]);
+
+  const openFullTrackProfile = useCallback((profile: PublicProfileLookup) => {
+    setProfileModal({ open: false, loading: false, profile: null, fallbackName: '' });
+    const url = profile.username
+      ? `/profile/@${encodeURIComponent(profile.username)}`
+      : `/profile/${encodeURIComponent(profile.id)}`;
+    navigateApp(url, 'Perfil');
+  }, [navigateApp]);
+
+  const normalizeFilterText = (value: unknown) => String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+  const authorQuery = normalizeFilterText(searchUser).replace(/^@+/, '');
   const filteredTracks = selectorTracks.filter(track => {
-    const matchesSearch = track.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                         track.artist.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         track.album.toLowerCase().includes(searchQuery.toLowerCase());
+    const searchHaystack = normalizeFilterText(`${track.name} ${track.artist} ${track.album} ${(track as { uploadedBy?: string }).uploadedBy ?? ''} ${(track as { publisher?: { username?: string | null; display_name?: string | null } }).publisher?.username ?? ''} ${(track as { publisher?: { username?: string | null; display_name?: string | null } }).publisher?.display_name ?? ''}`);
+    const matchesSearch = !searchQuery.trim() || searchHaystack.includes(normalizeFilterText(searchQuery));
     const matchesDifficulty = selectedDifficulties.length === 0 || selectedDifficulties.includes(track.difficulty);
     const matchesAlbum = selectedAlbums.length === 0 || selectedAlbums.includes(track.album);
-    
-    const matchesUser = !searchUser || track.artist.toLowerCase().includes(searchUser.toLowerCase().replace('@', ''));
-    
+    const authorHaystack = normalizeFilterText(`${track.artist} ${(track as { uploadedBy?: string }).uploadedBy ?? ''} ${(track as { publisher?: { username?: string | null; display_name?: string | null } }).publisher?.username ?? ''} ${(track as { publisher?: { username?: string | null; display_name?: string | null } }).publisher?.display_name ?? ''}`);
+    const matchesUser = !authorQuery || authorHaystack.includes(authorQuery);
+
     let matchesCategory = true;
     if (filterCategory === 'favorites') matchesCategory = favorites.includes(track.id);
     else if (filterCategory === 'recent') matchesCategory = recentTracks.includes(track.id);
@@ -2853,17 +3040,22 @@ function PlayPageContent() {
     else if (filterCategory === 'playlist') matchesCategory = selectedPlaylist
       ? (playlists.find(p => p.name === selectedPlaylist)?.tracks.includes(track.id) ?? false)
       : true;
-    
+
     const trackIsOfficial = (track as { official?: boolean }).official ?? !track.id.startsWith('community_');
     const matchesOrigin = originFilter === 'all' || (originFilter === 'official' ? trackIsOfficial : !trackIsOfficial);
     return matchesSearch && matchesDifficulty && matchesAlbum && matchesCategory && matchesUser && matchesOrigin;
   }).sort((a, b) => {
     const factor = sortOrder === 'asc' ? 1 : -1;
-    
-    if (filterCategory === 'top_likes') return (b.likes - a.likes) * factor;
-    if (filterCategory === 'most_played') return (b.plays - a.plays) * factor;
-    
-    return (a.stars - b.stars) * factor;
+    const metric = (track: Track) => {
+      if (filterCategory === 'top_likes') return Number(realLikes[track.id] ?? track.likes ?? 0);
+      if (filterCategory === 'most_played' || filterCategory.startsWith('popular_')) {
+        return Number(realPlays[track.id] ?? track.plays ?? 0) + Number(realLikes[track.id] ?? track.likes ?? 0) * 2;
+      }
+      return Number(track.stars ?? 0);
+    };
+    const diff = metric(a) - metric(b);
+    if (diff !== 0) return diff * factor;
+    return a.name.localeCompare(b.name) * factor;
   });
 
   const groupedTracks = filteredTracks.reduce((acc, track) => {
@@ -3393,14 +3585,12 @@ function PlayPageContent() {
                     <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-1">
                       <svg viewBox="0 0 24 24" className="w-2.5 h-2.5 shrink-0 text-gray-500" fill="none" stroke="currentColor" strokeWidth={2}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                       <span className="text-gray-400 font-black uppercase text-[8px] tracking-wider">{t.pages.play.authorLabel}</span>
-                      <span className="text-white font-bold text-[8px] tracking-wider">{displayAuthor}</span>
-                      <svg viewBox="0 0 24 24" className="w-2.5 h-2.5 text-blue-400 shrink-0" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>
+                      <PersonNameButton name={displayAuthor} verified={Boolean(resolvedTrackProfiles.author?.verified)} onClick={() => void openTrackProfile('author')} colorClass="text-white text-[8px] tracking-wider" />
                     </div>
                     <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                       <svg viewBox="0 0 24 24" className="w-2.5 h-2.5 shrink-0 text-gray-500" fill="none" stroke="currentColor" strokeWidth={2}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                       <span className="text-gray-400 font-black uppercase text-[8px] tracking-wider">{t.pages.play.uploadedByLabel}</span>
-                      <span className="text-white font-bold text-[8px] tracking-wider">{displayUploader}</span>
-                      <svg viewBox="0 0 24 24" className="w-2.5 h-2.5 text-blue-400 shrink-0" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>
+                      <PersonNameButton name={displayUploader} verified={Boolean(resolvedTrackProfiles.uploader?.verified)} onClick={() => void openTrackProfile('uploader')} colorClass="text-white text-[8px] tracking-wider" />
                     </div>
                   </div>
                 </motion.div>
@@ -4557,6 +4747,20 @@ function PlayPageContent() {
                     />
                   </div>
 
+                  <div className="relative w-[150px] group">
+                    <div className="absolute inset-y-0 left-2.5 flex items-center pointer-events-none text-gray-600 group-focus-within:text-neon-cyan transition-colors">
+                      <div className="w-3.5 h-3.5">{I.user}</div>
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="Autor o usuario…"
+                      aria-label="Filtrar por autor o usuario"
+                      value={searchUser}
+                      onChange={e => setSearchUser(e.target.value)}
+                      className="w-full bg-black/40 border border-white/10 rounded-xl py-2 pl-8 pr-3 text-[9px] font-bold text-white placeholder-gray-600 focus:outline-none focus:border-neon-cyan/50 transition-all"
+                    />
+                  </div>
+
                   <button 
                     onClick={() => setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc')}
                     className="w-9 h-9 flex items-center justify-center bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-gray-400 hover:text-white transition-all"
@@ -4717,9 +4921,10 @@ function PlayPageContent() {
                           transition={{ type: 'spring', damping: 25, stiffness: 200 }}
                           className="absolute top-full left-0 mt-2 w-44 bg-[#0a0a0a] border border-white/10 rounded-2xl shadow-2xl py-2 z-50"
                         >
-                          {['Easy', 'Normal', 'Hard', 'Expert'].map((diff, idx) => {
-                            const stars = idx === 0 ? 2 : idx === 1 ? 5 : idx === 2 ? 12 : 20;
-                            const color = getStarColor(stars);
+                          {MUZIC_DIFFICULTIES.map((def, idx) => {
+                            const diff = def.name;
+                            const stars = idx === 0 ? 2 : idx === 1 ? 5 : idx === 2 ? 10 : idx === 3 ? 14 : 18;
+                            const color = def.color || getStarColor(stars);
                             const isSelected = selectedDifficulties.includes(diff);
                             return (
                               <button
@@ -5060,8 +5265,8 @@ function PlayPageContent() {
                           </div>
                           <div className="flex flex-col items-end gap-1 shrink-0 mb-1">
                             <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest backdrop-blur-md bg-black/30 px-2 py-1 rounded-lg">
-                              <div className="w-2 h-2 rounded-full" style={{ backgroundColor: selectedTrack.difficulty === 'Expert' ? '#FF0055' : selectedTrack.difficulty === 'Hard' ? '#BD00FF' : selectedTrack.difficulty === 'Normal' ? '#00D4FF' : '#00FFA3' }} />
-                              <span style={{ color: selectedTrack.difficulty === 'Expert' ? '#FF0055' : selectedTrack.difficulty === 'Hard' ? '#BD00FF' : selectedTrack.difficulty === 'Normal' ? '#00D4FF' : '#00FFA3' }}>{difficultyLabel(selectedTrack.difficulty)}</span>
+                              <div className="w-2 h-2 rounded-full" style={{ backgroundColor: selectedTrack.difficulty === 'Expert' ? '#F59E0B' : selectedTrack.difficulty === 'Convert' ? '#F472B6' : selectedTrack.difficulty === 'Hard' ? '#A78BFA' : selectedTrack.difficulty === 'Normal' ? '#22D3EE' : '#34D399' }} />
+                              <span style={{ color: selectedTrack.difficulty === 'Expert' ? '#F59E0B' : selectedTrack.difficulty === 'Convert' ? '#F472B6' : selectedTrack.difficulty === 'Hard' ? '#A78BFA' : selectedTrack.difficulty === 'Normal' ? '#22D3EE' : '#34D399' }}>{difficultyLabel(selectedTrack.difficulty)}</span>
                             </div>
                             <div className="flex backdrop-blur-md bg-black/20 px-2 py-0.5 rounded-lg">
                               {Array.from({length: Math.min(Math.ceil(selectedTrack.stars / 4), 5)}).map((_, i) => (
@@ -5078,8 +5283,7 @@ function PlayPageContent() {
                                 <div className="flex items-center gap-2 mb-0.5">
                                   <div className="w-3 h-3 text-gray-500">{I.user}</div>
                                   <span className="text-[9px] font-black text-gray-500 uppercase tracking-widest flex items-center gap-1">
-                                     {t.pages.play.uploaderLower} <span className="text-neon-cyan normal-case">{displayUploader}</span>
-                                    <div className="w-3 h-3 text-blue-400 shrink-0">{I.verified}</div>
+                                     {t.pages.play.uploaderLower} <PersonNameButton name={displayUploader} verified={Boolean(resolvedTrackProfiles.uploader?.verified)} onClick={() => void openTrackProfile('uploader')} colorClass="text-neon-cyan normal-case text-[9px]" />
                                   </span>
                                 </div>
                                <div className="flex items-center gap-1 text-[8px] text-gray-600 font-bold tracking-widest">
@@ -5092,8 +5296,7 @@ function PlayPageContent() {
                                 <div className="flex items-center gap-2 mb-0.5">
                                   <div className="w-3 h-3 text-gray-500">{I.disc}</div>
                                    <span className="text-[9px] font-black text-gray-500 uppercase tracking-widest flex items-center gap-1">
-                                      {t.pages.play.authorLabel} <span className="text-neon-blue normal-case">{displayAuthor}</span>
-                                     <div className="w-3 h-3 text-blue-400 shrink-0">{I.verified}</div>
+                                      {t.pages.play.authorLabel} <PersonNameButton name={displayAuthor} verified={Boolean(resolvedTrackProfiles.author?.verified)} onClick={() => void openTrackProfile('author')} colorClass="text-neon-blue normal-case text-[9px]" />
                                    </span>
                                 </div>
                                <div className="flex items-center gap-1 text-[8px] text-gray-600 font-bold tracking-widest">
@@ -5143,16 +5346,32 @@ function PlayPageContent() {
                           <div className="bg-white/5 border border-white/10 p-5 rounded-2xl relative overflow-hidden group">
                              <div className="flex flex-col gap-4 relative z-10">
                                 <div className="flex justify-between items-center pb-2 border-b border-white/5">
-                                   <div className="text-[10px] uppercase tracking-[0.2em] text-gray-400 font-black">{t.pages.play.personalBest}</div>
+                                   <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-gray-400 font-black">
+                                     <span className="grid h-6 w-6 place-items-center rounded-lg border border-white/10 bg-white/5 text-white/70"><Icon name="user" size={12} /></span>
+                                     {t.pages.play.personalBest}
+                                   </div>
                                    <div className="text-xl font-header font-black text-white">{getRecord(selectedTrack.id).toLocaleString()}</div>
                                 </div>
-                                <div className="flex justify-between items-center">
-                                   <div>
-                                      <div className="text-[10px] uppercase tracking-[0.2em] text-neon-cyan font-black">{t.pages.play.globalBest}</div>
-                                      <div className="text-[8px] text-gray-600 font-bold uppercase">{globalRecord?.user || 'Sin Record'}</div>
+                                <Link
+                                  href={`/leaderboard?track=${encodeURIComponent(selectedTrack.id)}`}
+                                  className="group/global flex justify-between items-center gap-3 rounded-xl border border-neon-cyan/20 bg-neon-cyan/[0.06] px-3 py-2.5 transition hover:border-neon-cyan/50 hover:bg-neon-cyan/[0.12]"
+                                  title={t.pages.play.viewFullLeaderboard}
+                                >
+                                   <div className="min-w-0">
+                                      <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-neon-cyan font-black">
+                                        <span className="grid h-6 w-6 place-items-center rounded-lg border border-neon-cyan/30 bg-neon-cyan/10 text-neon-cyan"><Icon name="trophy" size={12} /></span>
+                                        {t.pages.play.globalBest}
+                                      </div>
+                                      <div className="mt-0.5 flex items-center gap-1.5 text-[8px] text-gray-500 font-bold uppercase">
+                                        {globalRecord?.user || 'Sin Record'}
+                                        <Icon name="arrow-right" size={10} className="text-neon-cyan transition-transform group-hover/global:translate-x-0.5" />
+                                        <span className="text-neon-cyan/70 normal-case tracking-normal">Ver leaderboard completo</span>
+                                      </div>
                                    </div>
-                                   <div className="text-2xl font-header font-black text-neon-cyan drop-shadow-neon-cyan">{(globalRecord?.score || 0).toLocaleString()}</div>
-                                </div>
+                                   <div className="shrink-0 text-right">
+                                     <div className="text-2xl font-header font-black text-neon-cyan drop-shadow-neon-cyan">{(globalRecord?.score || 0).toLocaleString()}</div>
+                                   </div>
+                                </Link>
 
                                 {/* Última Partida inline */}
                                 {isHydrated && getLastMatch(selectedTrack.id) && (
@@ -5208,9 +5427,6 @@ function PlayPageContent() {
                                   </div>
                                   )}
 
-                                <Link href="/leaderboard" className="block w-full mt-1 py-2 bg-neon-cyan/10 border border-neon-cyan/20 rounded-xl text-[8px] font-black uppercase tracking-widest text-neon-cyan hover:bg-neon-cyan/20 transition-all text-center">
-                                  {t.pages.play.viewFullLeaderboard}
-                                </Link>
                              </div>
                           </div>
                          </div>
@@ -5219,27 +5435,45 @@ function PlayPageContent() {
                              <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
                                <div className="mb-2 flex items-center justify-between gap-2">
                                  <div>
-                                   <p className="text-[8px] font-black uppercase tracking-[0.2em] text-white/60">Complejidad</p>
-                                   <p className="text-[7px] font-bold uppercase tracking-widest text-white/35">Cantidad de flechas · dificultad {selectedTrack.difficulty}</p>
+                                   <p className="flex items-center gap-1.5 text-[8px] font-black uppercase tracking-[0.2em] text-white/70">
+                                     <Icon name="target" size={11} className="text-neon-cyan" /> Complejidad
+                                   </p>
+                                   <p className="mt-0.5 flex items-center gap-1.5 text-[7px] font-bold uppercase tracking-widest text-white/35">
+                                     <Icon name="gamepad" size={10} /> Dificultad {difficultyLabel(selectedTrack.difficulty)}
+                                   </p>
                                  </div>
-                                 {selectedChartSummary && (
-                                   <span className="shrink-0 rounded-full border border-neon-cyan/30 bg-neon-cyan/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-neon-cyan">
-                                     {selectedChartSummary.noteCount} flechas · {selectedChartSummary.holdCount} holds
-                                   </span>
-                                 )}
+                                 {selectedChartSummary && (() => {
+                                   const base = selectedIsCommunityTrack ? selectedBaseChartSummary : getChartSummary(selectedTrack.id, 'normal');
+                                   const noteDelta = base ? selectedChartSummary.noteCount - base.noteCount : 0;
+                                   const holdDelta = base ? selectedChartSummary.holdCount - base.holdCount : 0;
+                                   const meta = COMPLEXITY_META[selectedComplexity];
+                                   const deltaText = selectedComplexity === 'normal'
+                                     ? 'Base normal'
+                                     : `${noteDelta >= 0 ? '+' : ''}${noteDelta} flechas · ${holdDelta >= 0 ? '+' : ''}${holdDelta} holds`;
+                                   return (
+                                     <span className="shrink-0 rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest" style={{ borderColor: `${meta.color}55`, backgroundColor: `${meta.color}18`, color: meta.color }}>
+                                       <span className="inline-flex items-center gap-1">
+                                         <Icon name="chart-bar" size={9} /> {selectedChartSummary.noteCount} flechas · {selectedChartSummary.holdCount} holds
+                                         <span className="opacity-70">· {deltaText}</span>
+                                       </span>
+                                     </span>
+                                   );
+                                 })()}
                                </div>
                                <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Complejidad del chart">
                                  {CHART_COMPLEXITIES.map((option) => {
                                    const active = selectedComplexity === option.id;
+                                   const meta = COMPLEXITY_META[option.id] ?? COMPLEXITY_META.normal;
                                    return (
                                      <button
                                        key={option.id}
                                        type="button"
                                        onClick={() => setSelectedComplexity(option.id)}
                                        aria-pressed={active}
-                                       className={`rounded-xl border px-2 py-2 text-[8px] font-black uppercase tracking-widest transition-all ${active ? 'border-neon-cyan/60 bg-neon-cyan/15 text-neon-cyan shadow-[0_0_14px_rgba(0,212,255,0.2)]' : 'border-white/10 bg-black/30 text-white/45 hover:border-white/25 hover:text-white'}`}
+                                       className={`flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-[8px] font-black uppercase tracking-widest transition-all ${active ? '' : 'border-white/10 bg-black/30 text-white/45 hover:border-white/25 hover:text-white'}`}
+                                       style={active ? { borderColor: `${meta.color}aa`, backgroundColor: `${meta.color}24`, color: meta.color, boxShadow: `0 0 14px ${meta.color}33` } : undefined}
                                      >
-                                       {option.label}
+                                       <Icon name={meta.icon} size={11} /> {option.short ?? option.label}
                                      </button>
                                    );
                                  })}
@@ -5247,7 +5481,12 @@ function PlayPageContent() {
                              </div>
                              <Button 
                                onClick={() => selectedTrack && startTrackFromSelector(selectedTrack)}
-                              className={`w-full py-5 text-xl font-header font-black italic bg-gradient-to-r from-green-500 via-green-400 to-purple-600 text-white shadow-xl transform hover:scale-[1.02] active:scale-90 transition-all rounded-2xl group relative overflow-hidden border-0`}
+                              style={(() => {
+                                const accent = selectedTrack ? (accentColors[selectedTrack.id] || selectedTrack.hexColor || '#22c55e') : '#22c55e';
+                                const secondary = selectedTrack?.hexColor2 || '#a855f7';
+                                return { backgroundImage: `linear-gradient(135deg, ${accent}, ${secondary})` };
+                              })()}
+                              className={`w-full py-5 text-xl font-header font-black italic text-white shadow-xl transform hover:scale-[1.02] active:scale-90 transition-all rounded-2xl group relative overflow-hidden border-0`}
                             >
                               <div className="absolute inset-0 bg-white/10 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700" />
                               <span className="relative z-10 flex items-center justify-center gap-3" style={{ textShadow: '0 0 10px rgba(0,0,0,0.9), 0 0 5px rgba(0,0,0,0.8), 0 2px 4px rgba(0,0,0,0.8)' }}>
@@ -5498,14 +5737,12 @@ function PlayPageContent() {
                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-1">
                            <svg viewBox="0 0 24 24" className="w-2.5 h-2.5 shrink-0 text-gray-500" fill="none" stroke="currentColor" strokeWidth={2}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                            <span className="text-gray-400 font-black uppercase text-[8px] tracking-wider">{t.pages.play.authorLabel}</span>
-                           <span className="text-white font-bold text-[8px] tracking-wider">{displayAuthor}</span>
-                           <svg viewBox="0 0 24 24" className="w-2.5 h-2.5 text-blue-400 shrink-0" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>
+                           <PersonNameButton name={displayAuthor} verified={Boolean(resolvedTrackProfiles.author?.verified)} onClick={() => void openTrackProfile('author')} colorClass="text-white text-[8px] tracking-wider" />
                          </div>
                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                            <svg viewBox="0 0 24 24" className="w-2.5 h-2.5 shrink-0 text-gray-500" fill="none" stroke="currentColor" strokeWidth={2}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                            <span className="text-gray-400 font-black uppercase text-[8px] tracking-wider">{t.pages.play.uploadedByLabel}</span>
-                           <span className="text-white font-bold text-[8px] tracking-wider">{displayUploader}</span>
-                           <svg viewBox="0 0 24 24" className="w-2.5 h-2.5 text-blue-400 shrink-0" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>
+                           <PersonNameButton name={displayUploader} verified={Boolean(resolvedTrackProfiles.uploader?.verified)} onClick={() => void openTrackProfile('uploader')} colorClass="text-white text-[8px] tracking-wider" />
                          </div>
                        </div>
                      </div>
@@ -5756,8 +5993,8 @@ function PlayPageContent() {
                                 {selectedTrack.album}
                               </span>
                               <div className="flex items-center gap-1 text-[7px] font-black uppercase tracking-widest backdrop-blur-md bg-black/30 px-1.5 py-0.5 rounded-md">
-                                <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: selectedTrack.difficulty === 'Expert' ? '#FF0055' : selectedTrack.difficulty === 'Hard' ? '#BD00FF' : selectedTrack.difficulty === 'Normal' ? '#00D4FF' : '#00FFA3' }} />
-                                <span style={{ color: selectedTrack.difficulty === 'Expert' ? '#FF0055' : selectedTrack.difficulty === 'Hard' ? '#BD00FF' : selectedTrack.difficulty === 'Normal' ? '#00D4FF' : '#00FFA3' }}>{difficultyLabel(selectedTrack.difficulty)}</span>
+                                <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: selectedTrack.difficulty === 'Expert' ? '#F59E0B' : selectedTrack.difficulty === 'Convert' ? '#F472B6' : selectedTrack.difficulty === 'Hard' ? '#A78BFA' : selectedTrack.difficulty === 'Normal' ? '#22D3EE' : '#34D399' }} />
+                                <span style={{ color: selectedTrack.difficulty === 'Expert' ? '#F59E0B' : selectedTrack.difficulty === 'Convert' ? '#F472B6' : selectedTrack.difficulty === 'Hard' ? '#A78BFA' : selectedTrack.difficulty === 'Normal' ? '#22D3EE' : '#34D399' }}>{difficultyLabel(selectedTrack.difficulty)}</span>
                               </div>
                               {Array.from({length: Math.min(Math.ceil(selectedTrack.stars / 4), 5)}).map((_, i) => (
                                 <div key={i} className="w-2 h-2" style={{ color: getStarColor(selectedTrack.stars) }}>{I.star}</div>
@@ -5775,14 +6012,14 @@ function PlayPageContent() {
                             <div className="w-3 h-3 text-gray-500">{I.user}</div>
                             <div className="min-w-0">
                               <div className="text-[7px] uppercase tracking-widest text-gray-500 font-black">Autor</div>
-                              <span className="text-[10px] font-header text-white truncate flex items-center gap-1">{displayAuthor}<div className="w-2.5 h-2.5 text-neon-cyan shrink-0">{I.verified}</div></span>
+                              <PersonNameButton name={displayAuthor} verified={Boolean(resolvedTrackProfiles.author?.verified)} onClick={() => void openTrackProfile('author')} colorClass="text-[10px] font-header text-white" />
                             </div>
                           </div>
                           <div className="bg-white/5 p-2.5 rounded-xl border border-white/5 flex items-center gap-2">
                             <div className="w-3 h-3 text-gray-500">{I.upload}</div>
                             <div className="min-w-0">
                               <div className="text-[7px] uppercase tracking-widest text-gray-500 font-black">{t.pages.play.uploaderLower}</div>
-                              <span className="text-[10px] font-header text-white truncate flex items-center gap-1">{displayUploader}<div className="w-2.5 h-2.5 text-neon-cyan shrink-0">{I.verified}</div></span>
+                              <PersonNameButton name={displayUploader} verified={Boolean(resolvedTrackProfiles.uploader?.verified)} onClick={() => void openTrackProfile('uploader')} colorClass="text-[10px] font-header text-white" />
                             </div>
                           </div>
                           <div className="bg-white/5 p-2.5 rounded-xl border border-white/5 flex items-center gap-2">
@@ -8416,6 +8653,14 @@ function PlayPageContent() {
           </div>
         </div>
       )}
+      <PlayPublicProfileModal
+        open={profileModal.open}
+        loading={profileModal.loading}
+        profile={profileModal.profile}
+        fallbackName={profileModal.fallbackName}
+        onClose={() => setProfileModal({ open: false, loading: false, profile: null, fallbackName: '' })}
+        onOpenFull={openFullTrackProfile}
+      />
       <AnimatePresence>
         {stageLoader && <StageLoadingOverlay key={stageLoader.id} info={stageLoader} />}
       </AnimatePresence>

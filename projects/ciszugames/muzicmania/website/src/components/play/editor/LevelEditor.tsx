@@ -9,6 +9,7 @@ import { trackCover, createTrackAudio } from '@/utils/musicAssets';
 import { useAppStore } from '@/store/useAppStore';
 import type { ChartNote, EditorElement, EditorKeyframe, LevelEvent } from '@/types/level';
 import {
+  CHART_SLOT_COMPLEXITIES,
   COMPLEXITY_LIST,
   COMPLEXITY_PRESETS,
   ELEMENT_KIND_DEFS,
@@ -19,7 +20,6 @@ import {
   createElement,
   createEmptyProject,
   createEvent,
-  difficultyForComplexity,
   exportProjectFile,
   formatTimePrecise,
   generateSkeletonNotes,
@@ -34,6 +34,7 @@ import {
   type CustomLevelSummary,
   makeId,
   type EditorProjectState,
+  type EditorChartVariant,
   type EditorRecording,
 } from '@/lib/editor/editorModel';
 import { policyCategoryLabel } from '@/lib/contentPolicy';
@@ -112,9 +113,11 @@ function fingerprint(project: EditorProjectState): string {
     description: project.description,
     trackId: project.trackId,
     difficulty: project.difficulty,
+    difficultyRating: project.difficultyRating,
     bpm: project.bpm,
     chartOffset: project.chartOffset,
     complexity: project.complexity,
+    variants: project.variants,
     tags: project.tags,
     official: project.official,
     officialSlot: project.officialSlot,
@@ -135,7 +138,8 @@ function fingerprint(project: EditorProjectState): string {
 }
 
 const TOOL_SHORTCUTS: Array<{ tool: EditorTool; glyph: string; icon?: EditorIconName; label: string; short: string; hint: string; group: 'transform' | 'arrow' | 'element' }> = [
-  { tool: 'select', glyph: '⌖', label: 'Seleccionar / Mover', short: 'Mover', hint: 'V', group: 'transform' },
+  { tool: 'select', glyph: '⌖', label: 'Seleccionar / Mover', short: 'Seleccionar', hint: 'V', group: 'transform' },
+  { tool: 'lasso', glyph: '⌁', icon: 'cursor', label: 'Selección por lazo', short: 'Lazo', hint: '', group: 'transform' },
   { tool: 'zoom', glyph: '⌕', icon: 'zoom', label: 'Lupa (zoom)', short: 'Lupa', hint: 'Z', group: 'transform' },
   { tool: 'hand', glyph: '✥', icon: 'hand', label: 'Mano (arrastrar lienzo)', short: 'Mano', hint: 'H', group: 'transform' },
   { tool: 'tap', glyph: '↗', label: 'Pincel TAP', short: 'TAP', hint: '1', group: 'arrow' },
@@ -306,6 +310,10 @@ export default function LevelEditor({
   const [selectedNoteKey, setSelectedNoteKey] = useState<string | null>(null);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [selectedKeyframeIndex, setSelectedKeyframeIndex] = useState<number | null>(null);
+  const [selectedNoteKeys, setSelectedNoteKeys] = useState<Set<string>>(() => new Set());
+  const [selectedEventIds, setSelectedEventIds] = useState<Set<string>>(() => new Set());
+  const [selectedKeyframeIndices, setSelectedKeyframeIndices] = useState<Set<number>>(() => new Set());
+  const [itemClipboard, setItemClipboard] = useState<{ anchor: number; notes: ChartNote[]; events: LevelEvent[]; keyframes: EditorKeyframe[] } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const busyRef = useRef<string | null>(null);
   const [saveMenuOpen, setSaveMenuOpen] = useState(false);
@@ -317,6 +325,8 @@ export default function LevelEditor({
   const [configOpen, setConfigOpen] = useState(false);
   const [skeletonModalOpen, setSkeletonModalOpen] = useState(false);
   const [skeletonComplexity, setSkeletonComplexity] = useState<EditorProjectState['complexity']>(initialProject.complexity);
+  const [chartSlotClipboard, setChartSlotClipboard] = useState<EditorChartVariant | null>(null);
+  const [resetSlotOpen, setResetSlotOpen] = useState(false);
   const [unsavedOpen, setUnsavedOpen] = useState(false);
   const pendingActionRef = useRef<(() => void) | null>(null);
   const [autosaveBlocked, setAutosaveBlocked] = useState<string | null>(null);
@@ -734,25 +744,100 @@ export default function LevelEditor({
   const selectElement = useCallback((id: string | null) => {
     setSelectedElementId(id);
     setSelectedNoteKey(null);
+    setSelectedNoteKeys(new Set());
     setSelectedEventId(null);
+    setSelectedEventIds(new Set());
     setSelectedKeyframeIndex(null);
+    setSelectedKeyframeIndices(new Set());
     if (id) setPanelTab('inspector');
   }, []);
 
-  const selectNote = useCallback((key: string | null) => {
-    setSelectedNoteKey(key);
+  const selectNote = useCallback((key: string | null, additive = false) => {
+    if (!key) {
+      setSelectedNoteKey(null);
+      setSelectedNoteKeys(new Set());
+      return;
+    }
     setSelectedElementId(null);
     setSelectedEventId(null);
+    setSelectedEventIds(new Set());
     setSelectedKeyframeIndex(null);
-    if (key) setPanelTab('inspector');
+    setSelectedKeyframeIndices(new Set());
+    setSelectedNoteKey(key);
+    setSelectedNoteKeys((prev) => {
+      if (!additive) return new Set([key]);
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      setSelectedNoteKey(next.size ? Array.from(next)[next.size - 1] : null);
+      return next;
+    });
+    setPanelTab('inspector');
   }, []);
 
-  const selectEvent = useCallback((id: string | null) => {
-    setSelectedEventId(id);
+  const selectNotes = useCallback((keys: Set<string>) => {
+    setSelectedNoteKeys(keys);
+    const first = Array.from(keys)[0] ?? null;
+    setSelectedNoteKey(first);
+    if (first) {
+      setSelectedElementId(null);
+      setSelectedEventId(null);
+      setSelectedEventIds(new Set());
+      setSelectedKeyframeIndex(null);
+      setSelectedKeyframeIndices(new Set());
+      setPanelTab('inspector');
+    }
+  }, []);
+
+  const selectEvent = useCallback((id: string | null, additive = false) => {
+    if (!id) {
+      setSelectedEventId(null);
+      setSelectedEventIds(new Set());
+      return;
+    }
     setSelectedElementId(null);
     setSelectedNoteKey(null);
+    setSelectedNoteKeys(new Set());
     setSelectedKeyframeIndex(null);
-    if (id) setPanelTab('inspector');
+    setSelectedKeyframeIndices(new Set());
+    setSelectedEventId(id);
+    setSelectedEventIds((prev) => {
+      if (!additive) return new Set([id]);
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      setSelectedEventId(next.size ? Array.from(next)[next.size - 1] : null);
+      return next;
+    });
+    setPanelTab('inspector');
+  }, []);
+
+  const selectEvents = useCallback((ids: Set<string>) => {
+    setSelectedEventIds(ids);
+    const first = Array.from(ids)[0] ?? null;
+    setSelectedEventId(first);
+    if (first) {
+      setSelectedElementId(null);
+      setSelectedNoteKey(null);
+      setSelectedNoteKeys(new Set());
+      setSelectedKeyframeIndex(null);
+      setSelectedKeyframeIndices(new Set());
+      setPanelTab('inspector');
+    }
+  }, []);
+
+  const selectKeyframe = useCallback((index: number | null, additive = false) => {
+    if (index === null) {
+      setSelectedKeyframeIndex(null);
+      setSelectedKeyframeIndices(new Set());
+      return;
+    }
+    setSelectedKeyframeIndex(index);
+    setSelectedKeyframeIndices((prev) => {
+      if (!additive) return new Set([index]);
+      const next = new Set(prev);
+      if (next.has(index)) next.delete(index); else next.add(index);
+      setSelectedKeyframeIndex(next.size ? Array.from(next)[next.size - 1] : null);
+      return next;
+    });
   }, []);
 
   // ── Actualizaciones de proyecto ────────────────────────────────────────────
@@ -859,17 +944,80 @@ export default function LevelEditor({
   }, [userId]);
 
   const applyComplexity = useCallback((complexity: EditorProjectState['complexity']) => {
+    const current = projectRef.current;
+    if (current.complexity === complexity) return;
+    const currentVariant: EditorChartVariant = {
+      notes: current.notes,
+      events: current.events,
+      elements: current.elements,
+    };
+    const nextVariants: Partial<Record<EditorProjectState['complexity'], EditorChartVariant>> = {
+      ...(current.variants ?? {}),
+      [current.complexity]: currentVariant,
+    };
+    const target = nextVariants[complexity];
     applyChange({
       complexity,
-      difficulty: difficultyForComplexity(complexity),
+      variants: nextVariants,
+      notes: target?.notes ?? [],
+      events: target?.events ?? [],
+      elements: target?.elements ?? [],
     });
-    toast(`Complejidad ${COMPLEXITY_PRESETS[complexity].label}: snap de ${COMPLEXITY_PRESETS[complexity].snapBeats} pulso(s).`, 'success');
+    setSelectedNoteKey(null);
+    setSelectedEventId(null);
+    setSelectedKeyframeIndex(null);
+    setSelectedElementId(null);
+    toast(`Slot ${COMPLEXITY_PRESETS[complexity].label}: ${target?.notes.length ?? 0} flechas (la dificultad general no cambia).`, 'success');
+  }, [applyChange, toast]);
+
+  const copyChartSlot = useCallback(() => {
+    const current = projectRef.current;
+    const snapshot: EditorChartVariant = {
+      notes: current.notes.map((note) => ({ ...note, hitEvents: note.hitEvents?.map((e) => ({ ...e })), missEvents: note.missEvents?.map((e) => ({ ...e })) })),
+      events: current.events.map((event) => ({ ...event })),
+      elements: current.elements.map((element) => ({ ...element, keyframes: element.keyframes.map((frame) => ({ ...frame })) })),
+    };
+    setChartSlotClipboard(snapshot);
+    toast(`Charteo de ${COMPLEXITY_PRESETS[current.complexity].label} copiado (${snapshot.notes.length} flechas).`, 'success');
+  }, [toast]);
+
+  const pasteChartSlot = useCallback(() => {
+    if (!chartSlotClipboard) {
+      toast('Copia primero el charteo de otro slot.', 'error');
+      return;
+    }
+    const current = projectRef.current;
+    const snapshot: EditorChartVariant = {
+      notes: chartSlotClipboard.notes.map((note) => ({ ...note, hitEvents: note.hitEvents?.map((e) => ({ ...e })), missEvents: note.missEvents?.map((e) => ({ ...e })) })),
+      events: chartSlotClipboard.events.map((event) => ({ ...event })),
+      elements: chartSlotClipboard.elements.map((element) => ({ ...element, keyframes: element.keyframes.map((frame) => ({ ...frame })) })),
+    };
+    applyChange({
+      notes: snapshot.notes,
+      events: snapshot.events,
+      elements: snapshot.elements,
+    });
+    setSelectedNoteKey(null);
+    setSelectedEventId(null);
+    setSelectedKeyframeIndex(null);
+    setSelectedElementId(null);
+    toast(`Charteo pegado en ${COMPLEXITY_PRESETS[current.complexity].label} (${snapshot.notes.length} flechas).`, 'success');
+  }, [applyChange, chartSlotClipboard, toast]);
+
+  const resetChartSlot = useCallback(() => {
+    const current = projectRef.current;
+    applyChange({ notes: [], events: [], elements: current.elements });
+    setSelectedNoteKey(null);
+    setSelectedEventId(null);
+    setSelectedKeyframeIndex(null);
+    setResetSlotOpen(false);
+    toast(`Slot ${COMPLEXITY_PRESETS[current.complexity].label} vaciado.`, 'success');
   }, [applyChange, toast]);
 
   const generateSkeletonWith = useCallback((complexity: EditorProjectState['complexity']) => {
-    const current = { ...projectRef.current, complexity, difficulty: difficultyForComplexity(complexity) };
-    const notes = generateSkeletonNotes(current, TRACKS_DATA);
-    applyChange({ notes, complexity, difficulty: current.difficulty });
+    const current = projectRef.current;
+    const notes = generateSkeletonNotes({ ...current, complexity }, TRACKS_DATA);
+    applyChange({ notes, complexity });
     setSelectedNoteKey(null);
     setSelectedEventId(null);
     setSkeletonModalOpen(false);
@@ -1000,6 +1148,151 @@ export default function LevelEditor({
     }), { history: false });
   }, [applyChange]);
 
+  const moveNotes = useCallback((moves: Array<{ index: number; time: number; lane: number }>, coalesceKey: string) => {
+    if (moves.length === 0) return;
+    const byIndex = new Map(moves.map((move) => [move.index, move]));
+    applyChange((state) => ({
+      ...state,
+      notes: state.notes.map((note, i) => {
+        const move = byIndex.get(i);
+        if (!move) return note;
+        return { ...note, time: round3(Math.max(0, move.time)), lane: Math.max(0, Math.min(3, move.lane)) };
+      }),
+    }), { coalesceKey });
+  }, [applyChange]);
+
+  const adjustHolds = useCallback((delta: number) => {
+    const current = projectRef.current;
+    const keys = selectedNoteKeys.size > 0 ? selectedNoteKeys : selectedNoteKey ? new Set([selectedNoteKey]) : new Set<string>();
+    if (keys.size === 0) {
+      toast('Selecciona uno o más holds para ajustar su duración.', 'error');
+      return;
+    }
+    let changed = 0;
+    applyChange((state) => ({
+      ...state,
+      notes: state.notes.map((note) => {
+        if (note.type !== 'hold' || !keys.has(noteKey(note))) return note;
+        changed += 1;
+        const end = Math.max(note.time + 0.05, Math.min(durationRef.current || 3600, (note.endTime ?? note.time + 0.3) + delta));
+        return { ...note, endTime: round3(end) };
+      }),
+    }), { coalesceKey: `hold-adjust-${delta}` });
+    if (changed > 0) toast(`Duración de ${changed} hold(s) ${delta >= 0 ? '+' : ''}${delta}s.`, 'success');
+  }, [applyChange, selectedNoteKey, selectedNoteKeys, toast]);
+
+  const invertSelection = useCallback(() => {
+    const current = projectRef.current;
+    const noteKeys = selectedNoteKeys.size > 0 ? selectedNoteKeys : selectedNoteKey ? new Set([selectedNoteKey]) : new Set<string>();
+    const eventIds = selectedEventIds.size > 0 ? selectedEventIds : selectedEventId ? new Set([selectedEventId]) : new Set<string>();
+    if (noteKeys.size === 0 && eventIds.size === 0) {
+      toast('Selecciona flechas o eventos para invertir sus carriles.', 'error');
+      return;
+    }
+    let changed = 0;
+    applyChange((state) => ({
+      ...state,
+      notes: state.notes.map((note) => {
+        if (!noteKeys.has(noteKey(note))) return note;
+        changed += 1;
+        return { ...note, lane: 3 - note.lane };
+      }),
+      events: state.events.map((event) => {
+        if (!event.id || !eventIds.has(event.id) || event.lane === undefined) return event;
+        changed += 1;
+        return { ...event, lane: 3 - event.lane };
+      }),
+    }), { coalesceKey: 'invert-selection' });
+    setSelectedNoteKey(null);
+    setSelectedNoteKeys(new Set());
+    setSelectedEventId(null);
+    setSelectedEventIds(new Set());
+    toast(`Invertidos ${changed} elemento(s) (carriles espejo).`, 'success');
+  }, [applyChange, selectedEventId, selectedEventIds, selectedNoteKey, selectedNoteKeys, toast]);
+
+  const copySelection = useCallback(() => {
+    const current = projectRef.current;
+    const noteKeys = selectedNoteKeys.size > 0 ? selectedNoteKeys : selectedNoteKey ? new Set([selectedNoteKey]) : new Set<string>();
+    const eventIds = selectedEventIds.size > 0 ? selectedEventIds : selectedEventId ? new Set([selectedEventId]) : new Set<string>();
+    const element = current.elements.find((item) => item.id === selectedElementId) ?? null;
+    const keyframeIdx = selectedKeyframeIndices.size > 0
+      ? selectedKeyframeIndices
+      : selectedKeyframeIndex !== null ? new Set([selectedKeyframeIndex]) : new Set<number>();
+    const notes = current.notes.filter((note) => noteKeys.has(noteKey(note)));
+    const events = current.events.filter((event) => event.id && eventIds.has(event.id));
+    const keyframes = element ? element.keyframes.filter((_, index) => keyframeIdx.has(index)) : [];
+    if (notes.length === 0 && events.length === 0 && keyframes.length === 0) {
+      toast('Selecciona flechas, eventos o keyframes para copiar.', 'error');
+      return;
+    }
+    const anchor = Math.min(
+      ...notes.map((note) => note.time),
+      ...events.map((event) => event.time),
+      ...keyframes.map((frame) => frame.time),
+    );
+    setItemClipboard({
+      anchor: Number.isFinite(anchor) ? anchor : 0,
+      notes: notes.map((note) => ({ ...note, hitEvents: note.hitEvents?.map((e) => ({ ...e })), missEvents: note.missEvents?.map((e) => ({ ...e })) })),
+      events: events.map((event) => ({ ...event })),
+      keyframes: keyframes.map((frame) => ({ ...frame })),
+    });
+    toast(`Copiado: ${notes.length} flecha(s), ${events.length} evento(s), ${keyframes.length} keyframe(s).`, 'success');
+  }, [selectedElementId, selectedEventId, selectedEventIds, selectedKeyframeIndex, selectedKeyframeIndices, selectedNoteKey, selectedNoteKeys, toast]);
+
+  const pasteSelection = useCallback(() => {
+    if (!itemClipboard) {
+      toast('No hay nada copiado. Usa Copiar o Ctrl+C primero.', 'error');
+      return;
+    }
+    const delta = Math.max(0, currentTimeRef.current) - itemClipboard.anchor;
+    const newNotes: ChartNote[] = itemClipboard.notes.map((note) => {
+      const time = round3(Math.max(0, note.time + delta));
+      return {
+        ...note,
+        time,
+        ...(note.type === 'hold' && note.endTime !== undefined
+          ? { endTime: round3(Math.max(time + 0.05, note.endTime + delta)) }
+          : {}),
+        hitEvents: note.hitEvents?.map((e) => ({ ...e })),
+        missEvents: note.missEvents?.map((e) => ({ ...e })),
+      };
+    });
+    const newEvents: LevelEvent[] = itemClipboard.events.map((event) => ({
+      ...event,
+      id: makeId('ev'),
+      time: round3(Math.max(0, event.time + delta)),
+    }));
+    const current = projectRef.current;
+    const notesLimit = Math.max(0, 5000 - current.notes.length);
+    const eventsLimit = Math.max(0, 1000 - current.events.length);
+    const notesAdd = newNotes.slice(0, notesLimit);
+    const eventsAdd = newEvents.slice(0, eventsLimit);
+    const keyframesAdd = itemClipboard.keyframes.map((frame) => ({ ...frame, time: round3(Math.max(0, frame.time + delta)) }));
+    applyChange((state) => ({
+      ...state,
+      notes: [...state.notes, ...notesAdd].sort((a, b) => a.time - b.time || a.lane - b.lane),
+      events: [...state.events, ...eventsAdd].sort((a, b) => a.time - b.time),
+      elements: selectedElementId && keyframesAdd.length > 0
+        ? state.elements.map((item) => item.id === selectedElementId
+          ? { ...item, keyframes: [...item.keyframes, ...keyframesAdd].sort((a, b) => a.time - b.time).slice(0, 120) }
+          : item)
+        : state.elements,
+    }));
+    if (notesAdd.length > 0) {
+      const keys = new Set(notesAdd.map((note) => noteKey(note)));
+      setSelectedNoteKeys(keys);
+      setSelectedNoteKey(noteKey(notesAdd[0]));
+      setPanelTab('inspector');
+    }
+    if (eventsAdd.length > 0) {
+      setSelectedEventIds(new Set(eventsAdd.map((event) => event.id ?? '').filter(Boolean)));
+      setSelectedEventId(eventsAdd[0]?.id ?? null);
+    }
+    if (notesLimit === 0 && newNotes.length > 0) toast('Límite de 5000 notas alcanzado.', 'error');
+    if (eventsLimit === 0 && newEvents.length > 0) toast('Límite de 1000 eventos alcanzado.', 'error');
+    toast(`Pegado en ${formatTimePrecise(Math.max(0, currentTimeRef.current))}: ${notesAdd.length} flecha(s), ${eventsAdd.length} evento(s).`, 'success');
+  }, [applyChange, itemClipboard, selectedElementId, toast]);
+
   const deleteNote = useCallback((index: number) => {
     const current = projectRef.current;
     const note = current.notes[index];
@@ -1103,22 +1396,34 @@ export default function LevelEditor({
   }, [applyChange, selectedElement]);
 
   const deleteSelection = useCallback(() => {
-    if (selectedNote) {
-      deleteNote(selectedNote.index);
-      return;
-    }
-    if (selectedEvent?.id) {
-      deleteEvent(selectedEvent.id);
+    const noteKeys = selectedNoteKeys.size > 0 ? selectedNoteKeys : selectedNoteKey ? new Set([selectedNoteKey]) : new Set<string>();
+    const eventIds = selectedEventIds.size > 0 ? selectedEventIds : selectedEventId ? new Set([selectedEventId]) : new Set<string>();
+    const keyframeIdx = selectedKeyframeIndices.size > 0
+      ? selectedKeyframeIndices
+      : selectedKeyframeIndex !== null ? new Set([selectedKeyframeIndex]) : new Set<number>();
+    if (noteKeys.size > 0 || eventIds.size > 0 || (selectedElement && keyframeIdx.size > 0)) {
+      applyChange((state) => ({
+        ...state,
+        notes: noteKeys.size > 0 ? state.notes.filter((note) => !noteKeys.has(noteKey(note))) : state.notes,
+        events: eventIds.size > 0 ? state.events.filter((event) => !event.id || !eventIds.has(event.id)) : state.events,
+        elements: selectedElement && keyframeIdx.size > 0
+          ? state.elements.map((item) => item.id === selectedElement.id
+            ? { ...item, keyframes: item.keyframes.filter((_, index) => !keyframeIdx.has(index)) }
+            : item)
+          : state.elements,
+      }));
+      setSelectedNoteKey(null);
+      setSelectedNoteKeys(new Set());
+      setSelectedEventId(null);
+      setSelectedEventIds(new Set());
+      setSelectedKeyframeIndex(null);
+      setSelectedKeyframeIndices(new Set());
       return;
     }
     if (selectedElement) {
-      if (selectedKeyframeIndex !== null && selectedElement.keyframes[selectedKeyframeIndex]) {
-        deleteKeyframe(selectedKeyframeIndex);
-      } else {
-        deleteElement(selectedElement.id);
-      }
+      deleteElement(selectedElement.id);
     }
-  }, [deleteElement, deleteEvent, deleteKeyframe, deleteNote, selectedElement, selectedEvent, selectedKeyframeIndex, selectedNote]);
+  }, [applyChange, deleteElement, selectedElement, selectedEventId, selectedEventIds, selectedKeyframeIndex, selectedKeyframeIndices, selectedNoteKey, selectedNoteKeys]);
 
   // ── Guardar en la nube (manual + autoguardado) ─────────────────────────────
   const persistProject = useCallback(async (options: { publish?: boolean; asCopy?: boolean; closeAfter?: boolean; silent?: boolean } = {}): Promise<boolean> => {
@@ -1460,7 +1765,7 @@ export default function LevelEditor({
   // ── Atajos de teclado (configurables) ──────────────────────────────────────
   useEffect(() => {
     if (suspended) return;
-    const modalOpen = configOpen || skinPickerOpen || projectsOpen || songLibraryOpen || albumsOpen || skeletonModalOpen || unsavedOpen;
+    const modalOpen = configOpen || skinPickerOpen || projectsOpen || songLibraryOpen || albumsOpen || skeletonModalOpen || resetSlotOpen || unsavedOpen;
     if (modalOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (isTypingTarget(event.target)) return;
@@ -1492,6 +1797,27 @@ export default function LevelEditor({
         deleteSelection();
         return;
       }
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.code === 'KeyC') {
+        event.preventDefault();
+        copySelection();
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.code === 'KeyV') {
+        event.preventDefault();
+        pasteSelection();
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.code === 'KeyA') {
+        event.preventDefault();
+        if (timelineTab === 'arrows') {
+          selectNotes(new Set(projectRef.current.notes.map((note) => noteKey(note))));
+        } else if (timelineTab === 'events') {
+          selectEvents(new Set(projectRef.current.events.map((event) => event.id ?? '').filter(Boolean)));
+        } else if (selectedElement) {
+          setSelectedKeyframeIndices(new Set(selectedElement.keyframes.map((_, index) => index)));
+        }
+        return;
+      }
       if (matchesShortcut(event, shortcuts.select)) { setTool('select'); return; }
       if (matchesShortcut(event, shortcuts.zoom)) { setTool('zoom'); return; }
       if (matchesShortcut(event, shortcuts.hand)) { setTool('hand'); return; }
@@ -1506,8 +1832,8 @@ export default function LevelEditor({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
-    addKeyframe, albumsOpen, configOpen, deleteSelection, editorMode, persistProject, prefs.shortcuts,
-    projectsOpen, redo, saveMenuOpen, skeletonModalOpen, skinPickerOpen, songLibraryOpen, suspended, togglePlayback, undo, unsavedOpen,
+    addKeyframe, albumsOpen, configOpen, copySelection, deleteSelection, editorMode, pasteSelection, persistProject, prefs.shortcuts,
+    projectsOpen, redo, resetSlotOpen, saveMenuOpen, selectEvents, selectNotes, skeletonModalOpen, skinPickerOpen, songLibraryOpen, selectedElement, suspended, timelineTab, togglePlayback, undo, unsavedOpen,
   ]);
 
   const stepTime = useCallback((direction: 1 | -1) => {
@@ -1615,6 +1941,9 @@ export default function LevelEditor({
     setCurrentTime(0);
     currentTimeRef.current = 0;
     setSelectedNoteKey(null);
+    setSelectedNoteKeys(new Set());
+    setSelectedEventIds(new Set());
+    setSelectedKeyframeIndices(new Set());
     setPlaybackKey((value) => value + 1);
     applyChange({
       trackId: nextTrack.id,
@@ -2120,6 +2449,7 @@ export default function LevelEditor({
                     tool={tool}
                     selectedElementId={selectedElementId}
                     selectedNoteKey={selectedNoteKey}
+                    selectedNoteKeys={selectedNoteKeys}
                     dark={darkMode}
                     previewSkin={prefs.previewSkin}
                     botMode={prefs.botPreview}
@@ -2129,8 +2459,14 @@ export default function LevelEditor({
                     allowViewControls
                     onSelectElement={selectElement}
                     onSelectNote={selectNote}
+                    onSelectNotes={selectNotes}
                     onBeginGesture={beginGesture}
                     onUpdateElement={(id, patch) => updateElement(id, patch, `canvas-drag-${id}`)}
+                    onCopySelection={copySelection}
+                    onPasteSelection={pasteSelection}
+                    onDeleteSelection={deleteSelection}
+                    onInvertSelection={invertSelection}
+                    hasItemClipboard={Boolean(itemClipboard)}
                     onPlaceElement={addElement}
                     onPlaceNote={addNote}
                   />
@@ -2253,6 +2589,7 @@ export default function LevelEditor({
                         tool={tool}
                         selectedElementId={selectedElementId}
                         selectedNoteKey={selectedNoteKey}
+                        selectedNoteKeys={selectedNoteKeys}
                         dark={darkMode}
                         previewSkin={prefs.previewSkin}
                         botMode={prefs.botPreview}
@@ -2262,9 +2599,15 @@ export default function LevelEditor({
                         allowViewControls
                         onSelectElement={selectElement}
                         onSelectNote={selectNote}
+                        onSelectNotes={selectNotes}
                         onBeginGesture={beginGesture}
                         onUpdateElement={(id, patch) => updateElement(id, patch, `canvas-drag-${id}`)}
-                        onPlaceElement={addElement}
+                        onCopySelection={copySelection}
+                    onPasteSelection={pasteSelection}
+                    onDeleteSelection={deleteSelection}
+                    onInvertSelection={invertSelection}
+                    hasItemClipboard={Boolean(itemClipboard)}
+                    onPlaceElement={addElement}
                         onPlaceNote={addNote}
                       />
                     </div>
@@ -2324,6 +2667,10 @@ export default function LevelEditor({
                       onUpdateProject={updateProject}
                       onGenerateSkeleton={generateSkeleton}
                       onApplyComplexity={applyComplexity}
+                      onCopyChartSlot={copyChartSlot}
+                      onPasteChartSlot={pasteChartSlot}
+                      onResetChartSlot={() => setResetSlotOpen(true)}
+                      hasChartSlotClipboard={Boolean(chartSlotClipboard)}
                       onUpdateElement={updateElement}
                       onDeleteElement={deleteElement}
                       onDuplicateElement={duplicateElement}
@@ -2367,6 +2714,18 @@ export default function LevelEditor({
                       selectedEventId={selectedEventId}
                       selectedElement={selectedElement}
                       selectedKeyframeIndex={selectedKeyframeIndex}
+                      selectedNoteKeys={selectedNoteKeys}
+                      selectedEventIds={selectedEventIds}
+                      selectedKeyframeIndices={selectedKeyframeIndices}
+                      onSelectNotes={selectNotes}
+                      onSelectEvents={selectEvents}
+                      onMoveNotes={moveNotes}
+                      onCopySelection={copySelection}
+                      onPasteSelection={pasteSelection}
+                      onDeleteSelection={deleteSelection}
+                      onAdjustHolds={adjustHolds}
+                      onInvertSelection={invertSelection}
+                      hasItemClipboard={Boolean(itemClipboard)}
                       theme={theme}
                       onTabChange={setTimelineTab}
                       onTimeChange={handleScrubTime}
@@ -2379,8 +2738,8 @@ export default function LevelEditor({
                       onAddEvent={addEvent}
                       onUpdateEvent={updateEvent}
                       onDeleteEvent={deleteEvent}
-                      onSelectKeyframe={(index) => {
-                        setSelectedKeyframeIndex(index);
+                      onSelectKeyframe={(index, additive) => {
+                        selectKeyframe(index, additive);
                         if (index !== null) setTimelineTab('keyframes');
                       }}
                       onAddKeyframe={addKeyframe}
@@ -2394,6 +2753,7 @@ export default function LevelEditor({
                       onToggleSpectrum={() => patchPrefs({ showSpectrum: !prefs.showSpectrum })}
                       onSpectrumTypeChange={(type: EditorSpectrumType) => patchPrefs({ spectrumType: type, showSpectrum: true })}
                       onCloseSpectrum={() => patchPrefs({ showSpectrum: false })}
+                previewSkin={prefs.previewSkin}
                     />
                   </div>
                 </FloatingWindow>
@@ -2506,8 +2866,8 @@ export default function LevelEditor({
           <div>
             <SectionTitle icon="sparkles" title="Complejidad para las notas auto" theme={theme} />
             <div className="mt-2 grid grid-cols-2 gap-1.5">
-              {COMPLEXITY_LIST.map((item) => {
-                const meta = DIFFICULTY_META[item.id === 'easy' ? 'Easy' : item.id === 'normal' ? 'Normal' : item.id === 'hard' ? 'Hard' : 'Expert'];
+              {CHART_SLOT_COMPLEXITIES.map((item) => {
+                const meta = DIFFICULTY_META[item.id === 'easy' ? 'Easy' : item.id === 'normal' ? 'Normal' : 'Hard'];
                 const active = skeletonComplexity === item.id;
                 return (
                   <button
@@ -2529,6 +2889,24 @@ export default function LevelEditor({
           </div>
         </div>
       </EditorModal>
+
+      <ConfirmModal
+        open={resetSlotOpen}
+        title={`Vaciar slot ${COMPLEXITY_PRESETS[project.complexity].label}`}
+        eyebrow="Resetear charteo"
+        message={(
+          <p>
+            Se eliminarán las <strong>{project.notes.length}</strong> flechas, <strong>{project.events.length}</strong> eventos y keyframes gráficos del slot{' '}
+            <strong>{COMPLEXITY_PRESETS[project.complexity].label}</strong>. Los demás slots de complejidad no se tocan. Puedes deshacerlo con Ctrl+Z.
+          </p>
+        )}
+        cancelLabel="Cancelar"
+        confirmLabel="Vaciar slot"
+        danger
+        onCancel={() => setResetSlotOpen(false)}
+        onConfirm={resetChartSlot}
+        theme={theme}
+      />
 
       <ConfirmModal
         open={unsavedOpen}

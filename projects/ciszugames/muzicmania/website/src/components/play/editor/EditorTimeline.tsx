@@ -23,6 +23,7 @@ import EditorSpectrogram from './EditorSpectrogram';
 import { EditorIcon } from './EditorIcons';
 import { EVENT_GROUP_ICON, EVENT_ICON, SPECTRUM_ICON } from './EditorIcons';
 import { SelectMenu, Slider, type SelectOption } from './EditorUi';
+import { getArrowSkinVisual } from '@/lib/arrowSkins';
 
 export type TimelineTab = 'arrows' | 'events' | 'keyframes';
 
@@ -38,20 +39,32 @@ interface EditorTimelineProps {
   selectedEventId: string | null;
   selectedElement: EditorElement | null;
   selectedKeyframeIndex: number | null;
+  selectedNoteKeys?: Set<string>;
+  selectedEventIds?: Set<string>;
+  selectedKeyframeIndices?: Set<number>;
   theme: EditorTheme;
   onTabChange: (tab: TimelineTab) => void;
   onTimeChange: (time: number) => void;
-  onSelectNote: (key: string | null) => void;
+  onSelectNote: (key: string | null, additive?: boolean) => void;
+  onSelectNotes?: (keys: Set<string>) => void;
   onAddNote: (type: 'tap' | 'hold' | 'mine', lane: number, time: number) => void;
   onMoveNote: (index: number, time: number, lane: number) => void;
+  onMoveNotes?: (moves: Array<{ index: number; time: number; lane: number }>, coalesceKey: string) => void;
   onUpdateNote: (index: number, patch: Partial<ChartNote>, coalesceKey?: string) => void;
   onDeleteNote: (index: number) => void;
-  onSelectEvent: (id: string | null) => void;
+  onSelectEvent: (id: string | null, additive?: boolean) => void;
+  onSelectEvents?: (ids: Set<string>) => void;
   onAddEvent: (type: LevelEvent['type'], time: number) => void;
   onUpdateEvent: (id: string, patch: Partial<LevelEvent>, coalesceKey?: string) => void;
   onDeleteEvent: (id: string) => void;
-  onSelectKeyframe: (index: number | null) => void;
+  onSelectKeyframe: (index: number | null, additive?: boolean) => void;
   onAddKeyframe: () => void;
+  onCopySelection?: () => void;
+  onPasteSelection?: () => void;
+  onDeleteSelection?: () => void;
+  onAdjustHolds?: (delta: number) => void;
+  onInvertSelection?: () => void;
+  hasItemClipboard?: boolean;
   onUpdateKeyframe: (index: number, patch: Partial<EditorKeyframe>, coalesceKey?: string) => void;
   onDeleteKeyframe: (index: number) => void;
   onBeginGesture: () => void;
@@ -62,6 +75,7 @@ interface EditorTimelineProps {
   onToggleSpectrum?: () => void;
   onSpectrumTypeChange?: (type: EditorSpectrumType) => void;
   onCloseSpectrum?: () => void;
+  previewSkin?: string;
 }
 
 export const noteKey = (note: Pick<ChartNote, 'time' | 'lane'>) => `${note.time.toFixed(3)}:${note.lane}`;
@@ -85,20 +99,32 @@ export default function EditorTimeline({
   selectedEventId,
   selectedElement,
   selectedKeyframeIndex,
+  selectedNoteKeys,
+  selectedEventIds,
+  selectedKeyframeIndices,
   theme,
   onTabChange,
   onTimeChange,
   onSelectNote,
+  onSelectNotes,
   onAddNote,
   onMoveNote,
+  onMoveNotes,
   onUpdateNote,
   onDeleteNote,
   onSelectEvent,
+  onSelectEvents,
   onAddEvent,
   onUpdateEvent,
   onDeleteEvent,
   onSelectKeyframe,
   onAddKeyframe,
+  onCopySelection,
+  onPasteSelection,
+  onDeleteSelection,
+  onAdjustHolds,
+  onInvertSelection,
+  hasItemClipboard = false,
   onUpdateKeyframe,
   onDeleteKeyframe,
   onBeginGesture,
@@ -109,11 +135,27 @@ export default function EditorTimeline({
   onToggleSpectrum,
   onSpectrumTypeChange,
   onCloseSpectrum,
+  previewSkin = 'default',
 }: EditorTimelineProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [addEventType, setAddEventType] = useState<LevelEvent['type']>('pulse');
+  const [marquee, setMarquee] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; kind: 'note' | 'event' | 'keyframe' } | null>(null);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const close = () => setContextMenu(null);
+    window.addEventListener('pointerdown', close, true);
+    window.addEventListener('scroll', close, true);
+    return () => {
+      window.removeEventListener('pointerdown', close, true);
+      window.removeEventListener('scroll', close, true);
+    };
+  }, [contextMenu]);
   const dragRef = useRef<
     | { kind: 'note'; index: number; startX: number; startY: number; origTime: number; origLane: number }
+    | { kind: 'notes'; items: Array<{ index: number; origTime: number; origLane: number }>; startX: number; startY: number; origTime: number; origLane: number; lastMoves?: Array<{ index: number; time: number; lane: number }> }
+    | { kind: 'marquee'; startX: number; startY: number; additive: boolean; lastKeys?: Set<string>; lastEventIds?: Set<string>; lastKeyframes?: Set<number> }
     | { kind: 'note-resize'; index: number; edge: 'start' | 'end'; startX: number; origTime: number; origEndTime: number }
     | { kind: 'event'; id: string; startX: number; origTime: number }
     | { kind: 'event-resize'; id: string; edge: 'start' | 'end'; startX: number; origTime: number; origDuration: number }
@@ -123,6 +165,9 @@ export default function EditorTimeline({
   const paintRef = useRef<{ lastCell: string; type: 'tap' | 'hold' | 'mine' } | null>(null);
   const snapBeats = COMPLEXITY_PRESETS[project.complexity]?.snapBeats ?? 0.5;
   const beatSec = 60 / Math.max(40, project.bpm || 120);
+  const skinVisual = getArrowSkinVisual(previewSkin || 'default');
+  const skinLanePalette = skinVisual.colors.length > 0 ? skinVisual.colors : LANE_COLORS;
+  const laneColor = useCallback((lane: number) => skinLanePalette[lane % skinLanePalette.length] ?? LANE_COLORS[lane] ?? '#22d3ee', [skinLanePalette]);
   const contentWidth = Math.max(720, LEFT_PAD + duration * pxPerSecond + RIGHT_PAD);
   const timeToX = useCallback((time: number) => LEFT_PAD + Math.max(0, time) * pxPerSecond, [pxPerSecond]);
   const xToTime = useCallback((clientX: number) => {
@@ -173,6 +218,13 @@ export default function EditorTimeline({
     onBeginGesture();
   };
 
+  const contentPoint = (event: { clientX: number; clientY: number }) => {
+    const el = scrollRef.current;
+    if (!el) return { x: event.clientX, y: event.clientY };
+    const rect = el.getBoundingClientRect();
+    return { x: event.clientX - rect.left + el.scrollLeft, y: event.clientY - rect.top };
+  };
+
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     // Pintar flechas arrastrando sobre la cuadrícula.
     if (paintRef.current) {
@@ -198,6 +250,73 @@ export default function EditorTimeline({
       const newLane = Math.max(0, Math.min(3, drag.origLane + Math.round(dy / LANE_ROW_HEIGHT)));
       onMoveNote(drag.index, newTime, newLane);
       onSelectNote(`${newTime.toFixed(3)}:${newLane}`);
+    } else if (drag.kind === 'notes') {
+      const baseTime = snapTime(Math.max(0, drag.origTime + dx / pxPerSecond), project.bpm, snapBeats);
+      const dy = event.clientY - drag.startY;
+      const newLane = Math.max(0, Math.min(3, drag.origLane + Math.round(dy / LANE_ROW_HEIGHT)));
+      const deltaTime = baseTime - drag.origTime;
+      const deltaLane = newLane - drag.origLane;
+      const moves = drag.items.map((item) => ({
+        index: item.index,
+        time: snapTime(Math.max(0, item.origTime + deltaTime), project.bpm, snapBeats),
+        lane: Math.max(0, Math.min(3, item.origLane + deltaLane)),
+      }));
+      drag.lastMoves = moves;
+      if (onMoveNotes) onMoveNotes(moves, `drag-notes-${drag.items[0]?.index ?? 0}`);
+      else moves.forEach((move) => onMoveNote(move.index, move.time, move.lane));
+    } else if (drag.kind === 'marquee') {
+      const start = contentPoint(event);
+      const x = Math.min(drag.startX, start.x);
+      const y = Math.min(drag.startY, start.y);
+      const w = Math.abs(start.x - drag.startX);
+      const h = Math.abs(start.y - drag.startY);
+      setMarquee({ x, y, w, h });
+      const x1 = Math.min(drag.startX, start.x);
+      const x2 = Math.max(drag.startX, start.x);
+      const y1 = Math.min(drag.startY, start.y);
+      const y2 = Math.max(drag.startY, start.y);
+      if (activeTab === 'arrows') {
+        const keys = new Set<string>();
+        project.notes.forEach((note) => {
+          const row = [3, 1, 2, 0].indexOf(note.lane);
+          if (row < 0) return;
+          const nx = timeToX(note.time);
+          const nw = note.type === 'hold' && note.endTime !== undefined ? Math.max(16, (note.endTime - note.time) * pxPerSecond) : 16;
+          const ny = RULER_HEIGHT + row * LANE_ROW_HEIGHT + 4;
+          if (nx + nw >= x1 && nx <= x2 && ny + 24 >= y1 && ny <= y2) keys.add(noteKey(note));
+        });
+        drag.lastKeys = keys;
+        onSelectNotes?.(keys);
+      } else if (activeTab === 'events') {
+        const ids = new Set<string>();
+        project.events.forEach((ev) => {
+          if (!ev.id) return;
+          const group = EVENT_TYPE_MAP[ev.type]?.group ?? 'energia';
+          const row = EVENT_GROUPS.findIndex((entry) => entry.id === group);
+          if (row < 0) return;
+          const ex = timeToX(ev.time);
+          const ew = ev.duration && ev.duration > 0 ? Math.max(18, ev.duration * pxPerSecond) : 18;
+          const ey = RULER_HEIGHT + row * EVENT_ROW_HEIGHT + 4;
+          if (ex + ew >= x1 && ex <= x2 && ey + 22 >= y1 && ey <= y2) ids.add(ev.id);
+        });
+        drag.lastEventIds = ids;
+        onSelectEvents?.(ids);
+      } else if (activeTab === 'keyframes' && selectedElement) {
+        const indices = new Set<number>();
+        selectedElement.keyframes.forEach((frame, index) => {
+          const fx = timeToX(frame.time);
+          const fyBase = RULER_HEIGHT;
+          for (let r = 0; r < keyframeRows.length; r += 1) {
+            if (frame[keyframeRows[r].key] === undefined) continue;
+            const fy = fyBase + r * KEYFRAME_ROW_HEIGHT + KEYFRAME_ROW_HEIGHT / 2;
+            if (fx >= x1 && fx <= x2 && fy >= y1 && fy <= y2) { indices.add(index); break; }
+          }
+        });
+        drag.lastKeyframes = indices;
+        onSelectKeyframe(null);
+        indices.forEach((idx) => onSelectKeyframe(idx, true));
+      }
+      return;
     } else if (drag.kind === 'note-resize') {
       const delta = dx / pxPerSecond;
       if (drag.edge === 'end') {
@@ -234,8 +353,17 @@ export default function EditorTimeline({
   };
 
   const handlePointerUp = () => {
+    const drag = dragRef.current;
+    if (drag?.kind === 'notes' && drag.lastMoves?.length) {
+      if (drag.lastMoves.length > 1) {
+        onSelectNotes?.(new Set(drag.lastMoves.map((move) => `${move.time.toFixed(3)}:${move.lane}`)));
+      } else if (drag.lastMoves[0]) {
+        onSelectNote(`${drag.lastMoves[0].time.toFixed(3)}:${drag.lastMoves[0].lane}`);
+      }
+    }
     paintRef.current = null;
     dragRef.current = null;
+    setMarquee(null);
   };
 
   const scrubFromEvent = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -260,10 +388,18 @@ export default function EditorTimeline({
       onAddNote(tool, lane, time);
       paintRef.current = { lastCell: `${time.toFixed(3)}:${lane}`, type: tool };
       onTimeChange(time);
-    } else {
-      onSelectNote(null);
-      onTimeChange(time);
+      return;
     }
+    if (tool === 'select' || tool === 'lasso') {
+      const start = contentPoint(event);
+      dragRef.current = { kind: 'marquee', startX: start.x, startY: start.y, additive: event.shiftKey || event.ctrlKey || event.metaKey };
+      try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* noop */ }
+      setMarquee({ x: start.x, y: start.y, w: 0, h: 0 });
+      if (!event.shiftKey && !event.ctrlKey && !event.metaKey && !onSelectNotes) onSelectNote(null);
+      return;
+    }
+    onSelectNote(null);
+    onTimeChange(time);
   };
 
   const handleLanePointerMove = (event: React.PointerEvent<HTMLDivElement>, lane: number) => {
@@ -312,6 +448,27 @@ export default function EditorTimeline({
               {entry.label} <span className="opacity-60">({entry.count})</span>
             </button>
           ))}
+        </div>
+
+        <div className="flex items-center gap-1">
+          <button type="button" onClick={onCopySelection} disabled={!onCopySelection} title="Copiar selección (Ctrl+C)" className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[8px] font-black uppercase tracking-widest transition disabled:opacity-35 ${theme.button}`}>
+            <EditorIcon name="copy" size={11} /> Copiar
+          </button>
+          <button type="button" onClick={onPasteSelection} disabled={!onPasteSelection || !hasItemClipboard} title="Pegar en el tiempo actual (Ctrl+V)" className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[8px] font-black uppercase tracking-widest transition disabled:opacity-35 ${theme.button}`}>
+            <EditorIcon name="download" size={11} /> Pegar
+          </button>
+          <button type="button" onClick={onDeleteSelection} disabled={!onDeleteSelection} title="Eliminar selección (Supr)" className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[8px] font-black uppercase tracking-widest text-rose-300 transition disabled:opacity-35 ${theme.button}`}>
+            <EditorIcon name="trash" size={11} /> Eliminar
+          </button>
+          <button type="button" onClick={onInvertSelection} disabled={!onInvertSelection} title="Invertir carriles de la selección (espejo, holds incluidos)" className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[8px] font-black uppercase tracking-widest transition disabled:opacity-35 ${theme.button}`}>
+            <EditorIcon name="sliders" size={11} /> Invertir
+          </button>
+          {activeTab === 'arrows' && onAdjustHolds && (
+            <>
+              <button type="button" onClick={() => onAdjustHolds(-0.25)} title="Acortar holds seleccionados 0.25s" className={`rounded-lg border px-2 py-1 text-[8px] font-black uppercase tracking-widest ${theme.button}`}>Hold −</button>
+              <button type="button" onClick={() => onAdjustHolds(0.25)} title="Alargar holds seleccionados 0.25s" className={`rounded-lg border px-2 py-1 text-[8px] font-black uppercase tracking-widest ${theme.button}`}>Hold +</button>
+            </>
+          )}
         </div>
 
         <div className={`ml-auto flex items-center gap-1.5 text-[9px] font-bold tabular-nums ${theme.text}`}>
@@ -425,7 +582,7 @@ export default function EditorTimeline({
             <>
               {[3, 1, 2, 0].map((lane) => (
                 <div key={lane} style={{ height: LANE_ROW_HEIGHT }} className={`flex items-center justify-between border-b ${theme.borderSoft} px-2.5`}>
-                  <span className="text-base font-black" style={{ color: LANE_COLORS[lane] }}>{LANE_GLYPHS[lane]}</span>
+                  <span className="text-base font-black" style={{ color: laneColor(lane) }}>{LANE_GLYPHS[lane]}</span>
                   <span className={`text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>Carril {lane}</span>
                 </div>
               ))}
@@ -528,10 +685,11 @@ export default function EditorTimeline({
                       {project.notes.map((note, index) => {
                         if (note.lane !== lane) return null;
                         const key = noteKey(note);
-                        const selected = key === selectedNoteKey;
+                        const selected = key === selectedNoteKey || Boolean(selectedNoteKeys?.has(key));
                         const isHold = note.type === 'hold' && note.endTime !== undefined;
                         const width = isHold ? Math.max(22, (note.endTime! - note.time) * pxPerSecond + 10) : 16;
-                        const color = note.type === 'mine' ? '#ff2244' : note.type === 'hold' ? '#facc15' : LANE_COLORS[note.lane];
+                        const baseColor = note.type === 'mine' ? '#ff2244' : laneColor(note.lane);
+                        const color = baseColor;
                         return (
                           <button
                             key={`${index}-${key}`}
@@ -539,7 +697,8 @@ export default function EditorTimeline({
                             title={`${note.type.toUpperCase()} · carril ${note.lane} · ${note.time.toFixed(2)}s${isHold ? ` → ${note.endTime!.toFixed(2)}s` : ''}${note.hitEvents?.length ? ` · ${note.hitEvents.length} evento(s) al acertar` : ''}${note.missEvents?.length ? ` · ${note.missEvents.length} evento(s) al fallar` : ''}`}
                             onPointerDown={(event) => {
                               event.stopPropagation();
-                              onSelectNote(key);
+                              const additive = event.shiftKey || event.ctrlKey || event.metaKey;
+                              onSelectNote(key, additive);
                               onSelectEvent(null);
                               onTimeChange(note.time);
                               if (event.button !== 0) return;
@@ -547,19 +706,36 @@ export default function EditorTimeline({
                                 onDeleteNote(index);
                                 return;
                               }
-                              beginDrag(event, { kind: 'note', index, startX: event.clientX, startY: event.clientY, origTime: note.time, origLane: note.lane });
+                              if (additive) return;
+                              const activeKeys = selectedNoteKeys && selectedNoteKeys.size > 1 && selectedNoteKeys.has(key)
+                                ? selectedNoteKeys
+                                : new Set([key]);
+                              if (activeKeys.size > 1) {
+                                const items = project.notes
+                                  .map((entry, idx) => ({ entry, idx }))
+                                  .filter(({ entry }) => activeKeys.has(noteKey(entry)))
+                                  .map(({ entry, idx }) => ({ index: idx, origTime: entry.time, origLane: entry.lane }));
+                                beginDrag(event, { kind: 'notes', items, startX: event.clientX, startY: event.clientY, origTime: note.time, origLane: note.lane });
+                              } else {
+                                beginDrag(event, { kind: 'note', index, startX: event.clientX, startY: event.clientY, origTime: note.time, origLane: note.lane });
+                              }
                             }}
                             onContextMenu={(event) => {
                               event.preventDefault();
                               event.stopPropagation();
-                              onDeleteNote(index);
+                              if (!selected) onSelectNote(key);
+                              onTimeChange(note.time);
+                              setContextMenu({ x: event.clientX, y: event.clientY, kind: 'note' });
                             }}
                             className={`group absolute top-1/2 flex h-[24px] -translate-y-1/2 items-center gap-1 overflow-hidden rounded-md border px-1 text-left text-[7px] font-black text-black transition ${selected ? 'z-20 ring-2 ring-white shadow-lg' : 'z-10 hover:brightness-110'}`}
                             style={{
                               left: timeToX(note.time),
                               width,
                               backgroundColor: color,
-                              borderColor: selected ? '#ffffff' : 'rgba(0,0,0,0.35)',
+                              backgroundImage: isHold
+                                ? `linear-gradient(90deg, ${color} 0%, ${color}ee 62%, ${color}55 100%)`
+                                : undefined,
+                              borderColor: selected ? '#ffffff' : `${color}cc`,
                               boxShadow: selected ? `0 0 14px ${color}` : `0 0 8px ${color}55`,
                             }}
                           >
@@ -654,12 +830,20 @@ export default function EditorTimeline({
                       key={group.id}
                       className={`relative border-b ${theme.borderSoft} ${rowIndex % 2 === 0 ? theme.rowA : theme.rowB}`}
                       style={{ height: EVENT_ROW_HEIGHT }}
+                      onPointerDown={(event) => {
+                        if (event.button !== 0 || (event.target as Element).closest('button')) return;
+                        if (tool !== 'select' && tool !== 'lasso') return;
+                        const start = contentPoint(event);
+                        dragRef.current = { kind: 'marquee', startX: start.x, startY: start.y, additive: event.shiftKey || event.ctrlKey || event.metaKey };
+                        try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* noop */ }
+                        setMarquee({ x: start.x, y: start.y, w: 0, h: 0 });
+                      }}
                       onDoubleClick={(event) => handleEventRowDoubleClick(event, group.id)}
                       title={`Doble clic para añadir evento de ${group.label}`}
                     >
                       {project.events.filter((event) => (EVENT_TYPE_MAP[event.type]?.group ?? 'energia') === group.id).map((event) => {
                         const def = EVENT_TYPE_MAP[event.type] ?? EVENT_TYPE_DEFS[0];
-                        const selected = selectedEventId === event.id;
+                        const selected = selectedEventId === event.id || Boolean(event.id && selectedEventIds?.has(event.id));
                         const width = event.duration && event.duration > 0 ? Math.max(18, event.duration * pxPerSecond) : 18;
                         return (
                           <button
@@ -669,17 +853,21 @@ export default function EditorTimeline({
                             onPointerDown={(eventPointer) => {
                               eventPointer.stopPropagation();
                               if (!event.id) return;
-                              onSelectEvent(event.id);
+                              const additive = eventPointer.shiftKey || eventPointer.ctrlKey || eventPointer.metaKey;
+                              onSelectEvent(event.id, additive);
                               onSelectNote(null);
                               onTimeChange(event.time);
-                              if (eventPointer.button === 0) {
+                              if (eventPointer.button === 0 && !additive) {
                                 beginDrag(eventPointer, { kind: 'event', id: event.id, startX: eventPointer.clientX, origTime: event.time });
                               }
                             }}
                             onContextMenu={(eventPointer) => {
                               eventPointer.preventDefault();
                               eventPointer.stopPropagation();
-                              if (event.id) onDeleteEvent(event.id);
+                              if (!event.id) return;
+                              if (!selected) onSelectEvent(event.id);
+                              onTimeChange(event.time);
+                              setContextMenu({ x: eventPointer.clientX, y: eventPointer.clientY, kind: 'event' });
                             }}
                             className={`group absolute top-1/2 flex h-[22px] -translate-y-1/2 items-center gap-1 overflow-hidden rounded-md border px-1.5 text-[7px] font-black uppercase tracking-wider text-black transition ${selected ? 'z-20 ring-2 ring-white' : 'z-10 hover:brightness-110'}`}
                             style={{
@@ -773,13 +961,21 @@ export default function EditorTimeline({
                         key={row.key}
                         className={`relative border-b ${theme.borderSoft} ${rowIndex % 2 === 0 ? theme.rowA : theme.rowB}`}
                         style={{ height: KEYFRAME_ROW_HEIGHT }}
+                        onPointerDown={(event) => {
+                          if (event.button !== 0 || (event.target as Element).closest('button')) return;
+                          if (tool !== 'select' && tool !== 'lasso') return;
+                          const start = contentPoint(event);
+                          dragRef.current = { kind: 'marquee', startX: start.x, startY: start.y, additive: event.shiftKey || event.ctrlKey || event.metaKey };
+                          try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* noop */ }
+                          setMarquee({ x: start.x, y: start.y, w: 0, h: 0 });
+                        }}
                         onDoubleClick={(event) => {
                           onTimeChange(snapTime(xToTime(event.clientX), project.bpm, snapBeats));
                         }}
                       >
                         {selectedElement.keyframes.map((frame, index) => {
                           if (frame[row.key] === undefined) return null;
-                          const selected = selectedKeyframeIndex === index;
+                          const selected = selectedKeyframeIndex === index || Boolean(selectedKeyframeIndices?.has(index));
                           return (
                             <button
                               key={`${index}-${row.key}`}
@@ -787,14 +983,17 @@ export default function EditorTimeline({
                               title={`${row.label} = ${String(frame[row.key])} · ${frame.time.toFixed(2)}s · ${frame.easing ?? 'linear'}`}
                               onPointerDown={(event) => {
                                 event.stopPropagation();
-                                onSelectKeyframe(index);
+                                const additive = event.shiftKey || event.ctrlKey || event.metaKey;
+                                onSelectKeyframe(index, additive);
                                 onTimeChange(frame.time);
-                                if (event.button === 0) beginDrag(event, { kind: 'keyframe', index, startX: event.clientX, origTime: frame.time });
+                                if (event.button === 0 && !additive) beginDrag(event, { kind: 'keyframe', index, startX: event.clientX, origTime: frame.time });
                               }}
                               onContextMenu={(event) => {
                                 event.preventDefault();
                                 event.stopPropagation();
-                                onDeleteKeyframe(index);
+                                if (!selected) onSelectKeyframe(index);
+                                onTimeChange(frame.time);
+                                setContextMenu({ x: event.clientX, y: event.clientY, kind: 'keyframe' });
                               }}
                               className={`absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[2px] border transition ${selected ? 'z-20 scale-125 ring-2 ring-white' : 'z-10 hover:scale-110'}`}
                               style={{ left: timeToX(frame.time), backgroundColor: row.color, borderColor: selected ? '#ffffff' : 'rgba(0,0,0,0.45)', boxShadow: `0 0 8px ${row.color}88` }}
@@ -814,6 +1013,13 @@ export default function EditorTimeline({
                     </div>
                   )}
                 </div>
+              )}
+
+              {marquee && (
+                <div
+                  className="pointer-events-none absolute z-40 rounded-md border border-cyan-300/80 bg-cyan-400/10 shadow-[0_0_18px_rgba(34,211,238,0.25)]"
+                  style={{ left: marquee.x, top: marquee.y, width: marquee.w, height: marquee.h }}
+                />
               )}
 
               {/* Playhead */}
@@ -904,6 +1110,44 @@ export default function EditorTimeline({
           )}
         </div>
       </div>
+      {contextMenu && (
+        <div
+          className={`fixed z-[120] min-w-[168px] overflow-hidden rounded-xl border p-1 shadow-2xl backdrop-blur-xl ${theme.card}`}
+          style={{ left: Math.min(contextMenu.x, typeof window !== 'undefined' ? window.innerWidth - 190 : contextMenu.x), top: Math.min(contextMenu.y, typeof window !== 'undefined' ? window.innerHeight - 230 : contextMenu.y) }}
+          onPointerDown={(event) => event.stopPropagation()}
+          onContextMenu={(event) => event.preventDefault()}
+        >
+          <div className={`px-2 py-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
+            {contextMenu.kind === 'note' ? 'Flecha / hold' : contextMenu.kind === 'event' ? 'Evento' : 'Keyframe'}
+          </div>
+          <button type="button" onClick={() => { onCopySelection?.(); setContextMenu(null); }} disabled={!onCopySelection} className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[8px] font-black uppercase tracking-widest disabled:opacity-35 ${theme.muted} hover:opacity-100`}>
+            <EditorIcon name="copy" size={11} /> Copiar (Ctrl+C)
+          </button>
+          <button type="button" onClick={() => { onPasteSelection?.(); setContextMenu(null); }} disabled={!onPasteSelection || !hasItemClipboard} className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[8px] font-black uppercase tracking-widest disabled:opacity-35 ${theme.muted} hover:opacity-100`}>
+            <EditorIcon name="download" size={11} /> Pegar (Ctrl+V)
+          </button>
+          {contextMenu.kind === 'note' && (
+            <>
+              <button type="button" onClick={() => { onInvertSelection?.(); setContextMenu(null); }} disabled={!onInvertSelection} className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[8px] font-black uppercase tracking-widest disabled:opacity-35 ${theme.muted} hover:opacity-100`}>
+                <EditorIcon name="sliders" size={11} /> Invertir (espejo)
+              </button>
+              {onAdjustHolds && (
+                <>
+                  <button type="button" onClick={() => { onAdjustHolds(-0.25); setContextMenu(null); }} className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[8px] font-black uppercase tracking-widest ${theme.muted} hover:opacity-100`}>
+                    <EditorIcon name="minus" size={11} /> Acortar holds
+                  </button>
+                  <button type="button" onClick={() => { onAdjustHolds(0.25); setContextMenu(null); }} className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[8px] font-black uppercase tracking-widest ${theme.muted} hover:opacity-100`}>
+                    <EditorIcon name="plus" size={11} /> Alargar holds
+                  </button>
+                </>
+              )}
+            </>
+          )}
+          <button type="button" onClick={() => { onDeleteSelection?.(); setContextMenu(null); }} disabled={!onDeleteSelection} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[8px] font-black uppercase tracking-widest text-rose-300 disabled:opacity-35 hover:bg-rose-500/10">
+            <EditorIcon name="trash" size={11} /> Eliminar (Supr)
+          </button>
+        </div>
+      )}
     </section>
   );
 }

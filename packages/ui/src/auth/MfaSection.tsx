@@ -19,6 +19,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { AccountSettingsSupabase } from './AccountSettingsPanel';
 import { SmartSaveConfirmModal } from '../smartSave/SmartSave';
 import { Icon } from '../Icon';
+import { describeWebAuthnError, detectWebAuthnCapabilities, type WebAuthnCapabilities } from './webauthnSupport';
 
 interface Factor {
   id: string;
@@ -213,10 +214,19 @@ export default function MfaSection({
   const [emailWaitUntil, setEmailWaitUntil] = useState(0);
   const [emailExpiresAt, setEmailExpiresAt] = useState(0);
   const [clock, setClock] = useState(() => Date.now());
+  const [webAuthnCaps, setWebAuthnCaps] = useState<WebAuthnCapabilities | null>(null);
 
   useEffect(() => {
     const timer = window.setInterval(() => setClock(Date.now()), 1000);
     return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void detectWebAuthnCapabilities().then((caps) => {
+      if (!cancelled) setWebAuthnCaps(caps);
+    });
+    return () => { cancelled = true; };
   }, []);
 
   const getToken = useCallback(async () => {
@@ -412,15 +422,26 @@ export default function MfaSection({
   const registerWebauthn = async (kind: 'passkey' | 'security-key') => {
     if (requestVerification && !(await requestVerification(3))) return;
     return run(async () => {
+      const caps = await detectWebAuthnCapabilities();
+      setWebAuthnCaps(caps);
+      if (!caps.supported) {
+        throw new Error(caps.message || 'Este navegador no soporta passkeys/WebAuthn.');
+      }
       const start = await call('/webauthn/register/options', {
         kind,
         label: kind === 'security-key' ? 'Llave USB' : 'Passkey',
+        platform_available: caps.platformAuthenticatorAvailable,
       });
       if (!start.success) throw new Error(String(start.error || 'No se pudo iniciar el registro.'));
       const { startRegistration } = await import('@simplewebauthn/browser');
-      const response = await startRegistration({
-        optionsJSON: start.options as never,
-      });
+      let response: unknown;
+      try {
+        response = await startRegistration({
+          optionsJSON: start.options as never,
+        });
+      } catch (cause) {
+        throw new Error(describeWebAuthnError(cause, caps));
+      }
       const done = await call('/webauthn/register/verify', {
         challengeId: start.challengeId,
         response,
@@ -771,18 +792,44 @@ export default function MfaSection({
 
           {/* WebAuthn */}
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={ghost} onClick={() => registerWebauthn('passkey')} disabled={busy}>
+            <button
+              type="button"
+              className={ghost}
+              onClick={() => registerWebauthn('passkey')}
+              disabled={busy || (webAuthnCaps !== null && !webAuthnCaps.supported)}
+            >
               <MethodIcon kind="passkey" size={14} />
-              Añadir passkey (huella / Face ID)
+              {webAuthnCaps !== null && !webAuthnCaps.supported
+                ? 'Passkey no disponible en este navegador'
+                : webAuthnCaps !== null && !webAuthnCaps.platformAuthenticatorAvailable
+                  ? 'Añadir passkey (teléfono o llave USB)'
+                  : 'Añadir passkey (huella, Face ID o teléfono)'}
             </button>
-            <button type="button" className={ghost} onClick={() => registerWebauthn('security-key')} disabled={busy}>
+            <button
+              type="button"
+              className={ghost}
+              onClick={() => registerWebauthn('security-key')}
+              disabled={busy || (webAuthnCaps !== null && !webAuthnCaps.supported)}
+            >
               <MethodIcon kind="security-key" size={14} />
               Añadir llave USB
             </button>
           </div>
+          {webAuthnCaps && !webAuthnCaps.supported && (
+            <p className="flex items-start gap-1.5 text-[10px] font-bold text-amber-300">
+              <Icon name="warning" size={12} className="mt-0.5 shrink-0" />
+              <span>{webAuthnCaps.message || 'Este navegador no soporta passkeys/WebAuthn.'}</span>
+            </p>
+          )}
+          {webAuthnCaps?.supported && !webAuthnCaps.platformAuthenticatorAvailable && (
+            <p className="flex items-start gap-1.5 text-[10px] text-muted">
+              <Icon name="info" size={12} className="mt-0.5 shrink-0" />
+              <span>Sin autenticador de plataforma en este dispositivo: las passkeys se registrarán para teléfono/QR o llave USB.</span>
+            </p>
+          )}
           {webauthn.length > 0 && (
             <p className="text-[10px] text-muted">
-              Puedes registrar varias: passkey del móvil, del portátil y una llave USB de respaldo.
+              Puedes registrar varias: passkey del móvil, del portátil y una llave USB de respaldo. Las passkeys creadas en Windows Hello no se transfieren a Linux: registra una nueva en cada dispositivo.
             </p>
           )}
 

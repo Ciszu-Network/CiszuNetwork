@@ -73,6 +73,10 @@ interface EditorPanelProps {
   onUpdateProject: (patch: Partial<EditorProjectState>, coalesceKey?: string) => void;
   onGenerateSkeleton: () => void;
   onApplyComplexity: (complexity: EditorProjectState['complexity']) => void;
+  onCopyChartSlot: () => void;
+  onPasteChartSlot: () => void;
+  onResetChartSlot: () => void;
+  hasChartSlotClipboard: boolean;
   onUpdateElement: (id: string, patch: Partial<EditorElement>, coalesceKey?: string) => void;
   onDeleteElement: (id: string) => void;
   onDuplicateElement: (id: string) => void;
@@ -1118,6 +1122,10 @@ export default function EditorPanel({
   onUpdateProject,
   onGenerateSkeleton,
   onApplyComplexity,
+  onCopyChartSlot,
+  onPasteChartSlot,
+  onResetChartSlot,
+  hasChartSlotClipboard,
   onUpdateElement,
   onDeleteElement,
   onDuplicateElement,
@@ -1422,17 +1430,20 @@ export default function EditorPanel({
             </div>
 
             <div className={`space-y-2.5 rounded-xl border p-3 ${theme.cardSoft}`}>
-              <SectionTitle icon="sliders" title="Dificultad y complejidad" hint="Ritmo, snap y densidad del chart" theme={theme} />
+              <SectionTitle icon="sliders" title="Dificultad y complejidad" hint="Dificultad general (estrellas) vs slots de charteo" theme={theme} />
               <div>
-                <p className={`mb-1.5 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>Dificultad de juego</p>
+                <p className={`mb-1.5 flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
+                  <EditorIcon name="star" size={10} /> Dificultad del nivel (general para todas las complejidades)
+                </p>
                 <div className="grid grid-cols-2 gap-1.5">
-                  {(['Easy', 'Normal', 'Hard', 'Expert'] as const).map((diff) => {
+                  {(['Easy', 'Normal', 'Hard', 'Convert', 'Expert'] as const).map((diff) => {
                     const meta = DIFFICULTY_META[diff];
                     const active = project.difficulty === diff;
                     return (
                       <button
                         key={diff}
                         type="button"
+                        title={`${meta.label} (${meta.tier})`}
                         onClick={() => onUpdateProject({ difficulty: diff })}
                         style={active ? { borderColor: `${meta.color}88`, backgroundColor: `${meta.color}1a`, color: meta.color } : undefined}
                         className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition ${active ? '' : theme.chip}`}
@@ -1440,7 +1451,7 @@ export default function EditorPanel({
                         <EditorIcon name={meta.icon} size={15} />
                         <span className="min-w-0">
                           <span className="block truncate text-[9px] font-black uppercase tracking-widest">{meta.label}</span>
-                          <span className="block text-[7px] font-bold uppercase tracking-wider opacity-60">{diff}</span>
+                          <span className="block text-[7px] font-bold uppercase tracking-wider opacity-60">{meta.tier} · {diff}</span>
                         </span>
                       </button>
                     );
@@ -1449,12 +1460,13 @@ export default function EditorPanel({
               </div>
               <div>
                 <p className={`mb-1.5 flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
-                  <EditorIcon name="sparkles" size={10} /> Complejidad del chart (modelo complexity)
+                  <EditorIcon name="layers" size={10} /> Complejidad del chart (slot de charteo del jugador)
                 </p>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {COMPLEXITY_LIST.map((item) => {
-                    const meta = DIFFICULTY_META[item.id === 'easy' ? 'Easy' : item.id === 'normal' ? 'Normal' : item.id === 'hard' ? 'Hard' : 'Expert'];
+                <div className="grid grid-cols-3 gap-1.5">
+                  {COMPLEXITY_LIST.filter((item) => item.id !== 'expert').map((item) => {
+                    const meta = DIFFICULTY_META[item.id === 'easy' ? 'Easy' : item.id === 'normal' ? 'Normal' : 'Hard'];
                     const active = project.complexity === item.id;
+                    const hasSlot = Boolean(project.variants?.[item.id]?.notes?.length) || (active && project.notes.length > 0);
                     return (
                       <button
                         key={item.id}
@@ -1467,11 +1479,44 @@ export default function EditorPanel({
                           <EditorIcon name={meta.icon} size={13} /> {item.label}
                         </span>
                         <span className={`mt-0.5 block text-[7px] font-bold uppercase tracking-wider ${theme.faint}`}>Snap {item.snapBeats} · densidad {item.densityBeats}</span>
+                        <span className={`mt-0.5 block text-[7px] font-black uppercase tracking-wider ${hasSlot ? 'text-emerald-300' : 'opacity-45'}`}>{hasSlot ? `Slot con ${active ? project.notes.length : project.variants?.[item.id]?.notes?.length ?? 0} flechas` : 'Slot vacío'}</span>
                       </button>
                     );
                   })}
                 </div>
                 <p className={`mt-1.5 text-[8px] leading-relaxed ${theme.muted}`}>{preset.description}</p>
+                <div className="mt-2 grid grid-cols-2 gap-1.5">
+                  <button type="button" onClick={onCopyChartSlot} className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[7px] font-black uppercase tracking-widest transition ${theme.button}`}>
+                    <EditorIcon name="copy" size={11} /> Copiar slot {preset.label}
+                  </button>
+                  <button type="button" onClick={onPasteChartSlot} disabled={!hasChartSlotClipboard} className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[7px] font-black uppercase tracking-widest transition disabled:opacity-40 ${theme.buttonPrimary}`}>
+                    <EditorIcon name="download" size={11} /> Pegar slot
+                  </button>
+                  <button type="button" onClick={onResetChartSlot} className={`col-span-2 inline-flex items-center justify-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2 py-1.5 text-[7px] font-black uppercase tracking-widest text-rose-300 transition hover:bg-rose-500/20`}>
+                    <EditorIcon name="trash" size={11} /> Resetear charteo de este slot
+                  </button>
+                </div>
+              </div>
+              <div>
+                <p className={`mb-1.5 flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
+                  <EditorIcon name="star" size={10} /> Estrellas de dificultad (perspectiva general)
+                </p>
+                <div className="flex flex-wrap gap-1">
+                  {[4, 8, 12, 16, 20].map((stars, index) => {
+                    const active = (project.difficultyRating ?? 5) <= stars && (project.difficultyRating ?? 5) > (index === 0 ? 0 : [4, 8, 12, 16, 20][index - 1]);
+                    return (
+                      <button
+                        key={stars}
+                        type="button"
+                        onClick={() => onUpdateProject({ difficultyRating: stars })}
+                        className={`inline-flex flex-1 items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[8px] font-black transition ${active ? 'border-amber-400/60 bg-amber-400/15 text-amber-200' : theme.chip}`}
+                        title={`${index + 1} estrella(s)`}
+                      >
+                        <EditorIcon name="star" size={11} /> {index + 1}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <Field label="BPM" icon="bpm" theme={theme}>

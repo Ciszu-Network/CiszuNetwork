@@ -7,12 +7,14 @@
  *   czakc = Ciszu Network
  *   czakb = CiszuBot
  *
- * En base de datos solo se guarda un hash PBKDF2 determinista; el valor completo se
- * devuelve una única vez al crearlo. Cada token pertenece a un único website
- * y solo puede usarse contra las rutas permitidas para sus scopes.
+ * En base de datos solo se guarda un hash SHA-256 determinista (los tokens son
+ * secretos aleatorios de 48 bytes, no contraseñas) para no agotar la CPU del
+ * Worker; los hashes PBKDF2 legacy se aceptan y se migran al primer uso. El
+ * valor completo se devuelve una única vez al crearlo. Cada token pertenece a
+ * un único website y solo puede usarse contra las rutas permitidas para sus scopes.
  */
 
-import { randomInt } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
 import { hashPbkdf2Deterministic } from './pbkdf2';
 
 export type ApiTokenWebsite = 'ciszunetwork' | 'ciszukoantony' | 'ciszubot' | 'muzicmania';
@@ -148,10 +150,17 @@ export function parseApiToken(raw: string): ParsedApiToken | null {
   return { website, prefix, body: match[2] };
 }
 
+/**
+ * Hash rápido SHA-256 para tokens de 48 bytes (alta entropía). Evita el coste
+ * CPU de PBKDF2 en Workers (límite de CPU ajustado) y permite búsqueda directa.
+ */
 export function hashApiToken(raw: string): string {
-  // Token aleatorio de 48 bytes: PBKDF2 determinista (100k) evita hashes
-  // rápidos sobre credenciales y permite buscar por igualdad sin guardar el
-  // token en claro.
+  const digest = createHash('sha256').update(String(raw)).digest('base64url');
+  return `sha256$${digest}`;
+}
+
+/** Hash PBKDF2 legacy (versiones anteriores de tokens); solo lectura para migrar. */
+export function hashApiTokenLegacy(raw: string): string {
   return hashPbkdf2Deterministic(String(raw), 'api-token');
 }
 
@@ -315,14 +324,29 @@ export async function verifyApiGrant(
   if (!apiTokenRestReady()) return null;
   const parsed = parseApiToken(rawToken);
   if (!parsed || parsed.website !== expectedWebsite) return null;
-  const hash = hashApiToken(rawToken);
+  const fastHash = hashApiToken(rawToken);
   try {
-    const res = await apiTokenRest(
-      `api_tokens?token_hash=eq.${encodeURIComponent(hash)}&website=eq.${encodeURIComponent(expectedWebsite)}&select=id,user_id,website,name,token_prefix,scopes,expires_at,paused_at,revoked_at,use_count&limit=1`,
-    );
-    if (!res.ok) return null;
-    const rows = (await res.json().catch(() => [])) as ApiTokenRow[];
-    const row = rows[0];
+    const lookup = async (hash: string): Promise<ApiTokenRow | null> => {
+      const res = await apiTokenRest(
+        `api_tokens?token_hash=eq.${encodeURIComponent(hash)}&website=eq.${encodeURIComponent(expectedWebsite)}&select=id,user_id,website,name,token_prefix,scopes,expires_at,paused_at,revoked_at,use_count&limit=1`,
+      );
+      if (!res.ok) return null;
+      const rows = (await res.json().catch(() => [])) as ApiTokenRow[];
+      return rows[0] ?? null;
+    };
+    let row = await lookup(fastHash);
+    if (!row) {
+      // Tokens creados antes del cambio usaban PBKDF2; se migran al vuelo.
+      const legacyHash = hashApiTokenLegacy(rawToken);
+      row = await lookup(legacyHash);
+      if (row) {
+        void apiTokenRest(`api_tokens?id=eq.${encodeURIComponent(row.id)}`, {
+          method: 'PATCH',
+          headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({ token_hash: fastHash }),
+        }).catch(() => undefined);
+      }
+    }
     if (!row) return null;
     if (row.revoked_at || row.paused_at) return null;
     if (row.expires_at && Date.parse(row.expires_at) <= Date.now()) return null;

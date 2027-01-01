@@ -1,4 +1,4 @@
-export type LevelDifficulty = 'Easy' | 'Normal' | 'Hard' | 'Expert';
+export type LevelDifficulty = 'Easy' | 'Normal' | 'Hard' | 'Convert' | 'Expert';
 export type NoteType = 'tap' | 'hold' | 'mine';
 export type ArrowSkinId = string;
 
@@ -120,6 +120,13 @@ export interface ChartNote {
   skin?: string;
 }
 
+export interface ChartVariantData {
+  notes: ChartNote[];
+  events?: LevelEvent[];
+  elements?: EditorElement[];
+  offset?: number;
+}
+
 export interface ChartData {
   formatVersion: string;
   offset: number;
@@ -128,8 +135,11 @@ export interface ChartData {
   events?: LevelEvent[];
   /** Elementos gráficos/títulos con capas z-index y keyframes. */
   elements?: EditorElement[];
+  /** Chartes alternativos por complejidad (easy/normal/hard). */
+  variants?: Partial<Record<'easy' | 'normal' | 'hard' | 'expert', ChartVariantData>>;
   meta?: {
     complexity?: 'easy' | 'normal' | 'hard' | 'expert';
+    difficultyRating?: number;
     safeForWork?: boolean;
     tags?: string[];
     editorVersion?: string;

@@ -24,7 +24,7 @@ const patchSchema = z
   .object({
     title: z.string().trim().min(1).max(120).optional(),
     description: z.string().trim().max(600).optional(),
-    difficulty: z.enum(['Easy', 'Normal', 'Hard', 'Expert']).optional(),
+    difficulty: z.enum(['Easy', 'Normal', 'Hard', 'Convert', 'Expert']).optional(),
     bpm: z.number().min(40).max(400).optional(),
     chart_offset: z.number().min(-30).max(30).optional(),
     chart: chartSchema.optional(),

@@ -17,7 +17,7 @@ export type EditorIconName =
   | 'wand' | 'flag' | 'list' | 'heart' | 'bolt' | 'diamond' | 'circle' | 'triangle' | 'star'
   | 'window' | 'auto' | 'keyboard' | 'monitor' | 'sun' | 'moon' | 'puzzle' | 'gamepad' | 'arrow'
   | 'hold' | 'mine' | 'undo' | 'redo' | 'wave' | 'bars' | 'spectrum' | 'difficultyEasy'
-  | 'difficultyNormal' | 'difficultyHard' | 'difficultyExpert' | 'scene';
+  | 'difficultyNormal' | 'difficultyHard' | 'difficultyConvert' | 'difficultyExpert' | 'scene';
 
 const P: Record<EditorIconName, React.ReactNode> = {
   settings: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.09a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z" /></>,
@@ -116,6 +116,7 @@ const P: Record<EditorIconName, React.ReactNode> = {
   difficultyEasy: <><path d="M5 19c8 0 14-4 14-14-8 0-14 4-14 14Z" /><path d="M5 19c3-5 7-8 11-10" /></>,
   difficultyNormal: <><circle cx="12" cy="12" r="8" /><path d="M9 12h.01M15 12h.01M9 16c2 1.5 4 1.5 6 0" /></>,
   difficultyHard: <path d="M12 22c4-2 7-5 7-10a7 7 0 0 0-14 0c0 3 2 5 3 6 0-2 1-3 2-4 0 3 1 5 2 8Z" />,
+  difficultyConvert: <><path d="m12 2 2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8Z" /><circle cx="12" cy="12" r="2.2" /></>,
   difficultyExpert: <><path d="m3 8 4 3 5-6 5 6 4-3-2 11H5Z" /><path d="M5 19h14" /></>,
   scene: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="m3 15 4-4 4 4 3-3 7 6" /><circle cx="8" cy="8" r="1" fill="currentColor" /></>,
 };
@@ -191,11 +192,12 @@ export const ELEMENT_KIND_ICON: Record<EditorElementKind, EditorIconName> = {
   image: 'image',
 };
 
-export const DIFFICULTY_META: Record<LevelDifficulty, { label: string; color: string; icon: EditorIconName; short: string }> = {
-  Easy: { label: 'Fácil', color: '#34d399', icon: 'difficultyEasy', short: 'FÁCIL' },
-  Normal: { label: 'Normal', color: '#38bdf8', icon: 'difficultyNormal', short: 'NORMAL' },
-  Hard: { label: 'Difícil', color: '#f97316', icon: 'difficultyHard', short: 'DIFÍCIL' },
-  Expert: { label: 'Experto', color: '#f43f5e', icon: 'difficultyExpert', short: 'EXPERTO' },
+export const DIFFICULTY_META: Record<LevelDifficulty, { label: string; tier: string; color: string; icon: EditorIconName; short: string }> = {
+  Easy: { label: 'Acoustics', tier: 'Fácil', color: '#34d399', icon: 'difficultyEasy', short: 'FÁCIL' },
+  Normal: { label: 'Tuning', tier: 'Normal', color: '#22d3ee', icon: 'difficultyNormal', short: 'NORMAL' },
+  Hard: { label: 'Chorus', tier: 'Difícil', color: '#a78bfa', icon: 'difficultyHard', short: 'DIFÍCIL' },
+  Convert: { label: 'Convert', tier: 'Muy difícil', color: '#f472b6', icon: 'difficultyConvert', short: 'MUY DIFÍCIL' },
+  Expert: { label: 'Symphony', tier: 'Experto', color: '#f59e0b', icon: 'difficultyExpert', short: 'EXPERTO' },
 };
 
 export const ELEMENT_KIND_GLYPH: Record<EditorElementKind, string> = {

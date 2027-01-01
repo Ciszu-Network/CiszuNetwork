@@ -17,10 +17,11 @@ import {
   round3,
   type EditorProjectState,
 } from '@/lib/editor/editorModel';
-import { getArrowSkin, type ArrowState } from '@/lib/arrowSkins';
+import { getArrowSkin, getArrowSkinVisual, type ArrowState } from '@/lib/arrowSkins';
 
 export type EditorTool =
   | 'select'
+  | 'lasso'
   | 'zoom'
   | 'hand'
   | 'tap'
@@ -57,6 +58,7 @@ interface EditorCanvasProps {
   tool: EditorTool;
   selectedElementId: string | null;
   selectedNoteKey: string | null;
+  selectedNoteKeys?: Set<string>;
   dark: boolean;
   previewSkin?: string;
   botMode?: boolean;
@@ -67,11 +69,17 @@ interface EditorCanvasProps {
   /** Habilita rueda del ratón, lupa y mano para mover la mesa de trabajo. */
   allowViewControls?: boolean;
   onSelectElement: (id: string | null) => void;
-  onSelectNote: (key: string | null) => void;
+  onSelectNote: (key: string | null, additive?: boolean) => void;
+  onSelectNotes?: (keys: Set<string>) => void;
   onBeginGesture: () => void;
   onUpdateElement: (id: string, patch: Partial<EditorElement>) => void;
   onPlaceElement: (kind: EditorElement['kind'], x: number, y: number) => void;
   onPlaceNote: (type: 'tap' | 'hold' | 'mine', lane: number, time: number) => void;
+  onCopySelection?: () => void;
+  onPasteSelection?: () => void;
+  onDeleteSelection?: () => void;
+  onInvertSelection?: () => void;
+  hasItemClipboard?: boolean;
 }
 
 const PLAYFIELD_WIDTH = 400;
@@ -535,6 +543,7 @@ export default function EditorCanvas({
   tool,
   selectedElementId,
   selectedNoteKey,
+  selectedNoteKeys,
   dark,
   previewSkin = 'default',
   botMode = false,
@@ -544,10 +553,16 @@ export default function EditorCanvas({
   allowViewControls = false,
   onSelectElement,
   onSelectNote,
+  onSelectNotes,
   onBeginGesture,
   onUpdateElement,
   onPlaceElement,
   onPlaceNote,
+  onCopySelection,
+  onPasteSelection,
+  onDeleteSelection,
+  onInvertSelection,
+  hasItemClipboard = false,
 }: EditorCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -576,10 +591,12 @@ export default function EditorCanvas({
     offsetX: number;
     offsetY: number;
   } | null>(null);
-  const useStateRef = useRef({ project, tracks, currentTime, isPlaying, playbackKey, centerMode, tool, selectedElementId, selectedNoteKey, dark, previewSkin, botMode, keyMap });
-  useStateRef.current = { project, tracks, currentTime, isPlaying, playbackKey, centerMode, tool, selectedElementId, selectedNoteKey, dark, previewSkin, botMode, keyMap };
-  const callbackRef = useRef({ onSelectElement, onSelectNote, onBeginGesture, onUpdateElement, onPlaceElement, onPlaceNote });
-  callbackRef.current = { onSelectElement, onSelectNote, onBeginGesture, onUpdateElement, onPlaceElement, onPlaceNote };
+  const lassoRef = useRef<{ mode: 'marquee' | 'lasso'; startX: number; startY: number; points: Array<{ x: number; y: number }>; additive: boolean } | null>(null);
+  const [canvasMenu, setCanvasMenu] = useState<{ x: number; y: number } | null>(null);
+  const useStateRef = useRef({ project, tracks, currentTime, isPlaying, playbackKey, centerMode, tool, selectedElementId, selectedNoteKey, selectedNoteKeys, dark, previewSkin, botMode, keyMap });
+  useStateRef.current = { project, tracks, currentTime, isPlaying, playbackKey, centerMode, tool, selectedElementId, selectedNoteKey, selectedNoteKeys, dark, previewSkin, botMode, keyMap };
+  const callbackRef = useRef({ onSelectElement, onSelectNote, onSelectNotes, onBeginGesture, onUpdateElement, onPlaceElement, onPlaceNote });
+  callbackRef.current = { onSelectElement, onSelectNote, onSelectNotes, onBeginGesture, onUpdateElement, onPlaceElement, onPlaceNote };
 
   useLayoutEffect(() => {
     const el = viewportRef.current;
@@ -768,6 +785,9 @@ export default function EditorCanvas({
       // Los eventos disparados por notas ya están guardados con el tiempo de
       // juego en que se pulsó/falló la flecha: se combinan con los del chart.
       const eventState = computeEventState([...p.events, ...triggeredRef.current], time);
+      const baseSkinVisual = getArrowSkinVisual(state.previewSkin || 'default');
+      const lanePalette = baseSkinVisual.colors.length > 0 ? baseSkinVisual.colors : LANE_COLORS;
+      const laneColor = (lane: number) => lanePalette[lane % lanePalette.length] ?? LANE_COLORS[lane] ?? '#22d3ee';
       const bg = resolveBackground(eventState.background, track);
       const shakeX = eventState.shake > 0 ? (Math.random() - 0.5) * eventState.shake : 0;
       const shakeY = eventState.shake > 0 ? (Math.random() - 0.5) * eventState.shake : 0;
@@ -833,8 +853,9 @@ export default function EditorCanvas({
         ctx.translate(cx, HIT_LINE_Y);
         ctx.scale(hitPulse + flash * 0.08, hitPulse + flash * 0.08);
         ctx.rotate((LANE_ROTATIONS[lane] * Math.PI) / 180);
-        ctx.fillStyle = LANE_COLORS[lane];
-        ctx.shadowColor = LANE_COLORS[lane];
+        const laneFill = laneColor(lane);
+        ctx.fillStyle = laneFill;
+        ctx.shadowColor = laneFill;
         ctx.shadowBlur = 12 + flash * 22;
         ctx.beginPath();
         ctx.moveTo(0, -28);
@@ -848,13 +869,21 @@ export default function EditorCanvas({
         ctx.fill();
         ctx.restore();
       }
-      ctx.strokeStyle = '#ffffff';
-      ctx.globalAlpha = 0.75;
-      ctx.lineWidth = 2;
+      const hitLineGrad = ctx.createLinearGradient(PLAYFIELD_LEFT, 0, PLAYFIELD_LEFT + PLAYFIELD_WIDTH, 0);
+      hitLineGrad.addColorStop(0, `${laneColor(0)}55`);
+      hitLineGrad.addColorStop(0.5, baseSkinVisual.glow || laneColor(0));
+      hitLineGrad.addColorStop(1, `${laneColor(3)}55`);
+      ctx.save();
+      ctx.strokeStyle = hitLineGrad;
+      ctx.shadowColor = baseSkinVisual.glow || laneColor(0);
+      ctx.shadowBlur = 14;
+      ctx.globalAlpha = 0.95;
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(PLAYFIELD_LEFT + 4, HIT_LINE_Y);
       ctx.lineTo(PLAYFIELD_LEFT + PLAYFIELD_WIDTH - 4, HIT_LINE_Y);
       ctx.stroke();
+      ctx.restore();
       ctx.globalAlpha = 1;
 
       // Flechas: holds, minas y notas.
@@ -867,19 +896,24 @@ export default function EditorCanvas({
         const key = noteKeyAt(i, note);
         const hit = hitSetRef.current.has(key);
         const missed = missedSetRef.current.has(key);
+        const noteSkinId = note.skin || skinOverride || state.previewSkin || 'default';
+        const noteSkinVisual = getArrowSkinVisual(noteSkinId);
+        const notePalette = noteSkinVisual.colors.length > 0 ? noteSkinVisual.colors : lanePalette;
+        const noteColor = notePalette[note.lane % notePalette.length] ?? laneColor(note.lane);
         if (note.type === 'hold' && note.endTime !== undefined) {
           const tailY = HIT_LINE_Y - (note.endTime - time) * PIXELS_PER_SECOND * eventState.speed;
           if (tailY > drawStartLine && y < drawEndLine) {
             const cx = PLAYFIELD_LEFT + note.lane * LANE_WIDTH + LANE_WIDTH / 2;
             ctx.save();
             ctx.globalAlpha = missed ? 0.25 : hit ? 0.35 : 0.8;
-            const trailSkin = getArrowSkin(note.skin || skinOverride || state.previewSkin || 'default');
+            const trailSkin = getArrowSkin(noteSkinId);
             if (trailSkin.hasTrail && trailSkin.drawHoldTrail) {
-              trailSkin.drawHoldTrail(ctx, cx - 15, Math.max(PLAYFIELD_TOP, tailY), 30, Math.max(8, Math.min(HIT_LINE_Y, y) - Math.max(PLAYFIELD_TOP, tailY)), LANE_COLORS[note.lane]);
+              trailSkin.drawHoldTrail(ctx, cx - 15, Math.max(PLAYFIELD_TOP, tailY), 30, Math.max(8, Math.min(HIT_LINE_Y, y) - Math.max(PLAYFIELD_TOP, tailY)), noteColor);
             } else {
               const grad = ctx.createLinearGradient(cx, tailY, cx, y);
-              grad.addColorStop(0, `${LANE_COLORS[note.lane]}22`);
-              grad.addColorStop(1, `${LANE_COLORS[note.lane]}aa`);
+              grad.addColorStop(0, `${noteColor}22`);
+              grad.addColorStop(0.65, `${noteColor}aa`);
+              grad.addColorStop(1, `${noteColor}dd`);
               ctx.fillStyle = grad;
               ctx.fillRect(cx - 15, tailY, 30, Math.max(4, y - tailY));
             }
@@ -906,13 +940,15 @@ export default function EditorCanvas({
           ctx.fillText('✕', 0, 1);
           ctx.restore();
         } else {
-          const skin = getArrowSkin(note.skin || skinOverride || state.previewSkin || 'default');
+          const skin = getArrowSkin(noteSkinId);
           ctx.save();
           ctx.globalAlpha = missed ? 0.35 : time > note.time ? 0.45 : 1;
-          skin.drawArrow(ctx, cx, y, 31, note.lane, LANE_COLORS[note.lane], stateName);
+          ctx.shadowColor = noteColor;
+          ctx.shadowBlur = 10;
+          skin.drawArrow(ctx, cx, y, 31, note.lane, noteColor, stateName);
           ctx.restore();
         }
-        if (state.selectedNoteKey === key && mode === 'editor') {
+        if ((state.selectedNoteKey === key || state.selectedNoteKeys?.has(key)) && mode === 'editor') {
           ctx.save();
           ctx.strokeStyle = '#ffffff';
           ctx.lineWidth = 2;
@@ -996,7 +1032,8 @@ export default function EditorCanvas({
         if (activeTool === 'tap' || activeTool === 'hold' || activeTool === 'mine') {
           const lane = Math.max(0, Math.min(3, Math.floor((hover.x - PLAYFIELD_LEFT) / LANE_WIDTH)));
           const cx = PLAYFIELD_LEFT + lane * LANE_WIDTH + LANE_WIDTH / 2;
-          ctx.strokeStyle = LANE_COLORS[lane];
+          const previewLaneColor = laneColor(lane);
+          ctx.strokeStyle = previewLaneColor;
           ctx.lineWidth = 2;
           ctx.setLineDash([5, 5]);
           ctx.beginPath();
@@ -1051,6 +1088,26 @@ export default function EditorCanvas({
         ctx.textAlign = 'right';
         ctx.fillText(`PLAYTEST · ${hitsRef.current} aciertos · ${missesRef.current} fallos`, STAGE_WIDTH - 32, 34);
       }
+      const lasso = lassoRef.current;
+      if (lasso && mode === 'editor') {
+        ctx.save();
+        ctx.strokeStyle = '#22d3ee';
+        ctx.fillStyle = 'rgba(34,211,238,0.10)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 5]);
+        ctx.beginPath();
+        if (lasso.mode === 'marquee') {
+          const end = lasso.points[lasso.points.length - 1] ?? { x: lasso.startX, y: lasso.startY };
+          ctx.rect(lasso.startX, lasso.startY, end.x - lasso.startX, end.y - lasso.startY);
+        } else if (lasso.points.length > 0) {
+          ctx.moveTo(lasso.points[0].x, lasso.points[0].y);
+          for (const pt of lasso.points.slice(1)) ctx.lineTo(pt.x, pt.y);
+          ctx.closePath();
+        }
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.restore();
     };
     raf = requestAnimationFrame(drawFrame);
@@ -1068,6 +1125,7 @@ export default function EditorCanvas({
   };
 
   const handlePointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    setCanvasMenu(null);
     const state = useStateRef.current;
     if (allowViewControls && (event.button === 1 || state.tool === 'hand')) {
       event.preventDefault();
@@ -1092,46 +1150,55 @@ export default function EditorCanvas({
     }
     const point = toLogical(event);
     event.currentTarget.setPointerCapture(event.pointerId);
-    if (state.tool === 'select') {
-      // 1) Hit-test de elementos (de mayor a menor z-index).
-      const sorted = [...state.project.elements].sort((a, b) => b.zIndex - a.zIndex);
-      for (const element of sorted) {
-        const resolved = resolveElementAt(element, state.currentTime);
-        if (!resolved.visible || !element.visible) continue;
-        const halfW = (resolved.width * resolved.scale) / 2 + 6;
-        const halfH = (resolved.height * resolved.scale) / 2 + 6;
-        if (Math.abs(point.x - resolved.x) <= halfW && Math.abs(point.y - resolved.y) <= halfH) {
-          callbackRef.current.onSelectElement(element.id);
-          callbackRef.current.onSelectNote(null);
-          if (element.locked) return;
-          dragRef.current = {
-            id: element.id,
-            startX: point.x,
-            startY: point.y,
-            origX: element.x,
-            origY: element.y,
-            offsetX: resolved.x - element.x,
-            offsetY: resolved.y - element.y,
-            moved: false,
-          };
-          callbackRef.current.onBeginGesture();
-          return;
+    if (state.tool === 'select' || state.tool === 'lasso') {
+      const additive = event.shiftKey || event.ctrlKey || event.metaKey;
+      if (state.tool === 'select') {
+        // 1) Hit-test de elementos (de mayor a menor z-index).
+        const sorted = [...state.project.elements].sort((a, b) => b.zIndex - a.zIndex);
+        for (const element of sorted) {
+          const resolved = resolveElementAt(element, state.currentTime);
+          if (!resolved.visible || !element.visible) continue;
+          const halfW = (resolved.width * resolved.scale) / 2 + 6;
+          const halfH = (resolved.height * resolved.scale) / 2 + 6;
+          if (Math.abs(point.x - resolved.x) <= halfW && Math.abs(point.y - resolved.y) <= halfH) {
+            callbackRef.current.onSelectElement(element.id);
+            callbackRef.current.onSelectNote(null);
+            if (element.locked) return;
+            dragRef.current = {
+              id: element.id,
+              startX: point.x,
+              startY: point.y,
+              origX: element.x,
+              origY: element.y,
+              offsetX: resolved.x - element.x,
+              offsetY: resolved.y - element.y,
+              moved: false,
+            };
+            callbackRef.current.onBeginGesture();
+            return;
+          }
+        }
+        // 2) Hit-test de notas visibles en la pista.
+        const notes = state.project.notes;
+        for (let i = 0; i < notes.length; i += 1) {
+          const note = notes[i];
+          const y = HIT_LINE_Y - (note.time - state.currentTime) * PIXELS_PER_SECOND;
+          const cx = PLAYFIELD_LEFT + note.lane * LANE_WIDTH + LANE_WIDTH / 2;
+          if (Math.abs(point.x - cx) <= 34 && Math.abs(point.y - y) <= 38) {
+            callbackRef.current.onSelectNote(noteKeyAt(i, note), additive);
+            callbackRef.current.onSelectElement(null);
+            return;
+          }
         }
       }
-      // 2) Hit-test de notas visibles en la pista.
-      const notes = state.project.notes;
-      for (let i = 0; i < notes.length; i += 1) {
-        const note = notes[i];
-        const y = HIT_LINE_Y - (note.time - state.currentTime) * PIXELS_PER_SECOND;
-        const cx = PLAYFIELD_LEFT + note.lane * LANE_WIDTH + LANE_WIDTH / 2;
-        if (Math.abs(point.x - cx) <= 34 && Math.abs(point.y - y) <= 38) {
-          callbackRef.current.onSelectNote(noteKeyAt(i, note));
-          callbackRef.current.onSelectElement(null);
-          return;
-        }
-      }
-      callbackRef.current.onSelectElement(null);
-      callbackRef.current.onSelectNote(null);
+      // 3) Selección múltiple: rectángulo (select) o lazo libre (lasso).
+      lassoRef.current = {
+        mode: state.tool === 'lasso' ? 'lasso' : 'marquee',
+        startX: point.x,
+        startY: point.y,
+        points: [point],
+        additive,
+      };
       return;
     }
 
@@ -1155,6 +1222,12 @@ export default function EditorCanvas({
     }
     const point = toLogical(event);
     hoverRef.current = point;
+    const lasso = lassoRef.current;
+    if (lasso) {
+      lasso.points.push(point);
+      if (lasso.points.length > 240) lasso.points = lasso.points.slice(-240);
+      return;
+    }
     const drag = dragRef.current;
     if (!drag) return;
     const dx = point.x - drag.startX;
@@ -1168,6 +1241,40 @@ export default function EditorCanvas({
   };
 
   const handlePointerUp = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const lasso = lassoRef.current;
+    if (lasso) {
+      lassoRef.current = null;
+      const state = useStateRef.current;
+      const points = lasso.points;
+      const minX = Math.min(...points.map((pt) => pt.x));
+      const maxX = Math.max(...points.map((pt) => pt.x));
+      const minY = Math.min(...points.map((pt) => pt.y));
+      const maxY = Math.max(...points.map((pt) => pt.y));
+      const inPolygon = (x: number, y: number) => {
+        if (lasso.mode === 'marquee') return x >= minX && x <= maxX && y >= minY && y <= maxY;
+        if (points.length < 3) return false;
+        let inside = false;
+        for (let i = 0, j = points.length - 1; i < points.length; j = i, i += 1) {
+          const xi = points[i].x, yi = points[i].y;
+          const xj = points[j].x, yj = points[j].y;
+          if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / ((yj - yi) || 0.00001) + xi)) inside = !inside;
+        }
+        return inside;
+      };
+      const keys = new Set<string>(lasso.additive ? Array.from(state.selectedNoteKeys ?? []) : []);
+      state.project.notes.forEach((note, index) => {
+        const y = HIT_LINE_Y - (note.time - state.currentTime) * PIXELS_PER_SECOND;
+        const cx = PLAYFIELD_LEFT + note.lane * LANE_WIDTH + LANE_WIDTH / 2;
+        if (inPolygon(cx, y)) keys.add(noteKeyAt(index, note));
+      });
+      callbackRef.current.onSelectNotes?.(keys);
+      if (keys.size === 0 && !lasso.additive) {
+        callbackRef.current.onSelectElement(null);
+        callbackRef.current.onSelectNote(null);
+      }
+      try { event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* noop */ }
+      return;
+    }
     if (panDragRef.current) {
       panDragRef.current = null;
       setIsPanning(false);
@@ -1182,6 +1289,29 @@ export default function EditorCanvas({
 
   const handlePointerLeave = () => {
     hoverRef.current = null;
+  };
+
+  const handleContextMenu = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    if (allowViewControls) event.preventDefault();
+    if (centerMode !== 'editor' || (tool !== 'select' && tool !== 'lasso')) return;
+    event.preventDefault();
+    const state = useStateRef.current;
+    const point = toLogical(event);
+    let hitKey: string | null = null;
+    for (let i = state.project.notes.length - 1; i >= 0; i -= 1) {
+      const note = state.project.notes[i];
+      const y = HIT_LINE_Y - (note.time - state.currentTime) * PIXELS_PER_SECOND;
+      const cx = PLAYFIELD_LEFT + note.lane * LANE_WIDTH + LANE_WIDTH / 2;
+      if (Math.abs(point.x - cx) <= 34 && Math.abs(point.y - y) <= 38) {
+        hitKey = noteKeyAt(i, note);
+        break;
+      }
+    }
+    if (hitKey) {
+      const keys = state.selectedNoteKeys;
+      if (!keys || !keys.has(hitKey)) callbackRef.current.onSelectNote(hitKey);
+    }
+    setCanvasMenu({ x: event.clientX, y: event.clientY });
   };
 
   const cursor = useMemo(() => {
@@ -1205,7 +1335,7 @@ export default function EditorCanvas({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onPointerLeave={handlePointerLeave}
-        onContextMenu={(event) => { if (allowViewControls) event.preventDefault(); }}
+        onContextMenu={handleContextMenu}
         className="block shrink-0 rounded-xl border border-white/10 shadow-2xl"
         style={{
           width: STAGE_WIDTH,
@@ -1220,6 +1350,27 @@ export default function EditorCanvas({
         }}
         aria-label="Lienzo del editor de niveles"
       />
+      {canvasMenu && (
+        <div
+          className="fixed z-[120] min-w-[168px] overflow-hidden rounded-xl border border-white/15 bg-slate-950/95 p-1 text-white shadow-2xl backdrop-blur-xl"
+          style={{ left: Math.min(canvasMenu.x, typeof window !== 'undefined' ? window.innerWidth - 190 : canvasMenu.x), top: Math.min(canvasMenu.y, typeof window !== 'undefined' ? window.innerHeight - 190 : canvasMenu.y) }}
+          onPointerDown={(event) => event.stopPropagation()}
+          onContextMenu={(event) => event.preventDefault()}
+        >
+          <button type="button" onClick={() => { onCopySelection?.(); setCanvasMenu(null); }} disabled={!onCopySelection} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[8px] font-black uppercase tracking-widest text-white/75 disabled:opacity-35 hover:bg-white/10 hover:text-white">
+            Copiar selección
+          </button>
+          <button type="button" onClick={() => { onPasteSelection?.(); setCanvasMenu(null); }} disabled={!onPasteSelection || !hasItemClipboard} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[8px] font-black uppercase tracking-widest text-white/75 disabled:opacity-35 hover:bg-white/10 hover:text-white">
+            Pegar en tiempo actual
+          </button>
+          <button type="button" onClick={() => { onInvertSelection?.(); setCanvasMenu(null); }} disabled={!onInvertSelection} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[8px] font-black uppercase tracking-widest text-white/75 disabled:opacity-35 hover:bg-white/10 hover:text-white">
+            Invertir (espejo)
+          </button>
+          <button type="button" onClick={() => { onDeleteSelection?.(); setCanvasMenu(null); }} disabled={!onDeleteSelection} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[8px] font-black uppercase tracking-widest text-rose-300 disabled:opacity-35 hover:bg-rose-500/10">
+            Eliminar selección
+          </button>
+        </div>
+      )}
       {allowViewControls && (
         <div
           className="absolute right-2 top-2 z-20 flex items-center gap-1 rounded-xl border border-white/10 bg-black/75 p-1 text-[9px] font-black uppercase tracking-widest text-white/80 shadow-lg backdrop-blur"

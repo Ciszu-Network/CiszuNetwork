@@ -104,6 +104,6 @@ export default function HomeSeasonPanel() {
 }
 
 function nameDifficulty(difficulty: string) {
-  const es: Record<string, string> = { Easy: 'Fácil', Normal: 'Normal', Hard: 'Difícil', Expert: 'Experto' };
+  const es: Record<string, string> = { Easy: 'Fácil', Normal: 'Normal', Hard: 'Difícil', Convert: 'Muy difícil', Expert: 'Experto' };
   return es[difficulty] ?? difficulty;
 }
