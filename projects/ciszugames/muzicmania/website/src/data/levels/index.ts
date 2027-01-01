@@ -1,6 +1,7 @@
-import { LevelConfig, ChartData, ChartNote, LevelManifest, EventsData, NoteType } from '@/types/level';
+import { LevelConfig, ChartData, ChartNote, LevelManifest, EventsData, NoteType, LevelDifficulty } from '@/types/level';
 import { generateChart } from '@/data/charts';
 import { OFFICIAL_CHARTS, CHART_COMPLEXITIES, type ChartComplexity } from './charts';
+import { COMPLEXITY_SPEEDS } from '@/lib/levels/speed';
 
 type LevelModule = {
   config: LevelConfig;
@@ -19,6 +20,7 @@ export interface ChartSummary {
   holdCount: number;
   chordCount: number;
   durationSec: number;
+  speed?: number;
 }
 
 import * as oledDarkness from './oled_darkness';
@@ -64,7 +66,7 @@ export type { ChartComplexity };
 const VALID_TYPES = new Set<NoteType>(['tap', 'hold', 'mine']);
 
 /** Fallback determinista (solo si faltara el JSON oficial de una pista). */
-function generateFallbackNotes(levelId: string, durationSec: number, bpm: number, difficulty: 'Easy' | 'Normal' | 'Hard' | 'Convert' | 'Expert'): ChartNote[] {
+function generateFallbackNotes(levelId: string, durationSec: number, bpm: number, difficulty: LevelDifficulty): ChartNote[] {
   const procedural = generateChart(levelId, durationSec, bpm, difficulty);
   const seed = Array.from(levelId).reduce((acc, char) => acc + char.charCodeAt(0), 0);
   const seededRandom = (s: number) => {
@@ -72,7 +74,7 @@ function generateFallbackNotes(levelId: string, durationSec: number, bpm: number
     return x - Math.floor(x);
   };
   return procedural.events.map((e, index) => {
-    const holdChance = difficulty === 'Easy' ? 0.06 : difficulty === 'Normal' ? 0.1 : difficulty === 'Hard' ? 0.14 : difficulty === 'Convert' ? 0.16 : 0.18;
+    const holdChance = difficulty === 'Easy' ? 0.06 : difficulty === 'Normal' ? 0.1 : difficulty === 'Hard' ? 0.14 : difficulty === 'Convert' ? 0.16 : difficulty === 'Unclassified' ? 0.1 : 0.18;
     if (seededRandom(seed + index) < holdChance) {
       const duration = 0.4 + seededRandom(seed + index + 999) * 0.7;
       return {
@@ -122,7 +124,11 @@ export function getLevel(levelId: string, complexity: ChartComplexity = 'normal'
   }
 
   return {
-    config: cfg,
+    config: {
+      ...cfg,
+      complexitySpeed: COMPLEXITY_SPEEDS[complexity] ?? 1,
+      trackSpeed: 1,
+    },
     chart: {
       formatVersion: String(entry?.formatVersion ?? '1.0'),
       offset: Number(entry?.offset ?? cfg.offset ?? 0),
@@ -145,6 +151,7 @@ export function getChartSummary(trackId: string, complexity: ChartComplexity = '
     holdCount: notes.filter((note) => note.type === 'hold').length,
     chordCount: Number(entry.chordCount ?? 0),
     durationSec: Number(entry.durationSec ?? 0),
+    speed: COMPLEXITY_SPEEDS[complexity] ?? 1,
   };
 }
 

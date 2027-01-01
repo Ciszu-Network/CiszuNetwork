@@ -58,8 +58,8 @@ interface LevelStudioProps {
 
 type Tab = 'mine' | 'albums' | 'explore' | 'official' | 'admin';
 
-const DIFFICULTIES: LevelDifficulty[] = ['Easy', 'Normal', 'Hard', 'Convert', 'Expert'];
-const DIFFICULTY_LABEL: Record<string, string> = { Easy: 'Fácil', Normal: 'Normal', Hard: 'Difícil', Convert: 'Muy difícil', Expert: 'Experto' };
+const DIFFICULTIES: LevelDifficulty[] = ['Easy', 'Normal', 'Hard', 'Convert', 'Expert', 'Unclassified'];
+const DIFFICULTY_LABEL: Record<string, string> = { Easy: 'Fácil', Normal: 'Normal', Hard: 'Difícil', Convert: 'Muy difícil', Expert: 'Experto', Unclassified: 'Sin clasificar' };
 const STATUS_LABEL = { draft: 'BORRADOR', published: 'PUBLICADO' } as const;
 
 const TAB_META: Record<Tab, { label: string; icon: string }> = {
@@ -695,7 +695,7 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
       label: DIFFICULTY_LABEL[item] ?? item,
       icon: 'star',
       description: item,
-      color: item === 'Easy' ? '#34d399' : item === 'Normal' ? '#22d3ee' : item === 'Hard' ? '#a78bfa' : item === 'Convert' ? '#f472b6' : '#f59e0b',
+      color: item === 'Easy' ? '#34d399' : item === 'Normal' ? '#22d3ee' : item === 'Hard' ? '#a78bfa' : item === 'Convert' ? '#f472b6' : item === 'Expert' ? '#f59e0b' : '#94a3b8',
     })),
   ], []);
 

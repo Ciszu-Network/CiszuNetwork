@@ -2,7 +2,7 @@ import type { CustomLevelDetail } from '@/lib/editor/editorModel';
 import type { ChartData, LevelDifficulty } from '@/types/level';
 
 const STORAGE_PREFIX = 'muzicmania:rhythmor:clipboard:';
-const VALID_DIFFICULTIES: LevelDifficulty[] = ['Easy', 'Normal', 'Hard', 'Convert', 'Expert'];
+const VALID_DIFFICULTIES: LevelDifficulty[] = ['Easy', 'Normal', 'Hard', 'Convert', 'Expert', 'Unclassified'];
 
 export interface LevelClipboardPayload {
   description: string;
@@ -14,6 +14,7 @@ export interface LevelClipboardPayload {
   album_id: string | null;
   audio_url: string | null;
   cover_url: string | null;
+  disc_url: string | null;
   source_url: string | null;
   license: string | null;
   license_url: string | null;
@@ -84,6 +85,7 @@ export function buildLevelClipboardSnapshot(level: CustomLevelDetail): LevelClip
       album_id: cleanString(level.album_id ?? level.album?.id, 64),
       audio_url: audioUrl,
       cover_url: cleanString(level.cover_url, 500),
+      disc_url: cleanString(level.disc_url, 500),
       source_url: cleanString(level.source_url, 500),
       license: cleanString(level.license, 120),
       license_url: cleanString(level.license_url, 500),
@@ -178,6 +180,7 @@ export function describeLevelApiError(message: string, fallback: string): string
     invalid_chart: 'El chart del nivel no es válido para crear una copia.',
     invalid_audio_url: 'El audio del nivel no es una URL válida del bucket comunitario.',
     invalid_cover_url: 'La portada del nivel no tiene una URL válida.',
+    invalid_disc_url: 'El disco del nivel no tiene una URL válida.',
     invalid_source_url: 'La fuente del nivel no tiene una URL válida.',
     invalid_license_url: 'La URL de licencia del nivel no es válida.',
     license_required: 'El nivel usa audio propio y necesita una licencia para copiarse.',

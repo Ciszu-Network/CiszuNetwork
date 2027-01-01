@@ -71,7 +71,8 @@ export function usePhaserGameEngine({
     undefined,
     (skinId) => {
       arrowSkinIdRef.current = skinId;
-    }
+    },
+    levelConfig?.trackSpeed ?? 1
   );
   const notesRef = useRef<GameNote[]>([]);
   const isPlayingRef = useRef(false);
@@ -174,6 +175,7 @@ export function usePhaserGameEngine({
 
     if (audioRef.current) {
       audioRef.current.currentTime = 0;
+      audioRef.current.playbackRate = Math.max(0.5, Math.min(2, Number(levelConfig?.trackSpeed) || 1));
       audioRef.current.play().catch(() => {});
     }
   }, [chart, levelConfig?.durationSec, resetEvents]);

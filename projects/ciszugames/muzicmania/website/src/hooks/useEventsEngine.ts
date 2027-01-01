@@ -5,6 +5,7 @@ import { getArrowSkin } from '@/lib/arrowSkins';
 export interface EventsState {
   currentBpm: number;
   currentSpeed: number;
+  currentTrackSpeed: number;
   currentSkin: ArrowSkinId;
   currentVolume: number;
   bumps: Array<{ intensity: number; decayStart: number }>;
@@ -32,10 +33,11 @@ export interface EventsEngineResult {
   getEffectiveBpm: () => number;
 }
 
-function initialState(initialBpm: number): EventsState {
+function initialState(initialBpm: number, initialTrackSpeed = 1): EventsState {
   return {
     currentBpm: initialBpm,
     currentSpeed: 1,
+    currentTrackSpeed: Math.max(0.5, Math.min(2, Number(initialTrackSpeed) || 1)),
     currentSkin: 'default',
     currentVolume: 1,
     bumps: [],
@@ -87,9 +89,10 @@ export function useEventsEngine(
   initialBpm: number,
   _canvasRef: RefObject<HTMLCanvasElement | null>,
   onBackgroundChange?: (bg: string) => void,
-  onSkinChange?: (skinId: ArrowSkinId) => void
+  onSkinChange?: (skinId: ArrowSkinId) => void,
+  initialTrackSpeed = 1
 ): EventsEngineResult {
-  const eventsStateRef = useRef<EventsState>(initialState(initialBpm));
+  const eventsStateRef = useRef<EventsState>(initialState(initialBpm, initialTrackSpeed));
 
   const processedIndexRef = useRef(0);
   const sortedEventsRef = useRef<LevelEvent[]>(
@@ -106,6 +109,9 @@ export function useEventsEngine(
         break;
       case 'speed_change':
         state.currentSpeed = Math.max(0.25, Math.min(3, Number(ev.data) || 1));
+        break;
+      case 'track_speed_change':
+        state.currentTrackSpeed = Math.max(0.5, Math.min(2, Number(ev.data) || 1));
         break;
       case 'note_skin_change':
         state.currentSkin = String(ev.data) as ArrowSkinId;
@@ -179,9 +185,9 @@ export function useEventsEngine(
   }, [applyEvent]);
 
   const resetEvents = useCallback(() => {
-    eventsStateRef.current = initialState(initialBpm);
+    eventsStateRef.current = initialState(initialBpm, initialTrackSpeed);
     processedIndexRef.current = 0;
-  }, [initialBpm]);
+  }, [initialBpm, initialTrackSpeed]);
 
   const getEffectiveBpm = useCallback(() => {
     return eventsStateRef.current.currentBpm;

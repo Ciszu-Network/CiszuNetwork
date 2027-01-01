@@ -1230,3 +1230,13 @@ _Última revisión: 1 ene 2027._
 
 _Última revisión: 1 ene 2027._
 
+## Historial — Sesión 1 ene 2027 (MuzicMania: perfiles, likes, álbumes reales, discos, velocidad, reglas y devcon)
+
+- **Correcciones y deploy:** commit `8fe75271` en producción Cloudflare; fix Cloudflare 1102 en auth por token (hash SHA-256 con fallback PBKDF2); perfil modal en detalle para autor/uploader (Kevin MacLeod sin cuenta → toast de error sin verificado); likes comunitarios en selector; filtros y orden corregidos + filtro de autor; quickplay respeta la complejidad elegida al conservar variantes.
+- **Pase:** reiniciado el pase 2027-01 del usuario (5000 XP de 100 subidas → 0; perfil 9/6723 → 5/1723; histórico 33/1663) y `grant_level_upload_reward` ya no da XP de temporada.
+- **Catálogo:** 100 niveles en 55 álbumes reales cerrados con portadas originales (Apple Music/MusicBrainz/incompetech), 100 portadas propias por track, 100 discos PNG y 300 fondos URL aplicados en eventos; `Bet You Can ver 2` → `Bet You Can` (Exhilarate). Eliminados los 10 álbumes inventados.
+- **Velocidad y reglas:** velocidades por complejidad aplicadas a los 100 niveles; eventos/keyframes de velocidad chart y track; filtros de velocidad en selector/leaderboard; `Unclassified`; validación de complejidades crecientes en cliente/servidor; detección automática de dificultad; mini editores de disco/portada/banner; auditoría devcon `audit-levels`.
+- **Verificación:** tsc/ESLint verdes; 100/100 niveles con disco, portada, álbum real, variantes y fondos; auditoría devcon solo marca el nivel de prueba antiguo.
+
+_Última revisión: 1 ene 2027._
+

@@ -18,7 +18,7 @@ function seededRandom(seed: number) {
   return x - Math.floor(x);
 }
 
-export function generateChart(trackId: string, durationSec: number, bpm: number, difficulty: 'Easy' | 'Normal' | 'Hard' | 'Convert' | 'Expert'): ChartData {
+export function generateChart(trackId: string, durationSec: number, bpm: number, difficulty: 'Easy' | 'Normal' | 'Hard' | 'Convert' | 'Expert' | 'Unclassified'): ChartData {
   const events: GameEvent[] = [];
   const bps = bpm / 60;
   const beatInterval = 1 / bps; // tiempo en segundos entre cada beat
@@ -92,7 +92,7 @@ export function generateChart(trackId: string, durationSec: number, bpm: number,
 // Caché en memoria para no recalcular siempre
 const chartsCache: Record<string, ChartData> = {};
 
-export function getChartForTrack(trackId: string, durationSec: number, bpm: number, difficulty: 'Easy' | 'Normal' | 'Hard' | 'Convert' | 'Expert'): ChartData {
+export function getChartForTrack(trackId: string, durationSec: number, bpm: number, difficulty: 'Easy' | 'Normal' | 'Hard' | 'Convert' | 'Expert' | 'Unclassified'): ChartData {
   if (!chartsCache[trackId]) {
     chartsCache[trackId] = generateChart(trackId, durationSec, bpm, difficulty);
   }

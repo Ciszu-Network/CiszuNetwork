@@ -6,6 +6,7 @@ import { useQueryState } from 'nuqs';
 import AfterGameAd from '@/components/ads/AfterGameAd';
 import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
 import { difficultyLabel, MUZIC_DIFFICULTIES } from '@/lib/muzicTerms';
+import { COMPLEXITY_SPEEDS, clampChartSpeed, clampTrackSpeed, formatSpeedMultiplier } from '@/lib/levels/speed';
 import { trackBanner, trackCover, trackDisc } from '@/utils/musicAssets';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGameEngine, GAME_CONFIG, getComboColor, getKpsColor, getMistakesColor, getAccuracyColor, getScoreGradient, GameNote } from '@/hooks/useGameEngine';
@@ -324,6 +325,11 @@ function PersonNameButton({
   );
 }
 
+function speedForTrack(track: Track, complexity: ChartComplexity): number {
+  const speeds = (track as Track & { speeds?: Partial<Record<ChartComplexity, number>> }).speeds;
+  return clampChartSpeed(speeds?.[complexity], COMPLEXITY_SPEEDS[complexity] ?? 1);
+}
+
 function PlayPageContent() {
   const [trackParam] = useQueryState('track');
   const [levelParam] = useQueryState('level');
@@ -488,7 +494,7 @@ function PlayPageContent() {
     return typeof value === 'string' ? value.trim() : '';
   };
   const coverArtFor = (track: Track) => track.cover_url || (track.id.startsWith('community_') ? trackCover(track.id.replace(/^community_/, '')) : trackCover(track.id));
-  const discArtFor = (track: Track) => track.cover_url || (track.id.startsWith('community_') ? trackDisc(track.id.replace(/^community_/, '')) : trackDisc(track.id));
+  const discArtFor = (track: Track) => track.disc_url || track.cover_url || (track.id.startsWith('community_') ? trackDisc(track.id.replace(/^community_/, '')) : trackDisc(track.id));
   const bannerArtFor = (track: Track) => communityBackgroundFor(track) || track.cover_url || (track.id.startsWith('community_') ? trackBanner(track.id.replace(/^community_/, '')) : trackBanner(track.id));
   const hubTheme = themeForMode(hubHoveredMode);
   const customSummaryFor = (detail: CustomLevelDetail | null, complexity: ChartComplexity) => {
@@ -505,6 +511,7 @@ function PlayPageContent() {
       holdCount: notes.filter((note) => note.type === 'hold').length,
       chordCount: 0,
       durationSec: Number(detail.duration_sec) || 0,
+      speed: clampChartSpeed(variant?.speed ?? detail.chart.meta?.speed, COMPLEXITY_SPEEDS[complexity] ?? 1),
     };
   };
   const selectedIsCommunityTrack = Boolean(selectedTrack?.id.startsWith('community_'));
@@ -519,6 +526,25 @@ function PlayPageContent() {
   const selectedBaseChartSummary = selectedTrack && selectedIsCommunityTrack && selectedCommunityDetailForTrack
     ? customSummaryFor(selectedCommunityDetailForTrack, 'normal')
     : null;
+
+  const availableComplexities = useMemo<Record<ChartComplexity, boolean>>(() => {
+    if (!selectedTrack) return { easy: false, normal: false, hard: false };
+    if (!selectedIsCommunityTrack) return { easy: true, normal: true, hard: true };
+    const chart = selectedCommunityDetailForTrack?.chart;
+    if (!chart) return { easy: false, normal: true, hard: false };
+    const variants = chart.variants && typeof chart.variants === 'object' ? chart.variants : null;
+    if (!variants) return { easy: false, normal: (Array.isArray(chart.notes) && chart.notes.length > 0), hard: false };
+    return {
+      easy: Array.isArray(variants.easy?.notes) && variants.easy.notes.length > 0,
+      normal: Array.isArray(variants.normal?.notes) && variants.normal.notes.length > 0,
+      hard: Array.isArray(variants.hard?.notes) && variants.hard.notes.length > 0,
+    };
+  }, [selectedTrack?.id, selectedIsCommunityTrack, selectedCommunityDetailForTrack]);
+
+  useEffect(() => {
+    if (!selectedTrack) return;
+    if (!availableComplexities[selectedComplexity]) setSelectedComplexity('normal');
+  }, [selectedTrack?.id, selectedComplexity, availableComplexities]);
 
   useEffect(() => {
     if (!selectedTrack || !selectedTrack.id.startsWith('community_')) {
@@ -683,7 +709,7 @@ function PlayPageContent() {
     };
   }, []);
 
-  const communitySelectorTracks = useMemo<Array<Track & { official?: boolean; uploadedBy?: string; albumCover?: string | null; publisher?: CustomLevelSummary['publisher'] }>>(() => communityLevels.map((level) => {
+  const communitySelectorTracks = useMemo<Array<Track & { official?: boolean; uploadedBy?: string; albumCover?: string | null; publisher?: CustomLevelSummary['publisher']; speeds?: Partial<Record<ChartComplexity, number>> }>>(() => communityLevels.map((level) => {
     const base = level.track_id ? TRACKS_DATA.find((item) => item.id === level.track_id) : undefined;
     const durationSec = Number(level.duration_sec) > 0 ? Number(level.duration_sec) : (base?.duration_sec ?? 180);
     const uploadedBy = level.official ? 'MuzicMania' : (level.uploaded_by || level.publisher?.display_name || level.publisher?.username || 'Sin declarar');
@@ -730,6 +756,7 @@ function PlayPageContent() {
       likes: Number(level.likes ?? 0),
       url: String(level.audio_url ?? base?.url ?? ''),
       cover_url: cover || undefined,
+      disc_url: level.disc_url || undefined,
       description: level.description || base?.description || '',
       copyright: level.license ? `Licencia: ${level.license}` : 'Contenido comunitario',
       release_date: (level.created_at || base?.release_date || '').slice(0, 10),
@@ -737,11 +764,16 @@ function PlayPageContent() {
       uploadedBy,
       albumCover: level.album?.cover_url || level.cover_url || null,
       publisher: level.publisher ?? null,
+      speeds: {
+        easy: clampChartSpeed(level.easy_speed, COMPLEXITY_SPEEDS.easy),
+        normal: clampChartSpeed(level.normal_speed, COMPLEXITY_SPEEDS.normal),
+        hard: clampChartSpeed(level.hard_speed, COMPLEXITY_SPEEDS.hard),
+      },
     };
   }), [communityLevels]);
 
   const selectorTracks = useMemo<Array<Track & { official?: boolean; uploadedBy?: string; albumCover?: string | null }>>(
-    () => [...TRACKS_DATA.map((track) => ({ ...track, official: true, uploadedBy: 'MuzicMania', albumCover: track.cover_url || null })), ...communitySelectorTracks],
+    () => [...TRACKS_DATA.map((track) => ({ ...track, official: true, uploadedBy: 'MuzicMania', albumCover: track.cover_url || null, speeds: COMPLEXITY_SPEEDS })), ...communitySelectorTracks],
     [communitySelectorTracks],
   );
 
@@ -877,7 +909,8 @@ function PlayPageContent() {
   // Estados de Filtros y Preferencias
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDifficulties, setSelectedDifficulties] = useState<string[]>([]);
-  const [filterCategory, setFilterCategory] = useState<'all' | 'favorites' | 'recent' | 'recommended' | 'top_likes' | 'most_played' | 'popular_day' | 'popular_week' | 'popular_month' | 'popular_year' | 'playlist'>('all');
+  const [filterCategory, setFilterCategory] = useState<'all' | 'favorites' | 'recent' | 'recommended' | 'top_likes' | 'most_played' | 'popular_day' | 'popular_week' | 'popular_month' | 'popular_year' | 'playlist' | 'speed'>('all');
+  const [speedFilter, setSpeedFilter] = useState<'all' | 'slow' | 'normal' | 'fast'>('all');
   const [selectedAlbums, setSelectedAlbums] = useState<string[]>([]);
   const [isAlbumsOpen, setIsAlbumsOpen] = useState(false);
   const [albumSearch, setAlbumSearch] = useState('');
@@ -1853,7 +1886,7 @@ function PlayPageContent() {
   // Reset page to 1 when filters/search change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, filterCategory, selectedDifficulties, selectedAlbums, searchUser]);
+  }, [searchQuery, filterCategory, selectedDifficulties, selectedAlbums, searchUser, originFilter, speedFilter, selectedComplexity, selectedPlaylist]);
 
   // Click outside handlers for dropdowns
   useEffect(() => {
@@ -2332,7 +2365,9 @@ function PlayPageContent() {
     const chosenEvents = chosenVariant?.events ?? level.chart?.events ?? [];
     const chosenElements = chosenVariant?.elements ?? level.chart?.elements ?? [];
     const chosenOffset = Number(chosenVariant?.offset ?? level.chart_offset ?? level.chart?.offset ?? 0) || 0;
-    const ratingStars = Math.max(1, Math.min(20, Math.round(Number(level.chart?.meta?.difficultyRating) || 5)));
+    const ratingStars = Math.max(0, Math.min(20, Math.round(Number(level.chart?.meta?.difficultyRating) || (level.difficulty === 'Unclassified' ? 0 : 5))));
+    const complexitySpeed = clampChartSpeed(chosenVariant?.speed ?? (level.chart?.meta as { speed?: number } | undefined)?.speed, COMPLEXITY_SPEEDS[selectedComplexity] ?? 1);
+    const trackSpeed = clampTrackSpeed(chosenVariant?.trackSpeed ?? (level.chart?.meta as { trackSpeed?: number } | undefined)?.trackSpeed, 1);
     if (!baseTrack && !audioUrl) {
       toast('La canción de este nivel ya no está disponible.', 'error');
       return false;
@@ -2366,6 +2401,7 @@ function PlayPageContent() {
           likes: Number(level.likes ?? 0),
           url: audioUrl || baseTrack.url,
           cover_url: level.cover_url || baseTrack.cover_url,
+          disc_url: level.disc_url || undefined,
           description: level.description || baseTrack.description,
           copyright: licenseLabel,
         }
@@ -2389,6 +2425,7 @@ function PlayPageContent() {
           grad: 'from-cyan-400 to-fuchsia-500',
           url: audioUrl,
           cover_url: level.cover_url || undefined,
+          disc_url: level.disc_url || undefined,
           on_soundcloud: false,
           description: level.description || '',
           copyright: licenseLabel,
@@ -2413,7 +2450,11 @@ function PlayPageContent() {
       difficultyRating: ratingStars,
       safeForWork: true,
       colors: { primary: '#00e5ff', secondary: '#a855f7', background: '#05021a', gradient: 'from-cyan-400 to-fuchsia-500' },
-      files: { audio: audioUrl, banner: customBannerUrl, disc: level.cover_url || '' },
+      files: { audio: audioUrl, banner: customBannerUrl, disc: level.disc_url || level.cover_url || '' },
+      discUrl: level.disc_url || undefined,
+      backgroundUrl: customBackgroundUrl || undefined,
+      complexitySpeed,
+      trackSpeed,
       stats: { plays: Number(level.plays ?? 0), downloads: 0, likes: Number(level.likes ?? 0), globalRecordScore: 0, globalRecordUser: '' },
     };
     const custom: LoadedLevel = {
@@ -2437,7 +2478,7 @@ function PlayPageContent() {
         files: {
           audio: audioUrl || baseConfig.files.audio,
           banner: customBannerUrl || baseConfig.files.banner,
-          disc: level.cover_url || baseConfig.files.disc,
+          disc: level.disc_url || level.cover_url || baseConfig.files.disc,
         },
       },
       chart: {
@@ -2449,9 +2490,17 @@ function PlayPageContent() {
       },
       events: {
         formatVersion: '1.0',
-        events: Array.isArray(chosenEvents) && chosenEvents.length > 0
-          ? chosenEvents
-          : (base?.events.events ?? []),
+        events: [
+          ...(Array.isArray(chosenEvents) && chosenEvents.length > 0
+            ? chosenEvents
+            : (base?.events.events ?? [])),
+          ...((Array.isArray(level.chart?.speedKeyframes) ? level.chart!.speedKeyframes : []).flatMap((frame) => {
+            const out: LevelEvent[] = [];
+            if (frame.speed !== undefined) out.push({ time: frame.time, type: 'speed_change', data: clampChartSpeed(frame.speed), easing: frame.easing });
+            if (frame.trackSpeed !== undefined) out.push({ time: frame.time, type: 'track_speed_change', data: clampTrackSpeed(frame.trackSpeed), easing: frame.easing });
+            return out;
+          })),
+        ].sort((a, b) => a.time - b.time),
       },
     };
     const playtest = Boolean(options?.playtest || level.status !== 'published' || String(level.id).startsWith('draft_'));
@@ -3043,10 +3092,16 @@ function PlayPageContent() {
 
     const trackIsOfficial = (track as { official?: boolean }).official ?? !track.id.startsWith('community_');
     const matchesOrigin = originFilter === 'all' || (originFilter === 'official' ? trackIsOfficial : !trackIsOfficial);
-    return matchesSearch && matchesDifficulty && matchesAlbum && matchesCategory && matchesUser && matchesOrigin;
+    const trackSpeed = speedForTrack(track, selectedComplexity);
+    const matchesSpeed = speedFilter === 'all'
+      || (speedFilter === 'slow' && trackSpeed < 0.92)
+      || (speedFilter === 'normal' && trackSpeed >= 0.92 && trackSpeed <= 1.08)
+      || (speedFilter === 'fast' && trackSpeed > 1.08);
+    return matchesSearch && matchesDifficulty && matchesAlbum && matchesCategory && matchesUser && matchesOrigin && matchesSpeed;
   }).sort((a, b) => {
     const factor = sortOrder === 'asc' ? 1 : -1;
     const metric = (track: Track) => {
+      if (filterCategory === 'speed') return speedForTrack(track, selectedComplexity);
       if (filterCategory === 'top_likes') return Number(realLikes[track.id] ?? track.likes ?? 0);
       if (filterCategory === 'most_played' || filterCategory.startsWith('popular_')) {
         return Number(realPlays[track.id] ?? track.plays ?? 0) + Number(realLikes[track.id] ?? track.likes ?? 0) * 2;
@@ -3233,10 +3288,12 @@ function PlayPageContent() {
     const isSelected = selectedTrack?.id === track.id;
     const isNew = new Date(track.release_date) > new Date('2026-03-01');
 
-    const diffColor = track.difficulty === 'Expert' ? '#FF0055' :
-      track.difficulty === 'Hard' ? '#BD00FF' :
-      track.difficulty === 'Normal' ? '#00D4FF' :
-      '#00FFA3';
+    const diffColor = track.difficulty === 'Expert' ? '#F59E0B' :
+      track.difficulty === 'Convert' ? '#F472B6' :
+      track.difficulty === 'Hard' ? '#A78BFA' :
+      track.difficulty === 'Normal' ? '#22D3EE' :
+      track.difficulty === 'Unclassified' ? '#94A3B8' :
+      '#34D399';
 
     return (
       <div key={track.id} className="relative group">
@@ -3294,11 +3351,13 @@ function PlayPageContent() {
                 <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: diffColor }} />
                 {difficultyLabel(track.difficulty)}
               </span>
-               <div className="flex">
-                 {Array.from({length: Math.min(Math.ceil(track.stars / 4), 5)}).map((_, i) => (
-                   <div key={i} className="w-2 h-2" style={{ color: getStarColor(track.stars) }}>{I.star}</div>
-                 ))}
-               </div>
+               {track.difficulty !== 'Unclassified' && (
+                 <div className="flex">
+                   {Array.from({length: Math.min(Math.ceil(track.stars / 4), 5)}).map((_, i) => (
+                     <div key={i} className="w-2 h-2" style={{ color: getStarColor(track.stars) }}>{I.star}</div>
+                   ))}
+                 </div>
+               )}
               <span className="text-gray-700 text-[6px]">•</span>
               <span className="flex items-center gap-1 text-[8px] text-gray-500 font-bold">
                 <div className="w-2.5 h-2.5">{I.clock}</div>
@@ -3308,6 +3367,11 @@ function PlayPageContent() {
               <span className="flex items-center gap-1 text-[8px] text-neon-blue font-bold">
                 <div className="w-2.5 h-2.5">{I.music}</div>
                 {track.bpm}
+              </span>
+              <span className="text-gray-700 text-[6px]">•</span>
+              <span className="flex items-center gap-1 text-[8px] text-amber-300 font-bold" title={`Velocidad de caída (${selectedComplexity})`}>
+                <div className="w-2.5 h-2.5">{I.zap}</div>
+                {formatSpeedMultiplier(speedForTrack(track, selectedComplexity))}
               </span>
               <span className="text-gray-700 text-[6px]">•</span>
               <span className="flex items-center gap-1 text-[8px] text-neon-pink font-bold">
@@ -4803,6 +4867,7 @@ function PlayPageContent() {
                                   { id: 'top_likes', label: 'CALIFICADOS', icon: I.heart },
                                   { id: 'most_played', label: 'REPRODUCCIONES', icon: I.play },
                                   { id: 'recent', label: 'RECIENTES', icon: I.history },
+                                  { id: 'speed', label: 'VELOCIDAD', icon: I.zap },
                                   { id: 'favorites', label: 'MIS FAVORITOS', icon: I.star },
                                   ...(playlists.length > 0 ? [{ id: 'playlist', label: 'PLAYLISTS', icon: I.album }] : []),
                                 ].map(cat => (
@@ -4819,6 +4884,25 @@ function PlayPageContent() {
                                     {cat.label}
                                   </button>
                                 ))}
+                                <div className="h-px bg-white/5 mx-4 my-1" />
+                                <div className="px-4 py-1 text-[7px] text-gray-700 font-black uppercase tracking-widest">Filtrar por velocidad</div>
+                                <div className="grid grid-cols-2 gap-1 px-3 pb-2">
+                                  {([
+                                    ['all', 'Todas'],
+                                    ['slow', 'Lenta'],
+                                    ['normal', 'Normal'],
+                                    ['fast', 'Rápida'],
+                                  ] as const).map(([value, label]) => (
+                                    <button
+                                      key={value}
+                                      type="button"
+                                      onClick={() => { setSpeedFilter(value); setIsFiltersOpen(false); }}
+                                      className={`rounded-lg border px-2 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${speedFilter === value ? 'border-neon-cyan/50 bg-neon-cyan/10 text-neon-cyan' : 'border-white/10 bg-white/[0.03] text-gray-400 hover:text-white'}`}
+                                    >
+                                      {label}
+                                    </button>
+                                  ))}
+                                </div>
                                 <div className="h-px bg-white/5 mx-4 my-1" />
                                 <button
                                   onClick={() => setShowPopularSub(true)}
@@ -4921,7 +5005,7 @@ function PlayPageContent() {
                           transition={{ type: 'spring', damping: 25, stiffness: 200 }}
                           className="absolute top-full left-0 mt-2 w-44 bg-[#0a0a0a] border border-white/10 rounded-2xl shadow-2xl py-2 z-50"
                         >
-                          {MUZIC_DIFFICULTIES.map((def, idx) => {
+                          {[...MUZIC_DIFFICULTIES, { id: 'unclassified', name: 'Unclassified', tier: 'Sin clasificar', color: '#94a3b8' }].map((def: { name: string; color?: string }, idx: number) => {
                             const diff = def.name;
                             const stars = idx === 0 ? 2 : idx === 1 ? 5 : idx === 2 ? 10 : idx === 3 ? 14 : 18;
                             const color = def.color || getStarColor(stars);
@@ -5265,8 +5349,8 @@ function PlayPageContent() {
                           </div>
                           <div className="flex flex-col items-end gap-1 shrink-0 mb-1">
                             <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest backdrop-blur-md bg-black/30 px-2 py-1 rounded-lg">
-                              <div className="w-2 h-2 rounded-full" style={{ backgroundColor: selectedTrack.difficulty === 'Expert' ? '#F59E0B' : selectedTrack.difficulty === 'Convert' ? '#F472B6' : selectedTrack.difficulty === 'Hard' ? '#A78BFA' : selectedTrack.difficulty === 'Normal' ? '#22D3EE' : '#34D399' }} />
-                              <span style={{ color: selectedTrack.difficulty === 'Expert' ? '#F59E0B' : selectedTrack.difficulty === 'Convert' ? '#F472B6' : selectedTrack.difficulty === 'Hard' ? '#A78BFA' : selectedTrack.difficulty === 'Normal' ? '#22D3EE' : '#34D399' }}>{difficultyLabel(selectedTrack.difficulty)}</span>
+                              <div className="w-2 h-2 rounded-full" style={{ backgroundColor: selectedTrack.difficulty === 'Expert' ? '#F59E0B' : selectedTrack.difficulty === 'Convert' ? '#F472B6' : selectedTrack.difficulty === 'Hard' ? '#A78BFA' : selectedTrack.difficulty === 'Normal' ? '#22D3EE' : selectedTrack.difficulty === 'Unclassified' ? '#94A3B8' : '#34D399' }} />
+                              <span style={{ color: selectedTrack.difficulty === 'Expert' ? '#F59E0B' : selectedTrack.difficulty === 'Convert' ? '#F472B6' : selectedTrack.difficulty === 'Hard' ? '#A78BFA' : selectedTrack.difficulty === 'Normal' ? '#22D3EE' : selectedTrack.difficulty === 'Unclassified' ? '#94A3B8' : '#34D399' }}>{difficultyLabel(selectedTrack.difficulty)}</span>
                             </div>
                             <div className="flex backdrop-blur-md bg-black/20 px-2 py-0.5 rounded-lg">
                               {Array.from({length: Math.min(Math.ceil(selectedTrack.stars / 4), 5)}).map((_, i) => (
@@ -5447,14 +5531,18 @@ function PlayPageContent() {
                                    const noteDelta = base ? selectedChartSummary.noteCount - base.noteCount : 0;
                                    const holdDelta = base ? selectedChartSummary.holdCount - base.holdCount : 0;
                                    const meta = COMPLEXITY_META[selectedComplexity];
+                                   const baseSpeed = clampChartSpeed(base?.speed ?? COMPLEXITY_SPEEDS.normal, COMPLEXITY_SPEEDS.normal);
+                                   const currentSpeed = clampChartSpeed(selectedChartSummary.speed ?? COMPLEXITY_SPEEDS[selectedComplexity] ?? 1, COMPLEXITY_SPEEDS[selectedComplexity] ?? 1);
+                                   const speedPct = Math.round(((currentSpeed / baseSpeed) - 1) * 100);
                                    const deltaText = selectedComplexity === 'normal'
                                      ? 'Base normal'
                                      : `${noteDelta >= 0 ? '+' : ''}${noteDelta} flechas · ${holdDelta >= 0 ? '+' : ''}${holdDelta} holds`;
                                    return (
                                      <span className="shrink-0 rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest" style={{ borderColor: `${meta.color}55`, backgroundColor: `${meta.color}18`, color: meta.color }}>
-                                       <span className="inline-flex items-center gap-1">
+                                       <span className="inline-flex flex-wrap items-center justify-end gap-1">
                                          <Icon name="chart-bar" size={9} /> {selectedChartSummary.noteCount} flechas · {selectedChartSummary.holdCount} holds
                                          <span className="opacity-70">· {deltaText}</span>
+                                         <span className="rounded-full border border-current/25 px-1.5 py-0.5">Velocidad {formatSpeedMultiplier(currentSpeed)}{selectedComplexity !== 'normal' && speedPct !== 0 ? ` (${speedPct > 0 ? '+' : ''}${speedPct}%)` : ''}</span>
                                        </span>
                                      </span>
                                    );
@@ -5464,20 +5552,33 @@ function PlayPageContent() {
                                  {CHART_COMPLEXITIES.map((option) => {
                                    const active = selectedComplexity === option.id;
                                    const meta = COMPLEXITY_META[option.id] ?? COMPLEXITY_META.normal;
+                                   const available = Boolean(availableComplexities[option.id]);
+                                   const unavailableText = `Este track no tiene complejidad ${option.label}.`;
                                    return (
                                      <button
                                        key={option.id}
                                        type="button"
-                                       onClick={() => setSelectedComplexity(option.id)}
+                                       onClick={() => {
+                                         if (!available) {
+                                           toast(unavailableText, 'error');
+                                           return;
+                                         }
+                                         setSelectedComplexity(option.id);
+                                       }}
                                        aria-pressed={active}
-                                       className={`flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-[8px] font-black uppercase tracking-widest transition-all ${active ? '' : 'border-white/10 bg-black/30 text-white/45 hover:border-white/25 hover:text-white'}`}
-                                       style={active ? { borderColor: `${meta.color}aa`, backgroundColor: `${meta.color}24`, color: meta.color, boxShadow: `0 0 14px ${meta.color}33` } : undefined}
+                                       aria-disabled={!available}
+                                       title={available ? `Complejidad ${option.label}` : unavailableText}
+                                       className={`flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-[8px] font-black uppercase tracking-widest transition-all ${!available ? 'cursor-not-allowed border-white/5 bg-black/20 text-white/20' : active ? '' : 'border-white/10 bg-black/30 text-white/45 hover:border-white/25 hover:text-white'}`}
+                                       style={active && available ? { borderColor: `${meta.color}aa`, backgroundColor: `${meta.color}24`, color: meta.color, boxShadow: `0 0 14px ${meta.color}33` } : undefined}
                                      >
-                                       <Icon name={meta.icon} size={11} /> {option.short ?? option.label}
+                                       <Icon name={available ? meta.icon : 'lock'} size={11} /> {option.short ?? option.label}
                                      </button>
                                    );
                                  })}
                                </div>
+                               {!availableComplexities[selectedComplexity] && (
+                                 <p className="mt-1.5 text-[8px] font-bold uppercase tracking-widest text-rose-300/80">Este track no tiene esa complejidad; la partida iniciará en Normal.</p>
+                               )}
                              </div>
                              <Button 
                                onClick={() => selectedTrack && startTrackFromSelector(selectedTrack)}
@@ -5993,8 +6094,8 @@ function PlayPageContent() {
                                 {selectedTrack.album}
                               </span>
                               <div className="flex items-center gap-1 text-[7px] font-black uppercase tracking-widest backdrop-blur-md bg-black/30 px-1.5 py-0.5 rounded-md">
-                                <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: selectedTrack.difficulty === 'Expert' ? '#F59E0B' : selectedTrack.difficulty === 'Convert' ? '#F472B6' : selectedTrack.difficulty === 'Hard' ? '#A78BFA' : selectedTrack.difficulty === 'Normal' ? '#22D3EE' : '#34D399' }} />
-                                <span style={{ color: selectedTrack.difficulty === 'Expert' ? '#F59E0B' : selectedTrack.difficulty === 'Convert' ? '#F472B6' : selectedTrack.difficulty === 'Hard' ? '#A78BFA' : selectedTrack.difficulty === 'Normal' ? '#22D3EE' : '#34D399' }}>{difficultyLabel(selectedTrack.difficulty)}</span>
+                                <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: selectedTrack.difficulty === 'Expert' ? '#F59E0B' : selectedTrack.difficulty === 'Convert' ? '#F472B6' : selectedTrack.difficulty === 'Hard' ? '#A78BFA' : selectedTrack.difficulty === 'Normal' ? '#22D3EE' : selectedTrack.difficulty === 'Unclassified' ? '#94A3B8' : '#34D399' }} />
+                                <span style={{ color: selectedTrack.difficulty === 'Expert' ? '#F59E0B' : selectedTrack.difficulty === 'Convert' ? '#F472B6' : selectedTrack.difficulty === 'Hard' ? '#A78BFA' : selectedTrack.difficulty === 'Normal' ? '#22D3EE' : selectedTrack.difficulty === 'Unclassified' ? '#94A3B8' : '#34D399' }}>{difficultyLabel(selectedTrack.difficulty)}</span>
                               </div>
                               {Array.from({length: Math.min(Math.ceil(selectedTrack.stars / 4), 5)}).map((_, i) => (
                                 <div key={i} className="w-2 h-2" style={{ color: getStarColor(selectedTrack.stars) }}>{I.star}</div>

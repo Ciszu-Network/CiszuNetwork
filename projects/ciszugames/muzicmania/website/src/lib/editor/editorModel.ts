@@ -12,6 +12,7 @@ import type {
   NoteTriggerEvent,
   NoteTriggerType,
   NoteType,
+  SpeedKeyframe,
 } from '@/types/level';
 import { scanEditorContent, type PolicyScanResult } from '@/lib/contentPolicy';
 
@@ -46,6 +47,10 @@ export interface CustomLevelSummary {
   album_id?: string | null;
   audio_url?: string | null;
   cover_url?: string | null;
+  disc_url?: string | null;
+  easy_speed?: number | null;
+  normal_speed?: number | null;
+  hard_speed?: number | null;
   duration_sec?: number;
   source_url?: string | null;
   license?: string | null;
@@ -82,6 +87,8 @@ export interface EditorChartVariant {
   notes: ChartNote[];
   events: LevelEvent[];
   elements: EditorElement[];
+  speed?: number;
+  trackSpeed?: number;
 }
 
 export interface EditorProjectState {
@@ -106,7 +113,14 @@ export interface EditorProjectState {
   albumId: string | null;
   audioUrl: string;
   coverUrl: string;
+  discUrl: string;
   backgroundUrl: string;
+  /** Velocidad de caída (chart) de la complejidad actual. */
+  chartSpeed: number;
+  /** Velocidad base del track (audio) 1.0 = normal. */
+  trackSpeed: number;
+  /** Keyframes globales de velocidad (chart/audio) con easing. */
+  speedKeyframes: SpeedKeyframe[];
   sourceUrl: string;
   license: string;
   licenseUrl: string;
@@ -133,6 +147,8 @@ export interface ComplexityPreset {
   color: string;
   snapBeats: number;
   densityBeats: number;
+  /** Multiplicador de velocidad de caída (chart) por defecto para esta complejidad. */
+  speed: number;
   description: string;
 }
 
@@ -144,7 +160,8 @@ export const COMPLEXITY_PRESETS: Record<ChartComplexityId, ComplexityPreset> = {
     color: '#34d399',
     snapBeats: 1,
     densityBeats: 2,
-    description: 'Cuadrícula por pulso completo, notas cada 2 tiempos y holds largos.',
+        speed: 0.85,
+description: 'Cuadrícula por pulso completo, notas cada 2 tiempos y holds largos.',
   },
   normal: {
     id: 'normal',
@@ -153,7 +170,8 @@ export const COMPLEXITY_PRESETS: Record<ChartComplexityId, ComplexityPreset> = {
     color: '#38bdf8',
     snapBeats: 0.5,
     densityBeats: 1,
-    description: 'Medio tiempo, notas por pulso y holds ocasionales.',
+        speed: 1,
+description: 'Medio tiempo, notas por pulso y holds ocasionales.',
   },
   hard: {
     id: 'hard',
@@ -162,7 +180,8 @@ export const COMPLEXITY_PRESETS: Record<ChartComplexityId, ComplexityPreset> = {
     color: '#f97316',
     snapBeats: 0.25,
     densityBeats: 0.5,
-    description: 'Subdivisión de corcheas, mayor densidad y minas puntuales.',
+        speed: 1.2,
+description: 'Subdivisión de corcheas, mayor densidad y minas puntuales.',
   },
   expert: {
     id: 'expert',
@@ -171,7 +190,8 @@ export const COMPLEXITY_PRESETS: Record<ChartComplexityId, ComplexityPreset> = {
     color: '#f43f5e',
     snapBeats: 0.125,
     densityBeats: 0.5,
-    description: 'Máxima precisión: semicorcheas, patrones rápidos y holds cortos.',
+        speed: 1.35,
+description: 'Máxima precisión: semicorcheas, patrones rápidos y holds cortos.',
   },
 };
 
@@ -184,7 +204,8 @@ export function difficultyRatingForDifficulty(difficulty: LevelDifficulty): numb
     case 'Normal': return 5;
     case 'Hard': return 9;
     case 'Convert': return 12;
-    default: return 16;
+    case 'Expert': return 16;
+    default: return 0;
   }
 }
 
@@ -194,7 +215,8 @@ export function complexityForDifficulty(difficulty: LevelDifficulty): ChartCompl
     case 'Normal': return 'normal';
     case 'Hard':
     case 'Convert': return 'hard';
-    default: return 'expert';
+    case 'Expert': return 'expert';
+    default: return 'normal';
   }
 }
 
@@ -248,14 +270,15 @@ export const EVENT_TYPE_DEFS: EventTypeDef[] = [
   { type: 'bounce', label: 'Bounce', group: 'energia', color: '#a855f7', dataKind: 'number', defaultData: 1, defaultDuration: 0.45, hint: 'Rebote vertical del escenario. Dato: intensidad 0.1–3.' },
   { type: 'flash', label: 'Flash', group: 'energia', color: '#ffffff', dataKind: 'color', defaultData: '#ffffff', defaultDuration: 0.25, hint: 'Destello de pantalla. Dato: color hexadecimal.' },
   { type: 'shader', label: 'Shader', group: 'escena', color: '#818cf8', dataKind: 'shader', defaultData: 'neon', defaultDuration: 2, hint: 'Capa de shader/overlay: neon, retro, glitch, bloom, scanlines.' },
-  { type: 'background_change', label: 'Cambio de fondo', group: 'escena', color: '#fb923c', dataKind: 'background', defaultData: '#0b1026', defaultDuration: 0, hint: 'Color o tema de fondo: hex o aurora, sunset, ocean, galaxy.' },
+  { type: 'background_change', label: 'Cambio de fondo', group: 'escena', color: '#fb923c', dataKind: 'background', defaultData: '#0b1026', defaultDuration: 0, hint: 'Color hex, tema (aurora, sunset, ocean, galaxy…) o URL de imagen https del fondo.' },
   { type: 'scene_change', label: 'Cambio de escena', group: 'escena', color: '#f472b6', dataKind: 'text', defaultData: 'escena_1', defaultDuration: 0, hint: 'Identificador de escena personalizada.' },
   { type: 'character_change', label: 'Cambio de personaje', group: 'personaje', color: '#34d399', dataKind: 'character', defaultData: 'Neon Dancer', defaultDuration: 0, hint: 'Personaje futuro/actual que aparece en el escenario (nombre o id).' },
   { type: 'particle_effect', label: 'Partículas', group: 'energia', color: '#facc15', dataKind: 'particle', defaultData: 'aurora', defaultDuration: 1.2, hint: 'Estallido de partículas: aurora, confetti, ember, frost, galaxy.' },
   { type: 'camera_shake', label: 'Sacudida de cámara', group: 'camara', color: '#ef4444', dataKind: 'number', defaultData: 12, defaultDuration: 0.4, hint: 'Intensidad de shake en píxeles (1–60).' },
   { type: 'camera_zoom', label: 'Zoom de cámara', group: 'camara', color: '#60a5fa', dataKind: 'number', defaultData: 1.08, defaultDuration: 0.6, hint: 'Factor de zoom (0.7–1.5).' },
   { type: 'bump', label: 'Bump clásico', group: 'energia', color: '#f97316', dataKind: 'number', defaultData: 1, defaultDuration: 0.5, hint: 'Compatibilidad con eventos bump existentes.' },
-  { type: 'speed_change', label: 'Velocidad', group: 'ritmo', color: '#f43f5e', dataKind: 'number', defaultData: 1, defaultDuration: 0, hint: 'Multiplicador de velocidad de caída (0.5–2.5).' },
+  { type: 'speed_change', label: 'Velocidad de caída', group: 'ritmo', color: '#f43f5e', dataKind: 'number', defaultData: 1, defaultDuration: 0, hint: 'Multiplicador de velocidad de caída del chart (0.5–2.5). No cambia la canción.' },
+  { type: 'track_speed_change', label: 'Velocidad del track', group: 'ritmo', color: '#fb7185', dataKind: 'number', defaultData: 1, defaultDuration: 0, hint: 'Multiplicador de velocidad del audio/canción (0.5–2.0). No cambia el chart.' },
   { type: 'bpm_change', label: 'BPM', group: 'ritmo', color: '#e879f9', dataKind: 'number', defaultData: 120, defaultDuration: 0, hint: 'Nuevo BPM efectivo (40–400).' },
   { type: 'volume_change', label: 'Volumen', group: 'ritmo', color: '#94a3b8', dataKind: 'number', defaultData: 1, defaultDuration: 0, hint: 'Volumen efectivo (0–1).' },
   { type: 'note_skin_change', label: 'Skin de flechas', group: 'notas', color: '#2dd4bf', dataKind: 'skin', defaultData: 'prism', defaultDuration: 0, hint: 'Cambia la skin visual de las flechas (id de ARROW_SKINS).' },
@@ -385,16 +408,18 @@ export function trackDurationOf(trackId: string, tracks: Track[]): number {
 
 export function createEmptyProject(track: Track | undefined): EditorProjectState {
   const defaultTrackId = track?.id ?? '';
+  const baseDifficulty: LevelDifficulty = track?.difficulty ?? 'Unclassified';
+  const complexity = complexityForDifficulty(baseDifficulty);
   return {
     id: null,
     title: track ? `Mi versión de ${track.name}` : 'Nuevo Melodevyl',
     description: '',
     trackId: defaultTrackId,
-    difficulty: track?.difficulty ?? 'Normal',
-    difficultyRating: difficultyRatingForDifficulty(track?.difficulty ?? 'Normal'),
+    difficulty: baseDifficulty,
+    difficultyRating: difficultyRatingForDifficulty(baseDifficulty),
     bpm: track?.bpm ?? 120,
     chartOffset: 0,
-    complexity: complexityForDifficulty(track?.difficulty ?? 'Normal'),
+    complexity,
     variants: {},
     tags: [],
     status: 'draft',
@@ -406,7 +431,11 @@ export function createEmptyProject(track: Track | undefined): EditorProjectState
     albumId: null,
     audioUrl: '',
     coverUrl: '',
+    discUrl: '',
     backgroundUrl: '',
+    chartSpeed: COMPLEXITY_PRESETS[complexity]?.speed ?? 1,
+    trackSpeed: 1,
+    speedKeyframes: [],
     sourceUrl: '',
     license: '',
     licenseUrl: '',
@@ -473,7 +502,25 @@ function normalizeVariantPayload(raw: unknown): EditorChartVariant | null {
     .filter((element): element is Record<string, unknown> => Boolean(element && typeof element === 'object'))
     .slice(0, 200)
     .map((element) => normalizeClientElement({ ...element, id: String(element.id || makeId('el')) } as Partial<EditorElement>));
-  return { notes, events, elements };
+  return {
+    notes, events, elements,
+    ...(Number.isFinite(Number(data.speed)) ? { speed: Math.max(0.25, Math.min(3, Number(data.speed))) } : {}),
+    ...(Number.isFinite(Number(data.trackSpeed)) ? { trackSpeed: Math.max(0.5, Math.min(2, Number(data.trackSpeed))) } : {}),
+  };
+}
+
+function normalizeSpeedKeyframes(raw: unknown): SpeedKeyframe[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((frame): frame is Record<string, unknown> => Boolean(frame && typeof frame === 'object' && Number.isFinite(Number(frame.time))))
+    .slice(0, 200)
+    .map((frame) => ({
+      time: round3(Math.max(0, Number(frame.time))),
+      ...(frame.speed !== undefined && Number.isFinite(Number(frame.speed)) ? { speed: Math.max(0.25, Math.min(3, Number(frame.speed))) } : {}),
+      ...(frame.trackSpeed !== undefined && Number.isFinite(Number(frame.trackSpeed)) ? { trackSpeed: Math.max(0.5, Math.min(2, Number(frame.trackSpeed))) } : {}),
+      ...(frame.easing ? { easing: frame.easing as EditorEasing } : {}),
+    }))
+    .sort((a, b) => a.time - b.time);
 }
 
 export function projectFromLevelDetail(level: CustomLevelDetail, tracks: Track[]): EditorProjectState {
@@ -492,7 +539,9 @@ export function projectFromLevelDetail(level: CustomLevelDetail, tracks: Track[]
       if (normalized) variants[key] = normalized;
     }
   }
-  const difficultyRating = Math.max(1, Math.min(20, Math.round(Number(meta.difficultyRating) || difficultyRatingForDifficulty(level.difficulty))));
+  const difficultyRating = level.difficulty === 'Unclassified'
+    ? 0
+    : Math.max(1, Math.min(20, Math.round(Number(meta.difficultyRating) || difficultyRatingForDifficulty(level.difficulty))));
   const notes: ChartNote[] = (Array.isArray(rawChart.notes) ? rawChart.notes : [])
     .filter((note) => note && Number.isFinite(Number(note.time)) && Number.isFinite(Number(note.lane)))
     .map((note) => ({
@@ -522,6 +571,17 @@ export function projectFromLevelDetail(level: CustomLevelDetail, tracks: Track[]
     chartOffset: Number(level.chart_offset ?? rawChart.offset ?? 0) || 0,
     complexity,
     variants,
+    chartSpeed: (() => {
+      const fromVariant = rawChart.variants?.[complexity as keyof NonNullable<ChartData['variants']>]?.speed;
+      const value = Number(fromVariant ?? meta.speed);
+      return Number.isFinite(value) && value > 0 ? Math.max(0.25, Math.min(3, value)) : (COMPLEXITY_PRESETS[complexity]?.speed ?? 1);
+    })(),
+    trackSpeed: (() => {
+      const fromVariant = rawChart.variants?.[complexity as keyof NonNullable<ChartData['variants']>]?.trackSpeed;
+      const value = Number(fromVariant ?? meta.trackSpeed);
+      return Number.isFinite(value) && value > 0 ? Math.max(0.5, Math.min(2, value)) : 1;
+    })(),
+    speedKeyframes: normalizeSpeedKeyframes(rawChart.speedKeyframes),
     tags,
     status: level.status,
     archived: Boolean(level.archived),
@@ -532,6 +592,7 @@ export function projectFromLevelDetail(level: CustomLevelDetail, tracks: Track[]
     albumId: level.album_id ?? level.album?.id ?? null,
     audioUrl: level.audio_url || '',
     coverUrl: level.cover_url || '',
+    discUrl: level.disc_url || '',
     backgroundUrl: typeof meta.backgroundUrl === 'string' ? meta.backgroundUrl : '',
     sourceUrl: level.source_url || '',
     license: level.license || '',
@@ -702,44 +763,62 @@ export function buildChartData(project: EditorProjectState): ChartData {
     return clean;
   });
   const preset = COMPLEXITY_PRESETS[project.complexity] ?? COMPLEXITY_PRESETS.normal;
-  const variants: NonNullable<ChartData['variants']> = {};
+  const offset = round3(Number(project.chartOffset) || 0);
+  const builtVariants: NonNullable<ChartData['variants']> = {};
   for (const [key, variant] of Object.entries(project.variants ?? {})) {
     if (!variant || !['easy', 'normal', 'hard', 'expert'].includes(key)) continue;
     if (key === project.complexity) continue;
-    variants[key as keyof NonNullable<ChartData['variants']>] = {
+    if (!Array.isArray(variant.notes) || variant.notes.length === 0) continue;
+    builtVariants[key as keyof NonNullable<ChartData['variants']>] = {
       notes: variant.notes,
-      events: variant.events,
-      elements: variant.elements,
-      offset: round3(Number(project.chartOffset) || 0),
+      ...(variant.events.length > 0 ? { events: variant.events } : {}),
+      ...(variant.elements.length > 0 ? { elements: variant.elements } : {}),
+      offset,
+      ...(Number.isFinite(Number(variant.speed)) ? { speed: Math.max(0.25, Math.min(3, Number(variant.speed))) } : {}),
+      ...(Number.isFinite(Number(variant.trackSpeed)) ? { trackSpeed: Math.max(0.5, Math.min(2, Number(variant.trackSpeed))) } : {}),
     };
   }
-  variants[project.complexity] = {
-    notes,
-    ...(events.length > 0 ? { events } : {}),
-    ...(elements.length > 0 ? { elements } : {}),
-    offset: round3(Number(project.chartOffset) || 0),
-  };
+  if (notes.length > 0) {
+    builtVariants[project.complexity] = {
+      notes,
+      ...(events.length > 0 ? { events } : {}),
+      ...(elements.length > 0 ? { elements } : {}),
+      offset,
+      speed: Math.max(0.25, Math.min(3, Number(project.chartSpeed) || preset.speed || 1)),
+      trackSpeed: Math.max(0.5, Math.min(2, Number(project.trackSpeed) || 1)),
+    };
+  }
+  const baseVariant = builtVariants.normal ?? builtVariants[project.complexity];
+  const baseNotes = baseVariant?.notes ?? notes;
+  const baseEvents = baseVariant?.events ?? (events.length > 0 ? events : []);
+  const baseElements = baseVariant?.elements ?? (elements.length > 0 ? elements : []);
+  const speedKeyframes = normalizeSpeedKeyframes(project.speedKeyframes);
+  const metaComplexity = builtVariants.normal ? 'normal' : project.complexity;
+  const metaSpeed = baseVariant?.speed ?? Math.max(0.25, Math.min(3, Number(project.chartSpeed) || preset.speed || 1));
+  const metaTrackSpeed = baseVariant?.trackSpeed ?? Math.max(0.5, Math.min(2, Number(project.trackSpeed) || 1));
   return {
     formatVersion: '1.0',
-    offset: round3(Number(project.chartOffset) || 0),
-    notes,
-    ...(events.length > 0 ? { events } : {}),
-    ...(elements.length > 0 ? { elements } : {}),
-    variants,
+    offset,
+    notes: baseNotes,
+    ...(baseEvents.length > 0 ? { events: baseEvents } : {}),
+    ...(baseElements.length > 0 ? { elements: baseElements } : {}),
+    ...(Object.keys(builtVariants).length > 0 ? { variants: builtVariants } : {}),
+    ...(speedKeyframes.length > 0 ? { speedKeyframes } : {}),
     meta: {
-      complexity: project.complexity,
-      difficultyRating: Math.max(1, Math.min(20, Math.round(Number(project.difficultyRating) || difficultyRatingForDifficulty(project.difficulty)))),
+      complexity: metaComplexity,
+      difficultyRating: project.difficulty === 'Unclassified' ? 0 : Math.max(1, Math.min(20, Math.round(Number(project.difficultyRating) || difficultyRatingForDifficulty(project.difficulty)))),
+      speed: metaSpeed,
+      trackSpeed: metaTrackSpeed,
       safeForWork: true,
       ...(project.tags.length > 0 ? { tags: project.tags } : {}),
       ...(project.recordings.length > 0 ? { recordings: project.recordings.slice(-12) } : {}),
       artistLocked: project.artistLocked,
       ...(project.backgroundUrl.trim() ? { backgroundUrl: project.backgroundUrl.trim() } : {}),
-      editorVersion: '2.1',
+      editorVersion: '2.2',
       snapBeats: preset.snapBeats,
     },
   };
 }
-
 export function projectPolicyScan(project: EditorProjectState): PolicyScanResult {
   return scanEditorContent({
     title: project.title,
@@ -765,7 +844,11 @@ export function exportProjectFile(project: EditorProjectState, tracks: Track[]):
     album_id: project.albumId,
     audio_url: project.audioUrl || null,
     cover_url: project.coverUrl || null,
+    disc_url: project.discUrl || null,
     background_url: project.backgroundUrl || null,
+    chart_speed: project.chartSpeed,
+    track_speed: project.trackSpeed,
+    speed_keyframes: project.speedKeyframes,
     source_url: project.sourceUrl || null,
     license: project.license || null,
     license_url: project.licenseUrl || null,
@@ -806,9 +889,9 @@ export function parseProjectFile(text: string, tracks: Track[]): ImportedProject
   const matchedTrack = tracks.find((track) => track.id === trackIdCandidate);
   const track = matchedTrack ?? tracks[0];
   const difficultyRaw = String(raw.difficulty ?? source.difficulty ?? track?.difficulty ?? 'Normal');
-  const difficulty: LevelDifficulty = (['Easy', 'Normal', 'Hard', 'Convert', 'Expert'].includes(difficultyRaw)
+  const difficulty: LevelDifficulty = (['Easy', 'Normal', 'Hard', 'Convert', 'Expert', 'Unclassified'].includes(difficultyRaw)
     ? difficultyRaw
-    : track?.difficulty ?? 'Normal') as LevelDifficulty;
+    : track?.difficulty ?? 'Unclassified') as LevelDifficulty;
   const meta = (chartRaw.meta && typeof chartRaw.meta === 'object' ? chartRaw.meta : {}) as Record<string, unknown>;
   const complexityRaw = String(raw.complexity ?? meta.complexity ?? complexityForDifficulty(difficulty));
   const complexity: ChartComplexityId = (complexityRaw in COMPLEXITY_PRESETS ? complexityRaw : complexityForDifficulty(difficulty)) as ChartComplexityId;
@@ -863,11 +946,22 @@ export function parseProjectFile(text: string, tracks: Track[]): ImportedProject
     description,
     trackId: track?.id ?? trackIdCandidate,
     difficulty,
-    difficultyRating: Math.max(1, Math.min(20, Math.round(Number(meta.difficultyRating) || difficultyRatingForDifficulty(difficulty)))),
+    difficultyRating: difficulty === 'Unclassified' ? 0 : Math.max(1, Math.min(20, Math.round(Number(meta.difficultyRating) || difficultyRatingForDifficulty(difficulty)))),
     bpm,
     chartOffset,
     complexity,
     variants,
+    chartSpeed: (() => {
+      const fromVariant = (chartRaw.variants as Record<string, { speed?: number }> | undefined)?.[complexity]?.speed;
+      const value = Number(fromVariant ?? raw.chart_speed ?? source.chart_speed ?? meta.speed);
+      return Number.isFinite(value) && value > 0 ? Math.max(0.25, Math.min(3, value)) : (COMPLEXITY_PRESETS[complexity]?.speed ?? 1);
+    })(),
+    trackSpeed: (() => {
+      const fromVariant = (chartRaw.variants as Record<string, { trackSpeed?: number }> | undefined)?.[complexity]?.trackSpeed;
+      const value = Number(fromVariant ?? raw.track_speed ?? source.track_speed ?? meta.trackSpeed);
+      return Number.isFinite(value) && value > 0 ? Math.max(0.5, Math.min(2, value)) : 1;
+    })(),
+    speedKeyframes: normalizeSpeedKeyframes(raw.speed_keyframes ?? source.speed_keyframes ?? chartRaw.speedKeyframes),
     tags,
     status: 'draft',
     archived: false,
@@ -887,6 +981,7 @@ export function parseProjectFile(text: string, tracks: Track[]): ImportedProject
     albumId: null,
     audioUrl: String(raw.audio_url ?? source.audio_url ?? ''),
     coverUrl: String(raw.cover_url ?? source.cover_url ?? ''),
+    discUrl: String(raw.disc_url ?? source.disc_url ?? ''),
     backgroundUrl: String(raw.background_url ?? source.background_url ?? meta.backgroundUrl ?? ''),
     sourceUrl: String(raw.source_url ?? source.source_url ?? ''),
     license: String(raw.license ?? source.license ?? ''),
@@ -919,6 +1014,7 @@ export function buildLevelPayload(project: EditorProjectState, publish: boolean)
     album_id: project.albumId || null,
     audio_url: audioUrl,
     cover_url: project.coverUrl.trim() || null,
+    disc_url: project.discUrl.trim() || null,
     source_url: project.sourceUrl.trim() || null,
     license: project.license.trim() || null,
     license_url: project.licenseUrl.trim() || null,
@@ -953,6 +1049,7 @@ export function buildDraftDetail(project: EditorProjectState, tracks: Track[], u
     album_id: project.albumId,
     audio_url: project.audioUrl || null,
     cover_url: project.coverUrl || null,
+    disc_url: project.discUrl || null,
     duration_sec: Math.max(0, Math.round(Number(project.durationSec) || 0)) || track?.duration_sec || 0,
     source_url: project.sourceUrl || null,
     license: project.license || null,

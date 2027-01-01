@@ -8,7 +8,7 @@ export interface Track {
   duration: string;
   duration_sec: number;
   bpm: number;
-  difficulty: 'Easy' | 'Normal' | 'Hard' | 'Convert' | 'Expert';
+  difficulty: 'Easy' | 'Normal' | 'Hard' | 'Convert' | 'Expert' | 'Unclassified';
   stars: number;
   plays: number;
   downloads: number;
@@ -20,6 +20,8 @@ export interface Track {
   grad: string;
   url: string;
   cover_url?: string;
+  disc_url?: string;
+  speed?: number;
   on_soundcloud: boolean;
   description: string;
   copyright: string;

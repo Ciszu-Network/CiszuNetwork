@@ -14,6 +14,7 @@ import {
   COMPLEXITY_PRESETS,
   ELEMENT_KIND_DEFS,
   EVENT_TYPE_MAP,
+  buildChartData,
   buildDraftDetail,
   buildLevelPayload,
   complexityForDifficulty,
@@ -63,8 +64,11 @@ import AlbumPanel from '../AlbumPanel';
 import type { CommunityAlbumSummary } from '@/lib/communityTypes';
 import { EditorIcon, DIFFICULTY_META, type EditorIconName } from './EditorIcons';
 import { getArrowSkin } from '@/lib/arrowSkins';
+import { detectLevelDifficulty, validateComplexityStructure } from '@/lib/levels/difficultyDetection';
+import { COMPLEXITY_SPEEDS, clampChartSpeed, clampTrackSpeed } from '@/lib/levels/speed';
 import { ConfirmModal, EditorModal, NumberInput, SectionTitle, SelectMenu, type SelectOption } from './EditorUi';
 import { ProjectsModal, SkinPickerModal, SongLibraryModal } from './EditorModals';
+import ImageDesignerModal, { type DesignerAssetKind } from './ImageDesignerModal';
 import EditorConfigModal from './EditorConfigModal';
 import {
   FloatingWindow,
@@ -118,6 +122,9 @@ function fingerprint(project: EditorProjectState): string {
     chartOffset: project.chartOffset,
     complexity: project.complexity,
     variants: project.variants,
+    chartSpeed: project.chartSpeed,
+    trackSpeed: project.trackSpeed,
+    speedKeyframes: project.speedKeyframes,
     tags: project.tags,
     official: project.official,
     officialSlot: project.officialSlot,
@@ -125,6 +132,7 @@ function fingerprint(project: EditorProjectState): string {
     albumId: project.albumId,
     audioUrl: project.audioUrl,
     coverUrl: project.coverUrl,
+    discUrl: project.discUrl,
     backgroundUrl: project.backgroundUrl,
     sourceUrl: project.sourceUrl,
     license: project.license,
@@ -327,6 +335,7 @@ export default function LevelEditor({
   const [skeletonComplexity, setSkeletonComplexity] = useState<EditorProjectState['complexity']>(initialProject.complexity);
   const [chartSlotClipboard, setChartSlotClipboard] = useState<EditorChartVariant | null>(null);
   const [resetSlotOpen, setResetSlotOpen] = useState(false);
+  const [designer, setDesigner] = useState<{ open: boolean; kind: DesignerAssetKind }>({ open: false, kind: 'disc' });
   const [unsavedOpen, setUnsavedOpen] = useState(false);
   const pendingActionRef = useRef<(() => void) | null>(null);
   const [autosaveBlocked, setAutosaveBlocked] = useState<string | null>(null);
@@ -937,6 +946,25 @@ export default function LevelEditor({
     }
   }, [applyChange, toast, userId]);
 
+  const uploadDisc = useCallback(async (file: File) => {
+    if (!userId) {
+      toast('Inicia sesión para subir el disco.', 'error');
+      return;
+    }
+    busyRef.current = 'upload-disc';
+    setBusy('upload-disc');
+    try {
+      const result = await uploadEditorImage(file, 'disc');
+      applyChange({ discUrl: result.url });
+      toast('Disco del nivel subido.', 'success');
+    } catch (cause) {
+      toast(cause instanceof Error ? cause.message : 'No se pudo subir el disco.', 'error');
+    } finally {
+      busyRef.current = null;
+      setBusy(null);
+    }
+  }, [applyChange, toast, userId]);
+
   const uploadImageForElement = useCallback(async (file: File): Promise<string> => {
     if (!userId) throw new Error('Inicia sesión para subir imágenes.');
     const result = await uploadEditorImage(file, 'image');
@@ -950,6 +978,8 @@ export default function LevelEditor({
       notes: current.notes,
       events: current.events,
       elements: current.elements,
+      speed: clampChartSpeed(current.chartSpeed, COMPLEXITY_PRESETS[current.complexity]?.speed ?? 1),
+      trackSpeed: clampTrackSpeed(current.trackSpeed, 1),
     };
     const nextVariants: Partial<Record<EditorProjectState['complexity'], EditorChartVariant>> = {
       ...(current.variants ?? {}),
@@ -962,6 +992,8 @@ export default function LevelEditor({
       notes: target?.notes ?? [],
       events: target?.events ?? [],
       elements: target?.elements ?? [],
+      chartSpeed: clampChartSpeed(target?.speed, COMPLEXITY_PRESETS[complexity]?.speed ?? 1),
+      trackSpeed: clampTrackSpeed(target?.trackSpeed, current.trackSpeed ?? 1),
     });
     setSelectedNoteKey(null);
     setSelectedEventId(null);
@@ -976,6 +1008,8 @@ export default function LevelEditor({
       notes: current.notes.map((note) => ({ ...note, hitEvents: note.hitEvents?.map((e) => ({ ...e })), missEvents: note.missEvents?.map((e) => ({ ...e })) })),
       events: current.events.map((event) => ({ ...event })),
       elements: current.elements.map((element) => ({ ...element, keyframes: element.keyframes.map((frame) => ({ ...frame })) })),
+      speed: clampChartSpeed(current.chartSpeed, COMPLEXITY_PRESETS[current.complexity]?.speed ?? 1),
+      trackSpeed: clampTrackSpeed(current.trackSpeed, 1),
     };
     setChartSlotClipboard(snapshot);
     toast(`Charteo de ${COMPLEXITY_PRESETS[current.complexity].label} copiado (${snapshot.notes.length} flechas).`, 'success');
@@ -996,6 +1030,8 @@ export default function LevelEditor({
       notes: snapshot.notes,
       events: snapshot.events,
       elements: snapshot.elements,
+      chartSpeed: COMPLEXITY_PRESETS[current.complexity]?.speed ?? 1,
+      trackSpeed: clampTrackSpeed(snapshot.trackSpeed, current.trackSpeed ?? 1),
     });
     setSelectedNoteKey(null);
     setSelectedEventId(null);
@@ -1425,6 +1461,28 @@ export default function LevelEditor({
     }
   }, [applyChange, deleteElement, selectedElement, selectedEventId, selectedEventIds, selectedKeyframeIndex, selectedKeyframeIndices, selectedNoteKey, selectedNoteKeys]);
 
+  const autoDetectDifficulty = useCallback(() => {
+    const current = projectRef.current;
+    const variants: Record<string, { notes: ChartNote[]; events: LevelEvent[]; speed?: number }> = {
+      ...(current.variants ?? {}),
+      [current.complexity]: {
+        notes: current.notes,
+        events: current.events,
+        speed: clampChartSpeed(current.chartSpeed, COMPLEXITY_PRESETS[current.complexity]?.speed ?? 1),
+      },
+    };
+    const result = detectLevelDifficulty({
+      durationSec: current.durationSec || trackDurationOf(current.trackId, TRACKS_DATA),
+      bpm: current.bpm,
+      variants,
+      notes: current.notes,
+      events: current.events,
+    });
+    applyChange({ difficulty: result.difficulty, difficultyRating: result.rating }, { coalesceKey: 'auto-difficulty' });
+    setPanelTab('project');
+    toast(`Dificultad automática: ${result.difficulty} (${result.rating}★) · ${result.counts.easy}/${result.counts.normal}/${result.counts.hard} flechas.`, 'success');
+  }, [applyChange, toast]);
+
   // ── Guardar en la nube (manual + autoguardado) ─────────────────────────────
   const persistProject = useCallback(async (options: { publish?: boolean; asCopy?: boolean; closeAfter?: boolean; silent?: boolean } = {}): Promise<boolean> => {
     if (!userId) {
@@ -1457,9 +1515,12 @@ export default function LevelEditor({
     const scan = projectPolicyScan(baseForSave);
     if (!scan.ok) return fail(`Filtro de contenido: ${scan.categories.map(policyCategoryLabel).join(', ')}. Edita el texto marcado antes de guardar.`, 'project');
     const publishRequested = Boolean(options.publish);
-    if (publishRequested && baseForSave.notes.length === 0) return fail('Añade al menos una flecha antes de publicar.', 'project');
     const targetPublished = publishRequested || baseForSave.status === 'published' || baseForSave.official;
-    if (targetPublished && baseForSave.notes.length === 0) return fail('Un nivel publicado necesita al menos una flecha.', 'project');
+    if (targetPublished) {
+      const publishChart = buildChartData(baseForSave);
+      const structure = validateComplexityStructure(publishChart.variants, publishChart.notes);
+      if (!structure.ok) return fail(structure.error || 'La estructura de complejidades no es válida para publicar.', 'project');
+    }
 
     const busyLabel = options.silent ? 'autosave' : options.publish ? 'publish' : options.asCopy ? 'copy' : 'save';
     busyRef.current = busyLabel;
@@ -1954,6 +2015,9 @@ export default function LevelEditor({
       audioUrl: '',
       artist: 'MuzicMania',
       artistLocked: true,
+      chartSpeed: COMPLEXITY_PRESETS[complexityForDifficulty(nextTrack.difficulty)]?.speed ?? 1,
+      trackSpeed: 1,
+      difficultyRating: nextTrack.difficulty === 'Unclassified' ? 0 : undefined,
     });
     toast(`Canción oficial seleccionada: ${nextTrack.name}.`, 'success');
   }, [applyChange, pausePlayback, toast]);
@@ -1983,6 +2047,7 @@ export default function LevelEditor({
         album_id: project.albumId,
         audio_url: project.audioUrl || null,
         cover_url: project.coverUrl || null,
+        disc_url: project.discUrl || null,
         duration_sec: project.durationSec,
       });
     }
@@ -2658,7 +2723,11 @@ export default function LevelEditor({
                       uploadingBackground={busy === 'upload-background'}
                       onUploadAudio={uploadAudio}
                       onUploadCover={uploadCover}
+                      onUploadDisc={uploadDisc}
                       onUploadBackground={uploadBackground}
+                      uploadingDisc={busy === 'upload-disc'}
+                      onGenerateImageAsset={(kind) => setDesigner({ open: true, kind })}
+                      onAutoDetectDifficulty={autoDetectDifficulty}
                       onUploadImage={uploadImageForElement}
                       onOpenSongLibrary={() => setSongLibraryOpen(true)}
                       onRefreshAlbums={onRefreshAlbums}
@@ -2788,6 +2857,22 @@ export default function LevelEditor({
       )}
 
       {/* ── Modales ── */}
+      <ImageDesignerModal
+        open={designer.open}
+        kind={designer.kind}
+        theme={theme}
+        initialTitle={project.title || track?.name || ''}
+        initialSubtitle={project.artist || track?.artist || 'MuzicMania'}
+        defaultPrimary={track?.hexColor || '#22d3ee'}
+        defaultSecondary={track?.hexColor2 || '#a855f7'}
+        initialImageUrl={designer.kind === 'background' ? project.backgroundUrl : designer.kind === 'disc' ? (project.discUrl || project.coverUrl) : project.coverUrl}
+        onClose={() => setDesigner((prev) => ({ ...prev, open: false }))}
+        onApply={async (file) => {
+          if (designer.kind === 'disc') await uploadDisc(file);
+          else if (designer.kind === 'cover') await uploadCover(file);
+          else await uploadBackground(file);
+        }}
+      />
       <ProjectsModal
         open={projectsOpen}
         onClose={() => setProjectsOpen(false)}

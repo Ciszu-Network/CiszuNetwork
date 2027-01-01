@@ -32,7 +32,7 @@ const eventSchema = z.object({
   time: z.number().min(0).max(3600),
   type: z.enum([
     'scene_change', 'background_change', 'note_skin_change', 'bpm_change', 'shader', 'bump', 'pulse', 'bounce',
-    'camera_shake', 'camera_zoom', 'character_change', 'speed_change', 'volume_change', 'particle_effect', 'flash',
+    'camera_shake', 'camera_zoom', 'character_change', 'speed_change', 'track_speed_change', 'volume_change', 'particle_effect', 'flash',
   ]),
   data: z.union([z.string().trim().max(300), z.number().finite().min(-100000).max(100000)]),
   duration: z.number().min(0).max(60).optional(),
@@ -50,6 +50,15 @@ const keyframeSchema = z.object({
   rotation: z.number().min(-3600).max(3600).optional(),
   opacity: z.number().min(0).max(1).optional(),
   color: safeColor.optional(),
+  speed: z.number().min(0.25).max(3).optional(),
+  trackSpeed: z.number().min(0.5).max(2).optional(),
+  easing: easingSchema.optional(),
+});
+
+const speedKeyframeSchema = z.object({
+  time: z.number().min(0).max(3600),
+  speed: z.number().min(0.25).max(3).optional(),
+  trackSpeed: z.number().min(0.5).max(2).optional(),
   easing: easingSchema.optional(),
 });
 
@@ -98,7 +107,9 @@ const recordingSchema = z.object({
 
 const metaSchema = z.object({
   complexity: z.enum(['easy', 'normal', 'hard', 'expert']).optional(),
-  difficultyRating: z.number().min(1).max(20).optional(),
+  difficultyRating: z.number().min(0).max(20).optional(),
+  speed: z.number().min(0.25).max(3).optional(),
+  trackSpeed: z.number().min(0.5).max(2).optional(),
   safeForWork: z.boolean().optional(),
   tags: z.array(z.string().trim().min(1).max(30)).max(12).optional(),
   editorVersion: z.string().trim().max(20).optional(),
@@ -113,6 +124,8 @@ const chartVariantSchema = z.object({
   notes: z.array(noteSchema).max(5000),
   events: z.array(eventSchema).max(1000).optional(),
   elements: z.array(elementSchema).max(200).optional(),
+  speed: z.number().min(0.25).max(3).optional(),
+  trackSpeed: z.number().min(0.5).max(2).optional(),
 });
 
 export const chartSchema = z.object({
@@ -122,6 +135,7 @@ export const chartSchema = z.object({
   events: z.array(eventSchema).max(1000).optional(),
   elements: z.array(elementSchema).max(200).optional(),
   variants: z.record(z.enum(['easy', 'normal', 'hard', 'expert']), chartVariantSchema).optional(),
+  speedKeyframes: z.array(speedKeyframeSchema).max(200).optional(),
   meta: metaSchema.optional(),
 });
 
@@ -191,6 +205,8 @@ function normalizeElement(element: z.infer<typeof elementSchema>): EditorElement
         ...(frame.rotation !== undefined ? { rotation: round3(frame.rotation) } : {}),
         ...(frame.opacity !== undefined ? { opacity: round3(frame.opacity) } : {}),
         ...(frame.color ? { color: frame.color } : {}),
+        ...(frame.speed !== undefined ? { speed: round3(frame.speed) } : {}),
+        ...(frame.trackSpeed !== undefined ? { trackSpeed: round3(frame.trackSpeed) } : {}),
         ...(frame.easing ? { easing: frame.easing } : {}),
       })),
   };
@@ -232,6 +248,8 @@ export function normalizeChart(raw: unknown, fallbackOffset = 0): ChartData | nu
         notes: normalizeNoteList(variant.notes),
         ...(variant.events && variant.events.length > 0 ? { events: variant.events.slice().sort((a, b) => a.time - b.time).map(normalizeEvent) } : {}),
         ...(variant.elements && variant.elements.length > 0 ? { elements: variant.elements.map(normalizeElement) } : {}),
+        ...(variant.speed !== undefined ? { speed: round3(variant.speed) } : {}),
+        ...(variant.trackSpeed !== undefined ? { trackSpeed: round3(variant.trackSpeed) } : {}),
       };
     }
   }
@@ -246,10 +264,20 @@ export function normalizeChart(raw: unknown, fallbackOffset = 0): ChartData | nu
       ? { elements: data.elements.map(normalizeElement) }
       : {}),
     ...(Object.keys(variants).length > 0 ? { variants } : {}),
+    ...(data.speedKeyframes && data.speedKeyframes.length > 0
+      ? { speedKeyframes: data.speedKeyframes.slice().sort((a, b) => a.time - b.time).map((frame) => ({
+        time: round3(frame.time),
+        ...(frame.speed !== undefined ? { speed: round3(frame.speed) } : {}),
+        ...(frame.trackSpeed !== undefined ? { trackSpeed: round3(frame.trackSpeed) } : {}),
+        ...(frame.easing ? { easing: frame.easing } : {}),
+      })) }
+      : {}),
     ...(data.meta ? {
       meta: {
         ...(data.meta.complexity ? { complexity: data.meta.complexity } : {}),
         ...(data.meta.difficultyRating !== undefined ? { difficultyRating: data.meta.difficultyRating } : {}),
+        ...(data.meta.speed !== undefined ? { speed: round3(data.meta.speed) } : {}),
+        ...(data.meta.trackSpeed !== undefined ? { trackSpeed: round3(data.meta.trackSpeed) } : {}),
         ...(data.meta.safeForWork !== undefined ? { safeForWork: data.meta.safeForWork } : {}),
         ...(data.meta.tags ? { tags: Array.from(new Set(data.meta.tags)) } : {}),
         ...(data.meta.editorVersion ? { editorVersion: data.meta.editorVersion } : {}),

@@ -24,6 +24,8 @@ import {
 import SadFaceIcon from './AlbumFallbackIcon';
 import { ConfirmDialog } from '@/components/shared/StudioControls';
 import { normalizeEditorImage } from '@/lib/editor/imageUpload';
+import ImageDesignerModal from './editor/ImageDesignerModal';
+import { editorTheme } from './editor/editorTheme';
 
 interface AlbumPanelProps {
   userId: string | null;
@@ -147,6 +149,7 @@ export default function AlbumPanel({ userId, albums, loading, onRefresh, onCreat
   const [visibility, setVisibility] = useState<AlbumVisibility>('closed_public');
   const [coverUrl, setCoverUrl] = useState('');
   const [coverUploading, setCoverUploading] = useState(false);
+  const [coverDesignerOpen, setCoverDesignerOpen] = useState(false);
   const [formError, setFormError] = useState('');
 
   const filteredAlbums = useMemo(() => {
@@ -588,13 +591,22 @@ export default function AlbumPanel({ userId, albums, loading, onRefresh, onCreat
                     <span className="flex h-16 w-16 items-center justify-center rounded-xl border border-white/10 bg-black/40 text-white/25"><Icon name="music" size={20} /></span>
                   )}
                   <div className="min-w-0 flex-1 space-y-1.5">
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      disabled={coverUploading}
-                      onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadCover(file); event.target.value = ''; }}
-                      className="block w-full text-[9px] text-white/50 file:mr-2 file:rounded-lg file:border-0 file:bg-white/10 file:px-2.5 file:py-1.5 file:text-[8px] file:font-black file:uppercase file:tracking-widest file:text-white"
-                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        disabled={coverUploading}
+                        onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadCover(file); event.target.value = ''; }}
+                        className="min-w-0 flex-1 text-[9px] text-white/50 file:mr-2 file:rounded-lg file:border-0 file:bg-white/10 file:px-2.5 file:py-1.5 file:text-[8px] file:font-black file:uppercase file:tracking-widest file:text-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setCoverDesignerOpen(true)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-neon-cyan/35 bg-neon-cyan/10 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-neon-cyan/20"
+                      >
+                        <Icon name="edit" size={10} /> Generar portada
+                      </button>
+                    </div>
                     {coverUrl && (
                       <button type="button" onClick={() => setCoverUrl('')} className="inline-flex items-center gap-1 text-[8px] font-black uppercase tracking-widest text-red-300/70"><Icon name="delete" size={9} /> Quitar portada</button>
                     )}
@@ -630,6 +642,19 @@ export default function AlbumPanel({ userId, albums, loading, onRefresh, onCreat
         onCancel={() => { if (!busy) setDeleteTarget(null); }}
         onConfirm={() => { if (deleteTarget) void removeAlbum(deleteTarget); }}
       />
+      <ImageDesignerModal
+        open={coverDesignerOpen}
+        kind="cover"
+        theme={editorTheme(true)}
+        initialTitle={name || 'Álbum'}
+        initialSubtitle="MuzicMania · Albumony"
+        defaultPrimary="#22d3ee"
+        defaultSecondary="#a855f7"
+        initialImageUrl={coverUrl}
+        onClose={() => setCoverDesignerOpen(false)}
+        onApply={async (file) => { await uploadCover(file); }}
+      />
+
     </div>
   );
 }

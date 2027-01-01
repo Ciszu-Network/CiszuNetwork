@@ -101,10 +101,10 @@ async function readUploadError(response: Response): Promise<string> {
 }
 
 /** Sube una imagen del editor (portada, fondo o capa de imagen) en cualquier formato. */
-export async function uploadEditorImage(file: File, kindLabel: 'cover' | 'background' | 'image' = 'cover'): Promise<EditorImageUploadResult> {
+export async function uploadEditorImage(file: File, kindLabel: 'cover' | 'background' | 'image' | 'disc' = 'cover'): Promise<EditorImageUploadResult> {
   const normalized = await normalizeEditorImage(file);
   if (normalized.size > 3 * 1024 * 1024) {
-    throw new Error(`La imagen ${kindLabel === 'background' ? 'de fondo' : kindLabel === 'image' ? 'de la capa' : 'de portada'} es demasiado pesada tras convertirla (máximo 3 MB). Usa una imagen más pequeña.`);
+    throw new Error(`La imagen ${kindLabel === 'background' ? 'de fondo' : kindLabel === 'image' ? 'de la capa' : kindLabel === 'disc' ? 'del disco' : 'de portada'} es demasiado pesada tras convertirla (máximo 3 MB). Usa una imagen más pequeña.`);
   }
   const form = new FormData();
   form.set('file', normalized);

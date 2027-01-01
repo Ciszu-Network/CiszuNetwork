@@ -174,7 +174,7 @@ export function usePixiRenderer(options: PixiGameRendererOptions): PixiGameRende
         { ms: HIT_TOLERANCES.veryBad, color: 0xff2244, alpha: 0.03 },
       ];
       zones.forEach(zone => {
-        const px = (zone.ms / 1000) * scrollSpeedRef.current;
+        const px = (zone.ms / 1000) * scrollSpeedRef.current * (levelConfig?.complexitySpeed ?? 1);
         const g = new Graphics();
         g.rect(startX, hitZone - px, PLAYFIELD_WIDTH, px * 2);
         g.fill({ color: zone.color, alpha: zone.alpha });
@@ -227,7 +227,7 @@ export function usePixiRenderer(options: PixiGameRendererOptions): PixiGameRende
   const drawNote = useCallback((note: GameNote, elapsed: number) => {
     if (!notesContainerRef.current) return;
     const hitZone = hitZoneRef.current;
-    const effectiveScrollSpeed = scrollSpeedRef.current;
+    const effectiveScrollSpeed = scrollSpeedRef.current * (levelConfig?.complexitySpeed ?? 1);
     const timeToHit = note.time - elapsed;
     const y = hitZone - timeToHit * effectiveScrollSpeed;
 
@@ -446,7 +446,7 @@ export function usePixiRenderer(options: PixiGameRendererOptions): PixiGameRende
         note.missed = true;
         note.hit = true;
         remainingNotesRef.current--;
-        const effectiveScrollSpeed = scrollSpeedRef.current;
+        const effectiveScrollSpeed = scrollSpeedRef.current * (levelConfig?.complexitySpeed ?? 1);
         note.y = hitZoneRef.current - timeToHit * effectiveScrollSpeed;
         missAnimRef.current.push({ note: { ...note }, startTime: Date.now() });
         hasMiss = true;

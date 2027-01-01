@@ -39,6 +39,7 @@ export function difficultyLabel(name: string, tier?: string): string {
     hard: 'Chorus',
     expert: 'Symphony',
     convert: 'Convert',
+    unclassified: 'Sin clasificar',
   };
   const found = MUZIC_DIFFICULTIES.find(
     (item) => item.name.toLowerCase() === name.toLowerCase() || item.id === name.toLowerCase(),

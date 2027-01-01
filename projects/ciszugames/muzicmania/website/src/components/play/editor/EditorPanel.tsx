@@ -19,6 +19,7 @@ import {
 import type { PolicyScanResult } from '@/lib/contentPolicy';
 import { policyCategoryLabel } from '@/lib/contentPolicy';
 import { getSkinList } from '@/lib/arrowSkins';
+import { clampChartSpeed, clampTrackSpeed, formatSpeedMultiplier } from '@/lib/levels/speed';
 import { isValidImageUrl } from '@/lib/editor/imageUpload';
 import type { EditorTheme } from './editorTheme';
 import type { CommunityAlbumSummary } from '@/lib/communityTypes';
@@ -61,10 +62,14 @@ interface EditorPanelProps {
   albums: CommunityAlbumSummary[];
   uploadingAudio: boolean;
   uploadingCover: boolean;
+  uploadingDisc: boolean;
   uploadingBackground: boolean;
   onUploadAudio: (file: File) => Promise<void>;
   onUploadCover: (file: File) => Promise<void>;
+  onUploadDisc: (file: File) => Promise<void>;
   onUploadBackground: (file: File) => Promise<void>;
+  onGenerateImageAsset: (kind: 'cover' | 'background' | 'disc') => void;
+  onAutoDetectDifficulty: () => void;
   onUploadImage: (file: File) => Promise<string>;
   onOpenSongLibrary: () => void;
   onRefreshAlbums: () => Promise<void> | void;
@@ -684,12 +689,15 @@ function EventInspector({
   theme,
   onUpdateEvent,
   onDeleteEvent,
+  onUploadImage,
 }: {
   selectedEvent: LevelEvent;
   theme: EditorTheme;
   onUpdateEvent: EditorPanelProps['onUpdateEvent'];
   onDeleteEvent: EditorPanelProps['onDeleteEvent'];
+  onUploadImage: EditorPanelProps['onUploadImage'];
 }) {
+  const [bgUploading, setBgUploading] = useState(false);
   const def = EVENT_TYPE_MAP[selectedEvent.type] ?? EVENT_TYPE_DEFS[0];
   const id = selectedEvent.id ?? '';
   const typeOptions: Array<SelectOption<LevelEvent['type']>> = EVENT_TYPE_DEFS.map((entry) => ({
@@ -763,7 +771,7 @@ function EventInspector({
           <Field label="Dato / intensidad" icon="sliders" theme={theme}>
             <NumberInput
               value={Number(selectedEvent.data)}
-              step={selectedEvent.type === 'camera_zoom' || selectedEvent.type === 'speed_change' || selectedEvent.type === 'volume_change' ? 0.01 : 0.1}
+              step={selectedEvent.type === 'camera_zoom' || selectedEvent.type === 'speed_change' || selectedEvent.type === 'track_speed_change' || selectedEvent.type === 'volume_change' ? 0.01 : 0.1}
               theme={theme}
               onChange={(value) => onUpdateEvent(id, { data: value }, `event-${id}-data`)}
             />
@@ -814,6 +822,33 @@ function EventInspector({
                 onChange={(value) => onUpdateEvent(id, { data: value }, `event-${id}-data`)}
                 theme={theme}
               />
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="url"
+                  value={/^https?:\/\//i.test(String(selectedEvent.data)) ? String(selectedEvent.data) : ''}
+                  onChange={(event) => onUpdateEvent(id, { data: event.target.value }, `event-${id}-data`)}
+                  placeholder="URL de imagen https://… (fondo personalizado)"
+                  className={`${inputBase} ${theme.input} min-w-0 flex-1`}
+                />
+                <FileButton
+                  accept="image/*"
+                  theme={theme}
+                  disabled={bgUploading}
+                  onFile={(file) => {
+                    void (async () => {
+                      setBgUploading(true);
+                      try {
+                        const url = await onUploadImage(file);
+                        onUpdateEvent(id, { data: url }, `event-${id}-data`);
+                      } catch { /* el error se refleja en el inspector de imagen */ }
+                      setBgUploading(false);
+                    })();
+                  }}
+                >
+                  <EditorIcon name="upload" size={11} /> {bgUploading ? '…' : 'Subir'}
+                </FileButton>
+              </div>
+              <p className={`text-[7px] leading-relaxed ${theme.faint}`}>Elige un tema, un color o una URL/imagen subida. El motor muestra fondos con degradado, viñeta y capas de imagen.</p>
             </div>
           </Field>
         )}
@@ -1110,10 +1145,14 @@ export default function EditorPanel({
   albums,
   uploadingAudio,
   uploadingCover,
+  uploadingDisc,
   uploadingBackground,
   onUploadAudio,
   onUploadCover,
+  onUploadDisc,
   onUploadBackground,
+  onGenerateImageAsset,
+  onAutoDetectDifficulty,
   onUploadImage,
   onOpenSongLibrary,
   onRefreshAlbums,
@@ -1210,7 +1249,7 @@ export default function EditorPanel({
               />
             )}
             {!selectedNote && selectedEvent && (
-              <EventInspector selectedEvent={selectedEvent} theme={theme} onUpdateEvent={onUpdateEvent} onDeleteEvent={onDeleteEvent} />
+              <EventInspector selectedEvent={selectedEvent} theme={theme} onUpdateEvent={onUpdateEvent} onDeleteEvent={onDeleteEvent} onUploadImage={onUploadImage} />
             )}
             {!selectedNote && !selectedEvent && selectedElement && (
               <ElementInspector
@@ -1436,7 +1475,7 @@ export default function EditorPanel({
                   <EditorIcon name="star" size={10} /> Dificultad del nivel (general para todas las complejidades)
                 </p>
                 <div className="grid grid-cols-2 gap-1.5">
-                  {(['Easy', 'Normal', 'Hard', 'Convert', 'Expert'] as const).map((diff) => {
+                  {(['Easy', 'Normal', 'Hard', 'Convert', 'Expert', 'Unclassified'] as const).map((diff) => {
                     const meta = DIFFICULTY_META[diff];
                     const active = project.difficulty === diff;
                     return (
@@ -1444,7 +1483,7 @@ export default function EditorPanel({
                         key={diff}
                         type="button"
                         title={`${meta.label} (${meta.tier})`}
-                        onClick={() => onUpdateProject({ difficulty: diff })}
+                        onClick={() => onUpdateProject({ difficulty: diff, ...(diff === 'Unclassified' ? { difficultyRating: 0 } : {}) })}
                         style={active ? { borderColor: `${meta.color}88`, backgroundColor: `${meta.color}1a`, color: meta.color } : undefined}
                         className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition ${active ? '' : theme.chip}`}
                       >
@@ -1456,6 +1495,22 @@ export default function EditorPanel({
                       </button>
                     );
                   })}
+                </div>
+                <div className="mt-2 rounded-xl border border-amber-400/25 bg-amber-400/[0.06] p-2.5">
+                  <p className="flex items-start gap-1.5 text-[8px] font-bold leading-relaxed text-amber-200/90">
+                    <span className="mt-0.5 shrink-0"><EditorIcon name="warning" size={11} /></span>
+                    Declarar una dificultad que no corresponde con el nivel real puede causar sanciones o baneo en la cuenta. Si no la declaras, el nivel queda como <strong>Sin clasificar</strong> (sin estrellas).
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onAutoDetectDifficulty}
+                    className={`mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${theme.buttonPrimary}`}
+                  >
+                    <EditorIcon name="sparkles" size={12} /> Colocar dificultad automáticamente
+                  </button>
+                  <p className={`mt-1 text-[7px] leading-relaxed ${theme.faint}`}>
+                    La detección automática pondera flechas, velocidad, eventos y duración en conjunto. Esta opción no muestra disclaimer ni puede sancionarte.
+                  </p>
                 </div>
               </div>
               <div>
@@ -1478,7 +1533,7 @@ export default function EditorPanel({
                         <span className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest" style={{ color: item.color }}>
                           <EditorIcon name={meta.icon} size={13} /> {item.label}
                         </span>
-                        <span className={`mt-0.5 block text-[7px] font-bold uppercase tracking-wider ${theme.faint}`}>Snap {item.snapBeats} · densidad {item.densityBeats}</span>
+                        <span className={`mt-0.5 block text-[7px] font-bold uppercase tracking-wider ${theme.faint}`}>Snap {item.snapBeats} · densidad {item.densityBeats} · vel. {formatSpeedMultiplier(item.speed)}</span>
                         <span className={`mt-0.5 block text-[7px] font-black uppercase tracking-wider ${hasSlot ? 'text-emerald-300' : 'opacity-45'}`}>{hasSlot ? `Slot con ${active ? project.notes.length : project.variants?.[item.id]?.notes?.length ?? 0} flechas` : 'Slot vacío'}</span>
                       </button>
                     );
@@ -1497,27 +1552,33 @@ export default function EditorPanel({
                   </button>
                 </div>
               </div>
-              <div>
-                <p className={`mb-1.5 flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
-                  <EditorIcon name="star" size={10} /> Estrellas de dificultad (perspectiva general)
-                </p>
-                <div className="flex flex-wrap gap-1">
-                  {[4, 8, 12, 16, 20].map((stars, index) => {
-                    const active = (project.difficultyRating ?? 5) <= stars && (project.difficultyRating ?? 5) > (index === 0 ? 0 : [4, 8, 12, 16, 20][index - 1]);
-                    return (
-                      <button
-                        key={stars}
-                        type="button"
-                        onClick={() => onUpdateProject({ difficultyRating: stars })}
-                        className={`inline-flex flex-1 items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[8px] font-black transition ${active ? 'border-amber-400/60 bg-amber-400/15 text-amber-200' : theme.chip}`}
-                        title={`${index + 1} estrella(s)`}
-                      >
-                        <EditorIcon name="star" size={11} /> {index + 1}
-                      </button>
-                    );
-                  })}
+              {project.difficulty !== 'Unclassified' ? (
+                <div>
+                  <p className={`mb-1.5 flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
+                    <EditorIcon name="star" size={10} /> Estrellas de dificultad (perspectiva general)
+                  </p>
+                  <div className="flex flex-wrap gap-1">
+                    {[4, 8, 12, 16, 20].map((stars, index) => {
+                      const active = (project.difficultyRating ?? 5) <= stars && (project.difficultyRating ?? 5) > (index === 0 ? 0 : [4, 8, 12, 16, 20][index - 1]);
+                      return (
+                        <button
+                          key={stars}
+                          type="button"
+                          onClick={() => onUpdateProject({ difficultyRating: stars })}
+                          className={`inline-flex flex-1 items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[8px] font-black transition ${active ? 'border-amber-400/60 bg-amber-400/15 text-amber-200' : theme.chip}`}
+                          title={`${index + 1} estrella(s)`}
+                        >
+                          <EditorIcon name="star" size={11} /> {index + 1}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <p className={`rounded-xl border border-dashed px-3 py-2 text-[8px] font-bold leading-relaxed ${theme.border} ${theme.faint}`}>
+                  Nivel sin clasificar: no tiene dificultad ni estrellas. Puedes declararla manualmente o usar la detección automática.
+                </p>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 <Field label="BPM" icon="bpm" theme={theme}>
                   <NumberInput value={project.bpm} min={40} max={400} step={1} theme={theme} onChange={(value) => onUpdateProject({ bpm: Math.max(40, Math.min(400, value)) }, 'proj-bpm')} />
@@ -1525,6 +1586,69 @@ export default function EditorPanel({
                 <Field label="Offset" icon="clock" theme={theme}>
                   <NumberInput value={project.chartOffset} min={-30} max={30} step={0.01} suffix="s" theme={theme} onChange={(value) => onUpdateProject({ chartOffset: Math.max(-30, Math.min(30, value)) }, 'proj-offset')} />
                 </Field>
+                <Field label="Velocidad de caída (chart)" icon="speed" theme={theme} hint="Multiplicador de la complejidad actual. No cambia la canción.">
+                  <NumberInput
+                    value={project.chartSpeed ?? preset.speed ?? 1}
+                    min={0.25}
+                    max={3}
+                    step={0.05}
+                    suffix="x"
+                    theme={theme}
+                    onChange={(value) => onUpdateProject({ chartSpeed: clampChartSpeed(value, preset.speed ?? 1) }, 'proj-chart-speed')}
+                  />
+                </Field>
+                <Field label="Velocidad del track (audio)" icon="music" theme={theme} hint="Multiplicador de reproducción de la canción (0.5x–2x). Los eventos track_speed_change pueden cambiarla.">
+                  <NumberInput
+                    value={project.trackSpeed ?? 1}
+                    min={0.5}
+                    max={2}
+                    step={0.05}
+                    suffix="x"
+                    theme={theme}
+                    onChange={(value) => onUpdateProject({ trackSpeed: clampTrackSpeed(value, 1) }, 'proj-track-speed')}
+                  />
+                </Field>
+              </div>
+              <div>
+                <p className={`mb-1.5 flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
+                  <EditorIcon name="keyframe" size={10} /> Keyframes de velocidad (chart y track)
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const time = Math.round(currentTime * 1000) / 1000;
+                    const next = [...(project.speedKeyframes ?? []), {
+                      time,
+                      speed: clampChartSpeed(project.chartSpeed ?? preset.speed ?? 1),
+                      trackSpeed: clampTrackSpeed(project.trackSpeed ?? 1),
+                      easing: 'ease_in_out' as const,
+                    }].sort((a, b) => a.time - b.time);
+                    onUpdateProject({ speedKeyframes: next }, 'proj-speed-kf');
+                  }}
+                  className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${theme.button}`}
+                >
+                  <EditorIcon name="plus" size={11} /> Añadir keyframe en {currentTime.toFixed(2)}s
+                </button>
+                {(project.speedKeyframes ?? []).length > 0 && (
+                  <div className="mt-1.5 space-y-1">
+                    {(project.speedKeyframes ?? []).map((frame, index) => (
+                      <div key={`${frame.time}-${index}`} className={`flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 ${theme.cardSoft}`}>
+                        <span className={`text-[8px] font-black tabular-nums ${theme.text}`}>{frame.time.toFixed(2)}s · chart {formatSpeedMultiplier(frame.speed ?? 1)} · track {formatSpeedMultiplier(frame.trackSpeed ?? 1)}</span>
+                        <button
+                          type="button"
+                          title="Eliminar keyframe de velocidad"
+                          onClick={() => onUpdateProject({ speedKeyframes: (project.speedKeyframes ?? []).filter((_, i) => i !== index) }, 'proj-speed-kf')}
+                          className={`grid h-6 w-6 place-items-center rounded-lg border ${theme.buttonDanger}`}
+                        >
+                          <EditorIcon name="trash" size={10} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <p className={`mt-1 text-[7px] leading-relaxed ${theme.faint}`}>
+                  Los keyframes fijan velocidad de caída (chart) y del audio (track) en su tiempo. Los eventos Velocidad de caída y Velocidad del track permiten lo mismo en el timeline.
+                </p>
               </div>
               <button type="button" onClick={onGenerateSkeleton} className={`flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-[8px] font-black uppercase tracking-widest transition ${theme.button}`}>
                 <EditorIcon name="wand" size={12} /> Generar notas auto según complejidad ({preset.label})
@@ -1598,7 +1722,36 @@ export default function EditorPanel({
                 hint="PNG, JPG, WebP, GIF, SVG, AVIF… máximo 3 MB tras procesar."
                 previewClass="h-20 w-20"
               />
+              <button
+                type="button"
+                onClick={() => onGenerateImageAsset('cover')}
+                className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${theme.button}`}
+              >
+                <EditorIcon name="sparkles" size={11} /> Generar portada con mini editor
+              </button>
               {uploadingCover && <p className={`text-[8px] font-bold uppercase tracking-widest ${theme.accentText}`}>Subiendo portada…</p>}
+            </div>
+
+            <div className={`space-y-3 rounded-xl border p-3 ${theme.cardSoft}`}>
+              <SectionTitle icon="image" title="Disco propio" hint="Independiente de la portada" theme={theme} />
+              <ImageSourceField
+                label="Disco del nivel"
+                icon="image"
+                value={project.discUrl}
+                onChange={(value) => onUpdateProject({ discUrl: value }, 'proj-disc')}
+                onUpload={onUploadDisc}
+                theme={theme}
+                hint="PNG/JPG/WebP con transparencia o fondo: se muestra como disco giratorio del nivel."
+                previewClass="h-20 w-20 rounded-full"
+              />
+              <button
+                type="button"
+                onClick={() => onGenerateImageAsset('disc')}
+                className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${theme.buttonPrimary}`}
+              >
+                <EditorIcon name="sparkles" size={11} /> Generar disco con mini editor
+              </button>
+              {uploadingDisc && <p className={`text-[8px] font-bold uppercase tracking-widest ${theme.accentText}`}>Subiendo disco…</p>}
             </div>
 
             <div className={`space-y-3 rounded-xl border p-3 ${theme.cardSoft}`}>
@@ -1612,6 +1765,13 @@ export default function EditorPanel({
                 hint="Fondo propio para el escenario del nivel/editor: súbelo o pega una URL https con vista previa."
                 previewClass="h-20 w-36"
               />
+              <button
+                type="button"
+                onClick={() => onGenerateImageAsset('background')}
+                className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${theme.button}`}
+              >
+                <EditorIcon name="sparkles" size={11} /> Generar banner/fondo con mini editor
+              </button>
               {uploadingBackground && <p className={`text-[8px] font-bold uppercase tracking-widest ${theme.accentText}`}>Subiendo fondo…</p>}
             </div>
 

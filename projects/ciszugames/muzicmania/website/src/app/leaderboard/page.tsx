@@ -110,6 +110,7 @@ export default function LeaderboardPage() {
   const [xpMode, setXpMode] = useState<'current' | 'historical'>('current');
   const [period, setPeriod] = useState('all');
   const [modality, setModality] = useState('all');
+  const [speedFilter, setSpeedFilter] = useState('all');
   const [scope, setScope] = useState<ScopeType>('global');
   const [scopeValues, setScopeValues] = useState<string[]>([]);
   const [scopeOpen, setScopeOpen] = useState(false);
@@ -201,6 +202,7 @@ export default function LeaderboardPage() {
         period,
         modality,
         scope,
+        speed: speedFilter,
       });
       if (scope !== 'global' && scopeValues.length > 0) {
         params.set('values', scopeValues.join(','));
@@ -221,7 +223,7 @@ export default function LeaderboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, sortBy, sortDir, search, period, modality, scope, scopeValues]);
+  }, [page, sortBy, sortDir, search, period, modality, scope, scopeValues, speedFilter]);
 
   useEffect(() => {
     void fetchLeaderboard();
@@ -238,6 +240,7 @@ export default function LeaderboardPage() {
     { value: 'normal', label: t.pages.misc.lbModalityNormal, icon: <SortIcon name="target" /> },
     { value: 'hard', label: t.pages.misc.lbModalityHard, icon: <SortIcon name="flame" /> },
     { value: 'expert', label: t.pages.misc.lbModalityExpert, icon: <SortIcon name="trophy" /> },
+    { value: 'unclassified', label: 'Sin clasificar', icon: <SortIcon name="star" /> },
   ];
 
   const periodOptions = [
@@ -246,6 +249,13 @@ export default function LeaderboardPage() {
     { value: 'weekly', label: t.pages.misc.lbPeriodWeekly, icon: <SortIcon name="calendar" /> },
     { value: 'monthly', label: t.pages.misc.lbPeriodMonthly, icon: <SortIcon name="timer" /> },
     { value: 'yearly', label: t.pages.misc.lbPeriodYearly, icon: <SortIcon name="clock" /> },
+  ];
+
+  const speedOptions = [
+    { value: 'all', label: 'Todas las velocidades', icon: <SortIcon name="zap" /> },
+    { value: 'slow', label: 'Velocidad lenta', icon: <SortIcon name="clock" /> },
+    { value: 'normal', label: 'Velocidad normal', icon: <SortIcon name="zap" /> },
+    { value: 'fast', label: 'Velocidad rápida', icon: <SortIcon name="flame" /> },
   ];
 
   const sortOptions = [
@@ -427,7 +437,23 @@ export default function LeaderboardPage() {
                   />
                 </div>
 
-                {/* FILTRO 2: TIEMPO */}
+                {/* FILTRO 2: VELOCIDAD */}
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[8px] font-black uppercase tracking-widest text-white/30">Velocidad</span>
+                  <IconSelect
+                    value={speedFilter}
+                    onChange={(value) => {
+                      setSpeedFilter(value);
+                      setPage(1);
+                    }}
+                    ariaLabel="Filtrar por velocidad"
+                    options={speedOptions}
+                    searchable
+                    searchPlaceholder={t.nav.search}
+                  />
+                </div>
+
+                {/* FILTRO 3: TIEMPO */}
                 <div className="flex flex-col gap-1.5">
                   <span className="text-[8px] font-black uppercase tracking-widest text-white/30">{t.pages.misc.lbTime}</span>
                   <IconSelect

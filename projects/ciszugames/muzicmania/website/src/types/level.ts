@@ -1,4 +1,4 @@
-export type LevelDifficulty = 'Easy' | 'Normal' | 'Hard' | 'Convert' | 'Expert';
+export type LevelDifficulty = 'Easy' | 'Normal' | 'Hard' | 'Convert' | 'Expert' | 'Unclassified';
 export type NoteType = 'tap' | 'hold' | 'mine';
 export type ArrowSkinId = string;
 
@@ -45,6 +45,13 @@ export interface LevelConfig {
   files: LevelFileRefs;
   stats: LevelStats;
   songs?: string[];
+  /** URL del disco propio del nivel (independiente de la portada). */
+  discUrl?: string;
+  /** Multiplicador de velocidad de caída del chart para la complejidad jugada. */
+  complexitySpeed?: number;
+  /** Velocidad base del track (audio) para la complejidad jugada. */
+  trackSpeed?: number;
+  backgroundUrl?: string;
 }
 
 // ── Editor profesional ─────────────────────────────────────────────────────
@@ -59,6 +66,15 @@ export interface EditorKeyframe {
   rotation?: number;
   opacity?: number;
   color?: string;
+  speed?: number;
+  trackSpeed?: number;
+  easing?: EditorEasing;
+}
+
+export interface SpeedKeyframe {
+  time: number;
+  speed?: number;
+  trackSpeed?: number;
   easing?: EditorEasing;
 }
 
@@ -125,6 +141,10 @@ export interface ChartVariantData {
   events?: LevelEvent[];
   elements?: EditorElement[];
   offset?: number;
+  /** Velocidad de caída (chart) propia de esta complejidad. */
+  speed?: number;
+  /** Velocidad base del track (audio) para esta complejidad. */
+  trackSpeed?: number;
 }
 
 export interface ChartData {
@@ -137,9 +157,13 @@ export interface ChartData {
   elements?: EditorElement[];
   /** Chartes alternativos por complejidad (easy/normal/hard). */
   variants?: Partial<Record<'easy' | 'normal' | 'hard' | 'expert', ChartVariantData>>;
+  /** Keyframes globales de velocidad (chart y track) con easing. */
+  speedKeyframes?: SpeedKeyframe[];
   meta?: {
     complexity?: 'easy' | 'normal' | 'hard' | 'expert';
     difficultyRating?: number;
+    speed?: number;
+    trackSpeed?: number;
     safeForWork?: boolean;
     tags?: string[];
     editorVersion?: string;
@@ -161,6 +185,7 @@ export type EventType =
   | 'camera_zoom'
   | 'character_change'
   | 'speed_change'
+  | 'track_speed_change'
   | 'volume_change'
   | 'particle_effect'
   | 'flash';

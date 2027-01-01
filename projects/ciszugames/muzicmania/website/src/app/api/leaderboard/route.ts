@@ -3,6 +3,7 @@ import { adminClient, authenticate } from '../auth/2fa/_lib';
 import { rankForLevel } from '@/lib/ranks';
 import { TRACKS_DATA } from '@/data/tracks';
 import { resolveAgendaContext } from '@/lib/agendaServer';
+import { COMPLEXITY_SPEEDS, clampChartSpeed } from '@/lib/levels/speed';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -30,7 +31,7 @@ const PERIODS_MS: Record<string, number | null> = {
   yearly: 365 * 24 * 60 * 60 * 1000,
 };
 
-const MODALITIES = new Set(['easy', 'normal', 'hard', 'expert']);
+const MODALITIES = new Set(['easy', 'normal', 'hard', 'expert', 'unclassified']);
 const TRACK_IDS = new Set(TRACKS_DATA.map((track) => track.id));
 const ALBUMS = new Set(TRACKS_DATA.map((track) => track.album));
 const STAFF_ROLES = new Set(['owner', 'admin', 'mod', 'staff']);
@@ -123,6 +124,8 @@ export async function GET(req: NextRequest) {
   // Filtro de modalidad (dificultad del nivel jugado).
   const modalityRaw = (sp.get('modality') ?? 'all').toLowerCase();
   const modality = MODALITIES.has(modalityRaw) ? modalityRaw : 'all';
+  const speedRaw = (sp.get('speed') ?? 'all').toLowerCase();
+  const speedFilter = ['slow', 'normal', 'fast'].includes(speedRaw) ? speedRaw : 'all';
 
   // Filtro de alcance: global (default) / álbum / track, con multi-selección.
   const scopeRaw = (sp.get('scope') ?? 'global').toLowerCase();
@@ -188,7 +191,7 @@ export async function GET(req: NextRequest) {
       }
       allowedTrackIds = Array.from(new Set([...officialIds, ...communityIds]));
     }
-    const scoped = scopeFilter && Boolean(allowedTrackIds) && (allowedTrackIds as string[]).length > 0;
+    const scopedBase = scopeFilter && Boolean(allowedTrackIds) && (allowedTrackIds as string[]).length > 0;
     const hasNoScopeResults =
       scopeFilter &&
       uniqueScopeValues.length > 0 &&
@@ -198,10 +201,35 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ data: [], count: 0 });
     }
 
+    if (speedFilter !== 'all') {
+      const speedComplexity: 'easy' | 'normal' | 'hard' = modality === 'easy' ? 'easy' : (modality === 'hard' || modality === 'expert') ? 'hard' : 'normal';
+      const matchesSpeed = (value: number) => speedFilter === 'slow' ? value < 0.92 : speedFilter === 'normal' ? (value >= 0.92 && value <= 1.08) : value > 1.08;
+      const speedTrackIds = TRACKS_DATA.filter((track) => matchesSpeed(COMPLEXITY_SPEEDS[speedComplexity])).map((track) => track.id);
+      const { data: speedLevels } = await admin
+        .schema('muzicmania')
+        .from('custom_levels')
+        .select('id,easy_speed:chart->variants->easy->>speed,normal_speed:chart->variants->normal->>speed,hard_speed:chart->variants->hard->>speed')
+        .eq('status', 'published')
+        .eq('archived', false)
+        .limit(500);
+      for (const level of (Array.isArray(speedLevels) ? speedLevels : []) as Array<{ id?: string; easy_speed?: unknown; normal_speed?: unknown; hard_speed?: unknown }>) {
+        if (!level.id) continue;
+        const variantSpeed = speedComplexity === 'easy' ? level.easy_speed : speedComplexity === 'hard' ? level.hard_speed : level.normal_speed;
+        const value = clampChartSpeed(variantSpeed, COMPLEXITY_SPEEDS[speedComplexity]);
+        if (matchesSpeed(value)) speedTrackIds.push(`community_${level.id}`);
+      }
+      allowedTrackIds = allowedTrackIds === null
+        ? speedTrackIds
+        : allowedTrackIds.filter((id) => speedTrackIds.includes(id));
+    }
+    const scoped = (scopeFilter || speedFilter !== 'all') && Boolean(allowedTrackIds) && (allowedTrackIds as string[]).length > 0;
+    const noResultsFromCombined = (scopeFilter || speedFilter !== 'all') && allowedTrackIds !== null && allowedTrackIds.length === 0;
+    if (noResultsFromCombined) return NextResponse.json({ data: [], count: 0 });
+
     const interval = PERIODS_MS[period];
     const since = interval ? new Date(Date.now() - interval).toISOString() : null;
     const modalityFilter = modality !== 'all';
-    const filteredMode = Boolean(interval) || modalityFilter || scoped;
+    const filteredMode = Boolean(interval) || modalityFilter || scoped || scopedBase;
     const includeAll = !filteredMode;
 
     const viewer = await authenticate(req).catch(() => null);

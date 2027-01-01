@@ -318,7 +318,8 @@ export const usePixiGameEngine = (
       const skin = getArrowSkin(skinId);
       currentSkinRef.current = skin;
       trailSkinRef.current = getArrowTrailSkin(skin);
-    }
+    },
+    levelConfig?.trackSpeed ?? 1
   );
 
   const totalNotesRef = useRef(0);
@@ -617,6 +618,7 @@ export const usePixiGameEngine = (
     if (audioRef.current) {
       const a = audioRef.current;
       a.currentTime = 0;
+      a.playbackRate = Math.max(0.5, Math.min(2, Number(levelConfig?.trackSpeed) || 1));
       cancelPendingAudioPlay();
       const tryPlay = () => {
         if (!isPlayingRef.current || isGameOverRef.current) return;

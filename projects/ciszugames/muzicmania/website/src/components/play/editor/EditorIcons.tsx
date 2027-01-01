@@ -165,6 +165,7 @@ export const EVENT_ICON: Record<EventType, EditorIconName> = {
   camera_zoom: 'zoom',
   character_change: 'person',
   speed_change: 'speed',
+  track_speed_change: 'speed',
   volume_change: 'volume',
   particle_effect: 'particles',
   flash: 'flash',
@@ -198,6 +199,7 @@ export const DIFFICULTY_META: Record<LevelDifficulty, { label: string; tier: str
   Hard: { label: 'Chorus', tier: 'Difícil', color: '#a78bfa', icon: 'difficultyHard', short: 'DIFÍCIL' },
   Convert: { label: 'Convert', tier: 'Muy difícil', color: '#f472b6', icon: 'difficultyConvert', short: 'MUY DIFÍCIL' },
   Expert: { label: 'Symphony', tier: 'Experto', color: '#f59e0b', icon: 'difficultyExpert', short: 'EXPERTO' },
+  Unclassified: { label: 'Sin clasificar', tier: 'Sin clasificar', color: '#94a3b8', icon: 'info', short: 'SIN CLASIFICAR' },
 };
 
 export const ELEMENT_KIND_GLYPH: Record<EditorElementKind, string> = {

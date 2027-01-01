@@ -17,11 +17,14 @@ import {
 const LEVEL_LIST_COLUMNS = [
   'id', 'user_id', 'title', 'description', 'track_id', 'difficulty', 'bpm', 'chart_offset',
   'status', 'archived', 'official', 'official_slot', 'plays', 'likes', 'created_at',
-  'updated_at', 'published_at', 'artist', 'album_id', 'audio_url', 'cover_url',
+  'updated_at', 'published_at', 'artist', 'album_id', 'audio_url', 'cover_url', 'disc_url',
   'duration_sec', 'source_url', 'license', 'license_url',
   'complexity:chart->meta->>complexity',
   'difficultyRating:chart->meta->>difficultyRating',
   'tags:chart->meta->tags',
+  'easy_speed:chart->variants->easy->>speed',
+  'normal_speed:chart->variants->normal->>speed',
+  'hard_speed:chart->variants->hard->>speed',
   'deleted_at:chart->meta->>deletedAt',
 ].join(',');
 
@@ -57,7 +60,7 @@ const createSchema = z.object({
   title: z.string().trim().min(1).max(120),
   description: z.string().trim().max(600).optional(),
   track_id: z.string().trim().min(1).max(80),
-  difficulty: z.enum(['Easy', 'Normal', 'Hard', 'Convert', 'Expert']),
+  difficulty: z.enum(['Easy', 'Normal', 'Hard', 'Convert', 'Expert', 'Unclassified']),
   bpm: z.number().min(40).max(400),
   chart_offset: z.number().min(-30).max(30).optional(),
   chart: chartSchema,
@@ -67,6 +70,7 @@ const createSchema = z.object({
   album_id: z.string().uuid().nullable().optional(),
   audio_url: z.string().trim().max(500).nullable().optional(),
   cover_url: z.string().trim().max(500).nullable().optional(),
+  disc_url: z.string().trim().max(500).nullable().optional(),
   source_url: z.string().trim().max(500).nullable().optional(),
   license: z.string().trim().max(120).nullable().optional(),
   license_url: z.string().trim().max(500).nullable().optional(),
@@ -151,10 +155,10 @@ export async function GET(req: NextRequest) {
   }
 
   if (q) query = query.or(`title.ilike.%${q}%,description.ilike.%${q}%,artist.ilike.%${q}%`);
-  if (difficulty && ['Easy', 'Normal', 'Hard', 'Convert', 'Expert'].includes(difficulty)) query = query.eq('difficulty', difficulty);
+  if (difficulty && ['Easy', 'Normal', 'Hard', 'Convert', 'Expert', 'Unclassified'].includes(difficulty)) query = query.eq('difficulty', difficulty);
   if (track) query = query.eq('track_id', track);
 
-  const { data, error } = await query.limit(scope === 'mine' && state === 'all' ? 200 : 80);
+  const { data, error } = await query.limit(scope === 'mine' && state === 'all' ? 200 : scope === 'public' ? 300 : scope === 'official' ? 150 : 150);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   let rows = (data ?? []) as Row[];
   if (scope === 'mine') {
@@ -194,6 +198,9 @@ export async function GET(req: NextRequest) {
       ...row,
       complexity: row.complexity || complexityForDifficultyName(row.difficulty),
       difficultyRating: Number(row.difficultyRating) || null,
+      easy_speed: Number(row.easy_speed) || null,
+      normal_speed: Number(row.normal_speed) || null,
+      hard_speed: Number(row.hard_speed) || null,
       deleted_at: row.deleted_at ?? null,
       author: resolveLevelAuthor(row, { uploadedBy: uploader }),
       uploaded_by: uploader,
@@ -277,6 +284,7 @@ export async function POST(req: NextRequest) {
     }
   }
   const coverUrl = parsed.data.cover_url?.trim() || null;
+  const discUrl = parsed.data.disc_url?.trim() || null;
   const sourceUrl = parsed.data.source_url?.trim() || null;
   const licenseUrl = parsed.data.license_url?.trim() || null;
   const license = parsed.data.license?.trim() || null;
@@ -294,6 +302,9 @@ export async function POST(req: NextRequest) {
   }
   if (coverUrl && !isCommunityBucketUrl(coverUrl) && !isHttpsUrl(coverUrl)) {
     return NextResponse.json({ error: 'invalid_cover_url' }, { status: 400 });
+  }
+  if (discUrl && !isCommunityBucketUrl(discUrl) && !isHttpsUrl(discUrl)) {
+    return NextResponse.json({ error: 'invalid_disc_url' }, { status: 400 });
   }
   if (sourceUrl && !isHttpsUrl(sourceUrl)) return NextResponse.json({ error: 'invalid_source_url' }, { status: 400 });
   if (licenseUrl && !isHttpsUrl(licenseUrl)) return NextResponse.json({ error: 'invalid_license_url' }, { status: 400 });
@@ -343,6 +354,7 @@ export async function POST(req: NextRequest) {
         album_id: albumId,
         audio_url: audioUrl,
         cover_url: coverUrl,
+        disc_url: discUrl,
         source_url: sourceUrl,
         license,
         license_url: licenseUrl,

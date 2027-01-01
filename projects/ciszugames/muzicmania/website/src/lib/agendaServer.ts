@@ -359,7 +359,7 @@ function normalizeSong(raw: unknown, fallback: SeasonSongConfig): SeasonSongConf
   if (typeof raw.artist === 'string' && raw.artist.trim()) result.artist = raw.artist.trim();
   if (raw.bpm !== undefined && Number.isFinite(Number(raw.bpm))) result.bpm = Number(raw.bpm);
   if (raw.bars !== undefined && Number.isFinite(Number(raw.bars))) result.bars = Number(raw.bars);
-  if (typeof raw.difficulty === 'string' && ['Easy', 'Normal', 'Hard', 'Convert', 'Expert'].includes(raw.difficulty)) {
+  if (typeof raw.difficulty === 'string' && ['Easy', 'Normal', 'Hard', 'Convert', 'Expert', 'Unclassified'].includes(raw.difficulty)) {
     result.difficulty = raw.difficulty as SeasonSongConfig['difficulty'];
   }
   if (raw.description !== undefined) result.description = localizedFromInput(raw.description, result.description);

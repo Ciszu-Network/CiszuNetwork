@@ -336,3 +336,13 @@
 - **API tokens / auth:** `IconSelect` con iconos y opciones estilizadas; labels con iconos; passkeys con detección de plataforma y traducción de errores (`webauthnSupport`).
 - **Catálogo:** 100 niveles CC BY 4.0 de Kevin MacLeod (incompetech.com) en 10 álbumes temáticos de 10 pistas, subidos como `ciszukoantony`; 100 tracks con BPM, 3 charteos crecientes, 42–182 eventos, rating, portadas y banners; audios locales en `Francisco Garcia A. M/Audios/Musica`.
 
+## Sesión 1 ene 2027 (continuación) — Perfiles, likes, álbumes reales, discos, velocidad y reglas
+
+- Perfil modal para autor/uploader en `/play` (hover/clic, lookup de cuenta; autores sin cuenta muestran error y no llevan verificado).
+- Likes en selector para niveles comunitarios (`community_<uuid>`) y stats propias.
+- 100 niveles reasignados a 55 álbumes reales (cerrados) con portadas originales; portada por track, disco PNG por track y 3 fondos URL por nivel usados en `background_change`. Se eliminó `Bet You Can ver 2` y se reemplazó por `Bet You Can` (álbum Exhilarate).
+- `disc_url` en custom_levels/API/editor; mini editores visuales de disco, portada, banner y portada de álbum (colores, imagen, recorte, redondez, textos, descarga/uso).
+- Velocidad por complejidad (`chart.variants.*.speed/trackSpeed`), eventos `track_speed_change`, keyframes `speedKeyframes`, aplicación en motor canvas/Pixi/Phaser, filtro/orden por velocidad en selector y leaderboard; aplicado a los 100 niveles.
+- `Unclassified` como dificultad sin estrellas; validación de complejidades crecientes al publicar (cliente+servidor); aviso de sanción y detección automática de dificultad; herramienta devcon `audit-levels` (CLI + menú MuzicMania Studio).
+- Pase: sin XP de temporada por subir niveles; progreso del usuario reiniciado a valores legítimos.
+

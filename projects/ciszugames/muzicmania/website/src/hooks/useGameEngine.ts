@@ -313,6 +313,7 @@ export const useGameEngine = (
   const showEarlyLateRef = useRef(true);
   const msPrecisionRef = useRef(false);
   const scrollSpeedRef = useRef(GAME_CONFIG.scrollSpeed);
+  const backgroundImageRef = useRef<{ url: string; img: HTMLImageElement | null; failed: boolean }>({ url: '', img: null, failed: false });
   const audioOffsetRef = useRef(0);
   const invincibleRef = useRef(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -352,7 +353,8 @@ export const useGameEngine = (
       const skin = getArrowSkin(skinId);
       currentSkinRef.current = skin;
       trailSkinRef.current = getArrowTrailSkin(skin);
-    }
+    },
+    levelConfig?.trackSpeed ?? 1
   );
 
   const totalNotesRef = useRef(0);
@@ -559,7 +561,7 @@ export const useGameEngine = (
         remainingNotesRef.current--;
         triggerEvents(note.missEvents, elapsed);
         const hitZone = GAME_CONFIG.hitZoneY;
-        const effectiveScrollSpeed = scrollSpeedRef.current * (eventsStateRef.current?.currentSpeed ?? 1);
+        const effectiveScrollSpeed = scrollSpeedRef.current * (levelConfig?.complexitySpeed ?? 1) * (eventsStateRef.current?.currentSpeed ?? 1);
         note.y = hitZone - timeToHit * effectiveScrollSpeed;
         missAnimRef.current.push({ note: { ...note }, startTime: Date.now() });
         hasMiss = true;
@@ -610,7 +612,7 @@ export const useGameEngine = (
           hold.earlyReleased = false;
           remainingNotesRef.current = Math.max(0, remainingNotesRef.current - 1);
           triggerEvents(hold.missEvents, elapsed);
-          const effectiveScrollSpeed = scrollSpeedRef.current * (eventsStateRef.current?.currentSpeed ?? 1);
+          const effectiveScrollSpeed = scrollSpeedRef.current * (levelConfig?.complexitySpeed ?? 1) * (eventsStateRef.current?.currentSpeed ?? 1);
           hold.y = GAME_CONFIG.hitZoneY - (hold.time - elapsed) * effectiveScrollSpeed;
           missAnimRef.current.push({ note: { ...hold }, startTime: Date.now() });
           activeHolds.splice(i, 1);
@@ -631,15 +633,83 @@ export const useGameEngine = (
 
       processEvents(elapsed);
       const evState = eventsStateRef.current;
-      const effectiveScrollSpeed = scrollSpeedRef.current * evState.currentSpeed;
+      const effectiveScrollSpeed = scrollSpeedRef.current * (levelConfig?.complexitySpeed ?? 1) * evState.currentSpeed;
+
+      // Velocidad del audio/canción (track): independiente de la velocidad de caída.
+      if (audioRef.current) {
+        const targetRate = Math.max(0.5, Math.min(2, Number(evState.currentTrackSpeed) || Number(levelConfig?.trackSpeed) || 1));
+        if (Math.abs(audioRef.current.playbackRate - targetRate) > 0.002 && audioRef.current.readyState >= 1) {
+          try { audioRef.current.playbackRate = targetRate; } catch { /* noop */ }
+        }
+      }
 
       const bg = ctx.createLinearGradient(0, 0, 0, H);
-      const eventBackground = evState.background && /^#[0-9a-fA-F]{3,8}$/.test(evState.background) ? evState.background : null;
-      const bgColor = eventBackground ?? levelConfig?.colors.background ?? '#000a1a';
-      bg.addColorStop(0, bgColor);
-      bg.addColorStop(1, '#000000');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, W, H);
+      const rawBackground = (evState.background || levelConfig?.backgroundUrl || '').trim();
+      const isHexBackground = /^#[0-9a-fA-F]{3,8}$/.test(rawBackground);
+      const BG_THEMES: Record<string, [string, string, string]> = {
+        aurora: ['#062033', '#0b1b3d', '#180a38'],
+        sunset: ['#2a1206', '#24101c', '#2a0820'],
+        ocean: ['#041a2a', '#061830', '#081a34'],
+        galaxy: ['#100a2e', '#15103a', '#290b37'],
+        toxic: ['#071a10', '#0a160c', '#132004'],
+        crimson: ['#25060b', '#190810', '#1a0514'],
+        neon: ['#06152e', '#070b2e', '#1b0733'],
+      };
+      const isThemeBackground = rawBackground.toLowerCase() in BG_THEMES;
+      const isImageBackground = /^https?:\/\//i.test(rawBackground) || rawBackground.startsWith('data:image/') || rawBackground.startsWith('/');
+      let backgroundImage: HTMLImageElement | null = null;
+      if (isImageBackground) {
+        if (backgroundImageRef.current.url !== rawBackground) {
+          const img = new Image();
+          img.decoding = 'async';
+          backgroundImageRef.current = { url: rawBackground, img, failed: false };
+          img.onload = () => { if (backgroundImageRef.current.url === rawBackground) backgroundImageRef.current.img = img; };
+          img.onerror = () => { if (backgroundImageRef.current.url === rawBackground) { backgroundImageRef.current.failed = true; backgroundImageRef.current.img = null; } };
+          img.src = rawBackground;
+        }
+        backgroundImage = backgroundImageRef.current.img;
+      }
+      if (isImageBackground && backgroundImage && backgroundImage.complete && backgroundImage.naturalWidth > 0) {
+        const imgRatio = backgroundImage.naturalWidth / backgroundImage.naturalHeight;
+        const canvasRatio = W / H;
+        let drawW = W, drawH = H, drawX = 0, drawY = 0;
+        if (imgRatio > canvasRatio) { drawW = H * imgRatio; drawX = (W - drawW) / 2; }
+        else { drawH = W / imgRatio; drawY = (H - drawH) / 2; }
+        ctx.save();
+        ctx.globalAlpha = 0.82;
+        ctx.drawImage(backgroundImage, drawX, drawY, drawW, drawH);
+        ctx.restore();
+        const vignette = ctx.createLinearGradient(0, 0, 0, H);
+        vignette.addColorStop(0, 'rgba(4,6,18,0.42)');
+        vignette.addColorStop(0.45, 'rgba(4,6,18,0.22)');
+        vignette.addColorStop(1, 'rgba(2,4,12,0.86)');
+        ctx.fillStyle = vignette;
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = 'rgba(255,255,255,0.03)';
+        ctx.fillRect(0, 0, W, H * 0.02);
+      } else {
+        const theme = isThemeBackground ? BG_THEMES[rawBackground.toLowerCase()] : null;
+        if (theme) {
+          const g = ctx.createLinearGradient(0, 0, W, H);
+          g.addColorStop(0, theme[0]);
+          g.addColorStop(0.55, theme[1]);
+          g.addColorStop(1, theme[2]);
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, W, H);
+          const glow = ctx.createRadialGradient(W * 0.5, H * 0.38, 20, W * 0.5, H * 0.38, W * 0.7);
+          glow.addColorStop(0, 'rgba(104,207,255,0.14)');
+          glow.addColorStop(0.55, 'rgba(189,0,255,0.07)');
+          glow.addColorStop(1, 'rgba(0,0,0,0.5)');
+          ctx.fillStyle = glow;
+          ctx.fillRect(0, 0, W, H);
+        } else {
+          const bgColor = isHexBackground ? rawBackground : (levelConfig?.colors.background ?? '#000a1a');
+          bg.addColorStop(0, bgColor);
+          bg.addColorStop(1, '#000000');
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, W, H);
+        }
+      }
 
       for (let i = 0; i <= 4; i++) {
         const x = startX + i * laneW;
@@ -1109,6 +1179,7 @@ export const useGameEngine = (
     if (audioRef.current) {
       const a = audioRef.current;
       a.currentTime = 0;
+      a.playbackRate = Math.max(0.5, Math.min(2, Number(levelConfig?.trackSpeed) || 1));
       cancelPendingAudioPlay();
       const tryPlay = () => {
         // Nunca reproducir si la partida ya terminó/paró: un play() tardío

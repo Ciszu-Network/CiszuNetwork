@@ -66,7 +66,7 @@ export interface SeasonSongConfig {
   artist: string;
   bpm: number;
   bars: number;
-  difficulty: 'Easy' | 'Normal' | 'Hard' | 'Convert' | 'Expert';
+  difficulty: 'Easy' | 'Normal' | 'Hard' | 'Convert' | 'Expert' | 'Unclassified';
   description: LocalizedText;
 }
 
