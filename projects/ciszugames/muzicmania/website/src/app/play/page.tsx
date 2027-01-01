@@ -2496,7 +2496,8 @@ function PlayPageContent() {
             : (base?.events.events ?? [])),
           ...((Array.isArray(level.chart?.speedKeyframes) ? level.chart!.speedKeyframes : []).flatMap((frame) => {
             const out: LevelEvent[] = [];
-            if (frame.speed !== undefined) out.push({ time: frame.time, type: 'speed_change', data: clampChartSpeed(frame.speed), easing: frame.easing });
+            // Los keyframes guardan velocidad absoluta de caída; el evento speed_change es multiplicador sobre la velocidad base de la complejidad.
+            if (frame.speed !== undefined) out.push({ time: frame.time, type: 'speed_change', data: clampChartSpeed((Number(frame.speed) || complexitySpeed) / Math.max(0.25, complexitySpeed), 1), easing: frame.easing });
             if (frame.trackSpeed !== undefined) out.push({ time: frame.time, type: 'track_speed_change', data: clampTrackSpeed(frame.trackSpeed), easing: frame.easing });
             return out;
           })),
