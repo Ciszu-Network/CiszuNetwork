@@ -404,8 +404,8 @@ importers:
         specifier: ^4.1.12
         version: 4.1.12(@vitest/browser@4.1.12)(vitest@4.1.12)
       chromatic:
-        specifier: ^18.7.2
-        version: 18.7.4
+        specifier: ^19.0.3
+        version: 19.0.3
       msw:
         specifier: ^2.15.0
         version: 2.15.0(@types/node@25.9.6)(typescript@6.0.3)
@@ -5590,6 +5590,22 @@ packages:
 
   chromatic@18.7.4:
     resolution: {integrity: sha512-2PP+l1wY6VsOm8eFAc1Pl3mwQoqmuRdY6JjXGcym6fC7RNR/XHoWbStRTqCHB8CkTCqIZtWW3UfCRLtilDhKxQ==}
+    engines: {node: '>=22.0.0'}
+    hasBin: true
+    peerDependencies:
+      '@chromatic-com/cypress': ^0.*.* || ^1.0.0
+      '@chromatic-com/playwright': ^0.*.* || ^1.0.0
+      '@chromatic-com/vitest': ^0.*.* || ^1.0.0
+    peerDependenciesMeta:
+      '@chromatic-com/cypress':
+        optional: true
+      '@chromatic-com/playwright':
+        optional: true
+      '@chromatic-com/vitest':
+        optional: true
+
+  chromatic@19.0.3:
+    resolution: {integrity: sha512-PgMMOw6+FG4QVIF6XJ4Wz02SVOJa+su+e0nGlu7Ue0CFuE2GZHchqN1IsKjcpaOgReozVj/kcfN9RV7GlNopdQ==}
     engines: {node: '>=22.0.0'}
     hasBin: true
     peerDependencies:
@@ -13860,6 +13876,10 @@ snapshots:
       readdirp: 5.1.1
 
   chromatic@18.7.4:
+    dependencies:
+      semver: 7.8.6
+
+  chromatic@19.0.3:
     dependencies:
       semver: 7.8.6
 
