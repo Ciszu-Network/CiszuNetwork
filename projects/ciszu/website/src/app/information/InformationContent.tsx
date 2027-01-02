@@ -380,6 +380,7 @@ const groupsOf = (t: Dict): InfoLinkGroup[] => {
       { href: 'https://network.ciszu.work.gd', icon: 'rocket' },
       { href: 'https://network.ciszu.linkpc.net', icon: 'shield' },
       { href: 'https://www.ciszu.run.place', icon: 'signal' },
+      { href: 'https://ciszunetwork.netlify.app', icon: 'globe' },
     ],
   ];
   return t.informationPage.groupNames.map((name, gi) => ({

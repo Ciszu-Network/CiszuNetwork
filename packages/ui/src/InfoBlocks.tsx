@@ -99,7 +99,7 @@ export function InfoLinkGrid({ groups, theme, currentPath }: InfoLinkGridProps) 
               const active = currentPath === item.href;
               return (
                 <Link
-                  key={item.href}
+                  key={`${item.href}-${item.name}`}
                   href={item.href}
                   className={`p-5 rounded-2xl border transition-all duration-300 group ${
                     active

@@ -1094,8 +1094,8 @@ const es = {
         { name: 'network.ciszu.run.place', desc: 'Alias de Ciszunetwork (redirige al host canónico)' },
         { name: 'network.ciszu.work.gd', desc: 'Alias de Ciszunetwork (redirige al host canónico)' },
         { name: 'network.ciszu.linkpc.net', desc: 'Alias de Ciszunetwork (redirige al host canónico)' },
-        { name: 'Vercel (respaldo)', desc: 'www.ciszu.run.place — pausado por fair use' },
-        { name: 'Netlify (PaaS)', desc: 'Registrado por debajo de Vercel — pendiente de despliegue' },
+        { name: 'Vercel (respaldo)', desc: 'ciszunetwork.vercel.app — pausado por fair use' },
+        { name: 'Netlify (PaaS)', desc: 'ciszunetwork.netlify.app — registrado, pendiente de despliegue' },
       ] },
     ],
     steps: [
