@@ -459,12 +459,15 @@ export default function SkinInventoryPanel({
   }, [packages]);
 
   const visiblePackages = useMemo(() => {
+    if (categoryFilter.length > 0 && !categoryFilter.some((category) => ['arrow_skin', 'tail_skin', 'bundle'].includes(category))) return [];
     const needle = (query ?? '').trim().toLowerCase();
-    const allowBundleCategory = categoryFilter.length === 0 || categoryFilter.some((category) => ['arrow_skin', 'tail_skin', 'bundle'].includes(category));
-    if (!allowBundleCategory) return [];
     return packages
       .filter((pkg) => {
         if (rarityFilter.length > 0 && !rarityFilter.includes(pkg.rarity)) return false;
+        if (categoryFilter.length > 0 && !categoryFilter.includes('bundle')) {
+          const hasMatchingComponent = pkg.components.some((component) => categoryFilter.includes(component.category));
+          if (!hasMatchingComponent) return false;
+        }
         const hasAny = pkg.free || pkg.components.some((component) => (
           component.category === 'arrow_skin' ? ownedArrow.has(component.asset_key) : ownedTail.has(component.asset_key)
         ));
@@ -901,8 +904,8 @@ export default function SkinInventoryPanel({
                     )}
                   </div>
                   <div className="grid gap-2">
-                    {arrow && renderComponent(pkg, arrow, 'arrow')}
-                    {tail && renderComponent(pkg, tail, 'tail')}
+                    {arrow && (!categoryFilter.includes('tail_skin') || categoryFilter.includes('bundle') || categoryFilter.length === 0) && renderComponent(pkg, arrow, 'arrow')}
+                    {tail && (!categoryFilter.includes('arrow_skin') || categoryFilter.includes('bundle') || categoryFilter.length === 0) && renderComponent(pkg, tail, 'tail')}
                   </div>
                 </article>
               );

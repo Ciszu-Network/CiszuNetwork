@@ -2,10 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../../../auth/2fa/_lib';
-import { executeShopCheckout } from '@/lib/economy/shopCheckout';
+import { executeShopCheckout, resolveShopSeason } from '@/lib/economy/shopCheckout';
 import { createPurchaseNotification } from '../../_lib/purchaseNotifications';
 import { isBotAccount } from '@/lib/botAccounts';
-import { resolveAgendaContext } from '@/lib/agendaServer';
 import type { ShopCurrency } from '@/lib/economy/types';
 
 export const runtime = 'nodejs';
@@ -93,7 +92,7 @@ export async function POST(req: NextRequest) {
     else packageLines.push({ ...line });
   }
 
-  const season = (await resolveAgendaContext(new Date(), user.userId)).season;
+  const season = await resolveShopSeason();
   const validatedPackages: Array<{ pkg: PackageRow; price: number }> = [];
   let packageTotalPoints = 0;
 
@@ -244,6 +243,8 @@ export async function POST(req: NextRequest) {
       description: entry.pkg.description ?? '',
       category: 'bundle',
       rarity: entry.pkg.rarity,
+      asset_key: entry.pkg.asset_key,
+      metadata: entry.pkg.metadata ?? null,
       quantity: 1,
       currency: 'BEATZ',
       unit_price_points: entry.price,
@@ -270,7 +271,6 @@ export async function POST(req: NextRequest) {
       idempotent: false,
       lines: packageResultLines,
     };
-    await admin.schema('muzicmania').from('shop_carts').delete().eq('user_id', user.userId);
   } else {
     const itemTotalCoins = Number(itemBody.total_coins ?? 0);
     body = {
@@ -289,13 +289,16 @@ export async function POST(req: NextRequest) {
     };
   }
 
-  const notificationCreated = await createPurchaseNotification({
-    admin,
-    userId: user.userId,
-    orderId: body.order_id ?? null,
-    lines: body.lines ?? [],
-    source: 'cart',
-    idempotent: Boolean(body.idempotent),
-  });
+  const [notificationCreated] = await Promise.all([
+    createPurchaseNotification({
+      admin,
+      userId: user.userId,
+      orderId: body.order_id ?? null,
+      lines: body.lines ?? [],
+      source: 'cart',
+      idempotent: Boolean(body.idempotent),
+    }),
+    admin.schema('muzicmania').from('shop_carts').delete().eq('user_id', user.userId).then(() => undefined).catch(() => undefined),
+  ]);
   return NextResponse.json({ ...body, notification_created: notificationCreated }, { status: 200 });
 }

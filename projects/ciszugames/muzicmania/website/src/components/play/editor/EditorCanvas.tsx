@@ -18,6 +18,18 @@ import {
   type EditorProjectState,
 } from '@/lib/editor/editorModel';
 import { getArrowSkin, getArrowSkinVisual, type ArrowState } from '@/lib/arrowSkins';
+import {
+  activeEventsAt,
+  combineFilters,
+  evaluateAutoEvents,
+  eventPassesConditions,
+  resolveColumnStatesWithEvents,
+  resolveElementRuntime,
+  resolveHudState,
+  targetEffectFromEvents,
+  type RuntimeStats,
+} from '@/lib/sceneRuntime';
+import { drawPreviewHud, drawSceneElement } from '@/lib/canvasSceneRenderer';
 
 export type EditorTool =
   | 'select'
@@ -36,7 +48,13 @@ export type EditorTool =
   | 'arrow'
   | 'text'
   | 'title'
-  | 'image';
+  | 'image'
+  | 'shape'
+  | 'pen'
+  | 'brush'
+  | 'eraser'
+  | 'wand'
+  | 'fill';
 
 export interface CanvasView {
   zoom: number;
@@ -75,6 +93,8 @@ interface EditorCanvasProps {
   onUpdateElement: (id: string, patch: Partial<EditorElement>) => void;
   onPlaceElement: (kind: EditorElement['kind'], x: number, y: number) => void;
   onPlaceNote: (type: 'tap' | 'hold' | 'mine', lane: number, time: number) => void;
+  onPlaceVectorPoint?: (x: number, y: number, mode: 'pen' | 'brush', phase: 'start' | 'move' | 'end') => void;
+  onDeleteElement?: (id: string) => void;
   onCopySelection?: () => void;
   onPasteSelection?: () => void;
   onDeleteSelection?: () => void;
@@ -135,10 +155,15 @@ interface EventFrameState {
   shader: string | null;
   character: string | null;
   background: string | null;
+  backgroundPrev: string | null;
+  backgroundTime: number;
+  backgroundFadeIn: number;
+  backgroundFadeOut: number;
   particles: Array<{ name: string; progress: number }>;
+  autoFlash: { color: string; alpha: number } | null;
 }
 
-function computeEventState(events: LevelEvent[], time: number): EventFrameState {
+function computeEventState(events: LevelEvent[], time: number, stats?: RuntimeStats): EventFrameState {
   const state: EventFrameState = {
     speed: 1,
     skin: null,
@@ -150,12 +175,18 @@ function computeEventState(events: LevelEvent[], time: number): EventFrameState 
     shader: null,
     character: null,
     background: null,
+    backgroundPrev: null,
+    backgroundTime: -1,
+    backgroundFadeIn: 0.6,
+    backgroundFadeOut: 0.6,
     particles: [],
+    autoFlash: null,
   };
   const sorted = [...events].sort((a, b) => a.time - b.time);
   for (const event of sorted) {
     if (event.time > time + 0.001) break;
     if (event.time > time) break;
+    if (stats && !eventPassesConditions(event, stats, time)) continue;
     const def = EVENT_TYPE_MAP[event.type];
     const duration = event.duration ?? def?.defaultDuration ?? 0.4;
     const age = time - event.time;
@@ -169,9 +200,15 @@ function computeEventState(events: LevelEvent[], time: number): EventFrameState 
       case 'note_skin_change':
         state.skin = String(event.data || '');
         break;
-      case 'background_change':
+      case 'background_change': {
+        state.backgroundPrev = state.background;
         state.background = String(event.data ?? '');
+        state.backgroundTime = event.time;
+        const fallbackFade = event.duration && event.duration > 0 ? event.duration : 0.6;
+        state.backgroundFadeIn = Math.max(0, Math.min(10, Number(event.fadeIn ?? fallbackFade)));
+        state.backgroundFadeOut = Math.max(0, Math.min(10, Number(event.fadeOut ?? fallbackFade)));
         break;
+      }
       case 'character_change':
         state.character = String(event.data || '');
         break;
@@ -435,8 +472,10 @@ function drawBackground(
       const dw = image.naturalWidth * ratio;
       const dh = image.naturalHeight * ratio;
       ctx.save();
-      ctx.globalAlpha = 0.9;
+      const inheritedAlpha = ctx.globalAlpha;
+      ctx.globalAlpha = inheritedAlpha * 0.9;
       ctx.drawImage(image, (STAGE_WIDTH - dw) / 2, (STAGE_HEIGHT - dh) / 2, dw, dh);
+      ctx.globalAlpha = inheritedAlpha;
       ctx.fillStyle = 'rgba(3,6,15,0.42)';
       ctx.fillRect(0, 0, STAGE_WIDTH, STAGE_HEIGHT);
       ctx.restore();
@@ -558,6 +597,8 @@ export default function EditorCanvas({
   onUpdateElement,
   onPlaceElement,
   onPlaceNote,
+  onPlaceVectorPoint,
+  onDeleteElement,
   onCopySelection,
   onPasteSelection,
   onDeleteSelection,
@@ -592,11 +633,12 @@ export default function EditorCanvas({
     offsetY: number;
   } | null>(null);
   const lassoRef = useRef<{ mode: 'marquee' | 'lasso'; startX: number; startY: number; points: Array<{ x: number; y: number }>; additive: boolean } | null>(null);
+  const brushRef = useRef(false);
   const [canvasMenu, setCanvasMenu] = useState<{ x: number; y: number } | null>(null);
   const useStateRef = useRef({ project, tracks, currentTime, isPlaying, playbackKey, centerMode, tool, selectedElementId, selectedNoteKey, selectedNoteKeys, dark, previewSkin, botMode, keyMap });
   useStateRef.current = { project, tracks, currentTime, isPlaying, playbackKey, centerMode, tool, selectedElementId, selectedNoteKey, selectedNoteKeys, dark, previewSkin, botMode, keyMap };
-  const callbackRef = useRef({ onSelectElement, onSelectNote, onSelectNotes, onBeginGesture, onUpdateElement, onPlaceElement, onPlaceNote });
-  callbackRef.current = { onSelectElement, onSelectNote, onSelectNotes, onBeginGesture, onUpdateElement, onPlaceElement, onPlaceNote };
+  const callbackRef = useRef({ onSelectElement, onSelectNote, onSelectNotes, onBeginGesture, onUpdateElement, onPlaceElement, onPlaceNote, onPlaceVectorPoint, onDeleteElement });
+  callbackRef.current = { onSelectElement, onSelectNote, onSelectNotes, onBeginGesture, onUpdateElement, onPlaceElement, onPlaceNote, onPlaceVectorPoint, onDeleteElement };
 
   useLayoutEffect(() => {
     const el = viewportRef.current;
@@ -784,10 +826,33 @@ export default function EditorCanvas({
 
       // Los eventos disparados por notas ya están guardados con el tiempo de
       // juego en que se pulsó/falló la flecha: se combinan con los del chart.
-      const eventState = computeEventState([...p.events, ...triggeredRef.current], time);
+      const allEvents = [...p.events, ...triggeredRef.current];
+      const scene = p.scene;
+      const autoRuntime = evaluateAutoEvents(scene?.automation, p.notes, time, p.bpm);
+      const runtimeStats: RuntimeStats = {
+        pauses: 0,
+        misses: missesRef.current,
+        hits: hitsRef.current,
+        combo: hitsRef.current > 0 ? hitsRef.current : 0,
+        life: Math.max(0, 100 - missesRef.current * 6),
+        accuracy: hitsRef.current + missesRef.current > 0 ? (hitsRef.current / (hitsRef.current + missesRef.current)) * 100 : 100,
+        score: hitsRef.current * 300,
+        failStreak: 0,
+        hitStreak: 0,
+        elapsed: time,
+      };
+      const eventState = computeEventState(allEvents, time, runtimeStats);
+      eventState.pulse = Math.max(eventState.pulse, autoRuntime.pulse);
+      eventState.bounce = Math.max(eventState.bounce, autoRuntime.bounce);
+      const columns = resolveColumnStatesWithEvents(scene, allEvents, p.notes, time, p.bpm, runtimeStats);
+      const hudRuntime = resolveHudState(scene, time, allEvents, p.bpm, runtimeStats);
+      const bgEffect = targetEffectFromEvents(allEvents, { kind: 'background' }, time, p.bpm, runtimeStats);
+      const layerById = new Map((scene?.layers ?? []).map((layer) => [layer.id, layer]));
+      const isHudElement = (element: EditorElement) => element.system === 'hud' || element.layerId === 'layer_hud' || layerById.get(element.layerId ?? '')?.kind === 'hud';
+      const layerOrderOf = (element: EditorElement) => element.layerId ? (layerById.get(element.layerId)?.order ?? 0) : 0;
       const baseSkinVisual = getArrowSkinVisual(state.previewSkin || 'default');
       const lanePalette = baseSkinVisual.colors.length > 0 ? baseSkinVisual.colors : LANE_COLORS;
-      const laneColor = (lane: number) => lanePalette[lane % lanePalette.length] ?? LANE_COLORS[lane] ?? '#22d3ee';
+      const laneColor = (lane: number) => columns[lane]?.color || lanePalette[lane % lanePalette.length] || LANE_COLORS[lane] || '#22d3ee';
       const bg = resolveBackground(eventState.background, track);
       const shakeX = eventState.shake > 0 ? (Math.random() - 0.5) * eventState.shake : 0;
       const shakeY = eventState.shake > 0 ? (Math.random() - 0.5) * eventState.shake : 0;
@@ -798,16 +863,56 @@ export default function EditorCanvas({
       ctx.scale(eventState.zoom, eventState.zoom);
       ctx.translate(-STAGE_WIDTH / 2, -STAGE_HEIGHT / 2 - eventState.bounce * 18);
 
-      drawBackground(ctx, track, eventState.background, bg.accent, eventState.pulse, p.backgroundUrl, imagesRef.current);
+      ctx.save();
+      if (bgEffect.filterCss) ctx.filter = bgEffect.filterCss;
+      const bgFadeSince = eventState.backgroundTime >= 0 ? time - eventState.backgroundTime : Infinity;
+      const bgInAlpha = eventState.backgroundFadeIn <= 0 ? 1 : Math.max(0, Math.min(1, bgFadeSince / eventState.backgroundFadeIn));
+      const bgOutAlpha = eventState.backgroundFadeOut <= 0 ? 0 : Math.max(0, 1 - Math.max(0, bgFadeSince / eventState.backgroundFadeOut));
+      const prevBackgroundValue = eventState.backgroundPrev ?? p.backgroundUrl ?? null;
+      const isBgCrossfade = eventState.backgroundTime >= 0 && bgFadeSince < Math.max(eventState.backgroundFadeIn, eventState.backgroundFadeOut) && prevBackgroundValue && prevBackgroundValue !== eventState.background;
+      if (isBgCrossfade && bgOutAlpha > 0) {
+        ctx.save();
+        ctx.globalAlpha = bgOutAlpha;
+        drawBackground(ctx, track, prevBackgroundValue, bg.accent, eventState.pulse, p.backgroundUrl, imagesRef.current);
+        ctx.restore();
+        ctx.save();
+        ctx.globalAlpha = Math.max(0.001, bgInAlpha);
+        drawBackground(ctx, track, eventState.background, bg.accent, eventState.pulse, p.backgroundUrl, imagesRef.current);
+        ctx.restore();
+      } else {
+        drawBackground(ctx, track, eventState.background, bg.accent, eventState.pulse, p.backgroundUrl, imagesRef.current);
+      }
+      ctx.restore();
+      if (bgEffect.flashAlpha > 0 && bgEffect.flashColor) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(0.85, bgEffect.flashAlpha);
+        ctx.fillStyle = bgEffect.flashColor;
+        ctx.fillRect(0, 0, STAGE_WIDTH, STAGE_HEIGHT);
+        ctx.restore();
+      }
 
       if (eventState.character) drawCharacter(ctx, eventState.character);
 
       // Elementos gráficos ordenados por z-index (de menor a mayor).
       const sortedElements = [...p.elements].sort((a, b) => a.zIndex - b.zIndex);
-      for (const element of sortedElements) {
-        const resolved = resolveElementAt(element, time);
-        drawElementShape(ctx, element, resolved, imagesRef.current);
-      }
+      const drawSceneElementWithRuntime = (element: EditorElement) => {
+        const runtime = resolveElementRuntime(element, scene, allEvents, time, p.bpm, runtimeStats);
+        if (!runtime.resolved.visible || !runtime.group.visible || !runtime.layerVisible) return;
+        const opacityMul = runtime.group.opacity * runtime.effect.opacityMul * runtime.layerOpacity;
+        if (opacityMul <= 0.001) return;
+        drawSceneElement(ctx, element, runtime.resolved, {
+          images: imagesRef.current,
+          opacityMul,
+          scaleMul: runtime.group.scale * runtime.effect.scaleMul,
+          rotationAdd: runtime.group.rotation + runtime.effect.rotationAdd,
+          xAdd: runtime.group.x + runtime.effect.xAdd,
+          yAdd: runtime.group.y + runtime.effect.yAdd,
+          filterCss: combineFilters(runtime.group.filterCss, runtime.effect.filterCss, runtime.layerFilter),
+        });
+      };
+      const backElements = sortedElements.filter((element) => !isHudElement(element) && layerOrderOf(element) <= 1);
+      const frontElements = sortedElements.filter((element) => !isHudElement(element) && layerOrderOf(element) > 1);
+      for (const element of backElements) drawSceneElementWithRuntime(element);
 
       // Partículas de eventos activos.
       for (const particle of eventState.particles) {
@@ -822,6 +927,7 @@ export default function EditorCanvas({
       }
 
       // Pista de juego (4 carriles).
+      if (autoRuntime.arrowsVisibility > 0.02) {
       ctx.save();
       ctx.globalAlpha = 0.9;
       roundedRectPath(ctx, PLAYFIELD_LEFT, PLAYFIELD_TOP, PLAYFIELD_WIDTH, PLAYFIELD_BOTTOM - PLAYFIELD_TOP, 22);
@@ -845,14 +951,17 @@ export default function EditorCanvas({
       const hitPulse = 1 + eventState.pulse * 0.07;
       // Receptores en la línea de golpeo.
       for (let lane = 0; lane < 4; lane += 1) {
-        const cx = PLAYFIELD_LEFT + lane * LANE_WIDTH + LANE_WIDTH / 2;
+        const col = columns[lane];
+        if (!col || !col.visible || col.opacity <= 0.01) continue;
+        const cx = PLAYFIELD_LEFT + lane * LANE_WIDTH + LANE_WIDTH / 2 + col.offsetX;
         const flashAge = (performance.now() - laneFlashRef.current[lane]) / 140;
         const flash = state.isPlaying && flashAge >= 0 && flashAge < 1 ? 1 - flashAge : 0;
         ctx.save();
-        ctx.globalAlpha = 0.32 + flash * 0.6;
-        ctx.translate(cx, HIT_LINE_Y);
-        ctx.scale(hitPulse + flash * 0.08, hitPulse + flash * 0.08);
-        ctx.rotate((LANE_ROTATIONS[lane] * Math.PI) / 180);
+        ctx.globalAlpha = (0.32 + flash * 0.6) * col.opacity;
+        if (col.filterCss) ctx.filter = col.filterCss;
+        ctx.translate(cx, HIT_LINE_Y + col.offsetY);
+        ctx.scale((hitPulse + flash * 0.08) * col.scale, (hitPulse + flash * 0.08) * col.scale);
+        ctx.rotate((LANE_ROTATIONS[lane] * Math.PI) / 180 + (col.rotation * Math.PI) / 180);
         const laneFill = laneColor(lane);
         ctx.fillStyle = laneFill;
         ctx.shadowColor = laneFill;
@@ -877,7 +986,7 @@ export default function EditorCanvas({
       ctx.strokeStyle = hitLineGrad;
       ctx.shadowColor = baseSkinVisual.glow || laneColor(0);
       ctx.shadowBlur = 14;
-      ctx.globalAlpha = 0.95;
+      ctx.globalAlpha = 0.95 * Math.max(0.1, autoRuntime.arrowsVisibility);
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(PLAYFIELD_LEFT + 4, HIT_LINE_Y);
@@ -892,23 +1001,26 @@ export default function EditorCanvas({
       const drawEndLine = PLAYFIELD_BOTTOM + 90;
       for (let i = 0; i < notes.length; i += 1) {
         const note = notes[i];
-        const y = HIT_LINE_Y - (note.time - time) * PIXELS_PER_SECOND * eventState.speed;
+        const col = columns[note.lane] ?? columns[0];
+        if (!col || !col.visible || col.opacity <= 0.01) continue;
+        const y = HIT_LINE_Y - (note.time - time) * PIXELS_PER_SECOND * eventState.speed * col.speed + col.offsetY;
         const key = noteKeyAt(i, note);
         const hit = hitSetRef.current.has(key);
         const missed = missedSetRef.current.has(key);
         const noteSkinId = note.skin || skinOverride || state.previewSkin || 'default';
         const noteSkinVisual = getArrowSkinVisual(noteSkinId);
         const notePalette = noteSkinVisual.colors.length > 0 ? noteSkinVisual.colors : lanePalette;
-        const noteColor = notePalette[note.lane % notePalette.length] ?? laneColor(note.lane);
+        const noteColor = col.color || notePalette[note.lane % notePalette.length] || laneColor(note.lane);
         if (note.type === 'hold' && note.endTime !== undefined) {
-          const tailY = HIT_LINE_Y - (note.endTime - time) * PIXELS_PER_SECOND * eventState.speed;
+          const tailY = HIT_LINE_Y - (note.endTime - time) * PIXELS_PER_SECOND * eventState.speed * col.speed + col.offsetY;
           if (tailY > drawStartLine && y < drawEndLine) {
-            const cx = PLAYFIELD_LEFT + note.lane * LANE_WIDTH + LANE_WIDTH / 2;
+            const cx = PLAYFIELD_LEFT + note.lane * LANE_WIDTH + LANE_WIDTH / 2 + col.offsetX;
             ctx.save();
-            ctx.globalAlpha = missed ? 0.25 : hit ? 0.35 : 0.8;
+            ctx.globalAlpha = (missed ? 0.25 : hit ? 0.35 : 0.8) * col.opacity;
+            if (col.filterCss) ctx.filter = col.filterCss;
             const trailSkin = getArrowSkin(noteSkinId);
             if (trailSkin.hasTrail && trailSkin.drawHoldTrail) {
-              trailSkin.drawHoldTrail(ctx, cx - 15, Math.max(PLAYFIELD_TOP, tailY), 30, Math.max(8, Math.min(HIT_LINE_Y, y) - Math.max(PLAYFIELD_TOP, tailY)), noteColor);
+              trailSkin.drawHoldTrail(ctx, cx - 15, Math.max(PLAYFIELD_TOP, tailY), 30, Math.max(8, Math.min(HIT_LINE_Y + col.offsetY, y) - Math.max(PLAYFIELD_TOP, tailY)), noteColor);
             } else {
               const grad = ctx.createLinearGradient(cx, tailY, cx, y);
               grad.addColorStop(0, `${noteColor}22`);
@@ -922,11 +1034,14 @@ export default function EditorCanvas({
         }
         if (y < drawStartLine || y > drawEndLine) continue;
         if (hit && !missed) continue;
-        const cx = PLAYFIELD_LEFT + note.lane * LANE_WIDTH + LANE_WIDTH / 2;
+        const cx = PLAYFIELD_LEFT + note.lane * LANE_WIDTH + LANE_WIDTH / 2 + col.offsetX;
         const stateName: ArrowState = missed ? 'fail' : 'normal';
         if (note.type === 'mine') {
           ctx.save();
           ctx.translate(cx, y);
+          ctx.rotate((col.rotation * Math.PI) / 180);
+          ctx.scale(col.scale, col.scale);
+          ctx.globalAlpha = col.opacity;
           ctx.shadowColor = '#ff2244';
           ctx.shadowBlur = 16;
           ctx.fillStyle = '#ff2244';
@@ -942,10 +1057,14 @@ export default function EditorCanvas({
         } else {
           const skin = getArrowSkin(noteSkinId);
           ctx.save();
-          ctx.globalAlpha = missed ? 0.35 : time > note.time ? 0.45 : 1;
+          ctx.translate(cx, y);
+          ctx.rotate((col.rotation * Math.PI) / 180);
+          ctx.scale(col.scale, col.scale);
+          ctx.globalAlpha = (missed ? 0.35 : time > note.time ? 0.45 : 1) * col.opacity;
+          if (col.filterCss) ctx.filter = col.filterCss;
           ctx.shadowColor = noteColor;
           ctx.shadowBlur = 10;
-          skin.drawArrow(ctx, cx, y, 31, note.lane, noteColor, stateName);
+          skin.drawArrow(ctx, 0, 0, 31, note.lane, noteColor, stateName);
           ctx.restore();
         }
         if ((state.selectedNoteKey === key || state.selectedNoteKeys?.has(key)) && mode === 'editor') {
@@ -956,6 +1075,7 @@ export default function EditorCanvas({
           ctx.strokeRect(cx - 34, y - 34, 68, 68);
           ctx.restore();
         }
+      }
       }
 
       // Línea de tiempo actual sobre la pista (solo editor).
@@ -1059,6 +1179,8 @@ export default function EditorCanvas({
         ctx.restore();
       }
 
+      for (const element of frontElements) drawSceneElementWithRuntime(element);
+
       // Destello de flash.
       if (eventState.flash) {
         ctx.save();
@@ -1067,9 +1189,37 @@ export default function EditorCanvas({
         ctx.fillRect(0, 0, STAGE_WIDTH, STAGE_HEIGHT);
         ctx.restore();
       }
+      if (autoRuntime.flashAlpha > 0 && autoRuntime.flashColor) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(0.85, autoRuntime.flashAlpha);
+        ctx.fillStyle = autoRuntime.flashColor;
+        ctx.fillRect(0, 0, STAGE_WIDTH, STAGE_HEIGHT);
+        ctx.restore();
+      }
 
       ctx.restore();
 
+      // Elementos de la capa HUD y previsualización del HUD real de gameplay.
+      const hudElements = sortedElements.filter(isHudElement);
+      for (const element of hudElements) drawSceneElementWithRuntime(element);
+      const showPreviewHud = mode === 'preview' || isPlaying;
+      if (showPreviewHud) {
+        const totalHits = hitsRef.current;
+        const totalMisses = missesRef.current;
+        const duration = Math.max(1, Number(p.durationSec) || track?.duration_sec || 180);
+        drawPreviewHud(ctx, STAGE_WIDTH, STAGE_HEIGHT, scene?.hud, hudRuntime, {
+          title: track?.name || p.title || 'Nivel',
+          artist: track?.artist || p.artist || 'MuzicMania',
+          score: totalHits * 300,
+          combo: totalHits,
+          life: Math.max(0, 100 - totalMisses * 6),
+          accuracy: totalHits + totalMisses > 0 ? (totalHits / (totalHits + totalMisses)) * 100 : 100,
+          progress: Math.min(100, (time / duration) * 100),
+          time,
+          duration,
+        });
+      }
+      if (mode === 'editor') {
       // HUD superior (fuera de la transformación de cámara).
       ctx.save();
       ctx.font = '700 15px "Rajdhani", sans-serif';
@@ -1088,6 +1238,9 @@ export default function EditorCanvas({
         ctx.textAlign = 'right';
         ctx.fillText(`PLAYTEST · ${hitsRef.current} aciertos · ${missesRef.current} fallos`, STAGE_WIDTH - 32, 34);
       }
+      ctx.restore();
+      }
+      ctx.save();
       const lasso = lassoRef.current;
       if (lasso && mode === 'editor') {
         ctx.save();
@@ -1150,12 +1303,71 @@ export default function EditorCanvas({
     }
     const point = toLogical(event);
     event.currentTarget.setPointerCapture(event.pointerId);
+    const projectState = state.project;
+    const isElementLocked = (element: EditorElement) => {
+      if (element.locked) return true;
+      const scene = projectState.scene;
+      if (element.layerId) {
+        const layer = scene?.layers.find((entry) => entry.id === element.layerId);
+        if (layer?.locked) return true;
+      }
+      let groupId = element.groupId ?? null;
+      const guard = new Set<string>();
+      while (groupId && !guard.has(groupId)) {
+        guard.add(groupId);
+        const group = scene?.groups.find((entry) => entry.id === groupId);
+        if (group?.locked) return true;
+        groupId = group?.parentId ?? null;
+      }
+      return false;
+    };
+    const findElementAt = (x: number, y: number) => {
+      const sorted = [...projectState.elements].sort((a, b) => b.zIndex - a.zIndex);
+      for (const element of sorted) {
+        if (isElementLocked(element)) continue;
+        if (element.layerId) {
+          const layer = projectState.scene?.layers.find((entry) => entry.id === element.layerId);
+          if (layer && layer.visible === false) continue;
+        }
+        const resolved = resolveElementAt(element, state.currentTime);
+        if (!resolved.visible || !element.visible) continue;
+        const halfW = (resolved.width * resolved.scale) / 2 + 8;
+        const halfH = (resolved.height * resolved.scale) / 2 + 8;
+        if (Math.abs(x - resolved.x) <= halfW && Math.abs(y - resolved.y) <= halfH) return element;
+      }
+      return null;
+    };
+    if (state.tool === 'pen' || state.tool === 'brush') {
+      event.preventDefault();
+      brushRef.current = state.tool === 'brush';
+      callbackRef.current.onPlaceVectorPoint?.(point.x, point.y, state.tool, 'start');
+      return;
+    }
+    if (state.tool === 'wand') {
+      event.preventDefault();
+      const hit = findElementAt(point.x, point.y);
+      if (hit) callbackRef.current.onSelectElement(hit.id);
+      return;
+    }
+    if (state.tool === 'fill') {
+      event.preventDefault();
+      const hit = findElementAt(point.x, point.y);
+      if (hit) callbackRef.current.onUpdateElement(hit.id, { fillEnabled: true, strokeEnabled: hit.strokeEnabled });
+      return;
+    }
+    if (state.tool === 'eraser') {
+      event.preventDefault();
+      const hit = findElementAt(point.x, point.y);
+      if (hit) callbackRef.current.onDeleteElement?.(hit.id);
+      return;
+    }
     if (state.tool === 'select' || state.tool === 'lasso') {
       const additive = event.shiftKey || event.ctrlKey || event.metaKey;
       if (state.tool === 'select') {
-        // 1) Hit-test de elementos (de mayor a menor z-index).
-        const sorted = [...state.project.elements].sort((a, b) => b.zIndex - a.zIndex);
+        // 1) Hit-test de elementos (de mayor a menor z-index), saltando capas/grupos bloqueados.
+        const sorted = [...projectState.elements].sort((a, b) => b.zIndex - a.zIndex);
         for (const element of sorted) {
+          if (isElementLocked(element)) continue;
           const resolved = resolveElementAt(element, state.currentTime);
           if (!resolved.visible || !element.visible) continue;
           const halfW = (resolved.width * resolved.scale) / 2 + 6;
@@ -1179,7 +1391,7 @@ export default function EditorCanvas({
           }
         }
         // 2) Hit-test de notas visibles en la pista.
-        const notes = state.project.notes;
+        const notes = projectState.notes;
         for (let i = 0; i < notes.length; i += 1) {
           const note = notes[i];
           const y = HIT_LINE_Y - (note.time - state.currentTime) * PIXELS_PER_SECOND;
@@ -1222,6 +1434,10 @@ export default function EditorCanvas({
     }
     const point = toLogical(event);
     hoverRef.current = point;
+    if (brushRef.current) {
+      callbackRef.current.onPlaceVectorPoint?.(point.x, point.y, 'brush', 'move');
+      return;
+    }
     const lasso = lassoRef.current;
     if (lasso) {
       lasso.points.push(point);
@@ -1241,6 +1457,13 @@ export default function EditorCanvas({
   };
 
   const handlePointerUp = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (brushRef.current) {
+      brushRef.current = false;
+      const point = hoverRef.current ?? { x: 0, y: 0 };
+      callbackRef.current.onPlaceVectorPoint?.(point.x, point.y, 'brush', 'end');
+      try { event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* noop */ }
+      return;
+    }
     const lasso = lassoRef.current;
     if (lasso) {
       lassoRef.current = null;

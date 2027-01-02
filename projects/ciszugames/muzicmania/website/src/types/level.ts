@@ -58,7 +58,19 @@ export interface LevelConfig {
 
 // ── Editor profesional ─────────────────────────────────────────────────────
 export type EditorEasing = 'linear' | 'ease_in' | 'ease_out' | 'ease_in_out' | 'bounce' | 'elastic';
-export type EditorElementKind = 'rect' | 'circle' | 'triangle' | 'diamond' | 'star' | 'ring' | 'text' | 'title' | 'image' | 'arrow';
+export type EditorElementKind = 'rect' | 'circle' | 'triangle' | 'diamond' | 'star' | 'ring' | 'text' | 'title' | 'image' | 'arrow' | 'shape' | 'polygon' | 'line' | 'path' | 'brush';
+
+export interface EditorPoint { x: number; y: number }
+
+export interface EditorFilters {
+  blur?: number;
+  brightness?: number;
+  contrast?: number;
+  saturate?: number;
+  hueRotate?: number;
+  grayscale?: number;
+  sepia?: number;
+}
 
 export interface EditorKeyframe {
   time: number;
@@ -71,6 +83,8 @@ export interface EditorKeyframe {
   speed?: number;
   trackSpeed?: number;
   easing?: EditorEasing;
+  sides?: number;
+  strokeWidth?: number;
 }
 
 export interface SpeedKeyframe {
@@ -102,6 +116,151 @@ export interface EditorElement {
   startTime: number;
   endTime: number;
   keyframes: EditorKeyframe[];
+  /** Grupo contenedor (opcional). */
+  groupId?: string | null;
+  /** Capa contenedora (si no, se infiere por el orden z). */
+  layerId?: string | null;
+  fillEnabled?: boolean;
+  strokeEnabled?: boolean;
+  strokeWidth?: number;
+  sides?: number;
+  vector?: boolean;
+  points?: EditorPoint[];
+  openPath?: boolean;
+  fontFamily?: string;
+  fontWeight?: number;
+  fontStyle?: 'normal' | 'italic';
+  letterSpacing?: number;
+  underline?: boolean;
+  blendMode?: string;
+  filters?: EditorFilters;
+  mask?: boolean;
+  rasterized?: boolean;
+  editable?: boolean;
+  system?: 'hud' | 'chart' | 'gameplay' | null;
+}
+
+export interface EditorGroup {
+  id: string;
+  name: string;
+  parentId?: string | null;
+  layerId?: string | null;
+  locked?: boolean;
+  visible?: boolean;
+  x: number;
+  y: number;
+  scale: number;
+  rotation: number;
+  opacity: number;
+  startTime?: number;
+  endTime?: number;
+  keyframes?: EditorKeyframe[];
+  system?: boolean;
+  /** Grupo raíz de gameplay: no se elimina ni renombra. */
+  root?: boolean;
+}
+
+export interface EditorLayer {
+  id: string;
+  name: string;
+  kind: 'gameplay' | 'chart' | 'hud' | 'graphics' | 'vector' | 'raster';
+  parentId?: string | null;
+  locked?: boolean;
+  visible?: boolean;
+  opacity: number;
+  blendMode?: string;
+  filters?: EditorFilters;
+  system?: boolean;
+  editable?: boolean;
+  order: number;
+  vector?: boolean;
+  mask?: boolean;
+}
+
+export interface EditorColumnKeyframe {
+  time: number;
+  opacity?: number;
+  rotation?: number;
+  offsetX?: number;
+  offsetY?: number;
+  scale?: number;
+  speed?: number;
+  color?: string;
+  easing?: EditorEasing;
+}
+
+export interface EditorColumnConfig {
+  lane: number;
+  name: string;
+  visible: boolean;
+  opacity: number;
+  rotation: number;
+  offsetX: number;
+  offsetY: number;
+  scale: number;
+  speed: number;
+  color?: string | null;
+  blendMode?: string;
+  filters?: EditorFilters;
+  keyframes: EditorColumnKeyframe[];
+}
+
+export interface HudConfig {
+  visible: boolean;
+  opacity: number;
+  scale: number;
+  x: number;
+  y: number;
+  rotation: number;
+  showScore: boolean;
+  showLife: boolean;
+  showCombo: boolean;
+  showSongInfo: boolean;
+}
+
+export interface AutoEventConfig {
+  enabled: boolean;
+  intensity: number;
+  duration: number;
+  guide: 'musical' | 'generative' | 'pattern';
+  magnitude?: number;
+  color?: string;
+  inSec?: number;
+  outSec?: number;
+  lookaheadSec?: number;
+  fadeSec?: number;
+}
+
+export interface EditorAutomation {
+  bounce: AutoEventConfig;
+  pulse: AutoEventConfig;
+  flash: AutoEventConfig;
+  autoWait: AutoEventConfig;
+}
+
+export interface EditorScene {
+  layers: EditorLayer[];
+  groups: EditorGroup[];
+  columns: EditorColumnConfig[];
+  hud: HudConfig;
+  automation: EditorAutomation;
+}
+
+export interface EventCondition {
+  metric: 'pauses' | 'misses' | 'hits' | 'combo' | 'life' | 'accuracy' | 'score' | 'time' | 'fail_streak' | 'hit_streak';
+  operator: '>=' | '<=' | '==' | '>' | '<' | '!=';
+  value: number;
+}
+
+export interface EventScope {
+  background?: boolean;
+  arrows?: boolean;
+  hud?: boolean;
+  columns?: number[];
+  groups?: string[];
+  layers?: string[];
+  elements?: string[];
+  gui?: boolean;
 }
 
 export type NoteTriggerType =
@@ -159,6 +318,8 @@ export interface ChartData {
   events?: LevelEvent[];
   /** Elementos gráficos/títulos con capas z-index y keyframes. */
   elements?: EditorElement[];
+  /** Capas, grupos, columnas de flechas, HUD y eventos automáticos. */
+  scene?: EditorScene;
   /** Chartes alternativos por complejidad (easy/normal/hard). */
   variants?: Partial<Record<'easy' | 'normal' | 'hard' | 'expert', ChartVariantData>>;
   /** Keyframes globales de velocidad (chart y track) con easing. */
@@ -210,6 +371,17 @@ export interface LevelEvent {
   fadeIn?: number;
   /** Segundos de transición de salida para background_change. */
   fadeOut?: number;
+  /** Guía del efecto (musical, generativa o por patrón). */
+  guide?: 'musical' | 'generative' | 'pattern';
+  /** Magnitud adicional para bounce/pulse. */
+  magnitude?: number;
+  /** Alcance avanzado por capas, grupos, columnas, HUD o elementos. */
+  scope?: EventScope;
+  /** Condiciones inteligentes para disparar el evento. */
+  conditions?: EventCondition[];
+  conditionLogic?: 'and' | 'or';
+  /** Generado automáticamente desde la configuración del proyecto. */
+  auto?: boolean;
 }
 
 export interface EventsData {

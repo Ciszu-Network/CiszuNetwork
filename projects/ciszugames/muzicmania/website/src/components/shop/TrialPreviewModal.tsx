@@ -425,7 +425,7 @@ export default function TrialPreviewModal({
   trialExpiresAt?: string | null;
   busy?: boolean;
   interactionBusy?: boolean;
-  onClaim: (tickets: number) => void;
+  onClaim: (tickets: number) => void | Promise<unknown>;
   onToggleInteraction?: (item: ShopItem, kind: InteractionKind) => void;
   onOpenInfo?: () => void;
   onClose: () => void;
@@ -433,6 +433,9 @@ export default function TrialPreviewModal({
   const now = useNow(1000);
   const maxTickets = Math.max(0, Math.min(100, tickets));
   const [useTickets, setUseTickets] = useState(1);
+  const [localClaiming, setLocalClaiming] = useState(false);
+  const claimLockRef = useRef(false);
+  const busyNow = busy || localClaiming;
   useEffect(() => {
     setUseTickets((current) => Math.max(1, Math.min(current, Math.max(1, maxTickets))));
   }, [maxTickets]);
@@ -464,9 +467,20 @@ export default function TrialPreviewModal({
             </div>
           </div>
         );
-  const safeClose = () => { if (!busy) onClose(); };
+  const safeClose = () => { if (!busyNow) onClose(); };
+  const runClaim = async (count: number) => {
+    if (busyNow || claimLockRef.current) return;
+    claimLockRef.current = true;
+    setLocalClaiming(true);
+    try {
+      await Promise.resolve(onClaim(count));
+    } finally {
+      claimLockRef.current = false;
+      setLocalClaiming(false);
+    }
+  };
   return (
-    <ShopModalShell onClose={safeClose} maxWidth="max-w-3xl" ariaLabel={`Probar ${item.name}`} zIndex={360}>
+    <ShopModalShell onClose={safeClose} maxWidth="max-w-3xl" ariaLabel={`Probar ${item.name}`} zIndex={360} busy={busyNow}>
       <style>{`
         @keyframes trialNoteFall {
           0% { transform: translate(-50%, -8px) scale(.82); opacity: 0; }
@@ -511,7 +525,7 @@ export default function TrialPreviewModal({
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {onOpenInfo && <ShopItemActionsMenu item={item} onInfo={onOpenInfo} />}
-          <button type="button" onClick={safeClose} disabled={busy} className="grid h-8 w-8 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white disabled:opacity-30" aria-label="Cerrar">✕</button>
+          <button type="button" onClick={safeClose} disabled={busyNow} className="grid h-8 w-8 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white disabled:opacity-30" aria-label="Cerrar">✕</button>
         </div>
       </div>
 
@@ -559,24 +573,24 @@ export default function TrialPreviewModal({
                 {maxTickets > 0 ? (
                   <>
                     <div className="mt-2.5 flex items-center justify-center gap-2">
-                      <button type="button" onClick={() => setUseTickets((value) => Math.max(1, value - 1))} disabled={busy || useTickets <= 1} className="grid h-9 w-9 place-items-center rounded-xl border border-white/15 bg-white/5 text-lg font-black text-white transition hover:bg-white/10 disabled:opacity-30" aria-label="Restar ticket">−</button>
+                      <button type="button" onClick={() => setUseTickets((value) => Math.max(1, value - 1))} disabled={busyNow || useTickets <= 1} className="grid h-9 w-9 place-items-center rounded-xl border border-white/15 bg-white/5 text-lg font-black text-white transition hover:bg-white/10 disabled:opacity-30" aria-label="Restar ticket">−</button>
                       <span className="min-w-12 text-center font-header text-2xl font-black text-white">{Math.max(1, Math.min(maxTickets, useTickets || 1))}</span>
-                      <button type="button" onClick={() => setUseTickets((value) => Math.min(maxTickets, Math.max(1, value) + 1))} disabled={busy || useTickets >= maxTickets} className="grid h-9 w-9 place-items-center rounded-xl border border-white/15 bg-white/5 text-lg font-black text-white transition hover:bg-white/10 disabled:opacity-30" aria-label="Sumar ticket">+</button>
-                      <button type="button" onClick={() => setUseTickets(maxTickets)} disabled={busy} className="rounded-lg border border-white/10 px-2 py-1 text-[8px] font-black uppercase tracking-widest text-white/55 hover:text-white disabled:opacity-35">Todos</button>
+                      <button type="button" onClick={() => setUseTickets((value) => Math.min(maxTickets, Math.max(1, value) + 1))} disabled={busyNow || useTickets >= maxTickets} className="grid h-9 w-9 place-items-center rounded-xl border border-white/15 bg-white/5 text-lg font-black text-white transition hover:bg-white/10 disabled:opacity-30" aria-label="Sumar ticket">+</button>
+                      <button type="button" onClick={() => setUseTickets(maxTickets)} disabled={busyNow} className="rounded-lg border border-white/10 px-2 py-1 text-[8px] font-black uppercase tracking-widest text-white/55 hover:text-white disabled:opacity-35">Todos</button>
                     </div>
                     <p className="mt-1.5 text-center text-[8px] font-bold uppercase tracking-widest text-white/35">
                       +{(Math.max(1, Math.min(maxTickets, useTickets || 1)) * hours)} h de prueba
                     </p>
                     <button
                       type="button"
-                      disabled={busy}
+                      disabled={busyNow}
                       onClick={() => {
                         const count = Math.max(1, Math.min(maxTickets, useTickets || 1));
-                        onClaim(count);
+                        void runClaim(count);
                       }}
                       className="mt-2 w-full rounded-xl border border-fuchsia-300/45 bg-fuchsia-500/20 py-2.5 text-[9px] font-black uppercase tracking-widest text-fuchsia-50 transition hover:bg-fuchsia-500/30 disabled:opacity-40"
                     >
-                      {busy ? (
+                      {busyNow ? (
                         <span className="inline-flex items-center justify-center gap-1.5"><span className="h-3 w-3 animate-spin rounded-full border-2 border-fuchsia-100/30 border-t-fuchsia-100" /> Procesando…</span>
                       ) : `Usar ${Math.max(1, Math.min(maxTickets, useTickets || 1))} ticket(s) · +${Math.max(1, Math.min(maxTickets, useTickets || 1)) * hours} h`}
                     </button>
@@ -606,7 +620,7 @@ export default function TrialPreviewModal({
 
           <button
             type="button"
-            disabled={busy}
+            disabled={busyNow}
             onClick={safeClose}
             className="w-full rounded-xl border border-white/15 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-white/55 transition hover:text-white disabled:opacity-35"
           >

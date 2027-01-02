@@ -7,6 +7,17 @@ import type { DiscountQuote } from '@ciszunetwork/utils/discounts';
 import { resolveAgendaContext } from '@/lib/agendaServer';
 import type { ShopCurrency } from '@/lib/economy/types';
 
+type AgendaSeason = Awaited<ReturnType<typeof resolveAgendaContext>>['season'];
+let shopSeasonCache: { at: number; value: AgendaSeason } | null = null;
+
+/** Temporada resuelta y cacheada brevemente para acelerar compras. */
+export async function resolveShopSeason(now = Date.now()): Promise<AgendaSeason> {
+  if (shopSeasonCache && now - shopSeasonCache.at < 60_000) return shopSeasonCache.value;
+  const context = await resolveAgendaContext(new Date(now), null);
+  shopSeasonCache = { at: now, value: context.season };
+  return context.season;
+}
+
 export interface CheckoutInputLine {
   item_id: string;
   quantity: number;
@@ -78,13 +89,16 @@ export async function executeShopCheckout(opts: {
 
   const itemIds = Array.from(new Set(lines.map((line) => line.item_id)));
   const discountUser = { userId: user.userId, userRef: user.userId, email: user.email ?? null };
-  const [itemsResult, season, candidates] = await Promise.all([
+  const [itemsResult, season, candidates, inventoryResult, walletResult, seasonWalletsResult] = await Promise.all([
     admin.schema('muzicmania').from('shop_items')
       .select('id,slug,name,description,category,rarity,price_points,asset_key,metadata')
       .in('id', itemIds)
       .eq('enabled', true),
-    resolveAgendaContext(new Date(), user.userId).then((context) => context.season),
+    resolveShopSeason(),
     resolveDiscountCandidates({ website: 'muzicmania', user: discountUser }),
+    admin.schema('muzicmania').from('user_inventory').select('item_id,quantity,acquired_via,trial_expires_at').eq('user_id', user.userId).in('item_id', itemIds),
+    admin.schema('muzicmania').from('wallets').select('points').eq('user_id', user.userId).maybeSingle(),
+    admin.schema('muzicmania').from('season_wallets').select('season_key,balance').eq('user_id', user.userId).limit(24),
   ]);
   const { data: itemsData, error: itemsError } = itemsResult;
   if (itemsError) return { status: 500, body: errorBody('internal_error') };
@@ -93,11 +107,10 @@ export async function executeShopCheckout(opts: {
     if (!items.has(line.item_id)) return { status: 404, body: errorBody('item_not_found') };
   }
 
-  const [{ data: inventoryRows }, { data: wallet }, { data: seasonWallet }] = await Promise.all([
-    admin.schema('muzicmania').from('user_inventory').select('item_id,quantity,acquired_via,trial_expires_at').eq('user_id', user.userId).in('item_id', itemIds),
-    admin.schema('muzicmania').from('wallets').select('points').eq('user_id', user.userId).maybeSingle(),
-    admin.schema('muzicmania').from('season_wallets').select('balance').eq('user_id', user.userId).eq('season_key', season.seasonKey).maybeSingle(),
-  ]);
+  const inventoryRows = inventoryResult?.data;
+  const wallet = walletResult?.data;
+  const seasonWallet = (Array.isArray(seasonWalletsResult?.data) ? seasonWalletsResult.data : [])
+    .find((row: any) => String(row?.season_key ?? '') === season.seasonKey);
   const owned = new Set<string>((inventoryRows ?? []).filter((row: any) => Number(row.quantity ?? 0) > 0 && String(row.acquired_via ?? '') !== 'limited_trial').map((row: any) => String(row.item_id)));
   const walletPoints = Number(wallet?.points ?? 0);
   const seasonCoins = Number(seasonWallet?.balance ?? 0);
@@ -235,7 +248,11 @@ export async function executeShopCheckout(opts: {
           item_id: entry.item.id,
           slug: entry.item.slug,
           name: entry.item.name,
+          description: entry.item.description,
           category: entry.item.category,
+          rarity: entry.item.rarity,
+          asset_key: entry.item.asset_key,
+          metadata: entry.item.metadata,
           quantity: entry.line.quantity,
           currency: entry.line.currency,
           unit_price_points: entry.effectivePoints,
@@ -289,10 +306,6 @@ export async function executeShopCheckout(opts: {
   if (error) return mapRpcError(String(error.message ?? ''));
   const result = (Array.isArray(data) ? data[0] : data) ?? {};
 
-  if (source === 'cart') {
-    await admin.schema('muzicmania').from('shop_carts').delete().eq('user_id', user.userId);
-  }
-
   return {
     status: 200,
     body: {
@@ -312,7 +325,11 @@ export async function executeShopCheckout(opts: {
         item_id: entry.item.id,
         slug: entry.item.slug,
         name: entry.item.name,
+        description: entry.item.description,
         category: entry.item.category,
+        rarity: entry.item.rarity,
+        asset_key: entry.item.asset_key,
+        metadata: entry.item.metadata,
         quantity: entry.line.quantity,
         currency: entry.line.currency,
         unit_price_points: entry.effectivePoints,

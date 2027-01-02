@@ -417,7 +417,7 @@ export default function SkinPackagesStore({
       </button>
     );
     return (
-      <ShopModalShell onClose={safeDetailClose} maxWidth="max-w-3xl" ariaLabel={`Detalle de ${pkg.name}`} zIndex={340}>
+      <ShopModalShell onClose={safeDetailClose} maxWidth="max-w-3xl" ariaLabel={`Detalle de ${pkg.name}`} zIndex={340} busy={modalBusy}>
         <div aria-busy={modalBusy || undefined}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">

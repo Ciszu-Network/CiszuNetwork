@@ -7,6 +7,17 @@ import { defaultSkinLoadout, paletteById, resolvePaletteColor, tailAssetId, type
 import { getParticleSkin, ensureParticleSkin, ParticleSkin, ParticleSprite } from '@/lib/particleSkins';
 import { useAppStore } from '@/store/useAppStore';
 import { createTrackAudio } from '@/utils/musicAssets';
+import {
+  EMPTY_RUNTIME_STATS,
+  combineFilters,
+  evaluateAutoEvents,
+  resolveColumnStatesWithEvents,
+  resolveElementRuntime,
+  resolveHudState,
+  targetEffectFromEvents,
+  type RuntimeStats,
+} from '@/lib/sceneRuntime';
+import { drawSceneElement } from '@/lib/canvasSceneRenderer';
 
 function gfxAllows(key: string): boolean {
   try {
@@ -314,6 +325,14 @@ export const useGameEngine = (
   const msPrecisionRef = useRef(false);
   const scrollSpeedRef = useRef(GAME_CONFIG.scrollSpeed);
   const backgroundImagesRef = useRef<Map<string, { img: HTMLImageElement | null; failed: boolean }>>(new Map());
+  const elementImagesRef = useRef<Map<string, HTMLImageElement | 'error'>>(new Map());
+  const lastHudKeyRef = useRef('');
+  const pauseCountRef = useRef(0);
+  const runtimeStatsRef = useRef<RuntimeStats>({ ...EMPTY_RUNTIME_STATS });
+  const chartDataRef = useRef<ChartData | null>(chartData);
+  chartDataRef.current = chartData;
+  const sortedEventsListRef = useRef<LevelEvent[]>([]);
+  sortedEventsListRef.current = [...eventsData].sort((a, b) => a.time - b.time);
   const allNotesPassedAtRef = useRef<number | null>(null);
   const beatStartAtRef = useRef<number>(0);
   const audioOffsetRef = useRef(0);
@@ -356,7 +375,8 @@ export const useGameEngine = (
       currentSkinRef.current = skin;
       trailSkinRef.current = getArrowTrailSkin(skin);
     },
-    levelConfig?.trackSpeed ?? 1
+    levelConfig?.trackSpeed ?? 1,
+    () => runtimeStatsRef.current,
   );
 
   const totalNotesRef = useRef(0);
@@ -640,6 +660,30 @@ export const useGameEngine = (
       processEvents(elapsed);
       const evState = eventsStateRef.current;
       const effectiveScrollSpeed = scrollSpeedRef.current * (levelConfig?.complexitySpeed ?? 1) * evState.currentSpeed;
+      const scene = chartDataRef.current?.scene;
+      const sceneElements = chartDataRef.current?.elements ?? [];
+      const currentBpm = evState.currentBpm || levelConfig?.bpm || 120;
+      const gs = gameStateRef.current;
+      const runtimeStats: RuntimeStats = {
+        pauses: pauseCountRef.current,
+        misses: gs.mistakes,
+        hits: gs.notesHit,
+        combo: gs.combo,
+        life: gs.life,
+        accuracy: gs.accuracy,
+        score: gs.score,
+        failStreak: 0,
+        hitStreak: 0,
+        elapsed,
+      };
+      runtimeStatsRef.current = runtimeStats;
+      const autoRuntime = evaluateAutoEvents(scene?.automation, notesRef.current, elapsed, currentBpm);
+      const eventList = sortedEventsListRef.current;
+      const columns = resolveColumnStatesWithEvents(scene, eventList, notesRef.current, elapsed, currentBpm, runtimeStats);
+      const hudRuntime = resolveHudState(scene, elapsed, eventList, currentBpm, runtimeStats);
+      const bgEffect = targetEffectFromEvents(eventList, { kind: 'background' }, elapsed, currentBpm, runtimeStats);
+      const arrowsEffect = targetEffectFromEvents(eventList, { kind: 'arrows' }, elapsed, currentBpm, runtimeStats);
+      const layerById = new Map((scene?.layers ?? []).map((layer) => [layer.id, layer]));
 
       // Velocidad del audio/canción (track): independiente de la velocidad de caída.
       if (audioRef.current) {
@@ -650,14 +694,17 @@ export const useGameEngine = (
       }
 
       const canvasEl = canvasRef.current;
-      const beatHz = Math.max(0.5, (evState.currentBpm || levelConfig?.bpm || 120) / 60);
-      const pulseActive = gfxAllows('graphics_pulse') && evState.pulseUntil > elapsed;
+      const beatHz = Math.max(0.5, currentBpm / 60);
+      const pulseActive = gfxAllows('graphics_pulse') && (evState.pulseUntil > elapsed || autoRuntime.pulse > 0.001);
       const pulseRemain = pulseActive ? Math.max(0, Math.min(1, (evState.pulseUntil - elapsed) / 0.35)) : 0;
       const pulseWave = 0.5 + 0.5 * Math.sin(elapsed * beatHz * Math.PI * 2);
-      const pulseStrength = pulseActive ? Math.min(1, evState.pulseIntensity) * Math.max(0.15, pulseRemain) : 0;
-      const bounceActive = evState.bounceUntil > elapsed;
-      const bounceRemain = bounceActive ? Math.max(0, Math.min(1, (evState.bounceUntil - elapsed) / 0.45)) : 0;
-      const bounceIntensity = bounceActive ? Math.min(1, evState.bounceIntensity) * bounceRemain : 0;
+      const eventPulse = evState.pulseUntil > elapsed ? Math.min(1, evState.pulseIntensity) * Math.max(0.15, pulseRemain) : 0;
+      const pulseStrength = pulseActive ? Math.max(eventPulse, Math.min(1, autoRuntime.pulse * 0.75)) : 0;
+      const bounceEventActive = evState.bounceUntil > elapsed;
+      const bounceRemain = bounceEventActive ? Math.max(0, Math.min(1, (evState.bounceUntil - elapsed) / 0.45)) : 0;
+      const eventBounce = bounceEventActive ? Math.min(1, evState.bounceIntensity) * bounceRemain : 0;
+      const bounceActive = bounceEventActive || autoRuntime.bounce > 0.001;
+      const bounceIntensity = bounceActive ? Math.max(eventBounce, Math.min(1.4, autoRuntime.bounce * 0.85)) : 0;
       const bounceWave = Math.sin(elapsed * beatHz * Math.PI * 2);
       const bounceTarget = evState.bounceTarget || 'all';
       const pulseTarget = evState.pulseTarget || 'all';
@@ -672,11 +719,15 @@ export const useGameEngine = (
       const flashFilter = flashActive
         ? `brightness(${(1 + flashRemain * 0.65).toFixed(3)}) saturate(${(1 + flashRemain * 0.25).toFixed(3)})`
         : '';
-      const arrowsFilter = [
+      const arrowsFilter = combineFilters(
         pulseTarget === 'arrows' ? pulseFilter : '',
         flashTarget === 'arrows' ? flashFilter : '',
-      ].filter(Boolean).join(' ');
-      const backgroundFilter = pulseTarget === 'background' ? pulseFilter : '';
+        arrowsEffect.filterCss,
+      );
+      const backgroundFilter = combineFilters(
+        pulseTarget === 'background' ? pulseFilter : '',
+        bgEffect.filterCss,
+      );
       if (canvasEl) {
         if (pulseActive && pulseTarget === 'all') {
           canvasEl.style.filter = pulseFilter;
@@ -706,6 +757,30 @@ export const useGameEngine = (
         g.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = g;
         ctx.fillRect(x, y, width, height);
+        ctx.restore();
+      };
+      const isHudSceneElement = (element: NonNullable<typeof sceneElements>[number]) => element.system === 'hud' || element.layerId === 'layer_hud' || layerById.get(element.layerId ?? '')?.kind === 'hud';
+      const layerOrderOfElement = (element: NonNullable<typeof sceneElements>[number]) => element.layerId ? (layerById.get(element.layerId)?.order ?? 0) : 0;
+      const sortedSceneElements = [...sceneElements].sort((a, b) => a.zIndex - b.zIndex);
+      const backSceneElements = sortedSceneElements.filter((element) => !isHudSceneElement(element) && layerOrderOfElement(element) <= 1);
+      const frontSceneElements = sortedSceneElements.filter((element) => !isHudSceneElement(element) && layerOrderOfElement(element) > 1);
+      const hudSceneElements = sortedSceneElements.filter(isHudSceneElement);
+      const drawRuntimeSceneElement = (element: NonNullable<typeof sceneElements>[number]) => {
+        const runtime = resolveElementRuntime(element, scene, eventList, elapsed, currentBpm, runtimeStats);
+        if (!runtime.resolved.visible || !runtime.group.visible || !runtime.layerVisible) return;
+        const opacityMul = runtime.group.opacity * runtime.effect.opacityMul * runtime.layerOpacity;
+        if (opacityMul <= 0.001) return;
+        ctx.save();
+        ctx.scale(W / 1280, H / 720);
+        drawSceneElement(ctx, element, runtime.resolved, {
+          images: elementImagesRef.current,
+          opacityMul,
+          scaleMul: runtime.group.scale * runtime.effect.scaleMul,
+          rotationAdd: runtime.group.rotation + runtime.effect.rotationAdd,
+          xAdd: runtime.group.x + runtime.effect.xAdd,
+          yAdd: runtime.group.y + runtime.effect.yAdd,
+          filterCss: combineFilters(runtime.group.filterCss, runtime.effect.filterCss, runtime.layerFilter),
+        });
         ctx.restore();
       };
       const BG_THEMES: Record<string, [string, string, string]> = {
@@ -817,18 +892,30 @@ export const useGameEngine = (
       if (flashActive && flashTarget === 'background') {
         drawFlashWash(0, 0, W, H, 0.55);
       }
+      if (bgEffect.flashAlpha > 0 && bgEffect.flashColor) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(0.85, bgEffect.flashAlpha);
+        ctx.fillStyle = bgEffect.flashColor;
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
       ctx.restore();
+      for (const element of backSceneElements) drawRuntimeSceneElement(element);
 
       ctx.save();
       if (bounceActive && (bounceTarget === 'all' || bounceTarget === 'arrows')) applyBounceTransform();
       if (arrowsFilter) ctx.filter = arrowsFilter;
       const holdingLanes = new Set(activeHoldsRef.current.filter((hold) => hold.holding && !hold.holdResolved).map((hold) => hold.lane));
+      const spectrumOpacity = Math.max(0.001, ...columns.map((col) => col.opacity));
+      ctx.save();
+      ctx.globalAlpha = spectrumOpacity;
       for (let i = 0; i <= 4; i++) {
         const x = startX + i * laneW;
         ctx.strokeStyle = i === 0 || i === 4 ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.08)';
         ctx.lineWidth = i === 0 || i === 4 ? 3 : 1.5;
         ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
       }
+      ctx.restore();
 
       const comboColor = getComboColor(gameStateRef.current.combo);
 
@@ -849,24 +936,32 @@ export const useGameEngine = (
       }
 
       for (let i = 0; i < 4; i++) {
-        const cx = startX + i * laneW + laneW / 2;
+        const col = columns[i];
+        if (!col || !col.visible || col.opacity <= 0.01) continue;
+        const cx = startX + i * laneW + laneW / 2 + col.offsetX * (W / 1280);
+        const receptorY = hitZone + col.offsetY * (H / 720);
         const flash = laneFlashRef.current[i];
         const timeSince = now - flash;
         const alpha = timeSince < 120 ? 1 - timeSince / 120 : 0;
+        const laneColor = col.color || GAME_CONFIG.laneColors[i];
 
         const laneArrow = resolveLaneArrow(i);
         const isHeldLane = holdingLanes.has(i);
         const holdBlink = 0.5 + 0.5 * Math.sin(now / 55);
         const holdScale = isHeldLane ? 1 + 0.14 * holdBlink : 1;
         ctx.save();
+        ctx.translate(cx, receptorY);
+        ctx.rotate((col.rotation * Math.PI) / 180);
+        ctx.scale(col.scale, col.scale);
+        if (col.filterCss) ctx.filter = col.filterCss;
         if (isHeldLane) {
           ctx.shadowBlur = 24;
-          ctx.shadowColor = GAME_CONFIG.laneColors[i];
-          ctx.globalAlpha = 0.66 + holdBlink * 0.3;
-          laneArrow.skin.drawArrow(ctx, cx, hitZone, 50 * holdScale, i, GAME_CONFIG.laneColors[i], 'press', laneArrow.palette);
+          ctx.shadowColor = laneColor;
+          ctx.globalAlpha = (0.66 + holdBlink * 0.3) * col.opacity;
+          laneArrow.skin.drawArrow(ctx, 0, 0, 50 * holdScale, i, laneColor, 'press', laneArrow.palette);
         } else {
-          ctx.globalAlpha = 0.25 + alpha * 0.6;
-          laneArrow.skin.drawArrow(ctx, cx, hitZone, 48, i, GAME_CONFIG.laneColors[i], alpha > 0 ? 'press' : 'normal', laneArrow.palette);
+          ctx.globalAlpha = (0.25 + alpha * 0.6) * col.opacity;
+          laneArrow.skin.drawArrow(ctx, 0, 0, 48, i, laneColor, alpha > 0 ? 'press' : 'normal', laneArrow.palette);
         }
         ctx.restore();
 
@@ -880,24 +975,27 @@ export const useGameEngine = (
             { ms: HIT_TOLERANCES.veryBad, c: '#ff2244' },
           ];
           zones.forEach(zone => {
-            const px = (zone.ms / 1000) * effectiveScrollSpeed;
+            const px = (zone.ms / 1000) * effectiveScrollSpeed * col.speed;
             ctx.strokeStyle = zone.c + '22';
             ctx.lineWidth = 1.5;
             ctx.setLineDash([4, 4]);
             ctx.beginPath();
-            ctx.arc(cx, hitZone, px, 0, Math.PI * 2);
+            ctx.arc(cx, receptorY, px, 0, Math.PI * 2);
             ctx.stroke();
             ctx.setLineDash([]);
           });
         }
       }
 
+      ctx.save();
+      ctx.globalAlpha = spectrumOpacity;
       ctx.strokeStyle = comboColor + '99';
       ctx.lineWidth = 3;
       ctx.shadowBlur = 15;
       ctx.shadowColor = comboColor;
       ctx.beginPath(); ctx.moveTo(startX, hitZone); ctx.lineTo(startX + playfieldWidth, hitZone); ctx.stroke();
       ctx.shadowBlur = 0;
+      ctx.restore();
 
       const missAnimDuration = Math.max(GAME_CONFIG.missFadeDuration, 620);
       missAnimRef.current = missAnimRef.current.filter(m => now - m.startTime < missAnimDuration);
@@ -905,35 +1003,41 @@ export const useGameEngine = (
         const age = now - m.startTime;
         const progress = Math.max(0, Math.min(1, age / missAnimDuration));
         const alpha = Math.max(0, 1 - progress);
-        const color = GAME_CONFIG.laneColors[m.note.lane];
+        const col = columns[m.note.lane] ?? columns[0];
+        if (!col || !col.visible || col.opacity <= 0.01) return;
+        const color = col.color || GAME_CONFIG.laneColors[m.note.lane];
         const isFailed = Boolean(m.failed);
         const shrink = Math.max(0.28, (isFailed ? 0.72 : 1) - progress * (isFailed ? 0.38 : 0.62));
-        const cx = startX + m.note.lane * laneW + laneW / 2;
-        const ny = (m.note.y ?? hitZone) + (isFailed ? 0 : progress * 26);
+        const cx = startX + m.note.lane * laneW + laneW / 2 + col.offsetX * (W / 1280);
+        const ny = (m.note.y ?? hitZone) + (isFailed ? 0 : progress * 26) + col.offsetY * (H / 720);
         const laneArrow = resolveLaneArrow(m.note.lane);
         ctx.save();
-        if (isFailed) ctx.filter = 'saturate(0.22) brightness(0.55)';
-        ctx.globalAlpha = alpha * (isFailed ? 0.68 : 0.86);
+        ctx.translate(cx, ny);
+        ctx.rotate((col.rotation * Math.PI) / 180);
+        ctx.scale(col.scale, col.scale);
+        if (isFailed) ctx.filter = combineFilters('saturate(0.22) brightness(0.55)', col.filterCss);
+        else if (col.filterCss) ctx.filter = col.filterCss;
+        ctx.globalAlpha = alpha * (isFailed ? 0.68 : 0.86) * col.opacity;
         if (isFailed && m.note.type === 'hold' && m.note.endTime) {
           const laneTail = resolveLaneTail(m.note.lane);
           const trailH = Math.max(0, Math.min(130, (m.note.endTime - m.note.time) * 46) * (1 - progress * 0.35));
           if (trailH > 2) {
             ctx.save();
-            ctx.globalAlpha = alpha * 0.5;
-            laneTail.tail.drawHoldTrail(ctx, cx - 15, ny - trailH, 30, trailH, color, laneTail.palette);
+            ctx.globalAlpha = alpha * 0.5 * col.opacity;
+            laneTail.tail.drawHoldTrail(ctx, -15, -trailH, 30, trailH, color, laneTail.palette);
             ctx.fillStyle = '#0b0b12';
-            ctx.fillRect(cx - 15, ny - trailH, 30, trailH);
+            ctx.fillRect(-15, -trailH, 30, trailH);
             ctx.restore();
           }
         }
-        laneArrow.skin.drawArrow(ctx, cx, ny, 50 * shrink, m.note.lane, color, isFailed ? 'fail' : 'press', laneArrow.palette);
+        laneArrow.skin.drawArrow(ctx, 0, 0, 50 * shrink, m.note.lane, color, isFailed ? 'fail' : 'press', laneArrow.palette);
         ctx.filter = 'none';
         if (isFailed) {
-          ctx.globalAlpha = Math.max(0, alpha - 0.15) * 0.55;
+          ctx.globalAlpha = Math.max(0, alpha - 0.15) * 0.55 * col.opacity;
           ctx.fillStyle = '#ff4444';
           ctx.font = 'bold 24px "Rajdhani", sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText('MISS', cx, ny - 45);
+          ctx.fillText('MISS', 0, -45);
         }
         ctx.restore();
       });
@@ -942,6 +1046,11 @@ export const useGameEngine = (
       for (let ni = drawStartIdxRef.current; ni < nextScan; ni++) {
         const note = notes[ni];
         if (!note.active) continue;
+        const col = columns[note.lane] ?? columns[0];
+        if (!col || !col.visible || col.opacity <= 0.01) continue;
+        const laneSpeed = effectiveScrollSpeed * col.speed;
+        const colOffsetX = col.offsetX * (W / 1280);
+        const colOffsetY = col.offsetY * (H / 720);
 
         const holdingNow = Boolean(note.type === 'hold' && note.endTime && note.hit && !note.missed && note.holding && !note.holdResolved);
         const isCurrentlyHolding = Boolean(note.type === 'hold' && note.hit && !note.missed && note.holding && note.endTime && elapsed < note.endTime);
@@ -949,32 +1058,35 @@ export const useGameEngine = (
         if ((note.hit && !isCurrentlyHolding && !holdingNow) || note.missed) continue;
 
         const timeToHit = note.time - elapsed;
-        note.y = hitZone - timeToHit * effectiveScrollSpeed;
+        note.y = hitZone - timeToHit * laneSpeed;
 
         if (note.y === undefined) continue;
         if (note.y > H + 120) continue;
 
-        const color = GAME_CONFIG.laneColors[note.lane];
-        const cx = startX + note.lane * laneW + laneW / 2;
+        const color = col.color || GAME_CONFIG.laneColors[note.lane];
+        const cx = startX + note.lane * laneW + laneW / 2 + colOffsetX;
 
         if (note.type === 'hold' && note.endTime) {
-          const headY = holdingNow ? hitZone : note.y;
+          const receptorY = hitZone + colOffsetY;
+          const headY = holdingNow ? receptorY : note.y;
           const tailEndY = holdingNow
-            ? hitZone - Math.max(4, Math.max(0, note.endTime - elapsed) * effectiveScrollSpeed)
-            : hitZone - (note.endTime - elapsed) * effectiveScrollSpeed;
+            ? receptorY - Math.max(4, Math.max(0, note.endTime - elapsed) * laneSpeed)
+            : receptorY - (note.endTime - elapsed) * laneSpeed;
           if (holdingNow || tailEndY < headY) {
             const laneTail = resolveLaneTail(note.lane);
             const trailTop = Math.min(headY - 4, tailEndY);
             const trailHeight = Math.max(4, headY - trailTop);
             ctx.save();
+            if (col.filterCss) ctx.filter = col.filterCss;
+            ctx.globalAlpha = col.opacity;
             if (holdingNow) {
               const holdBlink = 0.5 + 0.5 * Math.sin(now / 55);
               ctx.shadowBlur = 20;
               ctx.shadowColor = color;
-              ctx.globalAlpha = 0.86 + holdBlink * 0.14;
+              ctx.globalAlpha = (0.86 + holdBlink * 0.14) * col.opacity;
             }
             laneTail.tail.drawHoldTrail(ctx, cx - 18, trailTop, 36, trailHeight, color, laneTail.palette);
-            ctx.globalAlpha = holdingNow ? 0.95 : 0.9;
+            ctx.globalAlpha = (holdingNow ? 0.95 : 0.9) * col.opacity;
             ctx.fillStyle = color;
             ctx.fillRect(cx - 18, trailTop - 4, 36, 8);
             ctx.restore();
@@ -984,10 +1096,14 @@ export const useGameEngine = (
             const noteSkin = note.skin ? getArrowSkin(note.skin) : laneArrow.skin;
             const holdBlink = 0.5 + 0.5 * Math.sin(now / 55);
             ctx.save();
+            ctx.translate(cx, hitZone + colOffsetY);
+            ctx.rotate((col.rotation * Math.PI) / 180);
+            ctx.scale(col.scale, col.scale);
+            if (col.filterCss) ctx.filter = col.filterCss;
             ctx.shadowBlur = 24;
             ctx.shadowColor = color;
-            ctx.globalAlpha = 0.94;
-            noteSkin.drawArrow(ctx, cx, hitZone, 50 * (1 + 0.14 * holdBlink), note.lane, color, 'press', laneArrow.palette);
+            ctx.globalAlpha = 0.94 * col.opacity;
+            noteSkin.drawArrow(ctx, 0, 0, 50 * (1 + 0.14 * holdBlink), note.lane, color, 'press', laneArrow.palette);
             ctx.restore();
             continue;
           }
@@ -1002,9 +1118,13 @@ export const useGameEngine = (
         const laneArrow = resolveLaneArrow(note.lane);
         const noteSkin = note.skin ? getArrowSkin(note.skin) : laneArrow.skin;
         ctx.save();
-        ctx.globalAlpha = fadeAlpha;
-        if (passProgress > 0) ctx.filter = 'saturate(0.25) brightness(0.55)';
-        noteSkin.drawArrow(ctx, cx, note.y, 50 * passScale, note.lane, color, 'normal', laneArrow.palette);
+        ctx.translate(cx, note.y + colOffsetY);
+        ctx.rotate((col.rotation * Math.PI) / 180);
+        ctx.scale(col.scale, col.scale);
+        ctx.globalAlpha = fadeAlpha * col.opacity;
+        const passFilter = passProgress > 0 ? combineFilters('saturate(0.25) brightness(0.55)', col.filterCss) : col.filterCss;
+        if (passFilter) ctx.filter = passFilter;
+        noteSkin.drawArrow(ctx, 0, 0, 50 * passScale, note.lane, color, 'normal', laneArrow.palette);
         ctx.restore();
       }
       let drawStart = drawStartIdxRef.current;
@@ -1131,6 +1251,7 @@ export const useGameEngine = (
         drawFlashWash(startX - 12, 0, playfieldWidth + 24, H, 0.4);
       }
       ctx.restore();
+      for (const element of frontSceneElements) drawRuntimeSceneElement(element);
 
       // Flash / pulso / personaje de eventos del chart y de flechas concretas.
       if (flashActive && flashTarget === 'all') {
@@ -1145,6 +1266,32 @@ export const useGameEngine = (
         ctx.fillRect(0, 0, W, H);
         ctx.restore();
       }
+      if (autoRuntime.flashAlpha > 0 && autoRuntime.flashColor) {
+        ctx.save();
+        ctx.filter = 'none';
+        ctx.globalCompositeOperation = 'screen';
+        ctx.globalAlpha = Math.min(0.75, autoRuntime.flashAlpha);
+        ctx.fillStyle = autoRuntime.flashColor;
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
+      for (const element of hudSceneElements) drawRuntimeSceneElement(element);
+
+      // HUD / GUI: transformaciones y opacidad configurables sin verse afectado por eventos salvo alcance explícito.
+      if (typeof document !== 'undefined') {
+        const hudStyle = `${hudRuntime.visible ? 1 : 0}|${hudRuntime.x.toFixed(2)}|${hudRuntime.y.toFixed(2)}|${hudRuntime.scale.toFixed(3)}|${hudRuntime.rotation.toFixed(2)}|${hudRuntime.opacity.toFixed(3)}|${hudRuntime.filterCss}`;
+        if (hudStyle !== lastHudKeyRef.current) {
+          lastHudKeyRef.current = hudStyle;
+          const transform = `translate(${hudRuntime.x.toFixed(2)}px, ${hudRuntime.y.toFixed(2)}px) rotate(${hudRuntime.rotation.toFixed(2)}deg) scale(${hudRuntime.scale.toFixed(3)})`;
+          document.querySelectorAll<HTMLElement>('[data-play-hud]').forEach((node) => {
+            node.style.transform = transform;
+            node.style.opacity = hudRuntime.visible ? String(hudRuntime.opacity) : '0';
+            node.style.filter = hudRuntime.filterCss || '';
+            node.style.visibility = hudRuntime.visible ? '' : 'hidden';
+            node.style.transformOrigin = 'center center';
+          });
+        }
+      }
 
       // Comprobación dinámica de fin de juego y tiempo restante
       const duration = audioDurationRef.current > 0 ? audioDurationRef.current : (levelConfig?.durationSec ?? 240);
@@ -1158,6 +1305,8 @@ export const useGameEngine = (
       if (isGameOver) {
         isPlayingRef.current = false;
         isGameOverRef.current = true;
+        backgroundImagesRef.current.clear();
+        elementImagesRef.current.clear();
         if (audioRef.current) {
           audioRef.current.pause();
         }
@@ -1323,6 +1472,7 @@ export const useGameEngine = (
       const nowPaused = !prev.isPaused;
       isPausedRef.current = nowPaused;
       if (nowPaused) {
+        pauseCountRef.current += 1;
         if (audioRef.current) audioRef.current.pause();
         pausedTimeRef.current = Date.now();
         if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
@@ -1408,6 +1558,9 @@ export const useGameEngine = (
     pressEffectRef.current = [];
     particlesRef.current = [];
     missAnimRef.current = [];
+    pauseCountRef.current = 0;
+    lastHudKeyRef.current = '';
+    elementImagesRef.current.clear();
     notesHitRef.current = 0;
     notesPctRef.current = 0;
     resetEvents();
@@ -1451,6 +1604,17 @@ export const useGameEngine = (
       if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
     allNotesPassedAtRef.current = null;
+    backgroundImagesRef.current.clear();
+    elementImagesRef.current.clear();
+    lastHudKeyRef.current = '';
+    if (typeof document !== 'undefined') {
+      document.querySelectorAll<HTMLElement>('[data-play-hud]').forEach((node) => {
+        node.style.transform = '';
+        node.style.opacity = '';
+        node.style.filter = '';
+        node.style.visibility = '';
+      });
+    }
     setGameState(prev => ({ ...prev, isPlaying: false, isPaused: false, isGameOver: false }));
   }, [canvasRef, cancelPendingAudioPlay]);
 

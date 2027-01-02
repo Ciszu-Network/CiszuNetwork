@@ -145,6 +145,7 @@ function fingerprint(project: EditorProjectState): string {
     notes: project.notes,
     events: project.events,
     elements: project.elements,
+    scene: project.scene,
     recordings: project.recordings,
   });
 }
@@ -157,7 +158,13 @@ const TOOL_SHORTCUTS: Array<{ tool: EditorTool; glyph: string; icon?: EditorIcon
   { tool: 'tap', glyph: '↗', label: 'Pincel TAP', short: 'TAP', hint: '1', group: 'arrow' },
   { tool: 'hold', glyph: '⇢', label: 'Pincel HOLD', short: 'HOLD', hint: '2', group: 'arrow' },
   { tool: 'mine', glyph: '✕', label: 'Pincel MINE', short: 'MINE', hint: '3', group: 'arrow' },
-  ...ELEMENT_KIND_DEFS.map((def) => ({
+  { tool: 'shape', glyph: '⬟', icon: 'shapes', label: 'Figuras', short: 'Figuras', hint: '', group: 'element' },
+  { tool: 'pen', glyph: '✎', icon: 'pen', label: 'Pluma vectorial', short: 'Pluma', hint: '', group: 'element' },
+  { tool: 'brush', glyph: '🖌', icon: 'edit', label: 'Pincel / dibujo libre', short: 'Pincel', hint: '', group: 'element' },
+  { tool: 'eraser', glyph: '⌫', icon: 'trash', label: 'Borrador', short: 'Borrador', hint: '', group: 'element' },
+  { tool: 'wand', glyph: '✦', icon: 'wand', label: 'Varita mágica', short: 'Varita', hint: '', group: 'element' },
+  { tool: 'fill', glyph: '◐', icon: 'palette', label: 'Relleno automático', short: 'Relleno', hint: '', group: 'element' },
+  ...ELEMENT_KIND_DEFS.filter((def) => ['text', 'title', 'image'].includes(def.kind)).map((def) => ({
     tool: def.kind as EditorTool,
     glyph: def.glyph,
     label: def.label,
@@ -1088,6 +1095,72 @@ export default function LevelEditor({
     setSelectedKeyframeIndex(null);
   }, [applyChange]);
 
+  const explodeText = useCallback((element: EditorElement) => {
+    if (element.kind !== 'text' && element.kind !== 'title') return;
+    const chars = Array.from(element.text ?? '');
+    if (chars.length === 0) return;
+    const fontSize = element.fontSize ?? (element.kind === 'title' ? 58 : 34);
+    const spacing = Math.max(6, fontSize * 0.72 + (element.letterSpacing ?? 0));
+    const total = Math.max(0, chars.length - 1) * spacing;
+    const startX = element.x - total / 2;
+    const groupId = makeId('grp');
+    const maxZ = projectRef.current.elements.reduce((max, entry) => Math.max(max, entry.zIndex), 0);
+    const letterElements: EditorElement[] = [];
+    chars.forEach((char, index) => {
+      if (!char.trim()) return;
+      const letter = createElement('text', round3(startX + index * spacing), element.y, maxZ + 10 + index, 0);
+      Object.assign(letter, {
+        text: char,
+        name: `${element.name} · ${char}`,
+        fontSize,
+        color: element.color,
+        fillEnabled: element.fillEnabled !== false,
+        strokeEnabled: element.strokeEnabled === true,
+        stroke: element.stroke,
+        strokeWidth: element.strokeWidth ?? 3,
+        fontFamily: element.fontFamily ?? 'Rajdhani',
+        fontWeight: element.fontWeight ?? 700,
+        fontStyle: element.fontStyle ?? 'normal',
+        underline: element.underline,
+        letterSpacing: 0,
+        rotation: element.rotation,
+        scale: element.scale,
+        opacity: element.opacity,
+        width: fontSize * 0.7,
+        height: fontSize * 1.15,
+        startTime: element.startTime,
+        endTime: element.endTime,
+        groupId,
+        layerId: element.layerId ?? null,
+        keyframes: [],
+      });
+      letterElements.push(letter);
+    });
+    if (letterElements.length === 0) return;
+    const current = projectRef.current;
+    applyChange((state) => ({
+      ...state,
+      elements: [...state.elements.filter((entry) => entry.id !== element.id), ...letterElements],
+      scene: {
+        ...state.scene,
+        groups: [
+          ...state.scene.groups,
+          {
+            id: groupId,
+            name: `${element.name} · letras`,
+            parentId: element.groupId || 'gameplay_root',
+            layerId: element.layerId || undefined,
+            x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, keyframes: [],
+          },
+        ],
+      },
+    }));
+    setSelectedElementId(letterElements[0].id);
+    setSelectedKeyframeIndex(null);
+    toast(`Texto convertido en ${letterElements.length} elementos agrupados.`, 'success');
+    void current;
+  }, [applyChange, toast]);
+
   const duplicateElement = useCallback((id: string) => {
     const source = projectRef.current.elements.find((element) => element.id === id);
     if (!source) return;
@@ -1129,6 +1202,44 @@ export default function LevelEditor({
     setSelectedEventId(null);
     setPanelTab('inspector');
   }, [applyChange]);
+
+  const placeVectorPoint = useCallback((x: number, y: number, mode: 'pen' | 'brush', phase: 'start' | 'move' | 'end') => {
+    const current = projectRef.current;
+    const selected = selectedElementId ? current.elements.find((element) => element.id === selectedElementId) : null;
+    const isVectorTarget = Boolean(selected && (selected.kind === 'path' || selected.kind === 'brush' || selected.vector || (selected.points?.length ?? 0) > 0));
+    if (!isVectorTarget) {
+      if (mode === 'brush' && phase === 'move') return;
+      const maxZ = current.elements.reduce((max, element) => Math.max(max, element.zIndex), 0);
+      const created = createElement(mode === 'brush' ? 'brush' : 'path', round3(x), round3(y), maxZ + 10, 0);
+      created.points = [{ x: 0, y: 0 }];
+      created.width = 200;
+      created.height = 160;
+      created.fillEnabled = mode === 'pen';
+      created.strokeEnabled = true;
+      created.stroke = created.color;
+      created.strokeWidth = mode === 'brush' ? 8 : 3;
+      created.openPath = mode === 'brush';
+      created.vector = true;
+      applyChange((state) => ({ ...state, elements: [...state.elements, created] }));
+      setSelectedElementId(created.id);
+      setSelectedNoteKey(null);
+      setSelectedEventId(null);
+      setPanelTab('inspector');
+      return;
+    }
+    if (!selected || phase === 'end') return;
+    const points = selected.points ?? [];
+    const nextPoint = { x: round3(x - selected.x), y: round3(y - selected.y) };
+    const last = points[points.length - 1];
+    if (last && Math.hypot(last.x - nextPoint.x, last.y - nextPoint.y) < 2) return;
+    if (points.length >= 2000) return;
+    applyChange((state) => ({
+      ...state,
+      elements: state.elements.map((element) => (element.id === selected.id
+        ? { ...element, points: [...(element.points ?? []), nextPoint], vector: true, kind: mode === 'brush' ? 'brush' : (element.kind === 'brush' ? 'path' : element.kind), openPath: mode === 'brush' ? true : element.openPath }
+        : element)),
+    }), { coalesceKey: `vector-${selected.id}` });
+  }, [applyChange, selectedElementId]);
 
   const addNote = useCallback((type: 'tap' | 'hold' | 'mine', lane: number, time: number) => {
     const current = projectRef.current;
@@ -2562,6 +2673,8 @@ export default function LevelEditor({
                     hasItemClipboard={Boolean(itemClipboard)}
                     onPlaceElement={addElement}
                     onPlaceNote={addNote}
+                    onPlaceVectorPoint={placeVectorPoint}
+                    onDeleteElement={deleteElement}
                   />
                 </div>
               </div>
@@ -2702,6 +2815,8 @@ export default function LevelEditor({
                     hasItemClipboard={Boolean(itemClipboard)}
                     onPlaceElement={addElement}
                         onPlaceNote={addNote}
+                        onPlaceVectorPoint={placeVectorPoint}
+                        onDeleteElement={deleteElement}
                       />
                     </div>
                     <div className={`flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-2 py-1.5 text-[7px] font-bold uppercase tracking-widest ${theme.borderSoft} ${theme.faint}`}>
@@ -2783,6 +2898,7 @@ export default function LevelEditor({
                       onAddKeyframe={addKeyframe}
                       onUpdateKeyframe={updateKeyframe}
                       onDeleteKeyframe={deleteKeyframe}
+                      onExplodeText={explodeText}
                     />
                   </div>
                 </FloatingWindow>

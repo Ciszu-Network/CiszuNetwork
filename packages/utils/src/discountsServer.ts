@@ -369,10 +369,12 @@ export async function resolveDiscountCandidates(opts: {
 }): Promise<DiscountCandidate[]> {
   const config = restConfig();
   if (!config) return [];
-  const allRows = await listDiscountRows(config);
   const now = opts.now ?? Date.now();
   const user = opts.user ?? null;
-  const ctx = await loadUserContext(config, opts.website, user);
+  const [allRows, ctx] = await Promise.all([
+    listDiscountRows(config),
+    loadUserContext(config, opts.website, user),
+  ]);
   const userId = user?.userId && UUID_RE.test(user.userId) ? user.userId.trim() : null;
   const userRef = (user?.userRef || user?.userId || '').trim();
   const identificationValues = new Set<string>();

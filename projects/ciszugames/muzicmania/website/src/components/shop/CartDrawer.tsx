@@ -11,8 +11,10 @@ import {
   CurrencyIcon,
   RarityIcon,
   SearchIcon,
+  ShopGroupDropdown,
   ShopMultiFilterDropdown,
   ShopSortDropdown,
+  type GroupByMode,
   type SeasonMeta,
   shopPortalRoot,
 } from './ShopUi';
@@ -156,9 +158,10 @@ export default function CartDrawer({
   /** Renderiza el carrito embebido en una página (sin overlay ni drawer). */
   inline?: boolean;
 }) {
-  const [sort, setSort] = useState<'added' | 'name' | 'price_asc' | 'price_desc' | 'rarity'>('added');
+  const [sort, setSort] = useState<'added' | 'name-asc' | 'name-desc' | 'price-asc' | 'price-desc' | 'rarity-desc' | 'rarity-asc'>('added');
   const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
   const [rarityFilter, setRarityFilter] = useState<string[]>([]);
+  const [groupBy, setGroupBy] = useState<GroupByMode>('all');
   const [query, setQuery] = useState('');
 
   const categories = useMemo(() => Array.from(new Set(entries.map((entry) => entry.item.category))), [entries]);
@@ -175,7 +178,7 @@ export default function CartDrawer({
     { id: 'epic', label: 'Épico', color: '#c084fc', icon: <RarityIcon rarity="epic" size={13} /> },
     { id: 'legendary', label: 'Legendario', color: '#fbbf24', icon: <RarityIcon rarity="legendary" size={13} /> },
   ], []);
-  const visible = useMemo(() => {
+  const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const list = entries.filter((entry) => {
       if (categoryFilter.length > 0 && !categoryFilter.includes(entry.item.category)) return false;
@@ -188,13 +191,43 @@ export default function CartDrawer({
       : Number(entry.item.effective_price_points ?? entry.item.price_points);
     const rarityWeight: Record<string, number> = { common: 1, rare: 2, epic: 3, legendary: 4 };
     return [...list].sort((a, b) => {
-      if (sort === 'name') return a.item.name.localeCompare(b.item.name);
-      if (sort === 'price_asc') return price(a) - price(b);
-      if (sort === 'price_desc') return price(b) - price(a);
-      if (sort === 'rarity') return (rarityWeight[b.item.rarity] ?? 0) - (rarityWeight[a.item.rarity] ?? 0);
+      if (sort === 'name-asc') return a.item.name.localeCompare(b.item.name);
+      if (sort === 'name-desc') return b.item.name.localeCompare(a.item.name);
+      if (sort === 'price-asc') return price(a) - price(b);
+      if (sort === 'price-desc') return price(b) - price(a);
+      if (sort === 'rarity-desc') return (rarityWeight[b.item.rarity] ?? 0) - (rarityWeight[a.item.rarity] ?? 0) || a.item.name.localeCompare(b.item.name);
+      if (sort === 'rarity-asc') return (rarityWeight[a.item.rarity] ?? 0) - (rarityWeight[b.item.rarity] ?? 0) || a.item.name.localeCompare(b.item.name);
       return String(a.line.added_at ?? '').localeCompare(String(b.line.added_at ?? ''));
     });
   }, [categoryFilter, entries, query, rarityFilter, sort]);
+
+  const groupSections = useMemo(() => {
+    if (groupBy === 'all') return [{ key: 'all', label: 'Todos los artículos', color: '#22d3ee', icon: null as React.ReactNode, entries: filtered }];
+    const map = new Map<string, CartEntry[]>();
+    for (const entry of filtered) {
+      const key = groupBy === 'rarity' ? entry.item.rarity : entry.item.category;
+      const bucket = map.get(key) ?? [];
+      bucket.push(entry);
+      map.set(key, bucket);
+    }
+    const rarityOrder = ['legendary', 'epic', 'rare', 'common'];
+    const categoryOrder = ['profile_frame', 'title', 'profile_banner', 'arrow_skin', 'tail_skin', 'particle_skin', 'bundle', 'booster'];
+    const keys = Array.from(map.keys()).sort((a, b) => {
+      const order = groupBy === 'rarity' ? rarityOrder : categoryOrder;
+      return order.indexOf(a) - order.indexOf(b) || a.localeCompare(b);
+    });
+    return keys.map((key) => {
+      if (groupBy === 'rarity') {
+        const meta = rarityOptions.find((option) => option.id === key);
+        return { key: `rarity-${key}`, label: meta?.label ?? key, color: meta?.color ?? '#94a3b8', icon: <RarityIcon rarity={key} size={13} />, entries: map.get(key) ?? [] };
+      }
+      const meta = COSMETIC_CATEGORY_META[key] ?? { label: key, color: '#94a3b8' };
+      return { key: `category-${key}`, label: meta.label, color: meta.color, icon: <CategoryIcon category={key} size={13} />, entries: map.get(key) ?? [] };
+    });
+  }, [filtered, groupBy, rarityOptions]);
+  const visible = filtered;
+  const hasActiveFilters = Boolean(query.trim()) || categoryFilter.length > 0 || rarityFilter.length > 0 || sort !== 'added' || groupBy !== 'all';
+  const clearFilters = () => { setQuery(''); setCategoryFilter([]); setRarityFilter([]); setSort('added'); setGroupBy('all'); };
 
   const eligibleWish = entries.filter((entry) => entry.item.is_stackable || !(entry.item.permanent_owned ?? (entry.item.owned && !entry.item.is_trial)));
   const selectedCount = eligibleWish.filter((entry) => selectedForWish.has(lineKey(entry.line))).length;
@@ -211,9 +244,16 @@ export default function CartDrawer({
         aria-busy={busy || undefined}
       >
         <style>{`
-          .cart-qty-range { -webkit-appearance: none; appearance: none; height: 6px; border-radius: 9999px; background: linear-gradient(90deg,#22d3ee,#a855f7,#ff33cc); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
-          .cart-qty-range::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 9999px; background: radial-gradient(circle at 35% 30%,#fff,#f5d0fe 45%,#d946ef); border: 2px solid #fff; box-shadow: 0 0 12px rgba(217,70,239,.75); cursor: grab; }
-          .cart-qty-range::-moz-range-thumb { width: 16px; height: 16px; border-radius: 9999px; background: #d946ef; border: 2px solid #fff; }
+          .cart-qty-range { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; border-radius: 9999px; outline: none; cursor: pointer; background: transparent; }
+          .cart-qty-range::-webkit-slider-runnable-track { height: 7px; border-radius: 9999px; background: linear-gradient(90deg, #22d3ee 0%, #a855f7 var(--qty-pct, 50%), rgba(255,255,255,0.12) var(--qty-pct, 50%)); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08), 0 0 18px -8px rgba(217,70,239,0.7); }
+          .cart-qty-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; margin-top: -5.5px; border-radius: 9999px; background: radial-gradient(circle at 35% 30%, #fff 0%, #f5d0fe 45%, #d946ef 100%); border: 2px solid rgba(255,255,255,0.95); box-shadow: 0 0 0 4px rgba(217,70,239,0.18), 0 0 16px rgba(217,70,239,0.8); cursor: grab; }
+          .cart-qty-range::-moz-range-track { height: 7px; border-radius: 9999px; background: rgba(255,255,255,0.12); }
+          .cart-qty-range::-moz-range-progress { height: 7px; border-radius: 9999px; background: linear-gradient(90deg, #22d3ee, #a855f7); }
+          .cart-qty-range::-moz-range-thumb { width: 18px; height: 18px; border-radius: 9999px; background: #d946ef; border: 2px solid #fff; box-shadow: 0 0 12px rgba(217,70,239,0.75); }
+          .cart-check { appearance: none; -webkit-appearance: none; width: 18px; height: 18px; border-radius: 6px; border: 1.5px solid rgba(255,255,255,0.25); background: rgba(0,0,0,0.45); cursor: pointer; position: relative; transition: all .15s ease; }
+          .cart-check:checked { border-color: #f0abfc; background: linear-gradient(135deg, #22d3ee, #a855f7 55%, #ec4899); box-shadow: 0 0 14px rgba(217,70,239,0.55); }
+          .cart-check:checked::after { content: ''; position: absolute; inset: 0; margin: auto; width: 8px; height: 5px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg) translate(1px, -1px); }
+          .cart-check:disabled { opacity: .3; cursor: not-allowed; }
         `}</style>
         <div className="flex items-start justify-between gap-3 border-b border-white/10 p-4">
           <div>
@@ -241,9 +281,9 @@ export default function CartDrawer({
           />
         </div>
 
-        <div className="space-y-2 border-b border-white/10 px-3 py-2.5">
-          <label className="flex h-9 items-center gap-2 rounded-xl border border-white/10 bg-black/50 px-2.5">
-            <SearchIcon size={12} className="text-white/35" />
+        <div className="space-y-2 border-b border-white/10 px-3 py-3">
+          <label className="flex h-10 items-center gap-2 rounded-xl border border-fuchsia-300/15 bg-black/50 px-3 transition focus-within:border-fuchsia-300/50">
+            <SearchIcon size={13} className="text-white/35" />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -252,35 +292,46 @@ export default function CartDrawer({
             />
           </label>
           <div className="flex flex-wrap items-center gap-1.5">
-          <ShopMultiFilterDropdown
-            label="Categoría"
-            allLabel={`Todas (${entries.length})`}
-            value={categoryFilter}
-            onChange={setCategoryFilter}
-            options={categoryOptions}
-            triggerClassName="inline-flex h-9 items-center gap-2 rounded-xl border border-white/10 bg-black/50 px-2.5 text-[8px] font-black uppercase tracking-widest text-white/70 transition hover:border-white/25 hover:text-white"
-          />
-          <ShopMultiFilterDropdown
-            label="Rareza"
-            allLabel="Todas"
-            value={rarityFilter}
-            onChange={setRarityFilter}
-            options={rarityOptions}
-            triggerClassName="inline-flex h-9 items-center gap-2 rounded-xl border border-white/10 bg-black/50 px-2.5 text-[8px] font-black uppercase tracking-widest text-white/70 transition hover:border-white/25 hover:text-white"
-          />
-          <ShopSortDropdown
-            value={sort}
-            onChange={(value) => setSort(value as typeof sort)}
-            label="Ordenar carrito"
-            options={[
-              { id: 'added', label: 'Orden de añadido', icon: 'added', color: '#22d3ee' },
-              { id: 'name', label: 'Nombre A-Z', icon: 'name-asc', color: '#a78bfa' },
-              { id: 'price_asc', label: 'Precio: menor', icon: 'price-asc', color: '#34d399' },
-              { id: 'price_desc', label: 'Precio: mayor', icon: 'price-desc', color: '#fbbf24' },
-              { id: 'rarity', label: 'Rareza', icon: 'rarity', color: '#f472b6' },
-            ]}
-          />
+            <ShopMultiFilterDropdown
+              label="Categoría"
+              allLabel={`Todas (${entries.length})`}
+              value={categoryFilter}
+              onChange={setCategoryFilter}
+              options={categoryOptions}
+              triggerClassName="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-gradient-to-br from-white/[0.06] to-black/40 px-2.5 text-[8px] font-black uppercase tracking-widest text-white/70 transition hover:border-fuchsia-300/35 hover:text-white"
+            />
+            <ShopMultiFilterDropdown
+              label="Rareza"
+              allLabel="Todas"
+              value={rarityFilter}
+              onChange={setRarityFilter}
+              options={rarityOptions}
+              triggerClassName="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-gradient-to-br from-white/[0.06] to-black/40 px-2.5 text-[8px] font-black uppercase tracking-widest text-white/70 transition hover:border-fuchsia-300/35 hover:text-white"
+            />
+            <ShopSortDropdown
+              value={sort}
+              onChange={(value) => setSort(value as typeof sort)}
+              label="Ordenar carrito"
+              options={[
+                { id: 'added', label: 'Orden de añadido', icon: 'added', color: '#22d3ee' },
+                { id: 'name-asc', label: 'Nombre A → Z', icon: 'name-asc', color: '#a78bfa' },
+                { id: 'name-desc', label: 'Nombre Z → A', icon: 'name-desc', color: '#c4b5fd' },
+                { id: 'price-asc', label: 'Precio: menor', icon: 'price-asc', color: '#34d399' },
+                { id: 'price-desc', label: 'Precio: mayor', icon: 'price-desc', color: '#fbbf24' },
+                { id: 'rarity-desc', label: 'Rareza: mayor', icon: 'rarity', color: '#f472b6' },
+                { id: 'rarity-asc', label: 'Rareza: menor', icon: 'rarity', color: '#94a3b8' },
+              ]}
+            />
+            <ShopGroupDropdown value={groupBy} onChange={setGroupBy} />
+            {hasActiveFilters && (
+              <button type="button" onClick={clearFilters} className="inline-flex h-9 items-center gap-1 rounded-xl border border-rose-400/30 bg-rose-400/10 px-2.5 text-[8px] font-black uppercase tracking-widest text-rose-200 transition hover:bg-rose-400/20">
+                <CloseIcon size={10} /> Limpiar
+              </button>
+            )}
           </div>
+          {hasActiveFilters && (
+            <p className="text-[7px] font-black uppercase tracking-widest text-white/30">Mostrando {filtered.length} de {entries.length} artículos</p>
+          )}
         </div>
 
         <div className="flex-1 overflow-y-auto p-3">
@@ -292,123 +343,148 @@ export default function CartDrawer({
           ) : visible.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-white/10 p-6 text-center text-[9px] font-black uppercase tracking-widest text-white/35">No hay artículos en esa sección.</p>
           ) : (
-            <div className="space-y-2.5">
-              {visible.map((entry) => {
-                const { line, item, package: pkg } = entry;
-                const key = lineKey(line);
-                const canCoins = Number(item.price_coins ?? 0) > 0;
-                const selectable = item.is_stackable || !(item.permanent_owned ?? (item.owned && !item.is_trial));
-                const checked = selectedForWish.has(key);
-                const categoryMeta = COSMETIC_CATEGORY_META[item.category] ?? { label: item.category, color: '#94a3b8' };
-                const packageComponents = pkg
-                  ? [
-                      pkg.components.find((component) => component.category === 'arrow_skin'),
-                      pkg.components.find((component) => component.category === 'tail_skin'),
-                    ].filter((component): component is ShopItem => Boolean(component))
-                  : [];
-                return (
-                  <div key={key} data-cart-line={key} className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
-                    <div className="flex gap-3">
-                      <label className={`mt-1 flex cursor-pointer items-center ${selectable ? '' : 'cursor-not-allowed opacity-30'}`} title={selectable ? 'Seleccionar para guardar, desear o eliminar' : 'Ya posees este artículo'}>
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          disabled={!selectable}
-                          onChange={() => onToggleSelect(entry)}
-                          className="h-3.5 w-3.5 accent-fuchsia-400"
-                          aria-label={`Seleccionar ${item.name} para acciones del carrito`}
-                        />
-                      </label>
-                      <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black/40 p-1">
-                        {pkg ? (
-                          <div className="grid h-full grid-cols-2 gap-0.5">
-                            {(packageComponents.length > 0 ? packageComponents : pkg.components.slice(0, 2)).map((component) => (
-                              <div key={component.id} className="relative overflow-hidden rounded-lg bg-black/30">
-                                <CosmeticVisual item={{ ...component, metadata: component.metadata ?? null }} compact />
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <CosmeticVisual item={{ ...item, metadata: item.metadata ?? null }} compact />
-                        )}
-                        <span
-                          className="absolute left-1 top-1 inline-flex items-center gap-0.5 rounded-full border px-1 py-0.5 text-[6px] font-black uppercase tracking-widest backdrop-blur-md"
-                          style={{ color: categoryMeta.color, borderColor: `${categoryMeta.color}66`, backgroundColor: `${categoryMeta.color}1a` }}
-                        >
-                          <CategoryIcon category={item.category} size={8} />
-                        </span>
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="truncate text-center font-header text-sm font-black uppercase leading-tight text-white">{item.name}</p>
-                          <RarityBadge rarity={item.rarity} />
-                        </div>
-                        <div className="mt-1.5">
-                          <PriceDisplay item={item} currency={line.currency} size="sm" showDiscountReason={false} season={season} coinName={coinName} />
-                        </div>
-                        <CreatorLine item={item} compact />
-                      </div>
-                    </div>
-
-                    <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-white/5 pt-2">
-                      {item.is_stackable ? (
-                        <div className="flex flex-col gap-1.5">
-                          <div className="inline-flex items-center overflow-hidden rounded-xl border border-fuchsia-300/30 bg-black/50 shadow-[0_0_18px_-10px_rgba(217,70,239,0.8)]">
-                            <button type="button" disabled={busy || line.quantity <= 1} onClick={() => onQuantity(entry, line.quantity - 1)} className="grid h-8 w-8 place-items-center text-white hover:bg-white/10 disabled:opacity-30" aria-label={`Restar ${item.name}`}><MinusIcon size={11} /></button>
+            <div className="space-y-4">
+              {groupSections.map((section) => (
+                <section key={section.key} className="space-y-2.5">
+                  {section.key !== 'all' && (
+                    <header className="flex items-center gap-2 px-1 text-[8px] font-black uppercase tracking-[0.25em]" style={{ color: section.color }}>
+                      {section.icon}
+                      <span>{section.label}</span>
+                      <span className="text-white/25">({section.entries.length})</span>
+                      <span className="ml-auto h-px flex-1 bg-gradient-to-r from-white/15 to-transparent" />
+                    </header>
+                  )}
+                  {section.entries.map((entry) => {
+                    const { line, item, package: pkg } = entry;
+                    const key = lineKey(line);
+                    const canCoins = Number(item.price_coins ?? 0) > 0;
+                    const selectable = item.is_stackable || !(item.permanent_owned ?? (item.owned && !item.is_trial));
+                    const checked = selectedForWish.has(key);
+                    const sliderMax = Math.min(999, Math.max(10, line.quantity + 10, line.quantity * 2));
+                    const sliderPercent = sliderMax > 1 ? ((Math.min(line.quantity, sliderMax) - 1) / (sliderMax - 1)) * 100 : 100;
+                    const categoryMeta = COSMETIC_CATEGORY_META[item.category] ?? { label: item.category, color: '#94a3b8' };
+                    const packageComponents = pkg
+                      ? [
+                          pkg.components.find((component) => component.category === 'arrow_skin'),
+                          pkg.components.find((component) => component.category === 'tail_skin'),
+                        ].filter((component): component is ShopItem => Boolean(component))
+                      : [];
+                    return (
+                      <div key={key} data-cart-line={key} className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 transition hover:border-fuchsia-300/25">
+                        <div className="flex gap-3">
+                          <label className={`mt-1 flex cursor-pointer items-center ${selectable ? '' : 'cursor-not-allowed opacity-30'}`} title={selectable ? 'Seleccionar para guardar, desear o eliminar' : 'Ya posees este artículo'}>
                             <input
-                              type="number"
-                              min={1}
-                              max={999}
-                              value={line.quantity}
-                              disabled={busy}
-                              onChange={(event) => onQuantity(entry, Math.max(1, Math.min(999, Number(event.target.value) || 1)))}
-                              className="h-8 w-12 border-x border-white/10 bg-transparent text-center text-[10px] font-black text-white outline-none disabled:opacity-40"
-                              aria-label={`Cantidad de ${item.name}`}
+                              type="checkbox"
+                              checked={checked}
+                              disabled={!selectable}
+                              onChange={() => onToggleSelect(entry)}
+                              className="cart-check"
+                              aria-label={`Seleccionar ${item.name} para acciones del carrito`}
                             />
-                            <button type="button" disabled={busy || line.quantity >= 999} onClick={() => onQuantity(entry, line.quantity + 1)} className="grid h-8 w-8 place-items-center text-white hover:bg-white/10 disabled:opacity-30" aria-label={`Sumar ${item.name}`}><PlusIcon size={11} /></button>
+                          </label>
+                          <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black/40 p-1">
+                            {pkg ? (
+                              <div className="grid h-full grid-cols-2 gap-0.5">
+                                {(packageComponents.length > 0 ? packageComponents : pkg.components.slice(0, 2)).map((component) => (
+                                  <div key={component.id} className="relative overflow-hidden rounded-lg bg-black/30">
+                                    <CosmeticVisual item={{ ...component, metadata: component.metadata ?? null }} compact />
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <CosmeticVisual item={{ ...item, metadata: item.metadata ?? null }} compact />
+                            )}
+                            <span
+                              className="absolute left-1 top-1 inline-flex items-center gap-0.5 rounded-full border px-1 py-0.5 text-[6px] font-black uppercase tracking-widest backdrop-blur-md"
+                              style={{ color: categoryMeta.color, borderColor: `${categoryMeta.color}66`, backgroundColor: `${categoryMeta.color}1a` }}
+                            >
+                              <CategoryIcon category={item.category} size={8} />
+                            </span>
                           </div>
-                          <input
-                            type="range"
-                            min={1}
-                            max={Math.min(999, Math.max(2, line.quantity + 10))}
-                            value={line.quantity}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="truncate text-center font-header text-sm font-black uppercase leading-tight text-white">{item.name}</p>
+                              <RarityBadge rarity={item.rarity} />
+                            </div>
+                            <div className="mt-1.5">
+                              <PriceDisplay item={item} currency={line.currency} size="sm" showDiscountReason={false} season={season} coinName={coinName} />
+                            </div>
+                            <CreatorLine item={item} compact />
+                          </div>
+                        </div>
+
+                        <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-white/5 pt-2">
+                          {item.is_stackable ? (
+                            <div className="w-full rounded-2xl border border-fuchsia-300/20 bg-gradient-to-br from-fuchsia-500/[0.08] via-black/30 to-cyan-400/[0.06] p-2.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-1.5 text-[8px] font-black uppercase tracking-[0.2em] text-fuchsia-200">
+                                  <ListCheckIcon size={10} /> Unidades
+                                </span>
+                                <div className="inline-flex items-center overflow-hidden rounded-xl border border-fuchsia-300/30 bg-black/50 shadow-[0_0_18px_-10px_rgba(217,70,239,0.8)]">
+                                  <button type="button" disabled={busy || line.quantity <= 1} onClick={() => onQuantity(entry, line.quantity - 1)} className="grid h-8 w-8 place-items-center text-white hover:bg-white/10 disabled:opacity-30" aria-label={`Restar ${item.name}`}><MinusIcon size={11} /></button>
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    max={999}
+                                    value={line.quantity}
+                                    disabled={busy}
+                                    onChange={(event) => onQuantity(entry, Math.max(1, Math.min(999, Number(event.target.value) || 1)))}
+                                    className="h-8 w-12 border-x border-white/10 bg-transparent text-center text-[11px] font-black text-white outline-none [appearance:textfield] disabled:opacity-40 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                    aria-label={`Cantidad de ${item.name}`}
+                                  />
+                                  <button type="button" disabled={busy || line.quantity >= 999} onClick={() => onQuantity(entry, line.quantity + 1)} className="grid h-8 w-8 place-items-center text-white hover:bg-white/10 disabled:opacity-30" aria-label={`Sumar ${item.name}`}><PlusIcon size={11} /></button>
+                                </div>
+                              </div>
+                              <input
+                                type="range"
+                                min={1}
+                                max={sliderMax}
+                                value={Math.min(line.quantity, sliderMax)}
+                                disabled={busy}
+                                onChange={(event) => onQuantity(entry, Number(event.target.value) || 1)}
+                                className="cart-qty-range mt-1.5 w-full disabled:opacity-30"
+                                style={{ ['--qty-pct' as string]: `${sliderPercent}%` }}
+                                aria-label={`Deslizador de cantidad de ${item.name}`}
+                              />
+                              <div className="flex items-center justify-between text-[7px] font-black uppercase tracking-widest text-white/30">
+                                <span>1</span>
+                                <span>Desliza para ajustar</span>
+                                <span>{sliderMax}</span>
+                              </div>
+                            </div>
+                          ) : (
+                            <span className="rounded-lg border border-white/10 bg-white/[0.02] px-2 py-1 text-[8px] font-black uppercase tracking-widest text-white/40">{pkg ? 'Paquete' : 'Artículo único'}</span>
+                          )}
+                          {canCoins && (
+                            <div className="flex overflow-hidden rounded-xl border border-white/10 bg-black/30">
+                              <button type="button" disabled={busy} onClick={() => onCurrencyChange(entry, 'BEATZ')} className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest disabled:opacity-40 ${line.currency === 'BEATZ' ? 'bg-cyan-400/20 text-cyan-100' : 'text-white/35'}`}>
+                                {line.currency === 'BEATZ' && <CheckIcon size={9} />} <BeatzIcon size={10} /> Beatz
+                              </button>
+                              <button type="button" disabled={busy} onClick={() => onCurrencyChange(entry, 'COINS')} className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest disabled:opacity-40 ${line.currency === 'COINS' ? 'bg-amber-400/20 text-amber-100' : 'text-white/35'}`} style={line.currency === 'COINS' && season ? { background: `linear-gradient(135deg, ${season.currency.color}33, ${season.currency.color2}22)` } : undefined}>
+                                {line.currency === 'COINS' && <CheckIcon size={9} />} <CurrencyIcon currency="COINS" season={season} size={10} /> {season?.currencyShort ?? coinName}
+                              </button>
+                            </div>
+                          )}
+                          <button
+                            type="button"
                             disabled={busy}
-                            onChange={(event) => onQuantity(entry, Number(event.target.value) || 1)}
-                            className="cart-qty-range w-36 cursor-pointer disabled:opacity-30"
-                            aria-label={`Deslizador de cantidad de ${item.name}`}
-                          />
-                        </div>
-                      ) : (
-                        <span className="rounded-lg border border-white/10 bg-white/[0.02] px-2 py-1 text-[8px] font-black uppercase tracking-widest text-white/40">{pkg ? 'Paquete' : 'Artículo único'}</span>
-                      )}
-                      {canCoins && (
-                        <div className="flex overflow-hidden rounded-lg border border-white/10">
-                          <button type="button" disabled={busy} onClick={() => onCurrencyChange(entry, 'BEATZ')} className={`inline-flex items-center gap-1 px-2 py-1 text-[7px] font-black uppercase tracking-widest disabled:opacity-40 ${line.currency === 'BEATZ' ? 'bg-cyan-400/20 text-cyan-100' : 'text-white/35'}`}>
-                            {line.currency === 'BEATZ' && <CheckIcon size={9} />} <BeatzIcon size={10} /> Beatz
+                            onClick={() => {
+                              if (pkg && onViewPackage) onViewPackage(pkg);
+                              else onViewItem(item);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest text-white/50 hover:border-cyan-300/35 hover:text-cyan-200 disabled:opacity-40"
+                          >
+                            <EyeIcon size={10} /> Ver en tienda
                           </button>
-                          <button type="button" disabled={busy} onClick={() => onCurrencyChange(entry, 'COINS')} className={`inline-flex items-center gap-1 px-2 py-1 text-[7px] font-black uppercase tracking-widest disabled:opacity-40 ${line.currency === 'COINS' ? 'bg-amber-400/20 text-amber-100' : 'text-white/35'}`} style={line.currency === 'COINS' && season ? { background: `linear-gradient(135deg, ${season.currency.color}33, ${season.currency.color2}22)` } : undefined}>
-                            {line.currency === 'COINS' && <CheckIcon size={9} />} <CurrencyIcon currency="COINS" season={season} size={10} /> {season?.currencyShort ?? coinName}
+                          <button type="button" disabled={busy} onClick={() => onRemove(entry)} className="ml-auto inline-flex items-center gap-1 rounded-xl border border-rose-400/20 bg-rose-500/[0.06] px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest text-rose-300/80 hover:bg-rose-500/15 disabled:opacity-40" aria-label={`Quitar ${item.name}`}>
+                            <TrashIcon size={10} /> Quitar
                           </button>
                         </div>
-                      )}
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => {
-                          if (pkg && onViewPackage) onViewPackage(pkg);
-                          else onViewItem(item);
-                        }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-white/50 hover:border-cyan-300/35 hover:text-cyan-200 disabled:opacity-40"
-                      >
-                        <EyeIcon size={10} /> Ver en tienda
-                      </button>
-                      <button type="button" disabled={busy} onClick={() => onRemove(entry)} className="ml-auto inline-flex items-center gap-1 rounded-lg border border-rose-400/20 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-rose-300/80 hover:bg-rose-500/15 disabled:opacity-40" aria-label={`Quitar ${item.name}`}>
-                        <TrashIcon size={10} /> Quitar
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
+                      </div>
+                    );
+                  })}
+                </section>
+              ))}
             </div>
           )}
         </div>
@@ -421,7 +497,7 @@ export default function CartDrawer({
                 checked={allSelected}
                 disabled={eligibleWish.length === 0}
                 onChange={onSelectAll}
-                className="h-3.5 w-3.5 accent-fuchsia-400"
+                className="cart-check"
               />
               <ListCheckIcon size={11} /> Todos
             </label>

@@ -68,6 +68,7 @@ import { SeasonCurrencyCounter } from '@/components/season/SeasonUi';
 import { MissionsModal } from '@/components/economy/MissionsPanel';
 import AchievementsModal from '@/components/profile/AchievementsModal';
 import LevelMiniPlayer from '@/components/play/LevelMiniPlayer';
+import { preloadLevelAssets } from '@/lib/play/preload';
 import { loadPreferences, updatePreferences, isLangAvailable, reloadAfterPrefChange } from '@/lib/preferences';
 import { useToast, useActivityGuard, useDebugMode, Icon, LANGUAGE_OPTIONS, PresenceBadge, ProfileAvatar, ProfileFrame, ProfileName, SettingsDashboard, isLauncherRuntime, isInternalMuzicmaniaUrl, getMobileAppRuntime, openInAppBrowser } from '@ciszu/ui';
 
@@ -2205,6 +2206,9 @@ function PlayPageContent() {
   }, [editingKeyIndex, customKeys, mobileApp]);
 
   const [retryKey, setRetryKey] = useState(0);
+  const [loadingProgress, setLoadingProgress] = useState(0);
+  const [loadingLabel, setLoadingLabel] = useState('Preparando recursos…');
+  const startAttemptRef = useRef(0);
 
   const handleStartGame = (trackOverride?: Track | null, levelOverride?: LoadedLevel | null, options?: { playtest?: boolean }): boolean => {
     const track = trackOverride || selectedTrack;
@@ -2272,22 +2276,13 @@ function PlayPageContent() {
       })();
     }
 
-    loadingTimeoutRef.current = setTimeout(() => {
-      setCurrentLevel(level);
-    }, 50);
-    
     const newRecent = [track.id, ...recentTracks.filter(id => id !== track.id)].slice(0, 10);
     setRecentTracks(newRecent);
-    localStorage.setItem('play_recent', JSON.stringify(newRecent));
-    
-    const gameLoaderCopy = {
-      title: 'Iniciando partida',
-      subtitle: `${track.name} · preparando chart y audio…`,
-      accent: '#ff33cc',
-      variant: 'game' as const,
-    };
-    if (phase === 'game') triggerStageLoader(gameLoaderCopy, 900);
-    else pendingStageMetaRef.current = gameLoaderCopy;
+    try { localStorage.setItem('play_recent', JSON.stringify(newRecent)); } catch { /* storage */ }
+
+    const attemptId = ++startAttemptRef.current;
+    setLoadingProgress(2);
+    setLoadingLabel('Preparando recursos del nivel…');
     setPhase('game');
     setIsLoading(true);
     setResumeCountdown(null);
@@ -2307,13 +2302,20 @@ function PlayPageContent() {
     }));
     pendingGameDataRef.current = { notes, level };
     countdownPurposeRef.current = 'start';
-    
-    // Show loading for 800ms then start countdown (reuse unified resumeCountdown system)
-    loadingTimeoutRef.current = setTimeout(() => {
-      if (!gameActiveRef.current) return;
+
+    // Precarga real de fondos, imágenes, elementos y audio antes de contar 3-2-1.
+    void preloadLevelAssets(level, track, (percent, label) => {
+      if (attemptId !== startAttemptRef.current || !gameActiveRef.current) return;
+      setLoadingProgress(percent);
+      setLoadingLabel(label);
+    }).finally(() => {
+      if (attemptId !== startAttemptRef.current || !gameActiveRef.current) return;
+      setCurrentLevel(level);
+      setLoadingProgress(100);
+      setLoadingLabel('Nivel listo');
       setIsLoading(false);
       setResumeCountdown(3);
-    }, 800);
+    });
     return true;
   };
 
@@ -2525,6 +2527,7 @@ function PlayPageContent() {
         notes: Array.isArray(chosenNotes) ? chosenNotes : [],
         ...(Array.isArray(chosenEvents) && chosenEvents.length > 0 ? { events: chosenEvents } : {}),
         ...(Array.isArray(chosenElements) && chosenElements.length > 0 ? { elements: chosenElements } : {}),
+        ...(level.chart?.scene ? { scene: level.chart.scene } : {}),
       },
       events: {
         formatVersion: '1.0',
@@ -2680,6 +2683,7 @@ function PlayPageContent() {
 
   const handleAbortGame = () => {
     gameActiveRef.current = false;
+    startAttemptRef.current += 1;
     if (loadingTimeoutRef.current) { clearTimeout(loadingTimeoutRef.current); loadingTimeoutRef.current = null; }
     if (countdownIntervalRef.current) { clearInterval(countdownIntervalRef.current); countdownIntervalRef.current = null; }
     if (gameFinishedTimeoutRef.current) { clearTimeout(gameFinishedTimeoutRef.current); gameFinishedTimeoutRef.current = null; }
@@ -2721,6 +2725,7 @@ function PlayPageContent() {
 
   const stopPlaytestRuntime = () => {
     gameActiveRef.current = false;
+    startAttemptRef.current += 1;
     activeStopGame();
     if (loadingTimeoutRef.current) { clearTimeout(loadingTimeoutRef.current); loadingTimeoutRef.current = null; }
     if (countdownIntervalRef.current) { clearInterval(countdownIntervalRef.current); countdownIntervalRef.current = null; }
@@ -4710,7 +4715,7 @@ function PlayPageContent() {
                   </button>
                   <div className="w-px h-5 bg-white/10" />
                   <span className={`px-3 py-1.5 rounded-lg border text-[8px] font-black uppercase tracking-widest ${phase === 'local' ? 'border-neon-cyan/30 bg-neon-cyan/10 text-neon-cyan' : 'border-white/10 bg-white/5 text-gray-500'}`}>
-                    {phase === 'local' ? (localPlayMode === 'versus' ? 'LOCAL · VERSUS' : 'LOCAL · SOLO') : 'SOLO'}
+                    {phase === 'local' ? (localPlayMode === 'versus' ? 'VERSUS' : 'LOCAL') : 'SOLO'}
                   </span>
                   {phase === 'local' && (
                     <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-black/40 p-1" role="group" aria-label="Modo de juego local">
@@ -5167,7 +5172,27 @@ function PlayPageContent() {
                           transition={{ type: 'spring', damping: 25, stiffness: 200 }}
                           className="absolute top-full left-0 mt-2 w-72 bg-[#0a0a0a] border border-white/10 rounded-2xl shadow-2xl py-2 z-50"
                         >
-                          <div className="px-3 pb-2">
+                          <div className="sticky top-0 z-20 border-b border-white/5 bg-[#0a0a0a] px-3 pb-2.5">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedAlbums((prev) => (prev.includes('Álbum no declarado') ? prev.filter((album) => album !== 'Álbum no declarado') : [...prev, 'Álbum no declarado']))}
+                              className={`flex w-full items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition ${
+                                selectedAlbums.includes('Álbum no declarado')
+                                  ? 'border-amber-300/50 bg-amber-400/10 text-amber-200'
+                                  : 'border-amber-300/25 bg-amber-400/[0.04] text-amber-200/70 hover:border-amber-300/40 hover:text-amber-100'
+                              }`}
+                            >
+                              <span className={`grid h-4 w-4 shrink-0 place-items-center rounded border ${selectedAlbums.includes('Álbum no declarado') ? 'border-amber-300 bg-amber-300 text-black' : 'border-amber-300/40'}`}>
+                                {selectedAlbums.includes('Álbum no declarado') && <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
+                              </span>
+                              <span className="h-7 w-7 shrink-0 grid place-items-center rounded-lg border border-amber-300/25 bg-black/30 text-amber-300">{I.sad}</span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block text-[10px] font-black uppercase tracking-widest">Sin álbum</span>
+                                <span className="block text-[7px] font-black uppercase tracking-widest text-amber-300/60">Álbum no encontrado</span>
+                              </span>
+                            </button>
+                          </div>
+                          <div className="px-3 pb-2 pt-2">
                             <input
                               type="text"
                               placeholder={t.pages.play.phSearchAlbum}
@@ -5200,26 +5225,6 @@ function PlayPageContent() {
                               className="flex-1 px-2 py-1.5 text-[8px] font-black uppercase tracking-widest rounded-lg border border-white/10 text-gray-500 hover:text-white hover:bg-white/5 transition-all"
                             >
                               RECIENTES
-                            </button>
-                          </div>
-                          <div className="sticky top-0 z-10 bg-[#0a0a0a] px-3 pb-2">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedAlbums((prev) => (prev.includes('Álbum no declarado') ? prev.filter((album) => album !== 'Álbum no declarado') : [...prev, 'Álbum no declarado']))}
-                              className={`flex w-full items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition ${
-                                selectedAlbums.includes('Álbum no declarado')
-                                  ? 'border-amber-300/50 bg-amber-400/10 text-amber-200'
-                                  : 'border-amber-300/25 bg-amber-400/[0.04] text-amber-200/70 hover:border-amber-300/40 hover:text-amber-100'
-                              }`}
-                            >
-                              <span className={`grid h-4 w-4 shrink-0 place-items-center rounded border ${selectedAlbums.includes('Álbum no declarado') ? 'border-amber-300 bg-amber-300 text-black' : 'border-amber-300/40'}`}>
-                                {selectedAlbums.includes('Álbum no declarado') && <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
-                              </span>
-                              <span className="h-7 w-7 shrink-0 grid place-items-center rounded-lg border border-amber-300/25 bg-black/30 text-amber-300">{I.sad}</span>
-                              <span className="min-w-0 flex-1">
-                                <span className="block text-[10px] font-black uppercase tracking-widest">Sin álbum</span>
-                                <span className="block text-[7px] font-black uppercase tracking-widest text-amber-300/60">Álbum no encontrado</span>
-                              </span>
                             </button>
                           </div>
                           <div className="max-h-56 overflow-y-auto custom-scrollbar">
@@ -6122,6 +6127,11 @@ function PlayPageContent() {
                         className="w-16 h-16 border-t-2 border-r-2 border-neon-cyan rounded-full mb-6"
                       />
                       <p className="text-lg font-header font-black text-white uppercase tracking-[0.3em] animate-pulse">{t.pages.play.loadingLevel}</p>
+                      <p className="mt-2 text-[9px] font-black uppercase tracking-[0.25em] text-cyan-200/70">{loadingLabel}</p>
+                      <div className="mt-4 h-2 w-64 overflow-hidden rounded-full border border-white/10 bg-white/10">
+                        <div className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-fuchsia-500 to-amber-300 transition-all duration-200" style={{ width: `${Math.max(2, Math.min(100, loadingProgress))}%` }} />
+                      </div>
+                      <p className="mt-1 font-header text-xl font-black tabular-nums text-white">{loadingProgress}%</p>
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -6154,7 +6164,17 @@ function PlayPageContent() {
                   <div className="absolute inset-0 bg-black/85 backdrop-blur-xl z-40 flex flex-col items-center justify-center pointer-events-auto overflow-y-auto">
                     <div className="max-w-2xl w-full mx-auto px-6 py-8">
                       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="mb-4 flex justify-center">
-                        <GradientLogo theme={PAUSE_THEME} variant="logotipo" className="w-44" />
+                        <div className="relative">
+                          <img
+                            src={(selectedTrack as Track & { albumCover?: string | null }).albumCover || coverArtFor(selectedTrack)}
+                            alt={`Portada de ${selectedTrack.album}`}
+                            className="h-28 w-28 rounded-3xl border-2 border-cyan-300/40 object-cover shadow-[0_0_45px_-10px_rgba(34,211,238,0.75)]"
+                            onError={(event) => { event.currentTarget.src = coverArtFor(selectedTrack); }}
+                          />
+                          <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-fuchsia-300/40 bg-black/85 px-3 py-1 text-[7px] font-black uppercase tracking-widest text-fuchsia-200 backdrop-blur-md">
+                            {CHART_COMPLEXITIES.find((item) => item.id === selectedComplexity)?.label ?? selectedComplexity}
+                          </span>
+                        </div>
                       </motion.div>
                       <motion.h1 initial={{y:-30,opacity:0}} animate={{y:0,opacity:1}} className="text-4xl md:text-6xl font-header font-black uppercase italic tracking-tighter text-white drop-shadow-[0_0_50px_rgba(255,255,255,0.3)] text-center mb-1">{t.pages.play.paused.toUpperCase()}</motion.h1>
                       <p className="text-gray-500 uppercase tracking-[0.4em] font-bold text-xs text-center mb-6">{t.pages.play.pausedHint}</p>

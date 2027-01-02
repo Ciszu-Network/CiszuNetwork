@@ -2074,7 +2074,7 @@ export default function InventorySection({
         </div>
       )}
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
+      <div className={`grid gap-4 xl:items-start ${query.trim() || categoryFilter.length > 0 || rarityFilter.length > 0 ? 'xl:grid-cols-[minmax(0,1fr)]' : 'xl:grid-cols-[minmax(0,1fr)_320px]'}`}>
         <div className="min-w-0 space-y-5">
       {!isPromoView && (
         <div
@@ -2428,7 +2428,7 @@ export default function InventorySection({
       )}
         </div>
 
-        <aside className="min-w-0 xl:sticky xl:self-start" style={{ top: stickyTop }}>
+        <aside className={`min-w-0 xl:sticky xl:self-start ${query.trim() || categoryFilter.length > 0 || rarityFilter.length > 0 ? 'hidden' : ''}`} style={{ top: stickyTop }}>
             <SkinSetsPanel
               sets={skinSets}
               activeSetId={activeSetId}

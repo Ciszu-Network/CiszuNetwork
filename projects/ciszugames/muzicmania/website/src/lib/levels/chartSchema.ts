@@ -45,6 +45,25 @@ const eventSchema = z.object({
   target: z.enum(['all', 'background', 'arrows']).optional(),
   fadeIn: z.number().min(0).max(10).optional(),
   fadeOut: z.number().min(0).max(10).optional(),
+  guide: z.enum(['musical', 'generative', 'pattern']).optional(),
+  magnitude: z.number().min(0).max(5).optional(),
+  scope: z.object({
+    background: z.boolean().optional(),
+    arrows: z.boolean().optional(),
+    hud: z.boolean().optional(),
+    gui: z.boolean().optional(),
+    columns: z.array(z.number().int().min(0).max(3)).max(4).optional(),
+    groups: z.array(z.string().trim().max(64)).max(100).optional(),
+    layers: z.array(z.string().trim().max(64)).max(40).optional(),
+    elements: z.array(z.string().trim().max(64)).max(200).optional(),
+  }).optional(),
+  conditions: z.array(z.object({
+    metric: z.enum(['pauses', 'misses', 'hits', 'combo', 'life', 'accuracy', 'score', 'time', 'fail_streak', 'hit_streak']),
+    operator: z.enum(['>=', '<=', '==', '>', '<', '!=']),
+    value: z.number().finite(),
+  })).max(12).optional(),
+  conditionLogic: z.enum(['and', 'or']).optional(),
+  auto: z.boolean().optional(),
 });
 
 const keyframeSchema = z.object({
@@ -57,6 +76,8 @@ const keyframeSchema = z.object({
   color: safeColor.optional(),
   speed: z.number().min(0.25).max(3).optional(),
   trackSpeed: z.number().min(0.5).max(2).optional(),
+  sides: z.number().min(3).max(64).optional(),
+  strokeWidth: z.number().min(0).max(100).optional(),
   easing: easingSchema.optional(),
 });
 
@@ -80,7 +101,7 @@ const safeImageUrl = z.string().trim().max(500).refine((value) => {
 const elementSchema = z.object({
   id: z.string().trim().min(1).max(64),
   name: z.string().trim().max(80),
-  kind: z.enum(['rect', 'circle', 'triangle', 'diamond', 'star', 'ring', 'text', 'title', 'image', 'arrow']),
+  kind: z.enum(['rect', 'circle', 'triangle', 'diamond', 'star', 'ring', 'text', 'title', 'image', 'arrow', 'shape', 'polygon', 'line', 'path', 'brush']),
   x: z.number().min(-5000).max(5000),
   y: z.number().min(-5000).max(5000),
   width: z.number().min(1).max(3000),
@@ -99,6 +120,34 @@ const elementSchema = z.object({
   startTime: z.number().min(0).max(3600),
   endTime: z.number().min(0).max(3600),
   keyframes: z.array(keyframeSchema).max(120),
+  groupId: z.string().trim().max(64).nullable().optional(),
+  layerId: z.string().trim().max(64).nullable().optional(),
+  fillEnabled: z.boolean().optional(),
+  strokeEnabled: z.boolean().optional(),
+  strokeWidth: z.number().min(0).max(100).optional(),
+  sides: z.number().min(3).max(64).optional(),
+  vector: z.boolean().optional(),
+  points: z.array(z.object({ x: z.number().finite().min(-5000).max(5000), y: z.number().finite().min(-5000).max(5000) })).max(2000).optional(),
+  openPath: z.boolean().optional(),
+  fontFamily: z.string().trim().max(80).optional(),
+  fontWeight: z.number().min(100).max(900).optional(),
+  fontStyle: z.enum(['normal', 'italic']).optional(),
+  letterSpacing: z.number().min(-20).max(50).optional(),
+  underline: z.boolean().optional(),
+  blendMode: z.string().trim().max(32).optional(),
+  filters: z.object({
+    blur: z.number().min(0).max(50).optional(),
+    brightness: z.number().min(0).max(4).optional(),
+    contrast: z.number().min(0).max(4).optional(),
+    saturate: z.number().min(0).max(4).optional(),
+    hueRotate: z.number().min(-360).max(360).optional(),
+    grayscale: z.number().min(0).max(1).optional(),
+    sepia: z.number().min(0).max(1).optional(),
+  }).optional(),
+  mask: z.boolean().optional(),
+  rasterized: z.boolean().optional(),
+  editable: z.boolean().optional(),
+  system: z.enum(['hud', 'chart', 'gameplay']).nullable().optional(),
 });
 
 const recordingSchema = z.object({
@@ -134,12 +183,15 @@ const chartVariantSchema = z.object({
   trackSpeed: z.number().min(0.5).max(2).optional(),
 });
 
+const sceneSchema = z.object({}).passthrough();
+
 export const chartSchema = z.object({
   formatVersion: z.string().max(12).optional(),
   offset: z.number().min(-30).max(30).optional(),
   notes: z.array(noteSchema).max(5000),
   events: z.array(eventSchema).max(1000).optional(),
   elements: z.array(elementSchema).max(200).optional(),
+  scene: sceneSchema.optional(),
   variants: z.record(z.enum(['easy', 'normal', 'hard', 'expert']), chartVariantSchema).optional(),
   speedKeyframes: z.array(speedKeyframeSchema).max(200).optional(),
   meta: metaSchema.optional(),
@@ -151,7 +203,117 @@ function round3(value: number): number {
   return Math.round(value * 1000) / 1000;
 }
 
-export function normalizeTriggerEvents(raw: z.infer<typeof noteTriggerSchema>[] | undefined) {
+export function normalizeScene(raw: unknown) {
+  const defaultColumns: Array<import('@/types/level').EditorColumnConfig> = [0, 1, 2, 3].map((lane) => ({ lane, name: `Columna ${lane + 1}`, visible: true, opacity: 1, rotation: 0, offsetX: 0, offsetY: 0, scale: 1, speed: 1, color: null, keyframes: [] }));
+  if (!raw || typeof raw !== 'object') return undefined;
+  const data = raw as Record<string, any>;
+  const clamp = (value: unknown, min: number, max: number, fallback: number) => {
+    const num = Number(value);
+    return Number.isFinite(num) ? Math.max(min, Math.min(max, num)) : fallback;
+  };
+  const layersRaw = Array.isArray(data.layers) ? data.layers : [];
+  const groupsRaw = Array.isArray(data.groups) ? data.groups : [];
+  const columnsRaw = Array.isArray(data.columns) ? data.columns : [];
+  const hudRaw = data.hud && typeof data.hud === 'object' ? data.hud : {};
+  const autoRaw = data.automation && typeof data.automation === 'object' ? data.automation : {};
+  const layers = layersRaw.slice(0, 40).filter((row: any) => row && typeof row === 'object' && String(row.id ?? '').trim()).map((row: any) => ({
+    id: String(row.id).slice(0, 64),
+    name: String(row.name ?? 'Capa').slice(0, 80),
+    kind: ['gameplay', 'chart', 'hud', 'graphics', 'vector', 'raster'].includes(String(row.kind)) ? row.kind : 'graphics',
+    ...(row.parentId ? { parentId: String(row.parentId).slice(0, 64) } : {}),
+    locked: Boolean(row.locked),
+    visible: row.visible !== false,
+    opacity: clamp(row.opacity, 0, 1, 1),
+    ...(typeof row.blendMode === 'string' ? { blendMode: row.blendMode.slice(0, 32) } : {}),
+    ...(row.filters && typeof row.filters === 'object' ? { filters: row.filters } : {}),
+    system: Boolean(row.system),
+    editable: row.editable !== false,
+    order: clamp(row.order, -1000, 1000, 0),
+    vector: row.vector === true,
+    mask: row.mask === true,
+  }));
+  const groups = groupsRaw.slice(0, 300).filter((row: any) => row && typeof row === 'object' && String(row.id ?? '').trim()).map((row: any) => ({
+    id: String(row.id).slice(0, 64),
+    name: String(row.name ?? 'Grupo').slice(0, 80),
+    ...(row.parentId ? { parentId: String(row.parentId).slice(0, 64) } : {}),
+    ...(row.layerId ? { layerId: String(row.layerId).slice(0, 64) } : {}),
+    locked: Boolean(row.locked),
+    visible: row.visible !== false,
+    x: clamp(row.x, -5000, 5000, 0),
+    y: clamp(row.y, -5000, 5000, 0),
+    scale: clamp(row.scale, 0.05, 20, 1),
+    rotation: clamp(row.rotation, -3600, 3600, 0),
+    opacity: clamp(row.opacity, 0, 1, 1),
+    ...(row.startTime !== undefined ? { startTime: clamp(row.startTime, 0, 3600, 0) } : {}),
+    ...(row.endTime !== undefined ? { endTime: clamp(row.endTime, 0, 3600, 0) } : {}),
+    ...(Array.isArray(row.keyframes) ? { keyframes: row.keyframes.slice(0, 200) } : {}),
+    system: Boolean(row.system),
+    root: Boolean(row.root),
+  }));
+  const columns = defaultColumns.map((def) => {
+    const found = columnsRaw.find((row: any) => row && Number(row.lane) === def.lane);
+    if (!found) return def;
+    return {
+      ...def,
+      ...(typeof found.name === 'string' ? { name: found.name.slice(0, 60) } : {}),
+      visible: found.visible !== false,
+      opacity: clamp(found.opacity, 0, 1, 1),
+      rotation: clamp(found.rotation, -3600, 3600, 0),
+      offsetX: clamp(found.offsetX, -3000, 3000, 0),
+      offsetY: clamp(found.offsetY, -3000, 3000, 0),
+      scale: clamp(found.scale, 0.05, 10, 1),
+      speed: clamp(found.speed, 0.25, 4, 1),
+      color: typeof found.color === 'string' && found.color ? found.color.slice(0, 40) : null,
+      ...(typeof found.blendMode === 'string' ? { blendMode: found.blendMode.slice(0, 32) } : {}),
+      ...(found.filters && typeof found.filters === 'object' ? { filters: found.filters } : {}),
+      keyframes: Array.isArray(found.keyframes) ? found.keyframes.slice(0, 200) as import('@/types/level').EditorColumnKeyframe[] : [],
+    };
+  });
+  const hud = {
+    visible: hudRaw.visible !== false,
+    opacity: clamp(hudRaw.opacity, 0, 1, 1),
+    scale: clamp(hudRaw.scale, 0.1, 5, 1),
+    x: clamp(hudRaw.x, -3000, 3000, 0),
+    y: clamp(hudRaw.y, -3000, 3000, 0),
+    rotation: clamp(hudRaw.rotation, -3600, 3600, 0),
+    showScore: hudRaw.showScore !== false,
+    showLife: hudRaw.showLife !== false,
+    showCombo: hudRaw.showCombo !== false,
+    showSongInfo: hudRaw.showSongInfo !== false,
+  };
+  const normalizeAuto = (key: 'bounce' | 'pulse' | 'flash' | 'autoWait', fallback: Record<string, any>) => {
+    const src = autoRaw[key] && typeof autoRaw[key] === 'object' ? autoRaw[key] : {};
+    return {
+      ...fallback,
+      enabled: src.enabled === true,
+      intensity: clamp(src.intensity, 0, 4, fallback.intensity),
+      duration: clamp(src.duration, 0.05, 10, fallback.duration),
+      guide: ['musical', 'generative', 'pattern'].includes(String(src.guide)) ? src.guide : fallback.guide,
+      magnitude: clamp(src.magnitude, 0, 2, fallback.magnitude ?? 0),
+      ...(typeof src.color === 'string' ? { color: src.color.slice(0, 40) } : fallback.color ? { color: fallback.color } : {}),
+      ...(key === 'autoWait' ? {
+        inSec: clamp(src.inSec, 0, 10, fallback.inSec ?? 2),
+        outSec: clamp(src.outSec, 0, 10, fallback.outSec ?? 3),
+        lookaheadSec: clamp(src.lookaheadSec, 0.5, 20, fallback.lookaheadSec ?? 3),
+        fadeSec: clamp(src.fadeSec, 0.05, 5, fallback.fadeSec ?? 0.35),
+      } : {}),
+    };
+  };
+  return {
+    layers,
+    groups,
+    columns,
+    hud,
+    automation: {
+      bounce: normalizeAuto('bounce', { enabled: false, intensity: 0.6, duration: 0.35, guide: 'musical', magnitude: 0.06 }),
+      pulse: normalizeAuto('pulse', { enabled: false, intensity: 0.5, duration: 0.4, guide: 'musical', magnitude: 0.1 }),
+      flash: normalizeAuto('flash', { enabled: false, intensity: 0.4, duration: 0.25, guide: 'pattern', color: '#ffffff' }),
+      autoWait: normalizeAuto('autoWait', { enabled: false, intensity: 1, duration: 0.35, guide: 'pattern', inSec: 2, outSec: 3, lookaheadSec: 3, fadeSec: 0.35 }),
+    },
+  };
+}
+
+function normalizeTriggerEvents(raw: z.infer<typeof noteTriggerSchema>[] | undefined) {
   if (!raw || raw.length === 0) return undefined;
   return raw.map((event) => ({
     type: event.type,
@@ -178,6 +340,12 @@ function normalizeEvent(event: z.infer<typeof eventSchema>): LevelEvent {
     ...(event.target ? { target: event.target } : {}),
     ...(event.fadeIn !== undefined ? { fadeIn: round3(event.fadeIn) } : {}),
     ...(event.fadeOut !== undefined ? { fadeOut: round3(event.fadeOut) } : {}),
+    ...(event.guide ? { guide: event.guide } : {}),
+    ...(event.magnitude !== undefined ? { magnitude: round3(event.magnitude) } : {}),
+    ...(event.scope ? { scope: event.scope } : {}),
+    ...(event.conditions && event.conditions.length > 0 ? { conditions: event.conditions } : {}),
+    ...(event.conditionLogic ? { conditionLogic: event.conditionLogic } : {}),
+    ...(event.auto ? { auto: true } : {}),
   };
 }
 
@@ -203,6 +371,26 @@ function normalizeElement(element: z.infer<typeof elementSchema>): EditorElement
     zIndex: element.zIndex,
     visible: element.visible,
     ...(element.locked ? { locked: true } : {}),
+    ...(element.groupId ? { groupId: element.groupId } : {}),
+    ...(element.layerId ? { layerId: element.layerId } : {}),
+    ...(element.fillEnabled !== undefined ? { fillEnabled: element.fillEnabled } : {}),
+    ...(element.strokeEnabled !== undefined ? { strokeEnabled: element.strokeEnabled } : {}),
+    ...(element.strokeWidth !== undefined ? { strokeWidth: round3(element.strokeWidth) } : {}),
+    ...(element.sides !== undefined ? { sides: element.sides } : {}),
+    ...(element.vector ? { vector: true } : {}),
+    ...(element.points ? { points: element.points.map((p) => ({ x: round3(p.x), y: round3(p.y) })) } : {}),
+    ...(element.openPath ? { openPath: true } : {}),
+    ...(element.fontFamily ? { fontFamily: element.fontFamily } : {}),
+    ...(element.fontWeight !== undefined ? { fontWeight: element.fontWeight } : {}),
+    ...(element.fontStyle ? { fontStyle: element.fontStyle } : {}),
+    ...(element.letterSpacing !== undefined ? { letterSpacing: round3(element.letterSpacing) } : {}),
+    ...(element.underline ? { underline: true } : {}),
+    ...(element.blendMode ? { blendMode: element.blendMode } : {}),
+    ...(element.filters ? { filters: element.filters } : {}),
+    ...(element.mask ? { mask: true } : {}),
+    ...(element.rasterized ? { rasterized: true } : {}),
+    ...(element.editable === false ? { editable: false } : {}),
+    ...(element.system ? { system: element.system } : {}),
     startTime,
     endTime,
     keyframes: element.keyframes
@@ -218,6 +406,8 @@ function normalizeElement(element: z.infer<typeof elementSchema>): EditorElement
         ...(frame.color ? { color: frame.color } : {}),
         ...(frame.speed !== undefined ? { speed: round3(frame.speed) } : {}),
         ...(frame.trackSpeed !== undefined ? { trackSpeed: round3(frame.trackSpeed) } : {}),
+        ...(frame.sides !== undefined ? { sides: frame.sides } : {}),
+        ...(frame.strokeWidth !== undefined ? { strokeWidth: round3(frame.strokeWidth) } : {}),
         ...(frame.easing ? { easing: frame.easing } : {}),
       })),
   };
@@ -274,6 +464,7 @@ export function normalizeChart(raw: unknown, fallbackOffset = 0): ChartData | nu
     ...(data.elements && data.elements.length > 0
       ? { elements: data.elements.map(normalizeElement) }
       : {}),
+    ...(data.scene ? { scene: normalizeScene(data.scene) } : {}),
     ...(Object.keys(variants).length > 0 ? { variants } : {}),
     ...(data.speedKeyframes && data.speedKeyframes.length > 0
       ? { speedKeyframes: data.speedKeyframes.slice().sort((a, b) => a.time - b.time).map((frame) => ({

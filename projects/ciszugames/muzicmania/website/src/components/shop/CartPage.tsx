@@ -352,8 +352,13 @@ export default function CartPage() {
     });
   };
 
+  const isSelectableCartEntry = (entry: CartEntry) => {
+    const permanentOwned = Boolean(entry.item.permanent_owned ?? (entry.item.owned && !entry.item.is_trial));
+    return entry.item.is_stackable || !permanentOwned;
+  };
+
   const toggleSelectWish = (entry: CartEntry) => {
-    if (entry.item.owned) return;
+    if (!isSelectableCartEntry(entry)) return;
     const key = cartLineKey(entry.line);
     setSelectedForWish((previous) => {
       const next = new Set(previous);
@@ -364,7 +369,7 @@ export default function CartPage() {
   };
 
   const selectAllWish = () => {
-    const eligible = cartEntries.filter((entry) => !entry.item.owned);
+    const eligible = cartEntries.filter(isSelectableCartEntry);
     setSelectedForWish((previous) => {
       const allSelected = eligible.length > 0 && eligible.every((entry) => previous.has(cartLineKey(entry.line)));
       if (allSelected) return new Set();
@@ -373,7 +378,10 @@ export default function CartPage() {
   };
 
   const addSelectedToWishes = async () => {
-    const selected = cartEntries.filter((entry) => !entry.item.owned && selectedForWish.has(cartLineKey(entry.line)));
+    const selected = cartEntries.filter((entry) => {
+      const permanentOwned = Boolean(entry.item.permanent_owned ?? (entry.item.owned && !entry.item.is_trial));
+      return !permanentOwned && selectedForWish.has(cartLineKey(entry.line));
+    });
     if (selected.length === 0 || interactionBusy) return;
     setInteractionBusy('wish-batch');
     let added = 0;
@@ -395,7 +403,7 @@ export default function CartPage() {
   };
 
   const addSelectedToSaves = async () => {
-    const selected = cartEntries.filter((entry) => !entry.item.owned && selectedForWish.has(cartLineKey(entry.line)));
+    const selected = cartEntries.filter((entry) => isSelectableCartEntry(entry) && selectedForWish.has(cartLineKey(entry.line)));
     if (selected.length === 0 || interactionBusy) return;
     setInteractionBusy('save-batch');
     let saved = 0;
@@ -616,6 +624,7 @@ export default function CartPage() {
           onRemove={removeCartEntry}
           onCurrencyChange={changeCartCurrency}
           onViewItem={viewItem}
+          onViewPackage={(pkg) => router.push(`/shop?item=${encodeURIComponent(pkg.slug)}`)}
           onCheckout={() => void checkoutCart()}
           busy={checkoutBusy}
         />

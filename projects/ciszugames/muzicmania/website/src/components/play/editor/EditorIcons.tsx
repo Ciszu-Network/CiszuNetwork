@@ -191,6 +191,11 @@ export const ELEMENT_KIND_ICON: Record<EditorElementKind, EditorIconName> = {
   text: 'text',
   title: 'title',
   image: 'image',
+  shape: 'shapes',
+  polygon: 'shapes',
+  line: 'wave',
+  path: 'pen',
+  brush: 'edit',
 };
 
 export const DIFFICULTY_META: Record<LevelDifficulty, { label: string; tier: string; color: string; icon: EditorIconName; short: string }> = {
@@ -213,6 +218,11 @@ export const ELEMENT_KIND_GLYPH: Record<EditorElementKind, string> = {
   text: 'T',
   title: 'H1',
   image: '🖼',
+  shape: '⬟',
+  polygon: '⬠',
+  line: '╱',
+  path: '✎',
+  brush: '🖌',
 };
 
 export const SPECTRUM_ICON: Record<string, EditorIconName> = {

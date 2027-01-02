@@ -219,6 +219,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [purchaseBusy, setPurchaseBusy] = useState(false);
   const [purchaseError, setPurchaseError] = useState('');
+  const purchaseAttemptRef = useRef<{ signature: string; key: string } | null>(null);
   const purchaseLockRef = useRef(false);
   const checkoutLockRef = useRef(false);
   const [interactionBusy, setInteractionBusy] = useState<string | null>(null);
@@ -963,6 +964,10 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
       return false;
     }
     purchaseLockRef.current = true;
+    const signature = `${item.id}:${quantity}:${safeCurrency}`;
+    const previousAttempt = purchaseAttemptRef.current;
+    const idempotencyKey = previousAttempt?.signature === signature ? previousAttempt.key : globalThis.crypto.randomUUID();
+    purchaseAttemptRef.current = { signature, key: idempotencyKey };
     setPurchaseBusy(true);
     setPurchaseError('');
     setCheckoutBusy(true);
@@ -970,7 +975,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
     setError('');
     setPaymentStatus('');
     try {
-      const result = await purchaseItem(item.id, undefined, { quantity, currency: safeCurrency, source: 'direct' });
+      const result = await purchaseItem(item.id, idempotencyKey, { quantity, currency: safeCurrency, source: 'direct' });
       dispatchWalletUpdate(result.points);
       requestEconomyRefresh();
       setPaymentStatus(`${item.name}${quantity > 1 ? ` x${quantity}` : ''} añadido ${item.category === 'booster' ? 'al inventario' : 'a tu cuenta'}.`);
@@ -995,6 +1000,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
       }
       setQuantityState(null);
       setSelectedItem((current) => (current && current.id === item.id ? null : current));
+      purchaseAttemptRef.current = null;
       // Refrescos en segundo plano: la compra ya está confirmada y el modal se cierra de inmediato.
       if (safeCurrency === 'COINS' || Number(result.total_coins ?? 0) > 0) void seasonCtx.refresh();
       void refreshWallet();
@@ -1038,10 +1044,10 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
     }
   };
 
-  const handleBuyClick = (item: ShopItem, currencyValue: ShopCurrency = 'BEATZ') => {
-    if (purchaseLockRef.current) return;
+  const handleBuyClick = (item: ShopItem, currencyValue: ShopCurrency = 'BEATZ'): Promise<void> => {
+    if (purchaseLockRef.current) return Promise.resolve();
     const permanentOwned = Boolean(item.permanent_owned ?? (item.owned && !item.is_trial));
-    if (permanentOwned && !item.is_stackable) return;
+    if (permanentOwned && !item.is_stackable) return Promise.resolve();
     const safeCurrency = currencyAllowed(item, currencyValue);
     if (prefs.auto_cart_pay) {
       const unit = safeCurrency === 'COINS' ? Number(item.price_coins ?? 0) : Number(item.effective_price_points ?? item.price_points);
@@ -1052,19 +1058,19 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
           itemName: item.name,
           needs: [{ currency: safeCurrency, missing: unit - knownBalance, required: unit, balance: knownBalance }],
         });
-        return;
+        return Promise.resolve();
       }
     }
     if (item.is_stackable) {
       setPurchaseError('');
       setQuantityState({ item, mode: prefs.auto_cart_pay ? 'buy' : 'cart', currency: safeCurrency });
-      return;
+      return Promise.resolve();
     }
     if (!prefs.auto_cart_pay) {
       addToCart(item, 1, safeCurrency, true);
-      return;
+      return Promise.resolve();
     }
-    void purchaseDirect(item, 1, safeCurrency);
+    return purchaseDirect(item, 1, safeCurrency).then(() => undefined);
   };
 
   const handleCartClick = (item: ShopItem, currencyValue: ShopCurrency = 'BEATZ', openCart = false) => {
@@ -1080,16 +1086,16 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
     addToCart(item, 1, safeCurrency, openCart);
   };
 
-  const handleQuantityConfirm = (quantity: number, currencyValue: ShopCurrency) => {
-    if (!quantityState || purchaseLockRef.current) return;
+  const handleQuantityConfirm = async (quantity: number, currencyValue: ShopCurrency): Promise<boolean> => {
+    if (!quantityState || purchaseLockRef.current) return false;
     const { item, mode } = quantityState;
     if (mode === 'cart') {
       addToCart(item, quantity, currencyValue, true);
       setPurchaseError('');
       setQuantityState(null);
-    } else {
-      void purchaseDirect(item, quantity, currencyValue);
+      return true;
     }
+    return purchaseDirect(item, quantity, currencyValue);
   };
 
   // ── Prueba limitada / Ticket deseado ─────────────────────────────────────
@@ -2497,10 +2503,9 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
           onBuy={(item, currencyValue) => {
             if (item.is_stackable) {
               setSelectedItem(null);
-              handleBuyClick(item, currencyValue);
-              return;
+              return handleBuyClick(item, currencyValue);
             }
-            handleBuyClick(item, currencyValue);
+            return handleBuyClick(item, currencyValue);
           }}
           onAddToCart={(item, currencyValue) => {
             setSelectedItem(null);
@@ -2521,7 +2526,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
           trialExpiresAt={trialItem.is_trial ? trialItem.trial_expires_at ?? null : null}
           busy={busy === `trial:${trialItem.id}`}
           interactionBusy={interactionBusy !== null}
-          onClaim={(tickets) => void handleTrialClaim(trialItem, tickets)}
+          onClaim={(tickets) => handleTrialClaim(trialItem, tickets)}
           onToggleInteraction={(target, kind) => void toggleInteraction(target, kind)}
           onOpenInfo={() => { setTrialItemId(null); setSelectedItem(trialItem); }}
           onClose={() => setTrialItemId(null)}

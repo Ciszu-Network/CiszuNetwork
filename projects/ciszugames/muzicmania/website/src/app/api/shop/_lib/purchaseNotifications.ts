@@ -2,7 +2,11 @@ export interface PurchaseNotificationLine {
   item_id?: string;
   slug?: string;
   name?: string;
+  description?: string;
   category?: string;
+  rarity?: string;
+  asset_key?: string;
+  metadata?: Record<string, unknown> | null;
   quantity?: number;
   currency?: string;
 }
@@ -24,51 +28,20 @@ export async function createPurchaseNotification(opts: {
   if (idempotent) return false;
   if (!Array.isArray(lines) || lines.length === 0) return false;
   try {
-    // Los pedidos nuevos tienen order_id único; las repeticiones idempotentes ya
-    // salen arriba, así que evitamos una consulta extra de duplicados.
-    const itemIds = Array.from(new Set(lines.map((line) => String(line.item_id ?? '')).filter(Boolean)));
-    let itemMap = new Map<string, {
-      id: string;
-      slug: string;
-      name: string;
-      description: string | null;
-      category: string;
-      rarity: string;
-      asset_key: string;
-      metadata: Record<string, unknown> | null;
-    }>();
-    if (itemIds.length > 0) {
-      const { data: rows } = await admin
-        .schema('muzicmania')
-        .from('shop_items')
-        .select('id,slug,name,description,category,rarity,asset_key,metadata')
-        .in('id', itemIds);
-      itemMap = new Map(
-        ((Array.isArray(rows) ? rows : []) as Array<{
-          id: string;
-          slug: string;
-          name: string;
-          description: string | null;
-          category: string;
-          rarity: string;
-          asset_key: string;
-          metadata: Record<string, unknown> | null;
-        }>).map((row) => [String(row.id), row]),
-      );
-    }
-
+    // Las líneas del checkout ya traen los datos del artículo: evitamos una
+    // consulta extra a shop_items para responder antes.
     const enriched = lines.map((line) => {
-      const row = itemMap.get(String(line.item_id ?? ''));
       const quantity = Math.max(1, Math.trunc(Number(line.quantity) || 1));
+      const slug = String(line.slug ?? '');
       return {
-        id: row?.id ?? String(line.item_id ?? ''),
-        slug: row?.slug ?? String(line.slug ?? ''),
-        name: row?.name ?? String(line.name ?? 'Artículo'),
-        description: row?.description ?? '',
-        category: row?.category ?? String(line.category ?? 'title'),
-        rarity: row?.rarity ?? 'common',
-        asset_key: row?.asset_key ?? (row?.slug ?? String(line.slug ?? 'default')),
-        metadata: row?.metadata ?? null,
+        id: String(line.item_id ?? ''),
+        slug,
+        name: String(line.name ?? 'Artículo'),
+        description: String(line.description ?? ''),
+        category: String(line.category ?? 'title'),
+        rarity: String(line.rarity ?? 'common'),
+        asset_key: String(line.asset_key ?? slug ?? 'default'),
+        metadata: line.metadata && typeof line.metadata === 'object' ? line.metadata : null,
         quantity,
       };
     });

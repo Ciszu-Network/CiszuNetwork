@@ -532,20 +532,23 @@ export function ShopModalShell({
   maxWidth = 'max-w-lg',
   ariaLabel,
   zIndex = 340,
+  busy = false,
 }: {
   children: ReactNode;
   onClose: () => void;
   maxWidth?: string;
   ariaLabel: string;
   zIndex?: number;
+  busy?: boolean;
 }) {
+  const safeClose = () => { if (!busy) onClose(); };
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape' && !busy) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [busy, onClose]);
   if (typeof document === 'undefined') return null;
   return createPortal(
     <div
@@ -554,7 +557,8 @@ export function ShopModalShell({
       role="dialog"
       aria-modal="true"
       aria-label={ariaLabel}
-      onClick={onClose}
+      aria-busy={busy || undefined}
+      onClick={safeClose}
     >
       <div
         className={`max-h-[92vh] w-full overflow-y-auto rounded-3xl border border-white/10 bg-[#080812] p-5 shadow-[0_0_80px_-20px_rgba(168,85,247,0.6)] sm:p-6 ${maxWidth}`}

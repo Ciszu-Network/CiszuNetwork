@@ -2,11 +2,20 @@ import type { Track } from '@/data/tracks';
 import type {
   ChartData,
   ChartNote,
+  AutoEventConfig,
+  EditorAutomation,
+  EditorColumnConfig,
   EditorEasing,
   EditorElement,
   EditorElementKind,
+  EditorGroup,
   EditorKeyframe,
+  EditorLayer,
+  EditorScene,
+  EventCondition,
+  EventScope,
   EventType,
+  HudConfig,
   LevelDifficulty,
   LevelEvent,
   NoteTriggerEvent,
@@ -135,8 +144,193 @@ export interface EditorProjectState {
   notes: ChartNote[];
   events: LevelEvent[];
   elements: EditorElement[];
+  /** Escena: capas, grupos, columnas, HUD y automatizaciones. */
+  scene: EditorScene;
   recordings: EditorRecording[];
   createdAt?: string | null;
+}
+
+export const GAMEPLAY_GROUP_ID = 'gameplay_root';
+export const GAMEPLAY_LAYER_ID = 'layer_gameplay';
+export const CHART_LAYER_ID = 'layer_chart';
+export const HUD_LAYER_ID = 'layer_hud';
+export const HUD_GROUP_ID = 'group_hud';
+export const ARROWS_GROUP_ID = 'group_arrows';
+
+export function createDefaultColumns(): EditorColumnConfig[] {
+  return [0, 1, 2, 3].map((lane) => ({
+    lane,
+    name: `Columna ${lane + 1}`,
+    visible: true,
+    opacity: 1,
+    rotation: 0,
+    offsetX: 0,
+    offsetY: 0,
+    scale: 1,
+    speed: 1,
+    color: null,
+    keyframes: [],
+  }));
+}
+
+export function createDefaultHud(): HudConfig {
+  return { visible: true, opacity: 1, scale: 1, x: 0, y: 0, rotation: 0, showScore: true, showLife: true, showCombo: true, showSongInfo: true };
+}
+
+export function createDefaultAutomation(): EditorAutomation {
+  return {
+    bounce: { enabled: false, intensity: 0.6, duration: 0.35, guide: 'musical', magnitude: 0.06 },
+    pulse: { enabled: false, intensity: 0.5, duration: 0.4, guide: 'musical', magnitude: 0.1 },
+    flash: { enabled: false, intensity: 0.4, duration: 0.25, guide: 'pattern', color: '#ffffff' },
+    autoWait: { enabled: false, intensity: 1, duration: 0.35, guide: 'pattern', inSec: 2, outSec: 3, lookaheadSec: 3, fadeSec: 0.35 },
+  };
+}
+
+export function createDefaultScene(): EditorScene {
+  return {
+    layers: [
+      { id: GAMEPLAY_LAYER_ID, name: 'Gameplay', kind: 'gameplay', order: 0, system: true, editable: false, opacity: 1, visible: true },
+      { id: CHART_LAYER_ID, name: 'Espectro de flechas', kind: 'chart', parentId: GAMEPLAY_LAYER_ID, order: 1, system: true, editable: false, opacity: 1, visible: true },
+      { id: HUD_LAYER_ID, name: 'HUD / GUI', kind: 'hud', parentId: GAMEPLAY_LAYER_ID, order: 100, system: true, editable: false, opacity: 1, visible: true },
+    ],
+    groups: [
+      { id: GAMEPLAY_GROUP_ID, name: 'Gameplay', root: true, system: true, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, layerId: GAMEPLAY_LAYER_ID },
+      { id: ARROWS_GROUP_ID, name: 'Flechas', system: true, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, parentId: GAMEPLAY_GROUP_ID, layerId: CHART_LAYER_ID },
+      { id: HUD_GROUP_ID, name: 'HUD', system: true, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, parentId: GAMEPLAY_GROUP_ID, layerId: HUD_LAYER_ID },
+    ],
+    columns: createDefaultColumns(),
+    hud: createDefaultHud(),
+    automation: createDefaultAutomation(),
+  };
+}
+
+export function normalizeScene(raw: unknown): EditorScene {
+  const base = createDefaultScene();
+  if (!raw || typeof raw !== 'object') return base;
+  const data = raw as Record<string, unknown>;
+  const layersRaw = Array.isArray(data.layers) ? data.layers : [];
+  const groupsRaw = Array.isArray(data.groups) ? data.groups : [];
+  const columnsRaw = Array.isArray(data.columns) ? data.columns : [];
+  const hudRaw = data.hud && typeof data.hud === 'object' ? data.hud as Record<string, unknown> : {};
+  const autoRaw = data.automation && typeof data.automation === 'object' ? data.automation as Record<string, unknown> : {};
+  const layers = base.layers.map((layer) => {
+    const found = layersRaw.find((entry: any) => entry && entry.id === layer.id) as Record<string, unknown> | undefined;
+    return found ? { ...layer, ...found, kind: layer.kind, name: layer.name, system: true, editable: false } : layer;
+  });
+  for (const entry of layersRaw) {
+    if (!entry || typeof entry !== 'object') continue;
+    const row = entry as Record<string, unknown>;
+    const id = String(row.id ?? '').trim();
+    if (!id || layers.some((layer) => layer.id === id)) continue;
+    if (layers.length >= 40) break;
+    const kind = ['graphics', 'vector', 'raster'].includes(String(row.kind)) ? String(row.kind) as EditorLayer['kind'] : 'graphics';
+    layers.push({
+      id,
+      name: String(row.name ?? 'Capa').slice(0, 80),
+      kind,
+      parentId: row.parentId ? String(row.parentId) : GAMEPLAY_LAYER_ID,
+      locked: Boolean(row.locked),
+      visible: row.visible !== false,
+      opacity: Number.isFinite(Number(row.opacity)) ? Math.max(0, Math.min(1, Number(row.opacity))) : 1,
+      blendMode: typeof row.blendMode === 'string' ? row.blendMode : undefined,
+      filters: row.filters && typeof row.filters === 'object' ? row.filters as EditorLayer['filters'] : undefined,
+      order: Number.isFinite(Number(row.order)) ? Number(row.order) : 10 + layers.length,
+      vector: row.vector === true || kind === 'vector',
+      mask: row.mask === true,
+    });
+  }
+  layers.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const groups: EditorGroup[] = base.groups.map((group) => ({ ...group }));
+  for (const entry of groupsRaw) {
+    if (!entry || typeof entry !== 'object') continue;
+    const row = entry as Record<string, unknown>;
+    const id = String(row.id ?? '').trim();
+    if (!id) continue;
+    const existingIndex = groups.findIndex((group) => group.id === id);
+    const isSystem = existingIndex >= 0 && groups[existingIndex].system;
+    if (isSystem) continue;
+    if (groups.length >= 300) break;
+    groups.push({
+      id,
+      name: String(row.name ?? 'Grupo').slice(0, 80),
+      parentId: row.parentId ? String(row.parentId) : GAMEPLAY_GROUP_ID,
+      layerId: row.layerId ? String(row.layerId) : undefined,
+      locked: Boolean(row.locked),
+      visible: row.visible !== false,
+      x: Number.isFinite(Number(row.x)) ? Number(row.x) : 0,
+      y: Number.isFinite(Number(row.y)) ? Number(row.y) : 0,
+      scale: Number.isFinite(Number(row.scale)) ? Math.max(0.05, Math.min(20, Number(row.scale))) : 1,
+      rotation: Number.isFinite(Number(row.rotation)) ? Number(row.rotation) : 0,
+      opacity: Number.isFinite(Number(row.opacity)) ? Math.max(0, Math.min(1, Number(row.opacity))) : 1,
+      keyframes: Array.isArray(row.keyframes) ? row.keyframes as EditorKeyframe[] : [],
+      system: false,
+    });
+  }
+  for (const sys of base.groups) {
+    if (!groups.some((group) => group.id === sys.id)) groups.push(sys);
+  }
+  const columns = base.columns.map((def) => {
+    const found = columnsRaw.find((entry: any) => entry && Number(entry.lane) === def.lane) as Record<string, unknown> | undefined;
+    if (!found) return def;
+    return {
+      ...def,
+      ...(typeof found.name === 'string' ? { name: found.name.slice(0, 60) } : {}),
+      visible: found.visible !== false,
+      opacity: Number.isFinite(Number(found.opacity)) ? Math.max(0, Math.min(1, Number(found.opacity))) : 1,
+      rotation: Number.isFinite(Number(found.rotation)) ? Number(found.rotation) : 0,
+      offsetX: Number.isFinite(Number(found.offsetX)) ? Number(found.offsetX) : 0,
+      offsetY: Number.isFinite(Number(found.offsetY)) ? Number(found.offsetY) : 0,
+      scale: Number.isFinite(Number(found.scale)) ? Math.max(0.05, Math.min(10, Number(found.scale))) : 1,
+      speed: Number.isFinite(Number(found.speed)) ? Math.max(0.25, Math.min(4, Number(found.speed))) : 1,
+      color: typeof found.color === 'string' && found.color ? found.color : null,
+      blendMode: typeof found.blendMode === 'string' ? found.blendMode : undefined,
+      filters: found.filters && typeof found.filters === 'object' ? found.filters as EditorColumnConfig['filters'] : undefined,
+      keyframes: Array.isArray(found.keyframes) ? found.keyframes as EditorColumnConfig['keyframes'] : [],
+    };
+  });
+  const hud: HudConfig = {
+    ...base.hud,
+    visible: hudRaw.visible !== false,
+    opacity: Number.isFinite(Number(hudRaw.opacity)) ? Math.max(0, Math.min(1, Number(hudRaw.opacity))) : 1,
+    scale: Number.isFinite(Number(hudRaw.scale)) ? Math.max(0.1, Math.min(5, Number(hudRaw.scale))) : 1,
+    x: Number.isFinite(Number(hudRaw.x)) ? Number(hudRaw.x) : 0,
+    y: Number.isFinite(Number(hudRaw.y)) ? Number(hudRaw.y) : 0,
+    rotation: Number.isFinite(Number(hudRaw.rotation)) ? Number(hudRaw.rotation) : 0,
+    showScore: hudRaw.showScore !== false,
+    showLife: hudRaw.showLife !== false,
+    showCombo: hudRaw.showCombo !== false,
+    showSongInfo: hudRaw.showSongInfo !== false,
+  };
+  const autoDefaults = createDefaultAutomation();
+  const normalizeAuto = (key: keyof EditorAutomation): AutoEventConfig => {
+    const fallback = autoDefaults[key];
+    const source = autoRaw[key] && typeof autoRaw[key] === 'object' ? autoRaw[key] as Record<string, unknown> : {};
+    return {
+      ...fallback,
+      enabled: source.enabled === true,
+      intensity: Number.isFinite(Number(source.intensity)) ? Math.max(0, Math.min(4, Number(source.intensity))) : fallback.intensity,
+      duration: Number.isFinite(Number(source.duration)) ? Math.max(0.05, Math.min(10, Number(source.duration))) : fallback.duration,
+      guide: ['musical', 'generative', 'pattern'].includes(String(source.guide)) ? String(source.guide) as AutoEventConfig['guide'] : fallback.guide,
+      magnitude: Number.isFinite(Number(source.magnitude)) ? Math.max(0, Math.min(2, Number(source.magnitude))) : fallback.magnitude,
+      color: typeof source.color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(source.color) ? source.color : fallback.color,
+      inSec: Number.isFinite(Number(source.inSec)) ? Math.max(0, Math.min(10, Number(source.inSec))) : fallback.inSec,
+      outSec: Number.isFinite(Number(source.outSec)) ? Math.max(0, Math.min(10, Number(source.outSec))) : fallback.outSec,
+      lookaheadSec: Number.isFinite(Number(source.lookaheadSec)) ? Math.max(0.5, Math.min(20, Number(source.lookaheadSec))) : fallback.lookaheadSec,
+      fadeSec: Number.isFinite(Number(source.fadeSec)) ? Math.max(0.05, Math.min(5, Number(source.fadeSec))) : fallback.fadeSec,
+    };
+  };
+  return {
+    layers,
+    groups,
+    columns,
+    hud,
+    automation: {
+      bounce: normalizeAuto('bounce'),
+      pulse: normalizeAuto('pulse'),
+      flash: normalizeAuto('flash'),
+      autoWait: normalizeAuto('autoWait'),
+    },
+  };
 }
 
 export interface ImportedProjectResult {
@@ -255,6 +449,11 @@ export const ELEMENT_KIND_DEFS: ElementKindDef[] = [
   { kind: 'text', label: 'Texto', glyph: 'T', defaultWidth: 320, defaultHeight: 70, defaultColor: '#ffffff', defaultText: 'Texto del nivel' },
   { kind: 'title', label: 'Título', glyph: 'H1', defaultWidth: 520, defaultHeight: 110, defaultColor: '#00e5ff', defaultText: 'TÍTULO DEL NIVEL' },
   { kind: 'image', label: 'Imagen', glyph: '🖼', defaultWidth: 220, defaultHeight: 160, defaultColor: '#94a3b8' },
+  { kind: 'shape', label: 'Figura', glyph: '⬟', defaultWidth: 150, defaultHeight: 150, defaultColor: '#f472b6' },
+  { kind: 'polygon', label: 'Polígono', glyph: '⬠', defaultWidth: 150, defaultHeight: 150, defaultColor: '#22d3ee' },
+  { kind: 'line', label: 'Línea', glyph: '╱', defaultWidth: 200, defaultHeight: 60, defaultColor: '#ffffff' },
+  { kind: 'path', label: 'Vector', glyph: '✎', defaultWidth: 200, defaultHeight: 160, defaultColor: '#a855f7' },
+  { kind: 'brush', label: 'Pincel', glyph: '🖌', defaultWidth: 180, defaultHeight: 120, defaultColor: '#34d399' },
 ];
 
 export type EventDataKind = 'number' | 'text' | 'color' | 'character' | 'background' | 'skin' | 'shader' | 'particle';
@@ -452,6 +651,7 @@ export function createEmptyProject(track: Track | undefined): EditorProjectState
     notes: [],
     events: [],
     elements: [],
+    scene: createDefaultScene(),
     recordings: [],
   };
 }
@@ -615,6 +815,7 @@ export function projectFromLevelDetail(level: CustomLevelDetail, tracks: Track[]
     notes,
     events,
     elements,
+    scene: normalizeScene(rawChart.scene),
     recordings: normalizeRecordings(meta.recordings),
     createdAt: level.created_at,
   };
@@ -652,6 +853,12 @@ function normalizeClientEvent(event: Partial<LevelEvent>): LevelEvent {
     ...(event.target ? { target: String(event.target).slice(0, 30) } : {}),
     ...(event.fadeIn !== undefined ? { fadeIn: round3(Math.max(0, Math.min(10, Number(event.fadeIn) || 0))) } : {}),
     ...(event.fadeOut !== undefined ? { fadeOut: round3(Math.max(0, Math.min(10, Number(event.fadeOut) || 0))) } : {}),
+    ...(event.guide && ['musical', 'generative', 'pattern'].includes(event.guide) ? { guide: event.guide } : {}),
+    ...(event.magnitude !== undefined ? { magnitude: Math.max(0, Math.min(5, Number(event.magnitude) || 0)) } : {}),
+    ...(event.scope && typeof event.scope === 'object' ? { scope: event.scope as EventScope } : {}),
+    ...(Array.isArray(event.conditions) && event.conditions.length > 0 ? { conditions: event.conditions as EventCondition[] } : {}),
+    ...(event.conditionLogic === 'or' || event.conditionLogic === 'and' ? { conditionLogic: event.conditionLogic } : {}),
+    ...(event.auto ? { auto: true } : {}),
   };
 }
 
@@ -681,6 +888,26 @@ function normalizeClientElement(element: Partial<EditorElement>): EditorElement 
     zIndex,
     visible: element.visible !== false,
     ...(element.locked ? { locked: true } : {}),
+    ...(element.groupId ? { groupId: String(element.groupId) } : {}),
+    ...(element.layerId ? { layerId: String(element.layerId) } : {}),
+    fillEnabled: element.fillEnabled !== false,
+    strokeEnabled: element.strokeEnabled === true || Boolean(element.stroke),
+    strokeWidth: Number.isFinite(Number(element.strokeWidth)) ? Math.max(0, Math.min(100, Number(element.strokeWidth))) : 3,
+    ...(element.sides !== undefined ? { sides: Math.max(3, Math.min(64, Math.round(Number(element.sides) || 5))) } : {}),
+    ...(element.vector ? { vector: true } : {}),
+    ...(Array.isArray(element.points) ? { points: element.points.slice(0, 2000).map((p) => ({ x: Number(p.x) || 0, y: Number(p.y) || 0 })) } : {}),
+    ...(element.openPath ? { openPath: true } : {}),
+    ...(element.fontFamily ? { fontFamily: String(element.fontFamily).slice(0, 80) } : {}),
+    ...(element.fontWeight !== undefined ? { fontWeight: Math.max(100, Math.min(900, Math.round(Number(element.fontWeight) || 700))) } : {}),
+    ...(element.fontStyle ? { fontStyle: element.fontStyle === 'italic' ? 'italic' : 'normal' } : {}),
+    ...(element.letterSpacing !== undefined ? { letterSpacing: Number(element.letterSpacing) || 0 } : {}),
+    ...(element.underline ? { underline: true } : {}),
+    ...(element.blendMode ? { blendMode: String(element.blendMode).slice(0, 32) } : {}),
+    ...(element.filters && typeof element.filters === 'object' ? { filters: element.filters } : {}),
+    ...(element.mask ? { mask: true } : {}),
+    ...(element.rasterized ? { rasterized: true } : {}),
+    ...(element.editable === false ? { editable: false } : {}),
+    ...(element.system ? { system: element.system } : {}),
     startTime: round3(start),
     endTime: round3(end),
     keyframes: (Array.isArray(element.keyframes) ? element.keyframes : []).map((frame) => ({
@@ -691,6 +918,8 @@ function normalizeClientElement(element: Partial<EditorElement>): EditorElement 
       ...(frame.rotation !== undefined ? { rotation: Number(frame.rotation) } : {}),
       ...(frame.opacity !== undefined ? { opacity: Number(frame.opacity) } : {}),
       ...(frame.color ? { color: frame.color } : {}),
+      ...(frame.sides !== undefined ? { sides: Math.max(3, Math.min(64, Math.round(Number(frame.sides) || 5))) } : {}),
+      ...(frame.strokeWidth !== undefined ? { strokeWidth: Math.max(0, Number(frame.strokeWidth) || 0) } : {}),
       ...(frame.easing ? { easing: frame.easing } : {}),
     })).sort((a, b) => a.time - b.time),
   };
@@ -711,6 +940,13 @@ export function createElement(kind: EditorElementKind, x: number, y: number, zIn
     opacity: 1,
     color: def.defaultColor,
     ...(def.defaultText !== undefined ? { text: def.defaultText } : {}),
+    groupId: GAMEPLAY_GROUP_ID,
+    fillEnabled: true,
+    strokeEnabled: false,
+    strokeWidth: 3,
+    ...(def.kind === 'shape' || def.kind === 'polygon' || def.kind === 'star' ? { sides: 5 } : {}),
+    ...(def.kind === 'path' || def.kind === 'brush' ? { vector: true, points: [] } : {}),
+    ...(def.kind === 'text' || def.kind === 'title' ? { fontFamily: 'Rajdhani', fontWeight: 700, fontStyle: 'normal' as const } : {}),
     ...(def.kind === 'text' ? { fontSize: 34 } : {}),
     ...(def.kind === 'title' ? { fontSize: 58 } : {}),
     zIndex,
@@ -820,6 +1056,7 @@ export function buildChartData(project: EditorProjectState): ChartData {
     notes: baseNotes,
     ...(baseEvents.length > 0 ? { events: baseEvents } : {}),
     ...(baseElements.length > 0 ? { elements: baseElements } : {}),
+    scene: normalizeScene(project.scene),
     ...(Object.keys(builtVariants).length > 0 ? { variants: builtVariants } : {}),
     ...(speedKeyframes.length > 0 ? { speedKeyframes } : {}),
     meta: {
@@ -1023,6 +1260,7 @@ export function parseProjectFile(text: string, tracks: Track[]): ImportedProject
     notes,
     events,
     elements,
+    scene: normalizeScene(chartRaw.scene ?? source.scene ?? raw.scene),
     recordings: normalizeRecordings(raw.recordings ?? source.recordings ?? meta.recordings),
   };
   return { project, policy: projectPolicyScan(project) };
@@ -1145,6 +1383,8 @@ export interface ResolvedElement {
   opacity: number;
   color: string;
   visible: boolean;
+  sides: number;
+  strokeWidth: number;
 }
 
 export function resolveElementAt(element: EditorElement, time: number): ResolvedElement {
@@ -1158,6 +1398,8 @@ export function resolveElementAt(element: EditorElement, time: number): Resolved
     opacity: element.opacity,
     color: element.color,
     visible: element.visible && time >= element.startTime - 0.001 && (element.endTime <= 0 || time <= element.endTime + 0.001),
+    sides: Math.max(3, Math.round(Number(element.sides ?? 5) || 5)),
+    strokeWidth: Math.max(0, Number(element.strokeWidth ?? 3) || 0),
   };
   const frames = element.keyframes.slice().sort((a, b) => a.time - b.time);
   if (frames.length === 0) return props;
@@ -1170,9 +1412,9 @@ export function resolveElementAt(element: EditorElement, time: number): Resolved
     else if (!nextFrame) nextFrame = frame;
   }
   const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-  type AnimKey = 'x' | 'y' | 'scale' | 'rotation' | 'opacity' | 'color';
-  const keys: AnimKey[] = ['x', 'y', 'scale', 'rotation', 'opacity', 'color'];
-  const start: Record<AnimKey, any> = { x: props.x, y: props.y, scale: props.scale, rotation: props.rotation, opacity: props.opacity, color: props.color };
+  type AnimKey = 'x' | 'y' | 'scale' | 'rotation' | 'opacity' | 'color' | 'sides' | 'strokeWidth';
+  const keys: AnimKey[] = ['x', 'y', 'scale', 'rotation', 'opacity', 'color', 'sides', 'strokeWidth'];
+  const start: Record<AnimKey, any> = { x: props.x, y: props.y, scale: props.scale, rotation: props.rotation, opacity: props.opacity, color: props.color, sides: props.sides, strokeWidth: props.strokeWidth };
   const end: Record<AnimKey, any> = { ...start };
   for (const key of keys) {
     const base = props[key] as any;
@@ -1186,7 +1428,7 @@ export function resolveElementAt(element: EditorElement, time: number): Resolved
     }
   }
   if (!nextFrame || !prevFrame) {
-    return { ...props, x: start.x, y: start.y, scale: start.scale, rotation: start.rotation, opacity: start.opacity, color: start.color };
+    return { ...props, x: start.x, y: start.y, scale: start.scale, rotation: start.rotation, opacity: start.opacity, color: start.color, sides: start.sides, strokeWidth: start.strokeWidth };
   }
   const span = Math.max(0.0001, nextFrame.time - prevFrame.time);
   const rawT = Math.max(0, Math.min(1, (time - prevFrame.time) / span));
@@ -1199,6 +1441,8 @@ export function resolveElementAt(element: EditorElement, time: number): Resolved
     rotation: lerp(start.rotation, end.rotation, eased),
     opacity: lerp(start.opacity, end.opacity, eased),
     color: interpolateColor(start.color, end.color, eased),
+    sides: Math.max(3, Math.round(lerp(start.sides, end.sides, eased))),
+    strokeWidth: lerp(start.strokeWidth, end.strokeWidth, eased),
   };
 }
 

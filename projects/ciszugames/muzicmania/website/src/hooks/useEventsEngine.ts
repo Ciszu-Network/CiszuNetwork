@@ -1,6 +1,7 @@
 import { useRef, useCallback, useEffect, RefObject } from 'react';
 import { LevelEvent, ArrowSkinId, NoteTriggerEvent } from '@/types/level';
 import { getArrowSkin } from '@/lib/arrowSkins';
+import { EMPTY_RUNTIME_STATS, eventPassesConditions, scopeHasSpecificity, type RuntimeStats } from '@/lib/sceneRuntime';
 
 export interface EventsState {
   currentBpm: number;
@@ -74,6 +75,22 @@ function initialState(initialBpm: number, initialTrackSpeed = 1): EventsState {
   };
 }
 
+function resolveEventTarget(ev: LevelEvent): string {
+  const scope = ev.scope;
+  if (scope && scopeHasSpecificity(scope)) {
+    const hasBackground = scope.background === true;
+    const hasArrows = scope.arrows === true || (Array.isArray(scope.columns) && scope.columns.length > 0);
+    const hasHud = scope.hud === true || scope.gui === true;
+    const hasOther = Boolean(
+      scope.columns?.length || scope.elements?.length || scope.groups?.length || scope.layers?.length,
+    );
+    if (hasBackground && !hasArrows && !hasHud && !hasOther) return 'background';
+    if (hasArrows && !hasBackground && !hasHud && !scope.columns?.length && !scope.elements?.length && !scope.groups?.length && !scope.layers?.length) return 'arrows';
+    return '__scoped__';
+  }
+  return ev.target || 'all';
+}
+
 function triggerToEvent(trigger: NoteTriggerEvent, elapsed: number): LevelEvent | null {
   const duration = trigger.duration ?? 0.35;
   switch (trigger.type) {
@@ -116,7 +133,8 @@ export function useEventsEngine(
   _canvasRef: RefObject<HTMLCanvasElement | null>,
   onBackgroundChange?: (bg: string) => void,
   onSkinChange?: (skinId: ArrowSkinId) => void,
-  initialTrackSpeed = 1
+  initialTrackSpeed = 1,
+  getRuntimeStats?: () => RuntimeStats
 ): EventsEngineResult {
   const eventsStateRef = useRef<EventsState>(initialState(initialBpm, initialTrackSpeed));
 
@@ -158,13 +176,13 @@ export function useEventsEngine(
         state.bumps.push({ intensity, decayStart: elapsed });
         state.pulseUntil = Math.max(state.pulseUntil, elapsed + duration);
         state.pulseIntensity = intensity;
-        state.pulseTarget = ev.target || 'all';
+        state.pulseTarget = resolveEventTarget(ev);
         break;
       }
       case 'bounce':
         state.bounceUntil = Math.max(state.bounceUntil, elapsed + duration);
         state.bounceIntensity = Math.max(0.1, Math.min(3, Number(ev.data) || 1));
-        state.bounceTarget = ev.target || 'all';
+        state.bounceTarget = resolveEventTarget(ev);
         break;
       case 'camera_shake':
         state.shakeUntil = Math.max(state.shakeUntil, elapsed + duration);
@@ -178,7 +196,7 @@ export function useEventsEngine(
         state.flashColor = typeof ev.data === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(ev.data) ? ev.data : (ev.color && /^#[0-9a-fA-F]{3,8}$/.test(ev.color) ? ev.color : '#ffffff');
         state.flashUntil = Math.max(state.flashUntil, elapsed + duration);
         state.flashDuration = Math.max(0.05, duration);
-        state.flashTarget = ev.target || 'all';
+        state.flashTarget = resolveEventTarget(ev);
         break;
       case 'shader':
         state.activeShader = String(ev.data);
@@ -207,17 +225,19 @@ export function useEventsEngine(
 
   const processEvents = useCallback((elapsed: number) => {
     const list = sortedEventsRef.current;
+    const stats = getRuntimeStats ? getRuntimeStats() : { ...EMPTY_RUNTIME_STATS, elapsed };
     for (let i = processedIndexRef.current; i < list.length; i++) {
       const ev = list[i];
       if (ev.time > elapsed) break;
       processedIndexRef.current = i + 1;
+      if (!eventPassesConditions(ev, stats, elapsed)) continue;
       applyEvent(ev, elapsed);
     }
 
     const state = eventsStateRef.current;
     const aliveBumps = state.bumps.filter((b) => elapsed - b.decayStart < 0.5);
     if (aliveBumps.length !== state.bumps.length) state.bumps = aliveBumps;
-  }, [applyEvent]);
+  }, [applyEvent, getRuntimeStats]);
 
   const triggerEvents = useCallback((triggers: NoteTriggerEvent[] | undefined, elapsed: number) => {
     if (!triggers || triggers.length === 0) return;
