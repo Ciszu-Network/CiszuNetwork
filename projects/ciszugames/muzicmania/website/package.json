@@ -80,7 +80,7 @@
     "autoprefixer": "^10.5.5",
     "cf": "^1.2.0",
     "eslint": "^9.39.5",
-    "eslint-config-next": "^15.5.29",
+    "eslint-config-next": "^16.5.3",
     "nodemon": "^3.1.14",
     "picocolors": "^1.1.1",
     "postcss": "8.5.32",
