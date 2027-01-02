@@ -6,7 +6,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 
 type TimeoutRef = React.MutableRefObject<ReturnType<typeof setTimeout> | null>;
 import Link from 'next/link';
-import {  useZoomStatus, publishHeaderMode, useToast, performLogout, ProfileFrame, ProfileName, ProfileAvatar } from '@ciszu/ui';
+import {  useZoomStatus, publishHeaderMode, useToast, performLogout, ProfileFrame, ProfileName, ProfileAvatar, Icon } from '@ciszu/ui';
 import {  PreferencesModal, SanctionNotice, PresenceBadge } from '@ciszu/ui';
 import {  usePathname, useRouter } from 'next/navigation';
 import {  useSearchParams } from 'next/navigation';
@@ -18,6 +18,8 @@ import {  supabase } from '@/config/supabase';
 import { BeatzCounter } from '@/components/economy/BeatzCounter';
 import { MissionsModal } from '@/components/economy/MissionsPanel';
 import { InventoryModal } from '@/components/economy/InventoryModal';
+import NotificationBell from '@/components/layout/NotificationBell';
+import AchievementsModal from '@/components/profile/AchievementsModal';
 import { StreakDoubleModal } from '@/components/economy/StreakDoubleModal';
 import { useMissionSummary, useWalletBalance } from '@/lib/economy/useEconomy';
 import { PROFILE_COSMETIC_EVENT, readCachedProfileCosmetics, type ProfileCosmeticPatch } from '@/lib/profileCosmeticSync';
@@ -80,6 +82,10 @@ export const NavbarContent = () => {
   const { pendingCount: pendingMissions } = useMissionSummary(user?.id ?? null);
   const [isMissionsOpen, setIsMissionsOpen] = useState(false);
   const [isInventoryOpen, setIsInventoryOpen] = useState(false);
+  const [isAchievementsOpen, setIsAchievementsOpen] = useState(false);
+  const [pendingAchievements, setPendingAchievements] = useState(0);
+  const [presenceStatus, setPresenceStatus] = useState<'active' | 'dnd' | 'offline'>('active');
+  const [presenceBusy, setPresenceBusy] = useState(false);
   const [profileMeta, setProfileMeta] = useState<{ label_skin?: string | null; label_skin_animated?: boolean | null; profile_frame?: string | null ; equipped_title?: string | null }>({});
   useEffect(() => {
     if (!user?.id) {
@@ -117,6 +123,79 @@ export const NavbarContent = () => {
     window.addEventListener('muzic:premium', refresh);
     return () => window.removeEventListener('muzic:premium', refresh);
   }, []);
+  useEffect(() => {
+    if (!user?.id) {
+      setPendingAchievements(0);
+      return;
+    }
+    let alive = true;
+    const loadAchievementSummary = async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        const response = await fetch('/api/achievements/summary', {
+          cache: 'no-store',
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        });
+        if (!response.ok) return;
+        const body = (await response.json().catch(() => ({}))) as { pendingTotal?: number };
+        if (alive) setPendingAchievements(Number(body.pendingTotal ?? 0));
+      } catch { /* noop */ }
+    };
+    void loadAchievementSummary();
+    const onRefresh = () => { void loadAchievementSummary(); };
+    window.addEventListener('muzic:achievements-refresh', onRefresh);
+    window.addEventListener('muzic:notifications-refresh', onRefresh);
+    return () => {
+      alive = false;
+      window.removeEventListener('muzic:achievements-refresh', onRefresh);
+      window.removeEventListener('muzic:notifications-refresh', onRefresh);
+    };
+  }, [user?.id]);
+  useEffect(() => {
+    if (!user?.id) return;
+    let alive = true;
+    (async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        if (!token) return;
+        const response = await fetch('/api/account/presence?website=muzicmania&client=web', {
+          cache: 'no-store',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!response.ok) return;
+        const body = (await response.json().catch(() => ({}))) as { presence?: { status?: 'active' | 'dnd' | 'offline' } };
+        if (alive && body.presence?.status) setPresenceStatus(body.presence.status);
+      } catch { /* noop */ }
+    })();
+    return () => { alive = false; };
+  }, [user?.id]);
+  const savePresenceStatus = async (next: 'active' | 'dnd' | 'offline') => {
+    if (!user?.id || presenceBusy) return;
+    setPresenceBusy(true);
+    const previous = presenceStatus;
+    setPresenceStatus(next);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) throw new Error('unauthorized');
+      const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+      const device = /Mobi|Android|iPhone|iPod/i.test(ua) ? 'mobile' : /iPad|Tablet/i.test(ua) ? 'tablet' : 'desktop';
+      const response = await fetch('/api/account/presence', {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ website: 'muzicmania', client: 'web', status: next, device }),
+      });
+      if (!response.ok) throw new Error('presence_failed');
+      toast(next === 'active' ? 'Estado: Activo.' : next === 'dnd' ? 'Estado: No molestar.' : 'Estado: Desconectado.', 'success');
+    } catch {
+      setPresenceStatus(previous);
+      toast('No se pudo cambiar tu estado.', 'error');
+    } finally {
+      setPresenceBusy(false);
+    }
+  };
   const dict = getDict(parseLang(lang));
   const { toast } = useToast();
   const [isInfoOpen,    setIsInfoOpen]    = useState(false);
@@ -472,6 +551,9 @@ export const NavbarContent = () => {
 
               <SocialHub userId={user?.id ?? null} />
 
+              {user?.id && !pathname.startsWith('/play') && (
+                <NotificationBell userId={user.id} />
+              )}
 
               {/* Hamburger contextual toggle */}
               <button
@@ -613,6 +695,41 @@ export const NavbarContent = () => {
                             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16v13H4z" /><path d="M8 7V4h8v3" /><path d="M9 12h6" /></svg>
                             {dict.menu.inventory}
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => { setIsAccederOpen(false); setIsAchievementsOpen(true); }}
+                            className="w-full flex items-center gap-3 px-4 py-2 text-amber-300 hover:text-amber-200 hover:bg-amber-400/10 rounded-lg transition-all font-header font-bold text-xs"
+                          >
+                            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0V4Z" /><path d="M8 6H5v2a3 3 0 0 0 3 3M16 6h3v2a3 3 0 0 1-3 3M12 13v4M8 20h8M10 17h4" /></svg>
+                            Logros
+                            {pendingAchievements > 0 && (
+                              <span className="ml-auto grid min-h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1 text-[9px] font-black leading-none text-white">
+                                {pendingAchievements > 99 ? '99+' : pendingAchievements}
+                              </span>
+                            )}
+                          </button>
+                          <div className="rounded-xl border border-white/5 bg-black/20 p-2.5">
+                            <p className="mb-1.5 flex items-center gap-1.5 text-[8px] font-black uppercase tracking-[0.2em] text-white/35">
+                              <Icon name="signal" size={11} /> Cambio rápido de estado
+                            </p>
+                            <div className="grid grid-cols-3 gap-1.5">
+                              {([
+                                { id: 'active' as const, label: 'Activo', icon: 'check', className: 'border-emerald-400/40 bg-emerald-400/10 text-emerald-300' },
+                                { id: 'dnd' as const, label: 'No molestar', icon: 'pause', className: 'border-red-400/40 bg-red-400/10 text-red-300' },
+                                { id: 'offline' as const, label: 'Offline', icon: 'wifi', className: 'border-white/20 bg-white/5 text-white/55' },
+                              ]).map((option) => (
+                                <button
+                                  key={option.id}
+                                  type="button"
+                                  disabled={presenceBusy}
+                                  onClick={() => void savePresenceStatus(option.id)}
+                                  className={`inline-flex items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[7px] font-black uppercase tracking-widest transition disabled:opacity-40 ${presenceStatus === option.id ? option.className : 'border-white/10 bg-white/[0.03] text-white/40 hover:text-white'}`}
+                                >
+                                  <Icon name={option.icon} size={10} /> {option.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
                           <Link href="/settings" prefetch={false} className="flex items-center gap-3 px-4 py-2 text-sky-300 hover:text-sky-200 hover:bg-sky-400/10 rounded-lg transition-all font-header font-bold text-xs">
                             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4v-.2a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H2v-4h.2a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L3.4 7 6.2 4.2l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.6V3h4v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4h-.2a1.7 1.7 0 0 0-1.6 1Z" /></svg>
                             {dict.menu.settings}
@@ -885,6 +1002,7 @@ export const NavbarContent = () => {
       )}
       <MissionsModal open={isMissionsOpen} onClose={() => setIsMissionsOpen(false)} />
       <InventoryModal open={isInventoryOpen} onClose={() => setIsInventoryOpen(false)} userId={user?.id ?? null} />
+      <AchievementsModal open={isAchievementsOpen} onClose={() => setIsAchievementsOpen(false)} userId={user?.id ?? null} />
       <StreakDoubleModal userId={user?.id ?? null} />
     </>
   );

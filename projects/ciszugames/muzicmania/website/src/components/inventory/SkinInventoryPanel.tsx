@@ -399,6 +399,8 @@ export default function SkinInventoryPanel({
   palettes,
   loadout,
   query,
+  categoryFilter = [],
+  rarityFilter = [],
   onChangeLoadout,
   onOpenStudio,
   onChangePalettes,
@@ -412,6 +414,8 @@ export default function SkinInventoryPanel({
   palettes: SkinPalette[];
   loadout: SkinLoadout;
   query?: string;
+  categoryFilter?: string[];
+  rarityFilter?: string[];
   onChangeLoadout: (next: SkinLoadout) => void;
   onOpenStudio: (kind: 'arrow' | 'tail' | 'particle', assetKey: string) => void;
   onChangePalettes?: (next: SkinPalette[]) => void;
@@ -456,8 +460,11 @@ export default function SkinInventoryPanel({
 
   const visiblePackages = useMemo(() => {
     const needle = (query ?? '').trim().toLowerCase();
+    const allowBundleCategory = categoryFilter.length === 0 || categoryFilter.some((category) => ['arrow_skin', 'tail_skin', 'bundle'].includes(category));
+    if (!allowBundleCategory) return [];
     return packages
       .filter((pkg) => {
+        if (rarityFilter.length > 0 && !rarityFilter.includes(pkg.rarity)) return false;
         const hasAny = pkg.free || pkg.components.some((component) => (
           component.category === 'arrow_skin' ? ownedArrow.has(component.asset_key) : ownedTail.has(component.asset_key)
         ));
@@ -467,13 +474,15 @@ export default function SkinInventoryPanel({
           .join(' ').toLowerCase().includes(needle);
       })
       .sort((a, b) => Number(b.owned) - Number(a.owned) || a.name.localeCompare(b.name));
-  }, [packages, ownedArrow, ownedTail, query]);
+  }, [categoryFilter, packages, ownedArrow, ownedTail, query, rarityFilter]);
 
   const particleItems = useMemo(() => {
+    if (categoryFilter.length > 0 && !categoryFilter.includes('particle_skin')) return [];
     const needle = (query ?? '').trim().toLowerCase();
     const byAsset = new Map<string, SkinInventoryItem>();
     for (const entry of entries) {
       if (entry.item.category !== 'particle_skin') continue;
+      if (rarityFilter.length > 0 && !rarityFilter.includes(entry.item.rarity)) continue;
       if (!entry.synthetic) {
         if (entry.trial_expires_at && Date.parse(entry.trial_expires_at) <= Date.now()) continue;
         if (Number(entry.quantity ?? 1) <= 0) continue;
@@ -490,7 +499,7 @@ export default function SkinInventoryPanel({
         const defaultDelta = Number(b.item.asset_key === 'default') - Number(a.item.asset_key === 'default');
         return defaultDelta || a.item.name.localeCompare(b.item.name);
       });
-  }, [entries, query]);
+  }, [categoryFilter, entries, query, rarityFilter]);
 
   if (visiblePackages.length === 0 && particleItems.length === 0) return null;
 

@@ -38,6 +38,7 @@ export interface CustomLevelSummary {
   official?: boolean;
   official_slot?: string | null;
   artist?: string;
+  artist_user_id?: string | null;
   author?: string;
   uploaded_by?: string | null;
   complexity?: string | null;
@@ -110,11 +111,15 @@ export interface EditorProjectState {
   officialSlot: string | null;
   artist: string;
   artistLocked: boolean;
+  /** Perfil real enlazado como artista/autor del track (null = autor genérico). */
+  artistUserId: string | null;
   albumId: string | null;
   audioUrl: string;
   coverUrl: string;
   discUrl: string;
   backgroundUrl: string;
+  /** Espera tras el último chart antes de terminar el nivel (1–8 s, default 2.3). */
+  endDelaySec: number;
   /** Velocidad de caída (chart) de la complejidad actual. */
   chartSpeed: number;
   /** Velocidad base del track (audio) 1.0 = normal. */
@@ -428,11 +433,13 @@ export function createEmptyProject(track: Track | undefined): EditorProjectState
     officialSlot: null,
     artist: track ? 'MuzicMania' : '',
     artistLocked: Boolean(track),
+    artistUserId: null,
     albumId: null,
     audioUrl: '',
     coverUrl: '',
     discUrl: '',
     backgroundUrl: '',
+    endDelaySec: 2.3,
     chartSpeed: COMPLEXITY_PRESETS[complexity]?.speed ?? 1,
     trackSpeed: 1,
     speedKeyframes: [],
@@ -589,11 +596,16 @@ export function projectFromLevelDetail(level: CustomLevelDetail, tracks: Track[]
     officialSlot: level.official_slot ?? null,
     artist: level.audio_url ? (level.artist || '') : 'MuzicMania',
     artistLocked: !level.audio_url || Boolean(meta.artistLocked),
+    artistUserId: level.audio_url ? (level.artist_user_id ?? null) : null,
     albumId: level.album_id ?? level.album?.id ?? null,
     audioUrl: level.audio_url || '',
     coverUrl: level.cover_url || '',
     discUrl: level.disc_url || '',
     backgroundUrl: typeof meta.backgroundUrl === 'string' ? meta.backgroundUrl : '',
+    endDelaySec: (() => {
+      const value = Number(meta.endDelaySec);
+      return Number.isFinite(value) ? Math.max(1, Math.min(8, value)) : 2.3;
+    })(),
     sourceUrl: level.source_url || '',
     license: level.license || '',
     licenseUrl: level.license_url || '',
@@ -635,6 +647,9 @@ function normalizeClientEvent(event: Partial<LevelEvent>): LevelEvent {
     ...(event.lane !== undefined ? { lane: Math.max(0, Math.min(3, Number(event.lane))) } : {}),
     ...(event.label ? { label: String(event.label).slice(0, 120) } : {}),
     ...(event.color ? { color: String(event.color).slice(0, 40) } : {}),
+    ...(event.target ? { target: String(event.target).slice(0, 30) } : {}),
+    ...(event.fadeIn !== undefined ? { fadeIn: round3(Math.max(0, Math.min(10, Number(event.fadeIn) || 0))) } : {}),
+    ...(event.fadeOut !== undefined ? { fadeOut: round3(Math.max(0, Math.min(10, Number(event.fadeOut) || 0))) } : {}),
   };
 }
 
@@ -814,6 +829,7 @@ export function buildChartData(project: EditorProjectState): ChartData {
       ...(project.recordings.length > 0 ? { recordings: project.recordings.slice(-12) } : {}),
       artistLocked: project.artistLocked,
       ...(project.backgroundUrl.trim() ? { backgroundUrl: project.backgroundUrl.trim() } : {}),
+      endDelaySec: Math.max(1, Math.min(8, Number(project.endDelaySec) || 2.3)),
       editorVersion: '2.2',
       snapBeats: preset.snapBeats,
     },
@@ -840,12 +856,14 @@ export function exportProjectFile(project: EditorProjectState, tracks: Track[]):
     track_id: project.trackId,
     track_name: track?.name ?? null,
     artist: project.artist,
+    artist_user_id: project.artistUserId,
     artist_locked: project.artistLocked,
     album_id: project.albumId,
     audio_url: project.audioUrl || null,
     cover_url: project.coverUrl || null,
     disc_url: project.discUrl || null,
     background_url: project.backgroundUrl || null,
+    end_delay_sec: project.endDelaySec,
     chart_speed: project.chartSpeed,
     track_speed: project.trackSpeed,
     speed_keyframes: project.speedKeyframes,
@@ -972,6 +990,12 @@ export function parseProjectFile(text: string, tracks: Track[]): ImportedProject
       if (!audioUrl) return 'MuzicMania';
       return String(raw.artist ?? source.artist ?? '').slice(0, 120);
     })(),
+    artistUserId: (() => {
+      const audioUrl = String(raw.audio_url ?? source.audio_url ?? '');
+      if (!audioUrl) return null;
+      const value = String(raw.artist_user_id ?? source.artist_user_id ?? meta.artistUserId ?? '').trim();
+      return /^[0-9a-f-]{36}$/i.test(value) ? value : null;
+    })(),
     artistLocked: (() => {
       const audioUrl = String(raw.audio_url ?? source.audio_url ?? '');
       if (!audioUrl) return true;
@@ -983,6 +1007,10 @@ export function parseProjectFile(text: string, tracks: Track[]): ImportedProject
     coverUrl: String(raw.cover_url ?? source.cover_url ?? ''),
     discUrl: String(raw.disc_url ?? source.disc_url ?? ''),
     backgroundUrl: String(raw.background_url ?? source.background_url ?? meta.backgroundUrl ?? ''),
+    endDelaySec: (() => {
+      const value = Number(raw.end_delay_sec ?? source.end_delay_sec ?? meta.endDelaySec);
+      return Number.isFinite(value) ? Math.max(1, Math.min(8, value)) : 2.3;
+    })(),
     sourceUrl: String(raw.source_url ?? source.source_url ?? ''),
     license: String(raw.license ?? source.license ?? ''),
     licenseUrl: String(raw.license_url ?? source.license_url ?? ''),
@@ -1011,6 +1039,7 @@ export function buildLevelPayload(project: EditorProjectState, publish: boolean)
     bpm: Number(project.bpm),
     chart_offset: Number(project.chartOffset),
     artist,
+    artist_user_id: audioUrl ? (project.artistUserId || null) : null,
     album_id: project.albumId || null,
     audio_url: audioUrl,
     cover_url: project.coverUrl.trim() || null,
@@ -1046,6 +1075,7 @@ export function buildDraftDetail(project: EditorProjectState, tracks: Track[], u
     official: project.official,
     official_slot: project.officialSlot,
     artist: project.audioUrl ? project.artist : 'MuzicMania',
+    artist_user_id: project.audioUrl ? (project.artistUserId || null) : null,
     album_id: project.albumId,
     audio_url: project.audioUrl || null,
     cover_url: project.coverUrl || null,

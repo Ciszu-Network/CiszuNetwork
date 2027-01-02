@@ -1084,7 +1084,8 @@ export default function ReviewsPage() {
               return (
                 <article
                   key={review.id}
-                  className="relative overflow-hidden rounded-[2.5rem] border border-white/10 bg-black p-7 transition-colors hover:border-white/20"
+                  id={`review-${review.id}`}
+                  className="relative scroll-mt-28 overflow-hidden rounded-[2.5rem] border border-white/10 bg-black p-7 transition-colors hover:border-white/20"
                 >
                   <div className="flex flex-col gap-6 md:flex-row">
                     <div className="flex shrink-0 flex-col items-center gap-3 md:w-44">

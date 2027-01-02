@@ -217,6 +217,10 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
   const [flags, setFlags] = useState<{ crypto: boolean; card: boolean; paypal: boolean }>({ crypto: false, card: false, paypal: false });
   const [busy, setBusy] = useState<string | null>(null);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [purchaseBusy, setPurchaseBusy] = useState(false);
+  const [purchaseError, setPurchaseError] = useState('');
+  const purchaseLockRef = useRef(false);
+  const checkoutLockRef = useRef(false);
   const [interactionBusy, setInteractionBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [paymentStatus, setPaymentStatus] = useState('');
@@ -944,7 +948,8 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
     if (openCart) setCartOpen(true);
   };
 
-  const purchaseDirect = async (item: ShopItem, quantity: number, currencyValue: ShopCurrency) => {
+  const purchaseDirect = async (item: ShopItem, quantity: number, currencyValue: ShopCurrency): Promise<boolean> => {
+    if (purchaseLockRef.current) return false;
     const safeCurrency = currencyAllowed(item, currencyValue);
     const unit = safeCurrency === 'COINS' ? Number(item.price_coins ?? 0) : Number(item.effective_price_points ?? item.price_points);
     const required = unit * quantity;
@@ -955,8 +960,11 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
         itemName: `${item.name}${quantity > 1 ? ` x${quantity}` : ''}`,
         needs: [{ currency: safeCurrency, missing: required - knownBalance, required, balance: knownBalance }],
       });
-      return;
+      return false;
     }
+    purchaseLockRef.current = true;
+    setPurchaseBusy(true);
+    setPurchaseError('');
     setCheckoutBusy(true);
     setBusy(item.id);
     setError('');
@@ -964,9 +972,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
     try {
       const result = await purchaseItem(item.id, undefined, { quantity, currency: safeCurrency, source: 'direct' });
       dispatchWalletUpdate(result.points);
-      if (safeCurrency === 'COINS' || Number(result.total_coins ?? 0) > 0) await seasonCtx.refresh();
       requestEconomyRefresh();
-      await refreshWallet();
       setPaymentStatus(`${item.name}${quantity > 1 ? ` x${quantity}` : ''} añadido ${item.category === 'booster' ? 'al inventario' : 'a tu cuenta'}.`);
       toast(`${item.name}${quantity > 1 ? ` x${quantity}` : ''} ✓`, 'success');
       try {
@@ -988,7 +994,12 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
         setCart((previous) => previous.filter((line) => line.item_id !== item.id));
       }
       setQuantityState(null);
-      await load();
+      setSelectedItem((current) => (current && current.id === item.id ? null : current));
+      // Refrescos en segundo plano: la compra ya está confirmada y el modal se cierra de inmediato.
+      if (safeCurrency === 'COINS' || Number(result.total_coins ?? 0) > 0) void seasonCtx.refresh();
+      void refreshWallet();
+      void load();
+      return true;
     } catch (cause) {
       const err = cause as Error & { payload?: Record<string, unknown> };
       const payload = err.payload ?? {};
@@ -998,25 +1009,37 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
         const totalRequired = Number(payload.required ?? payload.required_points ?? payload.required_coins ?? required);
         const balanceNow = Number(payload.balance ?? payload.balance_points ?? payload.balance_coins ?? 0);
         setQuantityState(null);
+        setSelectedItem(null);
         setInsufficient({
           itemName: `${item.name}${quantity > 1 ? ` x${quantity}` : ''}`,
           needs: [{ currency: needCurrency, missing, required: totalRequired, balance: balanceNow }],
         });
+        setPurchaseError('No tienes saldo suficiente para completar la compra.');
       } else if (err.message === 'already_owned') {
+        setQuantityState(null);
+        setSelectedItem(null);
+        setPurchaseError('Ya posees este artículo.');
         toast('Ya posees este artículo.', 'error');
-        await load();
+        void load();
       } else if (err.message === 'feature_locked_beta') {
+        setPurchaseError('Los personajes están bloqueados durante la beta.');
         setError('Los personajes están bloqueados durante la beta.');
       } else {
+        setPurchaseError('No se pudo completar la compra. Inténtalo de nuevo.');
         setError('No se pudo completar la compra.');
+        toast('No se pudo completar la compra.', 'error');
       }
+      return false;
     } finally {
+      purchaseLockRef.current = false;
+      setPurchaseBusy(false);
       setCheckoutBusy(false);
       setBusy(null);
     }
   };
 
   const handleBuyClick = (item: ShopItem, currencyValue: ShopCurrency = 'BEATZ') => {
+    if (purchaseLockRef.current) return;
     const permanentOwned = Boolean(item.permanent_owned ?? (item.owned && !item.is_trial));
     if (permanentOwned && !item.is_stackable) return;
     const safeCurrency = currencyAllowed(item, currencyValue);
@@ -1033,6 +1056,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
       }
     }
     if (item.is_stackable) {
+      setPurchaseError('');
       setQuantityState({ item, mode: prefs.auto_cart_pay ? 'buy' : 'cart', currency: safeCurrency });
       return;
     }
@@ -1044,10 +1068,12 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
   };
 
   const handleCartClick = (item: ShopItem, currencyValue: ShopCurrency = 'BEATZ', openCart = false) => {
+    if (purchaseLockRef.current) return;
     const permanentOwned = Boolean(item.permanent_owned ?? (item.owned && !item.is_trial));
     if (permanentOwned && !item.is_stackable) return;
     const safeCurrency = currencyAllowed(item, currencyValue);
     if (item.is_stackable) {
+      setPurchaseError('');
       setQuantityState({ item, mode: 'cart', currency: safeCurrency });
       return;
     }
@@ -1055,10 +1081,11 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
   };
 
   const handleQuantityConfirm = (quantity: number, currencyValue: ShopCurrency) => {
-    if (!quantityState) return;
+    if (!quantityState || purchaseLockRef.current) return;
     const { item, mode } = quantityState;
     if (mode === 'cart') {
       addToCart(item, quantity, currencyValue, true);
+      setPurchaseError('');
       setQuantityState(null);
     } else {
       void purchaseDirect(item, quantity, currencyValue);
@@ -1178,7 +1205,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
 
   const toggleSelectWish = (entry: CartEntry) => {
     const permanentOwned = Boolean(entry.item.permanent_owned ?? (entry.item.owned && !entry.item.is_trial));
-    if (permanentOwned) return;
+    if (permanentOwned && !entry.item.is_stackable) return;
     const key = cartLineKey(entry.line);
     setSelectedForWish((previous) => {
       const next = new Set(previous);
@@ -1189,7 +1216,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
   };
 
   const selectAllWish = () => {
-    const eligible = cartEntries.filter((entry) => !(entry.item.permanent_owned ?? (entry.item.owned && !entry.item.is_trial)));
+    const eligible = cartEntries.filter((entry) => entry.item.is_stackable || !(entry.item.permanent_owned ?? (entry.item.owned && !entry.item.is_trial)));
     setSelectedForWish((previous) => {
       const allSelected = eligible.length > 0 && eligible.every((entry) => previous.has(cartLineKey(entry.line)));
       if (allSelected) return new Set();
@@ -1220,7 +1247,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
   };
 
   const addSelectedToSaves = async () => {
-    const selected = cartEntries.filter((entry) => !(entry.item.permanent_owned ?? (entry.item.owned && !entry.item.is_trial)) && selectedForWish.has(cartLineKey(entry.line)));
+    const selected = cartEntries.filter((entry) => (entry.item.is_stackable || !(entry.item.permanent_owned ?? (entry.item.owned && !entry.item.is_trial))) && selectedForWish.has(cartLineKey(entry.line)));
     if (selected.length === 0 || interactionBusy) return;
     setInteractionBusy('save-batch');
     let saved = 0;
@@ -1251,7 +1278,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
   };
 
   const checkoutCart = async () => {
-    if (cartEntries.length === 0 || checkoutBusy) return;
+    if (cartEntries.length === 0 || checkoutLockRef.current) return;
     const needs: InsufficientNeed[] = [];
     if (cartTotals.points > 0 && walletPoints !== null && walletPoints < cartTotals.points) {
       needs.push({ currency: 'BEATZ', missing: cartTotals.points - walletPoints, required: cartTotals.points, balance: walletPoints });
@@ -1263,6 +1290,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
       setInsufficient({ needs });
       return;
     }
+    checkoutLockRef.current = true;
     setCheckoutBusy(true);
     setError('');
     setPaymentStatus('');
@@ -1274,14 +1302,9 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
       }));
       const result = await checkoutShopCart(lines);
       dispatchWalletUpdate(result.points);
-      if (Number(result.total_coins ?? 0) > 0 || result.currency === 'COINS' || result.currency === 'MIXED') {
-        await seasonCtx.refresh();
-      }
       requestEconomyRefresh();
-      await refreshWallet();
       setCart([]);
       setSelectedForWish(new Set());
-      await clearShopCart();
       const parts: string[] = [];
       if (Number(result.total_points ?? 0) > 0) parts.push(`${Number(result.total_points).toLocaleString()} Beatz`);
       if (Number(result.total_coins ?? 0) > 0) parts.push(`${Number(result.total_coins).toLocaleString()} ${coinName}`);
@@ -1317,7 +1340,11 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
             }]
       )));
       setCartOpen(false);
-      await load();
+      // Refrescos en segundo plano para no retrasar la confirmación visual.
+      if (Number(result.total_coins ?? 0) > 0 || result.currency === 'COINS' || result.currency === 'MIXED') void seasonCtx.refresh();
+      void refreshWallet();
+      void clearShopCart().catch(() => undefined);
+      void load();
     } catch (cause) {
       const err = cause as Error & { payload?: Record<string, unknown> };
       const payload = err.payload ?? {};
@@ -1338,6 +1365,7 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
         setError('No se pudo completar la compra.');
       }
     } finally {
+      checkoutLockRef.current = false;
       setCheckoutBusy(false);
     }
   };
@@ -1547,17 +1575,70 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
   };
 
   const buySkinPackage = async (pkg: SkinPackage) => {
-    await purchaseSkinPackage(pkg.id);
-    setPaymentStatus(`${pkg.name} comprado: flecha y estela añadidas al inventario.`);
-    await load();
-    requestEconomyRefresh();
+    if (purchaseLockRef.current) return;
+    purchaseLockRef.current = true;
+    setCheckoutBusy(true);
+    setBusy(`package:${pkg.id}`);
+    try {
+      const result = await purchaseSkinPackage(pkg.id);
+      setPaymentStatus(`${pkg.name} comprado: flecha y estela añadidas al inventario.`);
+      toast(`${pkg.name} ✓`, 'success');
+      try {
+        window.dispatchEvent(new Event('muzic:notifications-refresh'));
+        window.dispatchEvent(new Event('ciszu:notifications-refresh'));
+      } catch { /* sin window */ }
+      announceItemsGranted({
+        name: pkg.name,
+        slug: pkg.slug,
+        description: pkg.description,
+        category: 'bundle',
+        rarity: pkg.rarity,
+        asset_key: pkg.slug,
+        quantity: 1,
+      });
+      requestEconomyRefresh();
+      void load();
+      void refreshWallet();
+      void result;
+    } catch (cause) {
+      toast(cause instanceof Error && cause.message ? cause.message : 'No se pudo comprar el paquete.', 'error');
+    } finally {
+      purchaseLockRef.current = false;
+      setCheckoutBusy(false);
+      setBusy(null);
+    }
   };
 
   const buySkinComponent = async (component: ShopItem) => {
-    await purchaseItem(component.id);
-    setPaymentStatus(`${component.name} añadido a tu inventario.`);
-    await load();
-    requestEconomyRefresh();
+    if (purchaseLockRef.current) return;
+    purchaseLockRef.current = true;
+    setCheckoutBusy(true);
+    setBusy(component.id);
+    try {
+      await purchaseItem(component.id);
+      setPaymentStatus(`${component.name} añadido a tu inventario.`);
+      toast(`${component.name} ✓`, 'success');
+      announceItemsGranted({
+        id: component.id,
+        slug: component.slug,
+        name: component.name,
+        description: component.description,
+        category: component.category,
+        rarity: component.rarity,
+        asset_key: component.asset_key,
+        metadata: component.metadata ?? null,
+        quantity: 1,
+      });
+      requestEconomyRefresh();
+      void load();
+      void refreshWallet();
+    } catch (cause) {
+      toast(cause instanceof Error && cause.message ? cause.message : 'No se pudo comprar el artículo.', 'error');
+    } finally {
+      purchaseLockRef.current = false;
+      setCheckoutBusy(false);
+      setBusy(null);
+    }
   };
 
   const equipSkinPackageAllLanes = async (pkg: SkinPackage) => {
@@ -2372,7 +2453,9 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
           balances={balances}
           coinName={coinName}
           season={seasonMeta}
-          onClose={() => setQuantityState(null)}
+          busy={purchaseBusy}
+          error={purchaseError}
+          onClose={() => { if (!purchaseLockRef.current) { setPurchaseError(''); setQuantityState(null); } }}
           onConfirm={handleQuantityConfirm}
           onInsufficient={openInsufficientForCurrency}
         />
@@ -2408,11 +2491,15 @@ export default function StorePanel({ userId, onBack, onEquipArrow }: { userId: s
           coinName={coinName}
           season={seasonMeta}
           autoCartPay={prefs.auto_cart_pay}
-          busy={busy !== null || checkoutBusy}
+          busy={busy !== null || checkoutBusy || purchaseBusy}
           interactionBusy={interactionBusy !== null}
-          onClose={() => setSelectedItem(null)}
+          onClose={() => { if (!purchaseLockRef.current) setSelectedItem(null); }}
           onBuy={(item, currencyValue) => {
-            setSelectedItem(null);
+            if (item.is_stackable) {
+              setSelectedItem(null);
+              handleBuyClick(item, currencyValue);
+              return;
+            }
             handleBuyClick(item, currencyValue);
           }}
           onAddToCart={(item, currencyValue) => {

@@ -10,21 +10,53 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /** Etiquetas públicas que se muestran en el perfil (solo etiquetas seguras). */
 const PUBLIC_TAGS: Record<string, { label: string; description: string }> = {
+  official: {
+    label: 'VERIFICADO OFICIAL',
+    description: 'Cuenta oficial verificada de MuzicMania.',
+  },
+  verified: {
+    label: 'VERIFICADO',
+    description: 'Cuenta real verificada manualmente por el equipo.',
+  },
+  levelpublisher: {
+    label: 'PUBLICADOR DE NIVELES',
+    description: 'Creador de niveles publicado en la comunidad.',
+  },
+  authorartist: {
+    label: 'ARTISTA / AUTOR',
+    description: 'Cuenta enlazada como artista o autora de un track.',
+  },
+  premium: {
+    label: 'PREMIUM',
+    description: 'Cuenta con acceso Premium activo.',
+  },
   cc: {
-    label: 'Creator Content (CC)',
+    label: 'CREATOR CONTENT (CC)',
     description: 'Cuenta validada con código de creador de contenido (CC).',
   },
-  official: {
-    label: 'Cuenta oficial',
-    description: 'Cuenta oficial verificada del ecosistema Ciszu Network.',
+  betatester: {
+    label: 'BETA TESTER',
+    description: 'Probador oficial de versiones beta.',
+  },
+  beta_tester: {
+    label: 'BETA TESTER',
+    description: 'Probador oficial de versiones beta.',
+  },
+  bot: {
+    label: 'BOT',
+    description: 'Cuenta bot oficial del ecosistema.',
   },
   anticheat: {
-    label: 'Anticheat',
+    label: 'ANTICHEAT',
     description: 'Cuenta bot del sistema anticheat.',
   },
   automod: {
-    label: 'Automod',
+    label: 'AUTOMOD',
     description: 'Cuenta bot de moderación automática.',
+  },
+  creator_content: {
+    label: 'CREATOR CONTENT (CC)',
+    description: 'Cuenta validada con código de creador de contenido (CC).',
   },
 };
 
@@ -51,13 +83,15 @@ export async function GET(req: NextRequest) {
     const tags: Array<{ tag: string; label: string; description: string; created_at?: string }> = [];
     for (const raw of (Array.isArray(data) ? data : []) as Array<{ tag?: string; created_at?: string }>) {
       const key = String(raw.tag || '').trim().toLowerCase();
-      if (!key || seen.has(key) || !PUBLIC_TAGS[key]) continue;
+      if (!key || seen.has(key)) continue;
+      const def = PUBLIC_TAGS[key] ?? PUBLIC_TAGS[key.replace(/-/g, '_')];
+      if (!def) continue;
       seen.add(key);
-      tags.push({ tag: key, ...PUBLIC_TAGS[key], created_at: raw.created_at });
+      tags.push({ tag: key, ...def, created_at: raw.created_at });
     }
     return NextResponse.json(
       { success: true, tags },
-      { headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=1200' } },
+      { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' } },
     );
   } catch {
     return NextResponse.json({ success: false, error: 'tags_load_failed' }, { status: 500 });

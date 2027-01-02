@@ -5,6 +5,7 @@ export interface ClaimRewardClaim {
   beatz?: number;
   xp?: number;
   coins?: number;
+  tag?: string | null;
   items?: GrantedItemPayload[];
   duplicate?: boolean;
   detail?: string;
@@ -12,7 +13,7 @@ export interface ClaimRewardClaim {
 
 export interface ClaimRewardEventDetail {
   mode: 'single' | 'all';
-  source: 'mission' | 'daily' | 'pass';
+  source: 'mission' | 'daily' | 'pass' | 'level' | 'achievement';
   title: string;
   subtitle?: string;
   toast: string;

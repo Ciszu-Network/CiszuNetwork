@@ -306,14 +306,16 @@ export const useGameEngine = (
   const currentSkinRef = useRef<ArrowSkin>(getArrowSkin('default'));
   const trailSkinRef = useRef<ArrowSkin>(getArrowTrailSkin(getArrowSkin('default')));
   const particleSkinRef = useRef<ParticleSkin>(ensureParticleSkin(getParticleSkin('default')));
-  const missAnimRef = useRef<Array<{ note: GameNote; startTime: number }>>([]);
+  const missAnimRef = useRef<Array<{ note: GameNote; startTime: number; failed?: boolean }>>([]);
   const pendingMissCountRef = useRef(0);
   const particlesRef = useRef<ParticleSprite[]>([]);
   const showHitZonesRef = useRef(false);
   const showEarlyLateRef = useRef(true);
   const msPrecisionRef = useRef(false);
   const scrollSpeedRef = useRef(GAME_CONFIG.scrollSpeed);
-  const backgroundImageRef = useRef<{ url: string; img: HTMLImageElement | null; failed: boolean }>({ url: '', img: null, failed: false });
+  const backgroundImagesRef = useRef<Map<string, { img: HTMLImageElement | null; failed: boolean }>>(new Map());
+  const allNotesPassedAtRef = useRef<number | null>(null);
+  const beatStartAtRef = useRef<number>(0);
   const audioOffsetRef = useRef(0);
   const invincibleRef = useRef(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -471,8 +473,10 @@ export const useGameEngine = (
       const newKps = kpsWindowRef.current.length;
 
       const allNotesPassed = remainingNotesRef.current <= 0 && activeHoldsRef.current.length === 0;
-      const audioEnded = audioRef.current ? audioRef.current.ended : false;
-      const isGameOver = (newLife <= 0) || (allNotesPassed && elapsed > 2) || (newTimeRemaining <= 0) || audioEnded;
+      const endDelaySec = Math.max(1, Math.min(8, Number(levelConfig?.endDelaySec) || 2.3));
+      if (allNotesPassed && allNotesPassedAtRef.current === null) allNotesPassedAtRef.current = elapsed;
+      const chartDone = allNotesPassed && allNotesPassedAtRef.current !== null && elapsed >= allNotesPassedAtRef.current + endDelaySec;
+      const isGameOver = (newLife <= 0) || chartDone;
 
       if (isGameOver) {
         isPlayingRef.current = false;
@@ -563,7 +567,7 @@ export const useGameEngine = (
         const hitZone = GAME_CONFIG.hitZoneY;
         const effectiveScrollSpeed = scrollSpeedRef.current * (levelConfig?.complexitySpeed ?? 1) * (eventsStateRef.current?.currentSpeed ?? 1);
         note.y = hitZone - timeToHit * effectiveScrollSpeed;
-        missAnimRef.current.push({ note: { ...note }, startTime: Date.now() });
+        missAnimRef.current.push({ note: { ...note }, startTime: Date.now(), failed: true });
         hasMiss = true;
         // Un hold que nunca se presiona desaparece y cuenta como 2 misses.
         pendingMissCountRef.current += note.type === 'hold' && note.endTime ? 2 : 1;
@@ -599,6 +603,8 @@ export const useGameEngine = (
           hold.holdResolved = true;
           remainingNotesRef.current = Math.max(0, remainingNotesRef.current - 1);
           activeHolds.splice(i, 1);
+          hold.y = GAME_CONFIG.hitZoneY;
+          missAnimRef.current.push({ note: { ...hold }, startTime: Date.now(), failed: false });
           judgmentFlashRef.current = {
             text: 'GOOD',
             color: JUDGMENT_COLORS.good,
@@ -614,7 +620,7 @@ export const useGameEngine = (
           triggerEvents(hold.missEvents, elapsed);
           const effectiveScrollSpeed = scrollSpeedRef.current * (levelConfig?.complexitySpeed ?? 1) * (eventsStateRef.current?.currentSpeed ?? 1);
           hold.y = GAME_CONFIG.hitZoneY - (hold.time - elapsed) * effectiveScrollSpeed;
-          missAnimRef.current.push({ note: { ...hold }, startTime: Date.now() });
+          missAnimRef.current.push({ note: { ...hold }, startTime: Date.now(), failed: true });
           activeHolds.splice(i, 1);
           registerHitGroup(['miss'], 1);
         }
@@ -643,9 +649,36 @@ export const useGameEngine = (
         }
       }
 
-      const bg = ctx.createLinearGradient(0, 0, 0, H);
-      const rawBackground = (evState.background || levelConfig?.backgroundUrl || '').trim();
-      const isHexBackground = /^#[0-9a-fA-F]{3,8}$/.test(rawBackground);
+      const canvasEl = canvasRef.current;
+      const beatHz = Math.max(0.5, (evState.currentBpm || levelConfig?.bpm || 120) / 60);
+      const pulseActive = gfxAllows('graphics_pulse') && evState.pulseUntil > elapsed;
+      const pulseRemain = pulseActive ? Math.max(0, Math.min(1, (evState.pulseUntil - elapsed) / 0.35)) : 0;
+      const pulseWave = 0.5 + 0.5 * Math.sin(elapsed * beatHz * Math.PI * 2);
+      const pulseStrength = pulseActive ? Math.min(1, evState.pulseIntensity) * Math.max(0.15, pulseRemain) : 0;
+      const bounceActive = evState.bounceUntil > elapsed;
+      const bounceRemain = bounceActive ? Math.max(0, Math.min(1, (evState.bounceUntil - elapsed) / 0.45)) : 0;
+      const bounceIntensity = bounceActive ? Math.min(1, evState.bounceIntensity) * bounceRemain : 0;
+      const bounceWave = Math.sin(elapsed * beatHz * Math.PI * 2);
+      const bounceTarget = evState.bounceTarget || 'all';
+      const pulseTarget = evState.pulseTarget || 'all';
+      if (canvasEl) {
+        if (pulseActive && pulseTarget !== 'background' && pulseTarget !== 'arrows') {
+          const sat = 1 + pulseStrength * (0.35 + pulseWave * 0.55);
+          const contrast = 1 + pulseStrength * (0.15 + pulseWave * 0.22);
+          const brightness = 1 + pulseStrength * (0.05 + pulseWave * 0.2);
+          canvasEl.style.filter = `saturate(${sat.toFixed(3)}) contrast(${contrast.toFixed(3)}) brightness(${brightness.toFixed(3)})`;
+        } else if (canvasEl.style.filter) {
+          canvasEl.style.filter = '';
+        }
+      }
+      const applyBounceTransform = () => {
+        if (!bounceActive || bounceIntensity <= 0) return;
+        const sx = 1 + bounceWave * 0.06 * bounceIntensity;
+        const sy = 1 - bounceWave * 0.045 * bounceIntensity;
+        ctx.translate(W / 2, H / 2);
+        ctx.scale(sx, sy);
+        ctx.translate(-W / 2, -H / 2);
+      };
       const BG_THEMES: Record<string, [string, string, string]> = {
         aurora: ['#062033', '#0b1b3d', '#180a38'],
         sunset: ['#2a1206', '#24101c', '#2a0820'],
@@ -655,62 +688,99 @@ export const useGameEngine = (
         crimson: ['#25060b', '#190810', '#1a0514'],
         neon: ['#06152e', '#070b2e', '#1b0733'],
       };
-      const isThemeBackground = rawBackground.toLowerCase() in BG_THEMES;
-      const isImageBackground = /^https?:\/\//i.test(rawBackground) || rawBackground.startsWith('data:image/') || rawBackground.startsWith('/');
-      let backgroundImage: HTMLImageElement | null = null;
-      if (isImageBackground) {
-        if (backgroundImageRef.current.url !== rawBackground) {
-          const img = new Image();
-          img.decoding = 'async';
-          backgroundImageRef.current = { url: rawBackground, img, failed: false };
-          img.onload = () => { if (backgroundImageRef.current.url === rawBackground) backgroundImageRef.current.img = img; };
-          img.onerror = () => { if (backgroundImageRef.current.url === rawBackground) { backgroundImageRef.current.failed = true; backgroundImageRef.current.img = null; } };
-          img.src = rawBackground;
-        }
-        backgroundImage = backgroundImageRef.current.img;
-      }
-      if (isImageBackground && backgroundImage && backgroundImage.complete && backgroundImage.naturalWidth > 0) {
-        const imgRatio = backgroundImage.naturalWidth / backgroundImage.naturalHeight;
-        const canvasRatio = W / H;
-        let drawW = W, drawH = H, drawX = 0, drawY = 0;
-        if (imgRatio > canvasRatio) { drawW = H * imgRatio; drawX = (W - drawW) / 2; }
-        else { drawH = W / imgRatio; drawY = (H - drawH) / 2; }
+      const paintBackground = (rawValue: string, alpha: number) => {
+        if (alpha <= 0.001) return;
+        const rawBackground = rawValue.trim();
+        const isHexBackground = /^#[0-9a-fA-F]{3,8}$/.test(rawBackground);
+        const isThemeBackground = rawBackground.toLowerCase() in BG_THEMES;
+        const isImageBackground = /^https?:\/\//i.test(rawBackground) || rawBackground.startsWith('data:image/') || rawBackground.startsWith('/');
         ctx.save();
-        ctx.globalAlpha = 0.82;
-        ctx.drawImage(backgroundImage, drawX, drawY, drawW, drawH);
-        ctx.restore();
-        const vignette = ctx.createLinearGradient(0, 0, 0, H);
-        vignette.addColorStop(0, 'rgba(4,6,18,0.42)');
-        vignette.addColorStop(0.45, 'rgba(4,6,18,0.22)');
-        vignette.addColorStop(1, 'rgba(2,4,12,0.86)');
-        ctx.fillStyle = vignette;
-        ctx.fillRect(0, 0, W, H);
-        ctx.fillStyle = 'rgba(255,255,255,0.03)';
-        ctx.fillRect(0, 0, W, H * 0.02);
-      } else {
-        const theme = isThemeBackground ? BG_THEMES[rawBackground.toLowerCase()] : null;
-        if (theme) {
-          const g = ctx.createLinearGradient(0, 0, W, H);
-          g.addColorStop(0, theme[0]);
-          g.addColorStop(0.55, theme[1]);
-          g.addColorStop(1, theme[2]);
-          ctx.fillStyle = g;
-          ctx.fillRect(0, 0, W, H);
-          const glow = ctx.createRadialGradient(W * 0.5, H * 0.38, 20, W * 0.5, H * 0.38, W * 0.7);
-          glow.addColorStop(0, 'rgba(104,207,255,0.14)');
-          glow.addColorStop(0.55, 'rgba(189,0,255,0.07)');
-          glow.addColorStop(1, 'rgba(0,0,0,0.5)');
-          ctx.fillStyle = glow;
-          ctx.fillRect(0, 0, W, H);
-        } else {
-          const bgColor = isHexBackground ? rawBackground : (levelConfig?.colors.background ?? '#000a1a');
-          bg.addColorStop(0, bgColor);
-          bg.addColorStop(1, '#000000');
-          ctx.fillStyle = bg;
-          ctx.fillRect(0, 0, W, H);
+        ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+        let drewImage = false;
+        if (isImageBackground) {
+          const cache = backgroundImagesRef.current;
+          let entry = cache.get(rawBackground);
+          if (!entry) {
+            const img = new Image();
+            img.decoding = 'async';
+            const nextEntry: { img: HTMLImageElement | null; failed: boolean } = { img: null, failed: false };
+            cache.set(rawBackground, nextEntry);
+            img.onload = () => { nextEntry.img = img; };
+            img.onerror = () => { nextEntry.failed = true; nextEntry.img = null; };
+            img.src = rawBackground;
+            entry = nextEntry;
+          }
+          const backgroundImage = entry.img;
+          if (backgroundImage && backgroundImage.complete && backgroundImage.naturalWidth > 0) {
+            const imgRatio = backgroundImage.naturalWidth / backgroundImage.naturalHeight;
+            const canvasRatio = W / H;
+            let drawW = W, drawH = H, drawX = 0, drawY = 0;
+            if (imgRatio > canvasRatio) { drawW = H * imgRatio; drawX = (W - drawW) / 2; }
+            else { drawH = W / imgRatio; drawY = (H - drawH) / 2; }
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, Math.min(1, alpha)) * 0.82;
+            ctx.drawImage(backgroundImage, drawX, drawY, drawW, drawH);
+            ctx.restore();
+            const vignette = ctx.createLinearGradient(0, 0, 0, H);
+            vignette.addColorStop(0, 'rgba(4,6,18,0.42)');
+            vignette.addColorStop(0.45, 'rgba(4,6,18,0.22)');
+            vignette.addColorStop(1, 'rgba(2,4,12,0.86)');
+            ctx.fillStyle = vignette;
+            ctx.fillRect(0, 0, W, H);
+            ctx.fillStyle = 'rgba(255,255,255,0.03)';
+            ctx.fillRect(0, 0, W, H * 0.02);
+            drewImage = true;
+          }
         }
+        if (!drewImage) {
+          const theme = isThemeBackground ? BG_THEMES[rawBackground.toLowerCase()] : null;
+          if (theme) {
+            const g = ctx.createLinearGradient(0, 0, W, H);
+            g.addColorStop(0, theme[0]);
+            g.addColorStop(0.55, theme[1]);
+            g.addColorStop(1, theme[2]);
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, W, H);
+            const glow = ctx.createRadialGradient(W * 0.5, H * 0.38, 20, W * 0.5, H * 0.38, W * 0.7);
+            glow.addColorStop(0, 'rgba(104,207,255,0.14)');
+            glow.addColorStop(0.55, 'rgba(189,0,255,0.07)');
+            glow.addColorStop(1, 'rgba(0,0,0,0.5)');
+            ctx.fillStyle = glow;
+            ctx.fillRect(0, 0, W, H);
+          } else {
+            const bgColor = isHexBackground ? rawBackground : (levelConfig?.colors.background ?? '#000a1a');
+            const bg = ctx.createLinearGradient(0, 0, 0, H);
+            bg.addColorStop(0, bgColor);
+            bg.addColorStop(1, '#000000');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, W, H);
+          }
+        }
+        ctx.restore();
+      };
+      const currentBgRaw = (evState.background || levelConfig?.backgroundUrl || '').trim();
+      const prevBgRaw = (evState.backgroundPrev ?? levelConfig?.backgroundUrl ?? '').trim();
+      const fadeSince = evState.backgroundChangedAt >= 0 ? elapsed - evState.backgroundChangedAt : Infinity;
+      const fadeIn = Math.max(0, evState.backgroundFadeIn);
+      const fadeOut = Math.max(0, evState.backgroundFadeOut);
+      const inAlpha = fadeIn <= 0 ? 1 : Math.max(0, Math.min(1, fadeSince / fadeIn));
+      const outAlpha = fadeOut <= 0 ? 0 : Math.max(0, 1 - Math.max(0, fadeSince / fadeOut));
+      const isBgTransitioning = evState.backgroundChangedAt >= 0 && fadeSince < Math.max(fadeIn, fadeOut);
+      ctx.save();
+      if (bounceActive && (bounceTarget === 'all' || bounceTarget === 'background')) applyBounceTransform();
+      ctx.fillStyle = '#02030a';
+      ctx.fillRect(0, 0, W, H);
+      if (isBgTransitioning && prevBgRaw && prevBgRaw !== currentBgRaw && outAlpha > 0) {
+        paintBackground(prevBgRaw, outAlpha);
+        paintBackground(currentBgRaw, Math.max(0.001, inAlpha));
+      } else {
+        paintBackground(currentBgRaw, 1);
       }
+      ctx.restore();
 
+      ctx.save();
+      if (bounceActive && (bounceTarget === 'all' || bounceTarget === 'arrows')) applyBounceTransform();
+      const holdingLanes = new Set(activeHoldsRef.current.filter((hold) => hold.holding && !hold.holdResolved).map((hold) => hold.lane));
       for (let i = 0; i <= 4; i++) {
         const x = startX + i * laneW;
         ctx.strokeStyle = i === 0 || i === 4 ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.08)';
@@ -743,9 +813,19 @@ export const useGameEngine = (
         const alpha = timeSince < 120 ? 1 - timeSince / 120 : 0;
 
         const laneArrow = resolveLaneArrow(i);
+        const isHeldLane = holdingLanes.has(i);
+        const holdBlink = 0.5 + 0.5 * Math.sin(now / 55);
+        const holdScale = isHeldLane ? 1 + 0.14 * holdBlink : 1;
         ctx.save();
-        ctx.globalAlpha = 0.25 + alpha * 0.6;
-        laneArrow.skin.drawArrow(ctx, cx, hitZone, 48, i, GAME_CONFIG.laneColors[i], alpha > 0 ? 'press' : 'normal', laneArrow.palette);
+        if (isHeldLane) {
+          ctx.shadowBlur = 24;
+          ctx.shadowColor = GAME_CONFIG.laneColors[i];
+          ctx.globalAlpha = 0.66 + holdBlink * 0.3;
+          laneArrow.skin.drawArrow(ctx, cx, hitZone, 50 * holdScale, i, GAME_CONFIG.laneColors[i], 'press', laneArrow.palette);
+        } else {
+          ctx.globalAlpha = 0.25 + alpha * 0.6;
+          laneArrow.skin.drawArrow(ctx, cx, hitZone, 48, i, GAME_CONFIG.laneColors[i], alpha > 0 ? 'press' : 'normal', laneArrow.palette);
+        }
         ctx.restore();
 
         if (showHitZonesRef.current) {
@@ -777,22 +857,42 @@ export const useGameEngine = (
       ctx.beginPath(); ctx.moveTo(startX, hitZone); ctx.lineTo(startX + playfieldWidth, hitZone); ctx.stroke();
       ctx.shadowBlur = 0;
 
-      missAnimRef.current = missAnimRef.current.filter(m => now - m.startTime < GAME_CONFIG.missFadeDuration);
+      const missAnimDuration = Math.max(GAME_CONFIG.missFadeDuration, 620);
+      missAnimRef.current = missAnimRef.current.filter(m => now - m.startTime < missAnimDuration);
       missAnimRef.current.forEach(m => {
         const age = now - m.startTime;
-        const alpha = 1 - age / GAME_CONFIG.missFadeDuration;
+        const progress = Math.max(0, Math.min(1, age / missAnimDuration));
+        const alpha = Math.max(0, 1 - progress);
+        const shrink = Math.max(0.38, 1 - progress * 0.62);
         const color = GAME_CONFIG.laneColors[m.note.lane];
+        const isFailed = Boolean(m.failed);
         const cx = startX + m.note.lane * laneW + laneW / 2;
-        const ny = m.note.y ?? hitZone;
+        const ny = (m.note.y ?? hitZone) + (isFailed ? 0 : progress * 26);
         const laneArrow = resolveLaneArrow(m.note.lane);
         ctx.save();
-        ctx.globalAlpha = alpha * 0.7;
-        laneArrow.skin.drawArrow(ctx, cx, ny, 50, m.note.lane, color, 'fail', laneArrow.palette);
-        ctx.globalAlpha = alpha * 0.5;
-        ctx.fillStyle = '#ff4444';
-        ctx.font = 'bold 24px "Rajdhani", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('MISS', cx, ny - 45);
+        if (isFailed) ctx.filter = 'saturate(0.22) brightness(0.55)';
+        ctx.globalAlpha = alpha * (isFailed ? 0.68 : 0.86);
+        if (isFailed && m.note.type === 'hold' && m.note.endTime) {
+          const laneTail = resolveLaneTail(m.note.lane);
+          const trailH = Math.max(0, Math.min(130, (m.note.endTime - m.note.time) * 46) * (1 - progress * 0.35));
+          if (trailH > 2) {
+            ctx.save();
+            ctx.globalAlpha = alpha * 0.5;
+            laneTail.tail.drawHoldTrail(ctx, cx - 15, ny - trailH, 30, trailH, color, laneTail.palette);
+            ctx.fillStyle = '#0b0b12';
+            ctx.fillRect(cx - 15, ny - trailH, 30, trailH);
+            ctx.restore();
+          }
+        }
+        laneArrow.skin.drawArrow(ctx, cx, ny, 50 * shrink, m.note.lane, color, isFailed ? 'fail' : 'press', laneArrow.palette);
+        ctx.filter = 'none';
+        if (isFailed) {
+          ctx.globalAlpha = Math.max(0, alpha - 0.15) * 0.55;
+          ctx.fillStyle = '#ff4444';
+          ctx.font = 'bold 24px "Rajdhani", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('MISS', cx, ny - 45);
+        }
         ctx.restore();
       });
 
@@ -801,9 +901,10 @@ export const useGameEngine = (
         const note = notes[ni];
         if (!note.active) continue;
 
-        const isCurrentlyHolding = note.type === 'hold' && note.hit && !note.missed && note.holding && note.endTime && elapsed < note.endTime;
+        const holdingNow = Boolean(note.type === 'hold' && note.endTime && note.hit && !note.missed && note.holding && !note.holdResolved);
+        const isCurrentlyHolding = Boolean(note.type === 'hold' && note.hit && !note.missed && note.holding && note.endTime && elapsed < note.endTime);
 
-        if ((note.hit && !isCurrentlyHolding) || note.missed) continue;
+        if ((note.hit && !isCurrentlyHolding && !holdingNow) || note.missed) continue;
 
         const timeToHit = note.time - elapsed;
         note.y = hitZone - timeToHit * effectiveScrollSpeed;
@@ -815,17 +916,38 @@ export const useGameEngine = (
         const cx = startX + note.lane * laneW + laneW / 2;
 
         if (note.type === 'hold' && note.endTime) {
-          const headY = isCurrentlyHolding ? hitZone : note.y;
-          const tailEndY = hitZone - (note.endTime - elapsed) * effectiveScrollSpeed;
-
-          if (tailEndY < headY) {
+          const headY = holdingNow ? hitZone : note.y;
+          const tailEndY = holdingNow
+            ? hitZone - Math.max(4, Math.max(0, note.endTime - elapsed) * effectiveScrollSpeed)
+            : hitZone - (note.endTime - elapsed) * effectiveScrollSpeed;
+          if (holdingNow || tailEndY < headY) {
             const laneTail = resolveLaneTail(note.lane);
+            const trailTop = Math.min(headY - 4, tailEndY);
+            const trailHeight = Math.max(4, headY - trailTop);
             ctx.save();
-            laneTail.tail.drawHoldTrail(ctx, cx - 18, tailEndY, 36, headY - tailEndY, color, laneTail.palette);
-            ctx.globalAlpha = 0.9;
+            if (holdingNow) {
+              const holdBlink = 0.5 + 0.5 * Math.sin(now / 55);
+              ctx.shadowBlur = 20;
+              ctx.shadowColor = color;
+              ctx.globalAlpha = 0.86 + holdBlink * 0.14;
+            }
+            laneTail.tail.drawHoldTrail(ctx, cx - 18, trailTop, 36, trailHeight, color, laneTail.palette);
+            ctx.globalAlpha = holdingNow ? 0.95 : 0.9;
             ctx.fillStyle = color;
-            ctx.fillRect(cx - 18, tailEndY - 4, 36, 8);
+            ctx.fillRect(cx - 18, trailTop - 4, 36, 8);
             ctx.restore();
+          }
+          if (holdingNow) {
+            const laneArrow = resolveLaneArrow(note.lane);
+            const noteSkin = note.skin ? getArrowSkin(note.skin) : laneArrow.skin;
+            const holdBlink = 0.5 + 0.5 * Math.sin(now / 55);
+            ctx.save();
+            ctx.shadowBlur = 24;
+            ctx.shadowColor = color;
+            ctx.globalAlpha = 0.94;
+            noteSkin.drawArrow(ctx, cx, hitZone, 50 * (1 + 0.14 * holdBlink), note.lane, color, 'press', laneArrow.palette);
+            ctx.restore();
+            continue;
           }
         }
 
@@ -837,6 +959,7 @@ export const useGameEngine = (
         const noteSkin = note.skin ? getArrowSkin(note.skin) : laneArrow.skin;
         ctx.save();
         ctx.globalAlpha = fadeAlpha;
+        if (timeToHit < 0 && !nearMiss) ctx.filter = 'saturate(0.3) brightness(0.55)';
         noteSkin.drawArrow(ctx, cx, note.y, 50, note.lane, color, 'normal', laneArrow.palette);
         ctx.restore();
       }
@@ -960,20 +1083,24 @@ export const useGameEngine = (
         });
       }
 
+      ctx.restore();
+
       // Flash / pulso / personaje de eventos del chart y de flechas concretas.
       if (gfxAllows('graphics_flashes') && evState.flashColor && evState.flashUntil > elapsed) {
-        const remaining = Math.max(0, Math.min(1, (evState.flashUntil - elapsed) / 0.35));
+        const flashDuration = Math.max(0.05, Number(evState.flashDuration) || 0.35);
+        const remaining = Math.max(0, Math.min(1, (evState.flashUntil - elapsed) / flashDuration));
         ctx.save();
-        ctx.globalAlpha = remaining * 0.45;
+        ctx.globalAlpha = remaining * 0.55;
         ctx.fillStyle = evState.flashColor;
         ctx.fillRect(0, 0, W, H);
         ctx.restore();
       }
       if (gfxAllows('graphics_pulse') && evState.pulseUntil > elapsed) {
-        const pulse = Math.max(0, (evState.pulseUntil - elapsed) / 0.35) * Math.min(1, evState.pulseIntensity);
+        const pulseColor = levelConfig?.colors.primary ?? '#ffffff';
+        const overlayAlpha = pulseStrength * (0.08 + pulseWave * 0.12);
         ctx.save();
-        ctx.globalAlpha = pulse * 0.12;
-        ctx.fillStyle = '#ffffff';
+        ctx.globalAlpha = overlayAlpha;
+        ctx.fillStyle = pulseColor;
         ctx.fillRect(0, 0, W, H);
         ctx.restore();
       }
@@ -982,8 +1109,10 @@ export const useGameEngine = (
       const duration = audioDurationRef.current > 0 ? audioDurationRef.current : (levelConfig?.durationSec ?? 240);
       const newTimeRemaining = Math.max(0, duration - elapsed);
       const allNotesPassed = remainingNotesRef.current <= 0 && activeHoldsRef.current.length === 0;
-      const audioEnded = audioRef.current ? audioRef.current.ended : false;
-      const isGameOver = (gameStateRef.current.life <= 0) || (allNotesPassed && elapsed > 2) || (newTimeRemaining <= 0) || audioEnded;
+      const endDelaySec = Math.max(1, Math.min(8, Number(levelConfig?.endDelaySec) || 2.3));
+      if (allNotesPassed && allNotesPassedAtRef.current === null) allNotesPassedAtRef.current = elapsed;
+      const chartDone = allNotesPassed && allNotesPassedAtRef.current !== null && elapsed >= allNotesPassedAtRef.current + endDelaySec;
+      const isGameOver = (gameStateRef.current.life <= 0) || chartDone;
 
       if (isGameOver) {
         isPlayingRef.current = false;
@@ -1064,6 +1193,9 @@ export const useGameEngine = (
           activeHoldsRef.current.push(closest);
         } else {
           remainingNotesRef.current--;
+          const failedHit = judg === 'meh' || judg === 'bad' || judg === 'veryBad';
+          closest.y = GAME_CONFIG.hitZoneY;
+          missAnimRef.current.push({ note: { ...closest }, startTime: Date.now(), failed: failedHit });
         }
         triggerEvents(closest.hitEvents, elapsedAtPress);
         laneFlashRef.current = [...laneFlashRef.current];
@@ -1173,8 +1305,12 @@ export const useGameEngine = (
   const startGame = useCallback((notes: GameNote[]) => {
     isPlayingRef.current = true;
     isPausedRef.current = false;
+    allNotesPassedAtRef.current = null;
+    if (canvasRef.current) canvasRef.current.style.filter = '';
     isGameOverRef.current = false;
     lastTimeRemainingRef.current = -1;
+    allNotesPassedAtRef.current = null;
+    beatStartAtRef.current = performance.now();
 
     if (audioRef.current) {
       const a = audioRef.current;
@@ -1269,9 +1405,11 @@ export const useGameEngine = (
     // Clear the canvas
     const canvas = canvasRef.current;
     if (canvas) {
+      canvas.style.filter = '';
       const ctx = canvas.getContext('2d');
       if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
+    allNotesPassedAtRef.current = null;
     setGameState(prev => ({ ...prev, isPlaying: false, isPaused: false, isGameOver: false }));
   }, [canvasRef, cancelPendingAudioPlay]);
 

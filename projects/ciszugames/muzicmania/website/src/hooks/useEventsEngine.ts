@@ -12,6 +12,14 @@ export interface EventsState {
   activeShader: string | null;
   scene: string;
   background: string | null;
+  backgroundPrev: string | null;
+  backgroundChangedAt: number;
+  backgroundFadeIn: number;
+  backgroundFadeOut: number;
+  pulseTarget: string;
+  bounceTarget: string;
+  flashTarget: string;
+  flashDuration: number;
   character: string | null;
   flashColor: string | null;
   flashUntil: number;
@@ -44,6 +52,14 @@ function initialState(initialBpm: number, initialTrackSpeed = 1): EventsState {
     activeShader: null,
     scene: 'default',
     background: null,
+    backgroundPrev: null,
+    backgroundChangedAt: -1,
+    backgroundFadeIn: 0.6,
+    backgroundFadeOut: 0.6,
+    pulseTarget: 'all',
+    bounceTarget: 'all',
+    flashTarget: 'all',
+    flashDuration: 0.3,
     character: null,
     flashColor: null,
     flashUntil: -1,
@@ -62,11 +78,11 @@ function triggerToEvent(trigger: NoteTriggerEvent, elapsed: number): LevelEvent 
   const duration = trigger.duration ?? 0.35;
   switch (trigger.type) {
     case 'pulse':
-      return { time: elapsed, type: 'pulse', data: trigger.intensity ?? (typeof trigger.data === 'number' ? trigger.data : 1), duration };
+      return { time: elapsed, type: 'pulse', data: trigger.intensity ?? (typeof trigger.data === 'number' ? trigger.data : 1), duration, ...(trigger.target ? { target: trigger.target } : {}) };
     case 'bounce':
-      return { time: elapsed, type: 'bounce', data: trigger.intensity ?? (typeof trigger.data === 'number' ? trigger.data : 1), duration };
+      return { time: elapsed, type: 'bounce', data: trigger.intensity ?? (typeof trigger.data === 'number' ? trigger.data : 1), duration, ...(trigger.target ? { target: trigger.target } : {}) };
     case 'flash':
-      return { time: elapsed, type: 'flash', data: trigger.data ?? '#ffffff', duration };
+      return { time: elapsed, type: 'flash', data: trigger.data ?? '#ffffff', duration, ...(trigger.target ? { target: trigger.target } : {}) };
     case 'particle_effect':
       return { time: elapsed, type: 'particle_effect', data: trigger.data ?? 'aurora', duration };
     case 'shader':
@@ -78,7 +94,7 @@ function triggerToEvent(trigger: NoteTriggerEvent, elapsed: number): LevelEvent 
     case 'character_change':
       return { time: elapsed, type: 'character_change', data: trigger.target ?? trigger.data ?? 'Neon Dancer', duration: 0 };
     case 'background_change':
-      return { time: elapsed, type: 'background_change', data: trigger.target ?? trigger.data ?? '#0b1026', duration: 0 };
+      return { time: elapsed, type: 'background_change', data: trigger.target ?? trigger.data ?? '#0b1026', duration: trigger.duration ?? 0, fadeIn: trigger.duration ?? 0.6, fadeOut: trigger.duration ?? 0.6 };
     default:
       return null;
   }
@@ -132,11 +148,13 @@ export function useEventsEngine(
         state.bumps.push({ intensity, decayStart: elapsed });
         state.pulseUntil = Math.max(state.pulseUntil, elapsed + duration);
         state.pulseIntensity = intensity;
+        state.pulseTarget = ev.target || 'all';
         break;
       }
       case 'bounce':
         state.bounceUntil = Math.max(state.bounceUntil, elapsed + duration);
         state.bounceIntensity = Math.max(0.1, Math.min(3, Number(ev.data) || 1));
+        state.bounceTarget = ev.target || 'all';
         break;
       case 'camera_shake':
         state.shakeUntil = Math.max(state.shakeUntil, elapsed + duration);
@@ -147,8 +165,10 @@ export function useEventsEngine(
         state.zoom = Math.max(0.7, Math.min(1.5, Number(ev.data) || 1.08));
         break;
       case 'flash':
-        state.flashColor = typeof ev.data === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(ev.data) ? ev.data : '#ffffff';
+        state.flashColor = typeof ev.data === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(ev.data) ? ev.data : (ev.color && /^#[0-9a-fA-F]{3,8}$/.test(ev.color) ? ev.color : '#ffffff');
         state.flashUntil = Math.max(state.flashUntil, elapsed + duration);
+        state.flashDuration = Math.max(0.05, duration);
+        state.flashTarget = ev.target || 'all';
         break;
       case 'shader':
         state.activeShader = String(ev.data);
@@ -156,10 +176,17 @@ export function useEventsEngine(
       case 'scene_change':
         state.scene = String(ev.data);
         break;
-      case 'background_change':
-        state.background = String(ev.data);
-        onBackgroundChange?.(String(ev.data));
+      case 'background_change': {
+        const nextBackground = String(ev.data);
+        const defaultFade = ev.duration && ev.duration > 0 ? ev.duration : 0.6;
+        state.backgroundPrev = state.background;
+        state.background = nextBackground;
+        state.backgroundChangedAt = elapsed;
+        state.backgroundFadeIn = Math.max(0, Math.min(10, Number(ev.fadeIn ?? defaultFade)));
+        state.backgroundFadeOut = Math.max(0, Math.min(10, Number(ev.fadeOut ?? defaultFade)));
+        onBackgroundChange?.(nextBackground);
         break;
+      }
       case 'character_change':
         state.character = String(ev.data);
         break;

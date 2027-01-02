@@ -52,6 +52,8 @@ export interface LevelConfig {
   /** Velocidad base del track (audio) para la complejidad jugada. */
   trackSpeed?: number;
   backgroundUrl?: string;
+  /** Espera configurable tras el último chart antes de finalizar el nivel (1–8 s). */
+  endDelaySec?: number;
 }
 
 // ── Editor profesional ─────────────────────────────────────────────────────
@@ -200,6 +202,12 @@ export interface LevelEvent {
   lane?: number;
   label?: string;
   color?: string;
+  /** Elemento objetivo para pulse/bounce/flash (all, background, arrows). */
+  target?: string;
+  /** Segundos de transición de entrada para background_change. */
+  fadeIn?: number;
+  /** Segundos de transición de salida para background_change. */
+  fadeOut?: number;
 }
 
 export interface EventsData {

@@ -707,6 +707,16 @@ export function ShopMultiFilterDropdown({
   );
 }
 
+function SortOptionIcon({ kind }: { kind?: string }) {
+  const common = { viewBox: '0 0 24 24', width: 12, height: 12, fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
+  if (!kind || kind === 'category' || kind === 'group') return <svg {...common}><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>;
+  if (kind.startsWith('name')) return <svg {...common}><path d="M4 7V4h4M4 4l4 4M14 4h6M14 12h6M14 20h6M4 14v6h4M4 20l4-6" /></svg>;
+  if (kind.startsWith('rarity')) return <svg {...common}><path d="m12 3 2.6 5.4 5.9.8-4.3 4.2 1 5.9L12 16.5 6.8 19.3l1-5.9L3.5 9.2l5.9-.8L12 3Z" /></svg>;
+  if (kind.includes('price')) return <svg {...common}><path d="M12 3v18M17 7.5c0-1.4-2.2-2.5-5-2.5s-5 1.1-5 2.5S9.2 10 12 10s5 1.1 5 2.5S14.8 15 12 15s-5-1.1-5-2.5" /></svg>;
+  if (kind.includes('added') || kind.includes('acquired')) return <svg {...common}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>;
+  return <svg {...common}><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z" /></svg>;
+}
+
 export function ShopSortDropdown({
   value,
   onChange,
@@ -715,7 +725,7 @@ export function ShopSortDropdown({
 }: {
   value: string;
   onChange: (next: string) => void;
-  options?: Array<{ id: string; label: string }>;
+  options?: Array<{ id: string; label: string; icon?: string; color?: string }>;
   label?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -723,14 +733,14 @@ export function ShopSortDropdown({
   const close = useCallback(() => setOpen(false), []);
   const portal = usePortalAnchor(open, anchorRef, close);
   const options = customOptions ?? [
-    { id: 'category', label: 'Categoría y orden' },
-    { id: 'name-asc', label: 'Nombre A → Z' },
-    { id: 'name-desc', label: 'Nombre Z → A' },
-    { id: 'rarity-desc', label: 'Rareza (mayor primero)' },
-    { id: 'rarity-asc', label: 'Rareza (menor primero)' },
-    { id: 'price-desc', label: 'Valor (mayor primero)' },
-    { id: 'price-asc', label: 'Valor (menor primero)' },
-    { id: 'acquired-desc', label: 'Más recientes' },
+    { id: 'category', label: 'Categoría y orden', icon: 'category' },
+    { id: 'name-asc', label: 'Nombre A → Z', icon: 'name-asc' },
+    { id: 'name-desc', label: 'Nombre Z → A', icon: 'name-desc' },
+    { id: 'rarity-desc', label: 'Rareza (mayor primero)', icon: 'rarity-desc' },
+    { id: 'rarity-asc', label: 'Rareza (menor primero)', icon: 'rarity-asc' },
+    { id: 'price-desc', label: 'Valor (mayor primero)', icon: 'price-desc' },
+    { id: 'price-asc', label: 'Valor (menor primero)', icon: 'price-asc' },
+    { id: 'acquired-desc', label: 'Más recientes', icon: 'acquired-desc' },
   ];
   const active = options.find((option) => option.id === value) ?? options[0];
   return (
@@ -743,6 +753,7 @@ export function ShopSortDropdown({
         className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-black/45 px-3 text-[10px] font-black uppercase tracking-widest text-white/70 transition hover:border-white/25 hover:text-white"
       >
         <SortIcon size={13} />
+        <span style={{ color: active.color }}><SortOptionIcon kind={active.icon ?? active.id} /></span>
         {active.label}
         <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="currentColor" strokeWidth={2.5} className={`transition-transform ${open ? 'rotate-180' : ''}`}><path d="m6 9 6 6 6-6" /></svg>
       </button>
@@ -756,9 +767,10 @@ export function ShopSortDropdown({
                 onChange(option.id);
                 setOpen(false);
               }}
-              className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-[10px] font-bold uppercase tracking-wider transition ${value === option.id ? 'bg-white/10 text-white' : 'text-white/45 hover:bg-white/5 hover:text-white'}`}
+              className={`flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-[10px] font-bold uppercase tracking-wider transition ${value === option.id ? 'bg-white/10 text-white' : 'text-white/45 hover:bg-white/5 hover:text-white'}`}
             >
-              {option.label}
+              <span style={{ color: option.color ?? '#94a3b8' }}><SortOptionIcon kind={option.icon ?? option.id} /></span>
+              <span className="flex-1 truncate">{option.label}</span>
               {value === option.id && <CheckIcon size={11} className="text-emerald-300" />}
             </button>
           ))}

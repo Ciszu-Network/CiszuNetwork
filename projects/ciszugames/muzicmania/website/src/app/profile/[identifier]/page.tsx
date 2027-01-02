@@ -14,11 +14,11 @@ import Link from 'next/link';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { usePremiumAccess } from '@/lib/premium/client';
 import BadgesSection from '@/components/profile/BadgesSection';
-import MobileAchievementsSection from '@/components/profile/MobileAchievementsSection';
 import InventorySection from '@/components/profile/InventorySection';
 import ProfileSeasonSection from '@/components/season/ProfileSeasonSection';
-import { CosmeticVisual } from '@/components/cosmetics/CosmeticVisual';
-import { RarityBadge } from '@/components/shop/ShopBits';
+import ProfileBestSongs from '@/components/profile/ProfileBestSongs';
+import ProfileFavoriteItems from '@/components/profile/ProfileFavoriteItems';
+import ProfileReviewsSection from '@/components/profile/ProfileReviewsSection';
 import { nextRankForLevel, rankForLevel } from '@/lib/ranks';
 import { IvoryExpIcon } from '@/components/icons/MuzicBrandIcons';
 import { RankIcon } from '@/components/profile/RankIcon';
@@ -66,9 +66,7 @@ export default function DynamicProfilePage() {
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [expOpen, setExpOpen] = useState(false);
   const [verifiedAccount, setVerifiedAccount] = useState(false);
-  const [bestSongs, setBestSongs] = useState<Array<{ rank: number; trackId: string; levelId?: string | null; title: string; difficulty: string; score: number; accuracy: number; createdAt?: string | null }>>([]);
   const [favoriteItems, setFavoriteItems] = useState<Array<Record<string, any>>>([]);
-  const [bestSongsLoading, setBestSongsLoading] = useState(true);
   const [previewMode, setPreviewMode] = useState(false);
   const [isBotAccount, setIsBotAccount] = useState(false);
 
@@ -164,14 +162,6 @@ export default function DynamicProfilePage() {
                 setVerifiedAccount(Boolean(body?.verified));
               })
               .catch(() => undefined);
-            fetch(`/api/profile/best-songs?userId=${encodeURIComponent(data.id)}`, { cache: 'no-store' })
-              .then((res) => (res.ok ? res.json() : null))
-              .then((payload: unknown) => {
-                const songs = (payload as { songs?: typeof bestSongs } | null)?.songs;
-                setBestSongs(Array.isArray(songs) ? songs : []);
-              })
-              .catch(() => undefined)
-              .finally(() => setBestSongsLoading(false));
             fetch(`/api/shop/profile-favorites?userId=${encodeURIComponent(data.id)}`, { cache: 'no-store' })
               .then((res) => (res.ok ? res.json() : null))
               .then((payload: unknown) => {
@@ -270,12 +260,22 @@ export default function DynamicProfilePage() {
   const isNewAccount = Boolean(profile?.created_at) && Date.now() - Date.parse(profile.created_at) < 3 * 24 * 60 * 60 * 1000;
   const roleKey = (userRole || profile?.role || '').toLowerCase();
   const isBot = isBotAccount || roleKey === 'bot';
-  const publicTagStyles: Record<string, { label: string; className: string }> = {
-    official: { label: 'OFICIAL', className: 'border-sky-400/40 bg-sky-400/10 text-sky-200' },
-    anticheat: { label: 'ANTICHEAT', className: 'border-orange-400/40 bg-orange-500/10 text-orange-200' },
-    automod: { label: 'AUTOMOD', className: 'border-violet-400/45 bg-violet-500/15 text-violet-200' },
+  const publicTagStyles: Record<string, { label: string; className: string; icon: string }> = {
+    official: { label: 'VERIFICADO OFICIAL', className: 'border-emerald-300/50 bg-gradient-to-r from-sky-500/25 via-emerald-400/20 to-cyan-400/20 text-emerald-100 shadow-[0_0_16px_rgba(16,185,129,0.25)]', icon: 'verified' },
+    verified: { label: 'VERIFICADO', className: 'border-emerald-400/40 bg-emerald-400/10 text-emerald-300', icon: 'verified' },
+    levelpublisher: { label: 'PUBLICADOR DE NIVELES', className: 'border-cyan-300/45 bg-gradient-to-r from-cyan-400/20 to-blue-500/10 text-cyan-100', icon: 'rocket' },
+    authorartist: { label: 'ARTISTA / AUTOR', className: 'border-fuchsia-300/45 bg-gradient-to-r from-fuchsia-400/20 to-purple-500/10 text-fuchsia-100', icon: 'palette' },
+    premium: { label: 'PREMIUM', className: 'border-fuchsia-300/50 bg-gradient-to-r from-blue-500/30 via-purple-500/30 to-fuchsia-500/30 text-fuchsia-50 shadow-[0_0_16px_rgba(168,85,247,0.3)]', icon: 'star' },
+    beta_tester: { label: 'BETA TESTER', className: 'border-sky-300/40 bg-sky-400/10 text-sky-200', icon: 'shield' },
+    betatester: { label: 'BETA TESTER', className: 'border-sky-300/40 bg-sky-400/10 text-sky-200', icon: 'shield' },
+    bot: { label: 'BOT', className: 'border-violet-400/45 bg-violet-500/15 text-violet-200', icon: 'robot' },
+    anticheat: { label: 'ANTICHEAT', className: 'border-orange-400/40 bg-orange-500/10 text-orange-200', icon: 'shield' },
+    automod: { label: 'AUTOMOD', className: 'border-violet-400/45 bg-violet-500/15 text-violet-200', icon: 'shield' },
   };
-  const publicTagKeys = Array.from(new Set(accountTags)).filter((tag) => Boolean(publicTagStyles[tag]));
+  const hasOfficialTag = accountTags.includes('official');
+  const showVerifiedBadge = !isBot && (hasOfficialTag || verifiedAccount || accountTags.includes('verified'));
+  const premiumTag = accountTags.includes('premium');
+  const publicTagKeys = Array.from(new Set(accountTags)).filter((tag) => Boolean(publicTagStyles[tag]) && !['official', 'verified', 'premium', 'cc'].includes(tag));
   const roleStyles: Record<string, string> = {
     owner: 'border-purple-400/50 bg-purple-500/15 text-purple-200',
     admin: 'border-fuchsia-400/50 bg-fuchsia-400/10 text-fuchsia-200',
@@ -722,31 +722,31 @@ export default function DynamicProfilePage() {
                     CREATOR CONTENT (CC)
                   </span>
                 )}
-                {publicTagKeys.map((key) => (
-                  <span key={key} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[9px] font-black uppercase tracking-widest ${publicTagStyles[key].className}`}>
-                    <Icon name="shield" size={12} />
-                    {publicTagStyles[key].label}
-                  </span>
-                ))}
                 {isStaff && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/45 bg-emerald-400/10 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-emerald-300">
                     <Icon name="shield" size={12} />
                     STAFF
                   </span>
                 )}
-                {isVip && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/50 bg-gradient-to-r from-amber-300 via-yellow-400 to-orange-500 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-black shadow-[0_0_14px_rgba(251,191,36,0.25)]">
+                {publicTagKeys.map((key) => (
+                  <span key={key} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[9px] font-black uppercase tracking-widest ${publicTagStyles[key].className}`}>
+                    <Icon name={publicTagStyles[key].icon} size={12} />
+                    {publicTagStyles[key].label}
+                  </span>
+                ))}
+                {(isVip || premiumTag) && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-fuchsia-300/50 bg-gradient-to-r from-blue-500/35 via-purple-500/35 to-fuchsia-500/35 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-fuchsia-50 shadow-[0_0_14px_rgba(168,85,247,0.3)]">
                     <Icon name="star" size={12} />
-                    VIP ACCESS
+                    PREMIUM
                   </span>
                 )}
-                {!isBot && verifiedAccount && (
+                {showVerifiedBadge && (
                   <span
-                    title="Cuenta verificada: email confirmado y 2FA activo"
-                    className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-emerald-300"
+                    title={hasOfficialTag ? 'Cuenta oficial verificada de MuzicMania' : 'Cuenta real verificada por el equipo'}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[9px] font-black uppercase tracking-widest ${hasOfficialTag ? publicTagStyles.official.className : publicTagStyles.verified.className}`}
                   >
                     <Icon name="verified" size={12} />
-                    VERIFICADO
+                    {hasOfficialTag ? 'VERIFICADO OFICIAL' : 'VERIFICADO'}
                   </span>
                 )}
                 {!isBot && isNewAccount && (
@@ -1024,93 +1024,15 @@ export default function DynamicProfilePage() {
           <StatCard label={t.pages.profile.globalRank} value={`#${globalRank ?? '--'}`} color="text-neon-pink" icon={<Icon name="star" size={16} />} />
         </div>
 
-        {favoriteItems.length > 0 && (
-          <section className="mb-12 rounded-[2.5rem] border border-white/10 bg-white/[0.03] p-6 sm:p-8">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-[8px] font-black uppercase tracking-[0.3em] text-rose-300">Twangies · Perfil público</p>
-                <h2 className="mt-1 flex items-center gap-2 font-header text-2xl font-black uppercase italic tracking-tighter text-white">
-                  <Icon name="heart" size={22} className="text-rose-300" /> Artículos favoritos
-                </h2>
-              </div>
-              <span className="rounded-full border border-white/10 bg-black/30 px-3 py-1 text-[8px] font-black uppercase tracking-widest text-white/45">{favoriteItems.length} favorito(s)</span>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
-              {favoriteItems.map((item) => (
-                <Link
-                  key={String(item.id)}
-                  href={`/shop?item=${encodeURIComponent(String(item.slug))}`}
-                  prefetch={false}
-                  className="group overflow-hidden rounded-2xl border border-white/10 bg-black/40 transition hover:border-rose-300/45 hover:shadow-[0_0_25px_-10px_rgba(244,63,94,0.7)]"
-                >
-                  <div className="relative h-24 overflow-hidden border-b border-white/5 bg-gradient-to-br from-white/[0.05] to-fuchsia-500/10 p-2">
-                    <CosmeticVisual item={{ id: String(item.id), slug: String(item.slug), name: String(item.name), category: String(item.category), asset_key: String(item.asset_key), metadata: item.metadata ?? null }} compact />
-                    <span className="absolute right-2 top-2"><RarityBadge rarity={String(item.rarity)} /></span>
-                  </div>
-                  <div className="p-3">
-                    <p className="truncate font-header text-sm font-black uppercase text-white group-hover:text-rose-200">{String(item.name)}</p>
-                    <p className="mt-1 text-[8px] font-black uppercase tracking-widest text-white/35">Ver en tienda →</p>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </section>
-        )}
+        {favoriteItems.length > 0 && <ProfileFavoriteItems items={favoriteItems} />}
 
-        {/* Achievements & Activity */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
-          <div className="lg:col-span-2 space-y-12">
-            <ProfileSeasonSection userId={profile.id} isOwnProfile={isOwnProfile} />
-            <InventorySection userId={profile.id} profileName={profile.display_name || profile.username} isOwnProfile={isOwnProfile} />
-            <BadgesSection userId={profile.id} isOwnProfile={isOwnProfile} />
-            <MobileAchievementsSection userId={profile.id} />
-
-            <section className="space-y-8">
-              <div className="flex items-center justify-between">
-                <h2 className="text-3xl font-header font-black italic tracking-tighter text-neon-purple flex items-center gap-3 uppercase">
-                  <Icon name="message-square" size={32} />
-                  {t.pages.profile.reviewsFeedback}
-                </h2>
-                <div className="h-px flex-1 bg-white/5 mx-6 hidden md:block" />
-              </div>
-              <div className="rounded-[3rem] border border-white/10 bg-white/5 p-16 text-center space-y-4">
-                <p className="text-gray-500 font-black uppercase tracking-[0.3em] italic text-xs">{t.pages.profile.noActivity}</p>
-                {isOwnProfile && (
-                  <p className="text-gray-600 text-[10px] font-bold uppercase tracking-widest">{t.pages.profile.noActivityDesc}</p>
-                )}
-              </div>
-            </section>
-          </div>
-
-          <aside className="space-y-8">
-            <div className="p-10 rounded-[3rem] bg-[#050505] border-2 border-white/5 shadow-2xl relative overflow-hidden group">
-               <div className="absolute top-0 right-0 w-40 h-40 bg-neon-blue/5 blur-[50px] group-hover:bg-neon-blue/10 transition-all" />
-               <h3 className="font-header font-black tracking-tighter text-2xl mb-8 text-neon-blue italic uppercase">{t.pages.profile.bestSongs}</h3>
-               <div className="space-y-4">
-                 {bestSongsLoading ? (
-                   <p className="py-6 text-center text-[9px] font-black uppercase tracking-widest text-gray-600">Cargando mejores canciones…</p>
-                 ) : bestSongs.length === 0 ? (
-                   <p className="py-6 text-center text-[9px] font-black uppercase tracking-widest text-gray-600">Aún no hay canciones jugadas.</p>
-                 ) : bestSongs.map((song) => (
-                   <div key={song.trackId} className="flex justify-between items-center gap-3 p-4 rounded-2xl hover:bg-white/5 border border-transparent hover:border-white/5 transition-all group">
-                     <div className="flex gap-4 items-center min-w-0">
-                       <div className="w-10 h-10 shrink-0 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center font-header font-black text-xs text-gray-500 group-hover:text-neon-cyan transition-colors">
-                         {song.rank}
-                       </div>
-                       <div className="min-w-0">
-                         <div className="text-sm font-black uppercase tracking-tight text-white group-hover:text-neon-cyan transition-colors truncate">{song.title}</div>
-                         <div className="text-[9px] text-gray-600 uppercase font-black tracking-widest truncate">{song.difficulty} · {Number(song.accuracy).toFixed(1)}%</div>
-                       </div>
-                     </div>
-                     <div className="text-right shrink-0">
-                        <div className="text-base font-header font-black text-neon-purple italic">{Number(song.score).toLocaleString('es-VE')}</div>
-                        <div className="text-[9px] text-gray-600 font-black uppercase tracking-widest">{t.pages.profile.highScoreLabel}</div>
-                     </div>
-                   </div>
-                 ))}
-               </div>
-            </div>
-          </aside>
+        {/* Perfil en columna (sin aside): temporada, mejores canciones, inventario, logros y reviews */}
+        <div className="space-y-8">
+          <ProfileSeasonSection userId={profile.id} isOwnProfile={isOwnProfile} />
+          <ProfileBestSongs userId={profile.id} />
+          <InventorySection userId={profile.id} profileName={profile.display_name || profile.username} isOwnProfile={isOwnProfile} />
+          <BadgesSection userId={profile.id} isOwnProfile={isOwnProfile} />
+          <ProfileReviewsSection userId={profile.id} isOwnProfile={isOwnProfile} />
         </div>
           </>
         ) : isBot ? (

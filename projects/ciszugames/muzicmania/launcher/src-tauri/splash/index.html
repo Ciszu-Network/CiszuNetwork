@@ -54,6 +54,11 @@
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
   <symbol id="i-broom" viewBox="0 0 24 24"><path d="m14.5 3.5 6 6"/><path d="M12.5 6.5 17.5 11.5 9 20H4l-1.5 1.5V17l9.5-9.5Z"/><path d="m9 10 5 5M6.5 17 9 14.5"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8L12 2Z"/></symbol>
+  <symbol id="i-achievements" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0V4Z"/><path d="M8 6H5v2a3 3 0 0 0 3 3M16 6h3v2a3 3 0 0 1-3 3M12 13v4M8 20h8M10 17h4"/></symbol>
+  <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4V7Z"/><path d="M12 7v12"/></symbol>
+  <symbol id="i-inventory" viewBox="0 0 24 24"><path d="M4 7h16v13H4z"/><path d="M8 7V4h8v3"/><path d="M9 12h6"/></symbol>
+  <symbol id="i-missions" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.4 2.4 4.6-5"/></symbol>
+  <symbol id="i-social" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.4 2.5 3.6 5.5 3.6 9S14.4 18.5 12 21c-2.4-2.5-3.6-5.5-3.6-9S9.6 5.5 12 3Z"/></symbol>
   <symbol id="i-shop" viewBox="0 0 24 24"><path d="M3 9.5 4.6 4h14.8L21 9.5"/><path d="M4 9.5V20h16V9.5"/><path d="M3 9.5c0 1.3 1.05 2.3 2.35 2.3S7.7 10.8 7.7 9.5c0 1.3 1.05 2.3 2.35 2.3s2.35-1 2.35-2.3c0 1.3 1.05 2.3 2.35 2.3s2.35-1 2.35-2.3c0 1.3 1.05 2.3 2.35 2.3S21 10.8 21 9.5"/><path d="M9.5 20v-5.5h5V20"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4M10 6l-6 6 6 6"/></symbol>
   <symbol id="i-discord" viewBox="0 0 24 24"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3c-.2.4-.4.9-.6 1.3a18.3 18.3 0 0 0-5.5 0C9 3.9 8.8 3.4 8.6 3a19.8 19.8 0 0 0-4.9 1.4C.5 9-.3 13.6.1 18.1a19.9 19.9 0 0 0 6 3c.5-.7.9-1.4 1.2-2a13 13 0 0 1-1.9-.9l.5-.4a14.2 14.2 0 0 0 12.1 0l.5.4c-.6.3-1.2.6-1.9.9.3.7.7 1.4 1.2 2a19.9 19.9 0 0 0 6-3c.5-5.2-.8-9.7-3.5-13.7ZM8 15.3c-1.2 0-2.2-1.1-2.2-2.4S6.7 10.5 8 10.5s2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Z"/></symbol>
@@ -97,8 +102,16 @@
         <button id="account-menu-settings" type="button"><svg class="icon"><use href="#i-settings"></use></svg><span data-i18n="launcherSettings">Configuración del launcher</span></button>
         <button id="account-menu-connection" type="button"><svg class="icon"><use href="#i-refresh"></use></svg><span data-i18n="updateConnection">Actualizar conexión</span></button>
         <button id="account-menu-login" type="button" class="hidden"><svg class="icon"><use href="#i-user"></use></svg><span data-i18n="accountLogin">Iniciar sesión</span></button>
-        <button id="account-menu-profile" type="button" class="hidden"><svg class="icon"><use href="#i-user"></use></svg><span data-i18n="accountSettings">Configuración de cuenta</span></button>
-        <button id="account-menu-logout" type="button" class="hidden"><svg class="icon"><use href="#i-power"></use></svg><span data-i18n="accountLogout">Cerrar sesión</span></button>
+        <button id="account-menu-profile" type="button" class="account-auth hidden"><svg class="icon" style="color:#22d3ee"><use href="#i-user"></use></svg><span style="color:#67e8f9" data-i18n="menuMyProfile">Mi perfil</span></button>
+        <button id="account-menu-shop" type="button" class="account-auth hidden"><svg class="icon" style="color:#f472b6"><use href="#i-shop"></use></svg><span style="color:#f9a8d4" data-i18n="menuShop">Twangies</span></button>
+        <button id="account-menu-pass" type="button" class="account-auth hidden"><svg class="icon" style="color:#fbbf24"><use href="#i-ticket"></use></svg><span style="color:#fde68a" data-i18n="menuPass">Pase de temporada</span></button>
+        <button id="account-menu-events" type="button" class="account-auth hidden"><svg class="icon" style="color:#fb7185"><use href="#i-star"></use></svg><span style="color:#fda4af" data-i18n="menuEvents">Eventos</span></button>
+        <button id="account-menu-social" type="button" class="account-auth hidden"><svg class="icon" style="color:#a78bfa"><use href="#i-social"></use></svg><span style="color:#c4b5fd" data-i18n="menuSocial">VibeWave</span></button>
+        <button id="account-menu-missions" type="button" class="account-auth hidden"><svg class="icon" style="color:#34d399"><use href="#i-missions"></use></svg><span style="color:#6ee7b7" data-i18n="menuMissions">Misiones</span></button>
+        <button id="account-menu-inventory" type="button" class="account-auth hidden"><svg class="icon" style="color:#c084fc"><use href="#i-inventory"></use></svg><span style="color:#d8b4fe" data-i18n="menuInventory">Inventario</span></button>
+        <button id="account-menu-achievements" type="button" class="account-auth hidden"><svg class="icon" style="color:#fbbf24"><use href="#i-achievements"></use></svg><span style="color:#fde68a" data-i18n="menuAchievements">Logros</span></button>
+        <button id="account-menu-web-settings" type="button" class="account-auth hidden"><svg class="icon" style="color:#38bdf8"><use href="#i-settings"></use></svg><span style="color:#7dd3fc" data-i18n="accountSettings">Configuración de cuenta</span></button>
+        <button id="account-menu-logout" type="button" class="hidden"><svg class="icon" style="color:#f87171"><use href="#i-power"></use></svg><span style="color:#fca5a5" data-i18n="accountLogout">Cerrar sesión</span></button>
       </div>
     </div>
     <button id="titlebar-mode" class="titlebar-btn hidden" type="button" title="Cambiar entre juego y web" aria-label="Cambiar entre juego y web" data-i18n-title="toggleGameWeb" data-i18n-aria-label="toggleGameWeb"><svg class="icon"><use href="#i-eye"></use></svg><span id="titlebar-mode-label" data-i18n="modeWeb">WEB</span></button>
@@ -343,6 +356,10 @@
             <button class="link" type="button" data-embed="/stats" data-embed-title="Estadísticas" data-i18n-embed-title="pageStats"><svg class="icon"><use href="#i-info"></use></svg><span data-i18n="pageStats">Estadísticas</span></button>
             <button class="link" type="button" data-embed="/shop" data-embed-title="Twangies" data-i18n-embed-title="pageTwangies"><svg class="icon"><use href="#i-shop"></use></svg><span data-i18n="pageTwangies">Twangies</span></button>
             <button class="link" type="button" data-embed="/profile" data-embed-title="Perfil" data-i18n-embed-title="pageProfile"><svg class="icon"><use href="#i-user"></use></svg><span data-i18n="pageProfile">Perfil</span></button>
+            <button class="link" type="button" data-embed="/achievements" data-embed-title="Logros" data-i18n-embed-title="menuAchievements"><svg class="icon"><use href="#i-achievements"></use></svg><span data-i18n="menuAchievements">Logros</span></button>
+            <button class="link" type="button" data-embed="/missions" data-embed-title="Misiones" data-i18n-embed-title="menuMissions"><svg class="icon"><use href="#i-missions"></use></svg><span data-i18n="menuMissions">Misiones</span></button>
+            <button class="link" type="button" data-embed="/inventory" data-embed-title="Inventario" data-i18n-embed-title="menuInventory"><svg class="icon"><use href="#i-inventory"></use></svg><span data-i18n="menuInventory">Inventario</span></button>
+            <button class="link" type="button" data-embed="/season-pass" data-embed-title="Pase de temporada" data-i18n-embed-title="menuPass"><svg class="icon"><use href="#i-ticket"></use></svg><span data-i18n="menuPass">Pase de temporada</span></button>
             <button class="link" type="button" data-embed="/settings" data-embed-title="Ajustes" data-i18n-embed-title="pageSettings"><svg class="icon"><use href="#i-settings"></use></svg><span data-i18n="pageSettings">Ajustes</span></button>
             <button class="link" type="button" data-embed="/support" data-embed-title="Soporte" data-i18n-embed-title="support"><svg class="icon"><use href="#i-help"></use></svg><span data-i18n="support">Soporte</span></button>
             <button class="link" type="button" data-embed="/changelog" data-embed-title="Changelog" data-i18n-embed-title="changelog"><svg class="icon"><use href="#i-refresh"></use></svg><span data-i18n="changelog">Changelog</span></button>

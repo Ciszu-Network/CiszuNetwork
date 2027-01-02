@@ -40,6 +40,9 @@ const eventSchema = z.object({
   lane: z.number().int().min(0).max(3).optional(),
   label: z.string().trim().max(120).optional(),
   color: safeColor.optional(),
+  target: z.enum(['all', 'background', 'arrows']).optional(),
+  fadeIn: z.number().min(0).max(10).optional(),
+  fadeOut: z.number().min(0).max(10).optional(),
 });
 
 const keyframeSchema = z.object({
@@ -116,6 +119,7 @@ const metaSchema = z.object({
   snapBeats: z.number().min(0.0625).max(8).optional(),
   artistLocked: z.boolean().optional(),
   backgroundUrl: z.string().trim().max(500).optional(),
+  endDelaySec: z.number().min(1).max(8).optional(),
   recordings: z.array(recordingSchema).max(24).optional(),
 });
 
@@ -167,6 +171,9 @@ function normalizeEvent(event: z.infer<typeof eventSchema>): LevelEvent {
     ...(event.lane !== undefined ? { lane: event.lane } : {}),
     ...(event.label ? { label: event.label } : {}),
     ...(event.color ? { color: event.color } : {}),
+    ...(event.target ? { target: event.target } : {}),
+    ...(event.fadeIn !== undefined ? { fadeIn: round3(event.fadeIn) } : {}),
+    ...(event.fadeOut !== undefined ? { fadeOut: round3(event.fadeOut) } : {}),
   };
 }
 
@@ -284,6 +291,7 @@ export function normalizeChart(raw: unknown, fallbackOffset = 0): ChartData | nu
         ...(data.meta.snapBeats !== undefined ? { snapBeats: data.meta.snapBeats } : {}),
         ...(data.meta.artistLocked !== undefined ? { artistLocked: data.meta.artistLocked } : {}),
         ...(data.meta.backgroundUrl ? { backgroundUrl: data.meta.backgroundUrl } : {}),
+        ...(data.meta.endDelaySec !== undefined ? { endDelaySec: round3(data.meta.endDelaySec) } : {}),
         ...(data.meta.recordings && data.meta.recordings.length > 0 ? { recordings: data.meta.recordings } : {}),
       },
     } : {}),

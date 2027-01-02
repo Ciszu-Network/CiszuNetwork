@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useToast } from '@ciszu/ui';
-import { MAX_SKIN_SETS, type SkinSet } from '@/lib/skinPalettes';
+import { MAX_SKIN_SETS, paletteById, tintTargetColor, type SkinSet } from '@/lib/skinPalettes';
 import { InventoryIcon } from '@/components/inventory/InventoryIcons';
 
 const SET_CLIPBOARD_KEY = 'muzic_skin_set_clipboard';
@@ -46,12 +46,14 @@ export default function SkinSetsPanel({
   onCancelChanges,
   canUndo,
   canRedo,
+  readOnly = false,
 }: {
   sets: SkinSet[];
   activeSetId: string;
   dirty: boolean;
   premium: boolean;
   saving?: boolean;
+  readOnly?: boolean;
   onApply: (set: SkinSet) => void;
   onSaveCurrent: () => void;
   onCreate: () => void;
@@ -71,6 +73,10 @@ export default function SkinSetsPanel({
   const [nameDraft, setNameDraft] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [clipboard, setClipboard] = useState<SetClipboardPayload | null>(null);
+  const [previewMode, setPreviewMode] = useState(readOnly);
+  useEffect(() => {
+    setPreviewMode(readOnly);
+  }, [readOnly]);
 
   useEffect(() => {
     setClipboard(readSetClipboard());
@@ -140,6 +146,17 @@ export default function SkinSetsPanel({
   };
 
   const activeDirty = Boolean(dirty && activeSet && activeSet.id === activeSetId);
+  const laneVisual = (set: SkinSet, laneIndex: number) => {
+    const lane = set.loadout.lanes[laneIndex];
+    const arrowPalette = paletteById(set.palettes, lane.arrowPaletteId);
+    const tailPalette = paletteById(set.palettes, lane.tailPaletteId);
+    const particlePalette = paletteById(set.palettes, lane.particlePaletteId);
+    const arrowColor = arrowPalette?.tints?.[0] ? tintTargetColor(arrowPalette.tints[0]) : '#38bdf8';
+    const tailColor = tailPalette?.tints?.[0] ? tintTargetColor(tailPalette.tints[0]) : '#a855f7';
+    const particleColor = particlePalette?.tints?.[0] ? tintTargetColor(particlePalette.tints[0]) : '#f472b6';
+    return { lane, arrowColor, tailColor, particleColor };
+  };
+  const isPreview = readOnly || previewMode;
 
   return (
     <div className="flex max-h-[80vh] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#070a14]/90 shadow-[0_24px_60px_-30px_rgba(0,0,0,0.9)] backdrop-blur-xl">
@@ -153,15 +170,30 @@ export default function SkinSetsPanel({
               <InventoryIcon name="layers" size={15} className="text-fuchsia-300" /> Conjuntos
             </h3>
           </div>
-          <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${
-            premium
-              ? 'border-amber-300/45 bg-amber-400/15 text-amber-100'
-              : 'border-white/15 bg-white/5 text-white/50'
-          }`}>
-            {premium ? 'Premium · ilimitados' : `${sets.length}/${MAX_SKIN_SETS}`}
-          </span>
+          <div className="flex shrink-0 flex-col items-end gap-1.5">
+            <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${
+              premium
+                ? 'border-amber-300/45 bg-amber-400/15 text-amber-100'
+                : 'border-white/15 bg-white/5 text-white/50'
+            }`}>
+              {premium ? 'Premium · ilimitados' : `${sets.length}/${MAX_SKIN_SETS}`}
+            </span>
+            {readOnly ? (
+              <span className="rounded-full border border-cyan-300/30 bg-cyan-400/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-cyan-100">
+                Vista previa · solo lectura
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setPreviewMode((value) => !value)}
+                className={`rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest transition ${previewMode ? 'border-fuchsia-300/45 bg-fuchsia-400/15 text-fuchsia-100' : 'border-white/15 bg-white/5 text-white/55 hover:text-white'}`}
+              >
+                {previewMode ? 'Volver a editar' : 'Vista previa'}
+              </button>
+            )}
+          </div>
         </div>
-        {premium ? (
+        {!isPreview && (premium ? (
           <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-amber-300/30 bg-gradient-to-r from-amber-400/15 via-fuchsia-400/10 to-cyan-400/10 px-2 py-1.5 text-[8px] font-black uppercase tracking-widest text-amber-100">
             <InventoryIcon name="crown" size={11} className="text-amber-300" />
             Premium activo · conjuntos ilimitados
@@ -174,8 +206,8 @@ export default function SkinSetsPanel({
             </Link>{' '}
             o compra Twangies para desbloquear conjuntos ilimitados.
           </div>
-        )}
-        {activeDirty && (
+        ))}
+        {!isPreview && activeDirty && (
           <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-amber-300/35 bg-amber-400/10 px-2 py-1 text-[8px] font-black uppercase tracking-widest text-amber-100">
             <InventoryIcon name="warning" size={11} /> Cambios sin guardar en este conjunto
           </p>
@@ -196,6 +228,8 @@ export default function SkinSetsPanel({
           />
         </label>
         <div className="flex flex-wrap items-center gap-1.5">
+          {!isPreview && (
+            <>
           <button
             type="button"
             onClick={onCreate}
@@ -253,6 +287,13 @@ export default function SkinSetsPanel({
           >
             <InventoryIcon name="refresh" size={10} /> Descartar
           </button>
+            </>
+          )}
+          {isPreview && (
+            <p className="text-[8px] font-bold uppercase tracking-widest text-white/35">
+              {readOnly ? 'Los conjuntos se muestran tal como los guardó el usuario.' : 'Vista previa de lo que posee cada conjunto; vuelve a editar para modificarlos.'}
+            </p>
+          )}
         </div>
       </div>
 
@@ -263,7 +304,7 @@ export default function SkinSetsPanel({
           </p>
         ) : filteredSets.map((set) => {
           const active = set.id === activeSetId;
-          const editing = editingId === set.id;
+          const editing = editingId === set.id && !isPreview;
           const isDefault = set.id === 'default';
           const confirmingDelete = confirmDeleteId === set.id;
           return (
@@ -332,8 +373,39 @@ export default function SkinSetsPanel({
                     {set.palettes.length === 1 ? '1 paleta' : `${set.palettes.length} paletas`} · {set.loadout.lanes.filter((lane) => lane.arrow !== 'default' || lane.tail !== 'default_tail' || Boolean(lane.particle)).length}/4 teclas personalizadas
                     {set.loadout.bundles && set.loadout.bundles.length > 0 ? ` · ${set.loadout.bundles.length === 1 ? '1 bundle' : `${set.loadout.bundles.length} bundles`}` : ''}
                   </p>
+                  {isPreview && (
+                    <div className="mt-2 grid grid-cols-4 gap-1.5" aria-label={`Vista previa del conjunto ${set.name}`}>
+                      {[0, 1, 2, 3].map((laneIndex) => {
+                        const visual = laneVisual(set, laneIndex);
+                        const hasParticle = Boolean(visual.lane.particle);
+                        return (
+                          <div key={laneIndex} className="relative overflow-hidden rounded-lg border border-white/10 bg-black/45 p-1.5">
+                            <div className="absolute inset-0 opacity-35" style={{ background: `linear-gradient(135deg, ${visual.arrowColor}, ${visual.tailColor})` }} />
+                            <div className="relative flex flex-col items-center gap-1">
+                              <span className="text-[7px] font-black uppercase tracking-widest text-white/45">{['←', '↓', '↑', '→'][laneIndex]}</span>
+                              <span className="h-6 w-6 rounded-md border border-white/25 shadow-inner" style={{ background: `linear-gradient(135deg, ${visual.arrowColor}, ${visual.tailColor})` }} title={`Flecha: ${visual.lane.arrow}`} />
+                              <span className="max-w-full truncate text-[6px] font-black uppercase tracking-wider text-white/60" title={visual.lane.arrow}>{visual.lane.arrow.replace(/_/g, ' ')}</span>
+                              {hasParticle && <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: visual.particleColor }} title={`Partículas: ${visual.lane.particle}`} />}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {isPreview && set.palettes.length > 0 && (
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {set.palettes.slice(0, 6).map((palette) => {
+                        const color = palette.tints?.[0] ? tintTargetColor(palette.tints[0]) : '#64748b';
+                        return (
+                          <span key={palette.id} className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-black/30 px-1.5 py-0.5 text-[6px] font-black uppercase tracking-wider text-white/50">
+                            <span className="h-2 w-2 rounded-full border border-white/20" style={{ backgroundColor: color }} /> {palette.name}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-                {!editing && (
+                {!editing && !isPreview && (
                   <button
                     type="button"
                     onClick={() => startRename(set)}
@@ -346,7 +418,7 @@ export default function SkinSetsPanel({
                 )}
               </div>
 
-              {confirmingDelete ? (
+              {isPreview ? null : confirmingDelete ? (
                 <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-lg border border-rose-400/30 bg-rose-400/10 p-2">
                   <span className="text-[8px] font-black uppercase tracking-widest text-rose-100">¿Eliminar «{set.name}»?</span>
                   <button

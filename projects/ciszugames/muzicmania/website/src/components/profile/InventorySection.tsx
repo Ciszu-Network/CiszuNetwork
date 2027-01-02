@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { useToast, PromoCodeCard, HobbyGate, PROFILE_FRAMES, useOverlayPortalTarget, useDebugMode } from '@ciszu/ui';
+import { useToast, PromoCodeCard, HobbyGate, PROFILE_FRAMES, useOverlayPortalTarget, useDebugMode, BookPager } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
 import { equipItem, unequipItem, updateStreakAction, activateXpBooster, fetchXpBoosterStatus, fetchShopPreferences, updateShopPreferences, fetchSkinPackages, fetchSkinStyle, saveSkinStyle, type XpBoosterStatus } from '@/lib/economy/client';
 import { fetchShopInteractions, fetchShopItems, toggleShopInteraction } from '@/lib/economy/client';
@@ -100,6 +100,8 @@ const RARITY_META: Record<string, { label: string; weight: number; color: string
   epic: { label: 'Épico', weight: 3, color: '#c084fc' },
   legendary: { label: 'Legendario', weight: 4, color: '#fbbf24' },
 };
+
+const INVENTORY_PAGE_SIZE = 9;
 
 function ItemVisual({ entry, previewName }: { entry: InventoryItem; previewName?: string | null }) {
   return <CosmeticVisual item={entry.item} compact previewName={previewName} />;
@@ -242,6 +244,7 @@ export default function InventorySection({
   onEquipArrow,
   embedded = false,
   initialCategory,
+  editable = false,
 }: {
   userId: string;
   profileName?: string | null;
@@ -252,7 +255,10 @@ export default function InventorySection({
   embedded?: boolean;
   /** Filtro de categoría con el que abre el inventario (p. ej. 'booster'). */
   initialCategory?: string | null;
+  /** Solo la página /inventory permite editar; perfil y modal son espejo/preview. */
+  editable?: boolean;
 }) {
+  const canEdit = editable && isOwnProfile;
   const { toast } = useToast();
   const { t: st } = useSeasonT();
   const debug = useDebugMode();
@@ -267,6 +273,7 @@ export default function InventorySection({
   const [categoryFilter, setCategoryFilter] = useState<string[]>(() => (initialCategory ? [initialCategory] : []));
   const [rarityFilter, setRarityFilter] = useState<string[]>([]);
   const [sortBy, setSortBy] = useState('category');
+  const [pages, setPages] = useState<Record<string, number>>({});
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [localArrowSkin, setLocalArrowSkin] = useState('default');
   const [localParticleSkin, setLocalParticleSkin] = useState('default');
@@ -399,13 +406,27 @@ export default function InventorySection({
       const inventory = (Array.isArray(data.inventory) ? data.inventory : []) as InventoryItem[];
       setItems(inventory);
       if (data.profile && typeof data.profile === 'object') {
-        const p = data.profile as { profile_frame?: string | null; equipped_title?: string | null; label_skin?: string | null; label_skin_animated?: boolean };
+        const p = data.profile as {
+          profile_frame?: string | null; equipped_title?: string | null; label_skin?: string | null; label_skin_animated?: boolean;
+          skin_palettes?: unknown; skin_loadout?: unknown; skin_sets?: unknown;
+        };
         setProfileCosmetics({
           profile_frame: p.profile_frame ?? 'default',
           equipped_title: p.equipped_title ?? null,
           label_skin: p.label_skin ?? null,
           label_skin_animated: Boolean(p.label_skin_animated),
         });
+        if (!isOwnProfile) {
+          const visitorPalettes = sanitizePalettes(p.skin_palettes, { premium: false });
+          const visitorLoadout = sanitizeLoadout(p.skin_loadout);
+          const visitorSets = sanitizeSkinSets(p.skin_sets, { premium: false });
+          setPalettesState(visitorPalettes);
+          setLoadoutState(visitorLoadout);
+          setSetsState(visitorSets);
+          const firstSet = visitorSets.find((set) => set.id === 'default')?.id ?? visitorSets[0]?.id ?? 'default';
+          setActiveSetState(firstSet);
+          setSkinStyleLoaded(true);
+        }
       }
       if (isOwnProfile) {
         const rows = inventory.filter((row) => !row.synthetic);
@@ -448,7 +469,6 @@ export default function InventorySection({
   }, [load]);
 
   const loadShopState = useCallback(async () => {
-    if (!isOwnProfile) return;
     setShopLoading(true);
     try {
       const [catalog, loadedPrefs, skinPkgData] = await Promise.all([
@@ -502,7 +522,7 @@ export default function InventorySection({
     } finally {
       setShopLoading(false);
     }
-  }, [isOwnProfile]);
+  }, []);
 
   useEffect(() => {
     void loadShopState();
@@ -1687,6 +1707,16 @@ export default function InventorySection({
     const acquiredRecently = isCreatedRecently(entry.acquired_at, SEASON_NEW_WINDOWS.inventoryDays, clock);
     const boosterMinutes = Number(entry.item.metadata?.duration_minutes ?? 0);
     const boosterDuration = boosterMinutes >= 60 ? `${Math.round(boosterMinutes / 60)} h` : boosterMinutes > 0 ? `${boosterMinutes} min` : '';
+    const viewerOwned = isSynthetic ? true : (isOwnProfile || Boolean(shopItemsById.get(entry.item.id)?.owned));
+    const interactionItem = {
+      ...catalogItem,
+      owned: viewerOwned,
+      permanent_owned: viewerOwned && entry.acquired_via !== 'limited_trial',
+      is_favorite: shopLists.favorites.includes(entry.item.id),
+      is_saved: shopLists.saves.includes(entry.item.id),
+      is_wished: shopLists.wishes.includes(entry.item.id),
+    };
+    const interactionKinds: InteractionKind[] = viewerOwned ? ['favorite', 'save'] : ['save', 'wish'];
     return (
       <article
         key={entry.item_id}
@@ -1729,7 +1759,7 @@ export default function InventorySection({
           {acquiredRecently && !isDefaultItem && (
             <span className="season-new-badge absolute bottom-2 right-2">{st('new')}</span>
           )}
-          {isOwnProfile && isBooster && (
+          {canEdit && isBooster && (
             <button
               type="button"
               role="checkbox"
@@ -1780,23 +1810,14 @@ export default function InventorySection({
             )}
           </div>
           <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
-            {isOwnProfile && (
-              <InteractionButtons
-                item={{
-                  ...catalogItem,
-                  owned: true,
-                  permanent_owned: entry.acquired_via !== 'limited_trial',
-                  is_favorite: shopLists.favorites.includes(entry.item.id),
-                  is_saved: shopLists.saves.includes(entry.item.id),
-                  is_wished: shopLists.wishes.includes(entry.item.id),
-                }}
-                kinds={['favorite', 'save']}
-                compact
-                centered
-                busyKinds={(['favorite', 'save'] as InteractionKind[]).filter((kind) => isInteractionBusy(entry.item.id, kind))}
-                onToggle={(shopItem, kind) => void toggleItemList(shopItem, kind)}
-              />
-            )}
+            <InteractionButtons
+              item={interactionItem}
+              kinds={interactionKinds}
+              compact
+              centered
+              busyKinds={interactionKinds.filter((kind) => isInteractionBusy(entry.item.id, kind))}
+              onToggle={(shopItem, kind) => void toggleItemList(shopItem, kind)}
+            />
             <ShopItemActionsMenu item={catalogItem} onInfo={() => setInfoItem(catalogItem)} />
           </div>
           <CreatorLine item={catalogItem} compact centered />
@@ -1830,7 +1851,7 @@ export default function InventorySection({
                 <span className="inline-flex items-center gap-1 rounded-lg border border-yellow-300/35 bg-yellow-300/15 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-yellow-200">
                   <InventoryIcon name="check" size={10} /> Equipado
                 </span>
-                {isOwnProfile && !isBooster && !isDefaultItem && (
+                {canEdit && !isBooster && !isDefaultItem && (
                   <button
                     type="button"
                     disabled={busy !== null}
@@ -1840,7 +1861,7 @@ export default function InventorySection({
                     <InventoryIcon name="unequip" size={9} /> {busy === `default:${entry.item.category}` ? '…' : 'Predeterminado'}
                   </button>
                 )}
-                {isOwnProfile && entry.item.category === 'title' && !isDefaultItem && (
+                {canEdit && entry.item.category === 'title' && !isDefaultItem && (
                   <button
                     type="button"
                     disabled={busy !== null}
@@ -1854,7 +1875,7 @@ export default function InventorySection({
             ) : isSynthetic ? (
               <span className="text-[8px] font-black uppercase tracking-widest text-white/30">Incluido</span>
             ) : null}
-            {isOwnProfile && isBooster && (
+            {canEdit && isBooster && (
               <div className="flex flex-1 flex-wrap items-center justify-end gap-1.5">
                 <button
                   type="button"
@@ -1892,7 +1913,7 @@ export default function InventorySection({
                 )}
               </div>
             )}
-            {isOwnProfile && !isBooster && !equipped && (
+            {canEdit && !isBooster && !equipped && (
               <button
                 type="button"
                 disabled={busy !== null}
@@ -1916,7 +1937,13 @@ export default function InventorySection({
   const activeListTotal = activeListKind
     ? (shopLists[activeListKind] ?? []).map((id) => shopItemsById.get(id)).filter(Boolean).length
     : 0;
-  const isPromoView = isOwnProfile && activeTab === 'promo';
+  const isPromoView = canEdit && activeTab === 'promo';
+  const flatPageCount = Math.max(1, Math.ceil(filtered.length / INVENTORY_PAGE_SIZE));
+  const flatPage = Math.max(1, Math.min(flatPageCount, pages.flat ?? 1));
+  const flatSlice = filtered.slice((flatPage - 1) * INVENTORY_PAGE_SIZE, flatPage * INVENTORY_PAGE_SIZE);
+  useEffect(() => {
+    setPages({});
+  }, [query, categoryFilter, rarityFilter, sortBy, activeTab]);
   const inventoryValuePill = (
     <button
       type="button"
@@ -2027,16 +2054,18 @@ export default function InventorySection({
               {tab.label} ({tab.count})
             </button>
           ))}
-          <button
-            type="button"
-            onClick={() => setActiveTab('promo')}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[9px] font-black uppercase tracking-widest transition ${
-              activeTab === 'promo' ? 'border border-fuchsia-300/35 bg-fuchsia-400/15 text-fuchsia-200' : 'border border-transparent text-white/40 hover:bg-white/5 hover:text-white/70'
-            }`}
-          >
-            <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke="currentColor" strokeWidth={2}><path d="M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-7" /><path d="M2 7h20v5H2zM12 7v13M12 7H8.5A2.5 2.5 0 1 1 11 4.5L12 7zM12 7h3.5A2.5 2.5 0 1 0 13 4.5L12 7z" /></svg>
-            Canjear código PROMO
-          </button>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('promo')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[9px] font-black uppercase tracking-widest transition ${
+                activeTab === 'promo' ? 'border border-fuchsia-300/35 bg-fuchsia-400/15 text-fuchsia-200' : 'border border-transparent text-white/40 hover:bg-white/5 hover:text-white/70'
+              }`}
+            >
+              <svg viewBox="0 0 24 24" width={13} height={13} fill="none" stroke="currentColor" strokeWidth={2}><path d="M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-7" /><path d="M2 7h20v5H2zM12 7v13M12 7H8.5A2.5 2.5 0 1 1 11 4.5L12 7zM12 7h3.5A2.5 2.5 0 1 0 13 4.5L12 7z" /></svg>
+              Canjear código PROMO
+            </button>
+          )}
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {inventoryValuePill}
             {balancePill}
@@ -2045,9 +2074,9 @@ export default function InventorySection({
         </div>
       )}
 
-      <div className={isOwnProfile ? 'grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start' : ''}>
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
         <div className="min-w-0 space-y-5">
-      {activeTab !== 'promo' && (
+      {!isPromoView && (
         <div
           ref={stickyBarRef}
           style={{ top: stickyTop }}
@@ -2108,7 +2137,7 @@ export default function InventorySection({
                 ? `Mostrando ${activeListItems.length} de ${activeListTotal} · resultados filtrados`
                 : `Mostrando ${filtered.length} de ${entries.length} · ${grouped ? 'agrupado por categoría' : 'resultados filtrados'}`}
             </span>
-            {isOwnProfile && activeTab === 'items' && (
+            {canEdit && activeTab === 'items' && (
               <div className="flex flex-wrap items-center gap-2">
                 <button type="button" onClick={() => setSelected(new Set(filtered.filter((entry) => entry.item.category === 'booster').map((entry) => entry.item_id)))} className="text-white/50 underline decoration-white/20 underline-offset-2 hover:text-white">
                   Seleccionar potenciadores
@@ -2131,7 +2160,7 @@ export default function InventorySection({
         const toggleKinds: InteractionKind[] = kind === 'wishes' ? ['save', 'wish'] : ['favorite', 'save'];
         return (
           <div className="space-y-3">
-            {kind === 'wishes' && (
+            {kind === 'wishes' && canEdit && (
               <div className="rounded-2xl border border-fuchsia-400/25 bg-gradient-to-r from-fuchsia-500/10 via-purple-500/10 to-cyan-400/10 p-3">
                 <p className="flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.2em] text-fuchsia-200">
                   <TicketIcon size={14} /> Ticket Deseado · 24 h de prueba limitada
@@ -2177,9 +2206,16 @@ export default function InventorySection({
                   </Link>
                 )}
               </div>
-            ) : (
+            ) : (() => {
+              const listPageSize = 9;
+              const listPageCount = Math.max(1, Math.ceil(list.length / listPageSize));
+              const listPageKey = `list-${kind}`;
+              const listPage = Math.max(1, Math.min(listPageCount, pages[listPageKey] ?? 1));
+              const listSlice = list.slice((listPage - 1) * listPageSize, listPage * listPageSize);
+              return (
+              <>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {list.map((item) => {
+                {listSlice.map((item) => {
                   const selectedTarget = kind === 'wishes' && wishTicketTarget === item.id;
                   return (
                   <article key={item.id} className={`flex flex-col overflow-hidden rounded-2xl border transition ${selectedTarget ? 'border-emerald-300/55 bg-emerald-400/[0.06] shadow-[0_0_24px_-14px_rgba(52,211,153,0.8)]' : 'border-white/10 bg-black/35'}`}>
@@ -2211,7 +2247,7 @@ export default function InventorySection({
                         >
                           Ver en tienda
                         </Link>
-                        {kind === 'wishes' && (
+                        {kind === 'wishes' && canEdit && (
                           <button
                             type="button"
                             onClick={() => void selectWishTicketTarget(selectedTarget ? null : item)}
@@ -2239,7 +2275,16 @@ export default function InventorySection({
                   );
                 })}
               </div>
-            )}
+              <BookPager
+                page={listPage}
+                pageCount={listPageCount}
+                onChange={(next) => setPages((previous) => ({ ...previous, [listPageKey]: next }))}
+                label={`Paginación de ${labels.title.toLowerCase()}`}
+                compact
+              />
+              </>
+              );
+            })()}
           </div>
         );
       })() : isPromoView ? (
@@ -2253,13 +2298,15 @@ export default function InventorySection({
         </div>
       ) : (
         <>
-          {isOwnProfile && activeTab === 'items' && (
+          {canEdit && activeTab === 'items' && (
             <SkinInventoryPanel
               entries={entries}
               packages={skinPackages}
               palettes={skinPalettes}
               loadout={skinLoadout}
               query={query}
+              categoryFilter={categoryFilter}
+              rarityFilter={rarityFilter}
               onChangeLoadout={(next) => { void commitStyle({ loadout: next }).catch(() => undefined); }}
               onChangePalettes={(next) => { void commitStyle({ palettes: next }).catch(() => undefined); }}
               onOpenStudio={(kind, assetKey) => setSkinStudio({ kind, assetKey })}
@@ -2270,7 +2317,7 @@ export default function InventorySection({
             />
           )}
 
-          {isOwnProfile && selected.size > 0 && (
+          {canEdit && selected.size > 0 && (
             <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-neon-cyan/25 bg-neon-cyan/[0.06] px-3 py-2.5">
               <span className="text-[10px] font-black uppercase tracking-widest text-neon-cyan">{selected.size} seleccionado(s)</span>
               {selectedEntries.length === 1 && selectedEntries[0].item.category !== 'booster' && !isEquipped(selectedEntries[0]) && (
@@ -2337,37 +2384,58 @@ export default function InventorySection({
                 const meta = group.category === 'default'
                   ? { label: 'Predeterminados · incluidos para todos', color: '#e5e7eb' }
                   : CATEGORY_META[group.category] ?? { label: group.category, color: '#94a3b8' };
+                const groupPageKey = `group-${group.category}`;
+                const groupPageCount = Math.max(1, Math.ceil(group.items.length / INVENTORY_PAGE_SIZE));
+                const groupPage = Math.max(1, Math.min(groupPageCount, pages[groupPageKey] ?? 1));
+                const groupSlice = group.items.slice((groupPage - 1) * INVENTORY_PAGE_SIZE, groupPage * INVENTORY_PAGE_SIZE);
                 return (
                   <section key={group.category}>
                     <div className="mb-2.5 flex items-center gap-2" style={{ color: meta.color }}>
                       {group.category === 'default' ? null : <CategoryIcon category={group.category} size={15} />}
                       <h3 className="font-header text-xs font-black uppercase tracking-[0.22em]">{meta.label}</h3>
                       <span className="text-[9px] font-bold uppercase tracking-widest text-white/30">({group.items.length})</span>
+                      {groupPageCount > 1 && <span className="ml-auto text-[8px] font-black uppercase tracking-widest text-white/30">Página {groupPage}/{groupPageCount}</span>}
                     </div>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                      {group.items.map((entry, index) => renderCard(entry, index))}
+                      {groupSlice.map((entry, index) => renderCard(entry, index))}
                     </div>
+                    <BookPager
+                      page={groupPage}
+                      pageCount={groupPageCount}
+                      onChange={(next) => setPages((previous) => ({ ...previous, [groupPageKey]: next }))}
+                      label={`Paginación de ${meta.label.toLowerCase()}`}
+                      compact
+                    />
                   </section>
                 );
               })}
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {filtered.map((entry, index) => renderCard(entry, index))}
-            </div>
+            <>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {flatSlice.map((entry, index) => renderCard(entry, index))}
+              </div>
+              <BookPager
+                page={flatPage}
+                pageCount={flatPageCount}
+                onChange={(next) => setPages((previous) => ({ ...previous, flat: next }))}
+                label="Paginación del inventario"
+                compact
+              />
+            </>
           )}
         </>
       )}
         </div>
 
-        {isOwnProfile && (
-          <aside className="min-w-0 xl:sticky xl:self-start" style={{ top: stickyTop }}>
+        <aside className="min-w-0 xl:sticky xl:self-start" style={{ top: stickyTop }}>
             <SkinSetsPanel
               sets={skinSets}
               activeSetId={activeSetId}
               dirty={activeSetDirty}
               premium={premium}
               saving={setsSaving}
+              readOnly={!canEdit}
               onApply={(set) => handleApplySetClick(set.id)}
               onSaveCurrent={handleSaveCurrentSet}
               onCreate={handleCreateSet}
@@ -2382,7 +2450,6 @@ export default function InventorySection({
               canRedo={styleFuture.length > 0}
             />
           </aside>
-        )}
       </div>
 
       <SkinPaletteStudio

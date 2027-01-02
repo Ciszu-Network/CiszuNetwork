@@ -68,6 +68,8 @@ import { detectLevelDifficulty, validateComplexityStructure } from '@/lib/levels
 import { COMPLEXITY_SPEEDS, clampChartSpeed, clampTrackSpeed } from '@/lib/levels/speed';
 import { ConfirmModal, EditorModal, NumberInput, SectionTitle, SelectMenu, type SelectOption } from './EditorUi';
 import { ProjectsModal, SkinPickerModal, SongLibraryModal } from './EditorModals';
+import { announceClaimRewards } from '@/lib/economy/claimRewards';
+interface PublishReward { beatz?: number; xp?: number; title?: string; level_id?: string; already?: boolean }
 import ImageDesignerModal, { type DesignerAssetKind } from './ImageDesignerModal';
 import EditorConfigModal from './EditorConfigModal';
 import {
@@ -129,11 +131,13 @@ function fingerprint(project: EditorProjectState): string {
     official: project.official,
     officialSlot: project.officialSlot,
     artist: project.artist,
+    artistUserId: project.artistUserId,
     albumId: project.albumId,
     audioUrl: project.audioUrl,
     coverUrl: project.coverUrl,
     discUrl: project.discUrl,
     backgroundUrl: project.backgroundUrl,
+    endDelaySec: project.endDelaySec,
     sourceUrl: project.sourceUrl,
     license: project.license,
     licenseUrl: project.licenseUrl,
@@ -891,6 +895,7 @@ export default function LevelEditor({
         audioUrl: data.url,
         durationSec: durationSec > 0 ? Math.round(durationSec) : projectRef.current.durationSec,
         artist: detectedArtist,
+        artistUserId: null,
         artistLocked: Boolean(detectedArtist),
         license: projectRef.current.license || '',
       });
@@ -1530,6 +1535,7 @@ export default function LevelEditor({
       const payloadBase = { ...payload } as Record<string, unknown>;
       const id = baseForSave.id;
       let savedRow: Record<string, unknown> | null = null;
+      let publishedReward: PublishReward | null = null;
       if (!id || options.asCopy) {
         const postBody = { ...payloadBase };
         delete postBody.status;
@@ -1549,8 +1555,9 @@ export default function LevelEditor({
             body: JSON.stringify({ status: 'published' }),
           });
           if (!publishResponse.ok) throw new Error(await readError(publishResponse));
-          const publishData = (await publishResponse.json().catch(() => ({}))) as { level?: Record<string, unknown> };
+          const publishData = (await publishResponse.json().catch(() => ({}))) as { level?: Record<string, unknown>; reward?: PublishReward | null };
           savedRow = publishData.level ?? null;
+          publishedReward = publishData.reward ?? null;
         }
         const now = new Date().toISOString();
         const savedProject: EditorProjectState = {
@@ -1563,7 +1570,8 @@ export default function LevelEditor({
         setHistory({ past: [], present: savedProject, future: [] });
         setSavedFingerprint(fingerprint(savedProject));
         if (!options.silent) {
-          toast(options.asCopy ? 'Copia guardada como proyecto nuevo en la nube.' : targetPublished ? 'Nivel publicado.' : 'Borrador guardado.', 'success');
+          if (options.asCopy) toast('Copia guardada como proyecto nuevo en la nube.', 'success');
+          else if (!targetPublished) toast('Borrador guardado.', 'success');
         }
         if (targetPublished) window.dispatchEvent(new CustomEvent('muzic-level-published', { detail: { id: newId, title: baseForSave.title } }));
       } else {
@@ -1573,8 +1581,9 @@ export default function LevelEditor({
           body: JSON.stringify({ ...payloadBase, status: targetPublished ? 'published' : 'draft' }),
         });
         if (!response.ok) throw new Error(await readError(response));
-        const data = (await response.json().catch(() => ({}))) as { level?: Record<string, unknown> };
+        const data = (await response.json().catch(() => ({}))) as { level?: Record<string, unknown>; reward?: PublishReward | null };
         savedRow = data.level ?? null;
+        publishedReward = data.reward ?? null;
         const now = new Date().toISOString();
         const savedProject: EditorProjectState = {
           ...baseForSave,
@@ -1585,9 +1594,26 @@ export default function LevelEditor({
         setHistory((prev) => ({ ...prev, present: savedProject, future: [] }));
         setSavedFingerprint(fingerprint(savedProject));
         if (!options.silent) {
-          toast(options.publish ? 'Nivel publicado.' : 'Cambios guardados.', 'success');
+          if (!targetPublished) toast(options.publish ? 'Nivel publicado.' : 'Cambios guardados.', 'success');
         }
         if (targetPublished) window.dispatchEvent(new CustomEvent('muzic-level-published', { detail: { id, title: baseForSave.title } }));
+      }
+      if (targetPublished && !options.silent && publishedReward && !publishedReward.already && (Number(publishedReward.beatz ?? 0) > 0 || Number(publishedReward.xp ?? 0) > 0)) {
+        const beatz = Number(publishedReward.beatz ?? 0);
+        const xp = Number(publishedReward.xp ?? 0);
+        const title = String(publishedReward.title ?? baseForSave.title ?? 'Nuevo nivel');
+        announceClaimRewards({
+          mode: 'single',
+          source: 'level',
+          title: '¡Nivel publicado!',
+          subtitle: title,
+          toast: `Nivel publicado · +${beatz} Beatz · +${xp} EXP`,
+          claims: [{ label: title, beatz, xp, detail: 'Tu nivel ya está disponible para la comunidad.' }],
+          items: [],
+          totals: { beatz, xp, coins: 0 },
+        });
+      } else if (targetPublished && !options.silent) {
+        toast('Nivel publicado.', 'success');
       }
       setAutosaveBlocked(null);
       lastAutosaveFailRef.current = '';
@@ -2014,6 +2040,7 @@ export default function LevelEditor({
       durationSec: nextTrack.duration_sec,
       audioUrl: '',
       artist: 'MuzicMania',
+      artistUserId: null,
       artistLocked: true,
       chartSpeed: COMPLEXITY_PRESETS[complexityForDifficulty(nextTrack.difficulty)]?.speed ?? 1,
       trackSpeed: 1,
@@ -2044,6 +2071,7 @@ export default function LevelEditor({
         official: project.official,
         official_slot: project.officialSlot,
         artist: project.artist,
+        artist_user_id: project.artistUserId,
         album_id: project.albumId,
         audio_url: project.audioUrl || null,
         cover_url: project.coverUrl || null,

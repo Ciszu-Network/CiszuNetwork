@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   if (!visible) return NextResponse.json({ visible: false, items: [] }, { headers: { 'Cache-Control': 'no-store' } });
 
   const { data: rows } = await admin.schema('muzicmania').from('item_favorites')
-    .select('item_id,created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(40);
+    .select('item_id,created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(20);
   const itemIds = (rows ?? []).map((row: any) => String(row.item_id));
   if (itemIds.length === 0) return NextResponse.json({ visible: true, items: [] }, { headers: { 'Cache-Control': 'no-store' } });
   const { data: items } = await admin.schema('muzicmania').from('shop_items')

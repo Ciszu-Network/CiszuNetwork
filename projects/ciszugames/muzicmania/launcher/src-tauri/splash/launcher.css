@@ -896,7 +896,9 @@ a { color: inherit; }
   top: 34px;
   right: 0;
   z-index: 80;
-  width: 236px;
+  width: 260px;
+  max-height: calc(100vh - 58px);
+  overflow-y: auto;
   padding: 6px;
   border: 1px solid var(--border);
   border-radius: 12px;

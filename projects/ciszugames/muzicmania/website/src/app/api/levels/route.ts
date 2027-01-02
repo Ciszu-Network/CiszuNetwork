@@ -17,7 +17,7 @@ import {
 const LEVEL_LIST_COLUMNS = [
   'id', 'user_id', 'title', 'description', 'track_id', 'difficulty', 'bpm', 'chart_offset',
   'status', 'archived', 'official', 'official_slot', 'plays', 'likes', 'created_at',
-  'updated_at', 'published_at', 'artist', 'album_id', 'audio_url', 'cover_url', 'disc_url',
+  'updated_at', 'published_at', 'artist', 'artist_user_id', 'album_id', 'audio_url', 'cover_url', 'disc_url',
   'duration_sec', 'source_url', 'license', 'license_url',
   'complexity:chart->meta->>complexity',
   'difficultyRating:chart->meta->>difficultyRating',
@@ -67,6 +67,7 @@ const createSchema = z.object({
   official: z.boolean().optional(),
   official_slot: z.string().trim().max(80).optional(),
   artist: z.string().trim().max(120).optional(),
+  artist_user_id: z.string().uuid().nullable().optional(),
   album_id: z.string().uuid().nullable().optional(),
   audio_url: z.string().trim().max(500).nullable().optional(),
   cover_url: z.string().trim().max(500).nullable().optional(),
@@ -272,8 +273,23 @@ export async function POST(req: NextRequest) {
 
   const audioUrl = parsed.data.audio_url?.trim() || null;
   const rawArtist = parsed.data.artist?.trim() ?? '';
+  const requestedArtistUserId = parsed.data.artist_user_id || null;
+  let linkedArtistProfile: Row | null = null;
+  if (requestedArtistUserId) {
+    const { data: artistProfile } = await sb.schema('muzicmania').from('profiles')
+      .select('id,username,display_name')
+      .eq('id', requestedArtistUserId)
+      .maybeSingle();
+    if (!artistProfile) return NextResponse.json({ error: 'artist_not_found', message: 'La cuenta de artista seleccionada no existe.' }, { status: 404 });
+    linkedArtistProfile = artistProfile as Row;
+  }
   // La música del catálogo MuzicMania siempre declara autor MuzicMania.
-  const artist = audioUrl ? rawArtist : MUZIC_LEVEL_AUTHOR;
+  const artist = audioUrl
+    ? (linkedArtistProfile
+      ? String(linkedArtistProfile.display_name || linkedArtistProfile.username || '').trim()
+      : rawArtist)
+    : MUZIC_LEVEL_AUTHOR;
+  const artistUserId = audioUrl ? requestedArtistUserId : null;
   if (audioUrl && artist) {
     const artistCheck = await moderateContentForContext(sb, { userId: user.userId, content: artist, context: 'level_artist' });
     if (!artistCheck.ok) {
@@ -351,6 +367,7 @@ export async function POST(req: NextRequest) {
         official: wantsOfficial,
         official_slot: wantsOfficial ? parsed.data.official_slot : null,
         artist,
+        artist_user_id: artistUserId,
         album_id: albumId,
         audio_url: audioUrl,
         cover_url: coverUrl,

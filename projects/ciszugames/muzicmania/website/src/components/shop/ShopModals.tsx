@@ -60,6 +60,8 @@ export function QuantityModal({
   balances,
   coinName = 'monedas de temporada',
   season = null,
+  busy = false,
+  error = '',
   onClose,
   onConfirm,
   onInsufficient,
@@ -70,6 +72,8 @@ export function QuantityModal({
   balances: { points: number | null; coins: number | null };
   coinName?: string;
   season?: SeasonMeta | null;
+  busy?: boolean;
+  error?: string;
   onClose: () => void;
   onConfirm: (quantity: number, currency: ShopCurrency) => void;
   onInsufficient?: (currency: ShopCurrency) => void;
@@ -95,11 +99,22 @@ export function QuantityModal({
 
   const total = unit * quantity;
   const withoutFunds = maxAffordable <= 0;
-  const canConfirm = !withoutFunds && quantity >= 1;
+  const canConfirm = !withoutFunds && quantity >= 1 && !busy;
   const clamp = (value: number) => Math.max(1, Math.min(999, maxAffordable > 0 ? maxAffordable : 1, Math.round(value)));
+  const safeOnClose = () => { if (!busy) onClose(); };
+  const sliderMax = Math.max(1, maxAffordable);
+  const sliderPercent = sliderMax > 1 ? ((Math.min(quantity, sliderMax) - 1) / (sliderMax - 1)) * 100 : 100;
 
   return (
-    <ModalShell onClose={onClose} ariaLabel={`Comprar ${item.name}`}>
+    <ModalShell onClose={safeOnClose} ariaLabel={`Comprar ${item.name}`}>
+      <style>{`
+        .shop-qty-range { -webkit-appearance: none; appearance: none; width: 100%; height: 10px; border-radius: 9999px; outline: none; cursor: pointer; background: linear-gradient(90deg, #22d3ee 0%, #a855f7 55%, #ff33cc var(--qty-pct, 0%), rgba(255,255,255,0.1) var(--qty-pct, 0%)); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08), 0 0 18px -8px rgba(217,70,239,0.65); }
+        .shop-qty-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 22px; height: 22px; border-radius: 9999px; background: radial-gradient(circle at 35% 30%, #ffffff 0%, #f5d0fe 45%, #d946ef 100%); border: 2px solid rgba(255,255,255,0.95); box-shadow: 0 0 0 4px rgba(217,70,239,0.18), 0 0 18px rgba(217,70,239,0.8); cursor: grab; transition: transform .15s ease; }
+        .shop-qty-range::-webkit-slider-thumb:hover { transform: scale(1.12); }
+        .shop-qty-range::-moz-range-thumb { width: 22px; height: 22px; border-radius: 9999px; background: radial-gradient(circle at 35% 30%, #ffffff 0%, #f5d0fe 45%, #d946ef 100%); border: 2px solid #fff; box-shadow: 0 0 0 4px rgba(217,70,239,0.18); cursor: grab; }
+        .shop-qty-range::-moz-range-track { height: 10px; border-radius: 9999px; background: rgba(255,255,255,0.1); }
+        .shop-qty-range:disabled { opacity: .35; cursor: not-allowed; }
+      `}</style>
       <div className="flex items-start gap-4">
         <div className="h-20 w-24 shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-black/50 p-1.5">
           <CosmeticVisual item={{ ...item, metadata: item.metadata ?? null }} compact />
@@ -114,23 +129,25 @@ export function QuantityModal({
           <h3 className="mt-1 text-center font-header text-xl font-black uppercase italic leading-tight text-white sm:text-left">{item.name}</h3>
           <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-white/45">{item.description}</p>
         </div>
-        <button type="button" onClick={onClose} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white" aria-label="Cerrar">✕</button>
+        <button type="button" onClick={safeOnClose} disabled={busy} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white disabled:opacity-30" aria-label="Cerrar">✕</button>
       </div>
 
       {allowCoins && (
         <div className="mt-4 grid grid-cols-2 gap-2">
           <button
             type="button"
+            disabled={busy}
             onClick={() => setCurrency('BEATZ')}
-            className={`relative flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-[9px] font-black uppercase tracking-widest transition ${currency === 'BEATZ' ? 'border-emerald-300/60 bg-cyan-400/15 text-cyan-100' : 'border-white/10 bg-white/[0.03] text-white/40'}`}
+            className={`relative flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-[9px] font-black uppercase tracking-widest transition disabled:opacity-40 ${currency === 'BEATZ' ? 'border-emerald-300/60 bg-cyan-400/15 text-cyan-100' : 'border-white/10 bg-white/[0.03] text-white/40'}`}
           >
             <BeatzIcon size={13} /> Pagar con Beatz
             {currency === 'BEATZ' && <CheckIcon size={11} className="text-emerald-300" />}
           </button>
           <button
             type="button"
+            disabled={busy}
             onClick={() => setCurrency('COINS')}
-            className={`relative flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-[9px] font-black uppercase tracking-widest transition ${currency === 'COINS' ? 'border-emerald-300/60 text-white' : 'border-white/10 bg-white/[0.03] text-white/40'}`}
+            className={`relative flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-[9px] font-black uppercase tracking-widest transition disabled:opacity-40 ${currency === 'COINS' ? 'border-emerald-300/60 text-white' : 'border-white/10 bg-white/[0.03] text-white/40'}`}
             style={currency === 'COINS' && season ? { background: `linear-gradient(135deg, ${season.currency.color}2b, ${season.currency.color2}1c)` } : undefined}
           >
             {season ? <CurrencyIcon currency="COINS" season={season} size={13} /> : <TicketIcon size={13} />} Pagar con {resolvedCoinName}
@@ -148,32 +165,46 @@ export function QuantityModal({
           </span>
         </div>
         <div className="mt-3 flex items-center justify-center gap-3">
-          <button type="button" onClick={() => setQuantity((value) => clamp(value - 1))} disabled={withoutFunds || quantity <= 1} className="grid h-10 w-10 place-items-center rounded-xl border border-white/15 bg-white/5 text-xl font-black text-white transition hover:bg-white/10 disabled:opacity-30" aria-label="Restar una unidad">−</button>
+          <button type="button" onClick={() => setQuantity((value) => clamp(value - 1))} disabled={busy || withoutFunds || quantity <= 1} className="grid h-11 w-11 place-items-center rounded-xl border border-white/15 bg-white/5 text-xl font-black text-white transition hover:bg-white/10 disabled:opacity-30" aria-label="Restar una unidad">−</button>
           <input
             type="number"
             min={1}
             max={Math.max(1, maxAffordable)}
             value={withoutFunds ? 0 : quantity}
             onChange={(event) => setQuantity(clamp(Number(event.target.value) || 1))}
-            disabled={withoutFunds}
-            className="w-24 rounded-xl border border-white/15 bg-black/50 px-3 py-2 text-center font-header text-2xl font-black text-white outline-none disabled:opacity-40"
+            disabled={busy || withoutFunds}
+            className="w-28 rounded-xl border border-fuchsia-300/30 bg-black/60 px-3 py-2 text-center font-header text-2xl font-black text-white outline-none transition focus:border-fuchsia-300/70 disabled:opacity-40"
             aria-label="Cantidad"
           />
-          <button type="button" onClick={() => setQuantity((value) => clamp(value + 1))} disabled={withoutFunds || quantity >= maxAffordable} className="grid h-10 w-10 place-items-center rounded-xl border border-white/15 bg-white/5 text-xl font-black text-white transition hover:bg-white/10 disabled:opacity-30" aria-label="Sumar una unidad">+</button>
+          <button type="button" onClick={() => setQuantity((value) => clamp(value + 1))} disabled={busy || withoutFunds || quantity >= maxAffordable} className="grid h-11 w-11 place-items-center rounded-xl border border-white/15 bg-white/5 text-xl font-black text-white transition hover:bg-white/10 disabled:opacity-30" aria-label="Sumar una unidad">+</button>
         </div>
         <input
           type="range"
           min={1}
-          max={Math.max(1, maxAffordable)}
-          value={quantity}
+          max={sliderMax}
+          value={Math.min(quantity, sliderMax)}
           onChange={(event) => setQuantity(clamp(Number(event.target.value)))}
-          disabled={withoutFunds}
-          className="mt-4 w-full accent-fuchsia-400 disabled:opacity-30"
+          disabled={busy || withoutFunds || maxAffordable <= 1}
+          className="shop-qty-range mt-4"
+          style={{ ['--qty-pct' as string]: `${sliderPercent}%` }}
           aria-label="Deslizador de cantidad"
         />
-        <div className="mt-1 flex items-center justify-between text-[8px] font-black uppercase tracking-widest text-white/35">
+        <div className="mt-2 flex items-center justify-between text-[8px] font-black uppercase tracking-widest text-white/35">
           <span>1</span>
-          <button type="button" disabled={withoutFunds} onClick={() => setQuantity(Math.max(1, maxAffordable))} className="text-fuchsia-300 hover:text-fuchsia-200 disabled:opacity-30">Máximo: {maxAffordable}</button>
+          <div className="flex items-center gap-1.5">
+            {[1, 3, 5, 10].filter((value) => value <= maxAffordable).map((value) => (
+              <button
+                key={value}
+                type="button"
+                disabled={busy || withoutFunds}
+                onClick={() => setQuantity(clamp(value))}
+                className={`rounded-lg border px-2 py-1 text-[8px] font-black transition disabled:opacity-30 ${quantity === value ? 'border-fuchsia-300/50 bg-fuchsia-400/20 text-fuchsia-100' : 'border-white/10 bg-white/5 text-white/45 hover:text-white'}`}
+              >
+                {value}
+              </button>
+            ))}
+            <button type="button" disabled={busy || withoutFunds} onClick={() => setQuantity(Math.max(1, maxAffordable))} className="rounded-lg border border-fuchsia-300/30 bg-fuchsia-400/10 px-2 py-1 text-fuchsia-300 transition hover:bg-fuchsia-400/20 disabled:opacity-30">Máximo: {maxAffordable}</button>
+          </div>
         </div>
         {withoutFunds && (
           <div className="mt-3 rounded-xl border border-rose-400/30 bg-rose-500/10 p-3 text-[10px] font-bold text-rose-100">
@@ -182,6 +213,9 @@ export function QuantityModal({
               <button type="button" onClick={() => onInsufficient(currency)} className="ml-2 underline decoration-rose-300/60 hover:text-white">Ver opciones</button>
             )}
           </div>
+        )}
+        {error && !withoutFunds && (
+          <div className="mt-3 rounded-xl border border-rose-400/30 bg-rose-500/10 p-3 text-[10px] font-bold text-rose-100">{error}</div>
         )}
       </div>
 
@@ -194,14 +228,18 @@ export function QuantityModal({
           </p>
         </div>
         <div className="flex gap-2">
-          <button type="button" onClick={onClose} className="rounded-xl border border-white/15 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-white/60 transition hover:text-white">Cancelar</button>
+          <button type="button" disabled={busy} onClick={safeOnClose} className="rounded-xl border border-white/15 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-white/60 transition hover:text-white disabled:opacity-35">Cancelar</button>
           <button
             type="button"
             disabled={!canConfirm}
             onClick={() => canConfirm && onConfirm(quantity, currency)}
-            className="rounded-xl border border-fuchsia-300/40 bg-gradient-to-r from-cyan-400/25 via-fuchsia-500/25 to-amber-300/20 px-5 py-2.5 text-[9px] font-black uppercase tracking-widest text-white transition hover:border-fuchsia-200 disabled:opacity-40"
+            className="inline-flex min-w-[150px] items-center justify-center gap-2 rounded-xl border border-fuchsia-300/40 bg-gradient-to-r from-cyan-400/25 via-fuchsia-500/25 to-amber-300/20 px-5 py-2.5 text-[9px] font-black uppercase tracking-widest text-white transition hover:border-fuchsia-200 disabled:opacity-40"
           >
-            {mode === 'cart' ? 'Añadir al carrito' : 'Confirmar compra'}
+            {busy ? (
+              <><span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" /> {mode === 'cart' ? 'Añadiendo…' : 'Comprando…'}</>
+            ) : (
+              mode === 'cart' ? 'Añadir al carrito' : 'Confirmar compra'
+            )}
           </button>
         </div>
       </div>
@@ -387,15 +425,16 @@ export function ItemDetailModal({
   const limitedUntil = item.seasonal ? (item.limited_until ?? season?.endAt ?? null) : item.limited_until ?? null;
   const trialRemaining = trialActive && item.trial_expires_at ? Date.parse(item.trial_expires_at) - now : 0;
 
+  const safeClose = () => { if (!busy) onClose(); };
   return (
-    <ModalShell onClose={onClose} maxWidth="max-w-2xl" ariaLabel={`Información de ${item.name}`}>
+    <ModalShell onClose={safeClose} maxWidth="max-w-2xl" ariaLabel={`Información de ${item.name}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[8px] font-black uppercase tracking-[0.3em] text-fuchsia-300">Información del artículo</p>
           <h3 className="mt-1 font-header text-2xl font-black uppercase italic leading-none text-white">{item.name}</h3>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <button type="button" onClick={onClose} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white" aria-label="Cerrar">✕</button>
+          <button type="button" onClick={safeClose} disabled={busy} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white disabled:opacity-30" aria-label="Cerrar">✕</button>
         </div>
       </div>
       <div className="mt-4 grid gap-5 sm:grid-cols-[220px_1fr]">
@@ -492,10 +531,16 @@ export function ItemDetailModal({
                     ? { background: `linear-gradient(135deg, ${season.currency.color}, ${season.currency.color2})`, borderColor: `${season.currency.color}aa`, color: '#0b0b12' }
                     : { borderColor: 'rgba(217,70,239,0.4)', background: 'linear-gradient(90deg, rgba(34,211,238,0.2), rgba(217,70,239,0.2), rgba(251,191,36,0.15))', color: '#fff' }}
                 >
+                  {busy ? (
+                    <><span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" /> Comprando…</>
+                  ) : (
+                    <>
                   {currency === 'COINS' ? <CurrencyIcon currency="COINS" season={season} size={13} /> : <BeatzIcon size={13} />}
                   {autoCartPay
                     ? (currency === 'COINS' ? `${t('buyWithCoins', { currency: resolvedCoinName })}` : t('buyWithBeatz'))
                     : 'Añadir al carrito'}
+                    </>
+                  )}
                 </button>
                 {autoCartPay && (
                   <button

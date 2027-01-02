@@ -66,6 +66,8 @@ import NotificationBell from '@/components/layout/NotificationBell';
 import { BeatzCounter } from '@/components/economy/BeatzCounter';
 import { SeasonCurrencyCounter } from '@/components/season/SeasonUi';
 import { MissionsModal } from '@/components/economy/MissionsPanel';
+import AchievementsModal from '@/components/profile/AchievementsModal';
+import LevelMiniPlayer from '@/components/play/LevelMiniPlayer';
 import { loadPreferences, updatePreferences, isLangAvailable, reloadAfterPrefChange } from '@/lib/preferences';
 import { useToast, useActivityGuard, useDebugMode, Icon, LANGUAGE_OPTIONS, PresenceBadge, ProfileAvatar, ProfileFrame, ProfileName, SettingsDashboard, isLauncherRuntime, isInternalMuzicmaniaUrl, getMobileAppRuntime, openInAppBrowser } from '@ciszu/ui';
 
@@ -342,6 +344,7 @@ function PlayPageContent() {
   const gameContainerRef = useRef<HTMLDivElement | null>(null);
   const filtersRef = useRef<HTMLDivElement | null>(null);
   const difficultyRef = useRef<HTMLDivElement | null>(null);
+  const originRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const albumsRef = useRef<HTMLDivElement | null>(null);
   const loadingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -817,6 +820,8 @@ function PlayPageContent() {
   const [isInventarioOpen, setIsInventarioOpen] = useState(false);
   const [inventoryInitialCategory, setInventoryInitialCategory] = useState<string | null>(null);
   const [isMissionsOpen, setIsMissionsOpen] = useState(false);
+  const [isAchievementsOpen, setIsAchievementsOpen] = useState(false);
+  const [pendingAchievements, setPendingAchievements] = useState(0);
   const [editorPreviewActive, setEditorPreviewActive] = useState(false);
   const [isPassOpen, setIsPassOpen] = useState(false);
   const [passFocusLevel, setPassFocusLevel] = useState<number | null>(null);
@@ -913,6 +918,7 @@ function PlayPageContent() {
   const [speedFilter, setSpeedFilter] = useState<'all' | 'slow' | 'normal' | 'fast'>('all');
   const [selectedAlbums, setSelectedAlbums] = useState<string[]>([]);
   const [isAlbumsOpen, setIsAlbumsOpen] = useState(false);
+  const [isOriginOpen, setIsOriginOpen] = useState(false);
   const [albumSearch, setAlbumSearch] = useState('');
   const [showPopularSub, setShowPopularSub] = useState(false);
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
@@ -965,6 +971,29 @@ function PlayPageContent() {
   const { points: walletPoints, refresh: refreshWallet } = useWalletBalance(user?.id ?? null);
   const { streak: playStreak } = useStreak(user?.id ?? null);
   const { pendingCount: pendingMissions } = useMissionSummary(user?.id ?? null);
+  useEffect(() => {
+    if (!user?.id) { setPendingAchievements(0); return; }
+    let alive = true;
+    const loadPending = async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        const response = await fetch('/api/achievements/summary', { cache: 'no-store', headers: token ? { Authorization: `Bearer ${token}` } : undefined });
+        if (!response.ok) return;
+        const body = (await response.json().catch(() => ({}))) as { pendingTotal?: number };
+        if (alive) setPendingAchievements(Number(body.pendingTotal ?? 0));
+      } catch { /* noop */ }
+    };
+    void loadPending();
+    const onRefresh = () => { void loadPending(); };
+    window.addEventListener('muzic:achievements-refresh', onRefresh);
+    window.addEventListener('muzic:notifications-refresh', onRefresh);
+    return () => {
+      alive = false;
+      window.removeEventListener('muzic:achievements-refresh', onRefresh);
+      window.removeEventListener('muzic:notifications-refresh', onRefresh);
+    };
+  }, [user?.id]);
   const { hasPremium: hasDynamicPremium } = usePremiumAccess();
   const { toast } = useToast();
   const [profileMeta, setProfileMeta] = useState<{ label_skin?: string | null; label_skin_animated?: boolean | null; profile_frame?: string | null; equipped_title?: string | null }>({});
@@ -1166,6 +1195,7 @@ function PlayPageContent() {
       setIsPassOpen(false);
       setIsPremiumOpen(false);
       setIsMissionsOpen(false);
+      setIsAchievementsOpen(false);
       setIsInventarioOpen(false);
       setIsAccountOpen(false);
       setPhase('tienda');
@@ -1745,6 +1775,7 @@ function PlayPageContent() {
     if (isRegisteredPlayer) return;
     if (phase === 'tienda' || phase === 'eventos') setPhase('hub');
     setIsMissionsOpen(false);
+    setIsAchievementsOpen(false);
     setIsPassOpen(false);
     setIsInventarioOpen(false);
   }, [isRegisteredPlayer, phase]);
@@ -1898,6 +1929,9 @@ function PlayPageContent() {
       if (difficultyRef.current && !difficultyRef.current.contains(e.target as Node)) {
         setIsDifficultyOpen(false);
       }
+      if (originRef.current && !originRef.current.contains(e.target as Node)) {
+        setIsOriginOpen(false);
+      }
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setIsMenuOpen(false);
       }
@@ -1932,7 +1966,7 @@ function PlayPageContent() {
 
   // --- MÚSICA DE STAGE (Prism Overture) + overlays de pausa/opciones ---
   const optionsOverlayOpen = isConfigOpen || rhythmorConfigOpen || isHelpOpen || isInfoOpen || isCreditsOpen
-    || isRedesOpen || isMissionsOpen || isInventarioOpen || isAuthWarningOpen || isLeaderboardOpen || isPlaylistModalOpen
+    || isRedesOpen || isMissionsOpen || isAchievementsOpen || isInventarioOpen || isAuthWarningOpen || isLeaderboardOpen || isPlaylistModalOpen
     || isPassOpen || isAccountOpen || isPremiumOpen;
   const desiredStageTrack = optionsOverlayOpen
     ? OPTIONS_THEME.trackId
@@ -2453,6 +2487,10 @@ function PlayPageContent() {
       files: { audio: audioUrl, banner: customBannerUrl, disc: level.disc_url || level.cover_url || '' },
       discUrl: level.disc_url || undefined,
       backgroundUrl: customBackgroundUrl || undefined,
+      endDelaySec: (() => {
+        const value = Number(level.chart?.meta?.endDelaySec);
+        return Number.isFinite(value) ? Math.max(1, Math.min(8, value)) : 2.3;
+      })(),
       complexitySpeed,
       trackSpeed,
       stats: { plays: Number(level.plays ?? 0), downloads: 0, likes: Number(level.likes ?? 0), globalRecordScore: 0, globalRecordUser: '' },
@@ -3124,6 +3162,7 @@ function PlayPageContent() {
 
   const totalPages = Math.ceil(filteredTracks.length / ITEMS_PER_PAGE);
   const paginatedTracks = filteredTracks.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
+  const miniPlayerTrack = selectedTrack ?? paginatedTracks[0] ?? selectorTracks[0] ?? null;
 
   useEffect(() => {
     if (phoneMode) return;
@@ -4247,6 +4286,22 @@ function PlayPageContent() {
                           )}
                         </button>
                       )}
+                      {(user || launcherSession) && (
+                        <button
+                          type="button"
+                          onClick={() => setIsAchievementsOpen(true)}
+                          title="Logros"
+                          aria-label={pendingAchievements > 0 ? `Logros (${pendingAchievements} recompensas pendientes)` : 'Logros'}
+                          className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-amber-300/25 bg-amber-400/10 text-amber-200 transition-all hover:border-amber-300/60 hover:bg-amber-400/20"
+                        >
+                          <div className="w-3.5 h-3.5">{I.trophy}</div>
+                          {pendingAchievements > 0 && (
+                            <span className="absolute -right-1 -top-1 grid min-h-4 min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[7px] font-black leading-none text-white shadow-[0_0_8px_rgba(220,38,38,0.8)]">
+                              {pendingAchievements > 99 ? '99+' : pendingAchievements}
+                            </span>
+                          )}
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => setIsNewsOpen(true)}
@@ -4260,7 +4315,7 @@ function PlayPageContent() {
                         <button
                           type="button"
                           onClick={() => {
-                            if (user?.username) setGameViewer({ url: `/profile/@${user.username}`, title: 'Logros' });
+                            if (user?.username) setGameViewer({ url: '/achievements', title: 'Logros' });
                             else setShowTouchSetup(true);
                           }}
                           className="rounded-full border border-amber-300/35 bg-amber-400/10 px-2.5 py-0.5 text-[6.5px] font-black uppercase tracking-widest text-amber-200 hover:border-amber-200"
@@ -4655,7 +4710,7 @@ function PlayPageContent() {
                   </button>
                   <div className="w-px h-5 bg-white/10" />
                   <span className={`px-3 py-1.5 rounded-lg border text-[8px] font-black uppercase tracking-widest ${phase === 'local' ? 'border-neon-cyan/30 bg-neon-cyan/10 text-neon-cyan' : 'border-white/10 bg-white/5 text-gray-500'}`}>
-                    {phase === 'local' ? `MODO LOCAL · ${localPlayMode === 'versus' ? 'VERSUS 1v1' : 'SOLO'}` : 'MODO SOLO'}
+                    {phase === 'local' ? (localPlayMode === 'versus' ? 'LOCAL · VERSUS' : 'LOCAL · SOLO') : 'SOLO'}
                   </span>
                   {phase === 'local' && (
                     <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-black/40 p-1" role="group" aria-label="Modo de juego local">
@@ -4689,7 +4744,6 @@ function PlayPageContent() {
                       </button>
                     </div>
                   )}
-                  <GradientLogo theme={themeForPhase(phase)} variant="logotipo" className="hidden w-24 shrink-0 md:inline-block" />
                   {phase === 'local' && (
                     <button
                       type="button"
@@ -4799,7 +4853,7 @@ function PlayPageContent() {
                   </div>
                   
                   <div className="w-px h-5 bg-white/10" />
-                  <div className="relative flex-1 max-w-[180px] group">
+                  <div className="relative flex-1 min-w-[230px] max-w-[440px] group">
                     <div className="absolute inset-y-0 left-3 flex items-center pointer-events-none text-gray-600 group-focus-within:text-neon-cyan transition-colors">
                       <div className="w-3.5 h-3.5">{I.search}</div>
                     </div>
@@ -4812,14 +4866,14 @@ function PlayPageContent() {
                     />
                   </div>
 
-                  <div className="relative w-[150px] group">
+                  <div className="relative w-[160px] shrink-0 group">
                     <div className="absolute inset-y-0 left-2.5 flex items-center pointer-events-none text-gray-600 group-focus-within:text-neon-cyan transition-colors">
                       <div className="w-3.5 h-3.5">{I.user}</div>
                     </div>
                     <input
                       type="text"
-                      placeholder="Autor o usuario…"
-                      aria-label="Filtrar por autor o usuario"
+                      placeholder="Autor o publicador…"
+                      aria-label="Filtrar por autor o publicador"
                       value={searchUser}
                       onChange={e => setSearchUser(e.target.value)}
                       className="w-full bg-black/40 border border-white/10 rounded-xl py-2 pl-8 pr-3 text-[9px] font-bold text-white placeholder-gray-600 focus:outline-none focus:border-neon-cyan/50 transition-all"
@@ -5038,30 +5092,55 @@ function PlayPageContent() {
                     </AnimatePresence>
                   </div>
 
-                  <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-black/35 p-1" role="group" aria-label="Origen">
-                    {([
-                      ['all', 'TODOS', I.grid],
-                      ['official', 'OFICIAL', I.verified],
-                      ['community', 'COMUNIDAD', I.user],
-                    ] as Array<[typeof originFilter, string, React.ReactNode]>).map(([value, label, icon]) => (
-                      <button
-                        key={value}
-                        type="button"
-                        onClick={() => { setOriginFilter(value); setCurrentPage(1); }}
-                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${
-                          originFilter === value
-                            ? value === 'official'
-                              ? 'bg-neon-purple/25 text-neon-purple'
-                              : value === 'community'
-                                ? 'bg-emerald-400/20 text-emerald-300'
-                                : 'bg-white/15 text-white'
-                            : 'text-gray-500 hover:text-white'
-                        }`}
-                      >
-                        <span className="h-2.5 w-2.5 shrink-0">{icon}</span>
-                        {label}
-                      </button>
-                    ))}
+                  <div ref={originRef} className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setIsOriginOpen((value) => !value)}
+                      className={`flex items-center gap-2 px-3 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest border transition-all ${
+                        originFilter !== 'all'
+                          ? originFilter === 'official'
+                            ? 'bg-neon-purple/15 border-neon-purple/50 text-neon-purple'
+                            : 'bg-emerald-400/15 border-emerald-400/45 text-emerald-300'
+                          : 'bg-white/5 border-transparent text-gray-500 hover:bg-white/10'
+                      }`}
+                    >
+                      <span className="w-3.5 h-3.5">{originFilter === 'official' ? I.verified : originFilter === 'community' ? I.user : I.grid}</span>
+                      ALCANCE
+                      <span className="text-[7px] font-black uppercase tracking-widest opacity-70">
+                        {originFilter === 'official' ? 'Oficial' : originFilter === 'community' ? 'Comunidad' : 'Todos'}
+                      </span>
+                      <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth={2.5} className={`transition-transform ${isOriginOpen ? 'rotate-180' : ''}`}><path d="m6 9 6 6 6-6" /></svg>
+                    </button>
+                    <AnimatePresence>
+                      {isOriginOpen && (
+                        <motion.div
+                          initial={{ opacity: 0, scale: 0.95, y: -8 }}
+                          animate={{ opacity: 1, scale: 1, y: 0 }}
+                          exit={{ opacity: 0, scale: 0.95, y: -8 }}
+                          transition={{ duration: 0.14 }}
+                          className="absolute top-full right-0 mt-2 w-48 rounded-2xl border border-white/10 bg-[#0a0a0a] p-1.5 shadow-2xl z-50"
+                        >
+                          {([
+                            ['all', 'Todos', I.grid, 'text-white'],
+                            ['official', 'Oficial', I.verified, 'text-neon-purple'],
+                            ['community', 'Comunidad', I.user, 'text-emerald-300'],
+                          ] as Array<[typeof originFilter, string, React.ReactNode, string]>).map(([value, label, icon, color]) => (
+                            <button
+                              key={value}
+                              type="button"
+                              onClick={() => { setOriginFilter(value); setIsOriginOpen(false); setCurrentPage(1); }}
+                              className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[9px] font-black uppercase tracking-widest transition ${
+                                originFilter === value ? 'bg-white/10 text-white' : 'text-gray-500 hover:bg-white/5 hover:text-white'
+                              }`}
+                            >
+                              <span className={`h-3.5 w-3.5 ${color}`}>{icon}</span>
+                              <span className="flex-1">{label}</span>
+                              {originFilter === value && <span className="text-neon-cyan">●</span>}
+                            </button>
+                          ))}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
 
                   <div ref={albumsRef} className="relative">
@@ -5123,8 +5202,28 @@ function PlayPageContent() {
                               RECIENTES
                             </button>
                           </div>
+                          <div className="sticky top-0 z-10 bg-[#0a0a0a] px-3 pb-2">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedAlbums((prev) => (prev.includes('Álbum no declarado') ? prev.filter((album) => album !== 'Álbum no declarado') : [...prev, 'Álbum no declarado']))}
+                              className={`flex w-full items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition ${
+                                selectedAlbums.includes('Álbum no declarado')
+                                  ? 'border-amber-300/50 bg-amber-400/10 text-amber-200'
+                                  : 'border-amber-300/25 bg-amber-400/[0.04] text-amber-200/70 hover:border-amber-300/40 hover:text-amber-100'
+                              }`}
+                            >
+                              <span className={`grid h-4 w-4 shrink-0 place-items-center rounded border ${selectedAlbums.includes('Álbum no declarado') ? 'border-amber-300 bg-amber-300 text-black' : 'border-amber-300/40'}`}>
+                                {selectedAlbums.includes('Álbum no declarado') && <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
+                              </span>
+                              <span className="h-7 w-7 shrink-0 grid place-items-center rounded-lg border border-amber-300/25 bg-black/30 text-amber-300">{I.sad}</span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block text-[10px] font-black uppercase tracking-widest">Sin álbum</span>
+                                <span className="block text-[7px] font-black uppercase tracking-widest text-amber-300/60">Álbum no encontrado</span>
+                              </span>
+                            </button>
+                          </div>
                           <div className="max-h-56 overflow-y-auto custom-scrollbar">
-                            {albumOptions.filter((item) => item.name.toLowerCase().includes(albumSearch.toLowerCase())).map((item) => {
+                            {albumOptions.filter((item) => item.name !== 'Álbum no declarado' && item.name.toLowerCase().includes(albumSearch.toLowerCase())).map((item) => {
                               const album = item.name;
                               const isSelected = selectedAlbums.includes(album);
                               return (
@@ -5152,7 +5251,7 @@ function PlayPageContent() {
                                   <span className="min-w-0 flex-1">
                                     <span className="block truncate text-[10px] font-black uppercase tracking-widest">{album}</span>
                                     <span className={`block text-[7px] font-black uppercase tracking-widest ${item.group === 'official' ? 'text-neon-purple' : 'text-emerald-300/70'}`}>
-                                      {item.group === 'official' ? 'Oficial · MuzicMania' : 'Comunidad'}
+                                      {item.group === 'official' ? 'Oficial' : 'Comunidad'}
                                     </span>
                                   </span>
                                 </button>
@@ -5304,6 +5403,7 @@ function PlayPageContent() {
                          <div className="w-3 h-3">{I.arrowRight}</div>
                        </button>
                       </div>
+                      <LevelMiniPlayer track={miniPlayerTrack} />
                   </div>
 
                 <div className="flex flex-col min-h-0">
@@ -5617,23 +5717,7 @@ function PlayPageContent() {
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.6, ease: 'easeOut' }}
                             className="text-3xl md:text-5xl font-header font-black uppercase tracking-[0.15em] text-transparent bg-clip-text bg-gradient-to-r from-neon-blue via-white to-neon-purple mb-6 drop-shadow-[0_0_20px_rgba(0,212,255,0.5)]"
-                          >{phase === 'local' ? 'MODO LOCAL' : t.pages.play.soloMode}</motion.div>
-                          <motion.div
-                            className="mb-4"
-                            whileHover={{ scale: 1.08 }}
-                            animate={{ y: [0, -6, 0] }}
-                            transition={{ y: { duration: 3, repeat: Infinity, ease: 'easeInOut' }, scale: { type: 'spring', stiffness: 300 } }}
-                          >
-                            <SeasonIsotipo width={128} height={128} className="w-28 h-auto md:w-32 object-contain" />
-                          </motion.div>
-                          <motion.div
-                            className="mb-6"
-                            whileHover={{ scale: 1.05 }}
-                            animate={{ opacity: [0.8, 1, 0.8] }}
-                            transition={{ opacity: { duration: 3, repeat: Infinity, ease: 'easeInOut' }, scale: { type: 'spring', stiffness: 300 } }}
-                          >
-                            <GradientLogo theme={themeForPhase(phase)} variant="logotipo" className="w-48 md:w-56" />
-                          </motion.div>
+                          >{phase === 'local' ? 'LOCAL' : 'SOLO'}</motion.div>
                           <h1 className="text-2xl md:text-4xl font-header font-black uppercase tracking-tighter leading-none bg-gradient-to-r from-neon-blue via-white to-neon-purple bg-clip-text text-transparent">
                             {t.pages.play.selectLevelPrompt}
                           </h1>
@@ -6091,8 +6175,17 @@ function PlayPageContent() {
                             </h2>
                             <div className="flex items-center gap-2 mt-1">
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/40 text-[7px] font-black text-neon-cyan uppercase tracking-widest border border-white/10">
-                                <svg viewBox="0 0 24 24" className="w-2 h-2" fill="none" stroke="currentColor" strokeWidth={2}><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>
+                                <img src={(selectedTrack as Track & { albumCover?: string | null }).albumCover || coverArtFor(selectedTrack)} alt="" className="h-3.5 w-3.5 rounded-sm object-cover border border-white/10" />
                                 {selectedTrack.album}
+                              </span>
+                              <span
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/40 text-[7px] font-black uppercase tracking-widest border"
+                                style={{
+                                  color: COMPLEXITY_META[selectedComplexity]?.color ?? '#22d3ee',
+                                  borderColor: `${COMPLEXITY_META[selectedComplexity]?.color ?? '#22d3ee'}66`,
+                                }}
+                              >
+                                <Icon name="target" size={9} /> Complejidad: {CHART_COMPLEXITIES.find((item) => item.id === selectedComplexity)?.label ?? selectedComplexity}
                               </span>
                               <div className="flex items-center gap-1 text-[7px] font-black uppercase tracking-widest backdrop-blur-md bg-black/30 px-1.5 py-0.5 rounded-md">
                                 <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: selectedTrack.difficulty === 'Expert' ? '#F59E0B' : selectedTrack.difficulty === 'Convert' ? '#F472B6' : selectedTrack.difficulty === 'Hard' ? '#A78BFA' : selectedTrack.difficulty === 'Normal' ? '#22D3EE' : selectedTrack.difficulty === 'Unclassified' ? '#94A3B8' : '#34D399' }} />
@@ -8145,13 +8238,18 @@ function PlayPageContent() {
             )}
           </AnimatePresence>
 
-          <MissionsModal
+                          <MissionsModal
             open={isMissionsOpen && isRegisteredPlayer}
             onClose={() => setIsMissionsOpen(false)}
             onOpenInventory={(category) => { setIsMissionsOpen(false); setInventoryInitialCategory(category ?? null); setIsInventarioOpen(true); }}
             onOpenShop={() => { setIsMissionsOpen(false); setPhase('tienda'); }}
             onOpenLogin={() => { setIsMissionsOpen(false); navigateApp('/login', 'Iniciar sesión'); }}
             onOpenEvents={() => { setIsMissionsOpen(false); setPhase('eventos'); }}
+          />
+          <AchievementsModal
+            open={isAchievementsOpen}
+            onClose={() => setIsAchievementsOpen(false)}
+            userId={user?.id ?? null}
           />
 
           <SeasonNewsModal open={isNewsOpen} onClose={closeSeasonNews} />

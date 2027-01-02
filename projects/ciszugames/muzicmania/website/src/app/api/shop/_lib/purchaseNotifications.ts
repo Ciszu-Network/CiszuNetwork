@@ -24,18 +24,8 @@ export async function createPurchaseNotification(opts: {
   if (idempotent) return false;
   if (!Array.isArray(lines) || lines.length === 0) return false;
   try {
-    if (orderId) {
-      const { data: existing } = await admin
-        .schema('muzicmania')
-        .from('notifications')
-        .select('id')
-        .eq('user_id', userId)
-        .eq('kind', 'commerce')
-        .contains('metadata', { order_id: orderId })
-        .limit(1);
-      if (Array.isArray(existing) && existing.length > 0) return false;
-    }
-
+    // Los pedidos nuevos tienen order_id único; las repeticiones idempotentes ya
+    // salen arriba, así que evitamos una consulta extra de duplicados.
     const itemIds = Array.from(new Set(lines.map((line) => String(line.item_id ?? '')).filter(Boolean)));
     let itemMap = new Map<string, {
       id: string;

@@ -77,29 +77,30 @@ export async function executeShopCheckout(opts: {
   if (lines.some((line) => line.quantity > 999)) return { status: 400, body: errorBody('invalid_quantity') };
 
   const itemIds = Array.from(new Set(lines.map((line) => line.item_id)));
-  const { data: itemsData, error: itemsError } = await admin.schema('muzicmania').from('shop_items')
-    .select('id,slug,name,description,category,rarity,price_points,asset_key,metadata')
-    .in('id', itemIds)
-    .eq('enabled', true);
+  const discountUser = { userId: user.userId, userRef: user.userId, email: user.email ?? null };
+  const [itemsResult, season, candidates] = await Promise.all([
+    admin.schema('muzicmania').from('shop_items')
+      .select('id,slug,name,description,category,rarity,price_points,asset_key,metadata')
+      .in('id', itemIds)
+      .eq('enabled', true),
+    resolveAgendaContext(new Date(), user.userId).then((context) => context.season),
+    resolveDiscountCandidates({ website: 'muzicmania', user: discountUser }),
+  ]);
+  const { data: itemsData, error: itemsError } = itemsResult;
   if (itemsError) return { status: 500, body: errorBody('internal_error') };
   const items = new Map<string, ShopRow>(((itemsData ?? []) as ShopRow[]).map((item) => [item.id, item]));
   for (const line of lines) {
     if (!items.has(line.item_id)) return { status: 404, body: errorBody('item_not_found') };
   }
 
-  const [{ data: inventoryRows }, { data: wallet }, season] = await Promise.all([
+  const [{ data: inventoryRows }, { data: wallet }, { data: seasonWallet }] = await Promise.all([
     admin.schema('muzicmania').from('user_inventory').select('item_id,quantity,acquired_via,trial_expires_at').eq('user_id', user.userId).in('item_id', itemIds),
     admin.schema('muzicmania').from('wallets').select('points').eq('user_id', user.userId).maybeSingle(),
-    (await resolveAgendaContext(new Date(), user.userId)).season,
+    admin.schema('muzicmania').from('season_wallets').select('balance').eq('user_id', user.userId).eq('season_key', season.seasonKey).maybeSingle(),
   ]);
   const owned = new Set<string>((inventoryRows ?? []).filter((row: any) => Number(row.quantity ?? 0) > 0 && String(row.acquired_via ?? '') !== 'limited_trial').map((row: any) => String(row.item_id)));
-  const { data: seasonWallet } = await admin.schema('muzicmania').from('season_wallets')
-    .select('balance').eq('user_id', user.userId).eq('season_key', season.seasonKey).maybeSingle();
   const walletPoints = Number(wallet?.points ?? 0);
   const seasonCoins = Number(seasonWallet?.balance ?? 0);
-
-  const discountUser = { userId: user.userId, userRef: user.userId, email: user.email ?? null };
-  const candidates = await resolveDiscountCandidates({ website: 'muzicmania', user: discountUser });
 
   const rpcLines: Array<Record<string, unknown>> = [];
   const quoteMeta: Array<{

@@ -203,6 +203,7 @@ export default function ClaimRewardNotifier() {
                       {Number(claim.beatz ?? 0) > 0 && <span className="inline-flex items-center gap-1 text-fuchsia-200"><BeatzIcon size={10} /> +{Number(claim.beatz).toLocaleString('es-VE')}</span>}
                       {Number(claim.xp ?? 0) > 0 && <span className="inline-flex items-center gap-1 text-cyan-200"><IvoryExpIcon size={10} /> +{Number(claim.xp).toLocaleString('es-VE')}</span>}
                       {Number(claim.coins ?? 0) > 0 && <span style={{ color: coinsInfo.color || '#fde68a' }}>+{Number(claim.coins).toLocaleString('es-VE')} {coinsInfo.name}</span>}
+                      {claim.tag && <span className="rounded-full border border-cyan-300/35 bg-cyan-400/10 px-1.5 py-0.5 text-cyan-100">Etiqueta {claim.tag}</span>}
                       {claim.duplicate && <span className="text-amber-200">Duplicado convertido</span>}
                     </span>
                   </div>

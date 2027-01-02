@@ -9,6 +9,8 @@ import {
   CategoryIcon,
   CheckIcon,
   CurrencyIcon,
+  RarityIcon,
+  SearchIcon,
   ShopMultiFilterDropdown,
   ShopSortDropdown,
   type SeasonMeta,
@@ -156,6 +158,8 @@ export default function CartDrawer({
 }) {
   const [sort, setSort] = useState<'added' | 'name' | 'price_asc' | 'price_desc' | 'rarity'>('added');
   const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
+  const [rarityFilter, setRarityFilter] = useState<string[]>([]);
+  const [query, setQuery] = useState('');
 
   const categories = useMemo(() => Array.from(new Set(entries.map((entry) => entry.item.category))), [entries]);
   const categoryOptions = useMemo(
@@ -165,8 +169,20 @@ export default function CartDrawer({
     }),
     [categories],
   );
+  const rarityOptions = useMemo(() => [
+    { id: 'common', label: 'Común', color: '#94a3b8', icon: <RarityIcon rarity="common" size={13} /> },
+    { id: 'rare', label: 'Raro', color: '#38bdf8', icon: <RarityIcon rarity="rare" size={13} /> },
+    { id: 'epic', label: 'Épico', color: '#c084fc', icon: <RarityIcon rarity="epic" size={13} /> },
+    { id: 'legendary', label: 'Legendario', color: '#fbbf24', icon: <RarityIcon rarity="legendary" size={13} /> },
+  ], []);
   const visible = useMemo(() => {
-    const list = entries.filter((entry) => categoryFilter.length === 0 || categoryFilter.includes(entry.item.category));
+    const needle = query.trim().toLowerCase();
+    const list = entries.filter((entry) => {
+      if (categoryFilter.length > 0 && !categoryFilter.includes(entry.item.category)) return false;
+      if (rarityFilter.length > 0 && !rarityFilter.includes(entry.item.rarity)) return false;
+      if (!needle) return true;
+      return [entry.item.name, entry.item.description, entry.item.slug, entry.item.category, entry.package?.name ?? ''].join(' ').toLowerCase().includes(needle);
+    });
     const price = (entry: CartEntry) => entry.line.currency === 'COINS'
       ? Number(entry.item.price_coins ?? 0)
       : Number(entry.item.effective_price_points ?? entry.item.price_points);
@@ -178,9 +194,9 @@ export default function CartDrawer({
       if (sort === 'rarity') return (rarityWeight[b.item.rarity] ?? 0) - (rarityWeight[a.item.rarity] ?? 0);
       return String(a.line.added_at ?? '').localeCompare(String(b.line.added_at ?? ''));
     });
-  }, [categoryFilter, entries, sort]);
+  }, [categoryFilter, entries, query, rarityFilter, sort]);
 
-  const eligibleWish = entries.filter((entry) => !(entry.item.permanent_owned ?? (entry.item.owned && !entry.item.is_trial)));
+  const eligibleWish = entries.filter((entry) => entry.item.is_stackable || !(entry.item.permanent_owned ?? (entry.item.owned && !entry.item.is_trial)));
   const selectedCount = eligibleWish.filter((entry) => selectedForWish.has(lineKey(entry.line))).length;
   const allSelected = eligibleWish.length > 0 && selectedCount === eligibleWish.length;
 
@@ -192,7 +208,13 @@ export default function CartDrawer({
           ? 'mx-auto flex w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#070711] shadow-[0_20px_80px_-40px_rgba(217,70,239,0.7)]'
           : 'flex h-full w-full max-w-[470px] flex-col border-l border-white/10 bg-[#070711] shadow-[-20px_0_80px_-30px_rgba(217,70,239,0.7)]'}
         onClick={inline ? undefined : (event) => event.stopPropagation()}
+        aria-busy={busy || undefined}
       >
+        <style>{`
+          .cart-qty-range { -webkit-appearance: none; appearance: none; height: 6px; border-radius: 9999px; background: linear-gradient(90deg,#22d3ee,#a855f7,#ff33cc); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+          .cart-qty-range::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 9999px; background: radial-gradient(circle at 35% 30%,#fff,#f5d0fe 45%,#d946ef); border: 2px solid #fff; box-shadow: 0 0 12px rgba(217,70,239,.75); cursor: grab; }
+          .cart-qty-range::-moz-range-thumb { width: 16px; height: 16px; border-radius: 9999px; background: #d946ef; border: 2px solid #fff; }
+        `}</style>
         <div className="flex items-start justify-between gap-3 border-b border-white/10 p-4">
           <div>
             <p className="text-[8px] font-black uppercase tracking-[0.3em] text-cyan-300">Twangies · Carrito</p>
@@ -200,7 +222,7 @@ export default function CartDrawer({
             <p className="text-[8px] font-black uppercase tracking-widest text-white/35">{totals.units} unidades · {totals.count} artículos</p>
           </div>
           {!inline && (
-            <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white" aria-label="Cerrar carrito"><CloseIcon size={13} /></button>
+            <button type="button" disabled={busy} onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white disabled:opacity-30" aria-label="Cerrar carrito"><CloseIcon size={13} /></button>
           )}
         </div>
 
@@ -219,7 +241,17 @@ export default function CartDrawer({
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 border-b border-white/10 px-3 py-2.5">
+        <div className="space-y-2 border-b border-white/10 px-3 py-2.5">
+          <label className="flex h-9 items-center gap-2 rounded-xl border border-white/10 bg-black/50 px-2.5">
+            <SearchIcon size={12} className="text-white/35" />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Buscar en el carrito…"
+              className="min-w-0 flex-1 bg-transparent text-[10px] font-bold text-white outline-none placeholder:text-white/25"
+            />
+          </label>
+          <div className="flex flex-wrap items-center gap-1.5">
           <ShopMultiFilterDropdown
             label="Categoría"
             allLabel={`Todas (${entries.length})`}
@@ -228,18 +260,27 @@ export default function CartDrawer({
             options={categoryOptions}
             triggerClassName="inline-flex h-9 items-center gap-2 rounded-xl border border-white/10 bg-black/50 px-2.5 text-[8px] font-black uppercase tracking-widest text-white/70 transition hover:border-white/25 hover:text-white"
           />
+          <ShopMultiFilterDropdown
+            label="Rareza"
+            allLabel="Todas"
+            value={rarityFilter}
+            onChange={setRarityFilter}
+            options={rarityOptions}
+            triggerClassName="inline-flex h-9 items-center gap-2 rounded-xl border border-white/10 bg-black/50 px-2.5 text-[8px] font-black uppercase tracking-widest text-white/70 transition hover:border-white/25 hover:text-white"
+          />
           <ShopSortDropdown
             value={sort}
             onChange={(value) => setSort(value as typeof sort)}
             label="Ordenar carrito"
             options={[
-              { id: 'added', label: 'Orden de añadido' },
-              { id: 'name', label: 'Nombre A-Z' },
-              { id: 'price_asc', label: 'Precio: menor' },
-              { id: 'price_desc', label: 'Precio: mayor' },
-              { id: 'rarity', label: 'Rareza' },
+              { id: 'added', label: 'Orden de añadido', icon: 'added', color: '#22d3ee' },
+              { id: 'name', label: 'Nombre A-Z', icon: 'name-asc', color: '#a78bfa' },
+              { id: 'price_asc', label: 'Precio: menor', icon: 'price-asc', color: '#34d399' },
+              { id: 'price_desc', label: 'Precio: mayor', icon: 'price-desc', color: '#fbbf24' },
+              { id: 'rarity', label: 'Rareza', icon: 'rarity', color: '#f472b6' },
             ]}
           />
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto p-3">
@@ -256,7 +297,7 @@ export default function CartDrawer({
                 const { line, item, package: pkg } = entry;
                 const key = lineKey(line);
                 const canCoins = Number(item.price_coins ?? 0) > 0;
-                const selectable = !(item.permanent_owned ?? (item.owned && !item.is_trial));
+                const selectable = item.is_stackable || !(item.permanent_owned ?? (item.owned && !item.is_trial));
                 const checked = selectedForWish.has(key);
                 const categoryMeta = COSMETIC_CATEGORY_META[item.category] ?? { label: item.category, color: '#94a3b8' };
                 const packageComponents = pkg
@@ -311,35 +352,57 @@ export default function CartDrawer({
 
                     <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-white/5 pt-2">
                       {item.is_stackable ? (
-                        <div className="inline-flex items-center overflow-hidden rounded-lg border border-white/15">
-                          <button type="button" onClick={() => onQuantity(entry, line.quantity - 1)} disabled={line.quantity <= 1} className="grid h-7 w-7 place-items-center text-white hover:bg-white/10 disabled:opacity-30" aria-label={`Restar ${item.name}`}><MinusIcon size={11} /></button>
-                          <span className="grid h-7 min-w-8 place-items-center px-1 text-[10px] font-black text-white">{line.quantity}</span>
-                          <button type="button" onClick={() => onQuantity(entry, line.quantity + 1)} disabled={line.quantity >= 999} className="grid h-7 w-7 place-items-center text-white hover:bg-white/10 disabled:opacity-30" aria-label={`Sumar ${item.name}`}><PlusIcon size={11} /></button>
+                        <div className="flex flex-col gap-1.5">
+                          <div className="inline-flex items-center overflow-hidden rounded-xl border border-fuchsia-300/30 bg-black/50 shadow-[0_0_18px_-10px_rgba(217,70,239,0.8)]">
+                            <button type="button" disabled={busy || line.quantity <= 1} onClick={() => onQuantity(entry, line.quantity - 1)} className="grid h-8 w-8 place-items-center text-white hover:bg-white/10 disabled:opacity-30" aria-label={`Restar ${item.name}`}><MinusIcon size={11} /></button>
+                            <input
+                              type="number"
+                              min={1}
+                              max={999}
+                              value={line.quantity}
+                              disabled={busy}
+                              onChange={(event) => onQuantity(entry, Math.max(1, Math.min(999, Number(event.target.value) || 1)))}
+                              className="h-8 w-12 border-x border-white/10 bg-transparent text-center text-[10px] font-black text-white outline-none disabled:opacity-40"
+                              aria-label={`Cantidad de ${item.name}`}
+                            />
+                            <button type="button" disabled={busy || line.quantity >= 999} onClick={() => onQuantity(entry, line.quantity + 1)} className="grid h-8 w-8 place-items-center text-white hover:bg-white/10 disabled:opacity-30" aria-label={`Sumar ${item.name}`}><PlusIcon size={11} /></button>
+                          </div>
+                          <input
+                            type="range"
+                            min={1}
+                            max={Math.min(999, Math.max(2, line.quantity + 10))}
+                            value={line.quantity}
+                            disabled={busy}
+                            onChange={(event) => onQuantity(entry, Number(event.target.value) || 1)}
+                            className="cart-qty-range w-36 cursor-pointer disabled:opacity-30"
+                            aria-label={`Deslizador de cantidad de ${item.name}`}
+                          />
                         </div>
                       ) : (
                         <span className="rounded-lg border border-white/10 bg-white/[0.02] px-2 py-1 text-[8px] font-black uppercase tracking-widest text-white/40">{pkg ? 'Paquete' : 'Artículo único'}</span>
                       )}
                       {canCoins && (
                         <div className="flex overflow-hidden rounded-lg border border-white/10">
-                          <button type="button" onClick={() => onCurrencyChange(entry, 'BEATZ')} className={`inline-flex items-center gap-1 px-2 py-1 text-[7px] font-black uppercase tracking-widest ${line.currency === 'BEATZ' ? 'bg-cyan-400/20 text-cyan-100' : 'text-white/35'}`}>
+                          <button type="button" disabled={busy} onClick={() => onCurrencyChange(entry, 'BEATZ')} className={`inline-flex items-center gap-1 px-2 py-1 text-[7px] font-black uppercase tracking-widest disabled:opacity-40 ${line.currency === 'BEATZ' ? 'bg-cyan-400/20 text-cyan-100' : 'text-white/35'}`}>
                             {line.currency === 'BEATZ' && <CheckIcon size={9} />} <BeatzIcon size={10} /> Beatz
                           </button>
-                          <button type="button" onClick={() => onCurrencyChange(entry, 'COINS')} className={`inline-flex items-center gap-1 px-2 py-1 text-[7px] font-black uppercase tracking-widest ${line.currency === 'COINS' ? 'bg-amber-400/20 text-amber-100' : 'text-white/35'}`} style={line.currency === 'COINS' && season ? { background: `linear-gradient(135deg, ${season.currency.color}33, ${season.currency.color2}22)` } : undefined}>
+                          <button type="button" disabled={busy} onClick={() => onCurrencyChange(entry, 'COINS')} className={`inline-flex items-center gap-1 px-2 py-1 text-[7px] font-black uppercase tracking-widest disabled:opacity-40 ${line.currency === 'COINS' ? 'bg-amber-400/20 text-amber-100' : 'text-white/35'}`} style={line.currency === 'COINS' && season ? { background: `linear-gradient(135deg, ${season.currency.color}33, ${season.currency.color2}22)` } : undefined}>
                             {line.currency === 'COINS' && <CheckIcon size={9} />} <CurrencyIcon currency="COINS" season={season} size={10} /> {season?.currencyShort ?? coinName}
                           </button>
                         </div>
                       )}
                       <button
                         type="button"
+                        disabled={busy}
                         onClick={() => {
                           if (pkg && onViewPackage) onViewPackage(pkg);
                           else onViewItem(item);
                         }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-white/50 hover:border-cyan-300/35 hover:text-cyan-200"
+                        className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-white/50 hover:border-cyan-300/35 hover:text-cyan-200 disabled:opacity-40"
                       >
                         <EyeIcon size={10} /> Ver en tienda
                       </button>
-                      <button type="button" onClick={() => onRemove(entry)} className="ml-auto inline-flex items-center gap-1 rounded-lg border border-rose-400/20 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-rose-300/80 hover:bg-rose-500/15" aria-label={`Quitar ${item.name}`}>
+                      <button type="button" disabled={busy} onClick={() => onRemove(entry)} className="ml-auto inline-flex items-center gap-1 rounded-lg border border-rose-400/20 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-rose-300/80 hover:bg-rose-500/15 disabled:opacity-40" aria-label={`Quitar ${item.name}`}>
                         <TrashIcon size={10} /> Quitar
                       </button>
                     </div>
@@ -407,7 +470,9 @@ export default function CartDrawer({
               onClick={onCheckout}
               className="inline-flex items-center gap-2 rounded-xl border border-fuchsia-300/40 bg-gradient-to-r from-cyan-400/25 via-fuchsia-500/25 to-amber-300/20 px-5 py-3 text-[9px] font-black uppercase tracking-widest text-white transition hover:border-fuchsia-200 disabled:opacity-40"
             >
-              <CartIcon size={13} /> {busy ? 'Procesando…' : 'Confirmar compra'}
+              <CartIcon size={13} /> {busy ? (
+                <><span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" /> Procesando…</>
+              ) : 'Confirmar compra'}
             </button>
           </div>
           <p className="text-[7px] leading-relaxed text-white/25">Los artículos no acumulables solo pueden añadirse una vez. Si no tienes saldo, te mostraremos opciones para recargar.</p>
@@ -421,7 +486,7 @@ export default function CartDrawer({
 
   if (typeof document === 'undefined') return null;
   return createPortal(
-    <div className="fixed inset-0 z-[330] flex justify-end bg-black/70 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Carrito de compras" onClick={onClose}>
+    <div className="fixed inset-0 z-[330] flex justify-end bg-black/70 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Carrito de compras" onClick={() => { if (!busy) onClose(); }}>
       {panel}
     </div>,
     shopPortalRoot(),

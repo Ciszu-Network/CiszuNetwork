@@ -120,6 +120,18 @@ const ES_BASE = {
   session: 'Estado de la sesión',
   accountLogin: 'Iniciar sesión',
   accountProfile: 'Mi cuenta',
+  menuMyProfile: 'Mi perfil',
+  menuShop: 'Twangies',
+  menuPass: 'Pase de temporada',
+  menuEvents: 'Eventos',
+  menuSocial: 'VibeWave',
+  menuMissions: 'Misiones',
+  menuInventory: 'Inventario',
+  menuAchievements: 'Logros',
+  pageAchievements: 'Logros',
+  pageMissions: 'Misiones',
+  pageInventory: 'Inventario',
+  pageSeasonPass: 'Pase de temporada',
   accountLogout: 'Cerrar sesión',
   launcherSettings: 'Configuración del launcher',
   updateConnection: 'Actualizar conexión',
@@ -404,9 +416,9 @@ const ES_BASE = {
   disclaimerOffline: 'Sin conexión con el servicio. El modo offline está disponible y no requiere internet.',
   sessionNoteGuest: 'Invitado local. No hay cuenta online vinculada.',
   sessionNote: 'Sesión recordada: @{username}.',
-  vipOn: 'VIP activo',
+  vipOn: 'Premium activo',
   vipAuto: 'automático',
-  vipHint: 'Solo cuentas staff o VIP. Nunca en modo offline.',
+  vipHint: 'Solo cuentas staff o Premium. Nunca en modo offline.',
   connectionChecked: 'La conexión se comprueba al iniciar.',
   hubDisclaimerInit: 'El modo offline usa las pistas locales y no requiere conexión.',
   latestChanges: 'Últimos cambios',
@@ -569,6 +581,18 @@ const EN_BASE = {
   session: 'Session status',
   accountLogin: 'Sign in',
   accountProfile: 'My account',
+  menuMyProfile: 'My profile',
+  menuShop: 'Twangies',
+  menuPass: 'Season pass',
+  menuEvents: 'Events',
+  menuSocial: 'VibeWave',
+  menuMissions: 'Missions',
+  menuInventory: 'Inventory',
+  menuAchievements: 'Achievements',
+  pageAchievements: 'Achievements',
+  pageMissions: 'Missions',
+  pageInventory: 'Inventory',
+  pageSeasonPass: 'Season pass',
   accountLogout: 'Sign out',
   launcherSettings: 'Launcher settings',
   updateConnection: 'Refresh connection',
@@ -854,9 +878,9 @@ const EN_BASE = {
   disclaimerOffline: 'No connection to the service. Offline mode is available and does not require internet.',
   sessionNoteGuest: 'Local guest. No online account linked.',
   sessionNote: 'Remembered session: @{username}.',
-  vipOn: 'VIP enabled',
+  vipOn: 'Premium enabled',
   vipAuto: 'automatic',
-  vipHint: 'Staff or VIP accounts only. Never in offline mode.',
+  vipHint: 'Staff or Premium accounts only. Never in offline mode.',
   connectionChecked: 'Connection is checked on startup.',
   hubDisclaimerInit: 'Offline mode uses local tracks and does not require a connection.',
   latestChanges: 'Latest changes',
@@ -5475,7 +5499,9 @@ function bind() {
       : tr('sessionCiszu').replace('{username}', session?.username || ''));
     $('account-menu-connection')?.classList.toggle('hidden', online);
     $('account-menu-login')?.classList.toggle('hidden', !isGuest);
-    $('account-menu-profile')?.classList.toggle('hidden', !(online && !isGuest));
+    document.querySelectorAll('#account-menu .account-auth').forEach((element) => {
+      element.classList.toggle('hidden', !(online && !isGuest));
+    });
     $('account-menu-logout')?.classList.toggle('hidden', !(online && !isGuest));
     renderPresenceButtons();
   };
@@ -5496,8 +5522,17 @@ function bind() {
   $('account-menu-login')?.addEventListener('click', () => { closeAccountMenu(); showLogin(); });
   $('account-menu-profile')?.addEventListener('click', () => {
     closeAccountMenu();
-    openHubEmbed('/settings', tr('accountProfile'));
+    const username = state.session?.username;
+    openHubEmbed(username ? `/profile/@${encodeURIComponent(username)}` : '/profile', tr('menuMyProfile'));
   });
+  $('account-menu-shop')?.addEventListener('click', () => { closeAccountMenu(); openHubEmbed('/shop', tr('menuShop')); });
+  $('account-menu-pass')?.addEventListener('click', () => { closeAccountMenu(); openHubEmbed('/season-pass', tr('menuPass')); });
+  $('account-menu-events')?.addEventListener('click', () => { closeAccountMenu(); openHubEmbed('/events', tr('menuEvents')); });
+  $('account-menu-social')?.addEventListener('click', () => { closeAccountMenu(); openHubEmbed('/social', tr('menuSocial')); });
+  $('account-menu-missions')?.addEventListener('click', () => { closeAccountMenu(); openHubEmbed('/missions', tr('menuMissions')); });
+  $('account-menu-inventory')?.addEventListener('click', () => { closeAccountMenu(); openHubEmbed('/inventory', tr('menuInventory')); });
+  $('account-menu-achievements')?.addEventListener('click', () => { closeAccountMenu(); openHubEmbed('/achievements', tr('menuAchievements')); });
+  $('account-menu-web-settings')?.addEventListener('click', () => { closeAccountMenu(); openHubEmbed('/settings', tr('accountSettings')); });
   $('account-menu-logout')?.addEventListener('click', () => { closeAccountMenu(); logout(); });
   document.querySelectorAll('#account-presence button').forEach((button) => {
     button.addEventListener('click', async (event) => {

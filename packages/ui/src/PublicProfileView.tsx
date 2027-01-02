@@ -46,10 +46,15 @@ export interface PublicProfileViewProps {
   isBot?: boolean;
 }
 
-const ACCOUNT_TAG_STYLES: Record<string, { label: string; className: string }> = {
-  official: { label: 'OFICIAL', className: 'border-sky-400/40 bg-sky-400/10 text-sky-200' },
-  anticheat: { label: 'ANTICHEAT', className: 'border-orange-400/40 bg-orange-500/10 text-orange-200' },
-  automod: { label: 'AUTOMOD', className: 'border-violet-400/45 bg-violet-500/15 text-violet-200' },
+const ACCOUNT_TAG_STYLES: Record<string, { label: string; className: string; icon: string }> = {
+  official: { label: 'VERIFICADO OFICIAL', className: 'border-emerald-300/50 bg-gradient-to-r from-sky-500/25 via-emerald-400/20 to-cyan-400/20 text-emerald-100', icon: 'verified' },
+  verified: { label: 'VERIFICADO', className: 'border-emerald-400/40 bg-emerald-400/10 text-emerald-300', icon: 'verified' },
+  levelpublisher: { label: 'PUBLICADOR DE NIVELES', className: 'border-cyan-300/45 bg-gradient-to-r from-cyan-400/20 to-blue-500/10 text-cyan-100', icon: 'rocket' },
+  authorartist: { label: 'ARTISTA / AUTOR', className: 'border-fuchsia-300/45 bg-gradient-to-r from-fuchsia-400/20 to-purple-500/10 text-fuchsia-100', icon: 'palette' },
+  premium: { label: 'PREMIUM', className: 'border-fuchsia-300/50 bg-gradient-to-r from-blue-500/30 via-purple-500/30 to-fuchsia-500/30 text-fuchsia-50', icon: 'star' },
+  beta_tester: { label: 'BETA TESTER', className: 'border-sky-300/40 bg-sky-400/10 text-sky-200', icon: 'shield' },
+  anticheat: { label: 'ANTICHEAT', className: 'border-orange-400/40 bg-orange-500/10 text-orange-200', icon: 'shield' },
+  automod: { label: 'AUTOMOD', className: 'border-violet-400/45 bg-violet-500/15 text-violet-200', icon: 'shield' },
 };
 
 const LANGUAGE_LABELS: Record<string, string> = {
@@ -89,12 +94,14 @@ export function PublicProfileView({
           ? 'border-violet-400/45 bg-violet-500/15 text-violet-200'
           : 'border-cyan-400/40 bg-cyan-400/10 text-cyan-200';
   const isStaff = !isBot && ['owner', 'admin', 'mod', 'staff'].includes(role);
-  const isVip = !isBot && ['owner', 'admin', 'vip', 'premium'].includes(role);
+  const isVip = !isBot && (['owner', 'admin', 'vip', 'premium', 'business'].includes(role) || accountTags.some((tag) => String(tag).toLowerCase() === 'premium'));
+  const isOfficial = accountTags.some((tag) => String(tag).toLowerCase() === 'official');
+  const showVerified = isOfficial || accountTags.some((tag) => String(tag).toLowerCase() === 'verified') || Boolean(profile.emailVerified);
   const isNew = !isBot && Boolean(profile.createdAt) && Date.now() - Date.parse(profile.createdAt as string) < 3 * 24 * 60 * 60 * 1000;
   const languages = isBot ? [] : (Array.isArray(profile.languages) ? profile.languages : []);
   const country = isBot ? null : countryByCode(profile.country);
   const bioText = profile.bio?.trim() || (isBot ? 'Cuenta bot oficial.' : `I'm using ${siteName}`);
-  const publicTagKeys = Array.from(new Set(accountTags.map((tag) => String(tag).toLowerCase()))).filter((tag) => Boolean(ACCOUNT_TAG_STYLES[tag]));
+  const publicTagKeys = Array.from(new Set(accountTags.map((tag) => String(tag).toLowerCase()))).filter((tag) => Boolean(ACCOUNT_TAG_STYLES[tag]) && !['official', 'verified', 'premium'].includes(tag));
   const socialLinks = profile.socialLinks && typeof profile.socialLinks === 'object'
     ? Object.entries(profile.socialLinks).filter(([, value]) => typeof value === 'string' && value.length > 0)
     : [];
@@ -219,20 +226,24 @@ export function PublicProfileView({
               )}
               {publicTagKeys.map((key) => (
                 <span key={key} className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest ${ACCOUNT_TAG_STYLES[key].className}`}>
-                  <Icon name={key === 'official' ? 'verified' : 'shield'} size={10} /> {ACCOUNT_TAG_STYLES[key].label}
+                  <Icon name={ACCOUNT_TAG_STYLES[key].icon} size={10} /> {ACCOUNT_TAG_STYLES[key].label}
                 </span>
               ))}
               {isStaff && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-emerald-300">
-                  <Icon name="shield-check" size={10} /> STAFF
+                  <Icon name="shield" size={10} /> STAFF
                 </span>
               )}
               {isVip && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/50 bg-gradient-to-r from-amber-300 via-yellow-400 to-orange-500 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-black">
-                  <Icon name="star" size={10} /> VIP ACCESS
+                <span className="inline-flex items-center gap-1 rounded-full border border-fuchsia-300/50 bg-gradient-to-r from-blue-500/35 via-purple-500/35 to-fuchsia-500/35 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-fuchsia-50">
+                  <Icon name="star" size={10} /> PREMIUM
                 </span>
               )}
-              {!isBot && profile.emailVerified && <span className="rounded-full border border-emerald-400/40 bg-emerald-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-emerald-300">VERIFICADO</span>}
+              {showVerified && (
+                <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest ${isOfficial ? ACCOUNT_TAG_STYLES.official.className : ACCOUNT_TAG_STYLES.verified.className}`}>
+                  <Icon name="verified" size={10} /> {isOfficial ? 'VERIFICADO OFICIAL' : 'VERIFICADO'}
+                </span>
+              )}
               {isNew && <span className="rounded-full border border-lime-400/40 bg-lime-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-lime-300">NUEVO</span>}
               {country && (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-white/55">

@@ -414,6 +414,8 @@ export type {
 
 export { PublicProfileView } from './PublicProfileView';
 export type { PublicProfileData, PublicProfileViewProps } from './PublicProfileView';
+export { BookPager, default as BookPagerDefault } from './BookPager';
+export type { BookPagerProps } from './BookPager';
 export { TelemetryTracker, TelemetryPreference, trackWebEvent, setWebTelemetryEnabled, isWebTelemetryEnabled } from './TelemetryTracker';
 
 

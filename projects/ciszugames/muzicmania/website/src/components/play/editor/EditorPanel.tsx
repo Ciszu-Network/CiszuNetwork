@@ -726,6 +726,11 @@ function EventInspector({
       ? []
       : [{ value: String(selectedEvent.data), label: String(selectedEvent.data), description: 'Valor actual', icon: 'palette' as EditorIconName, color: '#fb923c' }]),
   ];
+  const targetOptions: Array<SelectOption<string>> = [
+    { value: 'all', label: 'Todo el juego', description: 'Flechas, fondo y escenario', icon: 'layers', color: '#22d3ee' },
+    { value: 'background', label: 'Fondo', description: 'Solo el fondo del escenario', icon: 'background', color: '#fb923c' },
+    { value: 'arrows', label: 'Flechas / notas', description: 'Solo flechas y notas del chart', icon: 'arrows', color: '#a855f7' },
+  ];
   const skinOptions: Array<SelectOption<string>> = getSkinList().map((skin) => ({
     value: skin.id,
     label: skin.name,
@@ -865,6 +870,26 @@ function EventInspector({
         <Field label="Duración" icon="clock" theme={theme}>
           <NumberInput value={Number(selectedEvent.duration ?? 0)} min={0} max={60} step={0.05} suffix="s" theme={theme} onChange={(value) => onUpdateEvent(id, { duration: Math.max(0, value) }, `event-${id}-dur`)} />
         </Field>
+        {(selectedEvent.type === 'pulse' || selectedEvent.type === 'bounce' || selectedEvent.type === 'flash') && (
+          <Field label="Afecta a" icon="layers" theme={theme} hint="Por defecto el efecto aplica a todo el juego; puedes limitarlo al fondo o a las flechas.">
+            <SelectMenu
+              value={selectedEvent.target ?? 'all'}
+              options={targetOptions}
+              onChange={(value) => onUpdateEvent(id, { target: value }, `event-${id}-target`)}
+              theme={theme}
+            />
+          </Field>
+        )}
+        {selectedEvent.type === 'background_change' && (
+          <>
+            <Field label="Fade in" icon="clock" theme={theme} hint="Velocidad de entrada del nuevo fondo (segundos).">
+              <NumberInput value={Number(selectedEvent.fadeIn ?? 0.6)} min={0} max={10} step={0.05} suffix="s" theme={theme} onChange={(value) => onUpdateEvent(id, { fadeIn: Math.max(0, Math.min(10, value)) }, `event-${id}-fadein`)} />
+            </Field>
+            <Field label="Fade out" icon="clock" theme={theme} hint="Velocidad de salida del fondo anterior (segundos).">
+              <NumberInput value={Number(selectedEvent.fadeOut ?? 0.6)} min={0} max={10} step={0.05} suffix="s" theme={theme} onChange={(value) => onUpdateEvent(id, { fadeOut: Math.max(0, Math.min(10, value)) }, `event-${id}-fadeout`)} />
+            </Field>
+          </>
+        )}
         <Field label="Easing" icon="wave" theme={theme}>
           <SelectMenu
             value={(selectedEvent.easing ?? 'linear') as NonNullable<LevelEvent['easing']>}
@@ -1187,6 +1212,35 @@ export default function EditorPanel({
   const countMines = project.notes.filter((note) => note.type === 'mine').length;
   const sortedElements = useMemo(() => [...project.elements].sort((a, b) => b.zIndex - a.zIndex), [project.elements]);
   const difficulty = DIFFICULTY_META[project.difficulty] ?? DIFFICULTY_META.Normal;
+  const [artistMode, setArtistMode] = useState<'profile' | 'generic'>(project.artistUserId ? 'profile' : 'generic');
+  const [artistQuery, setArtistQuery] = useState('');
+  const [artistLookupBusy, setArtistLookupBusy] = useState(false);
+  const [artistError, setArtistError] = useState('');
+  const [artistResult, setArtistResult] = useState<{ id: string; username?: string | null; display_name?: string | null; verified?: boolean } | null>(null);
+  useEffect(() => {
+    if (project.artistUserId) setArtistMode('profile');
+  }, [project.id, project.artistUserId]);
+  const lookupArtistProfile = async () => {
+    const term = artistQuery.trim().replace(/^@+/, '');
+    if (term.length < 2) return;
+    setArtistLookupBusy(true);
+    setArtistError('');
+    setArtistResult(null);
+    try {
+      const response = await fetch(`/api/profile/lookup?q=${encodeURIComponent(term)}`, { cache: 'no-store' });
+      const data = (await response.json().catch(() => ({}))) as { profile?: { id: string; username?: string | null; display_name?: string | null; verified?: boolean } | null };
+      if (!response.ok) throw new Error('lookup_failed');
+      if (!data.profile) {
+        setArtistError('No existe una cuenta de MuzicMania con ese usuario. Usa la opción Genérico.');
+        return;
+      }
+      setArtistResult(data.profile);
+    } catch {
+      setArtistError('No se pudo buscar el perfil. Intenta de nuevo.');
+    } finally {
+      setArtistLookupBusy(false);
+    }
+  };
 
   const albumOptions: SelectOption<string>[] = useMemo(() => {
     const options: SelectOption<string>[] = [
@@ -1370,33 +1424,123 @@ export default function EditorPanel({
                 <textarea value={project.description} rows={2} maxLength={600} onChange={(event) => onUpdateProject({ description: event.target.value }, 'proj-desc')} className={`${inputBase} resize-none ${theme.input}`} />
               </Field>
               <Field
-                label="Autor / artista real"
+                label="Autor / artista del track"
                 icon="person"
                 theme={theme}
                 hint={
                   !project.audioUrl
                     ? 'La canción base es de MuzicMania: el autor se fija como MuzicMania.'
-                    : project.artistLocked
-                      ? 'Autor detectado automáticamente desde los metadatos del audio; no se puede cambiar.'
-                      : 'No se detectó autor en el audio: ingrésalo manualmente (obligatorio).'
+                    : 'Enlaza una cuenta oficial de MuzicMania (logro Artista/Autor) o escribe un autor genérico sin cuenta.'
                 }
               >
-                <div className="flex items-center gap-1">
-                  <input
-                    type="text"
-                    value={project.audioUrl ? project.artist : 'MuzicMania'}
-                    maxLength={120}
-                    disabled={!project.audioUrl || project.artistLocked}
-                    onChange={(event) => onUpdateProject({ artist: event.target.value }, 'proj-artist')}
-                    placeholder="Sin autor declarado"
-                    className={`${inputBase} ${theme.input} disabled:cursor-not-allowed disabled:opacity-60`}
-                  />
-                  {project.audioUrl && project.artistLocked && (
+                {!project.audioUrl ? (
+                  <div className="flex items-center gap-1">
+                    <input type="text" value="MuzicMania" disabled className={`${inputBase} ${theme.input} disabled:cursor-not-allowed disabled:opacity-60`} />
                     <span className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1.5 text-[7px] font-black uppercase tracking-widest ${theme.activeChip}`}>
-                      <EditorIcon name="lock" size={10} /> Auto
+                      <EditorIcon name="lock" size={10} /> Catálogo
                     </span>
-                  )}
-                </div>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => { setArtistMode('profile'); setArtistError(''); }}
+                        className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${artistMode === 'profile' ? theme.activeChip : theme.button}`}
+                      >
+                        <EditorIcon name="person" size={11} /> Cuenta oficial
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setArtistMode('generic'); setArtistError(''); }}
+                        className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${artistMode === 'generic' ? theme.activeChip : theme.button}`}
+                      >
+                        <EditorIcon name="edit" size={11} /> Genérico
+                      </button>
+                    </div>
+                    {artistMode === 'profile' ? (
+                      project.artistUserId ? (
+                        <div className={`flex items-center gap-2 rounded-xl border p-2 ${theme.borderSoft}`}>
+                          <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full border ${theme.borderSoft} ${theme.accentText}`}>
+                            <EditorIcon name="person" size={15} />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className={`truncate text-[10px] font-black uppercase ${theme.text}`}>{project.artist || 'Artista'}</p>
+                            <p className={`text-[7px] font-bold uppercase tracking-widest ${theme.faint}`}>Cuenta oficial enlazada · recibe mención Artista/Autor</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onUpdateProject({ artistUserId: null, artist: '' }, 'proj-artist-profile')}
+                            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest ${theme.buttonDanger}`}
+                          >
+                            <EditorIcon name="trash" size={10} /> Quitar
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="space-y-1.5">
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="text"
+                              value={artistQuery}
+                              onChange={(event) => { setArtistQuery(event.target.value); setArtistError(''); }}
+                              placeholder="@usuario o nombre de perfil"
+                              className={`${inputBase} ${theme.input}`}
+                            />
+                            <button
+                              type="button"
+                              disabled={artistLookupBusy || artistQuery.trim().length < 2}
+                              onClick={() => void lookupArtistProfile()}
+                              className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest disabled:opacity-40 ${theme.buttonPrimary}`}
+                            >
+                              <EditorIcon name={artistLookupBusy ? 'refresh' : 'search'} size={11} /> {artistLookupBusy ? 'Buscando…' : 'Buscar'}
+                            </button>
+                          </div>
+                          {artistError && <p className="text-[8px] font-bold text-rose-300">{artistError}</p>}
+                          {artistResult && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const name = artistResult.display_name || artistResult.username || 'Artista';
+                                onUpdateProject({ artistUserId: artistResult.id, artist: name, artistLocked: false }, 'proj-artist-profile');
+                                setArtistResult(null);
+                                setArtistQuery('');
+                              }}
+                              className={`flex w-full items-center gap-2 rounded-xl border p-2 text-left transition hover:border-cyan-300/50 ${theme.borderSoft}`}
+                            >
+                              <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border ${theme.borderSoft} ${theme.accentText}`}>
+                                <EditorIcon name="person" size={14} />
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className={`block truncate text-[10px] font-black uppercase ${theme.text}`}>{artistResult.display_name || artistResult.username}</span>
+                                <span className={`block truncate text-[7px] font-bold uppercase tracking-widest ${theme.faint}`}>
+                                  @{artistResult.username || artistResult.id.slice(0, 8)}{artistResult.verified ? ' · verificado' : ''}
+                                </span>
+                              </span>
+                              <span className={`shrink-0 rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest ${theme.activeChip}`}>Vincular</span>
+                            </button>
+                          )}
+                          <p className={`text-[8px] leading-relaxed ${theme.faint}`}>
+                            Solo se permiten perfiles reales de MuzicMania. Si el artista no tiene cuenta, usa la pestaña Genérico.
+                          </p>
+                        </div>
+                      )
+                    ) : (
+                      <input
+                        type="text"
+                        value={project.artist}
+                        maxLength={120}
+                        onChange={(event) => onUpdateProject({ artist: event.target.value, artistUserId: null }, 'proj-artist')}
+                        placeholder="Nombre del autor o artista sin cuenta"
+                        className={`${inputBase} ${theme.input}`}
+                      />
+                    )}
+                    {project.artistLocked && artistMode === 'generic' && (
+                      <p className={`text-[8px] leading-relaxed ${theme.faint}`}>
+                        Autor detectado automáticamente desde los metadatos del audio. Puedes editarlo o enlazar una cuenta oficial.
+                      </p>
+                    )}
+                  </div>
+                )}
               </Field>
             </div>
 
@@ -1448,7 +1592,7 @@ export default function EditorPanel({
                 {project.audioUrl && (
                   <button
                     type="button"
-                    onClick={() => onUpdateProject({ audioUrl: '', durationSec: track?.duration_sec ?? 0, artist: 'MuzicMania', artistLocked: true })}
+                    onClick={() => onUpdateProject({ audioUrl: '', durationSec: track?.duration_sec ?? 0, artist: 'MuzicMania', artistUserId: null, artistLocked: true })}
                     className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest ${theme.buttonDanger}`}
                   >
                     <EditorIcon name="trash" size={11} /> Quitar audio propio
@@ -1773,6 +1917,21 @@ export default function EditorPanel({
                 <EditorIcon name="sparkles" size={11} /> Generar banner/fondo con mini editor
               </button>
               {uploadingBackground && <p className={`text-[8px] font-bold uppercase tracking-widest ${theme.accentText}`}>Subiendo fondo…</p>}
+            </div>
+
+            <div className={`space-y-2.5 rounded-xl border p-3 ${theme.cardSoft}`}>
+              <SectionTitle icon="clock" title="Espera de fin del nivel" hint="Tras el último chart antes de terminar" theme={theme} />
+              <Field label="Segundos de espera" icon="clock" theme={theme} hint="Da tiempo a pulsar el último chart aunque el audio haya terminado. Mínimo 1 s, máximo 8 s.">
+                <NumberInput
+                  value={Math.max(1, Math.min(8, Number(project.endDelaySec) || 2.3))}
+                  min={1}
+                  max={8}
+                  step={0.1}
+                  suffix="s"
+                  theme={theme}
+                  onChange={(value) => onUpdateProject({ endDelaySec: Math.max(1, Math.min(8, value || 2.3)) }, 'proj-end-delay')}
+                />
+              </Field>
             </div>
 
             <div className={`space-y-2.5 rounded-xl border p-3 ${theme.cardSoft}`}>
