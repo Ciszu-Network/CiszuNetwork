@@ -123,6 +123,8 @@ export interface NoteTriggerEvent {
   intensity?: number;
   duration?: number;
   target?: string;
+  fadeIn?: number;
+  fadeOut?: number;
 }
 
 export interface ChartNote {

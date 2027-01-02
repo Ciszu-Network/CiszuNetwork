@@ -464,8 +464,9 @@ export default function TrialPreviewModal({
             </div>
           </div>
         );
+  const safeClose = () => { if (!busy) onClose(); };
   return (
-    <ShopModalShell onClose={onClose} maxWidth="max-w-3xl" ariaLabel={`Probar ${item.name}`} zIndex={360}>
+    <ShopModalShell onClose={safeClose} maxWidth="max-w-3xl" ariaLabel={`Probar ${item.name}`} zIndex={360}>
       <style>{`
         @keyframes trialNoteFall {
           0% { transform: translate(-50%, -8px) scale(.82); opacity: 0; }
@@ -510,7 +511,7 @@ export default function TrialPreviewModal({
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {onOpenInfo && <ShopItemActionsMenu item={item} onInfo={onOpenInfo} />}
-          <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white" aria-label="Cerrar">✕</button>
+          <button type="button" onClick={safeClose} disabled={busy} className="grid h-8 w-8 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white disabled:opacity-30" aria-label="Cerrar">✕</button>
         </div>
       </div>
 
@@ -575,7 +576,9 @@ export default function TrialPreviewModal({
                       }}
                       className="mt-2 w-full rounded-xl border border-fuchsia-300/45 bg-fuchsia-500/20 py-2.5 text-[9px] font-black uppercase tracking-widest text-fuchsia-50 transition hover:bg-fuchsia-500/30 disabled:opacity-40"
                     >
-                      {busy ? 'Aplicando…' : `Usar ${Math.max(1, Math.min(maxTickets, useTickets || 1))} ticket(s) · +${Math.max(1, Math.min(maxTickets, useTickets || 1)) * hours} h`}
+                      {busy ? (
+                        <span className="inline-flex items-center justify-center gap-1.5"><span className="h-3 w-3 animate-spin rounded-full border-2 border-fuchsia-100/30 border-t-fuchsia-100" /> Procesando…</span>
+                      ) : `Usar ${Math.max(1, Math.min(maxTickets, useTickets || 1))} ticket(s) · +${Math.max(1, Math.min(maxTickets, useTickets || 1)) * hours} h`}
                     </button>
                   </>
                 ) : (
@@ -603,8 +606,9 @@ export default function TrialPreviewModal({
 
           <button
             type="button"
-            onClick={onClose}
-            className="w-full rounded-xl border border-white/15 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-white/55 transition hover:text-white"
+            disabled={busy}
+            onClick={safeClose}
+            className="w-full rounded-xl border border-white/15 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-white/55 transition hover:text-white disabled:opacity-35"
           >
             Cerrar vista previa
           </button>

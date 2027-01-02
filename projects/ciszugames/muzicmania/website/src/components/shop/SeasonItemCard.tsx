@@ -231,7 +231,9 @@ export default function SeasonItemCard({
                   style={buyButtonStyle}
                   className="min-w-0 flex-1 rounded-xl border py-2 text-[9px] font-black uppercase tracking-widest transition hover:brightness-110 disabled:opacity-40"
                 >
-                  {busy ? '…' : (
+                  {busy ? (
+                    <span className="inline-flex items-center justify-center gap-1.5"><span className="h-3 w-3 animate-spin rounded-full border-2 border-white/30 border-t-white" /> Comprando…</span>
+                  ) : (
                     <span className="inline-flex items-center justify-center gap-1.5">
                       {currency === 'COINS' ? <CurrencyIcon currency="COINS" season={season} size={12} /> : <BeatzIcon size={12} />}
                       {buyLabel}

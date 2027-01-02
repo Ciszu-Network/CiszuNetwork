@@ -661,12 +661,25 @@ export const useGameEngine = (
       const bounceWave = Math.sin(elapsed * beatHz * Math.PI * 2);
       const bounceTarget = evState.bounceTarget || 'all';
       const pulseTarget = evState.pulseTarget || 'all';
+      const flashActive = gfxAllows('graphics_flashes') && Boolean(evState.flashColor) && evState.flashUntil > elapsed;
+      const flashDuration = Math.max(0.05, Number(evState.flashDuration) || 0.35);
+      const flashRemain = flashActive ? Math.max(0, Math.min(1, (evState.flashUntil - elapsed) / flashDuration)) : 0;
+      const flashTarget = evState.flashTarget || 'all';
+      const flashColor = evState.flashColor || '#ffffff';
+      const pulseFilter = pulseActive
+        ? `saturate(${(1 + pulseStrength * (0.35 + pulseWave * 0.55)).toFixed(3)}) contrast(${(1 + pulseStrength * (0.15 + pulseWave * 0.22)).toFixed(3)}) brightness(${(1 + pulseStrength * (0.05 + pulseWave * 0.2)).toFixed(3)})`
+        : '';
+      const flashFilter = flashActive
+        ? `brightness(${(1 + flashRemain * 0.65).toFixed(3)}) saturate(${(1 + flashRemain * 0.25).toFixed(3)})`
+        : '';
+      const arrowsFilter = [
+        pulseTarget === 'arrows' ? pulseFilter : '',
+        flashTarget === 'arrows' ? flashFilter : '',
+      ].filter(Boolean).join(' ');
+      const backgroundFilter = pulseTarget === 'background' ? pulseFilter : '';
       if (canvasEl) {
-        if (pulseActive && pulseTarget !== 'background' && pulseTarget !== 'arrows') {
-          const sat = 1 + pulseStrength * (0.35 + pulseWave * 0.55);
-          const contrast = 1 + pulseStrength * (0.15 + pulseWave * 0.22);
-          const brightness = 1 + pulseStrength * (0.05 + pulseWave * 0.2);
-          canvasEl.style.filter = `saturate(${sat.toFixed(3)}) contrast(${contrast.toFixed(3)}) brightness(${brightness.toFixed(3)})`;
+        if (pulseActive && pulseTarget === 'all') {
+          canvasEl.style.filter = pulseFilter;
         } else if (canvasEl.style.filter) {
           canvasEl.style.filter = '';
         }
@@ -678,6 +691,22 @@ export const useGameEngine = (
         ctx.translate(W / 2, H / 2);
         ctx.scale(sx, sy);
         ctx.translate(-W / 2, -H / 2);
+      };
+      const drawFlashWash = (x: number, y: number, width: number, height: number, scale = 0.55) => {
+        if (!flashActive) return;
+        ctx.save();
+        ctx.filter = 'none';
+        ctx.globalCompositeOperation = 'screen';
+        ctx.globalAlpha = flashRemain * scale;
+        const gx = x + width / 2;
+        const gy = y + height * 0.28;
+        const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, Math.max(width, height) * 0.9);
+        g.addColorStop(0, flashColor);
+        g.addColorStop(0.55, flashColor);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x, y, width, height);
+        ctx.restore();
       };
       const BG_THEMES: Record<string, [string, string, string]> = {
         aurora: ['#062033', '#0b1b3d', '#180a38'],
@@ -770,16 +799,29 @@ export const useGameEngine = (
       if (bounceActive && (bounceTarget === 'all' || bounceTarget === 'background')) applyBounceTransform();
       ctx.fillStyle = '#02030a';
       ctx.fillRect(0, 0, W, H);
+      if (backgroundFilter) ctx.filter = backgroundFilter;
       if (isBgTransitioning && prevBgRaw && prevBgRaw !== currentBgRaw && outAlpha > 0) {
         paintBackground(prevBgRaw, outAlpha);
         paintBackground(currentBgRaw, Math.max(0.001, inAlpha));
       } else {
         paintBackground(currentBgRaw, 1);
       }
+      if (backgroundFilter) ctx.filter = 'none';
+      if (pulseActive && pulseTarget === 'background') {
+        ctx.save();
+        ctx.globalAlpha = pulseStrength * (0.08 + pulseWave * 0.12);
+        ctx.fillStyle = levelConfig?.colors.primary ?? '#ffffff';
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
+      if (flashActive && flashTarget === 'background') {
+        drawFlashWash(0, 0, W, H, 0.55);
+      }
       ctx.restore();
 
       ctx.save();
       if (bounceActive && (bounceTarget === 'all' || bounceTarget === 'arrows')) applyBounceTransform();
+      if (arrowsFilter) ctx.filter = arrowsFilter;
       const holdingLanes = new Set(activeHoldsRef.current.filter((hold) => hold.holding && !hold.holdResolved).map((hold) => hold.lane));
       for (let i = 0; i <= 4; i++) {
         const x = startX + i * laneW;
@@ -863,9 +905,9 @@ export const useGameEngine = (
         const age = now - m.startTime;
         const progress = Math.max(0, Math.min(1, age / missAnimDuration));
         const alpha = Math.max(0, 1 - progress);
-        const shrink = Math.max(0.38, 1 - progress * 0.62);
         const color = GAME_CONFIG.laneColors[m.note.lane];
         const isFailed = Boolean(m.failed);
+        const shrink = Math.max(0.28, (isFailed ? 0.72 : 1) - progress * (isFailed ? 0.38 : 0.62));
         const cx = startX + m.note.lane * laneW + laneW / 2;
         const ny = (m.note.y ?? hitZone) + (isFailed ? 0 : progress * 26);
         const laneArrow = resolveLaneArrow(m.note.lane);
@@ -953,14 +995,16 @@ export const useGameEngine = (
 
         if (note.hit) continue;
 
-        const nearMiss = Math.abs(timeToHit * 1000) <= HIT_TOLERANCES.miss;
-        const fadeAlpha = !nearMiss && timeToHit < 0 ? 0.3 : 1;
+        const passedMs = timeToHit < 0 ? -timeToHit * 1000 : 0;
+        const passProgress = Math.min(1, passedMs / Math.max(1, HIT_TOLERANCES.miss));
+        const fadeAlpha = passProgress > 0 ? Math.max(0.16, 0.9 * (1 - passProgress * 0.72)) : 1;
+        const passScale = 1 - passProgress * 0.4;
         const laneArrow = resolveLaneArrow(note.lane);
         const noteSkin = note.skin ? getArrowSkin(note.skin) : laneArrow.skin;
         ctx.save();
         ctx.globalAlpha = fadeAlpha;
-        if (timeToHit < 0 && !nearMiss) ctx.filter = 'saturate(0.3) brightness(0.55)';
-        noteSkin.drawArrow(ctx, cx, note.y, 50, note.lane, color, 'normal', laneArrow.palette);
+        if (passProgress > 0) ctx.filter = 'saturate(0.25) brightness(0.55)';
+        noteSkin.drawArrow(ctx, cx, note.y, 50 * passScale, note.lane, color, 'normal', laneArrow.palette);
         ctx.restore();
       }
       let drawStart = drawStartIdxRef.current;
@@ -1083,19 +1127,16 @@ export const useGameEngine = (
         });
       }
 
+      if (flashActive && flashTarget === 'arrows') {
+        drawFlashWash(startX - 12, 0, playfieldWidth + 24, H, 0.4);
+      }
       ctx.restore();
 
       // Flash / pulso / personaje de eventos del chart y de flechas concretas.
-      if (gfxAllows('graphics_flashes') && evState.flashColor && evState.flashUntil > elapsed) {
-        const flashDuration = Math.max(0.05, Number(evState.flashDuration) || 0.35);
-        const remaining = Math.max(0, Math.min(1, (evState.flashUntil - elapsed) / flashDuration));
-        ctx.save();
-        ctx.globalAlpha = remaining * 0.55;
-        ctx.fillStyle = evState.flashColor;
-        ctx.fillRect(0, 0, W, H);
-        ctx.restore();
+      if (flashActive && flashTarget === 'all') {
+        drawFlashWash(0, 0, W, H, 0.55);
       }
-      if (gfxAllows('graphics_pulse') && evState.pulseUntil > elapsed) {
+      if (pulseActive && pulseTarget === 'all') {
         const pulseColor = levelConfig?.colors.primary ?? '#ffffff';
         const overlayAlpha = pulseStrength * (0.08 + pulseWave * 0.12);
         ctx.save();

@@ -311,7 +311,14 @@ function TriggerEditor({
 }) {
   const add = () => onChange([...triggers, { type: 'pulse', data: 1, duration: 0.35 }]);
   const update = (index: number, patch: Partial<NoteTriggerEvent>) => {
-    onChange(triggers.map((entry, i) => (i === index ? { ...entry, ...patch } : entry)));
+    onChange(triggers.map((entry, i) => {
+      if (i !== index) return entry;
+      const next = { ...entry, ...patch };
+      for (const key of Object.keys(patch) as Array<keyof NoteTriggerEvent>) {
+        if (patch[key] === undefined) delete next[key];
+      }
+      return next;
+    }));
   };
   const remove = (index: number) => onChange(triggers.filter((_, i) => i !== index));
   const typeOptions: Array<SelectOption<NoteTriggerType>> = NOTE_TRIGGER_DEFS.map((def) => ({
@@ -352,6 +359,9 @@ function TriggerEditor({
                       data: nextDef.defaultData,
                       duration: nextDef.defaultDuration,
                       intensity: undefined,
+                      target: undefined,
+                      fadeIn: nextType === 'background_change' ? 0.6 : undefined,
+                      fadeOut: nextType === 'background_change' ? 0.6 : undefined,
                     });
                   }}
                   theme={theme}
@@ -411,10 +421,10 @@ function TriggerEditor({
                   <Field label="Fondo" theme={theme}>
                     <div className="space-y-1">
                       <SelectMenu
-                        value={String(trigger.target ?? trigger.data ?? 'aurora')}
+                        value={String(trigger.data ?? trigger.target ?? 'aurora')}
                         options={[
                           ...BACKGROUND_THEMES.map((entry) => ({ value: entry.id, label: entry.label, icon: 'background', color: entry.from, description: 'Tema de escenario' })),
-                          ...(BACKGROUND_THEMES.some((entry) => entry.id === String(trigger.target ?? trigger.data)) ? [] : [{ value: String(trigger.target ?? trigger.data ?? '#0b1026'), label: String(trigger.target ?? trigger.data ?? '#0b1026'), icon: 'palette' as EditorIconName, color: '#fb923c' }]),
+                          ...(BACKGROUND_THEMES.some((entry) => entry.id === String(trigger.data ?? trigger.target)) ? [] : [{ value: String(trigger.data ?? trigger.target ?? '#0b1026'), label: String(trigger.data ?? trigger.target ?? '#0b1026'), icon: 'palette' as EditorIconName, color: '#fb923c' }]),
                         ]}
                         onChange={(value) => update(index, { data: value, target: undefined })}
                         theme={theme}
@@ -422,7 +432,7 @@ function TriggerEditor({
                       />
                       <input
                         type="text"
-                        value={String(trigger.target ?? trigger.data ?? '')}
+                        value={String(trigger.data ?? trigger.target ?? '')}
                         onChange={(event) => update(index, { data: event.target.value, target: undefined })}
                         placeholder="#hex o tema"
                         className={`w-full rounded-lg border px-2 py-1 text-[8px] font-bold outline-none ${theme.input}`}
@@ -451,6 +461,47 @@ function TriggerEditor({
                     theme={theme}
                   />
                 </Field>
+                {(trigger.type === 'pulse' || trigger.type === 'bounce' || trigger.type === 'flash') && (
+                  <Field label="Afecta a" theme={theme}>
+                    <SelectMenu
+                      value={trigger.target ?? 'all'}
+                      options={[
+                        { value: 'all', label: 'Todo el juego', icon: 'layers', color: '#22d3ee' },
+                        { value: 'background', label: 'Fondo', icon: 'background', color: '#fb923c' },
+                        { value: 'arrows', label: 'Flechas / notas', icon: 'arrows', color: '#a855f7' },
+                      ]}
+                      onChange={(value) => update(index, { target: value })}
+                      theme={theme}
+                      compact
+                    />
+                  </Field>
+                )}
+                {trigger.type === 'background_change' && (
+                  <>
+                    <Field label="Fade in" theme={theme}>
+                      <NumberInput
+                        min={0}
+                        max={10}
+                        step={0.05}
+                        value={Number(trigger.fadeIn ?? 0.6)}
+                        onChange={(value) => update(index, { fadeIn: Math.max(0, Math.min(10, value)) })}
+                        suffix="s"
+                        theme={theme}
+                      />
+                    </Field>
+                    <Field label="Fade out" theme={theme}>
+                      <NumberInput
+                        min={0}
+                        max={10}
+                        step={0.05}
+                        value={Number(trigger.fadeOut ?? 0.6)}
+                        onChange={(value) => update(index, { fadeOut: Math.max(0, Math.min(10, value)) })}
+                        suffix="s"
+                        theme={theme}
+                      />
+                    </Field>
+                  </>
+                )}
               </div>
             </div>
           );

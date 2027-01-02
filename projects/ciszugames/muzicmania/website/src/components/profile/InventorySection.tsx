@@ -1054,8 +1054,8 @@ export default function InventorySection({
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const list = entries.filter((entry) => {
-      // En el inventario propio las flechas/estelas se muestran agrupadas como paquetes.
-      if (isOwnProfile && (entry.item.category === 'arrow_skin' || entry.item.category === 'tail_skin')) return false;
+      // En el inventario propio editable las flechas/estelas se muestran agrupadas como paquetes.
+      if (canEdit && (entry.item.category === 'arrow_skin' || entry.item.category === 'tail_skin')) return false;
       if (categoryFilter.length > 0 && !categoryFilter.includes(entry.item.category)) return false;
       if (rarityFilter.length > 0 && !rarityFilter.includes(entry.item.rarity)) return false;
       if (!needle) return true;
@@ -1089,7 +1089,7 @@ export default function InventorySection({
       if (sortBy === 'acquired-desc') return (Date.parse(b.acquired_at) || 0) - (Date.parse(a.acquired_at) || 0);
       return defaultDelta || byCategory(a, b) || a.item.name.localeCompare(b.item.name);
     });
-  }, [entries, query, categoryFilter, rarityFilter, sortBy]);
+  }, [canEdit, entries, query, categoryFilter, rarityFilter, sortBy]);
 
   const grouped = useMemo(() => {
     if (query.trim() || categoryFilter.length > 0 || rarityFilter.length > 0 || sortBy !== 'category') return null;

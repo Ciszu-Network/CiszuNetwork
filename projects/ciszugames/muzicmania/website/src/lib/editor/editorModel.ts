@@ -627,6 +627,8 @@ function cloneTriggerEvent(event: NoteTriggerEvent): NoteTriggerEvent {
     ...(event.intensity !== undefined ? { intensity: Number(event.intensity) } : {}),
     ...(event.duration !== undefined ? { duration: Number(event.duration) } : {}),
     ...(event.target ? { target: String(event.target) } : {}),
+    ...(event.fadeIn !== undefined ? { fadeIn: Math.max(0, Math.min(10, Number(event.fadeIn) || 0)) } : {}),
+    ...(event.fadeOut !== undefined ? { fadeOut: Math.max(0, Math.min(10, Number(event.fadeOut) || 0)) } : {}),
   };
 }
 
@@ -738,6 +740,7 @@ export function createTriggerEvent(type: NoteTriggerType): NoteTriggerEvent {
     type: def.type,
     ...(def.defaultData !== undefined ? { data: def.defaultData } : {}),
     duration: def.defaultDuration,
+    ...(def.type === 'background_change' ? { fadeIn: 0.6, fadeOut: 0.6 } : {}),
   };
 }
 

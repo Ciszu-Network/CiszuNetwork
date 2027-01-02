@@ -188,6 +188,7 @@ export default function SkinPackagesStore({
   }, [selectedId]);
 
   const [actionBusy, setActionBusy] = useState<string | null>(null);
+  const actionLockRef = React.useRef(false);
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -206,7 +207,8 @@ export default function SkinPackagesStore({
   const previewPkg = previewPkgId ? packages.find((pkg) => pkg.id === previewPkgId) ?? null : null;
 
   const run = async (key: string, task: () => Promise<void>, success: string) => {
-    if (actionBusy) return;
+    if (actionBusy || actionLockRef.current) return;
+    actionLockRef.current = true;
     setActionBusy(key);
     try {
       await task();
@@ -222,6 +224,7 @@ export default function SkinPackagesStore({
             : message;
       toast(friendly, 'error');
     } finally {
+      actionLockRef.current = false;
       setActionBusy(null);
     }
   };
@@ -401,10 +404,12 @@ export default function SkinPackagesStore({
     const partial = Boolean(pkg.owned_arrow || pkg.owned_tail) && !pkg.owned;
     const buyBusy = actionBusy === `buy:${pkg.id}`;
     const equipBusy = actionBusy === `equip:${pkg.id}`;
+    const modalBusy = busy || actionBusy !== null;
+    const safeDetailClose = () => { if (!modalBusy) setSelectedId(null); };
     const previewButton = (className = '') => (
       <button
         type="button"
-        disabled={busy}
+        disabled={modalBusy}
         onClick={() => setPreviewPkgId(pkg.id)}
         className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-cyan-300/35 bg-cyan-400/10 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-cyan-100 transition hover:border-cyan-200/60 hover:bg-cyan-400/20 disabled:opacity-40 ${className}`}
       >
@@ -412,7 +417,8 @@ export default function SkinPackagesStore({
       </button>
     );
     return (
-      <ShopModalShell onClose={() => setSelectedId(null)} maxWidth="max-w-3xl" ariaLabel={`Detalle de ${pkg.name}`} zIndex={340}>
+      <ShopModalShell onClose={safeDetailClose} maxWidth="max-w-3xl" ariaLabel={`Detalle de ${pkg.name}`} zIndex={340}>
+        <div aria-busy={modalBusy || undefined}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[8px] font-black uppercase tracking-[0.3em] text-cyan-300">Paquete de skins · flecha + estela</p>
@@ -431,8 +437,13 @@ export default function SkinPackagesStore({
               )}
             </div>
           </div>
-          <button type="button" onClick={() => setSelectedId(null)} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white" aria-label="Cerrar">✕</button>
+          <button type="button" onClick={safeDetailClose} disabled={modalBusy} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white disabled:opacity-30" aria-label="Cerrar">✕</button>
         </div>
+        {modalBusy && (
+          <div className="mt-3 flex items-center gap-2 rounded-xl border border-cyan-300/30 bg-cyan-400/10 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-cyan-100" role="status" aria-live="polite">
+            <span className="h-3 w-3 animate-spin rounded-full border-2 border-cyan-200/30 border-t-cyan-100" /> Procesando…
+          </div>
+        )}
 
         <p className="mt-3 text-[10px] leading-relaxed text-white/50">{pkg.description}</p>
         <CreatorLine item={packageItem} />
@@ -643,6 +654,7 @@ export default function SkinPackagesStore({
               </div>
             </div>
           )}
+        </div>
         </div>
       </ShopModalShell>
     );

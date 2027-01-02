@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@ciszu/ui';
@@ -97,6 +97,7 @@ export default function CartPage() {
   const [error, setError] = useState('');
   const [paymentStatus, setPaymentStatus] = useState('');
   const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const checkoutLockRef = useRef(false);
   const [interactionBusy, setInteractionBusy] = useState<string | null>(null);
   const [selectedForWish, setSelectedForWish] = useState<Set<string>>(new Set());
   const [insufficient, setInsufficient] = useState<{ needs: InsufficientNeed[]; itemName?: string } | null>(null);
@@ -425,7 +426,7 @@ export default function CartPage() {
   };
 
   const checkoutCart = async () => {
-    if (cartEntries.length === 0 || checkoutBusy) return;
+    if (cartEntries.length === 0 || checkoutBusy || checkoutLockRef.current) return;
     const needs: InsufficientNeed[] = [];
     if (cartTotals.points > 0 && walletPoints !== null && walletPoints < cartTotals.points) {
       needs.push({ currency: 'BEATZ', missing: cartTotals.points - walletPoints, required: cartTotals.points, balance: walletPoints });
@@ -437,6 +438,7 @@ export default function CartPage() {
       setInsufficient({ needs });
       return;
     }
+    checkoutLockRef.current = true;
     setCheckoutBusy(true);
     setError('');
     setPaymentStatus('');
@@ -448,14 +450,9 @@ export default function CartPage() {
       }));
       const result = await checkoutShopCart(lines);
       dispatchWalletUpdate(result.points);
-      if (Number(result.total_coins ?? 0) > 0 || result.currency === 'COINS' || result.currency === 'MIXED') {
-        await seasonCtx.refresh();
-      }
       requestEconomyRefresh();
-      await refreshWallet();
       setCart([]);
       setSelectedForWish(new Set());
-      await clearShopCart();
       const parts: string[] = [];
       if (Number(result.total_points ?? 0) > 0) parts.push(`${Number(result.total_points).toLocaleString()} Beatz`);
       if (Number(result.total_coins ?? 0) > 0) parts.push(`${Number(result.total_coins).toLocaleString()} ${coinName}`);
@@ -490,7 +487,11 @@ export default function CartPage() {
               quantity: entry.line.quantity,
             }]
       )));
-      await loadItems().catch(() => undefined);
+      // Refrescos en segundo plano: la compra ya está confirmada y no bloquean la UI.
+      if (Number(result.total_coins ?? 0) > 0 || result.currency === 'COINS' || result.currency === 'MIXED') void seasonCtx.refresh();
+      void refreshWallet();
+      void clearShopCart().catch(() => undefined);
+      void loadItems().catch(() => undefined);
     } catch (cause) {
       const err = cause as Error & { payload?: Record<string, unknown> };
       const payload = err.payload ?? {};
@@ -511,6 +512,7 @@ export default function CartPage() {
         setError('No se pudo completar la compra.');
       }
     } finally {
+      checkoutLockRef.current = false;
       setCheckoutBusy(false);
     }
   };

@@ -12,6 +12,8 @@ export const noteTriggerSchema = z.object({
   intensity: z.number().min(0).max(4).optional(),
   duration: z.number().min(0).max(30).optional(),
   target: z.string().trim().max(60).optional(),
+  fadeIn: z.number().min(0).max(10).optional(),
+  fadeOut: z.number().min(0).max(10).optional(),
 });
 
 export const noteSchema = z.object({
@@ -157,6 +159,8 @@ export function normalizeTriggerEvents(raw: z.infer<typeof noteTriggerSchema>[] 
     ...(event.intensity !== undefined ? { intensity: round3(event.intensity) } : {}),
     ...(event.duration !== undefined ? { duration: round3(event.duration) } : {}),
     ...(event.target ? { target: event.target } : {}),
+    ...(event.fadeIn !== undefined ? { fadeIn: round3(event.fadeIn) } : {}),
+    ...(event.fadeOut !== undefined ? { fadeOut: round3(event.fadeOut) } : {}),
   }));
 }
 

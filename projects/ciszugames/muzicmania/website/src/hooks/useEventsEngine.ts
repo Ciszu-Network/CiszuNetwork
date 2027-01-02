@@ -92,9 +92,19 @@ function triggerToEvent(trigger: NoteTriggerEvent, elapsed: number): LevelEvent 
     case 'camera_zoom':
       return { time: elapsed, type: 'camera_zoom', data: trigger.intensity ?? (typeof trigger.data === 'number' ? trigger.data : 1.06), duration };
     case 'character_change':
-      return { time: elapsed, type: 'character_change', data: trigger.target ?? trigger.data ?? 'Neon Dancer', duration: 0 };
-    case 'background_change':
-      return { time: elapsed, type: 'background_change', data: trigger.target ?? trigger.data ?? '#0b1026', duration: trigger.duration ?? 0, fadeIn: trigger.duration ?? 0.6, fadeOut: trigger.duration ?? 0.6 };
+      return { time: elapsed, type: 'character_change', data: trigger.data ?? trigger.target ?? 'Neon Dancer', duration: 0 };
+    case 'background_change': {
+      const fadeIn = trigger.fadeIn !== undefined ? Math.max(0, Math.min(10, Number(trigger.fadeIn) || 0)) : undefined;
+      const fadeOut = trigger.fadeOut !== undefined ? Math.max(0, Math.min(10, Number(trigger.fadeOut) || 0)) : undefined;
+      return {
+        time: elapsed,
+        type: 'background_change',
+        data: trigger.data ?? trigger.target ?? '#0b1026',
+        duration: trigger.duration ?? 0,
+        ...(fadeIn !== undefined ? { fadeIn } : {}),
+        ...(fadeOut !== undefined ? { fadeOut } : {}),
+      };
+    }
     default:
       return null;
   }

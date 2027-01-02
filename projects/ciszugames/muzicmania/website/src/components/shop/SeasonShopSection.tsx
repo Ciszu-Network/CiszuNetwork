@@ -237,7 +237,7 @@ export default function SeasonShopSection({
                         onClick={() => void buyWithBeatz(item)}
                         className="min-w-0 flex-1 rounded-xl border border-fuchsia-400/25 bg-gradient-to-r from-cyan-400/15 via-fuchsia-500/15 to-amber-300/10 py-2 text-[8px] font-black uppercase tracking-widest text-white transition hover:border-fuchsia-300/50 disabled:opacity-40"
                       >
-                        {busy === `${item.id}:beatz` ? '…' : autoCartPay ? `${t('buyWithBeatz')}` : 'Añadir al carrito'}
+                        {busy === `${item.id}:beatz` ? 'Comprando…' : autoCartPay ? `${t('buyWithBeatz')}` : 'Añadir al carrito'}
                       </button>
                       <button
                         type="button"
@@ -258,7 +258,7 @@ export default function SeasonShopSection({
                         className="min-w-0 flex-1 rounded-xl py-2 text-[8px] font-black uppercase tracking-widest text-black transition disabled:opacity-40"
                         style={{ backgroundColor: season.currency.color }}
                       >
-                        {busy === `${item.id}:coins` ? '…' : (
+                        {busy === `${item.id}:coins` ? 'Comprando…' : (
                           <span className="inline-flex items-center justify-center gap-1">
                             <SeasonCurrencyGlyph icon={season.currency.icon} size={11} /> {coins}
                           </span>
