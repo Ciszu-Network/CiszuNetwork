@@ -95,11 +95,11 @@ function triggerToEvent(trigger: NoteTriggerEvent, elapsed: number): LevelEvent 
   const duration = trigger.duration ?? 0.35;
   switch (trigger.type) {
     case 'pulse':
-      return { time: elapsed, type: 'pulse', data: trigger.intensity ?? (typeof trigger.data === 'number' ? trigger.data : 1), duration, ...(trigger.target ? { target: trigger.target } : {}) };
+      return { time: elapsed, type: 'pulse', data: trigger.intensity ?? (typeof trigger.data === 'number' ? trigger.data : 1), duration, ...(trigger.target ? { target: trigger.target as LevelEvent['target'] } : {}), ...(trigger.guide ? { guide: trigger.guide } : {}), ...(trigger.magnitude !== undefined ? { magnitude: trigger.magnitude } : {}), ...(trigger.scope ? { scope: trigger.scope } : {}) };
     case 'bounce':
-      return { time: elapsed, type: 'bounce', data: trigger.intensity ?? (typeof trigger.data === 'number' ? trigger.data : 1), duration, ...(trigger.target ? { target: trigger.target } : {}) };
+      return { time: elapsed, type: 'bounce', data: trigger.intensity ?? (typeof trigger.data === 'number' ? trigger.data : 1), duration, ...(trigger.target ? { target: trigger.target as LevelEvent['target'] } : {}), ...(trigger.guide ? { guide: trigger.guide } : {}), ...(trigger.magnitude !== undefined ? { magnitude: trigger.magnitude } : {}), ...(trigger.scope ? { scope: trigger.scope } : {}) };
     case 'flash':
-      return { time: elapsed, type: 'flash', data: trigger.data ?? '#ffffff', duration, ...(trigger.target ? { target: trigger.target } : {}) };
+      return { time: elapsed, type: 'flash', data: trigger.data ?? '#ffffff', duration, ...(trigger.target ? { target: trigger.target as LevelEvent['target'] } : {}), ...(trigger.guide ? { guide: trigger.guide } : {}), ...(trigger.magnitude !== undefined ? { magnitude: trigger.magnitude } : {}), ...(trigger.scope ? { scope: trigger.scope } : {}) };
     case 'particle_effect':
       return { time: elapsed, type: 'particle_effect', data: trigger.data ?? 'aurora', duration };
     case 'shader':

@@ -29,7 +29,7 @@ import {
   targetEffectFromEvents,
   type RuntimeStats,
 } from '@/lib/sceneRuntime';
-import { drawPreviewHud, drawSceneElement } from '@/lib/canvasSceneRenderer';
+import { applySceneMaskClip, drawPreviewHud, drawSceneElement } from '@/lib/canvasSceneRenderer';
 
 export type EditorTool =
   | 'select'
@@ -75,6 +75,7 @@ interface EditorCanvasProps {
   centerMode: 'preview' | 'editor';
   tool: EditorTool;
   selectedElementId: string | null;
+  selectedElementIds?: Set<string>;
   selectedNoteKey: string | null;
   selectedNoteKeys?: Set<string>;
   dark: boolean;
@@ -86,7 +87,8 @@ interface EditorCanvasProps {
   onViewChange?: (view: CanvasView) => void;
   /** Habilita rueda del ratón, lupa y mano para mover la mesa de trabajo. */
   allowViewControls?: boolean;
-  onSelectElement: (id: string | null) => void;
+  onSelectElement: (id: string | null, additive?: boolean) => void;
+  onSelectElements?: (ids: Set<string>) => void;
   onSelectNote: (key: string | null, additive?: boolean) => void;
   onSelectNotes?: (keys: Set<string>) => void;
   onBeginGesture: () => void;
@@ -95,6 +97,10 @@ interface EditorCanvasProps {
   onPlaceNote: (type: 'tap' | 'hold' | 'mine', lane: number, time: number) => void;
   onPlaceVectorPoint?: (x: number, y: number, mode: 'pen' | 'brush', phase: 'start' | 'move' | 'end') => void;
   onDeleteElement?: (id: string) => void;
+  onUpdateGroup?: (id: string, patch: { x?: number; y?: number }) => void;
+  onEraseAt?: (x: number, y: number) => void;
+  wandTolerance?: number;
+  activeColor?: string;
   onCopySelection?: () => void;
   onPasteSelection?: () => void;
   onDeleteSelection?: () => void;
@@ -581,6 +587,7 @@ export default function EditorCanvas({
   centerMode,
   tool,
   selectedElementId,
+  selectedElementIds,
   selectedNoteKey,
   selectedNoteKeys,
   dark,
@@ -591,6 +598,7 @@ export default function EditorCanvas({
   onViewChange,
   allowViewControls = false,
   onSelectElement,
+  onSelectElements,
   onSelectNote,
   onSelectNotes,
   onBeginGesture,
@@ -599,6 +607,10 @@ export default function EditorCanvas({
   onPlaceNote,
   onPlaceVectorPoint,
   onDeleteElement,
+  onUpdateGroup,
+  onEraseAt,
+  wandTolerance = 12,
+  activeColor = '#22d3ee',
   onCopySelection,
   onPasteSelection,
   onDeleteSelection,
@@ -634,11 +646,15 @@ export default function EditorCanvas({
   } | null>(null);
   const lassoRef = useRef<{ mode: 'marquee' | 'lasso'; startX: number; startY: number; points: Array<{ x: number; y: number }>; additive: boolean } | null>(null);
   const brushRef = useRef(false);
+  const groupDragRef = useRef<{ groupId: string; startX: number; startY: number; origX: number; origY: number; moved: boolean } | null>(null);
+  const eraserRef = useRef(false);
+  const [enteredGroupId, setEnteredGroupId] = useState<string | null>(null);
+  useEffect(() => { setEnteredGroupId(null); }, [project.id]);
   const [canvasMenu, setCanvasMenu] = useState<{ x: number; y: number } | null>(null);
-  const useStateRef = useRef({ project, tracks, currentTime, isPlaying, playbackKey, centerMode, tool, selectedElementId, selectedNoteKey, selectedNoteKeys, dark, previewSkin, botMode, keyMap });
-  useStateRef.current = { project, tracks, currentTime, isPlaying, playbackKey, centerMode, tool, selectedElementId, selectedNoteKey, selectedNoteKeys, dark, previewSkin, botMode, keyMap };
-  const callbackRef = useRef({ onSelectElement, onSelectNote, onSelectNotes, onBeginGesture, onUpdateElement, onPlaceElement, onPlaceNote, onPlaceVectorPoint, onDeleteElement });
-  callbackRef.current = { onSelectElement, onSelectNote, onSelectNotes, onBeginGesture, onUpdateElement, onPlaceElement, onPlaceNote, onPlaceVectorPoint, onDeleteElement };
+  const useStateRef = useRef({ project, tracks, currentTime, isPlaying, playbackKey, centerMode, tool, selectedElementId, selectedElementIds, selectedNoteKey, selectedNoteKeys, dark, previewSkin, botMode, keyMap, enteredGroupId, wandTolerance, activeColor });
+  useStateRef.current = { project, tracks, currentTime, isPlaying, playbackKey, centerMode, tool, selectedElementId, selectedElementIds, selectedNoteKey, selectedNoteKeys, dark, previewSkin, botMode, keyMap, enteredGroupId, wandTolerance, activeColor };
+  const callbackRef = useRef({ onSelectElement, onSelectElements, onSelectNote, onSelectNotes, onBeginGesture, onUpdateElement, onPlaceElement, onPlaceNote, onPlaceVectorPoint, onDeleteElement, onUpdateGroup, onEraseAt });
+  callbackRef.current = { onSelectElement, onSelectElements, onSelectNote, onSelectNotes, onBeginGesture, onUpdateElement, onPlaceElement, onPlaceNote, onPlaceVectorPoint, onDeleteElement, onUpdateGroup, onEraseAt };
 
   useLayoutEffect(() => {
     const el = viewportRef.current;
@@ -896,11 +912,12 @@ export default function EditorCanvas({
       // Elementos gráficos ordenados por z-index (de menor a mayor).
       const sortedElements = [...p.elements].sort((a, b) => a.zIndex - b.zIndex);
       const drawSceneElementWithRuntime = (element: EditorElement) => {
+        if (element.layerId && layerById.get(element.layerId)?.mask === true) return;
         const runtime = resolveElementRuntime(element, scene, allEvents, time, p.bpm, runtimeStats);
         if (!runtime.resolved.visible || !runtime.group.visible || !runtime.layerVisible) return;
         const opacityMul = runtime.group.opacity * runtime.effect.opacityMul * runtime.layerOpacity;
         if (opacityMul <= 0.001) return;
-        drawSceneElement(ctx, element, runtime.resolved, {
+        const drawOpts = {
           images: imagesRef.current,
           opacityMul,
           scaleMul: runtime.group.scale * runtime.effect.scaleMul,
@@ -908,11 +925,22 @@ export default function EditorCanvas({
           xAdd: runtime.group.x + runtime.effect.xAdd,
           yAdd: runtime.group.y + runtime.effect.yAdd,
           filterCss: combineFilters(runtime.group.filterCss, runtime.effect.filterCss, runtime.layerFilter),
-        });
+          blendMode: runtime.layerBlend ?? null,
+        };
+        drawSceneElement(ctx, element, runtime.resolved, drawOpts);
+        if (runtime.effect.flashAlpha > 0.02 && runtime.effect.flashColor) {
+          drawSceneElement(ctx, element, runtime.resolved, {
+            ...drawOpts,
+            colorOverride: runtime.effect.flashColor,
+            opacityMul: opacityMul * Math.min(0.85, runtime.effect.flashAlpha),
+          });
+        }
       };
       const backElements = sortedElements.filter((element) => !isHudElement(element) && layerOrderOf(element) <= 1);
       const frontElements = sortedElements.filter((element) => !isHudElement(element) && layerOrderOf(element) > 1);
+      const maskBack = applySceneMaskClip(ctx, scene, sortedElements, time);
       for (const element of backElements) drawSceneElementWithRuntime(element);
+      if (maskBack) ctx.restore();
 
       // Partículas de eventos activos.
       for (const particle of eventState.particles) {
@@ -1113,26 +1141,32 @@ export default function EditorCanvas({
         ctx.restore();
       }
 
-      // Selección de elemento en modo editor.
-      if (mode === 'editor' && state.selectedElementId) {
-        const selected = p.elements.find((element) => element.id === state.selectedElementId);
-        if (selected) {
+      // Selección de elementos en modo editor (simple o múltiple) y contenedor de grupo activo.
+      if (mode === 'editor') {
+        const selectedIds = new Set<string>(state.selectedElementIds ? Array.from(state.selectedElementIds) : []);
+        if (state.selectedElementId) selectedIds.add(state.selectedElementId);
+        for (const id of selectedIds) {
+          const selected = p.elements.find((element) => element.id === id);
+          if (!selected) continue;
           const resolved = resolveElementAt(selected, time);
           ctx.save();
           ctx.translate(resolved.x, resolved.y);
           ctx.rotate((resolved.rotation * Math.PI) / 180);
           const bw = resolved.width * resolved.scale + 16;
           const bh = resolved.height * resolved.scale + 16;
-          ctx.strokeStyle = resolved.visible ? '#22d3ee' : '#64748b';
-          ctx.lineWidth = 2.5;
+          const isPrimary = id === state.selectedElementId;
+          ctx.strokeStyle = !resolved.visible ? '#64748b' : isPrimary ? '#22d3ee' : '#38bdf8';
+          ctx.lineWidth = isPrimary ? 2.5 : 1.8;
           ctx.setLineDash([9, 6]);
           ctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
           ctx.setLineDash([]);
-          ctx.fillStyle = '#22d3ee';
-          for (const [hx, hy] of [[-bw / 2, -bh / 2], [bw / 2, -bh / 2], [bw / 2, bh / 2], [-bw / 2, bh / 2]]) {
-            ctx.beginPath();
-            ctx.arc(hx, hy, 5, 0, Math.PI * 2);
-            ctx.fill();
+          if (isPrimary) {
+            ctx.fillStyle = '#22d3ee';
+            for (const [hx, hy] of [[-bw / 2, -bh / 2], [bw / 2, -bh / 2], [bw / 2, bh / 2], [-bw / 2, bh / 2]]) {
+              ctx.beginPath();
+              ctx.arc(hx, hy, 5, 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
           if (selected.locked) {
             ctx.fillStyle = '#fbbf24';
@@ -1141,6 +1175,42 @@ export default function EditorCanvas({
             ctx.fillText('BLOQUEADO', 10, -bh / 2 - 8);
           }
           ctx.restore();
+        }
+        if (state.enteredGroupId) {
+          const groups = state.project.scene?.groups ?? [];
+          const chainHas = (element: EditorElement, groupId: string) => {
+            let cursor = element.groupId ?? null;
+            const guard = new Set<string>();
+            while (cursor && !guard.has(cursor)) {
+              guard.add(cursor);
+              if (cursor === groupId) return true;
+              cursor = groups.find((group) => group.id === cursor)?.parentId ?? null;
+            }
+            return false;
+          };
+          const children = p.elements.filter((element) => chainHas(element, state.enteredGroupId!));
+          if (children.length > 0) {
+            let minX = Infinity; let minY = Infinity; let maxX = -Infinity; let maxY = -Infinity;
+            for (const child of children) {
+              const resolved = resolveElementAt(child, time);
+              const halfW = Math.abs(resolved.width * resolved.scale) / 2 + 10;
+              const halfH = Math.abs(resolved.height * resolved.scale) / 2 + 10;
+              minX = Math.min(minX, resolved.x - halfW); maxX = Math.max(maxX, resolved.x + halfW);
+              minY = Math.min(minY, resolved.y - halfH); maxY = Math.max(maxY, resolved.y + halfH);
+            }
+            ctx.save();
+            ctx.strokeStyle = 'rgba(251,191,36,0.85)';
+            ctx.lineWidth = 1.8;
+            ctx.setLineDash([5, 5]);
+            ctx.strokeRect(minX, minY, maxX - minX, maxY - minY);
+            ctx.setLineDash([]);
+            const activeGroup = groups.find((group) => group.id === state.enteredGroupId);
+            ctx.fillStyle = 'rgba(251,191,36,0.92)';
+            ctx.font = '700 12px "Rajdhani", sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText(`GRUPO: ${(activeGroup?.name ?? 'Grupo').toUpperCase()}`, minX + 4, minY - 6);
+            ctx.restore();
+          }
         }
       }
 
@@ -1179,7 +1249,9 @@ export default function EditorCanvas({
         ctx.restore();
       }
 
+      const maskFront = applySceneMaskClip(ctx, scene, sortedElements, time);
       for (const element of frontElements) drawSceneElementWithRuntime(element);
+      if (maskFront) ctx.restore();
 
       // Destello de flash.
       if (eventState.flash) {
@@ -1201,8 +1273,10 @@ export default function EditorCanvas({
 
       // Elementos de la capa HUD y previsualización del HUD real de gameplay.
       const hudElements = sortedElements.filter(isHudElement);
+      const maskHud = applySceneMaskClip(ctx, scene, sortedElements, time);
       for (const element of hudElements) drawSceneElementWithRuntime(element);
-      const showPreviewHud = mode === 'preview' || isPlaying;
+      if (maskHud) ctx.restore();
+      const showPreviewHud = true;
       if (showPreviewHud) {
         const totalHits = hitsRef.current;
         const totalMisses = missesRef.current;
@@ -1225,18 +1299,18 @@ export default function EditorCanvas({
       ctx.font = '700 15px "Rajdhani", sans-serif';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = 'rgba(3,6,15,0.62)';
-      roundedRectPath(ctx, 18, 16, 238, 34, 12);
+      roundedRectPath(ctx, 18, STAGE_HEIGHT - 50, 238, 34, 12);
       ctx.fill();
       ctx.fillStyle = dark ? '#e2e8f0' : '#f8fafc';
       ctx.textAlign = 'left';
-      ctx.fillText(`${formatTimePrecise(time)}  ·  ${p.notes.length} notas  ·  ${p.elements.length} capas`, 32, 34);
+      ctx.fillText(`${formatTimePrecise(time)}  ·  ${p.notes.length} notas  ·  ${p.elements.length} capas`, 32, STAGE_HEIGHT - 32);
       if (isPlaying) {
         ctx.fillStyle = 'rgba(3,6,15,0.62)';
-        roundedRectPath(ctx, STAGE_WIDTH - 248, 16, 230, 34, 12);
+        roundedRectPath(ctx, STAGE_WIDTH - 248, STAGE_HEIGHT - 50, 230, 34, 12);
         ctx.fill();
         ctx.fillStyle = '#4ade80';
         ctx.textAlign = 'right';
-        ctx.fillText(`PLAYTEST · ${hitsRef.current} aciertos · ${missesRef.current} fallos`, STAGE_WIDTH - 32, 34);
+        ctx.fillText(`PLAYTEST · ${hitsRef.current} aciertos · ${missesRef.current} fallos`, STAGE_WIDTH - 32, STAGE_HEIGHT - 32);
       }
       ctx.restore();
       }
@@ -1304,6 +1378,18 @@ export default function EditorCanvas({
     const point = toLogical(event);
     event.currentTarget.setPointerCapture(event.pointerId);
     const projectState = state.project;
+    const groups = projectState.scene?.groups ?? [];
+    const chainOf = (element: EditorElement) => {
+      const chain: string[] = [];
+      let cursor = element.groupId ?? null;
+      const guard = new Set<string>();
+      while (cursor && !guard.has(cursor)) {
+        guard.add(cursor);
+        chain.push(cursor);
+        cursor = groups.find((group) => group.id === cursor)?.parentId ?? null;
+      }
+      return chain;
+    };
     const isElementLocked = (element: EditorElement) => {
       if (element.locked) return true;
       const scene = projectState.scene;
@@ -1311,15 +1397,28 @@ export default function EditorCanvas({
         const layer = scene?.layers.find((entry) => entry.id === element.layerId);
         if (layer?.locked) return true;
       }
-      let groupId = element.groupId ?? null;
       const guard = new Set<string>();
-      while (groupId && !guard.has(groupId)) {
+      for (const groupId of chainOf(element)) {
+        if (guard.has(groupId)) continue;
         guard.add(groupId);
-        const group = scene?.groups.find((entry) => entry.id === groupId);
+        const group = groups.find((entry) => entry.id === groupId);
         if (group?.locked) return true;
-        groupId = group?.parentId ?? null;
       }
       return false;
+    };
+    const containerFor = (element: EditorElement): string | null => {
+      const chain = chainOf(element).filter((id) => {
+        if (id === 'gameplay_root') return false;
+        const group = groups.find((entry) => entry.id === id);
+        return !group?.system;
+      });
+      if (chain.length === 0) return null;
+      const entered = state.enteredGroupId;
+      if (entered && chain.includes(entered)) {
+        const idx = chain.indexOf(entered);
+        return idx > 0 ? chain[idx - 1] : null;
+      }
+      return chain[chain.length - 1];
     };
     const findElementAt = (x: number, y: number) => {
       const sorted = [...projectState.elements].sort((a, b) => b.zIndex - a.zIndex);
@@ -1331,8 +1430,8 @@ export default function EditorCanvas({
         }
         const resolved = resolveElementAt(element, state.currentTime);
         if (!resolved.visible || !element.visible) continue;
-        const halfW = (resolved.width * resolved.scale) / 2 + 8;
-        const halfH = (resolved.height * resolved.scale) / 2 + 8;
+        const halfW = (resolved.width * Math.abs(resolved.scale)) / 2 + 8;
+        const halfH = (resolved.height * Math.abs(resolved.scale)) / 2 + 8;
         if (Math.abs(x - resolved.x) <= halfW && Math.abs(y - resolved.y) <= halfH) return element;
       }
       return null;
@@ -1346,19 +1445,45 @@ export default function EditorCanvas({
     if (state.tool === 'wand') {
       event.preventDefault();
       const hit = findElementAt(point.x, point.y);
-      if (hit) callbackRef.current.onSelectElement(hit.id);
+      if (!hit) return;
+      const parseHex = (raw: string): [number, number, number] | null => {
+        const value = String(raw || '').trim().replace('#', '');
+        if (/^[0-9a-fA-F]{3}$/.test(value)) return [parseInt(value[0] + value[0], 16), parseInt(value[1] + value[1], 16), parseInt(value[2] + value[2], 16)];
+        if (/^[0-9a-fA-F]{6}$/.test(value)) return [parseInt(value.slice(0, 2), 16), parseInt(value.slice(2, 4), 16), parseInt(value.slice(4, 6), 16)];
+        return null;
+      };
+      const baseColor = parseHex(hit.color);
+      const tolerance = Math.max(0, Math.min(100, Number(state.wandTolerance) || 0));
+      const matches = new Set<string>([hit.id]);
+      if (baseColor) {
+        const threshold = (tolerance / 100) * 255 * 1.6;
+        for (const candidate of projectState.elements) {
+          if (isElementLocked(candidate) || !candidate.visible) continue;
+          const parsed = parseHex(candidate.color);
+          if (!parsed) continue;
+          const distance = Math.max(Math.abs(parsed[0] - baseColor[0]), Math.abs(parsed[1] - baseColor[1]), Math.abs(parsed[2] - baseColor[2]));
+          if (distance <= threshold) matches.add(candidate.id);
+        }
+      }
+      if (matches.size > 1 && callbackRef.current.onSelectElements) callbackRef.current.onSelectElements(matches);
+      else callbackRef.current.onSelectElement(hit.id, false);
+      callbackRef.current.onSelectNote(null);
       return;
     }
     if (state.tool === 'fill') {
       event.preventDefault();
       const hit = findElementAt(point.x, point.y);
-      if (hit) callbackRef.current.onUpdateElement(hit.id, { fillEnabled: true, strokeEnabled: hit.strokeEnabled });
+      if (hit) callbackRef.current.onUpdateElement(hit.id, { fillEnabled: true, color: state.activeColor || hit.color });
       return;
     }
     if (state.tool === 'eraser') {
       event.preventDefault();
-      const hit = findElementAt(point.x, point.y);
-      if (hit) callbackRef.current.onDeleteElement?.(hit.id);
+      eraserRef.current = true;
+      if (callbackRef.current.onEraseAt) callbackRef.current.onEraseAt(point.x, point.y);
+      else {
+        const hit = findElementAt(point.x, point.y);
+        if (hit) callbackRef.current.onDeleteElement?.(hit.id);
+      }
       return;
     }
     if (state.tool === 'select' || state.tool === 'lasso') {
@@ -1370,12 +1495,31 @@ export default function EditorCanvas({
           if (isElementLocked(element)) continue;
           const resolved = resolveElementAt(element, state.currentTime);
           if (!resolved.visible || !element.visible) continue;
-          const halfW = (resolved.width * resolved.scale) / 2 + 6;
-          const halfH = (resolved.height * resolved.scale) / 2 + 6;
+          const halfW = (resolved.width * Math.abs(resolved.scale)) / 2 + 6;
+          const halfH = (resolved.height * Math.abs(resolved.scale)) / 2 + 6;
           if (Math.abs(point.x - resolved.x) <= halfW && Math.abs(point.y - resolved.y) <= halfH) {
-            callbackRef.current.onSelectElement(element.id);
+            if (additive) {
+              callbackRef.current.onSelectElement(element.id, true);
+              callbackRef.current.onSelectNote(null);
+              return;
+            }
+            callbackRef.current.onSelectElement(element.id, false);
             callbackRef.current.onSelectNote(null);
-            if (element.locked) return;
+            const containerId = containerFor(element);
+            if (containerId) {
+              const group = groups.find((entry) => entry.id === containerId);
+              if (!group || group.locked) return;
+              groupDragRef.current = {
+                groupId: containerId,
+                startX: point.x,
+                startY: point.y,
+                origX: group.x,
+                origY: group.y,
+                moved: false,
+              };
+              callbackRef.current.onBeginGesture();
+              return;
+            }
             dragRef.current = {
               id: element.id,
               startX: point.x,
@@ -1398,7 +1542,7 @@ export default function EditorCanvas({
           const cx = PLAYFIELD_LEFT + note.lane * LANE_WIDTH + LANE_WIDTH / 2;
           if (Math.abs(point.x - cx) <= 34 && Math.abs(point.y - y) <= 38) {
             callbackRef.current.onSelectNote(noteKeyAt(i, note), additive);
-            callbackRef.current.onSelectElement(null);
+            if (!additive) callbackRef.current.onSelectElement(null);
             return;
           }
         }
@@ -1434,8 +1578,21 @@ export default function EditorCanvas({
     }
     const point = toLogical(event);
     hoverRef.current = point;
+    if (eraserRef.current && event.buttons > 0) {
+      if (callbackRef.current.onEraseAt) callbackRef.current.onEraseAt(point.x, point.y);
+      return;
+    }
     if (brushRef.current) {
       callbackRef.current.onPlaceVectorPoint?.(point.x, point.y, 'brush', 'move');
+      return;
+    }
+    const groupDrag = groupDragRef.current;
+    if (groupDrag) {
+      const dx = point.x - groupDrag.startX;
+      const dy = point.y - groupDrag.startY;
+      if (!groupDrag.moved && Math.abs(dx) + Math.abs(dy) < 2) return;
+      groupDrag.moved = true;
+      callbackRef.current.onUpdateGroup?.(groupDrag.groupId, { x: round3(groupDrag.origX + dx), y: round3(groupDrag.origY + dy) });
       return;
     }
     const lasso = lassoRef.current;
@@ -1457,6 +1614,11 @@ export default function EditorCanvas({
   };
 
   const handlePointerUp = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (eraserRef.current) {
+      eraserRef.current = false;
+      try { event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* noop */ }
+      return;
+    }
     if (brushRef.current) {
       brushRef.current = false;
       const point = hoverRef.current ?? { x: 0, y: 0 };
@@ -1490,11 +1652,30 @@ export default function EditorCanvas({
         const cx = PLAYFIELD_LEFT + note.lane * LANE_WIDTH + LANE_WIDTH / 2;
         if (inPolygon(cx, y)) keys.add(noteKeyAt(index, note));
       });
-      callbackRef.current.onSelectNotes?.(keys);
-      if (keys.size === 0 && !lasso.additive) {
+      if (keys.size > 0) {
+        callbackRef.current.onSelectNotes?.(keys);
+        try { event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* noop */ }
+        return;
+      }
+      const ids = new Set<string>(lasso.additive ? Array.from(state.selectedElementIds ?? []) : []);
+      for (const element of state.project.elements) {
+        if (!element.visible || element.locked) continue;
+        const resolved = resolveElementAt(element, state.currentTime);
+        if (!resolved.visible) continue;
+        if (inPolygon(resolved.x, resolved.y)) ids.add(element.id);
+      }
+      if (ids.size > 0 && callbackRef.current.onSelectElements) {
+        callbackRef.current.onSelectElements(ids);
+        callbackRef.current.onSelectNote(null);
+      } else if (ids.size === 0 && !lasso.additive) {
         callbackRef.current.onSelectElement(null);
         callbackRef.current.onSelectNote(null);
       }
+      try { event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* noop */ }
+      return;
+    }
+    if (groupDragRef.current) {
+      groupDragRef.current = null;
       try { event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* noop */ }
       return;
     }
@@ -1537,6 +1718,60 @@ export default function EditorCanvas({
     setCanvasMenu({ x: event.clientX, y: event.clientY });
   };
 
+  const handleDoubleClick = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    if (centerMode !== 'editor') return;
+    const state = useStateRef.current;
+    if (state.tool !== 'select' && state.tool !== 'lasso') return;
+    const point = toLogical(event);
+    const projectState = state.project;
+    const groups = projectState.scene?.groups ?? [];
+    const sorted = [...projectState.elements].sort((a, b) => b.zIndex - a.zIndex);
+    const hit = sorted.find((element) => {
+      if (!element.visible || element.locked) return false;
+      if (element.layerId) {
+        const layer = projectState.scene?.layers.find((entry) => entry.id === element.layerId);
+        if (layer?.locked || layer?.visible === false) return false;
+      }
+      let groupCursor = element.groupId ?? null;
+      const groupGuard = new Set<string>();
+      while (groupCursor && !groupGuard.has(groupCursor)) {
+        groupGuard.add(groupCursor);
+        const group = groups.find((entry) => entry.id === groupCursor);
+        if (group?.locked) return false;
+        groupCursor = group?.parentId ?? null;
+      }
+      const resolved = resolveElementAt(element, state.currentTime);
+      if (!resolved.visible) return false;
+      return Math.abs(point.x - resolved.x) <= (resolved.width * Math.abs(resolved.scale)) / 2 + 6
+        && Math.abs(point.y - resolved.y) <= (resolved.height * Math.abs(resolved.scale)) / 2 + 6;
+    });
+    if (!hit) return;
+    const chain: string[] = [];
+    let cursor = hit.groupId ?? null;
+    const guard = new Set<string>();
+    while (cursor && !guard.has(cursor)) {
+      guard.add(cursor);
+      if (cursor !== 'gameplay_root') {
+        const group = groups.find((entry) => entry.id === cursor);
+        if (!group?.system) chain.push(cursor);
+      }
+      cursor = groups.find((group) => group.id === cursor)?.parentId ?? null;
+    }
+    if (chain.length === 0) {
+      callbackRef.current.onSelectElement(hit.id, false);
+      return;
+    }
+    const entered = state.enteredGroupId;
+    let nextEntered = chain[chain.length - 1];
+    if (entered && chain.includes(entered)) {
+      const idx = chain.indexOf(entered);
+      nextEntered = idx > 0 ? chain[idx - 1] : chain[0];
+    }
+    setEnteredGroupId(nextEntered);
+    callbackRef.current.onSelectElement(hit.id, false);
+    callbackRef.current.onSelectNote(null);
+  };
+
   const cursor = useMemo(() => {
     if (allowViewControls && tool === 'hand') return isPanning ? 'grabbing' : 'grab';
     if (allowViewControls && tool === 'zoom') return 'zoom-in';
@@ -1555,6 +1790,7 @@ export default function EditorCanvas({
         height={STAGE_HEIGHT}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
+        onDoubleClick={handleDoubleClick}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onPointerLeave={handlePointerLeave}
@@ -1573,6 +1809,24 @@ export default function EditorCanvas({
         }}
         aria-label="Lienzo del editor de niveles"
       />
+      {centerMode === 'editor' && enteredGroupId && (() => {
+        const group = project.scene?.groups.find((entry) => entry.id === enteredGroupId);
+        return (
+          <div
+            className="absolute left-2 top-2 z-30 flex items-center gap-1.5 rounded-xl border border-amber-300/40 bg-black/80 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-amber-200 shadow-lg backdrop-blur"
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            <span>Grupo: {group?.name ?? 'Grupo'}</span>
+            <button
+              type="button"
+              onClick={() => setEnteredGroupId(null)}
+              className="rounded-lg border border-white/15 bg-white/5 px-1.5 py-0.5 text-[6px] uppercase text-white/80 hover:bg-white/15"
+            >
+              Salir
+            </button>
+          </div>
+        );
+      })()}
       {canvasMenu && (
         <div
           className="fixed z-[120] min-w-[168px] overflow-hidden rounded-xl border border-white/15 bg-slate-950/95 p-1 text-white shadow-2xl backdrop-blur-xl"

@@ -825,6 +825,34 @@ export default function EditorTimeline({
 
               {activeTab === 'events' && (
                 <div className="relative z-10">
+                  {(() => {
+                    const automation = project.scene?.automation;
+                    if (!automation) return null;
+                    const entries = [
+                      { key: 'bounce', label: 'Bounce auto', icon: 'bounce' as const, config: automation.bounce, color: '#a855f7' },
+                      { key: 'pulse', label: 'Pulse auto', icon: 'pulse' as const, config: automation.pulse, color: '#22d3ee' },
+                      { key: 'flash', label: 'Flash auto', icon: 'flash' as const, config: automation.flash, color: '#facc15' },
+                      { key: 'autoWait', label: 'Autoespera espectro', icon: 'clock' as const, config: automation.autoWait, color: '#34d399' },
+                    ].filter((entry) => entry.config.enabled);
+                    if (entries.length === 0) return null;
+                    return (
+                      <div className="pointer-events-none relative z-30 flex flex-wrap items-center gap-1.5 border-b border-cyan-300/20 bg-cyan-400/[0.06] px-2 py-1" title="Automatizaciones del proyecto: activas y no eliminables desde el timeline">
+                        <span className={`inline-flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
+                          <EditorIcon name="lock" size={9} /> Auto
+                        </span>
+                        {entries.map((entry) => (
+                          <span
+                            key={entry.key}
+                            className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[6px] font-black uppercase tracking-widest"
+                            style={{ borderColor: `${entry.color}66`, backgroundColor: `${entry.color}22`, color: entry.color }}
+                          >
+                            <EditorIcon name={entry.icon} size={8} /> {entry.label}
+                          </span>
+                        ))}
+                        <span className={`ml-auto text-[6px] font-bold uppercase tracking-widest ${theme.faint}`}>No eliminables · añade eventos extra con doble clic</span>
+                      </div>
+                    );
+                  })()}
                   {EVENT_GROUPS.map((group, rowIndex) => (
                     <div
                       key={group.id}

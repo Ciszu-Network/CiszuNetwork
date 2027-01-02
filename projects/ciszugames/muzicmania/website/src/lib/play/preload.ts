@@ -21,7 +21,13 @@ function loadImage(url: string, timeoutMs = 7000): Promise<void> {
       resolve();
     };
     const timer = window.setTimeout(done, timeoutMs);
-    img.onload = done;
+    img.onload = () => {
+      if (typeof img.decode === 'function') {
+        void img.decode().catch(() => undefined).finally(done);
+      } else {
+        done();
+      }
+    };
     img.onerror = done;
     img.decoding = 'async';
     img.src = url;
@@ -53,6 +59,7 @@ function preloadAudio(track: Track, audioUrl: string | undefined, timeoutMs = 65
         ...(audioUrl ? { audioUrl } : {}),
       });
       audio = created.audio;
+      try { audio.load(); } catch { /* noop */ }
       audio.addEventListener('canplay', finish, { once: true });
       audio.addEventListener('loadeddata', finish, { once: true });
       audio.addEventListener('error', finish, { once: true });

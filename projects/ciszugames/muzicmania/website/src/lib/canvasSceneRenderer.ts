@@ -1,5 +1,5 @@
 import type { EditorElement, EditorScene, HudConfig } from '@/types/level';
-import type { ResolvedElement } from '@/lib/editor/editorModel';
+import { resolveElementAt, type ResolvedElement } from '@/lib/editor/editorModel';
 import { filterCssFrom } from '@/lib/sceneRuntime';
 
 export interface SceneElementDrawOptions {
@@ -11,6 +11,7 @@ export interface SceneElementDrawOptions {
   yAdd?: number;
   filterCss?: string;
   colorOverride?: string | null;
+  blendMode?: string | null;
 }
 
 function roundedRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, radius: number) {
@@ -108,6 +109,7 @@ export function drawSceneElement(
   ctx.translate(resolved.x + (options.xAdd ?? 0), resolved.y + (options.yAdd ?? 0));
   ctx.rotate(((resolved.rotation + (options.rotationAdd ?? 0)) * Math.PI) / 180);
   if (element.blendMode) ctx.globalCompositeOperation = element.blendMode as GlobalCompositeOperation;
+  else if (options.blendMode) ctx.globalCompositeOperation = options.blendMode as GlobalCompositeOperation;
   if (filterCss) ctx.filter = filterCss;
   const fillEnabled = element.fillEnabled !== false;
   const strokeEnabled = element.strokeEnabled === true || Boolean(element.stroke);
@@ -136,9 +138,10 @@ export function drawSceneElement(
     ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
     applyPaint();
   } else if (kind === 'triangle') {
-    drawPolygon(ctx, 3, 1);
     ctx.save();
     ctx.scale(w / 2, h / 2);
+    drawPolygon(ctx, 3, 1);
+    if (strokeEnabled && strokeWidth > 0) ctx.lineWidth = strokeWidth / Math.max(0.1, Math.min(w, h) / 2);
     applyPaint();
     ctx.restore();
   } else if (kind === 'diamond') {
@@ -389,4 +392,74 @@ export function drawPreviewHud(
 export function sceneStorageUrl(scene: EditorScene | undefined): string[] {
   if (!scene) return [];
   return [];
+}
+
+function appendElementClipPath(ctx: CanvasRenderingContext2D, element: EditorElement, resolved: ResolvedElement) {
+  const w = resolved.width * resolved.scale;
+  const h = resolved.height * resolved.scale;
+  ctx.save();
+  ctx.translate(resolved.x, resolved.y);
+  ctx.rotate((resolved.rotation * Math.PI) / 180);
+  const kind = element.kind;
+  if (kind === 'circle' || kind === 'ring') {
+    ctx.moveTo(w / 2, 0);
+    ctx.ellipse(0, 0, Math.max(1, Math.abs(w) / 2), Math.max(1, Math.abs(h) / 2), 0, 0, Math.PI * 2);
+  } else if (kind === 'triangle') {
+    ctx.save();
+    ctx.scale(w / 2, h / 2);
+    drawPolygon(ctx, 3, 1);
+    ctx.restore();
+  } else if (kind === 'diamond') {
+    ctx.moveTo(0, -h / 2);
+    ctx.lineTo(w / 2, 0);
+    ctx.lineTo(0, h / 2);
+    ctx.lineTo(-w / 2, 0);
+    ctx.closePath();
+  } else if (kind === 'star' || kind === 'polygon' || kind === 'shape') {
+    ctx.save();
+    ctx.scale(w / 2, h / 2);
+    drawPolygon(ctx, Math.max(3, resolved.sides), 1, 0.44, kind === 'star');
+    ctx.restore();
+  } else if ((kind === 'path' || kind === 'brush' || Array.isArray(element.points)) && Array.isArray(element.points) && element.points.length >= 3) {
+    const scaleX = element.width > 0 ? w / element.width : resolved.scale;
+    const scaleY = element.height > 0 ? h / element.height : resolved.scale;
+    element.points.forEach((point, index) => {
+      const px = point.x * scaleX;
+      const py = point.y * scaleY;
+      if (index === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.closePath();
+  } else {
+    roundedRectPath(ctx, -w / 2, -h / 2, w, h, 0);
+  }
+  ctx.restore();
+}
+
+/**
+ * Aplica el recorte de capas marcadas como máscara (`layer.mask`).
+ * Los elementos de la capa máscara definen la silueta visible; el resto de
+ * capas se dibuja debajo/encima recortado a esa silueta. Devuelve true si se
+ * aplicó algún clip (el llamador debe hacer ctx.restore()).
+ */
+export function applySceneMaskClip(
+  ctx: CanvasRenderingContext2D,
+  scene: EditorScene | undefined,
+  elements: EditorElement[],
+  time: number,
+): boolean {
+  if (!scene) return false;
+  const maskLayers = scene.layers.filter((layer) => layer.mask === true && layer.visible !== false);
+  if (maskLayers.length === 0) return false;
+  const maskElements = elements.filter((element) => element.layerId && maskLayers.some((layer) => layer.id === element.layerId) && element.visible);
+  if (maskElements.length === 0) return false;
+  ctx.save();
+  ctx.beginPath();
+  for (const element of maskElements) {
+    const resolved = resolveElementAt(element, time);
+    if (!resolved.visible) continue;
+    appendElementClipPath(ctx, element, resolved);
+  }
+  try { ctx.clip('nonzero'); } catch { ctx.clip(); }
+  return true;
 }

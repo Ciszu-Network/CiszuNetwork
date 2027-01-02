@@ -768,6 +768,8 @@ export function FileButton({
   );
 }
 
+const EDITOR_PALETTE = ['#ffffff', '#0b1026', '#22d3ee', '#68cfff', '#a855f7', '#ff33cc', '#f472b6', '#facc15', '#fb923c', '#34d399', '#ef4444', '#94a3b8'];
+
 export function ColorField({
   value,
   onChange,
@@ -781,23 +783,38 @@ export function ColorField({
 }) {
   const safe = /^#[0-9a-fA-F]{6}$/.test(value) ? value : '#22d3ee';
   return (
-    <div className={`flex items-center gap-1 ${className}`}>
-      <span className="relative h-8 w-9 shrink-0 overflow-hidden rounded-lg border border-white/15" style={{ backgroundColor: safe }}>
+    <div className={`space-y-1 ${className}`}>
+      <div className="flex items-center gap-1">
+        <span className="relative h-8 w-9 shrink-0 overflow-hidden rounded-lg border border-white/15" style={{ backgroundColor: safe }}>
+          <input
+            type="color"
+            value={safe}
+            onChange={(event) => onChange(event.target.value)}
+            aria-label="Elegir color"
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          />
+        </span>
         <input
-          type="color"
-          value={safe}
+          type="text"
+          value={value}
+          maxLength={40}
           onChange={(event) => onChange(event.target.value)}
-          aria-label="Elegir color"
-          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          className={`${'min-w-0 flex-1 rounded-lg border px-2 py-1.5 text-[10px] font-bold outline-none transition'} ${theme.input}`}
         />
-      </span>
-      <input
-        type="text"
-        value={value}
-        maxLength={40}
-        onChange={(event) => onChange(event.target.value)}
-        className={`${'min-w-0 flex-1 rounded-lg border px-2 py-1.5 text-[10px] font-bold outline-none transition'} ${theme.input}`}
-      />
+      </div>
+      <div className="flex flex-wrap gap-1">
+        {EDITOR_PALETTE.map((swatch) => (
+          <button
+            key={swatch}
+            type="button"
+            title={swatch}
+            aria-label={`Usar color ${swatch}`}
+            onClick={() => onChange(swatch)}
+            className={`h-3 w-3 rounded-sm border transition hover:scale-110 ${value.toLowerCase() === swatch ? 'border-white ring-1 ring-white/70' : 'border-white/20'}`}
+            style={{ backgroundColor: swatch }}
+          />
+        ))}
+      </div>
     </div>
   );
 }

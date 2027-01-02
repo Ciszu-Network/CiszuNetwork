@@ -3,6 +3,17 @@ import { scanEditorContent, type PolicyScanResult } from '@/lib/contentPolicy';
 import { isForbiddenUrl } from '@/lib/automod';
 import type { ChartData, EditorElement, LevelEvent } from '@/types/level';
 
+const eventScopeSchema = z.object({
+  background: z.boolean().optional(),
+  arrows: z.boolean().optional(),
+  hud: z.boolean().optional(),
+  gui: z.boolean().optional(),
+  columns: z.array(z.number().int().min(0).max(3)).max(4).optional(),
+  groups: z.array(z.string().trim().max(64)).max(100).optional(),
+  layers: z.array(z.string().trim().max(64)).max(40).optional(),
+  elements: z.array(z.string().trim().max(64)).max(200).optional(),
+});
+
 export const noteTriggerSchema = z.object({
   type: z.enum([
     'pulse', 'bounce', 'flash', 'particle_effect', 'shader', 'camera_shake', 'camera_zoom',
@@ -14,6 +25,9 @@ export const noteTriggerSchema = z.object({
   target: z.string().trim().max(60).optional(),
   fadeIn: z.number().min(0).max(10).optional(),
   fadeOut: z.number().min(0).max(10).optional(),
+  guide: z.enum(['musical', 'generative', 'pattern']).optional(),
+  magnitude: z.number().min(0).max(5).optional(),
+  scope: eventScopeSchema.optional(),
 });
 
 export const noteSchema = z.object({
@@ -47,16 +61,7 @@ const eventSchema = z.object({
   fadeOut: z.number().min(0).max(10).optional(),
   guide: z.enum(['musical', 'generative', 'pattern']).optional(),
   magnitude: z.number().min(0).max(5).optional(),
-  scope: z.object({
-    background: z.boolean().optional(),
-    arrows: z.boolean().optional(),
-    hud: z.boolean().optional(),
-    gui: z.boolean().optional(),
-    columns: z.array(z.number().int().min(0).max(3)).max(4).optional(),
-    groups: z.array(z.string().trim().max(64)).max(100).optional(),
-    layers: z.array(z.string().trim().max(64)).max(40).optional(),
-    elements: z.array(z.string().trim().max(64)).max(200).optional(),
-  }).optional(),
+  scope: eventScopeSchema.optional(),
   conditions: z.array(z.object({
     metric: z.enum(['pauses', 'misses', 'hits', 'combo', 'life', 'accuracy', 'score', 'time', 'fail_streak', 'hit_streak']),
     operator: z.enum(['>=', '<=', '==', '>', '<', '!=']),
@@ -216,7 +221,7 @@ export function normalizeScene(raw: unknown) {
   const columnsRaw = Array.isArray(data.columns) ? data.columns : [];
   const hudRaw = data.hud && typeof data.hud === 'object' ? data.hud : {};
   const autoRaw = data.automation && typeof data.automation === 'object' ? data.automation : {};
-  const layers = layersRaw.slice(0, 40).filter((row: any) => row && typeof row === 'object' && String(row.id ?? '').trim()).map((row: any) => ({
+  const normalizeLayerRow = (row: any): import('@/types/level').EditorLayer => ({
     id: String(row.id).slice(0, 64),
     name: String(row.name ?? 'Capa').slice(0, 80),
     kind: ['gameplay', 'chart', 'hud', 'graphics', 'vector', 'raster'].includes(String(row.kind)) ? row.kind : 'graphics',
@@ -231,8 +236,23 @@ export function normalizeScene(raw: unknown) {
     order: clamp(row.order, -1000, 1000, 0),
     vector: row.vector === true,
     mask: row.mask === true,
-  }));
-  const groups = groupsRaw.slice(0, 300).filter((row: any) => row && typeof row === 'object' && String(row.id ?? '').trim()).map((row: any) => ({
+  });
+  const mandatoryLayerDefs: Array<import('@/types/level').EditorLayer> = [
+    { id: 'layer_gameplay', name: 'Gameplay', kind: 'gameplay', order: 0, system: true, editable: false, opacity: 1, visible: true },
+    { id: 'layer_chart', name: 'Chart', kind: 'chart', parentId: 'layer_gameplay', order: 1, system: true, editable: false, opacity: 1, visible: true },
+    { id: 'layer_hud', name: 'HUD', kind: 'hud', parentId: 'layer_gameplay', order: 100, system: true, editable: false, opacity: 1, visible: true },
+  ];
+  const normalizedRawLayers = layersRaw.slice(0, 40).filter((row: any) => row && typeof row === 'object' && String(row.id ?? '').trim()).map(normalizeLayerRow);
+  const layers: import('@/types/level').EditorLayer[] = mandatoryLayerDefs.map((def) => {
+    const found = normalizedRawLayers.find((row: any) => row.id === def.id);
+    return found ? { ...def, ...found, name: def.name, kind: def.kind, system: true, editable: false } : def;
+  });
+  for (const row of normalizedRawLayers) {
+    if (layers.some((layer) => layer.id === row.id) || layers.length >= 40) continue;
+    layers.push(row);
+  }
+  layers.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const normalizeGroupRow = (row: any): import('@/types/level').EditorGroup => ({
     id: String(row.id).slice(0, 64),
     name: String(row.name ?? 'Grupo').slice(0, 80),
     ...(row.parentId ? { parentId: String(row.parentId).slice(0, 64) } : {}),
@@ -249,7 +269,18 @@ export function normalizeScene(raw: unknown) {
     ...(Array.isArray(row.keyframes) ? { keyframes: row.keyframes.slice(0, 200) } : {}),
     system: Boolean(row.system),
     root: Boolean(row.root),
-  }));
+  });
+  const mandatoryGroups: Array<import('@/types/level').EditorGroup> = [
+    { id: 'gameplay_root', name: 'Gameplay', root: true, system: true, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, layerId: 'layer_gameplay' },
+    { id: 'group_arrows', name: 'Flechas', system: true, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, parentId: 'gameplay_root', layerId: 'layer_chart' },
+    { id: 'group_hud', name: 'HUD', system: true, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, parentId: 'gameplay_root', layerId: 'layer_hud' },
+  ];
+  const normalizedRawGroups = groupsRaw.slice(0, 300).filter((row: any) => row && typeof row === 'object' && String(row.id ?? '').trim()).map(normalizeGroupRow);
+  const groups: import('@/types/level').EditorGroup[] = mandatoryGroups.map((def) => ({ ...def }));
+  for (const row of normalizedRawGroups) {
+    if (groups.some((group) => group.id === row.id) || groups.length >= 300) continue;
+    groups.push({ ...row, parentId: row.parentId || 'gameplay_root' });
+  }
   const columns = defaultColumns.map((def) => {
     const found = columnsRaw.find((row: any) => row && Number(row.lane) === def.lane);
     if (!found) return def;
@@ -308,7 +339,7 @@ export function normalizeScene(raw: unknown) {
       bounce: normalizeAuto('bounce', { enabled: false, intensity: 0.6, duration: 0.35, guide: 'musical', magnitude: 0.06 }),
       pulse: normalizeAuto('pulse', { enabled: false, intensity: 0.5, duration: 0.4, guide: 'musical', magnitude: 0.1 }),
       flash: normalizeAuto('flash', { enabled: false, intensity: 0.4, duration: 0.25, guide: 'pattern', color: '#ffffff' }),
-      autoWait: normalizeAuto('autoWait', { enabled: false, intensity: 1, duration: 0.35, guide: 'pattern', inSec: 2, outSec: 3, lookaheadSec: 3, fadeSec: 0.35 }),
+      autoWait: normalizeAuto('autoWait', { enabled: false, intensity: 1, duration: 0.35, guide: 'pattern', inSec: 0.4, outSec: 0.5, lookaheadSec: 3, fadeSec: 0.35 }),
     },
   };
 }
@@ -323,6 +354,9 @@ function normalizeTriggerEvents(raw: z.infer<typeof noteTriggerSchema>[] | undef
     ...(event.target ? { target: event.target } : {}),
     ...(event.fadeIn !== undefined ? { fadeIn: round3(event.fadeIn) } : {}),
     ...(event.fadeOut !== undefined ? { fadeOut: round3(event.fadeOut) } : {}),
+    ...(event.guide ? { guide: event.guide } : {}),
+    ...(event.magnitude !== undefined ? { magnitude: round3(event.magnitude) } : {}),
+    ...(event.scope ? { scope: event.scope } : {}),
   }));
 }
 

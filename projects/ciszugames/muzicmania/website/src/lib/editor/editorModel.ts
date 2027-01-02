@@ -182,7 +182,7 @@ export function createDefaultAutomation(): EditorAutomation {
     bounce: { enabled: false, intensity: 0.6, duration: 0.35, guide: 'musical', magnitude: 0.06 },
     pulse: { enabled: false, intensity: 0.5, duration: 0.4, guide: 'musical', magnitude: 0.1 },
     flash: { enabled: false, intensity: 0.4, duration: 0.25, guide: 'pattern', color: '#ffffff' },
-    autoWait: { enabled: false, intensity: 1, duration: 0.35, guide: 'pattern', inSec: 2, outSec: 3, lookaheadSec: 3, fadeSec: 0.35 },
+    autoWait: { enabled: false, intensity: 1, duration: 0.35, guide: 'pattern', inSec: 0.4, outSec: 0.5, lookaheadSec: 3, fadeSec: 0.35 },
   };
 }
 
@@ -190,8 +190,8 @@ export function createDefaultScene(): EditorScene {
   return {
     layers: [
       { id: GAMEPLAY_LAYER_ID, name: 'Gameplay', kind: 'gameplay', order: 0, system: true, editable: false, opacity: 1, visible: true },
-      { id: CHART_LAYER_ID, name: 'Espectro de flechas', kind: 'chart', parentId: GAMEPLAY_LAYER_ID, order: 1, system: true, editable: false, opacity: 1, visible: true },
-      { id: HUD_LAYER_ID, name: 'HUD / GUI', kind: 'hud', parentId: GAMEPLAY_LAYER_ID, order: 100, system: true, editable: false, opacity: 1, visible: true },
+      { id: CHART_LAYER_ID, name: 'Chart', kind: 'chart', parentId: GAMEPLAY_LAYER_ID, order: 1, system: true, editable: false, opacity: 1, visible: true },
+      { id: HUD_LAYER_ID, name: 'HUD', kind: 'hud', parentId: GAMEPLAY_LAYER_ID, order: 100, system: true, editable: false, opacity: 1, visible: true },
     ],
     groups: [
       { id: GAMEPLAY_GROUP_ID, name: 'Gameplay', root: true, system: true, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, layerId: GAMEPLAY_LAYER_ID },
@@ -830,6 +830,9 @@ function cloneTriggerEvent(event: NoteTriggerEvent): NoteTriggerEvent {
     ...(event.target ? { target: String(event.target) } : {}),
     ...(event.fadeIn !== undefined ? { fadeIn: Math.max(0, Math.min(10, Number(event.fadeIn) || 0)) } : {}),
     ...(event.fadeOut !== undefined ? { fadeOut: Math.max(0, Math.min(10, Number(event.fadeOut) || 0)) } : {}),
+    ...(event.guide === 'musical' || event.guide === 'generative' || event.guide === 'pattern' ? { guide: event.guide } : {}),
+    ...(event.magnitude !== undefined ? { magnitude: Math.max(0, Math.min(5, Number(event.magnitude) || 0)) } : {}),
+    ...(event.scope && typeof event.scope === 'object' ? { scope: event.scope } : {}),
   };
 }
 

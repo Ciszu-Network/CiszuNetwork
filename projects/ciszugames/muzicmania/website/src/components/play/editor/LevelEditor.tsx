@@ -39,6 +39,7 @@ import {
   type EditorRecording,
 } from '@/lib/editor/editorModel';
 import { policyCategoryLabel } from '@/lib/contentPolicy';
+import { combineElementsBoolean, type VectorBooleanOp } from '@/lib/editor/vectorBoolean';
 import { probeAudioMetadata } from '@/lib/audioMetadata';
 import {
   DEFAULT_EDITOR_PREFS,
@@ -326,6 +327,11 @@ export default function LevelEditor({
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackKey, setPlaybackKey] = useState(0);
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
+  const [selectedElementIds, setSelectedElementIds] = useState<Set<string>>(() => new Set());
+  const [activeLayerId, setActiveLayerId] = useState<string | null>(null);
+  const [shapeDefaults, setShapeDefaults] = useState<{ type: EditorElement['kind']; sides: number; color: string; strokeWidth: number; opacity: number; fillEnabled: boolean; strokeEnabled: boolean }>({ type: 'shape', sides: 5, color: '#f472b6', strokeWidth: 3, opacity: 1, fillEnabled: true, strokeEnabled: false });
+  const [wandTolerance, setWandTolerance] = useState(12);
+  const strokeElementRef = useRef<string | null>(null);
   const [selectedNoteKey, setSelectedNoteKey] = useState<string | null>(null);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [selectedKeyframeIndex, setSelectedKeyframeIndex] = useState<number | null>(null);
@@ -388,6 +394,10 @@ export default function LevelEditor({
   const selectedElement = useMemo(
     () => project.elements.find((element) => element.id === selectedElementId) ?? null,
     [project.elements, selectedElementId],
+  );
+  const selectedElements = useMemo(
+    () => project.elements.filter((element) => selectedElementIds.has(element.id)),
+    [project.elements, selectedElementIds],
   );
   const selectedEvent = useMemo(
     () => project.events.find((event) => event.id === selectedEventId) ?? null,
@@ -733,6 +743,7 @@ export default function LevelEditor({
     setSavedFingerprint(fingerprint(next));
     lastCoalesceRef.current = null;
     setSelectedElementId(null);
+    setSelectedElementIds(new Set());
     setSelectedNoteKey(null);
     setSelectedEventId(null);
     setSelectedKeyframeIndex(null);
@@ -761,8 +772,15 @@ export default function LevelEditor({
   }, [pausePlayback]);
 
   // ── Selecciones ────────────────────────────────────────────────────────────
-  const selectElement = useCallback((id: string | null) => {
+  const selectElement = useCallback((id: string | null, additive = false) => {
     setSelectedElementId(id);
+    setSelectedElementIds((prev) => {
+      if (!id) return new Set();
+      if (!additive) return new Set([id]);
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
     setSelectedNoteKey(null);
     setSelectedNoteKeys(new Set());
     setSelectedEventId(null);
@@ -772,6 +790,20 @@ export default function LevelEditor({
     if (id) setPanelTab('inspector');
   }, []);
 
+  const selectElements = useCallback((ids: Set<string>) => {
+    const clean = new Set(Array.from(ids).filter(Boolean));
+    setSelectedElementIds(clean);
+    const first = Array.from(clean)[0] ?? null;
+    setSelectedElementId(first);
+    setSelectedNoteKey(null);
+    setSelectedNoteKeys(new Set());
+    setSelectedEventId(null);
+    setSelectedEventIds(new Set());
+    setSelectedKeyframeIndex(null);
+    setSelectedKeyframeIndices(new Set());
+    if (first) setPanelTab('inspector');
+  }, []);
+
   const selectNote = useCallback((key: string | null, additive = false) => {
     if (!key) {
       setSelectedNoteKey(null);
@@ -779,6 +811,7 @@ export default function LevelEditor({
       return;
     }
     setSelectedElementId(null);
+    setSelectedElementIds(new Set());
     setSelectedEventId(null);
     setSelectedEventIds(new Set());
     setSelectedKeyframeIndex(null);
@@ -800,6 +833,7 @@ export default function LevelEditor({
     setSelectedNoteKey(first);
     if (first) {
       setSelectedElementId(null);
+      setSelectedElementIds(new Set());
       setSelectedEventId(null);
       setSelectedEventIds(new Set());
       setSelectedKeyframeIndex(null);
@@ -815,6 +849,7 @@ export default function LevelEditor({
       return;
     }
     setSelectedElementId(null);
+    setSelectedElementIds(new Set());
     setSelectedNoteKey(null);
     setSelectedNoteKeys(new Set());
     setSelectedKeyframeIndex(null);
@@ -836,6 +871,7 @@ export default function LevelEditor({
     setSelectedEventId(first);
     if (first) {
       setSelectedElementId(null);
+      setSelectedElementIds(new Set());
       setSelectedNoteKey(null);
       setSelectedNoteKeys(new Set());
       setSelectedKeyframeIndex(null);
@@ -1092,7 +1128,146 @@ export default function LevelEditor({
   const deleteElement = useCallback((id: string) => {
     applyChange((current) => ({ ...current, elements: current.elements.filter((element) => element.id !== id) }));
     setSelectedElementId((current) => (current === id ? null : current));
+    setSelectedElementIds((prev) => {
+      if (!prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
     setSelectedKeyframeIndex(null);
+  }, [applyChange]);
+
+  const deleteSelectedElements = useCallback(() => {
+    const ids = selectedElementIds.size > 0 ? selectedElementIds : selectedElementId ? new Set([selectedElementId]) : new Set<string>();
+    if (ids.size === 0) return;
+    applyChange((current) => ({ ...current, elements: current.elements.filter((element) => !ids.has(element.id)) }));
+    setSelectedElementId(null);
+    setSelectedElementIds(new Set());
+    setSelectedKeyframeIndex(null);
+  }, [applyChange, selectedElementId, selectedElementIds]);
+
+  const updateGroup = useCallback((id: string, patch: { x?: number; y?: number }) => {
+    applyChange((current) => ({
+      ...current,
+      scene: {
+        ...current.scene,
+        groups: current.scene.groups.map((group) => (group.id === id ? { ...group, ...patch } : group)),
+      },
+    }), { coalesceKey: `group-drag-${id}` });
+  }, [applyChange]);
+
+  const groupSelection = useCallback(() => {
+    const ids = selectedElementIds.size > 0 ? selectedElementIds : selectedElementId ? new Set([selectedElementId]) : new Set<string>();
+    if (ids.size === 0) return;
+    const current = projectRef.current;
+    const chosen = current.elements.filter((element) => ids.has(element.id));
+    if (chosen.length === 0) return;
+    const groupId = makeId('grp');
+    const groupCount = current.scene.groups.filter((group) => !group.system).length + 1;
+    const targetLayer = activeLayerId || chosen.find((element) => element.layerId)?.layerId || undefined;
+    applyChange((state) => ({
+      ...state,
+      elements: state.elements.map((element) => (ids.has(element.id) ? { ...element, groupId } : element)),
+      scene: {
+        ...state.scene,
+        groups: [
+          ...state.scene.groups,
+          {
+            id: groupId,
+            name: `Grupo ${groupCount}`,
+            parentId: 'gameplay_root',
+            layerId: targetLayer,
+            x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, keyframes: [],
+          },
+        ],
+      },
+    }));
+    toast(`${chosen.length} elemento(s) agrupados en Grupo ${groupCount}.`, 'success');
+  }, [activeLayerId, applyChange, selectedElementId, selectedElementIds, toast]);
+
+  const ungroupSelection = useCallback(() => {
+    const ids = selectedElementIds.size > 0 ? selectedElementIds : selectedElementId ? new Set([selectedElementId]) : new Set<string>();
+    if (ids.size === 0) return;
+    applyChange((state) => ({
+      ...state,
+      elements: state.elements.map((element) => (ids.has(element.id) ? { ...element, groupId: null } : element)),
+    }));
+    toast('Elemento(s) desagrupados.', 'success');
+  }, [applyChange, selectedElementId, selectedElementIds, toast]);
+
+  const booleanSelection = useCallback((op: VectorBooleanOp) => {
+    const ids = selectedElementIds.size > 0 ? selectedElementIds : selectedElementId ? new Set([selectedElementId]) : new Set<string>();
+    if (ids.size < 2) {
+      toast('Selecciona al menos dos elementos (Shift/Ctrl + clic o lazo) para operar.', 'error');
+      return;
+    }
+    const current = projectRef.current;
+    const chosen = current.elements
+      .filter((element) => ids.has(element.id))
+      .sort((a, b) => b.zIndex - a.zIndex);
+    const base = chosen[0];
+    const other = chosen[1];
+    const merged = combineElementsBoolean(base, other, op, currentTimeRef.current);
+    if (!merged) {
+      toast('La operación booleana no produjo una figura válida.', 'error');
+      return;
+    }
+    const removeIds = new Set([base.id, other.id]);
+    applyChange((state) => ({
+      ...state,
+      elements: [...state.elements.filter((element) => !removeIds.has(element.id)), { ...merged, zIndex: base.zIndex + 1 }],
+    }));
+    setSelectedElementId(merged.id);
+    setSelectedElementIds(new Set([merged.id]));
+    setSelectedKeyframeIndex(null);
+    toast(`Operación ${op === 'union' ? 'Unir' : op === 'subtract' ? 'Restar' : 'Intersectar'} aplicada.`, 'success');
+  }, [applyChange, selectedElementId, selectedElementIds, toast]);
+
+  const eraseAt = useCallback((x: number, y: number) => {
+    const current = projectRef.current;
+    const sorted = [...current.elements].sort((a, b) => b.zIndex - a.zIndex);
+    for (const candidate of sorted) {
+      if (!candidate.visible || candidate.locked) continue;
+      const resolved = resolveElementAt(candidate, currentTimeRef.current);
+      if (!resolved.visible) continue;
+      const halfW = (resolved.width * Math.abs(resolved.scale)) / 2 + 10;
+      const halfH = (resolved.height * Math.abs(resolved.scale)) / 2 + 10;
+      const inBounds = Math.abs(x - resolved.x) <= halfW && Math.abs(y - resolved.y) <= halfH;
+      if (!inBounds) continue;
+      const isVector = Boolean(candidate.points && candidate.points.length > 0);
+      if (isVector) {
+        const scaleX = candidate.width > 0 ? (resolved.width * resolved.scale) / candidate.width : 1;
+        const scaleY = candidate.height > 0 ? (resolved.height * resolved.scale) / candidate.height : 1;
+        const angle = (-resolved.rotation * Math.PI) / 180;
+        const localX = (x - resolved.x) * Math.cos(angle) - (y - resolved.y) * Math.sin(angle);
+        const localY = (x - resolved.x) * Math.sin(angle) + (y - resolved.y) * Math.cos(angle);
+        const worldPoints = (candidate.points ?? []).map((point) => ({ x: point.x * scaleX, y: point.y * scaleY }));
+        const nearIndex = worldPoints.findIndex((point) => Math.hypot(point.x - localX, point.y - localY) <= 22);
+        if (nearIndex >= 0) {
+          // Elimina un bloque de puntos cercanos al puntero (radio de borrado).
+          const filtered = (candidate.points ?? []).filter((point) => {
+            const px = point.x * scaleX;
+            const py = point.y * scaleY;
+            return Math.hypot(px - localX, py - localY) > 22;
+          });
+          if (filtered.length < 2) {
+            applyChange((state) => ({ ...state, elements: state.elements.filter((element) => element.id !== candidate.id) }));
+            setSelectedElementId((cur) => (cur === candidate.id ? null : cur));
+            setSelectedElementIds((prev) => { if (!prev.has(candidate.id)) return prev; const next = new Set(prev); next.delete(candidate.id); return next; });
+          } else {
+            applyChange((state) => ({
+              ...state,
+              elements: state.elements.map((element) => (element.id === candidate.id ? { ...element, points: filtered } : element)),
+            }), { coalesceKey: `erase-${candidate.id}` });
+          }
+          return;
+        }
+      }
+      applyChange((state) => ({ ...state, elements: state.elements.filter((element) => element.id !== candidate.id) }));
+      setSelectedElementId((cur) => (cur === candidate.id ? null : cur));
+      setSelectedElementIds((prev) => { if (!prev.has(candidate.id)) return prev; const next = new Set(prev); next.delete(candidate.id); return next; });
+      return;
+    }
   }, [applyChange]);
 
   const explodeText = useCallback((element: EditorElement) => {
@@ -1131,7 +1306,7 @@ export default function LevelEditor({
         startTime: element.startTime,
         endTime: element.endTime,
         groupId,
-        layerId: element.layerId ?? null,
+        layerId: element.layerId ?? activeLayerId ?? null,
         keyframes: [],
       });
       letterElements.push(letter);
@@ -1156,10 +1331,11 @@ export default function LevelEditor({
       },
     }));
     setSelectedElementId(letterElements[0].id);
+    setSelectedElementIds(new Set([letterElements[0].id]));
     setSelectedKeyframeIndex(null);
     toast(`Texto convertido en ${letterElements.length} elementos agrupados.`, 'success');
     void current;
-  }, [applyChange, toast]);
+  }, [activeLayerId, applyChange, toast]);
 
   const duplicateElement = useCallback((id: string) => {
     const source = projectRef.current.elements.find((element) => element.id === id);
@@ -1176,6 +1352,7 @@ export default function LevelEditor({
     };
     applyChange((current) => ({ ...current, elements: [...current.elements, clone] }));
     setSelectedElementId(clone.id);
+    setSelectedElementIds(new Set([clone.id]));
     setSelectedNoteKey(null);
     setSelectedEventId(null);
     setSelectedKeyframeIndex(null);
@@ -1192,54 +1369,102 @@ export default function LevelEditor({
     applyChange({ elements });
   }, [applyChange]);
 
+  const currentLayerPlacement = useCallback((fallbackGroup: string | null) => {
+    const current = projectRef.current;
+    const layer = activeLayerId ? current.scene.layers.find((entry) => entry.id === activeLayerId) : null;
+    if (!layer) return { layerId: undefined as string | undefined, groupId: fallbackGroup, system: undefined as EditorElement['system'] };
+    if (layer.kind === 'hud') return { layerId: layer.id, groupId: 'group_hud', system: 'hud' as const };
+    return { layerId: layer.id, groupId: fallbackGroup ?? 'gameplay_root', system: undefined };
+  }, [activeLayerId]);
+
   const addElement = useCallback((kind: EditorElement['kind'], x: number, y: number) => {
     const current = projectRef.current;
     const maxZ = current.elements.reduce((max, element) => Math.max(max, element.zIndex), 0);
-    const element = createElement(kind, round3(x), round3(y), maxZ + 10, 0);
+    const actualKind = kind === 'shape' ? shapeDefaults.type : kind;
+    const element = createElement(actualKind, round3(x), round3(y), maxZ + 10, 0);
+    if (kind === 'shape' || actualKind === 'shape' || actualKind === 'polygon' || actualKind === 'star' || actualKind === 'rect' || actualKind === 'circle' || actualKind === 'triangle' || actualKind === 'diamond' || actualKind === 'ring' || actualKind === 'line') {
+      if (actualKind === 'shape' || actualKind === 'polygon' || actualKind === 'star') {
+        element.sides = Math.max(3, Math.min(64, Math.round(shapeDefaults.sides)));
+      }
+      element.color = shapeDefaults.color;
+      element.strokeWidth = Math.max(0, shapeDefaults.strokeWidth);
+      element.opacity = Math.max(0, Math.min(1, shapeDefaults.opacity));
+      element.fillEnabled = shapeDefaults.fillEnabled;
+      element.strokeEnabled = shapeDefaults.strokeEnabled;
+      if (shapeDefaults.strokeEnabled) element.stroke = shapeDefaults.color;
+    }
+    const placement = currentLayerPlacement('gameplay_root');
+    if (placement.layerId) element.layerId = placement.layerId;
+    if (placement.system) element.system = placement.system;
+    if (placement.groupId) element.groupId = placement.groupId;
     applyChange((state) => ({ ...state, elements: [...state.elements, element] }));
     setSelectedElementId(element.id);
+    setSelectedElementIds(new Set([element.id]));
     setSelectedNoteKey(null);
     setSelectedEventId(null);
     setPanelTab('inspector');
-  }, [applyChange]);
+  }, [applyChange, currentLayerPlacement, shapeDefaults]);
 
   const placeVectorPoint = useCallback((x: number, y: number, mode: 'pen' | 'brush', phase: 'start' | 'move' | 'end') => {
     const current = projectRef.current;
-    const selected = selectedElementId ? current.elements.find((element) => element.id === selectedElementId) : null;
-    const isVectorTarget = Boolean(selected && (selected.kind === 'path' || selected.kind === 'brush' || selected.vector || (selected.points?.length ?? 0) > 0));
-    if (!isVectorTarget) {
+    if (phase === 'end') {
+      strokeElementRef.current = null;
+      return;
+    }
+    const resolveTarget = () => {
+      if (mode === 'brush') {
+        const id = strokeElementRef.current ?? selectedElementId;
+        return id ? current.elements.find((element) => element.id === id) ?? null : null;
+      }
+      return selectedElementId ? current.elements.find((element) => element.id === selectedElementId) ?? null : null;
+    };
+    const target = resolveTarget();
+    const targetIsVector = Boolean(target && (target.kind === 'path' || target.kind === 'brush' || target.vector || (target.points?.length ?? 0) > 0));
+    const canAppend = mode === 'pen' ? targetIsVector : Boolean(strokeElementRef.current && targetIsVector);
+    if (!canAppend) {
       if (mode === 'brush' && phase === 'move') return;
       const maxZ = current.elements.reduce((max, element) => Math.max(max, element.zIndex), 0);
+      const layer = activeLayerId ? current.scene.layers.find((entry) => entry.id === activeLayerId) : null;
+      const raster = layer?.kind === 'raster';
       const created = createElement(mode === 'brush' ? 'brush' : 'path', round3(x), round3(y), maxZ + 10, 0);
       created.points = [{ x: 0, y: 0 }];
       created.width = 200;
       created.height = 160;
-      created.fillEnabled = mode === 'pen';
+      created.color = shapeDefaults.color;
+      created.fillEnabled = mode === 'pen' && !raster;
       created.strokeEnabled = true;
-      created.stroke = created.color;
-      created.strokeWidth = mode === 'brush' ? 8 : 3;
+      created.stroke = shapeDefaults.color;
+      created.strokeWidth = mode === 'brush' ? Math.max(4, shapeDefaults.strokeWidth * 2) : Math.max(1, shapeDefaults.strokeWidth);
+      created.opacity = shapeDefaults.opacity;
       created.openPath = mode === 'brush';
-      created.vector = true;
+      created.vector = !raster;
+      created.rasterized = raster;
+      const placement = currentLayerPlacement('gameplay_root');
+      if (placement.layerId) created.layerId = placement.layerId;
+      if (placement.system) created.system = placement.system;
+      if (placement.groupId) created.groupId = placement.groupId;
+      strokeElementRef.current = mode === 'brush' ? created.id : null;
       applyChange((state) => ({ ...state, elements: [...state.elements, created] }));
       setSelectedElementId(created.id);
+      setSelectedElementIds(new Set([created.id]));
       setSelectedNoteKey(null);
       setSelectedEventId(null);
       setPanelTab('inspector');
       return;
     }
-    if (!selected || phase === 'end') return;
-    const points = selected.points ?? [];
-    const nextPoint = { x: round3(x - selected.x), y: round3(y - selected.y) };
+    if (!target) return;
+    const points = target.points ?? [];
+    const nextPoint = { x: round3(x - target.x), y: round3(y - target.y) };
     const last = points[points.length - 1];
     if (last && Math.hypot(last.x - nextPoint.x, last.y - nextPoint.y) < 2) return;
     if (points.length >= 2000) return;
     applyChange((state) => ({
       ...state,
-      elements: state.elements.map((element) => (element.id === selected.id
-        ? { ...element, points: [...(element.points ?? []), nextPoint], vector: true, kind: mode === 'brush' ? 'brush' : (element.kind === 'brush' ? 'path' : element.kind), openPath: mode === 'brush' ? true : element.openPath }
+      elements: state.elements.map((element) => (element.id === target.id
+        ? { ...element, points: [...(element.points ?? []), nextPoint], vector: element.rasterized ? false : true, kind: mode === 'brush' ? 'brush' : (element.kind === 'brush' ? 'path' : element.kind), openPath: mode === 'brush' ? true : element.openPath }
         : element)),
-    }), { coalesceKey: `vector-${selected.id}` });
-  }, [applyChange, selectedElementId]);
+    }), { coalesceKey: `vector-${target.id}` });
+  }, [activeLayerId, applyChange, currentLayerPlacement, selectedElementId, shapeDefaults]);
 
   const addNote = useCallback((type: 'tap' | 'hold' | 'mine', lane: number, time: number) => {
     const current = projectRef.current;
@@ -1572,10 +1797,14 @@ export default function LevelEditor({
       setSelectedKeyframeIndices(new Set());
       return;
     }
+    if (selectedElementIds.size > 1) {
+      deleteSelectedElements();
+      return;
+    }
     if (selectedElement) {
       deleteElement(selectedElement.id);
     }
-  }, [applyChange, deleteElement, selectedElement, selectedEventId, selectedEventIds, selectedKeyframeIndex, selectedKeyframeIndices, selectedNoteKey, selectedNoteKeys]);
+  }, [applyChange, deleteElement, deleteSelectedElements, selectedElement, selectedElementId, selectedElementIds, selectedEventId, selectedEventIds, selectedKeyframeIndex, selectedKeyframeIndices, selectedNoteKey, selectedNoteKeys]);
 
   const autoDetectDifficulty = useCallback(() => {
     const current = projectRef.current;
@@ -2652,6 +2881,7 @@ export default function LevelEditor({
                     centerMode="preview"
                     tool={tool}
                     selectedElementId={selectedElementId}
+                    selectedElementIds={selectedElementIds}
                     selectedNoteKey={selectedNoteKey}
                     selectedNoteKeys={selectedNoteKeys}
                     dark={darkMode}
@@ -2662,6 +2892,7 @@ export default function LevelEditor({
                     onViewChange={setCanvasView}
                     allowViewControls
                     onSelectElement={selectElement}
+                    onSelectElements={selectElements}
                     onSelectNote={selectNote}
                     onSelectNotes={selectNotes}
                     onBeginGesture={beginGesture}
@@ -2675,6 +2906,10 @@ export default function LevelEditor({
                     onPlaceNote={addNote}
                     onPlaceVectorPoint={placeVectorPoint}
                     onDeleteElement={deleteElement}
+                    onUpdateGroup={updateGroup}
+                    onEraseAt={eraseAt}
+                    wandTolerance={wandTolerance}
+                    activeColor={shapeDefaults.color}
                   />
                 </div>
               </div>
@@ -2743,6 +2978,125 @@ export default function LevelEditor({
                         })}
                       </React.Fragment>
                     ))}
+                    {tool === 'shape' && (
+                      <div className={`mt-0.5 space-y-1 rounded-lg border p-1.5 ${theme.borderSoft}`}>
+                        <p className={`text-[5px] font-black uppercase tracking-widest ${theme.faint}`}>Figuras · tipo y lados</p>
+                        <select
+                          value={shapeDefaults.type}
+                          onChange={(event) => setShapeDefaults((prev) => ({ ...prev, type: event.target.value as EditorElement['kind'] }))}
+                          className={`w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`}
+                          aria-label="Tipo de figura"
+                        >
+                          <option value="shape">Polígono regular</option>
+                          <option value="polygon">Polígono</option>
+                          <option value="star">Estrella</option>
+                          <option value="rect">Rectángulo</option>
+                          <option value="circle">Círculo</option>
+                          <option value="triangle">Triángulo</option>
+                          <option value="diamond">Rombo</option>
+                          <option value="ring">Anillo</option>
+                          <option value="line">Línea</option>
+                        </select>
+                        <label className={`flex items-center justify-between gap-1 text-[6px] font-black uppercase ${theme.faint}`}>
+                          Lados
+                          <input
+                            type="number"
+                            min={3}
+                            max={64}
+                            value={shapeDefaults.sides}
+                            onChange={(event) => setShapeDefaults((prev) => ({ ...prev, sides: Math.max(3, Math.min(64, Math.round(Number(event.target.value) || 5))) }))}
+                            className={`w-12 rounded border px-1 py-0.5 text-[7px] ${theme.input}`}
+                          />
+                        </label>
+                        <label className={`flex items-center justify-between gap-1 text-[6px] font-black uppercase ${theme.faint}`}>
+                          Color
+                          <input
+                            type="color"
+                            value={/^#[0-9a-fA-F]{6}$/.test(shapeDefaults.color) ? shapeDefaults.color : '#f472b6'}
+                            onChange={(event) => setShapeDefaults((prev) => ({ ...prev, color: event.target.value }))}
+                            className={`h-5 w-10 rounded border ${theme.input}`}
+                          />
+                        </label>
+                        <label className={`flex items-center justify-between gap-1 text-[6px] font-black uppercase ${theme.faint}`}>
+                          Grosor
+                          <input
+                            type="number"
+                            min={0}
+                            max={60}
+                            step={0.5}
+                            value={shapeDefaults.strokeWidth}
+                            onChange={(event) => setShapeDefaults((prev) => ({ ...prev, strokeWidth: Math.max(0, Number(event.target.value) || 0) }))}
+                            className={`w-12 rounded border px-1 py-0.5 text-[7px] ${theme.input}`}
+                          />
+                        </label>
+                        <label className={`flex items-center justify-between gap-1 text-[6px] font-black uppercase ${theme.faint}`}>
+                          Opac
+                          <input
+                            type="number"
+                            min={0}
+                            max={1}
+                            step={0.05}
+                            value={shapeDefaults.opacity}
+                            onChange={(event) => setShapeDefaults((prev) => ({ ...prev, opacity: Math.max(0, Math.min(1, Number(event.target.value) || 0)) }))}
+                            className={`w-12 rounded border px-1 py-0.5 text-[7px] ${theme.input}`}
+                          />
+                        </label>
+                        <div className="flex gap-1">
+                          <button type="button" onClick={() => setShapeDefaults((prev) => ({ ...prev, fillEnabled: !prev.fillEnabled }))} className={`flex-1 rounded border px-1 py-0.5 text-[5px] font-black uppercase ${shapeDefaults.fillEnabled ? theme.activeChip : theme.chip}`}>Relleno</button>
+                          <button type="button" onClick={() => setShapeDefaults((prev) => ({ ...prev, strokeEnabled: !prev.strokeEnabled }))} className={`flex-1 rounded border px-1 py-0.5 text-[5px] font-black uppercase ${shapeDefaults.strokeEnabled ? theme.activeChip : theme.chip}`}>Contorno</button>
+                        </div>
+                      </div>
+                    )}
+                    {(tool === 'pen' || tool === 'brush' || tool === 'fill') && (
+                      <div className={`mt-0.5 space-y-1 rounded-lg border p-1.5 ${theme.borderSoft}`}>
+                        <p className={`text-[5px] font-black uppercase tracking-widest ${theme.faint}`}>
+                          {tool === 'pen' ? 'Pluma vectorial' : tool === 'brush' ? 'Pincel' : 'Relleno'}
+                        </p>
+                        <label className={`flex items-center justify-between gap-1 text-[6px] font-black uppercase ${theme.faint}`}>
+                          Color
+                          <input
+                            type="color"
+                            value={/^#[0-9a-fA-F]{6}$/.test(shapeDefaults.color) ? shapeDefaults.color : '#22d3ee'}
+                            onChange={(event) => setShapeDefaults((prev) => ({ ...prev, color: event.target.value }))}
+                            className={`h-5 w-10 rounded border ${theme.input}`}
+                          />
+                        </label>
+                        <label className={`flex items-center justify-between gap-1 text-[6px] font-black uppercase ${theme.faint}`}>
+                          Grosor
+                          <input
+                            type="number"
+                            min={0}
+                            max={60}
+                            step={0.5}
+                            value={shapeDefaults.strokeWidth}
+                            onChange={(event) => setShapeDefaults((prev) => ({ ...prev, strokeWidth: Math.max(0, Number(event.target.value) || 0) }))}
+                            className={`w-12 rounded border px-1 py-0.5 text-[7px] ${theme.input}`}
+                          />
+                        </label>
+                        <label className={`flex items-center justify-between gap-1 text-[6px] font-black uppercase ${theme.faint}`}>
+                          Opac
+                          <input
+                            type="number"
+                            min={0}
+                            max={1}
+                            step={0.05}
+                            value={shapeDefaults.opacity}
+                            onChange={(event) => setShapeDefaults((prev) => ({ ...prev, opacity: Math.max(0, Math.min(1, Number(event.target.value) || 0)) }))}
+                            className={`w-12 rounded border px-1 py-0.5 text-[7px] ${theme.input}`}
+                          />
+                        </label>
+                      </div>
+                    )}
+                    {tool === 'wand' && (
+                      <div className={`mt-0.5 space-y-1 rounded-lg border p-1.5 ${theme.borderSoft}`}>
+                        <p className={`text-[5px] font-black uppercase tracking-widest ${theme.faint}`}>Varita · tolerancia {wandTolerance}%</p>
+                        <input type="range" min={0} max={100} step={1} value={wandTolerance} onChange={(event) => setWandTolerance(Number(event.target.value) || 0)} className="w-full accent-cyan-400" aria-label="Tolerancia de color de la varita" />
+                        <p className={`text-[5px] leading-relaxed ${theme.faint}`}>Selecciona todas las capas con color similar.</p>
+                      </div>
+                    )}
+                    {tool === 'eraser' && (
+                      <p className={`px-1 pt-1 text-[5px] leading-relaxed ${theme.faint}`}>Clic o arrastra para borrar puntos de vectores o capas enteras.</p>
+                    )}
                   </div>
                 </FloatingWindow>
 
@@ -2794,6 +3148,7 @@ export default function LevelEditor({
                         centerMode="editor"
                         tool={tool}
                         selectedElementId={selectedElementId}
+                        selectedElementIds={selectedElementIds}
                         selectedNoteKey={selectedNoteKey}
                         selectedNoteKeys={selectedNoteKeys}
                         dark={darkMode}
@@ -2804,6 +3159,7 @@ export default function LevelEditor({
                         onViewChange={setCanvasView}
                         allowViewControls
                         onSelectElement={selectElement}
+                        onSelectElements={selectElements}
                         onSelectNote={selectNote}
                         onSelectNotes={selectNotes}
                         onBeginGesture={beginGesture}
@@ -2817,6 +3173,10 @@ export default function LevelEditor({
                         onPlaceNote={addNote}
                         onPlaceVectorPoint={placeVectorPoint}
                         onDeleteElement={deleteElement}
+                        onUpdateGroup={updateGroup}
+                        onEraseAt={eraseAt}
+                        wandTolerance={wandTolerance}
+                        activeColor={shapeDefaults.color}
                       />
                     </div>
                     <div className={`flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-2 py-1.5 text-[7px] font-bold uppercase tracking-widest ${theme.borderSoft} ${theme.faint}`}>
@@ -2852,6 +3212,8 @@ export default function LevelEditor({
                       duration={duration}
                       currentTime={currentTime}
                       selectedElement={selectedElement}
+                      selectedElements={selectedElements}
+                      activeLayerId={activeLayerId}
                       selectedEvent={selectedEvent}
                       selectedNote={selectedNote}
                       selectedKeyframeIndex={selectedKeyframeIndex}
@@ -2888,6 +3250,11 @@ export default function LevelEditor({
                       onDuplicateElement={duplicateElement}
                       onMoveLayer={moveLayer}
                       onSelectElement={selectElement}
+                      onSelectLayer={setActiveLayerId}
+                      onGroupSelection={groupSelection}
+                      onUngroupSelection={ungroupSelection}
+                      onBooleanSelection={booleanSelection}
+                      onDeleteSelected={deleteSelectedElements}
                       onSelectEvent={selectEvent}
                       onSelectNote={selectNote}
                       onUpdateNote={updateNote}

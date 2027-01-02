@@ -17,7 +17,7 @@ import {
   targetEffectFromEvents,
   type RuntimeStats,
 } from '@/lib/sceneRuntime';
-import { drawSceneElement } from '@/lib/canvasSceneRenderer';
+import { applySceneMaskClip, drawSceneElement } from '@/lib/canvasSceneRenderer';
 
 function gfxAllows(key: string): boolean {
   try {
@@ -329,6 +329,8 @@ export const useGameEngine = (
   const lastHudKeyRef = useRef('');
   const pauseCountRef = useRef(0);
   const runtimeStatsRef = useRef<RuntimeStats>({ ...EMPTY_RUNTIME_STATS });
+  const hitStreakRef = useRef(0);
+  const failStreakRef = useRef(0);
   const chartDataRef = useRef<ChartData | null>(chartData);
   chartDataRef.current = chartData;
   const sortedEventsListRef = useRef<LevelEvent[]>([]);
@@ -431,6 +433,15 @@ export const useGameEngine = (
   }, []);
 
   const registerHitGroup = useCallback((judgments: JudgmentKey[], hitCount: number) => {
+    const badCount = judgments.filter((judg) => ['meh', 'bad', 'veryBad', 'miss'].includes(judg)).length;
+    const goodCount = judgments.filter((judg) => !['meh', 'bad', 'veryBad', 'miss'].includes(judg)).length;
+    if (badCount > 0) {
+      failStreakRef.current += badCount;
+      hitStreakRef.current = 0;
+    } else if (goodCount > 0) {
+      hitStreakRef.current += goodCount;
+      failStreakRef.current = 0;
+    }
     let hitCountInGroup = 0;
     setGameState(prev => {
       let newScore = prev.score;
@@ -672,8 +683,8 @@ export const useGameEngine = (
         life: gs.life,
         accuracy: gs.accuracy,
         score: gs.score,
-        failStreak: 0,
-        hitStreak: 0,
+        failStreak: failStreakRef.current,
+        hitStreak: hitStreakRef.current,
         elapsed,
       };
       runtimeStatsRef.current = runtimeStats;
@@ -728,13 +739,7 @@ export const useGameEngine = (
         pulseTarget === 'background' ? pulseFilter : '',
         bgEffect.filterCss,
       );
-      if (canvasEl) {
-        if (pulseActive && pulseTarget === 'all') {
-          canvasEl.style.filter = pulseFilter;
-        } else if (canvasEl.style.filter) {
-          canvasEl.style.filter = '';
-        }
-      }
+      if (canvasEl && canvasEl.style.filter) canvasEl.style.filter = '';
       const applyBounceTransform = () => {
         if (!bounceActive || bounceIntensity <= 0) return;
         const sx = 1 + bounceWave * 0.06 * bounceIntensity;
@@ -766,13 +771,15 @@ export const useGameEngine = (
       const frontSceneElements = sortedSceneElements.filter((element) => !isHudSceneElement(element) && layerOrderOfElement(element) > 1);
       const hudSceneElements = sortedSceneElements.filter(isHudSceneElement);
       const drawRuntimeSceneElement = (element: NonNullable<typeof sceneElements>[number]) => {
+        const elementLayer = element.layerId ? layerById.get(element.layerId) : undefined;
+        if (elementLayer?.mask === true) return;
         const runtime = resolveElementRuntime(element, scene, eventList, elapsed, currentBpm, runtimeStats);
         if (!runtime.resolved.visible || !runtime.group.visible || !runtime.layerVisible) return;
         const opacityMul = runtime.group.opacity * runtime.effect.opacityMul * runtime.layerOpacity;
         if (opacityMul <= 0.001) return;
         ctx.save();
         ctx.scale(W / 1280, H / 720);
-        drawSceneElement(ctx, element, runtime.resolved, {
+        const drawOpts = {
           images: elementImagesRef.current,
           opacityMul,
           scaleMul: runtime.group.scale * runtime.effect.scaleMul,
@@ -780,7 +787,16 @@ export const useGameEngine = (
           xAdd: runtime.group.x + runtime.effect.xAdd,
           yAdd: runtime.group.y + runtime.effect.yAdd,
           filterCss: combineFilters(runtime.group.filterCss, runtime.effect.filterCss, runtime.layerFilter),
-        });
+          blendMode: runtime.layerBlend ?? null,
+        };
+        drawSceneElement(ctx, element, runtime.resolved, drawOpts);
+        if (runtime.effect.flashAlpha > 0.02 && runtime.effect.flashColor) {
+          drawSceneElement(ctx, element, runtime.resolved, {
+            ...drawOpts,
+            colorOverride: runtime.effect.flashColor,
+            opacityMul: opacityMul * Math.min(0.85, runtime.effect.flashAlpha),
+          });
+        }
         ctx.restore();
       };
       const BG_THEMES: Record<string, [string, string, string]> = {
@@ -900,7 +916,9 @@ export const useGameEngine = (
         ctx.restore();
       }
       ctx.restore();
+      const maskBack = applySceneMaskClip(ctx, scene, sortedSceneElements, elapsed);
       for (const element of backSceneElements) drawRuntimeSceneElement(element);
+      if (maskBack) ctx.restore();
 
       ctx.save();
       if (bounceActive && (bounceTarget === 'all' || bounceTarget === 'arrows')) applyBounceTransform();
@@ -1251,7 +1269,9 @@ export const useGameEngine = (
         drawFlashWash(startX - 12, 0, playfieldWidth + 24, H, 0.4);
       }
       ctx.restore();
+      const maskFront = applySceneMaskClip(ctx, scene, sortedSceneElements, elapsed);
       for (const element of frontSceneElements) drawRuntimeSceneElement(element);
+      if (maskFront) ctx.restore();
 
       // Flash / pulso / personaje de eventos del chart y de flechas concretas.
       if (flashActive && flashTarget === 'all') {
@@ -1275,7 +1295,9 @@ export const useGameEngine = (
         ctx.fillRect(0, 0, W, H);
         ctx.restore();
       }
+      const maskHud = applySceneMaskClip(ctx, scene, sortedSceneElements, elapsed);
       for (const element of hudSceneElements) drawRuntimeSceneElement(element);
+      if (maskHud) ctx.restore();
 
       // HUD / GUI: transformaciones y opacidad configurables sin verse afectado por eventos salvo alcance explícito.
       if (typeof document !== 'undefined') {
@@ -1559,6 +1581,8 @@ export const useGameEngine = (
     particlesRef.current = [];
     missAnimRef.current = [];
     pauseCountRef.current = 0;
+    hitStreakRef.current = 0;
+    failStreakRef.current = 0;
     lastHudKeyRef.current = '';
     elementImagesRef.current.clear();
     notesHitRef.current = 0;

@@ -284,6 +284,9 @@ export interface NoteTriggerEvent {
   target?: string;
   fadeIn?: number;
   fadeOut?: number;
+  guide?: 'musical' | 'generative' | 'pattern';
+  magnitude?: number;
+  scope?: EventScope;
 }
 
 export interface ChartNote {

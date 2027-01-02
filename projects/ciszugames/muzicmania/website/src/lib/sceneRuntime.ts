@@ -163,26 +163,32 @@ export function scopeHasSpecificity(scope: EventScope | undefined): boolean {
   );
 }
 
+function isHudTarget(target: EventTargetContext): boolean {
+  return target.kind === 'hud'
+    || target.id === 'group_hud'
+    || target.layerId === 'layer_hud'
+    || Boolean(target.groupChain?.includes('group_hud'));
+}
+
 export function eventAffectsTarget(event: LevelEvent, target: EventTargetContext): boolean {
   const scope = event.scope;
+  const hudTarget = isHudTarget(target);
   if (scope && scopeHasSpecificity(scope)) {
     if (target.kind === 'background') return scope.background === true;
-    if (target.kind === 'hud') return scope.hud === true || scope.gui === true;
-    if (target.kind === 'arrows') return scope.arrows === true || (Array.isArray(scope.columns) && scope.columns.length > 0);
+    if (target.kind === 'element' && hudTarget) return false; // el HUD se resuelve a nivel HUD/grupo HUD
+    if (hudTarget) return scope.hud === true || scope.gui === true;
+    if (target.kind === 'arrows') return scope.arrows === true;
     if (target.kind === 'column') {
       if (scope.arrows === true) return true;
       return typeof target.lane === 'number' && Array.isArray(scope.columns) && scope.columns.includes(target.lane);
     }
     if (target.kind === 'element') {
-      if (scope.arrows === true) return true;
       if (target.id && Array.isArray(scope.elements) && scope.elements.includes(target.id)) return true;
       if (target.layerId && Array.isArray(scope.layers) && scope.layers.includes(target.layerId)) return true;
-      if (Array.isArray(scope.groups) && target.groupChain?.some((groupId) => scope.groups!.includes(groupId))) return true;
       return false;
     }
     if (target.kind === 'group') {
       if (target.id && Array.isArray(scope.groups) && scope.groups.includes(target.id)) return true;
-      if (Array.isArray(scope.groups) && target.groupChain?.some((groupId) => scope.groups!.includes(groupId))) return true;
       if (target.layerId && Array.isArray(scope.layers) && scope.layers.includes(target.layerId)) return true;
       return false;
     }
@@ -194,9 +200,9 @@ export function eventAffectsTarget(event: LevelEvent, target: EventTargetContext
   const legacy = String(event.target || 'all');
   if (legacy === 'background') return target.kind === 'background';
   if (legacy === 'arrows') return target.kind === 'arrows' || target.kind === 'column';
-  if (legacy === 'hud' || legacy === 'gui') return target.kind === 'hud';
+  if (legacy === 'hud' || legacy === 'gui') return hudTarget;
   // all: todos los elementos de gameplay, pero nunca el HUD salvo que lo pida el scope.
-  return target.kind !== 'hud';
+  return !hudTarget;
 }
 
 function guideWave(guide: LevelEvent['guide'], time: number, bpm: number, seed = 0): number {
@@ -396,33 +402,33 @@ export function evaluateAutoEvents(
     const sorted = [...notes].sort((a, b) => a.time - b.time);
     const next = sorted.find((note) => note.time >= time - 0.05);
     const prev = [...sorted].reverse().find((note) => note.time <= time + 0.05);
-    const inSec = Math.max(0, Number(autoWait.inSec ?? 2));
-    const outSec = Math.max(0, Number(autoWait.outSec ?? 3));
-    const fadeSec = Math.max(0.05, Number(autoWait.fadeSec ?? 0.35));
-    const prevEnd = prev ? Math.max(prev.time, prev.endTime ?? prev.time) : 0;
-    const sincePrev = prev ? time - prevEnd : 999;
-    const untilNext = next ? next.time - time : 999;
-    if (untilNext <= outSec) {
-      // Aparece con antelación configurable antes del próximo chart.
-      state.arrowsVisibility = clamp(1 - Math.max(0, (untilNext - outSec) / fadeSec) * 0, 0, 1);
-      if (untilNext > outSec) state.arrowsVisibility = 0;
-    } else if (sincePrev < inSec) {
-      state.arrowsVisibility = 1;
-    } else {
-      state.arrowsVisibility = 0;
+    const lookaheadSec = Math.max(0.5, Number(autoWait.lookaheadSec ?? 3));
+    const inSec = Math.max(0.05, Number(autoWait.inSec ?? 0.4));
+    const outSec = Math.max(0.05, Number(autoWait.outSec ?? 0.5));
+    const fadeSpeed = Math.max(0.05, Number(autoWait.fadeSec ?? 0.35));
+    // Velocidad: un fadeSec menor acelera las transiciones; 0.35s es la referencia.
+    const speedFactor = clamp(0.35 / fadeSpeed, 0.1, 4);
+    const fadeInDuration = Math.max(0.04, inSec / speedFactor);
+    const fadeOutDuration = Math.max(0.04, outSec / speedFactor);
+    let visibility = 0;
+
+    // 1) Aparece con antelación (lookahead) y hace fade in durante inSec/velocidad.
+    if (next) {
+      const untilNext = next.time - time;
+      if (untilNext <= lookaheadSec) {
+        visibility = Math.max(visibility, clamp((lookaheadSec - Math.max(0, untilNext)) / fadeInDuration, 0, 1));
+      }
     }
-    const fadeIn = outSec > 0 ? clamp((outSec - Math.min(untilNext, outSec)) / Math.min(fadeSec, Math.max(0.05, outSec)) + (untilNext <= outSec ? 1 : 0), 0, 1) : 1;
-    if (untilNext <= outSec) {
-      const fadeStart = outSec;
-      const progress = clamp(1 - Math.max(0, untilNext) / Math.max(0.05, fadeStart), 0, 1);
-      state.arrowsVisibility = clamp(Math.min(1, progress / Math.max(0.01, Math.min(1, fadeSec / Math.max(0.05, outSec)))), 0, 1);
-      if (untilNext <= Math.max(0, outSec - fadeSec)) state.arrowsVisibility = 1;
-    } else if (sincePrev >= inSec) {
-      state.arrowsVisibility = 0;
-    } else {
-      state.arrowsVisibility = 1;
+
+    // 2) Permanece mientras hay chart y hace fade out tras el final del chart previo.
+    if (prev) {
+      const prevEnd = Math.max(prev.time, prev.endTime ?? prev.time);
+      const sincePrev = time - prevEnd;
+      if (sincePrev <= 0) visibility = Math.max(visibility, 1);
+      else if (sincePrev < fadeOutDuration) visibility = Math.max(visibility, clamp(1 - sincePrev / fadeOutDuration, 0, 1));
     }
-    if (!prev && untilNext > outSec) state.arrowsVisibility = 0;
+
+    state.arrowsVisibility = clamp(visibility, 0, 1);
   }
   return state;
 }
@@ -493,7 +499,7 @@ export function resolveGroupState(
     result.scale *= Math.max(0.05, Number(resolved.scale) || 1);
     result.rotation += Number(resolved.rotation) || 0;
     result.opacity *= clamp(Number(resolved.opacity ?? 1), 0, 1);
-    const effect = targetEffectFromEvents(events, { kind: 'group', id: group.id, layerId: group.layerId, groupChain: groupIds }, time, bpm, stats);
+    const effect = targetEffectFromEvents(events, { kind: 'group', id: group.id, layerId: group.layerId }, time, bpm, stats);
     result.x += effect.xAdd;
     result.y += effect.yAdd;
     result.scale *= effect.scaleMul;
@@ -554,13 +560,6 @@ export function resolveHudState(
   base.opacity *= groupState.opacity;
   base.visible = base.visible && groupState.visible;
   base.filterCss = combineFilters(base.filterCss, groupState.filterCss);
-  const effect = targetEffectFromEvents(events, { kind: 'hud', id: 'group_hud', layerId: 'layer_hud' }, time, bpm, stats);
-  base.x += effect.xAdd;
-  base.y += effect.yAdd;
-  base.scale *= effect.scaleMul;
-  base.rotation += effect.rotationAdd;
-  base.opacity *= effect.opacityMul;
-  base.filterCss = combineFilters(base.filterCss, effect.filterCss);
   return base;
 }
 
@@ -574,22 +573,21 @@ export function resolveElementRuntime(
 ): { resolved: ResolvedElement; group: GroupRuntimeState; effect: TargetEffect; layerOpacity: number; layerVisible: boolean; layerFilter: string; layerBlend: string | undefined; layerTransform?: GroupRuntimeState } {
   const resolved = resolveElementAt(element, time);
   const groups = scene?.groups ?? [];
+  const isHudElement = element.layerId === 'layer_hud' || element.system === 'hud' || groups.find((group) => group.id === element.groupId)?.layerId === 'layer_hud';
+  const groupStartId = isHudElement ? (element.groupId && element.groupId !== 'gameplay_root' ? element.groupId : 'group_hud') : (element.groupId ?? null);
   const groupChain: string[] = [];
-  let cursor = element.groupId ? groups.find((group) => group.id === element.groupId) : undefined;
+  let cursor = groupStartId ? groups.find((group) => group.id === groupStartId) : undefined;
   const guard = new Set<string>();
-  let rootGroup: EditorGroup | undefined = cursor;
   while (cursor && !guard.has(cursor.id)) {
     guard.add(cursor.id);
     groupChain.push(cursor.id);
-    rootGroup = cursor;
     cursor = cursor.parentId ? groups.find((group) => group.id === cursor!.parentId) : undefined;
   }
-  const group = resolveGroupState(scene, rootGroup?.id ?? element.groupId, time, events, bpm, stats);
+  const group = resolveGroupState(scene, groupStartId, time, events, bpm, stats);
   const effect = targetEffectFromEvents(events, {
     kind: 'element',
     id: element.id,
     layerId: element.layerId ?? null,
-    groupChain,
   }, time, bpm, stats);
   const layer = scene?.layers?.find((entry) => entry.id === element.layerId);
   const layerVisible = layer ? layer.visible !== false : true;
