@@ -74,7 +74,7 @@ export default function DynamicProfilePage() {
     const fetchProfile = async () => {
       setLoading(true);
       try {
-        let query = supabase.from('profiles').select('id,username,display_name,avatar_url,banner_url,bio,country,languages,role,created_at,updated_at,email_verified,high_score,games_played,accuracy,level,xp,label_skin,label_skin_animated,profile_frame,equipped_title,social_links,dm_privacy');
+        let query = supabase.from('profiles').select('id,username,display_name,avatar_url,banner_url,banner_opacity,banner_zoom,bio,country,languages,role,created_at,updated_at,email_verified,high_score,games_played,accuracy,level,xp,label_skin,label_skin_animated,profile_frame,equipped_title,social_links,dm_privacy');
         const idStr = decodeURIComponent(Array.isArray(identifier) ? identifier[0] : identifier);
 
         if (idStr.startsWith('@')) {
@@ -581,7 +581,14 @@ export default function DynamicProfilePage() {
         
         {/* Profile Header Card */}
         <section className="relative p-8 md:p-12 rounded-[3.5rem] border border-white/10 bg-white/5 overflow-hidden backdrop-blur-xl mb-12 shadow-2xl">
-          {profile.banner_url && !isBot && <img src={profile.banner_url} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" />}
+          {profile.banner_url && !isBot && (
+            <img
+              src={profile.banner_url}
+              alt=""
+              className="absolute inset-0 h-full w-full object-cover"
+              style={{ opacity: Math.max(0, Math.min(1, Number(profile.banner_opacity ?? 0.3))), transform: `scale(${Math.max(1, Math.min(3, Number(profile.banner_zoom ?? 1)))}` }}
+            />
+          )}
           <div className="absolute top-0 right-0 w-96 h-96 bg-neon-blue/10 blur-[120px] rounded-full -translate-y-1/2 translate-x-1/2" />
           <div className="absolute bottom-0 left-0 w-96 h-96 bg-neon-purple/10 blur-[120px] rounded-full translate-y-1/2 -translate-x-1/2" />
 
@@ -595,7 +602,20 @@ export default function DynamicProfilePage() {
           )}
 
           <div className="relative flex flex-col md:flex-row items-center gap-10 text-center md:text-left">
-            <div className="relative group">
+            <div
+              className={`relative group ${ownActions && !isBot ? 'cursor-pointer' : ''}`}
+              onClick={() => { if (ownActions && !isBot) setCustomizeOpen(true); }}
+              role={ownActions && !isBot ? 'button' : undefined}
+              tabIndex={ownActions && !isBot ? 0 : undefined}
+              onKeyDown={(event) => {
+                if (!ownActions || isBot) return;
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  setCustomizeOpen(true);
+                }
+              }}
+              title={ownActions && !isBot ? 'Modificar foto de perfil' : undefined}
+            >
               <ProfileFrame frame={isBot ? 'default' : (profile.profile_frame || 'default')} padding={5} className="shadow-2xl">
                 <div className="relative w-40 h-40 md:w-44 md:h-44 rounded-full bg-black flex items-center justify-center overflow-hidden shadow-inner">
                   {!accountStatus && profile.avatar_url ? (

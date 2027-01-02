@@ -63,9 +63,13 @@ export async function GET(req: NextRequest) {
         albums.set(String(album.id), { name: String(album.name ?? ''), cover_url: album.cover_url ? String(album.cover_url) : undefined });
       }
     }
-    const eventTitles = new Map<string, { title: string; cover?: string }>();
+    const eventTitles = new Map<string, { title: string; cover?: string; slug: string }>();
     for (const season of SEASON_CONFIGS) {
-      eventTitles.set(season.song.trackId, { title: season.song.title.en });
+      eventTitles.set(season.song.trackId, {
+        title: season.song.title.en,
+        cover: trackCover(season.song.trackId),
+        slug: season.slug,
+      });
     }
     const records = best.slice(0, 200).map((row, index) => {
       const trackId = String(row.track_id ?? '');
@@ -76,7 +80,7 @@ export async function GET(req: NextRequest) {
       let album = known?.album ?? null;
       let difficulty = String(row.difficulty ?? known?.difficulty ?? 'Normal');
       let levelId: string | null = null;
-      let coverUrl = known?.cover_url || (known ? trackCover(known.id) : event?.cover || '');
+      let coverUrl = known?.cover_url || (known ? trackCover(known.id) : event?.cover || trackCover(trackId));
       let levelHref: string | null = null;
       let libraryHref: string | null = null;
       let playable = Boolean(known || event);
@@ -96,7 +100,9 @@ export async function GET(req: NextRequest) {
         levelHref = `/play?track=${encodeURIComponent(trackId)}`;
         libraryHref = `/library?track=${encodeURIComponent(trackId)}`;
       } else if (event) {
-        levelHref = `/play?track=${encodeURIComponent(trackId)}`;
+        const eventYear = new Date(row.created_at || Date.now()).getUTCFullYear();
+        const eventKey = `event_${event.slug}_${eventYear}`;
+        levelHref = `/play?event=${encodeURIComponent(eventKey)}`;
         libraryHref = `/library?track=${encodeURIComponent(trackId)}`;
       }
       if (!title) title = trackId.replace(/_/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());

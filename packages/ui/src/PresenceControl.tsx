@@ -91,6 +91,16 @@ export function PresenceControl({
       if (data.presence?.status) setStatus(data.presence.status);
       setDevice(detectedDevice);
       setPrivateAccount(Boolean(data.private));
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('muzic:presence-changed', {
+          detail: {
+            website,
+            client,
+            status: data.presence?.status ?? nextStatus,
+            device: data.presence?.device ?? detectedDevice,
+          },
+        }));
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudo guardar el estado.');
     } finally {

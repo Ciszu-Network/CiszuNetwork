@@ -35,18 +35,18 @@ export interface SeasonEventTrack extends Track {
 }
 
 const EVENT_DURATIONS: Record<string, number> = {
-  event_new_year: 81,
-  event_valentine: 92,
-  event_spring: 86,
-  event_easter: 89,
-  event_flowers: 96,
-  event_summer: 77,
-  event_beach: 83,
-  event_festival: 73,
-  event_school: 80,
-  event_halloween: 75,
-  event_autumn: 94,
-  event_christmas: 87,
+  event_new_year: 49,
+  event_valentine: 55,
+  event_spring: 51,
+  event_easter: 53,
+  event_flowers: 58,
+  event_summer: 46,
+  event_beach: 50,
+  event_festival: 44,
+  event_school: 48,
+  event_halloween: 45,
+  event_autumn: 56,
+  event_christmas: 52,
 };
 
 const EVENT_CHARTS: Record<string, unknown> = {

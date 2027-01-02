@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useToast } from '@ciszu/ui';
 import { MAX_SKIN_SETS, paletteById, tintTargetColor, type SkinSet } from '@/lib/skinPalettes';
 import { InventoryIcon } from '@/components/inventory/InventoryIcons';
+import { CosmeticVisual } from '@/components/cosmetics/CosmeticVisual';
 
 const SET_CLIPBOARD_KEY = 'muzic_skin_set_clipboard';
 
@@ -154,7 +155,7 @@ export default function SkinSetsPanel({
     const arrowColor = arrowPalette?.tints?.[0] ? tintTargetColor(arrowPalette.tints[0]) : '#38bdf8';
     const tailColor = tailPalette?.tints?.[0] ? tintTargetColor(tailPalette.tints[0]) : '#a855f7';
     const particleColor = particlePalette?.tints?.[0] ? tintTargetColor(particlePalette.tints[0]) : '#f472b6';
-    return { lane, arrowColor, tailColor, particleColor };
+    return { lane, arrowPalette, tailPalette, particlePalette, arrowColor, tailColor, particleColor };
   };
   const isPreview = readOnly || previewMode;
 
@@ -380,12 +381,33 @@ export default function SkinSetsPanel({
                         const hasParticle = Boolean(visual.lane.particle);
                         return (
                           <div key={laneIndex} className="relative overflow-hidden rounded-lg border border-white/10 bg-black/45 p-1.5">
-                            <div className="absolute inset-0 opacity-35" style={{ background: `linear-gradient(135deg, ${visual.arrowColor}, ${visual.tailColor})` }} />
+                            <div className="absolute inset-0 opacity-25" style={{ background: `linear-gradient(135deg, ${visual.arrowColor}, ${visual.tailColor})` }} />
                             <div className="relative flex flex-col items-center gap-1">
                               <span className="text-[7px] font-black uppercase tracking-widest text-white/45">{['←', '↓', '↑', '→'][laneIndex]}</span>
-                              <span className="h-6 w-6 rounded-md border border-white/25 shadow-inner" style={{ background: `linear-gradient(135deg, ${visual.arrowColor}, ${visual.tailColor})` }} title={`Flecha: ${visual.lane.arrow}`} />
+                              <div className="h-10 w-full overflow-hidden rounded-md border border-white/10 bg-black/45">
+                                <CosmeticVisual
+                                  item={{ id: `set-arrow-${set.id}-${laneIndex}`, name: visual.lane.arrow, category: 'arrow_skin', asset_key: visual.lane.arrow, metadata: null }}
+                                  compact
+                                  palette={visual.arrowPalette}
+                                />
+                              </div>
+                              <div className="h-7 w-full overflow-hidden rounded-md border border-white/10 bg-black/45">
+                                <CosmeticVisual
+                                  item={{ id: `set-tail-${set.id}-${laneIndex}`, name: visual.lane.tail, category: 'tail_skin', asset_key: visual.lane.tail, metadata: null }}
+                                  compact
+                                  palette={visual.tailPalette}
+                                />
+                              </div>
                               <span className="max-w-full truncate text-[6px] font-black uppercase tracking-wider text-white/60" title={visual.lane.arrow}>{visual.lane.arrow.replace(/_/g, ' ')}</span>
-                              {hasParticle && <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: visual.particleColor }} title={`Partículas: ${visual.lane.particle}`} />}
+                              {hasParticle && (
+                                <div className="h-5 w-full overflow-hidden rounded-md border border-white/10 bg-black/45">
+                                  <CosmeticVisual
+                                    item={{ id: `set-particle-${set.id}-${laneIndex}`, name: visual.lane.particle ?? 'particle', category: 'particle_skin', asset_key: visual.lane.particle ?? 'default', metadata: null }}
+                                    compact
+                                    palette={visual.particlePalette}
+                                  />
+                                </div>
+                              )}
                             </div>
                           </div>
                         );

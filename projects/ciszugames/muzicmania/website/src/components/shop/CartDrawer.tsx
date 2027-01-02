@@ -163,6 +163,7 @@ export default function CartDrawer({
   const [rarityFilter, setRarityFilter] = useState<string[]>([]);
   const [groupBy, setGroupBy] = useState<GroupByMode>('all');
   const [query, setQuery] = useState('');
+  const compactTrigger = 'inline-flex h-8 max-w-full items-center gap-1.5 rounded-lg border border-white/10 bg-black/45 px-2 text-[7px] font-black uppercase tracking-wider text-white/70 transition hover:border-fuchsia-300/35 hover:text-white';
 
   const categories = useMemo(() => Array.from(new Set(entries.map((entry) => entry.item.category))), [entries]);
   const categoryOptions = useMemo(
@@ -238,8 +239,8 @@ export default function CartDrawer({
   const panel = (
       <div
         className={inline
-          ? 'mx-auto flex w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#070711] shadow-[0_20px_80px_-40px_rgba(217,70,239,0.7)]'
-          : 'flex h-full w-full max-w-[470px] flex-col border-l border-white/10 bg-[#070711] shadow-[-20px_0_80px_-30px_rgba(217,70,239,0.7)]'}
+          ? 'mx-auto flex w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#070711] shadow-[0_20px_80px_-40px_rgba(217,70,239,0.7)]'
+          : 'flex h-full w-full max-w-[540px] flex-col border-l border-white/10 bg-[#070711] shadow-[-20px_0_80px_-30px_rgba(217,70,239,0.7)]'}
         onClick={inline ? undefined : (event) => event.stopPropagation()}
         aria-busy={busy || undefined}
       >
@@ -255,82 +256,92 @@ export default function CartDrawer({
           .cart-check:checked::after { content: ''; position: absolute; inset: 0; margin: auto; width: 8px; height: 5px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg) translate(1px, -1px); }
           .cart-check:disabled { opacity: .3; cursor: not-allowed; }
         `}</style>
-        <div className="flex items-start justify-between gap-3 border-b border-white/10 p-4">
-          <div>
-            <p className="text-[8px] font-black uppercase tracking-[0.3em] text-cyan-300">Twangies · Carrito</p>
-            <h2 className="mt-1 font-header text-2xl font-black uppercase italic text-white">Carrito ({totals.count})</h2>
-            <p className="text-[8px] font-black uppercase tracking-widest text-white/35">{totals.units} unidades · {totals.count} artículos</p>
+        <div className="flex items-start justify-between gap-2 border-b border-white/10 px-3 py-2.5">
+          <div className="min-w-0">
+            <h2 className="font-header text-xl font-black uppercase italic leading-none text-white">Carrito ({totals.count})</h2>
+            <p className="mt-0.5 text-[7px] font-black uppercase tracking-widest text-white/35">{totals.units} unidades · Twangies</p>
           </div>
-          {!inline && (
-            <button type="button" disabled={busy} onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white disabled:opacity-30" aria-label="Cerrar carrito"><CloseIcon size={13} /></button>
-          )}
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            {([
+              { key: 'auto_cart_pay' as const, label: 'AutoCartPay', icon: '⚡', hint: 'Al comprar paga al instante.' },
+              { key: 'cart_persist' as const, label: 'Memoria', icon: '💾', hint: 'Conserva el carrito al recargar.' },
+            ]).map((toggle) => {
+              const checked = prefs[toggle.key];
+              return (
+                <button
+                  key={toggle.key}
+                  type="button"
+                  role="switch"
+                  aria-checked={checked}
+                  title={toggle.hint}
+                  onClick={() => onTogglePref(toggle.key, !checked)}
+                  className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border px-1.5 text-[7px] font-black uppercase tracking-wider transition ${checked ? 'border-emerald-300/45 bg-emerald-400/15 text-emerald-100' : 'border-white/10 bg-white/[0.03] text-white/45'}`}
+                >
+                  <span aria-hidden="true">{toggle.icon}</span>
+                  <span>{toggle.label}</span>
+                  <span className={`relative h-3.5 w-6 rounded-full border transition ${checked ? 'border-emerald-300/60 bg-emerald-400/50' : 'border-white/15 bg-white/10'}`}>
+                    <span className={`absolute top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full bg-white shadow transition-all ${checked ? 'left-[11px]' : 'left-0.5'}`} />
+                  </span>
+                </button>
+              );
+            })}
+            {!inline && (
+              <button type="button" disabled={busy} onClick={onClose} className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-white/10 text-white/50 hover:bg-white/10 hover:text-white disabled:opacity-30" aria-label="Cerrar carrito"><CloseIcon size={12} /></button>
+            )}
+          </div>
         </div>
 
-        <div className="space-y-2 border-b border-white/10 p-3">
-          <Toggle
-            checked={prefs.auto_cart_pay}
-            onChange={(value) => onTogglePref('auto_cart_pay', value)}
-            label="AutoCartPay"
-            hint="Activo: el botón de comprar paga al instante y aparece el botón de carrito. Desactivado: primero se añade al carrito y se confirma aquí."
-          />
-          <Toggle
-            checked={prefs.cart_persist}
-            onChange={(value) => onTogglePref('cart_persist', value)}
-            label="Memoria del carrito"
-            hint="Conserva los artículos pendientes al recargar o cambiar de página. Si se desactiva, se pierden al salir."
-          />
-        </div>
-
-        <div className="space-y-2 border-b border-white/10 px-3 py-3">
-          <label className="flex h-10 items-center gap-2 rounded-xl border border-fuchsia-300/15 bg-black/50 px-3 transition focus-within:border-fuchsia-300/50">
-            <SearchIcon size={13} className="text-white/35" />
+        <div className="space-y-1.5 border-b border-white/10 px-3 py-2">
+          <label className="flex h-8 items-center gap-2 rounded-lg border border-fuchsia-300/15 bg-black/50 px-2.5 transition focus-within:border-fuchsia-300/50">
+            <SearchIcon size={12} className="text-white/35" />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Buscar en el carrito…"
-              className="min-w-0 flex-1 bg-transparent text-[10px] font-bold text-white outline-none placeholder:text-white/25"
+              className="min-w-0 flex-1 bg-transparent text-[9px] font-bold text-white outline-none placeholder:text-white/25"
             />
           </label>
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1">
             <ShopMultiFilterDropdown
-              label="Categoría"
+              label="Cat."
               allLabel={`Todas (${entries.length})`}
               value={categoryFilter}
               onChange={setCategoryFilter}
               options={categoryOptions}
-              triggerClassName="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-gradient-to-br from-white/[0.06] to-black/40 px-2.5 text-[8px] font-black uppercase tracking-widest text-white/70 transition hover:border-fuchsia-300/35 hover:text-white"
+              triggerClassName={compactTrigger}
             />
             <ShopMultiFilterDropdown
-              label="Rareza"
+              label="Rar."
               allLabel="Todas"
               value={rarityFilter}
               onChange={setRarityFilter}
               options={rarityOptions}
-              triggerClassName="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-gradient-to-br from-white/[0.06] to-black/40 px-2.5 text-[8px] font-black uppercase tracking-widest text-white/70 transition hover:border-fuchsia-300/35 hover:text-white"
+              triggerClassName={compactTrigger}
             />
             <ShopSortDropdown
               value={sort}
               onChange={(value) => setSort(value as typeof sort)}
               label="Ordenar carrito"
+              triggerClassName={compactTrigger}
               options={[
-                { id: 'added', label: 'Orden de añadido', icon: 'added', color: '#22d3ee' },
-                { id: 'name-asc', label: 'Nombre A → Z', icon: 'name-asc', color: '#a78bfa' },
-                { id: 'name-desc', label: 'Nombre Z → A', icon: 'name-desc', color: '#c4b5fd' },
-                { id: 'price-asc', label: 'Precio: menor', icon: 'price-asc', color: '#34d399' },
-                { id: 'price-desc', label: 'Precio: mayor', icon: 'price-desc', color: '#fbbf24' },
-                { id: 'rarity-desc', label: 'Rareza: mayor', icon: 'rarity', color: '#f472b6' },
-                { id: 'rarity-asc', label: 'Rareza: menor', icon: 'rarity', color: '#94a3b8' },
+                { id: 'added', label: 'Añadido', icon: 'added', color: '#22d3ee' },
+                { id: 'name-asc', label: 'A → Z', icon: 'name-asc', color: '#a78bfa' },
+                { id: 'name-desc', label: 'Z → A', icon: 'name-desc', color: '#c4b5fd' },
+                { id: 'price-asc', label: 'Precio ↑', icon: 'price-asc', color: '#34d399' },
+                { id: 'price-desc', label: 'Precio ↓', icon: 'price-desc', color: '#fbbf24' },
+                { id: 'rarity-desc', label: 'Rareza ↓', icon: 'rarity', color: '#f472b6' },
+                { id: 'rarity-asc', label: 'Rareza ↑', icon: 'rarity', color: '#94a3b8' },
               ]}
             />
-            <ShopGroupDropdown value={groupBy} onChange={setGroupBy} />
+            <ShopGroupDropdown value={groupBy} onChange={setGroupBy} triggerClassName={compactTrigger} />
             {hasActiveFilters && (
-              <button type="button" onClick={clearFilters} className="inline-flex h-9 items-center gap-1 rounded-xl border border-rose-400/30 bg-rose-400/10 px-2.5 text-[8px] font-black uppercase tracking-widest text-rose-200 transition hover:bg-rose-400/20">
-                <CloseIcon size={10} /> Limpiar
+              <button type="button" onClick={clearFilters} className="inline-flex h-8 items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-400/10 px-2 text-[7px] font-black uppercase tracking-wider text-rose-200 transition hover:bg-rose-400/20">
+                <CloseIcon size={9} /> Limpiar
               </button>
             )}
           </div>
           {hasActiveFilters && (
-            <p className="text-[7px] font-black uppercase tracking-widest text-white/30">Mostrando {filtered.length} de {entries.length} artículos</p>
+            <p className="text-[6px] font-black uppercase tracking-widest text-white/30">Mostrando {filtered.length} de {entries.length} artículos</p>
           )}
         </div>
 
@@ -489,53 +500,57 @@ export default function CartDrawer({
           )}
         </div>
 
-        <div className="space-y-2.5 border-t border-white/10 bg-black/40 p-3">
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-fuchsia-400/20 bg-fuchsia-500/[0.06] p-2.5">
-            <label className="inline-flex items-center gap-1.5 text-[8px] font-black uppercase tracking-widest text-white/55">
+        <div className="space-y-2 border-t border-white/10 bg-black/40 px-3 py-2">
+          <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto rounded-xl border border-fuchsia-400/20 bg-fuchsia-500/[0.06] px-2 py-1.5 custom-scrollbar">
+            <label className="inline-flex shrink-0 items-center gap-1 text-[7px] font-black uppercase tracking-wider text-white/55" title="Seleccionar todos">
               <input
                 type="checkbox"
                 checked={allSelected}
                 disabled={eligibleWish.length === 0}
                 onChange={onSelectAll}
                 className="cart-check"
+                style={{ width: 16, height: 16 }}
               />
-              <ListCheckIcon size={11} /> Todos
+              <ListCheckIcon size={10} /> Todos
             </label>
-            <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+            <div className="ml-auto flex shrink-0 items-center gap-1">
               <button
                 type="button"
                 disabled={selectedCount === 0}
                 onClick={onAddWishes}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-fuchsia-300/35 bg-fuchsia-400/15 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-fuchsia-100 transition hover:bg-fuchsia-400/25 disabled:opacity-35"
+                title="Añadir seleccionados a deseados"
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-fuchsia-300/35 bg-fuchsia-400/15 px-2 py-1 text-[7px] font-black uppercase tracking-wider text-fuchsia-100 transition hover:bg-fuchsia-400/25 disabled:opacity-35"
               >
-                <StarIcon size={11} /> Añadir deseados ({selectedCount})
+                <StarIcon size={10} /> Deseados ({selectedCount})
               </button>
               <button
                 type="button"
                 disabled={selectedCount === 0 || !onAddSaves}
                 onClick={onAddSaves}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300/35 bg-amber-400/15 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-amber-100 transition hover:bg-amber-400/25 disabled:opacity-35"
+                title="Guardar seleccionados"
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-300/35 bg-amber-400/15 px-2 py-1 text-[7px] font-black uppercase tracking-wider text-amber-100 transition hover:bg-amber-400/25 disabled:opacity-35"
               >
-                <SaveIcon size={11} /> Guardar seleccionados ({selectedCount})
+                <SaveIcon size={10} /> Guardar ({selectedCount})
               </button>
               <button
                 type="button"
                 disabled={selectedCount === 0}
                 onClick={onRemoveSelected}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-400/35 bg-rose-500/15 px-3 py-1.5 text-[8px] font-black uppercase tracking-widest text-rose-200 transition hover:bg-rose-500/25 disabled:opacity-35"
+                title="Eliminar seleccionados"
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-400/35 bg-rose-500/15 px-2 py-1 text-[7px] font-black uppercase tracking-wider text-rose-200 transition hover:bg-rose-500/25 disabled:opacity-35"
               >
-                <TrashIcon size={11} /> Eliminar seleccionados ({selectedCount})
+                <TrashIcon size={10} /> Eliminar ({selectedCount})
               </button>
             </div>
           </div>
 
           <div className="flex items-end justify-between gap-3">
             <div>
-              <p className="text-[8px] font-black uppercase tracking-widest text-white/35">Total del carrito</p>
-              {totals.points > 0 && <p className="inline-flex items-center gap-1.5 font-header text-xl font-black text-white"><BeatzIcon size={16} /> {totals.points.toLocaleString()} Beatz</p>}
+              <p className="text-[7px] font-black uppercase tracking-widest text-white/35">Total</p>
+              {totals.points > 0 && <p className="inline-flex items-center gap-1.5 font-header text-lg font-black leading-none text-white"><BeatzIcon size={14} /> {totals.points.toLocaleString()} Beatz</p>}
               {totals.coins > 0 && (
-                <p className="inline-flex items-center gap-1.5 font-header text-sm font-black text-amber-200">
-                  <CurrencyIcon currency="COINS" season={season} size={14} /> {totals.coins.toLocaleString()} {coinName}
+                <p className="inline-flex items-center gap-1.5 font-header text-xs font-black leading-none text-amber-200">
+                  <CurrencyIcon currency="COINS" season={season} size={12} /> {totals.coins.toLocaleString()} {coinName}
                 </p>
               )}
               {totals.points === 0 && totals.coins === 0 && <p className="font-header text-lg font-black text-white/40">0</p>}
@@ -544,14 +559,14 @@ export default function CartDrawer({
               type="button"
               disabled={busy || entries.length === 0}
               onClick={onCheckout}
-              className="inline-flex items-center gap-2 rounded-xl border border-fuchsia-300/40 bg-gradient-to-r from-cyan-400/25 via-fuchsia-500/25 to-amber-300/20 px-5 py-3 text-[9px] font-black uppercase tracking-widest text-white transition hover:border-fuchsia-200 disabled:opacity-40"
+              className="inline-flex items-center gap-2 rounded-xl border border-fuchsia-300/40 bg-gradient-to-r from-cyan-400/25 via-fuchsia-500/25 to-amber-300/20 px-4 py-2.5 text-[8px] font-black uppercase tracking-widest text-white transition hover:border-fuchsia-200 disabled:opacity-40"
             >
-              <CartIcon size={13} /> {busy ? (
-                <><span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" /> Procesando…</>
+              <CartIcon size={12} /> {busy ? (
+                <><span className="h-3 w-3 animate-spin rounded-full border-2 border-white/30 border-t-white" /> Procesando…</>
               ) : 'Confirmar compra'}
             </button>
           </div>
-          <p className="text-[7px] leading-relaxed text-white/25">Los artículos no acumulables solo pueden añadirse una vez. Si no tienes saldo, te mostraremos opciones para recargar.</p>
+          <p className="text-[6px] leading-relaxed text-white/25">Los artículos no acumulables solo pueden añadirse una vez.</p>
         </div>
       </div>
   );

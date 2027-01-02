@@ -325,6 +325,7 @@ export const useGameEngine = (
   const msPrecisionRef = useRef(false);
   const scrollSpeedRef = useRef(GAME_CONFIG.scrollSpeed);
   const backgroundImagesRef = useRef<Map<string, { img: HTMLImageElement | null; failed: boolean }>>(new Map());
+  const backgroundCacheRef = useRef<Map<string, HTMLCanvasElement>>(new Map());
   const elementImagesRef = useRef<Map<string, HTMLImageElement | 'error'>>(new Map());
   const lastHudKeyRef = useRef('');
   const pauseCountRef = useRef(0);
@@ -650,7 +651,8 @@ export const useGameEngine = (
           remainingNotesRef.current = Math.max(0, remainingNotesRef.current - 1);
           triggerEvents(hold.missEvents, elapsed);
           const effectiveScrollSpeed = scrollSpeedRef.current * (levelConfig?.complexitySpeed ?? 1) * (eventsStateRef.current?.currentSpeed ?? 1);
-          hold.y = GAME_CONFIG.hitZoneY - (hold.time - elapsed) * effectiveScrollSpeed;
+          hold.y = GAME_CONFIG.hitZoneY;
+          void effectiveScrollSpeed;
           missAnimRef.current.push({ note: { ...hold }, startTime: Date.now(), failed: true });
           activeHolds.splice(i, 1);
           registerHitGroup(['miss'], 1);
@@ -765,10 +767,11 @@ export const useGameEngine = (
         ctx.restore();
       };
       const isHudSceneElement = (element: NonNullable<typeof sceneElements>[number]) => element.system === 'hud' || element.layerId === 'layer_hud' || layerById.get(element.layerId ?? '')?.kind === 'hud';
-      const layerOrderOfElement = (element: NonNullable<typeof sceneElements>[number]) => element.layerId ? (layerById.get(element.layerId)?.order ?? 0) : 0;
+      const chartOrder = layerById.get('layer_chart')?.order ?? 0;
+      const layerOrderOfElement = (element: NonNullable<typeof sceneElements>[number]) => element.layerId ? (layerById.get(element.layerId)?.order ?? 0) : -1;
       const sortedSceneElements = [...sceneElements].sort((a, b) => a.zIndex - b.zIndex);
-      const backSceneElements = sortedSceneElements.filter((element) => !isHudSceneElement(element) && layerOrderOfElement(element) <= 1);
-      const frontSceneElements = sortedSceneElements.filter((element) => !isHudSceneElement(element) && layerOrderOfElement(element) > 1);
+      const backSceneElements = sortedSceneElements.filter((element) => !isHudSceneElement(element) && layerOrderOfElement(element) < chartOrder);
+      const frontSceneElements = sortedSceneElements.filter((element) => !isHudSceneElement(element) && layerOrderOfElement(element) >= chartOrder);
       const hudSceneElements = sortedSceneElements.filter(isHudSceneElement);
       const drawRuntimeSceneElement = (element: NonNullable<typeof sceneElements>[number]) => {
         const elementLayer = element.layerId ? layerById.get(element.layerId) : undefined;
@@ -811,71 +814,87 @@ export const useGameEngine = (
       const paintBackground = (rawValue: string, alpha: number) => {
         if (alpha <= 0.001) return;
         const rawBackground = rawValue.trim();
-        const isHexBackground = /^#[0-9a-fA-F]{3,8}$/.test(rawBackground);
-        const isThemeBackground = rawBackground.toLowerCase() in BG_THEMES;
-        const isImageBackground = /^https?:\/\//i.test(rawBackground) || rawBackground.startsWith('data:image/') || rawBackground.startsWith('/');
+        const cacheKey = `${W}x${H}:${levelConfig?.id ?? ''}:${rawBackground}`;
+        let cached = backgroundCacheRef.current.get(cacheKey);
+        if (!cached) {
+          const off = document.createElement('canvas');
+          off.width = W;
+          off.height = H;
+          const octx = off.getContext('2d');
+          if (!octx) return;
+          const isHexBackground = /^#[0-9a-fA-F]{3,8}$/.test(rawBackground);
+          const isThemeBackground = rawBackground.toLowerCase() in BG_THEMES;
+          const isImageBackground = /^https?:\/\//i.test(rawBackground) || rawBackground.startsWith('data:image/') || rawBackground.startsWith('/');
+          let drewImage = false;
+          if (isImageBackground) {
+            const cache = backgroundImagesRef.current;
+            let entry = cache.get(rawBackground);
+            if (!entry) {
+              const img = new Image();
+              img.decoding = 'async';
+              const nextEntry: { img: HTMLImageElement | null; failed: boolean } = { img: null, failed: false };
+              cache.set(rawBackground, nextEntry);
+              img.onload = () => { nextEntry.img = img; backgroundCacheRef.current.delete(cacheKey); };
+              img.onerror = () => { nextEntry.failed = true; nextEntry.img = null; backgroundCacheRef.current.delete(cacheKey); };
+              img.src = rawBackground;
+              entry = nextEntry;
+            }
+            const backgroundImage = entry.img;
+            if (backgroundImage && backgroundImage.complete && backgroundImage.naturalWidth > 0) {
+              const imgRatio = backgroundImage.naturalWidth / backgroundImage.naturalHeight;
+              const canvasRatio = W / H;
+              let drawW = W, drawH = H, drawX = 0, drawY = 0;
+              if (imgRatio > canvasRatio) { drawW = H * imgRatio; drawX = (W - drawW) / 2; }
+              else { drawH = W / imgRatio; drawY = (H - drawH) / 2; }
+              octx.save();
+              octx.globalAlpha = 0.82;
+              octx.drawImage(backgroundImage, drawX, drawY, drawW, drawH);
+              octx.restore();
+              const vignette = octx.createLinearGradient(0, 0, 0, H);
+              vignette.addColorStop(0, 'rgba(4,6,18,0.42)');
+              vignette.addColorStop(0.45, 'rgba(4,6,18,0.22)');
+              vignette.addColorStop(1, 'rgba(2,4,12,0.86)');
+              octx.fillStyle = vignette;
+              octx.fillRect(0, 0, W, H);
+              octx.fillStyle = 'rgba(255,255,255,0.03)';
+              octx.fillRect(0, 0, W, H * 0.02);
+              drewImage = true;
+            }
+          }
+          if (!drewImage) {
+            const theme = isThemeBackground ? BG_THEMES[rawBackground.toLowerCase()] : null;
+            if (theme) {
+              const g = octx.createLinearGradient(0, 0, W, H);
+              g.addColorStop(0, theme[0]);
+              g.addColorStop(0.55, theme[1]);
+              g.addColorStop(1, theme[2]);
+              octx.fillStyle = g;
+              octx.fillRect(0, 0, W, H);
+              const glow = octx.createRadialGradient(W * 0.5, H * 0.38, 20, W * 0.5, H * 0.38, W * 0.7);
+              glow.addColorStop(0, 'rgba(104,207,255,0.14)');
+              glow.addColorStop(0.55, 'rgba(189,0,255,0.07)');
+              glow.addColorStop(1, 'rgba(0,0,0,0.5)');
+              octx.fillStyle = glow;
+              octx.fillRect(0, 0, W, H);
+            } else {
+              const bgColor = isHexBackground ? rawBackground : (levelConfig?.colors.background ?? '#000a1a');
+              const bg = octx.createLinearGradient(0, 0, 0, H);
+              bg.addColorStop(0, bgColor);
+              bg.addColorStop(1, '#000000');
+              octx.fillStyle = bg;
+              octx.fillRect(0, 0, W, H);
+            }
+          }
+          cached = off;
+          backgroundCacheRef.current.set(cacheKey, off);
+          if (backgroundCacheRef.current.size > 6) {
+            const firstKey = backgroundCacheRef.current.keys().next().value;
+            if (firstKey) backgroundCacheRef.current.delete(firstKey);
+          }
+        }
         ctx.save();
         ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-        let drewImage = false;
-        if (isImageBackground) {
-          const cache = backgroundImagesRef.current;
-          let entry = cache.get(rawBackground);
-          if (!entry) {
-            const img = new Image();
-            img.decoding = 'async';
-            const nextEntry: { img: HTMLImageElement | null; failed: boolean } = { img: null, failed: false };
-            cache.set(rawBackground, nextEntry);
-            img.onload = () => { nextEntry.img = img; };
-            img.onerror = () => { nextEntry.failed = true; nextEntry.img = null; };
-            img.src = rawBackground;
-            entry = nextEntry;
-          }
-          const backgroundImage = entry.img;
-          if (backgroundImage && backgroundImage.complete && backgroundImage.naturalWidth > 0) {
-            const imgRatio = backgroundImage.naturalWidth / backgroundImage.naturalHeight;
-            const canvasRatio = W / H;
-            let drawW = W, drawH = H, drawX = 0, drawY = 0;
-            if (imgRatio > canvasRatio) { drawW = H * imgRatio; drawX = (W - drawW) / 2; }
-            else { drawH = W / imgRatio; drawY = (H - drawH) / 2; }
-            ctx.save();
-            ctx.globalAlpha = Math.max(0, Math.min(1, alpha)) * 0.82;
-            ctx.drawImage(backgroundImage, drawX, drawY, drawW, drawH);
-            ctx.restore();
-            const vignette = ctx.createLinearGradient(0, 0, 0, H);
-            vignette.addColorStop(0, 'rgba(4,6,18,0.42)');
-            vignette.addColorStop(0.45, 'rgba(4,6,18,0.22)');
-            vignette.addColorStop(1, 'rgba(2,4,12,0.86)');
-            ctx.fillStyle = vignette;
-            ctx.fillRect(0, 0, W, H);
-            ctx.fillStyle = 'rgba(255,255,255,0.03)';
-            ctx.fillRect(0, 0, W, H * 0.02);
-            drewImage = true;
-          }
-        }
-        if (!drewImage) {
-          const theme = isThemeBackground ? BG_THEMES[rawBackground.toLowerCase()] : null;
-          if (theme) {
-            const g = ctx.createLinearGradient(0, 0, W, H);
-            g.addColorStop(0, theme[0]);
-            g.addColorStop(0.55, theme[1]);
-            g.addColorStop(1, theme[2]);
-            ctx.fillStyle = g;
-            ctx.fillRect(0, 0, W, H);
-            const glow = ctx.createRadialGradient(W * 0.5, H * 0.38, 20, W * 0.5, H * 0.38, W * 0.7);
-            glow.addColorStop(0, 'rgba(104,207,255,0.14)');
-            glow.addColorStop(0.55, 'rgba(189,0,255,0.07)');
-            glow.addColorStop(1, 'rgba(0,0,0,0.5)');
-            ctx.fillStyle = glow;
-            ctx.fillRect(0, 0, W, H);
-          } else {
-            const bgColor = isHexBackground ? rawBackground : (levelConfig?.colors.background ?? '#000a1a');
-            const bg = ctx.createLinearGradient(0, 0, 0, H);
-            bg.addColorStop(0, bgColor);
-            bg.addColorStop(1, '#000000');
-            ctx.fillStyle = bg;
-            ctx.fillRect(0, 0, W, H);
-          }
-        }
+        ctx.drawImage(cached, 0, 0);
         ctx.restore();
       };
       const currentBgRaw = (evState.background || levelConfig?.backgroundUrl || '').trim();
@@ -1301,14 +1320,20 @@ export const useGameEngine = (
 
       // HUD / GUI: transformaciones y opacidad configurables sin verse afectado por eventos salvo alcance explícito.
       if (typeof document !== 'undefined') {
-        const hudStyle = `${hudRuntime.visible ? 1 : 0}|${hudRuntime.x.toFixed(2)}|${hudRuntime.y.toFixed(2)}|${hudRuntime.scale.toFixed(3)}|${hudRuntime.rotation.toFixed(2)}|${hudRuntime.opacity.toFixed(3)}|${hudRuntime.filterCss}`;
+        const autoHudFilter = combineFilters(
+          autoRuntime.pulse > 0.001 ? pulseFilter : '',
+          autoRuntime.flashAlpha > 0.02 ? flashFilter : '',
+        );
+        const hudScale = hudRuntime.scale * (1 + Math.max(0, autoRuntime.bounce) * 0.02);
+        const hudFilter = combineFilters(hudRuntime.filterCss, autoHudFilter);
+        const hudStyle = `${hudRuntime.visible ? 1 : 0}|${hudRuntime.x.toFixed(2)}|${hudRuntime.y.toFixed(2)}|${hudScale.toFixed(3)}|${hudRuntime.rotation.toFixed(2)}|${hudRuntime.opacity.toFixed(3)}|${hudFilter}`;
         if (hudStyle !== lastHudKeyRef.current) {
           lastHudKeyRef.current = hudStyle;
-          const transform = `translate(${hudRuntime.x.toFixed(2)}px, ${hudRuntime.y.toFixed(2)}px) rotate(${hudRuntime.rotation.toFixed(2)}deg) scale(${hudRuntime.scale.toFixed(3)})`;
+          const transform = `translate(${hudRuntime.x.toFixed(2)}px, ${hudRuntime.y.toFixed(2)}px) rotate(${hudRuntime.rotation.toFixed(2)}deg) scale(${hudScale.toFixed(3)})`;
           document.querySelectorAll<HTMLElement>('[data-play-hud]').forEach((node) => {
             node.style.transform = transform;
             node.style.opacity = hudRuntime.visible ? String(hudRuntime.opacity) : '0';
-            node.style.filter = hudRuntime.filterCss || '';
+            node.style.filter = hudFilter || '';
             node.style.visibility = hudRuntime.visible ? '' : 'hidden';
             node.style.transformOrigin = 'center center';
           });
@@ -1328,6 +1353,7 @@ export const useGameEngine = (
         isPlayingRef.current = false;
         isGameOverRef.current = true;
         backgroundImagesRef.current.clear();
+        backgroundCacheRef.current.clear();
         elementImagesRef.current.clear();
         if (audioRef.current) {
           audioRef.current.pause();
@@ -1629,6 +1655,7 @@ export const useGameEngine = (
     }
     allNotesPassedAtRef.current = null;
     backgroundImagesRef.current.clear();
+    backgroundCacheRef.current.clear();
     elementImagesRef.current.clear();
     lastHudKeyRef.current = '';
     if (typeof document !== 'undefined') {

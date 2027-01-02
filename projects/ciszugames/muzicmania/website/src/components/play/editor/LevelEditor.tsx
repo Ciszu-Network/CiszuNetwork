@@ -35,6 +35,7 @@ import {
   type CustomLevelSummary,
   makeId,
   type EditorProjectState,
+  type EditorSpecialSelection,
   type EditorChartVariant,
   type EditorRecording,
 } from '@/lib/editor/editorModel';
@@ -59,6 +60,7 @@ import {
 import { uploadEditorImage } from '@/lib/editor/imageUpload';
 import EditorCanvas, { DEFAULT_CANVAS_VIEW, type CanvasView, type EditorTool } from './EditorCanvas';
 import EditorTimeline, { noteKey, type TimelineTab } from './EditorTimeline';
+import { preloadEditorSpectrum } from './EditorSpectrogram';
 import EditorPanel, { type RightPanelTab } from './EditorPanel';
 import { editorTheme } from './editorTheme';
 import AlbumPanel from '../AlbumPanel';
@@ -76,7 +78,11 @@ import EditorConfigModal from './EditorConfigModal';
 import {
   FloatingWindow,
   clampRect,
+  dockZoneForRect,
+  dockZoneTargetRect,
+  layoutDockedRects,
   layoutWindowRects,
+  type WindowDockZone,
   type WindowRect,
   type WindowRects,
 } from './EditorWindows';
@@ -328,9 +334,13 @@ export default function LevelEditor({
   const [playbackKey, setPlaybackKey] = useState(0);
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   const [selectedElementIds, setSelectedElementIds] = useState<Set<string>>(() => new Set());
+  const [selectedSpecial, setSelectedSpecial] = useState<EditorSpecialSelection | null>(null);
   const [activeLayerId, setActiveLayerId] = useState<string | null>(null);
   const [shapeDefaults, setShapeDefaults] = useState<{ type: EditorElement['kind']; sides: number; color: string; strokeWidth: number; opacity: number; fillEnabled: boolean; strokeEnabled: boolean }>({ type: 'shape', sides: 5, color: '#f472b6', strokeWidth: 3, opacity: 1, fillEnabled: true, strokeEnabled: false });
   const [wandTolerance, setWandTolerance] = useState(12);
+  const [fillTolerance, setFillTolerance] = useState(15);
+  const [eraseRadius, setEraseRadius] = useState(22);
+  const [brushPreset, setBrushPreset] = useState<'fine' | 'medium' | 'thick' | 'neon'>('medium');
   const strokeElementRef = useRef<string | null>(null);
   const [selectedNoteKey, setSelectedNoteKey] = useState<string | null>(null);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
@@ -377,6 +387,9 @@ export default function LevelEditor({
   const workspaceRef = useRef<HTMLDivElement | null>(null);
   const [workspaceSize, setWorkspaceSize] = useState({ width: 1180, height: 620 });
   const [windowRects, setWindowRects] = useState<WindowRects>(() => layoutWindowRects(1180, 620, 'completo'));
+  const [floatingWindows, setFloatingWindows] = useState<Partial<Record<EditorWindowId, boolean>>>({});
+  const [windowRoles, setWindowRoles] = useState<Record<EditorWindowId, EditorWindowId>>({ preview: 'preview', timeline: 'timeline', inspector: 'inspector', tools: 'tools' });
+  const [draggingWindowId, setDraggingWindowId] = useState<EditorWindowId | null>(null);
   const layoutDirtyRef = useRef(false);
   const rectsInitializedRef = useRef(false);
 
@@ -389,6 +402,10 @@ export default function LevelEditor({
   const track = useMemo(() => TRACKS_DATA.find((item) => item.id === project.trackId), [project.trackId]);
   const policy = useMemo(() => projectPolicyScan(project), [project]);
   const preset = COMPLEXITY_PRESETS[project.complexity] ?? COMPLEXITY_PRESETS.normal;
+  useEffect(() => {
+    preloadEditorSpectrum(project.audioUrl, project.trackId);
+  }, [project.audioUrl, project.trackId]);
+
   const editorKeys = useMemo(() => resolveEditorKeys(prefs), [prefs]);
   const keyMap = useMemo(() => editorKeyMap(prefs), [prefs]);
   const selectedElement = useMemo(
@@ -744,6 +761,8 @@ export default function LevelEditor({
     lastCoalesceRef.current = null;
     setSelectedElementId(null);
     setSelectedElementIds(new Set());
+    setSelectedSpecial(null);
+    setActiveLayerId(null);
     setSelectedNoteKey(null);
     setSelectedEventId(null);
     setSelectedKeyframeIndex(null);
@@ -781,17 +800,46 @@ export default function LevelEditor({
       if (next.has(id)) next.delete(id); else next.add(id);
       return next;
     });
+    setSelectedSpecial(null);
     setSelectedNoteKey(null);
     setSelectedNoteKeys(new Set());
     setSelectedEventId(null);
     setSelectedEventIds(new Set());
     setSelectedKeyframeIndex(null);
     setSelectedKeyframeIndices(new Set());
-    if (id) setPanelTab('inspector');
+    if (id) {
+      const element = projectRef.current.elements.find((entry) => entry.id === id);
+      if (element) {
+        const layerId = element.layerId || (element.system === 'hud' ? 'layer_hud' : null);
+        if (layerId) setActiveLayerId(layerId);
+      }
+      setPanelTab('inspector');
+    }
+  }, []);
+
+  const selectSpecial = useCallback((selection: EditorSpecialSelection | null) => {
+    setSelectedSpecial(selection);
+    setSelectedElementId(null);
+    setSelectedElementIds(new Set());
+    setSelectedNoteKey(null);
+    setSelectedNoteKeys(new Set());
+    setSelectedEventId(null);
+    setSelectedEventIds(new Set());
+    setSelectedKeyframeIndex(null);
+    setSelectedKeyframeIndices(new Set());
+    if (!selection) return;
+    if (selection.kind === 'column') setActiveLayerId('layer_chart');
+    else if (selection.kind === 'hudPanel') setActiveLayerId('layer_hud');
+    else if (selection.kind === 'layer') setActiveLayerId(selection.id);
+    else if (selection.kind === 'group') {
+      const group = projectRef.current.scene.groups.find((entry) => entry.id === selection.id);
+      if (group?.layerId) setActiveLayerId(group.layerId);
+    }
   }, []);
 
   const selectElements = useCallback((ids: Set<string>) => {
     const clean = new Set(Array.from(ids).filter(Boolean));
+    setSelectedSpecial(null);
     setSelectedElementIds(clean);
     const first = Array.from(clean)[0] ?? null;
     setSelectedElementId(first);
@@ -812,6 +860,7 @@ export default function LevelEditor({
     }
     setSelectedElementId(null);
     setSelectedElementIds(new Set());
+    setSelectedSpecial(null);
     setSelectedEventId(null);
     setSelectedEventIds(new Set());
     setSelectedKeyframeIndex(null);
@@ -872,6 +921,7 @@ export default function LevelEditor({
     if (first) {
       setSelectedElementId(null);
       setSelectedElementIds(new Set());
+      setSelectedSpecial(null);
       setSelectedNoteKey(null);
       setSelectedNoteKeys(new Set());
       setSelectedKeyframeIndex(null);
@@ -1242,13 +1292,13 @@ export default function LevelEditor({
         const localX = (x - resolved.x) * Math.cos(angle) - (y - resolved.y) * Math.sin(angle);
         const localY = (x - resolved.x) * Math.sin(angle) + (y - resolved.y) * Math.cos(angle);
         const worldPoints = (candidate.points ?? []).map((point) => ({ x: point.x * scaleX, y: point.y * scaleY }));
-        const nearIndex = worldPoints.findIndex((point) => Math.hypot(point.x - localX, point.y - localY) <= 22);
+        const nearIndex = worldPoints.findIndex((point) => Math.hypot(point.x - localX, point.y - localY) <= eraseRadius);
         if (nearIndex >= 0) {
           // Elimina un bloque de puntos cercanos al puntero (radio de borrado).
           const filtered = (candidate.points ?? []).filter((point) => {
             const px = point.x * scaleX;
             const py = point.y * scaleY;
-            return Math.hypot(px - localX, py - localY) > 22;
+            return Math.hypot(px - localX, py - localY) > eraseRadius;
           });
           if (filtered.length < 2) {
             applyChange((state) => ({ ...state, elements: state.elements.filter((element) => element.id !== candidate.id) }));
@@ -1306,7 +1356,7 @@ export default function LevelEditor({
         startTime: element.startTime,
         endTime: element.endTime,
         groupId,
-        layerId: element.layerId ?? activeLayerId ?? null,
+        layerId: element.layerId ?? (activeLayerId && projectRef.current.scene.layers.find((layer) => layer.id === activeLayerId && !layer.system)?.id) ?? null,
         keyframes: [],
       });
       letterElements.push(letter);
@@ -1369,6 +1419,26 @@ export default function LevelEditor({
     applyChange({ elements });
   }, [applyChange]);
 
+  const ensureUserLayer = useCallback(() => {
+    const current = projectRef.current;
+    const active = activeLayerId ? current.scene.layers.find((layer) => layer.id === activeLayerId) : null;
+    if (active && !active.system) return { layerId: active.id, createLayer: false as const };
+    const userLayers = current.scene.layers.filter((layer) => !layer.system);
+    const layer = {
+      id: makeId('layer'),
+      name: `Capa ${userLayers.length + 1}`,
+      kind: 'graphics' as const,
+      parentId: 'layer_gameplay',
+      order: 10 + userLayers.length * 10,
+      opacity: 1,
+      visible: true,
+      vector: false,
+      mask: false,
+    };
+    setActiveLayerId(layer.id);
+    return { layerId: layer.id, createLayer: layer };
+  }, [activeLayerId]);
+
   const currentLayerPlacement = useCallback((fallbackGroup: string | null) => {
     const current = projectRef.current;
     const layer = activeLayerId ? current.scene.layers.find((entry) => entry.id === activeLayerId) : null;
@@ -1393,17 +1463,22 @@ export default function LevelEditor({
       element.strokeEnabled = shapeDefaults.strokeEnabled;
       if (shapeDefaults.strokeEnabled) element.stroke = shapeDefaults.color;
     }
-    const placement = currentLayerPlacement('gameplay_root');
-    if (placement.layerId) element.layerId = placement.layerId;
-    if (placement.system) element.system = placement.system;
-    if (placement.groupId) element.groupId = placement.groupId;
-    applyChange((state) => ({ ...state, elements: [...state.elements, element] }));
+    const placement = ensureUserLayer();
+    element.layerId = placement.layerId;
+    element.groupId = 'gameplay_root';
+    applyChange((state) => ({
+      ...state,
+      ...(placement.createLayer && !state.scene.layers.some((layer) => layer.id === placement.layerId)
+        ? { scene: { ...state.scene, layers: [...state.scene.layers, placement.createLayer] } }
+        : {}),
+      elements: [...state.elements, element],
+    }));
     setSelectedElementId(element.id);
     setSelectedElementIds(new Set([element.id]));
     setSelectedNoteKey(null);
     setSelectedEventId(null);
     setPanelTab('inspector');
-  }, [applyChange, currentLayerPlacement, shapeDefaults]);
+  }, [applyChange, ensureUserLayer, shapeDefaults]);
 
   const placeVectorPoint = useCallback((x: number, y: number, mode: 'pen' | 'brush', phase: 'start' | 'move' | 'end') => {
     const current = projectRef.current;
@@ -1439,12 +1514,17 @@ export default function LevelEditor({
       created.openPath = mode === 'brush';
       created.vector = !raster;
       created.rasterized = raster;
-      const placement = currentLayerPlacement('gameplay_root');
-      if (placement.layerId) created.layerId = placement.layerId;
-      if (placement.system) created.system = placement.system;
-      if (placement.groupId) created.groupId = placement.groupId;
+      const placement = ensureUserLayer();
+      created.layerId = placement.layerId;
+      created.groupId = 'gameplay_root';
       strokeElementRef.current = mode === 'brush' ? created.id : null;
-      applyChange((state) => ({ ...state, elements: [...state.elements, created] }));
+      applyChange((state) => ({
+        ...state,
+        ...(placement.createLayer && !state.scene.layers.some((layer) => layer.id === placement.layerId)
+          ? { scene: { ...state.scene, layers: [...state.scene.layers, placement.createLayer] } }
+          : {}),
+        elements: [...state.elements, created],
+      }));
       setSelectedElementId(created.id);
       setSelectedElementIds(new Set([created.id]));
       setSelectedNoteKey(null);
@@ -1464,12 +1544,14 @@ export default function LevelEditor({
         ? { ...element, points: [...(element.points ?? []), nextPoint], vector: element.rasterized ? false : true, kind: mode === 'brush' ? 'brush' : (element.kind === 'brush' ? 'path' : element.kind), openPath: mode === 'brush' ? true : element.openPath }
         : element)),
     }), { coalesceKey: `vector-${target.id}` });
-  }, [activeLayerId, applyChange, currentLayerPlacement, selectedElementId, shapeDefaults]);
+  }, [activeLayerId, applyChange, ensureUserLayer, selectedElementId, shapeDefaults]);
 
-  const addNote = useCallback((type: 'tap' | 'hold' | 'mine', lane: number, time: number) => {
+  const addNote = useCallback((type: 'tap' | 'hold' | 'mine', lane: number, time: number, exact = false) => {
     const current = projectRef.current;
     const safeLane = Math.max(0, Math.min(3, lane));
-    const snapped = snapTime(time, current.bpm, preset.snapBeats);
+    const snapped = exact
+      ? round3(Math.max(0, Math.min(durationRef.current || 3600, time)))
+      : snapTime(time, current.bpm, preset.snapBeats);
     const existingIndex = current.notes.findIndex((note) => Math.abs(note.time - snapped) < 0.004 && note.lane === safeLane);
     if (existingIndex >= 0) {
       const existing = current.notes[existingIndex];
@@ -1513,6 +1595,17 @@ export default function LevelEditor({
       notes: state.notes.map((note, i) => (i === index ? nextNote : note)),
     }), { coalesceKey });
   }, [applyChange, selectedNoteKey]);
+
+  const resizeHold = useCallback((index: number, endTime: number) => {
+    const current = projectRef.current;
+    const note = current.notes[index];
+    if (!note || note.type !== 'hold') return;
+    const safeEnd = round3(Math.max(note.time + 0.05, endTime));
+    applyChange((state) => ({
+      ...state,
+      notes: state.notes.map((entry, i) => (i === index ? { ...entry, endTime: safeEnd } : entry)),
+    }), { coalesceKey: `hold-resize-${index}` });
+  }, [applyChange]);
 
   const moveNote = useCallback((index: number, time: number, lane: number) => {
     const current = projectRef.current;
@@ -2197,6 +2290,33 @@ export default function LevelEditor({
     const onKeyDown = (event: KeyboardEvent) => {
       if (isTypingTarget(event.target)) return;
       if (editorMode === 'record') return;
+      if (editorMode === 'editor' && selectedElement && !configOpen && !skinPickerOpen && !projectsOpen && !songLibraryOpen && !albumsOpen && !skeletonModalOpen && !resetSlotOpen && !unsavedOpen) {
+        const step = event.shiftKey ? 10 : event.ctrlKey || event.metaKey ? 1 : 2;
+        let dx = 0; let dy = 0; let rotDelta = 0; let scaleMul = 1;
+        if (event.key === 'ArrowLeft') dx = -step;
+        else if (event.key === 'ArrowRight') dx = step;
+        else if (event.key === 'ArrowUp') dy = -step;
+        else if (event.key === 'ArrowDown') dy = step;
+        else if (event.key === '[') rotDelta = event.shiftKey ? -15 : -5;
+        else if (event.key === ']') rotDelta = event.shiftKey ? 15 : 5;
+        else if (event.key === '+' || event.key === '=') scaleMul = 1.05;
+        else if (event.key === '-' || event.key === '_') scaleMul = 0.95;
+        if (dx !== 0 || dy !== 0) {
+          event.preventDefault();
+          updateElement(selectedElement.id, { x: round3(selectedElement.x + dx), y: round3(selectedElement.y + dy) }, `nudge-${selectedElement.id}`);
+          return;
+        }
+        if (rotDelta !== 0) {
+          event.preventDefault();
+          updateElement(selectedElement.id, { rotation: round3(selectedElement.rotation + rotDelta) }, `nudge-rot-${selectedElement.id}`);
+          return;
+        }
+        if (scaleMul !== 1) {
+          event.preventDefault();
+          updateElement(selectedElement.id, { scale: round3(Math.max(0.05, selectedElement.scale * scaleMul)) }, `nudge-scale-${selectedElement.id}`);
+          return;
+        }
+      }
       const shortcuts = prefs.shortcuts;
       if (matchesShortcut(event, shortcuts.save)) {
         event.preventDefault();
@@ -2301,25 +2421,31 @@ export default function LevelEditor({
 
   useEffect(() => {
     if (suspended || editorMode !== 'editor') return;
-    const { width, height } = workspaceSize;
+    const width = workspaceSize.width;
+    const height = workspaceSize.width < 980 ? Math.max(workspaceSize.height, 980) : workspaceSize.height;
+    const template = prefs.template === 'libre' ? 'completo' : prefs.template;
     if (!rectsInitializedRef.current) {
       rectsInitializedRef.current = true;
-      setWindowRects(layoutWindowRects(width, height, prefs.template === 'libre' ? 'completo' : prefs.template));
+      setWindowRects(layoutWindowRects(width, height, template));
       return;
     }
-    if (layoutDirtyRef.current || prefs.template === 'libre') {
-      const boundsHeight = width < 980 ? Math.max(height, 980) : height;
-      setWindowRects((prev) => {
-        const next = { ...prev };
-        for (const id of ['preview', 'timeline', 'inspector', 'tools'] as EditorWindowId[]) {
-          next[id] = clampRect(prev[id], { width, height: boundsHeight });
+    const docked = layoutDockedRects(width, height, template, {
+      visible: prefs.windowsVisible,
+      floating: floatingWindows,
+      roles: windowRoles,
+    });
+    setWindowRects((prev) => {
+      const next = { ...prev };
+      for (const id of ['preview', 'timeline', 'inspector', 'tools'] as EditorWindowId[]) {
+        if (floatingWindows[id]) {
+          next[id] = clampRect(prev[id], { width, height });
+        } else if (docked[id]) {
+          next[id] = { ...docked[id]!, z: prev[id]?.z ?? docked[id]!.z };
         }
-        return next;
-      });
-    } else {
-      setWindowRects(layoutWindowRects(width, height, prefs.template));
-    }
-  }, [editorMode, prefs.template, suspended, workspaceSize.height, workspaceSize.width]);
+      }
+      return next;
+    });
+  }, [editorMode, prefs.template, prefs.windowsVisible, suspended, workspaceSize.height, workspaceSize.width, floatingWindows, windowRoles]);
 
   const focusWindow = useCallback((id: EditorWindowId) => {
     setWindowRects((prev) => {
@@ -2331,16 +2457,32 @@ export default function LevelEditor({
 
   const handleWindowChange = useCallback((id: EditorWindowId, rect: WindowRect) => {
     layoutDirtyRef.current = true;
-    setWindowRects((prev) => ({ ...prev, [id]: rect }));
+    setWindowRects((prev) => ({ ...prev, [id]: { ...rect, z: prev[id].z } }));
+    setFloatingWindows((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
+  }, []);
+
+  const toggleFloatingWindow = useCallback((id: EditorWindowId) => {
+    setFloatingWindows((prev) => ({ ...prev, [id]: !prev[id] }));
+  }, []);
+
+  const dockWindow = useCallback((id: EditorWindowId, zone: WindowDockZone) => {
+    const targetRole: EditorWindowId = zone === 'left' ? 'tools' : zone === 'right' ? 'inspector' : zone === 'top' ? 'preview' : 'timeline';
+    setWindowRoles((prev) => {
+      const currentRole = prev[id] ?? id;
+      if (currentRole === targetRole) return prev;
+      const occupant = (Object.keys(prev) as EditorWindowId[]).find((win) => win !== id && prev[win] === targetRole);
+      const next = { ...prev, [id]: targetRole };
+      if (occupant) next[occupant] = currentRole;
+      return next;
+    });
+    setFloatingWindows((prev) => ({ ...prev, [id]: false }));
   }, []);
 
   const applyTemplate = useCallback((template: EditorLayoutTemplate) => {
-    if (template === 'libre') {
-      layoutDirtyRef.current = true;
-      return;
-    }
     layoutDirtyRef.current = false;
-    setWindowRects(layoutWindowRects(workspaceSize.width, workspaceSize.height, template));
+    setFloatingWindows({});
+    setWindowRoles({ preview: 'preview', timeline: 'timeline', inspector: 'inspector', tools: 'tools' });
+    setWindowRects(layoutWindowRects(workspaceSize.width, workspaceSize.width < 980 ? Math.max(workspaceSize.height, 980) : workspaceSize.height, template));
     const visibility = template === 'preview-timeline'
       ? { preview: true, timeline: true, inspector: false, tools: true }
       : { preview: true, timeline: true, inspector: true, tools: true };
@@ -2354,8 +2496,10 @@ export default function LevelEditor({
   const autoAdjustWindows = useCallback(() => {
     layoutDirtyRef.current = false;
     const template: EditorLayoutTemplate = prefs.template === 'libre' ? 'completo' : prefs.template;
-    setWindowRects(layoutWindowRects(workspaceSize.width, workspaceSize.height, template));
-    toast('Ventanas autoajustadas al área de trabajo.', 'success');
+    setFloatingWindows({});
+    setWindowRoles({ preview: 'preview', timeline: 'timeline', inspector: 'inspector', tools: 'tools' });
+    setWindowRects(layoutWindowRects(workspaceSize.width, workspaceSize.width < 980 ? Math.max(workspaceSize.height, 980) : workspaceSize.height, template));
+    toast('Ventanas encajadas y autoajustadas al área de trabajo.', 'success');
   }, [prefs.template, toast, workspaceSize.height, workspaceSize.width]);
 
   const toggleWindowVisible = useCallback((id: EditorWindowId, value: boolean) => {
@@ -2445,6 +2589,187 @@ export default function LevelEditor({
   ], [project.recordings]);
 
   const skeletonPreset = COMPLEXITY_PRESETS[skeletonComplexity] ?? COMPLEXITY_PRESETS.normal;
+  const EDITOR_SWATCHES = ['#ffffff', '#22d3ee', '#a855f7', '#ff33cc', '#f472b6', '#facc15', '#fb923c', '#34d399', '#ef4444', '#94a3b8'];
+  const activeLayerForTools = activeLayerId ? project.scene.layers.find((layer) => layer.id === activeLayerId) ?? null : null;
+  const applyBrushPreset = (preset: 'fine' | 'medium' | 'thick' | 'neon') => {
+    setBrushPreset(preset);
+    const map = { fine: { strokeWidth: 2, opacity: 1 }, medium: { strokeWidth: 6, opacity: 1 }, thick: { strokeWidth: 14, opacity: 0.92 }, neon: { strokeWidth: 10, opacity: 1 } };
+    setShapeDefaults((prev) => ({ ...prev, ...map[preset], strokeEnabled: true }));
+  };
+  const renderSwatches = () => (
+    <div className="flex items-center gap-0.5">
+      {EDITOR_SWATCHES.map((swatch) => (
+        <button
+          key={swatch}
+          type="button"
+          title={swatch}
+          aria-label={`Color ${swatch}`}
+          onClick={() => setShapeDefaults((prev) => ({ ...prev, color: swatch }))}
+          className={`h-3.5 w-3.5 rounded-sm border transition hover:scale-110 ${shapeDefaults.color.toLowerCase() === swatch ? 'border-white ring-1 ring-white/70' : 'border-white/20'}`}
+          style={{ backgroundColor: swatch }}
+        />
+      ))}
+    </div>
+  );
+  const renderToolProperties = () => {
+    if (tool === 'shape') {
+      return (
+        <>
+          <label className={`inline-flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
+            Figura
+            <select value={shapeDefaults.type} onChange={(e) => setShapeDefaults((prev) => ({ ...prev, type: e.target.value as EditorElement['kind'] }))} className={`h-7 rounded-lg border px-1.5 text-[8px] font-bold ${theme.input}`}>
+              <option value="shape">Polígono</option>
+              <option value="polygon">Polígono irregular</option>
+              <option value="star">Estrella</option>
+              <option value="rect">Rectángulo</option>
+              <option value="circle">Círculo</option>
+              <option value="triangle">Triángulo</option>
+              <option value="diamond">Rombo</option>
+              <option value="ring">Anillo</option>
+              <option value="line">Línea</option>
+            </select>
+          </label>
+          <label className={`inline-flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
+            Lados
+            <input type="number" min={3} max={64} value={shapeDefaults.sides} onChange={(e) => setShapeDefaults((prev) => ({ ...prev, sides: Math.max(3, Math.min(64, Math.round(Number(e.target.value) || 5))) }))} className={`h-7 w-12 rounded-lg border px-1.5 text-[8px] ${theme.input}`} />
+          </label>
+          <label className={`inline-flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
+            Color
+            <input type="color" value={/^#[0-9a-fA-F]{6}$/.test(shapeDefaults.color) ? shapeDefaults.color : '#f472b6'} onChange={(e) => setShapeDefaults((prev) => ({ ...prev, color: e.target.value }))} className={`h-7 w-9 rounded-lg border ${theme.input}`} />
+          </label>
+          {renderSwatches()}
+          <label className={`inline-flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
+            Grosor
+            <input type="number" min={0} max={60} step={0.5} value={shapeDefaults.strokeWidth} onChange={(e) => setShapeDefaults((prev) => ({ ...prev, strokeWidth: Math.max(0, Number(e.target.value) || 0) }))} className={`h-7 w-12 rounded-lg border px-1.5 text-[8px] ${theme.input}`} />
+          </label>
+          <label className={`inline-flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
+            Opacidad
+            <input type="number" min={0} max={1} step={0.05} value={shapeDefaults.opacity} onChange={(e) => setShapeDefaults((prev) => ({ ...prev, opacity: Math.max(0, Math.min(1, Number(e.target.value) || 0)) }))} className={`h-7 w-12 rounded-lg border px-1.5 text-[8px] ${theme.input}`} />
+          </label>
+          <button type="button" onClick={() => setShapeDefaults((prev) => ({ ...prev, fillEnabled: !prev.fillEnabled }))} className={`h-7 rounded-lg border px-2 text-[7px] font-black uppercase tracking-wider ${shapeDefaults.fillEnabled ? theme.activeChip : theme.button}`}>Relleno</button>
+          <button type="button" onClick={() => setShapeDefaults((prev) => ({ ...prev, strokeEnabled: !prev.strokeEnabled }))} className={`h-7 rounded-lg border px-2 text-[7px] font-black uppercase tracking-wider ${shapeDefaults.strokeEnabled ? theme.activeChip : theme.button}`}>Contorno</button>
+        </>
+      );
+    }
+    if (tool === 'pen' || tool === 'brush') {
+      return (
+        <>
+          <label className={`inline-flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
+            Color
+            <input type="color" value={/^#[0-9a-fA-F]{6}$/.test(shapeDefaults.color) ? shapeDefaults.color : '#22d3ee'} onChange={(e) => setShapeDefaults((prev) => ({ ...prev, color: e.target.value }))} className={`h-7 w-9 rounded-lg border ${theme.input}`} />
+          </label>
+          {renderSwatches()}
+          <label className={`inline-flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
+            Grosor
+            <input type="number" min={1} max={60} step={0.5} value={shapeDefaults.strokeWidth} onChange={(e) => setShapeDefaults((prev) => ({ ...prev, strokeWidth: Math.max(1, Number(e.target.value) || 1) }))} className={`h-7 w-12 rounded-lg border px-1.5 text-[8px] ${theme.input}`} />
+          </label>
+          <label className={`inline-flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
+            Opacidad
+            <input type="number" min={0} max={1} step={0.05} value={shapeDefaults.opacity} onChange={(e) => setShapeDefaults((prev) => ({ ...prev, opacity: Math.max(0, Math.min(1, Number(e.target.value) || 0)) }))} className={`h-7 w-12 rounded-lg border px-1.5 text-[8px] ${theme.input}`} />
+          </label>
+          {tool === 'brush' && (
+            <div className="flex items-center gap-1">
+              <span className={`text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>Pincel</span>
+              {(['fine', 'medium', 'thick', 'neon'] as const).map((preset) => (
+                <button key={preset} type="button" onClick={() => applyBrushPreset(preset)} className={`h-7 rounded-lg border px-2 text-[7px] font-black uppercase tracking-wider ${brushPreset === preset ? theme.activeChip : theme.button}`}>
+                  {preset === 'fine' ? 'Fino' : preset === 'medium' ? 'Medio' : preset === 'thick' ? 'Grueso' : 'Neón'}
+                </button>
+              ))}
+            </div>
+          )}
+          {tool === 'pen' && (
+            <button type="button" onClick={() => setShapeDefaults((prev) => ({ ...prev, fillEnabled: !prev.fillEnabled }))} className={`h-7 rounded-lg border px-2 text-[7px] font-black uppercase tracking-wider ${shapeDefaults.fillEnabled ? theme.activeChip : theme.button}`}>Relleno</button>
+          )}
+          <span className={`text-[7px] font-bold uppercase tracking-wider ${theme.faint}`}>La pluma se ajusta a nodos vectoriales; el pincel pinta libre</span>
+        </>
+      );
+    }
+    if (tool === 'fill') {
+      return (
+        <>
+          <label className={`inline-flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
+            Color
+            <input type="color" value={/^#[0-9a-fA-F]{6}$/.test(shapeDefaults.color) ? shapeDefaults.color : '#22d3ee'} onChange={(e) => setShapeDefaults((prev) => ({ ...prev, color: e.target.value }))} className={`h-7 w-9 rounded-lg border ${theme.input}`} />
+          </label>
+          {renderSwatches()}
+          <label className={`inline-flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
+            Tolerancia
+            <input type="number" min={0} max={100} step={1} value={fillTolerance} onChange={(e) => setFillTolerance(Math.max(0, Math.min(100, Number(e.target.value) || 0)))} className={`h-7 w-12 rounded-lg border px-1.5 text-[8px] ${theme.input}`} />
+          </label>
+          <span className={`text-[7px] font-bold uppercase tracking-wider ${theme.faint}`}>Rellena la capa actual: {activeLayerForTools?.name ?? 'sin capa activa'}</span>
+        </>
+      );
+    }
+    if (tool === 'wand') {
+      return (
+        <>
+          <label className={`inline-flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
+            Tolerancia
+            <input type="range" min={0} max={100} step={1} value={wandTolerance} onChange={(e) => setWandTolerance(Number(e.target.value) || 0)} className="w-28 accent-cyan-400" aria-label="Tolerancia de color de la varita" />
+            <span className="w-8 tabular-nums text-[8px]">{wandTolerance}%</span>
+          </label>
+          <span className={`text-[7px] font-bold uppercase tracking-wider ${theme.faint}`}>Selecciona todos los elementos con color similar</span>
+        </>
+      );
+    }
+    if (tool === 'eraser') {
+      return (
+        <>
+          <label className={`inline-flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
+            Radio
+            <input type="number" min={6} max={90} step={1} value={eraseRadius} onChange={(e) => setEraseRadius(Math.max(6, Math.min(90, Number(e.target.value) || 22)))} className={`h-7 w-14 rounded-lg border px-1.5 text-[8px] ${theme.input}`} />
+            px
+          </label>
+          <span className={`text-[7px] font-bold uppercase tracking-wider ${theme.faint}`}>Clic o arrastra para borrar puntos vectoriales o elementos de la capa activa</span>
+        </>
+      );
+    }
+    if (tool === 'select' || tool === 'lasso') {
+      return (
+        <>
+          <button type="button" onClick={() => patchPrefs({ gridEnabled: !prefs.gridEnabled })} className={`h-7 rounded-lg border px-2 text-[7px] font-black uppercase tracking-wider ${prefs.gridEnabled ? theme.activeChip : theme.button}`}>Cuadrícula</button>
+          <button type="button" onClick={() => { const next = !(prefs.snapPixel || prefs.snapElement || prefs.snapVector || prefs.snapGrid); patchPrefs({ snapPixel: next, snapElement: next, snapVector: next, snapGrid: next }); }} className={`h-7 rounded-lg border px-2 text-[7px] font-black uppercase tracking-wider ${(prefs.snapPixel || prefs.snapElement || prefs.snapVector || prefs.snapGrid) ? theme.activeChip : theme.button}`}>Imán</button>
+          <label className={`inline-flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
+            Cuadrícula
+            <input type="number" min={4} max={240} value={prefs.gridSize} onChange={(e) => patchPrefs({ gridSize: Math.max(4, Math.min(240, Number(e.target.value) || 40)) })} className={`h-7 w-12 rounded-lg border px-1.5 text-[8px] ${theme.input}`} />
+            px
+          </label>
+          <span className={`text-[7px] font-bold uppercase tracking-wider ${theme.faint}`}>Shift: multiselección · doble clic: entrar al grupo · clic derecho: opciones</span>
+        </>
+      );
+    }
+    return (
+      <>
+        <span className={`rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-wider ${theme.chip}`}>Snap {preset.snapBeats} beats</span>
+        <span className={`text-[7px] font-bold uppercase tracking-wider ${theme.faint}`}>Coloca la flecha exactamente donde hagas clic en el carril</span>
+      </>
+    );
+  };
+  const playbackBar = (
+    <div className={`flex flex-wrap items-center justify-center gap-1.5 border-t px-2 py-1.5 ${theme.borderSoft}`}>
+      <div className="flex items-center gap-0.5">
+        <button type="button" title="Volver al inicio" onClick={() => seekTo(0)} className={`grid h-7 w-7 place-items-center rounded-xl border ${theme.button}`}><EditorIcon name="skipBack" size={11} /></button>
+        <button type="button" title="Retroceder un paso" onClick={() => stepTime(-1)} className={`grid h-7 w-7 place-items-center rounded-xl border ${theme.button}`}><EditorIcon name="chevronRight" size={11} className="rotate-180" /></button>
+        <button type="button" title="Reproducir / Pausar" onClick={togglePlayback} className={`inline-flex h-7 items-center gap-1 rounded-xl border px-3 text-[8px] font-black uppercase tracking-widest transition ${theme.buttonPrimary}`}>
+          <EditorIcon name={isPlaying ? 'pause' : 'play'} size={11} /> {isPlaying ? 'Pausa' : 'Play'}
+        </button>
+        <button type="button" title="Avanzar un paso" onClick={() => stepTime(1)} className={`grid h-7 w-7 place-items-center rounded-xl border ${theme.button}`}><EditorIcon name="chevronRight" size={11} /></button>
+        <button type="button" title="Detener y volver al inicio" onClick={() => { pausePlayback(); seekTo(0); }} className={`grid h-7 w-7 place-items-center rounded-xl border ${theme.button}`}><EditorIcon name="stop" size={11} /></button>
+      </div>
+      <div className={`rounded-xl border px-2 py-1 text-[10px] font-black tabular-nums ${theme.cardSoft} ${theme.text}`}>
+        {formatTimePrecise(currentTime)} <span className={`text-[7px] font-bold ${theme.faint}`}>/ {formatTimePrecise(duration)}</span>
+      </div>
+      <span className={`hidden items-center gap-1 rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest md:inline-flex ${theme.chip}`} style={{ color: preset.color }}>
+        <EditorIcon name={DIFFICULTY_META[project.difficulty]?.icon ?? 'difficultyNormal'} size={10} /> {preset.short} · snap {preset.snapBeats}
+      </span>
+      <button type="button" onClick={() => setSkinPickerOpen(true)} title="Abrir inventario de flechas para la vista previa del editor" className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest transition ${theme.chip}`}>
+        <EditorIcon name="skin" size={11} /> Flechas preview <span className="opacity-60">· {previewSkinName}</span>
+      </button>
+      <button type="button" onClick={() => patchPrefs({ botPreview: !prefs.botPreview })} title="Bot de preview: al dar Play presiona las flechas; si está apagado no presiona y falla" className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest transition ${prefs.botPreview ? 'border-cyan-400/50 bg-cyan-400/15 text-cyan-300' : theme.button}`}>
+        <EditorIcon name="gamepad" size={11} /> Bot {prefs.botPreview ? 'ON' : 'OFF'}
+      </button>
+    </div>
+  );
 
   return (
     <div
@@ -2571,7 +2896,7 @@ export default function LevelEditor({
             </span>
           </div>
 
-          <div className={`relative flex min-h-[360px] flex-1 items-center justify-center rounded-2xl border p-2 ${theme.border} ${theme.card}`} style={{ height: 'clamp(420px, calc(100vh - 280px), 720px)' }}>
+          <div className={`relative flex min-h-[360px] flex-1 items-center justify-center rounded-2xl border p-2 ${theme.border} ${theme.card}`} style={{ height: 'calc(100vh - 220px)', minHeight: 460 }}>
             <EditorCanvas
               project={recordViewProject}
               tracks={TRACKS_DATA}
@@ -2758,77 +3083,23 @@ export default function LevelEditor({
             </div>
           </div>
 
-          {/* Barra de reproducción / vista */}
-          <div className={`flex flex-wrap items-center gap-1.5 rounded-2xl border px-2.5 py-1.5 ${theme.card}`}>
+          {/* Barra contextual de propiedades de la herramienta */}
+          <div className={`flex flex-wrap items-center gap-1.5 rounded-2xl border px-2 py-1.5 ${theme.card}`}>
             <div className={`flex overflow-hidden rounded-xl border ${theme.border}`}>
-              <button
-                type="button"
-                onClick={() => { setEditorMode('preview'); pausePlayback(); }}
-                title="Modo preview: solo pantalla frontal sin toolbar, inspectores ni timeline"
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${editorMode === 'preview' ? theme.activeChip : `${theme.muted} hover:opacity-100`}`}
-              >
+              <button type="button" onClick={() => { setEditorMode('preview'); pausePlayback(); }} title="Modo preview: solo pantalla frontal" className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${editorMode === 'preview' ? theme.activeChip : `${theme.muted} hover:opacity-100`}`}>
                 <EditorIcon name="eye" size={11} /> Preview
               </button>
-              <button
-                type="button"
-                onClick={() => setEditorMode('editor')}
-                title="Modo editor: edita capas, eventos y flechas"
-                className={`inline-flex items-center gap-1 border-l px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${theme.border} ${editorMode === 'editor' ? theme.activeChip : `${theme.muted} hover:opacity-100`}`}
-              >
+              <button type="button" onClick={() => setEditorMode('editor')} title="Modo editor" className={`inline-flex items-center gap-1 border-l px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${theme.border} ${editorMode === 'editor' ? theme.activeChip : `${theme.muted} hover:opacity-100`}`}>
                 <EditorIcon name="edit" size={11} /> Editor
               </button>
             </div>
-            <button
-              type="button"
-              onClick={() => { pausePlayback(); setEditorMode('record'); setCurrentTime(0); currentTimeRef.current = 0; setRecordPaused(false); }}
-              title="Modo grabación: interfaz aparte solo para grabar flechas"
-              className={`inline-flex items-center gap-1 rounded-xl border border-rose-400/35 bg-rose-500/10 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest text-rose-300 transition hover:bg-rose-500/20`}
-            >
+            <button type="button" onClick={() => { pausePlayback(); setEditorMode('record'); setCurrentTime(0); currentTimeRef.current = 0; setRecordPaused(false); }} title="Modo grabación" className="inline-flex items-center gap-1 rounded-xl border border-rose-400/35 bg-rose-500/10 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest text-rose-300 transition hover:bg-rose-500/20">
               <EditorIcon name="record" size={11} /> Grabar
             </button>
-
-            <div className="flex items-center gap-0.5">
-              <button type="button" title="Volver al inicio" onClick={() => seekTo(0)} className={`grid h-7 w-7 place-items-center rounded-xl border ${theme.button}`}><EditorIcon name="skipBack" size={11} /></button>
-              <button type="button" title="Retroceder un paso" onClick={() => stepTime(-1)} className={`grid h-7 w-7 place-items-center rounded-xl border ${theme.button}`}><EditorIcon name="chevronRight" size={11} className="rotate-180" /></button>
-              <button
-                type="button"
-                title="Reproducir / Pausar"
-                onClick={togglePlayback}
-                className={`inline-flex h-7 items-center gap-1 rounded-xl border px-2.5 text-[8px] font-black uppercase tracking-widest transition ${theme.buttonPrimary}`}
-              >
-                <EditorIcon name={isPlaying ? 'pause' : 'play'} size={11} /> {isPlaying ? 'Pausa' : 'Play'}
-              </button>
-              <button type="button" title="Avanzar un paso" onClick={() => stepTime(1)} className={`grid h-7 w-7 place-items-center rounded-xl border ${theme.button}`}><EditorIcon name="chevronRight" size={11} /></button>
-              <button type="button" title="Detener y volver al inicio" onClick={() => { pausePlayback(); seekTo(0); }} className={`grid h-7 w-7 place-items-center rounded-xl border ${theme.button}`}><EditorIcon name="stop" size={11} /></button>
-            </div>
-
-            <div className={`rounded-xl border px-2 py-1 text-[10px] font-black tabular-nums ${theme.cardSoft} ${theme.text}`}>
-              {formatTimePrecise(currentTime)} <span className={`text-[7px] font-bold ${theme.faint}`}>/ {formatTimePrecise(duration)}</span>
-            </div>
-            <span className={`hidden items-center gap-1 rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest lg:inline-flex ${theme.chip}`} style={{ color: preset.color }}>
-              <EditorIcon name={DIFFICULTY_META[project.difficulty]?.icon ?? 'difficultyNormal'} size={10} /> {preset.short} · snap {preset.snapBeats}
-            </span>
-            <button
-              type="button"
-              onClick={() => setSkinPickerOpen(true)}
-              title="Abrir inventario de flechas para la vista previa del editor"
-              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest transition ${theme.chip}`}
-            >
-              <EditorIcon name="skin" size={11} /> Flechas preview <span className="opacity-60">· {previewSkinName}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => patchPrefs({ botPreview: !prefs.botPreview })}
-              title="Bot de preview: al dar Play presiona las flechas; si está apagado no presiona y falla"
-              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest transition ${
-                prefs.botPreview ? 'border-cyan-400/50 bg-cyan-400/15 text-cyan-300' : theme.button
-              }`}
-            >
-              <EditorIcon name="gamepad" size={11} /> Bot preview {prefs.botPreview ? 'ON' : 'OFF'}
-            </button>
-            <span className={`hidden text-[8px] font-bold uppercase tracking-widest sm:inline ${theme.faint}`}>
-              {editorMode === 'editor' ? `Herramienta: ${activeToolLabel}` : 'Preview del escenario · pulsa Play para ver caer las flechas'}
-            </span>
+            <div className="h-5 w-px bg-current opacity-15" />
+            {editorMode === 'preview' ? (
+              <span className={`text-[8px] font-bold uppercase tracking-widest ${theme.faint}`}>Preview del escenario · el reproductor está debajo del lienzo</span>
+            ) : renderToolProperties()}
             {editorMode === 'preview' && (
               <button type="button" onClick={() => setEditorMode('editor')} className={`ml-auto inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[8px] font-black uppercase tracking-widest transition ${theme.button}`}>
                 <EditorIcon name="edit" size={11} /> Ir al editor
@@ -2849,7 +3120,7 @@ export default function LevelEditor({
           {editorMode === 'preview' ? (
             <div
               className={`relative flex items-center justify-center overflow-hidden rounded-2xl border p-2 ${theme.border} ${theme.card}`}
-              style={{ height: 'clamp(460px, calc(100vh - 250px), 780px)' }}
+              style={{ height: 'calc(100vh - 190px)', minHeight: 500 }}
             >
               <div className="relative flex h-full w-full flex-col items-center justify-center gap-2">
                 <div className="flex w-full shrink-0 flex-wrap items-center justify-between gap-2 px-1">
@@ -2897,6 +3168,8 @@ export default function LevelEditor({
                     onSelectNotes={selectNotes}
                     onBeginGesture={beginGesture}
                     onUpdateElement={(id, patch) => updateElement(id, patch, `canvas-drag-${id}`)}
+                    onResizeHold={resizeHold}
+                    onDuplicateElement={duplicateElement}
                     onCopySelection={copySelection}
                     onPasteSelection={pasteSelection}
                     onDeleteSelection={deleteSelection}
@@ -2910,9 +3183,21 @@ export default function LevelEditor({
                     onEraseAt={eraseAt}
                     wandTolerance={wandTolerance}
                     activeColor={shapeDefaults.color}
+                    activeLayerId={activeLayerId}
+                    fillTolerance={fillTolerance}
+                    gridEnabled={prefs.gridEnabled}
+                    gridSize={prefs.gridSize}
+                    snapSettings={{ pixel: prefs.snapPixel, element: prefs.snapElement, vector: prefs.snapVector, grid: prefs.snapGrid, threshold: prefs.alignThreshold }}
+                    selectedHudPanel={selectedSpecial?.kind === 'hudPanel' ? selectedSpecial.panel : null}
+                    onSelectHudPanel={(panel) => { selectSpecial({ kind: 'hudPanel', panel }); setPanelTab('inspector'); }}
+                    selectedColumn={selectedSpecial?.kind === 'column' ? selectedSpecial.lane : null}
+                    onSelectColumn={(lane) => { selectSpecial({ kind: 'column', lane }); setPanelTab('inspector'); }}
+                    selectedSpectrumGroup={selectedSpecial?.kind === 'group' && selectedSpecial.id === 'group_arrows' || selectedSpecial?.kind === 'layer' && selectedSpecial.id === 'layer_chart'}
+                    onSelectSpectrumGroup={() => { selectSpecial({ kind: 'group', id: 'group_arrows' }); setPanelTab('inspector'); }}
                   />
                 </div>
               </div>
+              {playbackBar}
               {dropActive && (
                 <div className="pointer-events-none absolute inset-2 z-30 flex items-center justify-center rounded-2xl border-2 border-dashed border-cyan-400 bg-cyan-400/10 text-[11px] font-black uppercase tracking-widest text-cyan-300">
                   Suelta tu archivo .melodevyl.json para abrirlo
@@ -2925,7 +3210,8 @@ export default function LevelEditor({
               ref={workspaceRef}
               className={`custom-scrollbar relative w-full overflow-auto rounded-2xl border ${theme.border}`}
               style={{
-                height: 'clamp(540px, calc(100vh - 250px), 780px)',
+                height: 'calc(100vh - 180px)',
+                minHeight: 560,
                 backgroundImage: project.backgroundUrl
                   ? `linear-gradient(rgba(5,7,15,0.78), rgba(5,7,15,0.88)), url(${JSON.stringify(project.backgroundUrl)})`
                   : undefined,
@@ -2943,6 +3229,10 @@ export default function LevelEditor({
               >
                 <FloatingWindow
                   id="tools"
+                  floating={Boolean(floatingWindows.tools)}
+                  onToggleFloating={() => toggleFloatingWindow('tools')}
+                  onDock={(zone) => dockWindow('tools', zone)}
+                  onDragStateChange={(dragging) => setDraggingWindowId(dragging ? 'tools' : null)}
                   title="Herramientas"
                   icon="grid"
                   rect={windowRects.tools}
@@ -2953,7 +3243,7 @@ export default function LevelEditor({
                   onChange={handleWindowChange}
                   className="!rounded-2xl"
                 >
-                  <div className={`custom-scrollbar flex h-full flex-col gap-1 overflow-y-auto p-1.5`}>
+                  <div className={`custom-scrollbar flex h-full min-w-0 flex-col gap-1 overflow-y-auto overflow-x-hidden p-1.5`}>
                     {(['transform', 'arrow', 'element'] as const).map((group) => (
                       <React.Fragment key={group}>
                         {group !== 'transform' && <div className={`my-0.5 h-px w-full shrink-0 ${theme.dark ? 'bg-white/10' : 'bg-slate-200'}`} />}
@@ -2978,130 +3268,15 @@ export default function LevelEditor({
                         })}
                       </React.Fragment>
                     ))}
-                    {tool === 'shape' && (
-                      <div className={`mt-0.5 space-y-1 rounded-lg border p-1.5 ${theme.borderSoft}`}>
-                        <p className={`text-[5px] font-black uppercase tracking-widest ${theme.faint}`}>Figuras · tipo y lados</p>
-                        <select
-                          value={shapeDefaults.type}
-                          onChange={(event) => setShapeDefaults((prev) => ({ ...prev, type: event.target.value as EditorElement['kind'] }))}
-                          className={`w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`}
-                          aria-label="Tipo de figura"
-                        >
-                          <option value="shape">Polígono regular</option>
-                          <option value="polygon">Polígono</option>
-                          <option value="star">Estrella</option>
-                          <option value="rect">Rectángulo</option>
-                          <option value="circle">Círculo</option>
-                          <option value="triangle">Triángulo</option>
-                          <option value="diamond">Rombo</option>
-                          <option value="ring">Anillo</option>
-                          <option value="line">Línea</option>
-                        </select>
-                        <label className={`flex items-center justify-between gap-1 text-[6px] font-black uppercase ${theme.faint}`}>
-                          Lados
-                          <input
-                            type="number"
-                            min={3}
-                            max={64}
-                            value={shapeDefaults.sides}
-                            onChange={(event) => setShapeDefaults((prev) => ({ ...prev, sides: Math.max(3, Math.min(64, Math.round(Number(event.target.value) || 5))) }))}
-                            className={`w-12 rounded border px-1 py-0.5 text-[7px] ${theme.input}`}
-                          />
-                        </label>
-                        <label className={`flex items-center justify-between gap-1 text-[6px] font-black uppercase ${theme.faint}`}>
-                          Color
-                          <input
-                            type="color"
-                            value={/^#[0-9a-fA-F]{6}$/.test(shapeDefaults.color) ? shapeDefaults.color : '#f472b6'}
-                            onChange={(event) => setShapeDefaults((prev) => ({ ...prev, color: event.target.value }))}
-                            className={`h-5 w-10 rounded border ${theme.input}`}
-                          />
-                        </label>
-                        <label className={`flex items-center justify-between gap-1 text-[6px] font-black uppercase ${theme.faint}`}>
-                          Grosor
-                          <input
-                            type="number"
-                            min={0}
-                            max={60}
-                            step={0.5}
-                            value={shapeDefaults.strokeWidth}
-                            onChange={(event) => setShapeDefaults((prev) => ({ ...prev, strokeWidth: Math.max(0, Number(event.target.value) || 0) }))}
-                            className={`w-12 rounded border px-1 py-0.5 text-[7px] ${theme.input}`}
-                          />
-                        </label>
-                        <label className={`flex items-center justify-between gap-1 text-[6px] font-black uppercase ${theme.faint}`}>
-                          Opac
-                          <input
-                            type="number"
-                            min={0}
-                            max={1}
-                            step={0.05}
-                            value={shapeDefaults.opacity}
-                            onChange={(event) => setShapeDefaults((prev) => ({ ...prev, opacity: Math.max(0, Math.min(1, Number(event.target.value) || 0)) }))}
-                            className={`w-12 rounded border px-1 py-0.5 text-[7px] ${theme.input}`}
-                          />
-                        </label>
-                        <div className="flex gap-1">
-                          <button type="button" onClick={() => setShapeDefaults((prev) => ({ ...prev, fillEnabled: !prev.fillEnabled }))} className={`flex-1 rounded border px-1 py-0.5 text-[5px] font-black uppercase ${shapeDefaults.fillEnabled ? theme.activeChip : theme.chip}`}>Relleno</button>
-                          <button type="button" onClick={() => setShapeDefaults((prev) => ({ ...prev, strokeEnabled: !prev.strokeEnabled }))} className={`flex-1 rounded border px-1 py-0.5 text-[5px] font-black uppercase ${shapeDefaults.strokeEnabled ? theme.activeChip : theme.chip}`}>Contorno</button>
-                        </div>
-                      </div>
-                    )}
-                    {(tool === 'pen' || tool === 'brush' || tool === 'fill') && (
-                      <div className={`mt-0.5 space-y-1 rounded-lg border p-1.5 ${theme.borderSoft}`}>
-                        <p className={`text-[5px] font-black uppercase tracking-widest ${theme.faint}`}>
-                          {tool === 'pen' ? 'Pluma vectorial' : tool === 'brush' ? 'Pincel' : 'Relleno'}
-                        </p>
-                        <label className={`flex items-center justify-between gap-1 text-[6px] font-black uppercase ${theme.faint}`}>
-                          Color
-                          <input
-                            type="color"
-                            value={/^#[0-9a-fA-F]{6}$/.test(shapeDefaults.color) ? shapeDefaults.color : '#22d3ee'}
-                            onChange={(event) => setShapeDefaults((prev) => ({ ...prev, color: event.target.value }))}
-                            className={`h-5 w-10 rounded border ${theme.input}`}
-                          />
-                        </label>
-                        <label className={`flex items-center justify-between gap-1 text-[6px] font-black uppercase ${theme.faint}`}>
-                          Grosor
-                          <input
-                            type="number"
-                            min={0}
-                            max={60}
-                            step={0.5}
-                            value={shapeDefaults.strokeWidth}
-                            onChange={(event) => setShapeDefaults((prev) => ({ ...prev, strokeWidth: Math.max(0, Number(event.target.value) || 0) }))}
-                            className={`w-12 rounded border px-1 py-0.5 text-[7px] ${theme.input}`}
-                          />
-                        </label>
-                        <label className={`flex items-center justify-between gap-1 text-[6px] font-black uppercase ${theme.faint}`}>
-                          Opac
-                          <input
-                            type="number"
-                            min={0}
-                            max={1}
-                            step={0.05}
-                            value={shapeDefaults.opacity}
-                            onChange={(event) => setShapeDefaults((prev) => ({ ...prev, opacity: Math.max(0, Math.min(1, Number(event.target.value) || 0)) }))}
-                            className={`w-12 rounded border px-1 py-0.5 text-[7px] ${theme.input}`}
-                          />
-                        </label>
-                      </div>
-                    )}
-                    {tool === 'wand' && (
-                      <div className={`mt-0.5 space-y-1 rounded-lg border p-1.5 ${theme.borderSoft}`}>
-                        <p className={`text-[5px] font-black uppercase tracking-widest ${theme.faint}`}>Varita · tolerancia {wandTolerance}%</p>
-                        <input type="range" min={0} max={100} step={1} value={wandTolerance} onChange={(event) => setWandTolerance(Number(event.target.value) || 0)} className="w-full accent-cyan-400" aria-label="Tolerancia de color de la varita" />
-                        <p className={`text-[5px] leading-relaxed ${theme.faint}`}>Selecciona todas las capas con color similar.</p>
-                      </div>
-                    )}
-                    {tool === 'eraser' && (
-                      <p className={`px-1 pt-1 text-[5px] leading-relaxed ${theme.faint}`}>Clic o arrastra para borrar puntos de vectores o capas enteras.</p>
-                    )}
                   </div>
                 </FloatingWindow>
 
                 <FloatingWindow
                   id="preview"
+                  floating={Boolean(floatingWindows.preview)}
+                  onToggleFloating={() => toggleFloatingWindow('preview')}
+                  onDock={(zone) => dockWindow('preview', zone)}
+                  onDragStateChange={(dragging) => setDraggingWindowId(dragging ? 'preview' : null)}
                   title="Preview / Lienzo"
                   icon="monitor"
                   rect={windowRects.preview}
@@ -3111,9 +3286,30 @@ export default function LevelEditor({
                   onFocus={focusWindow}
                   onChange={handleWindowChange}
                   actions={(
-                    <span className={`rounded-full border px-1.5 py-0.5 text-[6px] font-black uppercase tracking-widest ${theme.chip}`}>
-                      {project.elements.length} capas · {project.events.length} eventos
-                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        title="Cuadrícula (clic para mostrar/ocultar)"
+                        onClick={() => patchPrefs({ gridEnabled: !prefs.gridEnabled })}
+                        className={`grid h-5 w-5 place-items-center rounded border text-[8px] ${prefs.gridEnabled ? 'border-cyan-300/60 bg-cyan-400/20 text-cyan-100' : theme.button}`}
+                      >
+                        <EditorIcon name="grid" size={10} />
+                      </button>
+                      <button
+                        type="button"
+                        title={`Autoalineamiento ${prefs.snapPixel || prefs.snapElement || prefs.snapVector || prefs.snapGrid ? 'ON' : 'OFF'}`}
+                        onClick={() => {
+                          const next = !(prefs.snapPixel || prefs.snapElement || prefs.snapVector || prefs.snapGrid);
+                          patchPrefs({ snapPixel: next, snapElement: next, snapVector: next, snapGrid: next });
+                        }}
+                        className={`grid h-5 w-5 place-items-center rounded border text-[8px] ${(prefs.snapPixel || prefs.snapElement || prefs.snapVector || prefs.snapGrid) ? 'border-emerald-300/60 bg-emerald-400/20 text-emerald-100' : theme.button}`}
+                      >
+                        <EditorIcon name="auto" size={10} />
+                      </button>
+                      <span className={`rounded-full border px-1.5 py-0.5 text-[6px] font-black uppercase tracking-widest ${theme.chip}`}>
+                        {project.elements.length} capas · {project.events.length} eventos
+                      </span>
+                    </div>
                   )}
                 >
                   <div className="flex h-full min-h-0 flex-col">
@@ -3164,6 +3360,8 @@ export default function LevelEditor({
                         onSelectNotes={selectNotes}
                         onBeginGesture={beginGesture}
                         onUpdateElement={(id, patch) => updateElement(id, patch, `canvas-drag-${id}`)}
+                        onResizeHold={resizeHold}
+                        onDuplicateElement={duplicateElement}
                         onCopySelection={copySelection}
                     onPasteSelection={pasteSelection}
                     onDeleteSelection={deleteSelection}
@@ -3177,8 +3375,20 @@ export default function LevelEditor({
                         onEraseAt={eraseAt}
                         wandTolerance={wandTolerance}
                         activeColor={shapeDefaults.color}
+                        activeLayerId={activeLayerId}
+                        fillTolerance={fillTolerance}
+                        gridEnabled={prefs.gridEnabled}
+                        gridSize={prefs.gridSize}
+                        snapSettings={{ pixel: prefs.snapPixel, element: prefs.snapElement, vector: prefs.snapVector, grid: prefs.snapGrid, threshold: prefs.alignThreshold }}
+                        selectedHudPanel={selectedSpecial?.kind === 'hudPanel' ? selectedSpecial.panel : null}
+                        onSelectHudPanel={(panel) => { selectSpecial({ kind: 'hudPanel', panel }); setPanelTab('inspector'); }}
+                        selectedColumn={selectedSpecial?.kind === 'column' ? selectedSpecial.lane : null}
+                        onSelectColumn={(lane) => { selectSpecial({ kind: 'column', lane }); setPanelTab('inspector'); }}
+                        selectedSpectrumGroup={selectedSpecial?.kind === 'group' && selectedSpecial.id === 'group_arrows' || selectedSpecial?.kind === 'layer' && selectedSpecial.id === 'layer_chart'}
+                        onSelectSpectrumGroup={() => { selectSpecial({ kind: 'group', id: 'group_arrows' }); setPanelTab('inspector'); }}
                       />
                     </div>
+                    {playbackBar}
                     <div className={`flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-2 py-1.5 text-[7px] font-bold uppercase tracking-widest ${theme.borderSoft} ${theme.faint}`}>
                       <span className="truncate">
                         {selectedElement
@@ -3196,6 +3406,10 @@ export default function LevelEditor({
 
                 <FloatingWindow
                   id="inspector"
+                  floating={Boolean(floatingWindows.inspector)}
+                  onToggleFloating={() => toggleFloatingWindow('inspector')}
+                  onDock={(zone) => dockWindow('inspector', zone)}
+                  onDragStateChange={(dragging) => setDraggingWindowId(dragging ? 'inspector' : null)}
                   title="Inspector / Proyecto"
                   icon="sliders"
                   rect={windowRects.inspector}
@@ -3213,6 +3427,7 @@ export default function LevelEditor({
                       currentTime={currentTime}
                       selectedElement={selectedElement}
                       selectedElements={selectedElements}
+                      selectedSpecial={selectedSpecial}
                       activeLayerId={activeLayerId}
                       selectedEvent={selectedEvent}
                       selectedNote={selectedNote}
@@ -3250,6 +3465,7 @@ export default function LevelEditor({
                       onDuplicateElement={duplicateElement}
                       onMoveLayer={moveLayer}
                       onSelectElement={selectElement}
+                      onSelectSpecial={selectSpecial}
                       onSelectLayer={setActiveLayerId}
                       onGroupSelection={groupSelection}
                       onUngroupSelection={ungroupSelection}
@@ -3272,6 +3488,10 @@ export default function LevelEditor({
 
                 <FloatingWindow
                   id="timeline"
+                  floating={Boolean(floatingWindows.timeline)}
+                  onToggleFloating={() => toggleFloatingWindow('timeline')}
+                  onDock={(zone) => dockWindow('timeline', zone)}
+                  onDragStateChange={(dragging) => setDraggingWindowId(dragging ? 'timeline' : null)}
                   title="Timeline"
                   icon="timeline"
                   rect={windowRects.timeline}
@@ -3337,6 +3557,28 @@ export default function LevelEditor({
                     />
                   </div>
                 </FloatingWindow>
+
+                {draggingWindowId && floatingWindows[draggingWindowId] && (() => {
+                  const bounds = { width: workspaceSize.width, height: workspaceSize.width < 980 ? Math.max(workspaceSize.height, 980) : workspaceSize.height };
+                  const activeZone = dockZoneForRect(windowRects[draggingWindowId], bounds);
+                  return (
+                    <div className="pointer-events-none absolute inset-0 z-[160]">
+                      {(['left', 'right', 'top', 'bottom'] as const).map((zone) => {
+                        const target = dockZoneTargetRect(zone, bounds);
+                        const active = activeZone === zone;
+                        return (
+                          <div
+                            key={zone}
+                            className={`absolute flex items-center justify-center rounded-2xl border-2 border-dashed text-[9px] font-black uppercase tracking-widest transition ${active ? 'border-cyan-300 bg-cyan-400/20 text-cyan-100 shadow-[0_0_30px_rgba(34,211,238,0.35)]' : 'border-white/25 bg-black/30 text-white/50'}`}
+                            style={{ left: target.x, top: target.y, width: target.w, height: target.h }}
+                          >
+                            {zone === 'left' ? 'Acoplar izquierda' : zone === 'right' ? 'Acoplar derecha' : zone === 'top' ? 'Acoplar arriba' : 'Acoplar abajo'}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
 
                 {/* Si el usuario ocultó todas las ventanas, ofrecer restaurar */}
                 {!prefs.windowsVisible.preview && !prefs.windowsVisible.timeline && !prefs.windowsVisible.inspector && !prefs.windowsVisible.tools && (

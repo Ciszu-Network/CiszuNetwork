@@ -17,6 +17,7 @@ import { usePageTitle } from '@/lib/usePageTitle';
 import { useToast } from '@ciszu/ui';
 import { useT } from '@/hooks/useT';
 import SeasonLibraryPanel from '@/components/season/SeasonLibraryPanel';
+import { SEASON_EVENT_TRACKS } from '@/data/seasonEvents';
 
 // --- Icons Library ---
 const I = {
@@ -53,11 +54,11 @@ function getCoverUrl(track: Track): string {
 function LibraryContent() {
   const t = useT();
   const { toast } = useToast();
-  const [trackId] = useQueryState('track');
+  const [trackId, setTrackId] = useQueryState('track');
   const initialTrackId = trackId;
   
   const [tracks, setTracks] = useState<Track[]>(TRACKS_DATA);
-  const [selectedTrack, setSelectedTrack] = useState(TRACKS_DATA.find(t => t.id === initialTrackId) || TRACKS_DATA[0]);
+  const [selectedTrack, setSelectedTrack] = useState<Track>(() => [...TRACKS_DATA, ...SEASON_EVENT_TRACKS].find((t) => t.id === initialTrackId) || TRACKS_DATA[0]);
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
@@ -107,7 +108,7 @@ function LibraryContent() {
 
   useEffect(() => {
     if (trackId) {
-      const track = TRACKS_DATA.find(t => t.id === trackId);
+      const track = [...TRACKS_DATA, ...SEASON_EVENT_TRACKS].find((entry) => entry.id === trackId);
       if (track) setSelectedTrack(track);
     }
   }, [trackId]);
@@ -352,7 +353,7 @@ function LibraryContent() {
   const handleDownload = (track: Track) => {
     toast(`¡Gracias por descargar ${track.name}! Gracias por apoyar Ciszu Network.`, 'success');
     const url = track.url.replace('.ogg', '.mp3');
-    const filename = `${track.name}.mp3`;
+    const filename = `${track.id}.mp3`;
     const a = document.createElement('a');
     a.href = url;
     a.download = filename;
@@ -366,6 +367,7 @@ function LibraryContent() {
   };
 
   const selectAndPlay = (track: Track, autoPlay = false) => {
+    if (trackId !== track.id) void setTrackId(track.id);
     if (selectedTrack?.id === track.id) {
       if (autoPlay && audioRef.current && !isPlaying) {
         pauseGlobalMusic();

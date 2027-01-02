@@ -726,11 +726,13 @@ export function ShopSortDropdown({
   onChange,
   options: customOptions,
   label = 'Ordenar',
+  triggerClassName,
 }: {
   value: string;
   onChange: (next: string) => void;
   options?: Array<{ id: string; label: string; icon?: string; color?: string }>;
   label?: string;
+  triggerClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLDivElement | null>(null);
@@ -754,7 +756,7 @@ export function ShopSortDropdown({
         aria-label={label}
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-black/45 px-3 text-[10px] font-black uppercase tracking-widest text-white/70 transition hover:border-white/25 hover:text-white"
+        className={triggerClassName ?? 'inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-black/45 px-3 text-[10px] font-black uppercase tracking-widest text-white/70 transition hover:border-white/25 hover:text-white'}
       >
         <SortIcon size={13} />
         <span style={{ color: active.color }}><SortOptionIcon kind={active.icon ?? active.id} /></span>
@@ -852,7 +854,7 @@ export function ShopOptionSelect<T extends string>({
   );
 }
 
-export function ShopGroupDropdown({ value, onChange }: { value: GroupByMode; onChange: (next: GroupByMode) => void }) {
+export function ShopGroupDropdown({ value, onChange, triggerClassName }: { value: GroupByMode; onChange: (next: GroupByMode) => void; triggerClassName?: string }) {
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLDivElement | null>(null);
   const close = useCallback(() => setOpen(false), []);
@@ -871,7 +873,7 @@ export function ShopGroupDropdown({ value, onChange }: { value: GroupByMode; onC
         aria-expanded={open}
         aria-label="Secciones"
         onClick={() => setOpen((prev) => !prev)}
-        className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-black/45 px-3 text-[10px] font-black uppercase tracking-widest text-white/70 transition hover:border-white/25 hover:text-white"
+        className={triggerClassName ?? 'inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-black/45 px-3 text-[10px] font-black uppercase tracking-widest text-white/70 transition hover:border-white/25 hover:text-white'}
       >
         <span className="text-white/35">Secciones:</span>
         <span className="inline-flex items-center gap-1.5">{active.icon}{active.label}</span>

@@ -5,7 +5,7 @@
   "seasonSlug": "halloween",
   "difficulty": "Hard",
   "bpm": 128,
-  "durationSec": 75,
+  "durationSec": 45,
   "offset": 0,
   "source": "season-event-grid",
   "notes": [

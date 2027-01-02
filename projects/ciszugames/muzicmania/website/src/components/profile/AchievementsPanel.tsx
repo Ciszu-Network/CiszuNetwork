@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import { Icon, Modal, BookPager, useToast } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
 import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
@@ -318,7 +317,8 @@ export default function AchievementsPanel({
   useEffect(() => { setPage(1); }, [query, category, rarity, provider, sort]);
   const pageCount = Math.max(1, Math.ceil(visible.length / pageSize));
   const safePage = Math.max(1, Math.min(pageCount, page));
-  const pageItems = compact ? visible.slice(0, pageSize) : visible.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const pageItems = visible.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const groupedByCategory = !query.trim() && category === 'all' && rarity === 'all' && provider === 'all';
 
   const pendingTotal = Number(payload?.pendingTotal ?? 0);
   const unlockedTotal = Number(payload?.unlockedTotal ?? badges.filter((badge) => badge.level > 0).length);
@@ -477,6 +477,28 @@ export default function AchievementsPanel({
 
   return (
     <section className={embedded ? 'space-y-4' : `space-y-5 ${compact ? '' : 'rounded-[2.5rem] border border-white/10 bg-white/[0.03] p-5 md:p-7'}`}>
+      {compact && (
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <p className="text-[7px] font-black uppercase tracking-[0.3em] text-cyan-300">Sistema de logros</p>
+            <h2 className="mt-0.5 flex items-center gap-2 font-header text-xl font-black uppercase italic tracking-tight text-white">
+              <Icon name="trophy" size={18} className="text-amber-300" /> Logros
+              <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[8px] font-black text-white/50">{unlockedTotal}/{totalBadges}</span>
+            </h2>
+          </div>
+          {isOwnProfile && pendingTotal > 0 && (
+            <button
+              type="button"
+              disabled={claimingAll}
+              onClick={() => void claimAll()}
+              className="inline-flex items-center gap-2 rounded-xl border border-red-400/40 bg-red-500/15 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-red-100 transition hover:bg-red-500/25 disabled:opacity-50"
+            >
+              <span className="grid min-h-4 min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[7px] text-white">{pendingTotal}</span>
+              {claimingAll ? 'Reclamando…' : 'Reclamar todo'}
+            </button>
+          )}
+        </div>
+      )}
       {!compact && (
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -566,9 +588,8 @@ export default function AchievementsPanel({
         <p className="rounded-2xl border border-white/10 bg-white/[0.02] p-8 text-center text-[10px] font-black uppercase tracking-widest text-white/40">
           {badges.length === 0 ? 'No hay logros disponibles.' : 'Ningún logro coincide con los filtros.'}
         </p>
-      ) : (
-        <div className={`grid gap-3 ${compact ? 'grid-cols-2' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'}`}>
-          {pageItems.map((badge) => {
+      ) : (() => {
+          const renderBadgeCard = (badge: AchievementItem) => {
             const rarityMeta = RARITY_STYLES[badge.rarity.key] ?? RARITY_STYLES.common;
             const active = favorites.includes(badge.id);
             const percent = badge.nextThreshold && badge.nextThreshold > 0
@@ -584,7 +605,7 @@ export default function AchievementsPanel({
                 className={`group relative rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 ${rarityMeta.className} ${rarityMeta.glow} ${badge.level > 0 ? '' : 'opacity-75 saturate-50'}`}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <BadgeEmblem badge={badge} pending={badge.pending} />
+                  <BadgeEmblem badge={badge} pending={isOwnProfile ? badge.pending : 0} />
                   <div className="flex items-center gap-1.5">
                     {isOwnProfile && badge.level > 0 && (
                       <button
@@ -598,7 +619,7 @@ export default function AchievementsPanel({
                         <Icon name="star" size={12} />
                       </button>
                     )}
-                    {badge.pending > 0 && (
+                    {isOwnProfile && badge.pending > 0 && (
                       <span className="grid min-h-6 min-w-6 place-items-center rounded-full border border-red-300/40 bg-red-600 px-1.5 text-[9px] font-black text-white shadow-[0_0_12px_rgba(220,38,38,0.7)]">
                         {badge.pending}
                       </span>
@@ -623,20 +644,36 @@ export default function AchievementsPanel({
                 )}
               </article>
             );
-          })}
-        </div>
-      )}
+          };
+          const gridClass = `grid gap-3 ${compact ? 'grid-cols-2' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'}`;
+          if (!groupedByCategory) return <div className={gridClass}>{pageItems.map(renderBadgeCard)}</div>;
+          const order = Array.from(new Set(badges.map((badge) => badge.category)));
+          const groups = order
+            .map((entry) => [entry, pageItems.filter((badge) => badge.category === entry)] as const)
+            .filter(([, items]) => items.length > 0);
+          return (
+            <div className="space-y-5">
+              {groups.map(([entry, items]) => {
+                const iconName = badges.find((badge) => badge.category === entry)?.categoryIcon || CATEGORY_ICON_FALLBACK[entry] || 'medal';
+                return (
+                  <section key={entry} className="space-y-2.5">
+                    <header className="flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.22em] text-white/65">
+                      <span className="grid h-6 w-6 place-items-center rounded-lg border border-white/10 bg-white/5 text-cyan-300"><IconGlyph name={iconName} size={12} /></span>
+                      <span>{entry}</span>
+                      <span className="text-white/25">({items.length})</span>
+                      <span className="ml-auto h-px flex-1 bg-gradient-to-r from-white/15 to-transparent" />
+                    </header>
+                    <div className={gridClass}>{items.map(renderBadgeCard)}</div>
+                  </section>
+                );
+              })}
+            </div>
+          );
+        })()}
 
-      {!compact && <BookPager page={safePage} pageCount={pageCount} onChange={setPage} label="Paginación de logros" compact={false} />}
-      {compact && pageCount > 1 && (
-        <div className="flex justify-center">
-          <Link href="/achievements" className="rounded-xl border border-cyan-300/35 bg-cyan-400/10 px-4 py-2 text-[8px] font-black uppercase tracking-widest text-cyan-100 hover:bg-cyan-400/20">
-            Ver todos los logros ({totalBadges}) →
-          </Link>
-        </div>
-      )}
+      <BookPager page={safePage} pageCount={pageCount} onChange={setPage} label="Paginación de logros" compact={compact} />
 
-      <Modal open={selected !== null} onOpenChange={(open) => { if (!open) setSelectedId(null); }} title={selected?.title ?? 'Detalle del logro'}>
+      <Modal open={selected !== null} onOpenChange={(open) => { if (!open) setSelectedId(null); }} title={selected?.title ?? 'Detalle del logro'} zIndex={980}>
         {selected && (() => {
           const rarityMeta = RARITY_STYLES[selected.rarity.key] ?? RARITY_STYLES.common;
           const active = favorites.includes(selected.id);
@@ -666,6 +703,11 @@ export default function AchievementsPanel({
                 </div>
               </div>
 
+              {!isOwnProfile && (
+                <div className={`rounded-2xl border p-3 text-center text-[9px] font-black uppercase tracking-[0.22em] ${selected.level > 0 ? 'border-amber-300/40 bg-amber-400/10 text-amber-100' : 'border-white/10 bg-white/[0.03] text-white/45'}`}>
+                  {selected.level > 0 ? 'TIENES ESTE LOGRO' : 'LOGRO BLOQUEADO'}
+                </div>
+              )}
               <div className="rounded-2xl border border-white/10 bg-black/30 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[8px] font-black uppercase tracking-widest text-white/45">
                   <span>Progreso: {selected.progress}{selected.nextThreshold !== null ? ` / ${selected.nextThreshold}` : selected.infinite ? ' · sin límite' : ''}</span>
@@ -676,6 +718,8 @@ export default function AchievementsPanel({
                 </div>
               </div>
 
+              {isOwnProfile && (
+              <>
               <div className="flex flex-wrap gap-1.5">
                 {isOwnProfile && selected.level > 0 && (
                   <button
@@ -753,6 +797,8 @@ export default function AchievementsPanel({
                   <p className="mt-2 text-[8px] font-bold uppercase tracking-widest text-white/30">Logro infinito: las recompensas aumentan exponencialmente en cada nivel.</p>
                 )}
               </div>
+              </>
+              )}
             </div>
           );
         })()}

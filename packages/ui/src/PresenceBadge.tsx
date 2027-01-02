@@ -93,11 +93,44 @@ export function PresenceBadge({
   const [remote, setRemote] = useState<{ status: PresenceStatus; device: PresenceDevice; client: PresenceClient } | null>(null);
   const [fromLauncher, setFromLauncher] = useState<boolean | null>(null);
   const [fromMobileApp, setFromMobileApp] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);
 
   useEffect(() => {
     setFromMobileApp(isMobileApp());
     setFromLauncher(isLauncherEntry());
   }, []);
+
+  useEffect(() => {
+    if (status) return;
+    const refresh = () => setRefreshTick((value) => value + 1);
+    const onPresence = (event: Event) => {
+      const detail = (event as CustomEvent<{ website?: string; user?: string; userId?: string; status?: PresenceStatus; device?: PresenceDevice; client?: PresenceClient }>).detail;
+      if (detail?.website && detail.website !== website) return;
+      const targetUser = detail?.user ?? detail?.userId;
+      if (targetUser && userId && targetUser !== userId) return;
+      if (detail?.status) {
+        setRemote({
+          status: detail.status,
+          device: detail.device ?? remote?.device ?? 'desktop',
+          client: detail.client ?? remote?.client ?? client ?? 'web',
+        });
+      }
+      refresh();
+    };
+    window.addEventListener('muzic:presence-changed', onPresence as EventListener);
+    window.addEventListener('focus', refresh);
+    window.addEventListener('storage', refresh);
+    const onVisible = () => { if (document.visibilityState === 'visible') refresh(); };
+    document.addEventListener('visibilitychange', onVisible);
+    const timer = window.setInterval(refresh, 30_000);
+    return () => {
+      window.removeEventListener('muzic:presence-changed', onPresence as EventListener);
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('storage', refresh);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.clearInterval(timer);
+    };
+  }, [client, remote?.client, remote?.device, status, userId, website]);
 
   useEffect(() => {
     if (status || !userId || fromLauncher === null) return;
@@ -117,7 +150,7 @@ export function PresenceBadge({
       })
       .catch(() => undefined);
     return () => { alive = false; };
-  }, [userId, website, client, status, fromLauncher, fromMobileApp]);
+  }, [userId, website, client, status, fromLauncher, fromMobileApp, refreshTick]);
 
   const effectiveStatus = status ?? remote?.status ?? 'offline';
   const effectiveDevice = device ?? remote?.device ?? 'desktop';

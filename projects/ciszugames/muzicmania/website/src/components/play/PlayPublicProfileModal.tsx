@@ -8,6 +8,8 @@ export interface PublicProfileLookup {
   display_name?: string | null;
   avatar_url?: string | null;
   banner_url?: string | null;
+  banner_opacity?: number | null;
+  banner_zoom?: number | null;
   bio?: string | null;
   country?: string | null;
   role?: string | null;
@@ -86,7 +88,7 @@ export default function PlayPublicProfileModal({
 
         <div className="relative h-28 overflow-hidden bg-gradient-to-br from-neon-cyan/30 via-neon-blue/20 to-neon-purple/30">
           {profile?.banner_url ? (
-            <img src={profile.banner_url} alt="" className="h-full w-full object-cover" />
+            <img src={profile.banner_url} alt="" className="h-full w-full object-cover" style={{ opacity: Math.max(0, Math.min(1, Number(profile.banner_opacity ?? 0.3))), transform: `scale(${Math.max(1, Math.min(3, Number(profile.banner_zoom ?? 1)))}` }} />
           ) : (
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(0,212,255,0.4),transparent_55%),radial-gradient(circle_at_80%_30%,rgba(189,0,255,0.35),transparent_55%)]" />
           )}

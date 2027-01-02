@@ -150,12 +150,41 @@ export interface EditorProjectState {
   createdAt?: string | null;
 }
 
+export type EditorSpecialSelection =
+  | { kind: 'column'; lane: number }
+  | { kind: 'hudPanel'; panel: import('@/types/level').HudPanelId }
+  | { kind: 'group'; id: string }
+  | { kind: 'layer'; id: string };
+
 export const GAMEPLAY_GROUP_ID = 'gameplay_root';
 export const GAMEPLAY_LAYER_ID = 'layer_gameplay';
 export const CHART_LAYER_ID = 'layer_chart';
 export const HUD_LAYER_ID = 'layer_hud';
 export const HUD_GROUP_ID = 'group_hud';
 export const ARROWS_GROUP_ID = 'group_arrows';
+
+export const HUD_PANEL_DEFS: Array<{ id: import('@/types/level').HudPanelId; label: string; description: string }> = [
+  { id: 'song', label: 'Canción', description: 'Portada, disco, título, autor y publicador' },
+  { id: 'score', label: 'Puntuación', description: 'Partitura actual' },
+  { id: 'combo', label: 'Combo', description: 'Combo activo' },
+  { id: 'maxCombo', label: 'Combo máximo', description: 'Mejor combo de la partida' },
+  { id: 'kps', label: 'KPS', description: 'Pulsaciones por segundo' },
+  { id: 'mistakes', label: 'Errores', description: 'Contador de errores' },
+  { id: 'accuracy', label: 'Precisión', description: 'Porcentaje de precisión' },
+  { id: 'hits', label: 'Aciertos', description: 'Desglose Perfect / Great / Good / Meh / Bad / Very Bad / Miss' },
+  { id: 'progress', label: 'Progreso', description: 'Progreso del chart y flechas acertadas' },
+  { id: 'record', label: 'Récord personal', description: 'Mejor puntuación personal' },
+  { id: 'life', label: 'Vida', description: 'Barra de vida inferior' },
+  { id: 'tempo', label: 'Tempo / duración', description: 'Barra de duración inferior' },
+];
+
+export function defaultHudPanelConfig(): import('@/types/level').HudPanelConfig {
+  return { opacity: 1, x: 0, y: 0, scale: 1, rotation: 0 };
+}
+
+export function createDefaultHudPanels(): Record<import('@/types/level').HudPanelId, import('@/types/level').HudPanelConfig> {
+  return Object.fromEntries(HUD_PANEL_DEFS.map((def) => [def.id, defaultHudPanelConfig()])) as Record<import('@/types/level').HudPanelId, import('@/types/level').HudPanelConfig>;
+}
 
 export function createDefaultColumns(): EditorColumnConfig[] {
   return [0, 1, 2, 3].map((lane) => ({
@@ -174,7 +203,7 @@ export function createDefaultColumns(): EditorColumnConfig[] {
 }
 
 export function createDefaultHud(): HudConfig {
-  return { visible: true, opacity: 1, scale: 1, x: 0, y: 0, rotation: 0, showScore: true, showLife: true, showCombo: true, showSongInfo: true };
+  return { visible: true, opacity: 1, scale: 1, x: 0, y: 0, rotation: 0, showScore: true, showLife: true, showCombo: true, showSongInfo: true, panels: createDefaultHudPanels() };
 }
 
 export function createDefaultAutomation(): EditorAutomation {
@@ -189,14 +218,14 @@ export function createDefaultAutomation(): EditorAutomation {
 export function createDefaultScene(): EditorScene {
   return {
     layers: [
-      { id: GAMEPLAY_LAYER_ID, name: 'Gameplay', kind: 'gameplay', order: 0, system: true, editable: false, opacity: 1, visible: true },
-      { id: CHART_LAYER_ID, name: 'Chart', kind: 'chart', parentId: GAMEPLAY_LAYER_ID, order: 1, system: true, editable: false, opacity: 1, visible: true },
-      { id: HUD_LAYER_ID, name: 'HUD', kind: 'hud', parentId: GAMEPLAY_LAYER_ID, order: 100, system: true, editable: false, opacity: 1, visible: true },
+      { id: GAMEPLAY_LAYER_ID, name: 'Gameplay', kind: 'gameplay', order: -1000, system: true, editable: false, opacity: 1, visible: true },
+      { id: CHART_LAYER_ID, name: 'Espectro de flechas', kind: 'chart', parentId: GAMEPLAY_LAYER_ID, order: 0, system: true, editable: false, opacity: 1, visible: true },
+      { id: HUD_LAYER_ID, name: 'GUI', kind: 'hud', parentId: GAMEPLAY_LAYER_ID, order: 1000, system: true, editable: false, opacity: 1, visible: true, mask: false },
     ],
     groups: [
       { id: GAMEPLAY_GROUP_ID, name: 'Gameplay', root: true, system: true, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, layerId: GAMEPLAY_LAYER_ID },
       { id: ARROWS_GROUP_ID, name: 'Flechas', system: true, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, parentId: GAMEPLAY_GROUP_ID, layerId: CHART_LAYER_ID },
-      { id: HUD_GROUP_ID, name: 'HUD', system: true, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, parentId: GAMEPLAY_GROUP_ID, layerId: HUD_LAYER_ID },
+      { id: HUD_GROUP_ID, name: 'GUI', system: true, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, parentId: GAMEPLAY_GROUP_ID, layerId: HUD_LAYER_ID },
     ],
     columns: createDefaultColumns(),
     hud: createDefaultHud(),
@@ -215,7 +244,7 @@ export function normalizeScene(raw: unknown): EditorScene {
   const autoRaw = data.automation && typeof data.automation === 'object' ? data.automation as Record<string, unknown> : {};
   const layers = base.layers.map((layer) => {
     const found = layersRaw.find((entry: any) => entry && entry.id === layer.id) as Record<string, unknown> | undefined;
-    return found ? { ...layer, ...found, kind: layer.kind, name: layer.name, system: true, editable: false } : layer;
+    return found ? { ...layer, ...found, kind: layer.kind, name: layer.name, system: true, editable: false, mask: false, order: layer.order } : layer;
   });
   for (const entry of layersRaw) {
     if (!entry || typeof entry !== 'object') continue;
@@ -288,18 +317,30 @@ export function normalizeScene(raw: unknown): EditorScene {
       keyframes: Array.isArray(found.keyframes) ? found.keyframes as EditorColumnConfig['keyframes'] : [],
     };
   });
+  const panelsRaw = hudRaw.panels && typeof hudRaw.panels === 'object' ? hudRaw.panels as Record<string, unknown> : {};
+  const panels = Object.fromEntries(HUD_PANEL_DEFS.map((def) => {
+    const source = panelsRaw[def.id] && typeof panelsRaw[def.id] === 'object' ? panelsRaw[def.id] as Record<string, unknown> : {};
+    return [def.id, {
+      opacity: Number.isFinite(Number(source.opacity)) ? Math.max(0, Math.min(1, Number(source.opacity))) : 1,
+      x: Number.isFinite(Number(source.x)) ? Number(source.x) : 0,
+      y: Number.isFinite(Number(source.y)) ? Number(source.y) : 0,
+      scale: Number.isFinite(Number(source.scale)) ? Math.max(0.05, Math.min(5, Number(source.scale))) : 1,
+      rotation: Number.isFinite(Number(source.rotation)) ? Number(source.rotation) : 0,
+    }];
+  })) as HudConfig['panels'];
   const hud: HudConfig = {
     ...base.hud,
-    visible: hudRaw.visible !== false,
+    visible: true,
     opacity: Number.isFinite(Number(hudRaw.opacity)) ? Math.max(0, Math.min(1, Number(hudRaw.opacity))) : 1,
     scale: Number.isFinite(Number(hudRaw.scale)) ? Math.max(0.1, Math.min(5, Number(hudRaw.scale))) : 1,
     x: Number.isFinite(Number(hudRaw.x)) ? Number(hudRaw.x) : 0,
     y: Number.isFinite(Number(hudRaw.y)) ? Number(hudRaw.y) : 0,
     rotation: Number.isFinite(Number(hudRaw.rotation)) ? Number(hudRaw.rotation) : 0,
-    showScore: hudRaw.showScore !== false,
-    showLife: hudRaw.showLife !== false,
-    showCombo: hudRaw.showCombo !== false,
-    showSongInfo: hudRaw.showSongInfo !== false,
+    showScore: true,
+    showLife: true,
+    showCombo: true,
+    showSongInfo: true,
+    panels,
   };
   const autoDefaults = createDefaultAutomation();
   const normalizeAuto = (key: keyof EditorAutomation): AutoEventConfig => {
@@ -1450,6 +1491,61 @@ export function resolveElementAt(element: EditorElement, time: number): Resolved
 }
 
 /** Genera un chart base determinista según la complejidad elegida. */
+export interface ElementLocalBounds { minX: number; maxX: number; minY: number; maxY: number }
+
+export function elementLocalBounds(element: EditorElement, resolved: ResolvedElement): ElementLocalBounds {
+  const width = Math.max(1, resolved.width * Math.abs(resolved.scale || 1));
+  const height = Math.max(1, resolved.height * Math.abs(resolved.scale || 1));
+  if (Array.isArray(element.points) && element.points.length > 0) {
+    const scaleX = element.width > 0 ? width / element.width : Math.abs(resolved.scale || 1);
+    const scaleY = element.height > 0 ? height / element.height : Math.abs(resolved.scale || 1);
+    let minX = Infinity; let maxX = -Infinity; let minY = Infinity; let maxY = -Infinity;
+    for (const point of element.points) {
+      const px = point.x * scaleX;
+      const py = point.y * scaleY;
+      if (px < minX) minX = px;
+      if (px > maxX) maxX = px;
+      if (py < minY) minY = py;
+      if (py > maxY) maxY = py;
+    }
+    if (!Number.isFinite(minX)) return { minX: -width / 2, maxX: width / 2, minY: -height / 2, maxY: height / 2 };
+    const pad = Math.max(2, (element.strokeWidth ?? 3) / 2);
+    return { minX: minX - pad, maxX: maxX + pad, minY: minY - pad, maxY: maxY + pad };
+  }
+  return { minX: -width / 2, maxX: width / 2, minY: -height / 2, maxY: height / 2 };
+}
+
+export interface ElementWorldBounds { x: number; y: number; width: number; height: number; rotation: number; minX: number; maxX: number; minY: number; maxY: number }
+
+export function elementWorldBounds(element: EditorElement, time: number): ElementWorldBounds {
+  const resolved = resolveElementAt(element, time);
+  const local = elementLocalBounds(element, resolved);
+  const cx = (local.minX + local.maxX) / 2;
+  const cy = (local.minY + local.maxY) / 2;
+  const angle = (resolved.rotation * Math.PI) / 180;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const x = resolved.x + cx * cos - cy * sin;
+  const y = resolved.y + cx * sin + cy * cos;
+  return { x, y, width: Math.max(1, local.maxX - local.minX), height: Math.max(1, local.maxY - local.minY), rotation: resolved.rotation, minX: local.minX, maxX: local.maxX, minY: local.minY, maxY: local.maxY };
+}
+
+/** Hit-test visual real de un elemento (incluye trazos vectoriales/pincel y rotación). */
+export function elementContainsPoint(element: EditorElement, x: number, y: number, time: number): boolean {
+  const resolved = resolveElementAt(element, time);
+  if (!resolved.visible || !element.visible) return false;
+  const local = elementLocalBounds(element, resolved);
+  const angle = (-resolved.rotation * Math.PI) / 180;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const dx = x - resolved.x;
+  const dy = y - resolved.y;
+  const lx = dx * cos - dy * sin;
+  const ly = dx * sin + dy * cos;
+  const pad = 6;
+  return lx >= local.minX - pad && lx <= local.maxX + pad && ly >= local.minY - pad && ly <= local.maxY + pad;
+}
+
 export function generateSkeletonNotes(project: EditorProjectState, tracks: Track[]): ChartNote[] {
   const track = tracks.find((item) => item.id === project.trackId);
   const duration = Number(project.durationSec) || track?.duration_sec || 180;

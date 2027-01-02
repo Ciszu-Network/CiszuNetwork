@@ -197,7 +197,7 @@ export const chartSchema = z.object({
   events: z.array(eventSchema).max(1000).optional(),
   elements: z.array(elementSchema).max(200).optional(),
   scene: sceneSchema.optional(),
-  variants: z.record(z.enum(['easy', 'normal', 'hard', 'expert']), chartVariantSchema).optional(),
+  variants: z.partialRecord(z.enum(['easy', 'normal', 'hard', 'expert']), chartVariantSchema).optional(),
   speedKeyframes: z.array(speedKeyframeSchema).max(200).optional(),
   meta: metaSchema.optional(),
 });
@@ -238,14 +238,14 @@ export function normalizeScene(raw: unknown) {
     mask: row.mask === true,
   });
   const mandatoryLayerDefs: Array<import('@/types/level').EditorLayer> = [
-    { id: 'layer_gameplay', name: 'Gameplay', kind: 'gameplay', order: 0, system: true, editable: false, opacity: 1, visible: true },
-    { id: 'layer_chart', name: 'Chart', kind: 'chart', parentId: 'layer_gameplay', order: 1, system: true, editable: false, opacity: 1, visible: true },
-    { id: 'layer_hud', name: 'HUD', kind: 'hud', parentId: 'layer_gameplay', order: 100, system: true, editable: false, opacity: 1, visible: true },
+    { id: 'layer_gameplay', name: 'Gameplay', kind: 'gameplay', order: -1000, system: true, editable: false, opacity: 1, visible: true },
+    { id: 'layer_chart', name: 'Espectro de flechas', kind: 'chart', parentId: 'layer_gameplay', order: 0, system: true, editable: false, opacity: 1, visible: true },
+    { id: 'layer_hud', name: 'GUI', kind: 'hud', parentId: 'layer_gameplay', order: 1000, system: true, editable: false, opacity: 1, visible: true },
   ];
   const normalizedRawLayers = layersRaw.slice(0, 40).filter((row: any) => row && typeof row === 'object' && String(row.id ?? '').trim()).map(normalizeLayerRow);
   const layers: import('@/types/level').EditorLayer[] = mandatoryLayerDefs.map((def) => {
     const found = normalizedRawLayers.find((row: any) => row.id === def.id);
-    return found ? { ...def, ...found, name: def.name, kind: def.kind, system: true, editable: false } : def;
+    return found ? { ...def, ...found, name: def.name, kind: def.kind, system: true, editable: false, mask: false, order: def.order } : def;
   });
   for (const row of normalizedRawLayers) {
     if (layers.some((layer) => layer.id === row.id) || layers.length >= 40) continue;
@@ -273,7 +273,7 @@ export function normalizeScene(raw: unknown) {
   const mandatoryGroups: Array<import('@/types/level').EditorGroup> = [
     { id: 'gameplay_root', name: 'Gameplay', root: true, system: true, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, layerId: 'layer_gameplay' },
     { id: 'group_arrows', name: 'Flechas', system: true, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, parentId: 'gameplay_root', layerId: 'layer_chart' },
-    { id: 'group_hud', name: 'HUD', system: true, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, parentId: 'gameplay_root', layerId: 'layer_hud' },
+    { id: 'group_hud', name: 'GUI', system: true, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, parentId: 'gameplay_root', layerId: 'layer_hud' },
   ];
   const normalizedRawGroups = groupsRaw.slice(0, 300).filter((row: any) => row && typeof row === 'object' && String(row.id ?? '').trim()).map(normalizeGroupRow);
   const groups: import('@/types/level').EditorGroup[] = mandatoryGroups.map((def) => ({ ...def }));
@@ -300,17 +300,30 @@ export function normalizeScene(raw: unknown) {
       keyframes: Array.isArray(found.keyframes) ? found.keyframes.slice(0, 200) as import('@/types/level').EditorColumnKeyframe[] : [],
     };
   });
+  const panelIds = ['song', 'score', 'combo', 'maxCombo', 'kps', 'mistakes', 'accuracy', 'hits', 'progress', 'record', 'life', 'tempo'] as const;
+  const rawPanels = hudRaw.panels && typeof hudRaw.panels === 'object' ? hudRaw.panels as Record<string, any> : {};
+  const panels = Object.fromEntries(panelIds.map((id) => {
+    const src = rawPanels[id] && typeof rawPanels[id] === 'object' ? rawPanels[id] : {};
+    return [id, {
+      opacity: clamp(src.opacity, 0, 1, 1),
+      x: clamp(src.x, -3000, 3000, 0),
+      y: clamp(src.y, -3000, 3000, 0),
+      scale: clamp(src.scale, 0.05, 5, 1),
+      rotation: clamp(src.rotation, -3600, 3600, 0),
+    }];
+  }));
   const hud = {
-    visible: hudRaw.visible !== false,
+    visible: true,
     opacity: clamp(hudRaw.opacity, 0, 1, 1),
     scale: clamp(hudRaw.scale, 0.1, 5, 1),
     x: clamp(hudRaw.x, -3000, 3000, 0),
     y: clamp(hudRaw.y, -3000, 3000, 0),
     rotation: clamp(hudRaw.rotation, -3600, 3600, 0),
-    showScore: hudRaw.showScore !== false,
-    showLife: hudRaw.showLife !== false,
-    showCombo: hudRaw.showCombo !== false,
-    showSongInfo: hudRaw.showSongInfo !== false,
+    showScore: true,
+    showLife: true,
+    showCombo: true,
+    showSongInfo: true,
+    panels,
   };
   const normalizeAuto = (key: 'bounce' | 'pulse' | 'flash' | 'autoWait', fallback: Record<string, any>) => {
     const src = autoRaw[key] && typeof autoRaw[key] === 'object' ? autoRaw[key] : {};

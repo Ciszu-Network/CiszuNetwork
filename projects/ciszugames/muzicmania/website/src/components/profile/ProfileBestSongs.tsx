@@ -290,7 +290,7 @@ export default function ProfileBestSongs({ userId }: { userId: string }) {
         </div>
       )}
 
-      <Modal open={modalOpen} onOpenChange={setModalOpen} title="Inspeccionar récords del perfil">
+      <Modal open={modalOpen} onOpenChange={setModalOpen} title="Inspeccionar récords del perfil" size="lg">
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             <label className="flex min-w-[180px] flex-1 items-center gap-2 rounded-xl border border-white/10 bg-black/30 px-3 py-2">

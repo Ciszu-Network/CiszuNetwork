@@ -4,7 +4,6 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, useOverlayPortalTarget } from '@ciszu/ui';
 import AchievementsPanel from './AchievementsPanel';
-import { navigateInternal } from '@/lib/embedNav';
 
 export default function AchievementsModal({
   open,
@@ -45,13 +44,6 @@ export default function AchievementsModal({
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => { onClose(); navigateInternal('/achievements'); }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-300/35 bg-cyan-400/10 px-3 py-2 text-[8px] font-black uppercase tracking-widest text-cyan-100 transition hover:bg-cyan-300 hover:text-black"
-            >
-              <Icon name="external" size={11} /> Página completa
-            </button>
             <button
               type="button"
               onClick={onClose}

@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 const limiter = createRateLimiter({ windowMs: 60_000, max: 120 });
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const PROFILE_COLUMNS = 'id,username,display_name,avatar_url,banner_url,bio,country,role,created_at,level,xp,high_score,games_played,accuracy,total_playtime_minutes,tracks_created,label_skin,label_skin_animated,profile_frame,equipped_title,social_links,email_verified';
+const PROFILE_COLUMNS = 'id,username,display_name,avatar_url,banner_url,banner_opacity,banner_zoom,bio,country,role,created_at,level,xp,high_score,games_played,accuracy,total_playtime_minutes,tracks_created,label_skin,label_skin_animated,profile_frame,equipped_title,social_links,email_verified';
 
 function cleanQuery(value: string): string {
   return value.replace(/[%_(),]/g, ' ').trim().slice(0, 80);

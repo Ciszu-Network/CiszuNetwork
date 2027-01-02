@@ -61,7 +61,7 @@ export function InventoryModal({
         </div>
         <div className="overflow-y-auto p-5 custom-scrollbar">
           {userId ? (
-            <InventorySection userId={userId} isOwnProfile onEquipArrow={onEquipArrow} embedded />
+            <InventorySection userId={userId} isOwnProfile editable onEquipArrow={onEquipArrow} embedded />
           ) : (
             <div className="rounded-2xl border border-white/10 bg-black/40 p-6 text-center">
               <p className="text-[10px] font-black uppercase tracking-widest text-white/45">Inicia sesión para ver tu inventario.</p>

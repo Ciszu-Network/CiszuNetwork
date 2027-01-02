@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/config/supabase';
-import { Icon, PROFILE_FRAMES, PROFILE_TITLES, ProfileFrame, ProfileName, SmartSaveDock, useSmartSave, useToast } from '@ciszu/ui';
+import { Icon, ProfileFrame, SmartSaveDock, useSmartSave, useToast } from '@ciszu/ui';
 import AvatarUploadModal from '@/components/profile/AvatarUploadModal';
 import { useT } from '@/hooks/useT';
 import { COUNTRIES } from '@/utils/countries';
@@ -12,8 +12,7 @@ import { isTrustedImageUrl } from '@/lib/trustedImageHosts';
 import { useSeasonT } from '@/lib/seasonI18n';
 import { useSeason } from '@/components/season/SeasonProvider';
 import { useAppStore } from '@/store/useAppStore';
-import { emitProfileCosmetic } from '@/lib/profileCosmeticSync';
-import { isAnimatedCosmetic } from '@/lib/cosmeticsCatalog';
+import { ProfileBannerAdjustModal, ProfileMediaChoiceModal, type ProfileMediaKind } from '@/components/profile/ProfileMediaModals';
 
 const LANGUAGES = [
   { code: 'es', label: 'Español' }, { code: 'en', label: 'English' },
@@ -37,11 +36,9 @@ interface ProfileDraft {
   displayName: string;
   bio: string;
   bannerUrl: string;
+  bannerOpacity: number;
+  bannerZoom: number;
   country: string;
-  labelSkin: string;
-  labelAnimated: boolean;
-  profileFrame: string;
-  equippedTitle: string;
   languages: string[];
   seasonDecorations: boolean;
 }
@@ -56,10 +53,10 @@ export default function MuzicmaniaProfilePanel() {
 
   const [profileData, setProfileData] = useState<any>(null);
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
+  const [isAvatarAdjustOpen, setIsAvatarAdjustOpen] = useState(false);
   const [isBannerModalOpen, setIsBannerModalOpen] = useState(false);
-  const [ownedFrames, setOwnedFrames] = useState<Set<string>>(() => new Set());
-  const [ownedTitles, setOwnedTitles] = useState<Set<string>>(() => new Set());
-  const [cosmeticsLoading, setCosmeticsLoading] = useState(false);
+  const [isBannerAdjustOpen, setIsBannerAdjustOpen] = useState(false);
+  const [mediaChoice, setMediaChoice] = useState<ProfileMediaKind | null>(null);
   const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
@@ -73,7 +70,7 @@ export default function MuzicmaniaProfilePanel() {
       if (!user?.id) return;
       const { data, error } = await supabase
         .from('profiles')
-        .select('id, username, display_name, avatar_url, banner_url, bio, country, languages, role, created_at, updated_at, email_verified, level, xp, high_score, games_played, accuracy, rank, birth_privacy, label_skin, label_skin_animated, profile_frame, equipped_title, social_links, dm_privacy, show_online_status, show_last_seen, season_decorations')
+        .select('id, username, display_name, avatar_url, banner_url, banner_opacity, banner_zoom, bio, country, languages, role, created_at, updated_at, email_verified, level, xp, high_score, games_played, accuracy, rank, birth_privacy, label_skin, label_skin_animated, profile_frame, equipped_title, social_links, dm_privacy, show_online_status, show_last_seen, season_decorations')
         .eq('id', user.id)
         .maybeSingle();
       if (error) {
@@ -90,38 +87,14 @@ export default function MuzicmaniaProfilePanel() {
     void fetchProfile();
   }, [user]);
 
-  useEffect(() => {
-    if (!user?.id) return;
-    let alive = true;
-    setCosmeticsLoading(true);
-    fetch(`/api/inventory/${user.id}`, { cache: 'no-store' })
-      .then((response) => (response.ok ? response.json() : { inventory: [] }))
-      .then((data: { inventory?: Array<{ item?: { category?: string; asset_key?: string } | null }> }) => {
-        if (!alive) return;
-        const frames = new Set<string>();
-        const titles = new Set<string>();
-        for (const row of data.inventory ?? []) {
-          if (row.item?.category === 'profile_frame' && row.item.asset_key) frames.add(row.item.asset_key);
-          if (row.item?.category === 'title' && row.item.asset_key) titles.add(row.item.asset_key);
-        }
-        setOwnedFrames(frames);
-        setOwnedTitles(titles);
-      })
-      .catch(() => { /* sin inventario: solo marcos gratis */ })
-      .finally(() => { if (alive) setCosmeticsLoading(false); });
-    return () => { alive = false; };
-  }, [user?.id]);
-
   const initialDraft = useMemo<ProfileDraft>(
     () => ({
       displayName: profileData?.display_name || '',
       bio: profileData?.bio || '',
       bannerUrl: profileData?.banner_url || '',
+      bannerOpacity: Math.max(0, Math.min(1, Number(profileData?.banner_opacity ?? 0.3))),
+      bannerZoom: Math.max(1, Math.min(3, Number(profileData?.banner_zoom ?? 1))),
       country: (profileData?.country || '').toUpperCase(),
-      labelSkin: profileData?.label_skin || '',
-      labelAnimated: Boolean(profileData?.label_skin_animated),
-      profileFrame: profileData?.profile_frame || 'default',
-      equippedTitle: profileData?.equipped_title || '',
       languages: Array.isArray(profileData?.languages) ? profileData.languages.map(String) : [],
       seasonDecorations: profileData?.season_decorations !== false,
     }),
@@ -150,12 +123,10 @@ export default function MuzicmaniaProfilePanel() {
           display_name: displayName,
           bio: draft.bio,
           banner_url: banner || null,
+          banner_opacity: Math.max(0, Math.min(1, draft.bannerOpacity)),
+          banner_zoom: Math.max(1, Math.min(3, draft.bannerZoom)),
           country: draft.country || null,
           languages: draft.languages,
-          label_skin: draft.equippedTitle ? null : (draft.labelSkin || null),
-          label_skin_animated: draft.labelAnimated,
-          profile_frame: draft.profileFrame,
-          equipped_title: draft.equippedTitle || null,
           season_decorations: draft.seasonDecorations,
         }),
       });
@@ -165,21 +136,13 @@ export default function MuzicmaniaProfilePanel() {
         display_name: displayName,
         bio: draft.bio,
         banner_url: banner || null,
+        banner_opacity: Math.max(0, Math.min(1, draft.bannerOpacity)),
+        banner_zoom: Math.max(1, Math.min(3, draft.bannerZoom)),
         country: draft.country || null,
         languages: draft.languages,
-        label_skin: draft.equippedTitle ? null : (draft.labelSkin || null),
-        label_skin_animated: draft.labelAnimated,
-        profile_frame: draft.profileFrame,
-        equipped_title: draft.equippedTitle || null,
         season_decorations: draft.seasonDecorations,
       }) as Record<string, unknown>;
       setProfileData((current: any) => ({ ...(current ?? {}), ...serverPatch }));
-      emitProfileCosmetic({
-        profile_frame: String(serverPatch.profile_frame ?? draft.profileFrame ?? 'default'),
-        equipped_title: (serverPatch.equipped_title as string | null | undefined) ?? (draft.equippedTitle || null),
-        label_skin: (serverPatch.label_skin as string | null | undefined) ?? (draft.equippedTitle ? null : (draft.labelSkin || null)),
-        label_skin_animated: Boolean(serverPatch.label_skin_animated ?? draft.labelAnimated),
-      }, user?.id ?? null);
       if (user) setUser({ ...user, display_name: String(serverPatch.display_name ?? displayName) });
       if (draft.seasonDecorations !== baseline.seasonDecorations) {
         void seasonCtx.setDecorationsOn(draft.seasonDecorations);
@@ -207,8 +170,6 @@ export default function MuzicmaniaProfilePanel() {
   }
 
   const draft = smartSave.value;
-  const usingCustomColor = draft.labelSkin.startsWith('#');
-  const previewSkin = draft.labelSkin === 'rainbow' || usingCustomColor ? draft.labelSkin : null;
   const safeBannerUrl = (() => {
     try {
       const url = new URL(draft.bannerUrl.trim());
@@ -217,6 +178,8 @@ export default function MuzicmaniaProfilePanel() {
       return '';
     }
   })();
+  const bannerOpacity = Math.max(0, Math.min(1, Number(draft.bannerOpacity ?? 0.3)));
+  const bannerZoom = Math.max(1, Math.min(3, Number(draft.bannerZoom ?? 1)));
   const safeAvatarUrl = (() => {
     try {
       const url = new URL(typeof profileData?.avatar_url === 'string' ? profileData.avatar_url.trim() : '');
@@ -236,24 +199,35 @@ export default function MuzicmaniaProfilePanel() {
       <div className={CARD}>
         <label className={LABEL}>{t.pages.profileSettings.profilePic}</label>
         <div className="mt-3 flex flex-wrap items-center gap-5">
-          <ProfileFrame frame={draft.profileFrame} padding={2}>
-            <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-full bg-black">
-              {safeAvatarUrl ? (
-                <Image src={safeAvatarUrl} alt="Avatar" fill className="object-cover" />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center bg-gradient-to-tr from-neon-blue/20 to-neon-purple/20 font-header text-3xl font-black text-neon-cyan">
-                  {user.display_name?.charAt(0).toUpperCase()}
-                </div>
-              )}
-            </div>
-          </ProfileFrame>
+          <button
+            type="button"
+            onClick={() => setMediaChoice('avatar')}
+            className="group relative rounded-full transition hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon-cyan/60"
+            title="Cambiar o ajustar foto de perfil"
+            aria-label="Foto de perfil"
+          >
+            <ProfileFrame frame={profileData?.profile_frame || 'default'} padding={2}>
+              <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-full bg-black">
+                {safeAvatarUrl ? (
+                  <Image src={safeAvatarUrl} alt="Avatar" fill className="object-cover" />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center bg-gradient-to-tr from-neon-blue/20 to-neon-purple/20 font-header text-3xl font-black text-neon-cyan">
+                    {user.display_name?.charAt(0).toUpperCase()}
+                  </div>
+                )}
+                <span className="absolute inset-0 grid place-items-center bg-black/55 text-white opacity-0 transition group-hover:opacity-100">
+                  <Icon name="camera" size={18} />
+                </span>
+              </div>
+            </ProfileFrame>
+          </button>
           <div className="min-w-0 flex-1 space-y-2">
             <p className="max-w-xs text-[10px] font-bold uppercase tracking-widest text-muted">{t.pages.profileSettings.uploadHint}</p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => setIsAvatarModalOpen(true)} className="rounded-xl border border-border bg-white/5 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-ink transition hover:bg-white/10">
-                {t.pages.profileSettings.changePhoto}
+              <button type="button" onClick={() => setMediaChoice('avatar')} className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-white/5 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-ink transition hover:bg-white/10">
+                <Icon name="camera" size={13} /> {t.pages.profileSettings.changePhoto}
               </button>
-              <button type="button" onClick={() => setIsAvatarModalOpen(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-neon-cyan/30 bg-neon-cyan/10 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-neon-cyan hover:text-black">
+              <button type="button" onClick={() => setMediaChoice('avatar')} className="inline-flex items-center gap-1.5 rounded-xl border border-neon-cyan/30 bg-neon-cyan/10 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-neon-cyan hover:text-black">
                 <Icon name="edit" size={13} /> Editar foto
               </button>
             </div>
@@ -304,141 +278,35 @@ export default function MuzicmaniaProfilePanel() {
         </div>
 
         <div className="block text-[9px] font-black uppercase tracking-widest text-muted">
-          {t.pages.profileSettings.banner}
-          <div className="mt-1 flex flex-col gap-2 sm:flex-row">
-            <input value={draft.bannerUrl} onChange={(event) => smartSave.update({ bannerUrl: event.target.value })} maxLength={500} placeholder="https://..." className="flex-1 rounded-xl border border-border bg-black/40 px-4 py-3 text-sm font-bold text-ink outline-none focus:border-neon-cyan/60" />
+          <span className="inline-flex items-center gap-1.5"><Icon name="image" size={12} /> {t.pages.profileSettings.banner}</span>
+          <div className="relative mt-2 h-32 overflow-hidden rounded-xl border border-border bg-gradient-to-br from-neon-cyan/10 via-transparent to-neon-purple/15">
+            {safeBannerUrl ? (
+              <img
+                src={safeBannerUrl}
+                alt="Banner"
+                className="h-full w-full object-cover"
+                style={{ opacity: bannerOpacity, transform: `scale(${bannerZoom})` }}
+              />
+            ) : (
+              <div className="grid h-full w-full place-items-center text-[9px] font-black uppercase tracking-widest text-muted">
+                Sin banner
+              </div>
+            )}
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
             <button
               type="button"
-              onClick={() => setIsBannerModalOpen(true)}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-neon-cyan/30 bg-neon-cyan/10 px-4 py-3 text-[9px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-neon-cyan hover:text-black"
+              onClick={() => setMediaChoice('banner')}
+              className="absolute bottom-2 right-2 inline-flex items-center justify-center gap-2 rounded-xl border border-neon-cyan/35 bg-black/65 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-neon-cyan backdrop-blur-md transition hover:bg-neon-cyan hover:text-black"
             >
-              <Icon name="camera" size={14} />
-              {safeBannerUrl ? 'Editar banner' : t.pages.profileSettings.bannerUpload}
+              <Icon name="camera" size={13} /> {safeBannerUrl ? 'Editar banner' : t.pages.profileSettings.bannerUpload}
             </button>
+            {safeBannerUrl && (
+              <span className="pointer-events-none absolute left-2 top-2 rounded-full border border-white/15 bg-black/55 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-white/65 backdrop-blur-md">
+                {Math.round(bannerOpacity * 100)}% · {bannerZoom.toFixed(2)}x
+              </span>
+            )}
           </div>
           <p className="mt-1 text-[9px] font-bold normal-case tracking-normal text-muted">{t.pages.profileSettings.bannerHint}</p>
-          {safeBannerUrl && <img src={safeBannerUrl} alt="Banner" className="mt-2 h-28 w-full rounded-xl object-cover" />}
-        </div>
-
-        {/* Estilo de nombre: títulos + label skins unificados en un solo bloque */}
-        <div className="rounded-2xl border border-border bg-black/20 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-header text-xs font-black uppercase tracking-widest text-ink">Estilo de nombre</p>
-            <p className="text-[8px] font-bold uppercase tracking-widest text-muted">
-              {cosmeticsLoading ? 'Cargando…' : `${ownedTitles.size} estilo(s) de nombre en inventario`}
-            </p>
-          </div>
-          <div className="mt-3 rounded-xl border border-border bg-black/30 px-4 py-3">
-            <p className={LABEL}>Vista previa</p>
-            <ProfileName
-              name={draft.displayName || user.display_name || user.username || 'Tu nombre'}
-              skin={previewSkin}
-              title={draft.equippedTitle || null}
-              animated={draft.labelAnimated}
-              as="span"
-              className="mt-1 block truncate font-header text-lg font-black italic tracking-tight text-white"
-            />
-          </div>
-
-          <div className="mt-4">
-            <p className={LABEL}>Apariencia del nombre (label skin)</p>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => smartSave.update({ equippedTitle: '', labelSkin: '', labelAnimated: false })}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${
-                  !draft.equippedTitle && !previewSkin ? 'border-neon-cyan/60 bg-neon-cyan/10 text-neon-cyan' : 'border-border text-muted hover:border-white/25'
-                }`}
-              >
-                <span className="rounded bg-white/10 px-1 py-0.5 text-[6px]">DEFAULT</span>
-                Predeterminado
-              </button>
-              {PROFILE_TITLES.filter((title) => ownedTitles.has(title.id) || profileData?.equipped_title === title.id).map((title) => {
-                const animated = Boolean(title.animated || isAnimatedCosmetic({ category: 'title', asset_key: title.id, metadata: { animated: title.animated } }));
-                return (
-                  <button
-                    key={title.id}
-                    type="button"
-                    onClick={() => smartSave.update({ equippedTitle: title.id, labelSkin: '', labelAnimated: animated })}
-                    className={`rounded-full border p-0.5 transition ${
-                      draft.equippedTitle === title.id ? 'border-neon-cyan/70 bg-neon-cyan/10 ring-2 ring-neon-cyan/25' : 'border-border hover:border-white/30'
-                    }`}
-                    title={`Equipar skin ${title.label}${animated ? ' · animado' : ''}`}
-                  >
-                    <ProfileName name={draft.displayName || user.display_name || user.username || 'Tu nombre'} title={title.id} animated={animated} as="span" className="block max-w-[11rem] truncate px-2 py-1 font-header text-[11px] font-black italic tracking-tight text-white" />
-                    {animated && <span className="mx-1 rounded bg-fuchsia-400/20 px-1 py-0.5 text-[6px] font-black uppercase tracking-widest text-fuchsia-200">Animado</span>}
-                  </button>
-                );
-              })}
-              <button
-                type="button"
-                onClick={() => smartSave.update({ equippedTitle: '', labelSkin: usingCustomColor ? draft.labelSkin : '#22d3ee', labelAnimated: false })}
-                className={`rounded-full border px-3 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${
-                  usingCustomColor && !draft.equippedTitle ? 'border-neon-cyan/60 bg-neon-cyan/10 text-neon-cyan' : 'border-border text-muted hover:border-white/25'
-                }`}
-              >
-                {t.pages.profileSettings.skinCustom}
-              </button>
-              {usingCustomColor && !draft.equippedTitle && (
-                <input
-                  type="color"
-                  value={draft.labelSkin}
-                  onChange={(event) => smartSave.update({ labelSkin: event.target.value })}
-                  aria-label="Color del nombre"
-                  className="h-9 w-12 cursor-pointer rounded-xl border border-border bg-black/40"
-                />
-              )}
-            </div>
-            {!cosmeticsLoading && ownedTitles.size === 0 && (
-              <p className="mt-2 text-[9px] font-bold normal-case tracking-normal text-muted">
-                Aún no tienes skins de nombre adicionales. Se ganan con racha/rango staff o se compran en Twangies; el predeterminado blanco siempre está disponible.
-              </p>
-            )}
-            <p className="mt-1 text-[9px] font-bold normal-case tracking-normal text-muted">{t.pages.profileSettings.skinHint}</p>
-            {draft.equippedTitle && (
-              <label className="mt-2 flex items-center gap-2 text-[9px] font-black uppercase tracking-widest text-muted">
-                <input type="checkbox" checked={draft.labelAnimated} onChange={(event) => smartSave.update({ labelAnimated: event.target.checked })} className="h-4 w-4 accent-cyan-400" />
-                Animado
-              </label>
-            )}
-          </div>
-        </div>
-
-        <div>
-          <div className="flex items-center justify-between gap-2">
-            <p className={LABEL}>Marco de perfil</p>
-            <p className="text-[8px] font-bold uppercase tracking-widest text-muted">
-              {cosmeticsLoading ? 'Cargando inventario…' : `${ownedFrames.size} premium desbloqueado(s)`}
-            </p>
-          </div>
-          <div className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-8">
-            {PROFILE_FRAMES.map((frame) => {
-              const owned = !frame.premium || ownedFrames.has(frame.id) || profileData?.profile_frame === frame.id;
-              return (
-                <button
-                  key={frame.id}
-                  type="button"
-                  disabled={!owned}
-                  onClick={() => smartSave.update({ profileFrame: frame.id })}
-                  title={owned ? frame.label : `${frame.label} · bloqueado (cómpralo en Twangies)`}
-                  className={`relative flex flex-col items-center gap-1 rounded-xl border p-2 text-[7px] font-black uppercase tracking-widest transition ${
-                    draft.profileFrame === frame.id
-                      ? 'border-neon-cyan/60 bg-neon-cyan/10 text-neon-cyan'
-                      : owned
-                        ? 'border-border text-muted hover:border-white/25'
-                        : 'cursor-not-allowed border-border/50 text-muted/40 opacity-60'
-                  }`}
-                >
-                  <ProfileFrame frame={frame.id} padding={2}>
-                    <span className="block h-8 w-8 rounded-full bg-white/10" />
-                  </ProfileFrame>
-                  <span className="truncate">{frame.id === 'default' ? 'Default' : frame.label}</span>
-                  {frame.id === 'default' && <span className="absolute left-1 top-1 rounded bg-white/15 px-1 text-[5px] text-white">DEFAULT</span>}
-                  {!owned && <span className="absolute right-1 top-1 text-[8px]" aria-hidden="true">🔒</span>}
-                </button>
-              );
-            })}
-          </div>
         </div>
 
         <div>
@@ -487,11 +355,53 @@ export default function MuzicmaniaProfilePanel() {
 
       <SmartSaveDock state={smartSave} label="Perfil · MuzicMania" />
 
+      <ProfileMediaChoiceModal
+        open={mediaChoice !== null}
+        kind={mediaChoice ?? 'avatar'}
+        hasCurrent={mediaChoice === 'banner' ? Boolean(safeBannerUrl) : Boolean(safeAvatarUrl)}
+        onClose={() => setMediaChoice(null)}
+        onChange={() => {
+          const kind = mediaChoice;
+          setMediaChoice(null);
+          if (kind === 'banner') setIsBannerModalOpen(true);
+          else setIsAvatarModalOpen(true);
+        }}
+        onAdjust={() => {
+          const kind = mediaChoice;
+          setMediaChoice(null);
+          if (kind === 'banner') setIsBannerAdjustOpen(true);
+          else setIsAvatarAdjustOpen(true);
+        }}
+      />
+      <ProfileBannerAdjustModal
+        open={isBannerAdjustOpen}
+        imageUrl={safeBannerUrl || null}
+        zoom={bannerZoom}
+        opacity={bannerOpacity}
+        onClose={() => setIsBannerAdjustOpen(false)}
+        onSave={({ zoom, opacity }) => {
+          smartSave.update({ bannerZoom: zoom, bannerOpacity: opacity });
+          setIsBannerAdjustOpen(false);
+          void smartSave.saveNow();
+        }}
+      />
       <AvatarUploadModal
         isOpen={isAvatarModalOpen}
         onClose={() => setIsAvatarModalOpen(false)}
         userId={user.id}
         variant="avatar"
+        onUploadSuccess={(url) => {
+          setProfileData((current: any) => ({ ...current, avatar_url: url }));
+          setUser({ ...user, avatar_url: url });
+          toast(t.pages.profileSettings.toastAvatarUpdated, 'success');
+        }}
+      />
+      <AvatarUploadModal
+        isOpen={isAvatarAdjustOpen}
+        onClose={() => setIsAvatarAdjustOpen(false)}
+        userId={user.id}
+        variant="avatar"
+        initialImageUrl={safeAvatarUrl || null}
         onUploadSuccess={(url) => {
           setProfileData((current: any) => ({ ...current, avatar_url: url }));
           setUser({ ...user, avatar_url: url });

@@ -4,7 +4,7 @@ import React, { useId } from 'react';
 import { ProfileFrame, ProfileName, getProfileTitle } from '@ciszu/ui';
 import { getArrowSkinVisual } from '@/lib/arrowSkins';
 import { getTailSkinVisual } from '@/lib/tailSkins';
-import { resolvePaletteColor, type SkinPalette } from '@/lib/skinPalettes';
+import { resolvePaletteColor, tailAssetId, type SkinPalette } from '@/lib/skinPalettes';
 import { getParticleSkinVisual } from '@/lib/particleSkins';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -173,6 +173,7 @@ function arrowPath(shape: string): string {
 export function CosmeticVisual({ item, compact = false, previewName, palette }: { item: CosmeticLike; compact?: boolean; previewName?: string | null; palette?: SkinPalette | null }) {
   const gradientId = `cosmetic-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const accountName = useAppStore((state: { user?: { display_name?: string; username?: string } | null }) => state.user?.display_name || state.user?.username || 'Tu Nombre');
+  const accountAvatar = useAppStore((state: { user?: { avatar_url?: string | null } | null }) => state.user?.avatar_url ?? null);
   const displayName = (previewName && previewName.trim()) || accountName;
   const { category, asset_key, metadata } = item;
   const baseColors = cosmeticColors(item);
@@ -251,22 +252,73 @@ export function CosmeticVisual({ item, compact = false, previewName, palette }: 
 
   if (category === 'profile_frame') {
     const frameId = String(metadata?.frame_id ?? asset_key);
+    const size = compact ? 48 : 68;
     return (
       <div className="flex h-full w-full items-center justify-center" aria-hidden="true">
         <ProfileFrame frame={frameId} padding={compact ? 3 : 4}>
           <span
-            className="flex items-center justify-center rounded-full font-header font-black text-white"
+            className="relative flex items-center justify-center overflow-hidden rounded-full font-header font-black text-white"
             style={{
-              width: compact ? 48 : 68,
-              height: compact ? 48 : 68,
+              width: size,
+              height: size,
               fontSize: compact ? 18 : 26,
               background: `radial-gradient(circle at 30% 25%, ${c1}55, #05050c 72%)`,
             }}
           >
-            ★
+            {accountAvatar ? (
+              <img src={accountAvatar} alt="" className="h-full w-full object-cover" />
+            ) : (
+              displayName.charAt(0).toUpperCase()
+            )}
           </span>
         </ProfileFrame>
       </div>
+    );
+  }
+
+  if (category === 'bundle') {
+    const meta = (metadata ?? {}) as Record<string, unknown>;
+    const components = Array.isArray(meta.components) ? meta.components as Array<Record<string, unknown>> : [];
+    const componentKey = (kind: string) => {
+      const match = components.find((entry) => entry && entry.category === kind && typeof entry.asset_key === 'string');
+      return typeof match?.asset_key === 'string' ? match.asset_key : '';
+    };
+    const arrowKey = componentKey('arrow_skin')
+      || (typeof meta.arrow_asset === 'string' ? meta.arrow_asset : '')
+      || (typeof meta.arrowAsset === 'string' ? meta.arrowAsset : '')
+      || asset_key;
+    const tailKey = componentKey('tail_skin')
+      || (typeof meta.tail_asset === 'string' ? meta.tail_asset : '')
+      || (typeof meta.tailAsset === 'string' ? meta.tailAsset : '')
+      || tailAssetId(arrowKey);
+    const arrowVisual = getArrowSkinVisual(arrowKey);
+    const tailVisual = getTailSkinVisual(tailKey);
+    const [a1, a2 = a1, a3 = a1] = arrowVisual.colors.length > 0 ? arrowVisual.colors : baseColors;
+    const [t1, t2 = t1, t3 = t1] = tailVisual.colors.length > 0 ? tailVisual.colors : baseColors;
+    const d = arrowPath(arrowVisual.shape);
+    return (
+      <svg viewBox="0 0 120 80" className="h-full w-full" aria-hidden="true">
+        <defs>
+          <linearGradient id={`${gradientId}-arrow`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor={a1} /><stop offset="55%" stopColor={a2} /><stop offset="100%" stopColor={a3} />
+          </linearGradient>
+          <linearGradient id={`${gradientId}-tail`} x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0%" stopColor={t1} /><stop offset="55%" stopColor={t2} stopOpacity=".75" /><stop offset="100%" stopColor={t3} stopOpacity=".2" />
+          </linearGradient>
+        </defs>
+        <rect x="6" y="8" width="48" height="64" rx="12" fill="#ffffff" fillOpacity=".03" stroke="#ffffff" strokeOpacity=".08" />
+        <rect x="66" y="8" width="48" height="64" rx="12" fill="#ffffff" fillOpacity=".03" stroke="#ffffff" strokeOpacity=".08" />
+        <rect x="82" y="16" width="16" height="48" rx="6" fill={`url(#${gradientId}-tail)`} stroke={t3} strokeOpacity=".7" strokeWidth="1.2" />
+        {tailVisual.pattern === 'stripes' && [24, 36, 48, 60].map((y) => <rect key={y} x="82" y={y} width="16" height="1.8" fill="#000" opacity=".25" />)}
+        {tailVisual.pattern === 'crystal' && [28, 42, 56].map((y) => <polygon key={y} points={`90,${y - 6} 96,${y} 90,${y + 6} 84,${y}`} fill="#fff" opacity=".25" />)}
+        {tailVisual.pattern === 'stars' && [[86, 26], [94, 40], [88, 54]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="1.8" fill="#fff" opacity=".8" />)}
+        <g transform="translate(30 40) scale(1.15)">
+          <path d={d} fill={`url(#${gradientId}-arrow)`} stroke={arrowVisual.glow} strokeOpacity=".7" strokeWidth="1.4" />
+          {arrowVisual.innerGlow && <path d={d} fill="none" stroke={a3} strokeOpacity=".7" strokeWidth="1" transform="scale(.55)" />}
+        </g>
+        <circle cx="106" cy="17" r="2" fill={a3} />
+        <circle cx="16" cy="63" r="2" fill={t3} />
+      </svg>
     );
   }
 

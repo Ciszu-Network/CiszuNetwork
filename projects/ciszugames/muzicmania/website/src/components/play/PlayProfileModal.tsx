@@ -87,7 +87,7 @@ export default function PlayProfileModal({
     setLoading(true);
     supabase
       .from('profiles')
-      .select('id,username,display_name,avatar_url,banner_url,bio,country,languages,role,created_at,level,xp,historical_xp,historical_level,high_score,games_played,accuracy,rank,total_playtime_minutes,tracks_created,wins,losses,max_multiplier,email_verified,label_skin,label_skin_animated,profile_frame,equipped_title,social_links,dm_privacy')
+      .select('id,username,display_name,avatar_url,banner_url,banner_opacity,banner_zoom,bio,country,languages,role,created_at,level,xp,historical_xp,historical_level,high_score,games_played,accuracy,rank,total_playtime_minutes,tracks_created,wins,losses,max_multiplier,email_verified,label_skin,label_skin_animated,profile_frame,equipped_title,social_links,dm_privacy')
       .eq('id', user.id)
       .maybeSingle()
       .then(({ data }: { data: any }) => { if (alive) setProfile(data ?? null); })
@@ -192,7 +192,7 @@ export default function PlayProfileModal({
             <>
               <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-neon-cyan/10 via-transparent to-neon-purple/15 p-5">
                 {profile?.banner_url && (
-                  <img src={profile.banner_url} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20" />
+                  <img src={profile.banner_url} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover" style={{ opacity: Math.max(0, Math.min(1, Number(profile.banner_opacity ?? 0.3))), transform: `scale(${Math.max(1, Math.min(3, Number(profile.banner_zoom ?? 1)))}` }} />
                 )}
                 <div className="relative flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
                   <div className="relative shrink-0">

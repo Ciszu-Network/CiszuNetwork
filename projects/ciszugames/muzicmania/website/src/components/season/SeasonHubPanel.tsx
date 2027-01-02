@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
 import { Icon } from '@ciszu/ui';
 import { useSeason } from './SeasonProvider';
 import { useSeasonT } from '@/lib/seasonI18n';
@@ -97,7 +96,7 @@ export default function SeasonHubPanel({
       </div>
 
       {/* Punto actual + vista interactiva de los siguientes 3 niveles */}
-      <div className="mt-2 flex items-center gap-2 overflow-x-auto pb-0.5">
+      <div className="mt-2 flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => openPass(currentLevel)}
@@ -132,7 +131,7 @@ export default function SeasonHubPanel({
                 type="button"
                 onClick={() => openPass(row.level)}
                 title={`${t('level')} ${row.level} · ${t('hubSeeAll')}`}
-                className="group flex w-[220px] shrink-0 items-center gap-2 rounded-xl border border-white/10 bg-black/30 px-2 py-1.5 text-left transition hover:border-white/25 hover:bg-white/[0.06]"
+                className="group flex min-w-[190px] flex-1 basis-[220px] items-center gap-2 rounded-xl border border-white/10 bg-black/30 px-2 py-1.5 text-left transition hover:border-white/25 hover:bg-white/[0.06]"
               >
                 <span
                   className="grid h-7 w-8 shrink-0 place-items-center rounded-lg border font-header text-[10px] font-black"
@@ -188,13 +187,6 @@ export default function SeasonHubPanel({
           >
             {t('hubSeeAll')} →
           </button>
-          <Link
-            href="/season-pass"
-            prefetch={false}
-            className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-2 text-[7px] font-black uppercase tracking-widest text-white/45 transition hover:border-white/20 hover:text-white/80"
-          >
-            {t('viewFullPass')} <Icon name="external" size={10} />
-          </Link>
         </div>
       </div>
 

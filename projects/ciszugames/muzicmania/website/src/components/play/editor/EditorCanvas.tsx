@@ -12,12 +12,16 @@ import {
   STAGE_HEIGHT,
   STAGE_WIDTH,
   formatTimePrecise,
+  elementContainsPoint,
+  elementLocalBounds,
+  elementWorldBounds,
   makeId,
   resolveElementAt,
   round3,
   type EditorProjectState,
 } from '@/lib/editor/editorModel';
 import { getArrowSkin, getArrowSkinVisual, type ArrowState } from '@/lib/arrowSkins';
+import { trackCover as trackCoverLocal, trackDisc as trackDiscLocal } from '@/utils/musicAssets';
 import {
   activeEventsAt,
   combineFilters,
@@ -29,7 +33,8 @@ import {
   targetEffectFromEvents,
   type RuntimeStats,
 } from '@/lib/sceneRuntime';
-import { applySceneMaskClip, drawPreviewHud, drawSceneElement } from '@/lib/canvasSceneRenderer';
+import { applySceneMaskClip, drawSceneElement } from '@/lib/canvasSceneRenderer';
+import GameplayHud from '@/components/play/GameplayHud';
 
 export type EditorTool =
   | 'select'
@@ -93,14 +98,27 @@ interface EditorCanvasProps {
   onSelectNotes?: (keys: Set<string>) => void;
   onBeginGesture: () => void;
   onUpdateElement: (id: string, patch: Partial<EditorElement>) => void;
+  onResizeHold?: (index: number, endTime: number) => void;
+  onDuplicateElement?: (id: string) => void;
   onPlaceElement: (kind: EditorElement['kind'], x: number, y: number) => void;
-  onPlaceNote: (type: 'tap' | 'hold' | 'mine', lane: number, time: number) => void;
+  onPlaceNote: (type: 'tap' | 'hold' | 'mine', lane: number, time: number, exact?: boolean) => void;
   onPlaceVectorPoint?: (x: number, y: number, mode: 'pen' | 'brush', phase: 'start' | 'move' | 'end') => void;
   onDeleteElement?: (id: string) => void;
   onUpdateGroup?: (id: string, patch: { x?: number; y?: number }) => void;
   onEraseAt?: (x: number, y: number) => void;
   wandTolerance?: number;
   activeColor?: string;
+  selectedHudPanel?: import('@/types/level').HudPanelId | null;
+  onSelectHudPanel?: (panel: import('@/types/level').HudPanelId) => void;
+  selectedColumn?: number | null;
+  onSelectColumn?: (lane: number) => void;
+  selectedSpectrumGroup?: boolean;
+  onSelectSpectrumGroup?: () => void;
+  gridEnabled?: boolean;
+  gridSize?: number;
+  snapSettings?: { pixel: boolean; element: boolean; vector: boolean; grid: boolean; threshold: number };
+  activeLayerId?: string | null;
+  fillTolerance?: number;
   onCopySelection?: () => void;
   onPasteSelection?: () => void;
   onDeleteSelection?: () => void;
@@ -603,6 +621,8 @@ export default function EditorCanvas({
   onSelectNotes,
   onBeginGesture,
   onUpdateElement,
+  onResizeHold,
+  onDuplicateElement,
   onPlaceElement,
   onPlaceNote,
   onPlaceVectorPoint,
@@ -611,6 +631,17 @@ export default function EditorCanvas({
   onEraseAt,
   wandTolerance = 12,
   activeColor = '#22d3ee',
+  selectedHudPanel = null,
+  onSelectHudPanel,
+  selectedColumn = null,
+  onSelectColumn,
+  selectedSpectrumGroup = false,
+  onSelectSpectrumGroup,
+  gridEnabled = false,
+  gridSize = 40,
+  snapSettings = { pixel: true, element: true, vector: true, grid: true, threshold: 10 },
+  activeLayerId = null,
+  fillTolerance = 15,
   onCopySelection,
   onPasteSelection,
   onDeleteSelection,
@@ -627,6 +658,7 @@ export default function EditorCanvas({
   const [isPanning, setIsPanning] = useState(false);
   const panDragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
   const imagesRef = useRef<Map<string, HTMLImageElement | 'error'>>(new Map());
+  const bgCacheRef = useRef<Map<string, HTMLCanvasElement>>(new Map());
   const hitSetRef = useRef<Set<string>>(new Set());
   const missedSetRef = useRef<Set<string>>(new Set());
   const triggeredRef = useRef<LevelEvent[]>([]);
@@ -647,14 +679,113 @@ export default function EditorCanvas({
   const lassoRef = useRef<{ mode: 'marquee' | 'lasso'; startX: number; startY: number; points: Array<{ x: number; y: number }>; additive: boolean } | null>(null);
   const brushRef = useRef(false);
   const groupDragRef = useRef<{ groupId: string; startX: number; startY: number; origX: number; origY: number; moved: boolean } | null>(null);
+  const holdDragRef = useRef<{ index: number; noteTime: number; startY: number; origEndTime: number } | null>(null);
+  const transformDragRef = useRef<{
+    mode: 'resize' | 'rotate';
+    handle: string;
+    id: string;
+    origElement: EditorElement;
+    origResolved: ReturnType<typeof resolveElementAt>;
+    origLocal: { minX: number; maxX: number; minY: number; maxY: number };
+    box: { x: number; y: number; width: number; height: number; rotation: number };
+    startX: number;
+    startY: number;
+    startAngle: number;
+  } | null>(null);
   const eraserRef = useRef(false);
   const [enteredGroupId, setEnteredGroupId] = useState<string | null>(null);
   useEffect(() => { setEnteredGroupId(null); }, [project.id]);
   const [canvasMenu, setCanvasMenu] = useState<{ x: number; y: number } | null>(null);
-  const useStateRef = useRef({ project, tracks, currentTime, isPlaying, playbackKey, centerMode, tool, selectedElementId, selectedElementIds, selectedNoteKey, selectedNoteKeys, dark, previewSkin, botMode, keyMap, enteredGroupId, wandTolerance, activeColor });
-  useStateRef.current = { project, tracks, currentTime, isPlaying, playbackKey, centerMode, tool, selectedElementId, selectedElementIds, selectedNoteKey, selectedNoteKeys, dark, previewSkin, botMode, keyMap, enteredGroupId, wandTolerance, activeColor };
-  const callbackRef = useRef({ onSelectElement, onSelectElements, onSelectNote, onSelectNotes, onBeginGesture, onUpdateElement, onPlaceElement, onPlaceNote, onPlaceVectorPoint, onDeleteElement, onUpdateGroup, onEraseAt });
-  callbackRef.current = { onSelectElement, onSelectElements, onSelectNote, onSelectNotes, onBeginGesture, onUpdateElement, onPlaceElement, onPlaceNote, onPlaceVectorPoint, onDeleteElement, onUpdateGroup, onEraseAt };
+  const useStateRef = useRef({ project, tracks, currentTime, isPlaying, playbackKey, centerMode, tool, selectedElementId, selectedElementIds, selectedNoteKey, selectedNoteKeys, dark, previewSkin, botMode, keyMap, enteredGroupId, wandTolerance, activeColor, selectedHudPanel, selectedColumn, selectedSpectrumGroup, gridEnabled, gridSize, snapSettings, activeLayerId, fillTolerance });
+  useStateRef.current = { project, tracks, currentTime, isPlaying, playbackKey, centerMode, tool, selectedElementId, selectedElementIds, selectedNoteKey, selectedNoteKeys, dark, previewSkin, botMode, keyMap, enteredGroupId, wandTolerance, activeColor, selectedHudPanel, selectedColumn, selectedSpectrumGroup, gridEnabled, gridSize, snapSettings, activeLayerId, fillTolerance };
+  const callbackRef = useRef({ onSelectElement, onSelectElements, onSelectNote, onSelectNotes, onBeginGesture, onUpdateElement, onResizeHold, onPlaceElement, onPlaceNote, onPlaceVectorPoint, onDeleteElement, onUpdateGroup, onEraseAt, onSelectColumn, onSelectSpectrumGroup, onDuplicateElement });
+  callbackRef.current = { onSelectElement, onSelectElements, onSelectNote, onSelectNotes, onBeginGesture, onUpdateElement, onResizeHold, onPlaceElement, onPlaceNote, onPlaceVectorPoint, onDeleteElement, onUpdateGroup, onEraseAt, onSelectColumn, onSelectSpectrumGroup, onDuplicateElement };
+
+  const snapPointToGrid = useCallback((x: number, y: number) => {
+    let nx = x;
+    let ny = y;
+    if (gridEnabled && snapSettings.grid && gridSize > 0) {
+      nx = Math.round(nx / gridSize) * gridSize;
+      ny = Math.round(ny / gridSize) * gridSize;
+    } else if (snapSettings.pixel) {
+      nx = Math.round(nx);
+      ny = Math.round(ny);
+    }
+    return { x: nx, y: ny };
+  }, [gridEnabled, gridSize, snapSettings.grid, snapSettings.pixel]);
+
+  const snapToNearestVectorPoint = useCallback((x: number, y: number) => {
+    if (!snapSettings.vector) return { x, y };
+    const state = useStateRef.current;
+    let best: { x: number; y: number; dist: number } | null = null;
+    for (const element of state.project.elements) {
+      if (!element.visible || !element.points || element.points.length === 0) continue;
+      const res = resolveElementAt(element, state.currentTime);
+      const scaleX = element.width > 0 ? (res.width * Math.abs(res.scale)) / element.width : 1;
+      const scaleY = element.height > 0 ? (res.height * Math.abs(res.scale)) / element.height : 1;
+      const angle = (res.rotation * Math.PI) / 180;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      for (const pt of element.points) {
+        const lx = pt.x * scaleX;
+        const ly = pt.y * scaleY;
+        const wx = res.x + lx * cos - ly * sin;
+        const wy = res.y + lx * sin + ly * cos;
+        const dist = Math.hypot(wx - x, wy - y);
+        if (dist <= snapSettings.threshold && (!best || dist < best.dist)) best = { x: wx, y: wy, dist };
+      }
+    }
+    return best ? { x: best.x, y: best.y } : { x, y };
+  }, [snapSettings.threshold, snapSettings.vector]);
+
+  const snapElementDrag = useCallback((moving: EditorElement, nextX: number, nextY: number) => {
+    const state = useStateRef.current;
+    const resolved = resolveElementAt(moving, state.currentTime);
+    const halfW = (resolved.width * Math.abs(resolved.scale)) / 2;
+    const halfH = (resolved.height * Math.abs(resolved.scale)) / 2;
+    let nx = nextX;
+    let ny = nextY;
+    if (snapSettings.element) {
+      let bestDx = 0;
+      let bestDy = 0;
+      let bestAbsX = snapSettings.threshold + 1;
+      let bestAbsY = snapSettings.threshold + 1;
+      const movingX = [nx - halfW, nx, nx + halfW];
+      const movingY = [ny - halfH, ny, ny + halfH];
+      for (const other of state.project.elements) {
+        if (other.id === moving.id || !other.visible) continue;
+        const r = resolveElementAt(other, state.currentTime);
+        if (!r.visible) continue;
+        const ohw = (r.width * Math.abs(r.scale)) / 2;
+        const ohh = (r.height * Math.abs(r.scale)) / 2;
+        const otherX = [r.x - ohw, r.x, r.x + ohw];
+        const otherY = [r.y - ohh, r.y, r.y + ohh];
+        for (const mx of movingX) {
+          for (const ox of otherX) {
+            const d = ox - mx;
+            if (Math.abs(d) <= snapSettings.threshold && Math.abs(d) < bestAbsX) { bestAbsX = Math.abs(d); bestDx = d; }
+          }
+        }
+        for (const my of movingY) {
+          for (const oy of otherY) {
+            const d = oy - my;
+            if (Math.abs(d) <= snapSettings.threshold && Math.abs(d) < bestAbsY) { bestAbsY = Math.abs(d); bestDy = d; }
+          }
+        }
+      }
+      nx += bestDx;
+      ny += bestDy;
+    }
+    if (gridEnabled && snapSettings.grid && gridSize > 0) {
+      nx = Math.round(nx / gridSize) * gridSize;
+      ny = Math.round(ny / gridSize) * gridSize;
+    } else if (snapSettings.pixel) {
+      nx = Math.round(nx);
+      ny = Math.round(ny);
+    }
+    return { x: nx, y: ny };
+  }, [gridEnabled, gridSize, snapSettings.element, snapSettings.grid, snapSettings.pixel, snapSettings.threshold]);
+
 
   useLayoutEffect(() => {
     const el = viewportRef.current;
@@ -865,7 +996,8 @@ export default function EditorCanvas({
       const bgEffect = targetEffectFromEvents(allEvents, { kind: 'background' }, time, p.bpm, runtimeStats);
       const layerById = new Map((scene?.layers ?? []).map((layer) => [layer.id, layer]));
       const isHudElement = (element: EditorElement) => element.system === 'hud' || element.layerId === 'layer_hud' || layerById.get(element.layerId ?? '')?.kind === 'hud';
-      const layerOrderOf = (element: EditorElement) => element.layerId ? (layerById.get(element.layerId)?.order ?? 0) : 0;
+      const chartOrder = layerById.get('layer_chart')?.order ?? 0;
+      const layerOrderOf = (element: EditorElement) => element.layerId ? (layerById.get(element.layerId)?.order ?? 0) : -1;
       const baseSkinVisual = getArrowSkinVisual(state.previewSkin || 'default');
       const lanePalette = baseSkinVisual.colors.length > 0 ? baseSkinVisual.colors : LANE_COLORS;
       const laneColor = (lane: number) => columns[lane]?.color || lanePalette[lane % lanePalette.length] || LANE_COLORS[lane] || '#22d3ee';
@@ -886,17 +1018,52 @@ export default function EditorCanvas({
       const bgOutAlpha = eventState.backgroundFadeOut <= 0 ? 0 : Math.max(0, 1 - Math.max(0, bgFadeSince / eventState.backgroundFadeOut));
       const prevBackgroundValue = eventState.backgroundPrev ?? p.backgroundUrl ?? null;
       const isBgCrossfade = eventState.backgroundTime >= 0 && bgFadeSince < Math.max(eventState.backgroundFadeIn, eventState.backgroundFadeOut) && prevBackgroundValue && prevBackgroundValue !== eventState.background;
+      const renderBgLayer = (value: string | null, pulseValue: number) => {
+        const key = `${value ?? ''}|${p.backgroundUrl ?? ''}|${track?.id ?? ''}`;
+        const rawValue = String(value ?? '').trim();
+        const imageUrl = (p.backgroundUrl || '').trim() || (/^https?:\/\//i.test(rawValue) || rawValue.startsWith('/') ? rawValue : '');
+        const existingImage = imageUrl ? imagesRef.current.get(`bg:${imageUrl}`) : undefined;
+        const loadingImage = !existingImage || (existingImage !== 'error' && !existingImage.complete);
+        let cached = bgCacheRef.current.get(key);
+        if (!cached && !loadingImage) {
+          const off = document.createElement('canvas');
+          off.width = STAGE_WIDTH;
+          off.height = STAGE_HEIGHT;
+          const octx = off.getContext('2d');
+          if (octx) {
+            drawBackground(octx, track, value, bg.accent, 0, p.backgroundUrl, imagesRef.current);
+            cached = off;
+            bgCacheRef.current.set(key, off);
+            if (bgCacheRef.current.size > 6) {
+              const firstKey = bgCacheRef.current.keys().next().value;
+              if (firstKey) bgCacheRef.current.delete(firstKey);
+            }
+          }
+        }
+        if (cached) {
+          ctx.drawImage(cached, 0, 0);
+          if (pulseValue > 0.001) {
+            ctx.save();
+            ctx.globalAlpha = (ctx.globalAlpha || 1) * (0.08 + Math.min(0.3, pulseValue * 0.18));
+            ctx.fillStyle = bg.accent;
+            ctx.fillRect(0, 0, STAGE_WIDTH, STAGE_HEIGHT);
+            ctx.restore();
+          }
+        } else {
+          drawBackground(ctx, track, value, bg.accent, pulseValue, p.backgroundUrl, imagesRef.current);
+        }
+      };
       if (isBgCrossfade && bgOutAlpha > 0) {
         ctx.save();
         ctx.globalAlpha = bgOutAlpha;
-        drawBackground(ctx, track, prevBackgroundValue, bg.accent, eventState.pulse, p.backgroundUrl, imagesRef.current);
+        renderBgLayer(prevBackgroundValue, eventState.pulse);
         ctx.restore();
         ctx.save();
         ctx.globalAlpha = Math.max(0.001, bgInAlpha);
-        drawBackground(ctx, track, eventState.background, bg.accent, eventState.pulse, p.backgroundUrl, imagesRef.current);
+        renderBgLayer(eventState.background, eventState.pulse);
         ctx.restore();
       } else {
-        drawBackground(ctx, track, eventState.background, bg.accent, eventState.pulse, p.backgroundUrl, imagesRef.current);
+        renderBgLayer(eventState.background, eventState.pulse);
       }
       ctx.restore();
       if (bgEffect.flashAlpha > 0 && bgEffect.flashColor) {
@@ -904,6 +1071,20 @@ export default function EditorCanvas({
         ctx.globalAlpha = Math.min(0.85, bgEffect.flashAlpha);
         ctx.fillStyle = bgEffect.flashColor;
         ctx.fillRect(0, 0, STAGE_WIDTH, STAGE_HEIGHT);
+        ctx.restore();
+      }
+
+      // Cuadrícula del editor (configurable).
+      if (mode === 'editor' && state.gridEnabled && state.gridSize > 0) {
+        ctx.save();
+        ctx.strokeStyle = state.dark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.08)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x <= STAGE_WIDTH; x += state.gridSize) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, STAGE_HEIGHT); ctx.stroke();
+        }
+        for (let y = 0; y <= STAGE_HEIGHT; y += state.gridSize) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(STAGE_WIDTH, y); ctx.stroke();
+        }
         ctx.restore();
       }
 
@@ -936,8 +1117,8 @@ export default function EditorCanvas({
           });
         }
       };
-      const backElements = sortedElements.filter((element) => !isHudElement(element) && layerOrderOf(element) <= 1);
-      const frontElements = sortedElements.filter((element) => !isHudElement(element) && layerOrderOf(element) > 1);
+      const backElements = sortedElements.filter((element) => !isHudElement(element) && layerOrderOf(element) < chartOrder);
+      const frontElements = sortedElements.filter((element) => !isHudElement(element) && layerOrderOf(element) >= chartOrder);
       const maskBack = applySceneMaskClip(ctx, scene, sortedElements, time);
       for (const element of backElements) drawSceneElementWithRuntime(element);
       if (maskBack) ctx.restore();
@@ -1141,6 +1322,53 @@ export default function EditorCanvas({
         ctx.restore();
       }
 
+      // Tiradores de estela de HOLD en modo editor (arrastrar para alargar/acortar).
+      if (mode === 'editor') {
+        ctx.save();
+        p.notes.forEach((note) => {
+          if (note.type !== 'hold' || note.endTime === undefined) return;
+          const cx = PLAYFIELD_LEFT + note.lane * LANE_WIDTH + LANE_WIDTH / 2;
+          const tailY = HIT_LINE_Y - (note.endTime - time) * PIXELS_PER_SECOND;
+          if (tailY < PLAYFIELD_TOP - 30 || tailY > PLAYFIELD_BOTTOM + 30) return;
+          const hovered = hoverRef.current && Math.hypot(hoverRef.current.x - cx, hoverRef.current.y - tailY) <= 24;
+          ctx.fillStyle = hovered ? '#f472b6' : 'rgba(244,114,182,0.8)';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(cx, tailY, hovered ? 8 : 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          if (hovered) {
+            ctx.fillStyle = 'rgba(3,6,15,0.9)';
+            ctx.font = '700 11px "Rajdhani", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`${note.endTime.toFixed(2)}s`, cx, tailY - 12);
+          }
+        });
+        ctx.restore();
+      }
+
+      // Selección del espectro / columnas especiales.
+      if (mode === 'editor' && (state.selectedColumn !== null || state.selectedSpectrumGroup)) {
+        ctx.save();
+        if (state.selectedSpectrumGroup) {
+          ctx.strokeStyle = '#f472b6';
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([8, 6]);
+          ctx.strokeRect(PLAYFIELD_LEFT - 10, PLAYFIELD_TOP - 10, PLAYFIELD_WIDTH + 20, PLAYFIELD_BOTTOM - PLAYFIELD_TOP + 20);
+          ctx.setLineDash([]);
+        }
+        if (state.selectedColumn !== null) {
+          const cx = PLAYFIELD_LEFT + state.selectedColumn * LANE_WIDTH;
+          ctx.fillStyle = 'rgba(34,211,238,0.10)';
+          ctx.fillRect(cx, PLAYFIELD_TOP, LANE_WIDTH, PLAYFIELD_BOTTOM - PLAYFIELD_TOP);
+          ctx.strokeStyle = '#22d3ee';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(cx + 1, PLAYFIELD_TOP, LANE_WIDTH - 2, PLAYFIELD_BOTTOM - PLAYFIELD_TOP);
+        }
+        ctx.restore();
+      }
+
       // Selección de elementos en modo editor (simple o múltiple) y contenedor de grupo activo.
       if (mode === 'editor') {
         const selectedIds = new Set<string>(state.selectedElementIds ? Array.from(state.selectedElementIds) : []);
@@ -1149,24 +1377,46 @@ export default function EditorCanvas({
           const selected = p.elements.find((element) => element.id === id);
           if (!selected) continue;
           const resolved = resolveElementAt(selected, time);
+          const box = elementWorldBounds(selected, time);
           ctx.save();
-          ctx.translate(resolved.x, resolved.y);
-          ctx.rotate((resolved.rotation * Math.PI) / 180);
-          const bw = resolved.width * resolved.scale + 16;
-          const bh = resolved.height * resolved.scale + 16;
+          ctx.translate(box.x, box.y);
+          ctx.rotate((box.rotation * Math.PI) / 180);
+          const bw = box.width;
+          const bh = box.height;
           const isPrimary = id === state.selectedElementId;
           ctx.strokeStyle = !resolved.visible ? '#64748b' : isPrimary ? '#22d3ee' : '#38bdf8';
           ctx.lineWidth = isPrimary ? 2.5 : 1.8;
           ctx.setLineDash([9, 6]);
           ctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
           ctx.setLineDash([]);
-          if (isPrimary) {
+          if (isPrimary && !selected.locked) {
             ctx.fillStyle = '#22d3ee';
-            for (const [hx, hy] of [[-bw / 2, -bh / 2], [bw / 2, -bh / 2], [bw / 2, bh / 2], [-bw / 2, bh / 2]]) {
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.2;
+            for (const [sxH, syH] of Object.values(HANDLE_POINTS)) {
+              const hx = sxH * bw / 2;
+              const hy = syH * bh / 2;
               ctx.beginPath();
-              ctx.arc(hx, hy, 5, 0, Math.PI * 2);
+              ctx.rect(hx - 4, hy - 4, 8, 8);
               ctx.fill();
+              ctx.stroke();
             }
+            ctx.strokeStyle = '#22d3ee';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(0, -bh / 2);
+            ctx.lineTo(0, -bh / 2 - 24);
+            ctx.stroke();
+            ctx.fillStyle = '#22d3ee';
+            ctx.beginPath();
+            ctx.arc(0, -bh / 2 - 24, 6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          if (isPrimary && selected.locked) {
+            ctx.fillStyle = '#22d3ee';
+            ctx.beginPath();
+            ctx.arc(-bw / 2, -bh / 2, 5, 0, Math.PI * 2);
+            ctx.fill();
           }
           if (selected.locked) {
             ctx.fillStyle = '#fbbf24';
@@ -1192,11 +1442,9 @@ export default function EditorCanvas({
           if (children.length > 0) {
             let minX = Infinity; let minY = Infinity; let maxX = -Infinity; let maxY = -Infinity;
             for (const child of children) {
-              const resolved = resolveElementAt(child, time);
-              const halfW = Math.abs(resolved.width * resolved.scale) / 2 + 10;
-              const halfH = Math.abs(resolved.height * resolved.scale) / 2 + 10;
-              minX = Math.min(minX, resolved.x - halfW); maxX = Math.max(maxX, resolved.x + halfW);
-              minY = Math.min(minY, resolved.y - halfH); maxY = Math.max(maxY, resolved.y + halfH);
+              const box = elementWorldBounds(child, time);
+              minX = Math.min(minX, box.x - box.width / 2 - 10); maxX = Math.max(maxX, box.x + box.width / 2 + 10);
+              minY = Math.min(minY, box.y - box.height / 2 - 10); maxY = Math.max(maxY, box.y + box.height / 2 + 10);
             }
             ctx.save();
             ctx.strokeStyle = 'rgba(251,191,36,0.85)';
@@ -1222,17 +1470,18 @@ export default function EditorCanvas({
         if (activeTool === 'tap' || activeTool === 'hold' || activeTool === 'mine') {
           const lane = Math.max(0, Math.min(3, Math.floor((hover.x - PLAYFIELD_LEFT) / LANE_WIDTH)));
           const cx = PLAYFIELD_LEFT + lane * LANE_WIDTH + LANE_WIDTH / 2;
+          const cy = Math.max(PLAYFIELD_TOP, Math.min(PLAYFIELD_BOTTOM, hover.y));
           const previewLaneColor = laneColor(lane);
           ctx.strokeStyle = previewLaneColor;
           ctx.lineWidth = 2;
           ctx.setLineDash([5, 5]);
           ctx.beginPath();
-          ctx.arc(cx, HIT_LINE_Y, 28, 0, Math.PI * 2);
+          ctx.arc(cx, cy, 28, 0, Math.PI * 2);
           ctx.stroke();
           ctx.fillStyle = LANE_COLORS[lane];
           ctx.font = '700 13px "Rajdhani", sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText(activeTool.toUpperCase(), cx, HIT_LINE_Y - 38);
+          ctx.fillText(activeTool.toUpperCase(), cx, cy - 38);
         } else {
           const def = ELEMENT_KIND_DEFS.find((entry) => entry.kind === activeTool);
           const width = def?.defaultWidth ?? 140;
@@ -1276,44 +1525,6 @@ export default function EditorCanvas({
       const maskHud = applySceneMaskClip(ctx, scene, sortedElements, time);
       for (const element of hudElements) drawSceneElementWithRuntime(element);
       if (maskHud) ctx.restore();
-      const showPreviewHud = true;
-      if (showPreviewHud) {
-        const totalHits = hitsRef.current;
-        const totalMisses = missesRef.current;
-        const duration = Math.max(1, Number(p.durationSec) || track?.duration_sec || 180);
-        drawPreviewHud(ctx, STAGE_WIDTH, STAGE_HEIGHT, scene?.hud, hudRuntime, {
-          title: track?.name || p.title || 'Nivel',
-          artist: track?.artist || p.artist || 'MuzicMania',
-          score: totalHits * 300,
-          combo: totalHits,
-          life: Math.max(0, 100 - totalMisses * 6),
-          accuracy: totalHits + totalMisses > 0 ? (totalHits / (totalHits + totalMisses)) * 100 : 100,
-          progress: Math.min(100, (time / duration) * 100),
-          time,
-          duration,
-        });
-      }
-      if (mode === 'editor') {
-      // HUD superior (fuera de la transformación de cámara).
-      ctx.save();
-      ctx.font = '700 15px "Rajdhani", sans-serif';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = 'rgba(3,6,15,0.62)';
-      roundedRectPath(ctx, 18, STAGE_HEIGHT - 50, 238, 34, 12);
-      ctx.fill();
-      ctx.fillStyle = dark ? '#e2e8f0' : '#f8fafc';
-      ctx.textAlign = 'left';
-      ctx.fillText(`${formatTimePrecise(time)}  ·  ${p.notes.length} notas  ·  ${p.elements.length} capas`, 32, STAGE_HEIGHT - 32);
-      if (isPlaying) {
-        ctx.fillStyle = 'rgba(3,6,15,0.62)';
-        roundedRectPath(ctx, STAGE_WIDTH - 248, STAGE_HEIGHT - 50, 230, 34, 12);
-        ctx.fill();
-        ctx.fillStyle = '#4ade80';
-        ctx.textAlign = 'right';
-        ctx.fillText(`PLAYTEST · ${hitsRef.current} aciertos · ${missesRef.current} fallos`, STAGE_WIDTH - 32, STAGE_HEIGHT - 32);
-      }
-      ctx.restore();
-      }
       ctx.save();
       const lasso = lassoRef.current;
       if (lasso && mode === 'editor') {
@@ -1351,6 +1562,34 @@ export default function EditorCanvas({
     };
   };
 
+
+  const HANDLE_POINTS: Record<string, [number, number]> = {
+    nw: [-1, -1], n: [0, -1], ne: [1, -1], e: [1, 0], se: [1, 1], s: [0, 1], sw: [-1, 1], w: [-1, 0],
+  };
+
+  const findTransformHandleAt = (point: { x: number; y: number }): string | null => {
+    const state = useStateRef.current;
+    if (!state.selectedElementId) return null;
+    const element = state.project.elements.find((entry) => entry.id === state.selectedElementId);
+    if (!element || element.locked) return null;
+    const box = elementWorldBounds(element, state.currentTime);
+    const angle = (-box.rotation * Math.PI) / 180;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const dx = point.x - box.x;
+    const dy = point.y - box.y;
+    const lx = dx * cos - dy * sin;
+    const ly = dx * sin + dy * cos;
+    for (const [name, [sx, sy]] of Object.entries(HANDLE_POINTS)) {
+      const hx = sx * box.width / 2;
+      const hy = sy * box.height / 2;
+      if (Math.hypot(lx - hx, ly - hy) <= 10) return name;
+    }
+    const rotY = -box.height / 2 - 24;
+    if (Math.hypot(lx, ly - rotY) <= 11) return 'rotate';
+    return null;
+  };
+
   const handlePointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
     setCanvasMenu(null);
     const state = useStateRef.current;
@@ -1377,6 +1616,31 @@ export default function EditorCanvas({
     }
     const point = toLogical(event);
     event.currentTarget.setPointerCapture(event.pointerId);
+    if (state.tool === 'select' && state.selectedElementId) {
+      const handle = findTransformHandleAt(point);
+      if (handle) {
+        const element = state.project.elements.find((entry) => entry.id === state.selectedElementId);
+        if (element) {
+          const resolved = resolveElementAt(element, state.currentTime);
+          const box = elementWorldBounds(element, state.currentTime);
+          const local = elementLocalBounds(element, resolved);
+          transformDragRef.current = {
+            mode: handle === 'rotate' ? 'rotate' : 'resize',
+            handle,
+            id: element.id,
+            origElement: { ...element },
+            origResolved: resolved,
+            origLocal: local,
+            box,
+            startX: point.x,
+            startY: point.y,
+            startAngle: Math.atan2(point.y - box.y, point.x - box.x),
+          };
+          callbackRef.current.onBeginGesture();
+          return;
+        }
+      }
+    }
     const projectState = state.project;
     const groups = projectState.scene?.groups ?? [];
     const chainOf = (element: EditorElement) => {
@@ -1420,26 +1684,24 @@ export default function EditorCanvas({
       }
       return chain[chain.length - 1];
     };
-    const findElementAt = (x: number, y: number) => {
+    const findElementAt = (x: number, y: number, layerFilter?: string | null) => {
       const sorted = [...projectState.elements].sort((a, b) => b.zIndex - a.zIndex);
       for (const element of sorted) {
+        if (layerFilter && element.layerId !== layerFilter) continue;
         if (isElementLocked(element)) continue;
         if (element.layerId) {
           const layer = projectState.scene?.layers.find((entry) => entry.id === element.layerId);
           if (layer && layer.visible === false) continue;
         }
-        const resolved = resolveElementAt(element, state.currentTime);
-        if (!resolved.visible || !element.visible) continue;
-        const halfW = (resolved.width * Math.abs(resolved.scale)) / 2 + 8;
-        const halfH = (resolved.height * Math.abs(resolved.scale)) / 2 + 8;
-        if (Math.abs(x - resolved.x) <= halfW && Math.abs(y - resolved.y) <= halfH) return element;
+        if (elementContainsPoint(element, x, y, state.currentTime)) return element;
       }
       return null;
     };
     if (state.tool === 'pen' || state.tool === 'brush') {
       event.preventDefault();
       brushRef.current = state.tool === 'brush';
-      callbackRef.current.onPlaceVectorPoint?.(point.x, point.y, state.tool, 'start');
+      const placed = state.tool === 'pen' ? snapToNearestVectorPoint(point.x, point.y) : point;
+      callbackRef.current.onPlaceVectorPoint?.(placed.x, placed.y, state.tool, 'start');
       return;
     }
     if (state.tool === 'wand') {
@@ -1472,8 +1734,29 @@ export default function EditorCanvas({
     }
     if (state.tool === 'fill') {
       event.preventDefault();
-      const hit = findElementAt(point.x, point.y);
-      if (hit) callbackRef.current.onUpdateElement(hit.id, { fillEnabled: true, color: state.activeColor || hit.color });
+      const hit = findElementAt(point.x, point.y, state.activeLayerId || null);
+      if (!hit) return;
+      const parseHex = (raw: string): [number, number, number] | null => {
+        const value = String(raw || '').trim().replace('#', '');
+        if (/^[0-9a-fA-F]{3}$/.test(value)) return [parseInt(value[0] + value[0], 16), parseInt(value[1] + value[1], 16), parseInt(value[2] + value[2], 16)];
+        if (/^[0-9a-fA-F]{6}$/.test(value)) return [parseInt(value.slice(0, 2), 16), parseInt(value.slice(2, 4), 16), parseInt(value.slice(4, 6), 16)];
+        return null;
+      };
+      const baseColor = parseHex(hit.color);
+      const tolerance = Math.max(0, Math.min(100, Number(state.fillTolerance) || 0));
+      const threshold = (tolerance / 100) * 255 * 1.6;
+      const targets = new Set<string>([hit.id]);
+      if (baseColor) {
+        for (const candidate of projectState.elements) {
+          if (candidate.id === hit.id || !candidate.visible || isElementLocked(candidate)) continue;
+          if (state.activeLayerId && candidate.layerId !== state.activeLayerId) continue;
+          const parsed = parseHex(candidate.color);
+          if (!parsed) continue;
+          const distance = Math.max(Math.abs(parsed[0] - baseColor[0]), Math.abs(parsed[1] - baseColor[1]), Math.abs(parsed[2] - baseColor[2]));
+          if (distance <= threshold) targets.add(candidate.id);
+        }
+      }
+      targets.forEach((id) => callbackRef.current.onUpdateElement(id, { fillEnabled: true, color: state.activeColor || hit.color }));
       return;
     }
     if (state.tool === 'eraser') {
@@ -1489,15 +1772,38 @@ export default function EditorCanvas({
     if (state.tool === 'select' || state.tool === 'lasso') {
       const additive = event.shiftKey || event.ctrlKey || event.metaKey;
       if (state.tool === 'select') {
+        // 0) Tirador de la estela de un HOLD: arrastrar para alargar/acortar el final.
+        if (callbackRef.current.onResizeHold) {
+          let bestHold: { index: number; noteTime: number; origEndTime: number; dist: number } | null = null;
+          projectState.notes.forEach((note, index) => {
+            if (note.type !== 'hold' || note.endTime === undefined) return;
+            const cx = PLAYFIELD_LEFT + note.lane * LANE_WIDTH + LANE_WIDTH / 2;
+            const tailY = HIT_LINE_Y - (note.endTime - state.currentTime) * PIXELS_PER_SECOND;
+            const dist = Math.hypot(point.x - cx, point.y - tailY);
+            if (dist <= 24 && (!bestHold || dist < bestHold.dist)) {
+              bestHold = { index, noteTime: note.time, origEndTime: note.endTime, dist };
+            }
+          });
+          if (bestHold) {
+            const chosen = bestHold as { index: number; noteTime: number; origEndTime: number };
+            callbackRef.current.onSelectNote(noteKeyAt(chosen.index, projectState.notes[chosen.index]));
+            holdDragRef.current = {
+              index: chosen.index,
+              noteTime: chosen.noteTime,
+              startY: point.y,
+              origEndTime: chosen.origEndTime,
+            };
+            callbackRef.current.onBeginGesture();
+            return;
+          }
+        }
         // 1) Hit-test de elementos (de mayor a menor z-index), saltando capas/grupos bloqueados.
         const sorted = [...projectState.elements].sort((a, b) => b.zIndex - a.zIndex);
         for (const element of sorted) {
           if (isElementLocked(element)) continue;
           const resolved = resolveElementAt(element, state.currentTime);
           if (!resolved.visible || !element.visible) continue;
-          const halfW = (resolved.width * Math.abs(resolved.scale)) / 2 + 6;
-          const halfH = (resolved.height * Math.abs(resolved.scale)) / 2 + 6;
-          if (Math.abs(point.x - resolved.x) <= halfW && Math.abs(point.y - resolved.y) <= halfH) {
+          if (elementContainsPoint(element, point.x, point.y, state.currentTime)) {
             if (additive) {
               callbackRef.current.onSelectElement(element.id, true);
               callbackRef.current.onSelectNote(null);
@@ -1546,6 +1852,20 @@ export default function EditorCanvas({
             return;
           }
         }
+        // 3) Espectro / columnas: clic en una columna del espectro (fuera de notas) selecciona la columna especial.
+        if (point.x >= PLAYFIELD_LEFT && point.x <= PLAYFIELD_LEFT + PLAYFIELD_WIDTH && point.y >= PLAYFIELD_TOP && point.y <= PLAYFIELD_BOTTOM) {
+          const lane = Math.max(0, Math.min(3, Math.floor((point.x - PLAYFIELD_LEFT) / LANE_WIDTH)));
+          if (callbackRef.current.onSelectColumn) {
+            callbackRef.current.onSelectColumn(lane);
+            callbackRef.current.onSelectNote(null);
+            callbackRef.current.onSelectElement(null);
+            return;
+          }
+        }
+        if (Math.abs(point.x - (PLAYFIELD_LEFT + PLAYFIELD_WIDTH / 2)) <= 26 && (point.y <= PLAYFIELD_TOP || point.y >= PLAYFIELD_BOTTOM)) {
+          callbackRef.current.onSelectSpectrumGroup?.();
+          return;
+        }
       }
       // 3) Selección múltiple: rectángulo (select) o lazo libre (lasso).
       lassoRef.current = {
@@ -1560,13 +1880,16 @@ export default function EditorCanvas({
 
     if (state.tool === 'tap' || state.tool === 'hold' || state.tool === 'mine') {
       const lane = Math.max(0, Math.min(3, Math.floor((point.x - PLAYFIELD_LEFT) / LANE_WIDTH)));
-      callbackRef.current.onPlaceNote(state.tool, lane, state.currentTime);
+      const clickedTime = state.currentTime + (HIT_LINE_Y - point.y) / PIXELS_PER_SECOND;
+      callbackRef.current.onPlaceNote(state.tool, lane, Math.max(0, clickedTime), true);
       return;
     }
-    callbackRef.current.onPlaceElement(state.tool as EditorElement['kind'], point.x, point.y);
+    const placed = snapPointToGrid(point.x, point.y);
+    callbackRef.current.onPlaceElement(state.tool as EditorElement['kind'], placed.x, placed.y);
   };
 
   const handlePointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const state = useStateRef.current;
     const pan = panDragRef.current;
     if (pan) {
       updateView({
@@ -1586,13 +1909,88 @@ export default function EditorCanvas({
       callbackRef.current.onPlaceVectorPoint?.(point.x, point.y, 'brush', 'move');
       return;
     }
+    const transformDrag = transformDragRef.current;
+    if (transformDrag) {
+      const { origElement, origLocal, box, origResolved } = transformDrag;
+      const rot = box.rotation;
+      const rad = (rot * Math.PI) / 180;
+      const cosR = Math.cos(rad);
+      const sinR = Math.sin(rad);
+      const rotateVec = (vx: number, vy: number) => ({ x: vx * cosR - vy * sinR, y: vx * sinR + vy * cosR });
+      if (transformDrag.mode === 'rotate') {
+        const currentAngle = Math.atan2(point.y - box.y, point.x - box.x);
+        const deltaDeg = ((currentAngle - transformDrag.startAngle) * 180) / Math.PI;
+        let nextRot = rot + deltaDeg;
+        if (event.shiftKey) nextRot = Math.round(nextRot / 15) * 15;
+        const localCenter = { x: (origLocal.minX + origLocal.maxX) / 2, y: (origLocal.minY + origLocal.maxY) / 2 };
+        const cosN = Math.cos((nextRot * Math.PI) / 180);
+        const sinN = Math.sin((nextRot * Math.PI) / 180);
+        const cxW = localCenter.x * cosN - localCenter.y * sinN;
+        const cyW = localCenter.x * sinN + localCenter.y * cosN;
+        callbackRef.current.onUpdateElement(transformDrag.id, {
+          rotation: round3(nextRot),
+          x: round3(box.x - cxW),
+          y: round3(box.y - cyW),
+        });
+        return;
+      }
+      const [sx, sy] = HANDLE_POINTS[transformDrag.handle] ?? [0, 0];
+      const dx = point.x - transformDrag.startX;
+      const dy = point.y - transformDrag.startY;
+      const lx = dx * Math.cos(-rad) - dy * Math.sin(-rad);
+      const ly = dx * Math.sin(-rad) + dy * Math.cos(-rad);
+      const centerResize = event.ctrlKey || event.metaKey;
+      let newW = Math.max(4, box.width + sx * lx * (centerResize ? 2 : 1));
+      let newH = Math.max(4, box.height + sy * ly * (centerResize ? 2 : 1));
+      if (event.shiftKey && sx !== 0 && sy !== 0) {
+        const fx = newW / box.width;
+        const fy = newH / box.height;
+        const factor = Math.abs(fx - 1) >= Math.abs(fy - 1) ? fx : fy;
+        newW = Math.max(4, box.width * factor);
+        newH = Math.max(4, box.height * factor);
+      }
+      const fx = newW / box.width;
+      const fy = newH / box.height;
+      const shiftLocalX = centerResize ? 0 : sx * (newW - box.width) / 2;
+      const shiftLocalY = centerResize ? 0 : sy * (newH - box.height) / 2;
+      const worldShift = rotateVec(shiftLocalX, shiftLocalY);
+      const newBoxCenter = { x: box.x + worldShift.x, y: box.y + worldShift.y };
+      const isText = origElement.kind === 'text' || origElement.kind === 'title';
+      const nextElementWidth = isText ? origElement.width : Math.max(1, origElement.width * fx);
+      const nextElementHeight = isText ? origElement.height : Math.max(1, origElement.height * fy);
+      const nextScale = isText ? Math.max(0.05, origElement.scale * fy) : origElement.scale;
+      const nextLocal = {
+        minX: origLocal.minX * fx,
+        maxX: origLocal.maxX * fx,
+        minY: origLocal.minY * fy,
+        maxY: origLocal.maxY * fy,
+      };
+      const localCenter = { x: (nextLocal.minX + nextLocal.maxX) / 2, y: (nextLocal.minY + nextLocal.maxY) / 2 };
+      const rotCenter = rotateVec(localCenter.x, localCenter.y);
+      callbackRef.current.onUpdateElement(transformDrag.id, {
+        width: round3(nextElementWidth),
+        height: round3(nextElementHeight),
+        scale: round3(nextScale),
+        x: round3(newBoxCenter.x - rotCenter.x),
+        y: round3(newBoxCenter.y - rotCenter.y),
+      });
+      return;
+    }
+    const holdDrag = holdDragRef.current;
+    if (holdDrag) {
+      const deltaTime = (holdDrag.startY - point.y) / PIXELS_PER_SECOND;
+      const nextEnd = Math.max(holdDrag.noteTime + 0.05, holdDrag.origEndTime + deltaTime);
+      callbackRef.current.onResizeHold?.(holdDrag.index, round3(nextEnd));
+      return;
+    }
     const groupDrag = groupDragRef.current;
     if (groupDrag) {
       const dx = point.x - groupDrag.startX;
       const dy = point.y - groupDrag.startY;
       if (!groupDrag.moved && Math.abs(dx) + Math.abs(dy) < 2) return;
       groupDrag.moved = true;
-      callbackRef.current.onUpdateGroup?.(groupDrag.groupId, { x: round3(groupDrag.origX + dx), y: round3(groupDrag.origY + dy) });
+      const snapped = snapPointToGrid(groupDrag.origX + dx, groupDrag.origY + dy);
+      callbackRef.current.onUpdateGroup?.(groupDrag.groupId, { x: round3(snapped.x), y: round3(snapped.y) });
       return;
     }
     const lasso = lassoRef.current;
@@ -1607,9 +2005,13 @@ export default function EditorCanvas({
     const dy = point.y - drag.startY;
     if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 2) return;
     drag.moved = true;
+    const moving = state.project.elements.find((entry) => entry.id === drag.id);
+    const rawX = drag.origX + dx;
+    const rawY = drag.origY + dy;
+    const snapped = moving ? snapElementDrag(moving, rawX, rawY) : snapPointToGrid(rawX, rawY);
     callbackRef.current.onUpdateElement(drag.id, {
-      x: round3(drag.origX + dx),
-      y: round3(drag.origY + dy),
+      x: round3(snapped.x - drag.offsetX),
+      y: round3(snapped.y - drag.offsetY),
     });
   };
 
@@ -1674,6 +2076,16 @@ export default function EditorCanvas({
       try { event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* noop */ }
       return;
     }
+    if (transformDragRef.current) {
+      transformDragRef.current = null;
+      try { event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* noop */ }
+      return;
+    }
+    if (holdDragRef.current) {
+      holdDragRef.current = null;
+      try { event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* noop */ }
+      return;
+    }
     if (groupDragRef.current) {
       groupDragRef.current = null;
       try { event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* noop */ }
@@ -1714,6 +2126,16 @@ export default function EditorCanvas({
     if (hitKey) {
       const keys = state.selectedNoteKeys;
       if (!keys || !keys.has(hitKey)) callbackRef.current.onSelectNote(hitKey);
+    } else {
+      const sorted = [...state.project.elements].sort((a, b) => b.zIndex - a.zIndex);
+      for (const element of sorted) {
+        if (!element.visible || element.locked) continue;
+        if (elementContainsPoint(element, point.x, point.y, state.currentTime)) {
+          const ids = state.selectedElementIds;
+          if (!ids || !ids.has(element.id)) callbackRef.current.onSelectElement(element.id, false);
+          break;
+        }
+      }
     }
     setCanvasMenu({ x: event.clientX, y: event.clientY });
   };
@@ -1740,10 +2162,7 @@ export default function EditorCanvas({
         if (group?.locked) return false;
         groupCursor = group?.parentId ?? null;
       }
-      const resolved = resolveElementAt(element, state.currentTime);
-      if (!resolved.visible) return false;
-      return Math.abs(point.x - resolved.x) <= (resolved.width * Math.abs(resolved.scale)) / 2 + 6
-        && Math.abs(point.y - resolved.y) <= (resolved.height * Math.abs(resolved.scale)) / 2 + 6;
+      return elementContainsPoint(element, point.x, point.y, state.currentTime);
     });
     if (!hit) return;
     const chain: string[] = [];
@@ -1779,6 +2198,42 @@ export default function EditorCanvas({
     return tool === 'select' ? 'move' : 'crosshair';
   }, [allowViewControls, centerMode, isPanning, tool]);
 
+  const previewTrack = tracks.find((item) => item.id === project.trackId);
+  const previewDuration = Math.max(1, Number(project.durationSec) || previewTrack?.duration_sec || 180);
+  const previewHits = Math.max(0, hitsRef.current);
+  const previewMisses = Math.max(0, missesRef.current);
+  const previewAccuracy = previewHits + previewMisses > 0 ? Math.round((previewHits / (previewHits + previewMisses)) * 1000) / 10 : 100;
+  const previewStats: RuntimeStats = {
+    pauses: 0,
+    misses: previewMisses,
+    hits: previewHits,
+    combo: previewHits,
+    life: Math.max(0, 100 - previewMisses * 6),
+    accuracy: previewAccuracy,
+    score: previewHits * 300,
+    failStreak: 0,
+    hitStreak: previewHits,
+    elapsed: currentTime,
+  };
+  const previewHudRuntime = resolveHudState(project.scene, currentTime, project.events, project.bpm, previewStats);
+  const previewHudState = {
+    score: previewHits * 300,
+    maxCombo: previewHits,
+    combo: previewHits,
+    kps: 0,
+    mistakes: previewMisses,
+    accuracy: previewAccuracy,
+    progress: Math.min(100, Math.round((currentTime / previewDuration) * 100)),
+    notesHit: previewHits,
+    totalNotes: project.notes.length,
+    life: Math.max(0, 100 - previewMisses * 6),
+    timeRemaining: Math.max(0, previewDuration - currentTime),
+    trackDuration: previewDuration,
+    hits: { perfect: previewHits, great: 0, good: 0, meh: 0, bad: 0, veryBad: 0, miss: previewMisses },
+  };
+  const previewCover = project.coverUrl || previewTrack?.cover_url || (previewTrack ? trackCoverLocal(previewTrack.id) : '');
+  const previewDisc = project.discUrl || previewTrack?.disc_url || (previewTrack ? trackDiscLocal(previewTrack.id) : previewCover);
+
   return (
     <div
       ref={viewportRef}
@@ -1809,6 +2264,39 @@ export default function EditorCanvas({
         }}
         aria-label="Lienzo del editor de niveles"
       />
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
+        <div
+          className="relative shrink-0"
+          style={{
+            width: STAGE_WIDTH,
+            height: STAGE_HEIGHT,
+            transform: `translate(${view.x}px, ${view.y}px) scale(${canvasScale})`,
+            transformOrigin: 'center center',
+          }}
+        >
+          <GameplayHud
+            gameState={previewHudState}
+            trackName={previewTrack?.name || project.title || 'Nivel'}
+            coverUrl={previewCover}
+            discUrl={previewDisc}
+            author={<span>{project.artist || previewTrack?.artist || 'CiszukoAntony'}</span>}
+            uploader={<span>{project.audioUrl ? (project.artist || 'MuzicMania') : 'MuzicMania'}</span>}
+            isPlaying={isPlaying}
+            isPaused={!isPlaying}
+            panels={project.scene?.hud?.panels}
+            selectable={centerMode === 'editor'}
+            selectedPanel={selectedHudPanel}
+            onSelectPanel={onSelectHudPanel}
+            hideMobile
+            style={{
+              transform: `translate(${previewHudRuntime.x}px, ${previewHudRuntime.y}px) rotate(${previewHudRuntime.rotation}deg) scale(${previewHudRuntime.scale})`,
+              opacity: previewHudRuntime.visible ? previewHudRuntime.opacity : 0,
+              filter: previewHudRuntime.filterCss || undefined,
+              transformOrigin: 'center center',
+            }}
+          />
+        </div>
+      </div>
       {centerMode === 'editor' && enteredGroupId && (() => {
         const group = project.scene?.groups.find((entry) => entry.id === enteredGroupId);
         return (
@@ -1827,27 +2315,102 @@ export default function EditorCanvas({
           </div>
         );
       })()}
-      {canvasMenu && (
+      {canvasMenu && (() => {
+        const state = useStateRef.current;
+        const selectedIds = new Set<string>(state.selectedElementIds ? Array.from(state.selectedElementIds) : []);
+        if (state.selectedElementId) selectedIds.add(state.selectedElementId);
+        const selectedEls = state.project.elements.filter((element) => selectedIds.has(element.id));
+        const primary = selectedEls.find((element) => element.id === state.selectedElementId) ?? selectedEls[0] ?? null;
+        const applyAll = (patch: Partial<EditorElement> | ((element: EditorElement) => Partial<EditorElement>)) => {
+          selectedEls.forEach((element) => {
+            const next = typeof patch === 'function' ? patch(element) : patch;
+            callbackRef.current.onUpdateElement(element.id, next);
+          });
+        };
+        const rotateBy = (delta: number) => {
+          selectedEls.forEach((element) => {
+            const resolved = resolveElementAt(element, state.currentTime);
+            const box = elementWorldBounds(element, state.currentTime);
+            const local = elementLocalBounds(element, resolved);
+            const lcx = (local.minX + local.maxX) / 2;
+            const lcy = (local.minY + local.maxY) / 2;
+            const nextRot = box.rotation + delta;
+            const rad = (nextRot * Math.PI) / 180;
+            const cx = lcx * Math.cos(rad) - lcy * Math.sin(rad);
+            const cy = lcx * Math.sin(rad) + lcy * Math.cos(rad);
+            callbackRef.current.onUpdateElement(element.id, { rotation: round3(nextRot), x: round3(box.x - cx), y: round3(box.y - cy) });
+          });
+        };
+        const align = (mode: 'left' | 'hcenter' | 'right' | 'top' | 'vcenter' | 'bottom') => {
+          selectedEls.forEach((element) => {
+            const box = elementWorldBounds(element, state.currentTime);
+            let dx = 0; let dy = 0;
+            if (mode === 'left') dx = -(box.x - box.width / 2);
+            if (mode === 'hcenter') dx = STAGE_WIDTH / 2 - box.x;
+            if (mode === 'right') dx = STAGE_WIDTH - (box.x + box.width / 2);
+            if (mode === 'top') dy = -(box.y - box.height / 2);
+            if (mode === 'vcenter') dy = STAGE_HEIGHT / 2 - box.y;
+            if (mode === 'bottom') dy = STAGE_HEIGHT - (box.y + box.height / 2);
+            callbackRef.current.onUpdateElement(element.id, { x: round3(element.x + dx), y: round3(element.y + dy) });
+          });
+        };
+        const moveOrder = (front: boolean) => {
+          if (!primary) return;
+          const zs = state.project.elements.map((element) => element.zIndex);
+          callbackRef.current.onUpdateElement(primary.id, { zIndex: front ? Math.max(...zs, 0) + 10 : Math.min(...zs, 0) - 10 });
+        };
+        const itemClass = 'flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[8px] font-black uppercase tracking-widest text-white/75 hover:bg-white/10 hover:text-white disabled:opacity-35';
+        return (
         <div
-          className="fixed z-[120] min-w-[168px] overflow-hidden rounded-xl border border-white/15 bg-slate-950/95 p-1 text-white shadow-2xl backdrop-blur-xl"
-          style={{ left: Math.min(canvasMenu.x, typeof window !== 'undefined' ? window.innerWidth - 190 : canvasMenu.x), top: Math.min(canvasMenu.y, typeof window !== 'undefined' ? window.innerHeight - 190 : canvasMenu.y) }}
+          className="fixed z-[120] max-h-[85vh] min-w-[210px] overflow-y-auto rounded-xl border border-white/15 bg-slate-950/95 p-1 text-white shadow-2xl backdrop-blur-xl custom-scrollbar"
+          style={{ left: Math.min(canvasMenu.x, typeof window !== 'undefined' ? window.innerWidth - 235 : canvasMenu.x), top: Math.min(canvasMenu.y, typeof window !== 'undefined' ? window.innerHeight - 380 : canvasMenu.y) }}
           onPointerDown={(event) => event.stopPropagation()}
           onContextMenu={(event) => event.preventDefault()}
         >
-          <button type="button" onClick={() => { onCopySelection?.(); setCanvasMenu(null); }} disabled={!onCopySelection} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[8px] font-black uppercase tracking-widest text-white/75 disabled:opacity-35 hover:bg-white/10 hover:text-white">
+          {selectedEls.length > 0 && (
+            <>
+              <p className="px-2 py-1 text-[6px] font-black uppercase tracking-widest text-white/35">Transformar {selectedEls.length > 1 ? `(${selectedEls.length})` : ''}</p>
+              <div className="grid grid-cols-2 gap-1 px-1 pb-1">
+                <button type="button" className={itemClass} onClick={() => { rotateBy(-90); setCanvasMenu(null); }}>⟲ Rotar −90°</button>
+                <button type="button" className={itemClass} onClick={() => { rotateBy(90); setCanvasMenu(null); }}>⟳ Rotar +90°</button>
+                <button type="button" className={itemClass} onClick={() => { rotateBy(-15); setCanvasMenu(null); }}>Rotar −15°</button>
+                <button type="button" className={itemClass} onClick={() => { rotateBy(15); setCanvasMenu(null); }}>Rotar +15°</button>
+              </div>
+              <p className="px-2 py-1 text-[6px] font-black uppercase tracking-widest text-white/35">Alinear al lienzo</p>
+              <div className="grid grid-cols-3 gap-1 px-1 pb-1">
+                {([['left', 'Izq'], ['hcenter', 'Centro'], ['right', 'Der'], ['top', 'Arriba'], ['vcenter', 'Medio'], ['bottom', 'Abajo']] as const).map(([mode, label]) => (
+                  <button key={mode} type="button" className={`${itemClass} !px-1 !text-[7px]`} onClick={() => { align(mode); setCanvasMenu(null); }}>{label}</button>
+                ))}
+              </div>
+              <div className="my-1 h-px bg-white/10" />
+              {primary && callbackRef.current.onDuplicateElement && (
+                <button type="button" className={itemClass} onClick={() => { callbackRef.current.onDuplicateElement?.(primary.id); setCanvasMenu(null); }}>Duplicar elemento</button>
+              )}
+              {primary && (
+                <>
+                  <button type="button" className={itemClass} onClick={() => { moveOrder(true); setCanvasMenu(null); }}>Traer al frente</button>
+                  <button type="button" className={itemClass} onClick={() => { moveOrder(false); setCanvasMenu(null); }}>Enviar al fondo</button>
+                  <button type="button" className={itemClass} onClick={() => { callbackRef.current.onUpdateElement(primary.id, { locked: !primary.locked }); setCanvasMenu(null); }}>{primary.locked ? 'Desbloquear' : 'Bloquear'}</button>
+                </>
+              )}
+              <div className="my-1 h-px bg-white/10" />
+            </>
+          )}
+          <button type="button" onClick={() => { onCopySelection?.(); setCanvasMenu(null); }} disabled={!onCopySelection} className={itemClass}>
             Copiar selección
           </button>
-          <button type="button" onClick={() => { onPasteSelection?.(); setCanvasMenu(null); }} disabled={!onPasteSelection || !hasItemClipboard} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[8px] font-black uppercase tracking-widest text-white/75 disabled:opacity-35 hover:bg-white/10 hover:text-white">
+          <button type="button" onClick={() => { onPasteSelection?.(); setCanvasMenu(null); }} disabled={!onPasteSelection || !hasItemClipboard} className={itemClass}>
             Pegar en tiempo actual
           </button>
-          <button type="button" onClick={() => { onInvertSelection?.(); setCanvasMenu(null); }} disabled={!onInvertSelection} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[8px] font-black uppercase tracking-widest text-white/75 disabled:opacity-35 hover:bg-white/10 hover:text-white">
+          <button type="button" onClick={() => { onInvertSelection?.(); setCanvasMenu(null); }} disabled={!onInvertSelection} className={itemClass}>
             Invertir (espejo)
           </button>
           <button type="button" onClick={() => { onDeleteSelection?.(); setCanvasMenu(null); }} disabled={!onDeleteSelection} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[8px] font-black uppercase tracking-widest text-rose-300 disabled:opacity-35 hover:bg-rose-500/10">
             Eliminar selección
           </button>
         </div>
-      )}
+        );
+      })()}
       {allowViewControls && (
         <div
           className="absolute right-2 top-2 z-20 flex items-center gap-1 rounded-xl border border-white/10 bg-black/75 p-1 text-[9px] font-black uppercase tracking-widest text-white/80 shadow-lg backdrop-blur"

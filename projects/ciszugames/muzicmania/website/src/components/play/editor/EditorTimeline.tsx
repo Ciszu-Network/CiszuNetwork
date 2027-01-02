@@ -163,6 +163,7 @@ export default function EditorTimeline({
     | null
   >(null);
   const paintRef = useRef<{ lastCell: string; type: 'tap' | 'hold' | 'mine' } | null>(null);
+  const eventClickRef = useRef<{ id: string; moved: boolean } | null>(null);
   const snapBeats = COMPLEXITY_PRESETS[project.complexity]?.snapBeats ?? 0.5;
   const beatSec = 60 / Math.max(40, project.bpm || 120);
   const skinVisual = getArrowSkinVisual(previewSkin || 'default');
@@ -329,9 +330,11 @@ export default function EditorTimeline({
         onUpdateNote(drag.index, { time: Math.round(newStart * 1000) / 1000, endTime: Math.round(drag.origEndTime * 1000) / 1000 }, `resize-note-${drag.index}-start`);
       }
     } else if (drag.kind === 'event') {
+      if (eventClickRef.current) eventClickRef.current.moved = true;
       const newTime = snapTime(Math.max(0, drag.origTime + dx / pxPerSecond), project.bpm, Math.min(snapBeats, 0.25));
       onUpdateEvent(drag.id, { time: newTime }, `drag-event-${drag.id}`);
     } else if (drag.kind === 'event-resize') {
+      if (eventClickRef.current) eventClickRef.current.moved = true;
       const delta = dx / pxPerSecond;
       const snap = Math.min(snapBeats, 0.25);
       const origEnd = drag.origTime + Math.max(0.05, drag.origDuration);
@@ -634,7 +637,7 @@ export default function EditorTimeline({
         {/* Área scrollable con regla, filas y playhead */}
         <div
           ref={scrollRef}
-          className={`relative flex-1 overflow-x-auto overflow-y-hidden ${theme.timelineBg} ${theme.scrollbar}`}
+          className={`relative min-h-0 flex-1 overflow-auto overscroll-contain ${theme.timelineBg} ${theme.scrollbar}`}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
@@ -886,7 +889,16 @@ export default function EditorTimeline({
                               onSelectNote(null);
                               onTimeChange(event.time);
                               if (eventPointer.button === 0 && !additive) {
+                                eventClickRef.current = { id: event.id, moved: false };
                                 beginDrag(eventPointer, { kind: 'event', id: event.id, startX: eventPointer.clientX, origTime: event.time });
+                              }
+                            }}
+                            onClick={(eventPointer) => {
+                              if (eventPointer.button !== 0 || !event.id) return;
+                              if (eventClickRef.current && eventClickRef.current.id === event.id && !eventClickRef.current.moved) {
+                                eventClickRef.current = null;
+                                eventClickRef.current = null;
+                              setContextMenu({ x: eventPointer.clientX, y: eventPointer.clientY, kind: 'event' });
                               }
                             }}
                             onContextMenu={(eventPointer) => {
@@ -895,6 +907,7 @@ export default function EditorTimeline({
                               if (!event.id) return;
                               if (!selected) onSelectEvent(event.id);
                               onTimeChange(event.time);
+                              eventClickRef.current = null;
                               setContextMenu({ x: eventPointer.clientX, y: eventPointer.clientY, kind: 'event' });
                             }}
                             className={`group absolute top-1/2 flex h-[22px] -translate-y-1/2 items-center gap-1 overflow-hidden rounded-md border px-1.5 text-[7px] font-black uppercase tracking-wider text-black transition ${selected ? 'z-20 ring-2 ring-white' : 'z-10 hover:brightness-110'}`}
@@ -1169,6 +1182,32 @@ export default function EditorTimeline({
                   </button>
                 </>
               )}
+            </>
+          )}
+          {contextMenu.kind === 'event' && selectedEvent && selectedEvent.id && (
+            <>
+              <button type="button" onClick={() => { onUpdateEvent(selectedEvent.id!, { time: Math.max(0, snapTime(currentTime, project.bpm, Math.min(snapBeats, 0.25))) }, `event-${selectedEvent.id}-playhead`); setContextMenu(null); }} className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[8px] font-black uppercase tracking-widest ${theme.muted} hover:opacity-100`}>
+                <EditorIcon name="timeline" size={11} /> Mover al playhead
+              </button>
+              <button type="button" onClick={() => { onUpdateEvent(selectedEvent.id!, { scope: undefined, target: 'all' }, `event-${selectedEvent.id}-scope-clear`); setContextMenu(null); }} className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[8px] font-black uppercase tracking-widest ${theme.muted} hover:opacity-100`}>
+                <EditorIcon name="layers" size={11} /> Alcance: todo el gameplay
+              </button>
+              {(selectedEvent.type === 'pulse' || selectedEvent.type === 'bounce' || selectedEvent.type === 'flash') && (
+                <>
+                  <button type="button" onClick={() => { onUpdateEvent(selectedEvent.id!, { scope: { ...(selectedEvent.scope ?? {}), hud: true } }, `event-${selectedEvent.id}-scope-hud`); setContextMenu(null); }} className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[8px] font-black uppercase tracking-widest ${theme.muted} hover:opacity-100`}>
+                    <EditorIcon name="monitor" size={11} /> Incluir HUD / GUI
+                  </button>
+                  <button type="button" onClick={() => { onUpdateEvent(selectedEvent.id!, { scope: { ...(selectedEvent.scope ?? {}), arrows: true } }, `event-${selectedEvent.id}-scope-arrows`); setContextMenu(null); }} className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[8px] font-black uppercase tracking-widest ${theme.muted} hover:opacity-100`}>
+                    <EditorIcon name="arrows" size={11} /> Incluir flechas
+                  </button>
+                </>
+              )}
+              <button type="button" onClick={() => { const list = Array.isArray(selectedEvent.conditions) ? selectedEvent.conditions : []; onUpdateEvent(selectedEvent.id!, { conditions: [...list, { metric: 'misses', operator: '>=', value: 10 }] }, `event-${selectedEvent.id}-cond-add`); setContextMenu(null); }} className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[8px] font-black uppercase tracking-widest ${theme.muted} hover:opacity-100`}>
+                <EditorIcon name="sparkles" size={11} /> Añadir condición de fallos
+              </button>
+              <button type="button" onClick={() => { onSelectEvent(selectedEvent.id!); onTimeChange(selectedEvent.time); setContextMenu(null); }} className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[8px] font-black uppercase tracking-widest ${theme.muted} hover:opacity-100`}>
+                <EditorIcon name="inspector" size={11} /> Editar en Inspector
+              </button>
             </>
           )}
           <button type="button" onClick={() => { onDeleteSelection?.(); setContextMenu(null); }} disabled={!onDeleteSelection} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[8px] font-black uppercase tracking-widest text-rose-300 disabled:opacity-35 hover:bg-rose-500/10">

@@ -56,6 +56,8 @@ const schema = z.object({
   display_name: safeText(40).min(1).optional(),
   bio: safeText(160).optional(),
   banner_url: nullableUrl,
+  banner_opacity: z.number().min(0).max(1).optional(),
+  banner_zoom: z.number().min(1).max(3).optional(),
   avatar_url: nullableUrl,
   country: z.union([z.string().regex(/^[A-Z]{2}$/), z.literal(''), z.null()]).optional(),
   languages: z.array(z.enum(LANGUAGES)).max(10).optional(),
@@ -86,7 +88,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'bot_account_restricted', message: 'Las cuentas bot no pueden personalizar su perfil.' }, { status: 403 });
   }
   const { data, error } = await admin.schema('muzicmania').from('profiles')
-    .select('display_name,bio,banner_url,avatar_url,country,languages,role,created_at,email_verified,label_skin,label_skin_animated,profile_frame,equipped_title,social_links,dm_privacy,show_online_status,show_last_seen,season_decorations,agenda_preferences')
+    .select('display_name,bio,banner_url,banner_opacity,banner_zoom,avatar_url,country,languages,role,created_at,email_verified,label_skin,label_skin_animated,profile_frame,equipped_title,social_links,dm_privacy,show_online_status,show_last_seen,season_decorations,agenda_preferences')
     .eq('id', user.userId).maybeSingle();
   if (error) return NextResponse.json({ error: 'profile_load_failed' }, { status: 500 });
   if (!data) return NextResponse.json({ error: 'not_found' }, { status: 404 });
@@ -138,6 +140,8 @@ export async function PATCH(req: NextRequest) {
   if (parsed.data.display_name !== undefined) update.display_name = parsed.data.display_name;
   if (parsed.data.bio !== undefined) update.bio = parsed.data.bio;
   if (parsed.data.banner_url !== undefined) update.banner_url = normalizeUrl(parsed.data.banner_url);
+  if (parsed.data.banner_opacity !== undefined) update.banner_opacity = parsed.data.banner_opacity;
+  if (parsed.data.banner_zoom !== undefined) update.banner_zoom = parsed.data.banner_zoom;
   if (parsed.data.avatar_url !== undefined) update.avatar_url = normalizeUrl(parsed.data.avatar_url);
   if (parsed.data.country !== undefined) update.country = parsed.data.country || null;
   if (parsed.data.languages !== undefined) update.languages = Array.from(new Set(parsed.data.languages));
@@ -262,7 +266,7 @@ export async function PATCH(req: NextRequest) {
 
   const { data, error } = await admin.schema('muzicmania').from('profiles')
     .update(update).eq('id', user.userId)
-    .select('display_name,bio,banner_url,avatar_url,country,languages,role,created_at,email_verified,label_skin,label_skin_animated,profile_frame,equipped_title,social_links,dm_privacy,show_online_status,show_last_seen,season_decorations,agenda_preferences')
+    .select('display_name,bio,banner_url,banner_opacity,banner_zoom,avatar_url,country,languages,role,created_at,email_verified,label_skin,label_skin_animated,profile_frame,equipped_title,social_links,dm_privacy,show_online_status,show_last_seen,season_decorations,agenda_preferences')
     .maybeSingle();
   if (error) return NextResponse.json({ error: 'profile_update_failed' }, { status: 500 });
   return NextResponse.json({ profile: data });

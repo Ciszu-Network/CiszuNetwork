@@ -201,8 +201,8 @@ export function eventAffectsTarget(event: LevelEvent, target: EventTargetContext
   if (legacy === 'background') return target.kind === 'background';
   if (legacy === 'arrows') return target.kind === 'arrows' || target.kind === 'column';
   if (legacy === 'hud' || legacy === 'gui') return hudTarget;
-  // all: todos los elementos de gameplay, pero nunca el HUD salvo que lo pida el scope.
-  return !hudTarget;
+  // Global (all): la capa conceptual Gameplay aplica el evento/efecto a todo, incluido HUD/GUI.
+  return true;
 }
 
 function guideWave(guide: LevelEvent['guide'], time: number, bpm: number, seed = 0): number {

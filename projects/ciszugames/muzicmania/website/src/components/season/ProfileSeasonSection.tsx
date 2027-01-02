@@ -4,10 +4,33 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { BookPager, Icon, Modal } from '@ciszu/ui';
 import { useSeasonT } from '@/lib/seasonI18n';
-import { localized, SEASON_BY_MONTH } from '@/lib/seasons';
+import { buildActiveSeason, localized, SEASON_BY_MONTH, SEASON_CONFIGS } from '@/lib/seasons';
 import { SeasonCurrencyGlyph, SeasonNewBadge, SeasonProgressBar } from './SeasonUi';
 import { CURRENCY_GLYPHS } from './SeasonUi';
 import type { ProfileSeasonStats } from '@/lib/seasonTypes';
+
+
+function localizedEventHistoryTitle(eventKey: string, seasonKey: string, lang: string): string {
+  const raw = String(eventKey ?? '').trim();
+  const normalized = raw.toLowerCase().replace(/^evento\s+/, '');
+  const match = /^(?:event[_:]?)([a-z_]+?)[_:]?\s*(\d{4})?$/.exec(normalized);
+  const seasonMonth = Number(String(seasonKey ?? '').slice(5, 7));
+  const year = Number(match?.[2] || String(seasonKey ?? '').slice(0, 4)) || new Date().getUTCFullYear();
+  const slug = (match?.[1] ?? '').replace(/:+$/g, '');
+  const config = SEASON_CONFIGS.find((entry) => entry.slug === slug)
+    ?? (seasonMonth >= 1 && seasonMonth <= 12 ? SEASON_CONFIGS.find((entry) => entry.month === seasonMonth) : undefined);
+  if (config) return localized(buildActiveSeason(config, year).eventTitle, lang);
+  const readable = raw
+    .replace(/^evento\s+/i, '')
+    .replace(/^event[_:]?/i, '')
+    .replace(/[_:]+/g, ' ')
+    .replace(/\b\d{4}\b/g, '')
+    .trim()
+    .toLowerCase()
+    .replace(/\b\p{L}/gu, (char) => char.toUpperCase());
+  if (!readable) return raw;
+  return String(lang ?? 'es').toLowerCase().startsWith('es') ? `Evento ${readable}` : readable;
+}
 
 interface HistoryEntry {
   id: string;
@@ -59,7 +82,7 @@ export default function ProfileSeasonSection({ userId, isOwnProfile }: { userId:
         id: `event-${event.season_key}-${event.event_key}`,
         type: 'event',
         seasonKey: event.season_key,
-        title: `Evento ${event.event_key}`,
+        title: localizedEventHistoryTitle(event.event_key, event.season_key, lang),
         subtitle: `Temporada ${event.season_key} · ${Number(event.score ?? 0).toLocaleString('es-VE')} pts · ${Number(event.accuracy ?? 0).toFixed(1)}%`,
         amount: Number(event.score ?? 0),
         date: event.completed_at ?? null,
@@ -124,7 +147,6 @@ export default function ProfileSeasonSection({ userId, isOwnProfile }: { userId:
   if (!stats) return null;
   const { season, progress, historical, wallets, eventCompletions, passRewardsClaimed } = stats;
   const currentWallet = wallets.find((row) => row.season_key === season.seasonKey);
-  const historyRows = wallets.filter((row) => row.season_key !== season.seasonKey && Number(row.lifetime_earned) > 0);
   const coinsName = localized(season.currency.name, lang);
 
   return (
@@ -216,43 +238,14 @@ export default function ProfileSeasonSection({ userId, isOwnProfile }: { userId:
       </div>
 
       <div className="rounded-2xl border border-white/10 bg-black/35 p-4">
-        <p className="flex items-center gap-1.5 text-[8px] font-black uppercase tracking-[0.25em] text-white/40">
-          <Icon name="archive" size={12} className="text-fuchsia-300" /> {t('historicalHoldings')}
-        </p>
-        {historyRows.length === 0 ? (
-          <p className="mt-2 text-[10px] font-bold text-white/35">{t('noHistory')}</p>
-        ) : (
-          <div className="mt-2 flex flex-wrap gap-2">
-            {historyRows.map((row) => {
-              const month = Number(row.season_key.slice(5, 7));
-              const cfg = SEASON_BY_MONTH.get(month);
-              const color = cfg?.currency.color ?? '#94a3b8';
-              const icon = cfg?.currency.icon ?? 'bell';
-              const name = localized(cfg?.currency.name ?? { en: row.currency_key, es: row.currency_key }, lang);
-              return (
-                <span
-                  key={`${row.season_key}:${row.currency_key}`}
-                  className="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[8px] font-black uppercase tracking-widest"
-                  style={{ borderColor: `${color}55`, color, backgroundColor: `${color}10` }}
-                  title={`${row.season_key} · ${name}`}
-                >
-                  <span>{CURRENCY_GLYPHS[icon] ?? '🪙'}</span>
-                  {row.season_key} · {name}: {Number(row.lifetime_earned).toLocaleString()}
-                  <span className="opacity-60">({lang.startsWith('es') ? 'saldo' : 'balance'} {Number(row.balance).toLocaleString()})</span>
-                </span>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      <div className="rounded-2xl border border-white/10 bg-black/35 p-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="flex items-center gap-1.5 text-[8px] font-black uppercase tracking-[0.25em] text-white/40">
-              <Icon name="history" size={12} className="text-cyan-300" /> Historial de temporada
+              <Icon name="history" size={12} className="text-cyan-300" /> {t('seasonHistory')}
             </p>
-            <p className="mt-1 text-[9px] font-bold uppercase tracking-widest text-white/30">Eventos completados y monedas ganadas · máximo 8 por página</p>
+            <p className="mt-1 text-[9px] font-bold uppercase tracking-widest text-white/30">
+              {lang.startsWith('es') ? 'Eventos completados y monedas de temporada · máximo 8 por página' : 'Completed events and season coins · up to 8 per page'}
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <select value={historyType} onChange={(event) => setHistoryType(event.target.value as typeof historyType)} className="rounded-lg border border-white/10 bg-black/40 px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest text-white/60 outline-none">

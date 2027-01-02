@@ -44,6 +44,8 @@ interface AvatarUploadModalProps {
   onUploadSuccess: (url: string) => void;
   /** 'avatar' (recorte circular 1:1) o 'banner' (recorte panorámico 3:1). */
   variant?: MediaKind;
+  /** Imagen actual para abrir el ajuste/recorte sin tener que subir otra. */
+  initialImageUrl?: string | null;
 }
 
 function loadImage(src: string): Promise<HTMLImageElement> {
@@ -109,6 +111,7 @@ export default function AvatarUploadModal({
   userId,
   onUploadSuccess,
   variant = 'avatar',
+  initialImageUrl = null,
 }: AvatarUploadModalProps) {
   const t = useT();
   const isBanner = variant === 'banner';
@@ -153,6 +156,17 @@ export default function AvatarUploadModal({
       setLinkValue('');
     }
   }, [isOpen, resetEditor]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (!initialImageUrl) return;
+    setImageSrc(initialImageUrl);
+    setImageSourceIsRemote(false);
+    setSourceTab('upload');
+    setZoom(1);
+    setRotation(0);
+    setCrop({ x: 0, y: 0 });
+  }, [initialImageUrl, isOpen]);
 
   const loadPhotos = useCallback(async () => {
     if (!isOpen) return;

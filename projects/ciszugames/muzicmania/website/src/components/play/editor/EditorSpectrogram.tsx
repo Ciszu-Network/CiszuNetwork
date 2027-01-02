@@ -66,6 +66,43 @@ interface SpectrumData {
   duration: number;
 }
 
+const spectrumCache = new Map<string, Promise<SpectrumData>>();
+
+export function spectrumSourceUrl(audioUrl?: string | null, trackId?: string | null): string {
+  const explicit = (audioUrl || '').trim();
+  if (explicit) return explicit;
+  return TRACKS_DATA.find((track) => track.id === trackId)?.url || '';
+}
+
+export function loadSpectrumData(audioUrl?: string | null, trackId?: string | null): Promise<SpectrumData> {
+  const url = spectrumSourceUrl(audioUrl, trackId);
+  if (!url) return Promise.reject(new Error('No hay audio disponible para este proyecto.'));
+  const cached = spectrumCache.get(url);
+  if (cached) return cached;
+  const promise = (async () => {
+    const response = await fetch(url, { cache: 'force-cache' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const arrayBuffer = await response.arrayBuffer();
+    const AudioCtor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtor) throw new Error('Web Audio no disponible');
+    const audioCtx = new AudioCtor();
+    const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+    await audioCtx.close().catch(() => undefined);
+    return { data: audioBuffer.getChannelData(0), duration: audioBuffer.duration };
+  })();
+  spectrumCache.set(url, promise);
+  promise.catch(() => spectrumCache.delete(url));
+  return promise;
+}
+
+/** Precarga el análisis de audio en segundo plano mientras se usa el editor. */
+export function preloadEditorSpectrum(audioUrl?: string | null, trackId?: string | null): void {
+  if (typeof window === 'undefined') return;
+  const url = spectrumSourceUrl(audioUrl, trackId);
+  if (!url) return;
+  void loadSpectrumData(audioUrl, trackId).catch(() => undefined);
+}
+
 export default function EditorSpectrogram({
   audioUrl,
   trackId,
@@ -237,7 +274,7 @@ export default function EditorSpectrogram({
 
   useEffect(() => {
     let alive = true;
-    const url = (audioUrl || '').trim() || TRACKS_DATA.find((track) => track.id === trackId)?.url || '';
+    const url = spectrumSourceUrl(audioUrl, trackId);
     if (!url) {
       setStatus('error');
       setMessage('No hay audio disponible para este proyecto.');
@@ -246,26 +283,18 @@ export default function EditorSpectrogram({
     setStatus('loading');
     setMessage('Analizando audio…');
     audioRef.current = null;
-    (async () => {
-      try {
-        const response = await fetch(url, { cache: 'force-cache' });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const arrayBuffer = await response.arrayBuffer();
-        const AudioCtor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-        if (!AudioCtor) throw new Error('Web Audio no disponible');
-        const audioCtx = new AudioCtor();
-        const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
-        await audioCtx.close().catch(() => undefined);
+    loadSpectrumData(audioUrl, trackId)
+      .then((data) => {
         if (!alive) return;
-        audioRef.current = { data: audioBuffer.getChannelData(0), duration: audioBuffer.duration };
+        audioRef.current = data;
         setStatus('ready');
         setMessage('');
-      } catch (error) {
+      })
+      .catch((error: unknown) => {
         if (!alive) return;
         setStatus('error');
         setMessage(error instanceof Error ? `No se pudo analizar el audio: ${error.message}` : 'No se pudo analizar el audio.');
-      }
-    })();
+      });
     return () => { alive = false; };
   }, [audioUrl, trackId]);
 

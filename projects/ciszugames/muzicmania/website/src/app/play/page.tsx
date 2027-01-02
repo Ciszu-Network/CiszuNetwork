@@ -51,6 +51,7 @@ import SeasonLogotype from '@/components/brand/SeasonLogotype';
 import SeasonNewsModal, { isSeasonNewsPending, markSeasonNewsSeen } from '@/components/season/SeasonNewsModal';
 import SeasonPassClient from '@/components/season/SeasonPassClient';
 import EventsClient from '@/components/season/EventsClient';
+import GameplayHud from '@/components/play/GameplayHud';
 import { getSeasonEventLevel } from '@/data/seasonEvents';
 import { SEASON_CONFIGS, getSeasonByEventKey, getSeasonForDate } from '@/lib/seasons';
 import { getGuestId, getGuestName } from '@/lib/guest';
@@ -830,6 +831,17 @@ function PlayPageContent() {
   const [isPremiumOpen, setIsPremiumOpen] = useState(false);
   const [isChangelogOpen, setIsChangelogOpen] = useState(false);
   const [isNewsOpen, setIsNewsOpen] = useState(false);
+  const [completedEvent, setCompletedEvent] = useState<{
+    eventKey: string;
+    title: string;
+    songTitle: string;
+    xp: number;
+    beatz: number;
+    coins: number;
+    items: Array<{ name: string; category?: string; rarity?: string; asset_key?: string }>;
+    score: number;
+    accuracy: number;
+  } | null>(null);
   const seasonCtx = useSeason();
   const { t: st } = useSeasonT();
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
@@ -1220,11 +1232,16 @@ function PlayPageContent() {
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;
       if (!token) return;
-      await fetch('/api/account/presence', {
+      const response = await fetch('/api/account/presence', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ website: 'muzicmania', client: 'launcher', status, device: 'desktop' }),
       }).catch(() => undefined);
+      if (response?.ok) {
+        window.dispatchEvent(new CustomEvent('muzic:presence-changed', {
+          detail: { website: 'muzicmania', client: 'launcher', status, device: 'desktop' },
+        }));
+      }
     };
     return () => {
       delete (window as unknown as { __muzicSetPresentation?: (mode: string) => void }).__muzicSetPresentation;
@@ -2561,6 +2578,31 @@ function PlayPageContent() {
     }
   }
 
+  const startEventSpecialTarget = (trackId: string | null | undefined, fallbackEventKey?: string) => {
+    const clean = String(trackId ?? '').trim();
+    if (fallbackEventKey) activeEventKeyRef.current = fallbackEventKey;
+    if (!clean) {
+      if (fallbackEventKey) startSeasonEventLevel(fallbackEventKey);
+      return;
+    }
+    const officialTrack = TRACKS_DATA.find((item) => item.id === clean);
+    if (officialTrack) {
+      handleStartGame(officialTrack);
+      return;
+    }
+    if (getSeasonByEventKey(clean) || clean.startsWith('event_')) {
+      if (startSeasonEventLevel(clean)) return;
+    }
+    if (fallbackEventKey && getSeasonByEventKey(fallbackEventKey)) {
+      // El track del evento especial puede ser el propio evento de temporada.
+      if (fallbackEventKey === clean) {
+        startSeasonEventLevel(fallbackEventKey);
+        return;
+      }
+    }
+    void startCommunityLevelById(clean);
+  };
+
   const startTrackFromSelector = (track: Track) => {
     returnPhaseRef.current = phase === 'local' ? 'local' : 'solo';
     if (phase === 'local' && localPlayMode === 'versus') {
@@ -2904,6 +2946,8 @@ function PlayPageContent() {
                   announceItemsGranted(scoreData.granted_items as never);
                 }
                 setOnlineRecord((previous) => Math.max(previous ?? 0, activeGameState.score));
+                window.dispatchEvent(new Event('muzic:achievements-refresh'));
+                window.dispatchEvent(new Event('muzic:notifications-refresh'));
               }
               if (response.ok && !isFail) {
                 const eventKey = activeEventKeyRef.current || (selectedTrack as { eventKey?: string }).eventKey || null;
@@ -2917,6 +2961,36 @@ function PlayPageContent() {
                     const evData = await evRes.json().catch(() => ({})) as { ok?: boolean; already?: boolean; result?: { items?: string[]; coins?: number; beatz?: number; xp?: number }; granted_items?: Array<Record<string, unknown>>; context?: unknown };
                     if (evRes.ok && evData.ok && !evData.already) {
                       const itemsCount = Array.isArray(evData.result?.items) ? evData.result.items.length : 0;
+                      const eventSeasonInfo = getSeasonByEventKey(eventKey);
+                      const normalizedEventItems = (Array.isArray(evData.granted_items) ? evData.granted_items : [])
+                        .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+                        .map((item) => ({
+                          name: String(item.name ?? item.slug ?? 'Artículo'),
+                          category: typeof item.category === 'string' ? item.category : undefined,
+                          rarity: typeof item.rarity === 'string' ? item.rarity : undefined,
+                          asset_key: typeof item.asset_key === 'string' ? item.asset_key : undefined,
+                        }));
+                      const fallbackEventItems = normalizedEventItems.length > 0 || !Array.isArray(evData.result?.items)
+                        ? normalizedEventItems
+                        : (evData.result?.items as unknown[])
+                          .filter((slug): slug is string => typeof slug === 'string' && slug.length > 0)
+                          .map((slug) => ({ name: slug.replace(/_/g, ' ') }));
+                      const rewardItems = fallbackEventItems;
+                      setCompletedEvent({
+                        eventKey,
+                        title: eventSeasonInfo
+                          ? (isEsLocale ? eventSeasonInfo.eventTitle.es : eventSeasonInfo.eventTitle.en)
+                          : eventKey.replace(/^event_/, '').replace(/_\d{4}$/, '').replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()),
+                        songTitle: eventSeasonInfo
+                          ? (isEsLocale ? eventSeasonInfo.song.title.es : eventSeasonInfo.song.title.en)
+                          : selectedTrack.name,
+                        xp: Number(evData.result?.xp ?? 0),
+                        beatz: Number(evData.result?.beatz ?? 0),
+                        coins: Number(evData.result?.coins ?? 0),
+                        items: rewardItems,
+                        score: activeGameState.score,
+                        accuracy: activeGameState.accuracy,
+                      });
                       toast(`Evento completado: +${evData.result?.xp ?? 0} XP, +${evData.result?.beatz ?? 0} Beatz, +${evData.result?.coins ?? 0} monedas${itemsCount ? `, ${itemsCount} artículo(s)` : ''}`, 'success');
                       seasonCtx.setData(evData.context as never);
                       if (Array.isArray(evData.granted_items) && evData.granted_items.length > 0) {
@@ -2926,6 +3000,8 @@ function PlayPageContent() {
                       await refreshWallet();
                       // El nivel del evento queda desbloqueado en la Librería.
                       window.dispatchEvent(new CustomEvent('muzic:season-refresh'));
+                      window.dispatchEvent(new Event('muzic:achievements-refresh'));
+                      window.dispatchEvent(new Event('muzic:notifications-refresh'));
                     }
                   } catch {
                     /* el evento nunca debe romper el guardado de la partida */
@@ -4179,7 +4255,7 @@ function PlayPageContent() {
                                 )}
                               </div>
                             </ProfileFrame>
-                            <PresenceBadge userId={user.id} website="muzicmania" size={12} className="absolute bottom-0 right-0" />
+                            <PresenceBadge userId={user.id} website="muzicmania" size={14} className="absolute -bottom-1 -right-1 z-20" />
                           </div>
                           <div className="min-w-0 max-w-[120px]">
                             <div className="text-[9px] font-black text-white truncate flex items-center gap-1">
@@ -4679,7 +4755,10 @@ function PlayPageContent() {
                 </button>
               </div>
               <div className="mx-auto w-full max-w-6xl">
-                <EventsClient />
+                <EventsClient
+                  onPlayEvent={(eventKey) => { startSeasonEventLevel(eventKey); }}
+                  onPlayLevel={(trackId, fallbackKey) => { startEventSpecialTarget(trackId, fallbackKey); }}
+                />
               </div>
             </motion.div>
           )}
@@ -5905,216 +5984,26 @@ function PlayPageContent() {
 
                 {/* --- DOCKS FLOTANTES HUD --- */}
 
-                {/* HUD Izquierdo - Dock Flotante */}
-                <div data-play-hud="side" className={`${phoneMode ? 'hidden ' : ''}absolute left-6 top-6 bottom-20 flex flex-col justify-between w-64 pointer-events-none z-20`}>
-                  {/* Now Playing & Level Info Integrated Dock */}
-                  <div className="bg-black/70 backdrop-blur-md border border-white/10 p-5 rounded-[2rem] space-y-4 shadow-xl">
-                   <div className="flex items-center gap-3 pointer-events-auto">
-                      <div className="w-14 h-14 shrink-0 relative group/disc cursor-pointer" onClick={() => navigateApp(`/library?track=${selectedTrack.id}`)}>
-                         <img src={discArtFor(selectedTrack)} alt={`Disco de ${selectedTrack.name}`}
-                           className={`absolute inset-0 w-full h-full -translate-y-2 z-0 transition-all duration-500 ease-out group-hover/disc:-translate-y-4 group-hover/disc:z-20 ${activeGameState.isPlaying && !activeGameState.isPaused ? 'animate-spin' : ''}`}
-                           style={{ animationDuration: '4s' }}
-                         />
-                         <img src={coverArtFor(selectedTrack)} alt={`Carátula de ${selectedTrack.name}`}
-                           className="absolute inset-0 w-full h-full object-cover rounded-xl transition-all duration-500 ease-out z-10 shadow-lg group-hover/disc:opacity-15"
-                         />
-                       </div>
-                       <div className="min-w-0">
-                         <div className="text-[7px] text-neon-cyan font-black uppercase tracking-[0.2em]">{t.pages.play.nowPlayingDots}</div>
-                         <div className="text-white font-header font-black text-xs uppercase italic tracking-wider truncate leading-tight flex items-center gap-1.5 cursor-pointer hover:text-neon-cyan" onClick={() => navigateApp(`/library?track=${selectedTrack.id}`)}>
-                           <svg viewBox="0 0 24 24" className="w-3 h-3 shrink-0 text-neon-cyan" fill="none" stroke="currentColor" strokeWidth={2}><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-                           {selectedTrack.name}
-                         </div>
-                         <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-1">
-                           <svg viewBox="0 0 24 24" className="w-2.5 h-2.5 shrink-0 text-gray-500" fill="none" stroke="currentColor" strokeWidth={2}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                           <span className="text-gray-400 font-black uppercase text-[8px] tracking-wider">{t.pages.play.authorLabel}</span>
-                           <PersonNameButton name={displayAuthor} verified={Boolean(resolvedTrackProfiles.author?.verified)} onClick={() => void openTrackProfile('author')} colorClass="text-white text-[8px] tracking-wider" />
-                         </div>
-                         <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                           <svg viewBox="0 0 24 24" className="w-2.5 h-2.5 shrink-0 text-gray-500" fill="none" stroke="currentColor" strokeWidth={2}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                           <span className="text-gray-400 font-black uppercase text-[8px] tracking-wider">{t.pages.play.uploadedByLabel}</span>
-                           <PersonNameButton name={displayUploader} verified={Boolean(resolvedTrackProfiles.uploader?.verified)} onClick={() => void openTrackProfile('uploader')} colorClass="text-white text-[8px] tracking-wider" />
-                         </div>
-                       </div>
-                     </div>
-                    
-                    <div className="h-px bg-white/10" />
-                    
-                     {/* Score */}
-                     <div>
-                   <div className="text-[8px] uppercase text-white/70 font-black tracking-widest mb-0.5 flex items-center gap-1.5">
-                          <div className="w-3 h-3 text-neon-cyan">{I.stats}</div>
-                          Partitura
-                        </div>
-                        <div className="text-2xl font-header font-black text-white">{activeGameState.score.toLocaleString()}</div>
-                      </div>
-                      
-                      {/* Combo */}
-                      <div>
-                        <div className="text-[8px] uppercase text-white/70 font-black tracking-widest mb-0.5 flex items-center gap-1.5">
-                         <div className="w-3 h-3 text-neon-pink">{I.zap}</div>
-                         Combo
-                       </div>
-                       <div className="text-3xl font-header font-black transition-colors" style={{color: activeGameState.combo > 0 ? getComboColor(activeGameState.combo) : '#ffffff'}}>
-                         {activeGameState.combo}x
-                       </div>
-                       {activeGameState.combo > 10 && (
-                         <div className="h-1 mt-1 rounded-full transition-all" style={{background: getComboColor(activeGameState.combo), width: `${Math.min(activeGameState.combo, 100)}%`}}/>
-                       )}
-                     </div>
-                     
-                     {/* Max Combo */}
-                     <div>
-                        <div className="text-[8px] uppercase text-white/70 font-black tracking-widest mb-0.5 flex items-center gap-1.5">
-                          <div className="w-3 h-3 text-neon-pink">{I.zap}</div>
-                          Combo
-                        </div>
-                       <div className="text-md font-header font-black text-neon-purple">{activeGameState.maxCombo}x</div>
-                     </div>
-                  </div>
-
-                  {/* KPS / Mistakes Dock */}
-                  <div className="bg-black/70 backdrop-blur-md border border-white/10 p-4 rounded-3xl flex justify-between items-center shadow-xl">
-                     <div>
-                        <div className="text-[8px] uppercase text-white/70 font-black tracking-widest flex items-center gap-1">
-                          <div className="w-2.5 h-2.5 text-neon-green">{I.target}</div>
-                          KPS
-                        </div>
-                       <div className="text-lg font-header font-black transition-colors" style={{color: getKpsColor(activeGameState.kps)}}>{activeGameState.kps}</div>
-                     </div>
-                     <div className="h-8 w-px bg-white/10" />
-                     <div className="text-right">
-                        <div className="text-[8px] uppercase text-white/70 font-black tracking-widest flex items-center gap-1 justify-end">
-                          <div className="w-2.5 h-2.5 text-red-400">{I.circleX}</div>
-                          Mistakes
-                       </div>
-                       <div className="text-lg font-header font-black transition-colors" style={{color: getMistakesColor(activeGameState.mistakes)}}>{activeGameState.mistakes}</div>
-                     </div>
-                  </div>
-                </div>
-
-                {/* HUD Derecho - Dock Flotante */}
-                <div data-play-hud="side" className={`${phoneMode ? 'hidden ' : ''}absolute right-6 top-6 bottom-20 flex flex-col justify-between w-64 pointer-events-none z-20`}>
-                   {/* Accuracy & Hits Dock */}
-                   <div className="bg-black/70 backdrop-blur-md border border-white/10 p-5 rounded-[2rem] space-y-4 shadow-xl">
-                     <div>
-                        <div className="text-[8px] uppercase text-white/70 font-black tracking-widest mb-0.5 flex items-center gap-1.5">
-                          <div className="w-3 h-3 text-neon-cyan">{I.target}</div>
-                          {t.pages.play.accuracy}
-                        </div>
-                       <div className="text-3xl font-header font-black transition-colors" style={{color: getAccuracyColor(activeGameState.accuracy)}}>{activeGameState.accuracy}%</div>
-                    </div>
-                    
-                    <div className="h-px bg-white/10" />
-                    
-                    {/* Hits Breakdown */}
-                     <div className="space-y-1">
-                       {[
-                         { label: 'Perfect', val: activeGameState.hits.perfect, color: 'text-neon-cyan', icon: I.star },
-                         { label: 'Great', val: activeGameState.hits.great, color: 'text-neon-purple', icon: I.zap },
-                         { label: 'Good', val: activeGameState.hits.good, color: 'text-neon-green', icon: I.heart },
-                         { label: 'Meh', val: activeGameState.hits.meh, color: 'text-yellow-400', icon: I.target },
-                         { label: 'Bad', val: activeGameState.hits.bad, color: 'text-orange-500', icon: I.flame },
-                         { label: 'Very Bad', val: activeGameState.hits.veryBad, color: 'text-red-400', icon: I.circleX },
-                         { label: 'Miss', val: activeGameState.hits.miss, color: 'text-red-500', icon: I.about }
-                       ].map(h => (
-                         <div key={h.label} className="flex justify-between text-[10px] font-bold items-center">
-                           <span className="text-gray-400 flex items-center gap-1">
-                             <div className={`w-2.5 h-2.5 ${h.color}`}>{h.icon}</div>
-                             {h.label}
-                           </span>
-                           <span className={h.color}>{h.val}</span>
-                         </div>
-                       ))}
-                     </div>
-                  </div>
-
-                    {/* Progress & Record Dock */}
-                    <div className="bg-black/70 backdrop-blur-md border border-white/10 p-4 rounded-3xl space-y-2 shadow-xl">
-                      <div>
-                        <div className="text-[8px] uppercase text-white/70 font-black tracking-widest mb-0.5 flex items-center gap-1.5">
-                          <div className="w-3 h-3 text-neon-purple">{I.stats}</div>
-                          Progreso
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <motion.div
-                            className="text-md font-header font-black tabular-nums"
-                            style={{ color: activeGameState.progress >= 95 ? '#68cfff' : activeGameState.progress >= 75 ? '#00ff88' : activeGameState.progress >= 50 ? '#ffd900' : activeGameState.progress >= 25 ? '#ff6600' : '#ff2244' }}
-                            animate={activeGameState.progress >= 95 ? { scale: [1, 1.08, 1], textShadow: ['0 0 0 rgba(104,207,255,0)', '0 0 20px rgba(104,207,255,0.6)', '0 0 0 rgba(104,207,255,0)'] } : {}}
-                            transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
-                          >
-                            {activeGameState.progress}%
-                          </motion.div>
-                          <div className="text-[10px] font-bold text-white/60">{activeGameState.notesHit} / {activeGameState.totalNotes} Arrows Scale</div>
-                        </div>
-                        <div className="h-3 bg-white/10 rounded-full mt-1.5 overflow-hidden relative">
-                          {/* Segment tick marks */}
-                          {[20, 40, 60, 80].map(t => (
-                            <div key={t} className="absolute top-0 bottom-0 w-px bg-white/20 z-10" style={{ left: `${t}%` }} />
-                          ))}
-                          <motion.div
-                            className="h-full rounded-full relative"
-                            style={{
-                              width: `${activeGameState.progress}%`,
-                              background: `linear-gradient(90deg, ${getScoreGradient(activeGameState.progress).join(', ')})`,
-                              backgroundSize: '200% 100%',
-                              boxShadow: activeGameState.progress >= 80 ? `0 0 12px ${getScoreGradient(activeGameState.progress)[0]}80, 0 0 30px ${getScoreGradient(activeGameState.progress)[0]}40` : 'none',
-                            }}
-                            animate={{
-                              backgroundPosition: ['0% 50%', '100% 50%', '0% 50%'],
-                              boxShadow: activeGameState.progress >= 80
-                                ? [
-                                  `0 0 12px ${getScoreGradient(activeGameState.progress)[0]}80, 0 0 30px ${getScoreGradient(activeGameState.progress)[0]}40`,
-                                  `0 0 18px ${getScoreGradient(activeGameState.progress)[0]}b0, 0 0 45px ${getScoreGradient(activeGameState.progress)[0]}60`,
-                                  `0 0 12px ${getScoreGradient(activeGameState.progress)[0]}80, 0 0 30px ${getScoreGradient(activeGameState.progress)[0]}40`,
-                                ]
-                                : 'none',
-                            }}
-                            transition={{ duration: 3, repeat: Infinity, ease: 'linear' }}
-                          />
-                          {/* Progress tip glow */}
-                          {activeGameState.progress > 0 && (
-                            <motion.div
-                              className="absolute top-1/2 -translate-y-1/2 w-2 h-2 rounded-full pointer-events-none"
-                              style={{
-                                left: `${activeGameState.progress}%`,
-                                marginLeft: -4,
-                                background: getScoreGradient(activeGameState.progress)[getScoreGradient(activeGameState.progress).length - 1] || '#68cfff',
-                                boxShadow: `0 0 8px ${getScoreGradient(activeGameState.progress)[0]}cc`,
-                              }}
-                              animate={{ scale: [1, 1.5, 1], opacity: [0.7, 1, 0.7] }}
-                              transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
-                            />
-                          )}
-                        </div>
-                      </div>
-                     
-                     {parseInt(getRecord(selectedTrack.id), 10) > 0 && (
-                       <>
-                         <div className="h-px bg-white/10" />
-                         <div>
-                           <div className="text-[8px] uppercase text-yellow-500 font-black tracking-widest flex items-center gap-1.5">
-                             <div className="w-3 h-3 text-yellow-500">{I.trophy}</div>
-                             {t.pages.play.personalRecord}
-                           </div>
-                           <div className="text-md font-header font-black text-white">{getRecord(selectedTrack.id).toLocaleString()}</div>
-                         </div>
-                       </>
-                     )}
-                   </div>
-                </div>
-
-                {/* Mobile HUD Overlay */}
-                <div data-play-hud="mobile" className={`${phoneMode ? '' : 'md:hidden '}absolute top-4 left-4 flex gap-6 pointer-events-none z-30`}>
-                  <div className="flex flex-col drop-shadow-md">
-                    <span className="text-[9px] uppercase text-neon-cyan font-black tracking-widest">Partitura</span>
-                    <span className="text-lg font-header font-black text-white">{activeGameState.score.toLocaleString()}</span>
-                  </div>
-                  <div className="flex flex-col drop-shadow-md">
-                    <span className="text-[9px] uppercase text-neon-purple font-black tracking-widest">Combo</span>
-                    <span className={`text-lg font-header font-black ${activeGameState.combo > 50 ? 'text-neon-pink animate-pulse' : 'text-white'}`}>{activeGameState.combo}x</span>
-                  </div>
-                </div>
+                <GameplayHud
+                  gameState={activeGameState}
+                  trackName={selectedTrack.name}
+                  coverUrl={coverArtFor(selectedTrack)}
+                  discUrl={discArtFor(selectedTrack)}
+                  author={<PersonNameButton name={displayAuthor} verified={Boolean(resolvedTrackProfiles.author?.verified)} onClick={() => void openTrackProfile('author')} colorClass="text-white text-[8px] tracking-wider" />}
+                  uploader={<PersonNameButton name={displayUploader} verified={Boolean(resolvedTrackProfiles.uploader?.verified)} onClick={() => void openTrackProfile('uploader')} colorClass="text-white text-[8px] tracking-wider" />}
+                  onOpenTrack={() => navigateApp(`/library?track=${selectedTrack.id}`)}
+                  isPlaying={activeGameState.isPlaying}
+                  isPaused={activeGameState.isPaused}
+                  recordScore={parseInt(getRecord(selectedTrack.id), 10) || 0}
+                  phoneMode={phoneMode}
+                  labels={{
+                    nowPlaying: t.pages.play.nowPlayingDots,
+                    authorLabel: t.pages.play.authorLabel,
+                    uploadedByLabel: t.pages.play.uploadedByLabel,
+                    accuracy: t.pages.play.accuracy,
+                    personalRecord: t.pages.play.personalRecord,
+                  }}
+                />
 
                 {/* Loading Overlay */}
                 <AnimatePresence>
@@ -6352,37 +6241,6 @@ function PlayPageContent() {
 
 
 
-                {/* Barra de Vida */}
-                <div className={`absolute ${phoneMode ? 'bottom-28' : 'bottom-8'} left-0 right-0 z-20 px-4 ${activeGameState.life <= 20 ? 'animate-glitch' : ''}`}>
-                  <div className="flex items-center gap-2">
-                    <div className={`w-4 h-4 text-red-400 shrink-0 drop-shadow-[0_0_6px_rgba(248,113,113,0.8)] ${activeGameState.life <= 20 ? 'animate-glitch' : ''}`}>
-                      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-                    </div>
-                    <div className="flex-1 h-2.5 bg-white/10 rounded-full overflow-hidden shadow-[0_0_12px_rgba(0,0,0,0.5)]" style={{boxShadow: activeGameState.life <= 20 ? '0 0 12px rgba(255,0,0,0.6), 0 0 4px rgba(255,0,0,0.4) inset' : ''}}>
-                      <div className="h-full rounded-full transition-all duration-150" 
-                        style={{
-                          width: `${activeGameState.life}%`,
-                          background: `linear-gradient(90deg, #ff2244 0%, #ff6600 ${100 - activeGameState.life * 0.6}%, #ffd900 ${100 - activeGameState.life * 0.3}%, #00ff88 100%)`,
-                          boxShadow: `0 0 8px ${activeGameState.life <= 20 ? 'rgba(255,0,0,0.8)' : activeGameState.life <= 50 ? 'rgba(255,100,0,0.4)' : 'rgba(0,255,136,0.3)'}`,
-                        }}
-                      />
-                    </div>
-                    <span className="text-[8px] font-black tabular-nums text-gray-300 w-8 text-right">{activeGameState.life}%</span>
-                  </div>
-                </div>
-
-                {/* Barra de {t.pages.play.durationLabel} (abajo) */}
-                <div className="absolute bottom-0 left-0 right-0 z-20 bg-white/5 backdrop-blur-xl border-t border-white/10 px-4 py-1.5 flex items-center gap-3">
-                  <div className="flex items-center gap-1.5 text-gray-400">
-                    <div className="w-3 h-3">{I.clock}</div>
-                    <span className="text-[8px] font-black uppercase tracking-widest text-white/40">Tempo</span>
-                    <span className="text-[9px] font-black uppercase tracking-widest tabular-nums">{formatTime(Math.max(0, activeGameState.trackDuration - activeGameState.timeRemaining))}</span>
-                  </div>
-                  <div className="flex-1 h-3 bg-white/10 rounded-full overflow-hidden border border-white/5">
-                    <div className="h-full rounded-full bg-gradient-to-r from-neon-cyan to-neon-purple transition-all duration-200" style={{width:`${activeGameState.trackDuration > 0 ? (activeGameState.trackDuration - activeGameState.timeRemaining) / activeGameState.trackDuration * 100 : 0}%`}}/>
-                  </div>
-                  <span className="text-[9px] font-black uppercase tracking-widest text-gray-400 tabular-nums">-{formatTime(activeGameState.timeRemaining)}</span>
-                </div>
               </div>
             </motion.div>
           )}
@@ -8232,6 +8090,7 @@ function PlayPageContent() {
                         key={inventoryInitialCategory ?? 'all'}
                         userId={user.id}
                         isOwnProfile
+                        editable
                         embedded
                         initialCategory={inventoryInitialCategory}
                         onEquipArrow={(assetKey) => {
@@ -8873,6 +8732,105 @@ function PlayPageContent() {
           </div>
         </div>
       )}
+      <AnimatePresence>
+        {completedEvent && (
+          <div
+            className="fixed inset-0 z-[240] flex items-center justify-center bg-black/85 p-4 backdrop-blur-md"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Evento completado"
+            onClick={() => setCompletedEvent(null)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 24 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.92, y: 20 }}
+              className="relative w-full max-w-lg overflow-hidden rounded-[2rem] border border-amber-300/35 bg-gradient-to-br from-[#151006] via-[#0b0812] to-[#05050c] shadow-[0_30px_90px_-30px_rgba(251,191,36,0.65)]"
+              onClick={(event: React.MouseEvent) => event.stopPropagation()}
+            >
+              <div className="pointer-events-none absolute inset-0 opacity-70" style={{ background: 'radial-gradient(circle at 50% 0%, rgba(251,191,36,0.28), transparent 52%), radial-gradient(circle at 90% 90%, rgba(34,211,238,0.18), transparent 50%)' }} />
+              <button
+                type="button"
+                aria-label="Cerrar"
+                onClick={() => setCompletedEvent(null)}
+                className="absolute right-4 top-4 z-10 grid h-8 w-8 place-items-center rounded-full border border-white/15 bg-black/50 text-white/60 hover:text-white"
+              >
+                <span className="h-3 w-3">{I.close}</span>
+              </button>
+              <div className="relative p-6 sm:p-8">
+                <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl border border-amber-300/50 bg-amber-300/15 text-amber-200 shadow-[0_0_40px_-10px_rgba(251,191,36,0.8)]">
+                  <span className="h-8 w-8">{I.trophy}</span>
+                </div>
+                <p className="mt-4 text-center text-[9px] font-black uppercase tracking-[0.35em] text-amber-300">{tx('Evento completado', 'Event completed')}</p>
+                <h3 className="mt-2 text-center font-header text-3xl font-black uppercase italic tracking-tight text-white">
+                  {tx('¡Felicidades por completar el evento!', 'Congratulations on completing the event!')}
+                </h3>
+                <p className="mt-2 text-center text-[11px] font-bold uppercase tracking-widest text-white/55">
+                  {completedEvent.title} · {completedEvent.songTitle}
+                </p>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-[9px] font-black uppercase tracking-widest text-white/60">
+                  <span className="rounded-full border border-white/10 bg-black/35 px-3 py-1.5">
+                    {tx('Puntuación', 'Score')}: {completedEvent.score.toLocaleString('es-VE')}
+                  </span>
+                  <span className="rounded-full border border-white/10 bg-black/35 px-3 py-1.5">
+                    {tx('Precisión', 'Accuracy')}: {completedEvent.accuracy.toFixed(1)}%
+                  </span>
+                </div>
+                <div className="mt-5 grid grid-cols-3 gap-2">
+                  <div className="rounded-2xl border border-amber-300/25 bg-amber-300/10 p-3 text-center">
+                    <p className="text-[7px] font-black uppercase tracking-widest text-amber-200/70">XP</p>
+                    <p className="mt-1 font-header text-xl font-black text-amber-100">+{completedEvent.xp}</p>
+                  </div>
+                  <div className="rounded-2xl border border-cyan-300/25 bg-cyan-400/10 p-3 text-center">
+                    <p className="text-[7px] font-black uppercase tracking-widest text-cyan-200/70">Beatz</p>
+                    <p className="mt-1 inline-flex items-center gap-1 font-header text-xl font-black text-cyan-100"><BeatzIcon size={16} /> +{completedEvent.beatz}</p>
+                  </div>
+                  <div className="rounded-2xl border border-fuchsia-300/25 bg-fuchsia-400/10 p-3 text-center">
+                    <p className="text-[7px] font-black uppercase tracking-widest text-fuchsia-200/70">{tx('Monedas', 'Coins')}</p>
+                    <p className="mt-1 font-header text-xl font-black text-fuchsia-100">+{completedEvent.coins}</p>
+                  </div>
+                </div>
+                {completedEvent.items.length > 0 && (
+                  <div className="mt-4 rounded-2xl border border-white/10 bg-black/35 p-3">
+                    <p className="text-[8px] font-black uppercase tracking-widest text-white/40">{tx('Recompensas desbloqueadas', 'Unlocked rewards')}</p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {completedEvent.items.map((item, index) => (
+                        <span key={`${item.name}-${index}`} className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/30 bg-emerald-400/10 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-emerald-100">
+                          <span className="h-2 w-2 rounded-full bg-emerald-300" /> {item.name}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <div className="mt-4 rounded-2xl border border-cyan-300/25 bg-gradient-to-r from-cyan-400/10 via-transparent to-fuchsia-400/10 p-3.5">
+                  <p className="flex items-center gap-2 text-[9px] font-black uppercase tracking-widest text-cyan-200">
+                    <span className="h-3.5 w-3.5">{I.music}</span> {tx('Desbloqueado en la Librería', 'Unlocked in Library')}
+                  </p>
+                  <p className="mt-1 text-[10px] font-bold leading-relaxed text-white/55">
+                    {tx('La canción del evento ya está disponible para escucharla y jugarla desde tu Librería.', 'The event song is now available to listen and play from your Library.')}
+                  </p>
+                </div>
+                <div className="mt-5 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => { setCompletedEvent(null); navigateApp('/library', 'Librería'); }}
+                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-cyan-300/45 bg-cyan-400/15 px-4 py-3 text-[9px] font-black uppercase tracking-widest text-cyan-100 transition hover:bg-cyan-400/25"
+                  >
+                    <span className="h-3.5 w-3.5">{I.music}</span> {tx('Ir a la Librería', 'Go to Library')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCompletedEvent(null)}
+                    className="inline-flex flex-1 items-center justify-center rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-[9px] font-black uppercase tracking-widest text-white/70 transition hover:text-white"
+                  >
+                    {tx('Continuar', 'Continue')}
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
       <PlayPublicProfileModal
         open={profileModal.open}
         loading={profileModal.loading}

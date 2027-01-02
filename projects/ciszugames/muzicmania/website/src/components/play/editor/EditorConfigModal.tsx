@@ -328,6 +328,28 @@ export default function EditorConfigModal({
           </div>
         </section>
 
+        {/* Cuadrícula y autoalineamiento */}
+        <section className={`space-y-2.5 rounded-2xl border p-3 ${theme.cardSoft}`}>
+          <SectionTitle icon="grid" title="Cuadrícula y autoalineamiento" hint="Ajuste preciso al mover, escalar y colocar elementos" theme={theme} />
+          <div className="grid gap-1.5 sm:grid-cols-2">
+            <ToggleSwitch checked={prefs.gridEnabled} onChange={(value) => patch({ gridEnabled: value })} label="Mostrar cuadrícula" description="Dibuja la cuadrícula sobre el lienzo del editor" icon="grid" theme={theme} />
+            <ToggleSwitch checked={prefs.snapGrid} onChange={(value) => patch({ snapGrid: value })} label="Ajustar a cuadrícula" description="Imán a las celdas de la cuadrícula (si está visible)" icon="grid" theme={theme} />
+            <ToggleSwitch checked={prefs.snapPixel} onChange={(value) => patch({ snapPixel: value })} label="Ajustar a píxel" description="Redondea posiciones y tamaños a píxeles enteros" icon="move" theme={theme} />
+            <ToggleSwitch checked={prefs.snapElement} onChange={(value) => patch({ snapElement: value })} label="Ajustar a elementos" description="Alinea bordes y centros con otros elementos cercanos" icon="layers" theme={theme} />
+            <ToggleSwitch checked={prefs.snapVector} onChange={(value) => patch({ snapVector: value })} label="Ajustar a vectores" description="Atrae la pluma y el pincel a puntos y nodos vectoriales cercanos" icon="pen" theme={theme} />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-2.5 py-2">
+              <span className={`text-[8px] font-black uppercase tracking-widest ${theme.muted}`}>Tamaño de cuadrícula</span>
+              <div className="w-20"><NumberInput value={prefs.gridSize} min={4} max={240} step={1} suffix="px" precision={0} onChange={(value) => patch({ gridSize: Math.max(4, Math.min(240, value)) })} theme={theme} /></div>
+            </div>
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-2.5 py-2">
+              <span className={`text-[8px] font-black uppercase tracking-widest ${theme.muted}`}>Umbral de imán</span>
+              <div className="w-20"><NumberInput value={prefs.alignThreshold} min={1} max={80} step={1} suffix="px" precision={0} onChange={(value) => patch({ alignThreshold: Math.max(1, Math.min(80, value)) })} theme={theme} /></div>
+            </div>
+          </div>
+        </section>
+
         {/* Atajos de teclado */}
         <section className={`space-y-2.5 rounded-2xl border p-3 ${theme.cardSoft}`}>
           <SectionTitle

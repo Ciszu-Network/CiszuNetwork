@@ -41,6 +41,13 @@ export interface EditorPrefs {
   template: EditorLayoutTemplate;
   shortcuts: Record<EditorShortcutId, EditorShortcutBinding>;
   autoAdjust: boolean;
+  gridEnabled: boolean;
+  gridSize: number;
+  snapPixel: boolean;
+  snapElement: boolean;
+  snapVector: boolean;
+  snapGrid: boolean;
+  alignThreshold: number;
 }
 
 export const EDITOR_PREFS_KEY = 'muzic_editor_prefs_v1';
@@ -93,6 +100,13 @@ export const DEFAULT_EDITOR_PREFS: EditorPrefs = {
   template: 'completo',
   shortcuts: DEFAULT_EDITOR_SHORTCUTS,
   autoAdjust: true,
+  gridEnabled: false,
+  gridSize: 40,
+  snapPixel: true,
+  snapElement: true,
+  snapVector: true,
+  snapGrid: true,
+  alignThreshold: 10,
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -149,6 +163,13 @@ export function loadEditorPrefs(): EditorPrefs {
       template,
       shortcuts,
       autoAdjust: parsed.autoAdjust !== false,
+      gridEnabled: parsed.gridEnabled === true,
+      gridSize: Number.isFinite(Number(parsed.gridSize)) ? Math.max(4, Math.min(240, Number(parsed.gridSize))) : 40,
+      snapPixel: parsed.snapPixel !== false,
+      snapElement: parsed.snapElement !== false,
+      snapVector: parsed.snapVector !== false,
+      snapGrid: parsed.snapGrid !== false,
+      alignThreshold: Number.isFinite(Number(parsed.alignThreshold)) ? Math.max(1, Math.min(80, Number(parsed.alignThreshold))) : 10,
     };
   } catch {
     return { ...DEFAULT_EDITOR_PREFS, shortcuts: { ...DEFAULT_EDITOR_SHORTCUTS } };

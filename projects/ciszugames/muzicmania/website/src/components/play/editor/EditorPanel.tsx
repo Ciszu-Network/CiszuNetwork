@@ -12,9 +12,14 @@ import {
   ELEMENT_KIND_DEFS,
   EVENT_TYPE_DEFS,
   EVENT_TYPE_MAP,
+  CHART_LAYER_ID,
   GAMEPLAY_GROUP_ID,
   GAMEPLAY_LAYER_ID,
   HUD_GROUP_ID,
+  HUD_LAYER_ID,
+  HUD_PANEL_DEFS,
+  defaultHudPanelConfig,
+  type EditorSpecialSelection,
   NOTE_TRIGGER_DEFS,
   NOTE_TRIGGER_MAP,
   makeId,
@@ -56,6 +61,7 @@ interface EditorPanelProps {
   currentTime: number;
   selectedElement: EditorElement | null;
   selectedElements?: EditorElement[];
+  selectedSpecial?: EditorSpecialSelection | null;
   activeLayerId?: string | null;
   selectedEvent: LevelEvent | null;
   selectedNote: { note: ChartNote; index: number } | null;
@@ -93,6 +99,7 @@ interface EditorPanelProps {
   onDuplicateElement: (id: string) => void;
   onMoveLayer: (id: string, direction: 1 | -1) => void;
   onSelectElement: (id: string | null, additive?: boolean) => void;
+  onSelectSpecial?: (selection: EditorSpecialSelection | null) => void;
   onSelectLayer?: (id: string | null) => void;
   onGroupSelection?: () => void;
   onUngroupSelection?: () => void;
@@ -133,6 +140,7 @@ const NOTE_TYPE_OPTIONS: Array<SelectOption<'tap' | 'hold' | 'mine'>> = [
 ];
 
 const LICENSE_PRESETS = ['Original propia', 'CC0 1.0', 'CC BY 4.0', 'CC BY-SA 4.0', 'CC BY-ND 4.0', 'Dominio público'];
+const DIFFICULTY_STARS: Record<string, number> = { Easy: 3, Normal: 6, Hard: 11, Convert: 14, Expert: 18, Unclassified: 0 };
 
 const SHADER_OPTIONS = ['neon', 'bloom', 'retro', 'scanlines', 'glitch'];
 const PARTICLE_OPTIONS = ['aurora', 'confetti', 'ember', 'frost', 'galaxy', 'toxic', 'prism', 'void'];
@@ -517,7 +525,7 @@ function TriggerEditor({
                           onClick={() => update(index, { scope: undefined, target: 'all' })}
                           className={`rounded border px-1.5 py-0.5 text-[6px] font-black uppercase ${theme.button}`}
                         >
-                          Todo (sin HUD)
+                          Todo
                         </button>
                       </div>
                       <div className="flex flex-wrap gap-1">
@@ -1088,10 +1096,10 @@ function EventInspector({
                 onClick={() => onUpdateEvent(id, { scope: undefined, target: 'all' }, `event-${id}-scope-clear`)}
                 className={`rounded-lg border px-2 py-0.5 text-[6px] font-black uppercase tracking-widest ${theme.button}`}
               >
-                Todo el gameplay (sin HUD)
+                Todo el gameplay
               </button>
             </div>
-            <p className={`text-[6px] leading-relaxed ${theme.faint}`}>Sin alcance específico, el HUD nunca se ve afectado. Marca HUD/GUI para incluirlo.</p>
+            <p className={`text-[6px] leading-relaxed ${theme.faint}`}>Sin alcance específico, el evento global afecta a todo el gameplay (incluido HUD/GUI). Marca casillas para limitarlo.</p>
             <div className="flex flex-wrap gap-2">
               {([
                 ['background', 'Fondo'],
@@ -1760,13 +1768,309 @@ function MultiElementInspector({
   );
 }
 
+function SpecialInspector({
+  selection,
+  project,
+  theme,
+  currentTime,
+  onUpdateProject,
+}: {
+  selection: EditorSpecialSelection;
+  project: EditorProjectState;
+  theme: EditorTheme;
+  currentTime: number;
+  onUpdateProject: EditorPanelProps['onUpdateProject'];
+}) {
+  const scene = project.scene;
+  const [selectedColumnFrame, setSelectedColumnFrame] = useState<{ lane: number; index: number } | null>(null);
+  const wrap = (title: string, subtitle: string, icon: EditorIconName, body: React.ReactNode) => (
+    <div className="space-y-3">
+      <div>
+        <p className={`flex items-center gap-1 text-[7px] font-black uppercase tracking-[0.25em] ${theme.faint}`}>
+          <EditorIcon name={icon} size={10} /> Elemento especial de escena
+        </p>
+        <h3 className={`font-header text-lg font-black uppercase italic ${theme.text}`}>{title}</h3>
+        <p className={`text-[8px] font-bold uppercase tracking-widest ${theme.faint}`}>{subtitle}</p>
+      </div>
+      {body}
+    </div>
+  );
+
+  if (selection.kind === 'column') {
+    const column = scene.columns.find((entry) => entry.lane === selection.lane) ?? {
+      lane: selection.lane, name: `Columna ${selection.lane + 1}`, visible: true, opacity: 1, rotation: 0, offsetX: 0, offsetY: 0, scale: 1, speed: 1, color: null, keyframes: [],
+    };
+    const updateColumn = (patch: Partial<typeof column>, coalesceKey?: string) => {
+      onUpdateProject({
+        scene: {
+          ...scene,
+          columns: scene.columns.map((entry) => (entry.lane === column.lane ? { ...entry, ...patch } : entry)),
+        },
+      }, coalesceKey);
+    };
+    const addFrame = () => {
+      const frame = {
+        time: Math.round(Math.max(0, currentTime) * 1000) / 1000,
+        opacity: column.opacity, rotation: column.rotation,
+        offsetX: column.offsetX, offsetY: column.offsetY,
+        scale: column.scale, speed: column.speed, easing: 'linear' as const,
+      };
+      updateColumn({ keyframes: [...column.keyframes, frame].sort((a, b) => a.time - b.time) });
+    };
+    const frame = selectedColumnFrame && selectedColumnFrame.lane === column.lane ? column.keyframes[selectedColumnFrame.index] : null;
+    return wrap(`Columna ${column.lane + 1}`, 'Pertenece al grupo Flechas del Espectro · no eliminable', 'arrows', (
+      <>
+        <div className={`space-y-2 rounded-xl border p-2.5 ${theme.cardSoft}`}>
+          <Field label="Nombre" icon="edit" theme={theme}>
+            <input value={column.name} maxLength={60} onChange={(e) => updateColumn({ name: e.target.value.slice(0, 60) }, `col-${column.lane}-name`)} className={`${inputBase} ${theme.input}`} />
+          </Field>
+          <div className="grid grid-cols-3 gap-2">
+            <Field label="Opacidad" icon="eye" theme={theme}>
+              <NumberInput value={column.opacity} min={0} max={1} step={0.05} theme={theme} onChange={(value) => updateColumn({ opacity: Math.max(0, Math.min(1, value)) }, `col-${column.lane}-op`)} />
+            </Field>
+            <Field label="Rotación" icon="refresh" theme={theme}>
+              <NumberInput value={column.rotation} step={1} suffix="°" theme={theme} onChange={(value) => updateColumn({ rotation: value }, `col-${column.lane}-rot`)} />
+            </Field>
+            <Field label="Escala" icon="zoom" theme={theme}>
+              <NumberInput value={column.scale} min={0.05} step={0.05} theme={theme} onChange={(value) => updateColumn({ scale: Math.max(0.05, value) }, `col-${column.lane}-scale`)} />
+            </Field>
+            <Field label="Offset X" icon="move" theme={theme}>
+              <NumberInput value={column.offsetX} step={1} theme={theme} onChange={(value) => updateColumn({ offsetX: value }, `col-${column.lane}-x`)} />
+            </Field>
+            <Field label="Offset Y" icon="move" theme={theme}>
+              <NumberInput value={column.offsetY} step={1} theme={theme} onChange={(value) => updateColumn({ offsetY: value }, `col-${column.lane}-y`)} />
+            </Field>
+            <Field label="Velocidad" icon="speed" theme={theme}>
+              <NumberInput value={column.speed} min={0.25} max={4} step={0.05} theme={theme} onChange={(value) => updateColumn({ speed: Math.max(0.25, value) }, `col-${column.lane}-speed`)} />
+            </Field>
+          </div>
+          <Field label="Color de la columna" icon="palette" theme={theme}>
+            <ColorField value={column.color || '#22d3ee'} theme={theme} onChange={(value) => updateColumn({ color: value }, `col-${column.lane}-color`)} />
+          </Field>
+        </div>
+        <div className={`space-y-2 rounded-xl border p-2.5 ${theme.cardSoft}`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[8px] font-black uppercase tracking-widest text-fuchsia-400">
+              <EditorIcon name="keyframe" size={11} /> Keyframes ({column.keyframes.length})
+            </span>
+            <button type="button" onClick={addFrame} className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest ${theme.buttonPrimary}`}>
+              <EditorIcon name="plus" size={10} /> En {currentTime.toFixed(2)}s
+            </button>
+          </div>
+          {column.keyframes.length === 0 ? (
+            <p className={`text-[8px] leading-relaxed ${theme.faint}`}>Añade keyframes para animar opacidad, rotación, offsets, escala, velocidad o color.</p>
+          ) : (
+            <div className="flex flex-wrap gap-1">
+              {column.keyframes.map((entry, index) => (
+                <button
+                  key={`${index}-${entry.time}`}
+                  type="button"
+                  onClick={() => setSelectedColumnFrame({ lane: column.lane, index })}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[8px] font-bold tabular-nums ${selectedColumnFrame?.lane === column.lane && selectedColumnFrame.index === index ? 'border-fuchsia-400/60 bg-fuchsia-400/15 text-fuchsia-200' : theme.chip}`}
+                >
+                  <EditorIcon name="keyframe" size={9} /> {entry.time.toFixed(2)}s
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    onClick={(event) => { event.stopPropagation(); updateColumn({ keyframes: column.keyframes.filter((_, i) => i !== index) }); }}
+                    onKeyDown={(event) => { if (event.key === 'Enter') { event.stopPropagation(); updateColumn({ keyframes: column.keyframes.filter((_, i) => i !== index) }); } }}
+                    className="text-rose-400"
+                  >×</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {frame && (
+            <div className={`grid grid-cols-3 gap-2 rounded-xl border p-2 ${theme.borderSoft}`}>
+              <Field label="Tiempo" icon="clock" theme={theme}>
+                <NumberInput value={frame.time} min={0} step={0.05} suffix="s" theme={theme} onChange={(value) => updateColumn({ keyframes: column.keyframes.map((entry, i) => (i === selectedColumnFrame!.index ? { ...entry, time: Math.max(0, value) } : entry)).sort((a, b) => a.time - b.time) }, `col-${column.lane}-kf-time`)} />
+              </Field>
+              <Field label="Opacidad" icon="eye" theme={theme}>
+                <NumberInput value={Number(frame.opacity ?? column.opacity)} min={0} max={1} step={0.05} theme={theme} onChange={(value) => updateColumn({ keyframes: column.keyframes.map((entry, i) => (i === selectedColumnFrame!.index ? { ...entry, opacity: Math.max(0, Math.min(1, value)) } : entry)) }, `col-${column.lane}-kf-op`)} />
+              </Field>
+              <Field label="Escala" icon="zoom" theme={theme}>
+                <NumberInput value={Number(frame.scale ?? column.scale)} min={0.05} step={0.05} theme={theme} onChange={(value) => updateColumn({ keyframes: column.keyframes.map((entry, i) => (i === selectedColumnFrame!.index ? { ...entry, scale: Math.max(0.05, value) } : entry)) }, `col-${column.lane}-kf-scale`)} />
+              </Field>
+              <Field label="Rotación" icon="refresh" theme={theme}>
+                <NumberInput value={Number(frame.rotation ?? column.rotation)} step={1} suffix="°" theme={theme} onChange={(value) => updateColumn({ keyframes: column.keyframes.map((entry, i) => (i === selectedColumnFrame!.index ? { ...entry, rotation: value } : entry)) }, `col-${column.lane}-kf-rot`)} />
+              </Field>
+              <Field label="Offset X" icon="move" theme={theme}>
+                <NumberInput value={Number(frame.offsetX ?? column.offsetX)} step={1} theme={theme} onChange={(value) => updateColumn({ keyframes: column.keyframes.map((entry, i) => (i === selectedColumnFrame!.index ? { ...entry, offsetX: value } : entry)) }, `col-${column.lane}-kf-x`)} />
+              </Field>
+              <Field label="Offset Y" icon="move" theme={theme}>
+                <NumberInput value={Number(frame.offsetY ?? column.offsetY)} step={1} theme={theme} onChange={(value) => updateColumn({ keyframes: column.keyframes.map((entry, i) => (i === selectedColumnFrame!.index ? { ...entry, offsetY: value } : entry)) }, `col-${column.lane}-kf-y`)} />
+              </Field>
+              <Field label="Velocidad" icon="speed" theme={theme}>
+                <NumberInput value={Number(frame.speed ?? column.speed)} min={0.25} max={4} step={0.05} theme={theme} onChange={(value) => updateColumn({ keyframes: column.keyframes.map((entry, i) => (i === selectedColumnFrame!.index ? { ...entry, speed: Math.max(0.25, value) } : entry)) }, `col-${column.lane}-kf-speed`)} />
+              </Field>
+              <Field label="Color" icon="palette" theme={theme} className="col-span-2">
+                <ColorField value={String(frame.color || column.color || '#22d3ee')} theme={theme} onChange={(value) => updateColumn({ keyframes: column.keyframes.map((entry, i) => (i === selectedColumnFrame!.index ? { ...entry, color: value } : entry)) }, `col-${column.lane}-kf-color`)} />
+              </Field>
+            </div>
+          )}
+        </div>
+      </>
+    ));
+  }
+
+  if (selection.kind === 'hudPanel') {
+    const def = HUD_PANEL_DEFS.find((entry) => entry.id === selection.panel) ?? HUD_PANEL_DEFS[0];
+    const current = { ...defaultHudPanelConfig(), ...(scene.hud.panels?.[def.id] ?? {}) };
+    const updatePanel = (patch: Partial<typeof current>, coalesceKey?: string) => {
+      onUpdateProject({
+        scene: {
+          ...scene,
+          hud: {
+            ...scene.hud,
+            panels: { ...(scene.hud.panels ?? {}), [def.id]: { ...current, ...patch } },
+          },
+        },
+      }, coalesceKey);
+    };
+    return wrap(def.label, `${def.description} · no se puede ocultar, solo bajar la transparencia`, 'monitor', (
+      <div className={`space-y-2 rounded-xl border p-2.5 ${theme.cardSoft}`}>
+        <Field label="Opacidad" icon="eye" theme={theme} hint="Los paneles de GUI no se pueden ocultar; baja la opacidad para atenuarlos.">
+          <NumberInput value={current.opacity} min={0} max={1} step={0.02} theme={theme} onChange={(value) => updatePanel({ opacity: Math.max(0, Math.min(1, value)) }, `hud-panel-${def.id}-op`)} />
+        </Field>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="Posición X" icon="move" theme={theme}>
+            <NumberInput value={current.x} step={1} theme={theme} onChange={(value) => updatePanel({ x: value }, `hud-panel-${def.id}-x`)} />
+          </Field>
+          <Field label="Posición Y" icon="move" theme={theme}>
+            <NumberInput value={current.y} step={1} theme={theme} onChange={(value) => updatePanel({ y: value }, `hud-panel-${def.id}-y`)} />
+          </Field>
+          <Field label="Escala" icon="zoom" theme={theme}>
+            <NumberInput value={current.scale} min={0.1} max={4} step={0.05} theme={theme} onChange={(value) => updatePanel({ scale: Math.max(0.1, value) }, `hud-panel-${def.id}-scale`)} />
+          </Field>
+          <Field label="Rotación" icon="refresh" theme={theme}>
+            <NumberInput value={current.rotation} step={1} suffix="°" theme={theme} onChange={(value) => updatePanel({ rotation: value }, `hud-panel-${def.id}-rot`)} />
+          </Field>
+        </div>
+        <p className={`text-[7px] leading-relaxed ${theme.faint}`}>Este panel es un elemento especial no eliminable del grupo GUI. La previsualización del editor usa exactamente el mismo HUD que el gameplay.</p>
+      </div>
+    ));
+  }
+
+  if (selection.kind === 'group') {
+    const group = scene.groups.find((entry) => entry.id === selection.id);
+    if (!group) return null;
+    const updateGroup = (patch: Partial<EditorGroup>, coalesceKey?: string) => {
+      onUpdateProject({ scene: { ...scene, groups: scene.groups.map((entry) => (entry.id === group.id ? { ...entry, ...patch } : entry)) } }, coalesceKey);
+    };
+    return wrap(group.name, group.system ? 'Grupo especial fijo de la escena' : 'Grupo editable de capas', 'layers', (
+      <div className={`space-y-2 rounded-xl border p-2.5 ${theme.cardSoft}`}>
+        {!group.system && !group.root && (
+          <>
+            <Field label="Nombre" icon="edit" theme={theme}>
+              <input value={group.name} maxLength={80} onChange={(e) => updateGroup({ name: e.target.value.slice(0, 80) }, `grp-${group.id}-name`)} className={`${inputBase} ${theme.input}`} />
+            </Field>
+            <div className="grid grid-cols-5 gap-1">
+              {(['x', 'y', 'scale', 'rotation', 'opacity'] as const).map((key) => (
+                <Field key={key} label={key === 'rotation' ? 'Rot' : key === 'opacity' ? 'Opac' : key === 'scale' ? 'Esc' : key.toUpperCase()} theme={theme}>
+                  <NumberInput value={Number(group[key] ?? (key === 'scale' || key === 'opacity' ? 1 : 0))} step={key === 'scale' || key === 'opacity' ? 0.05 : 1} theme={theme} onChange={(value) => updateGroup({ [key]: key === 'scale' ? Math.max(0.05, value) : key === 'opacity' ? Math.max(0, Math.min(1, value)) : value } as Partial<EditorGroup>, `grp-${group.id}-${key}`)} />
+                </Field>
+              ))}
+            </div>
+            <button type="button" onClick={() => updateGroup({ locked: !group.locked })} className={`rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest ${group.locked ? 'border-amber-400/50 bg-amber-400/15 text-amber-200' : theme.button}`}>
+              {group.locked ? 'Grupo bloqueado' : 'Bloquear grupo'}
+            </button>
+          </>
+        )}
+        {group.system && (
+          <p className={`text-[8px] leading-relaxed ${theme.faint}`}>
+            {group.id === 'group_arrows'
+              ? 'El grupo Flechas une las 4 columnas especiales del espectro de flechas. Selecciona cada columna en la capa Espectro de flechas para configurarla.'
+              : group.id === HUD_GROUP_ID
+                ? 'El grupo GUI une todos los paneles especiales del HUD (canción, puntuación, combo, KPS, errores, precisión, aciertos, progreso, récord, vida y tempo).'
+                : 'Grupo raíz conceptual: todas las capas y grupos viven dentro de Gameplay.'}
+          </p>
+        )}
+      </div>
+    ));
+  }
+
+  const layer = scene.layers.find((entry) => entry.id === selection.id);
+  if (!layer) return null;
+  const updateLayer = (patch: Partial<EditorLayer>, coalesceKey?: string) => {
+    onUpdateProject({ scene: { ...scene, layers: scene.layers.map((entry) => (entry.id === layer.id ? { ...entry, ...patch } : entry)) } }, coalesceKey);
+  };
+  return wrap(layer.name, layer.system ? 'Capa base obligatoria' : 'Capa creada por el usuario', 'layers', (
+    <div className={`space-y-2 rounded-xl border p-2.5 ${theme.cardSoft}`}>
+      {layer.system ? (
+        <p className={`text-[8px] leading-relaxed ${theme.faint}`}>
+          {layer.kind === 'gameplay'
+            ? 'Capa conceptual obligatoria: representa que todas las capas están dentro de Gameplay y aplica los efectos/eventos globales. No contiene elementos.'
+            : layer.kind === 'chart'
+              ? 'Capa base del espectro de flechas. Contiene el grupo Flechas con las 4 columnas especiales. Puedes ajustar su orden para colocar capas de elementos por detrás.'
+              : 'Capa GUI siempre al frente. Contiene el grupo GUI con todos los paneles especiales; no se puede renombrar, eliminar ni enmascarar.'}
+        </p>
+      ) : (
+        <>
+          <Field label="Nombre" icon="edit" theme={theme}>
+            <input value={layer.name} maxLength={80} onChange={(e) => updateLayer({ name: e.target.value.slice(0, 80) }, `layer-${layer.id}-name`)} className={`${inputBase} ${theme.input}`} />
+          </Field>
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Tipo" icon="layers" theme={theme}>
+              <select value={layer.kind} onChange={(e) => updateLayer({ kind: e.target.value as EditorLayer['kind'], vector: e.target.value === 'vector' }, `layer-${layer.id}-kind`)} className={`${inputBase} ${theme.input}`}>
+                <option value="graphics">Gráfica</option>
+                <option value="vector">Vectorial</option>
+                <option value="raster">Raster</option>
+              </select>
+            </Field>
+            <Field label="Orden" icon="list" theme={theme} hint="Mayor = más al frente. Menor que el espectro = detrás de las flechas.">
+              <NumberInput value={layer.order} step={1} theme={theme} onChange={(value) => updateLayer({ order: Math.round(value) }, `layer-${layer.id}-order`)} />
+            </Field>
+            <Field label="Opacidad" icon="eye" theme={theme}>
+              <NumberInput value={layer.opacity} min={0} max={1} step={0.05} theme={theme} onChange={(value) => updateLayer({ opacity: Math.max(0, Math.min(1, value)) }, `layer-${layer.id}-op`)} />
+            </Field>
+            <Field label="Blend" icon="shader" theme={theme}>
+              <select value={layer.blendMode ?? 'source-over'} onChange={(e) => updateLayer({ blendMode: e.target.value }, `layer-${layer.id}-blend`)} className={`${inputBase} ${theme.input}`}>
+                {['source-over', 'multiply', 'screen', 'overlay', 'lighter', 'difference'].map((mode) => <option key={mode} value={mode}>{mode}</option>)}
+              </select>
+            </Field>
+            <Field label="Blur" icon="sparkles" theme={theme}>
+              <NumberInput value={Number(layer.filters?.blur ?? 0)} min={0} max={50} step={0.5} theme={theme} onChange={(value) => updateLayer({ filters: { ...(layer.filters ?? {}), blur: Math.max(0, value) } }, `layer-${layer.id}-blur`)} />
+            </Field>
+            <Field label="Brillo" icon="sun" theme={theme}>
+              <NumberInput value={Number(layer.filters?.brightness ?? 1)} min={0} max={4} step={0.05} theme={theme} onChange={(value) => updateLayer({ filters: { ...(layer.filters ?? {}), brightness: Math.max(0, value) } }, `layer-${layer.id}-bright`)} />
+            </Field>
+            <Field label="Contraste" icon="sliders" theme={theme}>
+              <NumberInput value={Number(layer.filters?.contrast ?? 1)} min={0} max={4} step={0.05} theme={theme} onChange={(value) => updateLayer({ filters: { ...(layer.filters ?? {}), contrast: Math.max(0, value) } }, `layer-${layer.id}-contrast`)} />
+            </Field>
+            <Field label="Saturación" icon="palette" theme={theme}>
+              <NumberInput value={Number(layer.filters?.saturate ?? 1)} min={0} max={4} step={0.05} theme={theme} onChange={(value) => updateLayer({ filters: { ...(layer.filters ?? {}), saturate: Math.max(0, value) } }, `layer-${layer.id}-saturate`)} />
+            </Field>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            <button type="button" onClick={() => updateLayer({ visible: layer.visible === false })} className={`rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest ${layer.visible === false ? theme.chip : theme.activeChip}`}>
+              {layer.visible === false ? 'Oculta' : 'Visible'}
+            </button>
+            <button type="button" onClick={() => updateLayer({ locked: !layer.locked })} className={`rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest ${layer.locked ? 'border-amber-400/50 bg-amber-400/15 text-amber-300' : theme.chip}`}>
+              {layer.locked ? 'Bloqueada' : 'Desbloqueada'}
+            </button>
+            <button type="button" onClick={() => updateLayer({ mask: !layer.mask })} className={`rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest ${layer.mask ? 'border-amber-300/50 bg-amber-400/15 text-amber-200' : theme.chip}`}>
+              Máscara {layer.mask ? 'ON' : 'OFF'}
+            </button>
+          </div>
+        </>
+      )}
+      {layer.kind === 'chart' && (
+        <Field label="Orden del espectro" icon="list" theme={theme} hint="Por defecto está al fondo; cámbialo para colocar capas de elementos por detrás.">
+          <NumberInput value={layer.order} step={1} theme={theme} onChange={(value) => updateLayer({ order: Math.round(value) }, `layer-${layer.id}-order`)} />
+        </Field>
+      )}
+    </div>
+  ));
+}
+
 function SceneLayersPanel({
   project,
   selectedElement,
+  selectedSpecial,
   theme,
-  currentTime,
   activeLayerId,
   onSelectLayer,
+  onSelectSpecial,
   onSelectElement,
   onUpdateProject,
   onUpdateElement,
@@ -1774,16 +2078,16 @@ function SceneLayersPanel({
 }: {
   project: EditorProjectState;
   selectedElement: EditorElement | null;
+  selectedSpecial?: EditorSpecialSelection | null;
   theme: EditorTheme;
-  currentTime: number;
   activeLayerId?: string | null;
   onSelectLayer?: (id: string | null) => void;
+  onSelectSpecial?: (selection: EditorSpecialSelection | null) => void;
   onSelectElement: (id: string | null) => void;
   onUpdateProject: EditorPanelProps['onUpdateProject'];
   onUpdateElement: EditorPanelProps['onUpdateElement'];
   onDeleteElement: EditorPanelProps['onDeleteElement'];
 }) {
-  const [selectedColumnFrame, setSelectedColumnFrame] = useState<{ lane: number; index: number } | null>(null);
   const scene = project.scene;
   const updateScene = (patch: Partial<EditorProjectState['scene']>, coalesceKey?: string) => {
     onUpdateProject({ scene: { ...scene, ...patch } }, coalesceKey);
@@ -1794,16 +2098,59 @@ function SceneLayersPanel({
   const updateLayer = (id: string, patch: Partial<EditorLayer>, coalesceKey?: string) => {
     updateScene({ layers: scene.layers.map((layer) => (layer.id === id ? { ...layer, ...patch } : layer)) }, coalesceKey);
   };
+  const userLayers = scene.layers.filter((layer) => !layer.system);
+  const gameplayLayer = scene.layers.find((layer) => layer.id === GAMEPLAY_LAYER_ID);
+  const chartLayer = scene.layers.find((layer) => layer.id === CHART_LAYER_ID);
+  const hudLayer = scene.layers.find((layer) => layer.id === HUD_LAYER_ID);
+  const orderedNormalLayers = [...userLayers, ...(chartLayer ? [chartLayer] : [])].sort((a, b) => (b.order ?? 0) - (a.order ?? 0));
+  const firstUserLayerId = userLayers[0]?.id ?? null;
+  const chartOrder = chartLayer?.order ?? 0;
+
+  const addLayer = (kind: EditorLayer['kind']) => {
+    const maxOrder = scene.layers.filter((layer) => !layer.system).reduce((max, layer) => Math.max(max, layer.order), 0);
+    const layer: EditorLayer = {
+      id: makeId('layer'),
+      name: `${kind === 'vector' ? 'Vector' : kind === 'raster' ? 'Raster' : 'Capa'} ${userLayers.length + 1}`,
+      kind,
+      parentId: GAMEPLAY_LAYER_ID,
+      order: Math.max(10, maxOrder + 10),
+      opacity: 1,
+      visible: true,
+      vector: kind === 'vector',
+    };
+    updateScene({ layers: [...scene.layers, layer] });
+    onSelectLayer?.(layer.id);
+  };
+  const deleteLayer = (id: string) => {
+    const layer = scene.layers.find((entry) => entry.id === id);
+    if (!layer || layer.system) return;
+    updateScene({ layers: scene.layers.filter((entry) => entry.id !== id) });
+    onUpdateProject({ elements: project.elements.map((element) => (element.layerId === id ? { ...element, layerId: null } : element)) });
+    if (activeLayerId === id) onSelectLayer?.(null);
+  };
   const addGroup = () => {
+    let layers = scene.layers;
+    let targetLayerId = activeLayerId && userLayers.some((layer) => layer.id === activeLayerId) ? activeLayerId : firstUserLayerId;
+    if (!targetLayerId) {
+      const created: EditorLayer = {
+        id: makeId('layer'), name: `Capa ${userLayers.length + 1}`, kind: 'graphics', parentId: GAMEPLAY_LAYER_ID,
+        order: 10 + userLayers.length * 10, opacity: 1, visible: true, vector: false, mask: false,
+      };
+      layers = [...layers, created];
+      targetLayerId = created.id;
+      onSelectLayer?.(created.id);
+    }
     const group: EditorGroup = {
       id: makeId('grp'),
       name: selectedElement ? `Grupo de ${selectedElement.name}` : `Grupo ${scene.groups.filter((entry) => !entry.system).length + 1}`,
       parentId: GAMEPLAY_GROUP_ID,
-      layerId: selectedElement?.layerId || scene.layers.find((layer) => !layer.system)?.id || GAMEPLAY_LAYER_ID,
+      layerId: targetLayerId,
       x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, keyframes: [],
     };
-    updateScene({ groups: [...scene.groups, group] });
-    if (selectedElement) onUpdateElement(selectedElement.id, { groupId: group.id }, `el-${selectedElement.id}-group`);
+    onUpdateProject({
+      scene: { ...scene, layers, groups: [...scene.groups, group] },
+      ...(selectedElement ? { elements: project.elements.map((element) => (element.id === selectedElement.id ? { ...element, groupId: group.id, layerId: targetLayerId } : element)) } : {}),
+    });
   };
   const deleteGroup = (id: string) => {
     const target = scene.groups.find((group) => group.id === id);
@@ -1818,75 +2165,84 @@ function SceneLayersPanel({
       elements: project.elements.map((element) => (element.groupId === id ? { ...element, groupId: target.parentId && target.parentId !== GAMEPLAY_GROUP_ID ? target.parentId : null } : element)),
     });
   };
-  const addLayer = (kind: EditorLayer['kind']) => {
-    const maxOrder = scene.layers.reduce((max, layer) => Math.max(max, layer.order), 0);
-    const layer: EditorLayer = {
-      id: makeId('layer'),
-      name: `${kind === 'vector' ? 'Vector' : kind === 'raster' ? 'Raster' : 'Capa'} ${scene.layers.filter((entry) => !entry.system).length + 1}`,
-      kind,
-      parentId: GAMEPLAY_LAYER_ID,
-      order: maxOrder + 10,
-      opacity: 1,
-      visible: true,
-      vector: kind === 'vector',
-    };
-    updateScene({ layers: [...scene.layers, layer] });
+
+  const isActiveLayer = (id: string) => activeLayerId === id;
+  const selectLayer = (id: string) => {
+    onSelectLayer?.(id);
+    onSelectSpecial?.({ kind: 'layer', id });
   };
-  const deleteLayer = (id: string) => {
-    const layer = scene.layers.find((entry) => entry.id === id);
-    if (!layer || layer.system) return;
-    updateScene({ layers: scene.layers.filter((entry) => entry.id !== id) });
-    onUpdateProject({ elements: project.elements.map((element) => (element.layerId === id ? { ...element, layerId: null } : element)) });
+  const selectSpecialFromLayers = (selection: EditorSpecialSelection) => {
+    onSelectSpecial?.(selection);
   };
-  const updateColumn = (lane: number, patch: Partial<EditorColumnConfig>, coalesceKey?: string) => {
-    updateScene({ columns: scene.columns.map((col) => (col.lane === lane ? { ...col, ...patch } : col)) }, coalesceKey);
-  };
-  const updateHud = (patch: Partial<EditorProjectState['scene']['hud']>, coalesceKey?: string) => {
-    updateScene({ hud: { ...scene.hud, ...patch } }, coalesceKey);
-  };
-  const groupTree = (parentId: string | null, depth = 0): React.ReactNode => scene.groups
-    .filter((group) => (group.parentId ?? null) === parentId)
+
+  const renderElementRow = (element: EditorElement) => (
+    <div
+      key={element.id}
+      onClick={(event) => { event.stopPropagation(); onSelectElement(element.id); }}
+      className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 ${selectedElement?.id === element.id ? theme.activeChip : theme.chip}`}
+    >
+      <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: element.color }} />
+      <span className="truncate flex-1 text-[8px] font-black uppercase">{element.name}</span>
+      <span className={`text-[6px] ${theme.faint}`}>z {element.zIndex}</span>
+      <button type="button" onClick={(e) => { e.stopPropagation(); onUpdateElement(element.id, { visible: !element.visible }); }} className="opacity-70" title="Visibilidad">
+        <EditorIcon name={element.visible ? 'eye' : 'eyeOff'} size={9} />
+      </button>
+      <button type="button" onClick={(e) => { e.stopPropagation(); onDeleteElement(element.id); }} className="text-rose-400 opacity-70" title="Eliminar">
+        <EditorIcon name="trash" size={9} />
+      </button>
+    </div>
+  );
+
+  const renderGroupTree = (parentId: string, layer: EditorLayer, depth = 0): React.ReactNode => scene.groups
+    .filter((group) => !group.system && (group.parentId ?? GAMEPLAY_GROUP_ID) === parentId && (group.layerId ?? layer.id) === layer.id)
     .map((group) => {
-      const childrenGroups = scene.groups.filter((entry) => entry.parentId === group.id);
+      const childrenGroups = scene.groups.filter((entry) => !entry.system && entry.parentId === group.id);
       const elementChildren = project.elements.filter((element) => element.groupId === group.id);
+      const selectedGroup = selectedSpecial?.kind === 'group' && selectedSpecial.id === group.id;
+      const canReparent = !group.system && !group.root;
+      const descendants = new Set<string>([group.id]);
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (const entry of scene.groups) {
+          if (entry.parentId && descendants.has(entry.parentId) && !descendants.has(entry.id)) {
+            descendants.add(entry.id);
+            changed = true;
+          }
+        }
+      }
       return (
-        <div key={group.id} className={`space-y-1.5 rounded-xl border p-2 ${group.system ? 'border-cyan-300/20 bg-cyan-400/[0.03]' : theme.cardSoft}`} style={{ marginLeft: depth * 10 }}>
+        <div
+          key={group.id}
+          onClick={(event) => { event.stopPropagation(); if (group.layerId) onSelectLayer?.(group.layerId); onSelectSpecial?.({ kind: 'group', id: group.id }); }}
+          className={`space-y-1.5 rounded-xl border p-2 ${selectedGroup ? 'border-cyan-400/50 bg-cyan-400/[0.06]' : theme.cardSoft}`}
+          style={{ marginLeft: depth * 10 }}
+        >
           <div className="flex items-center gap-1.5">
-            <EditorIcon name="layers" size={11} className={group.system ? 'text-cyan-300' : theme.accentText} />
+            <EditorIcon name="layers" size={11} className={theme.accentText} />
             <input
               type="text"
               value={group.name}
-              disabled={group.system || group.root}
+              disabled={!canReparent}
+              onClick={(event) => event.stopPropagation()}
               onChange={(event) => updateGroup(group.id, { name: event.target.value.slice(0, 80) }, `grp-${group.id}-name`)}
               className={`min-w-0 flex-1 bg-transparent text-[9px] font-black uppercase tracking-wider outline-none disabled:opacity-70 ${theme.text}`}
             />
-            {group.system && <span className="rounded border border-cyan-300/30 px-1 py-0.5 text-[6px] font-black uppercase text-cyan-300">Fijo</span>}
-            <button type="button" title="Visibilidad del grupo" onClick={() => updateGroup(group.id, { visible: group.visible === false })} className={`grid h-6 w-6 place-items-center rounded border ${theme.button}`}>
+            <button type="button" title="Visibilidad del grupo" onClick={(e) => { e.stopPropagation(); updateGroup(group.id, { visible: group.visible === false }); }} className={`grid h-6 w-6 place-items-center rounded border ${theme.button}`}>
               <EditorIcon name={group.visible === false ? 'eyeOff' : 'eye'} size={10} />
             </button>
-            <button type="button" title="Bloquear grupo" onClick={() => updateGroup(group.id, { locked: !group.locked })} className={`grid h-6 w-6 place-items-center rounded border ${group.locked ? 'border-amber-400/50 bg-amber-400/15 text-amber-300' : theme.button}`}>
+            <button type="button" title="Bloquear grupo" onClick={(e) => { e.stopPropagation(); updateGroup(group.id, { locked: !group.locked }); }} className={`grid h-6 w-6 place-items-center rounded border ${group.locked ? 'border-amber-400/50 bg-amber-400/15 text-amber-300' : theme.button}`}>
               <EditorIcon name={group.locked ? 'lock' : 'unlock'} size={10} />
             </button>
-            {!group.system && !group.root && (
-              <button type="button" title="Desagrupar / eliminar grupo" onClick={() => deleteGroup(group.id)} className={`grid h-6 w-6 place-items-center rounded border ${theme.buttonDanger}`}>
+            {canReparent && (
+              <button type="button" title="Desagrupar / eliminar grupo" onClick={(e) => { e.stopPropagation(); deleteGroup(group.id); }} className={`grid h-6 w-6 place-items-center rounded border ${theme.buttonDanger}`}>
                 <EditorIcon name="trash" size={10} />
               </button>
             )}
           </div>
-          {!group.system && !group.root && (() => {
-            const descendants = new Set<string>([group.id]);
-            let changed = true;
-            while (changed) {
-              changed = false;
-              for (const entry of scene.groups) {
-                if (entry.parentId && descendants.has(entry.parentId) && !descendants.has(entry.id)) {
-                  descendants.add(entry.id);
-                  changed = true;
-                }
-              }
-            }
-            return (
-              <label className={`flex items-center gap-1.5 text-[6px] font-black uppercase ${theme.faint}`}>
+          {canReparent && (
+            <>
+              <label className={`flex items-center gap-1.5 text-[6px] font-black uppercase ${theme.faint}`} onClick={(event) => event.stopPropagation()}>
                 Grupo padre
                 <select
                   value={group.parentId ?? GAMEPLAY_GROUP_ID}
@@ -1898,30 +2254,31 @@ function SceneLayersPanel({
                   ))}
                 </select>
               </label>
-            );
-          })()}
-          {!group.root && <div className={`grid grid-cols-5 gap-1 ${theme.faint}`}>
-            <label className="text-[6px] font-black uppercase">X<input type="number" value={group.x} onChange={(e) => updateGroup(group.id, { x: Number(e.target.value) || 0 }, `grp-${group.id}-x`)} className={`mt-0.5 w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
-            <label className="text-[6px] font-black uppercase">Y<input type="number" value={group.y} onChange={(e) => updateGroup(group.id, { y: Number(e.target.value) || 0 }, `grp-${group.id}-y`)} className={`mt-0.5 w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
-            <label className="text-[6px] font-black uppercase">Esc<input type="number" step={0.05} value={group.scale} onChange={(e) => updateGroup(group.id, { scale: Math.max(0.05, Number(e.target.value) || 1) }, `grp-${group.id}-scale`)} className={`mt-0.5 w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
-            <label className="text-[6px] font-black uppercase">Rot<input type="number" value={group.rotation} onChange={(e) => updateGroup(group.id, { rotation: Number(e.target.value) || 0 }, `grp-${group.id}-rot`)} className={`mt-0.5 w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
-            <label className="text-[6px] font-black uppercase">Opac<input type="number" min={0} max={1} step={0.05} value={group.opacity} onChange={(e) => updateGroup(group.id, { opacity: Math.max(0, Math.min(1, Number(e.target.value) || 0)) }, `grp-${group.id}-op`)} className={`mt-0.5 w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
-          </div>}
+              <div className={`grid grid-cols-5 gap-1 ${theme.faint}`} onClick={(event) => event.stopPropagation()}>
+                <label className="text-[6px] font-black uppercase">X<input type="number" value={group.x} onChange={(e) => updateGroup(group.id, { x: Number(e.target.value) || 0 }, `grp-${group.id}-x`)} className={`mt-0.5 w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
+                <label className="text-[6px] font-black uppercase">Y<input type="number" value={group.y} onChange={(e) => updateGroup(group.id, { y: Number(e.target.value) || 0 }, `grp-${group.id}-y`)} className={`mt-0.5 w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
+                <label className="text-[6px] font-black uppercase">Esc<input type="number" step={0.05} value={group.scale} onChange={(e) => updateGroup(group.id, { scale: Math.max(0.05, Number(e.target.value) || 1) }, `grp-${group.id}-scale`)} className={`mt-0.5 w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
+                <label className="text-[6px] font-black uppercase">Rot<input type="number" value={group.rotation} onChange={(e) => updateGroup(group.id, { rotation: Number(e.target.value) || 0 }, `grp-${group.id}-rot`)} className={`mt-0.5 w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
+                <label className="text-[6px] font-black uppercase">Opac<input type="number" min={0} max={1} step={0.05} value={group.opacity} onChange={(e) => updateGroup(group.id, { opacity: Math.max(0, Math.min(1, Number(e.target.value) || 0)) }, `grp-${group.id}-op`)} className={`mt-0.5 w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
+              </div>
+            </>
+          )}
           {elementChildren.length > 0 && (
             <div className="space-y-1">
               {elementChildren.sort((a, b) => b.zIndex - a.zIndex).map((element) => (
-                <div key={element.id} className={`flex items-center gap-1 rounded-lg border px-1.5 py-1 text-[8px] ${selectedElement?.id === element.id ? theme.activeChip : theme.chip}`} onClick={() => onSelectElement(element.id)}>
+                <div key={element.id} onClick={(event) => { event.stopPropagation(); onSelectElement(element.id); }} className={`flex cursor-pointer items-center gap-1 rounded-lg border px-1.5 py-1 text-[8px] ${selectedElement?.id === element.id ? theme.activeChip : theme.chip}`}>
+                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: element.color }} />
                   <span className="truncate flex-1 font-black uppercase">{element.name}</span>
                   <button type="button" onClick={(e) => { e.stopPropagation(); onUpdateElement(element.id, { groupId: null }, `el-${element.id}-ungroup`); }} className="rounded border border-white/10 px-1 py-0.5 text-[6px] uppercase">Desagrupar</button>
                 </div>
               ))}
             </div>
           )}
-          {childrenGroups.length > 0 && groupTree(group.id, depth + 1)}
-          {!group.system && (
+          {childrenGroups.length > 0 && renderGroupTree(group.id, layer, depth + 1)}
+          {canReparent && (
             <button
               type="button"
-              onClick={() => updateScene({ groups: [...scene.groups, { id: makeId('grp'), name: 'Subgrupo', parentId: group.id, layerId: group.layerId, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, keyframes: [] }] })}
+              onClick={(e) => { e.stopPropagation(); updateScene({ groups: [...scene.groups, { id: makeId('grp'), name: 'Subgrupo', parentId: group.id, layerId: layer.id, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, keyframes: [] }] }); }}
               className={`text-[7px] font-black uppercase tracking-widest ${theme.faint} hover:opacity-100`}
             >
               + Añadir subgrupo
@@ -1931,205 +2288,226 @@ function SceneLayersPanel({
       );
     });
 
+  const renderLayerElements = (layer: EditorLayer) => {
+    const topGroups = scene.groups.some((group) => !group.system && (group.parentId ?? GAMEPLAY_GROUP_ID) === GAMEPLAY_GROUP_ID && (group.layerId ?? firstUserLayerId) === layer.id);
+    const ungrouped = project.elements.filter((element) => !element.groupId && (element.layerId === layer.id || (!element.layerId && layer.id === firstUserLayerId))).sort((a, b) => b.zIndex - a.zIndex);
+    return (
+      <>
+        {ungrouped.map(renderElementRow)}
+        {renderGroupTree(GAMEPLAY_GROUP_ID, layer)}
+        {!topGroups && ungrouped.length === 0 && <p className={`px-1 text-[7px] font-bold uppercase tracking-widest ${theme.faint}`}>Sin elementos · selecciona la capa y usa las herramientas del lienzo</p>}
+      </>
+    );
+  };
+
   return (
     <div className="space-y-3">
-      <SectionTitle icon="layers" title="Capas, grupos y flechas" hint="Gameplay contiene todo; Chart y HUD son obligatorias" theme={theme} />
+      <SectionTitle icon="layers" title="Capas, elementos y grupos" hint="Estructura de escena: Gameplay conceptual, GUI al frente y Espectro de flechas al fondo" theme={theme} />
       <div className="flex flex-wrap gap-1.5">
         <button type="button" onClick={() => addLayer('graphics')} className={`rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest ${theme.button}`}>+ Capa gráfica</button>
         <button type="button" onClick={() => addLayer('vector')} className={`rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest ${theme.button}`}>+ Capa vectorial</button>
         <button type="button" onClick={() => addLayer('raster')} className={`rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest ${theme.button}`}>+ Capa raster</button>
         <button type="button" onClick={addGroup} className={`rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest ${theme.buttonPrimary}`}>+ Grupo</button>
-        {selectedElement?.groupId && (
-          <button type="button" onClick={() => onUpdateElement(selectedElement.id, { groupId: null }, `el-${selectedElement.id}-ungroup`)} className={`rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest ${theme.buttonDanger}`}>Desagrupar seleccionado</button>
+      </div>
+
+      {/* Capa conceptual Gameplay: sin subopciones ni hijos */}
+      <div className={`flex items-center gap-2 rounded-xl border border-cyan-300/25 bg-cyan-400/[0.05] px-2.5 py-2 ${selectedSpecial?.kind === 'layer' && selectedSpecial.id === GAMEPLAY_LAYER_ID ? 'ring-1 ring-cyan-300/60' : ''}`}>
+        <span className="grid h-6 w-6 place-items-center rounded-lg border border-cyan-300/30 bg-cyan-400/10 text-cyan-300"><EditorIcon name="layers" size={12} /></span>
+        <div className="min-w-0 flex-1">
+          <p className={`text-[9px] font-black uppercase tracking-wider ${theme.text}`}>{gameplayLayer?.name ?? 'Gameplay'}</p>
+          <p className={`text-[6px] font-bold uppercase tracking-widest ${theme.faint}`}>Capa conceptual obligatoria · eventos y efectos globales</p>
+        </div>
+        <span className="rounded border border-cyan-300/30 px-1.5 py-0.5 text-[6px] font-black uppercase text-cyan-300">Obligatoria</span>
+      </div>
+
+      {/* GUI siempre al frente */}
+      <div className={`space-y-2 rounded-xl border border-fuchsia-300/20 bg-fuchsia-400/[0.03] p-2 ${selectedSpecial?.kind === 'layer' && selectedSpecial.id === HUD_LAYER_ID ? 'ring-1 ring-fuchsia-300/50' : ''}`}>
+        <div className="flex items-center gap-2">
+          <span className="grid h-6 w-6 place-items-center rounded-lg border border-fuchsia-300/30 bg-fuchsia-400/10 text-fuchsia-200"><EditorIcon name="monitor" size={12} /></span>
+          <div className="min-w-0 flex-1">
+            <p className={`text-[9px] font-black uppercase tracking-wider ${theme.text}`}>{hudLayer?.name ?? 'GUI'}</p>
+            <p className={`text-[6px] font-bold uppercase tracking-widest ${theme.faint}`}>Siempre al frente · no renombrable · sin máscara</p>
+          </div>
+          <span className="rounded border border-fuchsia-300/30 px-1.5 py-0.5 text-[6px] font-black uppercase text-fuchsia-200">Obligatoria</span>
+          <button type="button" onClick={() => selectLayer(HUD_LAYER_ID)} title="Seleccionar capa GUI" className={`rounded-lg border px-1.5 py-1 text-[6px] font-black uppercase ${theme.button}`}>
+            <EditorIcon name="cursor" size={10} />
+          </button>
+        </div>
+        <div className={`rounded-lg border px-2 py-1.5 ${theme.borderSoft}`}>
+          <button
+            type="button"
+            onClick={() => { onSelectLayer?.(HUD_LAYER_ID); selectSpecialFromLayers({ kind: 'group', id: HUD_GROUP_ID }); }}
+            className={`flex w-full items-center gap-1.5 text-left text-[8px] font-black uppercase tracking-wider ${selectedSpecial?.kind === 'group' && selectedSpecial.id === HUD_GROUP_ID ? theme.accentText : theme.muted}`}
+          >
+            <EditorIcon name="layers" size={10} /> Grupo {scene.groups.find((group) => group.id === HUD_GROUP_ID)?.name ?? 'GUI'}
+            <span className={`ml-auto text-[6px] ${theme.faint}`}>no eliminable</span>
+          </button>
+          <div className="mt-1.5 space-y-1">
+            {HUD_PANEL_DEFS.map((panel) => {
+              const cfg = scene.hud.panels?.[panel.id];
+              const active = selectedSpecial?.kind === 'hudPanel' && selectedSpecial.panel === panel.id;
+              return (
+                <button
+                  key={panel.id}
+                  type="button"
+                  onClick={() => { onSelectLayer?.(HUD_LAYER_ID); selectSpecialFromLayers({ kind: 'hudPanel', panel: panel.id }); }}
+                  className={`flex w-full items-center gap-2 rounded-lg border px-2 py-1 text-left text-[8px] font-black uppercase tracking-wider transition ${active ? theme.activeChip : theme.chip}`}
+                  title={`${panel.description} · no eliminable`}
+                >
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-fuchsia-300" />
+                  <span className="min-w-0 flex-1 truncate">{panel.label}</span>
+                  <span className={`text-[6px] normal-case ${theme.faint}`}>opacidad {Math.round((cfg?.opacity ?? 1) * 100)}%</span>
+                  <EditorIcon name="lock" size={8} className="opacity-40" />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        {project.elements.filter((element) => element.layerId === HUD_LAYER_ID).length > 0 && (
+          <div className="space-y-1">
+            {project.elements.filter((element) => element.layerId === HUD_LAYER_ID).sort((a, b) => b.zIndex - a.zIndex).map(renderElementRow)}
+          </div>
         )}
       </div>
 
-      {[...scene.layers].sort((a, b) => a.order - b.order).map((layer) => (
-        <div key={layer.id} className="space-y-2">
-          <div className={`flex flex-wrap items-center gap-1.5 rounded-xl border px-2.5 py-2 ${layer.system ? 'border-cyan-300/25 bg-cyan-400/[0.04]' : theme.cardSoft}`}>
-            <EditorIcon name="layers" size={12} className={layer.system ? 'text-cyan-300' : theme.accentText} />
-            <input
-              type="text"
-              value={layer.name}
-              disabled={layer.system}
-              onChange={(e) => updateLayer(layer.id, { name: e.target.value.slice(0, 80) }, `layer-${layer.id}-name`)}
-              className={`min-w-[80px] flex-1 bg-transparent text-[9px] font-black uppercase tracking-wider outline-none disabled:opacity-70 ${theme.text}`}
-            />
-            {layer.system ? (
-              <span className="rounded border border-cyan-300/30 px-1 py-0.5 text-[6px] font-black uppercase text-cyan-300">Obligatoria</span>
-            ) : (
-              <>
-                <select value={layer.kind} onChange={(e) => updateLayer(layer.id, { kind: e.target.value as EditorLayer['kind'], vector: e.target.value === 'vector' })} className={`rounded border px-1 py-0.5 text-[7px] ${theme.input}`}>
+      {/* Capas de usuario + Espectro de flechas ordenadas por orden (frente -> fondo) */}
+      {orderedNormalLayers.map((layer) => {
+        if (layer.id === CHART_LAYER_ID) {
+          const selectedChartLayer = selectedSpecial?.kind === 'layer' && selectedSpecial.id === CHART_LAYER_ID;
+          const selectedArrows = selectedSpecial?.kind === 'group' && selectedSpecial.id === 'group_arrows';
+          return (
+            <div key={layer.id} className={`space-y-2 rounded-xl border p-2 ${selectedChartLayer ? 'border-cyan-400/50 bg-cyan-400/[0.04]' : 'border-cyan-300/20 bg-cyan-400/[0.03]'}`}>
+              <div className="flex items-center gap-2">
+                <span className="grid h-6 w-6 place-items-center rounded-lg border border-cyan-300/30 bg-cyan-400/10 text-cyan-300"><EditorIcon name="spectrum" size={12} /></span>
+                <div className="min-w-0 flex-1">
+                  <p className={`text-[9px] font-black uppercase tracking-wider ${theme.text}`}>{layer.name}</p>
+                  <p className={`text-[6px] font-bold uppercase tracking-widest ${theme.faint}`}>Capa base · no renombrable · sin máscara</p>
+                </div>
+                <span className="rounded border border-cyan-300/30 px-1.5 py-0.5 text-[6px] font-black uppercase text-cyan-300">Obligatoria</span>
+                <button type="button" onClick={() => selectLayer(CHART_LAYER_ID)} title="Seleccionar capa Espectro" className={`rounded-lg border px-1.5 py-1 text-[6px] font-black uppercase ${theme.button}`}>
+                  <EditorIcon name="cursor" size={10} />
+                </button>
+              </div>
+              <label className={`flex items-center gap-2 text-[6px] font-black uppercase ${theme.faint}`}>
+                Orden
+                <input
+                  type="number"
+                  value={layer.order}
+                  onChange={(event) => updateLayer(layer.id, { order: Math.round(Number(event.target.value) || 0) }, `layer-${layer.id}-order`)}
+                  className={`w-16 rounded border px-1 py-0.5 text-[7px] ${theme.input}`}
+                />
+                <span className="normal-case opacity-70">mayor = más al frente; pon capas de usuario con orden menor para colocarlas detrás</span>
+              </label>
+              <div className={`rounded-lg border px-2 py-1.5 ${theme.borderSoft}`}>
+                <button
+                  type="button"
+                  onClick={() => { onSelectLayer?.(CHART_LAYER_ID); selectSpecialFromLayers({ kind: 'group', id: 'group_arrows' }); }}
+                  className={`flex w-full items-center gap-1.5 text-left text-[8px] font-black uppercase tracking-wider ${selectedArrows ? theme.accentText : theme.muted}`}
+                >
+                  <EditorIcon name="layers" size={10} /> Grupo {scene.groups.find((group) => group.id === 'group_arrows')?.name ?? 'Flechas'}
+                  <span className={`ml-auto text-[6px] ${theme.faint}`}>une las 4 columnas</span>
+                </button>
+                <div className="mt-1.5 space-y-1">
+                  {scene.columns.slice().sort((a, b) => a.lane - b.lane).map((column) => {
+                    const active = selectedSpecial?.kind === 'column' && selectedSpecial.lane === column.lane;
+                    return (
+                      <button
+                        key={column.lane}
+                        type="button"
+                        onClick={() => { onSelectLayer?.(CHART_LAYER_ID); selectSpecialFromLayers({ kind: 'column', lane: column.lane }); }}
+                        className={`flex w-full items-center gap-2 rounded-lg border px-2 py-1 text-left text-[8px] font-black uppercase tracking-wider transition ${active ? theme.activeChip : theme.chip}`}
+                        title="Columna especial del espectro · no eliminable"
+                      >
+                        <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: column.color || '#22d3ee' }} />
+                        <span className="min-w-0 flex-1 truncate">{column.name || `Columna ${column.lane + 1}`}</span>
+                        <span className={`text-[6px] normal-case ${theme.faint}`}>opacidad {Math.round(column.opacity * 100)}% · vel {column.speed}x</span>
+                        <EditorIcon name="lock" size={8} className="opacity-40" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              {project.elements.filter((element) => element.layerId === CHART_LAYER_ID).length > 0 && (
+                <div className="space-y-1 pt-1">
+                  <p className={`px-1 text-[6px] font-black uppercase tracking-widest ${theme.faint}`}>Elementos en el espectro</p>
+                  {project.elements.filter((element) => element.layerId === CHART_LAYER_ID).sort((a, b) => b.zIndex - a.zIndex).map(renderElementRow)}
+                </div>
+              )}
+              <p className={`px-1 text-[6px] font-bold uppercase tracking-widest ${theme.faint}`}>Orden actual {chartOrder} · las capas de usuario con orden mayor se dibujan encima de las flechas</p>
+            </div>
+          );
+        }
+        return (
+          <div key={layer.id} className={`space-y-2 rounded-xl border p-2 ${isActiveLayer(layer.id) ? 'border-emerald-300/40 bg-emerald-400/[0.03]' : theme.cardSoft}`}>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <EditorIcon name="layers" size={12} className={theme.accentText} />
+              <input
+                type="text"
+                value={layer.name}
+                disabled={layer.system}
+                onChange={(e) => updateLayer(layer.id, { name: e.target.value.slice(0, 80) }, `layer-${layer.id}-name`)}
+                className={`min-w-[90px] flex-1 bg-transparent text-[9px] font-black uppercase tracking-wider outline-none disabled:opacity-70 ${theme.text}`}
+              />
+              {isActiveLayer(layer.id) && <span className="rounded border border-emerald-300/40 bg-emerald-400/15 px-1.5 py-0.5 text-[6px] font-black uppercase text-emerald-200">Activa</span>}
+              <button type="button" title="Usar esta capa para nuevos elementos" onClick={() => onSelectLayer?.(layer.id)} className={`rounded border px-1.5 py-0.5 text-[6px] font-black uppercase ${isActiveLayer(layer.id) ? theme.activeChip : theme.button}`}>
+                {isActiveLayer(layer.id) ? 'En uso' : 'Usar'}
+              </button>
+              <button type="button" onClick={() => selectLayer(layer.id)} title="Seleccionar capa" className={`grid h-6 w-6 place-items-center rounded border ${selectedSpecial?.kind === 'layer' && selectedSpecial.id === layer.id ? theme.activeChip : theme.button}`}>
+                <EditorIcon name="cursor" size={10} />
+              </button>
+              <button type="button" title="Visibilidad" onClick={() => updateLayer(layer.id, { visible: layer.visible === false })} className={`grid h-6 w-6 place-items-center rounded border ${theme.button}`}><EditorIcon name={layer.visible === false ? 'eyeOff' : 'eye'} size={10} /></button>
+              <button type="button" title="Bloquear" onClick={() => updateLayer(layer.id, { locked: !layer.locked })} className={`grid h-6 w-6 place-items-center rounded border ${layer.locked ? 'border-amber-400/50 bg-amber-400/15 text-amber-300' : theme.button}`}><EditorIcon name={layer.locked ? 'lock' : 'unlock'} size={10} /></button>
+              <button type="button" title="Eliminar capa" onClick={() => deleteLayer(layer.id)} className={`grid h-6 w-6 place-items-center rounded border ${theme.buttonDanger}`}><EditorIcon name="trash" size={10} /></button>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <label className={`flex items-center gap-1 text-[6px] font-black uppercase ${theme.faint}`}>
+                Tipo
+                <select value={layer.kind} onChange={(e) => updateLayer(layer.id, { kind: e.target.value as EditorLayer['kind'], vector: e.target.value === 'vector' }, `layer-${layer.id}-kind`)} className={`min-w-0 flex-1 rounded border px-1 py-0.5 text-[7px] ${theme.input}`}>
                   <option value="graphics">Gráfica</option>
                   <option value="vector">Vectorial</option>
                   <option value="raster">Raster</option>
                 </select>
-                <button type="button" title="Borrar capa" onClick={() => deleteLayer(layer.id)} className={`grid h-6 w-6 place-items-center rounded border ${theme.buttonDanger}`}><EditorIcon name="trash" size={10} /></button>
-              </>
-            )}
-            <button type="button" onClick={() => updateLayer(layer.id, { visible: layer.visible === false })} className={`grid h-6 w-6 place-items-center rounded border ${theme.button}`}><EditorIcon name={layer.visible === false ? 'eyeOff' : 'eye'} size={10} /></button>
-            <button type="button" onClick={() => updateLayer(layer.id, { locked: !layer.locked })} className={`grid h-6 w-6 place-items-center rounded border ${layer.locked ? 'border-amber-400/50 bg-amber-400/15 text-amber-300' : theme.button}`}><EditorIcon name={layer.locked ? 'lock' : 'unlock'} size={10} /></button>
-            {!layer.system && (
-              <button
-                type="button"
-                title="Usar esta capa para nuevas figuras y trazos"
-                onClick={() => onSelectLayer?.(activeLayerId === layer.id ? null : layer.id)}
-                className={`rounded border px-1.5 py-0.5 text-[6px] font-black uppercase ${activeLayerId === layer.id ? 'border-emerald-300/60 bg-emerald-400/20 text-emerald-100' : theme.button}`}
-              >
-                {activeLayerId === layer.id ? 'Activa' : 'Usar'}
-              </button>
-            )}
-            {!layer.system && (
-              <>
-                <label className={`inline-flex items-center gap-1 text-[6px] font-black uppercase ${theme.faint}`}>Opac<input type="number" min={0} max={1} step={0.05} value={layer.opacity} onChange={(e) => updateLayer(layer.id, { opacity: Math.max(0, Math.min(1, Number(e.target.value) || 0)) }, `layer-${layer.id}-op`)} className={`w-12 rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
-                <label className={`inline-flex items-center gap-1 text-[6px] font-black uppercase ${theme.faint}`}>Orden<input type="number" step={1} value={layer.order} onChange={(e) => updateLayer(layer.id, { order: Number(e.target.value) || 0 }, `layer-${layer.id}-order`)} className={`w-12 rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
-                <select value={layer.blendMode ?? 'source-over'} onChange={(e) => updateLayer(layer.id, { blendMode: e.target.value })} className={`rounded border px-1 py-0.5 text-[7px] ${theme.input}`}>
+              </label>
+              <label className={`flex items-center gap-1 text-[6px] font-black uppercase ${theme.faint}`}>
+                Orden
+                <input type="number" value={layer.order} onChange={(e) => updateLayer(layer.id, { order: Math.round(Number(e.target.value) || 0) }, `layer-${layer.id}-order`)} className={`min-w-0 flex-1 rounded border px-1 py-0.5 text-[7px] ${theme.input}`} />
+              </label>
+              <label className={`flex items-center gap-1 text-[6px] font-black uppercase ${theme.faint}`}>
+                Opacidad
+                <input type="number" min={0} max={1} step={0.05} value={layer.opacity} onChange={(e) => updateLayer(layer.id, { opacity: Math.max(0, Math.min(1, Number(e.target.value) || 0)) }, `layer-${layer.id}-op`)} className={`min-w-0 flex-1 rounded border px-1 py-0.5 text-[7px] ${theme.input}`} />
+              </label>
+              <label className={`flex items-center gap-1 text-[6px] font-black uppercase ${theme.faint}`}>
+                Blend
+                <select value={layer.blendMode ?? 'source-over'} onChange={(e) => updateLayer(layer.id, { blendMode: e.target.value }, `layer-${layer.id}-blend`)} className={`min-w-0 flex-1 rounded border px-1 py-0.5 text-[7px] ${theme.input}`}>
                   {['source-over', 'multiply', 'screen', 'overlay', 'lighter', 'difference'].map((mode) => <option key={mode} value={mode}>{mode}</option>)}
                 </select>
-                <button type="button" onClick={() => updateLayer(layer.id, { mask: !layer.mask })} className={`rounded border px-1.5 py-0.5 text-[6px] font-black uppercase ${layer.mask ? 'border-amber-300/50 bg-amber-400/15 text-amber-200' : theme.button}`}>Máscara</button>
-                <label className={`inline-flex items-center gap-1 text-[6px] font-black uppercase ${theme.faint}`}>Blur<input type="number" min={0} max={50} step={0.5} value={Number(layer.filters?.blur ?? 0)} onChange={(e) => updateLayer(layer.id, { filters: { ...(layer.filters ?? {}), blur: Math.max(0, Number(e.target.value) || 0) } }, `layer-${layer.id}-blur`)} className={`w-12 rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
-                <label className={`inline-flex items-center gap-1 text-[6px] font-black uppercase ${theme.faint}`}>Brillo<input type="number" min={0} max={4} step={0.05} value={Number(layer.filters?.brightness ?? 1)} onChange={(e) => updateLayer(layer.id, { filters: { ...(layer.filters ?? {}), brightness: Math.max(0, Number(e.target.value) || 0) } }, `layer-${layer.id}-bright`)} className={`w-12 rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
-              </>
-            )}
+              </label>
+              <label className={`flex items-center gap-1 text-[6px] font-black uppercase ${theme.faint}`}>
+                Blur
+                <input type="number" min={0} max={50} step={0.5} value={Number(layer.filters?.blur ?? 0)} onChange={(e) => updateLayer(layer.id, { filters: { ...(layer.filters ?? {}), blur: Math.max(0, Number(e.target.value) || 0) } }, `layer-${layer.id}-blur`)} className={`min-w-0 flex-1 rounded border px-1 py-0.5 text-[7px] ${theme.input}`} />
+              </label>
+              <label className={`flex items-center gap-1 text-[6px] font-black uppercase ${theme.faint}`}>
+                Brillo
+                <input type="number" min={0} max={4} step={0.05} value={Number(layer.filters?.brightness ?? 1)} onChange={(e) => updateLayer(layer.id, { filters: { ...(layer.filters ?? {}), brightness: Math.max(0, Number(e.target.value) || 0) } }, `layer-${layer.id}-bright`)} className={`min-w-0 flex-1 rounded border px-1 py-0.5 text-[7px] ${theme.input}`} />
+              </label>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <button type="button" onClick={() => updateLayer(layer.id, { mask: !layer.mask })} className={`rounded border px-1.5 py-0.5 text-[6px] font-black uppercase ${layer.mask ? 'border-amber-300/50 bg-amber-400/15 text-amber-200' : theme.button}`}>Máscara {layer.mask ? 'ON' : 'OFF'}</button>
+              <span className={`text-[6px] font-bold uppercase tracking-widest ${theme.faint}`}>Máscara solo en capas creadas por el usuario</span>
+            </div>
+            <div className="space-y-1.5">
+              {renderLayerElements(layer)}
+            </div>
           </div>
-          {project.elements.filter((element) => !element.groupId && (element.layerId === layer.id || (!element.layerId && layer.id === GAMEPLAY_LAYER_ID || (!element.layerId && layer.kind === 'graphics')))).slice(0, layer.id === GAMEPLAY_LAYER_ID ? 0 : 50).map((element) => (
-            <div key={element.id} onClick={() => onSelectElement(element.id)} className={`ml-4 flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 ${selectedElement?.id === element.id ? theme.activeChip : theme.chip}`}>
-              <span className="truncate flex-1 text-[8px] font-black uppercase">{element.name}</span>
-              <span className={`text-[6px] ${theme.faint}`}>z {element.zIndex}</span>
-              <button type="button" onClick={(e) => { e.stopPropagation(); onUpdateElement(element.id, { visible: !element.visible }); }} className="opacity-70"><EditorIcon name={element.visible ? 'eye' : 'eyeOff'} size={9} /></button>
-              <button type="button" onClick={(e) => { e.stopPropagation(); onDeleteElement(element.id); }} className="text-rose-400 opacity-70"><EditorIcon name="trash" size={9} /></button>
-            </div>
-          ))}
-          {(layer.id === GAMEPLAY_LAYER_ID || layer.id === 'layer_chart' || layer.id === 'layer_hud') && groupTree(layer.id === GAMEPLAY_LAYER_ID ? null : layer.id)}
-        </div>
-      ))}
+        );
+      })}
 
-      {project.elements.filter((element) => !element.groupId && !element.layerId).length > 0 && (
+      {project.elements.filter((element) => !element.layerId && !element.system).length > 0 && (
         <div className={`space-y-1 rounded-xl border p-2.5 ${theme.cardSoft}`}>
-          <p className={`text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>Elementos sueltos (capa por defecto)</p>
-          {project.elements.filter((element) => !element.groupId && !element.layerId).sort((a, b) => b.zIndex - a.zIndex).map((element) => (
-            <div key={element.id} onClick={() => onSelectElement(element.id)} className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 ${selectedElement?.id === element.id ? theme.activeChip : theme.chip}`}>
-              <span className="truncate flex-1 text-[8px] font-black uppercase">{element.name}</span>
-              <span className={`text-[6px] ${theme.faint}`}>z {element.zIndex}</span>
-              <button type="button" onClick={(e) => { e.stopPropagation(); onUpdateElement(element.id, { visible: !element.visible }); }} className="opacity-70"><EditorIcon name={element.visible ? 'eye' : 'eyeOff'} size={9} /></button>
-              <button type="button" onClick={(e) => { e.stopPropagation(); onDeleteElement(element.id); }} className="text-rose-400 opacity-70"><EditorIcon name="trash" size={9} /></button>
-            </div>
-          ))}
+          <p className={`text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>Elementos sin capa · asígnalos a una capa en el inspector</p>
+          {project.elements.filter((element) => !element.layerId && !element.system).sort((a, b) => b.zIndex - a.zIndex).map(renderElementRow)}
         </div>
       )}
-
-      {/* Columnas del espectro de flechas */}
-      <div className={`space-y-2 rounded-xl border p-2.5 ${theme.cardSoft}`}>
-        <p className={`flex items-center gap-1.5 text-[8px] font-black uppercase tracking-widest text-fuchsia-300`}>
-          <EditorIcon name="arrows" size={11} /> Columnas del espectro (individuales)
-        </p>
-        {scene.columns.slice().sort((a, b) => a.lane - b.lane).map((column) => (
-          <div key={column.lane} className={`rounded-lg border p-2 ${theme.borderSoft}`}>
-            <div className="flex items-center gap-1.5">
-              <span className="text-[8px] font-black uppercase tracking-widest text-fuchsia-200">Columna {column.lane + 1}</span>
-              <input type="text" value={column.name} onChange={(e) => updateColumn(column.lane, { name: e.target.value.slice(0, 60) }, `col-${column.lane}-name`)} className={`min-w-0 flex-1 rounded border px-1 py-0.5 text-[7px] ${theme.input}`} />
-              <button type="button" onClick={() => updateColumn(column.lane, { visible: !column.visible })} className={`grid h-6 w-6 place-items-center rounded border ${theme.button}`}><EditorIcon name={column.visible ? 'eye' : 'eyeOff'} size={9} /></button>
-              <button
-                type="button"
-                title="Añadir keyframe de columna en el tiempo actual"
-                onClick={() => updateColumn(column.lane, { keyframes: [...column.keyframes, { time: currentTime, opacity: column.opacity, rotation: column.rotation, offsetX: column.offsetX, offsetY: column.offsetY, scale: column.scale, speed: column.speed, easing: 'linear' as const }].sort((a, b) => a.time - b.time) })}
-                className={`inline-flex items-center gap-1 rounded border px-1.5 py-1 text-[6px] font-black uppercase ${theme.buttonPrimary}`}
-              >
-                <EditorIcon name="keyframe" size={8} /> +KF {column.keyframes.length}
-              </button>
-            </div>
-            <div className={`mt-1 grid grid-cols-6 gap-1 ${theme.faint}`}>
-              <label className="text-[6px] font-black uppercase">Opac<input type="number" min={0} max={1} step={0.05} value={column.opacity} onChange={(e) => updateColumn(column.lane, { opacity: Math.max(0, Math.min(1, Number(e.target.value) || 0)) }, `col-${column.lane}-op`)} className={`w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
-              <label className="text-[6px] font-black uppercase">Rot<input type="number" value={column.rotation} onChange={(e) => updateColumn(column.lane, { rotation: Number(e.target.value) || 0 }, `col-${column.lane}-rot`)} className={`w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
-              <label className="text-[6px] font-black uppercase">X<input type="number" value={column.offsetX} onChange={(e) => updateColumn(column.lane, { offsetX: Number(e.target.value) || 0 }, `col-${column.lane}-x`)} className={`w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
-              <label className="text-[6px] font-black uppercase">Y<input type="number" value={column.offsetY} onChange={(e) => updateColumn(column.lane, { offsetY: Number(e.target.value) || 0 }, `col-${column.lane}-y`)} className={`w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
-              <label className="text-[6px] font-black uppercase">Esc<input type="number" step={0.05} value={column.scale} onChange={(e) => updateColumn(column.lane, { scale: Math.max(0.05, Number(e.target.value) || 1) }, `col-${column.lane}-scale`)} className={`w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
-              <label className="text-[6px] font-black uppercase">Vel<input type="number" step={0.05} value={column.speed} onChange={(e) => updateColumn(column.lane, { speed: Math.max(0.25, Number(e.target.value) || 1) }, `col-${column.lane}-speed`)} className={`w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
-            </div>
-            <div className="mt-1 flex items-center gap-1.5">
-              <span className={`text-[6px] font-black uppercase ${theme.faint}`}>Color de columna</span>
-              <ColorField value={column.color || '#22d3ee'} theme={theme} onChange={(value) => updateColumn(column.lane, { color: value }, `col-${column.lane}-color`)} />
-            </div>
-            {column.keyframes.length > 0 && (
-              <div className="mt-1 flex flex-wrap gap-1">
-                {column.keyframes.map((frame, index) => (
-                  <button
-                    key={index}
-                    type="button"
-                    onClick={() => setSelectedColumnFrame({ lane: column.lane, index })}
-                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[6px] ${selectedColumnFrame?.lane === column.lane && selectedColumnFrame?.index === index ? theme.activeChip : theme.chip}`}
-                  >
-                    {frame.time.toFixed(2)}s
-                    <span
-                      role="button"
-                      tabIndex={0}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        updateColumn(column.lane, { keyframes: column.keyframes.filter((_, i) => i !== index) });
-                        if (selectedColumnFrame?.lane === column.lane && selectedColumnFrame?.index === index) setSelectedColumnFrame(null);
-                      }}
-                      onKeyDown={(event) => { if (event.key === 'Enter') { event.stopPropagation(); updateColumn(column.lane, { keyframes: column.keyframes.filter((_, i) => i !== index) }); } }}
-                      className="text-rose-400"
-                    >
-                      ×
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-            {selectedColumnFrame?.lane === column.lane && column.keyframes[selectedColumnFrame.index] && (() => {
-              const frame = column.keyframes[selectedColumnFrame.index];
-              const patchFrame = (patch: Partial<typeof frame>) => updateColumn(column.lane, {
-                keyframes: column.keyframes.map((entry, i) => (i === selectedColumnFrame.index ? { ...entry, ...patch } : entry)),
-              }, `col-${column.lane}-kf-${selectedColumnFrame.index}`);
-              return (
-                <div className={`mt-1.5 grid grid-cols-4 gap-1 rounded-lg border p-1.5 ${theme.borderSoft}`}>
-                  <label className={`text-[6px] font-black uppercase ${theme.faint}`}>Tiempo<input type="number" min={0} step={0.05} value={frame.time} onChange={(e) => patchFrame({ time: Math.max(0, Number(e.target.value) || 0) })} className={`w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
-                  <label className={`text-[6px] font-black uppercase ${theme.faint}`}>Opac<input type="number" min={0} max={1} step={0.05} value={Number(frame.opacity ?? column.opacity)} onChange={(e) => patchFrame({ opacity: Math.max(0, Math.min(1, Number(e.target.value) || 0)) })} className={`w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
-                  <label className={`text-[6px] font-black uppercase ${theme.faint}`}>Esc<input type="number" step={0.05} value={Number(frame.scale ?? column.scale)} onChange={(e) => patchFrame({ scale: Math.max(0.05, Number(e.target.value) || 1) })} className={`w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
-                  <label className={`text-[6px] font-black uppercase ${theme.faint}`}>Vel<input type="number" step={0.05} value={Number(frame.speed ?? column.speed)} onChange={(e) => patchFrame({ speed: Math.max(0.25, Number(e.target.value) || 1) })} className={`w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
-                  <label className={`text-[6px] font-black uppercase ${theme.faint}`}>X<input type="number" value={Number(frame.offsetX ?? column.offsetX)} onChange={(e) => patchFrame({ offsetX: Number(e.target.value) || 0 })} className={`w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
-                  <label className={`text-[6px] font-black uppercase ${theme.faint}`}>Y<input type="number" value={Number(frame.offsetY ?? column.offsetY)} onChange={(e) => patchFrame({ offsetY: Number(e.target.value) || 0 })} className={`w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
-                  <label className={`text-[6px] font-black uppercase ${theme.faint}`}>Rot<input type="number" value={Number(frame.rotation ?? column.rotation)} onChange={(e) => patchFrame({ rotation: Number(e.target.value) || 0 })} className={`w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
-                  <label className={`text-[6px] font-black uppercase ${theme.faint}`}>Color<input type="color" value={/^#[0-9a-fA-F]{6}$/.test(String(frame.color || column.color || '#22d3ee')) ? String(frame.color || column.color || '#22d3ee') : '#22d3ee'} onChange={(e) => patchFrame({ color: e.target.value })} className={`h-6 w-full rounded border ${theme.input}`} /></label>
-                </div>
-              );
-            })()}
-          </div>
-        ))}
-      </div>
-
-      {/* HUD config */}
-      <div className={`space-y-2 rounded-xl border p-2.5 ${theme.cardSoft}`}>
-        <p className={`flex items-center gap-1.5 text-[8px] font-black uppercase tracking-widest text-cyan-300`}>
-          <EditorIcon name="monitor" size={11} /> HUD / GUI (obligatorio)
-        </p>
-        <div className="flex flex-wrap gap-1.5">
-          {([
-            ['visible', 'Visible'],
-            ['showScore', 'Puntuación'],
-            ['showLife', 'Vida'],
-            ['showCombo', 'Combo'],
-            ['showSongInfo', 'Info canción'],
-          ] as const).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => updateHud({ [key]: !scene.hud[key] })}
-              className={`rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest ${scene.hud[key] ? 'border-cyan-300/50 bg-cyan-400/15 text-cyan-100' : theme.chip}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <div className="grid grid-cols-5 gap-1">
-          <label className={`text-[6px] font-black uppercase ${theme.faint}`}>X<input type="number" value={scene.hud.x} onChange={(e) => updateHud({ x: Number(e.target.value) || 0 }, 'hud-x')} className={`w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
-          <label className={`text-[6px] font-black uppercase ${theme.faint}`}>Y<input type="number" value={scene.hud.y} onChange={(e) => updateHud({ y: Number(e.target.value) || 0 }, 'hud-y')} className={`w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
-          <label className={`text-[6px] font-black uppercase ${theme.faint}`}>Esc<input type="number" step={0.05} value={scene.hud.scale} onChange={(e) => updateHud({ scale: Math.max(0.1, Number(e.target.value) || 1) }, 'hud-scale')} className={`w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
-          <label className={`text-[6px] font-black uppercase ${theme.faint}`}>Rot<input type="number" value={scene.hud.rotation} onChange={(e) => updateHud({ rotation: Number(e.target.value) || 0 }, 'hud-rot')} className={`w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
-          <label className={`text-[6px] font-black uppercase ${theme.faint}`}>Opac<input type="number" min={0} max={1} step={0.05} value={scene.hud.opacity} onChange={(e) => updateHud({ opacity: Math.max(0, Math.min(1, Number(e.target.value) || 0)) }, 'hud-op')} className={`w-full rounded border px-1 py-0.5 text-[7px] ${theme.input}`} /></label>
-        </div>
-      </div>
     </div>
   );
 }
@@ -2236,6 +2614,7 @@ export default function EditorPanel({
   currentTime,
   selectedElement,
   selectedElements,
+  selectedSpecial,
   activeLayerId,
   selectedEvent,
   selectedNote,
@@ -2273,6 +2652,7 @@ export default function EditorPanel({
   onDuplicateElement,
   onMoveLayer,
   onSelectElement,
+  onSelectSpecial,
   onSelectLayer,
   onGroupSelection,
   onUngroupSelection,
@@ -2389,7 +2769,10 @@ export default function EditorPanel({
             {!selectedNote && selectedEvent && (
               <EventInspector selectedEvent={selectedEvent} theme={theme} project={project} onUpdateEvent={onUpdateEvent} onDeleteEvent={onDeleteEvent} onUploadImage={onUploadImage} />
             )}
-            {!selectedNote && !selectedEvent && (selectedElements?.length ?? 0) > 1 && (
+            {!selectedNote && !selectedEvent && selectedSpecial && (
+              <SpecialInspector selection={selectedSpecial} project={project} theme={theme} currentTime={currentTime} onUpdateProject={onUpdateProject} />
+            )}
+            {!selectedNote && !selectedEvent && !selectedSpecial && (selectedElements?.length ?? 0) > 1 && (
               <MultiElementInspector
                 elements={selectedElements ?? []}
                 theme={theme}
@@ -2401,7 +2784,7 @@ export default function EditorPanel({
                 onUpdateElement={onUpdateElement}
               />
             )}
-            {!selectedNote && !selectedEvent && (selectedElements?.length ?? 0) <= 1 && selectedElement && (
+            {!selectedNote && !selectedEvent && !selectedSpecial && (selectedElements?.length ?? 0) <= 1 && selectedElement && (
               <ElementInspector
                 selectedElement={selectedElement}
                 selectedKeyframeIndex={selectedKeyframeIndex}
@@ -2419,7 +2802,7 @@ export default function EditorPanel({
                 onExplodeText={onExplodeText}
               />
             )}
-            {!selectedNote && !selectedEvent && !selectedElement && (selectedElements?.length ?? 0) === 0 && (
+            {!selectedNote && !selectedEvent && !selectedSpecial && !selectedElement && (selectedElements?.length ?? 0) === 0 && (
               <div className="flex h-full min-h-[260px] flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-6 text-center">
                 <span className="grid h-12 w-12 place-items-center rounded-2xl border border-white/10 bg-white/[0.04] text-white/30">
                   <EditorIcon name="cursor" size={22} />
@@ -2434,10 +2817,14 @@ export default function EditorPanel({
           <SceneLayersPanel
             project={project}
             selectedElement={selectedElement}
+            selectedSpecial={selectedSpecial}
             theme={theme}
-            currentTime={currentTime}
             activeLayerId={activeLayerId}
             onSelectLayer={onSelectLayer}
+            onSelectSpecial={(selection) => {
+              onSelectSpecial?.(selection);
+              if (selection && (selection.kind === 'column' || selection.kind === 'hudPanel')) onTabChange('inspector');
+            }}
             onSelectElement={onSelectElement}
             onUpdateProject={onUpdateProject}
             onUpdateElement={onUpdateElement}
@@ -2676,7 +3063,7 @@ export default function EditorPanel({
             </div>
 
             <div className={`space-y-2.5 rounded-xl border p-3 ${theme.cardSoft}`}>
-              <SectionTitle icon="sliders" title="Dificultad y complejidad" hint="Dificultad general (estrellas) vs slots de charteo" theme={theme} />
+              <SectionTitle icon="sliders" title="Dificultad (estrellas) y complejidad" hint="La dificultad define las estrellas; la complejidad solo elige el slot de charteo" theme={theme} />
               <div>
                 <p className={`mb-1.5 flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
                   <EditorIcon name="star" size={10} /> Dificultad del nivel (general para todas las complejidades)
@@ -2690,14 +3077,14 @@ export default function EditorPanel({
                         key={diff}
                         type="button"
                         title={`${meta.label} (${meta.tier})`}
-                        onClick={() => onUpdateProject({ difficulty: diff, ...(diff === 'Unclassified' ? { difficultyRating: 0 } : {}) })}
+                        onClick={() => onUpdateProject({ difficulty: diff, difficultyRating: DIFFICULTY_STARS[diff] ?? 0 })}
                         style={active ? { borderColor: `${meta.color}88`, backgroundColor: `${meta.color}1a`, color: meta.color } : undefined}
                         className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition ${active ? '' : theme.chip}`}
                       >
                         <EditorIcon name={meta.icon} size={15} />
                         <span className="min-w-0">
                           <span className="block truncate text-[9px] font-black uppercase tracking-widest">{meta.label}</span>
-                          <span className="block text-[7px] font-bold uppercase tracking-wider opacity-60">{meta.tier} · {diff}</span>
+                          <span className="block text-[7px] font-bold uppercase tracking-wider opacity-60">{meta.tier} · {diff === 'Unclassified' ? 'sin estrellas' : `${DIFFICULTY_STARS[diff]}★`}</span>
                         </span>
                       </button>
                     );
@@ -2759,29 +3146,7 @@ export default function EditorPanel({
                   </button>
                 </div>
               </div>
-              {project.difficulty !== 'Unclassified' ? (
-                <div>
-                  <p className={`mb-1.5 flex items-center gap-1 text-[7px] font-black uppercase tracking-widest ${theme.faint}`}>
-                    <EditorIcon name="star" size={10} /> Estrellas de dificultad (perspectiva general)
-                  </p>
-                  <div className="flex flex-wrap gap-1">
-                    {[4, 8, 12, 16, 20].map((stars, index) => {
-                      const active = (project.difficultyRating ?? 5) <= stars && (project.difficultyRating ?? 5) > (index === 0 ? 0 : [4, 8, 12, 16, 20][index - 1]);
-                      return (
-                        <button
-                          key={stars}
-                          type="button"
-                          onClick={() => onUpdateProject({ difficultyRating: stars })}
-                          className={`inline-flex flex-1 items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[8px] font-black transition ${active ? 'border-amber-400/60 bg-amber-400/15 text-amber-200' : theme.chip}`}
-                          title={`${index + 1} estrella(s)`}
-                        >
-                          <EditorIcon name="star" size={11} /> {index + 1}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : (
+              {project.difficulty === 'Unclassified' && (
                 <p className={`rounded-xl border border-dashed px-3 py-2 text-[8px] font-bold leading-relaxed ${theme.border} ${theme.faint}`}>
                   Nivel sin clasificar: no tiene dificultad ni estrellas. Puedes declararla manualmente o usar la detección automática.
                 </p>

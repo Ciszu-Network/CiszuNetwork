@@ -205,6 +205,16 @@ export interface EditorColumnConfig {
   keyframes: EditorColumnKeyframe[];
 }
 
+export type HudPanelId = 'song' | 'score' | 'combo' | 'maxCombo' | 'kps' | 'mistakes' | 'accuracy' | 'hits' | 'progress' | 'record' | 'life' | 'tempo';
+
+export interface HudPanelConfig {
+  opacity: number;
+  x: number;
+  y: number;
+  scale: number;
+  rotation: number;
+}
+
 export interface HudConfig {
   visible: boolean;
   opacity: number;
@@ -216,6 +226,8 @@ export interface HudConfig {
   showLife: boolean;
   showCombo: boolean;
   showSongInfo: boolean;
+  /** Configuración individual de cada panel especial del grupo GUI. */
+  panels?: Partial<Record<HudPanelId, HudPanelConfig>>;
 }
 
 export interface AutoEventConfig {
