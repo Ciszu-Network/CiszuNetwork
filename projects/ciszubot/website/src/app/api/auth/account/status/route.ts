@@ -84,7 +84,7 @@ export async function GET(req: NextRequest) {
 
     const deletion = (deletions ?? null) as { status?: string; expires_at?: string } | null;
     const isDeletionPending = deletion?.status === 'pending';
-    const isDeleted = deletion?.status === 'deleted' || deletion?.status === 'completed';
+    const isDeleted = deletion?.status === 'deleted' || deletion?.status === 'completed' || deletion?.status === 'expired';
 
     const stored = new Map<string, StatusItem>();
     for (const it of ((itemsRaw ?? []) as Array<Record<string, unknown>>)) {

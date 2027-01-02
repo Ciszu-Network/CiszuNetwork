@@ -69,6 +69,16 @@ export async function POST(req: NextRequest) {
     if (action !== 'clear_chat' && action !== 'delete_chat' && !targetProfile) {
       return NextResponse.json({ error: 'user_not_found' }, { status: 404 });
     }
+    const targetDeleted = Boolean((targetProfile as { deleted_at?: string | null } | null)?.deleted_at);
+    if (
+      targetDeleted &&
+      ['nickname', 'mute', 'block', 'report', 'follow', 'accept_friend'].includes(action)
+    ) {
+      return NextResponse.json(
+        { error: 'user_deleted', message: 'Esta cuenta fue eliminada y no admite interacciones.' },
+        { status: 409 },
+      );
+    }
     const { data: myProfile } = await admin
       .schema('muzicmania')
       .from('profiles')

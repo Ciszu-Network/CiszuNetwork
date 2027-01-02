@@ -93,6 +93,21 @@ export async function POST(request: Request) {
     );
     if (activeBan) return NextResponse.json({ success: false, state: 'banned' });
 
+    try {
+      const { data: acBans } = await admin
+        .schema('anticheat')
+        .from('sanctions')
+        .select('expires_at, type')
+        .eq('user_id', userId)
+        .eq('type', 'ban');
+      const activeAcBan = ((acBans as Array<{ expires_at?: string | null }> | null) ?? []).some(
+        (b) => !b.expires_at || Date.parse(b.expires_at) > Date.now(),
+      );
+      if (activeAcBan) return NextResponse.json({ success: false, state: 'banned' });
+    } catch {
+      /* sin schema anticheat en esta web */
+    }
+
     const username = (body.username ?? '').trim().toLowerCase();
     const displayName = (body.display_name ?? '').trim() || username;
     if (username.length < 3) return NextResponse.json({ success: false, state: 'invalid' }, { status: 400 });
